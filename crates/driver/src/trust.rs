@@ -117,7 +117,16 @@ impl Session {
         Ok(Trust {
             meanings,
             operations,
-            unnamed: reached.unnamed.iter().map(|id| name(*id)).collect(),
+            unnamed: {
+                // A helper lifted out of a definition (`ask.%match1`) is
+                // shown as the definition its code was written in.
+                let mut written: Vec<String> = (reached.unnamed.iter())
+                    .map(|id| name(*id))
+                    .map(|n| n.split(".%").next().unwrap_or(&n).to_string())
+                    .collect();
+                written.dedup();
+                written
+            },
             natives,
         })
     }
@@ -164,10 +173,10 @@ impl Trust {
              The kernel checks every definition and proof. These things about a running\n\
              program are outside what it checks.\n\n\
              1. What the program can do outside itself. A program touches the world only\n   \
-             through operations such as these. One is listed if code that `main` can\n   \
-             reach performs it, even in a branch it never takes. What a handler does for\n   \
-             an operation of its ability is counted only if the program uses that\n   \
-             operation:\n",
+             through the operations below. One is listed if code that `main` can reach\n   \
+             performs it, even in a branch it never takes. Of what a handler does, the\n   \
+             part for one operation of its ability counts only if the program's code\n   \
+             names that operation:\n",
         );
         let width = (self.operations.iter())
             .map(|op| op.name.len())

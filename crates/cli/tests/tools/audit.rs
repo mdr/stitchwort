@@ -975,6 +975,35 @@ fn an_operation_reached_through_a_handler_or_kept_as_a_value_is_listed() {
     assert_eq!(can_do("trust-handed", handed), "file.write");
 }
 
+/// A host call counts for the name written at the call. A definition that
+/// holds one operation's name and calls the host with a name it is given
+/// was listed with the one it holds and nothing said (SW-8107): it is now
+/// named as calling whatever its name turns out to be.
+#[test]
+fn a_host_call_with_a_name_it_is_given_is_said_to_reach_anything() {
+    let source = "import Std (Host)\n\n\
+        def ask (name: Text) (quiet: Bool): {IO} Host.Wire :=\n  \
+        IO.host (if quiet then \"clock.now\" else name, Host.Wire.Absent)\n\n\
+        def main(): {IO} () :=\n  \
+        let _ := ask \"file.write\" False\n  \
+        ()\n";
+    let (code, out) = audit_file("trust-given-name", source, &[]);
+    assert_eq!(code, 0, "{out}");
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines[1], "  outside itself, it can do 1 thing:", "{out}");
+    assert_eq!(lines[2], "    clock.now", "{out}");
+    assert_eq!(
+        lines[3], "  and whatever host operation these name when they run:",
+        "{out}"
+    );
+    assert_eq!(lines[4], "    ask", "{out}");
+    let (_, out) = audit_file("trust-given-name-detail", source, &["--trust"]);
+    assert!(
+        out.contains("what they reach can't be listed: ask\n"),
+        "{out}"
+    );
+}
+
 #[test]
 fn a_program_that_touches_nothing_says_so_and_a_library_says_nothing() {
     let (_, out) = audit_file("trust-pure", "def main(): () := ()\n", &[]);

@@ -90,12 +90,15 @@ pub struct Reached {
     /// The definitions the runtime replaces with native code, each with the
     /// kind of thing it is, in declaration order.
     pub natives: Vec<(DefId, &'static str)>,
-    /// The host operations of the table named in a definition that calls
-    /// `IO.host`, each with the first definition that names it, in the
-    /// table's order.
+    /// The host operations of the table that a call of `IO.host` names in
+    /// its own argument, each with the first definition that calls it, in
+    /// the table's order; and the names held anywhere in a definition of
+    /// `unnamed`, as the likely ones.
     pub host: Vec<(&'static crate::host::table::Operation, DefId)>,
-    /// The definitions that call `IO.host` and hold no name of the table:
-    /// the name is worked out when the program runs, so it can't be listed.
+    /// The definitions with a call of `IO.host` whose name is not written
+    /// at the call (computed, or passed in), whatever other names they
+    /// hold: the name is worked out when the program runs, so what they
+    /// reach can't be listed.
     pub unnamed: Vec<DefId>,
     /// `IO`'s other operations, by constructor name (`%print`), each with
     /// the first definition that performs it, or `None` for the entry.
@@ -104,9 +107,9 @@ pub struct Reached {
 
 /// What the program whose entry is `entry` reaches ([`Reached`]), found as
 /// lowering finds what to compile: a native or erased definition's body
-/// isn't followed. A host operation's name is a text at run time, so a
-/// definition counts as calling the operations whose names it holds, if it
-/// calls `IO.host` at all.
+/// isn't followed. A host operation's name is a text at run time: a call
+/// counts for the operation whose name is written in its argument, and a
+/// call whose name isn't written there puts its definition in `unnamed`.
 ///
 /// `handlers` gives each ability's dispatcher with its operations' data
 /// type ([`performed`] says how they narrow the lists). The natives are
@@ -179,18 +182,18 @@ pub fn reached(
     let mut io: Vec<(String, Option<DefId>)> = Vec::new();
     for (owner, did) in &done {
         for name in &did.io {
-            match io.iter_mut().find(|(known, _)| known == name) {
-                Some(_) => {}
-                None => io.push((name.clone(), *owner)),
+            if !io.iter().any(|(known, _)| known == name) {
+                io.push((name.clone(), *owner));
             }
         }
         let Some(by) = owner.filter(|_| did.calls_host) else {
             continue;
         };
-        if did.named.is_empty() {
+        if did.any_name {
             found.unnamed.push(by);
         }
-        for op in &did.named {
+        let held = did.held.iter().filter(|_| did.any_name);
+        for op in did.named.iter().chain(held) {
             if found.host.iter().all(|(known, _)| known.name != op.name) {
                 found.host.push((op, by));
             }
@@ -213,8 +216,14 @@ struct Does {
     /// `IO`'s operations but `host`, by constructor name.
     io: Vec<String>,
     calls_host: bool,
-    /// The host operations whose names it holds.
+    /// The host operations it calls by a name written at the call.
     named: Vec<&'static crate::host::table::Operation>,
+    /// Whether it calls the host with a name not written at the call:
+    /// one computed or passed in, which may be any operation's.
+    any_name: bool,
+    /// The host operations whose names it holds anywhere, at a call or
+    /// not: the likely ones when a call's name is not written there.
+    held: Vec<&'static crate::host::table::Operation>,
 }
 
 /// What the code that can run does, definition by definition in
@@ -233,11 +242,17 @@ struct Does {
 /// handler that performs it once that clause is read. Anything that is not
 /// plainly a dispatcher applied to all its clauses is read whole.
 ///
-/// This must never find less than reading every body of `runs` whole
-/// would have. Lowering finds some definitions by other ways than a name
-/// in a body (a text literal stands for the definitions its expansion
-/// names), so any of `runs` that following names from the entry, with
-/// every clause read, doesn't come to is read as a root of its own.
+/// This must never leave out an operation the program could perform when
+/// run. It finds less than reading every body of `runs` whole only by
+/// skipping clauses whose operation no code it has read names, and such a
+/// clause can't run. Lowering finds some definitions by other ways than a
+/// name in a body (a text literal's expansion, a twin of `bind`, an
+/// export's validators), so any of `runs` that following names from the
+/// entry, with every clause read, doesn't come to is read as a root of its
+/// own. One of those that is also named inside a skipped clause is neither
+/// a root nor followed; that loses nothing only because the definitions
+/// found those ways perform nothing, which the library keeps to and this
+/// doesn't check.
 fn performed(
     g: &Ev,
     entry: &Term,
@@ -276,16 +291,43 @@ fn read<'t>(
         followed[id.0] = true;
     }
     let mut named_ops: stitchwort_core::collections::HashSet<Op> = Default::default();
-    let mut waiting: HashMap<Op, Vec<(&Term, Option<DefId>)>> = Default::default();
+    let mut waiting: HashMap<Op, Vec<Reading<'t>>> = Default::default();
     let mut does: Vec<(Option<DefId>, Does)> = Vec::new();
     let mut places: HashMap<Option<DefId>, usize> = Default::default();
-    let mut pending: Vec<(&Term, Option<DefId>)> = roots;
-    while let Some((term, owner)) = pending.pop() {
+    let mut pending: Vec<Reading<'t>> = (roots.into_iter())
+        .map(|(term, owner)| (term, owner, None))
+        .collect();
+    while let Some((term, owner, scope)) = pending.pop() {
         let at = *places.entry(owner).or_insert_with(|| {
             does.push((owner, Does::default()));
             does.len() - 1
         });
         match term {
+            // A function written out and applied where it stands, as an
+            // operation's call is (`(x => Call (op x) …) argument`): the
+            // parameter stands for the argument.
+            Term::App(function, argument, _) if matches!(unwrapped(function), Term::Lam(..)) => {
+                pending.push((argument, owner, scope.clone()));
+                let mut function = &**function;
+                loop {
+                    match function {
+                        Term::Loc(_, inner) => function = inner,
+                        Term::Ann(inner, ty) => {
+                            pending.push((ty, owner, scope.clone()));
+                            function = inner;
+                        }
+                        _ => break,
+                    }
+                }
+                let Term::Lam(_, _, body, _) = function else {
+                    unreachable!("a function written out");
+                };
+                let inside = Scope {
+                    value: Some(argument),
+                    up: scope,
+                };
+                pending.push((body, owner, Some(Rc::new(inside))));
+            }
             Term::App(..) if narrow => {
                 let mut head = term;
                 let mut args = Vec::new();
@@ -294,7 +336,7 @@ fn read<'t>(
                     head = f;
                 }
                 args.reverse();
-                pending.push((head, owner));
+                pending.push((head, owner, scope.clone()));
                 // `A.elim [params] [r] clause…`, perhaps applied further.
                 let clauses = match head.strip_loc() {
                     Term::Def(id) => dispatcher(*id).and_then(|(_, ops)| {
@@ -317,19 +359,19 @@ fn read<'t>(
                         Some((ops, first, count)) if (first..first + count).contains(&i) => {
                             let op = (ops, i - first);
                             if named_ops.contains(&op) {
-                                pending.push((arg, owner));
+                                pending.push((arg, owner, scope.clone()));
                             } else {
-                                waiting.entry(op).or_default().push((arg, owner));
+                                (waiting.entry(op).or_default()).push((arg, owner, scope.clone()));
                             }
                         }
-                        _ => pending.push((arg, owner)),
+                        _ => pending.push((arg, owner, scope.clone())),
                     }
                 }
             }
             Term::Def(id) => {
                 if runs.get(id.0) == Some(&true) && !std::mem::replace(&mut followed[id.0], true) {
                     let body = g.def(*id).run_body().expect("a body that runs");
-                    pending.push((body, Some(*id)));
+                    pending.push((body, Some(*id), None));
                 }
             }
             Term::Ctor(data, ctor, args) => {
@@ -339,6 +381,38 @@ fn read<'t>(
                 if Some(*data) == io {
                     if Some(*ctor) == host {
                         does[at].1.calls_host = true;
+                        // The call's own argument says which operation: a
+                        // pair written with the name as a literal. A name
+                        // that is computed, or passed in, can be any.
+                        let name =
+                            args.first().and_then(|pair| {
+                                let (pair, around) = written(pair, &scope);
+                                match pair {
+                                    Term::Ctor(_, _, fields) => fields.first().and_then(|name| {
+                                        match written(name, &around).0 {
+                                            Term::Ctor(_, _, text) => match text.as_slice() {
+                                                [chars] => match unwrapped(chars) {
+                                                    Term::Chars(chars) => Some(
+                                                        chars.as_slice().iter().collect::<String>(),
+                                                    ),
+                                                    _ => None,
+                                                },
+                                                _ => None,
+                                            },
+                                            _ => None,
+                                        }
+                                    }),
+                                    _ => None,
+                                }
+                            });
+                        match name.and_then(|name| crate::host::table::operation(&name)) {
+                            Some(op) => {
+                                if does[at].1.named.iter().all(|known| known.name != op.name) {
+                                    does[at].1.named.push(op);
+                                }
+                            }
+                            None => does[at].1.any_name = true,
+                        }
                     } else {
                         let name = g.data(*data).ctors()[*ctor].name.to_string();
                         if !does[at].1.io.contains(&name) {
@@ -346,20 +420,80 @@ fn read<'t>(
                         }
                     }
                 }
-                pending.extend(args.iter().map(|arg| (&**arg, owner)));
+                pending.extend(args.iter().map(|arg| (&**arg, owner, scope.clone())));
             }
             Term::Chars(chars) => {
                 let name: String = chars.as_slice().iter().collect();
                 if let Some(op) = crate::host::table::operation(&name)
-                    && does[at].1.named.iter().all(|known| known.name != op.name)
+                    && does[at].1.held.iter().all(|known| known.name != op.name)
                 {
-                    does[at].1.named.push(op);
+                    does[at].1.held.push(op);
                 }
             }
-            _ => term.for_each_child(|child, _| pending.push((child, owner))),
+            Term::Let(_, ty, value, body, _, _) => {
+                pending.push((ty, owner, scope.clone()));
+                pending.push((value, owner, scope.clone()));
+                let inside = Scope {
+                    value: Some(value),
+                    up: scope,
+                };
+                pending.push((body, owner, Some(Rc::new(inside))));
+            }
+            _ => term.for_each_child(|child, under| {
+                let mut inside = scope.clone();
+                for _ in 0..under {
+                    inside = Some(Rc::new(Scope {
+                        value: None,
+                        up: inside,
+                    }));
+                }
+                pending.push((child, owner, inside));
+            }),
         }
     }
     (does, followed)
+}
+
+/// The term inside its source locations and type annotations.
+fn unwrapped(term: &Term) -> &Term {
+    let mut term = term;
+    while let Term::Loc(_, inner) | Term::Ann(inner, _) = term {
+        term = inner;
+    }
+    term
+}
+
+/// A binder a term being read is under, with the value it stands for when
+/// that is written there: a `let`'s, or the parameter of a function
+/// applied where it is written.
+struct Scope<'t> {
+    value: Option<&'t Term>,
+    up: Option<Rc<Scope<'t>>>,
+}
+
+/// A term to read, the definition it is of, and the binders it is under.
+type Reading<'t> = (&'t Term, Option<DefId>, Option<Rc<Scope<'t>>>);
+
+/// The term as it was written, with the binders it is under: a variable
+/// whose binder has a value stands for that value. Any other variable is
+/// itself.
+fn written<'t>(term: &'t Term, scope: &Option<Rc<Scope<'t>>>) -> (&'t Term, Option<Rc<Scope<'t>>>) {
+    let mut term = unwrapped(term);
+    let mut scope = scope.clone();
+    while let Term::Var(index) = term {
+        let mut binder = scope.clone();
+        for _ in 0..*index {
+            binder = binder.and_then(|b| b.up.clone());
+        }
+        match binder {
+            Some(b) if b.value.is_some() => {
+                term = unwrapped(b.value.expect("a let's value"));
+                scope = b.up.clone();
+            }
+            _ => break,
+        }
+    }
+    (term, scope)
 }
 
 fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Result<Program> {
