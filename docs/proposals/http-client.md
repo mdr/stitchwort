@@ -700,7 +700,7 @@ know nothing of HTTP **[run]**.
 
 ### 8.2 The other service's own routes, in memory
 
-Beside a database the two fakes nest, either way round: `Sql.onModel
+Beside a database the two fakes nest: `Sql.onModel
 empty Kept (() => Http.Client.answeredBy Addresses.routes.answer (() =>
 …))` **[run: with-database.sw]**, and `Http.Client.failing (NotSent
 "Refused")` is an outage.
@@ -948,7 +948,7 @@ without one took the database's way.
 | Trying again | one attempt to connect, "with no waiting and no loop"; sent again only what can't have been saved | no retry; later, only a call on a kept connection found dead, if it is safe twice (§6.2) | made the same |
 | Time limits | `connectWithin` 5 s, `replyWithin` 30 s, each step's own, in the settings | `within`, one deadline for the whole call, 5 s, on the call | different, with a reason: a write may rightly take long and the connection is one; a call is one question, and the server answers nobody else while it waits. Both say `within`. Both can outlast the server's 8 s stop time: the database's 30 s already does |
 | Checks at the start | the schema against the tables, and the live database against the schema: a stop before listening | the origin is read and, without TLS, an `https://` one refused, before listening. The other service is not asked | different, with a reason: a service can do nothing without its database, and a wrong schema is silent; two services that each wait for the other never start, and a service that is down at our start may be up at the first request |
-| In a test | `Sql.onModel start way prog` | `Http.Client.answeredBy routes.answer prog`; they nest either way round **[run]** | the same shape |
+| In a test | `Sql.onModel start way prog` | `Http.Client.answeredBy routes.answer prog`, inside `Sql.onModel` **[run]**; the other way round not tried | the same shape |
 | Words for the log | `500 GET /takings: can't reach the database: can't connect: Refused` | `500 POST /quotes: addresses:8080: not sent: Refused` | the same: the server's own line for a `Fail` |
 | In a proof | `Sql.outcome`, whose row is closed: `{Throw r, Fail, Sql db}` | the domain ability is handled inside it, by any function (§14) | fits as it is **[run]** |
 
@@ -1003,8 +1003,9 @@ the full answer and is a library of its own, not proposed here.
 
 **One thing to watch in lane 3.** `Http.Client.overNet` sits inside
 `Sql.overPostgres`, and both keep a connection in a handler's state round
-a server that runs for ever (§12's last item). The order of the two in
-`main` shouldn't matter, and with the stand-in it doesn't **[run]**.
+a server that runs for ever (§12's last item). With the stand-in, which
+keeps nothing, this order checks **[run]**; the other order, and a real
+kept connection, are lane 3's to try.
 
 ## 14. What can be proved
 
