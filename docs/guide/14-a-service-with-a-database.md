@@ -414,12 +414,10 @@ def main (): {IO, Fail, Partial} () := Net.real (() =>
 
 ```
 error: the database is not what the schema says:
-stop: the table charges is in the schema and not in the database
-stop: the table jobs is in the schema and not in the database
-stop: the database is behind this program: 0001_workshop.sql has not been run on it (run the migrations, then start again)
+stop: the database has none of this program's tables: run the migrations on it, then start again (the command is `apply HOST PORT USER DATABASE MIGRATIONS`, given to the program that calls `Sql.Migrate.command`)
 ```
 
-That is this chapter's service started on an empty database.
+That is this chapter's service started on an empty database; [Running it](#running-it) has the command filled in. On a database where only some of the migrations have run, the list names each file that has not.
 
 Differences that can't change what a statement means (an extra table, an extra column that may be null) are *notes*, which `notes := noted` prints. So there are two checks in a chain: the tables fit the schema, proved when the program is compiled; and the schema fits the database, checked when it connects. A service never runs statements against tables other than the ones its theorems were about.
 

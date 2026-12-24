@@ -15,6 +15,9 @@ import Postgres.Status (Idle)
 --|
 --| Stops:
 --|
+--| - the database has none of the schema's tables and no record of
+--|   migrations: they have not been run, said once and not for each
+--|   table and file ([`Sql.Verify.Seen.unmade`]);
 --| - a table or a column of the schema is missing, or the table is a
 --|   view or a partitioned table;
 --| - a column has another kind, or a type the library has no kind for,
@@ -236,6 +239,20 @@ def Sql.Verify.Seen.against (seen: Sql.Verify.Seen) (schema: Sql.Schema): Sql.Ve
     | _ => [])
   { stops = tables.flatMap .stops, notes = tables.flatMap .notes ++ others }
 
+--| Whether the database is one the schema's migrations have not begun
+--| on: it has none of the schema's tables, and no record of migrations.
+--| Never so for a schema with no tables, or one that names no migrations.
+def Sql.Verify.Seen.unmade (seen: Sql.Verify.Seen) (schema: Sql.Schema): Bool :=
+  !seen.recordKept
+    && !schema.tables.isEmpty
+    && !schema.migrations.isEmpty
+    && schema.tables.all (table => !(seen.catalogue.relations.any (.head == Some (Some table.name))))
+
+--| The stop for a database [`Sql.Verify.Seen.unmade`] is true of: the one
+--| cause, and the command that mends it.
+def Sql.Verify.unmade: Text :=
+  "the database has none of this program's tables: run the migrations on it, then start again (the command is `apply HOST PORT USER DATABASE MIGRATIONS`, given to the program that calls `Sql.Migrate.command`)"
+
 --| Why the database is not at the migrations the program's schema was
 --| written from, a line for each reason: `written` are the schema's,
 --| `recorded` what the database says has run. A database behind the
@@ -307,7 +324,8 @@ def Sql.verify (connection: Postgres.Connection) (schema: Sql.Schema):
         given = given.rows,
         recordKept = record.rows == [[Some "true"]]
       }
-      Sql.Verify.record (seen.against schema) schema.migrations seen.recordKept after
+      if seen.unmade schema then (Ok { stops = [Sql.Verify.unmade], notes = (seen.against schema).notes }, after)
+      else Sql.Verify.record (seen.against schema) schema.migrations seen.recordKept after
     | (Ok _, after) => (Err "the catalogue's queries were not each given an answer", after)
 
 --| A scripted server's answer to one statement: rows of text columns.
@@ -401,6 +419,35 @@ test "Sql.verify: a database behind the program names the file that has not run,
       "stop: the database is behind this program: 0002_name.sql has not been run on it (run the migrations, then start again)",
       []
     )
+
+test "Sql.verify: an empty database is one stop, however many tables and migrations it lacks" :=
+  let toys: Sql.Schema.Table := {
+    name = "toys",
+    columns = [{ name = "id", kind = IntegerKind, nullable = False }],
+    key = ["id"],
+    unique = [],
+    references = []
+  }
+  let schema: Sql.Schema := {
+    tables = [toys, ..Sql.Verify.Tests.pets.tables],
+    migrations = [
+      { number = 1, file = "0001_pets.sql", hash = "aa" },
+      { number = 2, file = "0002_toys.sql", hash = "bb" }
+    ]
+  }
+  let said := (relations: List (List Text)) =>
+    Postgres.Tests.talk
+      [
+        Sql.Verify.Tests.write Sql.Verify.Tests.asked [relations, [], [], [], [], [], [], [], [["false"]]],
+        Postgres.Tests.goodbye
+      ]
+      (Sql.Verify.Tests.verified schema)
+  said [] == ("stop: ${Sql.Verify.unmade}", [])
+    ∧ said [["seen", "v"]]
+      == (
+        "stop: ${Sql.Verify.unmade}\nnote: seen is in the database and not in the schema: the library never touches it",
+        []
+      )
 
 test "Sql.Verify.behind: a database ahead of the program, a file renamed, and a file run with another text" :=
   Sql.Verify.behind

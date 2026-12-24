@@ -42,11 +42,11 @@
 use std::rc::Rc;
 
 use stitchwort_core::value::{Closure, Head, force};
-use stitchwort_core::{Icit, ProofMark, Term, Value};
+use stitchwort_core::{DataId, DefId, Icit, ProofMark, Term, Value};
 use stitchwort_syntax::ast::{Alt, Expr, MatchKind, Name, NodeId, Pattern, SECTION, Scrutinee};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
-use crate::check::{Ctx, Result, check};
+use crate::check::{Arg, Ctx, Result, check, infer, insert};
 use crate::{Elaborator, Global};
 
 /// The library's function that joins two fields, by its full name.
@@ -549,5 +549,293 @@ impl Build<'_> {
             fields,
             span: self.span,
         }
+    }
+}
+
+/// The error `e` of a call of the definition `called` with `args`, after
+/// `before` explicit arguments given earlier, or a better one where `e` is
+/// at a field section that never had a chance: the record it is a field of
+/// is a type parameter of the call, and an argument before it, of a data
+/// type that names that parameter, is only part-made, so the parameter
+/// became the function that argument still is. In `Sql.table "jobs" (.jobs)
+/// shape (key := (.id))` with a column missing from the shape, `row` is
+/// `(done: Bool) → Job`, and it is the shape that is wrong, not `.id`.
+///
+/// Only for an error that is reported anyway: the argument's type is
+/// inferred again, and undone.
+#[inline(never)]
+pub(crate) fn part_made_argument(
+    cx: &mut Ctx,
+    called: DefId,
+    before: usize,
+    args: &[Arg],
+    e: Diagnostic,
+) -> Diagnostic {
+    match find_part_made(cx, called, before, args, &e) {
+        Ok(Some(better)) => better,
+        _ => e,
+    }
+}
+
+fn find_part_made(
+    cx: &mut Ctx,
+    called: DefId,
+    before: usize,
+    args: &[Arg],
+    e: &Diagnostic,
+) -> Result<Option<Diagnostic>> {
+    let Some(at) = e.labels.first().map(|l| l.span) else {
+        return Ok(None);
+    };
+    let Some((Global::Data(field_of), _)) = cx.e.scope.get("Std.FieldOf") else {
+        return Ok(None);
+    };
+    let written: Vec<Option<&Expr>> = (args.iter())
+        .filter_map(|arg| match arg {
+            Arg::Explicit(e) | Arg::NamedExplicit(_, e) => Some(Some(*e)),
+            Arg::Piped(_) | Arg::Default(_) => Some(None),
+            Arg::Named(..) => None,
+        })
+        .collect();
+    let section = written.iter().position(|arg| {
+        matches!(arg, Some(e @ Expr::Lam(..)) if {
+            let span = e.span();
+            span.file == at.file && span.start <= at.start && at.end <= span.end
+        })
+    });
+    let Some(section) = section else {
+        return Ok(None);
+    };
+    let signature = Signature::of(cx.g().def(called).ty());
+    let given = signature.explicit.get(before..).unwrap_or_default();
+    let Some(record) = (given.get(section)).and_then(|p| match p.ty.strip_loc() {
+        Term::Data(d, params) if *d == field_of => bare(params.first()?, p.depth),
+        _ => None,
+    }) else {
+        return Ok(None);
+    };
+    let field = at;
+    for (parameter, arg) in given.iter().zip(&written).take(section) {
+        let (Term::Data(d, params), Some(arg)) = (parameter.ty.strip_loc(), arg) else {
+            continue;
+        };
+        let places: Vec<usize> = (0..params.len())
+            .filter(|k| *d != field_of && bare(&params[*k], parameter.depth) == Some(record))
+            .collect();
+        if places.is_empty() {
+            continue;
+        }
+        let snapshot = crate::undo::Snapshot::take(cx);
+        let waits = infer(cx, arg)
+            .and_then(|(term, ty)| insert(cx, term, ty))
+            .and_then(|(_, ty)| still_takes(cx, *d, &places, ty));
+        snapshot.restore(cx);
+        if let Some(waits) = waits? {
+            return Ok(Some(part_made(
+                cx,
+                called,
+                (parameter, arg.span()),
+                (*d, field_of),
+                field,
+                &waits,
+            )));
+        }
+    }
+    Ok(None)
+}
+
+/// What an argument that is only part-made still takes: each value's name,
+/// if it has one, and type, and the argument's whole type.
+struct Waits {
+    values: Vec<(Option<String>, String)>,
+    ty: String,
+}
+
+/// What a value of type `ty` still takes before it is done, where `ty` is
+/// the data type `d` with a function type at one of `places`.
+fn still_takes(cx: &mut Ctx, d: DataId, places: &[usize], ty: Value) -> Result<Option<Waits>> {
+    let shown = cx.show(&ty);
+    let Value::Data(found, params) = force(&cx.g(), ty)? else {
+        return Ok(None);
+    };
+    if found != d {
+        return Ok(None);
+    }
+    for place in places {
+        let mark = cx.mark();
+        let mut values = Vec::new();
+        let mut rest = force(&cx.g(), params[*place].clone())?;
+        while let Value::Pi(x, icit, dom, cod, _) = rest {
+            if icit == Icit::Explicit {
+                let name = (&*x != "_").then(|| x.to_string());
+                values.push((name, cx.show(&dom)));
+            }
+            cx.bind_hidden(x, (*dom).clone());
+            let var = cx.last_var();
+            rest = force(&cx.g(), cod.apply(&cx.g(), var)?)?;
+        }
+        cx.reset(mark);
+        if !values.is_empty() {
+            return Ok(Some(Waits { values, ty: shown }));
+        }
+    }
+    Ok(None)
+}
+
+/// The error at the argument for `parameter`, written at `span`, of a call
+/// of `called`: it still takes `waits`, and the section at `field` needs
+/// the record it would be when done.
+fn part_made(
+    cx: &Ctx,
+    called: DefId,
+    (parameter, span): (&Parameter, Span),
+    (d, field_of): (DataId, DataId),
+    field: Span,
+    waits: &Waits,
+) -> Diagnostic {
+    let named = &*parameter.name != "_";
+    let subject = match named {
+        true => format!("`{}`", parameter.name),
+        false => "this argument".to_string(),
+    };
+    let values: Vec<String> = (waits.values.iter())
+        .map(|(name, ty)| match name {
+            Some(name) => format!("`{name}: {ty}`"),
+            None => format!("a `{ty}`"),
+        })
+        .collect();
+    let error = Diagnostic::error(
+        "E-NOT-A-FIELD",
+        format!(
+            "{subject} still waits for {}",
+            crate::opaque::join_and(&values, "and")
+        ),
+    )
+    .with_label(
+        span,
+        format!(
+            "this has type `{}`: a function where `{}` needs a record",
+            waits.ty,
+            cx.g().def(called).name()
+        ),
+    )
+    .with_label(field, "the record this is a field of");
+    let Some(step) = step_of(cx, d, field_of) else {
+        return error;
+    };
+    let steps: Option<Vec<String>> = (waits.values.iter())
+        .map(|(name, _)| Some(format!("|> .{step} (.{})", name.as_ref()?)))
+        .collect();
+    let mut note = format!("`.{step}` gives it the next value");
+    if let Some(steps) = steps {
+        note += &format!(
+            ": add `{}`, or the field that value is read from",
+            steps.join(" ")
+        );
+    }
+    note += ". Values are given in the function's order, so the one left out may be an earlier one";
+    error.with_note(note)
+}
+
+/// The function that gives a part-made value of the data type `d` its next
+/// value from a field, as `Sql.Shape.with` does: in `d`'s namespace, from
+/// `d … (a → f) …` and a `FieldOf _ a` to `d … f …`. `None` unless there is
+/// exactly one.
+fn step_of(cx: &Ctx, d: DataId, field_of: DataId) -> Option<String> {
+    let g = cx.g();
+    let space = g.data(d).path();
+    let gives_next = |ty: &Term| -> Option<bool> {
+        let signature = Signature::of(ty);
+        let [whole, field] = &signature.explicit[..] else {
+            return None;
+        };
+        let Term::Data(from, before) = whole.ty.strip_loc() else {
+            return None;
+        };
+        let Term::Data(to, after) = signature.result.strip_loc() else {
+            return None;
+        };
+        let Term::Data(third, of) = field.ty.strip_loc() else {
+            return None;
+        };
+        if (*from, *to, *third) != (d, d, field_of) {
+            return None;
+        }
+        let mut stepped = false;
+        for (before, after) in before.iter().zip(after) {
+            let after = bare(after, signature.depth)?;
+            match before.strip_loc() {
+                Term::Pi(_, Icit::Explicit, a, f, _) if !stepped => {
+                    stepped = bare(a, whole.depth)? == bare(of.get(1)?, field.depth)?
+                        && bare(f, whole.depth + 1)? == after;
+                    if !stepped {
+                        return None;
+                    }
+                }
+                _ if bare(before, whole.depth)? == after => {}
+                _ => return None,
+            }
+        }
+        Some(stepped)
+    };
+    // Read without recording: it only words the error.
+    crate::reads::unrecorded_unless(false, g.env, || {
+        let mut found = g.env.def_ids().filter_map(|id| {
+            let def = g.def(id);
+            let (parent, last) = def.path().rsplit_once('.')?;
+            let ours = parent == &**space && !last.contains('%') && !def.proof();
+            (ours && gives_next(def.ty()) == Some(true)).then(|| last.to_string())
+        });
+        found.next().filter(|_| found.next().is_none())
+    })
+}
+
+/// An explicit parameter of a definition: its name, and its type under
+/// `depth` binders.
+struct Parameter {
+    name: stitchwort_core::Name,
+    ty: Rc<Term>,
+    depth: usize,
+}
+
+/// A definition's type as written: its explicit parameters, and its result
+/// under `depth` binders.
+struct Signature {
+    explicit: Vec<Parameter>,
+    result: Rc<Term>,
+    depth: usize,
+}
+
+impl Signature {
+    fn of(ty: &Term) -> Signature {
+        let mut explicit = Vec::new();
+        let mut depth = 0;
+        let mut result = Rc::new(ty.clone());
+        while let Term::Pi(name, icit, dom, cod, _) = result.strip_loc() {
+            if *icit == Icit::Explicit {
+                explicit.push(Parameter {
+                    name: name.clone(),
+                    ty: dom.clone(),
+                    depth,
+                });
+            }
+            let next = cod.clone();
+            depth += 1;
+            result = next;
+        }
+        Signature {
+            explicit,
+            result,
+            depth,
+        }
+    }
+}
+
+/// The binder, counted from the outermost, that `term` under `depth`
+/// binders is, if it is a variable and nothing else.
+fn bare(term: &Term, depth: usize) -> Option<usize> {
+    match term.strip_loc() {
+        Term::Var(ix) => depth.checked_sub(1 + ix),
+        _ => None,
     }
 }
