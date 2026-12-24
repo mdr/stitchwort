@@ -1,0 +1,8 @@
+PostgreSQL 18.7 on aarch64-apple-darwin25.6.0, compiled by clang version 21.1.8, 64-bit
+a read by ada's transaction
+the rival saw 0 taken, and committed
+a read by ada's transaction
+a read by ada's transaction
+ada saw 1 taken; the seats now: ada1, rival
+the server's log of it:
+  lines saying "could not serialize access": 1

@@ -250,7 +250,9 @@ no column trackng; the nearest is tracking: at character 11, before `trackng fro
 expected `select`, and found `update`: at character 0, …
 ```
 
-The error is at the statement's own `fits = byDecision` line.
+The error is at the statement's own `fits = byDecision` line, and its
+note lists the faults one to a line, each in full (`E-AUTO-FALSE`: the
+first twelve, up to 1,000 characters each, and a count of the rest).
 
 **A text made at run time.** `fits = byDecision` on a text with a
 variable in it is refused when the file is checked (`E-AUTO-STUCK`: "only
@@ -816,6 +818,21 @@ that sends the tests' requests to a real server and compares the answers
 with the model's (`docs/reviews/postgres-conformance/run.sh` runs it; its
 part of `output.txt` is from PostgreSQL 18.7).
 
+What has been run on a real server (PostgreSQL 18.7), and what has not.
+Run: the service's eight trial requests, whose answers equal the model's
+(reads, a saved write, clashes, a refused transaction); the check of each
+connection against the service's schema; an outage (`outage.sh`: stopped,
+500s, started, 200, without restarting the service); and a real
+serialization failure, 40001 (`conflict.sh`: a rival commits between a
+transaction's read and its write, the server log has one "could not
+serialize access", the transaction is run again and books `ada1`, having
+seen the rival's seat). SW-8020's review ran more against the stage 2
+handler (`docs/reviews/SW-8020-probes/`): savepoints nested three deep,
+errors inside nested transactions, a killed backend, rows that don't fit
+their types. Only scripted, never on a real server: a lost `COMMIT`, a
+connection that goes silent, a deadlock (40P01), a connection that is not
+serializable, an add (SW-8010), and three tries used up.
+
 | The program does | The server hears |
 |---|---|
 | `fetch` outside a transaction | The statement; sent again at a conflict (40001, 40P01), up to `tries` times. |
@@ -843,25 +860,114 @@ and both loops call it: `Postgres.Failure.isConflict`,
 `Again`, `Unsaved why` or `Unanswered why`. `Postgres.Connection.rerunning`
 and the handler differ only in how they run the body again.
 
-**When the database is broken** the handler itself fails with `Fail`, the
-program inside is not resumed, and the connection is closed. A `COMMIT` of
-writes whose answer never came says "nobody knows whether the transaction
-was saved"; a statement outside a transaction that loses the connection says
-the same of itself; every other failure inside a transaction says nothing
-of it was saved. So a service that is to outlive a broken database puts the
-handler inside whatever restarts it; one connection for the service's whole
-life, reconnecting, and a pool are not here.
+**When the database is broken** (SW-8017) the operation that met it fails,
+with `Fail`, where the program asked, so under `Http.serveWith` one request
+is a 500 and the service goes on. For that each operation can answer that
+the database is broken (`Sql.Answer.Broken why`; `write` and `mark` answer
+`Result … Text`), which `fetch`, `save` and `Sql.transaction` turn into the
+`Fail`. `Sql.Write.save` therefore has `Fail` in its row, since on a real
+database it can; on the model it never fails, and `Sql.saveOnModel` says so
+(`Fail.toResult` round a save is `Ok` of what the write answers, in every
+state). A `COMMIT` of writes whose answer never came says "nobody knows
+whether the transaction was saved"; a write outside a transaction that
+loses the connection says the same of itself; every other failure inside a
+transaction says nothing of it was saved. Once a transaction is broken its
+remaining operations are answered broken without being sent, until it ends.
 
-**A program that leaves a transaction another way.** Through
-`Sql.transaction` it can't: the body's row is closed, and the function
-handles both things the body can do to leave. A program that sends
-`Sql.mark Begin` itself and never ends the transaction keeps it open (the
-handler's state and the server agree on that, so later statements run
-inside it), and when the program ends the handler rolls it back and fails.
+**Connecting again.** The handler replaces a lost connection at the next
+operation: one attempt, no waiting, no loop. With the database down an
+operation fails as soon as the connection is refused; at worst (an address
+that doesn't answer) after `connectWithin` for connecting and again for
+signing in, 5 s each by default, and a statement in flight when the
+database went waits `replyWithin` (30 s) first. It sends again by itself,
+within `tries`, only what can't have been saved: a statement on a
+connection found closed before anything was sent, a read outside a
+transaction, and a transaction whose `COMMIT` was not yet sent (the server
+rolled it back), from `Begin`, as at a conflict. Never a lost `COMMIT`, nor
+a write outside a transaction that may have been received. Only a server
+that can't be reached, or fails the check below, when the handler starts
+fails the handler itself.
+`docs/reviews/sql-over-postgres/outage.sh` stops and starts a real server
+under the service: 200, then 500s, then 200 (`outage-output.txt`).
 
-Not here yet: comparing the live database with `schema` on connecting
-(SW-8008's `Sql.verify`, called where the handler connects), a key the
-database makes (SW-8010), and SQL text as a `Reading`.
+**Every connection is checked** (SW-8008's `Sql.verify`; SW-8020's item 4).
+Before a connection is used, the first and each one made again, the
+handler asks `show transaction_isolation`, which must answer
+`serializable` (a pooler that drops the start-up setting would otherwise
+take the whole basis away without a word), and runs `Sql.verify connection
+schema`. A stop not listed in `accepted` refuses the connection, which is
+closed; the report is the failure's text. Nothing is remembered: a
+request that meets a database that differs fails, and the next one looks
+again, so a database put right heals the service without a restart. The
+first connection's notes go to the program through `notes`, a function
+the caller may give (the example prints them); a later connection's notes
+are dropped, since the handler has no way to say them where no operation
+asked. The check is one statement and one write of nine catalogue
+queries. So the worst a request waits when it has to connect is
+`connectWithin` twice (connecting, signing in; 5 s each) and `replyWithin`
+twice (the two answers; 30 s each) against a server that accepts and then
+says nothing; against one that is down, no time at all.
+
+**Smaller things from the review.** `tries := 0` is read as one try. A
+statement that ends the transaction it is in (a `COMMIT` in SQL of the
+author's own) no longer says "nothing of it was saved" but "what of it was
+saved is not known". A statement refused by the server (a constraint the
+schema doesn't know, a dropped column) fails the operation that met it
+and the connection is kept (SW-8017). A statement outside a transaction on
+a connection found closed before sending is sent again on a new one.
+
+**Only `Sql.transaction` begins a transaction** (SW-8020's finding 1). The
+review ran a program that performed `Sql.mark Begin` itself, acted outside
+the database between the marks, and was run again at a real 40001 with
+that act done twice. Now every `Sql.Mark` carries a `Sql.Closed`, an
+abstract type with one value that only its home can build
+(`Sql.Closed.around`, which is what `Sql.transaction` calls). A program
+that writes `Sql.mark (Begin …)` has nothing to put there: building one is
+`E-ABSTRACT`, and the witness of the lemma below can't be taken out of its
+proof (`E-PROP-ELIM`); `docs/reviews/sql-over-postgres/forged-marks.sw.txt`
+has the three attempts and what the compiler says. So "running again is
+safe" holds as written.
+
+What it costs:
+
+- A theorem that computes through a transaction opens it first, since the
+  home's functions are sealed: `match Sql.Closed.aroundIs with | Witness
+  closed same => rewrite same then …`, three lines, after which the model
+  computes as before (it never looks at the `Sql.Closed`). The example's
+  two such proofs and the library's one have them; no statement changed.
+- Handlers of `Sql` outside the library can still be written: they are
+  passed marks, can tell which edge each is, and pass them on
+  (`Sql.recording` is one). What an author loses is making a mark: a
+  handler can't begin a transaction of its own invention, and a test
+  can't send a bare `Begin`.
+- Not closed, and accepted: a handler of `Sql` written between the program
+  and `Sql.overPostgres` sees a re-run transaction's operations each time
+  (a logging handler logs them twice), and one that keeps the `Sql.Closed`
+  out of a mark it is passed can perform a mark of its own later (the
+  fourth route in `forged-marks.sw.txt`, which checks). So the honest
+  statement is: a program can't make a mark, and can take one only with a
+  handler of `Sql` written to do it. Shutting that would mean no handlers
+  of `Sql` outside the library, since a handler that may pass a mark on
+  may keep it, and one that sees a transaction's operations may act
+  outside the database at each.
+
+**An add** (SW-8010; the design is the next section). `Sql.Add.save`
+performs the ability's fourth operation, `add`, which answers the number
+the database made. On the model it is `add.run` with the way's gap
+(`Sql.Way.gap`: 0 kept, 1 reversed), so a test that names a number passes
+one way and not the other; `Sql.addOnModel` says so, and
+`Sql.addOnModelAllowed` that whatever the model answers is an outcome a
+database may give. On PostgreSQL the handler sends, in one transaction (or
+under `SAVEPOINT write` inside one): `add.before`, the insert, reads the
+number from the one row it returns (no row is its clash), asks `add.unfit`
+of the number and on a clash sends nothing more, then `add.rest`. A clash
+anywhere takes back all of it, the steps of `before` too. Outside a
+transaction it is run again at a conflict or a connection lost before
+`COMMIT`, as a write of several steps is. Scripted tests cover the order
+(`before` first), no row, `unfit`, a refusal before sending, and a refused
+add inside a transaction that then goes on.
+
+Not here yet: SQL text as a `Reading`.
 
 ## A key the database makes (SW-8004)
 
@@ -1074,3 +1180,50 @@ one operation. It replaces `Sql.Add`'s fields, which another lane was
 changing while this was written (a refusal known once the number is),
 so it is a lane of its own, after that one. Until then two adds go in a
 transaction, as `docs/proposals/sql-ability/made-keys.sw` does.
+
+## What a saved write leaves (SW-8003)
+
+The proofs that a write keeps a rule (`deliverRecorded` in the two
+parcel examples, `bookRecorded` in `sql-made-keys.sw`) all began the
+same way: take `then` apart with `Sql.Write.thenSaved`, name the state
+in the middle, and for each write on the way call one law for the
+table it changed (`setRow`, `insertRows`) and one for each table it
+left alone (`setKeeps`, `insertKeeps`), then rewrite with them at the
+right places. Only what came after was the proof's own: which row a
+parcel came from, and where its event is.
+
+The repeated part is a computation, so the write now carries it. A
+`Sql.Write` has `does: db → db`, the model a saved write leaves, with
+no constraint in it, and `saves`, its law: `apply state = Ok after`
+gives `after = does state`. `insert`, `set`, `change` and `delete` each
+give theirs (`table.put` of the new rows), and `then` composes them, so
+the law of a joined write is proved once, in the library. `Sql.Add` has
+the same pair, given the number. A proof starts with one rewrite,
+`Sql.Write.savedIs` (or `Sql.Add.savedIs`), and the goal is then about
+the tables as the write changed them: the other tables as they were,
+by computing.
+
+Measured on the three proofs, by hand, proof lines after the statement:
+
+| Proof | Before | After |
+|---|---|---|
+| `deliverRecorded`, `sql-parcels.sw` | 15 | 7 |
+| `deliverRecorded`, `sql-service.sw` | 28 | 8 |
+| `bookRecorded` there | 9 | 8 |
+| `bookRecorded`, `sql-made-keys.sw` | 14 | 7 |
+
+What is left in each is the proof's own argument. For a `set` it opens
+with `List.memMapIf`: a member of the changed rows came from a row that
+passed the condition, changed, or one that didn't, as it was.
+
+This is the first of the three things tried (lemmas a `rewrite` does it
+with), and it was enough, so no mark for a tactic and no new tactic.
+The older laws stay: `insertSaved` and the others also say the table is
+`sound` afterwards, which `does` doesn't, and `setRow`, `insertRows`
+and the `Keeps` laws serve a proof about a write whose state after is
+only known through `apply`.
+
+Left out: a write isn't `sound`-carrying through `does` (a proof that
+needs the constraints afterwards still calls `settleSaved` or the table
+laws); and a refused write says nothing here (`thenRefused`,
+`refusedLeaves` as before).

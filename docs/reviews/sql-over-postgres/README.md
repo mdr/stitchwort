@@ -45,3 +45,13 @@ A script (`Net.expecting`) can't be used for the long run: it compares
 everything a caller has sent so far with the script at every write, so
 50,000 transactions did not finish in 280 s even through the connection
 alone.
+
+## A database outage under the service (SW-8017)
+
+`outage.sh STITCHWORT DATA` runs `examples/accept/sql-service.sw -- serve`
+against a throwaway PostgreSQL, stops the database, asks, starts it and
+asks again; `outage-output.txt` is what it printed against PostgreSQL 18.7
+on 24 Dec 2026. With the database stopped each request was a 500 within
+5 ms (the connection is refused at once) and the service printed the
+reason; after the start the next request connected again and was a 200 in
+31 ms, with no restart of the service.

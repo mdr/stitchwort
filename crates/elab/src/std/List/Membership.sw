@@ -130,6 +130,18 @@ theorem List.memMapElim ∀ (f: a → b) (y: b) (xs: List a)
     Exists a (x => (x ∈ xs) ∧ (f x = y)) :=
   List.anyMember (x => f x = y) xs (List.memMapAny xs f y member)
 
+--| A member of a list in which the elements passing a test were
+--| changed came from an element of the list: one that passed, changed,
+--| or one that didn't, as it was.
+theorem List.memMapIf ∀ (passes: a → Bool) (change: a → a) (xs: List a) (y: a)
+    (member: y ∈ xs.map (x => if passes x then change x else x)):
+    ∃ (old ∈ xs) => (passes old = True ∧ y = change old) ∨ (passes old = False ∧ y = old) :=
+  match List.memMapElim (x => if passes x then change x else x) y xs member with
+    | Witness old (was, same) =>
+      match did: passes old with
+        | True => (old, was, Inl (Both byComputing same.flipped))
+        | False => (old, was, Inr (Both byComputing same.flipped))
+
 --| What `(.filter p)` keeps was in the list, and passes `p`.
 theorem List.memFilter ∀ (xs: List a) (p: a → Bool) [x: a] (h: x ∈ List.filter xs p): (x ∈ xs) ∧ (p x = True) :=
   match xs with

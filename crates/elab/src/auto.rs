@@ -1058,14 +1058,19 @@ fn false_goal(
             Some((ca, cb)) => [(a, cx.show_term(ca)), (b, cx.show_term(cb))],
             None => [(a, computed_side(cx, a)?), (b, computed_side(cx, b)?)],
         };
+        let sealed = computed.is_some();
         for (side, computed) in sides {
             let as_written = cx.show_as_written(side);
             if computed != as_written && computed != "…" {
-                error = error.with_note(format!(
-                    "`{}` is `{}`",
-                    crate::shown::cut_to(&as_written, COMPUTED_SHOWN),
-                    crate::shown::cut_to(&computed, COMPUTED_SHOWN)
-                ));
+                let as_written = crate::shown::cut_to(&as_written, COMPUTED_SHOWN);
+                let listed = if sealed { None } else { texts_listed(cx, side) };
+                error = error.with_note(match listed {
+                    Some(listed) => format!("`{as_written}` is {listed}"),
+                    None => format!(
+                        "`{as_written}` is `{}`",
+                        crate::shown::cut_to(&computed, COMPUTED_SHOWN)
+                    ),
+                });
             }
         }
     }
@@ -1444,6 +1449,92 @@ fn computed_side(cx: &Ctx, side: &Value) -> Result<String> {
 /// The most characters of a side, and of what it computed to, that
 /// `E-AUTO-FALSE`'s note shows.
 const COMPUTED_SHOWN: usize = 120;
+
+/// The most texts of a list that `E-AUTO-FALSE`'s note shows one to a line;
+/// the rest are counted.
+const TEXTS_SHOWN: usize = 12;
+
+/// The most characters of one such text that are shown: room for a message
+/// that quotes the SQL statement it is about.
+const TEXT_SHOWN: usize = 1000;
+
+/// No further text is shown once those shown have this many characters.
+const TEXTS_CHARS: usize = 4000;
+
+/// The most nodes of one such text that are read back to show it.
+const TEXT_NODES: u64 = 20_000;
+
+/// What `side` computes to, for `E-AUTO-FALSE`'s note, where that is a list
+/// of texts too long for the note's one line ([`COMPUTED_SHOWN`]): a count,
+/// then the first [`TEXTS_SHOWN`] texts, one to a line and each up to
+/// [`TEXT_SHOWN`] characters, until they come to [`TEXTS_CHARS`] in all,
+/// and how many more there are. A check that
+/// lists what is wrong in words (`table.faults schema = []`) fails with its
+/// list as the only account of why, so the list is shown whole where it is
+/// of modest size. `None` for any other value, and for a list that fits on
+/// the line.
+fn texts_listed(cx: &Ctx, side: &Value) -> Option<String> {
+    let g = cx.g();
+    let full = stitchwort_core::pretty::full_terms();
+    let is_list = |d: DataId| g.env.registry().is_data(Builtin::List, d);
+    // The texts shown, and how many the list has. The walk is over the
+    // value, so a list of any length is counted without being read back.
+    let read = || -> Result<Option<(Vec<String>, usize)>> {
+        let (mut shown, mut count) = (Vec::new(), 0usize);
+        let mut rest = force(&g, side.clone())?;
+        loop {
+            match rest {
+                Value::Ctor(d, 0, _) if is_list(d) => return Ok(Some((shown, count))),
+                Value::Ctor(d, 1, fields) if is_list(d) && fields.len() == 2 => {
+                    if full || count < TEXTS_SHOWN {
+                        let item = stitchwort_core::value::quote_at_most(
+                            &g,
+                            cx.level(),
+                            &fields[0],
+                            TEXT_NODES,
+                        )?;
+                        match item {
+                            // A text written out has no names in it, and is
+                            // printed whole: a message's printer shortens.
+                            Some(item) if crate::shown::is_text(&g, &item) => {
+                                shown.push(stitchwort_core::pretty::term(&g, &[], &item))
+                            }
+                            _ => return Ok(None),
+                        }
+                    }
+                    count += 1;
+                    rest = force(&g, fields[1].clone())?;
+                }
+                _ => return Ok(None),
+            }
+        }
+    };
+    let (shown, count) = crate::check::within_read_work(&g, read).ok()???;
+    // `["a", "b"]`: two characters more for each text, brackets or `, `.
+    let on_one_line: usize = shown.iter().map(|t| t.chars().count() + 2).sum();
+    if count == 0 || (count == shown.len() && on_one_line <= COMPUTED_SHOWN) {
+        return None;
+    }
+    let mut out = format!(
+        "a list of {count} text{}:",
+        if count == 1 { "" } else { "s" }
+    );
+    let (mut lines, mut used) = (0, 0);
+    for text in &shown {
+        if used >= TEXTS_CHARS && !full {
+            break;
+        }
+        let text = crate::shown::cut_to(text, TEXT_SHOWN);
+        used += text.chars().count();
+        lines += 1;
+        out.push_str("\n  ");
+        out.push_str(&text);
+    }
+    if count > lines {
+        out.push_str(&format!("\n  … and {} more", count - lines));
+    }
+    Some(out)
+}
 
 /// `goal`, stuck on a definition sealed in an abstract type's home, settled
 /// as `byComputing` settles it outside the home (docs/proposals/
