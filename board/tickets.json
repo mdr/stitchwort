@@ -1,5 +1,5 @@
 {
-  "next": 7875,
+  "next": 7879,
   "tickets": [
     {
       "id": 47,
@@ -71467,7 +71467,7 @@
     {
       "id": 7607,
       "title": "The playground refuses file operations only when they run, not before the program starts",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -72193,7 +72193,7 @@
       "labels": [
         "kind:improvement"
       ],
-      "body": "Found by SW-7653: a Weight with a proved bound; the model printed is one a Weight can't have.\n\nSW-7655 and SW-7790 finished at d4e2e12287; under review. arithmetic reads records' proof fields only after failing without them; a body with a named proposition over bare literals is elaborated once more. Guide patch for chapter 12: scratchpad lane-7655/guide-12.patch. Model result: Fable then Opus, worked, 71 min for the last leg (34 queueing).",
+      "body": "Found by SW-7653: a Weight with a proved bound; the model printed is one a Weight can't have.\n\nSW-7655 and SW-7790 finished at d4e2e12287; under review. arithmetic reads records' proof fields only after failing without them; a body with a named proposition over bare literals is elaborated once more. Guide patch for chapter 12: scratchpad lane-7655/guide-12.patch. Model result: Fable then Opus, worked, 71 min for the last leg (34 queueing).\n\nReview: SW-7790 may merge; SW-7655 fix first: its second try can run out of steps fatally (two accepted proofs refused), and it read an abstract type's hidden fields. Back with the author.",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -74045,7 +74045,7 @@
     {
       "id": 7768,
       "title": "A handler that prints, IO.print in a route, can't be served: E-DUPLICATE, IO appears twice in this row",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74778,7 +74778,7 @@
         "kind:bug",
         "impact:high"
       ],
-      "body": "SW-7762's lane found the cause: auto_wants_equation (crates/elab/src/matching.rs) skips an obligation whose context holds an unsolved unknown (context_open), and the earlier condition's own [auto] proof is one until the declaration ends. Older than SW-7755. Repro: def orAfterTest (xs: List Nat) (a b x: Nat): Nat := if a >= xs.length then 0 else if xs.getLt a == x then 0 else if b >= xs.length || x == 3 then 0 else xs.getLt b. Likely fix: don't count an outstanding [auto] proof as open. Hashes may move; term-generating, so a fresh review.\n\nFinished at f2ab29032d, under review: an unknown that stands for a proof still to come no longer stops an if or match being checked with its equation. No existing hash moves. Model result: Fable then Opus, worked, 64 min for the last leg (mostly builds).",
+      "body": "SW-7762's lane found the cause: auto_wants_equation (crates/elab/src/matching.rs) skips an obligation whose context holds an unsolved unknown (context_open), and the earlier condition's own [auto] proof is one until the declaration ends. Older than SW-7755. Repro: def orAfterTest (xs: List Nat) (a b x: Nat): Nat := if a >= xs.length then 0 else if xs.getLt a == x then 0 else if b >= xs.length || x == 3 then 0 else xs.getLt b. Likely fix: don't count an outstanding [auto] proof as open. Hashes may move; term-generating, so a fresh review.\n\nFinished at f2ab29032d, under review: an unknown that stands for a proof still to come no longer stops an if or match being checked with its equation. No existing hash moves. Model result: Fable then Opus, worked, 64 min for the last leg (mostly builds).\n\nReview: fix first. Ignored unknowns are all proofs, but the search judges a goal holding an unsolved proof as unprovable, so three accepted programs are refused; and one missing bound is blamed on an earlier read. Back with the author.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75299,7 +75299,7 @@
     {
       "id": 7848,
       "title": "Host code review's small fixes: a temporary left by a signal in mid-write, direction marks in the still-answering line, and a program that finishes at its stop limit ends with 143",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -75486,7 +75486,7 @@
     {
       "id": 7860,
       "title": "Experiment: the Postgres conversation as a working program over a scripted network, joined to the typed database layer above it, to find what doesn't fit before anything is built",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -75517,7 +75517,7 @@
     {
       "id": 7862,
       "title": "Correct the Postgres and typed database papers from the session experiment, and check its bytes against a real Postgres",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -75709,6 +75709,66 @@
         "impact:low"
       ],
       "body": "From SW-7730's second review: cases then nonexistentLemma n with an Empty in scope checks. main does the same when a hypothesis closes the goal.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7875,
+      "title": "Panic at metas.rs:205, index out of bounds, for an open goal [ok := ?] in an else-if chain",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "body": "From SW-7814 review; batch 16 compiler panics on g1.sw:\nimport Std (List, Nat)\n\ndef need (n: Nat) [auto ok: n <= 5]: Nat := n\n\ndef og1 (xs: List Nat) (a b x: Nat): Nat :=\n  if b > 5 || x == 3 then 0\n  else if xs.getLt a [ok := ?] == 2 then 0\n  else need b\nAlso E-MATCH-MOTIVE there is no definition to lift it into, for match h: xs.getLt a [ok := ?] == 2 with. Probes: scratchpad keep-opengoal.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7876,
+      "title": "A false arithmetic goal beside a record whose proof type is slow to compute, or beside 60 records, runs past 60 s: probably the counterexample search, which has no limit there",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "From SW-7655's review: auto1.sw and big6.sw in scratchpad keep-slowcheck; main too. Confirm the cause first.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7877,
+      "title": "A body elaborated a second time settles every let's literals, not only those a named condition uses, so the error can blame an unrelated line",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7790's review: q1.sw, q4.sw in scratchpad keep-slowcheck. main refuses these as well.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7878,
+      "title": "A way to list a file's own declarations with their steps, however quick (--timings shows only the slowest)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "Two reviewers of 24 Dec wanted a small probe's steps.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
