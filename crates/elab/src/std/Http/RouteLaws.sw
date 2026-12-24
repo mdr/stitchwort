@@ -314,8 +314,10 @@ theorem Http.Route.skips ∀ (route: Http.Route e)
 --| `answer =>`, then a `let service` of the type
 --| `() → {Throw Http.ApiError, Fail, State Nat} Http.Response` that is
 --| `() => answer ()`, then the theorem's statement with `(_ => service ())`
---| where it has `respond`. The type on the `let` is written out: without
---| it the routes (`_`) aren't found.
+--| where it has `respond`. The type on the `let` is written out: it is
+--| what says the routes perform the service's abilities. Without it
+--| nothing does, `holds` is read as a property of routes that perform
+--| none, and the routes (`_`) aren't found.
 --| [`Http.Tests.countingGetChangesNothing`] is one, checked.
 --|
 --| A `HEAD` answered by a `Get` route is covered by `Keeps`, which asks

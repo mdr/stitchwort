@@ -276,7 +276,7 @@ theorem respondGrows ∀ (request: Request) (count: Nat):
     )
 ```
 
-The `let`, with the service's own row written out, is what lets `_` find the routes inside `respond`. A written row keeps its abilities sorted (`Fail`, `State`, `Throw`), the routes keep `Throw` and `Fail` first, and the `let` is where an answer goes from one order to the other, as it does inside `respond`. Written without it, as chapter 12's `(answer => … answer () …)`, the theorem is refused.
+The `let`, with the service's own row written out, is what lets `_` find the routes inside `respond`. A written row keeps its abilities sorted (`Fail`, `State`, `Throw`), the routes keep `Throw` and `Fail` first, and the `let` is where an answer goes from one order to the other, as it does inside `respond`. Written without it, as chapter 12's `(answer => … answer () …)`, the theorem is refused: nothing then says the routes perform `State`, the property is read as one about routes that perform nothing, and those can't be the routes of `respond`.
 
 The same moves are why the first route is proved in place, with a `match` on what its handler decides, and not by a lemma about `bumpAnswer` proved apart. Such a lemma has the handler moved once, the route's goal has it moved three times, and where the handler decides something the two aren't equal by computing: the mismatch prints the handler as `(bumpAnswer by as {…})`, once on one side and three times on the other. For a larger service, prove first what any one request may do to the state, in place over the routes, and then each rule from that: [library-loans](../reviews/library-loans/src/Village/Rules.sw) does.
 
