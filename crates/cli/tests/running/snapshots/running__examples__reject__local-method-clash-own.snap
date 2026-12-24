@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-EXTENSION-CLASH] Error: `Shape` already has a `size`
+[E-EXTENSION-CLASH] Error: `Shape` already has `size`
     ╭─[ reject/local-method-clash-own.sw:11:7 ]
     │
   8 │ def Shape.size (shape: Shape): Nat := shape.ends.length

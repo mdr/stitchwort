@@ -703,7 +703,7 @@ mod tests {
             Wire::Words(String::new()),
             Wire::Words("A=B".into()),
             Wire::Words("A\0B".into()),
-            Wire::Words("STITCHWORT_NO_SUCH_VARIABLE_7670".into()),
+            Wire::Words("NO_SUCH_VARIABLE_7670".into()),
         ] {
             assert_eq!(
                 call("env.get", argument.clone()),

@@ -987,6 +987,9 @@ impl<'e> Ctx<'e> {
                 }
             }
         }
+        if !seen.is_empty() {
+            d = d.with_unknown_shown();
+        }
         // Two unknowns with the same origin (the `a` of two `List`s) have
         // the same note, so a label says where each was made.
         for (m, name, origin) in &noted {
@@ -1051,28 +1054,10 @@ impl<'e> Ctx<'e> {
             return;
         }
         if !same_type_head(&fe, &ff) {
-            // A type computed from values (`CellAt "courier" schema`) is
-            // what the mismatch is about, whatever its head: its text names
-            // the column, and only what it computes to says why it doesn't
-            // fit (SW-7962).
-            for (side, forced) in [(expected, &fe), (found, &ff)] {
-                if self.computed_from_values(side) {
-                    let shown = self.show(side);
-                    let full = self.show_unfolded(forced);
-                    let short = |text: &str| text.chars().count() <= LONG_MISMATCH;
-                    let note = format!("`{shown}` is `{full}`");
-                    if shown != full
-                        && full != "…"
-                        && short(&shown)
-                        && short(&full)
-                        && !notes.contains(&note)
-                    {
-                        notes.push(note);
-                    }
-                }
-            }
+            self.computed_notes([(expected, &fe), (found, &ff)], notes);
             return;
         }
+        self.computed_result_notes(&fe, &ff, notes);
         let mut name = |alias: &Value, unfolded: &Value| {
             let shown = self.show(alias);
             // A call shown in notation (`n < 3`, whose definition's name
@@ -1114,6 +1099,54 @@ impl<'e> Ctx<'e> {
                     }
                 }
             }
+        }
+    }
+
+    /// A type computed from values (`CellAt "courier" schema`) is what a
+    /// mismatch is about, whatever its head: its text names the column, and
+    /// only what it computes to says why it doesn't fit (SW-7962). A note for
+    /// each of `sides`, a type with what it computes to, that is one.
+    fn computed_notes(&self, sides: [(&Value, &Value); 2], notes: &mut Vec<String>) {
+        for (side, forced) in sides {
+            if !self.computed_from_values(side) {
+                continue;
+            }
+            let shown = self.show(side);
+            let full = self.show_unfolded(forced);
+            let within = |text: &str, most: usize| text.chars().count() <= most;
+            let note = format!("`{shown}` is `{full}`");
+            if shown != full
+                && full != "…"
+                && within(&shown, 2 * LONG_MISMATCH)
+                && within(&full, LONG_MISMATCH)
+                && !notes.contains(&note)
+            {
+                notes.push(note);
+            }
+        }
+    }
+
+    /// [`Self::computed_notes`] for the results of two function types that
+    /// differ there: `Nat → Asks "/parcels/{id}" Response` against `Nat →
+    /// Response`, where only `Asks …` computed says how many more parameters
+    /// are wanted. Not for a result that depends on the parameter, which has
+    /// no name to show it with.
+    fn computed_result_notes(&self, expected: &Value, found: &Value, notes: &mut Vec<String>) {
+        let g = self.g();
+        let result = |v: &Value| match v {
+            Value::Pi(_, _, _, codomain, _) if !codomain.body.mentions(0) => {
+                codomain.apply(&g, Value::dummy_var()).ok()
+            }
+            _ => None,
+        };
+        let (Some(expected), Some(found)) = (result(expected), result(found)) else {
+            return;
+        };
+        let (Ok(fe), Ok(ff)) = (force(&g, expected.clone()), force(&g, found.clone())) else {
+            return;
+        };
+        if !same_type_head(&fe, &ff) {
+            self.computed_notes([(&expected, &fe), (&found, &ff)], notes);
         }
     }
 

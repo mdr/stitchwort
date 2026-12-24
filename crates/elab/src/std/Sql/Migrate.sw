@@ -644,6 +644,15 @@ def Sql.Migrate.schemaOf (settings: Postgres.Settings) (migrations: List Sql.Mig
           let _ := dropped.close
           read
 
+--| The comment a schema file begins with: how many migrations made it,
+--| and the last of them (`files`, in their order).
+def Sql.Migrate.header (files: List Text): List Text :=
+  let made := match files with
+    | [] => "no migrations"
+    | [only] => "1 migration, ${only}"
+    | several => "${several.length} migrations, the last ${several.last.getOr ""}"
+  ["Written by `Sql.Migrate` from ${made}.", "Don't edit it: add a migration and write it again."]
+
 --| What the migrations in `folder` make, on the server at `host`, and
 --| the text of the schema file that says it.
 def Sql.Migrate.written (host port user folder: Text) (space: Option Text):
@@ -652,11 +661,7 @@ def Sql.Migrate.written (host port user folder: Text) (space: Option Text):
   let read <- Sql.Migrate.schemaOf
     { address = { host, port = port.toNat.getOr 5432 }, user, database = "postgres" }
     migrations
-  let header := [
-    "Written by `Sql.Migrate` from ${migrations.length} migrations, the last ${(migrations.map .file).last.getOr "none"}.",
-    "Don't edit it: add a migration and write it again."
-  ]
-  Ok (read, read.source space header)
+  Ok (read, read.source space (Sql.Migrate.header (migrations.map .file)))
 
 --| The command a project runs, as a program's `main` gives it its
 --| arguments:
@@ -849,6 +854,11 @@ test "Sql.Migrate: a schema file's migrations are laid out as the formatter lays
       "  ]"
     ]
     ∧ Sql.Migrate.madeBy [] == ["  migrations = []"]
+
+test "Sql.Migrate: a schema file says how many migrations made it, one or several" :=
+  (Sql.Migrate.header ["0001_parcels.sql"]).head == Some "Written by `Sql.Migrate` from 1 migration, 0001_parcels.sql."
+    ∧ (Sql.Migrate.header ["0001_parcels.sql", "0002_sender.sql"]).head
+      == Some "Written by `Sql.Migrate` from 2 migrations, the last 0002_sender.sql."
 
 test "Sql.Migrate: a column the database numbers is written with `made`, and others as before" :=
   let table: Sql.Schema.Table := {

@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `json.digits` can't be used on `weights`: its type is `List SafeNat`, which has no `Nat` or `Int` to write
+   ╭─[ reject/json-mark-digits-no-number.sw:8:5 ]
+   │
+ 8 │   @[json.digits] weights: List SafeNat,
+   │     ─────┬─────           ──────┬─────  
+   │          ╰────────────────────────────── says how a number is written
+   │                                 │       
+   │                                 ╰─────── no number it applies to
+   │ 
+   │ Note: `json.digits` applies to a field whose type is `Nat` or `Int`, or holds one as a value (`List Nat`, `Option Int`); the keys of a map are always written as text
+───╯
+[E-MARK-FIELD] Error: `json.digits` can't be used on `labels`: its type is `Map Nat Text`, which has no `Nat` or `Int` to write
+   ╭─[ reject/json-mark-digits-no-number.sw:9:5 ]
+   │
+ 9 │   @[json.digits] labels: Map Nat Text
+   │     ─────┬─────          ──────┬─────  
+   │          ╰───────────────────────────── says how a number is written
+   │                                │       
+   │                                ╰─────── no number it applies to
+   │ 
+   │ Note: `json.digits` applies to a field whose type is `Nat` or `Int`, or holds one as a value (`List Nat`, `Option Int`); the keys of a map are always written as text
+───╯

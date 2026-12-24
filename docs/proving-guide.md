@@ -1202,6 +1202,12 @@ scratch file on 19 Nov 2026).
       | True => Void.impossible (Option.noneNotSome m found)
       | False => Option.someInjective found   -- not `(rewrite c at found)`
   ```
+- **A fact in a record's field is refined only once the field has a
+  name.** A hypothesis `held: Holds x` shows the record's parameters, not
+  what its field `none: half x = None` states, so `match h: half x with`
+  finds nothing (`W-MATCH-NOT-FOUND`, whose note names the field). Bind it
+  first: `let none := held.none`, then the `match`
+  (`examples/accept/match-found-record-field-let.sw`).
 - **A guard in a proof's `match` refines the goal, as `match` on its
   condition does** (D3701). In a theorem, `| c if c == '(' => …` replaces
   `c == '('` by `True` in the arm and by `False` in the arms below, in the

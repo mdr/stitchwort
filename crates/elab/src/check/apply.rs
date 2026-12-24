@@ -291,12 +291,19 @@ pub(super) fn apply_args_once(
 ) -> Result<(Term, Value)> {
     let mut first_error = None;
     let settled = cx.e.decl.settled.borrow().len();
+    let called = called_definition(&head.0);
     match apply_args_postponing(cx, head, args, supply, &mut first_error, named_head) {
         Err(e) if !crate::undo::fatal(&e) => {
             if cx.e.decl.settled.borrow().len() > settled {
                 settled_call_failed(cx, settled);
             }
-            Err(first_error.map_or(e, |first| *first))
+            let e = first_error.map_or(e, |first| *first);
+            Err(match called {
+                Some((called, before)) => {
+                    crate::field_value::part_made_argument(cx, called, before, args, e)
+                }
+                None => e,
+            })
         }
         result => result,
     }
@@ -2191,6 +2198,22 @@ pub(super) fn explicit_arguments(term: &Term) -> usize {
         term = f.strip_loc();
     }
     given
+}
+
+/// The definition an application calls, if it is one, and how many explicit
+/// arguments it is already given.
+#[inline(never)]
+fn called_definition(term: &Term) -> Option<(stitchwort_core::DefId, usize)> {
+    let mut term = term.strip_loc();
+    let mut given = 0;
+    while let Term::App(f, _, icit) = term {
+        given += usize::from(*icit == Icit::Explicit);
+        term = f.strip_loc();
+    }
+    match term {
+        Term::Def(id) => Some((*id, given)),
+        _ => None,
+    }
 }
 
 /// The note for an unbracketed negative argument, `n -1`, where the function
