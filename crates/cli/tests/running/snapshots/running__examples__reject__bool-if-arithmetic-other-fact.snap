@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `1 ≤ n`
+   ╭─[ reject/bool-if-arithmetic-other-fact.sw:7:90 ]
+   │
+ 7 │ def positive (n: Nat) (s: Text): Option Pos := if s == "a" then None else Some { n, ok = arithmetic }
+   │                                                                                          ─────┬────  
+   │                                                                                               ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: facts: none in scope
+   │ 
+   │ Note 2: atoms: `n`
+   │ 
+   │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 0
+───╯

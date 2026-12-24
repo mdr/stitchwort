@@ -1,5 +1,5 @@
 {
-  "next": 7978,
+  "next": 8002,
   "tickets": [
     {
       "id": 47,
@@ -71527,16 +71527,18 @@
     {
       "id": 7611,
       "title": "Empty.absurd in a proof gives E-UNIVERSE; the message could point to .impossible",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement"
       ],
-      "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). ",
+      "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). \n\nWith SW-7620. Model result: Fable, worked, 40 min (est. 45).",
       "created": "2026-12-23",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "a5afbcbf1e"
+      ]
     },
     {
       "id": 7612,
@@ -71661,7 +71663,7 @@
     {
       "id": 7620,
       "title": "Storing resume as a function needs answer => resume answer, and the error shows internal names (Comp Std.Effect.NoOp ...)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -71670,7 +71672,9 @@
       "body": "From SW-7617 (docs/proposals/concurrency.md 8).",
       "created": "2026-12-23",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "a5afbcbf1e"
+      ]
     },
     {
       "id": 7621,
@@ -73175,17 +73179,19 @@
     {
       "id": 7716,
       "title": "++ on Bytes, and number literals as Byte patterns",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "Found by SW-7669: ++ is wired to Text and List, so it is Bytes.append a b; a Byte is matched through byte.value.",
+      "body": "Found by SW-7669: ++ is wired to Text and List, so it is Bytes.append a b; a Byte is matched through byte.value.\n\nModel result: Fable (Overmind), needed fixes (an internal name in messages), 33 min for the fix.",
       "created": "2026-12-23",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "90c7f64ab2"
+      ]
     },
     {
       "id": 7717,
@@ -74389,7 +74395,7 @@
     {
       "id": 7788,
       "title": "A field as a value: its name and its getter together, so a column or a form field can't be paired with the wrong getter",
-      "status": "review",
+      "status": "doing",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74397,7 +74403,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/typed-database.md section 7: only pipe queries (design C) need it. A design note first.\n\nPaper done (lane/SW-7788, 39fc58c172, docs/proposals/field-values.md): a library function Field.of works today but names each field by hand; it recommends that a getter section such as .weight.grams is read as a field where one is expected. Its question for Matt is held until pipe queries or forms are scheduled. Model result: Fable, worked, 10 min (est. 30).",
+      "body": "docs/proposals/typed-database.md section 7: only pipe queries (design C) need it. A design note first.\n\nPaper done (lane/SW-7788, 39fc58c172, docs/proposals/field-values.md): a library function Field.of works today but names each field by hand; it recommends that a getter section such as .weight.grams is read as a field where one is expected. Its question for Matt is held until pipe queries or forms are scheduled. Model result: Fable, worked, 10 min (est. 30).\n\nMatt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4204: yes, .owner is read as a field where one is expected. Building stages 1 and 2, then the Sql library's columns.",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -74989,7 +74995,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-7606. Narrow it to the operations of an ability that the program actually performs. It never lists too few.",
+      "body": "From SW-7606. Narrow it to the operations of an ability that the program actually performs. It never lists too few.\n\nSince SW-7964 it matters more: the guide's quotes service only listens, and its audit now lists net.connect, because Net.real has an arm for it. Settle with the HTTP client's design (SW-7738).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75600,7 +75606,7 @@
     {
       "id": 7865,
       "title": "Bytes: big-endian numbers of a given width, both ways, with the round trip proved",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75611,7 +75617,9 @@
       "body": "From SW-7860; postgres/wire.sw has it already, with bigEndianRoundTrip.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "94d584281f"
+      ]
     },
     {
       "id": 7866,
@@ -76112,7 +76120,7 @@
     {
       "id": 7897,
       "title": "cost_audit: two tests look for functions the optimiser now inlines (addSmall, recPing), and declared_times_bound_the_calls_counted takes nearly 8 GB",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76122,7 +76130,9 @@
       "body": "Found 24 Dec by a too-wide filter in batch 21: a_bind_with_a_fact_runs_as_bind_on_every_backend ('addSmall isn't in the program'), a_time_that_charges_no_copy_makes_none_on_the_machine ('recPing isn't a function of the lowered program: it was inlined'). Heavy set, not run since the rolling check stopped on 23 Dec. For the third: compare its memory with an older build before calling it a regression.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "aedb610e32"
+      ]
     },
     {
       "id": 7898,
@@ -76189,17 +76199,19 @@
     {
       "id": 7902,
       "title": "A failed arithmetic proof with many records in scope lists every fact: 64 facts and about 100 atoms for sixty records; cap what is shown",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
-      "body": "From SW-7876's lane; the notes are SW-7655's. Example: examples/reject/counterexample-many-records.sw.",
+      "body": "From SW-7876's lane; the notes are SW-7655's. Example: examples/reject/counterexample-many-records.sw.\n\nUp to twelve facts, those joined to the goal first, then a count of the rest; --full-goals lists all. Model result: Fable, worked, 34 min with SW-7961 (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "fa5593895b"
+      ]
     },
     {
       "id": 7903,
@@ -76511,7 +76523,7 @@
     {
       "id": 7922,
       "title": "A task that runs a command under a real memory limit (footprint, not rss) and a time limit",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76521,7 +76533,9 @@
       "body": "24 Dec: a probe under a script's 8 GB cap reached 61 GB, because ps's rss leaves out what macOS compressed or swapped. Working script: /private/tmp/claude-550/s/318779087158/scratchpad/capped.py (run and guard); move it to dev/ with a task (cap: MB SECONDS CMD), and have the test runner's own guard, if any, checked for the same mistake.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "aedb610e32"
+      ]
     },
     {
       "id": 7923,
@@ -76544,37 +76558,41 @@
     {
       "id": 7924,
       "title": "A failed comparison evaluates without its step limit in a very large project: 61 GB on RMismatchDeepFoldedGoal",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
-      "body": "24 Dec: a project of about 570 examples; RMismatchDeepFoldedGoal.deep (examples/reject/mismatch-deep-folded-goal.sw) went past 4,000,000,000 steps with a 191 GB peak footprint on batch 23's compiler, 61 GB on SW-7887's when stopped. Alone, or with one neighbour, 8-17 s and 550 MB. Not shrunk; the cause is open. Use batch 23's compiler, under a footprint cap (scratchpad capped.py; SW-7922).",
+      "body": "24 Dec: a project of about 570 examples; RMismatchDeepFoldedGoal.deep (examples/reject/mismatch-deep-folded-goal.sw) went past 4,000,000,000 steps with a 191 GB peak footprint on batch 23's compiler, 61 GB on SW-7887's when stopped. Alone, or with one neighbour, 8-17 s and 550 MB. Not shrunk; the cause is open. Use batch 23's compiler, under a footprint cap (scratchpad capped.py; SW-7922).\n\nNotes in a failed comparison's message are read within 2 million steps each: the 61 GB case now peaks under 1 GB. In cost_audit three expectations changed from true to false: the time charges a copy the optimised program doesn't make (safe direction). Model result: Fable, worked, 64 min with SW-7922 and SW-7897 (est. 70).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "aedb610e32"
+      ]
     },
     {
       "id": 7925,
       "title": "After rewrite, match or cases goes into an if's branch, show the goal and messages in terms the reader wrote",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:high"
       ],
-      "body": "From SW-7887's review (probes in /private/tmp/claude-550/s/318779087158/scratchpad/keep-7887). 1: rewrite ok then ? still shows the whole if, as do match's arms and rewrite at h; a plain if shows if True = True (s01.sw). 2: messages after it show { holds = True, sound = ... transported along ... }.sound, and a note advises the rewrite just done (f02.sw swapped; check/ctx.rs about line 1527); rewrite ok, ok on one if gives E-REWRITE-MOTIVE mentioning x' (j01.sw). The lane's snapshot rewrite-if-branch-false records both.\n\nReviewed 24 Dec: nothing false or misleading; merge after fixes. One program accepted before (rewrite repeatedly [e (rewrite ok), g], with an unused-rule warning) was refused: sent back so that the new step is a fallback and nothing accepted is refused; also the failure path that doubled per nested if (26.7 s at nine).",
+      "body": "From SW-7887's review (probes in /private/tmp/claude-550/s/318779087158/scratchpad/keep-7887). 1: rewrite ok then ? still shows the whole if, as do match's arms and rewrite at h; a plain if shows if True = True (s01.sw). 2: messages after it show { holds = True, sound = ... transported along ... }.sound, and a note advises the rewrite just done (f02.sw swapped; check/ctx.rs about line 1527); rewrite ok, ok on one if gives E-REWRITE-MOTIVE mentioning x' (j01.sw). The lane's snapshot rewrite-if-branch-false records both.\n\nReviewed 24 Dec: nothing false or misleading; merge after fixes. One program accepted before (rewrite repeatedly [e (rewrite ok), g], with an unused-rule warning) was refused: sent back so that the new step is a fallback and nothing accepted is refused; also the failure path that doubled per nested if (26.7 s at nine).\n\nWith SW-7926, SW-7927. Model result: Fable, needed fixes (a program refused that checked before; failing proofs doubling per level), 30 min for the fixes (est. 35).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "f053a955be"
+      ]
     },
     {
       "id": 7926,
       "title": "rewrite repeatedly [e (rewrite ok)] fails where the same rule works elsewhere",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76584,12 +76602,14 @@
       "body": "From SW-7887's review (h01.sw in /private/tmp/claude-550/s/318779087158/scratchpad/keep-7887). failure_skips_rule stays on while the rule's own proof is elaborated: set it only around the replacement.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "f053a955be"
+      ]
     },
     {
       "id": 7927,
       "title": "rewrite goes into nested ifs on one condition in one step, as match and cases do",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76599,7 +76619,9 @@
       "body": "From SW-7887's review (f03.sw nestOk in /private/tmp/claude-550/s/318779087158/scratchpad/keep-7887): needs rewrite ok, ok; kept_if doesn't go into the branches.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "f053a955be"
+      ]
     },
     {
       "id": 7928,
@@ -76837,7 +76859,7 @@
     {
       "id": 7942,
       "title": "L-IF-NAME-UNUSED's advice breaks the proof it speaks of: if n == 0 leaves arithmetic no fact",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76886,7 +76908,7 @@
     {
       "id": 7945,
       "title": "A record update on let-bound State.get () in a lambda gives E-CANNOT-INFER: every route handler is a lambda",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76894,15 +76916,17 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/third-service.md finding 5; the same cause as SW-3309.",
+      "body": "docs/reviews/third-service.md finding 5; the same cause as SW-3309.\n\nBuilt with SW-7942 and SW-7946 on lane/SW-7945; in review. Model result: Fable, worked, 60 min for four tickets, SW-7943 stopped as the brief asked (est. 60).\n\nReviewed: merge; docs/reviews/SW-7945-waiting-updates.md. Follow-ups: the misleading number note (being fixed), SW-7983, SW-7984.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "3f2e0cd70e"
+      ]
     },
     {
       "id": 7946,
       "title": "Route.on with a path without holes says to use Route.fixed",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77079,22 +77103,24 @@
     {
       "id": 7957,
       "title": "Reaching a ? gives exit 1 from run and exit 2 from a built executable",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
-      "body": "docs/reviews/handler-runtime-audit.md finding 3 (SW-7940).",
+      "body": "docs/reviews/handler-runtime-audit.md finding 3 (SW-7940).\n\nOrchestrator's call: status 1 everywhere, as D3777 gives run. Mention to Matt: visible to users.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "44fdd68d1e"
+      ]
     },
     {
       "id": 7958,
       "title": "The effect fuzzer also runs with STITCHWORT_DIRECT=0, built executables and --optimize, and State and Throw from std; the audit's programs become tests",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77104,7 +77130,9 @@
       "body": "docs/reviews/handler-runtime-audit.md (SW-7940), gen.py.txt and its table of which test takes which program.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "44fdd68d1e"
+      ]
     },
     {
       "id": 7959,
@@ -77124,7 +77152,7 @@
     {
       "id": 7960,
       "title": "run --js loses what was printed when it is stopped by SIGTERM",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77132,15 +77160,17 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/handler-runtime-audit.md finding 2 (SW-7940): prints, then loops; the other runners keep the line.",
+      "body": "docs/reviews/handler-runtime-audit.md finding 2 (SW-7940): prints, then loops; the other runners keep the line.\n\nWith SW-7957, SW-7958. Model result: Fable (Overmind), worked, 56 min (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "44fdd68d1e"
+      ]
     },
     {
       "id": 7961,
       "title": "Std: membership is kept by List.sortWith and sortOn",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77151,7 +77181,9 @@
       "body": "SW-7951: needed to prove a sorted query returns only the owner's rows.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "fa5593895b"
+      ]
     },
     {
       "id": 7962,
@@ -77172,7 +77204,7 @@
     {
       "id": 7963,
       "title": "Database, step 1: Sql tables, conditions and one-table queries and writes in std, each with its meaning on a model",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77180,15 +77212,17 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "D4201, D4202. From docs/proposals/database-approaches/pipes.sw. A short design note first, then the pure part: no ability, no network. Schema value and its faults.",
+      "body": "D4201, D4202. From docs/proposals/database-approaches/pipes.sw. A short design note first, then the pure part: no ability, no network. Schema value and its faults.\n\nModel result: Fable, worked, 23 min (est. 90).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "2228e943db"
+      ]
     },
     {
       "id": 7964,
       "title": "Database: Net.connect with a time limit, a scripted peer that answers what it hears, big-endian numbers in Bytes (with SW-7865)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77196,15 +77230,17 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/postgres.md section 9; docs/reviews/SW-7860-postgres-session-probe.md, 'What is needed first'. The HTTP client needs the first two as well.",
+      "body": "docs/proposals/postgres.md section 9; docs/reviews/SW-7860-postgres-session-probe.md, 'What is needed first'. The HTTP client needs the first two as well.\n\nBuilt on Overmind with SW-7865 (lane/SW-7964, f2740779f7); host code being reviewed here. Model result: Fable, worked, 42 min (est. 75). Orchestrator's calls: names kept; NoSuchName also covers a resolver that can't be asked; the audit listing net.connect for a service that only listens is accepted for now (SW-7826).\n\nReviewed: merge (docs/reviews/SW-7964-connect.md). Follow-ups in SW-7989. Model result: Fable (Overmind), worked.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "94d584281f"
+      ]
     },
     {
       "id": 7965,
       "title": "Database: the Postgres wire protocol in std, from the session probe: messages both ways, start-up, one statement, errors and recovery",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77215,7 +77251,9 @@
       "body": "docs/proposals/postgres.md stage 1, docs/reviews/postgres-session-probe/session.sw parts 1 to 3.\n\nRead through 24 Dec, ready to merge: 27 theorems, tests on captured PostgreSQL 18.7 bytes. Orchestrator's call for the connection lane: a password is never sent in clear unless the caller says the link may carry it. Model result: Fable, worked, 30 min (est. 75).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "62482f8841"
+      ]
     },
     {
       "id": 7966,
@@ -77238,7 +77276,7 @@
     {
       "id": 7967,
       "title": "Facts about every answer of a service whose handlers keep state: a theorem can't reach its routes",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77246,15 +77284,17 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "SW-7941's laws hold for any row but can't be used on ledger.sw or desk.sw: the unifier computes both sides of respond request = respondUnchecked ?routes request before comparing them, and row order puts a conversion between equal lists. docs/proposals/proving-a-service.md. Rows as a type's argument are ruled out (D4186, D1160).",
+      "body": "SW-7941's laws hold for any row but can't be used on ledger.sw or desk.sw: the unifier computes both sides of respond request = respondUnchecked ?routes request before comparing them, and row order puts a conversion between equal lists. docs/proposals/proving-a-service.md. Rows as a type's argument are ruled out (D4186, D1160).\n\nLibrary and docs only: getChangesNothing on ledger.sw, lookingWritesNothing on the guide's desk. Of four suspected causes only row order was real. The desk's routes are now a named list over two operations. Model result: Fable, worked, 27 min (est. 75).\n\nThe guide's desk goes back to how it was: a program isn't reshaped for a proof (Matt's rule). SW-7986 is the language gap.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "76088a331e"
+      ]
     },
     {
       "id": 7968,
       "title": "Http.Route.Keeps: a path refuses only with 400, a path of segments and holes never refuses, and Keeps through under and spreads",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77262,10 +77302,12 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-7941: needed for '201 only from this route' on a route with a query or body.",
+      "body": "From SW-7941: needed for '201 only from this route' on a route with a query or body.\n\nHttp.Path now carries the proof that it refuses only with 400, so authors supply nothing. docs/guide/examples/notes.sw proves that only a POST is ever answered 201. Model result: Fable, worked, 19 min (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "76088a331e"
+      ]
     },
     {
       "id": 7969,
@@ -77334,7 +77376,7 @@
     {
       "id": 7973,
       "title": "Sql: rows read back into records, with what is written read back, and clashes on update",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77342,15 +77384,17 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "After SW-7963. Pure: a row of the server's texts and type numbers to a record or an error naming the column; the round trip proved; change and set under rule 8 of docs/reviews/serializable-rerun.md; a theorem tying Table.clashing to insertTaken.",
+      "body": "After SW-7963. Pure: a row of the server's texts and type numbers to a record or an error naming the column; the round trip proved; change and set under rule 8 of docs/reviews/serializable-rerun.md; a theorem tying Table.clashing to insertTaken.\n\nA table reads its rows back (law: what is written is read back); a column's getter that reads another field is caught when the file is checked; values a database can't hold are refused before sending; change and set ask for their clash first. Model result: Fable, worked, 24 min (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "673c04b710"
+      ]
     },
     {
       "id": 7974,
       "title": "Sql: queries over two tables and totals: joins, left joins, count, sum, group by, exists",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77358,10 +77402,12 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "After SW-7963, D4201, D4202. SW-7871: a sum over bigint is numeric. Descending order too.",
+      "body": "After SW-7963, D4201, D4202. SW-7871: a sum over bigint is numeric. Descending order too.\n\n41 statements gave the model's answers on PostgreSQL 18.7 (before the merge of SW-7973; the SQL text is unchanged since). Model result: Fable, worked, 33 min (est. 90).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "88eee95cfa"
+      ]
     },
     {
       "id": 7975,
@@ -77407,6 +77453,392 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-7965: Bytes.fromNats [..].append x in a test of Postgres/Tests.sw. See whether check on a program's own file does the same.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7978,
+      "title": "arithmetic and auto can't use ¬(n ≠ 0): a double negation of an equality should read as the equality",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-7942: if h: n != 0 then None else Some { n, ok = arithmetic [h] } says it isn't an arithmetic fact it reads.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7979,
+      "title": "A connection to Postgres: sign in, run statements, transactions that run again, close; over Net.connect, tried on a real server",
+      "status": "review",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Joins SW-7964 (Net.connect) and SW-7965 (the protocol), by the rules of docs/reviews/serializable-rerun.md. Failures as values: whether they become a Fail is D4205. No Sql ability yet.\n\nPostgres.connect, statements, transactions that run again on a conflict, the scope that closes. 23 scripted tests; docs/reviews/postgres-conformance/run.sh passes on PostgreSQL 18.7, run and --native. Password in clear only when the settings say so; SCRAM waits for D4207. Model result: Fable, worked, 22 min (est. 90).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7980,
+      "title": "Paper: the Sql ability: what a service's code writes, its real, model and recording handlers, and what a theorem about a handler then says",
+      "status": "done",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:design",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "After SW-7963 and SW-7965; D4205 and D4206 are open, so it says what each answer changes. No code in std.\n\nThe whole parcel service is written on the ability and checks; five theorems on it as written. Building waits for D4205 and D4208 (one ability for reads and writes). Orchestrator's calls: tests against a real PostgreSQL get their own task, never run by a lane; the first version's caller supplies a new row's number, generated keys next. Model result: Fable, worked, 18 min (est. 50).\n\nBatch 34: docs/proposals/sql-ability/parcels.sw no longer checks: it builds tables with columns = […], and a table has a shape since SW-7973. SW-7999 brings the service into the examples and replaces it.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": [
+        "0be05e7985"
+      ]
+    },
+    {
+      "id": 7981,
+      "title": "cases splits on an unrelated hypothesis before trying a plainly false equation: ten easy goals ran out of steps",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-7968: with created: (…).status.code = 201 in scope, cases ran 20,000,000 steps; arithmetic closes the goals at once. A quick pass for a false closed equation among the hypotheses first.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7982,
+      "title": "In a tuple argument, f … args loses the expected type of its second component where (f … args) hypothesis doesn't",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-7968, on docs/guide/examples/notes.sw with the theorem stated as '… = 201 → … = \"POST\"': 'this is a function, but the expected type is _holds …'.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7983,
+      "title": "arithmetic fails with seven ≠ 0 hypotheses where six pass, and its model contradicts a fact it lists",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Review of SW-7945, F6; older than that lane. The model sets x6 = 0 against the listed fact x6 ≠ 0. If a limit on case splits is reached, say so instead of giving a model.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7984,
+      "title": "A record update that waits for its type misses the fact of the if around it, and can't change a type parameter",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Review of SW-7945, F2 and F3: if k == 0 then () else State.put { p | n = k, ok = arithmetic } fails when p is unannotated and checks when annotated. Say in docs/syntax.md, or mend.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7985,
+      "title": "Small findings of Net.connect: Socket has no ==; no test of a stop signal during a connect that hangs; asking a program to stop doesn't end a connect early",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7964.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7986,
+      "title": "The order of a row inferred from handlers depends on which ability is used first, so equal lists of routes can have different types",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-7967; probe 4 in docs/proposals/stateful-service-laws/ is the test, and also runs past 110 s instead of failing. Sort an inferred tail when it closes; hashes move, so with its own review. Also: a mismatch between rows that differ only in order prints two identical terms.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7987,
+      "title": "Sql: checked text, for queries the pipes can't say: the statement is read against the schema when the program is checked",
+      "status": "review",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "D4202's way out. From docs/proposals/database-approaches/sql.sw. No new literal form (that is a separate question).\n\nSql.Written and Sql.Checked: with, window functions, distinct on, union, for update skip locked, joins; everything else refused at its place. No writes yet, no meaning yet (D4209). 0.07 s a statement. A text made as the program runs can be checked by the program itself; left open. Model result: Fable, worked, 17 min (est. 60).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7988,
+      "title": "Compiler panic: a body with a closed row performs something else while an ability with a parameter is in scope",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-7980. crates/core/src/value.rs:6771, 'variable at level 2 read back with 2 in scope', where E-ABILITY belongs. Repro: docs/proposals/sql-ability/closed-row-panic.sw.txt. Never accepted, but Sql.transaction's safety rests on the refusal, so before the Sql ability is built.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7989,
+      "title": "Net.connect follow-ups: no lookup with no time left, the limit shared among a name's addresses, Http.serve refuses connect unless asked",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-7964-connect.md: M1, M2 (Go's rule), M3, L1 to L6. Orchestrator's call on M3: Http.serve's trust report stays as it was before connect existed; a service that calls out puts Net.real on itself.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7990,
+      "title": "Two stuck handler trees take over 100 s to compare, then differ",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/row-tail-order.md, 'The 110 seconds': 250,000 trace lines in one comparison; look first at whether CallMemo is passed over while something is put aside.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7991,
+      "title": "Sql: fold Ordered into Sorted, and build Choice and Shape one on the other",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7974: two types for one idea, since Sql.sw was another lane's that day. Also Sql.On.Says into Join.sw, and the module doc naming the new files.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7992,
+      "title": "The type of a lambda passed where the expected type is still unknown: take it from later pipes, or say what to write",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Sql.Shape.of and Sql.choose need their constructor's parameter types written (SW-7973, SW-7974): 'this is a function, but the expected type is _out'.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7993,
+      "title": "test --std can't run on --machine or --native, so std's effectful tests never run on the fast runners",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-7979 (the Postgres connection's scripted tests).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7994,
+      "title": "A method call that leaves out a last default argument doesn't count as applied when a tuple pattern binds it",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-7979. def Box.twice (box: Box) (body: () → {Throw r} a) (tries: Nat := 3): {Emit Nat} (Option a, Box); 'let (a, b) := box.twice body' says expected {Emit Nat} (Option Nat, Box), but this has type (_, _). Box.twice box body, and box.twice body (tries := 3), both check. Perhaps SW-7969's neighbour.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7995,
+      "title": "task test:postgres: the library's queries and writes, generated, give the model's answers on a real PostgreSQL",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "The trust list's first line ('each statement means what the model says', docs/proposals/sql-ability.md) tested, not assumed. Its own task: no lane, verifier or tier runs it unasked. Seeds: SW-7974's 41 statements, SW-7979's conformance command.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7996,
+      "title": "After a type error in a let (a, b) <- match … with, the checker runs past 500 million steps instead of reporting it",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-7987: arms holding 'let <-' lines; 'unfolding Effect.CompIn' until the timeout. Moving the match into its own definition with a stated type avoided it. With SW-7990 (stuck handler trees).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7997,
+      "title": "A failed faults = [] by decision shows its list cut to the first characters: show a short list of texts whole",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-7987; every schema and SQL check says what is wrong this way.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7998,
+      "title": "args as a type parameter or field name fails with 'expected Type, but this has type () → {IO} List Text', which doesn't say the name is taken",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-7987.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7999,
+      "title": "The Sql ability in std, then its real handler over a Postgres connection, and the parcel service running on both",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/sql-ability.md. Matt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4205: a broken database is a Fail. D4208: one ability for reading and writing. D4209: SQL text has no meaning by default; an author may give one, which audit lists.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8000,
+      "title": "Signing in to Postgres with a password (SCRAM-SHA-256), its hashing from trusted Rust libraries tested against a Stitchwort definition",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/service-crypto.md sections 1.5, 5 and 6. Matt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4207: yes. Trusted code: gets its own review.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8001,
+      "title": "Migrations: numbered SQL files are the truth; a command runs them on an empty Postgres and writes the schema the compiler compares with the types",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/typed-database.md section 3. Matt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4206: SQL files.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []

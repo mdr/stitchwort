@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNIVERSE] Error: universe mismatch
+   ╭─[ reject/empty-absurd-proposition.sw:8:52 ]
+   │
+ 8 │ theorem neverReturned ∀ (stopped: Empty): 1 = 2 := Empty.absurd stopped
+   │                                                    ──────────┬─────────  
+   │                                                              ╰─────────── `Empty.absurd` gives a value of a type of data, but `1 = 2` is a proposition
+   │ 
+   │ Note: for a proposition, write `stopped.impossible` (`Empty.impossible`)
+───╯

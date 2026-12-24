@@ -215,6 +215,8 @@ theorem Desk.fileReadBack ∀ (desk: Desk): Json.decodeText (Json.encodeText des
 
 `Desk.faithful`, just above it in the file, is about a dozen lines: a tool is read back from its JSON (reading checks `lent ≤ owned` again, and it still holds), so a list of tools is, so a desk is. `Json.Faithful.textReadBack` then does the text, and asks three things of the *type*, each `byComputing`: that it holds no map, that no object is written with a key twice, and that nothing nests deeper than the reader takes. A type that holds a map proves `Json.FaithfulAsText` instead, which adds that a map's keys are written as different texts. A type that holds itself fails the third, and has `Json.FaithfulAsText.textReadBackShallow`, with a condition on the value.
 
+Chapter 12 ended with a fact about every answer of a service. A service that keeps state can have one too, stated round the handlers that run it: that a `GET` changes nothing it knows, say. Today that is proved for a service whose handlers perform one ability of their own. [ledger.sw](../reviews/third-service/ledger.sw) keeps its accounts in `State` and ends with `getChangesNothing`, about its own `respond`, with its routes inside it as they are here. It isn't yet for a service with two, as this one has in `State Desk` and `Files`.
+
 ## Running it
 
 ```sh

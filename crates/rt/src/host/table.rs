@@ -271,6 +271,13 @@ pub const TABLE: &[Operation] = &[
         waits: true,
     },
     Operation {
+        name: "net.connect",
+        does: "connects to a port of a machine it names, on this network or beyond",
+        native: on_unix!(|state, argument| state.net.connect(argument)),
+        js: None,
+        waits: true,
+    },
+    Operation {
         name: "net.receive",
         does: "reads what a caller has sent on a connection",
         native: on_unix!(|state, argument| state.net.receive(argument)),
@@ -510,12 +517,19 @@ mod tests {
             .map(|op| op.name)
             .collect();
         let expected: &[&str] = if cfg!(unix) {
-            &["clock.pause", "net.accept", "net.receive", "net.send"]
+            &[
+                "clock.pause",
+                "net.accept",
+                "net.connect",
+                "net.receive",
+                "net.send",
+            ]
         } else {
             &["clock.pause"]
         };
         assert_eq!(waiting, expected);
-        assert!(!waits("net.connect"));
+        assert!(!waits("net.close"));
+        assert!(!waits("net.nothing"));
     }
 
     #[test]
@@ -607,7 +621,7 @@ mod tests {
 
     #[test]
     fn an_unknown_name_is_no_operation() {
-        assert_eq!(call("net.connect", Wire::Absent), None);
+        assert_eq!(call("net.nothing", Wire::Absent), None);
         assert_eq!(call("", Wire::Absent), None);
     }
 

@@ -691,7 +691,7 @@ In the playground there is no environment, so every variable reads as not set.
 
 ### The network
 
-`Net` is the ability for listening on a port and talking to whoever calls. `Net.listen (interface, port)` starts listening (`Net.Interface.Loopback` for this machine only, `Everywhere` for every address; port 0 lets the system choose, and the answer says which), `Net.accept listener` waits for the next caller and gives a `Socket`, `Net.receive (socket, limit)` gives the bytes that have arrived, `Net.send (socket, pieces, limit)` sends a list of `Bytes`, and `Net.close` and `Net.stopListening` give things back. Each of the first four answers a `Result` whose error is a `Net.Error`. The addresses are IPv4 only, so a caller who uses `::1` isn't heard.
+`Net` is the ability for listening on a port and talking to whoever calls, and for calling others (`Net.connect`, below). `Net.listen (interface, port)` starts listening (`Net.Interface.Loopback` for this machine only, `Everywhere` for every address; port 0 lets the system choose, and the answer says which), `Net.accept listener` waits for the next caller and gives a `Socket`, `Net.receive (socket, limit)` gives the bytes that have arrived, `Net.send (socket, pieces, limit)` sends a list of `Bytes`, and `Net.close` and `Net.stopListening` give things back. Each of the first four answers a `Result` whose error is a `Net.Error`. The addresses are IPv4 only, so a caller who uses `::1` isn't heard.
 
 A `receive` answers `Arrived bytes` with whatever has come so far, at most 64 KiB, and never waits for a whole message; `Closed` when the caller has hung up; and `TimedOut` when nothing came within the limit. Both `receive` and `send` take a `Duration` (`Duration.ofSeconds 5`, `ofMillis`, `ofMicros`), so one caller who goes quiet can't hold up a server. A program may have 1,024 listeners and sockets open at once, and any it leaves open are closed when it ends. A socket that has been closed is `Stale` in every operation. A limit of zero doesn't wait at all; it isn't "no limit".
 
@@ -741,11 +741,56 @@ def main(): {IO} () := Net.real (() =>
     | Err _ => IO.print "can't listen")
 ```
 
-To test a client, whose peer must hear before it answers, `Net.expecting` takes what each connection should hear and what to say to it, as `[[Net.Exchange.text "PING\n" "PONG\n"]]`, however the program's writes are cut, and gives back where the program said something else, to compare with `[]`. A peer that decides for itself is a function from the bytes heard so far to its steps, given to `Net.answering`.
+A client makes the connection itself: `Net.connect ({ host = "db.internal", port = 5432 }, Duration.ofSeconds 5)` gives a `Socket` like one from `accept`, or says why not. The host is a name, which the system looks up as it does for every program, or an address (`"127.0.0.1"`, `"::1"`). The one limit covers everything, finding the name included, and a name with several addresses has each tried in turn within it. Three errors are connect's own: `NoSuchName` (the system found no address for the name), `Refused` (the machine is there and nothing listens on that port) and `TimedOut` (no connection in the time allowed; at once, for a limit of zero). Whichever it is, nothing is left open.
 
-`Net.scriptedWith` does the same with failures: a `listen` or `send` that answers an error, or `accept`s that fail before a caller gets through, or (`stopAfter`) the program asked to stop while it serves a caller. No time passes in either, so a silent caller times out at every `receive`. A loop that keeps a limit on a whole request, by reading `Clock.elapsed`, is tested with `Net.scriptedTimed` inside `Clock.fixed`: there each `receive` moves the clock on by as long as it waited, and a caller's `Waits length` step is a silence of that length, so a caller who says a byte every two seconds runs into a three-second limit.
+To test a client, whose peer must hear before it answers, `Net.expecting` takes what each connection should hear and what to say to it, as `[[Net.Exchange.text "PING\n" "PONG\n"]]`, however the program's writes are cut, and gives back where the program said something else, to compare with `[]`. A peer that decides for itself is a function from the bytes heard so far to its steps, given to `Net.answering`: it can stay silent (`[]`), answer in pieces (`Net.Step.inPieces`) or hang up early (`HangsUp`). Under any of the scripted networks a `connect` reaches the next peer, whatever address it names (each `Net.Caller`'s `connectedTo` says which, for the test to check), and is `Refused` when none is left; `Net.scriptedWith`'s `connect` field makes the first ones fail as you say:
 
-A signal that ends a program ends it at once. A server that calls `Net.stopCleanly (within := Duration.ofSeconds 8)` first is asked instead: from the first SIGTERM or Ctrl-C every `accept` answers `Err Stopping`, so a loop that leaves on `Stopping`, as `serve` above does, finishes the caller it has and returns. If the program is still running when the time is up, or a second signal comes, it is ended as before. A loop in the middle of a conversation asks `Net.askedToStop ()`, which answers at once. `Http.serve` does all this itself: once asked, a request still arriving gets a quarter of the stop time to finish, then a 408, so a slow client doesn't keep the service from ending with status 0. `stitchwort run`, `--native` and a built executable have sockets, on Linux and macOS; under `--js` and in the playground a program that reaches `Net.listen` stops with "this runner can't perform `net.listen`". The loops above count their turns so that the test can call them; a server that runs until it is stopped is `Partial` ([chapter 7](07-recursion.md)).
+<!-- snippet: net-client.sw -->
+```stitchwort
+-- Chapter 8: a client that connects, asks and hears the answer, on the real network in `main` and against a scripted peer in a test.
+import Std (Bytes, Duration, IO, Net, Socket)
+import Std.Net.Received (Arrived)
+
+def limit: Duration := Duration.ofSeconds 5
+
+-- Receives until a whole line has come, for at most `turns` pieces.
+def line (socket: Socket) (sofar: Bytes): (turns: Nat) → {Net} Option Text
+  | 0 => None
+  | Succ turns =>
+    match Net.receive (socket, limit) with
+      | Ok (Arrived bytes) =>
+        let all := sofar.append bytes
+        match all.toTextLossy.stripSuffix "\n" with
+          | Some whole => Some whole
+          | None => line socket all turns
+      | _ => None
+
+-- Asks the time service on this machine for the time.
+def ask (): {Net} Result (Option Text) Net.Error := match Net.connect ({ host = "localhost", port = 3700 }, limit) with
+  | Err error => Err error
+  | Ok socket =>
+    let _ := Net.send (socket, ["TIME\n".utf8], limit)
+    let answer := line socket Bytes.empty 10
+    Net.close socket
+    Ok answer
+
+test "asks, and hears the answer however it is cut" :=
+  Net.expecting [[{ hears = "TIME\n".utf8, does = Net.Step.inPieces 3 "12:30\n".utf8 }]] ask == (Ok (Some "12:30"), [])
+test "a service that is down is an error to handle" := (Net.scripted [] ask).fst == Err Net.Error.Refused
+
+def main(): {IO} () := Net.real (() =>
+  match ask () with
+    | Ok (Some time) => IO.print time
+    | Ok None => IO.print "no answer"
+    | Err Net.Error.NoSuchName => IO.print "no such machine"
+    | Err Net.Error.Refused => IO.print "the service is down"
+    | Err Net.Error.TimedOut => IO.print "no connection in five seconds"
+    | Err _ => IO.print "can't connect")
+```
+
+`Net.scriptedWith` does the same with failures: a `listen` or `send` that answers an error, or `accept`s or `connect`s that fail before a caller gets through, or (`stopAfter`) the program asked to stop while it serves a caller. No time passes in either, so a silent caller times out at every `receive`. A loop that keeps a limit on a whole request, by reading `Clock.elapsed`, is tested with `Net.scriptedTimed` inside `Clock.fixed`: there each `receive` moves the clock on by as long as it waited, and a caller's `Waits length` step is a silence of that length, so a caller who says a byte every two seconds runs into a three-second limit.
+
+A signal that ends a program ends it at once. A server that calls `Net.stopCleanly (within := Duration.ofSeconds 8)` first is asked instead: from the first SIGTERM or Ctrl-C every `accept` answers `Err Stopping`, so a loop that leaves on `Stopping`, as `serve` above does, finishes the caller it has and returns. If the program is still running when the time is up, or a second signal comes, it is ended as before. A loop in the middle of a conversation asks `Net.askedToStop ()`, which answers at once. `Http.serve` does all this itself: once asked, a request still arriving gets a quarter of the stop time to finish, then a 408, so a slow client doesn't keep the service from ending with status 0. `stitchwort run`, `--native` and a built executable have sockets, on Linux and macOS; under `--js` and in the playground a program that reaches `Net.listen` stops with "this runner can't perform `net.listen`" (and likewise `Net.connect`). A signal ends a program that is waiting in `connect` at once; one that has asked for a clean stop finishes its `connect` first, within the connect's own limit, as it does a `receive`. The loops above count their turns so that the test can call them; a server that runs until it is stopped is `Partial` ([chapter 7](07-recursion.md)).
 
 ## Files
 

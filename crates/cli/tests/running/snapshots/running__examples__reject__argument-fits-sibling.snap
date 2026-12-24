@@ -1,0 +1,29 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/argument-fits-sibling.sw:10:38 ]
+    │
+ 10 │   Http.Routes.respond [Route.on Get (Path.from "total") (() => Http.ok "3")] request
+    │                                      ────────┬────────  
+    │                                              ╰────────── expected `Path _`, but this has type `Http.FixedPath`
+    │ 
+    │ Note: `Route.fixed` takes a `Http.FixedPath` as this argument
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/argument-fits-sibling.sw:19:54 ]
+    │
+ 19 │ def short (f: Feet): Fence := Fence.ofMetres "short" f
+    │                                                      ┬  
+    │                                                      ╰── expected `Metres`, but this has type `Feet`
+    │ 
+    │ Note: `Fence.ofFeet` takes a `Feet` as this argument
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/argument-fits-sibling.sw:25:56 ]
+    │
+ 25 │ def count (fence: Fence) (f: Feet): Nat := fence.posts f
+    │                                                        ┬  
+    │                                                        ╰── expected `Metres`, but this has type `Feet`
+────╯

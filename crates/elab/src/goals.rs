@@ -558,6 +558,26 @@ fn is_false_eq_true(g: &Ev, goal: &Value) -> bool {
         && is_ctor(&rhs, true_ix)
 }
 
+/// Whether `computed` is `written` with parts left out as `…` and nothing
+/// else changed: a `computes to` line would then say less than the line
+/// above it.
+fn only_leaves_out(computed: &str, written: &str) -> bool {
+    let parts: Vec<&str> = computed.split('…').collect();
+    let [first, between @ .., last] = &parts[..] else {
+        return false;
+    };
+    let Some(mut rest) = written.strip_prefix(first) else {
+        return false;
+    };
+    for part in between {
+        match rest.find(part) {
+            Some(at) => rest = &rest[at + part.len()..],
+            None => return false,
+        }
+    }
+    rest.ends_with(last)
+}
+
 /// Whether `text` names a compiler-made helper (`Fail.%elim`, `%match1`):
 /// written out, a goal is longer and no clearer than what it computes to,
 /// so it is only shown computed.
@@ -2147,7 +2167,9 @@ impl Elaborator {
                 Some(value) => format!("{}: {} := {}", h.name, h.ty, value),
                 None => format!("{}: {}", h.name, h.ty),
             });
-            if let Some(computed) = h.computed.as_deref().and_then(computes_to_shown) {
+            if let Some(computed) = h.computed.as_deref().and_then(computes_to_shown)
+                && !only_leaves_out(computed, &h.ty)
+            {
                 lines.push(format!("  computes to {computed}"));
             }
         }
@@ -2217,8 +2239,9 @@ impl Elaborator {
         let listed_guards: Vec<String> = guards.iter().map(|g| format!("_: {g}")).collect();
         lines.extend(listed_guards.iter().cloned());
         lines.push(format!("⊢ {}", written.as_deref().unwrap_or(&target)));
-        if written.is_some()
+        if let Some(written) = &written
             && let Some(computed) = computes_to_shown(&target)
+            && !only_leaves_out(computed, written)
         {
             lines.push(format!("  computes to {computed}"));
         }

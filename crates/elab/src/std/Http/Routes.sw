@@ -202,6 +202,12 @@ type Http.Fit (a: Type) =
   | Refused (error: Http.ApiError)
   | NoFit
 
+--| What the path found, if the request fitted.
+def Http.Fit.found: (fit: Http.Fit a) → Option a := match some | Fits found => found
+
+--| The refusal, if the address was the path's own and the request wrong.
+def Http.Fit.refusal: (fit: Http.Fit a) → Option Http.ApiError := match some | Refused error => error
+
 --| Whether the address was the path's own: it fitted, or was refused.
 def Http.Fit.onPath: (fit: Http.Fit a) → Bool
   | NoFit => False
@@ -223,6 +229,10 @@ type Http.Path (a: Type) = {
   bodyKind: Option Described.Shape,
   -- Reads from the segments not yet used, giving back those left over.
   read: Http.Request → List Text → Http.Fit (a, List Text),
+  -- Whatever it refuses, it refuses with 400: what lets a theorem about a
+  -- whole service say what a refusal can't be ([`Http.Route.onKeeps`]).
+  refusesBadly: ∀ (request: Http.Request) (segments: List Text) (error: Http.ApiError) (refused: read request segments
+    = Refused error) => error.status = Http.Status.badRequest,
   -- Puts what the holes hold into a request being made: segments and query after those there, the body in place.
   print: a → Http.Request → Http.Request
 }
@@ -250,32 +260,98 @@ def Http.Path.strip: (prefix: List Text) → (segments: List Text) → Option (L
   | [first, ..rest], [first, ..segments] => Http.Path.strip rest segments
   | [_, .._], _ => None
 
+--| How a fixed path reads: its segments, then whatever is left.
+def Http.FixedPath.reads (path: Http.FixedPath) (request: Http.Request) (segments: List Text):
+    Http.Fit ((), List Text) :=
+  match Http.Path.strip path.segments segments with
+    | Some rest => Fits ((), rest)
+    | None => NoFit
+
+--| A fixed path refuses nothing.
+theorem Http.FixedPath.readsNeverRefuses ∀ (path: Http.FixedPath) (request: Http.Request)
+    (segments: List Text) (error: Http.ApiError):
+    path.reads request segments ≠ Refused error :=
+  refused =>
+    match Http.Path.strip path.segments segments, refused with
+      | Some _, refused => cases
+      | None, refused => cases
+
 --| A fixed path as a path that holds nothing.
 def Http.FixedPath.path (path: Http.FixedPath): Http.Path () := {
   shape = path.segments.map Fixed,
   queryHoles = [],
   bodyKind = None,
-  read = _ segments =>
-    match Http.Path.strip path.segments segments with
-      | Some rest => Fits ((), rest)
-      | None => NoFit,
+  read = path.reads,
+  refusesBadly = request segments error refused =>
+    (Http.FixedPath.readsNeverRefuses path request segments error refused).impossible,
   print = _ request => { request | path = request.path ++ path.segments }
 }
+
+--| How a hole reads a segment of the address: the first one left.
+def Http.Hole.readsSegment (hole: Http.Hole a) (request: Http.Request): (segments: List Text) → Http.Fit (a, List Text)
+  | [segment, ..rest] =>
+    match hole.read segment with
+      | Some value => Fits (value, rest)
+      | None => NoFit
+  | [] => NoFit
+
+--| A segment hole refuses nothing: a segment that doesn't read is another
+--| route's address.
+theorem Http.Hole.readsSegmentNeverRefuses ∀ (hole: Http.Hole a) (request: Http.Request)
+    (segments: List Text) (error: Http.ApiError):
+    hole.readsSegment request segments ≠ Refused error :=
+  refused =>
+    match segments, refused with
+      | [segment, ..rest], refused =>
+        match hole.read segment, refused with
+          | Some _, refused => cases
+          | None, refused => cases
+      | [], refused => cases
 
 --| A path of one segment, read by `hole`.
 def Http.Path.ofHole (hole: Http.Hole a): Http.Path a := {
   shape = [Http.Segment.of hole],
   queryHoles = [],
   bodyKind = None,
-  read = _ segments =>
-    match segments with
-      | [segment, ..rest] =>
-        match hole.read segment with
-          | Some value => Fits (value, rest)
-          | None => NoFit
-      | [] => NoFit,
+  read = hole.readsSegment,
+  refusesBadly = request segments error refused =>
+    (Http.Hole.readsSegmentNeverRefuses hole request segments error refused).impossible,
   print = value request => { request | path = request.path ++ [hole.show value] }
 }
+
+--| How a hole reads the query parameter of its name, once the address
+--| has ended.
+def Http.Hole.readsQuery (hole: Http.Hole a) (request: Http.Request):
+    (segments: List Text) → Http.Fit (Option a, List Text)
+  | [_, .._] => NoFit
+  | [] =>
+    match request.query.lookup hole.name with
+      | None => Fits (None, [])
+      | Some text =>
+        match hole.read text with
+          | Some value => Fits (Some value, [])
+          | None =>
+            Refused {
+              status = Http.Status.badRequest,
+              code = "bad_query",
+              message = "${hole.name}: expected ${hole.expects}, got '${text}'",
+              details = JObject []
+            }
+
+--| A query parameter that doesn't read is refused with 400.
+theorem Http.Hole.readsQueryRefusesBadly ∀ (hole: Http.Hole a) (request: Http.Request)
+    (segments: List Text) (error: Http.ApiError)
+    (refused: hole.readsQuery request segments = Refused error):
+    error.status = Http.Status.badRequest :=
+  match segments, refused with
+    | [_, .._], refused => cases
+    | [], refused =>
+      match request.query.lookup hole.name, refused with
+        | None, refused => cases
+        | Some text, refused =>
+          match hole.read text, refused with
+            | Some _, refused => cases
+            | None, refused => rewrite <- Option.someInjective (Eq.cong Http.Fit.refusal refused)
 
 --| A path of no segments that reads the query parameter `hole.name`. It
 --| fits only where the address has ended: with segments left the address is
@@ -284,22 +360,8 @@ def Http.Path.ofQuery (hole: Http.Hole a): Http.Path (Option a) := {
   shape = [],
   queryHoles = [{ name = hole.name, kind = hole.kind, shape = hole.shape }],
   bodyKind = None,
-  read = request segments =>
-    match segments with
-      | [_, .._] => NoFit
-      | [] =>
-        match request.query.lookup hole.name with
-          | None => Fits (None, [])
-          | Some text =>
-            match hole.read text with
-              | Some value => Fits (Some value, [])
-              | None =>
-                Refused {
-                  status = Http.Status.badRequest,
-                  code = "bad_query",
-                  message = "${hole.name}: expected ${hole.expects}, got '${text}'",
-                  details = JObject []
-                },
+  read = hole.readsQuery,
+  refusesBadly = Http.Hole.readsQueryRefusesBadly hole,
   print = value request =>
     match value with
       | Some given => { request | query = request.query ++ [(hole.name, hole.show given)] }
@@ -313,6 +375,37 @@ def Http.Hole.bodyKind: (shape: Described.Shape) → Text
   | SUnion name _ _ => name
   | _ => "JSON"
 
+--| A body that doesn't read as an `a` is refused with 400.
+theorem Http.Request.jsonRefusesBadly ∀ (request: Http.Request) (a: Type)
+    [auto codec: Json.Codec a] (error: Http.ApiError)
+    (refused: Throw.toResult (() => request.json a) = Err error):
+    error.status = Http.Status.badRequest :=
+  cases
+
+--| How a body is read as an `a`, once the address has ended.
+@[noReceiver]
+def Http.Request.readsBody (a: Type) [auto codec: Json.Codec a] (request: Http.Request):
+    (segments: List Text) → Http.Fit (a, List Text)
+  | [_, .._] => NoFit
+  | [] =>
+    match Throw.toResult (() => request.json a) with
+      | Ok value => Fits (value, [])
+      | Err error => Refused error
+
+--| A body that doesn't read is refused with 400.
+theorem Http.Request.readsBodyRefusesBadly ∀ (a: Type) [auto codec: Json.Codec a] (request: Http.Request)
+    (segments: List Text) (error: Http.ApiError)
+    (refused: Http.Request.readsBody a request segments = Refused error):
+    error.status = Http.Status.badRequest :=
+  match segments, refused with
+    | [_, .._], refused => cases
+    | [], refused =>
+      match read: Throw.toResult (() => request.json a), refused with
+        | Ok _, refused => cases
+        | Err found, refused =>
+          rewrite <- Option.someInjective (Eq.cong Http.Fit.refusal refused) then
+            Http.Request.jsonRefusesBadly request a found read
+
 --| A path of no segments that reads the body as an `a`. Like the query, it
 --| fits only where the address has ended, so a body is never read for
 --| another route's address. In a request made from the path
@@ -322,13 +415,8 @@ def Http.Path.ofBody (a: Type) [auto codec: Json.Codec a]: Http.Path a := {
   shape = [],
   queryHoles = [],
   bodyKind = Some (Json.shapeOf a),
-  read = request segments =>
-    match segments with
-      | [_, .._] => NoFit
-      | [] =>
-        match Throw.toResult (() => request.json a) with
-          | Ok value => Fits (value, [])
-          | Err error => Refused error,
+  read = Http.Request.readsBody a,
+  refusesBadly = Http.Request.readsBodyRefusesBadly a,
   print = value request => { request | body = (Json.encodeText value).utf8 }
 }
 
@@ -341,24 +429,56 @@ def Http.Path.ofRequest: Http.Path Http.Request := {
   queryHoles = [],
   bodyKind = None,
   read = request segments => Fits (request, segments),
+  refusesBadly = request segments error refused => cases,
   print = held request =>
     { request | headers = { entries = request.headers.entries ++ held.headers.entries }, body = held.body }
 }
+
+--| How two paths read one after the other: the second from the segments
+--| the first left.
+def Http.Path.readsJoined (first: Http.Request → List Text → Http.Fit (a, List Text))
+    (second: Http.Request → List Text → Http.Fit (b, List Text)) (combine: a → b → c)
+    (request: Http.Request) (segments: List Text):
+    Http.Fit (c, List Text) :=
+  match first request segments with
+    | Fits (left, rest) =>
+      match second request rest with
+        | Fits (right, last) => Fits (combine left right, last)
+        | Refused error => Refused error
+        | NoFit => NoFit
+    | Refused error => Refused error
+    | NoFit => NoFit
+
+--| Two paths joined refuse only with 400 when each does.
+theorem Http.Path.readsJoinedRefusesBadly ∀ (first: Http.Request → List Text → Http.Fit (a, List Text))
+    (second: Http.Request → List Text → Http.Fit (b, List Text)) (combine: a → b → c)
+    (firstBadly: ∀ (request: Http.Request) (segments: List Text) (error: Http.ApiError) (refused: first request segments
+      = Refused error) => error.status = Http.Status.badRequest)
+    (secondBadly: ∀ (request: Http.Request) (segments: List Text) (error: Http.ApiError) (refused: second request
+        segments
+      = Refused error) => error.status = Http.Status.badRequest)
+    (request: Http.Request) (segments: List Text) (error: Http.ApiError)
+    (refused: Http.Path.readsJoined first second combine request segments = Refused error):
+    error.status = Http.Status.badRequest :=
+  match one: first request segments, refused with
+    | Fits (left, rest), refused =>
+      match two: second request rest, refused with
+        | Fits _, refused => cases
+        | Refused found, refused =>
+          rewrite <- Option.someInjective (Eq.cong Http.Fit.refusal refused) then secondBadly request rest found two
+        | NoFit, refused => cases
+    | Refused found, refused =>
+      rewrite <- Option.someInjective (Eq.cong Http.Fit.refusal refused) then firstBadly request segments found one
+    | NoFit, refused => cases
 
 --| One path then another, holding what `combine` makes of what they hold.
 def Http.Path.join (first: Http.Path a) (second: Http.Path b) (combine: a → b → c) (split: c → (a, b)): Http.Path c := {
   shape = first.shape ++ second.shape,
   queryHoles = first.queryHoles ++ second.queryHoles,
   bodyKind = first.bodyKind.orElse second.bodyKind,
-  read = request segments =>
-    match first.read request segments with
-      | Fits (left, rest) =>
-        match second.read request rest with
-          | Fits (right, last) => Fits (combine left right, last)
-          | Refused error => Refused error
-          | NoFit => NoFit
-      | Refused error => Refused error
-      | NoFit => NoFit,
+  read = Http.Path.readsJoined first.read second.read combine,
+  refusesBadly = Http.Path.readsJoinedRefusesBadly first.read second.read combine first.refusesBadly
+      second.refusesBadly,
   print = value request =>
     let (left, right) := split value
     second.print right (first.print left request)
@@ -538,15 +658,18 @@ type Http.Routes (e: Effect.Effects) = List (Http.Route e)
 --| prints as its listing.
 def Http.Routes.describe (routes: Http.Routes e): List Text := routes.map Http.Route.line
 
+--| The route under a fixed first segment ([`Http.Routes.under`]): it
+--| reads the request with that segment taken off its address.
+def Http.Route.under (route: Http.Route e) (prefix: Text): Http.Route e := { route |
+  shape = [Fixed prefix, ..route.shape],
+  run = request =>
+    match request.path with
+      | [first, ..rest] => if first == prefix then route.run { request | path = rest } else NoFit
+      | [] => NoFit
+}
+
 --| The routes under a fixed first segment: `adminRoutes.under "admin"`.
-def Http.Routes.under (routes: Http.Routes e) (prefix: Text): Http.Routes e := routes.map (route =>
-  { route |
-    shape = [Fixed prefix, ..route.shape],
-    run = request =>
-      match request.path with
-        | [first, ..rest] => if first == prefix then route.run { request | path = rest } else NoFit
-        | [] => NoFit
-  })
+def Http.Routes.under (routes: Http.Routes e) (prefix: Text): Http.Routes e := routes.map (.under prefix)
 
 --| What a list of routes makes of a request.
 type Http.Found (e: Effect.Effects) =
