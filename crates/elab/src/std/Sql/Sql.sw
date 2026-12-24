@@ -272,21 +272,52 @@ instance Sql.Stored.option [auto plain: Sql.Plain a]: Sql.Stored (Option a) := {
 --| A type whose order the database and the program agree on, so that a
 --| column of it can be compared and sorted by: numbers and truth values
 --| (false first), and an `Option` of one, where a null comes after every
---| value, as it does in PostgreSQL's ascending order. `Text` is left out:
---| its order in a database is its collation's, which the model doesn't
---| know.
-interface Sql.Ranked (a: Type) = { rank: a → (Nat, Int) }
+--| value, as it does in PostgreSQL's ascending order. A value's place is
+--| a list of numbers, compared as lists are.
+--|
+--| `Text` has no instance, on purpose: a database's own order of text is
+--| its collation's, which the model doesn't know, and the one order both
+--| sides can agree on is not the dictionary's. It is asked for by name,
+--| at the call: [`Sql.ByCodePoint`].
+interface Sql.Ranked (a: Type) = { rank: a → (Nat, List Int) }
 
-instance Sql.Ranked.nat: Sql.Ranked Nat := { rank = n => (0, n.toInt) }
+instance Sql.Ranked.nat: Sql.Ranked Nat := { rank = n => (0, [n.toInt]) }
 
-instance Sql.Ranked.int: Sql.Ranked Int := { rank = n => (0, n) }
+instance Sql.Ranked.int: Sql.Ranked Int := { rank = n => (0, [n]) }
 
-instance Sql.Ranked.bool: Sql.Ranked Bool := { rank = flag => (0, if flag then 1 else 0) }
+instance Sql.Ranked.bool: Sql.Ranked Bool := { rank = flag => (0, [if flag then 1 else 0]) }
 
 instance Sql.Ranked.option [auto ranked: Sql.Ranked a]: Sql.Ranked (Option a) := {
   rank = match
     | Some x => ranked.rank x
-    | None => (1, 0)
+    | None => (1, [])
+}
+
+--| A text's place in code point order: each character's number and one
+--| more, then 0. The 0 puts a text before every longer text that starts
+--| with it, and still does when every number is negated for a descending
+--| order, which then puts the longer first.
+def Sql.codePoints (text: Text): List Int := text.toList.map (.toNat.toInt + 1) ++ [0]
+
+--| A type that is text in a database: `Text`, and an `Option` of it,
+--| whose `None` is a null.
+interface Sql.Worded (a: Type) = { words: a → Option Text }
+
+instance Sql.Worded.text: Sql.Worded Text := { words = text => Some text }
+
+instance Sql.Worded.option [auto worded: Sql.Worded a]: Sql.Worded (Option a) := {
+  words = match
+    | Some x => worded.words x
+    | None => None
+}
+
+--| The order of text by code point, which is the only order of text the
+--| library gives: see [`Sql.ByCodePoint`]. A null comes last.
+def Sql.Worded.ranked [auto worded: Sql.Worded a]: Sql.Ranked a := {
+  rank = x =>
+    match worded.words x with
+      | Some text => (0, Sql.codePoints text)
+      | None => (1, [])
 }
 
 --| A part of a statement being built: text the library wrote, or the
@@ -490,7 +521,9 @@ def Sql.Column.notNull (column: Sql.Column row (Option a)): Sql.Condition row :=
 --| Whether a ranked value no column can hold is above everything a
 --| column can: such a value is a number outside `bigint`, past its top or
 --| below its bottom.
-def Sql.Ranked.above [auto ranked: Sql.Ranked a] (x: a): Bool := 0 ≤ (ranked.rank x).snd
+def Sql.Ranked.above [auto ranked: Sql.Ranked a] (x: a): Bool := match (ranked.rank x).snd with
+  | [place, .._] => 0 ≤ place
+  | [] => True
 
 --| The column is `x` or more. Unknown when either is null. An `x` outside
 --| `bigint` is not sent: every value in the column is more than it, or

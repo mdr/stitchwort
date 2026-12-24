@@ -402,6 +402,16 @@ def pick (options: List a) (otherwise: a): {State Nat} a := match options.drop (
 def texts: List Text := ["ada", "bob", "o'brien", "\"quoted\"", "back\\slash", "naïve", "Ada", "日本", "😀", "", " lead",
   "a%_b", "x; --", "two\nlines"]
 
+--| Texts that tell code point order from a dictionary's, and from the
+--| order of UTF-16 units: capitals and small letters, accents, a space
+--| and punctuation, the empty text, a text that starts another, and
+--| characters from U+E000 to U+FFFF beside ones above U+FFFF.
+def telling: List Text := ["apple", "Zebra", "zoo", "École", "ecole", "éclair", "a", "ab", "a b", "a-b", "a_b", "",
+  " lead", "!bang", "~", "\u{E000}", "\u{FFFF}", "\u{10000}", "\u{10FFFF}", "a\u{FFFF}", "a\u{10000}", "日本", "😀"]
+
+--| Texts with U+0000, which no column holds: compared with, never stored.
+def unheld: List Text := ["a\u{0}b", "\u{0}", "ab\u{0}", "~\u{0}", "a\u{0}"]
+
 def largest: Nat := 9223372036854775807
 
 --| Weights with ties and zero, and none so large that a model's weights
@@ -426,7 +436,7 @@ def genDepot (): {State Nat} Depot :=
     newParcel
       (if id == 6 then largest else id)
       ("T${id}" ++ pick texts "")
-      (pick texts "")
+      (pick (telling ++ texts) "")
       (pick weights 0)
       (if Random.drawChance 3 then None else pick (carriers.map Some) None)
       (Random.drawChance 2))
@@ -439,7 +449,7 @@ def genDepot (): {State Nat} Depot :=
 
 def someIds: List Nat := [0, 1, 2, 3, 5, largest]
 
-def parcelLeaf (depot: Depot): {State Nat} Sql.Condition Parcel := match Random.drawBelow 15 with
+def parcelLeaf (depot: Depot): {State Nat} Sql.Condition Parcel := match Random.drawBelow 17 with
   | 0 => Parcels.id.is (pick someIds 1)
   | 1 => Parcels.id.atLeast (pick someIds 1)
   | 2 => Parcels.id.atMost (pick someIds 1)
@@ -453,7 +463,9 @@ def parcelLeaf (depot: Depot): {State Nat} Sql.Condition Parcel := match Random.
   | 10 => Parcels.courier.atLeast (Some (pick [largest + 1, ..courierIds] 7))
   | 11 => Parcels.courier.atMost None
   | 12 => Parcels.delivered.is (Random.drawChance 2)
-  | 13 => Parcels.owner.is (pick ["zero\u{0}byte", ..texts] "")
+  | 13 => Parcels.owner.is (pick (["zero\u{0}byte", ..texts] ++ depot.parcels.map .owner) "")
+  | 14 => Parcels.owner.byCodePoint.atLeast (pick (telling ++ unheld ++ depot.parcels.map .owner) "")
+  | 15 => Parcels.owner.byCodePoint.atMost (pick (telling ++ unheld ++ depot.parcels.map .owner) "")
   | _ => Parcels.tracking.is (pick (depot.parcels.map .tracking) "T1ada")
 
 def parcelCondition (depot: Depot): (depth: Nat) → {State Nat} Sql.Condition Parcel
@@ -479,7 +491,9 @@ def eventCondition (): {State Nat} Sql.Condition Event := match Random.drawBelow
   | 2 => Events.id.atLeast (pick someIds 1)
   | _ => (Events.kind.is "delivered").not
 
-def parcelOrder (): {State Nat} Sql.Order Parcel := match Random.drawBelow 8 with
+def parcelOrder (): {State Nat} Sql.Order Parcel := match Random.drawBelow 10 with
+  | 8 => Parcels.owner.byCodePoint.ascending
+  | 9 => Parcels.owner.byCodePoint.descending
   | 0 => Parcels.grams.ascending
   | 1 => Parcels.grams.descending
   | 2 => Parcels.courier.ascending
@@ -670,6 +684,20 @@ def edges (state: Depot): List Case := [
   ofGroups "edge: a bound past bigint from above" state
     (parcels.groupBy Parcels.owner.expr Parcels.grams.expr.sum |> .having (Sql.atMost (largest.toInt + 1))),
   ofOrdered "edge: a limit past bigint" state (parcels.orderBy Parcels.id.ascending |> .limit (largest + 1)),
+  ofOrdered "edge: by the courier's name if any, nulls last" state
+    (parcels.leftJoin couriers Depot.carriedBy.toTarget |> .orderBy Couriers.name.ifAny.byCodePoint.ascending),
+  ofOrdered "edge: by the courier's name if any, nulls first" state
+    (parcels.leftJoin couriers Depot.carriedBy.toTarget |> .orderBy Couriers.name.ifAny.byCodePoint.descending),
+  ofOrdered "edge: groups by a name that may be null, nulls last" state
+    (parcels.leftJoin couriers Depot.carriedBy.toTarget
+      |> .groupBy Couriers.name.ifAny Sql.count
+      |> .orderBy Sql.byKey.byCodePoint.ascending),
+  ofOrdered "edge: groups by a name that may be null, nulls first" state
+    (parcels.leftJoin couriers Depot.carriedBy.toTarget
+      |> .groupBy Couriers.name.ifAny Sql.count
+      |> .orderBy Sql.byKey.byCodePoint.descending),
+  ofOrdered "edge: owners in order, each with its parcels" state
+    (parcels.groupBy Parcels.owner.expr Sql.count |> .orderBy Sql.byKey.byCodePoint.ascending),
   ofQuery "edge: text with a quote and a backslash" state (ownedBy "o'brien\\"),
   ofQuery "edge: equal to null is never true" state (parcels.where (Parcels.courier.is None)),
   ofQuery "edge: nor is its opposite" state (parcels.where (Parcels.courier.is None).not),
@@ -802,6 +830,36 @@ def genAdd (): {State Nat} (Text, Sql.Add Ledger) :=
     | 1 => ("add a note", note)
     | 2 => ("add a note and its tag", note.then (key => Tags.table.insert { note = key, word }))
     | _ => ("add a note and a tag of another", note.then (key => Tags.table.insert { note = other, word }))
+
+-- Text in order. A parcel for each telling text, as its owner, and two
+-- that share one.
+
+def words: Depot := {
+  parcels = (telling ++ ["apple"]).withIndex.map ((index, owner) =>
+    newParcel (index + 1) "W${index}" owner index None False),
+  couriers = [],
+  events = []
+}
+
+def wordCases: List Case :=
+  let owner := Parcels.owner.byCodePoint
+  [
+    ofOrdered "words: by code point" words (parcels.orderBy owner.ascending),
+    ofOrdered "words: by code point, the last first" words
+      (parcels.orderBy owner.descending |> .thenBy Parcels.id.ascending),
+    ofOrdered "words: the first five" words
+      (parcels.orderBy owner.ascending |> .thenBy Parcels.id.descending |> .limit 5),
+    ofOrdered "words: each owner's parcels, owners in order" words
+      (parcels.groupBy Parcels.owner.expr Sql.count |> .orderBy Sql.byKey.byCodePoint.descending),
+    ofRows "words: the first of all" words (parcels.total owner.least),
+    ofRows "words: the last of all" words (parcels.total owner.greatest),
+    ofRows "words: the first of none" words (ownedBy "nobody" |> .total owner.least),
+    ofGroups "words: the first tracking of each owner" words
+      (parcels.groupBy Parcels.owner.expr Parcels.tracking.byCodePoint.least),
+    for text in telling ++ unheld => ofQuery "words: at least ${[text]}" words (parcels.where (owner.atLeast text)),
+    for text in telling ++ unheld => ofQuery "words: at most ${[text]}" words (parcels.where (owner.atMost text)),
+    for text in unheld => ofQuery "words: not at least ${[text]}" words (parcels.where (owner.atLeast text).not)
+  ]
 
 -- Running
 
@@ -1056,6 +1114,8 @@ def compare (connection: Postgres.Connection) (seed count: Nat): {Net, Clock, IO
       |> .writeAll big fixedWrites
       |> .fill heavy
       |> .readAll heavyCases
+      |> .fill words
+      |> .readAll wordCases
       |> .plainly madeTables
       |> .adds seed count
   (0 ..< 3).foldLeft fixed (soFar round => soFar.round (seed + round) count)
