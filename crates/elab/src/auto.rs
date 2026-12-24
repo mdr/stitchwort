@@ -1711,6 +1711,8 @@ fn false_part_notes(cx: &mut Ctx, test: &Value) -> Result<Vec<String>> {
                 "the check stops with {}",
                 crate::shown::cut_to(&cx.show_as_written(thrown), 2 * COMPUTED_SHOWN)
             )),
+            // Said of a failing test only.
+            Step::Neither(_) | Step::Denied(_) | Step::If { .. } | Step::Match { .. } => {}
         }
     }
     Ok(notes)
