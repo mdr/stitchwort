@@ -750,17 +750,17 @@ What `main` trusts beyond the kernel (each explained by `--trust`):
     IO.print, clock.now, clock.elapsed, clock.pause, env.get, entropy.bytes, net.listen, net.accept,
     net.connect, net.receive, net.send, net.finish, net.close, net.stopListening, stop.heed,
     stop.doing, stop.asked
-  64 definitions run as the runtime's own code, not as written:
+  67 definitions run as the runtime's own code, not as written:
     Bytes.append, Bytes.concat, Bytes.decEq, Bytes.drop, Bytes.find, Bytes.get, Bytes.length,
     Bytes.slice, Bytes.startsWith, Bytes.take, Bytes.toText, Bytes.toTextLossy, Bytes.uncons,
     Crypto.hmacSha256, Crypto.pbkdf2HmacSha256, Crypto.sameBytes, Crypto.sha256, Crypto.xor,
     Effect.bind, Effect.bindD, Effect.foldComp, Effect.foldD, Effect.lift, Effect.mapSig, Effect.now,
-    Effect.pfix, Effect.runPure, Effect.translate, Int.add, Int.compare, Int.decEq, Int.leq,
-    Int.less, Int.natAbs, Int.neg, Int.sub, Int.toNatChecked, Int.toText, Nat.add, Nat.divFuel,
-    Nat.equal, Nat.leq, Nat.mul, Nat.sub, Nat.toInt, Nat.toText, Text.append, Text.compare,
-    Text.concat, Text.contains, Text.decEq, Text.drop, Text.fromList, Text.isEmpty, Text.join,
-    Text.length, Text.repeat, Text.splitList, Text.take, Text.toInt, Text.toList, Text.toNat,
-    Text.trim, Text.utf8
+    Effect.pfix, Effect.runPure, Effect.translate, Int.add, Int.compare, Int.decEq, Int.div, Int.leq,
+    Int.less, Int.modNat, Int.mul, Int.natAbs, Int.neg, Int.sub, Int.toNatChecked, Int.toText,
+    Nat.add, Nat.divFuel, Nat.equal, Nat.leq, Nat.mul, Nat.sub, Nat.toInt, Nat.toText, Text.append,
+    Text.compare, Text.concat, Text.contains, Text.decEq, Text.drop, Text.fromList, Text.isEmpty,
+    Text.join, Text.length, Text.repeat, Text.splitList, Text.take, Text.toInt, Text.toList,
+    Text.toNat, Text.trim, Text.utf8
   1 meaning given to SQL text, which nothing checks against the text:
     latest
 audited 5 theorems and 7 generated lemmas: 0 failed, 0 with warnings, 12 passed
