@@ -2862,13 +2862,10 @@ impl Elaborator {
         Ok(())
     }
 
-    /// `ability A params where op : X -> {A params} Y …`, as three generated
-    /// declarations (see `effects`): the data type of its operations
-    /// (constructors `A.op`), `A.res` giving each operation's result type,
-    /// and the eliminator `A.elim` that handlers use.
     /// Whether a handler can resume some operation of the ability just
     /// declared: whether some operation's result isn't a type with no
-    /// constructors (an ability with no operations counts as resuming).
+    /// constructors (an ability has at least one operation: none is
+    /// `E-PARSE`).
     /// `res` is its result function, `op_data` its operations' type, with
     /// `params` parameters and `ops` operations.
     ///
@@ -2909,9 +2906,13 @@ impl Elaborator {
                 return Ok(true);
             }
         }
-        Ok(ops == 0)
+        Ok(false)
     }
 
+    /// `ability A params where op : X -> {A params} Y …`, as three generated
+    /// declarations (see `effects`): the data type of its operations
+    /// (constructors `A.op`), `A.res` giving each operation's result type,
+    /// and the eliminator `A.elim` that handlers use.
     fn ability(&mut self, decl: &Decl) -> Result<()> {
         self.generating_unsealed(|e| e.ability_generated(decl))
     }
