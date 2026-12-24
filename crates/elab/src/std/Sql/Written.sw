@@ -818,6 +818,10 @@ instance Sql.Given.nat: Sql.Given Nat := Sql.Given.one
 
 instance Sql.Given.int: Sql.Given Int := Sql.Given.one
 
+instance Sql.Given.safeNat: Sql.Given SafeNat := Sql.Given.one
+
+instance Sql.Given.safeInt: Sql.Given SafeInt := Sql.Given.one
+
 instance Sql.Given.bool: Sql.Given Bool := Sql.Given.one
 
 instance Sql.Given.instant: Sql.Given Instant := Sql.Given.one

@@ -2,13 +2,13 @@
 
 The desk of [chapter 13](13-a-service-that-remembers.md) keeps what it knows in a file and rewrites the whole file on every change. This chapter's service keeps it in PostgreSQL. It is a bicycle workshop: a bicycle is booked in as a job, a finished job is charged for, and an owner can ask what they have in.
 
-You need to know SQL, and nothing of the library, `Std.Sql`. The plan of the chapter is the plan of the library:
+You need to know SQL, and nothing of the library, `Std.Sql`. The idea of the library is this:
 
 - A table is described once, as a value. Queries and writes are values too, built from it with pipes.
-- The database has a *model*: an ordinary record holding a list of rows for each table. Every query and write means something on the model, so tests run with no database, and theorems are about the model.
+- The database has a *model*: an ordinary record holding a list of rows for each table. Every query and write means something on the model, so tests run with no database.
 - The service's handlers perform the ability `Sql`. A test handles it with the model; `main` handles it with a connection to PostgreSQL. The handlers are the same code both times.
 
-The whole program is [examples/workshop.sw](examples/workshop.sw). `POST /jobs` books a bicycle in, `POST /jobs/2/finish` finishes a job and charges for it, `GET /owners/ada/jobs` lists an owner's jobs, and `GET /takings` is everything charged so far. Near the end the workshop grows, with a second migration, a join and a total for each group: that part is [examples/workshop-mechanics.sw](examples/workshop-mechanics.sw).
+The whole program is [examples/workshop.sw](examples/workshop.sw). `POST /jobs` books a bicycle in, `POST /jobs/2/finish` finishes a job and charges for it, `GET /owners/ada/jobs` lists an owner's jobs, and `GET /takings` is everything charged so far. Then the workshop grows, with a second migration, a join and a total for each group: that part is [examples/workshop-mechanics.sw](examples/workshop-mechanics.sw). The last part of the chapter proves a rule about every request. A service works without it, and you can stop before it.
 
 ## Records, and the model
 
@@ -24,7 +24,7 @@ type Charge = { job: Nat, pence: Nat }
 type Shop = { jobs: List Job, charges: List Charge }
 ```
 
-A row of a table is a record. `Shop` is the model: all the service's tables, each as a list of its rows. Nothing here is the library's. A test writes a `Shop` as a literal, and a theorem says something about every `Shop`.
+A row of a table is a record. `Shop` is the model: all the service's tables, each as a list of its rows. Nothing here is the library's. A test writes a `Shop` as a literal.
 
 ## Tables
 
@@ -62,7 +62,7 @@ A `Sql.Table Shop Job` says where the jobs are, in the database and in the model
 
 The pipes after it add what only some tables have: `.withMade (.id)` says the database numbers this column itself (`generated always as identity`; a row of such a table is added with `table.add`, below), and `.withUnique` adds a unique column ([used below](#a-column-that-may-be-null-and-a-unique-one)).
 
-A foreign key is a `Sql.Link`, a value of its own because both its tables name it: the table that holds the column says `.withReference`, and the table referred to says `.withReferrer`. That is also why the link is given both tables' names and rows and can't take them from the tables: each table is defined with the link, so the link can't be defined with the tables. With the link on both, the model refuses what the database would: a charge for a job that isn't there (the clash `Missing`), and deleting a job that has a charge (`StillUsed`). The two columns must hold the same kind of thing. A link from a number to a text is refused where it is written, and the error names both columns. A pipe left out, or the two pipes given different links, is found by the two theorems of the next part.
+A foreign key is a `Sql.Link`. Both tables take part in it: the one that holds the column says `.withReference`, and the one referred to says `.withReferrer`. The link is a value of its own, with both tables' names and rows, because each table is defined with it. With the link on both, the model refuses what the database would: a charge for a job that isn't there, and deleting a job that has a charge. The two columns must hold the same kind of thing. A pipe left out, or two different links, is found by the two theorems of the next part.
 
 ## The schema
 
@@ -114,11 +114,9 @@ theorem chargesFit: Charges.table.faults Schema.current = [] := byDecision
 def Tables.all: List Sql.Described := [Jobs.table.described, Charges.table.described]
 ```
 
-`Schema.current` is the database's tables as they should be, as plain data: names, kinds, keys. It is a second description of the same tables, and it has two uses.
+`Schema.current` is the database's tables as they should be, as plain data. You don't write it: a tool writes it from the migrations ([below](#the-same-program-on-postgresql)).
 
-The first is here. `Jobs.table.faults Schema.current` lists what a table's description says that the schema doesn't, and the two theorems say the list is empty. Rename a column in the schema and the theorem fails when the file is checked, with the list as its message. So the Stitchwort side can't fall behind the schema without the build saying so, as long as each table has its theorem. Nothing in the language asks for one, so the tables are also put in a list, `Tables.all`, which `main` gives to the service's start.
-
-The second use is when the service starts. The schema is compared with that list and with the real database: that is in "The same program on PostgreSQL". There too you will see that this value is normally written by a tool from the migrations, not by hand.
+`Jobs.table.faults Schema.current` lists where a table's description and the schema disagree, and the two theorems say that the list is empty. `byDecision` works it out when the file is checked. Rename a column in the schema and the theorem fails, with the list as its message. Write one for each table. Nothing asks for them, so the tables are also put in a list, `Tables.all`, and the service compares that list with the schema again when it starts.
 
 ## Queries and writes
 
@@ -133,9 +131,40 @@ def jobsOf (owner: Text): Sql.Ordered Shop Job Job := Jobs.table.all |> .whereIs
 def takings: Sql.One Shop Int := Charges.table.all.total (Sql.the (.pence)).sumOrZero
 ```
 
-`Jobs.table.all` is every row, and each pipe narrows or orders it. `.whereIs (.owner) owner` is `where owner = $1`; the general form is `.where (.field) test`, with the tests `Sql.is x`, `Sql.atLeast x`, `Sql.atMost x`, `Sql.isNull` and `Sql.notNull`, and `.not` of any of them. A value is never spliced into the SQL: it travels beside the text.
+`Jobs.table.all` is every row, and each pipe narrows or orders it. `.whereIs (.owner) owner` is `where owner = $1`. A value is never spliced into the SQL: it travels beside the text.
+
+`.orderBy (.id)` takes a number, a truth value, a moment or a day. Text has no order until you name one: `.ordered (Sql.byCodePoint (.owner)).ascending`, and `(Sql.byCodePoint (.owner)).atLeast "m"` to compare. It puts capitals before small letters.
 
 The types say what kind of answer comes back. A `Sql.Query` is rows in no order. Once ordered it is a `Sql.Ordered`. A total of everything is a `Sql.One`, a single value: `sumOrZero` is `coalesce(sum(pence), 0)`, an `Int`, where plain `sum` would be an `Option Int`, because SQL's sum of no rows is null.
+
+<!-- snippet: workshop.sw#more-queries -->
+```stitchwort
+--| The charges of less than this.
+def under (pence: Nat): Sql.Query Shop Charge := Charges.table.all |> .where (.pence) (Sql.atLeast pence).not
+
+--| The first few jobs by the bicycle's name.
+def firstByBike (count: Nat): Sql.Ordered Shop Job Job :=
+  Jobs.table.all |> .ordered (Sql.the (.bike)).byCodePoint.ascending |> .limit count
+
+--| Finished jobs with no charge. There should be none.
+def uncharged: Sql.Query Shop Job :=
+  Jobs.table.all |> .whereIs (.done) True |> .whereNone Charges.table.all Shop.chargeOf.fromTarget
+```
+
+`.where (.field) test` is the general form. The tests are:
+
+| Test | In SQL |
+|---|---|
+| `Sql.is x` | `= x` |
+| `Sql.atLeast x`, `Sql.atMost x` | `>= x`, `<= x` |
+| `(Sql.atLeast x).not`, `(Sql.atMost x).not` | `< x`, `> x` |
+| `Sql.isNull`, `Sql.notNull` | `is null`, `is not null` |
+
+One `.where` after another is `and`. For `or`, put each test on its field and give the whole to `.whereThat`: `.whereThat (((Sql.is "ada").on (.owner)).or ((Sql.is True).on (.done)))`.
+
+`.orderBy (.id)` orders by a number or a moment. Text has to say which order it means. `byCodePoint` is the only one there is, and it puts capitals before small letters. `.limit` comes after an order.
+
+`.whereNone others link` keeps the rows that no row of `others` goes with: it is `where not exists`. `.whereAny others link` keeps the rows that some row of `others` goes with, each once: `where exists`. Which rows go together is the link's to say. `Shop.chargeOf.fromTarget` goes from a job to its charges, and `Shop.chargeOf.toTarget` from a charge to its job. `others` is a query too, so it can have a `.where` of its own.
 
 <!-- snippet: workshop.sw#writes -->
 ```stitchwort
@@ -172,6 +201,12 @@ test "what the query sends" :=
   (jobsOf "ada").statement.text
     == "select \"id\", \"bike\", \"owner\", \"done\" from \"jobs\" where \"owner\" = $1 order by \"id\""
 
+test "charges under an amount, and the first two bicycles by name" :=
+  (under 2500).run shop == [] ∧ (firstByBike 2).run shop |> .map .bike == ["blue folder", "red tourer"]
+
+test "a finished job whose charge is lost is found" :=
+  uncharged.run shop == [] ∧ uncharged.run { shop | charges = [] } |> .map .id == [1]
+
 test "finishing a job marks it and charges for it" :=
   ((finish (id := 2) (pence := 4000)).apply shop).map (after =>
     (after.jobs.filter .done |> .map .id, after.charges.map .pence))
@@ -187,7 +222,7 @@ test "a booked job gets a number no job has, whichever the database picks" :=
 
 `query.run shop` is the rows, `write.apply shop` is the shop afterwards or the `Sql.Clash` that refused it, and `.statement.text` is the SQL. The model keeps the constraints the tables declare: finishing a job twice is `Taken "charges"`, since a job has one charge.
 
-The last test is about a number nobody chooses. PostgreSQL promises only that a made number is one no row has; it leaves gaps and doesn't promise an order. So an add has no single meaning on the model. `add.run gap shop` is one allowed outcome, and a different `gap` gives a different number. A test that passes with one gap and fails with another was leaning on something no database promises; the test above checks only what both runs agree on.
+The last test is about a number nobody chooses. PostgreSQL promises only that a made number is new; it leaves gaps. So `add.run gap shop` is one outcome a database may give, and a different `gap` gives a different number. The test runs it with two gaps, and checks only what no database can change.
 
 ## Handlers
 
@@ -221,13 +256,25 @@ def taken: {Sql Shop, Fail} Response := Http.ok "${takings.fetch}"
 
 The handlers perform `Sql Shop`: `query.fetch` asks, and `write.save` and `add.save` write. They don't say which database. Their rows have no `Net` and no `IO`, so a handler can't do anything but ask the database, refuse and fail.
 
-`save` answers `Result … Sql.Clash`: a clash is a constraint's refusal (a key taken, a row referred to that is missing), and it is a value because the service should decide what to tell the caller. Anything else that goes wrong with a database is a `Fail`, which the server turns into a 500.
+`.first.fetch` is one row or `None`, for a query that finds one row at most. `.any.fetch` is a `Bool`: whether there is a row. A query that is ordered has neither: write `.limit 1`, and match on the list.
 
-`finished` reads, decides and writes, and those must not be separated by another request's write. `Sql.transaction` makes its body one transaction. `first` asks for one row at most.
+**When a write is refused.** `save` answers `Ok`, or `Err` with a `Sql.Clash`. It is a value because the service should decide what to tell the caller. These are all of them:
 
-**What goes wrong without it.** The service still compiles, and its tests still pass. Think of a race's results, where a runner who has withdrawn can't finish. The handler reads the runner, sees that they are still in the race, and records the finish. Without a transaction, another request can withdraw the runner between the read and the write. Both requests are answered as if all were well, and the results hold a runner who has withdrawn. That was seen on a real database, with two copies of a service. With the transaction, the same steps gave one success and one 409.
+| Clash | Why | Answered to |
+|---|---|---|
+| `Taken table` | a row there has that key, or that value in a unique column | an insert, an add, a change |
+| `Missing table column target` | the column refers to a row of `target` that isn't there | an insert, an add, a change |
+| `CantHold table column` | the database can't hold the value, such as a number too big for a `bigint` | an insert, an add, a change |
+| `StillUsed table by column` | the table `by` still refers to the row | a delete, or a change of the key |
+| `NoSuchRow table` | no row matched | `setExisting`, `deleteExisting`, `changeExisting` |
+| `IsMade table column` | the write gives a number that the database makes: use `add` | an insert, a change |
+| `NotMade table` | the table has no `.withMade`: use `insert` | an add |
 
-The tests don't point this out: on the model one request is answered alone, so nothing comes between its read and its write. A theorem does, if it is stated with `Sql.keeps`, as the one [below](#a-rule-about-every-request) is: for the race's handler without its transaction it can't be proved. A handler nobody proves anything about gets no such help. So make it a habit: a handler that reads and then writes does both inside one `Sql.transaction`.
+The last two are mistakes in the program. Import the ones you match on: `import Std.Sql.Clash (Taken)`. A `check` constraint is not among them. The model doesn't know it, and a write that breaks one is a 500. So a handler tests such a thing itself.
+
+Anything else that goes wrong with a database is a `Fail`. Let it end the request: the server answers 500, and the caller may ask again.
+
+**A transaction.** `finished` reads, decides and writes, and another request's write must not come between. `Sql.transaction` makes its body one transaction. A handler that reads and then writes does both inside one. `stitchwort check` warns of one that doesn't, `L-SPLIT-TRANSACTION`; [Two requests at once](#two-requests-at-once) shows what goes wrong then, and a test for it. The body of a transaction can ask the database, refuse and fail, and nothing else. Read the clock before it.
 
 The job's number is answered with `[codec := Json.digits]`: a JSON number with every digit written. A `Nat` has no JSON codec unless one is named, because a program that reads JSON numbers as floats rounds a whole number past 2^53 without saying so. `SafeNat` is the type that stays below that, and a database's `bigint` needn't.
 
@@ -286,154 +333,7 @@ test "each owner's latest job, from SQL text: the model answers with the meaning
 
 `Sql.onModel shop way body` runs `body` with every query and write answered from `shop`, and gives back the shop afterwards with the body's result. So `served` is the whole service, routing and JSON and transactions included, with no database and no network.
 
-`way` says which of the answers a database may give the model gives: the order of the rows of a query that has no `order by`, and the numbers the adds make. `Kept` and `Reversed` are two ways to run a test with, one for each order, and each makes its own numbers. To choose the numbers, write the way as a record: with `{ reversed = False, numbers = [7, 3] }` the first add makes 7 and the second 3. A proof that needs the order splits on `way.reversed`, which is `True` or `False`. A real database may answer such a query in any order, so a test that passes only one way is leaning on luck. Run the tests that read rows both ways, as the takings test does.
-
-## A rule about every request
-
-The workshop has a rule its database can't hold as a constraint, because it is about two tables: every finished job has its charge.
-
-<!-- snippet: workshop.sw#rule -->
-```stitchwort
---| Every finished job has its charge. No constraint in a database says
---| this: it holds only if every write keeps it.
-def Shop.Charged (shop: Shop): Prop := ∀ (j ∈ shop.jobs) => j.done = True → ∃ (c ∈ shop.charges) => c.job = j.id
-```
-
-It is a statement about a `Shop`. The claim to prove is that if it holds before a request it holds after, whatever the request is, and whatever other requests do meanwhile. First, the two writes keep it:
-
-<!-- snippet: workshop.sw#writes-keep -->
-```stitchwort
---| Finishing keeps the rule: the job it marks is the one it charges for.
-theorem finishCharged ∀ (shop after: Shop) (id pence: Nat) (before: shop.Charged)
-    (done: (finish id pence).apply shop = Ok after):
-    after.Charged :=
-  (rewrite (finish id pence).savedIs shop after done then
-    (j member wasDone =>
-      match List.memMapIf _ _ _ j member with
-        | (old, _, Inl (isIt, same)) => (_, Inl byComputing, rewrite same then (Sql.isSound (.id) id old isIt).flipped)
-        | (old, wasThere, Inr (_, same)) =>
-          match before old wasThere (rewrite <- same then wasDone) with
-            | (c, cMember, cIsIts) => (c, Inr cMember, rewrite same then cIsIts)))
-
---| Booking keeps the rule, whichever number the database gives: the new
---| job isn't done.
-theorem bookCharged ∀ (shop after: Shop) (bike owner: Text) (id: Nat)
-    (before: shop.Charged) (done: (book bike owner).Allows shop (Ok (id, after))):
-    after.Charged :=
-  (rewrite (book bike owner).savedIs shop id after done then
-    (j member wasDone =>
-      match member with
-        | Inl isNew => Void.impossible (Bool.falseNotTrue (rewrite <- isNew at wasDone then wasDone))
-        | Inr old => before j old wasDone))
-```
-
-Both begin the same way. A write carries `does`, the model it leaves when it is saved, and the law `savedIs` says so (for an add, given the number): after that one rewrite the goal is about the tables as the write changed them, and the table the write didn't touch is as it was by computing. What is left is the rule's own argument. For `finish`, a job in the changed table either is the one just marked, whose charge was just inserted, or is an old one, unchanged, whose charge is still there (`List.memMapIf` splits a member of a conditionally changed list that way). For `book`, the hypothesis is `Allows`: every outcome a database may give, the job saved under any number no job had. The new job isn't done, and nothing leans on which number it got.
-
-A rule about two tables may also need what a foreign key says: that after a saved delete no row is left pointing at a removed one. The laws `deleteIntact`, `setIntact` and `changeIntact` of a table say it for each link in its `withReferrer`, and `Sql.Link.intactFinds` then gives, for a row that points, the row it points at.
-
-Then the whole service:
-
-<!-- snippet: workshop.sw#every-request -->
-```stitchwort
---| Whatever is asked of the service, every finished job still has its
---| charge, with other requests using the database too. Proof idea: the
---| law of whole services (`Http.Routes.everyRespond`) asks one proof for
---| each route; a route that only reads leaves the shop as it was, and the
---| two that write lean on the two theorems above.
-theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Request) (before: shop.Charged):
-    Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult (() => respond request))) :=
-  Http.Routes.everyRespond _ request
-    (answer =>
-      let service: () → {Throw ApiError, Fail, Sql Shop} Response := () => answer ()
-      Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult service)))
-    before
-    (allowed => before)
-    (
-      Http.Route.onKeeps _ _ _ _ _
-        (booking =>
-          match ran: (book booking.bike booking.owner).onModel way shop with
-            | Ok (id, after) =>
-              bookCharged shop after booking.bike booking.owner id before (Sql.Add.onModelSaved _ way shop after id ran)
-            | Err clash => before)
-        (error refused => before),
-      Http.Route.onKeeps _ _ _ _ _
-        ((id, bill) =>
-          match Sql.Closed.aroundIs with
-            | Witness closed same =>
-              rewrite same then
-                match found: (jobById id).first.means way shop with
-                  | None => before
-                  | Some job =>
-                    match saved: (finish id bill.pence.toNat).apply shop with
-                      | Ok after => finishCharged shop after id bill.pence.toNat before saved
-                      | Err clash => before)
-        (error refused => before),
-      Http.Route.onKeeps _ _ _ _ _ (owner => before) (error refused => before),
-      Http.Route.fixedKeeps _ _ _ _ _ before,
-      Http.Route.fixedKeeps _ _ _ _ _ before,
-      ()
-    )
-```
-
-The statement is about `respond` itself, on the model: any shop that keeps the rule, any `way`, any request. `Sql.keeps Shop.Charged shop way body` says that `body`, begun in `shop`, keeps the rule while others use the database too. The rule holds when `body` ends. It also holds at every *gap*: a point between two things `body` does to the database that aren't in one transaction. There others may change the shop, so after a gap `body` goes on from any shop at all that keeps the rule.
-
-A handler that is one `fetch`, one `save` or one transaction has no gap. Every handler here is one of these, so gaps never come up in this proof. A handler with a gap is not always wrong: `finished` without its transaction would still keep this rule, because `finish` marks and charges in one write, and that keeps the rule in whatever shop it finds. Its proof gives a pair at the gap, that the rule holds there and what happens from any later shop. [examples/accept/sql-keeps.sw](../../examples/accept/sql-keeps.sw) has that proof, and one for a handler that makes one call to another service, between a read and a transaction. That theorem holds for any price the other service may give, but only for one call: it is about a stand-in for the service that always answers alike. A handler that asks twice needs a stand-in that can answer differently each time, and one that must bear a failed call needs a stand-in that can fail. [sql-keeps-race.sw](../../examples/accept/sql-keeps-race.sw) has the race's handler, and proves that without its transaction it doesn't keep its rule.
-
-The proof is a call of `Http.Routes.everyRespond`, chapter 13's law. It wants the property with the routes' answer left open (`answer`), a proof for the library's 404 and for its 405, and one proof for each route in order.
-
-Each route's proof is the handler's own case analysis. The booking route splits on what the model answered the add, `onModel`. `Sql.Add.onModelSaved` says that a saved one was saved as a database may save it, which is what `bookCharged` asks, so the proof never says how the model chose the number. Because the theorem is for every `way`, it is for every number the database may make. If a transaction adds twice, the second add is answered `way.next`, since the first has used a number; [sql-keeps-numbers.sw](../../examples/accept/sql-keeps-numbers.sw) has such a proof. The finishing route opens the transaction (`Sql.Closed.aroundIs`), then splits as the handler does: on the first row the query means on the model (`first.means`), which is no job or some job, and then on the write, saved (`finishCharged`) or refused. Everything that only reads, and every refusal, leaves the shop as it was, which is `before`. Add a route that marks a job done without charging, and this theorem stops compiling.
-
-A handler with a loop needs a word more. Take one that asks for the jobs, then for each job's parts, one query for each. It only reads, so it can't break a rule, but `before` alone doesn't prove it: how many queries there are isn't known. `Sql.Steps` says that every single step of a program keeps the rule, and `Sql.Steps.flatMap`, `.map` and `.forEach` take a loop at one go:
-
-<!-- snippet: ../../../examples/accept/sql-keeps-loop.sw@listing,listingKeeps -->
-```stitchwort
-def listing: {Sql Shop, Fail, Throw Text} List Text :=
-  Sql.transaction (() => Jobs.table.all.fetch.flatMap (job => (partsOf job.id).fetch.map .name))
-
-theorem listingKeeps ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (before: rule shop):
-    Sql.keeps rule shop way (() => Fail.toResult (() => Throw.toResult (() => listing))) :=
-  Sql.Steps.keeps (Sql.Steps.transaction (now way kept => Sql.Steps.flatMap (job now way kept => byComputing))) before
-```
-
-The function is about one turn of the loop. Each step that reads is given the shop it finds, any that keeps the rule, and goes on; `byComputing` is the end. When the handler does more after the loop, `flatMapThen` takes a second function about that. A loop that writes is proved the same way when each turn keeps the rule by itself, from any shop that keeps it. A handler that keeps the rule only because of what it read just before it wrote isn't proved like this: open the transaction, as above. For a handler that reads the clock too, `Sql.StepsWithClock` has laws of the same names.
-
-A rule may also need what the database promises of the table's key: that no two jobs have one number. On the model a shop could have two, so the rule has to say it: `Jobs.table.Keyed shop`. Then `Sql.Table.sameRow` says that two jobs with one number are one job, and after each write a line proves it again: `Sql.Table.setKeyed (.id) (Sql.is id) done` for a `set` of the job with that number, `Sql.Table.addKeyed done` for an `add`, and so on. It is so whatever number the database makes. The shop at the start must have it, as a real table with that key does. [sql-keeps-loop.sw](../../examples/accept/sql-keeps-loop.sw) has these proofs.
-
-That is one request, with others assumed to keep the rule. The others are requests too, so the assumption can go:
-
-<!-- snippet: workshop.sw#every-mixture -->
-```stitchwort
---| However many requests come, and however the things they do to the
---| database fall between one another, every finished job has its charge.
-theorem everyMixtureKeepsCharged ∀ (shop: Shop) (turns: List (Sql.Turn Request)) (before: shop.Charged):
-    (Sql.mixed
-      (request => () => Fail.toResult (() => Throw.toResult (() => respond request)))
-      shop
-      turns).now.Charged :=
-  Sql.everyMixtureKeeps Shop.Charged _ shop turns (request way now => everyRequestKeepsCharged now way request) before
-```
-
-`Sql.mixed serve shop turns` plays a mixture of requests on the model. `turns` is a list that says what happens next: a request arrives, or one of those not finished does its next statement or transaction, or one of them stops and is never finished. So any number of requests can be under way at once, and what one does can fall anywhere between what others do. `Sql.everyMixtureKeeps` is the library's law: if each request keeps the rule in the sense of `Sql.keeps`, then every mixture does. Its proof is the library's; the service gives only the theorem about one request.
-
-Both theorems begin with a shop that keeps the rule: `(before: shop.Charged)`. So there must be one. The empty shop does:
-
-<!-- snippet: workshop.sw#empty -->
-```stitchwort
---| A shop with no jobs has no finished job without a charge.
-theorem emptyCharged: ({ jobs = [], charges = [] }: Shop).Charged := (j none => Void.impossible none)
-```
-
-Always prove this one too. If a rule contradicts itself, no shop keeps it, and every theorem of the form "if the rule held before" can be proved and says nothing. It also says where a service may start: on new, empty tables the rule holds. On a database that already has rows, or after a migration that fills a column, nothing here says that it holds. Check that yourself, with a query that looks for a finished job with no charge.
-
-The theorems are about the model. Three things make them facts about the real service:
-
-- The handlers are the same.
-- PostgreSQL does what the model says: each statement does what it does on the model, and statements and transactions from many requests behave as if they had run one after another. [What is trusted](#what-is-trusted) says how far that is checked.
-- No handler catches a `Fail` from the database outside a transaction and then uses the database again. `Sql.keeps` is about a model that never answers with a `Fail`, so these theorems have not looked at such code. Another statement does, below.
-
-The third is about your own handlers. A `Fail` is not rare. A healthy but busy database gives one when a statement or a transaction meets a conflict on each of its three tries. And when the connection is lost during a `save`, the `Fail` says that nobody knows whether the row was saved. It is tempting to catch that and save again, and the second `save` is in code that no proof has seen. So let a `Fail` from the database end the request, as every handler here does: the server answers 500, and the caller may ask again. (A `Fail` caught inside a transaction does no harm: then nothing of that transaction is saved, and it fails as a whole.)
-
-If a handler has to go on after a `Fail`, state its theorem with `Sql.keepsThroughFailures`. There every statement and transaction may fail, and what failed may have been saved all the same, perhaps only later. A handler that stops at a `Fail`, or catches it and only answers something, has the proof it has with `Sql.keeps`. One that goes on has to show that what it does next keeps the rule too, whatever shop it finds. `Sql.everyMixtureKeepsThroughFailures` is the law for all requests together. [sql-keeps-failures.sw](../../examples/accept/sql-keeps-failures.sw) has a handler that looks whether its write arrived before it saves again. That is safe for a charge, because a job can have only one: if the first write arrives after all, one of the two is refused. It is not safe for a booking. The database makes a new number for each, so the bicycle could be booked twice, and the rule above would not notice, because it says nothing of that.
+`way` says which of the answers a database may give the model gives: the order of the rows of a query with no `order by`, and the numbers the adds make. `Kept` and `Reversed` are two ways, each with an order and numbers of its own. A test that passes only one way leans on luck, so run the tests that read rows both ways, as the takings test does. To choose the numbers, write the way as a record: with `{ reversed = False, numbers = [7, 3] }` the first add makes 7 and the second 3.
 
 ## The same program on PostgreSQL
 
@@ -469,24 +369,20 @@ def main (): {IO, Fail, Partial} () := Net.real (() =>
 
 `Sql.overPostgres settings schema body` handles `Sql` with a connection. It needs the real network, the clock and randomness (for the sign-in), so it stands outside the server: `Http.serveWith` takes a function from a request, where `Http.serve` takes a list of routes, and it is the one to use when the handlers perform an ability handled round the server.
 
-**Settings and the password.** A `Postgres.Settings` is the address, the user and the database, with `signIn` saying how to sign in. `Postgres.Settings.fromEnv "WORKSHOP_DB"` reads one from the environment: `WORKSHOP_DB_HOST` (127.0.0.1 if it isn't set), `WORKSHOP_DB_PORT` (5432), `WORKSHOP_DB_USER` (which must be set), `WORKSHOP_DB_NAME` (the user's name) and `WORKSHOP_DB_PASSWORD`. A missing user, or a port that isn't one, is a `Fail` that names the variable. The password is kept as a `Secret` ([chapter 13](13-a-service-that-remembers.md)), which no message shows, and signs in by SCRAM-SHA-256 (`Password`), which never sends it; with none set, none is sent. A service that wants something else updates the record or builds one by hand. The connection itself is not encrypted: there is no TLS yet, so the database should be on the same machine or a private network.
+**Settings and the password.** `Postgres.Settings.fromEnv "WORKSHOP_DB"` reads `WORKSHOP_DB_HOST` (127.0.0.1 if it isn't set), `WORKSHOP_DB_PORT` (5432), `WORKSHOP_DB_USER` (which must be set), `WORKSHOP_DB_NAME` (the user's name) and `WORKSHOP_DB_PASSWORD`. A missing user, or a port that isn't one, is a `Fail` that names the variable. The password is a `Secret` ([chapter 13](13-a-service-that-remembers.md)), which no message shows. It signs in by SCRAM-SHA-256, which never sends it. The connection itself is not encrypted: there is no TLS yet, so the database should be on the same machine or a private network.
 
-**What the schema argument is for.** On every connection, before anything else, the database's own catalogue is read and compared with `Schema.current`. A missing table or column, a column of another type, a different key, a foreign key that differs, a trigger or a rule on a table: each is a *stop*, and the service fails at the start with the list, before it listens:
+**What is compared at the start.** The tables in `Tables.all` are compared with `Schema.current`, and on every connection `Schema.current` is compared with the database's own catalogue. A missing table or column, a column of another type, a different key or foreign key: each is a *stop*, and the service fails with the list before it listens:
 
 ```
 error: the database is not what the schema says:
 stop: the database has none of this program's tables: run the migrations on it, then start again (the command is `apply HOST PORT USER DATABASE MIGRATIONS`, given to the program that calls `Sql.Migrate.command`)
 ```
 
-That is this chapter's service started on an empty database; [Running it](#running-it) has the command filled in. On a database where only some of the migrations have run, the list names each file that has not.
+That is this chapter's service on an empty database. Where only some of the migrations have run, the list names each file that has not. Differences that can't change what a statement means, such as an extra table or an extra column that may be null, are *notes*, which `notes := noted` prints. A table of the schema that isn't in `Tables.all` is a note too.
 
-Differences that can't change what a statement means (an extra table, an extra column that may be null) are *notes*, which `notes := noted` prints. So there are two checks in a chain: the tables fit the schema, proved when the program is compiled; and the schema fits the database, checked when it connects.
+Some things a database can do have no place in the model, and are stops too: a trigger, say, or an exclusion constraint. If you know that one does no harm, give its line, without the `stop: `, to `Sql.overPostgres` as `(accepted := ["…"])`. The model still doesn't know of it: a write that an exclusion constraint refuses is a 500.
 
-The first can be forgotten, so `tables := Tables.all` has it made at the start as well. A listed table that differs from the schema stops the service before it connects, theorem or no theorem. A table of the schema that isn't in the list is a note, and so is giving no list at all.
-
-With both checks made, a service never runs statements against tables other than the ones its theorems were about.
-
-**Migrations.** The tables are made by numbered SQL files; this service has one, [examples/workshop/migrations/0001_workshop.sql](examples/workshop/migrations/0001_workshop.sql), two `create table` statements. They are run by a program of their own, [examples/workshop-migrate.sw](examples/workshop-migrate.sw), a few lines round `Sql.Migrate.command`:
+**Migrations.** The tables are made by numbered SQL files; this service has one, [examples/workshop/migrations/0001_workshop.sql](examples/workshop/migrations/0001_workshop.sql), two `create table` statements. They are run by a program of their own, [examples/workshop-migrate.sw](examples/workshop-migrate.sw), so that it can run when the service no longer compiles against the old tables:
 
 <!-- snippet: workshop-migrate.sw@main -->
 ```stitchwort
@@ -497,11 +393,11 @@ def main (): {IO, Fail} () :=
     | Err why => Fail.fail why
 ```
 
-It is apart from the service so that it can run when the service's own source no longer compiles against the old tables. `apply` runs the files not yet run, each in a transaction, and records each with a hash of its text; a recorded file that has since changed stops it. When a file fails, `apply` names it and, in a file of several statements, the statement (its number and first words), shows all that PostgreSQL said, and stops; nothing of that file is kept, unless a `do` or `call` in it committed for itself. A file may take as long as it needs: `apply` sets no limit, and tries the connection every 30 seconds, so that a server that has gone is still noticed. An argument that can't be right, such as a port that isn't a number, is refused by name before anything is reached. `schema` runs them on a scratch database and writes `Schema.current` from what they made, with the list of migrations in it: that list is how the service knows, at the start, that the database is behind. The `Schema.current` above was written that way (into a file of its own, which a project imports; here it is pasted into the one file). Nothing applies migrations when the service starts. [A second migration](#a-second-migration) goes through a change step by step, with both commands written out.
+It has two commands. `apply` runs the files not yet run on the real database, each in a transaction, and records each with a hash of its text. When a file fails, `apply` names it and the statement, shows what PostgreSQL said, and stops, and nothing of that file is kept. `schema` runs all the files on a scratch database and writes `Schema.current` from what they made. In a project it writes a file of its own, which the service imports; here it is pasted into the one file. Nothing applies migrations when the service starts.
 
-**A conflict.** Every transaction is serializable, the strictest level, so a transaction's body can be read as if it ran alone. The price is that PostgreSQL may refuse one whose reads another transaction has made stale. `overPostgres` then runs the body again from its beginning, up to `tries` times (3 unless said). That is safe because of the body's row: it can ask the database, refuse and fail, and nothing else, so running it twice does nothing twice. A body that is out of tries fails, and nothing of it is saved.
+**A conflict.** Every transaction is serializable, the strictest level, so its body can be read as if it ran alone. The price is that PostgreSQL may refuse one whose reads another transaction has made stale. `overPostgres` then runs the body again from its beginning, 3 times at most unless you give `tries`. That is safe because the body can do nothing but ask the database, refuse and fail. When the tries are used up it is a `Fail`, and nothing of the body is saved.
 
-**A lost connection.** The operation that met it fails, with `Fail`: the request gets a 500, and the service goes on. The next operation connects again (one attempt, compared with the schema again). What is safe to send again is sent again: a read, or a transaction whose `COMMIT` had not been sent. A `COMMIT` whose answer was lost is never sent again, since it may have been saved; the failure says that nobody knows.
+**A lost connection.** The operation that met it is a `Fail`, and the next one connects again. A read, or a transaction whose `COMMIT` had not been sent, is sent again by itself. A `COMMIT` whose answer was lost is not, since it may have been saved; the failure says that nobody knows.
 
 ## Running it
 
@@ -561,7 +457,7 @@ The first file has run, so it is never edited again. What to do now, in order:
    ```
 
    It names no database because it makes an empty one, runs every file on it, reads the tables back and drops it. So the user must be allowed to create databases, and the workshop's own data isn't touched. In a project, add the file's namespace as a last argument: `… src/Workshop/Schema.sw Workshop.Schema`. With `-` in the file's place the schema is printed instead, alone on standard output.
-2. Check the program, and fix what no longer fits. `jobsFit` fails and names the columns `jobs.mechanic` and `jobs.taken`; once `Job` has the fields, so does each place that builds a `Job`. A new table needs its own `faults` theorem and a place in `Tables.all`. Nothing asks for them when the program is checked; the service's notes at the start name a table of the schema that isn't in the list.
+2. Check the program, and fix what no longer fits. `jobsFit` fails and names the columns `jobs.mechanic` and `jobs.taken`; once `Job` has the fields, so does each place that builds a `Job`. A new table needs its own `faults` theorem and a place in `Tables.all`.
 3. Run the tests: they need no database.
 4. Stop the old service and run the new file on the real database. `apply` skips the first file, which it has recorded:
 
@@ -578,7 +474,7 @@ For a build script there is `schema --check`, with the same arguments after it. 
 
 ## A column that may be null, and a unique one
 
-The new parts are in a second program, [examples/workshop-mechanics.sw](examples/workshop-mechanics.sw), which has only what is new and the tables it needs. In the real service they go beside the old routes, and the theorem about every request asks one more proof for each new route.
+The new parts are in a second program, [examples/workshop-mechanics.sw](examples/workshop-mechanics.sw), which has only what is new and the tables it needs. In the real service they go beside the old routes.
 
 <!-- snippet: workshop-mechanics.sw#records -->
 ```stitchwort
@@ -602,7 +498,7 @@ type Charge = { job: Nat, pence: Nat }
 type Shop = { mechanics: List Mechanic, jobs: List Job, charges: List Charge }
 ```
 
-A column that may be null is an `Option`: `mechanic: Option Nat` is `None` until somebody takes the job on. A column that is `not null` is the plain type. If the two sides disagree, the `faults` theorem says so. `taken` is a moment, an `Instant` ([std](../../crates/elab/src/std/Instant/Instant.sw)), in a `timestamptz` column: always UTC, to the microsecond. A day with no time is a `Date`, in a `date` column.
+A column that may be null is an `Option`: `mechanic: Option Nat` is `None` until somebody takes the job on. A column that is `not null` is the plain type. A type of your own over one of these is a column with one line, as `type JobId = new Nat` is with `instance JobId.stored: Sql.Stored JobId := Sql.Stored.through (.value) JobId (id => byComputing)`: what is written is the number inside, and the last argument is the proof that reading it back gives the same `JobId`. If the two sides disagree, the `faults` theorem says so. `taken` is a moment, an `Instant` ([std](../../crates/elab/src/std/Instant/Instant.sw)), in a `timestamptz` column: always UTC, to the microsecond. A day with no time is a `Date`, in a `date` column.
 
 <!-- snippet: workshop-mechanics.sw#tables -->
 ```stitchwort
@@ -650,7 +546,7 @@ def takenPerDay: Sql.Ordered Shop (Sql.Group (Option Date) Nat) (Sql.Group (Opti
     |> .ordered Sql.byKey.ascending
 ```
 
-`Sql.isNull` finds the nulls. To compare with a value, give an `Option`: `.whereIs (.mechanic) (Some 2)`. `Sql.dayOf` is the day a moment is on, by UTC's midnights and not the database's time zone.
+`Sql.isNull` finds the nulls. To compare with a value, give an `Option`: `.whereIs (.mechanic) (Some 2)`. A null passes neither a test nor its `.not`, as in SQL. `Sql.dayOf` is the day a moment is on, by UTC's midnights and not the database's time zone.
 
 A unique column is there for its clash:
 
@@ -677,7 +573,7 @@ def given (job mechanic: Nat): {Clock, Sql Shop, Fail, Throw ApiError} Response 
 
 A name that somebody has is `Taken "mechanics"`, and `hired` answers it with a 409. There is no need to look for the name first. The database decides, so two requests with one name can't both be saved. `Taken` also stands for a primary key that is taken; it names the table and not the column.
 
-`given` doesn't read first either. With a plain `set` it would have to: an update or a delete that matches no row answers `Ok`, so a job that isn't there would be a 204. `setExisting` is the same statement, refused with the clash `NoSuchRow` when the database says it changed no row, and that is the 404. `deleteExisting` and `changeExisting` are `delete` and `change` in the same way. In a write of several steps the refusal is the whole write's: nothing of it is saved. The laws are those of the plain writes: `Jobs.table.setExistingSaved` says that one that was saved is a `set` that was saved, and that there was a row, and `setExistingRefused` that `NoSuchRow` is answered only when there was none. `Http.noContent` is a 204, an answer with no body.
+`given` doesn't read first either. An update that matches no row answers `Ok`, so with a plain `set` a job that isn't there would be a 204. `setExisting` is refused with `NoSuchRow` then, and that is the 404. `deleteExisting` and `changeExisting` are the same for `delete` and `change`.
 
 The time is the service's `Clock.now ()` and not SQL's `now()`, so a test sets it, with `Clock.fixed`. `Http.noContent` is a 204, an answer with no body.
 
@@ -689,6 +585,43 @@ test "a name that is taken is a 409, whichever way the database answers" :=
   let hire := Http.Test.post "/mechanics" ({ name = "kit" }: Hire)
   statuses Kept [hire, hire] == [201, 409] ∧ statuses Reversed [hire, hire] == [201, 409]
 ```
+
+## Two requests at once
+
+A mechanic with nothing to do asks for the next job:
+
+<!-- snippet: workshop-mechanics.sw#next -->
+```stitchwort
+--| Gives a mechanic the job that has waited longest: 404 if none waits.
+def takenNext (mechanic: Nat): {Clock, Sql Shop, Fail, Throw ApiError} Response :=
+  let take := [Sql.to (.mechanic) (Some mechanic), Sql.to (.taken) (Some (Clock.now ()))]
+  Sql.transaction (() =>
+    match (waiting.limit 1).fetch with
+      | [] => Http.refuse Status.notFound "nothing_waiting" "no job is waiting"
+      | [job, .._] =>
+        match (Jobs.table.set take (.id) (Sql.is job.id)).save with
+          | Ok _ => Http.ok job.bike
+          | Err _ => Http.refuse Status.conflict "no_such_mechanic" "no mechanic has that number")
+```
+
+Take `Sql.transaction` off, and the program still compiles. But two mechanics can now ask at the same moment. Say that only the trike is waiting. Both requests read that it is, both write, and both are answered with the trike. The job belongs to whoever wrote last, and the other mechanic doesn't know. On a real database, with two copies of the service and one waiting job, that happened in 60 rounds of 60. With the transaction, one mechanic got the job in every round and the other a 404.
+
+An ordinary test doesn't show this, since on the model one request is answered at a time. `stitchwort check` warns, `L-SPLIT-TRANSACTION`: "`takenNext` changes the database because of what it read there, and somebody else may change it in between". It looks through helper functions too. Some such writes are right, because a constraint refuses the bad ones, say; then `@[allow "split-transaction"] -- why` above the handler silences it. It doesn't see every one, and `stitchwort explain L-SPLIT-TRANSACTION` lists what it misses.
+
+A test can play the two requests at once:
+
+<!-- snippet: workshop-mechanics.sw#at-once -->
+```stitchwort
+--| What the service does for one request, all of them coming at `nextMorning`.
+def served (request: Request): () → {Sql Shop} Nat := () =>
+  Clock.fixed nextMorning (() => (Http.answer respond request).status.code)
+
+test "two mechanics ask for the one waiting job at once: one gets it" :=
+  let asks := [Http.Test.postText "/mechanics/1/next" "", Http.Test.postText "/mechanics/2/next" ""]
+  (Sql.everyOrder served shop asks).all (after => (after.answered.map .answer).sort == [200, 404])
+```
+
+`Sql.everyOrder serve start requests` plays the requests on the model in every order in which their reads, writes and transactions can fall between one another. It gives a list, with what each order comes to: `after.now` is the shop, and `after.answered` the requests with their answers. Without the transaction this test fails. Keep to two or three short requests, since the orders are many: two requests of five statements each have 252. No more than 12 statements and transactions are played in all, unless you give `pieces`.
 
 ## A join, and a total for each group
 
@@ -710,11 +643,26 @@ def assigned: Sql.Ordered Shop (Sql.Joined Job Mechanic) Assigned :=
         |> .with (Sql.ofLeft (.taken)))
 ```
 
-`a.join b on` is each row of `a` with each row of `b` that goes with it. The condition is not written again: it is the link's. `Shop.mechanicOf.toTarget` goes from the job to the mechanic it refers to, and `.fromTarget` goes the other way. To narrow either side, put its `.whereIs` on that side's query before joining.
+`a.join b on` is each row of `a` with each row of `b` that goes with it, by the link. To narrow either side, put its `.whereIs` on that side's query before joining.
 
 A row of the join is a `Sql.Joined Job Mechanic`, so a column needs its side: `Sql.ofLeft (.bike)` is the job's, `Sql.ofRight (.name)` the mechanic's. `.select` picks the columns to answer. It takes a `Sql.Choice`, which is written like a table's shape: the function that builds the answer, then one `.with` for each value. Without a `select` the answer is the pairs, with `.left` and `.right`.
 
 A job with no mechanic is in no row of this join, as in SQL. `leftJoin` keeps it, with `None` on the right, and `Sql.ifAny (.name)` is then the name as an `Option`.
+
+When only one side is wanted, `whereNone` and `whereAny` do without a join:
+
+<!-- snippet: workshop-mechanics.sw#free -->
+```stitchwort
+--| The mechanics with no unfinished job.
+def free: Sql.Query Shop Mechanic :=
+  Mechanics.table.all |> .whereNone (Jobs.table.all |> .whereIs (.done) False) Shop.mechanicOf.fromTarget
+
+--| The mechanics who have ever had a job of this owner's, each once.
+def knownTo (owner: Text): Sql.Query Shop Mechanic :=
+  Mechanics.table.all |> .whereAny (Jobs.table.all |> .whereIs (.owner) owner) Shop.mechanicOf.fromTarget
+```
+
+A mechanic who has had two of an owner's jobs is in `knownTo` once, where a join would give two rows.
 
 <!-- snippet: workshop-mechanics.sw#groups -->
 ```stitchwort
@@ -726,9 +674,11 @@ def spent: Sql.Ordered Shop (Sql.Group Text Int) (Sql.Group Text Int) :=
     |> .thenBy Sql.byKey.byCodePoint.ascending
 ```
 
-`groupBy` takes the column to group by and the total to take of each group. The total can be `Sql.count` or a column's `.sum`, `.sumOrZero`, `.least` or `.greatest` (of moments, the earliest and the latest). A row of the answer is a `Sql.Group`, with a `key` and a `total`, and `Sql.byKey` and `Sql.byTotal` put the groups in order. Text has to say which order it means: `byCodePoint` is the only one there is, and it puts capitals before small letters. On one table there are no sides, and the column is `Sql.the (.pence)`, as in `takings`.
+`groupBy` takes the column to group by and the total to take of each group: `Sql.count`, or a column's `.sum`, `.sumOrZero`, `.least` or `.greatest`. A row of the answer is a `Sql.Group`, with a `key` and a `total`, and `Sql.byKey` and `Sql.byTotal` put the groups in order. On one table there are no sides, and the column is `Sql.the (.pence)`, as in `takings`.
 
-Both queries run on the model like any other:
+It groups by one key, and has no `having`. For more, fetch the rows and count them in the handler, or write the SQL, if the next part's list allows it.
+
+These queries run on the model like any other:
 
 <!-- snippet: workshop-mechanics.sw#tests -->
 ```stitchwort
@@ -755,6 +705,12 @@ test "jobs taken on each day, a second before midnight being the day before" :=
   takenPerDay.run shop
     == [{ key = Some (Date.of 2026 12 23), total = 2 }, { key = Some (Date.of 2026 12 24), total = 1 }]
 
+test "mechanics with nothing to do, and those who have had an owner's job" :=
+  let reopened := (Jobs.table.set [Sql.to (.done) False] (.id) (Sql.is 2)).leaves shop
+  free.run reopened |> .map .name == ["sam"]
+    ∧ (knownTo "ada").run shop |> .map .name == ["mo", "sam"]
+    ∧ (knownTo "bob").run shop |> .map .name == ["sam"]
+
 test "each owner's total; cy, with no charge, has no group" :=
   spent.run shop == [{ key = "ada", total = 6500 }, { key = "bob", total = 900 }]
 ```
@@ -777,7 +733,7 @@ $ curl localhost:8080/owners/spent
 
 ## SQL text, for what a query can't say
 
-The pipes cover selects of one table, joins of two, groups and totals. They don't cover everything SQL can say: a join of three tables, say, or a window function. For those, write the SQL:
+The pipes cover selects of one table, joins of two, groups and totals. For a join of three tables, say, or a window function, write the SQL:
 
 <!-- snippet: workshop.sw#text -->
 ```stitchwort
@@ -806,60 +762,238 @@ def newest: {Sql Shop, Fail} Response :=
 
 `Sql.written` takes the text and the shape of a row of its answer. `fits = byDecision` reads the text against the schema when the file is checked: that it parses, that its tables and columns exist, that `$1` is used as the kind of value given, and that the answer's columns are the shape's by name and kind. A misspelt column is a compile error.
 
-On a database the text is what runs. The model can't run SQL, so `meaning` gives it a function to answer with instead: what you say the text means. Tests and theorems use the function.
+**What can be read.** Only this, and anything else is an error that says where:
 
-Without `meaning` the text can still be fetched, and a database answers it. On the model the fetch fails and says which text has no meaning. A theorem stated with `Sql.keeps` then can't be proved of any handler that may get to that fetch: what is left to prove is `Sql.NeedsMeaning "select …"`, which has no proof. Give the text a meaning and the theorem is about the rows it gives.
+- `select` of columns, `count(*)`, `min(c)` and `max(c)`, each with `as` if you like, and `distinct`;
+- the window functions `row_number()`, `rank()`, `dense_rank()`, `count(*)`, `min(c)` and `max(c)`, with `over (partition by … order by …)`;
+- `from`, `join` and `left join … on`, of any number of tables;
+- `where`: a column compared with a column or a parameter, `is null`, `is not null`, `and`, `or`, `not` and brackets;
+- `group by` any number of columns, `union`, `order by`, `limit $n`, `for update`, and `with name as (…)`.
+
+So there is no value in the text, not even `'UTC'` or `10`: each is a parameter. There is no cast, no arithmetic, no `sum` or other function, no subquery, no `having`, and no write. Totals for each room and day, for one, can't be asked for: not with the pipes, which group by one key, and not in text, which can't take the day of a moment. Fetch the rows and count them.
+
+**What is lost.** On a database the text is what runs. The model can't run SQL, so `meaning` gives it a function to answer with instead: what you say the text means. Nothing compares the two. A wrong join in the text passes every test, so try the text on a database. Without a `meaning` the fetch fails on the model, and says which text has none.
+
+## A rule about every request
+
+Tests try some requests. A theorem can speak of all of them. This part needs [chapter 10](10-proofs.md).
+
+The workshop has a rule its database can't hold as a constraint, because it is about two tables: every finished job has its charge.
+
+<!-- snippet: workshop.sw#rule -->
+```stitchwort
+--| Every finished job has its charge. No constraint in a database says
+--| this: it holds only if every write keeps it.
+def Shop.Charged (shop: Shop): Prop := ∀ (j ∈ shop.jobs) => j.done = True → ∃ (c ∈ shop.charges) => c.job = j.id
+```
+
+It is a statement about a `Shop`. The claim is that if it holds before a request it holds after, whatever the request is, and whatever other requests do meanwhile. The proof has a theorem for each step, from the inside out:
+
+1. one for each write: it keeps the rule;
+2. one for each handler that writes, which is the handler's own cases with step 1 in them;
+3. one for the service, with a line for each route;
+4. one for any number of requests at once, a line long.
+
+Keep to this. With a theorem for each handler, a mistake is shown in seconds and at the handler it is in. In one big proof the check can go on for minutes before it says anything. In a project, `stitchwort check --only` with a theorem's full name checks one of them.
+
+**The writes.**
+
+<!-- snippet: workshop.sw#writes-keep -->
+```stitchwort
+--| Finishing keeps the rule: the job it marks is the one it charges for.
+theorem finishCharged ∀ (shop after: Shop) (id pence: Nat) (before: shop.Charged)
+    (done: (finish id pence).apply shop = Ok after):
+    after.Charged :=
+  (rewrite (finish id pence).savedIs shop after done then
+    (j member wasDone =>
+      match List.memMapIf _ _ _ j member with
+        | (old, _, Inl (isIt, same)) => (_, Inl byComputing, rewrite same then (Sql.isSound (.id) id old isIt).flipped)
+        | (old, wasThere, Inr (_, same)) =>
+          match before old wasThere (rewrite <- same then wasDone) with
+            | (c, cMember, cIsIts) => (c, Inr cMember, rewrite same then cIsIts)))
+
+--| Booking keeps the rule, whichever number the database gives: the new
+--| job isn't done.
+theorem bookCharged ∀ (shop after: Shop) (bike owner: Text) (id: Nat)
+    (before: shop.Charged) (done: (book bike owner).Allows shop (Ok (id, after))):
+    after.Charged :=
+  (rewrite (book bike owner).savedIs shop id after done then
+    (j member wasDone =>
+      match member with
+        | Inl isNew => Void.impossible (Bool.falseNotTrue (rewrite <- isNew at wasDone then wasDone))
+        | Inr old => before j old wasDone))
+```
+
+Both begin the same way. A write carries `does`, the model it leaves when it is saved, and the law `savedIs` says so (for an add, given the number): after that one rewrite the goal is about the tables as the write changed them, and the table the write didn't touch is as it was by computing. What is left is the rule's own argument. For `finish`, a job in the changed table either is the one just marked, whose charge was just inserted, or is an old one, unchanged, whose charge is still there (`List.memMapIf` splits a member of a conditionally changed list that way). For `book`, the hypothesis is `Allows`: every outcome a database may give, the job saved under any number no job had. The new job isn't done, and nothing leans on which number it got.
+
+The rule says only what you write in it. If a proof needs what a `check` constraint says, make it part of the rule. The same goes for the key, that no two jobs have one number, but that one is ready made. Make the rule a record with a field `keyed: Jobs.table.Keyed shop` beside its own. After each write one line proves it again, `Sql.Table.setKeyed (.id) (Sql.is id) done` for a `set` and `Sql.Table.addKeyed done` for an `add`, whatever number the database made, and `Sql.Table.sameRow` says that two jobs with one number are one job ([sql-keeps-loop.sw](../../examples/accept/sql-keeps-loop.sw)). What a foreign key says you can have without asking. A table's law `deleteIntact` says that after a saved delete no row points at a removed one, `setIntact` and `changeIntact` say it of the other writes, and `Sql.Link.intactFinds` then gives the row pointed at. For `setExisting` there is `setExistingSaved`: one that was saved is a `set` that was saved.
+
+**The handlers.**
+
+<!-- snippet: workshop.sw#handlers-keep -->
+```stitchwort
+--| Booking a job keeps the rule, with other requests using the database too.
+theorem bookedKeeps ∀ (shop: Shop) (way: Sql.Way) (booking: Booking) (before: shop.Charged):
+    let service: () → {Throw ApiError, Fail, Sql Shop} Response := () => booked booking
+    Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult service)) :=
+  match ran: (book booking.bike booking.owner).onModel way shop with
+    | Ok (id, after) =>
+      bookCharged shop after booking.bike booking.owner id before (Sql.Add.onModelSaved _ way shop after id ran)
+    | Err clash => before
+
+--| And so does finishing one.
+theorem finishedKeeps ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (before: shop.Charged):
+    let service: () → {Throw ApiError, Fail, Sql Shop} Response := () => finished id bill
+    Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult service)) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match found: (jobById id).first.means way shop with
+          | None => before
+          | Some job =>
+            match saved: (finish id bill.pence.toNat).apply shop with
+              | Ok after => finishCharged shop after id bill.pence.toNat before saved
+              | Err clash => before
+```
+
+`Sql.keeps Shop.Charged shop way body` says that `body`, begun in `shop`, keeps the rule while others use the database too. The two `toResult`s turn a refusal and a failure into values, and `service` is the handler with its abilities written out; copy both lines as they are.
+
+Each proof follows its handler. `booked` splits on what the add was answered, and `Sql.Add.onModelSaved` turns a saved one into what `bookCharged` asks. `finished` opens the transaction, which is the two lines with `Sql.Closed.aroundIs`, then splits on the row found and on the write. (In a transaction with two adds, the second is answered `way.next`: [sql-keeps-numbers.sw](../../examples/accept/sql-keeps-numbers.sw).) Where nothing was written the shop is as it was, which is `before`. A handler that answers one clash differently, as `hired` does, needs an arm for each here too: `Err (Taken _) => before`, then `Err _ => before`.
+
+**With no transaction** round a read and a write there is a *gap* between them. Others may change the shop there, so the proof has to go on from any shop that keeps the rule, and not from the one that was read. Where the write rests on what was read, that often can't be done, and that is how the mistake is found: [sql-keeps-race.sw](../../examples/accept/sql-keeps-race.sw) has a handler that keeps its rule only with its transaction. Where it can, the proof gives a pair at the gap: that the rule holds there, and what happens from any later shop. [sql-keeps.sw](../../examples/accept/sql-keeps.sw) has such a proof, with a call to another service in the gap.
+
+**With a loop** `before` is not enough, since nobody knows how many queries there will be. `Sql.Steps` says that each operation by itself keeps the rule, as every read does, and its laws take a loop at one go:
+
+<!-- snippet: ../../../examples/accept/sql-keeps-loop.sw@listing,listingKeeps -->
+```stitchwort
+def listing: {Sql Shop, Fail, Throw Text} List Text :=
+  Sql.transaction (() => Jobs.table.all.fetch.flatMap (job => (partsOf job.id).fetch.map .name))
+
+theorem listingKeeps ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (before: rule shop):
+    Sql.keeps rule shop way (() => Fail.toResult (() => Throw.toResult (() => listing))) :=
+  Sql.Steps.keeps (Sql.Steps.transaction (now way kept => Sql.Steps.flatMap (job now way kept => byComputing))) before
+```
+
+The function is about one turn: each read is given a shop that keeps the rule and goes on, and `byComputing` is the end. `flatMapThen` takes a second function, for what the handler does after the loop; `map` and `forEach` have the same two. A loop that writes is proved like this too, if each write keeps the rule in any shop that does. For a handler that reads the clock, write `Sql.StepsWithClock`.
+
+**The service.**
+
+<!-- snippet: workshop.sw#every-request -->
+```stitchwort
+--| Whatever is asked of the service, every finished job still has its
+--| charge, with other requests using the database too. Proof idea: the
+--| law of whole services (`Http.Routes.everyRespond`) asks one proof for
+--| each route; a route that only reads leaves the shop as it was, and the
+--| two that write have the two theorems above.
+theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Request) (before: shop.Charged):
+    Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult (() => respond request))) :=
+  Http.Routes.everyRespond _ request
+    (answer =>
+      let service: () → {Throw ApiError, Fail, Sql Shop} Response := () => answer ()
+      Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult service)))
+    before
+    (allowed => before)
+    (
+      Http.Route.onKeeps _ _ _ _ _ (booking => bookedKeeps shop way booking before) (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _ ((id, bill) => finishedKeeps shop way id bill before) (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _ (owner => before) (error refused => before),
+      Http.Route.fixedKeeps _ _ _ _ _ before,
+      Http.Route.fixedKeeps _ _ _ _ _ before,
+      ()
+    )
+```
+
+`Http.Routes.everyRespond` is chapter 13's law. It wants the property with the routes' answer left open (`answer`), a proof for the library's 404 and for its 405, and one proof for each route in order. A route that only reads has `before`. Add a route that marks a job done without charging, and this theorem stops compiling. The proofs go by place, so one left out is reported at the route after it: count them first.
+
+**Requests at once.** So far the others were assumed to keep the rule. They are requests too, so the assumption can go:
+
+<!-- snippet: workshop.sw#every-mixture -->
+```stitchwort
+--| However many requests come, and however the things they do to the
+--| database fall between one another, every finished job has its charge.
+theorem everyMixtureKeepsCharged ∀ (shop: Shop) (turns: List (Sql.Turn Request)) (before: shop.Charged):
+    (Sql.mixed
+      (request => () => Fail.toResult (() => Throw.toResult (() => respond request)))
+      shop
+      turns).now.Charged :=
+  Sql.everyMixtureKeeps Shop.Charged _ shop turns (request way now => everyRequestKeepsCharged now way request) before
+```
+
+`turns` is a list of what happens next: a request arrives, or one of those not finished does its next statement or transaction, or one stops and is never finished. `Sql.mixed` plays them on the model, and the law `Sql.everyMixtureKeeps` needs only the theorem about one request.
+
+**Somewhere to start.** Both theorems begin with a shop that keeps the rule. So there must be one:
+
+<!-- snippet: workshop.sw#empty -->
+```stitchwort
+--| A shop with no jobs has no finished job without a charge.
+theorem emptyCharged: ({ jobs = [], charges = [] }: Shop).Charged := (j none => Void.impossible none)
+```
+
+Always prove this too. If a rule contradicts itself, no shop keeps it, and every theorem of the form "if the rule held before" can be proved and says nothing. A database that already has rows is not known to keep the rule: look, with a query such as `uncharged`.
+
+**The answer.** A service that refused everyone would keep the rule. To say something of the answer as well, use `Sql.keepsAnswering`. It takes one thing more, what is true of the shop left and the answer together:
+
+<!-- snippet: workshop.sw#answers -->
+```stitchwort
+--| When finishing is answered with a success, the job has its charge.
+theorem finishedAnswers ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (before: shop.Charged):
+    let service: () → {Throw ApiError, Fail, Sql Shop} Response := () => finished id bill
+    Sql.keepsAnswering Shop.Charged
+      (left answer =>
+        match answer with
+          | Ok (Ok response) => ∃ (c ∈ left.charges) => c.job = id
+          | _ => Unit)
+      shop
+      way
+      (() => Fail.toResult (() => Throw.toResult service)) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match found: (jobById id).first.means way shop with
+          | None => (before, byComputing)
+          | Some job =>
+            match saved: (finish id bill.pence.toNat).apply shop with
+              | Ok after => (
+                finishCharged shop after id bill.pence.toNat before saved,
+                rewrite (finish id bill.pence.toNat).savedIs shop after saved then (_, Inl byComputing, byComputing)
+              )
+              | Err clash => (before, byComputing)
+```
+
+`Ok (Ok response)` is an answer that neither failed nor was refused. The proof is that of `finishedKeeps`, with a pair in each case: the rule, and the promise about the answer. `Sql.everyMixtureAnswers` is the law for all requests at once.
+
+**After a `Fail`.** On the model the database never fails, so these theorems say nothing of a handler that catches a `Fail` outside a transaction and then uses the database again. Don't write one if you can help it: after a lost connection nobody knows whether the first write was saved. If you must, state its theorem with `Sql.keepsThroughFailures`; [sql-keeps-failures.sw](../../examples/accept/sql-keeps-failures.sw) has one.
+
+**SQL text.** A handler that fetches a text with no `meaning` can't be proved to keep a rule. What is left to prove is then `Sql.NeedsMeaning "select …"`, which has no proof.
 
 ## What is trusted
 
-`stitchwort audit` lists what a program's facts rest on ([chapter 10](10-proofs.md)):
+`stitchwort audit` lists what a theorem rests on ([chapter 10](10-proofs.md)):
 
-<!-- output: audit workshop.sw --no-search -->
+<!-- output: audit workshop.sw --no-search everyRequestKeepsCharged everyMixtureKeepsCharged -->
 ```
 ✓ everyRequestKeepsCharged
-    rests on the meaning `latest` (workshop.sw:203) gives to the text `latestText`, which nothing checks against the text
+    rests on the meaning `latest` (workshop.sw:222) gives to the text `latestText`, which nothing checks against the text
 ✓ everyMixtureKeepsCharged
-    rests on the meaning `latest` (workshop.sw:203) gives to the text `latestText`, which nothing checks against the text
-What `main` trusts beyond the kernel (each explained by `--trust`):
-  it may not end: the type of `main` says `Partial`, so nothing shows that it does
-  outside itself, it can do 17 things:
-    IO.print, clock.now, clock.elapsed, clock.pause, env.get, entropy.bytes, net.listen, net.accept,
-    net.connect, net.receive, net.send, net.finish, net.close, net.stopListening, stop.heed,
-    stop.doing, stop.asked
-  67 definitions run as the runtime's own code, not as written:
-    Bytes.append, Bytes.concat, Bytes.decEq, Bytes.drop, Bytes.find, Bytes.get, Bytes.length,
-    Bytes.slice, Bytes.startsWith, Bytes.take, Bytes.toText, Bytes.toTextLossy, Bytes.uncons,
-    Crypto.hmacSha256, Crypto.pbkdf2HmacSha256, Crypto.sameBytes, Crypto.sha256, Crypto.xor,
-    Effect.bind, Effect.bindD, Effect.foldComp, Effect.foldD, Effect.lift, Effect.mapSig, Effect.now,
-    Effect.pfix, Effect.runPure, Effect.translate, Int.add, Int.compare, Int.decEq, Int.div, Int.leq,
-    Int.less, Int.modNat, Int.mul, Int.natAbs, Int.neg, Int.sub, Int.toNatChecked, Int.toText,
-    Nat.add, Nat.divFuel, Nat.equal, Nat.leq, Nat.mul, Nat.sub, Nat.toInt, Nat.toText, Text.append,
-    Text.compare, Text.concat, Text.contains, Text.decEq, Text.drop, Text.fromList, Text.isEmpty,
-    Text.join, Text.length, Text.repeat, Text.splitList, Text.take, Text.toInt, Text.toList,
-    Text.toNat, Text.trim, Text.utf8
-  1 meaning given to SQL text, which nothing checks against the text:
-    latest
-audited 7 theorems and 7 generated lemmas: 0 failed, 0 with warnings, 14 passed
+    rests on the meaning `latest` (workshop.sw:222) gives to the text `latestText`, which nothing checks against the text
+audited 2 theorems: 0 failed, 0 with warnings, 2 passed
 ```
 
-The last list is the one this chapter adds. Nothing checks `latest`'s function against its text, so a theorem that leans on it holds on a database only as far as the two agree; `audit` names each such meaning, and names it again under any theorem that rests on it. `everyRequestKeepsCharged` is one, and so is `everyMixtureKeepsCharged`, which is built on it: they are about every route of `respond`, and on the model the route `/owners/latest` is answered by that function. Here the route only reads, so the rule would survive a wrong meaning; `audit` doesn't look that far, and says what the theorem's statement mentions.
+The meaning given to an SQL text is named under each theorem that mentions it: if `latest`'s function and its text disagree, the theorem is about the function. Here that route only reads, so the rule would survive it. With no names, `audit workshop.sw` goes over every theorem, and adds what `main` can do and which library functions the runtime runs as its own code ([chapter 12](12-write-a-service.md)).
 
-What else stands between the theorem and the real service is not in the list, because it is the library's and not this program's. The model says what each statement the pipes build means; that PostgreSQL agrees is tested, not proved, by running generated statements on both and comparing (`task test:postgres`). And there is how requests share the database:
+Three more things stand between the theorems and the real service:
 
-- **One at a time.** `everyMixtureKeepsCharged` takes the statements and transactions of all the requests to run one after another. The library makes each of them a serializable transaction, and PostgreSQL promises that those have the effect of "running them one at a time in some order" ([Transaction Isolation](https://www.postgresql.org/docs/current/transaction-iso.html)).
-- **Each request's own in its order.** The theorem also takes that order to have the things one request does in the order it did them. PostgreSQL's documentation doesn't say this in so many words. It does say that a transaction sees the data committed before it began, so a request finds what it saved earlier. We believe the rest, for a single server, from how PostgreSQL finds conflicts; it would not be so for reads sent to a replica.
-- **One order of rows in a transaction.** Without an `order by`, PostgreSQL may give the same rows in another order each time. The model gives them in one order throughout a transaction. A handler that reads the same rows twice in one transaction, and minds if their order differs, isn't covered. Between two statements outside a transaction nothing is assumed.
-- **A made number is new.** PostgreSQL counts, and doesn't look at the rows. If somebody has put a row in with a number written by hand, a booking that comes to that number is refused as `Taken`, which on the model never happens to it.
+- **PostgreSQL does what the model says.** That is tested, by running generated statements on both and comparing, and not proved. That transactions behave as if they ran one at a time is PostgreSQL's own promise ([Transaction Isolation](https://www.postgresql.org/docs/current/transaction-iso.html)). That each request's own fall in the order it did them is our reasoning, for a single server and not for reads sent to a replica.
+- **Nobody else writes the tables.** Another program, a migration or an `update` typed by hand has to keep the rule as well. A row put in with a number written by hand can also make a later booking `Taken`, which never happens on the model.
+- **The library's own functions are used.** In a `Sql.Write` or a `Sql.Reading` put together by hand as a record, or a handler of your own for `Sql`, nothing checks that the SQL does what the model does.
 
-Six things are outside the theorems altogether. One is code that catches a `Fail` from the database and goes on, unless its theorem is stated with `Sql.keepsThroughFailures`, as said [above](#a-rule-about-every-request). One is other programs: anything else that writes these tables, a migration or an `update` typed by hand included, has to keep the rule as well. One is a read or a write not made with the library's functions: `Sql.Reading`, `Sql.Write` and `Sql.Add` are records, and in one put together by hand nothing checks that the SQL does what the meaning beside it says. One is SQL text with no `meaning`, in a theorem stated on the model itself, with `Sql.onModel`: there the fetch fails and the theorem says nothing of what the handler does with a database's rows, where `Sql.keeps` would have refused it. One is a handler of your own for `Sql` that keeps back the `Unmeant` mark by which `Sql.keeps` learns of such a text. And one is what the database held before the service started.
+One more, about rows in no order: the model gives them in one order throughout a transaction, and PostgreSQL may not. A handler that reads the same rows twice there, and minds their order, needs an `orderBy`.
 
 ## What isn't there
 
-- No time zones. A column holds text, whole numbers, truth values, moments (`timestamptz`, an `Instant`) or days (`date`, a `Date`), of the years 1 to 9999 and in UTC, and nothing else: no decimals, no `uuid`, no `json`, and no `timestamp` without a zone, which doesn't say what moment it is. `schema` leaves a column of another type out of the schema file and says so. The service can then neither read nor write it. If the column must be given (its own `not null`, or its domain's) and has no default, no row could be added to its table: `schema` still writes the file, but fails and says why, and the service refuses to start.
-- No warning for a handler that reads and writes outside a transaction, unless a theorem about it is stated with `Sql.keeps` ([Handlers](#handlers)).
-- No join of more than two tables with the pipes: write the SQL.
+- A column holds text, whole numbers, truth values, moments (`timestamptz`, an `Instant`) or days (`date`, a `Date`), of the years 1 to 9999 and in UTC. There are no decimals, no `uuid`, no `json`, and no `timestamp` without a zone. `schema` leaves a column of another type out of the schema file and says so, and the service can't use it. If such a column must be given and has no default, the service refuses to start.
 - No count of the rows an update or a delete changed, only whether there were any (`setExisting`, `deleteExisting`). For the number, ask for `.total Sql.count` first, in the same transaction.
-- No TLS, as said above.
-- One connection, and one request at a time, as in chapters 12 and 13.
-- A made number is all an add answers, and one add makes one number. Two rows that each need a made number are two adds in one `Sql.transaction`.
-- Migrations are not applied at the start, and `Sql.Migrate.command` signs in without a password. For a server that wants one, write the few lines round `Sql.Migrate.files` and `Sql.Migrate.apply` with your own settings.
+- One connection, and one request at a time, as in chapters 12 and 13. To answer more at once, run more copies.
+- Two copies can't be replaced one after the other when a migration comes between: the old one stops working once the database is ahead of it.
+- An add makes one number, and answers nothing else. Two rows that each need one are two adds in one `Sql.transaction`.
+- `Sql.Migrate.command` signs in without a password. For a server that wants one, write the few lines round `Sql.Migrate.files` and `Sql.Migrate.apply` with your own settings.

@@ -1354,6 +1354,8 @@ mod tests {
         let Some(Open::Listener(listening)) = net.find(&listener) else {
             panic!("not listening")
         };
+        // The table's listeners never wait, and the caller may not be here yet.
+        listening.set_nonblocking(false).expect("blocking");
         let (theirs, _) = listening.accept().expect("the caller");
         theirs.set_nonblocking(true).expect("no blocking");
         let next_socket = net.insert(Open::Socket(theirs));

@@ -597,6 +597,31 @@ impl LibraryIndex {
         })
     }
 
+    /// Whether `key` is a function someone wrote: declared with a function
+    /// type, and no theorem, instance or alias.
+    pub fn is_written_function(&self, key: &str) -> bool {
+        let Some(file) = self.owner(key).map(|f| &self.files[f]) else {
+            return false;
+        };
+        let Some(name) = file.names.iter().find(|n| n.key == key) else {
+            return false;
+        };
+        name.kind == PendingKind::Def
+            && name.function
+            && file.module().decls.iter().any(|decl| {
+                matches!(
+                    decl,
+                    Decl::Signature {
+                        name: n,
+                        theorem: false,
+                        synonym: false,
+                        instance: false,
+                        ..
+                    } if n.span == name.span
+                )
+            })
+    }
+
     /// Whether `key` is a name generated for a data type's field (or for one
     /// of those), which a bare unknown name shouldn't suggest (SW-3445).
     pub fn is_accessor(&self, key: &str) -> bool {

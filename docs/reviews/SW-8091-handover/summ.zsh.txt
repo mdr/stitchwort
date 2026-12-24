@@ -1,0 +1,21 @@
+#!/usr/bin/env zsh
+# summ.zsh FILE [FROM-PATTERN]: per try (thrifty or not), the nodes, the dead
+# ones, the scans' steps, and the steps between the first and last node.
+f=$1
+from=${2:-.}
+awk -v from="$from" '
+  !on && $0 ~ from { on = 1 }
+  !on { next }
+  /^SW8050 node/ {
+    t = $3 " " $4; nodes[t]++
+    split($7, c, "="); if (!(t in first)) first[t] = c[2]; last[t] = c[2]
+    split($6, d, "="); if (d[2] > deep[t]) deep[t] = d[2]
+    split($5, k, "="); if (k[2] > cases[t]) cases[t] = k[2]
+  }
+  /^SW8050 scan/ { split($3, c, "="); cost[t] += c[2]; if ($4 == "dead=true") dead[t]++ }
+  /^SW8050 closed-contra/ { cc[t]++ }
+  END {
+    for (t in nodes)
+      print t, "nodes=" nodes[t], "dead=" dead[t] + 0, "scan-steps=" cost[t] + 0, "closed-by-contradiction=" cc[t] + 0, "max-cases=" cases[t], "max-depth=" deep[t], "steps-first-to-last-node=" last[t] - first[t]
+  }' $f
+grep -v "^SW8050" $f | grep -v "^ *$" | cut -c1-900 | head -${3:-14}

@@ -8,4 +8,6 @@ expression: output
  18 │ theorem anyIsDone ∀ (computation: Effect.Comp Effect.NoOp Effect.NoRes Nat): allDone [computation] := Trivial
     │                                                                                                       ───┬───  
     │                                                                                                          ╰───── expected `IsDone computation ∧ Unit`, but this has type `Unit`
+    │ 
+    │ Note: two things are to be shown here, and this is a proof of the second only, `Unit`; left to show is `IsDone computation`: write the two as a pair, `(?, …)`, and the goal of `?` is what is left
 ────╯

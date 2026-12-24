@@ -1,0 +1,31 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNSOLVED] Error: can't work out what `_` stands for
+   ╭─[ reject/hole-in-pair-unsolved.sw:7:70 ]
+   │
+ 7 │ theorem known ∀ (p q: Prop) (first: p) (second: q): p ∧ q := (first, _)
+   │                                                                      ┬  
+   │                                                                      ╰── the compiler couldn't work out what goes here
+   │ 
+   │ Note: nothing around it says what this is, only what type it has: write it, or write `?` here to see what's needed
+───╯
+[E-UNSOLVED] Error: can't work out what `_` stands for
+   ╭─[ reject/hole-in-pair-unsolved.sw:9:66 ]
+   │
+ 9 │ theorem implied ∀ (p q: Prop) (first: p): p ∧ (q → q) := (first, _)
+   │                                                                  ┬  
+   │                                                                  ╰── the compiler couldn't work out what goes here
+   │ 
+   │ Note: nothing around it says what this is, only what type it has: write it, or write `?` here to see what's needed
+───╯
+[E-UNSOLVED] Error: can't work out what `_` stands for
+    ╭─[ reject/hole-in-pair-unsolved.sw:11:38 ]
+    │
+ 11 │ def pair (n: Nat): (Nat, Nat) := (n, _)
+    │                                      ┬  
+    │                                      ╰── the compiler couldn't work out what goes here
+    │ 
+    │ Note: nothing around it says what this is, only what type it has: write it, or write `?` here to see what's needed
+────╯

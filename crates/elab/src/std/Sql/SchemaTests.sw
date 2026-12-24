@@ -1,4 +1,4 @@
-import Sql.Kind (IntegerKind)
+import Sql.Kind (IntegerKind, TextKind)
 
 -- `Sql.Table.faults` on the references between tables: each end's own
 -- theorem finds what its own description has wrong.
@@ -119,3 +119,63 @@ test "Sql.linkFaults: columns of one kind link whatever their types and whether 
     ∧ faults (Sql.field (.name)) (Sql.field (.nickname)) == []
     ∧ faults (Sql.field (.shut)) (Sql.field (.nickname))
       == ["one.shut is boolean and other.nickname is text: a column can only refer to one of its own kind"]
+
+--| A row with a field in a column of another name, and a record in flat
+--| columns.
+type Sql.Schema.Tests.Slip = {
+  id: Nat,
+  bike: Text,
+  load: Sql.Schema.Tests.Load
+}
+
+type Sql.Schema.Tests.Load = { grams: Nat }
+
+--| A slip's columns, with `bike` in the given one.
+def Sql.Schema.Tests.slipShape (bike: Sql.Column Sql.Schema.Tests.Slip Text):
+    Sql.Shape Sql.Schema.Tests.Slip Sql.Schema.Tests.Slip :=
+  Sql.Shape.of ((id: Nat) (bike: Text) (grams: Nat) => ({ id, bike, load = { grams } }: Sql.Schema.Tests.Slip))
+    |> .with (.id)
+    |> .withColumn bike
+    |> .with (.load.grams)
+
+--| A table of slips with these columns.
+def Sql.Schema.Tests.slips (shape: Sql.Shape Sql.Schema.Tests.Slip Sql.Schema.Tests.Slip)
+    [auto whole: Sql.Shape.Whole Sql.Schema.Tests.Slip shape.again]:
+    Sql.Table (List Sql.Schema.Tests.Slip) Sql.Schema.Tests.Slip :=
+  {
+    name = "slips",
+    shape,
+    whole,
+    key = Sql.unique (.id),
+    rows = rows => rows,
+    put = state new => new,
+    stored = state new => byComputing
+  }
+
+test "Sql.Table.faults: a column called otherwise than its field is one, though the schema has it" :=
+  let schema := (bike: Text) =>
+    ({
+      tables = [
+        {
+          name = "slips",
+          columns = [
+            { name = "id", kind = IntegerKind, nullable = False },
+            { name = bike, kind = TextKind, nullable = False },
+            { name = "load.grams", kind = IntegerKind, nullable = False }
+          ],
+          key = ["id"],
+          unique = [],
+          references = []
+        }
+      ]
+    }: Sql.Schema)
+  let renamed := Sql.Schema.Tests.slips (Sql.Schema.Tests.slipShape { Sql.column (.bike) | name = "bike_name" })
+  let byHand :=
+    Sql.Schema.Tests.slips
+      (Sql.Schema.Tests.slipShape { name = "bike_name", get = .bike, put = slip bike => { slip | bike } })
+  (Sql.Schema.Tests.slips (Sql.Schema.Tests.slipShape (Sql.column (.bike)))).faults (schema "bike") == []
+    ∧ renamed.faults (schema "bike_name")
+      == ["the column slips.bike_name is for the field `bike`, and a statement on the field would call it bike: a column with another name than its field isn't supported yet, so name the field bike_name"]
+    ∧ byHand.faults (schema "bike_name")
+      == ["the column slips.bike_name is written by hand and doesn't say which field it is for, so a statement could call it by another name: give the shape the row's field, `.with (.bike_name)`, with the field named as the column is"]
+    ∧ ((schema "bike_name").compared [byHand.described]).stops.length == 1

@@ -202,7 +202,7 @@ use stitchwort_core::collections::HashMap;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::term::Branch;
 use stitchwort_core::value::{
-    Elim, Head, body_seen, conv, eval, force, is_folded, quote_at_most, unfold_folded,
+    Elim, Head, alike_values, body_seen, conv, eval, force, is_folded, quote_at_most, unfold_folded,
 };
 use stitchwort_core::{DataId, Icit, Name, Sort, Term, Value};
 use stitchwort_syntax::ast::{self, Alt, Expr, Pattern};
@@ -211,6 +211,7 @@ use stitchwort_syntax::{Diagnostic, Span};
 use crate::auto::Marks;
 use crate::cases_failed::{self, Asked, Found};
 use crate::check::{Ctx, Result, builtin_ctor, builtin_data, builtin_def};
+use crate::trace::case_phase;
 
 /// The most cases one `cases` makes (§5.8): the largest tree the motivating
 /// proofs need has 12.
@@ -852,6 +853,13 @@ fn attempt_once(
     (thrifty, or_first, last): (bool, bool, Last),
     (out_of_cases, split_or, wants): (&Cell<bool>, &Cell<bool>, &Wants),
 ) -> Result<Term> {
+    let name = match (thrifty, or_first, last) {
+        (true, ..) => "hypotheses first",
+        (_, true, Last::No) => "`∨` first",
+        (_, _, Last::No) => "the goal first",
+        (_, _, Last::Closing) => "last, closing",
+        (_, _, Last::Inside) => "last, inside computations",
+    };
     let run = Rc::new(Run {
         thrifty,
         or_first,
@@ -891,11 +899,11 @@ fn attempt_once(
     let errors = cx.e.attempt.branch_errors.borrow().len();
     let g = cx.g();
     let mut steps = STEPS;
-    let result = match g
-        .machine
-        .budget
-        .limited(&mut steps, || node(cx, &run, expected))
-    {
+    let result = match crate::trace::cases_attempt(&g, name, || {
+        g.machine
+            .budget
+            .limited(&mut steps, || node(cx, &run, expected))
+    }) {
         Ok(Some(term)) => Ok(term),
         Ok(None) => {
             run.over.set(true);
@@ -1045,8 +1053,12 @@ fn budget_error(run: &Run) -> Diagnostic {
 /// splits the proof names are made here too, after the first half has
 /// returned (SW-6809).
 fn node(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Term> {
+    crate::trace::case_begins(&cx.g(), || path(cx));
     match node_closers(cx, run, goal)? {
-        Closers::Closed(term) => Ok(term),
+        Closers::Closed(term) => {
+            crate::trace::case_closes();
+            Ok(term)
+        }
         Closers::Named(split) => named_split(cx, run, split, goal),
         Closers::Rest(failed_body) => named_rest(cx, run, goal, failed_body),
         Closers::Open(failed_body) => node_splits(cx, run, goal, failed_body),
@@ -1071,22 +1083,29 @@ fn node_closers(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
     if run.over.get() {
         return Err(Diagnostic::error("E-CASES-BUDGET", "over budget"));
     }
-    if let Some(term) = by_computation(cx, goal)? {
+    let g = cx.g();
+    if let Some(term) = case_phase(&g, "by computation", || by_computation(cx, goal))? {
         run.closed.borrow_mut().computation += 1;
         return Ok(Closers::Closed(term));
     }
-    if let Some(term) = by_contradiction(cx, goal, &visible(cx))? {
+    let found = case_phase(&g, "by contradiction", || {
+        by_contradiction(cx, goal, &visible(cx))
+    });
+    if let Some(term) = found? {
         run.closed.borrow_mut().contradiction += 1;
         return Ok(Closers::Closed(term));
     }
-    if let Some(term) = take_apart(cx, run, goal)? {
+    if let Some(term) = case_phase(&g, "take apart", || take_apart(cx, run, goal))? {
         return Ok(Closers::Closed(term));
     }
-    if let Some(term) = by_hypothesis(cx, goal)? {
+    if let Some(term) = case_phase(&g, "by a hypothesis", || by_hypothesis(cx, goal))? {
         run.closed.borrow_mut().hypothesis += 1;
         return Ok(Closers::Closed(term));
     }
-    if let Some(term) = by_hypothesis_part(cx, goal)? {
+    let found = case_phase(&g, "by a hypothesis's part", || {
+        by_hypothesis_part(cx, goal)
+    });
+    if let Some(term) = found? {
         run.closed.borrow_mut().hypothesis += 1;
         return Ok(Closers::Closed(term));
     }
@@ -1099,7 +1118,7 @@ fn node_closers(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
     }
     let mut failed_body = None;
     if let Some(body) = &run.body {
-        match by_body(cx, run, body, goal)? {
+        match case_phase(&g, "then t", || by_body(cx, run, body, goal))? {
             Ok(term) => return Ok(Closers::Closed(term)),
             Err(e) => failed_body = Some(e),
         }
@@ -1108,17 +1127,17 @@ fn node_closers(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
     // so a case `t` closed keeps its proof; before the splits, which a goal
     // already proved doesn't need (a closed conjunction took 46 ms of
     // splitting hypotheses, against 2 for the pair).
-    if let Some(term) = by_parts(cx, goal)? {
+    if let Some(term) = case_phase(&g, "by the goal's parts", || by_parts(cx, goal))? {
         run.closed.borrow_mut().hypothesis += 1;
         return Ok(Closers::Closed(term));
     }
     // After the closers and `t`: a case they close at this node keeps its
     // proof. One closed deeper (after a split, an implication or `arithmetic`)
     // now goes through the substitution first, so its term changes.
-    if let Some(term) = substitute(cx, run, goal)? {
+    if let Some(term) = case_phase(&g, "substitute", || substitute(cx, run, goal))? {
         return Ok(Closers::Closed(term));
     }
-    if let Some(term) = apply_guarded(cx, run, goal)? {
+    if let Some(term) = case_phase(&g, "apply guarded", || apply_guarded(cx, run, goal))? {
         return Ok(Closers::Closed(term));
     }
     // Only in the last tries, and last of its closers: a case that closes
@@ -1161,16 +1180,18 @@ fn node_splits(
         }
         run.false_equation_failed.set(true);
     }
+    let g = cx.g();
     // Before any split too, and after `t` and the closers, so a case they
     // close keeps its proof, and `t` settles what the goal leaves unknown.
-    if let Some(term) = by_known_value(cx, run, goal)? {
+    if let Some(term) = case_phase(&g, KNOWN_VALUE, || by_known_value(cx, run, goal))? {
+        crate::trace::case_closes();
         return Ok(term);
     }
-    if let Some(term) = open_parts(cx, run, goal)? {
+    if let Some(term) = case_phase(&g, "open parts", || open_parts(cx, run, goal))? {
         return Ok(term);
     }
     if run.or_first
-        && let Some(level) = or_hypothesis(cx, run, goal)?
+        && let Some(level) = case_phase(&g, "or hypothesis", || or_hypothesis(cx, run, goal))?
     {
         return split_disjunction(cx, run, level, goal, None);
     }
@@ -1185,15 +1206,21 @@ fn node_splits(
         // `True = True` and `False = True`) is the last resort: `arithmetic` may
         // prove it whole, which is one case instead of two.
         if (atom.side || run.thrifty)
-            && let Some(term) = crate::omega::prove_case(cx, goal, run.span)?
+            && let Some(term) = case_phase(&g, "arithmetic", || {
+                crate::omega::prove_case(cx, goal, run.span)
+            })?
         {
+            crate::trace::case_closes();
             run.closed.borrow_mut().omega += 1;
             return Ok(term);
         }
         return split_on(cx, run, atom, goal, false);
     }
-    let found = crate::omega::prove_case(cx, goal, run.span)?;
+    let found = case_phase(&g, "arithmetic", || {
+        crate::omega::prove_case(cx, goal, run.span)
+    })?;
     if let Some(term) = found {
+        crate::trace::case_closes();
         run.closed.borrow_mut().omega += 1;
         return Ok(term);
     }
@@ -1320,8 +1347,9 @@ type FoundSplit = (Option<Atom>, Option<Stuck>, Option<Atom>, Option<Atom>);
 /// [`node`]'s search for what to split ([`Finder`]), out of line.
 #[inline(never)]
 fn find_split(cx: &Ctx, run: &Run, goal: &Value) -> Result<FoundSplit> {
+    let g = cx.g();
     let mut finder = Finder::new(cx, run);
-    let atom = finder.find(goal)?;
+    let atom = case_phase(&g, "find: walk", || finder.find(goal))?;
     let fallback = match atom {
         None => finder.fallback()?,
         Some(_) => None,
@@ -1731,10 +1759,11 @@ fn named_rest(
     goal: &Value,
     failed_body: Option<Diagnostic>,
 ) -> Result<Term> {
-    if let Some(term) = by_known_value(cx, run, goal)? {
+    let g = cx.g();
+    if let Some(term) = case_phase(&g, KNOWN_VALUE, || by_known_value(cx, run, goal))? {
+        crate::trace::case_closes();
         return Ok(term);
     }
-    let g = cx.g();
     let mut candidates = named_candidates(cx, run, goal)?;
     if !candidates.is_empty() {
         let atom = Finder::new(cx, run).find(goal)?;
@@ -3453,6 +3482,9 @@ fn refute_clash(cx: &mut Ctx, found: KnownClash, goal: &Value) -> Result<Option<
     Ok(closed?.map(|term| Term::let_(name, ty_term, moved, term)))
 }
 
+/// The `cases` trace's phase for [`by_known_value`].
+const KNOWN_VALUE: &str = "by a known value";
+
 /// The name [`by_known_value`] binds a fact under once a known value is put
 /// into it: not one a program can write.
 const KNOWN: &str = "%known";
@@ -4447,25 +4479,70 @@ struct Finder<'a, 'e> {
     mentioned: Vec<usize>,
     /// Set for the survey pass ([`Finder::shared`]): `chain` records each
     /// chain instead of choosing an atom.
-    survey: Option<Survey>,
+    survey: Option<Vec<Chain>>,
     /// Set for the second try's look at the goal's structure
     /// ([`Finder::find`]): `chain` records only the last resort's split,
     /// whether or not an atom is outside it, and chooses no atom.
     resort_only: bool,
 }
 
-/// What the survey pass found (SW-939): the chains of stuck calls whose
+/// What the survey pass records (SW-939): a chain of stuck calls whose
 /// innermost value is of a recursive type, which `cases` doesn't otherwise
-/// split.
-#[derive(Default)]
-struct Survey {
-    /// Every value on a chain so far, quoted: a stuck call met again inside
-    /// another's chain isn't a chain of its own.
-    seen: Vec<Term>,
-    /// For each chain with an atom outside its innermost value, when that
-    /// value's type is recursive: the value, quoted and as it is, and its
-    /// type.
-    ends: Vec<(Term, Value, DataId)>,
+/// split. Nothing on it is read back yet.
+struct Chain {
+    /// The stuck call it starts from.
+    start: Value,
+    /// What each call on it waits for, outermost first.
+    links: Vec<Link>,
+}
+
+/// A value on a [`Chain`].
+struct Link {
+    value: Value,
+    d: DataId,
+    /// The stuck call the value is, where it is one as it stands: a walk
+    /// that meets the value starts a chain from this very call. `None` where
+    /// the chain goes on into its unfolding, which reads back differently.
+    call: Option<Value>,
+    /// The whole side of an equation the chain starts from, which is no
+    /// link of its own: only whether it is an atom counts.
+    side: bool,
+}
+
+impl Chain {
+    /// The value it ends at, and its type.
+    fn end(&self) -> (&Value, DataId) {
+        let last = self.links.last().expect("a chain has a link");
+        (&last.value, last.d)
+    }
+
+    /// Where on this chain `start` is, no further out than `from`: 0 for the
+    /// call this chain starts from, `i` for its `i`th link. Found without
+    /// reading anything back, so it may miss a call that reads back alike,
+    /// never the other way round: values alike read back as the same term.
+    fn place(&self, start: &Value, from: usize) -> Option<usize> {
+        let calls = std::iter::once(Some(&self.start))
+            .chain(self.links.iter().map(|link| link.call.as_ref()));
+        (calls.enumerate().skip(from))
+            .find(|(_, call)| call.is_some_and(|call| alike_values(call, start)))
+            .map(|(at, _)| at)
+    }
+}
+
+/// Chains found to be one chain, met first at its outermost call and then
+/// again at calls further and further in.
+///
+/// The survey counts at most one of them: once one is read back whole, each
+/// later one starts from a value read already, and one with a value too
+/// large to read back doesn't count.
+struct Family {
+    /// The outermost chain, by its place among the survey's chains.
+    outermost: usize,
+    /// Where on it the chain found last starts ([`Chain::place`]).
+    place: usize,
+    /// Whether one of them has been read back whole, or starts from a value
+    /// read already, so that the later ones do too.
+    read: bool,
 }
 
 /// The most values the search for an atom visits in one case.
@@ -4480,7 +4557,7 @@ impl<'a, 'e> Finder<'a, 'e> {
                 continue;
             }
             if let Ok(Value::Eq(_, l, _)) = force(&cx.g(), cx.types[level].clone()) {
-                match read_back(&cx.g(), cx.level(), &l) {
+                match read_back(&cx.g(), cx.level(), &l, "find: read back, what was split") {
                     Ok(Some(t)) => known.push(t),
                     Ok(None) => known_big.push((*l).clone()),
                     Err(_) => {}
@@ -4507,7 +4584,8 @@ impl<'a, 'e> Finder<'a, 'e> {
     /// The atom to split on in this case, if any (§5.2, §5.3).
     fn find(&mut self, goal: &Value) -> Result<Option<Atom>> {
         let cx = self.cx;
-        if let Some(atom) = self.shared(goal)? {
+        let g = cx.g();
+        if let Some(atom) = case_phase(&g, "find: survey", || self.shared(goal))? {
             return Ok(Some(atom));
         }
         // The second try splits the hypotheses first: most of their cases
@@ -4579,7 +4657,7 @@ impl<'a, 'e> Finder<'a, 'e> {
     fn shared(&self, goal: &Value) -> Result<Option<Atom>> {
         let cx = self.cx;
         let mut survey = Finder::new(cx, self.run);
-        survey.survey = Some(Survey::default());
+        survey.survey = Some(Vec::new());
         survey.in_goal = true;
         survey.walk(goal)?;
         survey.in_goal = false;
@@ -4588,7 +4666,7 @@ impl<'a, 'e> Finder<'a, 'e> {
         for (equation, _) in stuck_sides(cx, self.run.thrifty.then_some(true))? {
             survey.walk(&equation)?;
         }
-        let Survey { ends, .. } = survey.survey.take().expect("set above");
+        let ends = self.ends(&survey.survey.take().expect("set above"))?;
         for (term, value, d) in &ends {
             let chains = ends
                 .iter()
@@ -4610,83 +4688,179 @@ impl<'a, 'e> Finder<'a, 'e> {
         Ok(None)
     }
 
+    /// Where the chains that could meet end, in the order they were found:
+    /// for each with an atom on it, and nothing but recursive types after its
+    /// last atom, its last value, read back and as it is, and its type. A
+    /// chain that starts from a value on an earlier one isn't a chain of its
+    /// own (a stuck call met again inside another's chain), and one with a
+    /// value too large to read back is left out.
+    ///
+    /// The values on a chain contain one another, each nearly as large as
+    /// the goal, so chains are read back only where the answer can matter.
+    /// Two chains meet only at the same last value, and a chain that starts
+    /// from a value on another has the other's last value. So chains found
+    /// to be one chain without reading them back are taken together
+    /// ([`Family`]), and only families whose last value another has are read.
+    fn ends(&self, chains: &[Chain]) -> Result<Vec<(Term, Value, DataId)>> {
+        let cx = self.cx;
+        let g = cx.g();
+        let mut families: Vec<Family> = Vec::new();
+        // Each chain's family.
+        let mut family_of = Vec::with_capacity(chains.len());
+        for (i, chain) in chains.iter().enumerate() {
+            let found = families.iter_mut().enumerate().find_map(|(at, family)| {
+                let place = chains[family.outermost].place(&chain.start, family.place)?;
+                family.place = place;
+                Some(at)
+            });
+            family_of.push(found.unwrap_or(families.len()));
+            if found.is_none() {
+                families.push(Family {
+                    outermost: i,
+                    place: 0,
+                    read: false,
+                });
+            }
+        }
+        if families.len() < 2 {
+            return Ok(Vec::new());
+        }
+        // Each family's last value read back, if it isn't too large.
+        let mut last: Vec<Option<Term>> = Vec::with_capacity(families.len());
+        for family in &families {
+            let (value, _) = chains[family.outermost].end();
+            last.push(read_back(&g, cx.level(), value, SURVEY_READ)?);
+        }
+        let met: Vec<Option<&Term>> = (last.iter().enumerate())
+            .map(|(at, term)| {
+                let term = term.as_ref()?;
+                (last.iter().enumerate())
+                    .any(|(other, t)| {
+                        other != at && t.as_ref().is_some_and(|t| crate::matching::same(t, term))
+                    })
+                    .then_some(term)
+            })
+            .collect();
+        let mut ends = Vec::new();
+        let mut seen: Vec<Term> = Vec::new();
+        for (chain, at) in chains.iter().zip(family_of) {
+            let family = &mut families[at];
+            let Some(end) = met[at].filter(|_| !family.read) else {
+                continue;
+            };
+            let Some(start) = read_back(&g, cx.level(), &chain.start, SURVEY_READ)? else {
+                continue;
+            };
+            if seen.iter().any(|t| crate::matching::same(t, &start)) {
+                family.read = true;
+                continue;
+            }
+            let Some(read) = self.read_chain(chain, start, end)? else {
+                continue;
+            };
+            seen.extend(read);
+            family.read = true;
+            if self.waits_directly(chain)? {
+                let (value, d) = chain.end();
+                ends.push((end.clone(), value.clone(), d));
+            }
+        }
+        Ok(ends)
+    }
+
+    /// `start` and every value on `chain` read back, its last value being
+    /// `end`; `None` if one is too large.
+    fn read_chain(&self, chain: &Chain, start: Term, end: &Term) -> Result<Option<Vec<Term>>> {
+        let cx = self.cx;
+        let mut read = vec![start];
+        let (_, links) = chain.links.split_last().expect("a chain has a link");
+        for link in links.iter().filter(|link| !link.side) {
+            let Some(term) = read_back(&cx.g(), cx.level(), &link.value, SURVEY_READ)? else {
+                return Ok(None);
+            };
+            read.push(term);
+        }
+        read.push(end.clone());
+        Ok(Some(read))
+    }
+
+    /// Whether `chain` has an atom on it, and everything after its last atom
+    /// is of a recursive type: a chain through a number (`Nat.leq
+    /// (List.count xs p) k`) isn't decided by taking one element off `xs`.
+    fn waits_directly(&self, chain: &Chain) -> Result<bool> {
+        for link in chain.links.iter().rev() {
+            if self.ctors(link.d).is_some_and(|n| n >= 2)
+                && !self.is_known(&link.value)?
+                && !has_meta(self.cx, &link.value)?
+            {
+                return Ok(true);
+            }
+            if !recursive(self.cx, link.d) {
+                return Ok(false);
+            }
+        }
+        Ok(false)
+    }
+
     /// [`Finder::chain`] in the survey pass: follows what `stuck` waits for
-    /// inwards, as `chain` does, and records where it ends.
+    /// inwards, as `chain` does, and records the chain if it ends at a value
+    /// of a recursive type.
     fn survey_chain(&mut self, stuck: &Value, first: Option<(Value, DataId)>) -> Result<()> {
         let cx = self.cx;
         let g = cx.g();
-        let Some(start) = read_back(&g, cx.level(), stuck)? else {
-            return Ok(());
-        };
-        let survey = self.survey.as_ref().expect("in the survey pass");
-        if survey.seen.iter().any(|t| crate::matching::same(t, &start)) {
-            return Ok(());
-        }
-        let mut seen = vec![start];
-        let mut atom_outside = false;
-        // Whether everything after the last atom is of a recursive type: a
-        // chain through a number (`Nat.leq (List.count xs p) k`) isn't decided
-        // by taking one element off `xs`.
-        let mut direct = false;
-        let mut end = None;
+        let mut links: Vec<Link> = (first.into_iter())
+            .map(|(value, d)| Link {
+                value,
+                d,
+                call: None,
+                side: true,
+            })
+            .collect();
         let mut current = stuck.clone();
-        let mut first = first;
-        loop {
+        while matches!(current, Value::Neutral(Head::Def(_), _)) {
+            // No recursive value further in is what decides arithmetic.
             if int_arithmetic(&g, &current) {
-                end = None;
-                break;
-            }
-            let (raw, d, is_first) = match first.take() {
-                Some((raw, d)) => (raw, d, true),
-                None => match blocker(cx, &current, self.run.thrifty)? {
-                    Some((raw, d, _)) => (raw, d, false),
-                    None => break,
-                },
-            };
-            if self.ctors(d).is_some_and(|n| n >= 2)
-                && !self.is_known(&raw)?
-                && !has_meta(cx, &raw)?
-            {
-                atom_outside = true;
-                direct = true;
-            } else if !recursive(cx, d) {
-                direct = false;
-            }
-            if is_first {
-                continue;
-            }
-            let Some(term) = read_back(&g, cx.level(), &raw)? else {
                 return Ok(());
-            };
-            seen.push(term);
-            end = Some((raw.clone(), d));
-            let next = force(&g, raw)?;
-            current = if is_folded(&g, &next) {
-                match unfold_folded(&g, &next)? {
-                    Some(u) => u,
-                    // A field of a stuck call (`(Bool.decEq a b).holds`)
-                    // waits for what the call waits for.
-                    None if matches!(&next, Value::Neutral(Head::Def(_), spine) if stitchwort_core::value::is_call_field(spine)) => {
-                        next
-                    }
-                    None => break,
-                }
-            } else {
-                next
-            };
-            if !matches!(current, Value::Neutral(Head::Def(_), _)) {
+            }
+            let Some((value, d, _)) = blocker(cx, &current, self.run.thrifty)? else {
                 break;
+            };
+            let next = force(&g, value.clone())?;
+            let unfolded = match is_folded(&g, &next) {
+                true => unfold_folded(&g, &next)?,
+                false => None,
+            };
+            // A field of a stuck call (`(Bool.decEq a b).holds`) waits for
+            // what the call waits for.
+            let is_call = match &next {
+                Value::Neutral(Head::Def(_), spine) => {
+                    !is_folded(&g, &next) || stitchwort_core::value::is_call_field(spine)
+                }
+                _ => false,
+            };
+            // A field of a call may unfold to itself.
+            let call = match &unfolded {
+                Some(unfolded) => alike_values(unfolded, &next).then_some(next),
+                None => is_call.then_some(next),
+            };
+            links.push(Link {
+                value,
+                d,
+                call: call.clone(),
+                side: false,
+            });
+            match unfolded.or(call) {
+                Some(next) => current = next,
+                None => break,
             }
         }
-        let end = match end {
-            Some((raw, d)) if atom_outside && direct && recursive(cx, d) => {
-                read_back(&g, cx.level(), &raw)?.map(|term| (term, raw, d))
-            }
-            _ => None,
-        };
-        let survey = self.survey.as_mut().expect("in the survey pass");
-        survey.seen.extend(seen);
-        survey.ends.extend(end);
+        if (links.last()).is_some_and(|last| !last.side && recursive(cx, last.d)) {
+            let survey = self.survey.as_mut().expect("in the survey pass");
+            survey.push(Chain {
+                start: stuck.clone(),
+                links,
+            });
+        }
         Ok(())
     }
 
@@ -4709,7 +4883,7 @@ impl<'a, 'e> Finder<'a, 'e> {
                 continue;
             }
             for field in fields.iter() {
-                let Some(read) = read_back(&g, cx.level(), field)? else {
+                let Some(read) = read_back(&g, cx.level(), field, RESORT_READ)? else {
                     continue;
                 };
                 if crate::matching::same(&read, term) {
@@ -4830,9 +5004,10 @@ impl<'a, 'e> Finder<'a, 'e> {
         }
         let g = self.cx.g();
         let mut best: Option<Atom> = None;
-        // The innermost value on this chain that only the last resort
-        // splits.
-        let mut resort: Option<Atom> = None;
+        // The innermost value on this chain that perhaps only the last resort
+        // splits, asked after the loop: what the chain passes on the way in
+        // can each be as large as the goal, and asking reads it back.
+        let mut innermost: Option<(Value, DataId, Option<Vec<BigUint>>)> = None;
         let mut resplit: Option<Atom> = None;
         // In the last try ([`Last::Inside`]): the innermost call of computation
         // type on the chain, and the innermost value inside it that a
@@ -4948,7 +5123,7 @@ impl<'a, 'e> Finder<'a, 'e> {
                                 inside = Some(atom);
                             }
                         } else if !is_first && (numbers.is_some() || recursive(self.cx, d)) {
-                            resort = self.last_resort_atom(&raw, d, numbers, false)?;
+                            innermost = Some((raw.clone(), d, numbers));
                         }
                         last_unsplittable = Some((raw.clone(), d));
                     }
@@ -4986,17 +5161,19 @@ impl<'a, 'e> Finder<'a, 'e> {
                 again: recursive(self.cx, d),
             });
         }
-        if let Some(call) = deferred {
-            resort = inside.or(Some(call));
+        if self.last_resort.is_none() && (self.resort_only || best.is_none()) {
+            let again = resplit.filter(|_| !self.resort_only);
+            self.last_resort = match (again, deferred, innermost) {
+                (Some(again), ..) => Some(again),
+                (None, Some(call), _) => inside.or(Some(call)),
+                (None, None, Some((raw, d, numbers))) => {
+                    self.last_resort_atom(&raw, d, numbers, false)?
+                }
+                (None, None, None) => None,
+            };
         }
         if self.resort_only {
-            if self.last_resort.is_none() {
-                self.last_resort = resort;
-            }
             return Ok(None);
-        }
-        if best.is_none() && self.last_resort.is_none() {
-            self.last_resort = resplit.or(resort);
         }
         Ok(best)
     }
@@ -5035,7 +5212,7 @@ impl<'a, 'e> Finder<'a, 'e> {
         if !recursive(cx, d) || self.is_known(raw)? {
             return Ok(None);
         }
-        let Some(term) = read_back(&g, cx.level(), raw)? else {
+        let Some(term) = read_back(&g, cx.level(), raw, RESORT_READ)? else {
             return Ok(None);
         };
         if !again && self.split_field(&term, d)? {
@@ -5181,7 +5358,7 @@ impl<'a, 'e> Finder<'a, 'e> {
     /// back.
     fn known_times(&self, value: &Value) -> Result<usize> {
         let g = self.cx.g();
-        Ok(match read_back(&g, self.cx.level(), value)? {
+        Ok(match read_back(&g, self.cx.level(), value, KNOWN_READ)? {
             Some(t) => self
                 .known
                 .iter()
@@ -5196,7 +5373,7 @@ impl<'a, 'e> Finder<'a, 'e> {
             return Ok(false);
         }
         let g = self.cx.g();
-        match read_back(&g, self.cx.level(), value)? {
+        match read_back(&g, self.cx.level(), value, KNOWN_READ)? {
             Some(t) => Ok(self.known.iter().any(|k| crate::matching::same(k, &t))),
             None => {
                 for k in &self.known_big {
@@ -5222,7 +5399,7 @@ impl<'a, 'e> Finder<'a, 'e> {
 
 pub(crate) fn has_meta(cx: &Ctx, value: &Value) -> Result<bool> {
     // Too large to read back: not split, as if it had one.
-    let Some(t) = read_back(&cx.g(), cx.level(), value)? else {
+    let Some(t) = read_back(&cx.g(), cx.level(), value, "find: read back, any unknown?")? else {
         return Ok(true);
     };
     Ok(t.subterms().any(|(t, _)| matches!(t, Term::Meta(_))))
@@ -5272,10 +5449,21 @@ fn int_arithmetic(g: &Ev, value: &Value) -> bool {
 /// Folding the calls doesn't help; the term is large either way.
 const READ_BACK_NODES: u64 = 100_000;
 
+/// The `cases` trace's phases for the search's read-backs: to tell whether
+/// two chains of stuck calls meet ([`Finder::shared`]), whether a value was
+/// split already, and what the last resort would split.
+const SURVEY_READ: &str = "find: read back, survey";
+const KNOWN_READ: &str = "find: read back, split already?";
+const RESORT_READ: &str = "find: read back, last resort";
+
 /// `value` as a term for comparing with others, or `None` if its normal
 /// form has more than [`READ_BACK_NODES`] nodes.
-fn read_back(g: &Ev, level: usize, value: &Value) -> Result<Option<Term>> {
-    Ok(quote_at_most(g, level, value, READ_BACK_NODES)?)
+///
+/// `why` is the phase the `cases` trace counts it as.
+fn read_back(g: &Ev, level: usize, value: &Value, why: &'static str) -> Result<Option<Term>> {
+    case_phase(g, why, || {
+        Ok(quote_at_most(g, level, value, READ_BACK_NODES)?)
+    })
 }
 
 /// Whether `value` (forced) is the test of a call of `Int.decEq`
@@ -5508,7 +5696,9 @@ fn visible_condition(cx: &Ctx, run: &Run, goal: &Value) -> Result<Option<Atom>> 
 /// per constructor, each going on with this `cases`. `fallback`: the goal
 /// isn't stuck on it (§6.1.3), which the diagnostics say.
 fn split_on(cx: &mut Ctx, run: &Rc<Run>, atom: Atom, goal: &Value, fallback: bool) -> Result<Term> {
-    let (term, ty, name, alts) = split_match(cx, run, atom, goal, fallback)?;
+    let (term, ty, name, alts) = case_phase(&cx.g(), "the split's match", || {
+        split_match(cx, run, atom, goal, fallback)
+    })?;
     crate::matching::generalised_split(
         cx,
         term,
@@ -5539,6 +5729,7 @@ fn split_match(
     let g = cx.g();
     let data = g.data(atom.d);
     let shown = cx.show(&atom.value);
+    crate::trace::case_splits(&shown);
     let first = !run.atoms.borrow().iter().any(|(a, _)| *a == shown);
     if first {
         run.atoms.borrow_mut().push((shown.clone(), fallback));
@@ -5576,7 +5767,7 @@ fn split_match(
     };
     run.cases.set(run.cases.get() + count - 1);
     let too_many = run.cases.get() > run.limit();
-    if too_many || too_large_to_split(cx, goal)? {
+    if too_many || case_phase(&g, "too large to split", || too_large_to_split(cx, goal))? {
         run.over.set(true);
         run.over_size.set(!too_many);
         if too_many {
@@ -6114,12 +6305,16 @@ fn too_large_to_split(cx: &Ctx, goal: &Value) -> Result<bool> {
         .filter(|&l| !stale(cx, l))
         .map(|l| &cx.types[l])
         .chain([goal]);
+    // The goal is read last.
+    let mut last = 0;
     for value in read {
         let Some(term) = quote_at_most(&g, level, value, left)? else {
             return Ok(true);
         };
-        left = left.saturating_sub(term.subterms().count() as u64);
+        last = term.subterms().count() as u64;
+        left = left.saturating_sub(last);
     }
+    crate::trace::case_size(last, SPLIT_READ_BACK_NODES - left);
     Ok(false)
 }
 

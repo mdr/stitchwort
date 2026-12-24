@@ -1,0 +1,41 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-LOCAL-DEFINITION] Error: the local definition `go` is needed before it is finished
+    ╭─[ reject/local-definition-needed-unfinished.sw:16:7 ]
+    │
+ 16 │       def go (k: Nat): Nat := k + depth
+    │           ─┬  
+    │            ╰── defined here
+    │ 
+ 19 │           let wrong: go 1 = 500 := byComputing
+    │                                    ─────┬─────  
+    │                                         ╰─────── this failed too: `go 1` and `500` aren't equal
+    │ 
+ 22 │ ╭─▶   let fine: go 3 <= go 3 + 1 := match did: step depth with
+    ┆ ┆   
+ 24 │ ├─▶     | Err _ => below _
+    │ │                            
+    │ ╰──────────────────────────── needed by this `match`, whose own type or expression mentions it
+    │     
+    │     Note 1: a `match` inside an expression is made into a definition of its own, and a definition's type can only mention finished ones
+    │     
+    │     Note 2: after this error, the finished parts of `sized` were checked on their own, so that the rest of `sized` could compute with them, and one failed: `byComputing` can't prove this. It may be the cause of this error, or another one
+────╯
+[E-LOCAL-DEFINITION] Error: the local definition `go` is needed before it is finished
+    ╭─[ reject/local-definition-needed-unfinished.sw:30:9 ]
+    │
+ 30 │         def go (k: Nat): Nat := k + right rest
+    │             ─┬  
+    │              ╰── defined here
+ 31 │ ╭─▶     let fine: go 3 <= go 3 + 1 := match did: step rest with
+    ┆ ┆   
+ 33 │ ├─▶       | Err _ => below _
+    │ │                              
+    │ ╰────────────────────────────── needed by this `match`, whose own type or expression mentions it
+    │     
+    │     Note 1: a `match` inside an expression is made into a definition of its own, and a definition's type can only mention finished ones
+    │     
+    │     Note 2: `go` calls `right`, which is defined together with `left`, so it is too, and doesn't compute while `left` is checked; a fact about it needs `left` finished: state it as a top-level theorem about `left.go`
+────╯

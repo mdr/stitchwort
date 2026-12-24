@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `Void`
+    ╭─[ reject/arithmetic-catch-all-guarded.sw:10:26 ]
+    │
+ 10 │   | _ => notTen n [ok := arithmetic]
+    │                          ─────┬────  
+    │                               ╰────── an integer model of the arithmetic abstraction satisfies the facts
+    │ 
+    │ Note 1: facts: `10 = 10` (h)
+    │ 
+    │ Note 2: an integer model of the arithmetic abstraction: the facts hold with no atoms at all
+    │ 
+    │ Note 3: this arm is checked in 2 cases, and this error is in the case where `n` is `10`
+────╯
