@@ -1004,40 +1004,12 @@ pub(crate) fn apply_named_head(
     fill: bool,
     at: Span,
 ) -> Result<(Term, Value)> {
-    let called = match head.0.strip_loc() {
-        Term::Def(id) => Some(*id),
-        _ => None,
-    };
-    let applied = match crate::defaults::of_head(cx, &head.0) {
+    match crate::defaults::of_head(cx, &head.0) {
         Some(defaults) if fill => {
             crate::defaults::note_left_out(cx, at, &head, args);
             crate::defaults::apply(cx, head, defaults, args)
         }
         _ => apply_args_named(cx, head, args),
-    };
-    // For the message, should the call's row hold an ability twice: found
-    // here, or when the row is read later.
-    match (applied, called) {
-        (Err(e), Some(id)) if e.code == "E-DUPLICATE" => Err(duplicate_at_call(cx, id, at, e)),
-        (applied, Some(id)) => {
-            effects::note_call(at, id);
-            applied
-        }
-        (applied, None) => applied,
-    }
-}
-
-/// An `E-DUPLICATE` raised while `id`, written at `at`, was applied: when
-/// it is reported at the whole call and not inside one argument, the note
-/// saying which argument brought the second copy.
-#[cold]
-#[inline(never)]
-fn duplicate_at_call(cx: &Ctx, id: stitchwort_core::DefId, at: Span, e: Diagnostic) -> Diagnostic {
-    match e.labels.first() {
-        Some(label) if label.span.start <= at.start && at.end < label.span.end => {
-            effects::duplicate_through_argument(cx, id, e)
-        }
-        _ => e,
     }
 }
 

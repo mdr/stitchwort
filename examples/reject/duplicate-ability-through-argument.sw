@@ -1,7 +1,7 @@
 -- expect-error: E-DUPLICATE
 -- A function that names an ability in its own result and adds what its
 -- argument performs (`{Log | e}`) can't be given an argument that performs
--- that ability too: the note says which argument brought the second one.
+-- that ability too: the notes say so, and what to do instead.
 ability Log where
   log: Text → {Log} ()
 

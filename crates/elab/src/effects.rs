@@ -563,118 +563,21 @@ fn no_duplicates(cx: &Ctx, labels: &[Label]) -> Result<()> {
                     "here",
                 )
                 .with_note("a row has each ability at most once")
-                .with_note(
-                    "a row variable (`e` in `{A | e}`) can't stand for a signature that \
-                     already contains `A`",
-                );
-            return Err(match outermost_call(cx.span) {
-                Some(called) => duplicate_through_argument(cx, called, e),
-                None => e,
-            });
+                .with_note(format!(
+                    "a row variable (`e` in `{{{ability} | e}}`) can't stand for a row that \
+                     has `{ability}` already: a function that performs `{ability}` itself \
+                     and adds what its argument performs to the same row was given an \
+                     argument that performs `{ability}` too"
+                ))
+                .with_note(format!(
+                    "give that argument an ability of its own in place of `{ability}` and \
+                     handle it round the call, or call a function whose argument may \
+                     perform `{ability}`"
+                ));
+            return Err(e);
         }
     }
     Ok(())
-}
-
-/// How many calls [`note_call`] keeps: enough for the calls inside one
-/// call's arguments, which are applied after it is noted when an argument
-/// waits for its type.
-const RECENT_CALLS: usize = 64;
-
-thread_local! {
-    /// The calls applied last, oldest first: where each called
-    /// definition's name is written, and the definition ([`note_call`]).
-    static RECENT: std::cell::RefCell<std::collections::VecDeque<(stitchwort_syntax::Span, DefId)>> =
-        const { std::cell::RefCell::new(std::collections::VecDeque::new()) };
-}
-
-/// Records the call just applied, for [`duplicate_through_argument`]: a
-/// call's row is read after the call is applied, by whatever uses its
-/// type, and an error there is reported at the call, which holds the name.
-pub(crate) fn note_call(at: stitchwort_syntax::Span, called: DefId) {
-    RECENT.with(|recent| {
-        let mut recent = recent.borrow_mut();
-        if recent.len() == RECENT_CALLS {
-            recent.pop_front();
-        }
-        recent.push_back((at, called));
-    });
-}
-
-/// The definition called by the call at `span`, if it was applied lately:
-/// of the names noted inside `span`, the one written first, since a call's
-/// own name comes before its arguments.
-fn outermost_call(span: stitchwort_syntax::Span) -> Option<DefId> {
-    RECENT.with(|recent| {
-        recent
-            .borrow()
-            .iter()
-            .filter(|(at, _)| at.file == span.file && span.start <= at.start && at.end <= span.end)
-            .min_by_key(|(at, _)| at.start)
-            .map(|(_, called)| *called)
-    })
-}
-
-/// For an `E-DUPLICATE` at a call of `id`, whose row holds an ability
-/// twice: which of the called function's parameters its row variable takes
-/// a row from, and what to do. The function names the ability in its own result
-/// (`{IO | e}`) and `e` is what such an argument performs, so an argument
-/// that performs it too can't be passed.
-#[cold]
-#[inline(never)]
-pub(crate) fn duplicate_through_argument(cx: &Ctx, id: DefId, e: Diagnostic) -> Diagnostic {
-    if e.code != "E-DUPLICATE" || e.notes.iter().any(|note| note.starts_with("in this call")) {
-        return e;
-    }
-    let Some(ability) = e.message.split('`').nth(1).map(str::to_string) else {
-        return e;
-    };
-    let Ok(row_type) = data(cx, Builtin::Row) else {
-        return e;
-    };
-    let g = cx.g();
-    let called = g.def(id).name().to_string();
-    // The telescope, outermost first: each parameter's name, whether it is
-    // explicit, and its type.
-    let mut params = Vec::new();
-    let mut ty = g.def(id).ty().strip_loc();
-    while let Term::Pi(x, icit, dom, cod, _) = ty {
-        params.push((x.to_string(), *icit, dom.clone()));
-        ty = cod.strip_loc();
-    }
-    let mentions = |term: &Term, under: usize, binder: usize| {
-        term.subterms()
-            .any(|(t, depth)| matches!(t, Term::Var(ix) if *ix + 1 + binder == under + depth))
-    };
-    let mut bringers = Vec::new();
-    for (i, (_, _, dom)) in params.iter().enumerate() {
-        let is_row =
-            matches!(dom.strip_loc(), Term::Data(d, args) if *d == row_type && args.is_empty());
-        if !is_row || !mentions(ty, params.len(), i) {
-            continue;
-        }
-        for (j, (x, icit, dom)) in params.iter().enumerate().skip(i + 1) {
-            if *icit == Icit::Explicit && mentions(dom, j, i) && !bringers.contains(x) {
-                bringers.push(x.clone());
-            }
-        }
-    }
-    if bringers.is_empty() {
-        return e;
-    }
-    let which = bringers
-        .iter()
-        .map(|x| format!("`{x}`"))
-        .collect::<Vec<_>>()
-        .join(" or ");
-    e.with_note(format!(
-        "in this call: `{called}` performs `{ability}` itself, and what its argument {which} \
-         performs is added to the same row, so that argument can't perform `{ability}` as well"
-    ))
-    .with_note(format!(
-        "give the argument an ability of its own in place of `{ability}` and handle that round \
-         the call, or call a function that takes an argument which may perform `{ability}`"
-    ))
 }
 
 /// If `ty` is `Comp` or `Delay` over a row of abilities, or `CompIn e t`
