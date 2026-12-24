@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `month = 12`
+   ╭─[ reject/arithmetic-catch-all-facts-false.sw:8:14 ]
+   │
+ 8 │   | _ => Inr arithmetic
+   │              ─────┬────  
+   │                   ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           month = 11
+   │         `9 < month` holds
+   │         `month < 13` holds
+   │         `month = 10 ∨ month = 12` is false
+   │ 
+   │ Note 2: facts: `10 ≤ month` (low), `month ≤ 12` (high), `month ≠ 10` (the arms above), `month ≠ 12` (the arms above)
+   │ 
+   │ Note 3: atoms: `month`
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): month = 11
+───╯

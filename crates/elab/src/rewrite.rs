@@ -1561,7 +1561,7 @@ fn discharge(
         if by_hypothesis(cx, &value, &ty, equation.rule_metas, remaining)? {
             continue;
         }
-        if let Some(proof) = crate::omega::prove_premise(cx, &ty, rule.span)? {
+        if let Some(proof) = crate::omega::prove_rule_premise(cx, &ty, rule.span)? {
             let proof = cx.eval(&proof)?;
             if cx.unify(&value, &proof)? {
                 continue;
