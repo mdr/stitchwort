@@ -1,0 +1,248 @@
+# What a theorem promises when a handler uses no transaction (SW-8129)
+
+24 December 2026. A paper; nothing here is built. **[run]** means checked with batch 46's compiler and
+library, in the probes of [outside-a-transaction/](outside-a-transaction/); **[read]** means read in our
+code or papers; **[web]** means read in that project's own documentation (links at the end); **[sketch]**
+means neither. The reasoning is mine unless a decision number is given.
+
+**In short.** A theorem about a handler is proved on a model that nobody else touches. If the handler does
+two things to the database outside a transaction, somebody else can come between them, and the theorem
+doesn't know. The fix I recommend is a second way to state the theorem, in which the database may change
+between two such operations. Handlers with one operation or one transaction keep the proof they have, word
+for word **[run]**. The newcomer's broken handler can no longer be proved **[run]**.
+
+## 1. What is true today
+
+The model, `Sql.onModel shop way body`, holds one state and answers every operation from it. Nothing else
+changes that state. A real database gives as much in some cases only:
+
+| The handler does | Is a theorem on the model true of a real database? |
+|---|---|
+| one `fetch`, or one `save` (of a write with any number of steps, or an add) | Yes. Each is one serializable transaction **[read: `Sql/OverPostgres.sw`]** |
+| everything inside one `Sql.transaction` | Yes. That is D4203 |
+| two or more operations, not in one transaction | **Not in general.** Another request's change can come between, and the program or the connection can stop between |
+
+Two copies of a service on one database are enough for this. So is one copy that is stopped halfway.
+PostgreSQL's promise is about "a set of Serializable transactions", each of which must "do the right thing
+when run by itself" **[web 1]**. Two operations with no transaction round them are two members of that set.
+The theorem is about the pair, and nothing promises the pair.
+
+**It goes wrong in three ways.** Each example is proved on the model (the first by the newcomer), and proved
+false once others may come between **[run]**:
+
+| What goes wrong | Example |
+|---|---|
+| A decision rests on something no longer true | The trial's `finished`: reads a runner, sees she hasn't withdrawn, records her finish; she withdrew in between (`race-refuted.sw.txt`) |
+| Half a change is seen, or is all that is ever saved | `moved`: sets one account from 100 to 60, then the other from 0 to 40; the total should stay 100 (`two-saves.sw.txt`) |
+| Two reads disagree | `twice`: counts the rows twice and expects the same number (`two-saves.sw.txt`) |
+
+**Not every handler without a transaction is wrong.** Take `Sql.transaction` off chapter 14's own
+`finished`, and its rule (every finished job has its charge) still holds with others coming between, and
+is proved so **[run: `workshop-loose.diff.txt`]**: `finish` marks the job and charges for it in one write,
+which keeps the rule in whatever shop it meets. A good answer accepts this handler and refuses the race's.
+
+**Which sentences promise too much** **[read]**:
+
+- Chapter 14, "What is trusted": "that concurrent requests behave as some order of single ones is what
+  serializable transactions promise". True only if each request is one operation or one transaction.
+- Chapter 14, after the theorem: what makes it a fact about the real service "is that the handlers are the
+  same, and that PostgreSQL does what the model says each statement does". A third thing is needed.
+- `Sql/Ability.sw`, the ability's own doc: "a theorem about every allowed answer covers the handler". Each
+  answer is an allowed one, but perhaps of different moments.
+- `Sql.onModel`'s doc says the model meets no conflict and is never down. It doesn't say it is alone.
+
+`Sql.transaction`'s own doc is right. So is chapter 14's `everyRequestKeepsCharged`: `finished` is one
+transaction there and every other route is one operation. But nothing in the statement says so.
+
+**What was considered before** **[read]**. [database-approaches.md](database-approaches.md) (P7) said the
+assumption "should be visible in the theorem, as a premise or in the transaction's type".
+[sql-ability.md](sql-ability.md) (§3) said "a handler that ran two transactions would be two bodies, and
+would need its theorem for each. Not run here." Neither reached the library or the guide.
+
+## 2. Four ways to close it
+
+### (a) The model lets others in
+
+A new way to say "this keeps the rule", beside `Sql.onModel`. Chapter 14's theorem would read:
+
+```
+theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Request) (before: shop.Charged):
+    Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult (() => respond request)))
+```
+
+`Sql.keeps rule start way body` says: the rule holds when `body` ends, and also each time `body` leaves the
+database to others, which is between two operations not in one transaction. So a program stopped there leaves
+the rule kept too. After each such point the database may be anything that keeps the rule. The others are
+assumed only to keep the rule themselves; if they are this service, that is this same theorem. It is an
+ordinary handler of `Sql`, 26 lines with its helper, and needs no change to the language **[run]**.
+
+**One operation or one transaction: nothing changes.** I restated the theorem of chapter 14 and the one of
+the newcomer's service (eight routes, 190 lines of proof) this way. Both proofs check with no other edit
+**[run: `workshop-same.diff.txt`, `race-same.diff.txt`]**.
+
+**The race's handler without its transaction: refused.** The natural proof stops where it should **[run:
+`race-loose.diff.txt`]**:
+
+```
+[E-TYPE-MISMATCH] Error: `event.runners` here, but `now.runners` is expected
+```
+
+The runner was read from `event`, and the write meets `now`. No other proof can work: that the handler
+keeps the rule is itself proved false **[run: `race-refuted.sw.txt`]**.
+
+**The workshop's handler without its transaction: accepted**, with two changes to the proof:
+
+```
+            | Some job =>
+              (before, now kept =>                                             -- the rule holds here; then, whatever `now` is
+                match saved: (finish id bill.pence.toNat).apply now with
+                  | Ok after => finishCharged now after id bill.pence.toNat kept saved
+                  | Err clash => kept)
+```
+
+**A handler that calls another service in between** reads, calls, then reads again and writes in one
+transaction **[run: `workshop-call.diff.txt`]**:
+
+```
+    | Some job =>
+      let pence := Parts.priceOf job.bike                                      -- another service; no transaction is open
+      Sql.transaction (() => match (jobById id).first.fetch with …)            -- reads again, decides, writes
+```
+
+Its theorem checks, for every price the other service may answer. This is the honest program, and only this
+option lets you prove something about the whole of it.
+
+- **Still possible that shouldn't be.** A theorem stated the old way, with `Sql.onModel`, still checks:
+  tests need `onModel`, so it stays. A handler nobody proves anything about is not looked at. A handler
+  that catches a `Fail` and writes on is not covered, because the model never fails (true today as well).
+  Others that break the rule (a hand-typed `update`) are outside it, as now.
+- **What gets longer.** Only proofs about handlers with several separate operations, by about a line for
+  each gap.
+- **Answers as well as rules.** `Sql.keeps` can take a second property, of the state and the answer, for a
+  claim such as "only her own parcels are shown". It catches `twice` **[run]**.
+- **Not yet proved.** That `Sql.keeps` for each request gives the rule for every mixture of requests. On
+  paper it is an induction over the server's order of transactions, like `serialKeeps` in the serializable
+  trial. It should be a theorem in the library.
+- **Others.** Proofs about shared state elsewhere work this way. Iris, a logic for concurrent programs, lets a proof use what an invariant protects "temporarily, for one atomic step" **[web 2]**. Our
+  atomic step is an operation or a transaction.
+
+### (b) The types tell one operation from a transaction
+
+Inside a transaction you perform one ability; outside, you may only start one:
+
+```
+def booked (booking: Booking): {Sql Shop, Fail, Throw ApiError} Response :=      -- [sketch]
+  match (book booking.bike booking.owner).alone.save with …
+
+def finished (id: Nat) (bill: Bill): {Sql Shop, Fail, Throw ApiError} Response := Sql.transaction (() =>
+  match (jobById id).first.fetch with …                                          -- `fetch` works only in here
+```
+
+- **Still possible that shouldn't be.** `a.alone.fetch` followed by `b.alone.save`. A function's row says
+  which abilities it may perform, not how often, so the types make the author write `alone` twice; they
+  don't refuse it. To refuse it a handler would have to return its one operation as a value, with a function
+  from the answer to the response, and routes would have to take that.
+- **What gets longer.** Every one-operation handler, by a word, and more in the version that refuses. A
+  helper that reads must be written for one side or the other.
+- **A call between a read and a write.** Two `alone`s, or one and a transaction. Allowed, and as
+  unprotected as today.
+- **Others.** Haskell's `STM` has these types: `atomically :: STM a -> IO a` **[web 3]**. Two `atomically`s
+  in a row are allowed there, with the same gap between. doobie (Scala) is alike: small database programs
+  "compose … into one larger program", and `transact` runs that as a "single transaction" **[web 4]**.
+
+### (c) A request is one transaction unless it says otherwise
+
+This can be written today, by the author, in one line **[run: `workshop-whole.diff.txt`]**:
+
+```
+def respond (request: Request): {Throw ApiError, Fail, Sql Shop} Response := Sql.transaction (() => routed request)
+```
+
+Handlers then need no `Sql.transaction` of their own, and the theorem opens the transaction once for all
+routes, not once for each handler that has one.
+
+- **Still possible that shouldn't be.** Leaving that line out: everything checks and the old theorem holds,
+  as today. If the library's server did it instead, it could not be left out, but the server would then have
+  to know about databases. Matt's words on D4181 were "I think we don't want to have the framework do too
+  much", so I don't propose that.
+- **What gets longer.** No handler. But a request that reads once makes two round trips to the database
+  where it made one (*n* + 1 for *n* statements, [the serializable trial](../reviews/serializable-rerun.md))
+  **[read]**, and a conflict runs the whole request again.
+- **A call between a read and a write.** Not possible inside: the compiler refuses it, "this may perform
+  `Parts`, which isn't allowed here" **[run]**. Every route in the list shares the transaction, so such a
+  handler has to be answered somewhere else.
+- **Others.** Django has it as a setting, `ATOMIC_REQUESTS`, off unless asked for; its documentation calls
+  the model's simplicity "appealing" and says "it also makes it inefficient when traffic increases". A view
+  opts out with `non_atomic_requests` **[web 5]**.
+
+### (d) A hint or an audit line
+
+The compiler counts operations on each path through a route and reports two or more outside a transaction.
+
+- **Still possible that shouldn't be.** Everything; it only tells you.
+- **What gets longer.** Nothing, or an `@[allow]` on each honest case: the workshop's handler above, a page
+  that makes two unrelated reads, the call between two operations. It can't tell the workshop's handler,
+  which is right, from the race's, which is wrong. Only a proof can.
+- **Others.** Leaving it to the author is common. Ecto's `transact` "runs the given function or Ecto.Multi
+  inside a transaction" when you call it **[web 6]**. Slick runs actions "in auto-commit mode" without
+  `transactionally` **[web 7]**. Rails wraps each `save`, and says you "should use transaction blocks
+  whenever you have a number of statements that must be executed together or not at all" **[web 8]**. None
+  of the three claims a theorem, so none has our problem.
+
+### Side by side
+
+| | (a) model | (b) types | (c) whole request | (d) hint |
+|---|---|---|---|---|
+| The race's broken handler | can't be proved | checks, with `alone` twice | safe if the line is there | reported |
+| The workshop's harmless one | proved | checks, with `alone` twice | becomes a transaction | reported, wrongly |
+| A one-operation handler | as short as today | a word longer | as short; one more round trip | as short |
+| A call to another service between | provable | allowed, unprotected | refused in there | reported |
+| New to learn | one statement | two kinds of operation | nothing | nothing |
+
+## 3. Recommendation
+
+**Do (a), and make it the way the guide and the library state a rule about a service.** The fault is in
+what the theorem says, so the theorem is the place to mend it. It asks nothing of handlers or of proofs that
+are already honest, and it tells a harmless gap from a harmful one, which the others can't.
+
+Leave (b). (c) stays available to any author, in one line, and works with (a). Of (d), keep one small piece:
+a line in `audit` for a theorem still stated the old way (question 2).
+
+**The smallest first step**, all in the library and the guide:
+
+1. `Sql.keeps` in the library, with the second property for answers, documented, and the theorem about
+   every mixture of requests.
+2. Chapter 14's theorem restated with it, and the four sentences of §1 corrected.
+3. Two examples that must go on behaving: the race's handler, refused, and the workshop's, proved.
+
+The sentences can be corrected at once, whatever is decided: chapter 14 should say beside the theorem that
+it carries over because each handler is one operation or one transaction.
+
+## 4. Questions for Matt
+
+**1. Should a rule about a service be stated so that other requests can come between?**
+*The problem:* today's theorem says "proved" for a handler that gives wrong answers when two copies of the
+service run. *The change:* a new statement, `Sql.keeps rule shop way body`, used by the guide in place of
+`((Sql.onModel …).fst).Charged`. `Sql.onModel` stays for tests. *What it should do:* make the newcomer's
+handler unprovable, while proofs about one-operation and one-transaction handlers stay as they are (measured
+on two services: no line of proof changed). *Recommended: yes.*
+
+**2. Should `audit` mark a theorem that is still stated the old way?**
+*The problem:* the old statement goes on checking, so somebody who copies an old example gets the old
+promise and isn't told. *The change:* under a theorem whose statement runs a handler with `Sql.onModel`,
+`audit` adds "about a database nobody else is using". It would also appear under old-style theorems that are
+fine, and restating them removes it. *What it should do:* let a reader of the audit see which promise each
+theorem makes. No warning while writing code, and nothing refused. *Recommended: yes, after 1. If 1 is no,
+this line becomes the main remedy, and it should then count the operations too.*
+
+## Sources
+
+Read 24 December 2026. 1: PostgreSQL, "Transaction Isolation",
+<https://www.postgresql.org/docs/current/transaction-iso.html>. 2: Iris tutorial, lecture 9, "Invariants",
+<https://iris-project.org/tutorial-pdfs/lecture9-invariants.pdf>. 3: `Control.Monad.STM`,
+<https://hackage-content.haskell.org/package/stm/docs/Control-Monad-STM.html>. 4: doobie, "Connecting to a
+Database", <https://typelevel.org/doobie/docs/03-Connecting.html>. 5: Django, "Database transactions",
+<https://docs.djangoproject.com/en/stable/topics/db/transactions/>. 6: `Ecto.Repo`,
+<https://ecto.hexdocs.pm/Ecto.Repo.html>. 7: Slick, "Database I/O Actions",
+<https://scala-slick.org/doc/stable/dbio.html>. 8: Rails, `ActiveRecord::Transactions`,
+<https://api.rubyonrails.org/classes/ActiveRecord/Transactions/ClassMethods.html>.
