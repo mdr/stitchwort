@@ -1,5 +1,5 @@
 {
-  "next": 8043,
+  "next": 8044,
   "tickets": [
     {
       "id": 47,
@@ -77621,7 +77621,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-7967; probe 4 in docs/proposals/stateful-service-laws/ is the test, and also runs past 110 s instead of failing. Sort an inferred tail when it closes; hashes move, so with its own review. Also: a mismatch between rows that differ only in order prints two identical terms.",
+      "body": "From SW-7967; probe 4 in docs/proposals/stateful-service-laws/ is the test, and also runs past 110 s instead of failing. Sort an inferred tail when it closes; hashes move, so with its own review. Also: a mismatch between rows that differ only in order prints two identical terms.\n\nBuilt on lane/SW-7986: a body whose rows came out in another order than a written row's is checked once more with them sorted. The desk's theorem over every request checks with the service unchanged; 5 library and 70 example declarations affected, nothing refused. Seed key being tightened, then an independent review. Model result: Fable, worked, 100 min (est. 75).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77683,7 +77683,7 @@
     {
       "id": 7990,
       "title": "Two stuck handler trees take over 100 s to compare, then differ",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77691,7 +77691,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/row-tail-order.md, 'The 110 seconds': 250,000 trace lines in one comparison; look first at whether CallMemo is passed over while something is put aside.",
+      "body": "docs/proposals/row-tail-order.md, 'The 110 seconds': 250,000 trace lines in one comparison; look first at whether CallMemo is passed over while something is put aside.\n\nPairs of calls that fail late are remembered: 166 M steps to 16 M for getChangesNothing. Library hashes identical.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77785,7 +77785,7 @@
     {
       "id": 7996,
       "title": "After a type error in a let (a, b) <- match … with, the checker runs past 500 million steps instead of reporting it",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77793,7 +77793,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-7987: arms holding 'let <-' lines; 'unfolding Effect.CompIn' until the timeout. Moving the match into its own definition with a stated type avoided it. With SW-7990 (stuck handler trees).",
+      "body": "Found by SW-7987: arms holding 'let <-' lines; 'unfolding Effect.CompIn' until the timeout. Moving the match into its own definition with a stated type avoided it. With SW-7990 (stuck handler trees).\n\nThe body of an arm of 112 cases failed in every one, with retries; now once. Over 300 M steps to 23 M. Model result: Fable, worked, 91 min with SW-7990 (est. 75).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78025,7 +78025,7 @@
     {
       "id": 8010,
       "title": "The Sql ability answers an insert whose key the database made (add), on the model and the real handler",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -78033,7 +78033,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/sql-ability/made-keys.sw has it written out, about 25 lines. After SW-7999 stage 2.",
+      "body": "docs/proposals/sql-ability/made-keys.sw has it written out, about 25 lines. After SW-7999 stage 2.\n\nadd on the model and on PostgreSQL, two laws. Not yet run on a real server. Model result: Fable, worked, 46 min with SW-8017 and the SW-8020 items (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78548,6 +78548,22 @@
       ],
       "epic": "test-infra",
       "body": "Found by SW-8000: reproducing meant writing the extraction again, 20 min.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8043,
+      "title": "let p <- match … with no stated type fails its first try in every arm, then passes on a retry; with a real error in the code the message blames an implicit instead",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-7996. 'Ok (Count window at, after)' is reported as 'expected _a, but this has type (Option _a2, List Token)'. The retries nest (pure_first in propagate_failed in pure_first): about four tries per level of nested let <- and if.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
