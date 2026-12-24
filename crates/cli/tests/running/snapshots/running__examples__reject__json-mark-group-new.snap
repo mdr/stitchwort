@@ -1,0 +1,28 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `Rows` can't be marked `@[json]`: it holds itself through `new` types only
+   ╭─[ reject/json-mark-group-new.sw:8:17 ]
+   │
+ 7 │ @[json]
+   │   ──┬─  
+   │     ╰─── marked here
+ 8 │ type Rows = new List Cell
+   │                 ────┬────  
+   │                     ╰────── holds the type again
+   │ 
+   │ Note: a `new` type is written as its value, so this form would be inside itself with no name to refer to it by. Make `Rows` a record, or give it an instance of `Json.Codec` by hand
+───╯
+[E-MARK-FIELD] Error: `Cell` can't be marked `@[json]`: it holds itself through `new` types only
+    ╭─[ reject/json-mark-group-new.sw:11:17 ]
+    │
+ 10 │ @[json]
+    │   ──┬─  
+    │     ╰─── marked here
+ 11 │ type Cell = new Option Rows
+    │                 ─────┬─────  
+    │                      ╰─────── holds the type again
+    │ 
+    │ Note: a `new` type is written as its value, so this form would be inside itself with no name to refer to it by. Make `Cell` a record, or give it an instance of `Json.Codec` by hand
+────╯

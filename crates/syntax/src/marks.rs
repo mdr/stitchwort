@@ -40,6 +40,10 @@
 //! list (`T.%json%items1`, `T.%json%read1`, `T.%json%from1`) and option
 //! (`T.%json%to2`, `T.%json%from2`), numbered as they are met.
 //!
+//! Types that hold each other are generated for together: a field that holds
+//! another of them calls that one's `to` and `from`, and a shape has the
+//! others' written out in it (`T.%json%shape%U` is that of `T` inside `U`).
+//!
 //! `%` keeps every name out of source's reach. Each generated expression
 //! is at the mark's span, or at the field's type where it is about one
 //! field, so an error in it points at what the user wrote.
@@ -115,6 +119,11 @@ impl Mark {
             .find(|m| instance.ends_with(&m.instance_name("")))
     }
 
+    /// The interface as a message names it.
+    fn interface_shown(&self) -> &'static str {
+        (self.interface.strip_prefix("Std.")).unwrap_or(self.interface)
+    }
+
     /// The prefix of the generated functions' names for the type `ty`.
     fn prefix(&self, ty: &str) -> String {
         format!("{ty}.%{}%", self.name)
@@ -164,40 +173,179 @@ impl Marked {
     }
 }
 
-/// What a mark generates for a type: definitions, in groups that are
-/// defined together, in order, and then the instance's equations.
+/// What a mark generates for a group of types that hold each other, or for
+/// one alone: definitions, in groups that are defined together, in order,
+/// and then each type's instance's equations. The last group is the
+/// functions back.
 pub struct Generated {
-    pub groups: Vec<Vec<(Decl, Vec<Decl>)>>,
-    pub instance: Vec<Decl>,
+    pub groups: Vec<Vec<Definition>>,
+    pub instances: Vec<Vec<Decl>>,
+}
+
+/// A generated definition.
+pub struct Definition {
+    /// The type it is for, by its place in the group. It is checked in that
+    /// type's file, whose names its field types, propositions and defaults
+    /// are written with.
+    pub member: usize,
+    pub signature: Decl,
+    pub equations: Vec<Decl>,
+}
+
+/// A type to generate for.
+pub struct Member<'a> {
+    pub marked: &'a Marked,
+    /// What each constructor's fields are.
+    pub fields: Vec<Vec<FieldKind>>,
 }
 
 /// What a field is, which only the checked type tells.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum FieldKind {
     Proof,
-    /// Data, with the marked type itself somewhere in its type.
-    HoldsItself,
     Data,
+    /// Data, with a type of the group somewhere in its type.
+    Holds(Held),
 }
 
-/// The source of the instance `marked` asks for. `kind(c, k)` says what
-/// field `k` of constructor `c` is.
-pub fn generate(marked: &Marked, kind: &dyn Fn(usize, usize) -> FieldKind) -> Res<Generated> {
-    let mut definitions = Gen::new(marked, kind)?.declarations()?;
-    let (.., instance) = definitions.pop().expect("the instance is generated last");
-    let mut parts: BTreeMap<Part, Vec<(Decl, Vec<Decl>)>> = BTreeMap::new();
-    for (part, signature, equations) in definitions {
-        parts.entry(part).or_default().push((signature, equations));
+/// How a field holds a type of the group.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Held {
+    /// The type with the group's parameters, by its place in the group.
+    Member(usize),
+    /// The library's `List`.
+    List(Box<Held>),
+    /// The library's `Option`.
+    Option(Box<Held>),
+    /// That type in any other way.
+    Other(usize),
+}
+
+impl Held {
+    /// The type of the group, by its place in it.
+    fn member(&self) -> usize {
+        match self {
+            Held::Member(m) | Held::Other(m) => *m,
+            Held::List(inner) | Held::Option(inner) => inner.member(),
+        }
     }
+
+    /// Whether the generated functions can go through it.
+    fn followed(&self) -> bool {
+        match self {
+            Held::Member(_) => true,
+            Held::Other(_) => false,
+            Held::List(inner) | Held::Option(inner) => inner.followed(),
+        }
+    }
+}
+
+/// The source of the instances the marks of `group` ask for: one type, or
+/// types that hold each other. The errors are each with its type's place in
+/// the group.
+pub fn generate(group: &[Member]) -> Result<Generated, Vec<(usize, Diagnostic)>> {
+    let mut errors = Vec::new();
+    let mut gens = Vec::new();
+    let mut forms = Vec::new();
+    for m in 0..group.len() {
+        match Gen::new(group, m).and_then(|mut g| Ok((g.form()?, g))) {
+            Ok((form, g)) => {
+                gens.push(g);
+                forms.push(form);
+            }
+            Err(e) => errors.push((m, *e)),
+        }
+    }
+    if errors.is_empty() {
+        errors.extend(nameless_cycle(&gens));
+    }
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+    let mut shapes = Shapes {
+        gens: &mut gens,
+        forms: &forms,
+        made: BTreeMap::new(),
+        definitions: Vec::new(),
+    };
+    for m in 0..group.len() {
+        shapes.of(m, Vec::new());
+    }
+    let shapes = shapes.definitions;
+    let mut parts: BTreeMap<Part, Vec<Definition>> = BTreeMap::new();
+    let mut instances = Vec::new();
+    for (member, (mut g, form)) in gens.into_iter().zip(&forms).enumerate() {
+        g.functions(form);
+        for (part, signature, equations) in g.definitions {
+            if part == Part::Instance {
+                instances.push(equations);
+            } else {
+                parts.entry(part).or_default().push(Definition {
+                    member,
+                    signature,
+                    equations,
+                });
+            }
+        }
+    }
+    parts.insert(Part::Shape, shapes);
     let mut groups = Vec::new();
     for (part, definitions) in parts {
-        if part == Part::Field {
+        if matches!(part, Part::Field | Part::Shape) {
             groups.extend(definitions.into_iter().map(|d| vec![d]));
         } else {
             groups.push(definitions);
         }
     }
-    Ok(Generated { groups, instance })
+    Ok(Generated { groups, instances })
+}
+
+/// An error for each `new` type of the group that holds itself through
+/// `new` types only. Such a type's form is its value's, with no name of its
+/// own for the form inside it to refer to.
+fn nameless_cycle(gens: &[Gen]) -> Vec<(usize, Diagnostic)> {
+    let next = |m: usize| {
+        if !gens[m].new_type {
+            return None;
+        }
+        match &gens[m].fields[0][0] {
+            FieldKind::Holds(held) => Some(held.member()),
+            _ => None,
+        }
+    };
+    let mut errors = Vec::new();
+    for (m, g) in gens.iter().enumerate() {
+        let mut at = next(m);
+        for _ in 0..gens.len() {
+            if at == Some(m) {
+                break;
+            }
+            at = at.and_then(next);
+        }
+        if at != Some(m) {
+            continue;
+        }
+        errors.push((
+            m,
+            Diagnostic::error(
+                "E-MARK-FIELD",
+                format!(
+                    "`{}` can't be marked `@[{}]`: it holds itself through `new` types only",
+                    g.name.text, g.mark.name
+                ),
+            )
+            .with_label(g.ctors[0].fields[0].ty.span(), "holds the type again")
+            .with_label(g.span, "marked here")
+            .with_note(format!(
+                "a `new` type is written as its value, so this form would be inside itself with \
+                 no name to refer to it by. Make `{}` a record, or give it an instance of `{}` \
+                 by hand",
+                g.name.text,
+                g.mark.interface_shown()
+            )),
+        ));
+    }
+    errors
 }
 
 /// Notes each marked type of `module` in [`Module::marked`], with a
@@ -232,9 +380,13 @@ pub fn expand(module: &mut Module, text: &str) -> Vec<Diagnostic> {
                             .to_string(),
                         base: from,
                     };
-                    match Gen::new(&marked, &|_, _| FieldKind::Data) {
-                        Ok(mut generator) => {
-                            placeholder = Some(generator.instance_signature());
+                    let alone = [Member {
+                        marked: &marked,
+                        fields: Vec::new(),
+                    }];
+                    match Gen::new(&alone, 0).map(|mut g| g.instance_signature()) {
+                        Ok(signature) => {
+                            placeholder = Some(signature);
                             module.marked.push(marked);
                         }
                         Err(error) => {
@@ -292,25 +444,14 @@ enum Part {
     /// The functions to data. They call each other where the type holds
     /// itself.
     To,
-    /// The shape. It holds the defaults as data, so where a field that
-    /// holds the type has one (`inside: List Folder := []`), it calls the
-    /// functions to data.
+    /// The shapes, each after those it names. They hold the defaults as
+    /// data, so where a field that holds the type has one
+    /// (`inside: List Folder := []`), they call the functions to data.
     Shape,
     /// The functions back, which call each other as those to data do.
     From,
     /// The instance itself.
     Instance,
-}
-
-/// A generated definition: its part, its signature and its equations.
-type Definition = (Part, Decl, Vec<Decl>);
-
-/// How a field holds the marked type itself.
-enum Holds {
-    /// `T a`, with the type's own parameters.
-    Itself,
-    List(Box<Holds>),
-    Option(Box<Holds>),
 }
 
 /// A field of a constructor, as the generated code treats it.
@@ -320,19 +461,27 @@ enum Kind {
     /// Data whose description is the expression (cheap: a name or a
     /// projection of one).
     Data(Expr),
-    /// The marked type again, inside lists and options.
+    /// A type of the group, inside lists and options.
     Recursive(Box<Recursive>),
 }
 
-/// For a field that holds the marked type: the way to its data, the
-/// function back, and its shape.
+/// For a field that holds a type of the group: the way to its data, the
+/// function back, and how it holds it, which its shape follows.
 struct Recursive {
     to: To,
     from: Expr,
-    shape: Expr,
+    held: Held,
 }
 
-/// How a value that holds the marked type becomes data.
+/// What a type's form is made of: each constructor's fields, the names its
+/// constructors are written with, and the key they are written under.
+struct Form {
+    kinds: Vec<Vec<Kind>>,
+    tags: Vec<String>,
+    tag_key: String,
+}
+
+/// How a value that holds a type of the group becomes data.
 #[derive(Clone)]
 enum To {
     /// By this function.
@@ -344,6 +493,8 @@ enum To {
 }
 
 struct Gen<'a> {
+    /// The types generated for together, this one among them.
+    group: &'a [Member<'a>],
     mark: &'static Mark,
     /// Where the mark is written: the span of everything generated that
     /// isn't about one field.
@@ -357,16 +508,19 @@ struct Gen<'a> {
     attrs: &'a [Attribute],
     /// Where `text` starts in the file.
     base: u32,
-    /// What field `k` of constructor `c` is.
-    field_kind: &'a dyn Fn(usize, usize) -> FieldKind,
-    /// The definitions made so far.
-    definitions: Vec<Definition>,
+    /// What each constructor's fields are.
+    fields: &'a [Vec<FieldKind>],
+    /// The definitions made so far: the part, signature and equations of
+    /// each.
+    definitions: Vec<(Part, Decl, Vec<Decl>)>,
     /// How many pairs of list and option functions there are.
     helpers: usize,
 }
 
 impl<'a> Gen<'a> {
-    fn new(marked: &'a Marked, field_kind: &'a dyn Fn(usize, usize) -> FieldKind) -> Res<Gen<'a>> {
+    /// The generator for the type at `member` in `group`.
+    fn new(group: &'a [Member<'a>], member: usize) -> Res<Gen<'a>> {
+        let Member { marked, fields } = &group[member];
         let (mark, decl, span, text) = (marked.mark, &marked.decl, marked.at, &marked.text);
         let Decl::Data {
             name,
@@ -421,6 +575,7 @@ impl<'a> Gen<'a> {
             );
         }
         Ok(Gen {
+            group,
             mark,
             span,
             text,
@@ -431,7 +586,7 @@ impl<'a> Gen<'a> {
             new_type: new_type.is_some(),
             attrs,
             base: marked.base,
-            field_kind,
+            fields,
             definitions: Vec::new(),
             helpers: 0,
         })
@@ -509,13 +664,35 @@ impl<'a> Gen<'a> {
 
     /// The type itself, applied to its parameters: `T a b`.
     fn this(&self) -> Expr {
+        self.applied(&self.name.text)
+    }
+
+    /// The type `ty` of the group, applied to the parameters, which all of
+    /// the group's types have under the same names.
+    fn applied(&self, ty: &str) -> Expr {
         self.call(
-            &self.name.text,
+            ty,
             self.params
                 .iter()
                 .map(|p| Expr::Var(p.name.clone()))
                 .collect(),
         )
+    }
+
+    /// The name of the group's type at `member`.
+    fn name_of(&self, member: usize) -> &'a str {
+        &self.group[member].marked.name().text
+    }
+
+    /// The type of a field that holds a type of the group as `held` says.
+    ///
+    /// Depth: one frame for each list or option, as the field is written.
+    fn held_ty(&self, held: &Held) -> Expr {
+        match held {
+            Held::Member(m) | Held::Other(m) => self.applied(self.name_of(*m)),
+            Held::List(inner) => self.call("Std.List", vec![self.held_ty(inner)]),
+            Held::Option(inner) => self.call("Std.Option", vec![self.held_ty(inner)]),
+        }
     }
 
     /// `rest` under the type's parameters, and a codec for each that is a type.
@@ -632,39 +809,6 @@ impl<'a> Gen<'a> {
             .any(|word| word == name || word.strip_prefix(name).is_some_and(|r| r.starts_with('.')))
     }
 
-    /// How `ty` holds the marked type, if it is the type itself, or lists
-    /// and options of it.
-    fn holds(&self, ty: &Expr) -> Option<Holds> {
-        let mut head = ty;
-        let mut args = Vec::new();
-        while let Expr::App(f, a) = head {
-            args.push(&**a);
-            head = f;
-        }
-        args.reverse();
-        let Expr::Var(name) = head else {
-            return None;
-        };
-        if name.text == self.name.text {
-            let same = args.len() == self.params.len()
-                && args
-                    .iter()
-                    .zip(self.params)
-                    .all(|(a, p)| matches!(a, Expr::Var(x) if x.text == p.name.text));
-            return same.then_some(Holds::Itself);
-        }
-        let [item] = args.as_slice() else {
-            return None;
-        };
-        match name.text.as_str() {
-            "List" | "Std.List" => Some(Holds::List(Box::new(self.holds(item)?))),
-            "Option" | "Std.Option" => Some(Holds::Option(Box::new(self.holds(item)?))),
-            _ => None,
-        }
-    }
-
-    /// The functions to data and back, and the shape, for a field that
-    /// holds the type itself as `holds` says, of type `ty`.
     fn to_data(&self, to: &To, value: Expr) -> Expr {
         match to {
             To::Function(f) => self.app(f.clone(), vec![value]),
@@ -675,21 +819,23 @@ impl<'a> Gen<'a> {
         }
     }
 
-    fn recursive(&mut self, holds: &Holds, ty: &Expr) -> (To, Expr, Expr) {
+    /// The functions to data and back for what holds a type of the group as
+    /// `held` says.
+    ///
+    /// Depth: one frame for each list or option, as the field is written.
+    fn recursive(&mut self, held: &Held) -> (To, Expr) {
         let prefix = self.mark.prefix(&self.name.text);
-        let item_ty = |ty: &Expr| match ty {
-            Expr::App(_, item) => (**item).clone(),
-            other => other.clone(),
-        };
-        match holds {
-            Holds::Itself => (
-                To::Function(self.var(&format!("{prefix}to"))),
-                self.var(&format!("{prefix}from")),
-                self.call("Std.Described.Shape.SRef", vec![self.str(&self.name.text)]),
-            ),
-            Holds::List(inner) => {
-                let inner_ty = item_ty(ty);
-                let (to, from, shape) = self.recursive(inner, &inner_ty);
+        let ty = self.held_ty(held);
+        match held {
+            Held::Member(m) | Held::Other(m) => {
+                let prefix = self.mark.prefix(self.name_of(*m));
+                (
+                    To::Function(self.var(&format!("{prefix}to"))),
+                    self.var(&format!("{prefix}from")),
+                )
+            }
+            Held::List(inner) => {
+                let (to, from) = self.recursive(inner);
                 self.helpers += 1;
                 let k = self.helpers;
                 let (x, xs) = (self.n("%x"), self.n("%xs"));
@@ -760,15 +906,10 @@ impl<'a> Gen<'a> {
                 self.equation(&from, vec![pattern], rhs);
                 let rhs = self.call("Std.Described.notA", vec![self.str("List")]);
                 self.equation(&from, vec![Pattern::Wildcard(self.span)], rhs);
-                (
-                    To::Items(Expr::Var(items)),
-                    Expr::Var(from),
-                    self.call("Std.Described.Shape.SList", vec![shape]),
-                )
+                (To::Items(Expr::Var(items)), Expr::Var(from))
             }
-            Holds::Option(inner) => {
-                let inner_ty = item_ty(ty);
-                let (to, from, shape) = self.recursive(inner, &inner_ty);
+            Held::Option(inner) => {
+                let (to, from) = self.recursive(inner);
                 self.helpers += 1;
                 let k = self.helpers;
                 let x = self.n("%x");
@@ -806,11 +947,7 @@ impl<'a> Gen<'a> {
                 );
                 let rhs = self.call("Std.Described.notA", vec![self.str("Option")]);
                 self.equation(&from_name, vec![Pattern::Wildcard(self.span)], rhs);
-                (
-                    To::Function(Expr::Var(to_name)),
-                    Expr::Var(from_name),
-                    self.call("Std.Described.Shape.SOption", vec![shape]),
-                )
+                (To::Function(Expr::Var(to_name)), Expr::Var(from_name))
             }
         }
     }
@@ -821,8 +958,8 @@ impl<'a> Gen<'a> {
     fn kind(&mut self, c: usize, ctor: &CtorDecl, k: usize) -> Res<Kind> {
         let field = &ctor.fields[k];
         let ty_span = field.ty.span();
-        let field_kind = (self.field_kind)(c, k);
-        if field_kind == FieldKind::Proof {
+        let field_kind = &self.fields[c][k];
+        if *field_kind == FieldKind::Proof {
             if let Some(a) = field
                 .attrs
                 .iter()
@@ -843,33 +980,13 @@ impl<'a> Gen<'a> {
             }
             return Ok(Kind::Proof(self.written(ty_span).to_string()));
         }
-        let holds_itself = field_kind == FieldKind::HoldsItself;
-        if holds_itself && let Some(holds) = self.holds(&field.ty) {
-            let (to, from, shape) = self.recursive(&holds, &field.ty);
-            return Ok(Kind::Recursive(Box::new(Recursive { to, from, shape })));
-        }
-        if holds_itself {
-            return Err(Box::new(
-                Diagnostic::error(
-                    "E-MARK-FIELD",
-                    format!(
-                        "`{}` can't be marked `@[{}]`: its field `{}` holds `{}` in a way the \
-                         mark can't follow",
-                        self.name.text, self.mark.name, field.name.text, self.name.text
-                    ),
-                )
-                .with_label(ty_span, "the type itself, inside another type")
-                .with_label(self.span, "marked here")
-                .with_note(format!(
-                    "a marked type may hold itself directly, with the same parameters, and in \
-                     `List` and `Option`; for anything else give `{}` an instance of `{}` by hand",
-                    self.name.text,
-                    self.mark
-                        .interface
-                        .strip_prefix("Std.")
-                        .unwrap_or(self.mark.interface)
-                )),
-            ));
+        if let FieldKind::Holds(held) = field_kind {
+            if held.followed() {
+                let (to, from) = self.recursive(held);
+                let held = held.clone();
+                return Ok(Kind::Recursive(Box::new(Recursive { to, from, held })));
+            }
+            return Err(self.not_followed(field, self.name_of(held.member())));
         }
         let chosen = field
             .attrs
@@ -943,6 +1060,42 @@ impl<'a> Gen<'a> {
         Ok(Kind::Data(self.at_params(Expr::Var(name))))
     }
 
+    /// The error for `field`, which holds the type `held` of the group
+    /// inside something the generated functions can't go through.
+    fn not_followed(&self, field: &Binder, held: &str) -> Box<Diagnostic> {
+        let own = &self.name.text;
+        let itself = held == own;
+        Box::new(
+            Diagnostic::error(
+                "E-MARK-FIELD",
+                format!(
+                    "`{own}` can't be marked `@[{}]`: its field `{}` holds `{held}` in a way the \
+                     mark can't follow",
+                    self.mark.name, field.name.text
+                ),
+            )
+            .with_label(
+                field.ty.span(),
+                if itself {
+                    "the type itself, inside another type".to_string()
+                } else {
+                    format!("`{held}`, which holds `{own}`, inside another type")
+                },
+            )
+            .with_label(self.span, "marked here")
+            .with_note(format!(
+                "{} directly, with the same parameters, and in `List` and `Option`; for anything \
+                 else give `{own}` an instance of `{}` by hand",
+                if itself {
+                    "a marked type may hold itself"
+                } else {
+                    "marked types may hold each other"
+                },
+                self.mark.interface_shown()
+            )),
+        )
+    }
+
     /// The name a field or constructor has in the format.
     fn written_name(&self, attrs: &[Attribute], own: &str) -> String {
         attr(attrs, self.mark.rename)
@@ -978,8 +1131,10 @@ impl<'a> Gen<'a> {
         signature.clone()
     }
 
-    fn declarations(mut self) -> Res<Vec<Definition>> {
-        let prefix = self.mark.prefix(&self.name.text);
+    /// What the type's form is made of, with its fields' own definitions
+    /// made: their descriptions, and the functions through the lists and
+    /// options that hold a type of the group.
+    fn form(&mut self) -> Res<Form> {
         let ctors = self.ctors;
         let union = !self.record;
         let tag_key = attr(self.attrs, self.mark.tag)
@@ -1053,77 +1208,106 @@ impl<'a> Gen<'a> {
             }
             kinds.push(ctor_kinds);
         }
-        let shape_of = |g: &Self, kind: &Kind| match kind {
-            Kind::Data(described) => g.field(described.clone(), "shape"),
-            Kind::Recursive(held) => held.shape.clone(),
+        Ok(Form {
+            kinds,
+            tags: tags.into_iter().map(|(tag, _)| tag).collect(),
+            tag_key,
+        })
+    }
+
+    fn field_to_data(&self, kind: &Kind, value: Expr) -> Expr {
+        match kind {
+            Kind::Data(described) => self.app(self.field(described.clone(), "toData"), vec![value]),
+            Kind::Recursive(held) => self.to_data(&held.to, value),
+            Kind::Proof(_) => unreachable!("a proof has no data"),
+        }
+    }
+
+    /// The type's shape, where `member` gives the shape of a type of the
+    /// group that a field holds.
+    fn shape(&self, form: &Form, member: &dyn Fn(usize) -> Expr) -> Expr {
+        // Depth: one frame for each list or option, as the field is written.
+        fn held_shape(g: &Gen, held: &Held, member: &dyn Fn(usize) -> Expr) -> Expr {
+            match held {
+                Held::Member(m) | Held::Other(m) => member(*m),
+                Held::List(inner) => g.call(
+                    "Std.Described.Shape.SList",
+                    vec![held_shape(g, inner, member)],
+                ),
+                Held::Option(inner) => g.call(
+                    "Std.Described.Shape.SOption",
+                    vec![held_shape(g, inner, member)],
+                ),
+            }
+        }
+        let shape_of = |kind: &Kind| match kind {
+            Kind::Data(described) => self.field(described.clone(), "shape"),
+            Kind::Recursive(field) => held_shape(self, &field.held, member),
             Kind::Proof(_) => unreachable!("a proof has no shape"),
         };
-        let to_of = |g: &Self, kind: &Kind, value: Expr| match kind {
-            Kind::Data(described) => g.app(g.field(described.clone(), "toData"), vec![value]),
-            Kind::Recursive(held) => g.to_data(&held.to, value),
-            Kind::Proof(_) => unreachable!("a proof has no data"),
+        if self.new_type {
+            return shape_of(&form.kinds[0][0]);
+        }
+        let fields_of = |c: usize| {
+            let mut fields = Vec::new();
+            for (k, field) in self.ctors[c].fields.iter().enumerate() {
+                let kind = &form.kinds[c][k];
+                if matches!(kind, Kind::Proof(_)) {
+                    continue;
+                }
+                let key = self.written_name(&field.attrs, &field.name.text);
+                let mut entries = vec![
+                    (self.n("name"), self.str(&key)),
+                    (self.n("shape"), shape_of(kind)),
+                ];
+                if let Some(Some(default)) = self.ctors[c].defaults.get(k) {
+                    let data = self.field_to_data(kind, default.clone());
+                    entries.push((self.n("default"), self.call("Std.Option.Some", vec![data])));
+                }
+                fields.push(Expr::Record {
+                    base: None,
+                    fields: entries,
+                    span: self.span,
+                });
+            }
+            self.list(fields)
         };
+        if self.record {
+            return self.call(
+                "Std.Described.Shape.SRecord",
+                vec![self.str(&self.name.text), fields_of(0)],
+            );
+        }
+        let alts = (0..self.ctors.len())
+            .map(|c| Expr::Record {
+                base: None,
+                fields: vec![
+                    (self.n("tag"), self.str(&form.tags[c])),
+                    (self.n("fields"), fields_of(c)),
+                ],
+                span: self.span,
+            })
+            .collect();
+        self.call(
+            "Std.Described.Shape.SUnion",
+            vec![
+                self.str(&self.name.text),
+                self.str(&form.tag_key),
+                self.list(alts),
+            ],
+        )
+    }
+
+    /// The functions to data and back, and the instance.
+    fn functions(&mut self, form: &Form) {
+        let prefix = self.mark.prefix(&self.name.text);
+        let ctors = self.ctors;
+        let kinds = &form.kinds;
         let from_of = |g: &Self, kind: &Kind, data: Expr| match kind {
             Kind::Data(described) => g.app(g.field(described.clone(), "fromData"), vec![data]),
             Kind::Recursive(held) => g.app(held.from.clone(), vec![data]),
             Kind::Proof(_) => unreachable!("a proof has no data"),
         };
-
-        // The shape.
-        let shape_ty = self.var("Std.Described.Shape");
-        let shape_name = self.signature(Part::Shape, &format!("{prefix}shape"), shape_ty);
-        let fields_of = |g: &Self, c: usize| {
-            let mut fields = Vec::new();
-            for (k, field) in ctors[c].fields.iter().enumerate() {
-                let kind = &kinds[c][k];
-                if matches!(kind, Kind::Proof(_)) {
-                    continue;
-                }
-                let key = g.written_name(&field.attrs, &field.name.text);
-                let mut entries = vec![
-                    (g.n("name"), g.str(&key)),
-                    (g.n("shape"), shape_of(g, kind)),
-                ];
-                if let Some(Some(default)) = ctors[c].defaults.get(k) {
-                    let data = to_of(g, kind, default.clone());
-                    entries.push((g.n("default"), g.call("Std.Option.Some", vec![data])));
-                }
-                fields.push(Expr::Record {
-                    base: None,
-                    fields: entries,
-                    span: g.span,
-                });
-            }
-            g.list(fields)
-        };
-        let shape = if self.new_type {
-            shape_of(&self, &kinds[0][0])
-        } else if self.record {
-            self.call(
-                "Std.Described.Shape.SRecord",
-                vec![self.str(&self.name.text), fields_of(&self, 0)],
-            )
-        } else {
-            let alts = (0..ctors.len())
-                .map(|c| Expr::Record {
-                    base: None,
-                    fields: vec![
-                        (self.n("tag"), self.str(&tags[c].0)),
-                        (self.n("fields"), fields_of(&self, c)),
-                    ],
-                    span: self.span,
-                })
-                .collect();
-            self.call(
-                "Std.Described.Shape.SUnion",
-                vec![
-                    self.str(&self.name.text),
-                    self.str(&tag_key),
-                    self.list(alts),
-                ],
-            )
-        };
-        self.equation(&shape_name, Vec::new(), shape);
 
         // To data.
         let to_ty = self.arrow(self.this(), self.data_ty());
@@ -1131,9 +1315,22 @@ impl<'a> Gen<'a> {
         let whole = self.n("%r");
         if self.new_type {
             let field = &ctors[0].fields[0];
-            let value = self.field(Expr::Var(whole.clone()), &field.name.text);
-            let rhs = to_of(&self, &kinds[0][0], value);
-            self.equation(&to_name, vec![Pattern::Var(whole.clone())], rhs);
+            // By a pattern where it holds a type of the group, which must
+            // be seen to be a part of what the function got.
+            let (pattern, value) = if matches!(kinds[0][0], Kind::Recursive(_)) {
+                let value = self.n("%a0");
+                let pattern = Pattern::Ctor(
+                    self.n(&self.name.text),
+                    vec![Pattern::Var(value.clone())],
+                    self.span,
+                );
+                (pattern, Expr::Var(value))
+            } else {
+                let value = self.field(Expr::Var(whole.clone()), &field.name.text);
+                (Pattern::Var(whole.clone()), value)
+            };
+            let rhs = self.field_to_data(&kinds[0][0], value);
+            self.equation(&to_name, vec![pattern], rhs);
         } else if self.record {
             // By a pattern, not by projections: a record that holds itself
             // must be seen to give its functions a part of what it got.
@@ -1142,7 +1339,7 @@ impl<'a> Gen<'a> {
             for (k, field) in ctors[0].fields.iter().enumerate() {
                 if !matches!(kinds[0][k], Kind::Proof(_)) {
                     let x = self.n(&format!("%a{k}"));
-                    data.push(to_of(&self, &kinds[0][k], Expr::Var(x.clone())));
+                    data.push(self.field_to_data(&kinds[0][k], Expr::Var(x.clone())));
                     fields.push((field.name.clone(), Pattern::Var(x)));
                 }
             }
@@ -1161,7 +1358,7 @@ impl<'a> Gen<'a> {
                         patterns.push(Pattern::Wildcard(self.span));
                     } else {
                         let x = self.n(&format!("%a{k}"));
-                        data.push(to_of(&self, kind, Expr::Var(x.clone())));
+                        data.push(self.field_to_data(kind, Expr::Var(x.clone())));
                         patterns.push(Pattern::Var(x));
                     }
                 }
@@ -1227,10 +1424,10 @@ impl<'a> Gen<'a> {
                         let d = self.n(&format!("%d{k}"));
                         let read = match kind {
                             Kind::Data(_) => self.app(
-                                self.field(Expr::Var(taken(&self, k)), "fromData"),
+                                self.field(Expr::Var(taken(self, k)), "fromData"),
                                 vec![Expr::Var(d.clone())],
                             ),
-                            kind => from_of(&self, kind, Expr::Var(d.clone())),
+                            kind => from_of(self, kind, Expr::Var(d.clone())),
                         };
                         let read = if self.new_type {
                             read
@@ -1249,7 +1446,7 @@ impl<'a> Gen<'a> {
             for (k, kind) in kinds[c].iter().enumerate().rev() {
                 if let Kind::Data(described) = kind {
                     body = Expr::Let {
-                        name: taken(&self, k),
+                        name: taken(self, k),
                         ty: None,
                         value: Box::new(described.clone()),
                         body: Box::new(body),
@@ -1276,7 +1473,10 @@ impl<'a> Gen<'a> {
         let described = Expr::Record {
             base: None,
             fields: vec![
-                (self.n("shape"), self.at_params(Expr::Var(shape_name))),
+                (
+                    self.n("shape"),
+                    self.at_params(self.var(&format!("{prefix}shape"))),
+                ),
                 (self.n("toData"), Expr::Var(to_name)),
                 (self.n("fromData"), Expr::Var(from_name)),
             ],
@@ -1288,6 +1488,99 @@ impl<'a> Gen<'a> {
             span: self.span,
         };
         self.equation(&instance, Vec::new(), rhs);
-        Ok(self.definitions)
+    }
+}
+
+/// Makes the shapes of a group's types.
+///
+/// A shape stands alone, and inside a record's or a union's its name may
+/// stand for it (`SRef`). So the shape of `Block` has that of a `Step` it
+/// holds written out in it, where a `Block` is the name, and there is
+/// another of `Step` alone. Each is a definition, made once for what it
+/// refers to outside itself, since writing them all out would repeat them
+/// for every way to one.
+struct Shapes<'a, 'b> {
+    gens: &'b mut [Gen<'a>],
+    forms: &'b [Form],
+    /// The name of the shape of a type inside those types, in order.
+    made: BTreeMap<(usize, Vec<usize>), String>,
+    definitions: Vec<Definition>,
+}
+
+impl Shapes<'_, '_> {
+    /// The types of the group that `m` holds.
+    fn held(&self, m: usize) -> Vec<usize> {
+        (self.gens[m].fields.iter().flatten())
+            .filter_map(|kind| match kind {
+                FieldKind::Holds(held) => Some(held.member()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The types of `inside` that the shape of `m` refers to by name.
+    fn referred(&self, m: usize, inside: &[usize]) -> Vec<usize> {
+        let mut seen = vec![m];
+        let mut next = 0;
+        while next < seen.len() {
+            if !inside.contains(&seen[next]) {
+                for held in self.held(seen[next]) {
+                    if !seen.contains(&held) {
+                        seen.push(held);
+                    }
+                }
+            }
+            next += 1;
+        }
+        seen.retain(|t| inside.contains(t));
+        seen.sort_unstable();
+        seen
+    }
+
+    /// The name of the shape of `m` where it is inside the types `inside`
+    /// and refers to them all.
+    ///
+    /// Depth: at most two frames for each type of the group, since `inside`
+    /// grows but at `new` types, and those can't follow each other round
+    /// ([`nameless_cycle`]).
+    fn of(&mut self, m: usize, inside: Vec<usize>) -> String {
+        let key = (m, inside);
+        if let Some(name) = self.made.get(&key) {
+            return name.clone();
+        }
+        let mut name = format!("{}shape", self.gens[m].mark.prefix(&self.gens[m].name.text));
+        for t in &key.1 {
+            name.push('%');
+            name.push_str(&self.gens[*t].name.text);
+        }
+        let mut within = key.1.clone();
+        if !self.gens[m].new_type {
+            within.push(m);
+        }
+        let held: BTreeMap<usize, Option<String>> = (self.held(m).into_iter())
+            .map(|t| {
+                let shape = (!within.contains(&t)).then(|| {
+                    let referred = self.referred(t, &within);
+                    self.of(t, referred)
+                });
+                (t, shape)
+            })
+            .collect();
+        self.made.insert(key, name.clone());
+        let g = &mut self.gens[m];
+        let shape = g.shape(&self.forms[m], &|t| match &held[&t] {
+            Some(shape) => g.at_params(g.var(shape)),
+            None => g.call("Std.Described.Shape.SRef", vec![g.str(g.name_of(t))]),
+        });
+        let ty = g.var("Std.Described.Shape");
+        let defined = g.signature(Part::Shape, &name, ty);
+        g.equation(&defined, Vec::new(), shape);
+        let (_, signature, equations) = g.definitions.pop().expect("just made");
+        self.definitions.push(Definition {
+            member: m,
+            signature,
+            equations,
+        });
+        name
     }
 }

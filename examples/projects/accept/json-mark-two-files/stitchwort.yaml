@@ -1,0 +1,2 @@
+# Marked types that hold each other in two files of one namespace. Each file's
+# imports are its own, and what the mark makes for a type reads with them.

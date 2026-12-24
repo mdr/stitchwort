@@ -29,13 +29,15 @@ fields' instances and has the generated source checked as any definitions.
    there needs an owner. The refusals of `Gen::new` (`E-MARK`) move with
    it, and `Module::refused_marks` goes.
 3. **One placeholder must cover a whole group of types that hold each
-   other.** With one for each type, two marked types that hold each other
+   other.** (Done in stage 2, as one component of the module's order with
+   a placeholder for each type, so that each keeps its instance's name
+   and its errors.) With one for each type, two marked types that hold each other
    each wait for the other's, whatever the order. The group is the types'
    own (`data.group()` in the kernel); its functions to data are one
    group of definitions, those back another, and a type's shape refers to
    one it is inside by name (`SRef`).
-4. **How a field holds the type is read from the checked type.** Whether
-   it does is already (`FieldKind`). `Gen::holds` still finds `List`,
+4. **How a field holds the type is read from the checked type.** (Done in
+   stage 2.) Whether it does is already (`FieldKind`). `Gen::holds` still finds `List`,
    `Option` and the type by how they are written, so a file's own `List`
    is taken for the library's (finding 9 of
    [SW-7692-json-mark.md](SW-7692-json-mark.md)).
