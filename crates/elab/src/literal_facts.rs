@@ -28,8 +28,27 @@ use stitchwort_core::{DataId, Icit, Sort, Term, Value};
 
 use crate::check::{Ctx, Result, builtin_ctor, builtin_data};
 
-/// A proof of `x ≠ lit` (or `lit ≠ x`) from what `x`'s marks say, or `None`.
-pub(crate) fn prove(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
+/// A goal `x ≠ lit` (or `lit ≠ x`) that `x`'s marks prove.
+struct Marked {
+    /// The equation refuted, as the goal has it.
+    equation: Value,
+    ty: Value,
+    x: Value,
+    lit: Value,
+    /// The equation is `x = lit`; otherwise it's `lit = x`, and is turned
+    /// round first.
+    lit_on_right: bool,
+    /// The motive's tree, in the context `.., h, y, q`: `y` is variable 1.
+    tree: Term,
+}
+
+/// Whether [`prove`] has a proof of `goal`. It only reads: nothing is noted or
+/// solved, so there is nothing to undo.
+pub(crate) fn proves(cx: &Ctx, goal: &Value) -> Result<bool> {
+    Ok(marked(cx, goal)?.is_some())
+}
+
+fn marked(cx: &Ctx, goal: &Value) -> Result<Option<Marked>> {
     let g = cx.g();
     let Value::Pi(_, Icit::Explicit, dom, closure, _) = force(&g, goal.clone())? else {
         return Ok(None);
@@ -46,8 +65,6 @@ pub(crate) fn prove(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
         return Ok(None);
     };
     let (left, right) = (force(&g, (*left).clone())?, force(&g, (*right).clone())?);
-    // `lit_on_right`: the equation is `x = lit`; otherwise it's `lit = x`
-    // and is turned round first.
     let (x, lit, lit_on_right) = if closed_literal(&right) && !closed_literal(&left) {
         (left, right, true)
     } else if closed_literal(&left) && !closed_literal(&right) {
@@ -55,18 +72,38 @@ pub(crate) fn prove(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
     } else {
         return Ok(None);
     };
-    let ty = (*ty).clone();
-
-    // The motive's tree, in the context `.., h, y, q`: `y` is variable 1.
     let Some(tree) = tree(cx, vec![(1, lit.clone())])? else {
         return Ok(None);
     };
     if differs(cx, &x, &lit)? != Some(true) {
         return Ok(None);
     }
+    Ok(Some(Marked {
+        equation: (*dom).clone(),
+        ty: (*ty).clone(),
+        x,
+        lit,
+        lit_on_right,
+        tree,
+    }))
+}
 
+/// A proof of `x ≠ lit` (or `lit ≠ x`) from what `x`'s marks say, or `None`.
+pub(crate) fn prove(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
+    let Some(Marked {
+        equation,
+        ty,
+        x,
+        lit,
+        lit_on_right,
+        tree,
+    }) = marked(cx, goal)?
+    else {
+        return Ok(None);
+    };
+    let g = cx.g();
     let mark = cx.mark();
-    cx.bind_hidden("h".into(), (*dom).clone());
+    cx.bind_hidden("h".into(), equation);
     let y = cx.level();
     cx.bind_hidden("y".into(), ty.clone());
     cx.bind_hidden(
@@ -143,7 +180,9 @@ pub(crate) fn prove(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
 /// A value built only from numbers, characters, texts and constructors
 /// applied to such (and erased proofs).
 ///
-/// Depth: one frame for each constructor field of the value, as deep as it nests.
+/// Depth: one frame for each constructor inside another, so for each item of
+/// a list, which a short goal can compute (`x ≠ ones 5000`). It is small: the
+/// guarded passes that read the goal before stop first, in larger frames.
 fn closed_literal(value: &Value) -> bool {
     match value {
         Value::Nat(_) | Value::Chars(_) | Value::Refl => true,

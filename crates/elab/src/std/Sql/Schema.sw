@@ -117,6 +117,7 @@ def Sql.Schema.Table.faults (shape: Sql.Schema.Table) (schema: Sql.Schema) (tabl
 --| The ways the table's description and the schema differ, in words:
 --| a missing table or column, a column of another kind, one that may be
 --| null on one side only or numbered by the database on one side only,
+--| a column called otherwise than its field ([`Sql.Table.misnamed`]),
 --| a key, unique constraint or reference that only
 --| one side has, and a reference to this table that its `referredBy`
 --| leaves out or has pointing at another column (which would let the
@@ -125,8 +126,8 @@ def Sql.Schema.Table.faults (shape: Sql.Schema.Table) (schema: Sql.Schema) (tabl
 --| when a description falls behind, and the error shows the list.
 def Sql.Table.faults (table: Sql.Table db row) (schema: Sql.Schema): List Text :=
   match schema.tables.find (.name == table.name) with
-    | None => ["the schema has no table ${table.name}"]
-    | Some shape => shape.faults schema table
+    | None => ["the schema has no table ${table.name}", ..table.misnamed]
+    | Some shape => table.misnamed ++ shape.faults schema table
 
 --| A table of any row type as [`Sql.overPostgres`] is given it, to compare
 --| with the schema when the service starts: its name, and its

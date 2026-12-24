@@ -2789,6 +2789,9 @@ impl Elaborator {
         }
         if !suggestions.is_empty() {
             d = d.with_note(format!("did you mean {}?", or_list(&suggestions)));
+        } else if let Some(note) = reads::for_diagnostic(|| self.members_note(key, &shown, member))
+        {
+            d = d.with_note(note);
         }
         // Why the generated `T.iso` isn't there (D4016).
         if member == "iso"
@@ -2805,6 +2808,82 @@ impl Elaborator {
             d = d.with_note(note).with_import(ns, item);
         }
         d
+    }
+
+    /// For an unknown `key.member` that no name there is a misspelling of:
+    /// the names that have all its words (`lengthAppend` for
+    /// `appendLength`), or else what functions there are, where they are few
+    /// enough to read.
+    fn members_note(&self, key: &str, shown: &str, member: &str) -> Option<String> {
+        let prefix = format!("{key}.");
+        let mut members: Vec<&str> = (self.scope.keys())
+            .filter_map(|k| k.strip_prefix(&prefix))
+            .filter(|m| !m.contains('.') && !m.starts_with('%'))
+            .collect();
+        members.sort_unstable();
+        let asked = name_words(member);
+        let mut alike: Vec<(usize, &str)> = (members.iter())
+            .map(|m| (name_words(m), *m))
+            .filter(|(words, _)| asked.iter().all(|w| w.len() > 2 && words.contains(w)))
+            .map(|(words, m)| (words.len(), m))
+            .collect();
+        alike.sort_unstable();
+        if !alike.is_empty() {
+            let alike: Vec<String> = (alike.iter().take(3))
+                .map(|(_, m)| format!("`{m}`"))
+                .collect();
+            return Some(format!("did you mean {}?", or_list(&alike)));
+        }
+        let functions: Vec<String> = (members.iter())
+            .filter(|m| self.is_written_function(key, m))
+            .map(|m| format!("`{m}`"))
+            .collect();
+        match &functions[..] {
+            [] => None,
+            [one] => Some(format!("the one function in `{shown}` is {one}")),
+            [init @ .., last] if init.len() < FUNCTIONS_LISTED => Some(format!(
+                "the functions in `{shown}` are {} and {last}",
+                init.join(", ")
+            )),
+            _ => None,
+        }
+    }
+
+    /// Whether `key.member` is a function someone wrote: not a theorem, an
+    /// instance, a field, a constructor, or what a type's declaration
+    /// generates.
+    fn is_written_function(&self, key: &str, member: &str) -> bool {
+        let full = format!("{key}.{member}");
+        let field = || {
+            matches!(self.scope.get(key), Some((Global::Data(d), _))
+            if self.kernel.data(d).ctors().iter().any(|c| {
+                c.fields.iter().any(|(f, _)| **f == *member)
+            }))
+        };
+        match self.scope.get(&full) {
+            Some((Global::Def(id), _)) => {
+                let def = self.kernel.def(id);
+                let owner = match self.scope.get(key) {
+                    Some((Global::Data(d), _)) => Some(self.kernel.data(d).span()),
+                    _ => None,
+                };
+                !self.is_proof_name(&full)
+                    && !def.instance()
+                    && owner != Some(def.span())
+                    && matches!(def.ty().strip_loc(), stitchwort_core::Term::Pi(..))
+                    && !field()
+            }
+            Some((Global::Pending(..), _)) => {
+                self.library_index()
+                    .is_some_and(|index| index.is_written_function(&full))
+                    && !field()
+            }
+            Some((Global::Unchecked(i), _)) => {
+                let item = &self.unit.module.items[i];
+                item.function && !item.theorem && !item.instance
+            }
+            _ => false,
+        }
     }
 
     /// The other direction's name for a missing conversion `T.ofX`: the
@@ -3607,6 +3686,7 @@ impl Elaborator {
             }
         }
         // The name of something this file imports under another name.
+        let mut has_other_name = false;
         if !self.unit.loading_prelude
             && let Some(renamed) = {
                 reads::note_scan();
@@ -3625,6 +3705,7 @@ impl Elaborator {
                 .map(|(key, locals)| format!("`{}{rest}` as `{}{rest}`", display(key), locals[0]))
                 .collect();
             if !shown.is_empty() {
+                has_other_name = true;
                 d = d.with_note(format!(
                     "this file imports {}: write the name it has here",
                     or_list(&shown).replacen(" or ", " and ", 1)
@@ -3709,9 +3790,22 @@ impl Elaborator {
             }
         }
         if d.import_data().is_none()
-            && let Some((note, ns, first)) = self.declared_elsewhere_note(&name.text)
+            && let Some((note, import)) = self.declared_elsewhere_note(&name.text)
         {
-            d = d.with_note(note).with_import(ns, first);
+            d = d.with_note(note);
+            if let Some((ns, first)) = import {
+                d = d.with_import(ns, first);
+            }
+        }
+        // A name of the project's own comes before the library's: only it
+        // can be the line `try:` offers.
+        let mut in_project = false;
+        if !has_other_name && let Some((note, import)) = self.declared_in_project_note(&name.text) {
+            in_project = true;
+            d = d.with_note(note);
+            if let Some((ns, item)) = import {
+                d = d.with_import(ns, item);
+            }
         }
         // A library type outside the prelude (D266).
         if !name.text.contains('.')
@@ -3722,8 +3816,10 @@ impl Elaborator {
             d = d.with_note(format!(
                 "`{0}` is `Std.{0}`, which isn't in the prelude; add `import Std ({0})`, or write `Std.{0}`",
                 name.text
-            ))
-            .with_import(STD, name.text.clone());
+            ));
+            if !in_project {
+                d = d.with_import(STD, name.text.clone());
+            }
         }
         if !name.text.contains('.') {
             let mut keys: Vec<&String> = self
@@ -3806,7 +3902,7 @@ impl Elaborator {
                         && !self.scope.is_prelude(t)
                         && self.scope.is_member(first)
                 });
-                if found.len() == 1 {
+                if found.len() == 1 && !in_project {
                     d = d.with_import(namespace, name.text.clone());
                 }
                 d = d.with_note(match ty {
@@ -3834,10 +3930,11 @@ impl Elaborator {
     }
 
     /// For an unknown `T.f…` whose `T` means nothing here: the project
-    /// namespace that declares `T.f`, with the note saying so, and `T`, the
-    /// item to import. `T` needn't be a type there: `def Items.table` alone
-    /// makes `Items` a name that `import N (Items)` brings.
-    fn declared_elsewhere_note(&self, name: &str) -> Option<(String, String, String)> {
+    /// namespace that declares `T.f`, with the note saying so, and, if there
+    /// is only one, the import: the namespace and `T`, its item. `T` needn't
+    /// be a type there: `def Items.table` alone makes `Items` a name that
+    /// `import N (Items)` brings.
+    fn declared_elsewhere_note(&self, name: &str) -> Option<(String, Option<(String, String)>)> {
         let (first, _) = name.split_once('.')?;
         if self.unit.loading_prelude
             || !matches!(
@@ -3852,10 +3949,10 @@ impl Elaborator {
             .take_while(|n| n.contains('.'))
             .find_map(|n| {
                 let mut found = self.session.project.declaring(n);
-                found.retain(|ns| self.makes_no_cycle(ns));
+                found.retain(|(ns, _)| self.brings(ns));
                 (!found.is_empty()).then_some((n, found))
             })?;
-        let ns = found.remove(0);
+        let (ns, _) = found.remove(0);
         let mut note = format!("`{ns}` declares `{declared}`: add `import {ns} ({first})`");
         let file = self.current_file();
         let everything = (self.unit.module.namespace.is_some())
@@ -3868,10 +3965,55 @@ impl Elaborator {
             ));
         }
         if !found.is_empty() {
-            let others: Vec<String> = found.iter().take(2).map(|q| format!("`{q}`")).collect();
+            let others: Vec<String> = found
+                .iter()
+                .take(2)
+                .map(|(q, _)| format!("`{q}`"))
+                .collect();
             note.push_str(&format!(" (also declared in {})", others.join(", ")));
         }
-        Some((note, ns, first.to_string()))
+        Some((note, found.is_empty().then(|| (ns, first.to_string()))))
+    }
+
+    /// Whether `import ns (…)` in this file would import from project
+    /// namespace `ns`: it makes no cycle, and the path doesn't mean
+    /// something of this namespace's own.
+    fn brings(&self, ns: &str) -> bool {
+        self.makes_no_cycle(ns)
+            && import_target(&CheckingLevels(self, false), ns, self.root()).as_deref() == Some(ns)
+    }
+
+    /// For an unknown `name` without a dot: the project namespaces that
+    /// declare it, or a type with a constructor of that name, with the note
+    /// saying so, and the import (namespace and item) if there is only one.
+    /// Only namespaces this file could import from ([`Self::brings`]).
+    fn declared_in_project_note(&self, name: &str) -> Option<(String, Option<(String, String)>)> {
+        if name.contains('.') || self.unit.loading_prelude || self.only_tested() {
+            return None;
+        }
+        let mut found = self.session.project.declaring(name);
+        found.retain(|(ns, _)| self.brings(ns));
+        // Importing a type brings its constructors.
+        let item = |declared: &str| parent(declared).unwrap_or(declared).to_string();
+        if let [(ns, declared)] = &found[..] {
+            let item = item(declared);
+            let note = format!("`{ns}` declares `{declared}`: add `import {ns} ({item})`");
+            return Some((note, Some((ns.clone(), item))));
+        }
+        let (ns, declared) = found.first()?;
+        let shown: Vec<String> = (found.iter().take(3))
+            .map(|(ns, declared)| format!("`{declared}` in `{ns}`"))
+            .collect();
+        let more = match found.len() - shown.len() {
+            0 => String::new(),
+            n => format!(" ({n} more not shown)"),
+        };
+        let note = format!(
+            "the project declares {}{more}: import the one you mean, as in `import {ns} ({})`",
+            or_list(&shown).replacen(" or ", " and ", 1),
+            item(declared)
+        );
+        Some((note, None))
     }
 
     /// Whether a bare unknown name is worth suggesting the library name
@@ -5234,6 +5376,23 @@ pub fn near_miss(distance: usize, written: &str) -> bool {
     let length = written.chars().count();
     let limit = if length <= 4 { 1 } else { 2 };
     distance <= limit && distance < length
+}
+
+/// How many of a namespace's functions, less one, an error about an unknown
+/// one lists: a type's own few, and not `List`'s hundreds.
+const FUNCTIONS_LISTED: usize = 10;
+
+/// The words of a camel-case name, in lower case: `len`, `of` and `append`
+/// for `lenOfAppend`.
+fn name_words(name: &str) -> Vec<String> {
+    let mut words: Vec<String> = Vec::new();
+    for c in name.chars() {
+        match words.last_mut() {
+            Some(word) if !c.is_uppercase() => word.push(c),
+            _ => words.push(c.to_lowercase().collect()),
+        }
+    }
+    words
 }
 
 /// The edit distance between two names, counting a swap of two adjacent

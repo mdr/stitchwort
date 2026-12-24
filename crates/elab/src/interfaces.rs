@@ -1972,7 +1972,9 @@ fn unknown_part(cx: &Ctx, ty: &Value, m: usize) -> Option<(String, String)> {
         return None;
     };
     for arg in args.iter() {
-        // Depth: one frame per type former nested in a stuck instance's type, as written in source.
+        // Depth: one frame per type former nested in a stuck instance's type,
+        // which can be computed (`nest _ 5000`): the search that got stuck on
+        // it walked it under the stack guard, in larger frames.
         if let Some(found) = unknown_part(cx, arg, m) {
             return Some(found);
         }

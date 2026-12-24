@@ -142,6 +142,6 @@ Main.Ledger.sample 7e2273293c8dcabc265be0d83de7550b2217f2003c49339185eb17cd9214c
 Main.Ledger.text 6fdb71454bcf802c3da64db6ff84734458ad2e9ea3fb8473e964f1b7987535df
 Main.test "numbers inside a field's type are written as its attribute says" cc83862ad15397f8740afe21dee64d8ff52e13d95a715cc81e1f0b7db46cc810
 Main.test "and are read back" b2e5711e69c3b4356c8345166ee632dc5687eee2e2977bd6cac9be3d78bd8d65
-Main.test "the outline says which" cd3fe27251cd6f085fffe55554c3fea6842ea0a724d632e1fe157f1d241a43b0
+Main.test "the outline says which" 61872b43acc765489d40b87e1344f6f46ad457d20f7c9f6a8500c4eccb3935bc
 Main.test "two forms in one type" 533bfb36d1e802fade787cc58e2d3db8c4d0794d77d686f3b94989c8c5883e1c
 Main.Tally.faithful fcd49ff8a7d8aa6b33c4ab617c8275a0fea07bf975797b468c891e0d77e913d8

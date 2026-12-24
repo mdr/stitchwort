@@ -15,6 +15,10 @@ instance Sql.Numeric.nat: Sql.Numeric Nat := { amount = n => Some n.toInt }
 
 instance Sql.Numeric.int: Sql.Numeric Int := { amount = n => Some n }
 
+instance Sql.Numeric.safeNat: Sql.Numeric SafeNat := { amount = n => Some n.value.toInt }
+
+instance Sql.Numeric.safeInt: Sql.Numeric SafeInt := { amount = n => Some n.value }
+
 instance Sql.Numeric.option [auto numeric: Sql.Numeric a]: Sql.Numeric (Option a) := {
   amount = match
     | Some x => numeric.amount x
@@ -81,6 +85,10 @@ interface Sql.Extremal (a: Type) (b: Type) = { present: a → Option b }
 instance Sql.Extremal.nat: Sql.Extremal Nat Int := { present = n => Some n.toInt }
 
 instance Sql.Extremal.int: Sql.Extremal Int Int := { present = n => Some n }
+
+instance Sql.Extremal.safeNat: Sql.Extremal SafeNat Int := { present = n => Some n.value.toInt }
+
+instance Sql.Extremal.safeInt: Sql.Extremal SafeInt Int := { present = n => Some n.value }
 
 instance Sql.Extremal.instant: Sql.Extremal Instant Instant := { present = instant => Some instant }
 

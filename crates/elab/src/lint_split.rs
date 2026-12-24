@@ -1,0 +1,967 @@
+//! `L-SPLIT-TRANSACTION`: a definition that reads something others may change
+//! meanwhile, and then writes it on the strength of what it read, with
+//! nothing making the two one step. Two requests that both read "the room is
+//! free" then both book it.
+//!
+//! What is shared is a library's to say, with three marks that name it
+//! (`attributes.rs`): `@[shared.read "the database"]` on the functions every
+//! read goes through, `@[shared.write "the database"]` on those every write
+//! does, and `@[shared.whole "the database"]` on the one that runs a
+//! computation as one step. The compiler knows no library function by name.
+//!
+//! The hint is found in the checked terms, so it sees through helper
+//! functions, whatever namespace they are in. Each definition is summed up
+//! once ([`Summary`]), by a walk that carries, for every value, what it rests
+//! on ([`Rests`]): a read, or the definition's own parameters. A write *rests
+//! on* a read when an argument of it was worked out from the read, when it is
+//! in a branch the read chose, or when it comes after a computation that may
+//! have stopped (`Throw`, `Fail`) because of the read. A write that doesn't
+//! rest on the read is left alone: it does the same whatever was read.
+//!
+//! Inside a whole that reads for itself, nothing is reported: it looked again.
+//! A whole that only writes is one write.
+//!
+//! A helper whose every use in its namespace is inside a whole is left alone
+//! too. One used from another namespace only isn't known to be: the marked
+//! whole can be written in the helper as well.
+//!
+//! Not seen: what a loop's earlier rounds read; an interface's method; a
+//! function kept in a record or a list and called from there; a write that
+//! rests on an earlier write's answer; an operation performed without the
+//! marked functions; two reads that should agree.
+
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+use stitchwort_core::collections::{HashMap, HashSet};
+use stitchwort_core::registry::Builtin;
+use stitchwort_core::{DataId, DefId, Icit, Term};
+use stitchwort_syntax::ast::{Attribute, Decl};
+use stitchwort_syntax::{Diagnostic, Span};
+
+use crate::attributes::{SHARED_READ, SHARED_WHOLE, SHARED_WRITE};
+use crate::lint::{ALLOW, SPLIT_TRANSACTION, allow_unused, by_name};
+use crate::project::SourceUnit;
+use crate::{Elaborator, Global};
+
+/// How deeply terms and helpers are followed; what is nested deeper counts
+/// as doing nothing.
+const DEPTH: usize = 600;
+
+/// The functions that run one computation and then another given its answer:
+/// their last two explicit arguments.
+const THEN: [Builtin; 8] = [
+    Builtin::Bind,
+    Builtin::BindIn,
+    Builtin::BindD,
+    Builtin::BindDv,
+    Builtin::BindAlways,
+    Builtin::BindAlwaysIn,
+    Builtin::BindAlwaysD,
+    Builtin::BindAlwaysDv,
+];
+
+/// A call that reads or writes, where the definition walked makes it.
+#[derive(Clone, Copy)]
+struct Site {
+    callee: DefId,
+    span: Option<Span>,
+}
+
+/// What a value or a choice was worked out from.
+#[derive(Clone, Default)]
+struct Rests {
+    read: Option<Site>,
+    /// The definition's own parameters, by position.
+    params: u64,
+}
+
+impl Rests {
+    fn add(&mut self, other: &Rests) {
+        self.read = self.read.or(other.read);
+        self.params |= other.params;
+    }
+
+    fn with(&self, other: &Rests) -> Rests {
+        let mut both = self.clone();
+        both.add(other);
+        both
+    }
+}
+
+/// What running a computation does.
+#[derive(Clone, Default)]
+struct Does {
+    reads: Option<Site>,
+    writes: Option<Site>,
+    /// What its writes rest on.
+    writes_on: Rests,
+    /// Whether it may stop: perform an operation nothing resumes.
+    stops: bool,
+    /// What whether it stops rests on.
+    stops_on: Rests,
+    /// The parameters it runs, or hands on: what that rests on, and whether
+    /// it is always inside a whole.
+    runs: BTreeMap<u32, (Rests, bool)>,
+    /// A write that rests on a read, the two not one step.
+    split: Option<(Site, Site)>,
+}
+
+impl Does {
+    /// Does `other` too.
+    fn add(&mut self, other: &Does) {
+        self.reads = self.reads.or(other.reads);
+        self.writes = self.writes.or(other.writes);
+        self.writes_on.add(&other.writes_on);
+        self.stops |= other.stops;
+        self.stops_on.add(&other.stops_on);
+        for (param, (on, whole)) in &other.runs {
+            let entry = self.runs.entry(*param).or_insert((Rests::default(), true));
+            entry.0.add(on);
+            entry.1 &= whole;
+        }
+        self.split = self.split.or(other.split);
+    }
+
+    /// It is done only if, or after, something that rests on `on`.
+    fn under(&mut self, on: &Rests) {
+        if let Some(write) = self.writes {
+            self.writes_on.add(on);
+            if let Some(read) = on.read {
+                self.split = self.split.or(Some((read, write)));
+            }
+        }
+        if self.stops {
+            self.stops_on.add(on);
+        }
+        for (rests, _) in self.runs.values_mut() {
+            rests.add(on);
+        }
+    }
+
+    /// It is done as one step.
+    fn as_whole(&mut self) {
+        if self.reads.is_some() {
+            self.writes = None;
+            self.writes_on = Rests::default();
+            self.split = None;
+        }
+        for (_, whole) in self.runs.values_mut() {
+            *whole = true;
+        }
+    }
+}
+
+/// A term as the walk sees it: what its value rests on (a computation's:
+/// its answer), and what running it does.
+#[derive(Clone, Default)]
+struct Seen {
+    rests: Rests,
+    does: Does,
+}
+
+impl Seen {
+    fn add(&mut self, other: &Seen) {
+        self.rests.add(&other.rests);
+        self.does.add(&other.does);
+    }
+}
+
+/// A definition seen from outside, its parameters standing for themselves.
+type Summary = Rc<Seen>;
+
+/// What a definition's type says of a call of it.
+#[derive(Clone, Copy)]
+struct Kind {
+    /// It may perform the shared ability, so its body is walked.
+    shares: bool,
+    /// It answers that ability for the computation it is given.
+    answers: bool,
+    /// It may stop.
+    stops: bool,
+    /// Its row has a variable, so it may do what its caller's row says.
+    open: bool,
+}
+
+struct Walk<'e> {
+    e: &'e Elaborator,
+    /// The marked definitions, for what is looked for.
+    marks: HashMap<DefId, &'static str>,
+    /// The operations of the abilities the marked definitions perform, those
+    /// that can be resumed.
+    shared: HashSet<DataId>,
+    /// The operations of the abilities that only stop.
+    stopping: HashSet<DataId>,
+    then: HashSet<DefId>,
+    /// What a row with a variable is written with.
+    open_rows: HashSet<DefId>,
+    kinds: HashMap<DefId, Kind>,
+    summaries: HashMap<DefId, Summary>,
+    /// The definitions being summed up, the innermost last.
+    open: Vec<DefId>,
+    /// The helpers being walked where they are called.
+    inlined: Vec<DefId>,
+    /// Whether the walk is inside a whole.
+    whole: bool,
+    /// Each definition's uses: the user, and whether inside a whole.
+    uses: HashMap<DefId, Vec<(DefId, bool)>>,
+}
+
+impl Elaborator {
+    /// The `L-SPLIT-TRANSACTION` hints of a module's files, once everything
+    /// in them has been checked. A definition with an error has no body, so
+    /// an `@[allow]` that allows nothing is reported only if `all_checked`.
+    pub(crate) fn split_transactions(
+        &self,
+        files: &[SourceUnit],
+        all_checked: bool,
+    ) -> Vec<Diagnostic> {
+        if !self.lints_on() {
+            return Vec::new();
+        }
+        let mut whats: Vec<&String> = (self.tables.shared_marks.iter())
+            .map(|(_, (_, what))| what)
+            .collect();
+        whats.sort();
+        whats.dedup();
+        let mut declared: Vec<(DefId, Span, &[Attribute])> = Vec::new();
+        for decl in files.iter().flat_map(|f| &f.module.decls) {
+            if let Decl::Signature {
+                name,
+                theorem: false,
+                instance: false,
+                synonym: false,
+                syntax_error: None,
+                attrs,
+                ..
+            } = decl
+                && let Some((Global::Def(id), _)) = self.named(&name.text)
+            {
+                declared.push((*id, name.span, attrs));
+            }
+        }
+        let mut found = Vec::new();
+        let mut fired: HashSet<DefId> = HashSet::default();
+        for what in whats {
+            let mut walk = Walk::new(self, what);
+            for (id, ..) in &declared {
+                walk.summary(*id);
+            }
+            for (id, at, attrs) in &declared {
+                let Some((read, write)) = walk.summaries.get(id).and_then(|s| s.does.split) else {
+                    continue;
+                };
+                if walk.marks.contains_key(id) || walk.always_whole(*id, &mut Vec::new()) {
+                    continue;
+                }
+                fired.insert(*id);
+                if allowed(attrs).is_none() {
+                    found.push(self.split_hint(&walk, what, (*id, *at), read, write));
+                }
+            }
+        }
+        for (id, _, attrs) in &declared {
+            if all_checked
+                && let Some((name, at)) = allowed(attrs)
+                && !fired.contains(id)
+            {
+                found.push(allow_unused(name, at));
+            }
+        }
+        found
+    }
+
+    fn split_hint(
+        &self,
+        walk: &Walk,
+        what: &str,
+        (id, at): (DefId, Span),
+        read: Site,
+        write: Site,
+    ) -> Diagnostic {
+        let g = self.ev();
+        let own = |site: Site| site.span.filter(|s| s.file == at.file && *s != at);
+        let mut d = Diagnostic::warning(
+            SPLIT_TRANSACTION,
+            format!(
+                "`{}` changes {what} because of what it read there, and somebody else may change \
+                 it in between",
+                g.def(id).name()
+            ),
+        );
+        let (reader, writer) = (g.def(read.callee).name(), g.def(write.callee).name());
+        d = match own(write) {
+            Some(span) => d.with_label(
+                span,
+                format!("written here (`{writer}`): what `{reader}` found may no longer be so"),
+            ),
+            None => d.with_label(at, format!("`{reader}` reads, and then `{writer}` writes")),
+        };
+        if let Some(span) = own(read).filter(|s| Some(*s) != own(write)) {
+            d = d.with_label(span, "read here");
+        }
+        let mut wholes: Vec<&str> = (walk.marks.iter())
+            .filter(|(_, mark)| **mark == SHARED_WHOLE)
+            .map(|(id, _)| &**g.def(*id).name())
+            .collect();
+        wholes.sort();
+        if let Some(whole) = wholes.first() {
+            d = d.with_note(format!(
+                "put the read and the write in one `{whole} (() => …)`: then nobody comes between \
+                 them. If a caller has one already, one here too does no harm"
+            ));
+        }
+        d.with_note(
+            "if the write is right whatever others did meanwhile, say why: \
+             `@[allow \"split-transaction\"] -- why`",
+        )
+    }
+
+    /// The marked definition that runs a computation as one step by calling
+    /// `inner`, if there is one: a goal about code without a call of it has
+    /// no `inner` to find.
+    pub(crate) fn whole_over(&self, inner: DefId) -> Option<DefId> {
+        let g = self.ev();
+        (self.tables.shared_marks.iter())
+            .filter(|(_, (mark, _))| mark == SHARED_WHOLE)
+            .map(|(id, _)| *id)
+            .find(|id| {
+                g.def(*id).computing_body().is_some_and(|body| {
+                    let mut term: &Term = body.strip_loc();
+                    while let Term::Lam(_, _, inner, _) | Term::App(inner, _, _) = term {
+                        term = inner.strip_loc();
+                    }
+                    matches!(term, Term::Def(d) if *d == inner)
+                })
+            })
+    }
+}
+
+/// The name and place of an `@[allow "split-transaction"]` among `attrs`.
+fn allowed(attrs: &[Attribute]) -> Option<(&str, Span)> {
+    (attrs.iter())
+        .filter(|a| a.name.text == ALLOW)
+        .find_map(|a| {
+            let (text, _) = a.arg.as_ref()?;
+            by_name(text)
+                .is_some_and(|l| l.code == SPLIT_TRANSACTION)
+                .then_some((text.as_str(), a.span))
+        })
+}
+
+impl<'e> Walk<'e> {
+    fn new(e: &'e Elaborator, what: &str) -> Walk<'e> {
+        let mut marks = HashMap::default();
+        for (id, (mark, of)) in e.tables.shared_marks.iter() {
+            if of == what {
+                let mark = [SHARED_READ, SHARED_WRITE, SHARED_WHOLE]
+                    .into_iter()
+                    .find(|m| m == mark);
+                marks.insert(*id, mark.expect("only these are filed"));
+            }
+        }
+        let g = e.ev();
+        let mut resumed = HashSet::default();
+        let mut stopping = HashSet::default();
+        for ability in e.tables.abilities.iter() {
+            if ability.order.resumes {
+                resumed.insert(ability.op_data);
+            } else {
+                stopping.insert(ability.op_data);
+            }
+        }
+        let mut shared = HashSet::default();
+        for id in marks.keys() {
+            mentioned(g.def(*id).ty(), &resumed, &mut shared);
+        }
+        let registry = g.env.registry();
+        Walk {
+            e,
+            marks,
+            shared,
+            stopping,
+            then: THEN.iter().filter_map(|b| registry.def(*b)).collect(),
+            open_rows: [Builtin::RowOp, Builtin::CompIn, Builtin::CompD]
+                .iter()
+                .filter_map(|b| registry.def(*b))
+                .collect(),
+            kinds: HashMap::default(),
+            summaries: HashMap::default(),
+            open: Vec::new(),
+            inlined: Vec::new(),
+            whole: false,
+            uses: HashMap::default(),
+        }
+    }
+
+    /// Whether every use of `id` is inside a whole, or in a definition that
+    /// itself is only used so; not when there is no use.
+    fn always_whole(&self, id: DefId, asked: &mut Vec<DefId>) -> bool {
+        // Depth: each level adds a definition to `asked`, and one in it is
+        // not asked about again.
+        asked.push(id);
+        let mut any = false;
+        for (user, whole) in self.uses.get(&id).into_iter().flatten() {
+            if *user == id {
+                continue;
+            }
+            any = true;
+            if !whole && (asked.contains(user) || !self.always_whole(*user, asked)) {
+                return false;
+            }
+        }
+        any
+    }
+
+    fn kind(&mut self, id: DefId) -> Kind {
+        if let Some(kind) = self.kinds.get(&id) {
+            return *kind;
+        }
+        let g = self.e.ev();
+        let mut kind = Kind {
+            shares: false,
+            answers: false,
+            stops: false,
+            open: false,
+        };
+        let mut given = false;
+        let mut ty = g.def(id).ty().clone();
+        // A result named by a synonym (`Handler := {Sql Shop} Response`) is
+        // looked into, a few deep.
+        for _ in 0..8 {
+            let mut at = ty.strip_loc();
+            while let Term::Pi(_, _, dom, cod, _) = at {
+                given |= mentions(dom, &self.shared);
+                at = cod.strip_loc();
+            }
+            kind.shares |= mentions(at, &self.shared);
+            kind.stops |= mentions(at, &self.stopping);
+            kind.open |= names(at, &self.open_rows);
+            let mut head = at;
+            while let Term::App(f, _, _) = head {
+                head = f.strip_loc();
+            }
+            let Term::Def(synonym) = head else { break };
+            let Some(body) = g.def(*synonym).computing_body() else {
+                break;
+            };
+            let mut inner = body.strip_loc();
+            while let Term::Lam(_, _, b, _) = inner {
+                inner = b.strip_loc();
+            }
+            if kind.shares || !matches!(inner, Term::Pi(..) | Term::App(..) | Term::Data(..)) {
+                break;
+            }
+            let inner = inner.clone();
+            ty = inner;
+        }
+        kind.answers = given && !kind.shares;
+        self.kinds.insert(id, kind);
+        kind
+    }
+
+    /// Whether `id` is written inside the definition being summed up (a
+    /// local `def`), whose hint it then is.
+    fn part_of_open(&self, id: DefId) -> bool {
+        let g = self.e.ev();
+        self.open.last().is_some_and(|top| {
+            (g.def(id).path().strip_prefix(&**g.def(*top).path()))
+                .is_some_and(|r| r.starts_with('.'))
+        })
+    }
+
+    fn summary(&mut self, id: DefId) -> Summary {
+        if let Some(summary) = self.summaries.get(&id) {
+            return summary.clone();
+        }
+        let Some(body) = self.e.ev().def(id).computing_body().cloned() else {
+            return Summary::default();
+        };
+        if self.open.len() > 64 {
+            return Summary::default();
+        }
+        let whole = std::mem::replace(&mut self.whole, false);
+        let inlined = std::mem::take(&mut self.inlined);
+        self.open.push(id);
+        self.summaries.insert(id, Summary::default());
+        // A definition that calls itself is walked again with what the last
+        // walk found, until that adds nothing.
+        for _ in 0..4 {
+            let mut env = Vec::new();
+            let mut term: &Term = body.strip_loc();
+            while let Term::Lam(_, _, inner, _) = term {
+                let param = env.len() as u32;
+                let mut seen = Seen::default();
+                if param < 64 {
+                    seen.rests.params = 1 << param;
+                    seen.does.runs.insert(param, (Rests::default(), true));
+                }
+                env.push(seen);
+                term = inner.strip_loc();
+            }
+            let now = Rc::new(self.see(term, &mut env, &Rests::default(), None, 0));
+            let before = self.summaries.insert(id, now.clone()).unwrap_or_default();
+            if same(&before, &now) {
+                break;
+            }
+        }
+        self.open.pop();
+        self.inlined = inlined;
+        self.whole = whole;
+        self.summaries[&id].clone()
+    }
+
+    /// `term` in `env` (innermost last), run only if or after something that
+    /// rests on `on`, at the source place `at`.
+    fn see(
+        &mut self,
+        term: &Term,
+        env: &mut Vec<Seen>,
+        on: &Rests,
+        at: Option<Span>,
+        depth: usize,
+    ) -> Seen {
+        // Depth: cut at `DEPTH`.
+        if depth > DEPTH {
+            return Seen::default();
+        }
+        let depth = depth + 1;
+        match term {
+            Term::Loc(span, inner) => self.see(inner, env, on, Some(*span), depth),
+            Term::Var(i) => {
+                let mut seen = env[env.len() - 1 - i].clone();
+                seen.does.under(on);
+                if !self.whole {
+                    for (_, whole) in seen.does.runs.values_mut() {
+                        *whole = false;
+                    }
+                }
+                seen
+            }
+            Term::Def(_) | Term::App(..) => {
+                let mut args = Vec::new();
+                let mut head = term;
+                let mut place = at;
+                loop {
+                    match head {
+                        Term::Loc(span, inner) => {
+                            place = place.or(Some(*span));
+                            head = inner;
+                        }
+                        Term::App(f, a, icit) => {
+                            args.push((a, *icit));
+                            head = f;
+                        }
+                        _ => break,
+                    }
+                }
+                args.reverse();
+                self.call(head, &args, None, env, on, place, depth)
+            }
+            Term::Lam(_, _, body, _) => {
+                env.push(Seen::default());
+                let seen = self.see(body, env, on, at, depth);
+                env.pop();
+                seen
+            }
+            Term::Let(_, _, value, body, _, _) => {
+                let value = self.see(value, env, &Rests::default(), at, depth);
+                env.push(value);
+                let seen = self.see(body, env, on, at, depth);
+                env.pop();
+                seen
+            }
+            Term::Ctor(data, _, fields) => {
+                let mut seen = Seen::default();
+                if self.stopping.contains(data) {
+                    seen.does.stops = true;
+                    seen.does.stops_on.add(on);
+                }
+                for field in fields {
+                    seen.add(&self.see(field, env, on, at, depth));
+                }
+                seen
+            }
+            Term::Case(i, _, branches) => {
+                let scrutinee = env[env.len() - 1 - i].clone();
+                let on = on.with(&scrutinee.rests);
+                let mut seen = Seen {
+                    rests: scrutinee.rests.clone(),
+                    does: Does::default(),
+                };
+                for branch in branches.iter() {
+                    let Some(body) = &branch.body else { continue };
+                    let outer = env.len();
+                    env.extend(branch.names.iter().map(|_| scrutinee.clone()));
+                    seen.add(&self.see(body, env, &on, at, depth));
+                    env.truncate(outer);
+                }
+                seen
+            }
+            Term::NumCase(i, arms, default) => {
+                let rests = env[env.len() - 1 - i].rests.clone();
+                let on = on.with(&rests);
+                let mut seen = self.see(default, env, &on, at, depth);
+                for arm in arms.iter() {
+                    seen.add(&self.see(&arm.body, env, &on, at, depth));
+                }
+                seen.rests.add(&rests);
+                seen
+            }
+            Term::Proj(_, _, inner) | Term::Ann(inner, _) | Term::J(_, inner, _, _) => {
+                self.see(inner, env, on, at, depth)
+            }
+            Term::Quot(_, args, _, _) => {
+                let mut seen = Seen::default();
+                for arg in args {
+                    seen.add(&self.see(arg, env, on, at, depth));
+                }
+                seen
+            }
+            Term::Data(..)
+            | Term::Nat(_)
+            | Term::Chars(_)
+            | Term::Sort(_)
+            | Term::Pi(..)
+            | Term::Eq(..)
+            | Term::Refl
+            | Term::Meta(_) => Seen::default(),
+        }
+    }
+
+    /// A call of `head`, with one more argument `extra` after `args` when the
+    /// call is of a function given to a "then".
+    #[allow(clippy::too_many_arguments)]
+    fn call(
+        &mut self,
+        head: &Term,
+        args: &[(&Rc<Term>, Icit)],
+        extra: Option<Seen>,
+        env: &mut Vec<Seen>,
+        on: &Rests,
+        at: Option<Span>,
+        depth: usize,
+    ) -> Seen {
+        // Depth: cut at `DEPTH`, which `see` and this share.
+        let Term::Def(id) = head else {
+            // A function from the context, or a lambda applied.
+            let mut seen = Seen::default();
+            for (arg, icit) in args {
+                if *icit == Icit::Explicit {
+                    seen.add(&self.see(arg, env, on, at, depth));
+                }
+            }
+            if let Some(extra) = extra {
+                seen.add(&extra);
+            }
+            if let Term::Lam(_, _, body, _) = head {
+                env.push(seen);
+                let body = self.see(body, env, on, at, depth);
+                env.pop();
+                return body;
+            }
+            let on = on.with(&seen.rests);
+            seen.add(&self.see(head, env, &on, at, depth));
+            return seen;
+        };
+        let id = *id;
+        if self.then.contains(&id) {
+            let explicit: Vec<&Rc<Term>> = (args.iter())
+                .filter(|(_, icit)| *icit == Icit::Explicit)
+                .map(|(arg, _)| *arg)
+                .collect();
+            // `bind comp next`, with `comp` before the proof `holds` where
+            // there is one: the first explicit argument that does anything
+            // is the computation.
+            if let [before @ .., next] = explicit.as_slice() {
+                let mut first = Seen::default();
+                for arg in before {
+                    first.add(&self.see(arg, env, on, at, depth));
+                }
+                let on = on.with(&first.does.stops_on);
+                let answer = Seen {
+                    rests: first.rests.clone(),
+                    does: Does::default(),
+                };
+                let rest = self.then_call(next, answer, env, &on, at, depth);
+                first.does.add(&rest.does);
+                return Seen {
+                    rests: rest.rests,
+                    does: first.does,
+                };
+            }
+        }
+        let g = self.e.ev();
+        let mark = self.marks.get(&id).copied();
+        let helper = g.def(id).name().contains('%');
+        let kind = self.kind(id);
+        let summary = (!helper && mark.is_none() && kind.shares).then(|| self.summary(id));
+        if let Some(user) = self.open.last() {
+            let of = (*user, self.whole);
+            self.uses.entry(id).or_default().push(of);
+        }
+        let mut seen_args = Vec::with_capacity(args.len());
+        for (i, (arg, icit)) in args.iter().enumerate() {
+            if *icit != Icit::Explicit && !helper {
+                seen_args.push(Seen::default());
+                continue;
+            }
+            // A parameter the callee only runs inside a whole.
+            let wrapped = summary
+                .as_ref()
+                .is_some_and(|s| (s.does.runs.get(&(i as u32))).is_some_and(|(_, whole)| *whole));
+            let inside = mark == Some(SHARED_WHOLE) || wrapped;
+            let outer = self.whole;
+            self.whole |= inside;
+            // What a helper runs is under its own `match`.
+            let mut seen = self.see(arg, env, on, at, depth);
+            self.whole = outer;
+            if inside {
+                seen.does.as_whole();
+            }
+            seen_args.push(seen);
+        }
+        seen_args.extend(extra);
+        let site = Site {
+            callee: id,
+            span: at,
+        };
+        if let Some(summary) = summary {
+            let mut seen = self.applied(&summary, &seen_args, on, site);
+            // It answers every `Throw` and `Fail` itself: what comes after
+            // comes whatever happened in it.
+            if !kind.stops && !kind.open {
+                seen.does.stops = false;
+                seen.does.stops_on = Rests::default();
+            }
+            return seen;
+        }
+        let mut all = Seen::default();
+        for arg in &seen_args {
+            all.add(arg);
+        }
+        match mark {
+            Some(SHARED_READ) => {
+                all.rests.read = Some(site);
+                all.does.reads = Some(site);
+                return all;
+            }
+            Some(SHARED_WRITE) => {
+                let on = on.with(&all.rests);
+                all.does.writes = Some(site);
+                all.does.under(&on);
+                all.rests = Rests::default();
+                return all;
+            }
+            Some(_) => return all,
+            None => {}
+        }
+        if helper && !self.inlined.contains(&id) {
+            let body = g.def(id).computing_body().cloned();
+            if let Some(body) = body {
+                self.inlined.push(id);
+                let mut inner = Vec::new();
+                let mut given = seen_args.into_iter();
+                let mut term: &Term = body.strip_loc();
+                while let Term::Lam(_, _, b, _) = term {
+                    inner.push(given.next().unwrap_or_default());
+                    term = b.strip_loc();
+                }
+                let mut seen = self.see(term, &mut inner, on, at, depth);
+                for more in given {
+                    seen.add(&more);
+                }
+                self.inlined.pop();
+                return seen;
+            }
+        }
+        // A function that knows nothing of what is shared. What it is given
+        // to run may be chosen by, or handed, its other arguments, not by
+        // the answer of the computation itself.
+        let mut given = Rests::default();
+        let mut does = Does::default();
+        for (i, arg) in seen_args.iter().enumerate() {
+            let mut others = Rests::default();
+            for (_, other) in (seen_args.iter().enumerate())
+                .filter(|(j, other)| *j != i && other.does.reads.is_none())
+            {
+                others.add(&other.rests);
+            }
+            let mut run = arg.does.clone();
+            run.under(&others);
+            does.add(&run);
+            if arg.does.reads.is_none() {
+                given.add(&arg.rests);
+            }
+        }
+        all.does = does;
+        if kind.answers {
+            let split = all.does.split;
+            all.does = Does {
+                split,
+                ..Does::default()
+            };
+        }
+        if kind.stops {
+            all.does.stops = true;
+            all.does.stops_on.add(&on.with(&given));
+        }
+        all
+    }
+
+    /// The function `next` run on `answer`.
+    fn then_call(
+        &mut self,
+        next: &Term,
+        answer: Seen,
+        env: &mut Vec<Seen>,
+        on: &Rests,
+        at: Option<Span>,
+        depth: usize,
+    ) -> Seen {
+        let mut place = at;
+        let mut args = Vec::new();
+        let mut head = next;
+        loop {
+            match head {
+                Term::Loc(span, inner) => {
+                    place = Some(*span);
+                    head = inner;
+                }
+                Term::App(f, a, icit) => {
+                    args.push((a, *icit));
+                    head = f;
+                }
+                _ => break,
+            }
+        }
+        args.reverse();
+        if let (Term::Lam(_, _, body, _), []) = (head, args.as_slice()) {
+            env.push(answer);
+            let seen = self.see(body, env, on, place, depth);
+            env.pop();
+            return seen;
+        }
+        self.call(head, &args, Some(answer), env, on, place, depth)
+    }
+
+    /// The definition `summary` is of, called at `site` with `args`.
+    fn applied(&self, summary: &Seen, args: &[Seen], on: &Rests, site: Site) -> Seen {
+        let here = |rests: &Rests| {
+            let mut out = Rests {
+                read: rests.read.map(|_| site),
+                params: 0,
+            };
+            for (i, arg) in args.iter().enumerate().take(64) {
+                if rests.params & (1 << i) != 0 {
+                    out.add(&arg.rests);
+                }
+            }
+            out
+        };
+        let part = self.part_of_open(site.callee);
+        let its = &summary.does;
+        let mut does = Does {
+            reads: its.reads.map(|_| site),
+            writes: its.writes.map(|_| site),
+            stops: its.stops,
+            split: its.split.filter(|_| part),
+            ..Does::default()
+        };
+        // What its own writes rest on is its own to report; here, only what
+        // it was given.
+        let mut writes_on = here(&its.writes_on);
+        if its.writes_on.read.is_some() && writes_on.read.is_some_and(|r| r.callee == site.callee) {
+            writes_on.read = (args.iter().enumerate().take(64))
+                .filter(|(i, _)| its.writes_on.params & (1 << i) != 0)
+                .find_map(|(_, a)| a.rests.read);
+        }
+        if does.writes.is_some() {
+            let mut own = Does {
+                writes: does.writes,
+                ..Does::default()
+            };
+            own.under(&writes_on);
+            does.add(&own);
+        }
+        does.stops_on = here(&its.stops_on);
+        does.under(on);
+        for (param, (rests, _)) in &its.runs {
+            if let Some(arg) = args.get(*param as usize) {
+                let mut run = arg.does.clone();
+                run.under(&here(rests));
+                does.add(&run);
+            }
+        }
+        Seen {
+            rests: here(&summary.rests),
+            does,
+        }
+    }
+}
+
+/// Whether two summaries say the same but for where.
+fn same(a: &Seen, b: &Seen) -> bool {
+    let rests = |r: &Rests| (r.read.is_some(), r.params);
+    let shape = |s: &Seen| {
+        (
+            rests(&s.rests),
+            s.does.reads.is_some(),
+            s.does.writes.is_some(),
+            rests(&s.does.writes_on),
+            s.does.stops,
+            rests(&s.does.stops_on),
+            s.does.split.is_some(),
+            (s.does.runs.iter())
+                .map(|(p, (r, w))| (*p, rests(r), *w))
+                .collect::<Vec<_>>(),
+        )
+    };
+    shape(a) == shape(b)
+}
+
+/// Whether type `ty` names one of the definitions `of`.
+fn names(ty: &Term, of: &HashSet<DefId>) -> bool {
+    let mut stack = vec![ty];
+    while let Some(term) = stack.pop() {
+        match term {
+            Term::Def(id) if of.contains(id) => return true,
+            Term::Data(_, args) => stack.extend(args.iter().map(|a| &**a)),
+            Term::Pi(_, _, a, b, _) | Term::App(a, b, _) | Term::Ann(a, b) => {
+                stack.push(a);
+                stack.push(b);
+            }
+            Term::Lam(_, _, b, _) | Term::Loc(_, b) => stack.push(b),
+            _ => {}
+        }
+    }
+    false
+}
+
+/// Whether type `ty` names one of the data types `of`.
+fn mentions(ty: &Term, of: &HashSet<DataId>) -> bool {
+    let mut found = HashSet::default();
+    mentioned(ty, of, &mut found);
+    !found.is_empty()
+}
+
+/// Adds the data types of `of` that type `ty` names to `found`.
+fn mentioned(ty: &Term, of: &HashSet<DataId>, found: &mut HashSet<DataId>) {
+    let mut stack = vec![ty];
+    while let Some(term) = stack.pop() {
+        match term {
+            Term::Data(id, args) => {
+                if of.contains(id) {
+                    found.insert(*id);
+                }
+                stack.extend(args.iter().map(|a| &**a));
+            }
+            Term::Pi(_, _, a, b, _) | Term::App(a, b, _) | Term::Ann(a, b) => {
+                stack.push(a);
+                stack.push(b);
+            }
+            Term::Lam(_, _, b, _) | Term::Loc(_, b) => stack.push(b),
+            _ => {}
+        }
+    }
+}

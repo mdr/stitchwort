@@ -1401,7 +1401,14 @@ impl<'g> Gen<'g> {
             }
             return Ok(Self::next_turn(&pad, &passed));
         }
-        if let Some((cond, then, otherwise, tag)) = self.conditional(*id, &args) {
+        if let Some(Conditional {
+            cond,
+            then,
+            otherwise,
+            tag,
+            rest: [],
+        }) = self.conditional(*id, &args)
+        {
             let cond = self.expr(cond, env)?;
             // The branches' parameter is a proof (of `Unit`, of `p` or of
             // `Not p`), so it's erased.

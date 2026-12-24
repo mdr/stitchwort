@@ -1,0 +1,96 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `Item`
+   ╭─[ name-not-imported/src/nothing.sw:5:12 ]
+   │
+ 5 │ def spare: Item := { id = 2 }
+   │            ──┬─  
+   │              ╰─── not in scope
+   │ 
+   │ Note 1: `Shop.Tables` declares `Item`: add `import Shop.Tables (Item)`
+   │ 
+   │ Note 2: the library has `Std.Sql.Written.Item`: write it in full, or `import Std.Sql.Written (Item)`
+───╯
+try: add `import Shop.Tables (Item)`
+[E-UNKNOWN-NAME] Error: unknown name `Owing`
+   ╭─[ name-not-imported/src/nothing.sw:8:22 ]
+   │
+ 8 │ def isOwing: Bool := Owing == Owing
+   │                      ──┬──  
+   │                        ╰──── not in scope
+   │ 
+   │ Note: `Shop.Tables` declares `Status.Owing`: add `import Shop.Tables (Status)`
+───╯
+try: add `import Shop.Tables (Status)`
+[E-UNKNOWN-NAME] Error: unknown name `Row`
+    ╭─[ name-not-imported/src/nothing.sw:11:16 ]
+    │
+ 11 │ def rows: List Row := []
+    │                ─┬─  
+    │                 ╰─── not in scope
+    │ 
+    │ Note 1: the project declares `Row` in `Shop.Stock` and `Row` in `Shop.Tables`: import the one you mean, as in `import Shop.Stock (Row)`
+    │ 
+    │ Note 2: the library has `Std.Omega.Row`: write it in full, or `import Std.Omega (Row)`
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `Rows.shown`
+    ╭─[ name-not-imported/src/nothing.sw:14:19 ]
+    │
+ 14 │ def shown: Nat := Rows.shown
+    │                   ─────┬────  
+    │                        ╰────── not in scope
+    │ 
+    │ Note: `Shop.Stock` declares `Rows.shown`: add `import Shop.Stock (Rows)` (also declared in `Shop.Tables`)
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `Price`
+    ╭─[ name-not-imported/src/nothing.sw:17:11 ]
+    │
+ 17 │ def dear: Price := 100
+    │           ──┬──  
+    │             ╰──── not in scope
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `Item`
+    ╭─[ name-not-imported/src/nothing.sw:22:19 ]
+    │
+ 22 │ def isPaid (item: Item) (status: Status): Bool := status == Paid && item.id < Rows.shown
+    │                   ──┬─  
+    │                     ╰─── not in scope
+    │ 
+    │ Note 1: `Shop.Tables` declares `Item`: add `import Shop.Tables (Item)`
+    │ 
+    │ Note 2: the library has `Std.Sql.Written.Item`: write it in full, or `import Std.Sql.Written (Item)`
+────╯
+try: add `import Shop.Tables (Item)`
+[E-UNKNOWN-NAME] Error: unknown name `Status`
+    ╭─[ name-not-imported/src/nothing.sw:22:34 ]
+    │
+ 22 │ def isPaid (item: Item) (status: Status): Bool := status == Paid && item.id < Rows.shown
+    │                                  ───┬──  
+    │                                     ╰──── not in scope
+    │ 
+    │ Note 1: `Shop.Tables` declares `Status`: add `import Shop.Tables (Status)`
+    │ 
+    │ Note 2: the library has `Std.Http.Status` or `Std.Postgres.Status`: write it in full, or `import Std.Http (Status)`
+────╯
+try: add `import Shop.Tables (Status)`
+[E-UNKNOWN-NAME] Error: unknown name `Paid`
+    ╭─[ name-not-imported/src/nothing.sw:22:61 ]
+    │
+ 22 │ def isPaid (item: Item) (status: Status): Bool := status == Paid && item.id < Rows.shown
+    │                                                             ──┬─  
+    │                                                               ╰─── not in scope
+    │ 
+    │ Note: `Shop.Tables` declares `Status.Paid`: add `import Shop.Tables (Status)`
+────╯
+try: add `import Shop.Tables (Status)`
+[E-UNKNOWN-NAME] Error: unknown name `Rows.shown`
+    ╭─[ name-not-imported/src/nothing.sw:22:79 ]
+    │
+ 22 │ def isPaid (item: Item) (status: Status): Bool := status == Paid && item.id < Rows.shown
+    │                                                                               ─────┬────  
+    │                                                                                    ╰────── not in scope
+    │ 
+    │ Note: `Shop.Stock` declares `Rows.shown`: add `import Shop.Stock (Rows)` (also declared in `Shop.Tables`)
+────╯

@@ -789,7 +789,7 @@ theorem otherWord ∀ (word: Text): keyword word = None ∨ word = "def" ∨ wor
   | other => Inl (keyword.eq3 other byDecision byDecision)
 ```
 
-An arm above with a condition (`| "def" if loud =>`) gives no line, since the catch-all is reached when the condition fails; and the facts are not hypotheses you can name, so a proof that needs one as a value asks for it with `byDecision` or an `[auto]` parameter, where it is wanted.
+An arm above with a condition (`| "def" if loud =>`) gives no line, since the catch-all is reached when the condition fails; and the facts are not hypotheses you can name, so a proof that needs one as a value asks for it with `byDecision` or an `[auto]` parameter, where it is wanted. `arithmetic` uses the ones about numbers by itself.
 
 ### One proof for several cases
 

@@ -54,7 +54,9 @@ pub(crate) struct Defaulted {
 /// `made` (the group's default) by it.
 fn leaf_literals(expr: &Expr, made: &'static str, other: &'static str) -> Vec<HeaderLiteral> {
     // Depth: one frame for each level of the written expression (`Binary`'s
-    // sides, `Neg`'s inside), so the parser's nesting limit bounds it.
+    // sides, `Neg`'s inside). A long `1 + 1 + …` is as deep as it is long,
+    // though the parser reads it in a loop: the lowering's stack guard, and
+    // the elaborator's on the way to this group, bound it.
     let text = if let Some((k, false)) = literal(expr) {
         k.to_string()
     } else if let Some((text, false)) = decimal(expr) {

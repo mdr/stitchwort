@@ -9,5 +9,5 @@ expression: output
    │                ───────┬───────  
    │                       ╰───────── this isn't a local name, so there is nothing to give the new type for the rest of the proof
    │ 
-   │ Note: only a name can be given a new type for the rest of the proof; drop `in …` to use the rewritten term directly, or name it first with `let`
+   │ Note: only a name can be given a new type for the rest of the proof. Drop `then …` and give the rewritten fact a name on a line above: `let fact := rewrite e at Nat.addSucc n k`
 ───╯

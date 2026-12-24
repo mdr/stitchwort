@@ -376,7 +376,14 @@ fn answer(
                 };
             }
             result.ty = session.declared_type(&entry.path);
-            if entry.kind == Kind::Definition {
+            let unchecked = unchecked_note(session, &entry.path, decls.namespace_of(index));
+            let own = matches!(unchecked, Some(Unchecked::Itself(_)));
+            if let Some(Unchecked::Itself(note) | Unchecked::Neighbours(note)) = unchecked {
+                result.warnings.push(note);
+            }
+            // Nothing that mentions a declaration that didn't check has
+            // checked either, and a search for it would not find the name.
+            if entry.kind == Kind::Definition && !own {
                 let names = dependents.clone().unwrap_or_default();
                 let bare = (decls.namespace_of(index))
                     .and_then(|ns| entry.path.strip_prefix(ns)?.strip_prefix('.'));
@@ -422,6 +429,50 @@ fn answer(
         true,
     );
     ExitCode::SUCCESS
+}
+
+/// What didn't check of what `doc` was asked about.
+enum Unchecked {
+    /// The declaration: it has an error, or uses one that has.
+    Itself(String),
+    /// Others of its namespace, whose theorems aren't listed.
+    Neighbours(String),
+}
+
+/// The line saying that `path`, or something else in its namespace
+/// `namespace`, didn't check in the load just made; `None` if all did.
+fn unchecked_note(session: &Session, path: &str, namespace: Option<&str>) -> Option<Unchecked> {
+    let failed = session.elab.failed_decls();
+    if let Some(f) = failed.iter().find(|f| f.full_name() == path) {
+        if f.own {
+            return Some(Unchecked::Itself(format!(
+                "`{path}` has an error, so no theorem about it has checked"
+            )));
+        }
+        let place = f
+            .error_at
+            .map(|span| {
+                let (file, line) = stitchwort_driver::render::location(&session.sources, span);
+                format!(" ({file}:{line})")
+            })
+            .unwrap_or_default();
+        return Some(Unchecked::Itself(format!(
+            "`{path}` isn't checked: it relies on `{}`, which has an error{place}, so no \
+             theorem about it has checked",
+            f.root
+        )));
+    }
+    let namespace = namespace?;
+    let there = failed.iter().filter(|f| f.namespace == namespace).count();
+    let declarations = match there {
+        0 => return None,
+        1 => "1 declaration".to_string(),
+        n => format!("{n} declarations"),
+    };
+    Some(Unchecked::Neighbours(format!(
+        "{declarations} of `{namespace}`, where `{path}` is, didn't check: theorems among them \
+         aren't listed"
+    )))
 }
 
 /// Loads the library, and what the program needs: the namespaces of

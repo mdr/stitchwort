@@ -20,8 +20,6 @@ expression: output
     │     Note 2: computing the left side gives `(Std.List.decEq (x y => { holds = x.equal y, sound = h => x.equalSound y h, complete = h => J (n' e => x.equal n') x.equalRefl h }) library.loans library.loans).holds`
     │     
     │     Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
-    │     
-    │     Note 4: `(match …)` is a `match` written inside `Probe.lendLeaves`, marked "this `match`" above; the compiler turned it into a function that source can't name. The same `match` written again can be that function, but only if it is alike in every arm and captures the same variables (a `let` or parameter in scope before the copy that the original didn't see makes it another), and the original is in a definition this declaration names; otherwise it is another such function, equal to it only if neither calls the definition it's written in. To state a lemma about it, make it a local `def` in its arm and refer to it as `owner.name`, where `owner` is the definition it is written in (docs/syntax.md, "Proving things about a definition with an inner `match`")
 ────╯
 [E-REFL] Error: `byComputing` can't prove this
     ╭─[ reject/statement-match-read-as-bool.sw:18:17 ]
@@ -41,8 +39,6 @@ expression: output
     │     Note 2: computing the left side gives `k.equal k && (Std.List.decEq (x y => { holds = x.equal y, sound = h => x.equalSound y h, complete = h => J (n' e => x.equal n') x.equalRefl h }) library.loans library.loans).holds`
     │     
     │     Note 3: (see the note above: "`byComputing` proves `a =…")
-    │     
-    │     Note 4: `(match …)` is a `match` written inside `Probe.lendLeaves`, marked "this `match`" above; the compiler turned it into a function that source can't name. The same `match` written again can be that function, but only if it is alike in every arm and captures the same variables (a `let` or parameter in scope before the copy that the original didn't see makes it another), and the original is in a definition this declaration names; otherwise it is another such function, equal to it only if neither calls the definition it's written in. To state a lemma about it, make it a local `def` in its arm and refer to it as `owner.name`, where `owner` is the definition it is written in (docs/syntax.md, "Proving things about a definition with an inner `match`")
 ────╯
 [E-REFL] Error: `byComputing` can't prove this
     ╭─[ reject/statement-match-read-as-bool.sw:28:96 ]

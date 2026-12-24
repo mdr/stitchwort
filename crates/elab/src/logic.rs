@@ -863,7 +863,7 @@ pub(crate) fn with_bool_statement_note(
     a: &Value,
     b: &Value,
 ) -> Diagnostic {
-    let Some(name) = cx.e.decl.bool_statement.get() else {
+    let Some((name, at)) = cx.e.decl.bool_statement.get() else {
         return error;
     };
     let truth = cx.g().env.registry().data(Builtin::Bool);
@@ -885,4 +885,5 @@ pub(crate) fn with_bool_statement_note(
          a `Bool` where `p` and `q` can be decided, and the other arms follow it. To state the \
          equations themselves, say that the statement is a proposition: `{whole}`"
     ))
+    .with_bool_statement(at)
 }

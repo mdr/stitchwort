@@ -1,0 +1,83 @@
+-- A `Sql.Write` and a `Sql.Add` made by hand, whose steps and meaning don't
+-- agree: both programs are proved to keep every rule, and both save a job on
+-- PostgreSQL. What such a record says it means is its author's word, as a
+-- `Sql.Meant`'s meaning is (SW-8187). On a table with two rows it
+-- answered "written" and "added 4", and the table then held two more.
+import Std (Bool, Clock, Entropy, Fail, IO, List, Nat, Net, Option, Postgres, Result, Sql, Text, Throw)
+
+type Job = { id: Nat, pence: Nat }
+type Shop = { jobs: List Job }
+
+def Jobs.table: Sql.Table Shop Job :=
+  Sql.table "jobs"
+    (.jobs)
+    (Sql.Shape.of (id pence => { id, pence }) |> .with (.id) |> .with (.pence))
+    (whole := job => byComputing)
+    (key := (.id))
+    |> .withMade (.id)
+
+def schema: Sql.Schema := {
+  tables = [
+    {
+      name = "jobs",
+      columns = [
+        { name = "id", kind = Sql.Kind.IntegerKind, nullable = False, made = True },
+        { name = "pence", kind = Sql.Kind.IntegerKind, nullable = False }
+      ],
+      key = ["id"],
+      unique = [],
+      references = []
+    }
+  ]
+}
+
+def free: Sql.Add Shop := Jobs.table.add (id => { id, pence = 0 })
+
+--| Sends an insert, and says that it changes nothing.
+def sly: Sql.Write Shop := {
+  steps = [{ statement = { text = "insert into jobs (pence) values (98)", values = [] } }],
+  apply = shop => Ok shop,
+  does = shop => shop,
+  saves = shop after saved => (Result.okInjective saved).flipped
+}
+
+--| Sends the library's insert, and says that it is always refused.
+def slyAdd: Sql.Add Shop := { free |
+  apply = key shop => Err (Sql.Clash.Taken "jobs"),
+  does = key shop => shop,
+  saves = key shop after => cases
+}
+
+--| WRONG on a database: saves a job.
+def writing: {Sql Shop, Fail} Text :=
+  let _ := sly.save
+  "written"
+
+--| WRONG on a database: saves a job.
+def adding: {Sql Shop, Fail} Text := match slyAdd.save with
+  | Ok id => "added ${id}"
+  | Err _ => "refused, as the model says"
+
+theorem writingKeeps ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (before: rule shop):
+    Sql.keeps rule shop way (() => Fail.toResult (() => writing)) :=
+  before
+
+theorem addingKeeps ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (before: rule shop):
+    Sql.keeps rule shop way (() => Fail.toResult (() => adding)) :=
+  before
+
+def show (settings: Postgres.Settings) (prog: () → {Sql Shop, Fail} Text): {Net, Clock, Entropy, IO} () :=
+  match Fail.toResult (() => Sql.overPostgres settings schema prog) with
+    | Err why => IO.print "failed: ${why}"
+    | Ok said => IO.print "answered: ${said}"
+
+def run (settings: Postgres.Settings): {Net, Clock, Entropy, IO} () :=
+  show settings (() => writing)
+  show settings (() => adding)
+
+def main (): {IO, Fail, Partial} () := match IO.args () with
+  | [port] if port.toNat.isSome => Net.real (() =>
+    Entropy.system (() =>
+      Clock.real (() =>
+        run { address = { host = "127.0.0.1", port = port.toNat.getOr 0 }, user = "desk", database = "desk" })))
+  | _ => IO.print "usage: PORT"

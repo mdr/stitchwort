@@ -68,9 +68,10 @@ pub(crate) enum Question {
     /// or a type whose kind isn't known, such as a std one, may be `ty`
     /// under another name): what an unknown field's hedged note offers.
     EndingOn(String),
-    /// Which project namespaces declare `name`, written with a dot
+    /// Which project namespaces declare `name`: written with a dot
     /// (`Items.table`), under a first part that isn't another namespace's
-    /// type: what an unknown name's note offers to import.
+    /// type; without one, as itself or as a constructor of a type. What an
+    /// unknown name's note offers to import.
     Declares(String),
 }
 
@@ -433,13 +434,17 @@ impl ProjectNames {
         found(&self.tables, &question)
     }
 
-    /// The project namespaces that declare `name`, written with a dot
-    /// ([`Question::Declares`]), sorted.
-    pub(crate) fn declaring(&self, name: &str) -> Vec<String> {
+    /// The project namespaces that declare `name` ([`Question::Declares`]),
+    /// sorted, each with what it declares: `name`, or `T.name` for a
+    /// constructor of its type `T`.
+    pub(crate) fn declaring(&self, name: &str) -> Vec<(String, String)> {
         let question = Question::Declares(name.to_string());
         self.record(|| question.clone());
         (found(&self.tables, &question).into_iter())
-            .map(|(ns, _)| ns)
+            .map(|(ns, key)| {
+                let declared = key[ns.len() + 1..].to_string();
+                (ns, declared)
+            })
             .collect()
     }
 
@@ -581,10 +586,23 @@ fn found(t: &Tables, question: &Question) -> Vec<(String, String)> {
             })
             .collect(),
         Question::Declares(name) => (t.declared.iter())
-            .filter_map(|(ns, keys)| {
+            .flat_map(|(ns, keys)| {
                 let key = format!("{ns}.{name}");
-                let extends = matches!(t.extended.get(&key), Some(Some(_)));
-                (keys.contains_key(&key) && !extends).then(|| (ns.clone(), key))
+                if keys.contains_key(&key) {
+                    let extends = matches!(t.extended.get(&key), Some(Some(_)));
+                    return if extends {
+                        vec![]
+                    } else {
+                        vec![(ns.clone(), key)]
+                    };
+                }
+                if name.contains('.') {
+                    return vec![];
+                }
+                (keys.iter())
+                    .filter(|(k, kind)| **kind == KeyKind::Constructor && last(k) == *name)
+                    .map(|(k, _)| (ns.clone(), k.clone()))
+                    .collect()
             })
             .collect(),
         _ => Vec::new(),
@@ -750,6 +768,12 @@ mod tests {
         assert_eq!(p.extends("P.Shapes.Shape.size"), pairs(&[]));
     }
 
+    fn owned(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+        (pairs.iter())
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .collect()
+    }
+
     #[test]
     fn a_dotted_name_is_found_where_no_other_type_is_extended() {
         let mut p = names(&["P.Tables", "P.Area", "P.Use"]);
@@ -765,9 +789,40 @@ mod tests {
                 Some("P.Shapes.Shape".to_string()),
             ),
         ]));
-        assert_eq!(p.declaring("Items.table"), ["P.Tables"]);
+        assert_eq!(
+            p.declaring("Items.table"),
+            owned(&[("P.Tables", "Items.table")])
+        );
         assert!(p.declaring("table").is_empty());
         assert!(p.declaring("Shape.area").is_empty());
+    }
+
+    #[test]
+    fn a_name_without_a_dot_is_found_as_itself_and_as_a_constructor() {
+        let mut p = names(&["P.Doors", "P.Shops", "P.Use"]);
+        let keys = |keys: &[(&str, KeyKind)]| {
+            HashMap::from_iter(keys.iter().map(|(k, kind)| (k.to_string(), *kind)))
+        };
+        p.set_declared(BTreeMap::from([
+            (
+                "P.Doors".to_string(),
+                keys(&[
+                    ("P.Doors.Door", KeyKind::Type),
+                    ("P.Doors.Door.Open", KeyKind::Constructor),
+                    ("P.Doors.Door.width", KeyKind::Field),
+                ]),
+            ),
+            (
+                "P.Shops".to_string(),
+                keys(&[("P.Shops.Open", KeyKind::Definition)]),
+            ),
+        ]));
+        assert_eq!(p.declaring("Door"), owned(&[("P.Doors", "Door")]));
+        assert_eq!(
+            p.declaring("Open"),
+            owned(&[("P.Doors", "Door.Open"), ("P.Shops", "Open")])
+        );
+        assert!(p.declaring("width").is_empty());
     }
 
     #[test]

@@ -40,28 +40,45 @@ const RANDOM_CASES_PER_EXPORT: usize = 100;
 
 #[test]
 fn run_lines_agree_with_the_reference_evaluator() {
-    for (name, text, mut session) in examples().sampled(2) {
-        let mut cases = Vec::new();
-        for line in text.lines().filter_map(|l| l.strip_prefix(RUN)) {
-            let source = line.trim();
-            let (call, expected) = run_line(&mut session, source);
-            cases.push(Case {
-                description: source.to_string(),
-                call,
-                expected,
-            });
-        }
-        assert!(!cases.is_empty(), "{name} has no `{RUN}` lines");
-        for line in text.lines().filter_map(|l| l.strip_prefix(REJECTS)) {
-            let source = line.trim();
-            cases.push(Case {
-                description: source.to_string(),
-                call: rejected_call(&mut session, source),
-                expected: REJECTED.into(),
-            });
-        }
-        check_in_node(&name, &session.elab.backend(), &cases);
+    for (name, text, session) in examples().sampled(2) {
+        check_run_lines(&name, &text, session);
     }
+}
+
+/// A `let` of the function an `if` gives, put where the function is called:
+/// the module calls nothing it doesn't define (SW-8225). A test of its own,
+/// as the one above takes a sample of the examples.
+#[test]
+fn a_function_an_if_gives_is_called() {
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/extract/chosen-functions.sw");
+    let (name, text, session) = check_example(&path);
+    check_run_lines(&name, &text, session);
+}
+
+/// The `-- run:` and `-- rejects:` lines of the example `text`, in Node
+/// against the reference evaluator.
+fn check_run_lines(name: &str, text: &str, mut session: Session) {
+    let mut cases = Vec::new();
+    for line in text.lines().filter_map(|l| l.strip_prefix(RUN)) {
+        let source = line.trim();
+        let (call, expected) = run_line(&mut session, source);
+        cases.push(Case {
+            description: source.to_string(),
+            call,
+            expected,
+        });
+    }
+    assert!(!cases.is_empty(), "{name} has no `{RUN}` lines");
+    for line in text.lines().filter_map(|l| l.strip_prefix(REJECTS)) {
+        let source = line.trim();
+        cases.push(Case {
+            description: source.to_string(),
+            call: rejected_call(&mut session, source),
+            expected: REJECTED.into(),
+        });
+    }
+    check_in_node(name, &session.elab.backend(), &cases);
 }
 
 #[test]

@@ -227,9 +227,39 @@ fn with_at_keyword_note(target: &Expr, d: Diagnostic) -> Diagnostic {
 
 /// `E-REWRITE-TARGET` for `rewrite … at h then t`, or `rewrite repeatedly …`,
 /// where `h` isn't a local name; `rewrite` names the form ("rewrite" or
-/// "rewrite repeatedly") and `advice` says how to keep what was written. Both
-/// forms give the same note when `at` was read as the keyword.
-pub(super) fn target_not_a_name(rewrite: &str, target: &Expr, advice: &str) -> Diagnostic {
+/// "rewrite repeatedly"). The last note is the `let` that gives the rewritten
+/// fact a name, `let right := rewrite e at h.right`.
+pub(super) fn target_not_a_name(rewrite: &str, rules: &[RewriteRule], target: &Expr) -> Diagnostic {
+    let named = match target {
+        // `at` was more likely meant as an argument, which has its own note.
+        Expr::Var(_) => None,
+        Expr::Field(_, field, _) => Some(field.text.as_str()),
+        _ => Some("fact"),
+    };
+    let advice = match named.zip(plain_call(target)) {
+        Some((name, target)) => {
+            let rule = match rules {
+                [rule] => plain_call(&rule.proof).map(|p| match rule.reverse {
+                    true => format!("<- {p}"),
+                    false => p,
+                }),
+                _ => None,
+            };
+            let rule = match rule {
+                Some(rule) if rewrite == "rewrite repeatedly" => format!("[{rule}]"),
+                Some(rule) => rule,
+                None => "…".to_string(),
+            };
+            format!(
+                "only a name can be given a new type for the rest of the proof. Drop `then …` and \
+                 give the rewritten fact a name on a line above: `let {name} := {rewrite} {rule} \
+                 at {target}`"
+            )
+        }
+        None => "only a name can be given a new type for the rest of the proof; drop `then …` to \
+                 use the rewritten term directly, or name it first with `let`"
+            .to_string(),
+    };
     let d = Diagnostic::error(
         "E-REWRITE-TARGET",
         format!("`{rewrite} … at … then` needs a local name after `at`"),
@@ -239,6 +269,27 @@ pub(super) fn target_not_a_name(rewrite: &str, target: &Expr, advice: &str) -> D
         "this isn't a local name, so there is nothing to give the new type for the rest of the proof",
     );
     with_at_keyword_note(target, d).with_note(advice)
+}
+
+/// `e` as it was written, if it is a name, fields of one, or a call of such
+/// on such and numbers without brackets; `None` for anything else.
+///
+/// Depth: one frame for each argument and field, as deep as `e` nests.
+fn plain_call(e: &Expr) -> Option<String> {
+    let argument = |e: &Expr| match e {
+        Expr::Num(n, _) => Some(n.to_string()),
+        Expr::App(..) => None,
+        _ => plain_call(e),
+    };
+    match e {
+        Expr::Var(name) => Some(name.text.to_string()),
+        Expr::Field(inner, field, _) => match **inner {
+            Expr::App(..) => None,
+            _ => Some(format!("{}.{}", plain_call(inner)?, field.text)),
+        },
+        Expr::App(function, arg) => Some(format!("{} {}", plain_call(function)?, argument(arg)?)),
+        _ => None,
+    }
 }
 
 /// [`with_at_keyword_note`] for an error from inferring the target: only
@@ -316,12 +367,7 @@ fn rewrite_at(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<(Te
         _ => None,
     };
     if body.is_some() && name.is_none() {
-        return Err(target_not_a_name(
-            "rewrite",
-            target,
-            "only a name can be given a new type for the rest of the proof; drop `in …` to use \
-             the rewritten term directly, or name it first with `let`",
-        ));
+        return Err(target_not_a_name("rewrite", rules, target));
     }
     let place = Place::Target(name.map(|n| n.text.as_str()));
     let (fact, ty) = infer(cx, target).map_err(|d| noting_at_keyword(target, d))?;
@@ -714,7 +760,9 @@ fn as_written_first(
 /// to each unknown, with nothing unfolded or computed. Parts of the pattern
 /// that hold no unknown are not compared: the unifier's to judge.
 fn fits_as_written(pattern: &Term, t: &Term, rule_metas: usize) -> bool {
-    // Depth: the pattern's, a rule's left side as read back.
+    // Depth: the pattern's, a rule's left side as read back. A rule's type
+    // can compute it to a long list; the attempt that comes before unifies
+    // it, and stops at the stack guard first.
     let (pattern, t) = (pattern.strip_loc(), t.strip_loc());
     let open = |p: &Term| {
         p.subterms()
@@ -1513,7 +1561,7 @@ fn discharge(
         if by_hypothesis(cx, &value, &ty, equation.rule_metas, remaining)? {
             continue;
         }
-        if let Some(proof) = crate::omega::prove_premise(cx, &ty, rule.span)? {
+        if let Some(proof) = crate::omega::prove_rule_premise(cx, &ty, rule.span)? {
             let proof = cx.eval(&proof)?;
             if cx.unify(&value, &proof)? {
                 continue;
@@ -5127,6 +5175,16 @@ fn nothing_found(
     };
     if ne_read_as_prop(&goal_text, &shown_lhs) && crate::check::goal_wrote_ne(cx, goal) {
         error = error.with_note(NE_AS_PROP_NOTE);
+    }
+    if let Value::Neutral(Head::Def(inner), _) = lhs
+        && let Some(whole) = cx.e.whole_over(*inner)
+    {
+        let whole = cx.g().def(whole).name().to_string();
+        error = error.with_note(format!(
+            "`{shown_lhs}` is what a `{whole}` leaves in a goal, and the code this goal is about \
+             has none at this point: either the `{whole}` is missing from it, or this proof is \
+             for other code"
+        ));
     }
     match as_written.map(|t| written(cx, &t)) {
         Some(text) if text != goal_text => {

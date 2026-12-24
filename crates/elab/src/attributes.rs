@@ -87,6 +87,19 @@ pub(crate) const TIME: &str = "time";
 /// standard library, and not proved: the audit checks it.
 pub(crate) const NATIVE_TIME: &str = "nativeTime";
 
+/// `@[shared.read "the database"]`: the definition reads something others may
+/// change meanwhile; the string says what, for messages, and ties it to the
+/// definitions that write it and the one that does several of these as one
+/// (`lint_split.rs`).
+pub(crate) const SHARED_READ: &str = "shared.read";
+
+/// `@[shared.write "the database"]`: the definition changes it.
+pub(crate) const SHARED_WRITE: &str = "shared.write";
+
+/// `@[shared.whole "the database"]`: the definition runs the computation it
+/// is given as one step, with nobody else in between.
+pub(crate) const SHARED_WHOLE: &str = "shared.whole";
+
 /// One attribute the compiler knows.
 #[derive(Clone, Copy)]
 pub(crate) struct Spec {
@@ -250,6 +263,26 @@ pub(crate) const REGISTRY: &[Spec] = &[
               name, with each `'` as `$`)",
     },
     Spec {
+        name: SHARED_READ,
+        targets: &[Target::Definition],
+        argument: "WHAT",
+        doc: "the definition reads what the string names, which others may change meanwhile, so \
+              `L-SPLIT-TRANSACTION` can tell when a write rests on it",
+    },
+    Spec {
+        name: SHARED_WRITE,
+        targets: &[Target::Definition],
+        argument: "WHAT",
+        doc: "the definition changes what the string names, which others use too",
+    },
+    Spec {
+        name: SHARED_WHOLE,
+        targets: &[Target::Definition],
+        argument: "WHAT",
+        doc: "the definition runs the computation it is given as one step on what the string \
+              names: nobody else comes in between",
+    },
+    Spec {
         name: "js.optional",
         targets: &[Target::Field],
         argument: "",
@@ -282,6 +315,9 @@ pub(crate) struct DefinitionAttributes {
     /// A walk attribute (`@[walk]`, `@[walk.bind]`, …) and where it is
     /// written, if there is one (`walk.rs`).
     pub(crate) walk: Option<(&'static str, Span)>,
+    /// `@[shared.read "…"]`, `@[shared.write "…"]` or `@[shared.whole "…"]`:
+    /// which, and the string.
+    pub(crate) shared: Option<(&'static str, String)>,
 }
 
 /// Where a group of attributes is written, for checking and for messages.
@@ -705,6 +741,9 @@ impl Elaborator {
             ]
             .into_iter()
             .find_map(|tag| checked.get(tag).map(|(a, _)| (tag, a.span))),
+            shared: [SHARED_READ, SHARED_WRITE, SHARED_WHOLE]
+                .into_iter()
+                .find_map(|tag| checked.get(tag).map(|(_, arg)| (tag, arg.to_string()))),
         })
     }
 
