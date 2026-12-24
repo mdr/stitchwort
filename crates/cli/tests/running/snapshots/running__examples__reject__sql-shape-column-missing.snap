@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-A-FIELD] Error: `shape` still waits for `owner: Text` and `done: Bool`
+    ╭─[ reject/sql-shape-column-missing.sw:14:6 ]
+    │
+ 14 │ ╭─▶     (Sql.Shape.of ((id: Nat) (bike owner: Text) (done: Bool) => { id, bike, owner, done })
+    ┆ ┆   
+ 16 │ ├─▶       |> .with (.bike))
+    │ │                             
+    │ ╰───────────────────────────── this has type `Sql.Shape _row ((owner: Text) → (done: Bool) → _)`: a function where `Sql.table` needs a record
+    │ 
+ 18 │         (key := (.id))
+    │                   ─┬  
+    │                    ╰── the record this is a field of
+    │     
+    │     Note: `.with` gives it the next value: add `|> .with (.owner) |> .with (.done)`, or the field that value is read from. Values are given in the function's order, so the one left out may be an earlier one
+────╯
