@@ -191,9 +191,10 @@ def Desk.load (file: Std.Path): {Files, Fail} Desk := match Files.read file with
   | Err (NotFound _) => Desk.empty
   | Err error => Fail.fail "${error}"
   | Ok text =>
-    match (Json.decodeText text: Result Desk Json.Error) with
-      | Ok desk => desk
-      | Err error => Fail.fail "${file} doesn't hold a desk (${error.message}); it is left as it is"
+    Json.decodeText text
+      |> match
+        | Ok desk => desk
+        | Err error => Fail.fail "${file} doesn't hold a desk (${error.message}); it is left as it is"
 
 --| Makes `desk` what the service knows, once the file holds it.
 def Desk.commit (desk: Desk) (config: Config): {Files, Fail, State Desk} () :=

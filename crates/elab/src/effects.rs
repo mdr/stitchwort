@@ -3836,6 +3836,8 @@ fn comp_check_in_unhinted(
 ) -> Result<Term> {
     cx.g().machine.budget.nesting(crate::check::PASS)?;
     let _memo = crate::performs_memo::scope(cx.e, expr);
+    // Taken here, so that a `let` checked later or further in never sees it.
+    let pipe_began = cx.pipe_began.take();
     // The forms that branch or handle have no call to note their type
     // for hover ([`comp_call`] does for the rest).
     if matches!(
@@ -3913,6 +3915,11 @@ fn comp_check_in_unhinted(
                 None => {
                     let (term, ty) = crate::Elaborator::settled_let(cx, value)?;
                     let ty = settle_let_lambda(cx, value, ty)?;
+                    if let Some(began) = pipe_began
+                        && crate::pipe::only_arms_say(cx, &began, &name.text, body, &ty)?
+                    {
+                        return arms_first(cx, row, t, name, (term, ty), body, as_written);
+                    }
                     written = crate::dot::written_of(cx, &term)?;
                     (term, ty, false)
                 }
@@ -5829,6 +5836,7 @@ fn pipe_call(
     expected: Option<&Value>,
 ) -> Result<(Term, Value)> {
     let mut bound = Vec::new();
+    let began = crate::pipe::Began::now(cx);
     let value = if piped_passed(cx, f)? {
         value.clone()
     } else {
@@ -5843,7 +5851,10 @@ fn pipe_call(
                 body: body.clone(),
                 span: *span,
             };
-            comp_infer(cx, &as_let, row)?
+            cx.pipe_began = Some(began);
+            let result = comp_infer(cx, &as_let, row);
+            cx.pipe_began = None;
+            result?
         }
         Expr::TypedLam(name, Mode::Explicit, ty, body, span) => {
             let as_let = Expr::Let {
@@ -5884,6 +5895,36 @@ fn pipe_call(
     }
     let result = wrap(cx, row, bound, result, &ty)?;
     Ok((result, ty))
+}
+
+/// `value |> match | …` where only the arms say what type `value`, a `term`
+/// of type `ty`, has ([`crate::pipe::only_arms_say`]): `body`, the `match`,
+/// is checked with `name` a variable of that type, as in a definition that
+/// performs nothing, where the pipe applies a lambda (`pipe.rs`). Matching a
+/// variable reads the arms at once; matching a transparent `let`'s value, as
+/// [`sequence`] would bind it, waits for the type first.
+#[inline(never)]
+fn arms_first(
+    cx: &mut Ctx,
+    row: &Row,
+    t: &Value,
+    name: &AstName,
+    (term, ty): (Term, Value),
+    body: &Expr,
+    as_written: bool,
+) -> Result<Term> {
+    cx.e.note_let_binder(cx, name, &ty);
+    let ty_term = cx.quote_folded(&ty)?;
+    let mark = cx.mark();
+    cx.bind(&name.text, ty);
+    let result = comp_check_in(cx, body, row, t, as_written);
+    cx.reset(mark);
+    Ok(Term::let_(
+        name.text.as_str().into(),
+        ty_term,
+        term,
+        result?,
+    ))
 }
 
 /// Runs `e` first if it performs operations, binding its result to a fresh
