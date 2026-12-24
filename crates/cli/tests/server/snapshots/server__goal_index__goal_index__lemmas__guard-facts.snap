@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+7 lemmas, 0 goals without one
+
+guard-facts goal 1: theorem charactersGoal1 (p: Char → Prop) (c: Char) (h: c == '('): p c := ?
+guard-facts goal 2: theorem charactersGoal2 (p: Char → Prop) (c: Char) (h: (c == '(') = False) (h2: c == ')'): p c := ?
+guard-facts goal 3: theorem charactersGoal3 (p: Char → Prop) (c: Char) (h: (c == '(') = False) (h2: (c == ')') = False): p c := ?
+guard-facts goal 4: theorem propositionsGoal1 (p: Nat → Prop) (n: Nat) (h: n < 3): p n := ?
+guard-facts goal 5: theorem propositionsGoal2 (p: Nat → Prop) (n: Nat) (h: ¬(n < 3)): p n := ?
+guard-facts goal 6: theorem namedGoal1 (p: Nat → Prop) (n: Nat) (g: n == 0): p n := ?
+guard-facts goal 7: theorem namedGoal2 (p: Nat → Prop) (n: Nat) (h: (n == 0) = False): p n := ?

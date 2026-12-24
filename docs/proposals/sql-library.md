@@ -625,9 +625,9 @@ Parcels.table.all |> .where (Parcels.owner.is owner) |> .where (Parcels.delivere
 | `Sql.Choice.of make \|> .with expr \|> …`, `.select choice` (`Sql.Choice`) | Chosen values, made into the author's own type by `make`. On a query, a join, or a sorted result. |
 | `expr.ascending`, `expr.descending`; `column.ascending`, `column.descending` | One order. Descending is the ascending order turned round, nulls first, PostgreSQL's default for `desc`. |
 | `.orderBy order`, `.thenBy order`, `.limit n` | `Sql.Ordered`. |
-| `.any` | Whether there is a row: `select exists (…)`, one answer. |
+| `.any` | Whether there is a row: `select exists (…)`, one answer: a `Sql.One db Bool`, whose `fetch` is the `Bool`. |
 | `Sql.count`, `expr.counted`, `expr.sum`, `expr.sumOrZero`, `expr.least`, `expr.greatest` | `Sql.Total row a`. `Sql.Numeric` is what can be summed: `Nat`, `Int` and an `Option` of one. |
-| `.total total` | The total of all rows: one answer, always. |
+| `.total total` | The total of all rows: one answer, always: a `Sql.One db a`, whose `fetch` is the answer. |
 | `.groupBy key total` | `Sql.Groups db k t`, rows `Sql.Group k t = { key, total }`. |
 | `.having (Sql.atLeast n)`, `Sql.atMost n` | A bound on the total. |
 | `Sql.byKey`, `Sql.byTotal` | A group's key and total, to sort groups by (`order by 1`, `order by 2`). |
@@ -794,7 +794,7 @@ database, and the theorems about the handlers and the whole service).
 | Name | Meaning |
 |---|---|
 | `ability Sql (db: Type)` | The operations `ask`, `write` and `mark`, which are the library's own. |
-| `query.fetch` | On a `Sql.Query`, `Sql.From` (a join), `Sql.Rows` (chosen columns, a total, `any`), `Sql.Ordered` and `Sql.Groups`: its rows, in `{Sql db, Fail}`. |
+| `query.fetch` | On a `Sql.Query`, `Sql.From` (a join), `Sql.Rows` (chosen columns), `Sql.Ordered` and `Sql.Groups`: its rows, in `{Sql db, Fail}`. On a `Sql.One` (`any`, a total): the one answer. `query.first.fetch`: the first row or `None`, for a read by key. |
 | `write.save` | All of the write or none: `Result () Sql.Clash`, in `{Sql db}`. |
 | `Sql.transaction body` | The body's reads and writes as one; a throw or a failure takes back what it saved. The body's row is closed: `{Sql db, Fail, Throw r}`. |
 | `Sql.Reading db a` | A read as a value: its statement, its meaning on the model, how a database's answer is read. `query.reading` for each query type; `reading.fetch`. |
@@ -1279,3 +1279,51 @@ Left out: a write isn't `sound`-carrying through `does` (a proof that
 needs the constraints afterwards still calls `settleSaved` or the table
 laws); and a refused write says nothing here (`thenRefused`,
 `refusedLeaves` as before).
+
+## One answer is one answer, and the laws a newcomer looked for (SW-8047, SW-8046)
+
+From the trial in `docs/reviews/library-loans.md`, findings 3 and 5.
+
+**A read with one answer.** `any` and `total` were `Sql.Rows`, so
+their `fetch` was a list that always had one element, and every caller
+wrote `== [True]` or matched a list. They are now a `Sql.One db a`:
+what is sent, `value: db → a` on the model, and how the one row is
+read. `one.fetch` is the answer, `one.run state` too, and
+`one.Allows state answer` is `answer = one.value state`: a database
+has no choice here, so the model answers the same either way round
+(`Sql.One.fetchAllowed`). `one.listed` gives the old one-row select to
+code that treats every select alike (the conformance program). Nothing
+changes in what is sent. Through a real database the read goes by
+`Sql.Reading`, as every read does, so the handler over PostgreSQL is
+untouched; a database that sent no row or several fails the read, in
+words (`Sql.Wrong.NotOne`).
+
+**A read by key.** `query.first` is a `Sql.Reading db (Option row)`:
+the first row or `None`. It sends the query as it is and takes the
+first row of the answer, so the model and a database agree for every
+query, not only one by key: with several rows the answer is one of
+them and nothing says which (`Sql.Query.firstFrom`: it is one of the
+query's rows; `firstNone`: `None` only when there are none). It does
+not say "at most one": that is the table's key law
+(`Sql.Table.sound`), not the read's. Not built: a `limit 1` in what is
+sent, which would save reading rows that a by-key query never has.
+
+**Laws.** An answer without a limit holds every row:
+`Sql.Ordered.allowedAll` (beside `allowedFrom`, which is the other
+half), `Sql.Ordered.allowedWhole` (what `Allows` says, opened: all the
+rows, in an allowed order, as shown), and `allowedAll` for
+`Sql.Query`, `Sql.Rows` and `Sql.From`, with `allowedFrom` for the
+last two. What `holds` means, as equations to rewrite with:
+`Sql.Column.isNullHolds`, `notNullHolds`, and for a column of `Nat`
+`isHoldsNat`, `atLeastHoldsNat`, `atMostHoldsNat`,
+`notAtLeastHoldsNat`, `notAtMostHoldsNat`; one-way forms
+`isNullSound` and `isNullFinds`. A link's `matches`:
+`Sql.Column.matchesSound` (rows that go together hold the same value,
+for any stored type) and `matchesFinds` (the same value, not null, goes
+together). From the trial into the list library:
+`List.lengthFilterMapShrinks` (was `filterAfterMapShrinks`) beside
+`lengthFilterLe`, and `List.sortedMap` beside `sortedCong`.
+
+Left out: the `Nat` equations for `Int`, `Text` and `Option` columns
+(an `Option` column's comparison is unknown on a null, so its law has a
+condition); `first` on a join or an ordered read.

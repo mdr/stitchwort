@@ -1,0 +1,7 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+1 lemmas, 0 goals without one
+
+set-map-membership goal 1: theorem shownGoal1 (x: Nat) (s: Set Nat) (m: Map Nat Text) (inSet: x ∈ s) (outSet: x ∉ s) (inMap: x ∈ m): x ∈ s ∧ x ∈ m := ?

@@ -2,7 +2,7 @@ import Sql.Value (Null, Words, Whole, Flag)
 import Sql.Kind (TextKind, IntegerKind, BooleanKind)
 import Sql.Piece (Raw, Hole)
 import Sql.Clash (Taken, Missing, StillUsed, CantHold, IsMade)
-import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra)
+import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra, NotOne)
 
 --| `Sql`: a database's tables, queries and writes as values. Each query
 --| and write holds two things: the statement that would be sent (names
@@ -127,6 +127,7 @@ type Sql.Wrong =
   | Negative
   | Unreadable
   | Extra
+  | NotOne (rows: Nat)
 
 --| The type number a database gives a column of this kind when the
 --| library made it: `text` 25, `bigint` 20, `boolean` 16.
@@ -407,6 +408,7 @@ def Sql.Unread.words (unread: Sql.Unread): Text :=
     | Negative => "${place}: a negative number, and the type here is Nat"
     | Unreadable => "${place}: the value is not of the column's kind"
     | Extra => "${place}: a column the table doesn't have"
+    | NotOne rows => "${place}: ${rows} rows where exactly one was expected"
 
 --| Read the next cell as the column: it must have the column's name and a
 --| type number of its kind, and a value the type reads.

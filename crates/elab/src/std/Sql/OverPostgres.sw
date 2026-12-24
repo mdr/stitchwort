@@ -11,9 +11,9 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --|
 --|   import Std (Clock, Fail, IO, Net, Postgres, Sql)
 --|
---|   def served (door: Sql.Door) (count: () → {Sql db, Net, Clock, Fail, IO} Nat):
---|       {Net, Clock, IO} () :=
---|     match Fail.toResult (() => Sql.overPostgres door count) with
+--|   def served (settings: Postgres.Settings) (schema: Sql.Schema)
+--|       (count: () → {Sql db, Net, Clock, Fail, IO} Nat): {Net, Clock, IO} () :=
+--|     match Fail.toResult (() => Sql.overPostgres settings schema count) with
 --|       | Ok rows => IO.print "${rows} rows"
 --|       | Err why => IO.print "the database: ${why}"
 --|

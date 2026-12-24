@@ -1,0 +1,8 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+2 lemmas, 0 goals without one
+
+list-spread-middle goal 1: theorem middleSpreadGoal1 (chain: List Nat) (highest: Nat): [0, ..chain, highest + 3] = chain := ?
+list-spread-middle goal 2: theorem appendAtTopGoal1 (chain: List Nat) (highest: Nat): chain ++ [highest + 3] = chain := ?

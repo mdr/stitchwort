@@ -1,0 +1,21 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+6 lemmas, 9 goals without one
+
+arm-as-written-text goal 1: no lemma
+arm-as-written-text goal 2: theorem plainGoal2 (p: Text → Prop): p "" := ?
+arm-as-written-text goal 3: theorem plainGoal3 (p: Text → Prop) (s: Text) (h: s ≠ "ab") (h2: s ≠ ""): p s := ?
+arm-as-written-text goal 4: no lemma
+arm-as-written-text goal 5: theorem withHypothesisGoal2 (p: Text → Prop) (s: Text) (h: p s) (h2: s ≠ "ab"): p s := ?
+arm-as-written-text goal 6: no lemma
+arm-as-written-text goal 7: theorem namedGoal2 (p: Text → Prop) (other: Text) (h: other ≠ "ab"): p other := ?
+arm-as-written-text goal 8: no lemma
+arm-as-written-text goal 9: no lemma
+arm-as-written-text goal 10: no lemma
+arm-as-written-text goal 11: no lemma
+arm-as-written-text goal 12: no lemma
+arm-as-written-text goal 13: theorem characterGoal2 (p: Char → Prop) (c: Char) (h: c ≠ 'a'): p c := ?
+arm-as-written-text goal 14: no lemma
+arm-as-written-text goal 15: theorem charactersGoal2 (p: List Char → Prop) (l: List Char): p l := ?

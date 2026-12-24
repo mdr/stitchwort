@@ -1,0 +1,10 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+4 lemmas, 0 goals without one
+
+sums-as-written goal 1: theorem plusOneGoal1 (x: Nat): x + 1 = 1 + x := ?
+sums-as-written goal 2: theorem plusThreeGoal1 (x: Nat) (y: Nat): x + 3 = y + (x + 2) := ?
+sums-as-written goal 3: theorem writtenGoal1 (n: Nat): Succ n = Succ (Succ n) := ?
+sums-as-written goal 4: theorem matchedGoal1 (m: Nat): Succ m = 0 := ?

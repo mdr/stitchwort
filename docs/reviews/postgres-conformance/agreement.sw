@@ -230,6 +230,9 @@ def ofQuery [auto eq: DecEq a] [auto show: Show a] (name: Text) (state: db) (que
 def ofRows [auto eq: DecEq a] [auto show: Show a] (name: Text) (state: db) (rows: Sql.Rows db a): Case :=
   Case.bag name rows.statement rows.read (rows.run state)
 
+def ofOne [auto eq: DecEq a] [auto show: Show a] (name: Text) (state: db) (one: Sql.One db a): Case :=
+  ofRows name state one.listed
+
 def ofFrom [auto eq: DecEq a] [auto show: Show a] (name: Text) (state: db) (from: Sql.From db a): Case :=
   ofRows name state from.listed
 
@@ -303,15 +306,15 @@ def fixedOn (state: Depot): List Case := [
   ofOrdered "the three heaviest" state
     (parcels.orderBy Parcels.grams.descending |> .thenBy Parcels.id.ascending |> .limit 3),
   ofOrdered "the three heaviest, ties left open" state (parcels.orderBy Parcels.grams.descending |> .limit 1),
-  ofRows "an owner still waits" state (ownedBy "ada" |> .where (Parcels.delivered.is False) |> .any),
-  ofRows "an owner doesn't" state (ownedBy "bob" |> .where (Parcels.delivered.is False) |> .any),
-  ofRows "a sum of no rows" state (ownedBy "zed" |> .total Parcels.grams.expr.sum),
-  ofRows "a sum" state (ownedBy "bob" |> .total Parcels.grams.expr.sum),
-  ofRows "a sum or zero of no rows" state (ownedBy "zed" |> .total Parcels.grams.expr.sumOrZero),
-  ofRows "a count of no rows" state (ownedBy "zed" |> .total Sql.count),
-  ofRows "the least of no rows" state (ownedBy "zed" |> .total Parcels.grams.expr.least),
-  ofRows "the least" state (ownedBy "ada" |> .total Parcels.grams.expr.least),
-  ofRows "the greatest" state (ownedBy "ada" |> .total Parcels.grams.expr.greatest),
+  ofOne "an owner still waits" state (ownedBy "ada" |> .where (Parcels.delivered.is False) |> .any),
+  ofOne "an owner doesn't" state (ownedBy "bob" |> .where (Parcels.delivered.is False) |> .any),
+  ofOne "a sum of no rows" state (ownedBy "zed" |> .total Parcels.grams.expr.sum),
+  ofOne "a sum" state (ownedBy "bob" |> .total Parcels.grams.expr.sum),
+  ofOne "a sum or zero of no rows" state (ownedBy "zed" |> .total Parcels.grams.expr.sumOrZero),
+  ofOne "a count of no rows" state (ownedBy "zed" |> .total Sql.count),
+  ofOne "the least of no rows" state (ownedBy "zed" |> .total Parcels.grams.expr.least),
+  ofOne "the least" state (ownedBy "ada" |> .total Parcels.grams.expr.least),
+  ofOne "the greatest" state (ownedBy "ada" |> .total Parcels.grams.expr.greatest),
   ofOrdered "groups by a column with nulls, nulls first" state
     (parcels.groupBy Parcels.courier.expr Sql.count |> .orderBy Sql.byKey.descending),
   ofOrdered "by a column with nulls, descending" state
@@ -376,14 +379,14 @@ def fixedPairs: List Case :=
     ofOrdered "pairs: groups by a null key" pairs (all.groupBy b.expr a.expr.sum |> .orderBy Sql.byKey.ascending),
     ofOrdered "pairs: sums of nulls, bounded" pairs
       (all.groupBy a.expr b.expr.sum |> .having (Sql.atMost 5) |> .orderBy Sql.byKey.descending),
-    ofRows "pairs: nulls aren't counted" pairs (all.total b.expr.counted),
-    ofRows "pairs: a sum of only nulls" pairs (all.where b.isNull |> .total b.expr.sum),
+    ofOne "pairs: nulls aren't counted" pairs (all.total b.expr.counted),
+    ofOne "pairs: a sum of only nulls" pairs (all.where b.isNull |> .total b.expr.sum),
     ofOrdered "pairs: by a total with nulls, descending, limited" pairs
       (all.groupBy a.expr b.expr.greatest
         |> .orderBy Sql.byTotal.descending
         |> .thenBy Sql.byKey.ascending
         |> .limit 3),
-    ofRows "pairs: any of none" pairs (all.where (a.atLeast 99) |> .any),
+    ofOne "pairs: any of none" pairs (all.where (a.atLeast 99) |> .any),
     ofOrdered "pairs: count(*) over a left join" pairs
       (all.leftJoin all down |> .groupBy a.ofLeft Sql.count |> .orderBy Sql.byKey.ascending),
     ofOrdered "pairs: counted over a left join" pairs
@@ -574,12 +577,12 @@ def genQuery (depot: Depot) (number: Nat): {State Nat} Case :=
         (events.where (eventCondition ()) |> .whereAny narrowed Depot.eventOf.toTarget |> .orderBy Events.id.descending)
     | 13 =>
       (match Random.drawBelow 6 with
-        | 0 => ofRows (name "count") depot (narrowed.total Sql.count)
-        | 1 => ofRows (name "sum") depot (narrowed.total Parcels.grams.expr.sum)
-        | 2 => ofRows (name "sum or zero") depot (narrowed.total Parcels.grams.expr.sumOrZero)
-        | 3 => ofRows (name "least") depot (narrowed.total Parcels.grams.expr.least)
-        | 4 => ofRows (name "greatest of a column with nulls") depot (narrowed.total Parcels.courier.expr.greatest)
-        | _ => ofRows (name "counted, a column with nulls") depot (narrowed.total Parcels.courier.expr.counted))
+        | 0 => ofOne (name "count") depot (narrowed.total Sql.count)
+        | 1 => ofOne (name "sum") depot (narrowed.total Parcels.grams.expr.sum)
+        | 2 => ofOne (name "sum or zero") depot (narrowed.total Parcels.grams.expr.sumOrZero)
+        | 3 => ofOne (name "least") depot (narrowed.total Parcels.grams.expr.least)
+        | 4 => ofOne (name "greatest of a column with nulls") depot (narrowed.total Parcels.courier.expr.greatest)
+        | _ => ofOne (name "counted, a column with nulls") depot (narrowed.total Parcels.courier.expr.counted))
     | 14 =>
       (match Random.drawBelow 3 with
         | 0 => ofGroups (name "by owner, count") depot (narrowed.groupBy Parcels.owner.expr Sql.count)
@@ -610,7 +613,7 @@ def genQuery (depot: Depot) (number: Nat): {State Nat} Case :=
               |> .orderBy Sql.byTotal.descending
               |> .thenBy Sql.byKey.ascending
               |> .limit (Random.drawBelow 4)))
-    | 16 => ofRows (name "any") depot narrowed.any
+    | 16 => ofOne (name "any") depot narrowed.any
     | 17 =>
       ofRows
         (name "two values of each")
@@ -766,9 +769,9 @@ def heavy: Depot := {
 def heavyCases: List Case := [
   ofOrdered "bigint's top, read back and sorted" heavy
     (parcels.orderBy Parcels.grams.descending |> .thenBy Parcels.id.ascending),
-  ofRows "the greatest at bigint's top" heavy (parcels.total Parcels.grams.expr.greatest),
+  ofOne "the greatest at bigint's top" heavy (parcels.total Parcels.grams.expr.greatest),
   -- A sum is sent cast to bigint, and the library says that one past it is the database's error.
-  { ofRows "a sum past bigint is an error" heavy (parcels.total Parcels.grams.expr.sum) | orError = Some "22003" },
+  { ofOne "a sum past bigint is an error" heavy (parcels.total Parcels.grams.expr.sum) | orError = Some "22003" },
   { ofGroups "and so is a group's" heavy (parcels.groupBy Parcels.owner.expr Parcels.grams.expr.sum) |
     orError = Some "22003"
   }
@@ -857,9 +860,9 @@ def wordCases: List Case :=
       (parcels.orderBy owner.ascending |> .thenBy Parcels.id.descending |> .limit 5),
     ofOrdered "words: each owner's parcels, owners in order" words
       (parcels.groupBy Parcels.owner.expr Sql.count |> .orderBy Sql.byKey.byCodePoint.descending),
-    ofRows "words: the first of all" words (parcels.total owner.least),
-    ofRows "words: the last of all" words (parcels.total owner.greatest),
-    ofRows "words: the first of none" words (ownedBy "nobody" |> .total owner.least),
+    ofOne "words: the first of all" words (parcels.total owner.least),
+    ofOne "words: the last of all" words (parcels.total owner.greatest),
+    ofOne "words: the first of none" words (ownedBy "nobody" |> .total owner.least),
     ofGroups "words: the first tracking of each owner" words
       (parcels.groupBy Parcels.owner.expr Parcels.tracking.byCodePoint.least),
     for text in telling ++ unheld => ofQuery "words: at least ${[text]}" words (parcels.where (owner.atLeast text)),

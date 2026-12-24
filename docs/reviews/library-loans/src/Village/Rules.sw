@@ -1,6 +1,6 @@
 namespace Village
 
-import Std (Exists, Fail, Http, List, Sql, Throw)
+import Std (Bool, Exists, Fail, Http, List, Sql, Throw)
 import Std.Http (ApiError)
 
 --| The open loans of a book, in the model.
@@ -34,27 +34,11 @@ theorem oneMoreLoan ∀ (library: Library) (new: Loan) (book: Nat) (before: libr
 def returning (loan today: Nat) (row: Loan): Loan :=
   if (stillOut loan).holds row then { row | returned = Some today } else row
 
---| Changing each item so that it passes a test only if it did before
---| leaves no more that pass.
-theorem filterAfterMapShrinks ∀ [a: Type] (change: a → a) (passes: a → Bool) (xs: List a)
-    (weaker: ∀ (x: a) => passes (change x) = True → passes x = True):
-    ((xs.map change).filter passes).length ≤ (xs.filter passes).length :=
-  match xs with
-    | [] => byComputing
-    | [head, ..rest] =>
-      let fewer := filterAfterMapShrinks change passes rest weaker
-      match after: passes (change head) with
-        | True => rewrite weaker head after then arithmetic
-        | False =>
-          match passes head with
-            | True => arithmetic
-            | False => fewer
-
 --| A return opens no loan: a book's open loans are no more than before.
 theorem returningShrinks ∀ (loans: List Loan) (loan today book: Nat):
     ((loans.map (returning loan today)).filter (row => row.book == book && row.isOpen)).length
       ≤ (loans.filter (row => row.book == book && row.isOpen)).length :=
-  filterAfterMapShrinks (returning loan today) (row => row.book == book && row.isOpen) loans (row => cases)
+  List.lengthFilterMapShrinks (returning loan today) (row => row.book == book && row.isOpen) loans (row => cases)
 
 --| Rule 2: every loan that had come back is still in `after`, as it was.
 def Library.KeepsHistory (before after: Library): Prop :=
@@ -92,52 +76,65 @@ theorem respondSteps ∀ (library: Library) (way: Sql.Way) (today: Nat) (request
     (
       Http.Route.onKeeps _ _ _ _ _
         (new =>
-          cases way then match saved: (Readers.table.insert {
-                id = nextNumber (way.arrange ((Readers.table.all |> .total Readers.id.expr.greatest).rows library)),
-                name = new.name
-              }).apply library with
-            | Err clash => cases clash then Inl byComputing
-            | Ok after => Inr (Inr (Inr (rewrite (Sql.Table.insertSaved Readers.table library after _ saved).left))))
+          match Sql.Closed.aroundIs with
+            | Witness closed same =>
+              rewrite same then
+                match saved: (Readers.table.insert {
+                      id = nextNumber ((Readers.table.all |> .total Readers.id.expr.greatest).value library),
+                      name = new.name
+                    }).apply library with
+                  | Err clash => cases clash then Inl byComputing
+                  | Ok after =>
+                    Inr (Inr (Inr (rewrite (Sql.Table.insertSaved Readers.table library after _ saved).left))))
         (error bad => Inl byComputing),
       Http.Route.onKeeps _ _ _ _ _
         (new =>
-          cases way then match ((Books.table.all |> .where (Books.id.is new.book.toNat)).rows library).isEmpty with
-            | True => Inl byComputing
-            | False =>
-              match ((Readers.table.all |> .where (Readers.id.is new.reader.toNat)).rows library).isEmpty with
-                | True => Inl byComputing
-                | False =>
-                  match shelved: ((openOf new.book.toNat).rows library).isEmpty with
-                    | False => Inl byComputing
-                    | True =>
-                      let lent: Loan := {
-                        id = nextNumber (way.arrange ((Loans.table.all |> .total Loans.id.expr.greatest).rows library)),
-                        book = new.book.toNat,
-                        reader = new.reader.toNat,
-                        lent = today,
-                        due = today + loanDays,
-                        returned = None
-                      }
-                      match saved: (Loans.table.insert lent).apply library with
-                        | Err clash => Inl byComputing
-                        | Ok after =>
-                          Inr
-                            (Inl
-                              (Witness lent
-                                (Both shelved (Sql.Table.insertSaved Loans.table library after lent saved).left))))
+          match Sql.Closed.aroundIs with
+            | Witness closed same =>
+              rewrite same then
+                match (Books.table.all |> .where (Books.id.is new.book.toNat)).any.value library with
+                  | False => Inl byComputing
+                  | True =>
+                    match (Readers.table.all |> .where (Readers.id.is new.reader.toNat)).any.value library with
+                      | False => Inl byComputing
+                      | True =>
+                        match out: (openOf new.book.toNat).any.value library with
+                          | True => Inl byComputing
+                          | False =>
+                            let lent: Loan := {
+                              id = nextNumber ((Loans.table.all |> .total Loans.id.expr.greatest).value library),
+                              book = new.book.toNat,
+                              reader = new.reader.toNat,
+                              lent = today,
+                              due = today + loanDays,
+                              returned = None
+                            }
+                            match saved: (Loans.table.insert lent).apply library with
+                              | Err clash => Inl byComputing
+                              | Ok after =>
+                                Inr
+                                  (Inl
+                                    (Witness lent
+                                      (Both
+                                        (Bool.notFalse _ out)
+                                        (Sql.Table.insertSaved Loans.table library after lent saved).left))))
         (error bad => Inl byComputing),
       Http.Route.onKeeps _ _ _ _ _
         (loan =>
-          cases way then match ((Loans.table.all |> .where (stillOut loan)).rows library).isEmpty with
-            | True => Inl byComputing
-            | False =>
-              match saved: (Loans.table.set [Loans.returned.to (Some today)] (stillOut loan)).apply library with
-                | Err clash => Inl byComputing
-                | Ok after =>
-                  Inr
-                    (Inr
-                      (Inl
-                        (Witness loan (Witness today (Sql.Table.setSaved Loans.table library after _ _ saved).left)))))
+          match Sql.Closed.aroundIs with
+            | Witness closed same =>
+              rewrite same then
+                match (Loans.table.all |> .where (stillOut loan)).any.value library with
+                  | False => Inl byComputing
+                  | True =>
+                    match saved: (Loans.table.set [Loans.returned.to (Some today)] (stillOut loan)).apply library with
+                      | Err clash => Inl byComputing
+                      | Ok after =>
+                        Inr
+                          (Inr
+                            (Inl
+                              (Witness loan
+                                (Witness today (Sql.Table.setSaved Loans.table library after _ _ saved).left)))))
         (error bad => Inl byComputing),
       Http.Route.onKeeps _ _ _ _ _ (reader => Inl byComputing) (error bad => Inl byComputing),
       Http.Route.fixedKeeps _ _ _ _ _ (Inl byComputing),
@@ -190,18 +187,6 @@ theorem respondKeepsHistory ∀ (library: Library) (way: Sql.Way) (today: Nat) (
 def Loan.listed (loan: Loan) (reader: Reader): Overdue :=
   { loan = loan.id, book = loan.book, reader = reader.name, due = loan.due }
 
-theorem openMeans ∀ (loan: Loan) (holds: Loans.returned.isNull.holds loan = True): loan.returned = None := cases
-
-theorem lateMeans ∀ (loan: Loan) (today: Nat)
-    (holds: (Loans.due.atLeast today).not.holds loan = True):
-    loan.due < today :=
-  cases
-
-theorem borrowerMeans ∀ (loan: Loan) (reader: Reader)
-    (holds: Library.borrower.toTarget.matches loan reader = True):
-    reader.id = loan.reader :=
-  cases
-
 --| The open loans due before `today`: the overdue list's left side.
 def lateLoans (today: Nat): Sql.Query Library Loan :=
   Loans.table.all |> .where Loans.returned.isNull |> .where (Loans.due.atLeast today).not
@@ -231,22 +216,12 @@ theorem overdueOnly ∀ (library: Library) (today: Nat) (answer: List Overdue)
         (Witness pair.right
           (Both joined.right.left
             (Both
-              (openMeans pair.left open.right)
+              (Loans.returned.isNullSound pair.left open.right)
               (Both
-                (lateMeans pair.left today late.right)
-                (Both (borrowerMeans pair.left pair.right joined.right.right) found.right.flipped)))))))
-
-theorem openHolds ∀ (loan: Loan) (out: loan.returned = None): Loans.returned.isNull.holds loan = True := cases
-
-theorem lateHolds ∀ (loan: Loan) (today: Nat)
-    (late: loan.due < today):
-    (Loans.due.atLeast today).not.holds loan = True :=
-  cases
-
-theorem borrowerHolds ∀ (loan: Loan) (reader: Reader)
-    (borrowed: reader.id = loan.reader):
-    Library.borrower.toTarget.matches loan reader = True :=
-  cases
+                ((Loans.due.notAtLeastHoldsNat today pair.left).flipped.trans late.right)
+                (Both
+                  (Sql.Column.matchesSound Loans.reader Readers.id pair.left pair.right joined.right.right)
+                  found.right.flipped)))))))
 
 --| Rule 3, all: whatever a database may answer the overdue list with,
 --| every open loan due before today is on it, with its reader's name.
@@ -258,37 +233,28 @@ theorem overdueAll ∀ (library: Library) (today: Nat) (answer: List Overdue)
     (known: reader ∈ library.readers)
     (borrowed: reader.id = loan.reader):
     loan.listed reader ∈ answer :=
-  Exists.elim allowed (whole fact =>
-    let inLate: loan ∈ (lateLoans today).rows library :=
-      List.memFilterIntro
-        (library.loans.filter (Sql.Condition.holds Loans.returned.isNull))
-        (Sql.Condition.holds (Loans.due.atLeast today).not)
-        (List.memFilterIntro library.loans (Sql.Condition.holds Loans.returned.isNull) lent (openHolds loan out))
-        (lateHolds loan today late)
-    let joined :=
-      Sql.Query.joinFinds
-        (lateLoans today)
-        Readers.table.all
-        Library.borrower.toTarget
-        library
-        loan
-        reader
-        inLate
-        known
-        (borrowerHolds loan reader borrowed)
-    let inWhole := List.memPerm _ whole (List.permSym whole _ fact.left.left) { left = loan, right = reader } joined
-    rewrite fact.right then List.memMap whole { left = loan, right = reader } inWhole (overdue today).shown)
-
---| A sorted list mapped by a function that carries the order over is
---| sorted.
-theorem sortedMap ∀ [a b: Type] (le: a → a → Bool) (after: b → b → Bool) (change: a → b) (xs: List a)
-    (carries: ∀ (x y: a) => le x y = True → after (change x) (change y) = True)
-    (sorted: List.Sorted le xs):
-    List.Sorted after (xs.map change) :=
-  match xs with
-    | [] => byComputing
-    | [x] => Both byComputing byComputing
-    | [x, y, ..more] => Both (carries x y sorted.left) (sortedMap le after change [y, ..more] carries sorted.right)
+  let inLate: loan ∈ (lateLoans today).rows library :=
+    List.memFilterIntro
+      (library.loans.filter (Sql.Condition.holds Loans.returned.isNull))
+      (Sql.Condition.holds (Loans.due.atLeast today).not)
+      (List.memFilterIntro library.loans
+        (Sql.Condition.holds Loans.returned.isNull)
+        lent
+        (Loans.returned.isNullFinds loan out))
+      (rewrite Loans.due.notAtLeastHoldsNat today loan then late)
+  let together := Sql.Column.matchesFinds Loans.reader Readers.id loan reader byComputing borrowed
+  let joined :=
+    Sql.Query.joinFinds
+      (lateLoans today)
+      Readers.table.all
+      Library.borrower.toTarget
+      library
+      loan
+      reader
+      inLate
+      known
+      together
+  Sql.Ordered.allowedAll (overdue today) library answer byComputing allowed { left = loan, right = reader } joined
 
 --| Rule 3, oldest first: whatever a database may answer the overdue
 --| list with, each line was due no later than the next.
@@ -297,7 +263,7 @@ theorem overdueOldestFirst ∀ (library: Library) (today: Nat)
     List.Sorted (first second => first.due ≤ second.due) answer :=
   Exists.elim (Sql.Ordered.allowedSorted (overdue today) library answer byComputing allowed) (whole fact =>
     rewrite fact.right then
-      sortedMap
+      List.sortedMap
         (overdue today).inOrder
         (first second => first.due ≤ second.due)
         (overdue today).shown
