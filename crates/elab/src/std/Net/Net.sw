@@ -3,6 +3,8 @@
 --| with [`Net.real`], and a test puts on callers it scripts,
 --| [`Net.scripted`], so the loop is tested with no socket and no waiting.
 --|
+--|   import Std (Duration, Net, Socket)
+--|
 --|   def echo (socket: Socket): (turns: Nat) → {Net} ()
 --|     | 0 => Net.close socket
 --|     | Succ turns =>

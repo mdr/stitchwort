@@ -68,6 +68,8 @@ def Parse.locatedToEnd (lexeme: List Char → {Parse Char} a): {Parse Char} List
 --| `blanks` must succeed when there is nothing to skip, as `Parse.spaces`
 --| does; one that also reads comments leaves them out of the tokens.
 --|
+--|   -- … the program's own `Program`, `token` and `program`
+--|
 --|   def parse (input: Text): {Fail} Program :=
 --|     Parse.tokens input (() => Parse.lexer Parse.spaces token) program
 def Parse.lexer (blanks: () → {Parse Char} ()) (token: () → {Parse Char} a): {Parse Char} List (Parse.Located a) :=
@@ -119,6 +121,8 @@ def Parse.tokensMessage (chars: List Char) (tokens: List (Parse.Located token)) 
 --| parser is given `extra` and reads the tokens. Failures read as
 --| `Parse.tokens`'s.
 --|
+--|   -- … the program's own `File`, `lexWithTrailer` and `file`
+--|
 --|   def parse (input: Text): {Fail} File :=
 --|     Parse.tokensWith input (() => lexWithTrailer input) (trailer => file trailer)
 def Parse.tokensWith (input: Text)
@@ -136,6 +140,8 @@ def Parse.tokensWith (input: Text)
 --| written: "line 3, column 9: expected ',' or ')', got ';'", or "got the
 --| end of the input" past the last token. For a lexer that has more to give
 --| than tokens, [`Parse.tokensWith`].
+--|
+--|   -- … the program's own `Program`, `token` and `program`
 --|
 --|   def parse (input: Text): {Fail} Program := Parse.tokens input (() => Parse.many token) program
 def Parse.tokens (input: Text)

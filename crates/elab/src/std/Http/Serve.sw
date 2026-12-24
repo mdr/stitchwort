@@ -2,6 +2,8 @@ import Http.Reading (More, Complete, Refused)
 
 --| `Http.serve`: a service on a port.
 --|
+--|   -- … the program's own `routes`
+--|
 --|   def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes
 --|
 --| It listens, and then for ever: takes one connection, reads one request
@@ -275,7 +277,7 @@ def Http.serveOver (host: Http.Serve.Host r) (reach: Net.Interface) (port: Nat)
 --|
 --| ```
 --| def respond (request: Http.Request): {Throw Http.ApiError, Fail, Log} Http.Response :=
---|   Http.Routes.respond [...] request
+--|   Http.Routes.respond […] request
 --|
 --| def main(): {IO, Fail, Partial} () := Log.print (() => Http.serveWith respond)
 --| ```

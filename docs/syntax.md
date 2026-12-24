@@ -164,8 +164,6 @@ ability Env where
 - **A block that starts with an expression is a sketch too**: the shape of one call, such as `Parse.loop (() => if more() then Some (item()) else None)`.
 - **One library file's checked blocks are one module**, in order: a later example may use an earlier one's names, and two can't define the same name (one `main` a file). Each block still carries the imports it needs, since `stitchwort doc` shows it alone; a later block's imports are read with the first's, and repeating one is fine.
 - A failure names the library file and the doc comment's own line. To run it: `nix develop -c task test:one -- -E 'package(stitchwort-cli) & binary(tools) & test(/doc_examples::/)'` (about 7 s with the library in the check cache, up to a minute without).
-- Four files' examples are not read yet (`NOT_YET` in the test: `Http/Serve.sw`, `Json/Codec.sw`, `Net/Net.sw`, `Parse/Tokens.sw`).
-
 Only the standard library's docs are read; a project's are not. One-line examples in backticks inside a sentence aren't checked either: for those, a `test` or `…Example` theorem named after the definition is shown with it by `stitchwort doc` (below) and is checked like any other.
 
 ### Entry points
