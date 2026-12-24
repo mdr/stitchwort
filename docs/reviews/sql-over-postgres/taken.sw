@@ -18,7 +18,6 @@ def plain: Sql.Table Shop Job :=
   Sql.table "jobs"
     (.jobs)
     (Sql.Shape.of (id bike owner => { id, bike, owner }) |> .with (.id) |> .with (.bike) |> .with (.owner))
-    (whole := job => byComputing)
     (key := (.id))
 
 def table (keys: Text): Sql.Table Shop Job := match keys with

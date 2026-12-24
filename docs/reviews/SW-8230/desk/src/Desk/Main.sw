@@ -14,7 +14,6 @@ def Bookings.table: Sql.Table Room Booking :=
   Sql.table "bookings"
     (.bookings)
     (Sql.Shape.of (id starts ends => { id, starts, ends }) |> .with (.id) |> .with (.starts) |> .with (.ends))
-    (whole := booking => byComputing)
     (key := (.id))
 
 @[json]
