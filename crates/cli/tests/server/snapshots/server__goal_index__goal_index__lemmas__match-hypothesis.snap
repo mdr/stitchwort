@@ -1,0 +1,7 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+1 lemmas, 0 goals without one
+
+match-hypothesis goal 1: def describeGoal1 (xs: List Nat) (k: Nat) (h: xs.length = Succ k): Text := ?

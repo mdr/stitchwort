@@ -27,10 +27,54 @@ fn examples() -> Vec<(String, String)> {
     all
 }
 
+/// Whether `name` matches the `EXAMPLES` filter `filter`, as the example
+/// sweeps of the `running` binary read it: empty means every example,
+/// otherwise those whose file name contains one of its comma-separated
+/// parts.
+fn matches(filter: &str, name: &str) -> bool {
+    let file = format!("{name}.sw");
+    filter.trim().is_empty()
+        || filter
+            .split(',')
+            .map(str::trim)
+            .any(|part| !part.is_empty() && file.contains(part))
+}
+
+/// The `EXAMPLES` filter: empty when unset.
+fn filter() -> String {
+    std::env::var("EXAMPLES").unwrap_or_default()
+}
+
+/// How many tests each sweep over the examples is split into. One test for
+/// all of them ran past nextest's limit on a loaded machine (SW-8027).
+const PARTS: usize = 8;
+
+/// The examples of part `part` (from 0) of `all`: every [`PARTS`]th, in the
+/// order of their names, so the parts stay the same size as examples are
+/// added.
+fn part_of<T: Clone>(all: &[T], part: usize) -> Vec<T> {
+    assert!(part < PARTS);
+    (all.iter().skip(part).step_by(PARTS).cloned()).collect()
+}
+
+/// Part `part`'s examples that `EXAMPLES` keeps.
+fn share(part: usize) -> Vec<(String, String)> {
+    let filter = filter();
+    let mut share = part_of(&examples(), part);
+    share.retain(|(name, _)| matches(&filter, name));
+    share
+}
+
+/// The library comes from a cache the tests share, and the file or project
+/// under test is checked afresh each time (`--no-project-cache`). With
+/// `--no-cache` every run loaded the library from its source, 4 to 9 s of a
+/// run that otherwise takes about one (SW-8027).
 fn stitchwort(cwd: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .args(args)
-        .arg("--no-cache")
+        .arg("--no-project-cache")
+        .arg("--cache-dir")
+        .arg(Path::new(env!("CARGO_TARGET_TMPDIR")).join("goal-index-cache"))
         .current_dir(cwd)
         .stdin(Stdio::null())
         .output()
@@ -69,10 +113,10 @@ fn is_goal(d: &Value) -> bool {
 /// the quick tier's memory cap (docs/testing.md, "Memory").
 const AT_ONCE: usize = 4;
 
-/// Runs `f` on each example, [`AT_ONCE`] at a time, in the examples' order.
-fn each_example<T: Send>(f: impl Fn(&str, &str) -> T + Sync) -> Vec<(String, T)> {
-    let all = examples();
-    assert!(!all.is_empty());
+/// Runs `f` on each example of part `part` that `EXAMPLES` keeps,
+/// [`AT_ONCE`] at a time, in the examples' order.
+fn each_example<T: Send>(part: usize, f: impl Fn(&str, &str) -> T + Sync) -> Vec<(String, T)> {
+    let all = share(part);
     let next = std::sync::atomic::AtomicUsize::new(0);
     let mut results: Vec<(usize, String, T)> = std::thread::scope(|s| {
         let handles: Vec<_> = (0..AT_ONCE)
@@ -99,13 +143,89 @@ fn each_example<T: Send>(f: impl Fn(&str, &str) -> T + Sync) -> Vec<(String, T)>
     results.into_iter().map(|(_, name, t)| (name, t)).collect()
 }
 
+/// The two sweeps over the examples, one test of each per part: `$index`
+/// is [`goal_examples_in_the_index`] and `$lemmas` is
+/// [`lemmas_check_as_the_same_goal`] on part `$part`.
+macro_rules! sweeps_in_parts {
+    ($($part:literal: $index:ident, $lemmas:ident;)*) => {
+        $(
+            #[test]
+            fn $index() {
+                goal_examples_in_the_index($part);
+            }
+
+            #[test]
+            fn $lemmas() {
+                lemmas_check_as_the_same_goal($part);
+            }
+        )*
+
+        /// The parts the sweeps' tests are written for.
+        const WRITTEN_PARTS: &[usize] = &[$($part),*];
+    };
+}
+
+sweeps_in_parts! {
+    0: goal_examples_in_the_index_part_1_of_8, lemmas_check_as_the_same_goal_part_1_of_8;
+    1: goal_examples_in_the_index_part_2_of_8, lemmas_check_as_the_same_goal_part_2_of_8;
+    2: goal_examples_in_the_index_part_3_of_8, lemmas_check_as_the_same_goal_part_3_of_8;
+    3: goal_examples_in_the_index_part_4_of_8, lemmas_check_as_the_same_goal_part_4_of_8;
+    4: goal_examples_in_the_index_part_5_of_8, lemmas_check_as_the_same_goal_part_5_of_8;
+    5: goal_examples_in_the_index_part_6_of_8, lemmas_check_as_the_same_goal_part_6_of_8;
+    6: goal_examples_in_the_index_part_7_of_8, lemmas_check_as_the_same_goal_part_7_of_8;
+    7: goal_examples_in_the_index_part_8_of_8, lemmas_check_as_the_same_goal_part_8_of_8;
+}
+
+/// The sweeps' tests have one part each, and the parts together are every
+/// example of `examples/goals/`, each in exactly one. An `EXAMPLES` part
+/// that matches no example fails here, where otherwise every sweep would
+/// run nothing and pass.
+#[test]
+fn the_parts_cover_every_example_exactly_once() {
+    assert_eq!(WRITTEN_PARTS, (0..PARTS).collect::<Vec<_>>());
+    let all: Vec<String> = examples().into_iter().map(|(name, _)| name).collect();
+    assert!(!all.is_empty());
+    let mut covered: Vec<String> = (0..PARTS).flat_map(|part| part_of(&all, part)).collect();
+    assert_eq!(covered.len(), all.len(), "an example in two parts");
+    covered.sort();
+    assert_eq!(covered, all);
+
+    let filter = filter();
+    let unmatched: Vec<&str> = filter
+        .split(',')
+        .map(str::trim)
+        .filter(|part| !part.is_empty() && !all.iter().any(|name| matches(part, name)))
+        .collect();
+    assert!(
+        unmatched.is_empty(),
+        "EXAMPLES={filter}: no file name in examples/goals contains {unmatched:?}"
+    );
+    if !filter.trim().is_empty() {
+        let kept: usize = (0..PARTS).map(|part| share(part).len()).sum();
+        assert_eq!(
+            kept,
+            all.iter().filter(|name| matches(&filter, name)).count()
+        );
+    }
+}
+
+#[test]
+fn the_examples_filter_takes_parts_of_file_names() {
+    assert!(matches("", "match-branches"));
+    assert!(matches("branches", "match-branches"));
+    assert!(matches("branches.sw", "match-branches"));
+    assert!(matches("other, match-", "match-branches"));
+    assert!(!matches("other,none", "match-branches"));
+    let ten: Vec<usize> = (0..10).collect();
+    assert_eq!(part_of(&ten, 1), [1, 1 + PARTS]);
+}
+
 /// Each goal example's diagnostics in the index, snapshotted: the `goal`
 /// member (hypotheses, target, lemma) and, where the search found one, the
 /// `counterexample` member. Every goal has a `goal`, its parts agreeing with
 /// its label.
-#[test]
-fn goal_examples_in_the_index() {
-    let results = each_example(|name, _| {
+fn goal_examples_in_the_index(part: usize) {
+    let results = each_example(part, |name, _| {
         let index = index_of(&goals_dir(), &format!("{name}.sw"));
         assert_eq!(index["version"], 4);
         let diagnostics = diagnostics(&index);
@@ -163,12 +283,13 @@ fn goal_examples_in_the_index() {
 
 /// Each lemma the index gives, pasted at the end of its example's file and
 /// checked again, is a goal with the same hypotheses and target. A summary
-/// of which goals have a lemma is snapshotted. An example's lemmas are
-/// pasted together, in one file, so each example is checked once.
-#[test]
-fn lemmas_check_as_the_same_goal() {
-    let dir = scratch("lemmas");
-    let results = each_example(|name, text| {
+/// of which goals have a lemma is snapshotted, one snapshot per example
+/// (`goal_index__lemmas__NAME`), so that `EXAMPLES` can check or record one
+/// example's alone. An example's lemmas are pasted together, in one file,
+/// so each example is checked once.
+fn lemmas_check_as_the_same_goal(part: usize) {
+    let dir = scratch(&format!("lemmas-{part}"));
+    let results = each_example(part, |name, text| {
         let index = index_of(&goals_dir(), &format!("{name}.sw"));
         let mut summary = Vec::new();
         let all = diagnostics(&index);
@@ -262,16 +383,17 @@ fn lemmas_check_as_the_same_goal() {
         }
         summary
     });
-    let summary: Vec<String> = results.into_iter().flat_map(|(_, s)| s).collect();
-    let made = summary.iter().filter(|s| !s.ends_with("no lemma")).count();
-    insta::assert_snapshot!(
-        "goal_index__lemmas",
-        format!(
-            "{made} lemmas, {} goals without one\n\n{}",
-            summary.len() - made,
-            summary.join("\n")
-        )
-    );
+    for (name, summary) in results {
+        let made = summary.iter().filter(|s| !s.ends_with("no lemma")).count();
+        insta::assert_snapshot!(
+            format!("goal_index__lemmas__{name}"),
+            format!(
+                "{made} lemmas, {} goals without one\n\n{}",
+                summary.len() - made,
+                summary.join("\n")
+            )
+        );
+    }
 }
 
 /// Deciding which lemma to offer elaborates the goal's written text as a

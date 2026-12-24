@@ -1,0 +1,7 @@
+namespace Q2
+
+import Std (FieldOf)
+
+type W = { grams: Nat }
+type Parcel = { owner: Text, w: W }
+def f (Std: Nat) (FieldOf: Nat): FieldOf Parcel Nat := .w.grams

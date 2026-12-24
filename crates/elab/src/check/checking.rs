@@ -1687,6 +1687,13 @@ pub(super) fn lambda_not_function(
     span: Span,
     expected: &Value,
 ) -> Result<Term> {
+    // A getter section where the library's `FieldOf` is expected is the
+    // field itself (`field_value.rs`).
+    if expr.section_name().is_some()
+        && let Some(term) = crate::field_value::section(cx, expr, expected)?
+    {
+        return Ok(term);
+    }
     let shadowed = lambda_shadow(cx, names, span)?;
     let error = cx.error(
         "E-TYPE-MISMATCH",
@@ -1696,7 +1703,7 @@ pub(super) fn lambda_not_function(
             cx.show(expected)
         ),
     );
-    let error = if names.len() == 1 && names[0].text == SECTION {
+    let error = if names.len() == 1 && names[0].text == SECTION && cx.lookup(SECTION).is_some() {
         // A section inside the body of another section.
         error.with_note(
             "a section's argument is used once, at the start of the expression: to \
@@ -1704,6 +1711,10 @@ pub(super) fn lambda_not_function(
         )
     } else {
         error
+    };
+    let error = match crate::field_value::not_function_note(cx, expr, expected)? {
+        Some(note) => error.with_note(note),
+        None => error,
     };
     let error = shadow_note(error, shadowed.as_ref());
     if expr.section_name().is_some() {
@@ -1924,16 +1935,13 @@ pub(super) fn check_value_against(
             cx.in_lambda(|cx| typed_lambda(cx, name, Icit::Explicit, ann, body, dom, cod))
         }
         (Expr::Lam(names, _, span), _) => lambda_at_non_function(cx, expr, names, *span, &expected),
-        (Expr::Var(name), Value::Eq(_, a, b))
-            if name.text == "byComputing" && cx.lookup("byComputing").is_none() =>
-        {
+        (Expr::Var(name), _) if name.text == crate::field_value::STAMP => {
+            crate::field_value::stamp(cx, &expected)
+        }
+        (Expr::Var(name), Value::Eq(_, a, b)) if by_computing(cx, name) => {
             rfl_against_equation(cx, name, (a, b), &expected)
         }
-        (Expr::Var(name), _)
-            if name.text == "byComputing" && cx.lookup("byComputing").is_none() =>
-        {
-            rfl_against_other(cx, name, &expected)
-        }
+        (Expr::Var(name), _) if by_computing(cx, name) => rfl_against_other(cx, name, &expected),
         (Expr::List(items, span), Value::Data(d, params)) if is_non_empty_list(cx, *d) => {
             warn_range_in_brackets(cx, items);
             non_empty_literal(cx, items, *span, *d, &params[0])
@@ -2767,6 +2775,17 @@ pub(super) fn rfl_against_other(cx: &mut Ctx, name: &AstName, expected: &Value) 
         )),
         None => error,
     })
+}
+
+/// The built-in `byComputing` as the compiler writes it in code it
+/// generates at a use site (`field_value.rs`). Users can't write the name,
+/// so a local variable called `byComputing` never captures it.
+pub(crate) const BY_COMPUTING: &str = "%byComputing";
+
+/// Whether `name` is the built-in `byComputing`: written where no local
+/// variable has that name, or the compiler's own [`BY_COMPUTING`].
+fn by_computing(cx: &Ctx, name: &AstName) -> bool {
+    name.text == BY_COMPUTING || (name.text == "byComputing" && cx.lookup("byComputing").is_none())
 }
 
 /// Whether `value` is `byComputing` alone, so that checking it is

@@ -1,0 +1,7 @@
+namespace B3
+
+import Std (FieldOf, Json, SafeNat)
+
+-- new type
+type Id = new Nat
+def v: FieldOf Id Nat := .value

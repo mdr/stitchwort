@@ -297,6 +297,8 @@ test "what a delivery sends" :=
     == ["begin",
       "select \"id\", \"tracking\", \"owner\", \"grams\", \"courier\", \"delivered\" from \"parcels\" where \"id\" = $1",
       "update \"parcels\" set \"delivered\" = $1 where \"id\" = $2",
+      "select 1 from \"events\" where \"id\" = $1 limit $2",
+      "select 1 where (not exists (select 1)) or exists (select 1 from \"parcels\" where \"id\" = $1)",
       "insert into \"events\" (\"id\", \"parcel\", \"kind\") values ($1, $2, $3) on conflict do nothing returning \"id\"",
       "commit"]
 

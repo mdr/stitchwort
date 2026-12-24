@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-A-FIELD] Error: `Weight` has no field `gram`
+    ╭─[ reject/field-value-nested-misspelt.sw:11:42 ]
+    │
+ 11 │ def grams: FieldOf Parcel Nat := .weight.gram
+    │                                          ──┬─  
+    │                                            ╰─── a field is expected here
+    │ 
+    │ Note 1: did you mean `grams`?
+    │ 
+    │ Note 2: the fields of `Weight`: `grams`
+────╯

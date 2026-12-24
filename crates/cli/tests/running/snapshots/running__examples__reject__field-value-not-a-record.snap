@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-A-FIELD] Error: `length` is a function of `List Nat`, not a field
+   ╭─[ reject/field-value-not-a-record.sw:6:39 ]
+   │
+ 6 │ def first: FieldOf (List Nat) Nat := .length
+   │                                       ───┬──  
+   │                                          ╰──── a field is expected here
+   │ 
+   │ Note: a field value names something the record stores; `.length` computes its answer
+───╯

@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-RECORD-UPDATE] Error: updating `size` needs `small` updated too
+   ╭─[ reject/field-value-dependent.sw:8:32 ]
+   │
+ 8 │ def size: FieldOf Sized Nat := .size
+   │                                ──┬──  
+   │                                  ╰──── the type of `small` mentions `size`
+   │ 
+   │ Note 1: give a new `small` for the new `size`: `{ … | size = …, small = … }`
+   │ 
+   │ Note 2: `.size` is read here as the field `size` itself (a `FieldOf`): its name, with how to read it and how to replace it
+───╯

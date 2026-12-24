@@ -1,0 +1,12 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+3 lemmas, 3 goals without one
+
+rewrite-if-branch goal 1: theorem plainGoal1 (low: Nat) (high: Nat) (ok: low ≤ high): 1 = 3 := ?
+rewrite-if-branch goal 2: no lemma
+rewrite-if-branch goal 3: theorem otherGoal1 (low: Nat) (high: Nat) (over: (low ≤ high) = False): None = Some { low = 0, high = 0, ok = byComputing } := ?
+rewrite-if-branch goal 4: no lemma
+rewrite-if-branch goal 5: theorem splitGoal2 (low: Nat) (high: Nat) (e: (low ≤ high) = False): (None: Option Span) = None := ?
+rewrite-if-branch goal 6: no lemma

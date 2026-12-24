@@ -1,0 +1,9 @@
+namespace B1
+
+import Std (FieldOf, Json, SafeNat)
+
+-- a method with the field's name
+type Parcel = { owner: Text, sender: Text }
+def Parcel.owner (p: Parcel): Text := p.sender
+def o: FieldOf Parcel Text := .owner
+test "method named as field" := o.at == "owner" ∧ o.get { owner = "a", sender = "b" } == "a"

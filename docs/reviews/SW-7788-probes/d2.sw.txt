@@ -1,0 +1,13 @@
+namespace D2
+
+import Std (FieldOf)
+
+-- defaults, a record whose field is a function, opaque/abstract
+type Meeting = { title: Text, minutes: Nat := 30, run: Nat → Nat }
+def m: FieldOf Meeting Nat := .minutes
+def r: FieldOf Meeting (Nat → Nat) := .run
+test "defaults" := m.steps.map .place == [1] ∧ r.at == "run"
+
+-- warnings state: unused? a section in a where-bound helper
+def helper: Text := inner.at where inner: FieldOf Meeting Text := .title
+test "where" := helper == "title"

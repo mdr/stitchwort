@@ -1,0 +1,8 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+2 lemmas, 0 goals without one
+
+native-sum-keeps-call goal 1: theorem keepsGoal1 (a: Nat) (r: Nat): r + spread a = r := ?
+native-sum-keeps-call goal 2: theorem keepsLeftGoal1 (a: Nat) (r: Nat): spread a + r = r := ?

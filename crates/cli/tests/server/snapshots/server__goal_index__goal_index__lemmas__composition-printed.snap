@@ -1,0 +1,7 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+1 lemmas, 0 goals without one
+
+composition-printed goal 1: theorem shownGoal1 (x: Nat) (h1: (double ∘ succ) x = 8) (h2: succ ∘ double = succ ∘ double) (h3: (double ∘ succ ∘ double) x = x): (double ∘ succ) x = 8 := ?

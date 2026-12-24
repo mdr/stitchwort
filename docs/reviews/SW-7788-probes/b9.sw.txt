@@ -1,0 +1,14 @@
+namespace B9
+
+import Std (FieldOf)
+
+type Id = new Nat
+def v: FieldOf Id Nat := .value
+test "new" := v.at == "value" ∧ v.steps.map .place == [0] ∧ (v.put (Id 3) 4).value == 4
+
+type Wrapped = { id: Id, name: Text }
+def through: FieldOf Wrapped Nat := .id.value
+test "through new" := through.at == "id.value"
+
+-- tuple and pair fields
+def fst: FieldOf (Nat, Text) Nat := .first
