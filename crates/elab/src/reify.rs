@@ -27,8 +27,8 @@ use crate::check::quote_internal;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::force;
 use stitchwort_core::{Term, Value};
-use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::{self, Alt, Clause, Expr, MatchKind, Pattern};
+use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::Global;
 use crate::check::{Ctx, Result, builtin_data, infer, infer_unrun, insert, quote_folded};
@@ -256,8 +256,9 @@ fn alternatives(
     let (done, call, left, right) = (0, 1, 0, 1);
     let mut alts = Vec::new();
     let mut returned = false;
-    // Which operations have a clause, as (position in the row, operation).
-    let mut seen: Vec<(usize, usize)> = Vec::new();
+    // Which operations have a clause, as (position in the row, operation),
+    // with where it names the operation and its argument's pattern.
+    let mut seen: Vec<((usize, usize), Span, &Pattern)> = Vec::new();
     for clause in clauses {
         match clause {
             Clause::Return { var, body } => {
@@ -305,14 +306,17 @@ fn alternatives(
                     ))
                     .with_label(op.span, "not in the computation's row"));
                 };
-                if seen.contains(&(position, index)) {
-                    return Err(Diagnostic::error(
-                        "E-DUPLICATE",
-                        format!("two clauses for `{}`", op.text),
-                    )
-                    .with_label(op.span, "the second"));
+                if let Some((_, first, earlier)) =
+                    seen.iter().find(|(at, ..)| *at == (position, index))
+                {
+                    return Err(crate::effects::two_clauses(
+                        &op.text,
+                        *first,
+                        op.span,
+                        &[earlier, arg],
+                    ));
                 }
-                seen.push((position, index));
+                seen.push(((position, index), op.span, arg));
                 let mut body = body.clone();
                 let arg = match arg {
                     Pattern::Var(_) | Pattern::Wildcard(_) => arg.clone(),
@@ -360,7 +364,7 @@ fn alternatives(
     for (position, label) in row.labels.iter().enumerate() {
         let info = &cx.e.tables.abilities[label.ability];
         for (index, name) in info.ops.iter().enumerate() {
-            if !seen.contains(&(position, index)) {
+            if !seen.iter().any(|(at, ..)| *at == (position, index)) {
                 missing.push(format!("`{}.{name}`", info.name));
             }
         }
