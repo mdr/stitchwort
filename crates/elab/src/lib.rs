@@ -2537,6 +2537,10 @@ impl Elaborator {
             m if self.attempt.local_metas.borrow().contains_key(&m) => {
                 let span = self.attempt.store.metas.borrow()[m].span;
                 let name = self.attempt.local_metas.borrow()[&m].clone();
+                // In a body it is lifted: it was only met too early.
+                if self.unit.module.phase == Phase::Body {
+                    return lift::unfinished_local(span, &name);
+                }
                 Diagnostic::error(
                     "E-LOCAL-DEFINITION",
                     format!("the local definition `{name}` can't be used here"),

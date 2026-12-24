@@ -49,6 +49,9 @@ pub enum Kind {
     /// a finished definition can be mentioned. The first label is that
     /// `match` (SW-8102).
     MatchUnfinished,
+    /// The same of a local definition, whose name the first label is at
+    /// (SW-8168).
+    LocalUnfinished,
     /// An item of a list, an `if` or a `match` needs a type with more
     /// abilities than the items before it gave: the literal, which is
     /// checked again with one, takes this, so it is never shown (SW-8109).
@@ -59,6 +62,14 @@ pub enum Kind {
     FalseGoal,
     /// A search pattern that is a hole on its own, as written.
     HoleAlone,
+}
+
+impl Kind {
+    /// Whether the error is only that part of a body was needed before it
+    /// was finished.
+    pub fn is_unfinished(self) -> bool {
+        matches!(self, Kind::MatchUnfinished | Kind::LocalUnfinished)
+    }
 }
 
 /// Which limit a [`Kind::Resource`] ran out of: `ResourceError` without its

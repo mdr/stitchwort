@@ -1005,8 +1005,11 @@ pub(crate) fn draft_note(
     left: crate::local::MatchesLeft,
     owner: &stitchwort_syntax::ast::Name,
 ) -> Diagnostic {
-    if d.kind == Kind::MatchUnfinished {
-        return unfinished_note(d, &left, &owner.text);
+    match d.kind {
+        Kind::MatchUnfinished => return unfinished_note(d, &left, &owner.text),
+        // `local::unfinished` says what to write.
+        Kind::LocalUnfinished => return d,
+        _ => {}
     }
     let shows = d.message.contains(DRAFT_SHOWN)
         || d.labels.iter().any(|l| l.message.contains(DRAFT_SHOWN))
@@ -1015,18 +1018,21 @@ pub(crate) fn draft_note(
         return d;
     }
     let owner = &owner.text;
-    let calls = format!(
-        "it calls `{owner}`, so it's defined together with `{owner}` and doesn't compute while \
-         `{owner}` is checked: a fact about it needs `{owner}` finished, as a top-level theorem"
-    );
+    let calls = left.waiting.first().map(|(_, called)| {
+        format!(
+            "it {} and doesn't compute while `{owner}` is checked: a fact about it needs \
+             `{owner}` finished, as a top-level theorem",
+            crate::local::calls(called, owner)
+        )
+    });
     let unfinished = "it wasn't finished when the body failed (its type, or something in it, \
                       was still to be worked out): writing its type, as in \
                       `let f: Nat → Nat := match …`, may help";
-    let why = match (!left.call_owner.is_empty(), !left.unfinished.is_empty()) {
-        (true, false) => calls,
-        (false, true) => unfinished.to_string(),
-        (true, true) => format!("either {calls}; or {unfinished}"),
-        (false, false) => format!(
+    let why = match (calls, !left.unfinished.is_empty()) {
+        (Some(calls), false) => calls,
+        (None, true) => unfinished.to_string(),
+        (Some(calls), true) => format!("either {calls}; or {unfinished}"),
+        (None, false) => format!(
             "the rest of the body computes with it only once it's finished and calls nothing \
              unfinished, such as `{owner}`"
         ),
@@ -1062,11 +1068,39 @@ pub(crate) fn unfinished_match(span: Span, in_type: bool) -> Diagnostic {
     }
 }
 
+/// The error for the local definition `name`, written at `span` in a
+/// definition's body and met before it was lifted
+/// ([`Kind::LocalUnfinished`]): [`unfinished_match`]'s for a definition.
+pub(crate) fn unfinished_local(span: Span, name: &str) -> Diagnostic {
+    Diagnostic::error(
+        "E-LOCAL-DEFINITION",
+        format!("the local definition `{name}` is needed before it is finished"),
+    )
+    .with_kind(Kind::LocalUnfinished)
+    .with_label(span, "defined here")
+    .with_note(
+        "a `match` inside an expression is made into a definition of its own, and a \
+         definition's type can only mention finished ones",
+    )
+}
+
+/// `d` with the `match` at `span` marked, unless `marked` has it: two
+/// helpers can be of one `match`, and the error may be about the `match`
+/// itself ([`unfinished_match`]), which marks it.
+fn mark_match(d: Diagnostic, span: Span, marked: &mut Vec<Span>) -> Diagnostic {
+    if marked.contains(&span) {
+        return d;
+    }
+    marked.push(span);
+    d.with_label(span, "this `match`")
+}
+
 /// `error`, met while building the type of the `match` at `span`: if it is
-/// that another `match` isn't finished, with where that one was needed.
+/// that another `match` or a local definition isn't finished, with where
+/// that one was needed.
 pub(crate) fn needed_by(error: Diagnostic, span: Span) -> Diagnostic {
     let own = error.labels.first().is_some_and(|l| l.span == span);
-    if error.kind != Kind::MatchUnfinished || own {
+    if !error.kind.is_unfinished() || own {
         return error;
     }
     error.with_label(
@@ -1078,15 +1112,16 @@ pub(crate) fn needed_by(error: Diagnostic, span: Span) -> Diagnostic {
 /// `d`, that a `match` in the body of `owner` was needed before it was
 /// finished, with why it wasn't and what to write.
 fn unfinished_note(d: Diagnostic, left: &crate::local::MatchesLeft, owner: &str) -> Diagnostic {
-    let is_in = |spans: &[Span]| d.labels.first().is_some_and(|l| spans.contains(&l.span));
-    if is_in(&left.call_owner) {
+    let at = d.labels.first().map(|l| l.span);
+    if let Some((_, called)) = left.waiting.iter().find(|(span, _)| Some(*span) == at) {
+        let calls = crate::local::calls(called, owner);
         return d.with_note(format!(
-            "it calls `{owner}`, so it's defined together with `{owner}` and isn't finished \
-             until `{owner}` is: write what needs it as a top-level helper that takes what it \
-             uses of `{owner}` as a parameter, and call the helper from `{owner}`"
+            "it {calls} and isn't finished until `{owner}` is: write what needs it as a \
+             top-level helper that takes what it uses of `{called}` as a parameter, and call \
+             the helper from `{owner}`"
         ));
     }
-    if is_in(&left.unfinished) {
+    if at.is_some_and(|at| left.unfinished.contains(&at)) {
         return d.with_note(
             "its type, or something in it, was still to be worked out: writing its type, as in \
              `let f: Nat → Nat := match …`, may help",
@@ -4064,6 +4099,10 @@ impl Elaborator {
             .collect();
         lifted.sort_by_key(|(name, _, _)| std::cmp::Reverse(name.len()));
         let mut owners: Vec<String> = Vec::new();
+        let mut marked: Vec<Span> = match d.kind {
+            Kind::MatchUnfinished => d.labels.first().map(|l| l.span).into_iter().collect(),
+            _ => Vec::new(),
+        };
         // How many different generated helpers the message mentions inline:
         // each prints as `(match …)`, so two of them look like one.
         let mut inline_helpers = 0;
@@ -4080,7 +4119,7 @@ impl Elaborator {
                 {
                     owners.push(owner.to_string());
                 }
-                d = d.with_label(span, "this `match`");
+                d = mark_match(d, span, &mut marked);
                 continue;
             }
             if !mentioned {
@@ -4113,7 +4152,7 @@ impl Elaborator {
             for note in &mut d.notes {
                 *note = reword(note);
             }
-            d = d.with_label(span, "this `match`");
+            d = mark_match(d, span, &mut marked);
         }
         // A `cases` that stopped inside a helper with abilities is offered a
         // split on what the call did, which needs no lemma about the
@@ -4137,18 +4176,16 @@ impl Elaborator {
                 .map(|o| format!("`{o}`"))
                 .collect::<Vec<_>>()
                 .join(" and ");
+            let owner = match &owners[..] {
+                [owner] => owner.as_str(),
+                _ => "owner",
+            };
             d = d.with_note(format!(
-                "`(match …)` is a `match` written inside {inside}, marked \"this `match`\" \
-                 above; the compiler turned it into a function that source can't name. The \
-                 same `match` written again can be that function, but only if it is alike in \
-                 every arm and captures the same variables (a `let` or parameter in scope \
-                 before the copy that the original didn't see makes it another), and the \
-                 original is in a definition this declaration names; otherwise it is another \
-                 such function, equal to it only if neither calls the definition it's \
-                 written in. To state a lemma about it, make it a local `def` in its arm and \
-                 refer to it as `owner.name`, where `owner` is the definition it is written in \
-                 (docs/syntax.md, \"Proving things about a definition with an inner \
-                 `match`\")"
+                "`(match …)` is the `match` marked \"this `match`\" above, inside {inside}: \
+                 source has no name for it. To state a lemma about it, make it a local `def` \
+                 there and write `{owner}.name` (docs/syntax.md, \"Proving things about a \
+                 definition with an inner `match`\", which also says when the same `match` \
+                 written again is equal to it)"
             ));
         }
         if inline_helpers >= 2 {
