@@ -746,6 +746,7 @@ On a database the text is what runs. The model can't run SQL, so `meaning` gives
 ✓ everyRequestKeepsCharged
     rests on the meaning `latest` (workshop.sw:201) gives to the text `latestText`, which nothing checks against the text
 What `main` trusts beyond the kernel (each explained by `--trust`):
+  it may not end: the type of `main` says `Partial`, so nothing shows that it does
   outside itself, it can do 17 things:
     IO.print, clock.now, clock.elapsed, clock.pause, env.get, entropy.bytes, net.listen, net.accept,
     net.connect, net.receive, net.send, net.finish, net.close, net.stopListening, stop.heed,
