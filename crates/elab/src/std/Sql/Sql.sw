@@ -965,28 +965,28 @@ def Sql.Table.changeRefusal (table: Sql.Table db row) (new: row): Option Sql.Cla
 --| columns `values` (each column's name and its new value), so that
 --| `Missing` is asked for and not caught: for each reference whose column
 --| gets a value that isn't null, whether the target has a row with it.
---| `touched` is a select that gives a row when the write changes
---| anything; with none, nothing can be missing. A foreign key's error
+--| `touched` is, for a write that may change no row, a select that gives
+--| a row when it changes one: with none, nothing can be missing. An
+--| insert has no such doubt (`None`). A foreign key's error
 --| caught from the write itself would end the transaction, and could
 --| name a row the transaction can't see (rule 8, as for [`Sql.Step`]).
 --|
 --| A row that points at itself (a table that refers to itself, the new
 --| value being the row's own new key) is left to the database, which
 --| allows it as the model does.
-def Sql.Table.pointing (table: Sql.Table db row) (values: List (Text, Sql.Value)) (touched: List Sql.Piece):
+def Sql.Table.pointing (table: Sql.Table db row) (values: List (Text, Sql.Value)) (touched: Option (List Sql.Piece)):
     List Sql.Step :=
   let valueOf := (name: Text) => (values.find (.fst == name)).map (.snd)
   table.references.filterMap (reference =>
     match valueOf reference.column with
       | Some value if !value.isNull && !(reference.target == table.name && valueOf reference.key == Some value) =>
+        let there := [Raw "select 1 from ${Sql.name reference.target} where ${Sql.name reference.key} = ", Hole value]
         Some {
           statement = Sql.Statement.of
-            ([Raw "select 1 where (not exists (", ..touched]
-              ++ [
-                Raw ")) or exists (select 1 from ${Sql.name reference.target} where ${Sql.name reference.key} = ",
-                Hole value,
-                Raw ")"
-              ]),
+            (match touched with
+              | None => there
+              | Some some =>
+                [Raw "select 1 where (not exists (", ..some] ++ [Raw ")) or exists (", ..there] ++ [Raw ")"]),
           noRow = Some (Missing table.name reference.column reference.target)
         }
       | _ => None)
@@ -1034,7 +1034,7 @@ def Sql.Table.valuesOf (table: Sql.Table db row) (r: row): List (Text, Sql.Value
 def Sql.Table.insertGuards (table: Sql.Table db row) (uniques: List (Sql.Unique row))
     (new: row) (values: List (Text, Sql.Value)):
     List Sql.Step :=
-  let missing := table.pointing values [Raw "select 1"]
+  let missing := table.pointing values None
   if missing.isEmpty then []
   else
     [
@@ -1172,10 +1172,9 @@ def Sql.Table.set (table: Sql.Table db row) (changes: List (Sql.Change row)) (co
       | Some _ => []
       | None =>
         table.setGuards changes condition
-          ++ table.pointing ((Sql.Change.last changes).map (change => (change.name, change.value))) [
-            Raw "select 1 from ${Sql.name table.name} where ",
-            ..condition.pieces
-          ]
+          ++ table.pointing
+            ((Sql.Change.last changes).map (change => (change.name, change.value)))
+            (Some [Raw "select 1 from ${Sql.name table.name} where ", ..condition.pieces])
           ++ table.pointedAt False
             ((Sql.Change.last changes).map (change => (change.name, change.value)))
             condition.pieces
@@ -1225,10 +1224,9 @@ def Sql.Table.change (table: Sql.Table db row) (new: row): Sql.Write db := {
     | Some _ => []
     | None => [
       if !table.unique.isEmpty => { statement = table.blockingSent new, atRows = Some (1, Taken table.name) },
-      ..table.pointing (table.valuesOf new) [
-        Raw "select 1 from ${Sql.name table.name} where ",
-        ..(table.key.shares new).pieces
-      ],
+      ..table.pointing
+        (table.valuesOf new)
+        (Some [Raw "select 1 from ${Sql.name table.name} where ", ..(table.key.shares new).pieces]),
       ..table.pointedAt False
         ((table.valuesOf new).filter (value => value.fst ∉ table.key.columns))
         (table.key.shares new).pieces,
