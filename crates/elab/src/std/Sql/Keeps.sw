@@ -133,7 +133,8 @@ def Sql.Pieces.Keeps (pieces: Sql.Pieces db a) (rule: db → Prop) (ends: db →
 --| a conflict on each of its tries, and when the connection is lost (while
 --| saving, nobody then knows whether it was saved). If `prog` catches that
 --| `Fail` outside a transaction and then uses the database again, what it
---| does there is in no proof: let the `Fail` end the request. Caught
+--| does there is in no proof: let the `Fail` end the request, or use
+--| [`Sql.keepsThroughFailures`], which does look at it. Caught
 --| inside a transaction it does no harm: then nothing of that transaction
 --| is saved.
 --|
