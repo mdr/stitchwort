@@ -2070,7 +2070,7 @@ impl crate::queue::Check for WaitingMatch {
             error.with_note(
                 "a `match` reads its arms only once it knows the type of what it matches, so \
                  the arms can't say what this is; written the other way round, `e |> match` \
-                 with the arms after it, they are read first and can",
+                 with the arms after it, they are read first and may",
             )
         } else {
             error

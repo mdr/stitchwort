@@ -11,5 +11,5 @@ expression: output
     │ 
     │ Note 1: `Probe.read`'s implicit `a`, not worked out; give it with `[a := …]`
     │ 
-    │ Note 2: a `match` reads its arms only once it knows the type of what it matches, so the arms can't say what this is; written the other way round, `e |> match` with the arms after it, they are read first and can
+    │ Note 2: a `match` reads its arms only once it knows the type of what it matches, so the arms can't say what this is; written the other way round, `e |> match` with the arms after it, they are read first and may
 ────╯
