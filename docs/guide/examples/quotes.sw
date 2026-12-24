@@ -191,6 +191,33 @@ theorem quoteNeverOver ∀ (ask: Ask) (given: Quote)
             | False => rewrite <- Result.okInjective answered then Tariff.neverOver zone weight
 -- end answered-never-over
 
+-- begin every-answer
+--| Whatever is asked, the answer says it is JSON: each route's, a
+--| refusal's, and the 404 and 405 for an address or a method the service
+--| doesn't have.
+theorem everyAnswerIsJson ∀ (request: Http.Request):
+    (routes.answer request).headers.get "content-type" = Some "application/json" :=
+  Http.Routes.everyAnswer routes request
+    (answer => (answer ()).headers.get "content-type" = Some "application/json")
+    byComputing
+    (allowed => byComputing)
+    (
+      Http.Route.onKeeps _ _ _ _ _
+        (ask =>
+          match reify (() => quote ask) with
+            | return _ => byComputing
+            | Throw.raise refusal, _ => byComputing)
+        (error refused => byComputing),
+      Http.Route.onKeeps _ _ _ _ _
+        (found =>
+          match reify (() => zoneRate found.fst found.snd) with
+            | return _ => byComputing
+            | Throw.raise refusal, _ => byComputing)
+        (error refused => byComputing),
+      ()
+    )
+-- end every-answer
+
 -- begin described
 test "the service, described for other tools" :=
   let document := Http.OpenApi.document "Quotes" "1" routes

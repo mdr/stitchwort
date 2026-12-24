@@ -124,6 +124,40 @@ call, and the program is not reshaped:
 [proving-through-handlers.md](proving-through-handlers.md). What was
 missing was a message that points there (SW-7728).
 
+**Since then: facts about a whole service (SW-7941, 24 December 2026).**
+The route theorem of §2 walked a stand-in router with `cases`. For the
+library's own routes there are now laws, in `std/Http/RouteLaws.sw`:
+`Http.Routes.everyAnswer` proves a property of `routes.answer request`,
+for every request, from the same property of the library's 404 and 405
+and of each route in turn (`Http.Route.onKeeps`, `fixedKeeps`, `skips`).
+Guide chapter 12 has one on the quote service, `everyAnswerIsJson`, ten
+lines of proof, checked in under a second; a new route breaks it until
+the route has its proof, which is bug class 2 of the table above for the
+real library. What is still out of reach, and why:
+
+- **A service whose handlers perform abilities** (a count in `State`, the
+  lending desk of chapter 13). The laws are stated for any row
+  (`Http.Routes.everyRespond`, over `{Throw ApiError, Fail | e}`) and
+  proved, but a theorem has no way to reach such a service's routes.
+  They can't be a named list, because a row can't be a type's argument
+  (SW-7733), so they sit inside `respond`; the compiler doesn't work out
+  the list from `respond` (it computes both sides of
+  `respond request ≟ respondUnchecked ?routes request` before comparing
+  them, and gives up at the unknown); written again in the theorem, the
+  list's row isn't worked out (`E-UNSOLVED`) and can't be written; and
+  where the two meet, the service's row `{Fail, State Nat, Throw}` and
+  the library's `{Fail, Throw | e}` differ in order, so a conversion is
+  put between them that doesn't compute on a call that is stuck. Any one
+  of the first three would open the door; the last then has to be met.
+- **A property that depends on a refusal's status** where a route has a
+  query or a body ("this service never answers 201 but from that
+  route"): `onKeeps` asks it of every refusal the path gives for the
+  request, and nothing yet says that the library's paths refuse only
+  with 400. A path of fixed segments and segment holes needs the lemma
+  that it never refuses.
+- **Routes under a prefix** (`..admin.under "admin"`): no lemma carries
+  `Keeps` through `under` or a spread.
+
 ## 1. Twelve bugs, with sources
 
 Each is a class of bug in ordinary back-end services with a public source.

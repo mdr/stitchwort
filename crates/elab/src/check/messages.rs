@@ -362,6 +362,9 @@ impl<'e> Ctx<'e> {
                 )
                 .with_note(note);
         }
+        if let Some(binders) = self.returns_unrun_computation(expected, found) {
+            return self.unrun_computation_mismatch(term, &expected_shown, binders);
+        }
         // Two types that print the same may differ only in something the
         // compiler fills in (an implicit argument, a proof): show those.
         let (expected_shown, found_shown, hidden) = if expected_shown == found_shown {
@@ -735,6 +738,106 @@ impl<'e> Ctx<'e> {
             }
         };
         matches!((tag(expected), tag(found)), (Some(a), Some(b)) if a != b)
+    }
+
+    /// For a mismatch of function types, `A → B` expected and `A → C` found
+    /// (with one explicit parameter or several), where `C` is a computation
+    /// over the empty row and `B` isn't a computation: the names of
+    /// `found`'s parameters. That is a handler's `resume` kept as a function
+    /// to a value (in a field, a list, a `State`), or any function declared
+    /// to return a computation passed where a pure one is wanted. A
+    /// computation that performs nothing is run where a value is expected,
+    /// but a function returning one isn't converted, so the message has to
+    /// say to call it.
+    pub(super) fn returns_unrun_computation(
+        &self,
+        expected: &Value,
+        found: &Value,
+    ) -> Option<Vec<Name>> {
+        let g = self.g();
+        let comp = g.env.registry().loaded_data(Builtin::Comp)?;
+        let mut binders = Vec::new();
+        let mut wanted = force(&g, expected.clone()).ok()?;
+        let mut given = force(&g, found.clone()).ok()?;
+        loop {
+            match (wanted, given) {
+                (
+                    Value::Pi(_, Icit::Explicit, _, want, _),
+                    Value::Pi(binder, Icit::Explicit, _, give, _),
+                ) => {
+                    binders.push(binder);
+                    wanted = force(&g, want.apply(&g, Value::dummy_var()).ok()?).ok()?;
+                    given = force(&g, give.apply(&g, Value::dummy_var()).ok()?).ok()?;
+                }
+                (Value::Pi(..), _) => return None,
+                (Value::Data(d, _), _) if d == comp => return None,
+                (_, Value::Data(d, args)) if d == comp && args.len() == 3 => {
+                    let row = effects::decode(self, &args[0]).ok()??;
+                    let empty = row.labels.is_empty()
+                        && row.tail.is_none()
+                        && !row.partial
+                        && row.div.is_none();
+                    return (empty && !binders.is_empty()).then_some(binders);
+                }
+                _ => return None,
+            }
+        }
+    }
+
+    /// The `E-TYPE-MISMATCH` for [`Ctx::returns_unrun_computation`]: it
+    /// describes the found type in words, since the empty-row computation
+    /// type has no short form to print (`{} a` would read as `a`), and shows
+    /// the function to write instead when `term` is a name.
+    fn unrun_computation_mismatch(
+        &self,
+        term: Option<&Term>,
+        expected_shown: &str,
+        binders: Vec<Name>,
+    ) -> Diagnostic {
+        let named = |term: &&Term| matches!(term.strip_loc(), Term::Var(_) | Term::Def(_));
+        let name = term
+            .filter(named)
+            .map(|term| self.show_term(term))
+            .filter(|shown| {
+                !shown.is_empty()
+                    && shown
+                        .chars()
+                        .all(|c| c.is_alphanumeric() || c == '.' || c == '_')
+            });
+        let subject = match &name {
+            Some(name) => format!("`{name}`"),
+            None => "this function".to_string(),
+        };
+        // A definition's parameters have the names its author gave them. A
+        // local function's are whatever the type it came from had (a
+        // handler's continuation gets the library's), so those aren't shown.
+        let declared = term.is_some_and(|term| matches!(term.strip_loc(), Term::Def(_)));
+        let usable = |binder: &Name| {
+            binder.chars().next().is_some_and(char::is_alphabetic)
+                && binder.chars().all(char::is_alphanumeric)
+        };
+        let xs: Vec<String> = if declared && binders.iter().all(usable) {
+            binders.iter().map(|binder| binder.to_string()).collect()
+        } else if let [_] = binders[..] {
+            vec!["answer".to_string()]
+        } else {
+            (1..=binders.len()).map(|i| format!("x{i}")).collect()
+        };
+        let f = name.as_deref().unwrap_or("f");
+        let (x, lambda) = (xs.join(" "), xs.join(" => "));
+        self.error(
+            "E-TYPE-MISMATCH",
+            "type mismatch",
+            format!(
+                "expected `{expected_shown}`, but {subject} returns a computation still to be \
+                 run, not its result"
+            ),
+        )
+        .with_note(format!(
+            "a computation that performs no abilities is run for its result where a value is \
+             expected, but a function that returns one isn't taken as a function that returns \
+             the value. Write a function that calls it: `{lambda} => {f} {x}`"
+        ))
     }
 
     /// For a mismatch between two types that differ in a row given as an
