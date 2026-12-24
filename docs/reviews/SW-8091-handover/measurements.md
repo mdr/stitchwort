@@ -273,3 +273,34 @@ The goals are three times larger than ProbeD's were (63,000 to 67,000 nodes).
   since the answer decides how the chain goes on.
 - The trace counts `arithmetic` and the closer by a known value, whose steps have
   limits of their own and aren't taken from the 20 million.
+
+## 1c built (SW-8215): the survey reads only chains that could meet
+
+Not as proposed. No link's term is taken out of another's: every term compared
+is still read by itself, and most chains aren't read at all. The survey follows
+each chain without reading it, then puts together the chains that are one chain
+met again at its inner calls, told by `alike_values`, which compares the values
+themselves. Two chains can meet only at the same last value, so chains are read,
+in the old order and against the same terms, only where two such families end at
+the same value.
+
+Measured on main after batch 50 (which has 1a), one binary with both surveys:
+
+| | Split | Before | After | Survey's reads, before | After |
+|---|---|---|---|---|---|
+| `lendOpenedKeepsOne` | 1, the books test | 9,273,004 | 1,419,804 | 7,610,803 | none |
+| | 2, the readers test | 9,366,098 | 1,573,908 | 7,317,905 | none |
+| | 3, the loans test | ran out in it | 1,505,539 | 839,494 | none |
+| ProbeD, first try | 1, the goal's `<= 1` | 7,193,895 | 4,798,121 | 5,462,882 | 3,305,629 |
+| ProbeC, first try | 1, `lend book reader today` | 3,490,224 | 1,458,306 | 2,032,315 | none |
+| `clampBelow` | 1; 2 | 7,069; 5,047 | 6,454; 4,820 | 486; 159 | none |
+
+- **ProbeD keeps 60% of its survey reads.** Its chain is met twice in values
+  computed apart, which `alike_values` doesn't see as one, so both are read.
+- **`lendOpenedKeepsOne` still doesn't check**: 30 cases in its first try in place
+  of 3, then the limit. Plain `cases` can't close the case where the handler
+  refuses: that needs `before: library.OneLoanEach` applied to `book`.
+- **With `cases then byFacts` in its place** that case closes, and the proof goes
+  straight down: 12 splits of about 1.5 to 2 million steps each, then the limit
+  in case 14. What is left is the cost of a split outside the survey.
+- **ProbeD** stops where it did, at `False = True` with its transaction sealed.

@@ -202,7 +202,7 @@ use stitchwort_core::collections::HashMap;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::term::Branch;
 use stitchwort_core::value::{
-    Elim, Head, body_seen, conv, eval, force, is_folded, quote_at_most, unfold_folded,
+    Elim, Head, alike_values, body_seen, conv, eval, force, is_folded, quote_at_most, unfold_folded,
 };
 use stitchwort_core::{DataId, Icit, Name, Sort, Term, Value};
 use stitchwort_syntax::ast::{self, Alt, Expr, Pattern};
@@ -4477,25 +4477,70 @@ struct Finder<'a, 'e> {
     mentioned: Vec<usize>,
     /// Set for the survey pass ([`Finder::shared`]): `chain` records each
     /// chain instead of choosing an atom.
-    survey: Option<Survey>,
+    survey: Option<Vec<Chain>>,
     /// Set for the second try's look at the goal's structure
     /// ([`Finder::find`]): `chain` records only the last resort's split,
     /// whether or not an atom is outside it, and chooses no atom.
     resort_only: bool,
 }
 
-/// What the survey pass found (SW-939): the chains of stuck calls whose
+/// What the survey pass records (SW-939): a chain of stuck calls whose
 /// innermost value is of a recursive type, which `cases` doesn't otherwise
-/// split.
-#[derive(Default)]
-struct Survey {
-    /// Every value on a chain so far, quoted: a stuck call met again inside
-    /// another's chain isn't a chain of its own.
-    seen: Vec<Term>,
-    /// For each chain with an atom outside its innermost value, when that
-    /// value's type is recursive: the value, quoted and as it is, and its
-    /// type.
-    ends: Vec<(Term, Value, DataId)>,
+/// split. Nothing on it is read back yet.
+struct Chain {
+    /// The stuck call it starts from.
+    start: Value,
+    /// What each call on it waits for, outermost first.
+    links: Vec<Link>,
+}
+
+/// A value on a [`Chain`].
+struct Link {
+    value: Value,
+    d: DataId,
+    /// The stuck call the value is, where it is one as it stands: a walk
+    /// that meets the value starts a chain from this very call. `None` where
+    /// the chain goes on into its unfolding, which reads back differently.
+    call: Option<Value>,
+    /// The whole side of an equation the chain starts from, which is no
+    /// link of its own: only whether it is an atom counts.
+    side: bool,
+}
+
+impl Chain {
+    /// The value it ends at, and its type.
+    fn end(&self) -> (&Value, DataId) {
+        let last = self.links.last().expect("a chain has a link");
+        (&last.value, last.d)
+    }
+
+    /// Where on this chain `start` is, no further out than `from`: 0 for the
+    /// call this chain starts from, `i` for its `i`th link. Found without
+    /// reading anything back, so it may miss a call that reads back alike,
+    /// never the other way round: values alike read back as the same term.
+    fn place(&self, start: &Value, from: usize) -> Option<usize> {
+        let calls = std::iter::once(Some(&self.start))
+            .chain(self.links.iter().map(|link| link.call.as_ref()));
+        (calls.enumerate().skip(from))
+            .find(|(_, call)| call.is_some_and(|call| alike_values(call, start)))
+            .map(|(at, _)| at)
+    }
+}
+
+/// Chains found to be one chain, met first at its outermost call and then
+/// again at calls further and further in.
+///
+/// The survey counts at most one of them: once one is read back whole, each
+/// later one starts from a value read already, and one with a value too
+/// large to read back doesn't count.
+struct Family {
+    /// The outermost chain, by its place among the survey's chains.
+    outermost: usize,
+    /// Where on it the chain found last starts ([`Chain::place`]).
+    place: usize,
+    /// Whether one of them has been read back whole, or starts from a value
+    /// read already, so that the later ones do too.
+    read: bool,
 }
 
 /// The most values the search for an atom visits in one case.
@@ -4610,7 +4655,7 @@ impl<'a, 'e> Finder<'a, 'e> {
     fn shared(&self, goal: &Value) -> Result<Option<Atom>> {
         let cx = self.cx;
         let mut survey = Finder::new(cx, self.run);
-        survey.survey = Some(Survey::default());
+        survey.survey = Some(Vec::new());
         survey.in_goal = true;
         survey.walk(goal)?;
         survey.in_goal = false;
@@ -4619,7 +4664,7 @@ impl<'a, 'e> Finder<'a, 'e> {
         for (equation, _) in stuck_sides(cx, self.run.thrifty.then_some(true))? {
             survey.walk(&equation)?;
         }
-        let Survey { ends, .. } = survey.survey.take().expect("set above");
+        let ends = self.ends(&survey.survey.take().expect("set above"))?;
         for (term, value, d) in &ends {
             let chains = ends
                 .iter()
@@ -4641,83 +4686,179 @@ impl<'a, 'e> Finder<'a, 'e> {
         Ok(None)
     }
 
+    /// Where the chains that could meet end, in the order they were found:
+    /// for each with an atom on it, and nothing but recursive types after its
+    /// last atom, its last value, read back and as it is, and its type. A
+    /// chain that starts from a value on an earlier one isn't a chain of its
+    /// own (a stuck call met again inside another's chain), and one with a
+    /// value too large to read back is left out.
+    ///
+    /// The values on a chain contain one another, each nearly as large as
+    /// the goal, so chains are read back only where the answer can matter.
+    /// Two chains meet only at the same last value, and a chain that starts
+    /// from a value on another has the other's last value. So chains found
+    /// to be one chain without reading them back are taken together
+    /// ([`Family`]), and only families whose last value another has are read.
+    fn ends(&self, chains: &[Chain]) -> Result<Vec<(Term, Value, DataId)>> {
+        let cx = self.cx;
+        let g = cx.g();
+        let mut families: Vec<Family> = Vec::new();
+        // Each chain's family.
+        let mut family_of = Vec::with_capacity(chains.len());
+        for (i, chain) in chains.iter().enumerate() {
+            let found = families.iter_mut().enumerate().find_map(|(at, family)| {
+                let place = chains[family.outermost].place(&chain.start, family.place)?;
+                family.place = place;
+                Some(at)
+            });
+            family_of.push(found.unwrap_or(families.len()));
+            if found.is_none() {
+                families.push(Family {
+                    outermost: i,
+                    place: 0,
+                    read: false,
+                });
+            }
+        }
+        if families.len() < 2 {
+            return Ok(Vec::new());
+        }
+        // Each family's last value read back, if it isn't too large.
+        let mut last: Vec<Option<Term>> = Vec::with_capacity(families.len());
+        for family in &families {
+            let (value, _) = chains[family.outermost].end();
+            last.push(read_back(&g, cx.level(), value, SURVEY_READ)?);
+        }
+        let met: Vec<Option<&Term>> = (last.iter().enumerate())
+            .map(|(at, term)| {
+                let term = term.as_ref()?;
+                (last.iter().enumerate())
+                    .any(|(other, t)| {
+                        other != at && t.as_ref().is_some_and(|t| crate::matching::same(t, term))
+                    })
+                    .then_some(term)
+            })
+            .collect();
+        let mut ends = Vec::new();
+        let mut seen: Vec<Term> = Vec::new();
+        for (chain, at) in chains.iter().zip(family_of) {
+            let family = &mut families[at];
+            let Some(end) = met[at].filter(|_| !family.read) else {
+                continue;
+            };
+            let Some(start) = read_back(&g, cx.level(), &chain.start, SURVEY_READ)? else {
+                continue;
+            };
+            if seen.iter().any(|t| crate::matching::same(t, &start)) {
+                family.read = true;
+                continue;
+            }
+            let Some(read) = self.read_chain(chain, start, end)? else {
+                continue;
+            };
+            seen.extend(read);
+            family.read = true;
+            if self.waits_directly(chain)? {
+                let (value, d) = chain.end();
+                ends.push((end.clone(), value.clone(), d));
+            }
+        }
+        Ok(ends)
+    }
+
+    /// `start` and every value on `chain` read back, its last value being
+    /// `end`; `None` if one is too large.
+    fn read_chain(&self, chain: &Chain, start: Term, end: &Term) -> Result<Option<Vec<Term>>> {
+        let cx = self.cx;
+        let mut read = vec![start];
+        let (_, links) = chain.links.split_last().expect("a chain has a link");
+        for link in links.iter().filter(|link| !link.side) {
+            let Some(term) = read_back(&cx.g(), cx.level(), &link.value, SURVEY_READ)? else {
+                return Ok(None);
+            };
+            read.push(term);
+        }
+        read.push(end.clone());
+        Ok(Some(read))
+    }
+
+    /// Whether `chain` has an atom on it, and everything after its last atom
+    /// is of a recursive type: a chain through a number (`Nat.leq
+    /// (List.count xs p) k`) isn't decided by taking one element off `xs`.
+    fn waits_directly(&self, chain: &Chain) -> Result<bool> {
+        for link in chain.links.iter().rev() {
+            if self.ctors(link.d).is_some_and(|n| n >= 2)
+                && !self.is_known(&link.value)?
+                && !has_meta(self.cx, &link.value)?
+            {
+                return Ok(true);
+            }
+            if !recursive(self.cx, link.d) {
+                return Ok(false);
+            }
+        }
+        Ok(false)
+    }
+
     /// [`Finder::chain`] in the survey pass: follows what `stuck` waits for
-    /// inwards, as `chain` does, and records where it ends.
+    /// inwards, as `chain` does, and records the chain if it ends at a value
+    /// of a recursive type.
     fn survey_chain(&mut self, stuck: &Value, first: Option<(Value, DataId)>) -> Result<()> {
         let cx = self.cx;
         let g = cx.g();
-        let Some(start) = read_back(&g, cx.level(), stuck, SURVEY_READ)? else {
-            return Ok(());
-        };
-        let survey = self.survey.as_ref().expect("in the survey pass");
-        if survey.seen.iter().any(|t| crate::matching::same(t, &start)) {
-            return Ok(());
-        }
-        let mut seen = vec![start];
-        let mut atom_outside = false;
-        // Whether everything after the last atom is of a recursive type: a
-        // chain through a number (`Nat.leq (List.count xs p) k`) isn't decided
-        // by taking one element off `xs`.
-        let mut direct = false;
-        let mut end = None;
+        let mut links: Vec<Link> = (first.into_iter())
+            .map(|(value, d)| Link {
+                value,
+                d,
+                call: None,
+                side: true,
+            })
+            .collect();
         let mut current = stuck.clone();
-        let mut first = first;
-        loop {
+        while matches!(current, Value::Neutral(Head::Def(_), _)) {
+            // No recursive value further in is what decides arithmetic.
             if int_arithmetic(&g, &current) {
-                end = None;
-                break;
-            }
-            let (raw, d, is_first) = match first.take() {
-                Some((raw, d)) => (raw, d, true),
-                None => match blocker(cx, &current, self.run.thrifty)? {
-                    Some((raw, d, _)) => (raw, d, false),
-                    None => break,
-                },
-            };
-            if self.ctors(d).is_some_and(|n| n >= 2)
-                && !self.is_known(&raw)?
-                && !has_meta(cx, &raw)?
-            {
-                atom_outside = true;
-                direct = true;
-            } else if !recursive(cx, d) {
-                direct = false;
-            }
-            if is_first {
-                continue;
-            }
-            let Some(term) = read_back(&g, cx.level(), &raw, SURVEY_READ)? else {
                 return Ok(());
-            };
-            seen.push(term);
-            end = Some((raw.clone(), d));
-            let next = force(&g, raw)?;
-            current = if is_folded(&g, &next) {
-                match unfold_folded(&g, &next)? {
-                    Some(u) => u,
-                    // A field of a stuck call (`(Bool.decEq a b).holds`)
-                    // waits for what the call waits for.
-                    None if matches!(&next, Value::Neutral(Head::Def(_), spine) if stitchwort_core::value::is_call_field(spine)) => {
-                        next
-                    }
-                    None => break,
-                }
-            } else {
-                next
-            };
-            if !matches!(current, Value::Neutral(Head::Def(_), _)) {
+            }
+            let Some((value, d, _)) = blocker(cx, &current, self.run.thrifty)? else {
                 break;
+            };
+            let next = force(&g, value.clone())?;
+            let unfolded = match is_folded(&g, &next) {
+                true => unfold_folded(&g, &next)?,
+                false => None,
+            };
+            // A field of a stuck call (`(Bool.decEq a b).holds`) waits for
+            // what the call waits for.
+            let is_call = match &next {
+                Value::Neutral(Head::Def(_), spine) => {
+                    !is_folded(&g, &next) || stitchwort_core::value::is_call_field(spine)
+                }
+                _ => false,
+            };
+            // A field of a call may unfold to itself.
+            let call = match &unfolded {
+                Some(unfolded) => alike_values(unfolded, &next).then_some(next),
+                None => is_call.then_some(next),
+            };
+            links.push(Link {
+                value,
+                d,
+                call: call.clone(),
+                side: false,
+            });
+            match unfolded.or(call) {
+                Some(next) => current = next,
+                None => break,
             }
         }
-        let end = match end {
-            Some((raw, d)) if atom_outside && direct && recursive(cx, d) => {
-                read_back(&g, cx.level(), &raw, SURVEY_READ)?.map(|term| (term, raw, d))
-            }
-            _ => None,
-        };
-        let survey = self.survey.as_mut().expect("in the survey pass");
-        survey.seen.extend(seen);
-        survey.ends.extend(end);
+        if (links.last()).is_some_and(|last| !last.side && recursive(cx, last.d)) {
+            let survey = self.survey.as_mut().expect("in the survey pass");
+            survey.push(Chain {
+                start: stuck.clone(),
+                links,
+            });
+        }
         Ok(())
     }
 
