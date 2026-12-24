@@ -1637,7 +1637,7 @@ impl Elaborator {
         let mut at = receiver;
         let mut namespace = loop {
             match at {
-                Receiver::Type(head) => break self.data_namespace(head)?,
+                Receiver::Type(head) => break self.receiver_data_namespace(head)?,
                 Receiver::List => break format!("{}.List", crate::scope::STD),
                 Receiver::Dot(inner, field, applied) => {
                     calls.push((*field, *applied));
@@ -1663,7 +1663,9 @@ impl Elaborator {
                             if key == name.text || key.ends_with(&format!(".{}", name.text)))
                     })?;
                     let head = crate::module::signature_result_head(decl, *applied)?;
-                    break self.scope.without_noting(|| self.data_namespace(head))?;
+                    break self
+                        .scope
+                        .without_noting(|| self.receiver_data_namespace(head))?;
                 }
                 Receiver::Field(..) | Receiver::Tail => return None,
             }
@@ -1678,9 +1680,35 @@ impl Elaborator {
             let head = crate::module::signature_result_head(decl, 1 + applied)?;
             // A name the library's declaration writes, not this file: looking
             // it up here uses none of the file's imports.
-            namespace = self.scope.without_noting(|| self.data_namespace(head))?;
+            namespace = self
+                .scope
+                .without_noting(|| self.receiver_data_namespace(head))?;
         }
         Some(namespace)
+    }
+
+    /// [`Self::data_namespace`] for a receiver's type, which may be a data
+    /// type of the library file being checked: declared and not checked
+    /// yet, where the index, working out the file's edges, saw its own
+    /// entry for the type. The two must read a receiver the same way, or
+    /// checking the file asks for a file its edges don't have (`Monad`'s,
+    /// for `let p <- x.f` with `x` of the file's own type: SW-7976). A
+    /// program's own types are in no library file, and `module.rs` reads
+    /// them.
+    fn receiver_data_namespace(&self, head: &stitchwort_syntax::ast::Name) -> Option<String> {
+        if self.scope.loading.is_some()
+            && let Resolved::Found {
+                global: Global::Unchecked(item),
+                rest,
+                key,
+                ..
+            } = self.resolve(&head.text)
+        {
+            let item = self.unit.module.items.get(item)?;
+            return (rest.is_empty() && item.kind == crate::module::Kind::Data && !item.synonym)
+                .then(|| key.to_string());
+        }
+        self.data_namespace(head)
     }
 
     /// The key of the data type `head` names, loaded or not: the namespace

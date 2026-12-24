@@ -678,6 +678,51 @@ fn a_library_file_may_bind_the_result_of_its_own_function() {
         .unwrap();
 }
 
+#[test]
+fn a_library_file_may_bind_a_method_of_its_own_type() {
+    // SW-7976: `let n <- gauge.half` with `gauge` of `A.sw`'s own type reads
+    // an `Option` directly, so `A.sw` doesn't need `Monad`'s file. The index
+    // said so, reading the receiver's type from its own entry for `Gauge`;
+    // checking the file itself didn't take a type it hadn't checked yet for
+    // a data type, lost the receiver's type and asked for the file, which
+    // wasn't loaded. So did a function of the file that returns the type.
+    let files = [
+        (
+            "A.sw",
+            "type Gauge = { level: Nat }\n\
+             def Gauge.half (gauge: Gauge): Option Nat :=\n  \
+             if gauge.level == 0 then None else Some (gauge.level / 2)\n\
+             def Gauge.make (level: Nat): Gauge := { level = level }\n\
+             def Gauge.quarter (gauge: Gauge): Option Nat :=\n  \
+             let half <- gauge.half\n  Gauge.half { level = half }\n\
+             def Gauge.eighth (level: Nat): Option Nat :=\n  \
+             let half <- (Gauge.make level).half\n  Gauge.half { level = half }\n",
+        ),
+        ("Monad.sw", "type Monad = | Marker\n"),
+        (
+            "Option.sw",
+            "def Option.flatMap (option: Option a) (f: a → Option b): Option b := match option with\n  \
+             | None => None\n  | Some value => f value\n",
+        ),
+    ];
+    let mut session = Session::with_library_files(&files, false, false).unwrap();
+    session
+        .load(
+            "t.sw",
+            "import Std (Gauge, Nat)\ndef x : Option Nat := (Gauge.make 8).quarter\n",
+        )
+        .unwrap();
+    assert!(
+        !session
+            .elab
+            .loaded_library_files()
+            .iter()
+            .any(|f| f.ends_with("Monad.sw")),
+        "{:?}",
+        session.elab.loaded_library_files()
+    );
+}
+
 /// Library files for dot notation by namespace (SW-234): `Clock` is a type
 /// declared in one file, with functions in it and in another.
 const DOT_FILES: &[(&str, &str)] = &[
