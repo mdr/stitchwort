@@ -87,8 +87,11 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| `Sql/Times.sw`: the text of a moment and of a day.
 --| `Sql/Made.sw`: an insert whose key the database makes (`Sql.Add`).
 --| `Sql/Existing.sw`: a write that must find a row.
---| `Sql/Laws.sw`, `Sql/JoinLaws.sw`, `Sql/MadeLaws.sw` and
---| `Sql/ExistingLaws.sw`: the theorems.
+--| `Sql/Laws.sw`, `Sql/ComparisonLaws.sw`, `Sql/JoinLaws.sw`,
+--| `Sql/MadeLaws.sw` and `Sql/ExistingLaws.sw`: the theorems. What a
+--| comparison keeps is said by a law named for it and the column's type:
+--| `Sql.lessThanHoldsInstant`, and `Sql.notLessThanHoldsInstant` of its
+--| opposite.
 --|
 --| The theorems to lean on by name are in `Sql/Laws.sw`:
 --| [`Sql.Query.whereSound`], [`Sql.Query.whereMeans`],
