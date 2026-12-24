@@ -4,6 +4,8 @@
 
 The project is [library-loans/](library-loans/): a village library's lending desk. Three tables (books, readers, loans), five requests over HTTP and JSON, tables made by a migration, the schema file written by `Sql.Migrate.command` and checked when the service connects.
 
+Since SW-8060 the repo's tests check it and run its tests (`examples::the_review_services_and_programs_still_check`, in `crates/cli/tests/running/examples.rs`), so a library change that breaks its proofs or tests is noticed.
+
 ## Summary
 
 The service was written, tested on the model both ways round, run on a real PostgreSQL 18.7 and all three rules proved in **34 minutes**, against the 75 expected. Every theorem passes `stitchwort audit` (25 theorems, 0 failed, 0 with warnings, so none is vacuous).

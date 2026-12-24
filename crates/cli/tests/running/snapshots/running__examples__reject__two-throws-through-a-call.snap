@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `Throw` is used with different arguments: `Down` and `Refusal`
+    ╭─[ reject/two-throws-through-a-call.sw:15:50 ]
+    │
+ 15 │   if grams > 1000 then Throw.throw TooHeavy else rate grams
+    │                                                  ─────┬────  
+    │                                                       ╰────── here
+    │ 
+    │ Note: a function stops with one type of error. Either return one of the two as a value, as in `{Throw Refusal} Result T Down` for a result `T`; or take as a parameter what makes one of the other, as in `(refuse: Down → Refusal)`, and throw only that one
+────╯

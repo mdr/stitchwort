@@ -121,6 +121,20 @@ impl Mark {
             .find(|m| instance.ends_with(&m.instance_name("")))
     }
 
+    /// The mark that generated the declaration called `name`, and the full
+    /// name of the type it was generated for; `None` for any other
+    /// declaration. For a message about one to speak of the type and its
+    /// mark, which is what the user wrote.
+    pub fn generated_for(name: &str) -> Option<(&'static Mark, &str)> {
+        MARKS.iter().find_map(|m| {
+            let ty = match name.find(&m.prefix("")) {
+                Some(at) => &name[..at],
+                None => name.strip_suffix(&m.instance_name(""))?,
+            };
+            Some((m, ty))
+        })
+    }
+
     /// The interface as a message names it.
     fn interface_shown(&self) -> &'static str {
         (self.interface.strip_prefix("Std.")).unwrap_or(self.interface)
