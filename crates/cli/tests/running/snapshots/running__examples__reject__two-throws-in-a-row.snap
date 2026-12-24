@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DUPLICATE] Error: `Throw` appears twice in this row
+    ╭─[ reject/two-throws-in-a-row.sw:10:25 ]
+    │
+ 10 │ def weigh (grams: Nat): {Throw Refusal, Throw Down} Nat :=
+    │                         ───────────────┬───────────────  
+    │                                        ╰───────────────── here
+    │ 
+    │ Note 1: a row has each ability at most once
+    │ 
+    │ Note 2: a function stops with one type of error. Either return one of the two as a value, as in `{Throw Refusal} Result T Down` for a result `T`; or take as a parameter what makes one of the other, as in `(refuse: Down → Refusal)`, and throw only that one
+────╯

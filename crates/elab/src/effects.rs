@@ -900,6 +900,29 @@ fn solve_tail(cx: &mut Ctx, open: &Row, other: &Row) -> Result<bool> {
     cx.unify(tail, &value)
 }
 
+/// For a row that would need the library's `Throw` at two error types
+/// (`kept` and `other`, as shown, where they are known): the two ways to
+/// write the function with one. `None` for any other ability.
+fn two_throws_note(cx: &Ctx, label: &Label, types: Option<(&str, &str)>) -> Option<String> {
+    if label.ability == REC
+        || cx.e.tables.abilities[label.ability].order.1 != format!("{}.Throw", crate::scope::STD)
+    {
+        return None;
+    }
+    let (kept, other) = types.unwrap_or(("A", "B"));
+    // As an argument: `Result T (Option Nat)`.
+    let atom = |shown: &str| match shown.contains(' ') {
+        true => format!("({shown})"),
+        false => shown.to_string(),
+    };
+    let (kept, other) = (atom(kept), atom(other));
+    Some(format!(
+        "a function stops with one type of error. Either return one of the two as a value, as \
+         in `{{Throw {kept}}} Result T {other}` for a result `T`; or take as a parameter what \
+         makes one of the other, as in `(refuse: {other} → {kept})`, and throw only that one"
+    ))
+}
+
 fn agree(cx: &mut Ctx, a: &Label, b: &Label) -> Result<()> {
     for (x, y) in a.args.iter().zip(&b.args) {
         if !cx.unify(x, y)? {
@@ -928,7 +951,7 @@ fn agree(cx: &mut Ctx, a: &Label, b: &Label) -> Result<()> {
                          isn't supported)",
                     ));
             }
-            return Err(cx.error(
+            let error = cx.error(
                 "E-TYPE-MISMATCH",
                 format!(
                     "`{}` is used with different arguments: `{}` and `{}`",
@@ -937,7 +960,13 @@ fn agree(cx: &mut Ctx, a: &Label, b: &Label) -> Result<()> {
                     cx.show(y)
                 ),
                 "here",
-            ));
+            );
+            return Err(
+                match two_throws_note(cx, a, Some((&cx.show(y), &cx.show(x)))) {
+                    Some(note) => error.with_note(note),
+                    None => error,
+                },
+            );
         }
     }
     Ok(())
@@ -2849,13 +2878,21 @@ pub fn effect_type(
         }
         let label = ability_label(cx, ability)?;
         if labels.iter().any(|l| l.ability == label.ability) {
-            return Err(cx
+            let error = cx
                 .error(
                     "E-DUPLICATE",
                     format!("`{}` appears twice in this row", ability_name(cx, &label)),
                     "here",
                 )
-                .with_note("a row has each ability at most once"));
+                .with_note("a row has each ability at most once");
+            let shown = (labels.iter().find(|l| l.ability == label.ability)).and_then(|first| {
+                Some((cx.show(first.args.first()?), cx.show(label.args.first()?)))
+            });
+            let types = shown.as_ref().map(|(a, b)| (a.as_str(), b.as_str()));
+            return Err(match two_throws_note(cx, &label, types) {
+                Some(note) => error.with_note(note),
+                None => error,
+            });
         }
         labels.push(label);
     }
