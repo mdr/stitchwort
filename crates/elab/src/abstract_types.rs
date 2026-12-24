@@ -17,12 +17,13 @@ use stitchwort_core::budget::ResourceError;
 use stitchwort_core::collections::HashSet;
 use stitchwort_core::globals::State;
 use stitchwort_core::value::{conv, eval, force, quote_as_written, quote_at_most};
-use stitchwort_core::{DataId, DefId, Ev, QuotForm, Sort, Term, Value};
+use stitchwort_core::{DataId, DefId, Ev, Kernel, QuotForm, Sort, Term, Value};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::Elaborator;
 use crate::check::{Ctx, Result};
 use crate::scope::display;
+use crate::state::Tables;
 
 /// Key `key`, in `home`, as written from outside it: `Tally.vote` for
 /// `Counts.Tally.vote` in `Counts`. Keys of the library's homes, which are
@@ -70,7 +71,7 @@ fn generated_equation(key: &str) -> bool {
 /// Whether key `key` is `home` or in it. The library's keys are compared
 /// without their `Std.`, which definitions' paths leave out and data
 /// types' keep; a program can't use a library namespace's name for its own.
-fn under(key: &str, home: &str) -> bool {
+pub(crate) fn under(key: &str, home: &str) -> bool {
     let (key, home) = (display(key), display(home));
     home.is_empty()
         || key
@@ -92,6 +93,20 @@ pub(crate) enum Use<'a> {
     /// `T.ext`, whose statement names T's fields: the one generated for a
     /// record, or one the home wrote that way.
     Ext,
+    /// A value built from the representation that nothing written names:
+    /// the checker worked it out, where a program would compute it
+    /// (`abstract_filled.rs`).
+    Filled(Filled<'a>),
+}
+
+/// What the checker worked out, for [`Use::Filled`].
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Filled<'a> {
+    /// The constructor, or `None` for a record's.
+    pub(crate) constructor: Option<&'a str>,
+    /// The function and the parameter it is the argument for, and whether
+    /// the parameter is implicit; `None` when it is part of an argument.
+    pub(crate) argument: Option<(&'a str, &'a str, bool)>,
 }
 
 impl Elaborator {
@@ -452,77 +467,7 @@ impl Elaborator {
     /// `E-ABSTRACT` at `span`, for `what` done to abstract type `d` outside
     /// its home.
     pub(crate) fn abstract_error(&self, d: DataId, span: Span, what: Use<'_>) -> Diagnostic {
-        let ty = display(&self.data_key(d)).to_string();
-        let short = crate::scope::short(&ty).to_string();
-        let home = self
-            .tables
-            .abstract_homes_all()
-            .get(&d)
-            .cloned()
-            .unwrap_or_default();
-        let (message, label) = match what {
-            Use::Build => (
-                format!("`{short}` is abstract: it can't be built by hand outside `{home}`"),
-                format!("builds a `{short}` from its representation"),
-            ),
-            Use::Read(field) => (
-                format!(
-                    "`{short}` is abstract: its field `{field}` can't be read outside `{home}`"
-                ),
-                format!("reads `{short}`'s representation"),
-            ),
-            Use::Match => (
-                format!("`{short}` is abstract: it can't be matched on outside `{home}`"),
-                format!("looks inside a `{short}`"),
-            ),
-            Use::Update => (
-                format!("`{short}` is abstract: its fields can't be updated outside `{home}`"),
-                format!("changes a `{short}`'s representation"),
-            ),
-            Use::Ext => (
-                format!(
-                    "`{short}` is abstract: `{short}.ext` states its fields, so it can't be used \
-                     outside `{home}`"
-                ),
-                format!("compares `{short}`s field by field"),
-            ),
-        };
-        let functions = self.abstract_functions(d);
-        // Named as the type is, from the namespace it is declared in:
-        // `Tally.vote`, `Bag.count`.
-        let key = self.data_key(d);
-        let around = crate::scope::parent(&key).map(|p| format!("{p}."));
-        let named = |f: &str| match &around {
-            Some(p) => f.strip_prefix(p.as_str()).unwrap_or(f).to_string(),
-            None => f.to_string(),
-        };
-        let listed = if functions.is_empty() {
-            format!("`{short}` has no functions yet")
-        } else {
-            let mut shown: Vec<String> = functions
-                .iter()
-                .take(12)
-                .map(|f| format!("`{}`", named(f)))
-                .collect();
-            if functions.len() > 12 {
-                shown.push(format!("and {} more", functions.len() - 12));
-            }
-            format!(
-                "outside `{home}`, a `{short}` is made, read and changed with its functions: {}",
-                shown.join(", ")
-            )
-        };
-        let mut error = Diagnostic::error("E-ABSTRACT", message).with_label(span, label);
-        if matches!(what, Use::Match) {
-            error = error.with_note(format!(
-                "outside `{home}` a pattern can name a whole `{short}`, with a variable or `_`, \
-                 but not what is inside it"
-            ));
-        }
-        error.with_note(listed).with_note(format!(
-            "if none of them does what you need, a function is missing from `{short}`'s \
-                 library: add it in `{home}`, stated with `{short}`'s functions only"
-        ))
+        abstract_diagnostic(&self.kernel, &self.tables, d, span, what)
     }
 
     /// For abstract type `d`, just declared: no instance is derived (`==`,
@@ -548,33 +493,6 @@ impl Elaborator {
         ] {
             table.insert(owners, d, why.clone());
         }
-    }
-
-    /// The public functions of abstract type `d`: the definitions in its
-    /// namespace that aren't its fields, theorems, instances or names the
-    /// compiler made.
-    fn abstract_functions(&self, d: DataId) -> Vec<String> {
-        let key = self.data_key(d);
-        let prefix = format!("{}.", display(&key));
-        let data = self.kernel.data(d);
-        let is_field = |name: &str| {
-            data.ctors()
-                .iter()
-                .any(|c| c.fields.iter().any(|(n, _)| **n == *name))
-        };
-        let g = self.ev();
-        let mut out: Vec<String> = (g.env.defs().iter())
-            .filter(|def| !def.theorem() && !def.instance())
-            .filter_map(|def| {
-                let rest = display(def.path()).strip_prefix(&prefix)?;
-                let first = rest.split('.').next().unwrap_or(rest);
-                (!rest.contains('%') && !rest.contains('.') && !is_field(first))
-                    .then(|| def.path().to_string())
-            })
-            .collect();
-        out.sort();
-        out.dedup();
-        out
     }
 
     /// Whether `f`'s `unfolding` list is empty, or only the sealed
@@ -617,6 +535,156 @@ impl Elaborator {
         sealed.sort();
         Some(sealed)
     }
+}
+
+/// `E-ABSTRACT` at `span`, for `what` done to abstract type `d` outside
+/// its home.
+pub(crate) fn abstract_diagnostic(
+    kernel: &Kernel,
+    tables: &Tables,
+    d: DataId,
+    span: Span,
+    what: Use<'_>,
+) -> Diagnostic {
+    let key = crate::scope::data_key(kernel, d);
+    let ty = display(&key).to_string();
+    let short = crate::scope::short(&ty).to_string();
+    let home = tables
+        .abstract_homes_all()
+        .get(&d)
+        .cloned()
+        .unwrap_or_default();
+    let (message, label) = match what {
+        Use::Build => (
+            format!("`{short}` is abstract: it can't be built by hand outside `{home}`"),
+            format!("builds a `{short}` from its representation"),
+        ),
+        Use::Read(field) => (
+            format!("`{short}` is abstract: its field `{field}` can't be read outside `{home}`"),
+            format!("reads `{short}`'s representation"),
+        ),
+        Use::Match => (
+            format!("`{short}` is abstract: it can't be matched on outside `{home}`"),
+            format!("looks inside a `{short}`"),
+        ),
+        Use::Update => (
+            format!("`{short}` is abstract: its fields can't be updated outside `{home}`"),
+            format!("changes a `{short}`'s representation"),
+        ),
+        Use::Ext => (
+            format!(
+                "`{short}` is abstract: `{short}.ext` states its fields, so it can't be used \
+                     outside `{home}`"
+            ),
+            format!("compares `{short}`s field by field"),
+        ),
+        Use::Filled(filled) => {
+            let built = match filled.constructor {
+                Some(constructor) => format!("`{constructor}`"),
+                None => format!("a `{short}` built from its fields"),
+            };
+            let label = match filled.argument {
+                Some((function, parameter, true)) => {
+                    format!("`{function}`'s implicit `{parameter}` is worked out to be {built}")
+                }
+                Some((function, parameter, false)) => {
+                    format!("`{function}`'s argument `{parameter}` is worked out to be {built}")
+                }
+                None => format!("a value worked out here holds {built}"),
+            };
+            (
+                format!(
+                    "`{short}` is abstract: one can't be worked out from its representation \
+                         outside `{home}`"
+                ),
+                label,
+            )
+        }
+    };
+    let functions = abstract_functions(kernel, d);
+    // Named as the type is, from the namespace it is declared in:
+    // `Tally.vote`, `Bag.count`.
+    let around = crate::scope::parent(&key).map(|p| format!("{p}."));
+    let named = |f: &str| match &around {
+        Some(p) => f.strip_prefix(p.as_str()).unwrap_or(f).to_string(),
+        None => f.to_string(),
+    };
+    let listed = if functions.is_empty() {
+        format!("`{short}` has no functions yet")
+    } else {
+        let mut shown: Vec<String> = functions
+            .iter()
+            .take(12)
+            .map(|f| format!("`{}`", named(f)))
+            .collect();
+        if functions.len() > 12 {
+            shown.push(format!("and {} more", functions.len() - 12));
+        }
+        format!(
+            "outside `{home}`, a `{short}` is made, read and changed with its functions: {}",
+            shown.join(", ")
+        )
+    };
+    let mut error = Diagnostic::error("E-ABSTRACT", message).with_label(span, label);
+    if matches!(what, Use::Match) {
+        error = error.with_note(format!(
+            "outside `{home}` a pattern can name a whole `{short}`, with a variable or `_`, \
+                 but not what is inside it"
+        ));
+    }
+    let mut instead = String::new();
+    if let Use::Filled(filled) = what {
+        let by_hand = match filled.constructor {
+            Some(constructor) => format!("writing `{constructor}`"),
+            None => "writing its fields".to_string(),
+        };
+        error = error.with_note(format!(
+            "nothing written here builds a `{short}`: the checker worked this one out from a \
+                 type, such as a lemma's statement. Outside `{home}` a program can't get a \
+                 `{short}` that way, any more than by {by_hand}. It is allowed where nothing \
+                 runs: in a proof, a type, or an argument that is a proof"
+        ));
+        instead = match filled.argument {
+            Some((function, parameter, true)) => format!(
+                "give `{function}` a `{short}` made with one of them, as `[{parameter} := \
+                     …]`; "
+            ),
+            Some((function, _, false)) => {
+                format!("give `{function}` a `{short}` made with one of them; ")
+            }
+            None => format!("use a `{short}` made with one of them; "),
+        };
+    }
+    error.with_note(listed).with_note(format!(
+        "{instead}if none of them does what you need, a function is missing from `{short}`'s \
+             library: add it in `{home}`, stated with `{short}`'s functions only"
+    ))
+}
+
+/// The public functions of abstract type `d`: the definitions in its
+/// namespace that aren't its fields, theorems, instances or names the
+/// compiler made.
+fn abstract_functions(kernel: &Kernel, d: DataId) -> Vec<String> {
+    let key = crate::scope::data_key(kernel, d);
+    let prefix = format!("{}.", display(&key));
+    let data = kernel.data(d);
+    let is_field = |name: &str| {
+        data.ctors()
+            .iter()
+            .any(|c| c.fields.iter().any(|(n, _)| **n == *name))
+    };
+    let mut out: Vec<String> = (kernel.env.defs().iter())
+        .filter(|def| !def.theorem() && !def.instance())
+        .filter_map(|def| {
+            let rest = display(def.path()).strip_prefix(&prefix)?;
+            let first = rest.split('.').next().unwrap_or(rest);
+            (!rest.contains('%') && !rest.contains('.') && !is_field(first))
+                .then(|| def.path().to_string())
+        })
+        .collect();
+    out.sort();
+    out.dedup();
+    out
 }
 
 /// Whether `ty` is data all the way down (§6a): a data type in `Type`,

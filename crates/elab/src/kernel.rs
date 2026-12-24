@@ -219,6 +219,7 @@ pub fn define_def(g: &mut Kernel, tables: &Tables, id: DefId, body: &Term) -> Re
 /// occurrence of a member applied to all its parameters (`saturate.rs`).
 pub fn define_group(g: &mut Kernel, tables: &Tables, members: &[(DefId, Term)]) -> Result<()> {
     let _scope = stitchwort_core::open_counts::scope("kernel");
+    crate::abstract_filled::refuse_built(g, tables, members)?;
     let members = crate::beta_members::reduce(&g.ev(), members)?;
     let (members, expanded) = crate::saturate::saturate(&g.ev(), &members)?;
     dump_kernel_declaration(g, &members);

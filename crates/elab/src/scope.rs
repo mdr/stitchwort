@@ -2529,15 +2529,20 @@ pub(crate) enum Extension {
     Missing,
 }
 
+/// The key of data type `d`.
+pub(crate) fn data_key(kernel: &stitchwort_core::Kernel, d: stitchwort_core::DataId) -> String {
+    let data = kernel.data(d);
+    if data.path().starts_with("Std.") {
+        data.path().to_string()
+    } else {
+        data.name().to_string()
+    }
+}
+
 impl Elaborator {
     /// The key of data type `d`.
     pub(crate) fn data_key(&self, d: stitchwort_core::DataId) -> String {
-        let data = self.kernel.data(d);
-        if data.path().starts_with("Std.") {
-            data.path().to_string()
-        } else {
-            data.name().to_string()
-        }
+        data_key(&self.kernel, d)
     }
 
     /// Data type `d` as the compiler writes it in a declaration it

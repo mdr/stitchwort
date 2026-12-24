@@ -1706,6 +1706,22 @@ theorem Tally.yesesEmpty: Tally.empty.yeses = 0 := byComputing
   home. So is a `T.ext` whose hypotheses name the fields, as the one
   generated for a record does (`a.yes = b.yes`): the home states its own
   with its functions if callers need one (`Bag.ext`, in counts).
+- **A value the checker works out** (SW-8038) is hidden in the same way.
+  An implicit argument or a `_` worked out from a type that shows a
+  constructor (a lemma of the home stated with one: `grab Pass.shown`,
+  where `grab [pass: Pass] (same: Pass.use pass 0 = Pass.use pass 0)` and
+  `Pass.shown: Pass.use Token 0 = Pass.use Token 0`) would give the program
+  a value nothing written builds, so it is `E-ABSTRACT` wherever the
+  program would compute it: an argument that is data (even one only a type
+  goes on to use), a field, a `let`, a test. Where nothing runs it is
+  allowed: a statement, a proof, a proof passed as an argument, a
+  proposition. What the home's functions, instances and field defaults
+  give is behind their names and is never refused. The check reads each
+  body as it goes to the kernel, so it covers every way a term is made
+  (pipes, sections, `let`, a `match` helper), and only constructors:
+  a field read worked out the same way is not caught yet.
+  (`examples/projects/reject/forged-pass-through-unknown`,
+  `examples/projects/accept/abstract-worked-out-where-nothing-runs`.)
 - **Sealed functions** (D3868, compute on values, not on variables): every
   `def` in the home is opaque, and unfolds the home's earlier ones. Outside
   the home, naming one in `unfolding` or using its generated equations

@@ -31,6 +31,7 @@ use stitchwort_core::ProofMark;
 #[cfg(test)]
 use stitchwort_test_alloc as _;
 
+mod abstract_filled;
 mod abstract_types;
 mod arm_display;
 mod array_copy;
@@ -2225,6 +2226,15 @@ impl Elaborator {
         };
         if unfinished {
             return Err(goals::uses_unfinished(Some(expr.span())));
+        }
+        if !matches!(usage, ExprUse::TypeOnly) {
+            abstract_filled::refuse_built_in(
+                &self.kernel,
+                &self.tables,
+                self.root().trim_end_matches('.'),
+                &term,
+                expr.span(),
+            )?;
         }
         kernel::without_glue(&self.ev(), || {
             kernel::infer_closed(&self.ev(), &term, expr.span())

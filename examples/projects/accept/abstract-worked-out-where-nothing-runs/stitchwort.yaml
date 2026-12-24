@@ -1,0 +1,4 @@
+# What the checker may still work out about an abstract type outside its home
+# (SW-8038): a value built from the representation in a statement, a proof, a proof
+# passed as an argument and a proposition, where nothing runs; and the values the
+# home's own functions, instance, field default and indexed type give a program.

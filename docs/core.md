@@ -744,7 +744,7 @@ Every code has a one-file explanation in `docs/codes/` (`stitchwort explain CODE
 | `W-DOC-LINK` | A warning: a doc link, ``[`Name`]`` in a `--|` comment, that names nothing or names more than one thing, with the nearest name if there is one. The standard library may have none (`docs/syntax.md` "Doc links"): a broken link in a library file or the core doesn't fail the library's load, `check --std` reports it (SW-6346) |
 | `W-RECORD-ARGUMENT` | A warning: `C { f = … }` on a one-field constructor declared with braces, whose field holds a record that has a field `f` too, names `C`'s own field; `C ({ … })` matches the record's |
 | `E-ABILITY` | An operation or effectful call where its ability isn't allowed, or a malformed `ability` |
-| `E-ABSTRACT` | Outside an abstract type's home: building one, reading or updating a field, taking one apart, or unfolding one of its sealed functions |
+| `E-ABSTRACT` | Outside an abstract type's home: building one (by hand, or by an argument the elaborator works out to a constructor where the program would compute it), reading or updating a field, taking one apart, or unfolding one of its sealed functions |
 | `E-HANDLER` | A handler without a `return` clause or a clause for every operation |
 | `E-EFFECT-ESCAPE` | A result type that depends on the result of an operation |
 | `E-PARTIAL` | Running partial code where the type doesn't say `Partial`: in a total function, or for a row that must be total |

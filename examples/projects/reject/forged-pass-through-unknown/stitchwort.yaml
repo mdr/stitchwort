@@ -1,0 +1,4 @@
+# expect-error: E-ABSTRACT
+# A value of an abstract type that nothing written builds: the checker works out
+# `grab`'s implicit argument from the home's lemma, whose statement shows the
+# constructor (SW-8038).
