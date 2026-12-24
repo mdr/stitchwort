@@ -187,7 +187,8 @@ def Postgres.Status.describe: Postgres.Status → Text
 --| on: `23505` is a unique value taken. `table`, `column` and
 --| `constraint` are the names the server gives for the errors that have
 --| them: a broken constraint names itself and its table, a refused null
---| its column.
+--| its column. `position` is where in the statement's text the error was
+--| found, in characters from 1, for the errors that have a place there.
 --|
 --| The server's sentences are [`Secret`]s, since they quote values: the
 --| detail of a clash is `Key (name)=(saw) already exists.`, and the
@@ -203,7 +204,8 @@ type Postgres.Error = {
   schema: Option Text,
   table: Option Text,
   column: Option Text,
-  constraint: Option Text
+  constraint: Option Text,
+  position: Option Nat
 }
 
 --| The error in a line that is safe to log: its code, and the constraint
@@ -227,7 +229,8 @@ def Postgres.Error.ofFields (fields: List (Nat, Text)): Option Postgres.Error :=
         schema = fields.lookup 115,
         table = fields.lookup 116,
         column = fields.lookup 99,
-        constraint = fields.lookup 110
+        constraint = fields.lookup 110,
+        position = (fields.lookup 80).flatMap .toNat
       }
     | _, _ => None
 

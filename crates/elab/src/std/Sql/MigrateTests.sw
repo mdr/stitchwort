@@ -123,9 +123,83 @@ test "Sql.Migrate.apply: a file whose second statement fails says nothing of it 
     ]
     (Sql.Migrate.Tests.applied [Sql.Migrate.Tests.seats, Sql.Migrate.Tests.rows])
     == (
-      "refused: 0001_seats.sql: run and recorded, in one transaction\n0002_rows.sql failed, and nothing of it was kept: error 42P07",
+      "refused: 0001_seats.sql: run and recorded, in one transaction\n0002_rows.sql failed, and nothing of it was kept: error 42P07: something about the row saw",
       []
     )
+
+--| `apply` of the one file `seats`, which the server answers as `does` says.
+def Sql.Migrate.Tests.answered (does: List Net.Step) (after: List Net.Exchange): (Text, List Net.Unexpected) :=
+  Postgres.Tests.talk
+    ([
+      Sql.Migrate.Tests.locks "true",
+      Sql.Migrate.Tests.makesRecord,
+      Sql.Migrate.Tests.reads [],
+      {
+        hears = (Postgres.Exchange.write
+              (Sql.Migrate.Tests.sent Sql.Migrate.Tests.seats ["create table seats (who text primary key)"])).getOr
+            Bytes.empty,
+        does
+      }
+    ]
+      ++ after)
+    (Sql.Migrate.Tests.applied [Sql.Migrate.Tests.seats])
+
+test "Sql.Migrate.apply: a refusal shows all the server said: its message, the place, the detail and the hint" :=
+  let refusal :=
+    Postgres.Wire.framed 69
+      ("SERROR\u{0}C42703\u{0}Mcolumn \"whom\" does not exist\u{0}DThere is a column named \"who\".\u{0}HPerhaps you meant \"who\".\u{0}P41\u{0}\u{0}".utf8)
+  Sql.Migrate.Tests.answered
+    [Net.Step.Says (Bytes.concat [refusal, Postgres.Tests.ready Idle])]
+    [Sql.Migrate.Tests.unlocks, Postgres.Tests.goodbye]
+    == (
+      "refused: 0001_seats.sql failed, and nothing of it was kept: error 42703: column \"whom\" does not exist (at character 41 of the statement, counted without comments)\n  detail: There is a column named \"who\".\n  hint: Perhaps you meant \"who\".",
+      []
+    )
+
+test "Sql.Migrate.apply: a refused file that ran a `do` block isn't said to have left nothing" :=
+  let file: Sql.Migration :=
+    { number = 1, file = "0001_do.sql", text = "do $$ begin commit; end $$;\ndrop table gone;\n" }
+  let refusal := {
+    hears = (Postgres.Exchange.write
+          (Sql.Migrate.Tests.sent file ["do $$ begin commit; end $$", "drop table gone"])).getOr Bytes.empty,
+    does = [Net.Step.Says (Bytes.concat [Postgres.Tests.erred "42P01", Postgres.Tests.ready Idle])]
+  }
+  Postgres.Tests.talk
+    [
+      Sql.Migrate.Tests.locks "true",
+      Sql.Migrate.Tests.makesRecord,
+      Sql.Migrate.Tests.reads [],
+      refusal,
+      Sql.Migrate.Tests.unlocks,
+      Postgres.Tests.goodbye
+    ]
+    (Sql.Migrate.Tests.applied [file])
+    == (
+      "refused: 0001_do.sql failed, and nothing of it was kept, unless a `do` or `call` in it committed for itself (look at the database): error 42P01: something about the row saw",
+      []
+    )
+
+test "Sql.Migrate.apply: when the server hangs up under a file, nobody says it wasn't kept" :=
+  Sql.Migrate.Tests.answered [Net.Step.HangsUp] []
+    == (
+      "refused: 0001_seats.sql was sent, and the connection was lost (the server hung up): whether it was kept is not known. Run `apply` again: it runs the file only if the database has no record of it",
+      []
+    )
+
+test "Sql.Migrate.recorded: what a service asks as it starts shows none of the server's sentences" :=
+  Postgres.Tests.talk
+    [
+      Postgres.Tests.hears ["select number::text, file, hash from stitchwort_migrations order by number"] [
+        Postgres.Tests.erred "42501",
+        Postgres.Tests.ready Idle
+      ],
+      Postgres.Tests.goodbye
+    ]
+    (connection =>
+      match Sql.Migrate.recorded connection with
+        | (Ok _, after) => ("read", after)
+        | (Err why, after) => (why, after))
+    == ("error 42501", [])
 
 test "Sql.Migrate.apply: with another runner at work nothing is asked but the lock" :=
   Postgres.Tests.talk

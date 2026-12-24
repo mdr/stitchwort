@@ -1,5 +1,6 @@
 import Sql.Kind (TextKind, IntegerKind, BooleanKind)
 import Sql.Migrate.Mode (Plain, Quoted, Named, Tagging, Dollar, InLine, InBlock)
+import Postgres.Failure (SignInRejected, StatementRefused, Lost)
 
 --| `Sql.Migrate`: a database's schema kept as numbered SQL files, the
 --| migrations, which are the truth; a schema file written from them for
@@ -33,6 +34,12 @@ import Sql.Migrate.Mode (Plain, Quoted, Named, Tagging, Dollar, InLine, InBlock)
 --| must be alone in its file; it is run outside one and recorded after,
 --| so a failure between the two leaves it done and not recorded, and
 --| says so.
+--|
+--| **What a failure says.** Whoever runs migrations wrote them, so a
+--| failure here holds the server's own sentences
+--| ([`Sql.Migrate.inFull`]), which elsewhere are kept back because they
+--| can quote a row's values. Show it to that person: not to a client of
+--| a service.
 
 --| A migration: its number, its file's name, and the file's text.
 type Sql.Migration = { number: Nat, file: Text, text: Text }
@@ -141,6 +148,14 @@ def Sql.Migrate.aloneOnly (statement: Text): Bool :=
 --| migration may not: the runner makes the transaction.
 def Sql.Migrate.ownTransaction (statement: Text): Bool :=
   (Sql.Migrate.opening statement).take 1 ∈ [["begin"], ["commit"], ["rollback"], ["start"], ["end"], ["abort"]]
+
+--| Whether the statement runs a body that may commit for itself: `do` and
+--| `call`. PostgreSQL lets the body `commit` when the statement is the
+--| first of its file, and what it committed stays though a later
+--| statement fails.
+def Sql.Migrate.mayCommit (statement: Text): Bool := match Sql.Migrate.opening statement with
+  | [first, .._] => first == "call" || first == "do" || first.startsWith "do\$"
+  | [] => False
 
 --| How a migration is to be run: its statements in one transaction, or
 --| one statement outside any.
@@ -457,9 +472,10 @@ def Sql.Migrate.madeByEach: (migrations: List Sql.Schema.Migration) → List Tex
 --| numbers.
 def Sql.Migrate.recorded (connection: Postgres.Connection):
     {Net, Clock} (Result (List Sql.Schema.Migration) Text, Postgres.Connection) :=
-  match Sql.Migrate.ask connection
+  -- `Sql.verify` asks this from a running service, so a failure is in the words that are safe to log.
+  match connection.ask
     (Postgres.Query.plain "select number::text, file, hash from stitchwort_migrations order by number") with
-    | (Err why, after) => (Err why, after)
+    | (Err failure, after) => (Err failure.describe, after)
     | (Ok answer, after) => (
       Ok
         (answer.rows.filterMap (match some
@@ -484,12 +500,38 @@ def Sql.Migrate.files (folder: Path): {Files} Result (List Sql.Migration) Text :
 --| runner, so that two can't work on one database at once.
 def Sql.Migrate.lock: Text := "5718273645001"
 
---| Ask one statement, the failure in words.
+--| All the server said of an error: its code and message, where in the
+--| statement it was found, and on lines of their own its detail and its
+--| hint, if it gave them.
+--|
+--| The sentences can quote a row's values (`Key (name)=(saw) already
+--| exists.`), so this is for the person running migrations, never for a
+--| service's answer or its log: that is [`Postgres.Error.describe`].
+def Sql.Migrate.inFull (error: Postgres.Error): Text :=
+  let place := match error.position with
+    | Some character => " (at character ${character} of the statement, counted without comments)"
+    | None => ""
+  [
+        "${error.describe}: ${error.message.reveal}${place}",
+        for detail in error.detail.toList => "  detail: ${detail.reveal}",
+        for hint in error.hint.toList => "  hint: ${hint.reveal}"
+      ].joinWith "\n"
+
+--| A failure for the person running migrations: the server's refusals
+--| [in full](Sql.Migrate.inFull), and every other as
+--| [`Postgres.Failure.describe`] says it.
+def Sql.Migrate.said (failure: Postgres.Failure): Text := match failure with
+  | SignInRejected error => "sign-in refused: ${Sql.Migrate.inFull error}"
+  | StatementRefused error => Sql.Migrate.inFull error
+  | _ => failure.describe
+
+--| Ask one statement, the failure in words for the person running
+--| migrations.
 def Sql.Migrate.ask (connection: Postgres.Connection) (query: Postgres.Query):
     {Net, Clock} (Result Postgres.Answer Text, Postgres.Connection) :=
   match connection.ask query with
     | (Ok answer, after) => (Ok answer, after)
-    | (Err failure, after) => (Err failure.describe, after)
+    | (Err failure, after) => (Err (Sql.Migrate.said failure), after)
 
 --| Each migration with the hash of its text: SHA-256 of its UTF-8 bytes,
 --| in hex ([`Crypto.sha256Hex`]). It is what the database itself gives
@@ -500,7 +542,10 @@ def Sql.Migrate.hashed (migrations: List Sql.Migration): List (Sql.Migration, Te
   migrations.map (migration => (migration, Crypto.sha256Hex migration.text))
 
 --| Run one migration and record it; `Ok` with a line saying what was
---| done.
+--| done. A file run in a transaction and refused left nothing behind,
+--| but for what a `do` or `call` in it committed for itself; if
+--| the connection was lost under it, nobody knows, and the record, which
+--| is in the same transaction, tells the next `apply`.
 def Sql.Migrate.runOne (connection: Postgres.Connection) (run: Sql.Migrate.Run) (hash: Text):
     {Net, Clock} (Result Text Text, Postgres.Connection) :=
   let record: Postgres.Query := {
@@ -509,9 +554,14 @@ def Sql.Migrate.runOne (connection: Postgres.Connection) (run: Sql.Migrate.Run) 
   }
   if run.alone then
     match connection.run (run.statements.map Postgres.Query.plain) with
+      | (Err (Lost why), after) => (
+        Err
+          "${run.migration.file} was sent, outside a transaction, and the connection was lost (${why.describe}): whether it is done is not known, and it is not recorded. Look at the database: if it is done, record it by hand before running again",
+        after
+      )
       | (Err failure, after) => (
         Err
-          "${run.migration.file} failed, outside a transaction, so what it had done stays (an index it was building is left invalid: drop it): ${failure.describe}",
+          "${run.migration.file} failed, outside a transaction, so what it had done stays (an index it was building is left invalid: drop it): ${Sql.Migrate.said failure}",
         after
       )
       | (Ok _, after) =>
@@ -519,14 +569,23 @@ def Sql.Migrate.runOne (connection: Postgres.Connection) (run: Sql.Migrate.Run) 
           | (Ok _, last) => (Ok "${run.migration.file}: run outside a transaction, then recorded", last)
           | (Err failure, last) => (
             Err
-              "${run.migration.file} was run, outside a transaction, and could not be recorded: record it by hand before running again: ${failure.describe}",
+              "${run.migration.file} was run, outside a transaction, and could not be recorded: record it by hand before running again: ${Sql.Migrate.said failure}",
             last
           ))
   else
     match connection.run (run.statements.map Postgres.Query.plain ++ [record]) with
       | (Ok _, after) => (Ok "${run.migration.file}: run and recorded, in one transaction", after)
+      | (Err (Lost why), after) => (
+        Err
+          "${run.migration.file} was sent, and the connection was lost (${why.describe}): whether it was kept is not known. Run `apply` again: it runs the file only if the database has no record of it",
+        after
+      )
       | (Err failure, after) =>
-        (Err "${run.migration.file} failed, and nothing of it was kept: ${failure.describe}", after)
+        let kept :=
+          if run.statements.any Sql.Migrate.mayCommit then
+            "nothing of it was kept, unless a `do` or `call` in it committed for itself (look at the database)"
+          else "nothing of it was kept"
+        (Err "${run.migration.file} failed, and ${kept}: ${Sql.Migrate.said failure}", after)
 
 --| Run migrations in order until one fails; the lines of those done.
 def Sql.Migrate.runAll (done: List Text):
@@ -570,7 +629,9 @@ def Sql.Migrate.locked (connection: Postgres.Connection) (migrations: List Sql.M
 --| recorded with its text's hash; the lines say what was done. Nothing
 --| runs when a recorded migration's file has changed or gone, when a
 --| file can't be run as it is written, or when another runner holds the
---| lock.
+--| lock. `Err` can hold the server's own sentences
+--| ([`Sql.Migrate.inFull`]): a service that migrates as it starts should
+--| not put it in an answer.
 def Sql.Migrate.apply (connection: Postgres.Connection) (migrations: List Sql.Migration):
     {Net, Clock} (Result (List Text) Text, Postgres.Connection) :=
   match Sql.Migrate.ask connection {
@@ -593,11 +654,16 @@ def Sql.Migrate.apply (connection: Postgres.Connection) (migrations: List Sql.Mi
         }
         (outcome, released)
 
+--| Connect, or say which server couldn't be reached and why.
+def Sql.Migrate.reach (settings: Postgres.Settings): {Net, Clock, Entropy} Result Postgres.Connection Text :=
+  (Postgres.connect settings).mapError (failure =>
+    "${settings.address.host}:${settings.address.port}: ${Sql.Migrate.said failure}")
+
 --| Read a database's catalogue.
 def Sql.Migrate.catalogue (connection: Postgres.Connection):
     {Net, Clock} (Result Sql.Migrate.Catalogue Text, Postgres.Connection) :=
   match connection.run (Sql.Migrate.catalogueQueries.map Postgres.Query.plain) with
-    | (Err failure, after) => (Err failure.describe, after)
+    | (Err failure, after) => (Err (Sql.Migrate.said failure), after)
     | (Ok [relations, columns, constraints, indexes, triggers], after) => (
       Ok {
         relations = relations.rows,
@@ -618,16 +684,16 @@ def Sql.Migrate.catalogue (connection: Postgres.Connection):
 def Sql.Migrate.schemaOf (settings: Postgres.Settings) (migrations: List Sql.Migration):
     {Net, Clock, Entropy} Result Sql.Migrate.Read Text :=
   let scratch := "stitchwort_scratch_${(Clock.elapsed ()).toMicros}"
-  match Postgres.connect settings with
-    | Err failure => Err failure.describe
+  match Sql.Migrate.reach settings with
+    | Err why => Err why
     | Ok server =>
       match Sql.Migrate.ask server (Postgres.Query.plain "create database ${scratch}") with
         | (Err why, after) =>
           let _ := after.close
           Err why
         | (Ok _, made) =>
-          let read := match Postgres.connect { settings | database = scratch } with
-            | Err failure => Err failure.describe
+          let read := match Sql.Migrate.reach { settings | database = scratch } with
+            | Err why => Err why
             | Ok empty =>
               (match Sql.Migrate.apply empty migrations with
                 | (Err why, after) =>
@@ -677,7 +743,8 @@ def Sql.Migrate.written (host port user folder: Text) (space: Option Text):
 --|   migrations it hasn't run.
 --|
 --| It prints what it did, and what the schema can't say. `Ok` when all
---| went well.
+--| went well. A failure tells all the server said
+--| ([`Sql.Migrate.inFull`]).
 def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO} Result () Text := match arguments with
   | ["schema", "--check", host, port, user, folder, out, ..space] =>
     let (_, text) <- Sql.Migrate.written host port user folder space.head
@@ -700,8 +767,8 @@ def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO}
       | Err error => Err "${error}"
   | ["apply", host, port, user, database, folder] =>
     let migrations <- Sql.Migrate.files folder.toPath
-    (match Postgres.connect { address = { host, port = port.toNat.getOr 5432 }, user, database } with
-      | Err failure => Err failure.describe
+    (match Sql.Migrate.reach { address = { host, port = port.toNat.getOr 5432 }, user, database } with
+      | Err why => Err why
       | Ok connection =>
         let (outcome, after) := Sql.Migrate.apply connection migrations
         let _ := after.close
@@ -742,6 +809,10 @@ test "Sql.Migrate: a statement that can't be in a transaction must be alone" :=
 -- The digest is `sha256sum`'s for a file of this one line, and what
 -- PostgreSQL's `encode(sha256(convert_to(…, 'UTF8')), 'hex')` gave when the
 -- database did the hashing.
+test "Sql.Migrate: `do` and `call` may commit for themselves, and a table named like them doesn't" :=
+  ["do $$ begin commit; end $$", "DO$$ begin end $$", "call tidy()"].all Sql.Migrate.mayCommit
+    ∧ !(["create table do_it (id bigint)", "document", ""].any Sql.Migrate.mayCommit)
+
 test "Sql.Migrate: a migration's hash is the SHA-256 of its text, in hex" :=
   let seats: Sql.Migration :=
     { number = 1, file = "0001_seats.sql", text = "create table seats (who text primary key);\n" }
