@@ -166,6 +166,12 @@ functions (`python3 grow.py 8 120 4`, 1,364 lines) did not build in 100 s on
 phase; it is not this lane's, but rows of eight abilities moved between
 orders is exactly the code this work invites.
 
+*Followed up in SW-7623:* [SW-7580/grow.py](SW-7580/grow.py) is a
+reconstruction of `grow.py` from this description (the original was scratch
+and is gone), so its programs are like these, not the same. The time was
+mostly in checking `main`; the figures are in the
+[performance log](../performance/log.md).
+
 ## 6. `foreach` and `list` 3 to 4% up
 
 Reproduced: `foreach` 434 to 449 instructions a step, `list` 434 to 448.

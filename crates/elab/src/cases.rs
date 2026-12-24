@@ -284,6 +284,9 @@ pub(crate) struct Run {
     /// The atoms split on, as shown, in the order first split, and whether
     /// each was first split as a fallback.
     atoms: RefCell<Vec<(String, bool)>>,
+    /// Whether one of them is a call, which a `let` can name, and not a
+    /// variable or an `∨`.
+    split_named: Cell<bool>,
     /// How the closed cases were closed.
     closed: RefCell<Closed>,
     /// Set once the budget is exceeded: every case after that fails at once.
@@ -633,7 +636,7 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
 
 /// Whether `goal` mentions an unknown that elaboration may still solve: not
 /// a frozen one, which stands for a helper not lifted yet or an open goal.
-fn holds_unknown(cx: &Ctx, goal: &Value) -> Result<bool> {
+pub(crate) fn holds_unknown(cx: &Ctx, goal: &Value) -> Result<bool> {
     let g = cx.g();
     let goal = cx.quote_folded(goal)?;
     let goal = cx.e.zonk_keeping(&goal, cx.level(), &|_| true)?;
@@ -870,6 +873,7 @@ fn attempt_once(
         span,
         cases: Cell::new(1),
         atoms: RefCell::new(Vec::new()),
+        split_named: Cell::new(false),
         split_int: Cell::new(false),
         split_call: RefCell::new(None),
         closed: RefCell::new(Closed::default()),
@@ -1040,9 +1044,16 @@ fn budget_error(run: &Run) -> Diagnostic {
              and use it in `t`, or split by hand with `match`",
         );
     }
+    if !run.split_named.get() {
+        return d.with_generic_note(
+            "prove a fact that decides some of the cases at once and give it as `cases then t`, \
+             or split by hand with `match`",
+        );
+    }
     d.with_generic_note(
-        "prove a fact that decides some of the cases at once and give it as `cases then t`, \
-         or split by hand with `match`",
+        "prove a fact that decides some of the cases at once and give it as `cases then t`; \
+         or name the values that decide it, and `cases` splits nothing else: `let found := …`, \
+         then `cases found then t`; or split by hand with `match`",
     )
 }
 
@@ -2353,6 +2364,33 @@ pub(crate) fn stale(cx: &Ctx, level: usize) -> bool {
     cx.name_of_level(level).is_none()
         && (level + 1..cx.level())
             .any(|l| cx.names[l] == cx.names[level] && cx.name_of_level(l).is_some())
+}
+
+/// Whether a hypothesis of this name is one a `cases` bound: a split's
+/// equation, or a side or part of another fact.
+pub(crate) fn is_case_fact(name: &str) -> bool {
+    name.starts_with(EQUATION) || name.starts_with(FACT)
+}
+
+/// What the splits of the case at `cx` say, by level: each split's equation
+/// (`p n = False`), its latest copy. Not a variable's (`x = Some y`): the
+/// goal and its facts have the value in its place.
+pub(crate) fn case_equations(cx: &Ctx) -> Result<Vec<usize>> {
+    let g = cx.g();
+    let mut found = Vec::new();
+    for level in 0..cx.level() {
+        if !is_equation(cx, level)
+            || cx.name_of_level(level).and_then(|n| cx.lookup(n)) != Some(level)
+        {
+            continue;
+        }
+        if let Value::Eq(_, left, _) = force(&g, cx.types[level].clone())?
+            && !matches!(force(&g, (*left).clone())?, Value::Neutral(Head::Var(..), spine) if spine.is_empty())
+        {
+            found.push(level);
+        }
+    }
+    Ok(found)
 }
 
 fn is_equation(cx: &Ctx, level: usize) -> bool {
@@ -5737,7 +5775,10 @@ fn split_match(
             Value::Neutral(Head::Var(..), spine) if spine.is_empty() => {
                 Some(atom_type(cx, &cx.quote_folded(&atom.value)?, atom.d)?)
             }
-            _ => None,
+            _ => {
+                run.split_named.set(true);
+                None
+            }
         };
         run.atom_types.borrow_mut().push(ty);
         if g.env.registry().loaded_data(Builtin::Int) == Some(atom.d) {

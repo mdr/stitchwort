@@ -142,6 +142,7 @@ def Sql.Query.whereAny (query: Sql.Query db row) (others: Sql.Query db other) (o
     Sql.Query db row :=
   { query |
     conditions = query.conditions ++ [Sql.existsPieces query.table others on],
+    tests = state => query.tests state ++ [r => (others.rows state).any (on.matches r)],
     rows = state => (query.rows state).filter (r => (others.rows state).any (on.matches r))
   }
 
@@ -151,6 +152,7 @@ def Sql.Query.whereNone (query: Sql.Query db row) (others: Sql.Query db other) (
     Sql.Query db row :=
   { query |
     conditions = query.conditions ++ [[Raw "not ", ..Sql.existsPieces query.table others on]],
+    tests = state => query.tests state ++ [r => !((others.rows state).any (on.matches r))],
     rows = state => (query.rows state).filter (r => !((others.rows state).any (on.matches r)))
   }
 
@@ -174,7 +176,6 @@ def Sql.Stored.cell [auto stored: Sql.Stored a] (cell: Sql.Cell): Result a Sql.W
 type Sql.Expr (row: Type) (a: Type) = {
   text: Text,
   column: Sql.Column row a,
-  ordinal: Bool := False, -- the SQL is a place in the answer (`1`), which can be ordered by and nothing else
   worked: Bool := False -- the SQL is no column but worked out from one, so its answer has no name of its own
 }
 
@@ -471,24 +472,13 @@ def Sql.byCodePoint [auto worded: Sql.Worded a] (of: FieldOf row a): Sql.ByCodeP
 --| The value's SQL with its order named.
 def Sql.ByCodePoint.text (by: Sql.ByCodePoint row a): Text := by.expr.text ++ " collate \"C\""
 
---| First by code point first, nulls last. A place in the answer (a
---| group's key, `Sql.byKey`) can't be given a collation, so there the
---| order is named by its operator, `using ~<~`: of that operator's class
---| the manual says "the values are compared strictly character by
---| character rather than according to the locale-specific collation
---| rules".
-def Sql.ByCodePoint.ascending (by: Sql.ByCodePoint row a): Sql.Order row := { Sql.Expr.ascending
-  [ranked := Sql.Worded.ranked [worded := by.worded]]
-  by.expr |
-  text = if by.expr.ordinal then by.expr.text ++ " using ~<~" else by.text
-}
+--| First by code point first, nulls last.
+def Sql.ByCodePoint.ascending (by: Sql.ByCodePoint row a): Sql.Order row :=
+  { Sql.Expr.ascending [ranked := Sql.Worded.ranked [worded := by.worded]] by.expr | text = by.text }
 
 --| Last by code point first, nulls first.
-def Sql.ByCodePoint.descending (by: Sql.ByCodePoint row a): Sql.Order row := { Sql.Expr.descending
-  [ranked := Sql.Worded.ranked [worded := by.worded]]
-  by.expr |
-  text = if by.expr.ordinal then by.expr.text ++ " using ~>~" else by.text ++ " desc"
-}
+def Sql.ByCodePoint.descending (by: Sql.ByCodePoint row a): Sql.Order row :=
+  { Sql.Expr.descending [ranked := Sql.Worded.ranked [worded := by.worded]] by.expr | text = by.text ++ " desc" }
 
 --| A text up to its first U+0000, and whether it had one. No column
 --| holds that character, so a comparison with a text that has it is

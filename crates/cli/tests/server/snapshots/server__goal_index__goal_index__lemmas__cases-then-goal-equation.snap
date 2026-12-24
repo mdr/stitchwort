@@ -1,0 +1,9 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+0 lemmas, 3 goals without one
+
+cases-then-goal-equation goal 1: no lemma
+cases-then-goal-equation goal 2: no lemma
+cases-then-goal-equation goal 3: no lemma

@@ -1,0 +1,141 @@
+-- SW-8306: groups in order, on the model and on PostgreSQL. The table has
+-- columns called `key`, `total` and `groups` itself, as a group's fields and
+-- the query they are sent as are. agree.sh runs it, before and after.
+import Std (Bool, Clock, Date, DecEq, Entropy, Fail, FieldOf, IO, Instant, Int, List, Nat, Net, Option, Postgres, Result, Show, Sql, Text)
+
+@[sql]
+type Item = { id: Nat, key: Option Text, total: Option Nat, groups: Nat, at: Option Instant }
+
+@[sql]
+type Owner = { id: Nat, total: Nat }
+
+type Store = { items: List Item, owners: List Owner }
+
+def Items.table: Sql.Table Store Item := Sql.table .items (key := .id)
+
+def Owners.table: Sql.Table Store Owner := Sql.table .owners (key := .id)
+
+def items: Sql.Query Store Item := Items.table.all
+
+def owners: Sql.Query Store Owner := Owners.table.all
+
+def eve: Date := Date.of 2026 12 24
+
+--| Nulls in every column that may have one, texts that differ in case and
+--| accents, and both sides of a midnight. The groups of each column are in
+--| another order by their key than by any column of the table.
+def store: Store := {
+  items = [
+    { id = 1, key = Some "zebra", total = Some 5, groups = 3, at = Some (Instant.at eve 23 59 59) },
+    { id = 2, key = Some "Zebra", total = Some 5, groups = 2, at = Some (Instant.at (eve.addDays 1) 0 0 0) },
+    { id = 3, key = Some "apple", total = Some 9, groups = 2, at = Some (Instant.at eve 1 0 0) },
+    { id = 4, key = Some "École", total = Some 1, groups = 1, at = None },
+    { id = 5, key = None, total = None, groups = 1, at = Some (Instant.at (eve.addDays 2) 9 0 0) },
+    { id = 6, key = None, total = Some 7, groups = 1, at = Some (Instant.at (eve.addDays 1) 9 0 0) },
+    { id = 7, key = Some "apple", total = None, groups = 3, at = None }
+  ],
+  owners = [{ id = 1, total = 40 }, { id = 2, total = 30 }, { id = 3, total = 20 }, { id = 4, total = 10 }]
+}
+
+--| The rows compared in order. The queries here leave no ties.
+def same [auto eq: DecEq out] (name: Text) (query: Sql.Ordered Store row out): {Sql Store, IO} () :=
+  match Fail.toResult (() => query.fetch) with
+    | Err why => IO.print "REFUSED   ${name}: ${why}"
+    | Ok found =>
+      if found == query.run store then IO.print "same      ${name}: ${found.length}"
+      else IO.print "DIFFERENT ${name}: ${query.statement.text}"
+
+def everything: {Sql Store, Fail, IO} () :=
+  let perTotal := items.groupBy (Sql.the (.total)) Sql.count
+  let perKey := items.groupBy (Sql.the (.key)) (Sql.the (.total)).sum
+  let perGroups := items.groupBy (Sql.the (.groups)) (Sql.byCodePoint (.key)).greatest
+  let perId := items.groupBy (Sql.the (.id)) (Sql.the (.at)).greatest
+  let perMoment := items.groupBy (Sql.the (.at)) Sql.count
+  let perDay := items.groupBy (Sql.dayOf (.at)) Sql.count
+  let _ := IO.print "-- byKey and byTotal"
+  let _ := same "a number as key, ascending, a null one last" (perTotal.ordered Sql.byKey.ascending)
+  let _ := same "a number as key, descending, a null one first" (perTotal.ordered Sql.byKey.descending)
+  let _ := same "a text as key, by code point" (perKey.ordered Sql.byKey.byCodePoint.ascending)
+  let _ := same "a text as key, by code point, backwards" (perKey.ordered Sql.byKey.byCodePoint.descending)
+  let _ := same "a sum, ascending, a null one last" (perKey.ordered Sql.byTotal.ascending |> .thenBy Sql.byKey.byCodePoint.ascending)
+  let _ := same "a sum, descending, a null one first" (perKey.ordered Sql.byTotal.descending |> .thenBy Sql.byKey.byCodePoint.descending)
+  let _ := same "a text as total, by code point" (perGroups.ordered Sql.byTotal.byCodePoint.ascending)
+  let _ := same "a text as total, by code point, backwards" (perGroups.ordered Sql.byTotal.byCodePoint.descending)
+  let _ := same "a day as key" (perDay.ordered Sql.byKey.ascending)
+  let _ := same "a day as key, backwards" (perDay.ordered Sql.byKey.descending)
+  let _ := same "a moment as key" (perMoment.ordered Sql.byKey.descending)
+  let _ := same "a moment as total" (perId.ordered Sql.byTotal.descending |> .thenBy Sql.byKey.ascending)
+  let _ := IO.print "-- where, having and a limit"
+  let some := (Sql.moreThan (Some 1)).on (.total)
+  let _ := same "by total, count more than 1 of those past 1"
+    (items.whereThat some |> .groupBy (Sql.the (.total)) Sql.count |> .having (Sql.moreThan 1) |> .ordered Sql.byKey.ascending |> .limit 3)
+  let _ := same "by key, sum at least 6 of those past 1"
+    (items.whereThat some |> .groupBy (Sql.the (.key)) (Sql.the (.total)).sum |> .having (Sql.atLeast 6) |> .ordered Sql.byKey.byCodePoint.ascending |> .limit 2)
+  let _ := same "a limit before thenBy" (perTotal.ordered Sql.byTotal.descending |> .limit 3 |> .thenBy Sql.byKey.ascending)
+  let _ := same "a limit after thenBy" (perTotal.ordered Sql.byTotal.descending |> .thenBy Sql.byKey.ascending |> .limit 3)
+  let _ := same "a limit of none" (perTotal.ordered Sql.byKey.ascending |> .limit 0)
+  let _ := IO.print "-- several keys"
+  let two := items.groupByAll (Sql.dayOf (.at), Sql.the (.key)) Sql.count
+  let three := items.groupByAll (Sql.the (.total), Sql.the (.at), Sql.the (.key)) (Sql.the (.groups)).sum
+  let _ := same "two keys, the first, then the second"
+    (two.ordered Sql.byKey.first.descending |> .thenBy Sql.byKey.second.byCodePoint.ascending)
+  let _ := same "two keys, the second, then the first"
+    (two.ordered Sql.byKey.second.byCodePoint.descending |> .thenBy Sql.byKey.first.ascending)
+  let _ := same "two keys, by the total first"
+    (two.ordered Sql.byTotal.descending |> .thenBy Sql.byKey.second.byCodePoint.ascending |> .thenBy Sql.byKey.first.ascending)
+  let _ := same "three keys, the last first"
+    (three.ordered Sql.byKey.second.second.byCodePoint.ascending
+      |> .thenBy Sql.byKey.second.first.descending
+      |> .thenBy Sql.byKey.first.ascending)
+  let _ := same "three keys, by the total first"
+    (three.ordered Sql.byTotal.descending |> .thenBy Sql.byKey.first.ascending |> .thenBy Sql.byKey.second.second.byCodePoint.ascending)
+  let _ := same "three keys, by the day of the second"
+    (three.ordered Sql.byKey.second.first.dayOf.ascending
+      |> .thenBy Sql.byKey.first.ascending
+      |> .thenBy Sql.byKey.second.second.byCodePoint.ascending)
+  let _ := IO.print "-- groups of a join"
+  let link: Sql.On Item Owner := { left = Sql.field (.id), right = Sql.field (.id) }
+  let joined := items.join owners link
+  let left := items.leftJoin owners link
+  let _ := same "a join, by a side's total" (joined.groupBy (Sql.ofRight (.total)) (Sql.ofLeft (.total)).sum |> .ordered Sql.byTotal.descending |> .thenBy Sql.byKey.ascending)
+  let _ := same "a left join, by the left key" (left.groupBy (Sql.ofLeft (.key)) (Sql.ifAny (.id)).counted |> .ordered Sql.byKey.byCodePoint.ascending)
+  let _ := same "a left join, by the right total" (left.groupBy (Sql.ifAny (.total)) Sql.count |> .ordered Sql.byKey.descending |> .limit 2)
+  let _ := same "a left join, two keys"
+    (left.groupByAll (Sql.ofLeft (.groups), Sql.ifAny (.total)) Sql.count
+      |> .ordered Sql.byTotal.descending
+      |> .thenBy Sql.byKey.second.descending
+      |> .thenBy Sql.byKey.first.ascending)
+  let _ := IO.print "-- the fields"
+  let _ := same "(.key) of groups by total" (perTotal.ordered (Sql.ascending (.key)))
+  let _ := same "(.total) of groups by total" (perTotal.ordered (Sql.descending (.total)) |> .thenBy (Sql.descending (.key)))
+  let _ := same "(.key) of groups by key, by code point" (perKey.ordered (Sql.byCodePoint (.key)).descending)
+  let _ := same "(.total) of groups by key" (perKey.ordered (Sql.ascending (.total)) |> .thenBy (Sql.byCodePoint (.key)).ascending)
+  let _ := same "(.key) of groups by id" (perId.ordered (Sql.descending (.key)))
+  let _ := same "(.total) of groups by id, its day" (perId.ordered (Sql.dayOf (.total)).descending |> .thenBy (Sql.descending (.key)))
+  let _ := same "byKey's day" (perMoment.ordered Sql.byKey.dayOf.ascending |> .thenBy Sql.byKey.ascending)
+  let _ := same "(.total) of a join's groups by its left total" (joined.groupBy (Sql.ofLeft (.total)) Sql.count |> .ordered (Sql.descending (.total)) |> .thenBy (Sql.ascending (.key)))
+  let _ := IO.print "-- chosen of the groups"
+  let _ := same "byTotal chosen"
+    (perTotal.ordered Sql.byKey.ascending |> .select (Sql.Choice.of ((n: Nat) => n) |> .with Sql.byTotal))
+  let _ := same "byKey chosen, a text"
+    (perKey.ordered Sql.byKey.byCodePoint.ascending |> .select (Sql.Choice.of ((k: Option Text) => k) |> .with Sql.byKey))
+  let _ := same "byKey's day chosen"
+    (perMoment.ordered Sql.byKey.ascending |> .select (Sql.Choice.of ((d: Option Date) => d) |> .with Sql.byKey.dayOf))
+  let _ := same "(.total), then (.key), chosen"
+    (perTotal.ordered Sql.byKey.ascending
+      |> .select (Sql.Choice.of ((n: Nat) (k: Option Nat) => (n, k)) |> .with (Sql.the (.total)) |> .with (Sql.the (.key))))
+  same "the second of two keys chosen"
+    (two.ordered Sql.byKey.first.ascending
+      |> .thenBy Sql.byKey.second.byCodePoint.ascending
+      |> .select (Sql.Choice.of ((k: Option Text) => k) |> .with Sql.byKey.second))
+
+def main (): {IO} () := match IO.args () with
+  | [port, database] =>
+    let settings: Postgres.Settings :=
+      { address = { host = "127.0.0.1", port = port.toNat.getOr 0 }, user = "desk", database }
+    match Net.real (() =>
+      Entropy.system (() =>
+        Clock.real (() => Fail.toResult (() => Sql.overPostgres settings { tables = [] } (() => everything))))) with
+      | Ok _ => IO.print "done"
+      | Err why => IO.print "failed: ${why}"
+  | _ => IO.print "usage: PORT DATABASE"
