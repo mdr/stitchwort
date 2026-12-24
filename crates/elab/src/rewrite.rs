@@ -653,8 +653,58 @@ fn rewrite_goal_inner(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Ter
             }
         };
     }
+    if !steps.last().is_some_and(|step| step.kept_if) {
+        return close_rewrite(cx, body.as_deref(), rules, &goal, steps);
+    }
+    // The last rule took an `if` to its branch, and the branch may hold an
+    // `if` on the same test (`if a: p then (if b: p then … else …) else …`),
+    // which the step left as it was. Where the rest fails on that, the rule
+    // is applied to each such `if` in turn, as writing it again would, so
+    // that one `rewrite` reaches what one `match` or `cases` does. Only
+    // then: a proof that checks without it is unchanged.
+    let before = Snapshot::take(cx);
+    match close_rewrite(cx, body.as_deref(), rules, &goal, steps.clone()) {
+        Err(e) if !fatal(&e) => {}
+        closed => return closed,
+    }
+    before.restore(cx);
+    let rule = rules.last().expect("a step's rule");
+    let taken = steps.len();
+    while steps.len() < taken + NESTED_IFS {
+        let attempt = Snapshot::take(cx);
+        let found = rewrite_once(
+            cx,
+            rule,
+            rules.len(),
+            Place::Goal,
+            &goal,
+            None,
+            body.as_deref(),
+            &mut remaining,
+            &mut stats,
+            None,
+        );
+        match found {
+            Ok(found) if !found.is_empty() && found.iter().all(|step| step.kept_if) => {
+                cx.e.take_rule();
+                goal = found.last().expect("not empty").goal.clone();
+                steps.extend(found);
+            }
+            Err(e) if fatal(&e) => return Err(e),
+            Ok(_) | Err(_) => {
+                attempt.restore(cx);
+                break;
+            }
+        }
+    }
+    // With no such `if`, the failure and what it noted are the first try's,
+    // made again; with one, they are about the goal past it.
     close_rewrite(cx, body.as_deref(), rules, &goal, steps)
 }
+
+/// How many `if`s inside one another, on one test, a rule of `rewrite` takes
+/// to their branches after the first.
+const NESTED_IFS: usize = 8;
 
 /// The rest of a goal `rewrite` once its rules have run: `body` (or
 /// `byComputing` without one) checked against the goal they left, carried
@@ -887,6 +937,7 @@ fn pending_metas(term: &Term) -> Vec<usize> {
 }
 
 /// One rule's rewrite of the goal (or of a target's type).
+#[derive(Clone)]
 struct Step {
     /// `x _ => G[x]`.
     motive: Term,
@@ -911,6 +962,8 @@ struct Step {
     open: bool,
     /// The rule as written after `rewrite` (`<- h`), when it is a name.
     rule_text: Option<String>,
+    /// Whether the step took an `if` to its branch ([`Carrying::KeepingIf`]).
+    kept_if: bool,
 }
 
 /// What the searches did, for [`report`].
@@ -2563,6 +2616,7 @@ fn replace_occurrences_carrying(
             sides: Box::new((equation.lhs.clone(), equation.rhs.clone())),
             occurrences: found.matched,
             open,
+            kept_if: matches!(carrying, Carrying::KeepingIf),
             rule_text: match &rule.proof {
                 Expr::Var(name) => Some(format!(
                     "{}{}",
