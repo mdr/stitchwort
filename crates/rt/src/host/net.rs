@@ -1,5 +1,5 @@
-//! Listening sockets as host operations: the bodies of `net.listen`,
-//! `net.accept`, `net.receive`, `net.send`, `net.finish`, `net.close` and
+//! Sockets as host operations: the bodies of `net.listen`, `net.accept`,
+//! `net.connect`, `net.receive`, `net.send`, `net.finish`, `net.close` and
 //! `net.stopListening` (docs/proposals/net.md §2, §3), which the library's `Net.real`
 //! calls.
 //!
@@ -19,6 +19,16 @@
 //! program to stop wakes it. An interrupted wait starts again with the time
 //! left.
 //!
+//! **Connecting.** `connect` has one time limit for all of it. The system's
+//! lookup of a name has no limit of its own and can't be given one, so it
+//! runs on a thread that owns nothing but the name ([`within`]): past the
+//! limit the thread is left to finish and its answer is dropped. Each
+//! address is then tried with what is left of the limit, by the standard
+//! library's `connect_timeout`, which owns the socket until it is
+//! connected and closes it on any failure: no descriptor exists here that
+//! isn't either in the table or already closed. A request to stop doesn't
+//! end a connect early, as it doesn't a `receive` or a `send`.
+//!
 //! **The end of the program.** [`Net`] is dropped with the program's
 //! [`super::table::HostState`], however the run ends, and closes every
 //! handle still open, newest first.
@@ -27,8 +37,10 @@
 //! it panic, and an answer is plain data that the library's wrapper checks.
 
 use std::io::{self, IoSlice, PipeReader, PipeWriter, Read, Write};
-use std::net::{Ipv4Addr, TcpListener, TcpStream};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::os::fd::{AsRawFd, RawFd};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use num_bigint::BigInt;
@@ -47,6 +59,76 @@ pub const MAX_RECEIVE: usize = 64 * 1024;
 /// The longest `net.receive` or `net.send` waits, in milliseconds: a day.
 /// A longer limit is this one.
 pub const MAX_WAIT_MILLIS: u64 = 24 * 60 * 60 * 1000;
+
+/// The most lookups of a name that may be under way at once, those a
+/// `net.connect` gave up on included: each is a thread until the system
+/// answers it, so a program that connects again and again to a name whose
+/// lookup hangs can't pile them up without end.
+const MAX_LOOKUPS: usize = 32;
+
+/// How many lookups are under way, in the whole process.
+static LOOKUPS: AtomicUsize = AtomicUsize::new(0);
+
+/// One of the [`MAX_LOOKUPS`] places, given back when dropped: so when the
+/// lookup's thread ends, however it ends.
+struct Lookup;
+
+impl Lookup {
+    fn begin() -> Option<Lookup> {
+        LOOKUPS
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |under_way| {
+                (under_way < MAX_LOOKUPS).then_some(under_way + 1)
+            })
+            .ok()
+            .map(|_| Lookup)
+    }
+}
+
+impl Drop for Lookup {
+    fn drop(&mut self) {
+        LOOKUPS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// What `work` gives, if it gives it before `until`; otherwise the failure
+/// to answer with: `TimedOut`, and `work` is left running on its thread
+/// with nobody to hear its answer. For work that can't be given a time
+/// limit or interrupted (the system's lookup of a name), and that owns
+/// nothing which must be closed.
+fn within<T: Send + 'static>(
+    until: Instant,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, Wire> {
+    let Some(place) = Lookup::begin() else {
+        return Err(failure(
+            "TooMany",
+            format!("{MAX_LOOKUPS} lookups of names are still under way"),
+        ));
+    };
+    let (answer, heard) = mpsc::sync_channel(1);
+    let started = std::thread::Builder::new()
+        .name("lookup".into())
+        .spawn(move || {
+            let _place = place;
+            // Nobody listens once the limit has passed: then it is dropped.
+            let _ = answer.send(work());
+        });
+    if let Err(error) = started {
+        return Err(system_failure(&error));
+    }
+    match heard.recv_timeout(until.saturating_duration_since(Instant::now())) {
+        Ok(found) => Ok(found),
+        Err(mpsc::RecvTimeoutError::Timeout) => Err(timed_out()),
+        Err(mpsc::RecvTimeoutError::Disconnected) => Err(failure(
+            "Other",
+            "the lookup of the name stopped without an answer",
+        )),
+    }
+}
+
+fn timed_out() -> Wire {
+    failure("TimedOut", "no connection was made in the time allowed")
+}
 
 /// What a handle is of.
 #[derive(Debug)]
@@ -356,6 +438,87 @@ impl Net {
         }
     }
 
+    /// `net.connect`: `Items [Words host, Number port, Number millis]`,
+    /// where `host` is an address (`127.0.0.1`, `::1`) or a name for the
+    /// system to look up. Answers the connection's `Number handle`; or
+    /// `NoSuchName` if the lookup fails or finds no address, `Refused` if
+    /// nothing listens there, `TimedOut` if `millis` milliseconds pass
+    /// first, lookup included (at once, for a limit of zero), and
+    /// otherwise as the system says. A name's addresses are tried in the
+    /// system's order, each with the time that is left; if none connects
+    /// the answer is the first one's failure, or `TimedOut` if the time
+    /// ran out.
+    pub fn connect(&mut self, argument: Wire) -> Wire {
+        let Wire::Items(items) = argument else {
+            return wrong_shape("net.connect");
+        };
+        let [Wire::Words(host), Wire::Number(port), Wire::Number(millis)] = items.as_slice() else {
+            return wrong_shape("net.connect");
+        };
+        let Some(until) = deadline(millis) else {
+            return wrong_shape("net.connect");
+        };
+        let Ok(port) = u16::try_from(port) else {
+            return failure(
+                "Other",
+                format!("{port} is not a port: the largest is 65535"),
+            );
+        };
+        if !self.has_room() {
+            return failure("TooMany", format!("{MAX_OPEN} handles are open"));
+        }
+        let addresses = match host.parse::<IpAddr>() {
+            Ok(address) => vec![SocketAddr::new(address, port)],
+            Err(_) => {
+                let name = host.clone();
+                let looked_up = within(until, move || {
+                    (name.as_str(), port)
+                        .to_socket_addrs()
+                        .map(Iterator::collect::<Vec<_>>)
+                });
+                match looked_up {
+                    Ok(Ok(addresses)) => addresses,
+                    // The standard library doesn't say why a lookup failed
+                    // but in words, and nothing is decided on words: a
+                    // name the system couldn't ask about is here too.
+                    Ok(Err(error)) => return failure("NoSuchName", error.to_string()),
+                    Err(failed) => return failed,
+                }
+            }
+        };
+        let mut first = None;
+        for address in addresses {
+            let left = until.saturating_duration_since(Instant::now());
+            // `connect_timeout` refuses a limit of no time at all.
+            if left.is_zero() {
+                return timed_out();
+            }
+            // The socket is the standard library's until this returns: it
+            // closes it on a failure and when the time passes.
+            match TcpStream::connect_timeout(&address, left) {
+                Ok(stream) => {
+                    // As for an accepted caller: only a tuning.
+                    let _ = stream.set_nodelay(true);
+                    if let Err(error) = stream.set_nonblocking(true) {
+                        return system_failure(&error);
+                    }
+                    return self.insert(Open::Socket(stream));
+                }
+                Err(error) => match error.kind() {
+                    // It had all the time that was left.
+                    io::ErrorKind::TimedOut => return timed_out(),
+                    io::ErrorKind::ConnectionRefused => {
+                        first.get_or_insert_with(|| failure("Refused", error.to_string()));
+                    }
+                    _ => {
+                        first.get_or_insert_with(|| system_failure(&error));
+                    }
+                },
+            }
+        }
+        first.unwrap_or_else(|| failure("NoSuchName", "the name has no address"))
+    }
+
     /// `net.receive`: `Items [Number handle, Number millis]`. Answers what
     /// has arrived as `Bytes`, at most [`MAX_RECEIVE`] of it, without
     /// waiting for more; `Number 0` if the caller hung up; `Number 1` if
@@ -636,6 +799,222 @@ mod tests {
         assert_eq!(&got, b"world");
         caller.shutdown(Shutdown::Write).expect("shutdown");
         assert_eq!(receive(&mut net, &socket, 5000), number(0));
+    }
+
+    fn connect(net: &mut Net, host: &str, port: u16, millis: u64) -> Wire {
+        net.connect(Wire::Items(vec![
+            Wire::Words(host.into()),
+            number(port),
+            number(millis),
+        ]))
+    }
+
+    /// How many handles the table has open.
+    fn open(net: &Net) -> usize {
+        net.slots.iter().filter(|slot| slot.open.is_some()).count()
+    }
+
+    /// Held by each test that looks a name up: the count of lookups under
+    /// way is the process's, and one test fills it.
+    fn looking_up() -> std::sync::MutexGuard<'static, ()> {
+        static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        ONE_AT_A_TIME
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    #[test]
+    fn a_connection_made_by_address_talks_both_ways() {
+        let mut net = Net::default();
+        let (listener, port) = listen(&mut net);
+        let ours = connect(&mut net, "127.0.0.1", port, 5000);
+        assert!(matches!(ours, Wire::Number(_)), "{ours:?}");
+        let theirs = net.accept(listener);
+        assert_eq!(send(&mut net, &ours, &[b"ping"], 5000), number(0));
+        assert_eq!(
+            receive(&mut net, &theirs, 5000),
+            Wire::Bytes(b"ping".to_vec())
+        );
+        assert_eq!(send(&mut net, &theirs, &[b"pong"], 5000), number(0));
+        assert_eq!(
+            receive(&mut net, &ours, 5000),
+            Wire::Bytes(b"pong".to_vec())
+        );
+        // Closed as any socket is, and stale afterwards.
+        net.close(ours.clone());
+        assert_eq!(receive(&mut net, &theirs, 5000), number(0));
+        assert_eq!(code(&receive(&mut net, &ours, 1)), "Stale");
+    }
+
+    /// `localhost` may be `::1` first, where nothing of ours listens: the
+    /// next address is then tried, inside the one limit.
+    #[test]
+    fn a_name_is_looked_up_and_its_addresses_tried_until_one_answers() {
+        let _one = looking_up();
+        let mut net = Net::default();
+        let (listener, port) = listen(&mut net);
+        let ours = connect(&mut net, "localhost", port, 20_000);
+        assert!(matches!(ours, Wire::Number(_)), "{ours:?}");
+        assert!(matches!(net.accept(listener), Wire::Number(_)));
+    }
+
+    /// A port nothing listens on, many times: each is refused, nothing is
+    /// put in the table, and the process has the descriptors it had.
+    #[test]
+    fn a_port_nobody_listens_on_is_refused_and_nothing_is_left_open() {
+        let mut net = Net::default();
+        let port = {
+            let gone = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a listener");
+            gone.local_addr().expect("its address").port()
+        };
+        let lowest = || {
+            TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+                .expect("a listener")
+                .as_raw_fd()
+        };
+        let before = lowest();
+        for _ in 0..500 {
+            assert_eq!(code(&connect(&mut net, "127.0.0.1", port, 5000)), "Refused");
+        }
+        assert_eq!(open(&net), 0);
+        // Other tests of this process may hold a few open at this moment.
+        let after = lowest();
+        assert!(after < before + 64, "descriptors: {before} then {after}");
+    }
+
+    /// `.invalid` is no name anywhere (RFC 2606), so no resolver has to be
+    /// reached for this, and one that can't be reached says the same.
+    #[test]
+    fn a_name_with_no_address_is_no_such_name() {
+        let _one = looking_up();
+        let mut net = Net::default();
+        for name in ["nowhere.invalid", "", "not a name"] {
+            let answer = connect(&mut net, name, 80, 60_000);
+            assert_eq!(code(&answer), "NoSuchName", "{name:?}: {answer:?}");
+        }
+        assert_eq!(open(&net), 0);
+    }
+
+    #[test]
+    fn a_limit_of_no_time_is_timed_out_at_once_and_opens_nothing() {
+        let _one = looking_up();
+        let mut net = Net::default();
+        let (_listener, port) = listen(&mut net);
+        assert_eq!(code(&connect(&mut net, "127.0.0.1", port, 0)), "TimedOut");
+        assert_eq!(code(&connect(&mut net, "localhost", port, 0)), "TimedOut");
+        assert_eq!(open(&net), 1);
+    }
+
+    /// The lookup is the system's and can't be hurried: past the limit it
+    /// is left behind, and the answer is there at the limit.
+    #[test]
+    fn work_that_outlasts_the_limit_is_given_up_on_at_the_limit() {
+        let _one = looking_up();
+        let started = Instant::now();
+        let slow = within(started + Duration::from_millis(40), || {
+            std::thread::sleep(Duration::from_millis(1500));
+            7
+        });
+        let waited = started.elapsed();
+        assert_eq!(code(&slow.expect_err("too slow")), "TimedOut");
+        assert!(waited >= Duration::from_millis(40), "{waited:?}");
+        assert!(waited < Duration::from_millis(1400), "{waited:?}");
+        assert_eq!(
+            within(Instant::now() + Duration::from_secs(20), || 7),
+            Ok(7)
+        );
+    }
+
+    /// Only so many lookups may be under way, given up on or not, and a
+    /// place comes back when its lookup ends.
+    #[test]
+    fn lookups_under_way_are_counted_and_capped() {
+        let _one = looking_up();
+        let (release, held) = mpsc::channel::<()>();
+        let held = std::sync::Arc::new(std::sync::Mutex::new(held));
+        let mut refused = None;
+        // A lookup an earlier test gave up on may still hold a place.
+        for _ in 0..=MAX_LOOKUPS {
+            let held = held.clone();
+            let answer = within(Instant::now(), move || {
+                let _ = held.lock().map(|held| held.recv());
+            });
+            let failed = answer.expect_err("no time was allowed");
+            if code(&failed) == "TooMany" {
+                refused = Some(failed);
+                break;
+            }
+            assert_eq!(code(&failed), "TimedOut");
+        }
+        assert!(refused.is_some(), "one more than the cap was let through");
+        // Every lookup held ends, and the places are free again.
+        drop(release);
+        let until = Instant::now() + Duration::from_secs(20);
+        while within(Instant::now() + Duration::from_secs(5), || 7) != Ok(7) {
+            assert!(Instant::now() < until, "the places never came back");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    /// A listener whose queue is full answers nobody (Linux drops the
+    /// request to connect, and the caller tries again for minutes): the
+    /// limit ends the wait, and the socket that never connected is not in
+    /// the table. Elsewhere a full queue refuses or behaves otherwise, so
+    /// the time limit on a real connection is tested on Linux only.
+    #[cfg(target_os = "linux")]
+    #[allow(unsafe_code)]
+    #[test]
+    fn a_listener_that_never_answers_is_timed_out_at_the_limit_and_nothing_is_left_open() {
+        let silent = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a listener");
+        // SAFETY: the descriptor is a live listening socket's; listening
+        // again only changes how many callers may queue.
+        assert_eq!(unsafe { libc::listen(silent.as_raw_fd(), 0) }, 0);
+        let port = silent.local_addr().expect("its address").port();
+        let mut net = Net::default();
+        let mut connected = 0;
+        let mut last = None;
+        for _ in 0..64 {
+            let started = Instant::now();
+            let answer = connect(&mut net, "127.0.0.1", port, 150);
+            if matches!(answer, Wire::Number(_)) {
+                connected += 1;
+                continue;
+            }
+            last = Some((answer, started.elapsed()));
+            break;
+        }
+        let (answer, waited) = last.expect("the queue never filled");
+        assert_eq!(code(&answer), "TimedOut");
+        assert!(waited >= Duration::from_millis(150), "{waited:?}");
+        assert!(waited < Duration::from_secs(20), "{waited:?}");
+        assert_eq!(open(&net), connected);
+    }
+
+    #[test]
+    fn a_malformed_connect_is_an_error_answer_and_opens_nothing() {
+        let mut net = Net::default();
+        let host = || Wire::Words("127.0.0.1".into());
+        for answer in [
+            net.connect(Wire::Absent),
+            net.connect(host()),
+            net.connect(Wire::Items(vec![host(), number(80)])),
+            net.connect(Wire::Items(vec![number(1), number(80), number(1)])),
+            net.connect(Wire::Items(vec![host(), number(65536), number(1)])),
+            net.connect(Wire::Items(vec![host(), number(-1), number(1)])),
+            net.connect(Wire::Items(vec![host(), number(80), number(-1)])),
+            net.connect(Wire::Items(vec![host(), number(80), Wire::Absent])),
+        ] {
+            assert_eq!(code(&answer), "Other", "{answer:?}");
+        }
+        assert_eq!(open(&net), 0);
+    }
+
+    #[test]
+    fn a_full_table_connects_to_nothing() {
+        let mut net = Net::default();
+        let (_listener, port) = listen(&mut net);
+        net.opened = u64::MAX;
+        assert_eq!(code(&connect(&mut net, "127.0.0.1", port, 5000)), "TooMany");
     }
 
     #[test]

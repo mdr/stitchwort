@@ -275,6 +275,8 @@ test "concat joins the pieces once" :=
   Bytes.concat ["HTTP/1.1 ".utf8, "200".utf8, " OK\r\n".utf8] == "HTTP/1.1 200 OK\r\n".utf8
 test "++ joins two" := "Host: ".utf8 ++ "example.com".utf8 == "Host: example.com".utf8
 test "a number is a pattern for a byte" := (request.span (byte => ¬isLineEnd byte)).fst == "GET /parcels HTTP/1.1".utf8
+test "a length as four bytes, and back" :=
+  Bytes.bigEndian (width := 4) 258 == Bytes.fromNats [0, 0, 1, 2] ∧ (Bytes.fromNats [1, 2]).toNatBigEndian == 258
 -- end bytes
 
 -- begin graphs
