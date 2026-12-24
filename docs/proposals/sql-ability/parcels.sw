@@ -67,7 +67,8 @@ def Depot.eventOf: Sql.Link Depot Event Parcel := {
 
 def Couriers.table: Sql.Table Depot Courier := {
   name = "couriers",
-  columns = [Couriers.id.field, Couriers.name.field],
+  shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with Couriers.id |> .with Couriers.name,
+  whole = courier => byComputing,
   key = Couriers.id.unique,
   referredBy = [Depot.carriedBy.back],
   rows = .couriers,
@@ -77,14 +78,15 @@ def Couriers.table: Sql.Table Depot Courier := {
 
 def Parcels.table: Sql.Table Depot Parcel := {
   name = "parcels",
-  columns = [
-    Parcels.id.field,
-    Parcels.tracking.field,
-    Parcels.owner.field,
-    Parcels.grams.field,
-    Parcels.courier.field,
-    Parcels.delivered.field
-  ],
+  shape = Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
+    { id, tracking, owner, grams, courier, delivered })
+    |> .with Parcels.id
+    |> .with Parcels.tracking
+    |> .with Parcels.owner
+    |> .with Parcels.grams
+    |> .with Parcels.courier
+    |> .with Parcels.delivered,
+  whole = parcel => byComputing,
   key = Parcels.id.unique,
   unique = [Parcels.tracking.unique],
   references = [Depot.carriedBy.out],
@@ -96,7 +98,11 @@ def Parcels.table: Sql.Table Depot Parcel := {
 
 def Events.table: Sql.Table Depot Event := {
   name = "events",
-  columns = [Events.id.field, Events.parcel.field, Events.kind.field],
+  shape = Sql.Shape.of ((id parcel: Nat) (kind: Text) => { id, parcel, kind })
+    |> .with Events.id
+    |> .with Events.parcel
+    |> .with Events.kind,
+  whole = event => byComputing,
   key = Events.id.unique,
   references = [Depot.eventOf.out],
   rows = .events,
@@ -194,20 +200,16 @@ def Db.Reading.fetch (reading: Db.Reading db a): {Db db, Fail} a := match Db.ask
 def Db.Reading.of (query: Sql.Query db row): Db.Reading db (List row) :=
   { statement = query.statement, means = order state => order.arrange (query.rows state) }
 
-def Db.Reading.ofOrdered (ordered: Sql.Ordered db row): Db.Reading db (List row) := {
+def Db.Reading.ofOrdered (ordered: Sql.Ordered db row out): Db.Reading db (List out) := {
   statement = ordered.statement,
-  means = order state =>
-    let whole := (order.arrange (ordered.query.rows state)).sortOn ordered.rank
-    match ordered.count with
-      | None => whole
-      | Some count => whole.take count
+  means = order state => ordered.cut ((order.arrange (ordered.rows state)).sortOn ordered.rank)
 }
 
 --| The query's rows, in an order that means nothing.
 def Db.rows (query: Sql.Query db row): {Db db, Fail} List row := (Db.Reading.of query).fetch
 
 --| The rows in the query's order; tied rows either way round.
-def Db.sorted (ordered: Sql.Ordered db row): {Db db, Fail} List row := (Db.Reading.ofOrdered ordered).fetch
+def Db.sorted (ordered: Sql.Ordered db row out): {Db db, Fail} List out := (Db.Reading.ofOrdered ordered).fetch
 
 --| Saves the write, all of it or none: `Err` is the constraint that refused it.
 def Db.save (write: Sql.Write db): {Db db} Result () Sql.Clash := Db.write write
@@ -273,8 +275,8 @@ def Db.recording (prog: () → {Db db | e} a): {Db db | e} (List Text, a) :=
 
 def parcelById (id: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .where (Parcels.id.is id)
 
-def parcelsOf (owner: Text): Sql.Ordered Depot Parcel :=
-  Parcels.table.all |> .where (Parcels.owner.is owner) |> .orderBy Parcels.grams
+def parcelsOf (owner: Text): Sql.Ordered Depot Parcel Parcel :=
+  Parcels.table.all |> .where (Parcels.owner.is owner) |> .orderBy Parcels.grams.ascending
 
 def carriedBy (courier: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .where (Parcels.courier.is (Some courier))
 
@@ -408,19 +410,17 @@ theorem Db.Reading.ofAllowed ∀ (query: Sql.Query db row) (order: Db.Order) (st
     query.Allows state ((Db.Reading.of query).means order state) :=
   order.arrangePerm (query.rows state)
 
-theorem Db.Reading.ofOrderedAllowed ∀ (ordered: Sql.Ordered db row) (order: Db.Order) (state: db):
+theorem Db.Reading.ofOrderedAllowed ∀ (ordered: Sql.Ordered db row out) (order: Db.Order) (state: db):
     ordered.Allows state ((Db.Reading.ofOrdered ordered).means order state) :=
-  let arranged := order.arrange (ordered.query.rows state)
+  let arranged := order.arrange (ordered.rows state)
   let whole: ordered.AllowsWhole state (arranged.sortOn ordered.rank) :=
     Both
-      (List.permTrans _ _ _ (List.sortOnPerm arranged ordered.rank) (order.arrangePerm (ordered.query.rows state)))
+      (List.permTrans _ _ _ (List.sortOnPerm arranged ordered.rank) (order.arrangePerm (ordered.rows state)))
       (List.sortBySorted
         (first second => Ord.compare (ordered.rank first) (ordered.rank second))
         (first second => Ord.leTotal (ordered.rank first) (ordered.rank second))
         arranged)
-  match limit: ordered.count with
-    | None => whole
-    | Some count => Witness (arranged.sortOn ordered.rank) (Both whole byComputing)
+  Witness (arranged.sortOn ordered.rank) (Both whole byComputing)
 
 --| A read under the model is the read's meaning, and changes nothing.
 theorem Db.fetchOnModel ∀ (reading: Db.Reading db a) (order: Db.Order) (state: db):
@@ -437,10 +437,11 @@ theorem shownAreTheirs ∀ (owner: Text) (depot: Depot) (order: Db.Order) (answe
     parcel.owner = owner :=
   let allowed := Db.Reading.ofOrderedAllowed (parcelsOf owner) order depot
   let inQuery :=
-    Sql.Ordered.allowedFrom
+    Sql.Ordered.allowedRows
       (parcelsOf owner)
       depot
       answer
+      (r => byComputing)
       (rewrite <- Result.okInjective answered then allowed)
       parcel
       given
@@ -456,34 +457,21 @@ def Depot.Recorded (depot: Depot): Prop :=
 theorem deliverRecorded ∀ (depot after: Depot) (id: Nat) (before: depot.Recorded)
     (done: (deliver id).apply depot = Ok after):
     after.Recorded :=
-  let mark := Parcels.table.set [Parcels.delivered.to True] (Parcels.id.is id)
+  let which := Parcels.id.is id
+  let marking := [Parcels.delivered.to True]
   let log := Events.table.insert { id, parcel = id, kind = "delivered" }
-  match Sql.Write.thenSaved mark log depot after done with
+  match Sql.Write.thenSaved (Parcels.table.set marking which) log depot after done with
     | Witness middle (Both marked logged) =>
-      let isMiddle :=
-        (Sql.Table.setSaved Parcels.table depot middle [Parcels.delivered.to True] (Parcels.id.is id) marked).left
-      let isAfter :=
-        (Sql.Table.insertSaved Events.table middle after { id, parcel = id, kind = "delivered" } logged).left
-      (rewrite isAfter, isMiddle then
-        (p member wasDelivered =>
-          let wasOld :=
-            List.memMapElim
-              (r => if (Parcels.id.is id).holds r then Sql.Change.all [Parcels.delivered.to True] r else r)
-              p
-              depot.parcels
-              member
-          match wasOld with
-            | Witness old (oldMember, same) =>
-              match isIt: (Parcels.id.is id).holds old with
-                | True => (
-                  { id, parcel = id, kind = "delivered" },
-                  Inl byComputing,
-                  (rewrite <- same then (Sql.Column.isSound Parcels.id id old isIt).flipped)
-                )
-                | False =>
-                  let unchanged: old = p := same
-                  match before old oldMember (rewrite unchanged then wasDelivered) with
-                    | (e, eMember, eIsIts) => (e, Inr eMember, rewrite <- unchanged then eIsIts)))
+      let parcels := Events.table.insertKeeps middle after _ (.parcels) (rows => byComputing) logged
+      let events := Events.table.insertRows middle after _ logged
+      let kept := Parcels.table.setKeeps depot middle marking which (.events) (rows => byComputing) marked
+      p member wasDelivered =>
+        match Parcels.table.setRow depot middle marking which marked p (rewrite <- parcels then member) with
+          | (old, _, Inl (isIt, same)) =>
+            (_, rewrite events then Inl byComputing, rewrite same then (Parcels.id.isSound id old isIt).flipped)
+          | (old, wasThere, Inr (_, same)) =>
+            match before old wasThere (rewrite <- same then wasDelivered) with
+              | (e, eMember, eIsIts) => (e, rewrite events, kept then Inr eMember, rewrite same then eIsIts)
 
 --| The depot the delivery handler leaves, whatever it answered.
 def afterDelivery (depot: Depot) (order: Db.Order) (id: Nat): Depot :=

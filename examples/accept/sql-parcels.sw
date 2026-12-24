@@ -153,12 +153,12 @@ theorem eventsFit: Events.table.faults Schema.current = [] := byDecision
 
 def parcelById (id: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .where (Parcels.id.is id)
 
-def parcelsOf (owner: Text) (atLeast: Nat): Sql.Ordered Depot Parcel :=
+def parcelsOf (owner: Text) (atLeast: Nat): Sql.Ordered Depot Parcel Parcel :=
   Parcels.table.all
     |> .where (Parcels.owner.is owner)
     |> .where (Parcels.grams.atLeast atLeast)
-    |> .orderBy Parcels.grams
-    |> .thenBy Parcels.id
+    |> .orderBy Parcels.grams.ascending
+    |> .thenBy Parcels.id.ascending
 
 def book (parcel: Parcel): Sql.Write Depot := Parcels.table.insert parcel
 
@@ -294,7 +294,7 @@ theorem shownAreTheirs ∀ (owner: Text) (atLeast: Nat) (depot: Depot) (answer: 
     (shown: parcel ∈ answer):
     parcel.owner = owner :=
   let theirs := Parcels.table.all |> .where (Parcels.owner.is owner)
-  let inQuery := Sql.Ordered.allowedFrom (parcelsOf owner atLeast) depot answer allowed parcel shown
+  let inQuery := Sql.Ordered.allowedRows (parcelsOf owner atLeast) depot answer (r => byComputing) allowed parcel shown
   let heavy := Sql.Query.whereSound theirs (Parcels.grams.atLeast atLeast) depot parcel inQuery
   Sql.Column.isSound Parcels.owner owner parcel
     (Sql.Query.whereSound Parcels.table.all (Parcels.owner.is owner) depot parcel heavy.left).right
@@ -336,42 +336,27 @@ theorem refusedBookingHasACause ∀ (depot: Depot) (parcel: Parcel) (name: Text)
 def Depot.Recorded (depot: Depot): Prop :=
   ∀ (p ∈ depot.parcels) => p.delivered = True → ∃ (e ∈ depot.events) => e.parcel = p.id
 
---| Delivering keeps it. The two writes' theorems say what the depot is
---| afterwards: the parcels with that id marked, and one more event. A
---| parcel afterwards is an old one, marked or not: if marked, the new
---| event is its; if not, it was delivered before and its old event is
---| still there.
+--| Delivering keeps it. A parcel afterwards was a parcel before
+--| ([`Sql.Table.setRow`]): marked, and then the new event is its; or as
+--| it was, delivered before, and its old event is still there.
 theorem deliverRecorded ∀ (depot after: Depot) (id event: Nat) (before: depot.Recorded)
     (done: (deliver id event).apply depot = Ok after):
     after.Recorded :=
-  let mark := Parcels.table.set [Parcels.delivered.to True] (Parcels.id.is id)
+  let which := Parcels.id.is id
+  let marking := [Parcels.delivered.to True]
   let log := Events.table.insert { id = event, parcel = id, kind = "delivered" }
-  match Sql.Write.thenSaved mark log depot after done with
+  match Sql.Write.thenSaved (Parcels.table.set marking which) log depot after done with
     | Witness middle (Both marked logged) =>
-      let isMiddle :=
-        (Sql.Table.setSaved Parcels.table depot middle [Parcels.delivered.to True] (Parcels.id.is id) marked).left
-      let isAfter :=
-        (Sql.Table.insertSaved Events.table middle after { id = event, parcel = id, kind = "delivered" } logged).left
-      (rewrite isAfter, isMiddle then
-        (p member wasDelivered =>
-          let wasOld :=
-            List.memMapElim
-              (r => if (Parcels.id.is id).holds r then Sql.Change.all [Parcels.delivered.to True] r else r)
-              p
-              depot.parcels
-              member
-          match wasOld with
-            | Witness old (oldMember, same) =>
-              match isIt: (Parcels.id.is id).holds old with
-                | True => (
-                  { id = event, parcel = id, kind = "delivered" },
-                  Inl byComputing,
-                  (rewrite <- same then (Sql.Column.isSound Parcels.id id old isIt).flipped)
-                )
-                | False =>
-                  let unchanged: old = p := same
-                  match before old oldMember (rewrite unchanged then wasDelivered) with
-                    | (e, eMember, eIsIts) => (e, Inr eMember, rewrite <- unchanged then eIsIts)))
+      let parcels := Events.table.insertKeeps middle after _ (.parcels) (rows => byComputing) logged
+      let events := Events.table.insertRows middle after _ logged
+      let kept := Parcels.table.setKeeps depot middle marking which (.events) (rows => byComputing) marked
+      p member wasDelivered =>
+        match Parcels.table.setRow depot middle marking which marked p (rewrite <- parcels then member) with
+          | (old, _, Inl (isIt, same)) =>
+            (_, rewrite events then Inl byComputing, rewrite same then (Parcels.id.isSound id old isIt).flipped)
+          | (old, wasThere, Inr (_, same)) =>
+            match before old wasThere (rewrite <- same then wasDelivered) with
+              | (e, eMember, eIsIts) => (e, rewrite events, kept then Inr eMember, rewrite same then eIsIts)
 
 -- Two tables at once, and totals: eight things the service asks.
 
@@ -382,9 +367,9 @@ def labelOf (id: Nat): Sql.Rows Depot Label :=
   parcelById id
     |> .join Couriers.table.all Depot.carriedBy.toTarget
     |> .select
-      (Sql.choose ((tracking courier: Text) => { tracking, courier })
-        |> .of Parcels.tracking.ofLeft
-        |> .of Couriers.name.ofRight)
+      (Sql.Choice.of ((tracking courier: Text) => { tracking, courier })
+        |> .with Parcels.tracking.ofLeft
+        |> .with Couriers.name.ofRight)
 
 --| Every parcel, with its courier if it has one.
 def manifest: Sql.From Depot (Sql.Joined Parcel (Option Courier)) :=
@@ -394,25 +379,25 @@ def manifest: Sql.From Depot (Sql.Joined Parcel (Option Courier)) :=
 def untouched: Sql.Query Depot Parcel := Parcels.table.all |> .whereNone Events.table.all Depot.eventOf.fromTarget
 
 --| What happened to an owner's parcels, newest first.
-def historyOf (owner: Text): Sql.Sorted Depot Event Event :=
+def historyOf (owner: Text): Sql.Ordered Depot Event Event :=
   Events.table.all
     |> .whereAny (Parcels.table.all |> .where (Parcels.owner.is owner)) Depot.eventOf.toTarget
-    |> .sortBy Events.id.descending
+    |> .orderBy Events.id.descending
 
 --| How many parcels each courier carries, a courier with none included.
-def loads: Sql.Sorted Depot (Sql.Group Nat Nat) (Sql.Group Nat Nat) :=
+def loads: Sql.Ordered Depot (Sql.Group Nat Nat) (Sql.Group Nat Nat) :=
   Couriers.table.all
     |> .leftJoin Parcels.table.all Depot.carriedBy.fromTarget
     |> .groupBy Couriers.id.ofLeft Parcels.id.ifAny.counted
-    |> .sortBy Sql.byKey.ascending
+    |> .orderBy Sql.byKey.ascending
 
 --| The owners whose parcels weigh `grams` or more together.
 def heavyOwners (grams: Int): Sql.Groups Depot Text (Option Int) :=
   Parcels.table.all |> .groupBy Parcels.owner.expr Parcels.grams.expr.sum |> .having (Sql.atLeast grams)
 
 --| The three heaviest parcels.
-def heaviest: Sql.Sorted Depot Parcel Parcel :=
-  Parcels.table.all |> .sortBy Parcels.grams.descending |> .thenBy Parcels.id.ascending |> .limit 3
+def heaviest: Sql.Ordered Depot Parcel Parcel :=
+  Parcels.table.all |> .orderBy Parcels.grams.descending |> .thenBy Parcels.id.ascending |> .limit 3
 
 --| Whether an owner still waits for a parcel.
 def waits (owner: Text): Sql.Rows Depot Bool :=
@@ -482,7 +467,7 @@ theorem historyIsTheirs ∀ (owner: Text) (depot: Depot) (answer: List Event)
     (shown: event ∈ answer):
     ∃ (parcel ∈ depot.parcels) => parcel.owner = owner ∧ parcel.id = event.parcel :=
   let theirs := Parcels.table.all |> .where (Parcels.owner.is owner)
-  match Sql.Sorted.allowedFrom (historyOf owner) depot answer allowed event shown with
+  match Sql.Ordered.allowedFrom (historyOf owner) depot answer allowed event shown with
     | (row, inRows, same) =>
       let isRow: row = event := same
       match (Sql.Query.whereAnyMeans Events.table.all theirs Depot.eventOf.toTarget depot row).forward inRows with

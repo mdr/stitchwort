@@ -29,12 +29,12 @@ def Parcels.table: Sql.Table Depot Parcel := {
   stored = depot rows => byComputing
 }
 
-def parcelsOf (owner: Text) (atLeast: Nat): Sql.Ordered Depot Parcel :=
+def parcelsOf (owner: Text) (atLeast: Nat): Sql.Ordered Depot Parcel Parcel :=
   Parcels.table.all
     |> .where (Parcels.owner.is owner)
     |> .where (Parcels.grams.atLeast atLeast)
-    |> .orderBy Parcels.grams
-    |> .thenBy Parcels.id
+    |> .orderBy Parcels.grams.ascending
+    |> .thenBy Parcels.id.ascending
 
 def deliver (id event: Nat): Sql.Write Depot :=
   Parcels.table.set [Parcels.delivered.to True] (Parcels.id.is id)
@@ -52,7 +52,7 @@ theorem parcelsFit: Parcels.table.faults Schema.current = [] := byDecision
 | `Sql.Condition row` | `column.is x`, `atLeast`, `atMost`, `isNull`, `notNull`; `not`, `and`, `or`. Truth is `Option Bool`: a comparison with a null is unknown, and only "true" passes. |
 | `Sql.Table db row` | A table as a value: name, columns, `key`, `unique`, `references`, `referredBy`, and where its rows are in the model `db` (the author's own record of lists). |
 | `Sql.Link db from to` | One foreign key, written once; `.out` goes in the holder's `references`, `.back` in the target's `referredBy`. |
-| `Sql.Query`, `Sql.Ordered` | `table.all`, `.where`; then `.orderBy`, `.thenBy`, `.limit`. Two types, so `where` after `limit` (a subquery in SQL) is a type error. `.statement` is what is sent, `.rows`/`.run` the model's answer, `.Allows state answer` every answer a database may give. |
+| `Sql.Query`, `Sql.Ordered` | `table.all`, `.where`; then `.orderBy order`, `.thenBy order`, `.limit` (an order is `column.ascending` or `column.descending`; `Sql.Ordered` is in `Join.sw` since SW-7991, one type with step 2's). Two types, so `where` after `limit` (a subquery in SQL) is a type error. `.statement` is what is sent, `.rows`/`.run` the model's answer, `.Allows state answer` every answer a database may give. |
 | `Sql.Write db` | `table.insert row`, `table.change row` (by key), `table.set [column.to x] condition`, `table.delete condition`, and `first.then second` (one transaction). `.apply: db → Result db Sql.Clash`; `.leaves` is the state afterwards, unchanged if refused. `.steps` is what is sent: each a statement, and for an insert the clash that "no row came back" means. |
 | `Sql.Clash` | `Taken table`, `Missing table column target`, `StillUsed table by column`, `CantHold table column`. |
 | `Sql.Plain a`, `Sql.Stored a` | `Plain`: a type of a column that is never null (`Text`, `Nat`, `Int`, `Bool`), with `write`, `read`, `fits` and its two laws. `Stored`: a `Plain` type or an `Option` of one, with the law `read (write x).sent = Ok x`. |
@@ -69,7 +69,7 @@ theorem parcelsFit: Parcels.table.faults Schema.current = [] := byDecision
 The theorems (in `Laws.sw`): `Column.isSound`, `Condition.notSound`,
 `andHolds`, `orHolds`; `Query.whereSound`, `whereNarrows`, `whereMeans`,
 `runAllowed`, `allowedFrom`, `allowedLength`; `Ordered.runAllowed`,
-`allowedFrom`, `allowedSorted`; `Table.insertSaved`, `setSaved`,
+`allowedFrom`, `allowedRows`, `allowedSorted` (in `JoinLaws.sw`); `Table.insertSaved`, `setSaved`,
 `changeSaved`, `deleteSaved` (what the state is afterwards, and keys
 still distinct); `Table.settleTaken`, `settleMissing`, `settleUsed`,
 `insertTaken` (a refusal is said only when it is so); `Write.thenSaved`,
@@ -342,9 +342,9 @@ plainly, not that SQL is covered.
 -- 1. a parcel with its courier's name
 parcelById id
   |> .join Couriers.table.all Depot.carriedBy.toTarget
-  |> .select (Sql.choose ((tracking: Text) (courier: Text) => { tracking, courier })
-    |> .of Parcels.tracking.ofLeft
-    |> .of Couriers.name.ofRight)
+  |> .select (Sql.Choice.of ((tracking: Text) (courier: Text) => { tracking, courier })
+    |> .with Parcels.tracking.ofLeft
+    |> .with Couriers.name.ofRight)
 
 -- 2. all parcels, with their courier if any        : (Parcel, Option Courier) as { left, right }
 Parcels.table.all |> .leftJoin Couriers.table.all Depot.carriedBy.toTarget
@@ -355,19 +355,19 @@ Parcels.table.all |> .whereNone Events.table.all Depot.eventOf.fromTarget
 -- 4. events of an owner's parcels, newest first
 Events.table.all
   |> .whereAny (Parcels.table.all |> .where (Parcels.owner.is owner)) Depot.eventOf.toTarget
-  |> .sortBy Events.id.descending
+  |> .orderBy Events.id.descending
 
 -- 5. how many parcels each courier carries, zero included
 Couriers.table.all
   |> .leftJoin Parcels.table.all Depot.carriedBy.fromTarget
   |> .groupBy Couriers.id.ofLeft Parcels.id.ifAny.counted
-  |> .sortBy Sql.byKey.ascending
+  |> .orderBy Sql.byKey.ascending
 
 -- 6. total weight per owner, over a limit
 Parcels.table.all |> .groupBy Parcels.owner.expr Parcels.grams.expr.sum |> .having (Sql.atLeast grams)
 
 -- 7. the three heaviest
-Parcels.table.all |> .sortBy Parcels.grams.descending |> .thenBy Parcels.id.ascending |> .limit 3
+Parcels.table.all |> .orderBy Parcels.grams.descending |> .thenBy Parcels.id.ascending |> .limit 3
 
 -- 8. does this owner have any undelivered parcel
 Parcels.table.all |> .where (Parcels.owner.is owner) |> .where (Parcels.delivered.is False) |> .any
@@ -404,14 +404,14 @@ Parcels.table.all |> .where (Parcels.owner.is owner) |> .where (Parcels.delivere
 4. **Values are named by where they are**: `column.expr` on a query of
    its own table, `column.ofLeft`, `column.ofRight`, and `column.ifAny`
    for a left join's right side (an `Option`). They are what `select`,
-   `sortBy`, `groupBy` and the totals take. The row type keeps them
+   `orderBy`, `groupBy` and the totals take. The row type keeps them
    honest: `ofLeft` fits only a `Sql.Joined`.
 5. **Three result types.** `Sql.From` (a query or a join: may be chosen
    from, totalled, grouped, sorted), `Sql.Rows` (a finished select with no
-   order), `Sql.Sorted db row out` (ordered, perhaps limited, perhaps
+   order), `Sql.Ordered db row out` (ordered, perhaps limited, perhaps
    only some values: the order is of the whole rows, so `order by` may
    use a column the answer leaves out). Each has `statement`, `run` and
-   `Allows`, as step 1's have: no order is promised before `sortBy`, and
+   `Allows`, as step 1's have: no order is promised before `orderBy`, and
    none among ties.
 
 ### The names
@@ -422,9 +422,9 @@ Parcels.table.all |> .where (Parcels.owner.is owner) |> .where (Parcels.delivere
 | `query.join other on`, `query.leftJoin other on` | `Sql.From db (Sql.Joined a b)` and `… (Sql.Joined a (Option b))`. A condition on a left join's right query is part of the match: a right row that fails it is not found, and its left row comes with `None`. |
 | `query.whereAny others on`, `query.whereNone others on` | `where exists` / `where not exists`; still a `Sql.Query`, so everything of step 1 follows. A row whose own column is null goes with nothing, so `whereNone` keeps it. |
 | `Sql.Expr row a`; `column.expr`, `.ofLeft`, `.ofRight`, `.ifAny` | A value of a row with its SQL. |
-| `Sql.choose make \|> .of expr \|> …`, `.select choice` (`Sql.Choice`) | Chosen values, made into the author's own type by `make`. On a query, a join, or a sorted result. |
+| `Sql.Choice.of make \|> .with expr \|> …`, `.select choice` (`Sql.Choice`) | Chosen values, made into the author's own type by `make`. On a query, a join, or a sorted result. |
 | `expr.ascending`, `expr.descending`; `column.ascending`, `column.descending` | One order. Descending is the ascending order turned round, nulls first, PostgreSQL's default for `desc`. |
-| `.sortBy order`, `.thenBy order`, `.limit n` | `Sql.Sorted`. |
+| `.orderBy order`, `.thenBy order`, `.limit n` | `Sql.Ordered`. |
 | `.any` | Whether there is a row: `select exists (…)`, one answer. |
 | `Sql.count`, `expr.counted`, `expr.sum`, `expr.sumOrZero`, `expr.least`, `expr.greatest` | `Sql.Total row a`. `Sql.Numeric` is what can be summed: `Nat`, `Int` and an `Option` of one. |
 | `.total total` | The total of all rows: one answer, always. |
@@ -466,7 +466,7 @@ target's key kept and the reference present and not null, a row goes with
 exactly one target row: a join along a sound reference neither loses nor
 repeats it); `From.countsAddUp` (the groups' counts add up to the count
 of all), `groupMeans`, `Members.keepAll`, `Members.haveKey` (grouping
-puts every row in one group, with rows of its key); `Sorted.runAllowed`,
+puts every row in one group, with rows of its key); `Ordered.runAllowed`,
 `allowedFrom`.
 
 On the parcel service: `historyIsTheirs` (every event an owner is shown,
@@ -490,16 +490,11 @@ there yet.
   sides; `distinct`; several totals in one select; grouping by two keys;
   `offset`; totals of an expression. None was needed by the eight; each
   has a place (`Sql.From`, `Sql.Total`) to go.
-- `Sql.Ordered` (step 1) and `Sql.Sorted` (here) are two types for one
-  idea, because `Sql.sw` was another lane's to change today. `Sql.Sorted`
-  says everything `Sql.Ordered` does; folding them is a small follow-up.
-- A lambda given to `Sql.choose` needs its parameters' types written
+- A lambda given to `Sql.Choice.of` needs its parameters' types written
   (`(tracking: Text) (courier: Text) => …`): the compiler refuses a
   lambda where the expected type is still unknown.
 - A whole answer read at once (`query.answer heading rows`, step 1b) for
   the new result types: each has `read` for one row, and a runner maps it.
-- A law that what the model answers is read back, as `Table.readWritten`
-  is for a table: the readers here are tested, not proved.
 
 ### Reading the answers (after merging SW-7973)
 
@@ -522,7 +517,64 @@ Every result type has `read: List Sql.Cell → Result row Sql.Unread`, as
   server with `\gdesc`). A sum is cast to `bigint` in what is sent, so its
   cell is a `bigint`'s and needs no kind of its own; an uncast `numeric`
   (type 1700) is refused with `Typed`, tested.
-- **Names clashed** with SW-7973's `Sql.Cell` and `Sql.Shape`: this
-  step's are `Sql.Expr` (`column.expr`) and `Sql.Choice` (`Sql.choose`).
-  `Sql.Choice` and `Sql.Shape` are close cousins (values in order, made
-  into a record, read back); one could be built on the other.
+
+## Tidied before the ability is built on it (SW-7991)
+
+**One type for one idea.**
+
+- `Sql.Ordered db row out` is the one ordered type: step 1's
+  `Sql.Ordered` and step 2's `Sql.Sorted` folded, in `Join.sw`. It is
+  made by `.orderBy order` on a query, a join or groups, then `.thenBy
+  order`, `.limit n` and `.select choice`; an order is
+  `column.ascending` or `column.descending` (`expr.ascending` on a
+  join). So step 1's `.orderBy Parcels.grams` is now `.orderBy
+  Parcels.grams.ascending`, and a query's own type is written with the
+  row twice (`Sql.Ordered Depot Parcel Parcel`: what is ordered, and
+  what is answered). What is sent is the same text as before.
+- `Sql.Choice row out` is a `Sql.Shape` with each value's SQL: `{
+  columns: List Text, shape: Sql.Shape row out }`, begun with
+  `Sql.Choice.of make` and given values with `.with expr`, as a table's
+  shape is begun with `Sql.Shape.of make` and given columns with
+  `.with column`. `Sql.Shape` itself is unchanged. `Sql.Expr row a` is
+  `{ text, column }`: a `Sql.Column` of the row (for a join's side, of
+  the pair) with the SQL that names it, so one reader and one law
+  serve a table's columns and chosen ones.
+- A total keeps the stored type its cell is read by (`stored`), in
+  place of a reading function, so the law of a stored type is a total's
+  too.
+- `Sql.On.Says` is in `Join.sw` beside the left join it describes, and
+  `Sql.sw`'s module doc names the other files.
+
+**What is written is read back, for each reader** (`JoinLaws.sw`).
+"Written" is the cells a database sends for values this library wrote:
+`field.cell row` for a column, `total.cell name value` for a total.
+
+| Reader | The law | What it means here |
+|---|---|---|
+| each cell | `Sql.Stored.cellBack` | a value's cell, whatever its column is called, reads as the value |
+| chosen columns | `Shape.wholeWritten`, `From.selectReadBack` | the cells written for a row's chosen values read as what the model answers for the row. One line whatever the columns: the shape carries the law, a cell at a time, so no proof splits on a nullable column |
+| a total, a group | `Total.readBack`, `From.totalReadBack`, `From.groupReadBack` | the cell for what the model answers reads as that answer; a group's is its key's cell, then its total's |
+| a join | `Query.joinReadBack` | where each side reads its own cells, the join reads the left's followed by the right's as the pair |
+| a left join | `Query.leftJoinReadBack`, `leftJoinReadNone`, `On.foundNotAbsent` | with a right row: read with it, when the cells are not those of no row; with none: `None`. The third says the first's condition holds for every right row that was found: the column joined on has a value, since a null goes with nothing. So "no right row" is never read where there was one, and a right row whose other columns are all null is still a row |
+
+The join laws take each side's reading as a hypothesis, which
+`Table.readWritten` gives for a table's query; they are not yet stated
+for a join of joins' written cells in one piece.
+
+**What `set` and `insert` leave** (`Laws.sw`): `Table.setRow` (every
+row after a saved `set` was a row before, changed if the condition was
+true of it and as it was otherwise), `Table.insertRows` (the rows after
+a saved insert), `Table.setKeeps` and `insertKeeps` (any part of the
+model the table's rows aren't in is as it was). On them the example's
+`deliverRecorded` is 15 lines, from 28.
+
+What still makes it 15: three lines restate the two writes, because a
+`_` for a write isn't worked out from a hypothesis `write.apply state =
+Ok after` (the hypothesis computes to a `match` before the write is
+looked for); and three name what each table is afterwards. A tactic
+that took `done` and gave, for each table of the model, its rows
+afterwards in terms of the rows before (walking `then`, `set` and
+`insert` by these lemmas) would leave the five lines that are the
+author's argument. That is the shape `Db.onModel`'s laws in
+`sql-ability.md` want too. `change` and `delete` have no such lemmas
+yet.
