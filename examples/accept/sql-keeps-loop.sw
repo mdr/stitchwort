@@ -49,6 +49,33 @@ theorem oldestKeeps ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (at: I
           Sql.StepsWithClock.flatMapThen (other now way kept => byComputing) (all => byComputing))
     before
 
+--| A loop that carries a total: what was spent on these jobs, one query each.
+def spentOn (ids: List Nat): {Sql Shop, Fail, Throw Text} Nat := Sql.transaction (() =>
+  ids.foldLeft 0 (total id =>
+    match (jobById id).first.fetch with
+      | None => Throw.throw "no job has that number"
+      | Some job => total + job.spent))
+
+--| One turn is given the total so far, whatever it is by then.
+theorem spentOnKeeps ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (ids: List Nat) (before: rule shop):
+    Sql.keeps rule shop way (Sql.outcome (() => spentOn ids)) :=
+  Sql.Steps.keeps
+    (Sql.Steps.transaction
+      (Sql.Steps.foldLeft (total id now way kept =>
+        match (jobById id).first.means way now with
+          | None => .impossible
+          | Some _ => byComputing)))
+    before
+
+--| The bikes of the jobs that are still there, and how many.
+def bikesOf (ids: List Nat): {Sql Shop, Fail, Throw Text} (Nat, List Text) :=
+  let bikes := ids.filterMap (id => (jobById id).first.fetch.map .bike)
+  (bikes.length, bikes)
+
+theorem bikesOfKeeps ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (ids: List Nat) (before: rule shop):
+    Sql.keeps rule shop way (Sql.outcome (() => bikesOf ids)) :=
+  Sql.Steps.keeps (Sql.Steps.filterMapThen (id now way kept => byComputing) (bikes => byComputing)) before
+
 --| No job has had more spent on it than was quoted.
 def Shop.WithinQuotes (shop: Shop): Prop := ∀ (job ∈ shop.jobs) => job.spent ≤ job.quoted
 
@@ -75,6 +102,44 @@ theorem tidiedKeeps ∀ (shop: Shop) (way: Sql.Way) (ids: List Nat) (before: sho
         match ran: (Jobs.table.delete .id (Sql.is id)).apply now with
           | Ok after => (deletedWithin now after id kept ran, byComputing)
           | Err _ => .impossible)))
+    before
+
+--| Takes one job off the books, and counts it if it knows that it is gone.
+def clear (gone id: Nat): {Sql Shop, Fail, Throw Text} Nat :=
+  match Fail.toResult (() => (Jobs.table.delete .id (Sql.is id)).save) with
+    | Ok (Ok _) => gone + 1
+    | _ => gone
+
+--| The same for each of these jobs, going on when the database fails on one.
+--| `clear` is a definition of its own, and not a function written here,
+--| because it catches a `Fail` (`Sql.StepsThroughFailures` says more).
+def cleared (ids: List Nat): {Sql Shop, Fail, Throw Text} Nat := ids.foldLeft 0 clear
+
+--| A write that fails may have been saved all the same, perhaps later, and the
+--| loop goes on. So each turn asks for a pair: the write gone well, and what
+--| the turn does if it failed, which here is nothing.
+theorem clearedKeeps ∀ (shop: Shop) (way: Sql.Way) (why: Text) (ids: List Nat) (before: shop.WithinQuotes):
+    Sql.keepsThroughFailures Shop.WithinQuotes shop way why (Sql.outcome (() => cleared ids)) :=
+  Sql.StepsThroughFailures.keeps
+    (Sql.Steps.foldLeft (gone id =>
+      (
+        (now kept =>
+          match ran: (Jobs.table.delete .id (Sql.is id)).apply now with
+            | Ok after => (deletedWithin now after id kept ran, byComputing)
+            | Err _ => byComputing),
+        why => byComputing
+      )))
+    before
+
+--| `listing` when the database may fail it too: a failure ends it, so for each
+--| read there is nothing more to say, `why => .impossible`.
+theorem listingKeepsThroughFailures ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (why: Text) (before: rule shop):
+    Sql.keepsThroughFailures rule shop way why (Sql.outcome (() => listing)) :=
+  Sql.StepsThroughFailures.keeps
+    (Sql.Steps.transaction (
+      (now way kept => Sql.Steps.flatMap (job => ((now way kept => byComputing), why => .impossible))),
+      why => .impossible
+    ))
     before
 
 --| Raises a job's quote by what is asked, from the quote it read.
