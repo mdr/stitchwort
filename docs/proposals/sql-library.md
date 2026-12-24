@@ -176,6 +176,128 @@ compared with `==`) was tried and dropped: a failing test then says only
 "evaluated to False", where a list shows both sides and the first
 difference.
 
+## Statements written as SQL text (`Sql/Written.sw`, SW-7987)
+
+D4202's second half: what the pipes can't say is written as text and
+read against the schema when the file is checked.
+
+```
+type Latest = { parcel: Nat, kind: Text }
+
+def latestEvents: Sql.Checked Schema.current () Latest := {
+  written = {
+    text = "select distinct on (parcel) parcel, kind from events order by parcel, id desc",
+    given = Sql.Given.none,
+    shape = Sql.Shape.of ((parcel: Nat) (kind: Text) => { parcel, kind }) |> .column "parcel" .parcel |> .column "kind" .kind
+  },
+  fits = byDecision
+}
+```
+
+`Sql.Written input row` is the text, the parameters' types (`Sql.Given`,
+from `none`, `one` and `and`; the values travel apart as `$1`, `$2`) and
+the answer's shape (the `Sql.Shape` a table uses; `.column name get` adds
+a column of the answer). `written.faults schema` reads the text and
+lists what is wrong; `Sql.Checked schema input row` is a written
+statement with the proof that the list is empty, and is the only form
+that gives a `statement` to send or reads an `answer`.
+
+**What it reads.** Chosen from what the pipes and the joins lane don't
+say, by what services reach for:
+
+| Read | Why |
+|---|---|
+| `for update`, `for update skip locked` | the job queue: PostgreSQL's SELECT page says skipping locked rows "can be used to avoid lock contention with multiple consumers accessing a queue-like table" |
+| `distinct on (…)`, `distinct` | the latest row of each group (latest event of each parcel) |
+| `with name as (…)`, each seeing the earlier ones | naming a step; the only way to filter on a window function's result |
+| `row_number()`, `rank()`, `dense_rank()`, `count(*)`, `min`, `max` `over (partition by … order by …)` | top n of each group, running position |
+| `union`, `union all` | two sources as one list |
+| joins (`join`, `left join … on`), `where` with `and`/`or`/`not`/brackets/`is null`, `group by` with `count(*)`, `min`, `max`, `order by`, `limit $n` | what the statements above are made of |
+
+Not read, each refused with its place: any write (`update … from`, the
+update with a join, included: a written write would need a meaning on
+the model or it changes the state behind every theorem's back; that is
+scope, below), subqueries in `from` or `where`, `having`, `offset`,
+`sum` (the sum of a `bigint` is `numeric`, which the library has no
+type for), every other function, arithmetic, literals of any kind
+(numbers and quoted text: values are parameters), `select *`, quoted
+names, comments, `;`. Facts leaned on (PostgreSQL 19 documentation, read
+24 Dec 2026): `count` gives `bigint`; `min` and `max` give their
+argument's type; `row_number`, `rank` and `dense_rank` give `bigint`;
+"The DISTINCT ON expression(s) must match the leftmost ORDER BY
+expression(s)"; the locking clauses "cannot be specified with GROUP BY"
+(nor `HAVING`, `WINDOW`), and not with `UNION` or `DISTINCT`; after a
+`union`, `order by` and `limit` apply to the whole; without `recursive`,
+a `with` query sees only earlier ones.
+
+**What is checked.** Every table and column is the schema's (or an
+earlier `with` query's), a bare column is in one table only, two columns
+compared are of one kind, each parameter is given the kind of the column
+it is compared with (`limit`: a whole number), none is given unused, a
+column outside `group by` isn't selected beside a total, a `union`'s
+sides agree, and the answer's columns are the shape's by name, kind and
+nullability. A column from the far side of a `left join` may be null; so
+may `min`/`max` over no group or a window. How tests are joined
+(`and`/`or`/`not`) and which way an order runs are read and not kept,
+since they change no name or type.
+
+**Messages.** The problem comes first, then the place and the statement,
+with the nearest name for a misspelt one:
+
+```
+no column trackng; the nearest is tracking: at character 11, before `trackng from`, in "select id, trackng from …"
+`$1` is used with parcels.owner, text, and is given boolean: at character 47, before `$1 limit $2`, in "…"
+expected `select`, and found `update`: at character 0, …
+```
+
+The error is at the statement's own `fits = byDecision` line.
+
+**A text made at run time.** `fits = byDecision` on a text with a
+variable in it is refused when the file is checked (`E-AUTO-STUCK`: "only
+a text written out in full can pass it"). What can't be prevented with
+what we have: a program may run the same check as it runs (`if h:
+written.faults schema = [] then …`) and so make a `Sql.Checked` from a
+text it built. Such a text is still read whole, names only the schema's
+tables and columns, is one `select`, and carries its values apart; but
+which tables it reads is then decided at run time. Only a special literal
+(Matt's open question) or keeping `Sql.Checked`'s constructor private
+would close that.
+
+**Cost.** 20 statements in one file added about 1.2 to 1.7 s of
+processor time to its check (0.06 to 0.09 s each), measured three times
+on a busy machine (load 47), where the file without them took 9.8 s.
+
+**Meaning (a question for Matt).** A written statement has no meaning on
+the model here: it is not a `Sql.Query`, has no `rows`, and no theorem
+can speak of its answer. Two ways on:
+
+- *None (as built).* `carried` can be run and read; a theorem about "the
+  parcels listed" can't mention it. The pipes stay the only operations a
+  proof rests on.
+- *The author gives one.* Beside the text, a function on the model:
+
+  ```
+  def carriedMeans: Meant () Carried := {
+    statement = carried,
+    rows = _ depot => depot.parcels.map (parcel =>
+      { tracking = parcel.tracking, courier = (depot.couriers.find (courier => Some courier.id == parcel.courier)).map .name })
+  }
+
+  theorem everyParcelIsListed ∀ (depot: Depot) (parcel ∈ depot.parcels) =>
+      parcel.tracking ∈ (carriedMeans.rows () depot).map .tracking
+  ```
+
+  The theorem checks (tried in scratch), but it is about the author's
+  function; that the SQL means it is believed, not proved. It would be
+  trusted by name: each such pairing a declaration `audit` lists, as it
+  lists axioms.
+
+Recommended: none by default, and the author's meaning as a separate,
+named step (`Sql.Trusted`, made only by one function, listed by
+`audit`), built with the ability, when there is a run for the trust to
+be about. Then a proof that rests on a written statement says so in its
+audit, and one that rests on pipes alone stays clean.
+
 ## Left for later steps, and the room for them
 
 - **Joins and totals.** A query's row type is a parameter, so a join is a
@@ -186,8 +308,8 @@ difference.
   shows. A
   serializable transaction run again on conflict (D4203) takes a
   `Sql.Write`, or a function to one.
-- **Checked SQL text** (D4202) would produce the same `Sql.Query` /
-  `Sql.Write` values from text, checked against the same `Sql.Schema`.
+- **Checked SQL text** (D4202) is `Sql.Written`, above; written writes
+  and an unchecked form are not built.
 - **Constraint names.** `Sql.Clash` names tables and columns; mapping a
   server's error (a constraint's name) to one needs names in the schema.
 - **The trust list.** That PostgreSQL agrees with each operation's model

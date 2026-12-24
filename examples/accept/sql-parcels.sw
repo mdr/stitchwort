@@ -372,3 +372,85 @@ theorem deliverRecorded ∀ (depot after: Depot) (id event: Nat) (before: depot.
                   let unchanged: old = p := same
                   match before old oldMember (rewrite unchanged then wasDelivered) with
                     | (e, eMember, eIsIts) => (e, Inr eMember, rewrite <- unchanged then eIsIts)))
+
+-- What the pipes can't say is written as SQL text, read against the
+-- schema when this file is checked: `fits = byDecision` fails, with the
+-- place in the text, when a table, a column, a parameter's type or a
+-- column of the answer is wrong. Values are `$1`, `$2`, given apart.
+
+type Latest = { parcel: Nat, kind: Text }
+
+-- The latest event of each parcel.
+def latestEvents: Sql.Checked Schema.current () Latest := {
+  written = {
+    text = "select distinct on (parcel) parcel, kind from events order by parcel, id desc",
+    given = Sql.Given.none,
+    shape = Sql.Shape.of ((parcel: Nat) (kind: Text) => { parcel, kind })
+      |> .column "parcel" .parcel
+      |> .column "kind" .kind
+  },
+  fits = byDecision
+}
+
+type Job = { id: Nat, tracking: Text }
+
+-- Parcels waiting for a courier, for several workers at once: each takes
+-- rows no other has locked.
+def waiting: Sql.Checked Schema.current (Bool, Nat) Job := {
+  written = {
+    text = "select id, tracking from parcels where delivered = $1 and courier is null order by id limit $2 for update skip locked",
+    given = Sql.Given.one.and Sql.Given.one,
+    shape = Sql.Shape.of ((id: Nat) (tracking: Text) => { id, tracking })
+      |> .column "id" .id
+      |> .column "tracking" .tracking
+  },
+  fits = byDecision
+}
+
+type Carried = { tracking: Text, courier: Option Text }
+
+-- Every parcel with its courier's name, if it has one: the name may be
+-- null after a left join, so `courier: Text` would not check.
+def carried: Sql.Checked Schema.current () Carried := {
+  written = {
+    text = "select p.tracking, c.name as courier from parcels p left join couriers c on p.courier = c.id",
+    given = Sql.Given.none,
+    shape = Sql.Shape.of ((tracking: Text) (courier: Option Text) => { tracking, courier })
+      |> .column "tracking" .tracking
+      |> .column "courier" .courier
+  },
+  fits = byDecision
+}
+
+type Heaviest = { owner: Text, tracking: Text, grams: Nat }
+
+-- Each owner's heaviest parcels, as many as asked for.
+def heaviest: Sql.Checked Schema.current Nat Heaviest := {
+  written = {
+    text = "with ranked as (select owner, tracking, grams, row_number() over (partition by owner order by grams desc) as place from parcels) select owner, tracking, grams from ranked where place <= $1",
+    given = Sql.Given.one,
+    shape = Sql.Shape.of ((owner tracking: Text) (grams: Nat) => { owner, tracking, grams })
+      |> .column "owner" .owner
+      |> .column "tracking" .tracking
+      |> .column "grams" .grams
+  },
+  fits = byDecision
+}
+
+test "a written statement is sent as its text, with the values apart" :=
+  waiting.statement (False, 10)
+    == {
+      text = "select id, tracking from parcels where delivered = $1 and courier is null order by id limit $2 for update skip locked",
+      values = [Sql.Value.Flag False, Sql.Value.Whole 10]
+    }
+
+test "its answer is read into the record" :=
+  carried.answer [("tracking", 25), ("courier", 25)] [[Some "SW1", Some "Swift"], [Some "SW2", None]]
+    == Ok [{ tracking = "SW1", courier = Some "Swift" }, { tracking = "SW2", courier = None }]
+
+test "a mistake in the text is found when the file is checked, and says where" :=
+  { waiting.written | text = "select id, trackng from parcels where delivered = $1 limit $2" }.faults Schema.current
+    == ["no column trackng; the nearest is tracking: at character 11, before `trackng from`, in \"select id, trackng from parcels where delivered = $1 limit $2\""]
+    ∧ { waiting.written | text = "select id, tracking from parcels where owner = $1 limit $2" }.faults Schema.current
+      == ["`$1` is used with parcels.owner, text, and is given boolean: at character 47, before `$1 limit $2`, in \"select id, tracking from parcels where owner = $1 limit $2\""]
+    ∧ ({ waiting.written | text = "update parcels set delivered = $1 where id = $2" }.faults Schema.current).length == 1
