@@ -1,0 +1,14 @@
+namespace Probe
+
+import Std (Host, IO, Nat, Text)
+import Std.Host.Wire (Absent, Number, Words)
+
+def spin: (left total: Nat) → Nat
+  | Zero, total => total
+  | Succ less, total => spin less (total + 1)
+
+def main(): {IO} () :=
+  let _ := IO.host ("stop.heed", Number 800)
+  let _ := IO.host ("stop.doing", Words "GET /a\nforged line \u{202e}desrever \u{2028}next\u{1b}[31m\u{85}x\u{200f}")
+  IO.print "heeding"
+  IO.print "spun ${spin 900000000000 0}"

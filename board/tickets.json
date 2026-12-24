@@ -1,5 +1,5 @@
 {
-  "next": 7848,
+  "next": 7857,
   "tickets": [
     {
       "id": 47,
@@ -55861,7 +55861,7 @@
     {
       "id": 6716,
       "title": "[Sonnet] Std batches from SW-6712 (docs/reviews/std-candidates-2026-12.md): A (Array.getOr lemmas, 2026 day 4), B (Nat/Mod lemmas, 2026 day 4), C (List: memTailOfNe, memSnocElim, …), D (Parse.NatWritten, Parse.runsNatWritten); also List.memSort, List.distinctSnocIntro; SW-2170's getMapRange rows are covered by List.getMapRangeFrom",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -69817,7 +69817,7 @@
     {
       "id": 7505,
       "title": "[DeepSeek] Std: move List.sumByLeMem and List.sumByLtMem to List/Sum.sw, Nat.lexLessTrans beside Nat.LexLess",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -71453,7 +71453,7 @@
     {
       "id": 7606,
       "title": "audit lists neither natives nor host operations, though the design plans it",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -72325,9 +72325,9 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "A review's script timed out and killed stitchwort; its node child ran on for 31 minutes at a full core and 1.9 GB, with no parent (23 Dec 2026). Have node exit when its pipe closes or its parent goes. Until then, scripts that time out run --js must kill the whole process tree.",
+      "body": "A review's script timed out and killed stitchwort; its node child ran on for 31 minutes at a full core and 1.9 GB, with no parent (23 Dec 2026). Have node exit when its pipe closes or its parent goes. Until then, scripts that time out run --js must kill the whole process tree.\n\nThe process left behind can now also change files, since Files works under --js (SW-7834, finding 5).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -73441,9 +73441,9 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "From SW-7702: enter_branch lost the proof mark; about 150 other calls not looked at.",
+      "body": "From SW-7702: enter_branch lost the proof mark; about 150 other calls not looked at.\n\nReview fixes made and main merged (cf99085a22); reject and accept examples both behave. Proof mask, scan and unify tests, clippy and one hash snapshot left to batch 15's check. Model result: Fable, worked, needed one round of review fixes.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74381,7 +74381,7 @@
     {
       "id": 7789,
       "title": "Http.Test.get and post need a literal address: a request for an address built at run time should come from its Path (Path.request); and Path.ofBody's print silently drops the value",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74391,7 +74391,7 @@
       "epic": "microservice",
       "body": "Findings 3 and 4 of docs/proposals/http-client.md.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74458,7 +74458,7 @@
     {
       "id": 7794,
       "title": "An inner match captures values its arms never use, so two sides that differ only in one don't compute equal: capture only what is used",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74695,7 +74695,7 @@
     {
       "id": 7809,
       "title": "A handler's own refusal that quotes the caller isn't escaped for direction marks",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74816,7 +74816,7 @@
     {
       "id": 7817,
       "title": "Json.Faithful for Map: needs Map.fromList m.toList = m, and a law on Json.Key that a key's text reads back",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74909,7 +74909,7 @@
     {
       "id": 7823,
       "title": "Text.toUpper and Char.toUpper are missing from the library",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74939,7 +74939,7 @@
     {
       "id": 7825,
       "title": "OpenAPI step 1: a route and an address part keep the shape of what they read, and the library writes the OpenAPI document",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74994,7 +74994,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "SW-7637 found that only Json.Reader.digits is slow (113 s for a million digits); Text.toNat takes about 1 s. Removes the refusal SW-7777 added and the digits condition in SW-7721's round trip.",
+      "body": "SW-7637 found that only Json.Reader.digits is slow (113 s for a million digits); Text.toNat takes about 1 s. Removes the refusal SW-7777 added and the digits condition in SW-7721's round trip.\n\nGate not met at ff3c2f424c: gathering works (a million bare digits 26 s -> 1.4 s) but Json.Number.whole computes 10^places, 25 s for 1. and a million digits. The limit stays; same lane now rewrites whole without the power. Oddity, not pursued: threading the limit as a first argument made small numbers 0.51 -> 0.38 s by accident.\n\nDone at ca39f93634: no limit on a JSON number's digits; worst read of a million digits 2.3 s (was 26 s). Json.Number.whole's fraction branch is tested against the old formula, not proved equal; no theorem is about it. Model result: Fable, worked, 35 min in two legs.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75010,7 +75010,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-7825. Described.Shape holds a type's short name only; a shape with its namespace would fix the first. OpenAPI treats /a/{id} and /a/{name} as one template.",
+      "body": "From SW-7825. Described.Shape holds a type's short name only; a shape with its namespace would fix the first. OpenAPI treats /a/{id} and /a/{name} as one template.\n\nBoth fixed at b28341024a: a second type of one name is numbered (Ask2, ApiError2) throughout, Http.OpenApi.renamed lists them; paths that differ only in hole names are one path, as 3.1.0 requires. Operation id uniqueness and hole shapes being added on the same branch. Model result: Fable, worked, 13 min (est. 30).\n\nFinished at a1b6054efc: operation ids are unique too; a hole can't have a record shape; @[json] refuses mutual recursion. Ready for batch 15.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75089,7 +75089,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Commits 227aa65bf6, a36f58e1dd, efdf35ef0b, 1c7e3c629a.",
+      "body": "Commits 227aa65bf6, a36f58e1dd, efdf35ef0b, 1c7e3c629a.\n\nDone: sound, nothing to revert; native, machine and Node agree on 24 read and 20 write cases and 56 odd arguments. Five small findings: 2, 3, 4 to SW-7848, 5 is SW-7664, 1 documented. lane/SW-7834 (a5168c945b). Model result: Fable, worked, 20 min (est. 40).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75211,7 +75211,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Desk.backOnce. First prove it with today's means, then name the smallest change that would make it easy. From SW-7830 (docs/reviews/second-service.md).",
+      "body": "Desk.backOnce. First prove it with today's means, then name the smallest change that would make it easy. From SW-7830 (docs/reviews/second-service.md).\n\nDone: both theorems proved with today's compiler (0e72ba17f9 on lane/SW-7842), List.getSetFound added; review in docs/reviews. Model result: Fable, worked, 11 min (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75227,7 +75227,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Finding 4 and 7. From SW-7830 (docs/reviews/second-service.md).",
+      "body": "Finding 4 and 7. From SW-7830 (docs/reviews/second-service.md).\n\nDone at 884171e43c: Json.Key for Nat, Int, SafeNat, SafeInt with laws; Http.Test.put and delete; Http.Hole.bool. Model result: Fable, worked, 9 min (est. 30).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75243,7 +75243,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "@[json.digits] applies only to a field whose own type is Nat or Int; waits for SW-7759, which is moving the mark. The message says SafeNat has no Json.Codec when it is the key that has none. From SW-7830 (docs/reviews/second-service.md).",
+      "body": "@[json.digits] applies only to a field whose own type is Nat or Int; waits for SW-7759, which is moving the mark. The message says SafeNat has no Json.Codec when it is the key that has none. From SW-7830 (docs/reviews/second-service.md).\n\nThe four number keys work since SW-7843; the message should say the key needs a Json.Key instance and show the two lines, for any other key type.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75292,6 +75292,145 @@
       ],
       "epic": "microservice",
       "body": "Finding 3; SW-7768 adds a note to it. From SW-7830 (docs/reviews/second-service.md).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7848,
+      "title": "Host code review's small fixes: a temporary left by a signal in mid-write, direction marks in the still-answering line, and a program that finishes at its stop limit ends with 143",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "Findings 2, 3, 4 of docs/reviews/SW-7834-host-code.md. Finding 1: SIGQUIT and SIGHUP stay a clean stop, documented (orchestrator's call).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7849,
+      "title": "The guide's quoted output can leave part of a long list out: the audit list of 49 natives in chapter 12 changes with nearly every library change",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "A line of … in a quoted output block stands for any lines; UPDATE=1 keeps it. crates/cli/tests/tools/guide.rs.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7850,
+      "title": "'.map ToolId' on a record type: say to write value => { value }",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7843: 'expected Nat → _, but this has type Type'.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7851,
+      "title": "Experiment: the typed database paper's design written as a working program over a pretend database, to find what doesn't fit before anything is built",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Planning for the later stage (D4188). Library-only probe of docs/proposals/typed-database.md; not for the library.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7852,
+      "title": "Prove Json.Number.whole right for a number with a fraction: whole exactly when the digits past the point are zeros, and equal to the old power-of-ten formula",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7828, which tests it over 18 sizes and 43 exponents. Needs: a number's text splits as its quotient and remainder by a power of ten.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7853,
+      "title": "cases doesn't close a case that holds e = None beside e = Some v: only Bool's contradictions are seen",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "body": "From SW-7842 (docs/reviews/SW-7842-set-then-get.md, change 1), with a trace switch, a better note and a recipe in the proving guide.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7854,
+      "title": "byFacts closes a false goal from a listed lemma that contradicts a hypothesis: cases then byFacts [List.getSetFound] would be the whole proof",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "body": "From SW-7842, change 3; near SW-608. Pilot on the lending desk and Graph/Search.sw before building.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7855,
+      "title": "Experiment: the HTTP client paper's design written as a working program over a pretend network, to find what doesn't fit before anything is built",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Planning for the later stage (D4188), like SW-7851. Not for the library.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7856,
+      "title": "arithmetic used in core/ or Nat/Arith.sw, where it isn't available, reports a bug in the compiler: say it can't be used there",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-6716.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []

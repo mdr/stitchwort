@@ -64,10 +64,10 @@ fn has_abilities(cx: &Ctx, f: DefId) -> bool {
         if let Ok(Some((row, _))) = crate::effects::comp_parts_at(cx, level, &ty) {
             return !row.labels.is_empty();
         }
-        let Ok(Value::Pi(_, _, _, cod, _)) = force(&cx.g(), ty) else {
+        let Ok(Value::Pi(_, _, _, cod, binder)) = force(&cx.g(), ty) else {
             return false;
         };
-        let Ok(next) = cod.apply(&cx.g(), Value::var(level)) else {
+        let Ok(next) = cod.open(&cx.g(), level, binder) else {
             return false;
         };
         ty = next;

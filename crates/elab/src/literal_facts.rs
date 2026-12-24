@@ -74,7 +74,7 @@ pub(crate) fn prove(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
         Value::Eq(
             Rc::new(ty.clone()).into(),
             Rc::new(x).into(),
-            Rc::new(Value::var(y)).into(),
+            Rc::new(cx.env[y].clone()).into(),
         ),
     );
     let call = crate::lift::draft(

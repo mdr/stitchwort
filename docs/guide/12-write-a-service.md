@@ -390,15 +390,14 @@ What `main` trusts beyond the kernel (each explained by `--trust`):
   outside itself, it can do 14 things:
     IO.print, clock.now, clock.elapsed, clock.pause, net.listen, net.accept, net.receive, net.send,
     net.finish, net.close, net.stopListening, stop.heed, stop.doing, stop.asked
-  50 definitions run as the runtime's own code, not as written:
+  49 definitions run as the runtime's own code, not as written:
     Bytes.append, Bytes.concat, Bytes.decEq, Bytes.drop, Bytes.find, Bytes.get, Bytes.length,
     Bytes.slice, Bytes.startsWith, Bytes.take, Bytes.toText, Effect.bind, Effect.bindD,
     Effect.foldComp, Effect.foldD, Effect.lift, Effect.mapSig, Effect.now, Effect.pfix,
     Effect.runPure, Effect.translate, Int.decEq, Int.natAbs, Int.neg, Int.sub, Int.toText, Nat.add,
     Nat.divFuel, Nat.equal, Nat.leq, Nat.mul, Nat.sub, Nat.toInt, Nat.toText, Text.append,
     Text.compare, Text.concat, Text.contains, Text.decEq, Text.drop, Text.fromList, Text.join,
-    Text.length, Text.splitList, Text.take, Text.toInt, Text.toList, Text.toNat, Text.trim,
-    Text.utf8
+    Text.length, Text.splitList, Text.toInt, Text.toList, Text.toNat, Text.trim, Text.utf8
 audited 2 theorems and 35 generated lemmas: 0 failed, 0 with warnings, 37 passed
 ```
 

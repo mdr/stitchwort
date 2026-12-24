@@ -1,0 +1,12 @@
+# Clippy reads the nearest clippy.toml only, so this one repeats the
+# workspace's (../../clippy.toml) and adds the elaborator's own rule: keep
+# the first three entries the same as there.
+disallowed-types = [
+    { path = "std::collections::HashMap", reason = "its hashes differ between runs, and so can allocation counts: use stitchwort_core::collections::HashMap" },
+    { path = "std::collections::HashSet", reason = "its hashes differ between runs, and so can allocation counts: use stitchwort_core::collections::HashSet" },
+]
+disallowed-methods = [
+    { path = "stitchwort_core::value::quote_folded", reason = "fails with E-RESOURCE where a user's hypothesis or goal unfolds past the read-back limit: use stitchwort_elab's check::quote_folded, which falls back to the calls as written (SW-4333)" },
+    { path = "stitchwort_core::value::quote", reason = "fails with E-RESOURCE where a user's hypothesis or goal unfolds past the read-back limit: use check::quote_or_written where the term need only be convertible, check::quote_unfolded where the unfolded form is needed, check::quote_internal for small internal terms (SW-4336)" },
+    { path = "stitchwort_core::value::Value::var", reason = "a variable without a proof mark is compared structurally, so two proofs of one proposition look different: use cx.env[level] or cx.fresh_var(ty) for a context variable, Closure::open for a function type's binder, Ctor::field_vars for a constructor's fields, or Value::var_unmarked where no mark is wanted (SW-7732)" },
+]

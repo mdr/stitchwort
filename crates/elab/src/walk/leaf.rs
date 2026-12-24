@@ -310,7 +310,7 @@ fn family_statement(cx: &Ctx, goal: &Value) -> Result<Option<(Vec<String>, Neste
             }
             return Ok(Some((names, (*id, heads))));
         }
-        let Value::Pi(name, Icit::Explicit, _, cod, _) = &v else {
+        let Value::Pi(name, Icit::Explicit, _, cod, binder) = &v else {
             return Ok(None);
         };
         let base = if generated(name) {
@@ -321,7 +321,7 @@ fn family_statement(cx: &Ctx, goal: &Value) -> Result<Option<(Vec<String>, Neste
         let name = fresh(cx, base, &names);
         let level = cx.level() + names.len();
         names.push(name);
-        v = force_solved(&g, cod.apply(&g, Value::var(level))?)?;
+        v = force_solved(&g, cod.open(&g, level, binder)?)?;
     }
 }
 

@@ -2,7 +2,7 @@ import Http.Method (Get, Post)
 import Http.Segment (Fixed, Typed)
 import Http.Fit (Fits, Refused, NoFit)
 import Http.Found (Handler, BadRequest, WrongMethod, NoSuchPath)
-import Described.Shape (SNat, SText, SRecord, SUnion)
+import Described.Shape (SNat, SText, SBool, SRecord, SUnion)
 import Described.Written (Digits)
 
 --| Routes: which function answers which address, as a list of values.
@@ -81,6 +81,21 @@ def Http.Hole.readNat (text: Text): Option Nat :=
 --| `Hole.nat "id"`. `/zones/7` fits and `/zones/07` doesn't.
 def Http.Hole.nat (name: Text): Http.Hole Nat :=
   { name, kind = "Nat", anyText = False, read = Http.Hole.readNat, show = Nat.toText, shape = SNat Digits }
+
+--| A hole that takes `true` or `false`, written exactly so:
+--| `Hole.bool "available"` reads `?available=true`. `True`, `1` and `yes`
+--| aren't this hole's.
+def Http.Hole.bool (name: Text): Http.Hole Bool := {
+  name,
+  kind = "Bool",
+  anyText = False,
+  read = text =>
+    if text == "true" then Some True
+    else if text == "false" then Some False
+    else None,
+  show = value => if value then "true" else "false",
+  shape = SBool
+}
 
 --| A hole for a program's own type that wraps another:
 --| `(Hole.nat "id").as "ParcelId" ParcelId (.value)`. `kind` is the name a
@@ -655,6 +670,11 @@ theorem Http.Hole.natReadShow ∀ (name: Text) (n: Nat):
         (Text.toNatToText n)
     _ = Some n := Eq.cong (same => if same then Some n else None) (DecEq.refl n.toText)
 
+--| A boolean hole reads back what it shows.
+theorem Http.Hole.boolReadShow ∀ (name: Text) (value: Bool):
+    (Http.Hole.bool name).read ((Http.Hole.bool name).show value) = Some value :=
+  match value with | True | False => byComputing
+
 --| A text hole reads back what it shows, when that can be a segment: the
 --| empty text, `.` and `..` have no address to be read back from.
 theorem Http.Hole.textReadShow ∀ (name text: Text)
@@ -711,6 +731,11 @@ def Http.Tests.admin: Http.Routes e := [
   Http.Route.on Get (Http.Tests.Paths.parcelsOf |> .request) ((user, request) =>
     Http.ok "${(request.headers.get "x-user").getOrElse "nobody"} reads ${user}'s parcels"),
   Http.Route.on Post Http.Tests.Paths.refund (id => Http.ok "refunds ${id.value}")
+]
+
+def Http.Tests.toolRoutes: Http.Routes e := [
+  Http.Route.on Get (Http.Path.from "tools" |> .query (Http.Hole.bool "available")) (wanted =>
+    Http.ok (wanted.map Bool.not))
 ]
 
 def Http.Tests.parcelRoutes: Http.Routes e := [
@@ -823,6 +848,29 @@ test "Routes: a number in an address has one spelling, so a zero in front is ano
     ∧ ["/parcels/7/events/3", "/parcels/7/events/03", "/parcels/07/events/3"].map Http.Tests.Paths.event.parse
       == [Some (Http.Tests.parcel 7, 3), None, None]
     ∧ ["7", "07", "0", "00", "", "७"].map Http.Hole.readNat == [Some 7, None, Some 0, None, None, None]
+
+test "Routes: a boolean hole takes true and false and nothing else, and a route says which it wants" :=
+  [
+    Http.Test.get "/tools?available=true",
+    Http.Test.get "/tools?available=false",
+    Http.Test.get "/tools",
+    Http.Test.get "/tools?available=True",
+    Http.Test.get "/tools?available=1",
+    Http.Test.get "/tools?available="
+  ].map
+    (request =>
+      let response := Http.answer Http.Tests.toolRoutes.respond request
+      (response.status.code, response.body.toText.getOrElse "not UTF-8"))
+    == [
+      (200, "false"),
+      (200, "true"),
+      (200, "null"),
+      (400, Http.Tests.refusal "bad_query" "available isn't a Bool"),
+      (400, Http.Tests.refusal "bad_query" "available isn't a Bool"),
+      (400, Http.Tests.refusal "bad_query" "available isn't a Bool")
+    ]
+    ∧ Http.Tests.toolRoutes.describe == ["GET /tools ?available: Bool"]
+    ∧ ["true", "false", "TRUE", " true", ""].map (Http.Hole.bool "b").read == [Some True, Some False, None, None, None]
 
 test "Routes: a text hole holding nothing, . or .. has no address" :=
   ["", ".", "..", "...", "a.b"].map (user =>

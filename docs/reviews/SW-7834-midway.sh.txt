@@ -1,0 +1,11 @@
+S=/private/tmp/claude-550/s/318779087158/scratchpad
+STD=/Users/agent/repos/mdr/stitchwort/.claude/worktrees/SW-7834/crates/elab/src/std
+here=$(cd "$(dirname "$0")" && pwd); d=$here/mid$1; rm -rf "$d"; mkdir -p "$d"; cd "$d"
+head -c 30000000 /dev/zero | tr '\0' 'a' > big.txt; printf 'old' > out.txt
+$S/ver-batch13/stitchwort run $1 --std-dir "$STD" "$here/midway.sw" > log 2>&1 &
+pid=$!
+n=0; until grep -q writing log || [ $n -gt 300 ]; do sleep 0.1; n=$((n+1)); done
+for i in 1 2 3 4 5 6 7 8; do sleep 0.13; ls -la | awk '{print $5, $9}' | grep -E 'out|tmp' | tr '\n' ' '; echo; done
+kill -9 $pid; wait $pid 2>/dev/null
+pgrep -P $pid >/dev/null && echo "children left"
+echo "after kill: $(ls -la | awk '{print $5, $9}' | grep -E 'out|tmp' | tr '\n' ' ')"

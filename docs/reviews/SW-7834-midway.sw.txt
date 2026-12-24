@@ -1,0 +1,17 @@
+namespace Probe
+
+import Std (FileError, Files, IO, Nat, Text)
+
+def again: (left: Nat) → (first second: Text) → {Files, IO} ()
+  | Zero, _, _ => IO.print "finished"
+  | Succ less, first, second =>
+    match Files.write ("out.txt".toPath, first) with
+      | Ok _ => again less second first
+      | Err error => IO.print "Err ${error}"
+
+def main(): {IO} () := Files.onDisk (() =>
+  match Files.read "big.txt".toPath with
+    | Err error => IO.print "Err ${error}"
+    | Ok text =>
+      IO.printError "writing"
+      again 100000 text (text ++ "b"))
