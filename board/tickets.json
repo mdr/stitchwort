@@ -73919,7 +73919,8 @@
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": [
-        "8eccccc0cc"
+        "8eccccc0cc",
+        "068ee04c27"
       ]
     },
     {
@@ -76658,7 +76659,7 @@
     {
       "id": 7932,
       "title": "A default that names no type is refused in a generic @[json] type that holds itself",
-      "status": "next",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76669,7 +76670,9 @@
       "body": "@[json] type Rose (a: Type) = { value: a, kids: List (Rose a) := [] } gives E-INSTANCE-UNKNOWN-TYPE, needs Json.Codec _a, at the whole declaration; Option (Tree a) := None the same; := ([]: List (Tree a)) works. Found by the review of SW-7759 stage 2, also on main. Likely: Gen::shape annotates a Recursive field's default with held_ty.\n\nFixed at 28e1064240 on lane/SW-7759c: the default is read at the field's type, in types with parameters. Merged with SW-7759 stage 2 for batch 28. Model result: Opus, worked, with the join 15 min (est. 25).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "068ee04c27"
+      ]
     },
     {
       "id": 7933,
