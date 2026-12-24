@@ -52,7 +52,7 @@ Underneath the third row is a gap that surprised me (*ran*, three lines):
 theorem clash ∀ (f: Nat → Option Nat) (none: f 0 = None) (some: f 0 = Some 1): Void := cases
 ```
 
-fails: "`cases` found nothing to split on, and nothing closes the goal". `cases` sees a contradiction in one equation between two constructors, and in `e = True` beside `e = False` (`bool_clash`), but not in `e = None` beside `e = Some v` for the same stuck `e` (*read*: the header of `cases.rs`, closer 2). The proof above works only because `cases` meets `(…set…).get (id - 1)` as something the goal waits for, splits it, and the split rewrites `read` into `None = Some …`.
+fails: "`cases` found nothing to split on, and nothing closes the goal". `cases` sees a contradiction in one equation between two constructors, and in `e = True` beside `e = False` (`bool_clash`), but not in `e = None` beside `e = Some v` for the same stuck `e` (*read*: the header of `cases.rs`, closer 2). As I read the split's code (not traced), the proof above works only because `cases` meets `(…set…).get (id - 1)` as something the goal waits for, splits it, and the split rewrites `read` into `None = Some …`.
 
 ## What would make it easy
 
