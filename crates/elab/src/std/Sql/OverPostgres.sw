@@ -24,7 +24,11 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --| uses the number, unless that is known to be refused once the number
 --| is read; a refusal anywhere takes back all of it. Each of these is
 --| sent again when the server takes it back for a conflict with another
---| connection. [`Sql.transaction`] is one serializable transaction, by
+--| connection. An insert that gave no row is followed by one question more:
+--| does a row share one of the keys the table value declares? If not, a
+--| rule of the database's that the program doesn't know refused it, and it
+--| fails instead of answering `Taken` ([`Sql.Sharing`]).
+--| [`Sql.transaction`] is one serializable transaction, by
 --| the rules of [`Postgres.Connection.transaction`]: `BEGIN` travels with
 --| its first statement, a body that refuses has its writes taken back and
 --| its reads committed, and at a conflict, at a statement or at `COMMIT`,
@@ -155,6 +159,43 @@ def Sql.Live.send (live: Sql.Live again) (queries: List Postgres.Query):
       if after.status == InTransaction then (Ok (answers.drop live.unsent.length), now)
       else (Err (OutOfTurn Sql.Live.endedItself), now)
 
+--| Why an insert that gave no row fails when no row of the table shares a
+--| declared key with the new one ([`Sql.Sharing`]). `rules` are the names
+--| of the table's unique and exclusion constraints, declared or not.
+def Sql.Sharing.hidden (sharing: Sql.Sharing) (rules: List (List (Option Text))): Text :=
+  let named := match rules with
+    | [[Some names]] => "the unique and exclusion constraints on it are ${names}"
+    | _ => "it has no unique or exclusion constraint, so it was a trigger or a rule"
+  "a new row of ${sharing.table} was refused by a rule of the database's that the program doesn't declare, for no row there shares a declared key with it (${named}). Declare a unique column with `withUnique`; keep any other rule in a transaction that reads before it writes, and drop it from the database"
+
+--| The names of the unique and exclusion constraints of the table asked
+--| about, and of its unique indexes, joined.
+def Sql.Sharing.rules (sharing: Sql.Sharing): Postgres.Query := {
+  text = "select string_agg(i.relname, ', ' order by i.relname) from pg_index x join pg_class i on i.oid = x.indexrelid where x.indrelid = $1::regclass and (x.indisunique or x.indisexclusion)",
+  values = [Some (Sql.name sharing.table)]
+}
+
+--| The clash the server's answer to the step means, inside the open
+--| transaction. An insert's `Taken` is believed only when a row does
+--| share a declared key, which is asked here, of the snapshot the insert
+--| was refused in: a row the snapshot can't see would have been a
+--| conflict (40001) at the insert, not an answer of no row.
+def Sql.Live.judged (live: Sql.Live again) (step: Sql.Step) (answer: Postgres.Answer):
+    {Net, Clock} (Result (Option Sql.Clash) Postgres.Failure, Sql.Live again) :=
+  match step.clash answer, step.unsure with
+    | None, _ => (Ok None, live)
+    | Some clash, None => (Ok (Some clash), live)
+    | Some clash, Some sharing =>
+      match live.send [sharing.statement.query] with
+        | (Err failure, after) => (Err failure, after)
+        | (Ok [found], after) =>
+          if !found.rows.isEmpty then (Ok (Some clash), after)
+          else
+            (match after.send [sharing.rules] with
+              | (Err failure, last) => (Err failure, last)
+              | (Ok answers, last) => (Err (OutOfTurn (sharing.hidden (answers.flatMap .rows))), last))
+        | (Ok _, after) => (Err (OutOfTurn "one statement was not given one answer"), after)
+
 --| Sends a write's steps one at a time inside the open transaction, and
 --| stops at the first that clashes: its clash, or `None` when all ran.
 def Sql.Live.steps (live: Sql.Live again):
@@ -165,9 +206,9 @@ def Sql.Live.steps (live: Sql.Live again):
       | (Err failure, after) => (Err failure, after)
       | (Ok answers, after) =>
         let [answer] := answers else (Err (OutOfTurn "one statement was not given one answer"), after)
-        match step.clash answer with
-          | Some clash => (Ok (Some clash), after)
-          | None => after.steps rest
+        match after.judged step answer with
+          | (Ok None, sure) => sure.steps rest
+          | other => other
 
 --| A write's steps inside the open transaction: saved so far, or the
 --| clash that stopped them.
@@ -206,9 +247,10 @@ def Sql.Live.adding (live: Sql.Live again) (add: Sql.Add db):
               match answers.last with
                 | None => (Err (OutOfTurn "one statement was not given one answer"), after)
                 | Some answer =>
-                  match insert.clash answer with
-                    | Some clash => (Ok (Err clash), after)
-                    | None =>
+                  match after.judged insert answer with
+                    | (Err failure, last) => (Err failure, last)
+                    | (Ok (Some clash), last) => (Ok (Err clash), last)
+                    | (Ok None, after) =>
                       match add.number answer with
                         | Err failure => (Err failure, after)
                         | Ok key =>
@@ -387,7 +429,10 @@ def Sql.Live.together (door: Sql.Door)
                     (Err (if result.isErr then Sql.Live.unsaved (Lost why) else Sql.Live.nobodyKnows why), closed)
 
 --| A write outside a transaction: nothing for no steps, one statement
---| for one, a transaction for more.
+--| for one, a transaction for more. An insert that gave no row is asked
+--| about by a second statement ([`Sql.Sharing`]): a row that shares a
+--| declared key by then makes `Taken` true, for the insert would be
+--| refused after it too.
 def Sql.Live.written (door: Sql.Door) (steps: List Sql.Step) (tries: Nat) (connection: Postgres.Connection):
     {Net, Clock, Entropy} (Result (Result () Sql.Clash) Text, Postgres.Connection) :=
   match steps with
@@ -396,9 +441,18 @@ def Sql.Live.written (door: Sql.Door) (steps: List Sql.Step) (tries: Nat) (conne
       (match Sql.Live.lone door step.statement.query True tries connection tries with
         | (Err why, after) => (Err why, after)
         | (Ok answer, after) =>
-          (match step.clash answer with
-            | Some clash => (Ok (Err clash), after)
-            | None => (Ok (Ok ()), after)))
+          (match step.clash answer, step.unsure with
+            | None, _ => (Ok (Ok ()), after)
+            | Some clash, None => (Ok (Err clash), after)
+            | Some clash, Some sharing =>
+              match Sql.Live.lone door sharing.statement.query False tries after tries with
+                | (Err why, last) => (Err why, last)
+                | (Ok found, last) =>
+                  if !found.rows.isEmpty then (Ok (Err clash), last)
+                  -- The row in the way may have gone between the two statements, so nothing is said of a
+                  -- hidden rule yet: the write goes again, with its question in the same transaction.
+                  else
+                    Sql.Live.together door (.writing steps) tries last tries))
     | _ => Sql.Live.together door (.writing steps) tries connection tries
 
 --| What a failure at a statement inside a transaction does. A conflict

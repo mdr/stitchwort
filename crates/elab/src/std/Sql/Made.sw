@@ -190,7 +190,8 @@ def Sql.Made.insert (made: Sql.Made db row) (make: Nat → row): Sql.Add db := {
               ]
                 ++ Sql.Piece.join (made.given.map (field => [Hole (field.write (make 0))])) ", "
                 ++ [Raw ") on conflict do nothing returning ${Sql.name made.column.name}"]),
-            noRow = Some (Taken made.table.name)
+            noRow = Some (Taken made.table.name),
+            unsure = Some (made.table.sharing (make 0) (Some made.column.name))
           }
         ],
   read = Sql.Stored.only made.table.name made.column.name,
