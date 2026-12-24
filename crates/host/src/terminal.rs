@@ -329,7 +329,7 @@ fn end_by(caught: signal::Signal) -> ! {
         report();
     }
     // After the report, which may still want a temporary file.
-    let _held = crate::interrupt::clean_up(caught);
+    crate::interrupt::clean_up(caught);
     // Unblocked in this thread only, with its default action, the
     // signal ends the process with the status a shell expects.
     let mut one = SigSet::empty();

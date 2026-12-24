@@ -13,6 +13,7 @@ use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -23,13 +24,18 @@ use nix::unistd::Pid;
 /// killed.
 const PATIENCE: Duration = Duration::from_secs(5);
 
+/// How long each step of [`clean_up`] on the disk may take before the
+/// process ends without the rest. A disk that doesn't answer (a network
+/// mount that has gone) must not keep Ctrl-C from ending the program.
+const STEP_LIMIT: Duration = Duration::from_secs(1);
+
 /// Whether [`catch`] has blocked the signals, so that a program started
 /// since has to unblock them.
 static CAUGHT: AtomicBool = AtomicBool::new(false);
 
-/// What a signal would have to clean up. The signal thread takes the lock
-/// and keeps it until the process ends, so that no other thread can start a
-/// program, make a folder or finish with one meanwhile.
+/// What a signal would have to clean up. The clean-up's thread takes the
+/// lock and keeps it until the process ends, so that no other thread can
+/// start a program, make a folder or finish with one meanwhile.
 static STATE: Mutex<State> = Mutex::new(State {
     next: 0,
     temporaries: Vec::new(),
@@ -101,18 +107,49 @@ pub(crate) fn blocked() {
 }
 
 /// Ends the programs and removes the temporaries, for a signal thread that
-/// is about to let `caught` end the process. Nothing else gets done with
-/// either while the result is held.
-#[must_use]
-pub(crate) fn clean_up(caught: Signal) -> impl Sized {
-    let state = state();
-    end_children(&state.children, caught);
-    for (_, temporary) in &state.temporaries {
-        temporary.remove();
+/// is about to let `caught` end the process: do that straight after. Once
+/// the clean-up is done nothing else gets done with either until then.
+///
+/// It is done on a thread of its own, since a step can wait for ever: for a
+/// disk that doesn't answer, or for a lock held by a thread that is waiting
+/// for one. This returns when it is done, or once a step has taken longer
+/// than it may ([`STEP_LIMIT`]), or at once if the thread can't be started.
+pub(crate) fn clean_up(caught: Signal) {
+    let (step, steps) = mpsc::channel();
+    let started = std::thread::Builder::new()
+        .name("clean-up".into())
+        .spawn(move || {
+            // Each message says how long the step after it may take, and
+            // `None` that there are no more. Nobody listens once a limit
+            // has passed.
+            let next = |limit| {
+                let _ = step.send(limit);
+            };
+            let state = state();
+            // It kills them itself after `PATIENCE`.
+            next(Some(PATIENCE + STEP_LIMIT));
+            end_children(&state.children, caught);
+            next(Some(STEP_LIMIT));
+            for (_, temporary) in &state.temporaries {
+                temporary.remove();
+                next(Some(STEP_LIMIT));
+            }
+            // A running program's `Files.write` in hand: its temporary file
+            // goes, and its target stays as it was.
+            let _writes = stitchwort_rt::files::remove_temporaries();
+            next(None);
+            // Both locks stay held until the process ends.
+            loop {
+                std::thread::park();
+            }
+        });
+    if started.is_err() {
+        return;
     }
-    // A running program's `Files.write` in hand: its temporary file goes,
-    // and its target stays as it was.
-    (state, stitchwort_rt::files::remove_temporaries())
+    let mut limit = STEP_LIMIT;
+    while let Ok(Some(next)) = steps.recv_timeout(limit) {
+        limit = next;
+    }
 }
 
 /// Blocks the signals that would end the process ([`heeded_signals`]) in
@@ -127,7 +164,7 @@ pub fn catch() {
         .name("interrupt".into())
         .spawn(move || {
             let Ok(caught) = set.wait() else { return };
-            let _held = clean_up(caught);
+            clean_up(caught);
             let mut one = SigSet::empty();
             one.add(caught);
             let _ = one.thread_unblock();
@@ -256,6 +293,22 @@ pub fn output(command: &mut Command) -> io::Result<Output> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A write stuck on a disk that doesn't answer holds the lock on the
+    /// writes in hand: the signal still ends the process, a step's limit
+    /// later. The clean-up's thread keeps [`STATE`] locked from here on, so
+    /// no other test in this process may use it.
+    #[test]
+    fn a_clean_up_that_cannot_finish_is_given_up_after_its_limit() {
+        let stuck = stitchwort_rt::files::remove_temporaries();
+        let since = Instant::now();
+        clean_up(Signal::SIGTERM);
+        let took = since.elapsed();
+        assert!(took >= STEP_LIMIT, "{took:?}");
+        assert!(took < STEP_LIMIT * 4, "{took:?}");
+        assert!(STATE.try_lock().is_err());
+        drop(stuck);
+    }
 
     #[test]
     fn an_ignored_signal_is_not_caught() {
