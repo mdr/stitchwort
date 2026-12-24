@@ -448,7 +448,9 @@ def Postgres.read (bytes: Bytes) (limits: Postgres.Limits := Postgres.Limits.def
 --| next message.
 --|
 --| However the bytes are cut into pieces, it gives the messages
---| [`Postgres.read`] gives of them joined ([`Postgres.Reader.nextAgrees`]).
+--| [`Postgres.read`] gives of them joined ([`Postgres.Reader.nextAgrees`]),
+--| and a message is the same whether it is asked for as soon as it is
+--| whole or after more has come ([`Postgres.readAppend`]).
 --| It joins what it holds only when the bytes a message needs have all
 --| arrived, so a long row arriving in small pieces is copied once, not
 --| once a piece.
@@ -477,23 +479,25 @@ def Postgres.Reader.joined (reader: Postgres.Reader): Bytes := match reader.piec
   | [] => reader.held
   | pieces => Bytes.concat [reader.held, ..pieces.reverse]
 
+--| What a reader holding exactly `joined` gives next, having looked at
+--| it: the first message in it, and the reader for the bytes after.
+def Postgres.Reader.look (reader: Postgres.Reader) (joined: Bytes): (Postgres.Reading, Postgres.Reader) :=
+  match Postgres.Wire.cut reader.limits joined with
+    | Short need => (More, { reader | held = joined, pieces = [], need })
+    | Broken why => (Refused why, { reader | held = Bytes.empty, pieces = [], size = 0, refused = Some why })
+    | Whole tag body rest =>
+      match Postgres.Backend.decode tag body with
+        | Some message => (Message message, { reader | held = rest, pieces = [], size = rest.length, need = 1 })
+        | None => (
+          Refused (Malformed tag),
+          { reader | held = Bytes.empty, pieces = [], size = 0, refused = Some (Malformed tag) }
+        )
+
 --| The next message, and the reader after it. `More` means to feed it
 --| and ask again; once `Refused`, it is refused for good.
 def Postgres.Reader.next (reader: Postgres.Reader): (Postgres.Reading, Postgres.Reader) := match reader.refused with
   | Some why => (Refused why, reader)
-  | None =>
-    if reader.size < reader.need then (More, reader)
-    else
-      let joined := reader.joined
-      match Postgres.Wire.cut reader.limits joined with
-        | Short need => (More, { reader | held = joined, pieces = [], need })
-        | Broken why => (Refused why, { reader | held = Bytes.empty, pieces = [], size = 0, refused = Some why })
-        | Whole tag body rest =>
-          match Postgres.Backend.decode tag body with
-            | Some message => (Message message, { reader | held = rest, pieces = [], size = rest.length, need = 1 })
-            | None =>
-              let why := Malformed tag
-              (Refused why, { reader | held = Bytes.empty, pieces = [], size = 0, refused = Some why })
+  | None => if reader.size < reader.need then (More, reader) else reader.look reader.joined
 
 --| Whether the reader holds no part of a message: a connection that ends
 --| now ended between messages.
