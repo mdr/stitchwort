@@ -2,7 +2,10 @@
 
 **Status:** 23 December 2026, SW-7770; corrected 24 December (SW-7857) after
 design B was tried as a program over a pretend database, [SW-7851](../reviews/SW-7851-typed-database-probe.md)
-("the probe"; its tests are marked **[run, probe]**). Planning only, nothing
+("the probe"; its tests are marked **[run, probe]**), and again (SW-7862) after
+its statements were run through the wire protocol, against a pretend server
+and PostgreSQL 18.7, [SW-7860](../reviews/SW-7860-postgres-session-probe.md) ("the session probe"; **[real]** is what the real
+server did). Planning only, nothing
 in the compiler or std changed. It sits on top of
 [postgres.md](postgres.md) (the client and the `Sql` ability, not built
 yet) and plans the stages after it. The samples: `pipes.sw` (design C on a
@@ -240,6 +243,18 @@ def deliver (id: ParcelId) (at: Instant): {Sql, Fail} () := Sql.transaction (() 
   `["parcels has no column ownr"]`, by an `auto` condition that computes
   **[run, probe]**. A column is still named as text, and two kinds of id
   can't be told apart in a condition.
+- A condition on a null is written `is null`. `= $1` with a null finds nothing,
+  though the first probe's fake found the row; on the same table the real
+  server gave no rows one way and one the other **[real]**.
+- `find` with a key no column can hold is `None`, decided before asking. Sent
+  to the server it is error 22003 **[real]**, so `GET
+  /tools/99999999999999999999` would be a 500 where it should be a 404
+  **[run, session probe]**. The table's description must therefore say how big
+  its key's column is, which `Schema.sw` knows.
+- Each value is read by its column's type number, which the server sends in
+  answer to Describe, so every statement is described (postgres.md §3). A type
+  with no cell is refused by the column's name: `sum` over a bigint is
+  `numeric` **[real]**, so T1 needs a decimal, or a cast in the SQL.
 - The key is not a field of the record, so a parcel not yet stored and a
   stored one are the same type, and the database makes the id. A query
   that wants both reads `Sql.Keyed ParcelId Parcel`. (persistent does the
@@ -247,8 +262,11 @@ def deliver (id: ParcelId) (at: Instant): {Sql, Fail} () := Sql.transaction (() 
   yesodweb.com/book/persistent; diesel.rs getting started]**.)
 - `insert`'s result is a `Result` *because* the description has a
   unique column or a reference; `Sql.Clash` is `Taken "tracking"` or
-  `Missing "courier"`. The server sends the constraint's name, not the
-  column's, so `Schema.sw` pairs the two. It is read from the error's field
+  `Missing "courier"`. The server sends the table's name and the
+  constraint's, and leaves the column's empty for both **[real]**, so
+  `Schema.sw` pairs constraint with column. (Postgres's own names,
+  `tools_name_key` and `loans_tool_fkey`, give the column away **[real]**, but a
+  migration may name a constraint anything.) It is read from the error's field
   (field `n`, "the name of the constraint" **[web:
   protocol-error-fields.html]**) and codes 23505 and 23503 **[web:
   errcodes-appendix.html]**. A type with neither gets `add`, which
@@ -258,11 +276,18 @@ def deliver (id: ParcelId) (at: Instant): {Sql, Fail} () := Sql.transaction (() 
 - Inside a transaction an insert has a savepoint round it. Without one, a
   program that handles `Taken` and goes on loses the whole transaction,
   since the server refuses everything after an error (task 4 under A)
-  **[run, probe]**. `on conflict do nothing` wouldn't do: it says neither
+  **[run, probe]**; with one, it goes on and is saved **[real]**. It costs one
+  more round trip, and only when there is a clash: `SAVEPOINT`, the insert and
+  `RELEASE` travel in one write. A refused insert still uses up a key: the
+  next tool after a clash was 3, not 2 **[real]**. `on conflict do nothing` wouldn't do: it says neither
   which column clashed nor that a reference is missing.
 - `change` reads the row with `for update`, applies the function and writes
-  the row back, in the enclosing transaction. Without the lock it would be
-  the classic lost update (§1 row 9). Its function is `r → {e} r`, so it can
+  the row back, in a transaction of its own. Without the lock it would be
+  the classic lost update (§1 row 9), and the lock lasts only "until the
+  current transaction ends" **[web: explicit-locking.html]**: this paper first
+  had "in the enclosing transaction", and with none enclosing it, which nothing
+  prevented, the lock was gone before the write. Inside another transaction its
+  own is a savepoint and costs no round trip (postgres.md §5) **[real]**. Its function is `r → {e} r`, so it can
   refuse by throwing (`tool => Throw.need tool.lendOne NoneLeft`), and
   nothing is written; a plain `r → r` could not decide on the row it was
   given **[run, probe]**. `None` means there is no such row.
@@ -507,7 +532,10 @@ all three are wanted:
      tests]**. The probe has the generic one, in 137 lines **[run]**. It
      must refuse everything after a failed statement, as the server does, or
      a program that mishandles a clash passes its tests and fails in
-     service.
+     service. And it must refuse two values that a request can hold, that the
+     probe's fake took and that Postgres can't store: a number too big for its
+     column (22003) and a text with a zero character in it (22021)
+     **[real]**.
    - With C, the same fake answers every pipe query, because each query
      carries its own meaning on the model **[run: pipes.sw, "what it means
      on the model"]**. No SQL is interpreted.
@@ -676,9 +704,10 @@ ever built (recommended never), and how the fake is written.
 ## 10. What I couldn't verify
 
 - None of §2's code ran as written. pipes.sw is C's shape on a model, with
-  `?` places and no client; the probe is B's, with tools and loans. Neither
-  met a Postgres: the savepoint round an insert, the lock and the
-  constraint's name are taken on trust by the fake.
+  `?` places and no client; the probe is B's, with tools and loans. B's
+  statements have since met a Postgres (the savepoint round an insert and the
+  constraints' names are as designed), but on one connection, so the lock has
+  never made anybody wait.
 - The size of every stage, and the day for the fake's invariant proof.
 - The libraries' quotations came through summarising fetches, and several
   complaints are years old (Slick 2015 and 2017, doobie 2015); I did not
