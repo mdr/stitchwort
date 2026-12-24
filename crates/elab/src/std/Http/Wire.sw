@@ -1387,3 +1387,16 @@ test "Http.Header: a name is a token" :=
     (Http.Header.parse name "1").isSome)
     == List.replicate 13 False
     ∧ ((Http.Header.parse "X-y_z.1~!#$%&'*+^`|" "1").map (.name)) == Some "x-y_z.1~!#$%&'*+^`|"
+
+test "Http.read: an escape may be written in either case, and of a character that could stand as itself in a segment" :=
+  ["/a%2fb", "/a%2Fb", "/caf%c3%A9", "/a%21b", "/a!b", "/ada%40example.com/12%3A30", "/ada@example.com/12:30",
+    "/a%26b%3Dc%2Bd", "/a&b=c+d"].map
+    (target => (Http.Tests.read "GET ${target} HTTP/1.1\r\nHost: a\r\n\r\n").fst)
+    == ["GET [a/b] ? [host=a] ", "GET [a/b] ? [host=a] ", "GET [café] ? [host=a] ", "GET [a!b] ? [host=a] ",
+      "GET [a!b] ? [host=a] ", "GET [ada@example.com, 12:30] ? [host=a] ", "GET [ada@example.com, 12:30] ? [host=a] ",
+      "GET [a&b=c+d] ? [host=a] ", "GET [a&b=c+d] ? [host=a] "]
+
+test "Http.read: what a link writes for a segment is read back as that segment" :=
+  let segments := ["ada@example.com", "12:30", "a b/c", "é!$&'()*+,;=", "~._-"]
+  (Http.Tests.read "GET ${Http.Link.text { segments, query = [] }} HTTP/1.1\r\nHost: a\r\n\r\n").fst
+    == "GET [${segments.joinWith ", "}] ? [host=a] "

@@ -1,0 +1,4 @@
+POST /quotes HTTP/1.1
+Host: x
+
+{"postcode":"EH1 1AA","grams":1000}

@@ -61,6 +61,23 @@ fn asked(server: &Server, request: &str) -> String {
     answer
 }
 
+/// An answer without its `date` line, which says when it was sent, after
+/// checking that it has exactly one, in HTTP's form
+/// (`date: Sun, 06 Nov 1994 08:49:37 GMT`).
+fn undated(how: &str, answer: &str) -> String {
+    let dates: Vec<&str> = answer
+        .split("\r\n")
+        .filter(|line| line.starts_with("date: "))
+        .collect();
+    assert!(
+        dates.len() == 1
+            && dates[0].len() == "date: Sun, 06 Nov 1994 08:49:37 GMT".len()
+            && dates[0].ends_with(" GMT"),
+        "{how}: one date line, in HTTP's form: {answer:?}"
+    );
+    answer.replacen(&format!("{}\r\n", dates[0]), "", 1)
+}
+
 /// `Http.serve` on real sockets: an answer, a body read and answered, a
 /// refusal of the service's and one of the reader's, each on a connection
 /// of its own, and the service still there afterwards.
@@ -68,7 +85,10 @@ fn service(how: &str, start: Start) {
     let server = Server::start_saying(how, start(""), "listening on 127.0.0.1:");
     let json = "content-type: application/json\r\n";
     assert_eq!(
-        asked(&server, "GET /zones/3 HTTP/1.1\r\nHost: a\r\n\r\n"),
+        undated(
+            how,
+            &asked(&server, "GET /zones/3 HTTP/1.1\r\nHost: a\r\n\r\n")
+        ),
         format!(
             "HTTP/1.1 200 OK\r\n{json}content-length: 37\r\nconnection: close\r\n\r\n{}",
             r#"{"name":"Offshore","pencePer100g":15}"#
@@ -81,7 +101,7 @@ fn service(how: &str, start: Start) {
         body.len()
     );
     assert_eq!(
-        asked(&server, &post),
+        undated(how, &asked(&server, &post)),
         format!(
             "HTTP/1.1 200 OK\r\n{json}content-length: 13\r\nconnection: close\r\n\r\n{}",
             r#"{"pence":320}"#

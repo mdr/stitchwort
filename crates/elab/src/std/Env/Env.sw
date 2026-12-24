@@ -3,13 +3,19 @@
 --| real environment on with [`Env.real`], and a test puts on a list,
 --| [`Env.fixed`].
 --|
---|   import Std (Env, IO)
+--|   import Std (Env, Fail, IO)
 --|
---|   def port (): {Env} Nat := ((Env.get "PORT").flatMap .toNat).getOr 8080
+--|   def port (): {Env, Fail} Nat :=
+--|     let text := Env.getOr "PORT" "8080"
+--|     (text.toNat.filter (n => n ≤ 65535)).orFail "PORT: expected a number up to 65535, got '${text}'"
 --|
---|   test "the port can be set" := Env.fixed [("PORT", "9000")] port == 9000
+--|   test "the port can be set" := Fail.toResult (() => Env.fixed [("PORT", "9000")] port) == Ok 9000
 --|
---|   def main(): {IO} () := Env.real (() => IO.print "port ${port ()}")
+--|   def main(): {IO, Fail} () := Env.real (() => IO.print "port ${port ()}")
+--|
+--| A setting is read like that, where it is used or once in `main`: the
+--| variable, a fallback, and a failure that names the variable and quotes
+--| what it held, which stops the program before it does anything else.
 -- (docs/proposals/host-abilities.md §5.5, stage 1)
 
 --| Reading environment variables.
@@ -60,3 +66,17 @@ test "Env.getOr falls back when the variable isn't set" :=
 
 test "Env.real under IO.simulate: nothing is set" :=
   (IO.simulate [] (() => Env.real (() => Env.get "HOME"))).snd == None
+
+def Env.Tests.port (): {Env, Fail} Nat :=
+  let text := Env.getOr "PORT" "8080"
+  (text.toNat.filter (n => n ≤ 65535)).orFail "PORT: expected a number up to 65535, got '${text}'"
+
+test "Env: a setting with a fallback, refused with its name and what it held" :=
+  [[], [("PORT", "9000")], [("PORT", "x")], [("PORT", "70000")]].map (variables =>
+    Fail.toResult (() => Env.fixed variables Env.Tests.port))
+    == [
+      Ok 8080,
+      Ok 9000,
+      Err "PORT: expected a number up to 65535, got 'x'",
+      Err "PORT: expected a number up to 65535, got '70000'"
+    ]

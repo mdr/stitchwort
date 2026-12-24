@@ -57,6 +57,10 @@ import Http.Reading (More, Complete, Refused)
 --| yet: one that sends for over a second after its answer and reads late
 --| loses the answer there.
 --|
+--| Every response it sends carries a `date` header, the time it was written
+--| ([`Http.Response.dated`], RFC 9110 §6.6.1), unless the handler set one.
+--| `routes.answer` in a test adds none: it has no clock.
+--|
 --| It prints one line when it is listening, one when it has stopped, and
 --| one for each 500 with the reason, which the client is never sent.
 --| Nothing else. The path in that
@@ -88,12 +92,14 @@ type Http.Serve.Settings = {
 --| make reading a busy loop.
 def Http.Serve.stopShare (settings: Http.Serve.Settings): Nat := Nat.max (settings.stopTime.toMicros / 4) 10000
 
---| What the loop asks of whoever runs it, besides `Net`: how long the
+--| What the loop asks of whoever runs it, besides `Net`: the time of day
+--| (for each response's `date`), how long the
 --| program has run, a pause, and somewhere to print a line. They are
 --| functions, not abilities of the loop's own, so that no handler of the
 --| loop's is ever round a service's code: whatever a route handler
 --| performs reaches the service's own handler.
 type Http.Serve.Host (r: Effect.Effects) = {
+  now: () → {r} Instant,
   elapsed: () → {r} Duration,
   pause: Duration → {r} (),
   say: Text → {r} ()
@@ -150,12 +156,13 @@ def Http.Serve.stopEnd (host: Http.Serve.Host r) (settings: Http.Serve.Settings)
 def Http.Serve.write (host: Http.Serve.Host r) (settings: Http.Serve.Settings) (socket: Socket) (stopBy: Option Nat)
     (method: Http.Method) (response: Http.Response):
     {Net, Partial | r} () :=
+  let dated := response.dated (host.now ())
   let end := Http.Serve.stopEnd host settings stopBy
   let now := (host.elapsed ()).toMicros
   let sendTime := match end with
     | Some end => Duration.ofMicros (Nat.min settings.sendTime.toMicros (end - now))
     | None => settings.sendTime
-  let _ := Net.send (socket, [response.toBytes (method := method) (close := True)], sendTime)
+  let _ := Net.send (socket, [dated.toBytes (method := method) (close := True)], sendTime)
   Net.finishSending socket
   let drainEnd := (host.elapsed ()).toMicros + settings.drainTime.toMicros
   Http.Serve.drain host socket ((end.map (Nat.min drainEnd)).getOrElse drainEnd) settings.drainBytes
@@ -188,7 +195,9 @@ def Http.Serve.converse (host: Http.Serve.Host r) (settings: Http.Serve.Settings
       let outcome := respond request
       match outcome.failure with
         | Some why =>
-          host.say "500 ${request.method.name} ${Http.Link.text { segments = request.path, query = [] }}: ${why}"
+          -- The reason is the service's own words, which may quote the caller's.
+          host.say
+            "500 ${request.method.name} ${Http.Link.text { segments = request.path, query = [] }}: ${why}".showingDirection
         | None => ()
       Http.Serve.write host settings socket stopBy request.method outcome.response
     | Refused refusal => Http.Serve.write host settings socket stopBy Http.Method.Get refusal.toResponse
@@ -299,6 +308,7 @@ def Http.serveNaming (naming: Http.Request → Text) (port: Nat)
   Net.real (() =>
     Http.serveOver
       {
+        now = () => Clock.real (() => Clock.now ()),
         elapsed = () => Clock.real (() => Clock.elapsed ()),
         pause = duration => Clock.real (() => Clock.pause duration),
         say = line => IO.print line
@@ -342,6 +352,7 @@ def Http.serve (port: Nat := 8080) (routes: Http.Routes e)
 def Http.Tests.Serve.respond (request: Http.Request): {Throw Http.ApiError, Fail} Http.Response :=
   match request.path with
     | ["hello"] => Http.Response.ofJson Http.Status.ok (Json.JText "hi")
+    | ["quoting", said] => Fail.fail "no such user ${said}"
     | ["broken", .._] => Fail.fail "the database is down"
     | _ => Http.refuse Http.Status.notFound "no_such_route" "nothing here"
 
@@ -379,7 +390,12 @@ def Http.Tests.Serve.run (callers: List (List Net.Step)) (listen: Option Net.Err
       Emit.toListIn (() =>
         Fail.toResult (() =>
           Http.serveOver
-            { elapsed = () => Clock.elapsed (), pause = duration => Clock.pause duration, say = line => Emit.emit line }
+            {
+              now = () => Clock.now (),
+              elapsed = () => Clock.elapsed (),
+              pause = duration => Clock.pause duration,
+              say = line => Emit.emit line
+            }
             Net.Interface.Loopback
             8080
             {}
@@ -397,7 +413,7 @@ def Http.Tests.Serve.run (callers: List (List Net.Step)) (listen: Option Net.Err
 def Http.Tests.Serve.hello: Text := "GET /hello HTTP/1.1\r\nHost: a\r\n\r\n"
 
 def Http.Tests.Serve.hi: Text :=
-  "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 4\r\nconnection: close\r\n\r\n\"hi\""
+  "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ndate: Thu, 01 Jan 1970 00:00:00 GMT\r\ncontent-length: 4\r\nconnection: close\r\n\r\n\"hi\""
 
 --| The first line of each answer.
 def Http.Tests.Serve.statuses (run: Http.Tests.Serve.Run): List Text :=
@@ -482,12 +498,15 @@ test "Http.serve: a failing handler is a 500 without the reason, which is printe
       False,
       [False, False]
     )
+test "Http.serve: a direction mark from the caller is written out in the printed reason" :=
+  (Http.Tests.Serve.run [[Net.Step.Says "GET /quoting/ada%E2%80%AEnimda HTTP/1.1\r\nHost: a\r\n\r\n".utf8]]).lines
+    == ["listening on 127.0.0.1:8080", "500 GET /quoting/ada%E2%80%AEnimda: no such user ada\\u{202e}nimda", "stopped"]
 test "Http.serve: a second request in the same bytes isn't answered" :=
   let run := Http.Tests.Serve.run [[Net.Step.Says (Http.Tests.Serve.hello ++ Http.Tests.Serve.hello).utf8]]
   (run.heard, run.open) == ([Http.Tests.Serve.hi], [False])
 test "Http.serve: HEAD gets the length and no body" :=
   (Http.Tests.Serve.run [[Net.Step.Says "HEAD /hello HTTP/1.1\r\nHost: a\r\n\r\n".utf8]]).heard
-    == ["HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 4\r\nconnection: close\r\n\r\n"]
+    == ["HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ndate: Thu, 01 Jan 1970 00:00:00 GMT\r\ncontent-length: 4\r\nconnection: close\r\n\r\n"]
 test "Http.serve: a caller reset or too slow while written to is closed, and the loop goes on" :=
   [Net.Error.PeerGone, Net.Error.TooSlow].all (error =>
     let run :=
@@ -510,8 +529,8 @@ test "Http.serve: the path in a 500's line is percent-encoded, so it can't look 
   (Http.Tests.Serve.run [
     [Net.Step.Says "GET /broken/a:%20down%20500%20GET%20/admin/caf%C3%A9 HTTP/1.1\r\nHost: a\r\n\r\n".utf8]
   ]).lines
-    == ["listening on 127.0.0.1:8080",
-      "500 GET /broken/a%3A%20down%20500%20GET%20/admin/caf%C3%A9: the database is down", "stopped"]
+    == ["listening on 127.0.0.1:8080", "500 GET /broken/a:%20down%20500%20GET%20/admin/caf%C3%A9: the database is down",
+      "stopped"]
 test "Http.serve: after a refusal, the body still arriving is read and dropped before the close" :=
   let run := Http.Tests.Serve.run [
     [
@@ -589,3 +608,13 @@ test "Http.serve: a caller who says nothing is closed after 5 seconds with no an
   (silent.heard, silent.open, silent.millis) == (["", Http.Tests.Serve.hi], [False, False], 6000)
     ∧ (Http.Tests.Serve.statuses begun, begun.millis) == (["HTTP/1.1 408 Request Timeout"], 31000)
     ∧ (justInTime.heard, justInTime.millis) == ([Http.Tests.Serve.hi], 5900)
+test "Http.serve: every response is dated, a refusal and a 500 too" :=
+  let dates :=
+    (Http.Tests.Serve.run [
+      [Net.Step.Says Http.Tests.Serve.hello.utf8],
+      [Net.Step.Says "GET /nowhere HTTP/1.1\r\nHost: a\r\n\r\n".utf8],
+      [Net.Step.Says "nonsense\r\n\r\n".utf8],
+      [Net.Step.Says "GET /broken HTTP/1.1\r\nHost: a\r\n\r\n".utf8]
+    ]).heard.map
+      (heard => (heard.splitOn "\r\n").filter (.startsWith "date: "))
+  dates == List.replicate 4 ["date: Thu, 01 Jan 1970 00:00:00 GMT"]
