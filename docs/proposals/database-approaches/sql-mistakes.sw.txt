@@ -1,0 +1,71 @@
+-- Three typical mistakes in sql.sw (approach 1, SW-7951), each the smallest
+-- change to that file, with what `stitchwort check` said (24 December 2026,
+-- the compiler of that day's main). Each was run. All three are found when
+-- the program is compiled, by the one-line theorem beside the statement.
+
+-- 1. A column misspelt in the statement's text.
+--
+--   def byId: Prepared Nat Parcel := {
+--     text = "select id, traking, owner, grams, courier, delivered from parcels where id = ?",
+--
+-- [E-AUTO-FALSE] Error: `Prepared.faults byId Schema.current = []` is false, so `byDecision` can't be called
+--  544 │ theorem byIdFits: byId.faults Schema.current = [] := byDecision
+--      │                                                      ─────┬────
+--      │                                                           ╰────── this needs a proof that can't exist
+--      │ Note 1: this statement is false:
+--      │         `Prepared.faults byId Schema.current = []` is false:
+--      │           left:  ["no column traking"]
+--      │           right: []
+--      │           first difference at [0]: right ends, left has "no column traking" (left has 1 element, right has 0 elements)
+--      │ Note 2: `Prepared.faults byId Schema.current` is `["no column traking"]`
+--
+-- The error is at the theorem, eight lines or more below the text, and it
+-- names the column but not its place in the text.
+
+-- 2. A column that may be null read as one that can't be: the left join's
+-- courier name read as `Text`.
+--
+--   def everyParcel: Prepared () (Text, Text) := {
+--     text = "select tracking, name from parcels left join couriers on courier = couriers.id order by parcels.id",
+--     args = Write.nothing,
+--     row = Read.text.and Read.text
+--
+-- [E-AUTO-FALSE] Error: `Prepared.faults everyParcel Schema.current = []` is false, so `byDecision` can't be called
+--  547 │ theorem everyParcelFits: everyParcel.faults Schema.current = [] := byDecision
+--      │ Note 1: this statement is false:
+--      │         `Prepared.faults everyParcel Schema.current = []` is false:
+--      │           left:  ["column 2 (couriers.name) may be null, and is read as a value that can't be"]
+--      │           right: []
+--      │           first difference at [0]: right ends, left has "column 2 (couriers.name) may be null, a… (left has 1 element, right has 0 elements)
+--      │ Note 2: `Prepared.faults everyParcel Schema.current` is `["column 2 (couriers.name) may be null, and is read as a value that can't be"]`
+--
+-- `couriers.name` can't be null in the schema: the statement's `left join`
+-- is what makes it so, and that is computed from the text. The same reader
+-- on the inner join (`carried`) is accepted.
+
+-- 3. A value of the wrong type in a hole: text where `grams >= ?` wants a number.
+--
+--   def heavyOf: Prepared (Text, Text) Parcel := {
+--     text = "select … from parcels where owner = ? and grams >= ? order by grams",
+--     args = Write.text.and Write.text,
+--
+-- [E-AUTO-FALSE] Error: `Prepared.faults heavyOf Schema.current = []` is false, so `byDecision` can't be called
+--  545 │ theorem heavyOfFits: heavyOf.faults Schema.current = [] := byDecision
+--      │ Note 1: this statement is false:
+--      │         `Prepared.faults heavyOf Schema.current = []` is false:
+--      │           left:  ["hole 2 is compared with grams, a whole number, and is given text"]
+--      │           right: []
+--      │           first difference at [0]: right ends, left has "hole 2 is compared with grams, a whole … (left has 1 element, right has 0 elements)
+--      │ Note 2: `Prepared.faults heavyOf Schema.current` is `["hole 2 is compared with grams, a whole number, and is given text"]`
+--
+-- and, at the call that still passes a number:
+--
+-- [E-TYPE-MISMATCH] Error: type mismatch
+--  579 │   (depot.query Schema.current heavyOf ("ada", 100)).map (rows => rows.map .id) == Ok [1]
+--      │                                               ─┬─
+--      │                                                ╰─── expected `Text`, but this has type `Nat`
+
+-- What is NOT caught when compiled: a statement with no theorem beside it
+-- (nothing makes the author write the line; `Db.query` then finds the fault
+-- at the first run, as `Err (Refused …)` or a row that doesn't fit), and a
+-- theorem that names another statement than the one run.

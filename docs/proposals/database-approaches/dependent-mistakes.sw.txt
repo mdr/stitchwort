@@ -1,0 +1,42 @@
+-- Three typical mistakes in dependent.sw (approach 5), each added to the end
+-- of that file and checked with `stitchwort check`; the compiler's message
+-- follows each. All are refused when compiled.
+
+-- 1. A misspelt column.
+def mistake1 (row: RowOf Parcels.schema): Nat := getAt "gramz" Parcels.schema row
+--   [E-TYPE-MISMATCH] Error: type mismatch
+--     expected `Nat`, but this has type `CellAt "gramz" Parcels.schema`
+-- The computed type is `NoSuchColumn`, but the message doesn't compute it.
+-- A condition `[auto known: (schema.map (c => c.name)).contains name = True]`
+-- on the getter changes nothing: the type mismatch is reported, not the
+-- failed condition.
+
+-- 2. A column that may be null, used as a number.
+def mistake2 (row: RowOf Parcels.schema): Nat := getAt "courier" Parcels.schema row + 1
+--   [E-TYPE-MISMATCH] Error: type mismatch
+--     expected `Nat`, but this has type `CellAt "courier" Parcels.schema`
+--     Note: this arithmetic is on `Nat` because `Nat` is expected here
+-- The computed type is `Option Nat`; again the message leaves it uncomputed.
+-- The same for the left join's `name` read as `Text`:
+--     Note: expected: List (Text, Text)
+--              found: List (CellAt "tracking" (Parcels.schema ++ List.map Couriers.schema ColumnFact.orNull), CellAt "name" (Parcels.schema ++ List.map Couriers.schema ColumnFact.orNull))
+
+-- 3. A write that would break a constraint: booking without looking for the code.
+def Depot.bookCarelessly (depot: Depot) (tracking owner: Text) (grams: Nat): Depot :=
+  { depot |
+    parcels = [{ id = depot.next, tracking, owner, grams, courier = None, delivered = False }, ..depot.parcels],
+    next = depot.next + 1
+  }
+--   [E-RECORD-UPDATE] Error: updating `parcels` needs `codes` updated too
+--     the type of `codes` mentions `parcels`
+--     Note: give a new `codes` for the new `parcels`: `{ … | parcels = …, codes = … }`
+-- Passing the old fact (`codes = depot.codes`) says what is missing:
+--     Note: expected: tracking ∉ depot.parcels.map (p => p.tracking) ∧ (depot.parcels.map (p => p.tracking)).Distinct
+--              found: (depot.parcels.map (p => p.tracking)).Distinct
+
+-- 3b. Removing a courier without looking at the parcels.
+def Depot.dropCourier (depot: Depot) (courier: Nat): Depot :=
+  { depot | couriers = depot.couriers.filter (x => x.id != courier), refs = depot.refs }
+--   [E-TYPE-MISMATCH] Error: `depot.couriers` here, but `depot.couriers.filter (x => (x.id.decEq courier).not.holds)` is expected
+--     Note: expected: Parcel → … → ∀ (c: Nat) => … → c ∈ (depot.couriers.filter (x => x.id != courier)).map (x => x.id)
+--              found: Parcel → … → ∀ (c: Nat) => … → c ∈ depot.couriers.map (x => x.id)
