@@ -193,7 +193,7 @@ def tea: Map Text Nat := Map.fromList [("tea", 3)]
 test "reserved" := Throw.toResult (() => reserve tea "tea" 2) == Ok 1
 test "refused, and how" := Throw.toResult (() => reserve tea "cake" 1) == Err (OutOfStock "cake")
 test "each refusal has its status" :=
-  [1, 4, 50].map (asked => Throw.recover (.status) (() => (reserve tea "tea" asked; 200))) == [200, 409, 422]
+  [1, 4, 50].map (asked => Throw.recover .status (() => (reserve tea "tea" asked; 200))) == [200, 409, 422]
 test "as a failure, with a message" :=
   toResult (() => Throw.orFail (error => "status ${error.status}") (() => reserve tea "tea" 50)) == Err "status 422"
 -- end throw

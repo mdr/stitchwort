@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/sql-table-no-rows.sw:12:55 ]
+    │
+ 12 │ def Runners.table: Sql.Table Race Runner := Sql.table .laps (key := .id)
+    │                                                       ──┬──  
+    │                                                         ╰──── expected `List Runner`, but this has type `Nat`
+    │ 
+    │ Note: `.laps` is read here as the field `laps` itself (a `FieldOf`): its name, with how to read it and how to replace it
+────╯

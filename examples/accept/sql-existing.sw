@@ -6,18 +6,15 @@ import Std (Fail, List, Nat, Option, Result, Sql, Text)
 import Std.Sql.Clash (NoSuchRow, StillUsed)
 import Std.Sql.Way (Kept)
 
+@[sql]
 type Runner = { id: Nat, name: Text }
+
 type Finish = { runner: Nat, seconds: Nat }
 type Race = { runners: List Runner, finishes: List Finish }
 
-def Race.finishOf: Sql.Link Race Finish Runner := Sql.link "finishes" (.finishes) (.runner) "runners" (.runners) (.id)
+def Race.finishOf: Sql.Link Race Finish Runner := Sql.link .finishes .runner (to := .runners) (key := .id)
 
-def Runners.table: Sql.Table Race Runner :=
-  Sql.table "runners"
-    (.runners)
-    (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
-    (key := (.id))
-    |> .withReferrer Race.finishOf
+def Runners.table: Sql.Table Race Runner := Sql.table .runners (key := .id) |> .referredToBy Race.finishOf
 
 --| What a request is answered.
 type Answer = | Done | NotFound | Refused

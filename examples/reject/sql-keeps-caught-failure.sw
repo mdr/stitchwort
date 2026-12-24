@@ -4,21 +4,17 @@
 -- read fails, is not enough with `Sql.keepsThroughFailures`.
 import Std (Fail, List, Nat, Option, Result, Sql, Text)
 
+@[sql]
 type Job = { id: Nat, bike: Text, done: Bool }
+
+@[sql]
 type Charge = { job: Nat, pence: Nat }
+
 type Shop = { jobs: List Job, charges: List Charge }
 
-def Jobs.table: Sql.Table Shop Job :=
-  Sql.table "jobs"
-    (.jobs)
-    (Sql.Shape.of (id bike done => { id, bike, done }) |> .with (.id) |> .with (.bike) |> .with (.done))
-    (key := (.id))
+def Jobs.table: Sql.Table Shop Job := Sql.table .jobs (key := .id)
 
-def Charges.table: Sql.Table Shop Charge :=
-  Sql.table "charges"
-    (.charges)
-    (Sql.Shape.of (job pence => { job, pence }) |> .with (.job) |> .with (.pence))
-    (key := (.job))
+def Charges.table: Sql.Table Shop Charge := Sql.table .charges (key := .job)
 
 def jobById (id: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs (.id) id
 

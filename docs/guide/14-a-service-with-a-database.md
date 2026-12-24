@@ -15,54 +15,41 @@ The whole program is [examples/workshop.sw](examples/workshop.sw). `POST /jobs` 
 <!-- snippet: workshop.sw#records -->
 ```stitchwort
 --| A bicycle left for repair. The database numbers the jobs.
+@[sql]
 type Job = { id: Nat, bike: Text, owner: Text, done: Bool }
 
 --| What a finished job cost, in pence.
+@[sql]
 type Charge = { job: Nat, pence: Nat }
 
 --| Everything the workshop's database holds: the model of it.
 type Shop = { jobs: List Job, charges: List Charge }
 ```
 
-A row of a table is a record. `Shop` is the model: all the service's tables, each as a list of its rows. Nothing here is the library's. A test writes a `Shop` as a literal.
+A row of a table is a record. `Shop` is the model: all the service's tables, each as a list of its rows. Nothing here is the library's but `@[sql]`, which makes a record's fields the columns of its table. A test writes a `Shop` as a literal.
 
 ## Tables
 
 <!-- snippet: workshop.sw#tables -->
 ```stitchwort
 --| A charge is for a job: `charges.job` refers to `jobs.id`.
-def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link "charges" (.charges) (.job) "jobs" (.jobs) (.id)
+def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link .charges .job (to := .jobs) (key := .id)
 
-def Jobs.table: Sql.Table Shop Job :=
-  Sql.table "jobs"
-    (.jobs)
-    (Sql.Shape.of (id bike owner done => { id, bike, owner, done })
-      |> .with (.id)
-      |> .with (.bike)
-      |> .with (.owner)
-      |> .with (.done))
-    (key := (.id))
-    |> .withMade (.id)
-    |> .withReferrer Shop.chargeOf
+def Jobs.table: Sql.Table Shop Job := Sql.table .jobs (key := .id) |> .withMade .id |> .referredToBy Shop.chargeOf
 
-def Charges.table: Sql.Table Shop Charge :=
-  Sql.table "charges"
-    (.charges)
-    (Sql.Shape.of (job pence => { job, pence }) |> .with (.job) |> .with (.pence))
-    (key := (.job))
-    |> .withReference Shop.chargeOf
+def Charges.table: Sql.Table Shop Charge := Sql.table .charges (key := .job) |> .refersBy Shop.chargeOf
 ```
 
-A `Sql.Table Shop Job` says where the jobs are, in the database and in the model. `Sql.table` takes:
+A `Sql.Table Shop Job` says where the jobs are, in the database and in the model. Its columns are the fields of `Job`, as `@[sql]` asked: one for each field, in order, called what the field is called. A field that can't be a column (a list, say) is an error at that field. `Sql.table` takes the rest:
 
-- the table's name in the database;
-- where its rows are in the model, as the model's field: `(.jobs)`. This is the field itself (a `FieldOf Shop (List Job)`, [chapter 4](04-functions.md)), so the library knows how to read the rows and how to replace them;
-- the `shape`: how a row is made from its columns, and which columns there are. `Sql.Shape.of` takes the function that builds the record, and each `.with (.bike)` adds one column, in the function's order. Again `.bike` is the field: the column's name is the field's, and no column name is written as text. The compiler checks that a row built again from its own columns is the same row, so two swapped columns are an error that names them, even when both are `Text`;
+- where its rows are in the model, as the model's field: `.jobs`. This is the field itself (a `FieldOf Shop (List Job)`, [chapter 4](04-functions.md)), so the library knows how to read the rows and how to replace them, and calls the table `jobs` too. `(name := "job_list")` gives it another name;
 - the `key`, the primary key's column.
 
-The pipes after it add what only some tables have: `.withMade (.id)` says the database numbers this column itself (`generated always as identity`; a row of such a table is added with `table.add`, below), and `.withUnique` adds a unique column ([used below](#a-column-that-may-be-null-and-a-unique-one)).
+Columns can also be written by hand: `Sql.table .charges (key := .job) [columns := Sql.Shape.of (job pence => { job, pence }) |> .with .job |> .with .pence |> .columns]`. The compiler checks that a row built again from its own columns is the same row, so two swapped columns are an error that names them.
 
-A foreign key is a `Sql.Link`. Both tables take part in it: the one that holds the column says `.withReference`, and the one referred to says `.withReferrer`. The link is a value of its own, with both tables' names and rows, because each table is defined with it. With the link on both, the model refuses what the database would: a charge for a job that isn't there, and deleting a job that has a charge. The two columns must hold the same kind of thing. A pipe left out, or two different links, is found by the two theorems of the next part.
+The pipes after it add what only some tables have: `.withMade .id` says the database numbers this column itself (`generated always as identity`; a row of such a table is added with `table.add`, below), and `.withUnique` adds a unique column ([used below](#a-column-that-may-be-null-and-a-unique-one)).
+
+A foreign key is a `Sql.Link`. Both tables take part in it: the one that holds the column says `.refersBy`, and the one referred to says `.referredToBy`. The link is a value of its own, and names the model's fields and not the tables, because each table is defined with it. With the link on both, the model refuses what the database would: a charge for a job that isn't there, and deleting a job that has a charge. The two columns must hold the same kind of thing. A pipe left out, or two different links, is found by the two theorems of the next part.
 
 ## The schema
 
@@ -122,16 +109,16 @@ def Tables.all: List Sql.Described := [Jobs.table.described, Charges.table.descr
 
 <!-- snippet: workshop.sw#queries -->
 ```stitchwort
-def jobById (id: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs (.id) id
+def jobById (id: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs .id id
 
 --| An owner's jobs, the oldest first.
-def jobsOf (owner: Text): Sql.Ordered Shop Job Job := Jobs.table.all |> .whereIs (.owner) owner |> .orderBy (.id)
+def jobsOf (owner: Text): Sql.Ordered Shop Job Job := Jobs.table.all |> .whereIs .owner owner |> .orderBy .id
 
 --| Everything charged so far, in pence.
-def takings: Sql.One Shop Int := Charges.table.all.total (Sql.the (.pence)).sumOrZero
+def takings: Sql.One Shop Int := Charges.table.all.total (Sql.the .pence).sumOrZero
 ```
 
-`Jobs.table.all` is every row, and each pipe narrows or orders it. `.whereIs (.owner) owner` is `where owner = $1`. A value is never spliced into the SQL: it travels beside the text.
+`Jobs.table.all` is every row, and each pipe narrows or orders it. `.whereIs .owner owner` is `where owner = $1`. A value is never spliced into the SQL: it travels beside the text.
 
 `.orderBy (.id)` takes a number, a truth value, a moment or a day. Text has no order until you name one: `.ordered (Sql.byCodePoint (.owner)).ascending`, and `(Sql.byCodePoint (.owner)).atLeast "m"` to compare. It puts capitals before small letters.
 
@@ -140,18 +127,18 @@ The types say what kind of answer comes back. A `Sql.Query` is rows in no order.
 <!-- snippet: workshop.sw#more-queries -->
 ```stitchwort
 --| The charges of less than this.
-def under (pence: Nat): Sql.Query Shop Charge := Charges.table.all |> .where (.pence) (Sql.atLeast pence).not
+def under (pence: Nat): Sql.Query Shop Charge := Charges.table.all |> .where .pence (Sql.atLeast pence).not
 
 --| The first few jobs by the bicycle's name.
 def firstByBike (count: Nat): Sql.Ordered Shop Job Job :=
-  Jobs.table.all |> .ordered (Sql.the (.bike)).byCodePoint.ascending |> .limit count
+  Jobs.table.all |> .ordered (Sql.the .bike).byCodePoint.ascending |> .limit count
 
 --| Finished jobs with no charge. There should be none.
 def uncharged: Sql.Query Shop Job :=
-  Jobs.table.all |> .whereIs (.done) True |> .whereNone Charges.table.all Shop.chargeOf.fromTarget
+  Jobs.table.all |> .whereIs .done True |> .whereNone Charges.table.all Shop.chargeOf.fromTarget
 ```
 
-`.where (.field) test` is the general form. The tests are:
+`.where .field test` is the general form. The tests are:
 
 | Test | In SQL |
 |---|---|
@@ -160,9 +147,9 @@ def uncharged: Sql.Query Shop Job :=
 | `(Sql.atLeast x).not`, `(Sql.atMost x).not` | `< x`, `> x` |
 | `Sql.isNull`, `Sql.notNull` | `is null`, `is not null` |
 
-One `.where` after another is `and`. For `or`, put each test on its field and give the whole to `.whereThat`: `.whereThat (((Sql.is "ada").on (.owner)).or ((Sql.is True).on (.done)))`.
+One `.where` after another is `and`. For `or`, put each test on its field and give the whole to `.whereThat`: `.whereThat (((Sql.is "ada").on .owner).or ((Sql.is True).on .done))`.
 
-`.orderBy (.id)` orders by a number or a moment. Text has to say which order it means. `byCodePoint` is the only one there is, and it puts capitals before small letters. `.limit` comes after an order.
+`.orderBy .id` orders by a number or a moment. Text has to say which order it means. `byCodePoint` is the only one there is, and it puts capitals before small letters. `.limit` comes after an order.
 
 `.whereNone others link` keeps the rows that no row of `others` goes with: it is `where not exists`. `.whereAny others link` keeps the rows that some row of `others` goes with, each once: `where exists`. Which rows go together is the link's to say. `Shop.chargeOf.fromTarget` goes from a job to its charges, and `Shop.chargeOf.toTarget` from a charge to its job. `others` is a query too, so it can have a `.where` of its own.
 
@@ -173,10 +160,10 @@ def book (bike owner: Text): Sql.Add Shop := Jobs.table.add (id => { id, bike, o
 
 --| Marks a job done and records its charge, both or neither.
 def finish (id pence: Nat): Sql.Write Shop :=
-  Jobs.table.set [Sql.to (.done) True] (.id) (Sql.is id) |> .then (Charges.table.insert { job = id, pence })
+  Jobs.table.set [Sql.to .done True] .id (Sql.is id) |> .then (Charges.table.insert { job = id, pence })
 ```
 
-A `Sql.Write` is one or more statements saved together or not at all: `.then` joins two. `set` is an `update`: the list says which columns get which values, and the field and test after it say which rows, as they do for `where`. `table.delete (.id) (Sql.is id)` is written the same way. One that matches no row is saved all the same, having changed nothing, as in SQL. When there must be a row, write `setExisting` or `deleteExisting`, which are refused if there is none ([used below](#a-column-that-may-be-null-and-a-unique-one)).
+A `Sql.Write` is one or more statements saved together or not at all: `.then` joins two. `set` is an `update`: the list says which columns get which values, and the field and test after it say which rows, as they do for `where`. `table.delete .id (Sql.is id)` is written the same way. One that matches no row is saved all the same, having changed nothing, as in SQL. When there must be a row, write `setExisting` or `deleteExisting`, which are refused if there is none ([used below](#a-column-that-may-be-null-and-a-unique-one)).
 
 `book` is a `Sql.Add`, not a `Sql.Write`, because it answers something: the number the database gave the new job. `add` takes the row as a function of that number.
 
@@ -479,10 +466,12 @@ The new parts are in a second program, [examples/workshop-mechanics.sw](examples
 <!-- snippet: workshop-mechanics.sw#records -->
 ```stitchwort
 --| Someone who mends bicycles. No two have the same name.
+@[sql]
 type Mechanic = { id: Nat, name: Text }
 
 --| A bicycle left for repair. `mechanic`, and when the job was `taken` on,
 --| are `None` until somebody takes it on.
+@[sql]
 type Job = {
   id: Nat,
   bike: Text,
@@ -493,60 +482,40 @@ type Job = {
 }
 
 --| What a finished job cost, in pence.
+@[sql]
 type Charge = { job: Nat, pence: Nat }
 
 type Shop = { mechanics: List Mechanic, jobs: List Job, charges: List Charge }
 ```
 
-A column that may be null is an `Option`: `mechanic: Option Nat` is `None` until somebody takes the job on. A column that is `not null` is the plain type. A type of your own over one of these is a column with one line, as `type JobId = new Nat` is with `instance JobId.stored: Sql.Stored JobId := Sql.Stored.through (.value) JobId (id => byComputing)`: what is written is the number inside, and the last argument is the proof that reading it back gives the same `JobId`. If the two sides disagree, the `faults` theorem says so. `taken` is a moment, an `Instant` ([std](../../crates/elab/src/std/Instant/Instant.sw)), in a `timestamptz` column: always UTC, to the microsecond. A day with no time is a `Date`, in a `date` column.
+A column that may be null is an `Option`: `mechanic: Option Nat` is `None` until somebody takes the job on. A column that is `not null` is the plain type. A type of your own over one of these is a column with one line, as `type JobId = new Nat` is with `instance JobId.stored: Sql.Stored JobId := Sql.Stored.through .value JobId (id => byComputing)`: what is written is the number inside, and the last argument is the proof that reading it back gives the same `JobId`. If the two sides disagree, the `faults` theorem says so. `taken` is a moment, an `Instant` ([std](../../crates/elab/src/std/Instant/Instant.sw)), in a `timestamptz` column: always UTC, to the microsecond. A day with no time is a `Date`, in a `date` column.
 
 <!-- snippet: workshop-mechanics.sw#tables -->
 ```stitchwort
 --| A job may have a mechanic: `jobs.mechanic` refers to `mechanics.id`.
-def Shop.mechanicOf: Sql.Link Shop Job Mechanic := Sql.link "jobs" (.jobs) (.mechanic) "mechanics" (.mechanics) (.id)
+def Shop.mechanicOf: Sql.Link Shop Job Mechanic := Sql.link .jobs .mechanic (to := .mechanics) (key := .id)
 
 def Mechanics.table: Sql.Table Shop Mechanic :=
-  Sql.table "mechanics"
-    (.mechanics)
-    (Sql.Shape.of (id name => { id, name }) |> .with (.id) |> .with (.name))
-    (key := (.id))
-    |> .withMade (.id)
-    |> .withUnique (.name)
-    |> .withReferrer Shop.mechanicOf
+  Sql.table .mechanics (key := .id) |> .withMade .id |> .withUnique .name |> .referredToBy Shop.mechanicOf
 
 def Jobs.table: Sql.Table Shop Job :=
-  Sql.table "jobs"
-    (.jobs)
-    (Sql.Shape.of (id bike owner done mechanic taken => { id, bike, owner, done, mechanic, taken })
-      |> .with (.id)
-      |> .with (.bike)
-      |> .with (.owner)
-      |> .with (.done)
-      |> .with (.mechanic)
-      |> .with (.taken))
-    (key := (.id))
-    |> .withMade (.id)
-    |> .withReference Shop.mechanicOf
-    |> .withReferrer Shop.chargeOf
+  Sql.table .jobs (key := .id) |> .withMade .id |> .refersBy Shop.mechanicOf |> .referredToBy Shop.chargeOf
 ```
 
-`.withUnique (.name)` is the `unique` of the migration. The link from a job to its mechanic is written as the one from a charge to its job was, though it starts from a column that may be null: a job with no mechanic refers to nothing, and is allowed. `jobs` now has a link in each direction, so it has both pipes. `Charges.table` is as before.
+`.withUnique .name` is the `unique` of the migration. The link from a job to its mechanic is written as the one from a charge to its job was, though it starts from a column that may be null: a job with no mechanic refers to nothing, and is allowed. `jobs` now has a link in each direction, so it has both pipes. `Charges.table` is as before.
 
 <!-- snippet: workshop-mechanics.sw#waiting -->
 ```stitchwort
 --| The unfinished jobs nobody has taken on, the oldest first.
 def waiting: Sql.Ordered Shop Job Job :=
-  Jobs.table.all |> .whereIs (.done) False |> .where (.mechanic) Sql.isNull |> .orderBy (.id)
+  Jobs.table.all |> .whereIs .done False |> .where .mechanic Sql.isNull |> .orderBy .id
 
 --| How many jobs were taken on each day. A day is UTC's.
 def takenPerDay: Sql.Ordered Shop (Sql.Group (Option Date) Nat) (Sql.Group (Option Date) Nat) :=
-  Jobs.table.all
-    |> .where (.taken) Sql.notNull
-    |> .groupBy (Sql.dayOf (.taken)) Sql.count
-    |> .ordered Sql.byKey.ascending
+  Jobs.table.all |> .where .taken Sql.notNull |> .groupBy (Sql.dayOf .taken) Sql.count |> .ordered Sql.byKey.ascending
 ```
 
-`Sql.isNull` finds the nulls. To compare with a value, give an `Option`: `.whereIs (.mechanic) (Some 2)`. A null passes neither a test nor its `.not`, as in SQL. `Sql.dayOf` is the day a moment is on, by UTC's midnights and not the database's time zone.
+`Sql.isNull` finds the nulls. To compare with a value, give an `Option`: `.whereIs .mechanic (Some 2)`. A null passes neither a test nor its `.not`, as in SQL. `Sql.dayOf` is the day a moment is on, by UTC's midnights and not the database's time zone.
 
 A unique column is there for its clash:
 
@@ -564,8 +533,8 @@ def hired (hire: Hire): {Sql Shop, Fail, Throw ApiError} Response :=
 
 --| Gives a job to a mechanic, now: 404 for no such job, 409 for no such mechanic.
 def given (job mechanic: Nat): {Clock, Sql Shop, Fail, Throw ApiError} Response :=
-  let take := [Sql.to (.mechanic) (Some mechanic), Sql.to (.taken) (Some (Clock.now ()))]
-  match (Jobs.table.setExisting take (.id) (Sql.is job)).save with
+  let take := [Sql.to .mechanic (Some mechanic), Sql.to .taken (Some (Clock.now ()))]
+  match (Jobs.table.setExisting take .id (Sql.is job)).save with
     | Ok _ => Http.noContent
     | Err (NoSuchRow _) => Http.refuse Status.notFound "no_such_job" "no job has that number"
     | Err _ => Http.refuse Status.conflict "no_such_mechanic" "no mechanic has that number"
@@ -594,12 +563,12 @@ A mechanic with nothing to do asks for the next job:
 ```stitchwort
 --| Gives a mechanic the job that has waited longest: 404 if none waits.
 def takenNext (mechanic: Nat): {Clock, Sql Shop, Fail, Throw ApiError} Response :=
-  let take := [Sql.to (.mechanic) (Some mechanic), Sql.to (.taken) (Some (Clock.now ()))]
+  let take := [Sql.to .mechanic (Some mechanic), Sql.to .taken (Some (Clock.now ()))]
   Sql.transaction (() =>
     match (waiting.limit 1).fetch with
       | [] => Http.refuse Status.notFound "nothing_waiting" "no job is waiting"
       | [job, .._] =>
-        match (Jobs.table.set take (.id) (Sql.is job.id)).save with
+        match (Jobs.table.set take .id (Sql.is job.id)).save with
           | Ok _ => Http.ok job.bike
           | Err _ => Http.refuse Status.conflict "no_such_mechanic" "no mechanic has that number")
 ```
@@ -635,19 +604,19 @@ type Assigned = { bike: Text, mechanic: Text, taken: Option Instant }
 --| Each job somebody has taken on, with the mechanic's name and when.
 def assigned: Sql.Ordered Shop (Sql.Joined Job Mechanic) Assigned :=
   Jobs.table.all.join Mechanics.table.all Shop.mechanicOf.toTarget
-    |> .ordered (Sql.ofLeft (.id)).ascending
+    |> .ordered (Sql.ofLeft .id).ascending
     |> .select
       (Sql.Choice.of (bike mechanic taken => { bike, mechanic, taken })
-        |> .with (Sql.ofLeft (.bike))
-        |> .with (Sql.ofRight (.name))
-        |> .with (Sql.ofLeft (.taken)))
+        |> .with (Sql.ofLeft .bike)
+        |> .with (Sql.ofRight .name)
+        |> .with (Sql.ofLeft .taken))
 ```
 
 `a.join b on` is each row of `a` with each row of `b` that goes with it, by the link. To narrow either side, put its `.whereIs` on that side's query before joining.
 
-A row of the join is a `Sql.Joined Job Mechanic`, so a column needs its side: `Sql.ofLeft (.bike)` is the job's, `Sql.ofRight (.name)` the mechanic's. `.select` picks the columns to answer. It takes a `Sql.Choice`, which is written like a table's shape: the function that builds the answer, then one `.with` for each value. Without a `select` the answer is the pairs, with `.left` and `.right`.
+A row of the join is a `Sql.Joined Job Mechanic`, so a column needs its side: `Sql.ofLeft .bike` is the job's, `Sql.ofRight .name` the mechanic's. `.select` picks the columns to answer. It takes a `Sql.Choice`, which is written like a table's shape: the function that builds the answer, then one `.with` for each value. Without a `select` the answer is the pairs, with `.left` and `.right`.
 
-A job with no mechanic is in no row of this join, as in SQL. `leftJoin` keeps it, with `None` on the right, and `Sql.ifAny (.name)` is then the name as an `Option`.
+A job with no mechanic is in no row of this join, as in SQL. `leftJoin` keeps it, with `None` on the right, and `Sql.ifAny .name` is then the name as an `Option`.
 
 When only one side is wanted, `whereNone` and `whereAny` do without a join:
 
@@ -655,11 +624,11 @@ When only one side is wanted, `whereNone` and `whereAny` do without a join:
 ```stitchwort
 --| The mechanics with no unfinished job.
 def free: Sql.Query Shop Mechanic :=
-  Mechanics.table.all |> .whereNone (Jobs.table.all |> .whereIs (.done) False) Shop.mechanicOf.fromTarget
+  Mechanics.table.all |> .whereNone (Jobs.table.all |> .whereIs .done False) Shop.mechanicOf.fromTarget
 
 --| The mechanics who have ever had a job of this owner's, each once.
 def knownTo (owner: Text): Sql.Query Shop Mechanic :=
-  Mechanics.table.all |> .whereAny (Jobs.table.all |> .whereIs (.owner) owner) Shop.mechanicOf.fromTarget
+  Mechanics.table.all |> .whereAny (Jobs.table.all |> .whereIs .owner owner) Shop.mechanicOf.fromTarget
 ```
 
 A mechanic who has had two of an owner's jobs is in `knownTo` once, where a join would give two rows.
@@ -669,12 +638,12 @@ A mechanic who has had two of an owner's jobs is in `knownTo` once, where a join
 --| What each owner has paid in all, in pence, the most first.
 def spent: Sql.Ordered Shop (Sql.Group Text Int) (Sql.Group Text Int) :=
   Charges.table.all.join Jobs.table.all Shop.chargeOf.toTarget
-    |> .groupBy (Sql.ofRight (.owner)) (Sql.ofLeft (.pence)).sumOrZero
+    |> .groupBy (Sql.ofRight .owner) (Sql.ofLeft .pence).sumOrZero
     |> .ordered Sql.byTotal.descending
     |> .thenBy Sql.byKey.byCodePoint.ascending
 ```
 
-`groupBy` takes the column to group by and the total to take of each group: `Sql.count`, or a column's `.sum`, `.sumOrZero`, `.least` or `.greatest`. A row of the answer is a `Sql.Group`, with a `key` and a `total`, and `Sql.byKey` and `Sql.byTotal` put the groups in order. On one table there are no sides, and the column is `Sql.the (.pence)`, as in `takings`.
+`groupBy` takes the column to group by and the total to take of each group: `Sql.count`, or a column's `.sum`, `.sumOrZero`, `.least` or `.greatest`. A row of the answer is a `Sql.Group`, with a `key` and a `total`, and `Sql.byKey` and `Sql.byTotal` put the groups in order. On one table there are no sides, and the column is `Sql.the .pence`, as in `takings`.
 
 It groups by one key, and has no `having`. For more, fetch the rows and count them in the handler, or write the SQL, if the next part's list allows it.
 
@@ -706,7 +675,7 @@ test "jobs taken on each day, a second before midnight being the day before" :=
     == [{ key = Some (Date.of 2026 12 23), total = 2 }, { key = Some (Date.of 2026 12 24), total = 1 }]
 
 test "mechanics with nothing to do, and those who have had an owner's job" :=
-  let reopened := (Jobs.table.set [Sql.to (.done) False] (.id) (Sql.is 2)).leaves shop
+  let reopened := (Jobs.table.set [Sql.to .done False] .id (Sql.is 2)).leaves shop
   free.run reopened |> .map .name == ["sam"]
     ∧ (knownTo "ada").run shop |> .map .name == ["mo", "sam"]
     ∧ (knownTo "bob").run shop |> .map .name == ["sam"]
@@ -807,7 +776,7 @@ theorem finishCharged ∀ (shop after: Shop) (id pence: Nat) (before: shop.Charg
   (rewrite (finish id pence).savedIs shop after done then
     (j member wasDone =>
       match List.memMapIf _ _ _ j member with
-        | (old, _, Inl (isIt, same)) => (_, Inl byComputing, rewrite same then (Sql.isSound (.id) id old isIt).flipped)
+        | (old, _, Inl (isIt, same)) => (_, Inl byComputing, rewrite same then (Sql.isSound .id id old isIt).flipped)
         | (old, wasThere, Inr (_, same)) =>
           match before old wasThere (rewrite <- same then wasDone) with
             | (c, cMember, cIsIts) => (c, Inr cMember, rewrite same then cIsIts)))
@@ -959,9 +928,9 @@ theorem finishedAnswers ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (
 <!-- output: audit workshop.sw --no-search everyRequestKeepsCharged everyMixtureKeepsCharged -->
 ```
 ✓ everyRequestKeepsCharged
-    rests on the meaning `latest` (workshop.sw:222) gives to the text `latestText`, which nothing checks against the text
+    rests on the meaning `latest` (workshop.sw:209) gives to the text `latestText`, which nothing checks against the text
 ✓ everyMixtureKeepsCharged
-    rests on the meaning `latest` (workshop.sw:222) gives to the text `latestText`, which nothing checks against the text
+    rests on the meaning `latest` (workshop.sw:209) gives to the text `latestText`, which nothing checks against the text
 audited 2 theorems: 0 failed, 0 with warnings, 2 passed
 ```
 

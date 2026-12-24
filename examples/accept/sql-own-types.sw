@@ -15,6 +15,7 @@ type Pounds = new SafeNat
 
 instance Pounds.stored: Sql.Stored Pounds := Sql.Stored.through (.value) Pounds (price => byComputing)
 
+@[sql]
 type Job = {
   id: JobId,
   after: Option JobId,
@@ -25,16 +26,7 @@ type Job = {
 
 type Shop = { jobs: List Job }
 
-def Jobs.table: Sql.Table Shop Job :=
-  Sql.table "jobs"
-    (.jobs)
-    (Sql.Shape.of (id after price minutes drift => { id, after, price, minutes, drift })
-      |> .with (.id)
-      |> .with (.after)
-      |> .with (.price)
-      |> .with (.minutes)
-      |> .with (.drift))
-    (key := (.id))
+def Jobs.table: Sql.Table Shop Job := Sql.table .jobs (key := .id)
 
 test "a value of the program's own type is sent as the number inside it" :=
   (Jobs.table.all |> .whereIs (.id) (JobId 7) |> .where (.after) Sql.notNull).statement

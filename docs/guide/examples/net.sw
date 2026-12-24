@@ -28,7 +28,7 @@ test "each caller hears what it said, and is hung up on" :=
   let callers :=
     (Net.scripted [[Says "hello".utf8, Says " there".utf8, HangsUp], [Says "quiet after this".utf8]] (() =>
       serve (Listener.fromNumber 0) 5)).snd
-  callers.map (.heard) == ["hello there", "quiet after this"] && callers.all (caller => !caller.open)
+  callers.map .heard == ["hello there", "quiet after this"] && callers.all (caller => !caller.open)
 
 def main(): {IO} () := Net.real (() =>
   match Net.listen (Net.Interface.Loopback, 0) with

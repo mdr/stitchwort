@@ -338,7 +338,7 @@ def tea: Map Text Nat := Map.fromList [("tea", 3)]
 test "reserved" := Throw.toResult (() => reserve tea "tea" 2) == Ok 1
 test "refused, and how" := Throw.toResult (() => reserve tea "cake" 1) == Err (OutOfStock "cake")
 test "each refusal has its status" :=
-  [1, 4, 50].map (asked => Throw.recover (.status) (() => (reserve tea "tea" asked; 200))) == [200, 409, 422]
+  [1, 4, 50].map (asked => Throw.recover .status (() => (reserve tea "tea" asked; 200))) == [200, 409, 422]
 test "as a failure, with a message" :=
   toResult (() => Throw.orFail (error => "status ${error.status}") (() => reserve tea "tea" 50)) == Err "status 422"
 ```
@@ -502,7 +502,7 @@ A request ends in one of three ways. It returns a response: `Http.ok value` is a
 <!-- snippet: service.sw#service -->
 ```stitchwort
 def total (numbers: List SafeNat): {Fail} SafeNat :=
-  (SafeNat.ofNat (numbers.map (.toNat) |> .sum)).orFail "the total is too large to send"
+  (SafeNat.ofNat (numbers.map .toNat |> .sum)).orFail "the total is too large to send"
 
 def routes (request: Request): {Throw ApiError, Fail} Response := match (request.method, request.path) with
   | (Post, ["totals"]) => Http.ok (total (request.json (List SafeNat)))
@@ -566,7 +566,7 @@ A path is built with pipes. `Path.from "shelves"` starts one, `.at` adds a fixed
 ```stitchwort
 type Shelf = new Nat
 
-def Shelf.hole: Hole Shelf := (Hole.nat "shelf").as "Shelf" Shelf (.value)
+def Shelf.hole: Hole Shelf := (Hole.nat "shelf").as "Shelf" Shelf .value
 
 def Paths.book: Path (Shelf, Nat) := Path.from "shelves" |> .hole Shelf.hole |> .at "books" |> .hole (Hole.nat "place")
 
@@ -733,7 +733,7 @@ test "each caller hears what it said, and is hung up on" :=
   let callers :=
     (Net.scripted [[Says "hello".utf8, Says " there".utf8, HangsUp], [Says "quiet after this".utf8]] (() =>
       serve (Listener.fromNumber 0) 5)).snd
-  callers.map (.heard) == ["hello there", "quiet after this"] && callers.all (caller => !caller.open)
+  callers.map .heard == ["hello there", "quiet after this"] && callers.all (caller => !caller.open)
 
 def main(): {IO} () := Net.real (() =>
   match Net.listen (Net.Interface.Loopback, 0) with

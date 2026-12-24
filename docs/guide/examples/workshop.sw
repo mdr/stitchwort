@@ -30,9 +30,11 @@ import Std.Sql.Way (Kept, Reversed)
 
 -- begin records
 --| A bicycle left for repair. The database numbers the jobs.
+@[sql]
 type Job = { id: Nat, bike: Text, owner: Text, done: Bool }
 
 --| What a finished job cost, in pence.
+@[sql]
 type Charge = { job: Nat, pence: Nat }
 
 --| Everything the workshop's database holds: the model of it.
@@ -41,26 +43,11 @@ type Shop = { jobs: List Job, charges: List Charge }
 
 -- begin tables
 --| A charge is for a job: `charges.job` refers to `jobs.id`.
-def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link "charges" (.charges) (.job) "jobs" (.jobs) (.id)
+def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link .charges .job (to := .jobs) (key := .id)
 
-def Jobs.table: Sql.Table Shop Job :=
-  Sql.table "jobs"
-    (.jobs)
-    (Sql.Shape.of (id bike owner done => { id, bike, owner, done })
-      |> .with (.id)
-      |> .with (.bike)
-      |> .with (.owner)
-      |> .with (.done))
-    (key := (.id))
-    |> .withMade (.id)
-    |> .withReferrer Shop.chargeOf
+def Jobs.table: Sql.Table Shop Job := Sql.table .jobs (key := .id) |> .withMade .id |> .referredToBy Shop.chargeOf
 
-def Charges.table: Sql.Table Shop Charge :=
-  Sql.table "charges"
-    (.charges)
-    (Sql.Shape.of (job pence => { job, pence }) |> .with (.job) |> .with (.pence))
-    (key := (.job))
-    |> .withReference Shop.chargeOf
+def Charges.table: Sql.Table Shop Charge := Sql.table .charges (key := .job) |> .refersBy Shop.chargeOf
 -- end tables
 
 -- begin schema
@@ -111,26 +98,26 @@ def Tables.all: List Sql.Described := [Jobs.table.described, Charges.table.descr
 -- end schema
 
 -- begin queries
-def jobById (id: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs (.id) id
+def jobById (id: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs .id id
 
 --| An owner's jobs, the oldest first.
-def jobsOf (owner: Text): Sql.Ordered Shop Job Job := Jobs.table.all |> .whereIs (.owner) owner |> .orderBy (.id)
+def jobsOf (owner: Text): Sql.Ordered Shop Job Job := Jobs.table.all |> .whereIs .owner owner |> .orderBy .id
 
 --| Everything charged so far, in pence.
-def takings: Sql.One Shop Int := Charges.table.all.total (Sql.the (.pence)).sumOrZero
+def takings: Sql.One Shop Int := Charges.table.all.total (Sql.the .pence).sumOrZero
 -- end queries
 
 -- begin more-queries
 --| The charges of less than this.
-def under (pence: Nat): Sql.Query Shop Charge := Charges.table.all |> .where (.pence) (Sql.atLeast pence).not
+def under (pence: Nat): Sql.Query Shop Charge := Charges.table.all |> .where .pence (Sql.atLeast pence).not
 
 --| The first few jobs by the bicycle's name.
 def firstByBike (count: Nat): Sql.Ordered Shop Job Job :=
-  Jobs.table.all |> .ordered (Sql.the (.bike)).byCodePoint.ascending |> .limit count
+  Jobs.table.all |> .ordered (Sql.the .bike).byCodePoint.ascending |> .limit count
 
 --| Finished jobs with no charge. There should be none.
 def uncharged: Sql.Query Shop Job :=
-  Jobs.table.all |> .whereIs (.done) True |> .whereNone Charges.table.all Shop.chargeOf.fromTarget
+  Jobs.table.all |> .whereIs .done True |> .whereNone Charges.table.all Shop.chargeOf.fromTarget
 -- end more-queries
 
 -- begin writes
@@ -139,7 +126,7 @@ def book (bike owner: Text): Sql.Add Shop := Jobs.table.add (id => { id, bike, o
 
 --| Marks a job done and records its charge, both or neither.
 def finish (id pence: Nat): Sql.Write Shop :=
-  Jobs.table.set [Sql.to (.done) True] (.id) (Sql.is id) |> .then (Charges.table.insert { job = id, pence })
+  Jobs.table.set [Sql.to .done True] .id (Sql.is id) |> .then (Charges.table.insert { job = id, pence })
 -- end writes
 
 -- begin model-tests
@@ -289,7 +276,7 @@ theorem finishCharged ∀ (shop after: Shop) (id pence: Nat) (before: shop.Charg
   (rewrite (finish id pence).savedIs shop after done then
     (j member wasDone =>
       match List.memMapIf _ _ _ j member with
-        | (old, _, Inl (isIt, same)) => (_, Inl byComputing, rewrite same then (Sql.isSound (.id) id old isIt).flipped)
+        | (old, _, Inl (isIt, same)) => (_, Inl byComputing, rewrite same then (Sql.isSound .id id old isIt).flipped)
         | (old, wasThere, Inr (_, same)) =>
           match before old wasThere (rewrite <- same then wasDone) with
             | (c, cMember, cIsIts) => (c, Inr cMember, rewrite same then cIsIts)))

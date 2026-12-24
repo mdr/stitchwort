@@ -460,6 +460,8 @@ impl Problems {
                     continue;
                 }
                 marked.push((mark.name, ty));
+                // A mark with no attribute for a name has nothing to keep it.
+                let names = names.filter(|_| !mark.rename.is_empty());
                 let member = names.and_then(|names| {
                     // `ty` is as named in its namespace, an owner in full.
                     let full = format!("{}.{ty}", c.namespace);

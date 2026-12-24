@@ -15,14 +15,12 @@ A library says what is shared: `@[shared.read "the database"]` on the function i
 ```sw broken
 import Std (Fail, List, Nat, Sql, Throw, Text)
 
+@[sql]
 type Booking = { room: Nat, guest: Text }
+
 type Inn = { bookings: List Booking }
 
-def Bookings.table: Sql.Table Inn Booking :=
-  Sql.table "bookings"
-    (.bookings)
-    (Sql.Shape.of ((room: Nat) (guest: Text) => { room, guest }) |> .with (.room) |> .with (.guest))
-    (key := (.guest))
+def Bookings.table: Sql.Table Inn Booking := Sql.table .bookings (key := .guest)
 
 def book (room: Nat) (guest: Text): {Sql Inn, Fail, Throw Text} () :=
   if (Bookings.table.all |> .whereIs (.room) room).any.fetch then Throw.throw "the room is taken"
@@ -35,14 +33,12 @@ def book (room: Nat) (guest: Text): {Sql Inn, Fail, Throw Text} () :=
 ```sw fixed
 import Std (Fail, List, Nat, Sql, Throw, Text)
 
+@[sql]
 type Booking = { room: Nat, guest: Text }
+
 type Inn = { bookings: List Booking }
 
-def Bookings.table: Sql.Table Inn Booking :=
-  Sql.table "bookings"
-    (.bookings)
-    (Sql.Shape.of ((room: Nat) (guest: Text) => { room, guest }) |> .with (.room) |> .with (.guest))
-    (key := (.guest))
+def Bookings.table: Sql.Table Inn Booking := Sql.table .bookings (key := .guest)
 
 def book (room: Nat) (guest: Text): {Sql Inn, Fail, Throw Text} () := Sql.transaction (() =>
   if (Bookings.table.all |> .whereIs (.room) room).any.fetch then Throw.throw "the room is taken"

@@ -32,10 +32,12 @@ import Std.Sql.Way (Kept, Reversed)
 
 -- begin records
 --| Someone who mends bicycles. No two have the same name.
+@[sql]
 type Mechanic = { id: Nat, name: Text }
 
 --| A bicycle left for repair. `mechanic`, and when the job was `taken` on,
 --| are `None` until somebody takes it on.
+@[sql]
 type Job = {
   id: Nat,
   bike: Text,
@@ -46,48 +48,26 @@ type Job = {
 }
 
 --| What a finished job cost, in pence.
+@[sql]
 type Charge = { job: Nat, pence: Nat }
 
 type Shop = { mechanics: List Mechanic, jobs: List Job, charges: List Charge }
 -- end records
 
-def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link "charges" (.charges) (.job) "jobs" (.jobs) (.id)
+def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link .charges .job (to := .jobs) (key := .id)
 
 -- begin tables
 --| A job may have a mechanic: `jobs.mechanic` refers to `mechanics.id`.
-def Shop.mechanicOf: Sql.Link Shop Job Mechanic := Sql.link "jobs" (.jobs) (.mechanic) "mechanics" (.mechanics) (.id)
+def Shop.mechanicOf: Sql.Link Shop Job Mechanic := Sql.link .jobs .mechanic (to := .mechanics) (key := .id)
 
 def Mechanics.table: Sql.Table Shop Mechanic :=
-  Sql.table "mechanics"
-    (.mechanics)
-    (Sql.Shape.of (id name => { id, name }) |> .with (.id) |> .with (.name))
-    (key := (.id))
-    |> .withMade (.id)
-    |> .withUnique (.name)
-    |> .withReferrer Shop.mechanicOf
+  Sql.table .mechanics (key := .id) |> .withMade .id |> .withUnique .name |> .referredToBy Shop.mechanicOf
 
 def Jobs.table: Sql.Table Shop Job :=
-  Sql.table "jobs"
-    (.jobs)
-    (Sql.Shape.of (id bike owner done mechanic taken => { id, bike, owner, done, mechanic, taken })
-      |> .with (.id)
-      |> .with (.bike)
-      |> .with (.owner)
-      |> .with (.done)
-      |> .with (.mechanic)
-      |> .with (.taken))
-    (key := (.id))
-    |> .withMade (.id)
-    |> .withReference Shop.mechanicOf
-    |> .withReferrer Shop.chargeOf
+  Sql.table .jobs (key := .id) |> .withMade .id |> .refersBy Shop.mechanicOf |> .referredToBy Shop.chargeOf
 -- end tables
 
-def Charges.table: Sql.Table Shop Charge :=
-  Sql.table "charges"
-    (.charges)
-    (Sql.Shape.of (job pence => { job, pence }) |> .with (.job) |> .with (.pence))
-    (key := (.job))
-    |> .withReference Shop.chargeOf
+def Charges.table: Sql.Table Shop Charge := Sql.table .charges (key := .job) |> .refersBy Shop.chargeOf
 
 --| Written by `Sql.Migrate` from both migrations: see "A second migration".
 def Schema.current: Sql.Schema := {
@@ -155,17 +135,14 @@ def Tables.all: List Sql.Described := [Mechanics.table.described, Jobs.table.des
 -- begin waiting
 --| The unfinished jobs nobody has taken on, the oldest first.
 def waiting: Sql.Ordered Shop Job Job :=
-  Jobs.table.all |> .whereIs (.done) False |> .where (.mechanic) Sql.isNull |> .orderBy (.id)
+  Jobs.table.all |> .whereIs .done False |> .where .mechanic Sql.isNull |> .orderBy .id
 
 --| How many jobs were taken on each day. A day is UTC's.
 def takenPerDay: Sql.Ordered Shop (Sql.Group (Option Date) Nat) (Sql.Group (Option Date) Nat) :=
-  Jobs.table.all
-    |> .where (.taken) Sql.notNull
-    |> .groupBy (Sql.dayOf (.taken)) Sql.count
-    |> .ordered Sql.byKey.ascending
+  Jobs.table.all |> .where .taken Sql.notNull |> .groupBy (Sql.dayOf .taken) Sql.count |> .ordered Sql.byKey.ascending
 -- end waiting
 
-def jobsFor (mechanic: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs (.mechanic) (Some mechanic)
+def jobsFor (mechanic: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs .mechanic (Some mechanic)
 
 -- begin joins
 @[json]
@@ -174,29 +151,29 @@ type Assigned = { bike: Text, mechanic: Text, taken: Option Instant }
 --| Each job somebody has taken on, with the mechanic's name and when.
 def assigned: Sql.Ordered Shop (Sql.Joined Job Mechanic) Assigned :=
   Jobs.table.all.join Mechanics.table.all Shop.mechanicOf.toTarget
-    |> .ordered (Sql.ofLeft (.id)).ascending
+    |> .ordered (Sql.ofLeft .id).ascending
     |> .select
       (Sql.Choice.of (bike mechanic taken => { bike, mechanic, taken })
-        |> .with (Sql.ofLeft (.bike))
-        |> .with (Sql.ofRight (.name))
-        |> .with (Sql.ofLeft (.taken)))
+        |> .with (Sql.ofLeft .bike)
+        |> .with (Sql.ofRight .name)
+        |> .with (Sql.ofLeft .taken))
 -- end joins
 
 -- begin free
 --| The mechanics with no unfinished job.
 def free: Sql.Query Shop Mechanic :=
-  Mechanics.table.all |> .whereNone (Jobs.table.all |> .whereIs (.done) False) Shop.mechanicOf.fromTarget
+  Mechanics.table.all |> .whereNone (Jobs.table.all |> .whereIs .done False) Shop.mechanicOf.fromTarget
 
 --| The mechanics who have ever had a job of this owner's, each once.
 def knownTo (owner: Text): Sql.Query Shop Mechanic :=
-  Mechanics.table.all |> .whereAny (Jobs.table.all |> .whereIs (.owner) owner) Shop.mechanicOf.fromTarget
+  Mechanics.table.all |> .whereAny (Jobs.table.all |> .whereIs .owner owner) Shop.mechanicOf.fromTarget
 -- end free
 
 -- begin groups
 --| What each owner has paid in all, in pence, the most first.
 def spent: Sql.Ordered Shop (Sql.Group Text Int) (Sql.Group Text Int) :=
   Charges.table.all.join Jobs.table.all Shop.chargeOf.toTarget
-    |> .groupBy (Sql.ofRight (.owner)) (Sql.ofLeft (.pence)).sumOrZero
+    |> .groupBy (Sql.ofRight .owner) (Sql.ofLeft .pence).sumOrZero
     |> .ordered Sql.byTotal.descending
     |> .thenBy Sql.byKey.byCodePoint.ascending
 -- end groups
@@ -214,8 +191,8 @@ def hired (hire: Hire): {Sql Shop, Fail, Throw ApiError} Response :=
 
 --| Gives a job to a mechanic, now: 404 for no such job, 409 for no such mechanic.
 def given (job mechanic: Nat): {Clock, Sql Shop, Fail, Throw ApiError} Response :=
-  let take := [Sql.to (.mechanic) (Some mechanic), Sql.to (.taken) (Some (Clock.now ()))]
-  match (Jobs.table.setExisting take (.id) (Sql.is job)).save with
+  let take := [Sql.to .mechanic (Some mechanic), Sql.to .taken (Some (Clock.now ()))]
+  match (Jobs.table.setExisting take .id (Sql.is job)).save with
     | Ok _ => Http.noContent
     | Err (NoSuchRow _) => Http.refuse Status.notFound "no_such_job" "no job has that number"
     | Err _ => Http.refuse Status.conflict "no_such_mechanic" "no mechanic has that number"
@@ -224,12 +201,12 @@ def given (job mechanic: Nat): {Clock, Sql Shop, Fail, Throw ApiError} Response 
 -- begin next
 --| Gives a mechanic the job that has waited longest: 404 if none waits.
 def takenNext (mechanic: Nat): {Clock, Sql Shop, Fail, Throw ApiError} Response :=
-  let take := [Sql.to (.mechanic) (Some mechanic), Sql.to (.taken) (Some (Clock.now ()))]
+  let take := [Sql.to .mechanic (Some mechanic), Sql.to .taken (Some (Clock.now ()))]
   Sql.transaction (() =>
     match (waiting.limit 1).fetch with
       | [] => Http.refuse Status.notFound "nothing_waiting" "no job is waiting"
       | [job, .._] =>
-        match (Jobs.table.set take (.id) (Sql.is job.id)).save with
+        match (Jobs.table.set take .id (Sql.is job.id)).save with
           | Ok _ => Http.ok job.bike
           | Err _ => Http.refuse Status.conflict "no_such_mechanic" "no mechanic has that number")
 -- end next
@@ -276,7 +253,7 @@ test "jobs taken on each day, a second before midnight being the day before" :=
     == [{ key = Some (Date.of 2026 12 23), total = 2 }, { key = Some (Date.of 2026 12 24), total = 1 }]
 
 test "mechanics with nothing to do, and those who have had an owner's job" :=
-  let reopened := (Jobs.table.set [Sql.to (.done) False] (.id) (Sql.is 2)).leaves shop
+  let reopened := (Jobs.table.set [Sql.to .done False] .id (Sql.is 2)).leaves shop
   free.run reopened |> .map .name == ["sam"]
     ∧ (knownTo "ada").run shop |> .map .name == ["mo", "sam"]
     ∧ (knownTo "bob").run shop |> .map .name == ["sam"]

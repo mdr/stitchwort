@@ -8,21 +8,17 @@ import Std (Bool, Fail, List, Nat, Option, Result, Sql, Text, Throw, Void)
 import Std.Sql.Turn (Arrives, GoesOn)
 import Std.Sql.Way (Kept)
 
+@[sql]
 type Runner = { id: Nat, withdrawn: Bool }
+
+@[sql]
 type Finish = { runner: Nat, seconds: Nat }
+
 type Event = { runners: List Runner, finishes: List Finish }
 
-def Runners.table: Sql.Table Event Runner :=
-  Sql.table "runners"
-    (.runners)
-    (Sql.Shape.of ((id: Nat) (withdrawn: Bool) => { id, withdrawn }) |> .with (.id) |> .with (.withdrawn))
-    (key := (.id))
+def Runners.table: Sql.Table Event Runner := Sql.table .runners (key := .id)
 
-def Finishes.table: Sql.Table Event Finish :=
-  Sql.table "finishes"
-    (.finishes)
-    (Sql.Shape.of ((runner seconds: Nat) => { runner, seconds }) |> .with (.runner) |> .with (.seconds))
-    (key := (.runner))
+def Finishes.table: Sql.Table Event Finish := Sql.table .finishes (key := .runner)
 
 def runnerById (id: Nat): Sql.Query Event Runner := Runners.table.all |> .whereIs (.id) id
 
