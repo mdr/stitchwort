@@ -48,11 +48,20 @@ def finished (id pence: Nat): {Sql Shop, Fail, Throw Text} Text := match (jobByI
       | Ok _ => job.bike
       | Err _ => Throw.throw "that job was finished before"
 
+--| `Sql.outcome` turns a program's refusals and failures into values, as a
+--| service does, and is no more than the two handlers for that. A program that
+--| never refuses fits it too, as it fits the type of `service`.
+theorem outcomeWrittenOut ∀ (shop: Shop) (way: Sql.Way) (id: Nat):
+    Sql.keeps Shop.Charged shop way (Sql.outcome [r := Text] (() => (jobById id).first.fetch))
+      = (let service: () → {Throw Text, Fail, Sql Shop} Option Job := () => (jobById id).first.fetch;
+         Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult service))) :=
+  byComputing
+
 --| It keeps the rule, since the write does in whatever shop it finds. At the
 --| gap the proof gives a pair: the rule holds there (`before`), and it holds
 --| after the write in any later shop, `now`, that `kept` it.
 theorem finishedKeeps ∀ (shop: Shop) (way: Sql.Way) (id pence: Nat) (before: shop.Charged):
-    Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult (() => finished id pence))) :=
+    Sql.keeps Shop.Charged shop way (Sql.outcome (() => finished id pence)) :=
   match found: (jobById id).first.means way shop with
     | None => before
     | Some job => (

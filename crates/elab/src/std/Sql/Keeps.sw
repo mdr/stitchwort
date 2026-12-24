@@ -185,6 +185,31 @@ def Sql.keepsAnswering (rule: db → Prop) (holds: db → a → Prop) (start: db
     Prop :=
   (Sql.pieces way prog start).Keeps rule (left answer => rule left ∧ holds left answer)
 
+--| What came of a handler, for a statement about it: `Ok (Ok answer)` if it
+--| answered, `Ok (Err refusal)` if it threw, `Err why` if it failed. It is
+--| `Fail.toResult (() => Throw.toResult service)` and no more, so what a
+--| statement says of the one it says of the other.
+--|
+--|     Sql.keeps Shop.Charged shop way (Sql.outcome (() => booked booking))
+--|
+--| [`Sql.keeps`], [`Sql.keepsAnswering`], [`Sql.onModel`] and their likes take
+--| a program that performs [`Sql`] only, and a route's handler may refuse and
+--| fail as well. `service` has the row of such a handler, whichever of the
+--| three it performs, so a theorem about one handler is the proof of its
+--| route ([`Http.Routes.everyRespond`]). For one that reads the clock there
+--| is [`Sql.outcomeAt`].
+-- Its row is written out, with no `| e` for others: a handler that performs
+-- less is then fitted to it as to a type written on a `let`. Fitted to a row
+-- not known yet, it would be another program to `byComputing`.
+def Sql.outcome (service: () → {Throw r, Fail, Sql db} a) (): {Sql db} Result (Result a r) Text :=
+  Fail.toResult (() => Throw.toResult service)
+
+--| [`Sql.outcome`] of a handler that reads the clock as well, on a clock that
+--| has stopped at `at` ([`Clock.fixed`]).
+def Sql.outcomeAt (at: Instant) (service: () → {Throw r, Fail, Clock, Sql db} a) ():
+    {Sql db} Result (Result a r) Text :=
+  Clock.fixed at (() => Fail.toResult (() => Throw.toResult service))
+
 --| What happens next in a mixture of requests ([`Sql.mixed`]).
 --| `Arrives asked way`: a request comes in, and has done nothing yet; the
 --| model will answer it `way` round. `GoesOn place`: the request at

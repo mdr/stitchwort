@@ -24,7 +24,7 @@ def listing: {Sql Shop, Fail, Throw Text} List Text :=
 --| It keeps any rule at all: every step is a read. The loop is one word, and
 --| the proof doesn't say what it comes to.
 theorem listingKeeps ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (before: rule shop):
-    Sql.keeps rule shop way (() => Fail.toResult (() => Throw.toResult (() => listing))) :=
+    Sql.keeps rule shop way (Sql.outcome (() => listing)) :=
   Sql.Steps.keeps (Sql.Steps.transaction (now way kept => Sql.Steps.flatMap (job now way kept => byComputing))) before
 
 --| The same reads with no transaction round them, after a look at the clock,
@@ -40,7 +40,7 @@ def oldest (id: Nat): {Sql Shop, Fail, Clock, Throw Text} (Instant, List Text) :
 --| Other requests may change the shop between any two of these reads, and the
 --| rule is kept.
 theorem oldestKeeps ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (at: Instant) (id: Nat) (before: rule shop):
-    Sql.keeps rule shop way (() => Clock.fixed at (() => Fail.toResult (() => Throw.toResult (() => oldest id)))) :=
+    Sql.keeps rule shop way (Sql.outcomeAt at (() => oldest id)) :=
   Sql.StepsWithClock.keeps
     (time now way kept =>
       match (jobById id).first.means way now with
@@ -68,7 +68,7 @@ theorem deletedWithin ∀ (shop after: Shop) (id: Nat) (before: shop.WithinQuote
 --| A loop that writes: each turn keeps the rule in any shop that keeps it, so
 --| the loop does.
 theorem tidiedKeeps ∀ (shop: Shop) (way: Sql.Way) (ids: List Nat) (before: shop.WithinQuotes):
-    Sql.keeps Shop.WithinQuotes shop way (() => Fail.toResult (() => Throw.toResult (() => tidied ids))) :=
+    Sql.keeps Shop.WithinQuotes shop way (Sql.outcome (() => tidied ids)) :=
   Sql.Steps.keeps
     (Sql.Steps.transaction
       (Sql.Steps.forEach (id now kept =>
