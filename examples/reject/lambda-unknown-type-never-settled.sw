@@ -1,3 +1,4 @@
+-- expect-error: E-CANNOT-INFER
 -- A lambda passed where nothing says what is expected, and nothing after
 -- it says either (SW-7992): `x`'s type is never known, so it must be
 -- written.
