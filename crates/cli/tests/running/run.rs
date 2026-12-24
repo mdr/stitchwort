@@ -1167,6 +1167,17 @@ fn sigterm_keeps_the_output_so_far_machine() {
     a_signal_keeps_the_output_so_far(&["--machine"], nix::sys::signal::Signal::SIGTERM);
 }
 
+/// Under `--js` the program runs in a worker thread of Node's that never
+/// yields while it loops, and the signal arrives in the main thread: the
+/// lines not yet written are kept where both threads reach them (SW-7960).
+/// Only `SIGTERM`: this process doesn't pass a `SIGINT` sent to it alone on
+/// to Node (`node_wait`), which gets the terminal's own.
+#[cfg(unix)]
+#[test]
+fn sigterm_keeps_the_output_so_far_js() {
+    a_signal_keeps_the_output_so_far(&["--js"], nix::sys::signal::Signal::SIGTERM);
+}
+
 #[cfg(unix)]
 #[test]
 fn sigint_keeps_the_output_so_far_native() {
