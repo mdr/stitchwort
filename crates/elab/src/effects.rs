@@ -1916,11 +1916,14 @@ pub(crate) fn trace_seeds(e: &crate::Elaborator, seeds: &[RowSeed]) {
 }
 
 /// After a body was checked again with seeds: whether every row that was
-/// given a seed ended holding exactly the seed's abilities. A seed is found
-/// by where its row was made, which can be where another row is made in
-/// the second check; a row that got one it wasn't taken from, and so holds
-/// an ability it never performs, fails this, and the second check is
-/// thrown away.
+/// given a seed ended holding exactly the seed's abilities; if not, the
+/// second check is thrown away. A seed is found by where its row was made,
+/// which could be where another row is made in the second check. This
+/// catches such a row only when its body performs an ability outside the
+/// seed: one whose body performs some of the seed's abilities ends as the
+/// seed and passes, wider than its body needs. That is still a row the
+/// kernel checked its uses against, and no such case has been made to
+/// happen.
 pub(crate) fn seeded_rows_hold_their_seeds(e: &crate::Elaborator) -> bool {
     let births = e.attempt.row_births.borrow();
     let Some(first) = births.first() else {

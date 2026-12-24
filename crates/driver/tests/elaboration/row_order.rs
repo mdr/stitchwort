@@ -3,7 +3,7 @@
 //! (`Elaborator::rows_in_order`, `row_order` in `STITCHWORT_RETRY_METRICS`;
 //! SW-7986). One second check for the whole body, however deep the rows
 //! are nested; a body that failed gets one too, and is then reported as it
-//! first failed.
+//! first failed: three checks for each one there was before, at most.
 
 use stitchwort_driver::driver::Session;
 
@@ -83,7 +83,7 @@ fn rows_in_order_are_checked_once() {
 /// A body that fails with its rows out of order is tried once with them
 /// sorted, since the order may be what it failed by; here it isn't, so the
 /// first check is run again and its error is the one reported. Three
-/// checks at any depth, not more with each level.
+/// checks for this body at any depth, not more with each level.
 #[test]
 fn a_body_that_fails_is_tried_once_more_and_reported_as_it_failed() {
     for levels in [3, 6, 9] {

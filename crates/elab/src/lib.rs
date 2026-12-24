@@ -4476,7 +4476,10 @@ impl Elaborator {
     /// runs out in one is the declaration's too.
     ///
     /// One retry for the whole body, like [`Self::settle_retried`], so calls
-    /// inside calls don't multiply. Between attempts everything the last
+    /// inside calls don't multiply. It is run for each pass of
+    /// [`Self::local_retries`]' loop, inside the body's other retries, so a
+    /// body is checked three times as often as without it, at most.
+    /// Between attempts everything the last
     /// noted is taken back: its unknowns and helpers
     /// ([`Self::start_body_attempt`]), its warnings, and what it left for
     /// the editor and the lints.

@@ -185,7 +185,12 @@ already out of order, with no unknown of its own noted. None was found.
   31 files pass the same on native code, the machine and the reference
   evaluator.
 - *Cost.* A body with rows out of order is checked twice; one that
-  fails, or whose second check fails, three times. Local functions
+  fails, or whose second check fails, three times for each time it was
+  checked before. That is three times as many checks as before at
+  most, not three in all: the second check wraps each pass of the
+  loop that admits helpers, and that loop is inside the body's other
+  retries, each of which can run it again (the review's `p8`: six
+  elaborations where there were two). Local functions
   nested 3, 6 and 9 deep, each with a row out of order, get one second
   check (`crates/driver/tests/elaboration/row_order.rs` counts them).
 - *Those that kept the first check* (8 then; 9 of 74 on the same files
@@ -221,6 +226,11 @@ already out of order, with no unknown of its own noted. None was found.
   `drawAndAsk`, `logThenDraw`, `typedParameter`, `failOrAsk` and their
   four tests. No project snapshot moved. Only those examples'
   snapshots were recorded again, not all of them.
+- *What an author sees.* Hover and open goals show the sorted row
+  (`Shape → {Amb, Log, Zed} Nat`, where it was `{Zed, Log, Amb}`).
+- *Review.* [SW-7986-row-order-review.md](../reviews/SW-7986-row-order-review.md),
+  with its probes. Its first finding, a handler of an ability the row
+  around it holds too, is SW-8055.
 - `STITCHWORT_RETRY_METRICS=trace` prints each seed: the place, whether
   it is a lambda's own row or a call's row argument, and the abilities.
 

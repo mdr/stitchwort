@@ -144,9 +144,12 @@ real library. What is still out of reach, and why:
   `getChangesNothing` (a `GET` leaves the ledger as it was) with its
   routes still inside `respond`. With two abilities of its own, as
   chapter 13's desk has, a service's routes couldn't be found inside it:
-  the order of a row's tail differed. SW-7986 put that right
-  ([row-tail-order.md](row-tail-order.md)), and the guide's desk, as it
-  was, has `lookingWritesNothing` over `_`.
+  the order of a row's tail differed. SW-7986 put that right for
+  services none of whose handlers handles an ability the service's own
+  row holds ([row-tail-order.md](row-tail-order.md)), and the guide's
+  desk, as it was, has `lookingWritesNothing` over `_`. A handler that
+  catches a failure with `Fail.toResult` still leaves the routes
+  unfound (SW-8055; `docs/reviews/SW-7986-probes/exfail.sw.txt`).
 
 SW-7968 closed the other two gaps of that day. Every `Http.Path` now
 carries a proof that it refuses only with 400 (the field `refusesBadly`,
