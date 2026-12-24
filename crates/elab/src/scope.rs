@@ -1532,6 +1532,23 @@ impl Elaborator {
         }
     }
 
+    /// The type whose constructor `written` names, hidden or not: a
+    /// constructor's name, or a `new` type's, which is its constructor's too.
+    pub(crate) fn ctor_data_named(&self, written: &str) -> Option<DataId> {
+        let global = match self.resolve_any(written) {
+            Resolved::Found { global, .. } => global,
+            Resolved::Ambiguous(keys, _) if self.new_type_pair(&keys) => {
+                let (_, ctor_key) = self.type_and_constructor(&keys)?;
+                self.scope.stored(ctor_key)?.0
+            }
+            _ => return None,
+        };
+        match global {
+            Global::Ctor(d, _) => Some(d),
+            _ => None,
+        }
+    }
+
     /// The abstract type whose representation `global` is, if the
     /// declaration being elaborated is outside its home: one of its
     /// constructors, or one of its fields (`abstract_types.rs`); with what

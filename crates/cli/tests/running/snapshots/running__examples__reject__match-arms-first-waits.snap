@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNSOLVED] Error: can't work out an implicit argument
+    ╭─[ reject/match-arms-first-waits.sw:10:38 ]
+    │
+ 10 │ def size (text: Text): {Fail} Nat := read text |> match
+    │                                      ────┬────  
+    │                                          ╰────── the compiler couldn't work out what goes here
+    │ 
+    │ Note: `Probe.read`'s implicit `a`, not worked out; give it with `[a := …]`
+────╯
