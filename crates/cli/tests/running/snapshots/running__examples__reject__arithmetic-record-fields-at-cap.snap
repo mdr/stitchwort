@@ -20,7 +20,7 @@ expression: output
     │           x8 = { n = 5, a = byComputing, b = byComputing, c = byComputing, d = byComputing, e = byComputing, f = byComputing, g = byComputing, top = byComputing }
     │         `x8.n ≤ 4` is false
     │ 
-    │ Note 2: facts: `0 ≤ 0` (x1.a), `0 ≤ 0` (x1.b), `0 ≤ 0` (x1.c), `0 ≤ 0` (x1.d), `0 ≤ 0` (x1.e), `0 ≤ 0` (x1.f), `0 ≤ 0` (x1.g), `x1.n ≤ 5` (x1.top), `0 ≤ 0` (x2.a), `0 ≤ 0` (x2.b), `0 ≤ 0` (x2.c), `0 ≤ 0` (x2.d), `0 ≤ 0` (x2.e), `0 ≤ 0` (x2.f), `0 ≤ 0` (x2.g), `x2.n ≤ 5` (x2.top), `0 ≤ 0` (x3.a), `0 ≤ 0` (x3.b), `0 ≤ 0` (x3.c), `0 ≤ 0` (x3.d), `0 ≤ 0` (x3.e), `0 ≤ 0` (x3.f), `0 ≤ 0` (x3.g), `x3.n ≤ 5` (x3.top), `0 ≤ 0` (x4.a), `0 ≤ 0` (x4.b), `0 ≤ 0` (x4.c), `0 ≤ 0` (x4.d), `0 ≤ 0` (x4.e), `0 ≤ 0` (x4.f), `0 ≤ 0` (x4.g), `x4.n ≤ 5` (x4.top), `0 ≤ 0` (x5.a), `0 ≤ 0` (x5.b), `0 ≤ 0` (x5.c), `0 ≤ 0` (x5.d), `0 ≤ 0` (x5.e), `0 ≤ 0` (x5.f), `0 ≤ 0` (x5.g), `x5.n ≤ 5` (x5.top), `0 ≤ 0` (x6.a), `0 ≤ 0` (x6.b), `0 ≤ 0` (x6.c), `0 ≤ 0` (x6.d), `0 ≤ 0` (x6.e), `0 ≤ 0` (x6.f), `0 ≤ 0` (x6.g), `x6.n ≤ 5` (x6.top), `0 ≤ 0` (x7.a), `0 ≤ 0` (x7.b), `0 ≤ 0` (x7.c), `0 ≤ 0` (x7.d), `0 ≤ 0` (x7.e), `0 ≤ 0` (x7.f), `0 ≤ 0` (x7.g), `x7.n ≤ 5` (x7.top), `0 ≤ 0` (x8.a), `0 ≤ 0` (x8.b), `0 ≤ 0` (x8.c), `0 ≤ 0` (x8.d), `0 ≤ 0` (x8.e), `0 ≤ 0` (x8.f), `0 ≤ 0` (x8.g), `x8.n ≤ 5` (x8.top)
+    │ Note 2: facts: `x8.n ≤ 5` (x8.top), … and 63 facts about other values, which share none with the goal directly or through another fact (left out for length: `--full-goals` lists them)
     │ 
     │ Note 3: atoms: `x8.n`, `x1.n`, `x2.n`, `x3.n`, `x4.n`, `x5.n`, `x6.n`, `x7.n`
     │ 

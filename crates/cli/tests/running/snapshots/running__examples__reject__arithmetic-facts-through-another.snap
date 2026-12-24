@@ -1,0 +1,27 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `x0.c ≤ x0.a + x1.a`
+    ╭─[ reject/arithmetic-facts-through-another.sw:10:76 ]
+    │
+ 10 │ theorem tooStrong ∀ (x0 x1 x2 x3 x4 x5 x6: Ordered): x0.c ≤ x0.a + x1.a := arithmetic
+    │                                                                            ─────┬────  
+    │                                                                                 ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           x0 = { a = 0, b = 0, c = 1, p = byComputing, q = byComputing }
+    │           x1 = { a = 0, b = 0, c = 0, p = byComputing, q = byComputing }
+    │           x2 = { a = 0, b = 0, c = 0, p = byComputing, q = byComputing }
+    │           x3 = { a = 0, b = 0, c = 0, p = byComputing, q = byComputing }
+    │           x4 = { a = 0, b = 0, c = 0, p = byComputing, q = byComputing }
+    │           x5 = { a = 0, b = 0, c = 0, p = byComputing, q = byComputing }
+    │           x6 = { a = 0, b = 0, c = 0, p = byComputing, q = byComputing }
+    │         `x0.c ≤ x0.a + x1.a` is false
+    │ 
+    │ Note 2: facts: `x0.a ≤ x0.b` (x0.p), `x0.b ≤ x0.c` (x0.q), `x1.a ≤ x1.b` (x1.p), `x1.b ≤ x1.c` (x1.q), … and 10 facts about other values, which share none with the goal directly or through another fact (left out for length: `--full-goals` lists them)
+    │ 
+    │ Note 3: atoms: `x0.c`, `x0.a`, `x1.a`, `x0.b`, `x1.b`, `x1.c`, … and 15 atoms that no fact joins to the goal (left out for length: `--full-goals` lists them)
+    │ 
+    │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): x0.c = 1, x0.a = 0, x1.a = 0, x0.b = 0, x1.b = 0, x1.c = 0, … and 15 values of atoms that no fact joins to the goal (left out for length: `--full-goals` lists them)
+────╯
