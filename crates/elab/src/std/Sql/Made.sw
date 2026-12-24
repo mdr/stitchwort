@@ -52,6 +52,9 @@ def Sql.Made.above (made: Sql.Made db row) (state: db): Nat := (made.table.rows 
 --| with `aboveFresh` its law, for the model to choose from when run.
 --| `does` is the model a saved add leaves, given the number, with
 --| `saves` its law ([`Sql.Add.savedIs`]).
+--|
+--| As for a [`Sql.Write`], nothing checks that `apply` and `fresh` say
+--| what the steps do: of an add made by hand that is the author's word.
 type Sql.Add (db: Type) = {
   refused: Option Sql.Clash,
   before: List Sql.Step := [],

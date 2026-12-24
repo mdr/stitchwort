@@ -1049,6 +1049,11 @@ def Sql.Step.of (pieces: List Sql.Piece): Sql.Step := { statement = Sql.Statemen
 --| database can't hold. Then there are no steps, and whoever runs the
 --| write looks here first, sends nothing and answers the clash; a write
 --| with no steps and no `refused` is saved with nothing to do.
+--|
+--| Nothing checks that `apply` says what the `steps` do. In the writes the
+--| library makes, and joins, it does; in one made by hand it is the
+--| author's word, and every theorem about a program that saves it leans on
+--| that.
 type Sql.Write (db: Type) = {
   steps: List Sql.Step,
   apply: db → Result db Sql.Clash,

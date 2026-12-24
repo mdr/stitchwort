@@ -75,6 +75,11 @@ def Sql.Way.arrange (way: Sql.Way) (rows: List a): List a := match way with
 --| (each column's name and type number) and its rows of texts and nulls.
 --| Every query type becomes one (`query.reading`), and so can SQL text
 --| with a meaning written beside it.
+--|
+--| Nothing checks that `means` says what `statement` and `read` do. In
+--| the ones the library makes, it does; in one made by hand it is the
+--| author's word, as a [`Sql.Meant`]'s meaning is, and every theorem about
+--| a program that fetches it leans on that.
 type Sql.Reading (db: Type) (a: Type) = {
   statement: Sql.Statement,
   means: Sql.Way → db → a,
@@ -84,6 +89,13 @@ type Sql.Reading (db: Type) (a: Type) = {
 --| What a handler answers a read with: the model's state and the way
 --| round it answers (a model reads nothing back), or a database's heading
 --| and rows.
+--|
+--| It tells the model from a database, so a program that performs
+--| `Sql.ask` itself and looks at the answer can do one thing on the model,
+--| where theorems are proved, and another on a database. The library's
+--| reads never show a program which it was.
+-- Not an abstract type: its reader would then be sealed, and no proof about
+-- a handler would compute through a fetch (SW-8187).
 type Sql.Answer (db: Type) =
   | Known (state: db) (way: Sql.Way)
   | Cells (heading: List (Text, Nat)) (rows: List (List (Option Text)))
@@ -111,7 +123,10 @@ abstract type Sql.Closed = | Token
 --| only the program can find out: whatever is open can then only fail,
 --| even if the program catches the read's `Fail`. The library's reads
 --| send it ([`Sql.unreadable`]). A database's handler breaks the open
---| transaction; outside one, and on the model, it changes nothing.
+--| transaction; outside one, and on the model, it changes nothing. A
+--| program may send one itself. The model then saves a transaction that a
+--| database fails, which is nothing new: any transaction may fail
+--| ([`Sql.keepsThroughFailures`]).
 --|
 --| `Unmeant` is no edge either. It says that the model was asked an SQL
 --| text that has no meaning there, so a database would answer what the

@@ -333,7 +333,11 @@ def Sql.Attempts.Mixture.turn (mixture: Sql.Attempts.Mixture request db a) (serv
 --|   (Sql/OverPostgresTests.sw), not proved;
 --| - that a piece which lands late does so as if the whole of it ran at
 --|   that moment. That is PostgreSQL's promise about serializable
---|   transactions, taken to cover one whose `COMMIT` lost its answer.
+--|   transactions, taken to cover one whose `COMMIT` lost its answer;
+--| - that what is read and written means what it says. Of the library's
+--|   own queries and writes that is tested against PostgreSQL. Of a
+--|   [`Sql.Meant`], and of a [`Sql.Reading`], [`Sql.Write`] or
+--|   [`Sql.Add`] made by hand, it is the author's word.
 --|
 --| One kind of program is not covered, because it can tell the model from a
 --| database: one that performs the operations of [`Sql`] itself and looks
