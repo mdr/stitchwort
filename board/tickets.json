@@ -73400,15 +73400,15 @@
     {
       "id": 7732,
       "title": "Audit the elaborator's unmarked Value::var sites for proofs wrongly taken as different",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "From SW-7702: enter_branch lost the proof mark; about 150 other calls not looked at.",
+      "body": "From SW-7702: enter_branch lost the proof mark; about 150 other calls not looked at.\n\nLane (Fable, 23-24 Dec): audit in docs/reviews/SW-7732-proof-marks.md. Fixed on lane/SW-7732: cost statements' binder marks (cost.rs), constructor fields through Ctor::field_vars (decide_match too), 44 function-type walks through Closure::open, about 20 context variables read from the context, the rest renamed Value::var_unmarked with a clippy rule in crates/elab, an agreement test for mark_of_type against the kernel's marks, and the late-typed binder (docs/proposals/late-proof-marks.md; touches the unifier, needs review). Tests: hash_stability::examples pass; hash_stability::prelude and soundness number-pattern-unknown fail on stale snapshots from earlier merges (Http/Json/Described; SW-7718's counterexample note), not from this lane.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
