@@ -1,5 +1,5 @@
 {
-  "next": 8202,
+  "next": 8205,
   "tickets": [
     {
       "id": 47,
@@ -74647,7 +74647,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "SW-7757's lane. Std can't shorten it: net.send would have to watch the stop pipe with a second limit, which changes Net.send's documented rule; a line in docs/proposals/net.md first.\n\nIn batch 49 (9eb3258190) with SW-7804 and SW-7985. The orchestrator read the host code (Net::send, stop.rs): accepted, with the margin after the limit raised from 0.25 s to 1 s (8 s + 1 s stays under docker stop's 10). Model result: Opus on Overmind, worked, 92 min for three.",
+      "body": "SW-7757's lane. Std can't shorten it: net.send would have to watch the stop pipe with a second limit, which changes Net.send's documented rule; a line in docs/proposals/net.md first.\n\nIn batch 49 (9eb3258190) with SW-7804 and SW-7985. The orchestrator read the host code (Net::send, stop.rs): accepted, with the margin after the limit raised from 0.25 s to 1 s (8 s + 1 s stays under docker stop's 10). Model result: Opus on Overmind, worked, 92 min for three.\n\nFollow-up in batch 50 (e7c72911d1): the stop test times the answer from its first byte; part of SW-8176's load trouble.",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": [
@@ -79759,7 +79759,7 @@
     {
       "id": 8110,
       "title": "The audit doesn't say that a program may not end (main in {IO, Partial})",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -79767,7 +79767,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-7826's review, finding 4.",
+      "body": "From SW-7826's review, finding 4.\n\nIn batch 50 (b854fdc1a5). Model result: Opus, worked, 69 min, mostly waiting (stop was 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -81280,6 +81280,54 @@
       ],
       "epic": "test-infra",
       "body": "check_cache::digest::an_edited_ability_below_checks_what_uses_it_again timed out in batch 49 (577 s in 48). The verifier now runs them after the library tests.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8202,
+      "title": "Check or record one example's hash without checking the library from source: hash_stability::examples for one small file passes 600 s under load",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "test-infra",
+      "body": "Overmind's suggestion: it cost four lanes about ten minutes a run on 24 Dec. task test:hashes NAME= and snap:hashes NAME= can't finish. The all tier keeps its check from source.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8203,
+      "title": "test:examples:mentioning without UPDATE=1 lets an exported INSTA_UPDATE=always record; other env: variables in the Taskfile (STITCHWORT_TIER, STITCHWORT_GUIDE_UPDATE, NAME, EXAMPLES) lose to exported ones too",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8110.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8204,
+      "title": "Two audit tests take 546 s and 278 s under load, since each of their audits uses --no-cache",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8110.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
