@@ -1,0 +1,447 @@
+diff --git a/crates/rt/src/direct.rs b/crates/rt/src/direct.rs
+index 1e8cd028d5..153b565a53 100644
+--- a/crates/rt/src/direct.rs
++++ b/crates/rt/src/direct.rs
+@@ -69,6 +69,7 @@
+ //! pass off ([`handlers::enabled`]); `STITCHWORT_DIRECT_HANDLERS=0` turns
+ //! off handler removal alone ([`handlers::handlers_enabled`]).
+ 
++mod count;
+ pub mod handlers;
+ mod maps;
+ 
+@@ -124,8 +125,13 @@ pub fn apply(program: &mut Program, facts: &Facts) {
+         return;
+     }
+     if handlers::handlers_enabled()
+-        && let Some(made) = handlers::apply(program, facts.comp, facts.plus, facts.rec)
++        && let Some(made) = count::time("whole apply", || {
++            handlers::apply(program, facts.comp, facts.plus, facts.rec)
++        })
+     {
++        if count::on() {
++            eprintln!("8257 stats {:?}", handlers::stats(program));
++        }
+         if let Some(types) = facts.optimize
+             && handlers::optimise_enabled()
+         {
+@@ -133,8 +139,11 @@ pub fn apply(program: &mut Program, facts: &Facts) {
+             // total as the code the first run saw, and no `%tick()` is
+             // there to drop (docs/proposals/handler-removal.md §7, stage
+             // 5).
+-            crate::opt::optimize_twins(program, types, made.step, made.first, made.left);
++            count::time("optimize_twins", || {
++                crate::opt::optimize_twins(program, types, made.step, made.first, made.left)
++            });
+         }
++        count::print("the whole pass");
+         if std::env::var_os("STITCHWORT_DIRECT_SIZES").is_some() {
+             handlers::report_sizes(program, made.first);
+         }
+diff --git a/crates/rt/src/direct/count.rs b/crates/rt/src/direct/count.rs
+new file mode 100644
+index 0000000000..9367a67d00
+--- /dev/null
++++ b/crates/rt/src/direct/count.rs
+@@ -0,0 +1,116 @@
++//! Temporary counters for SW-8257: not for `main`.
++//! `STITCHWORT_8257=1` prints; `STITCHWORT_8257_KEYS=1` also counts distinct
++//! mappings; `STITCHWORT_8257_MEMO=1` keeps `maps::rules`' answers;
++//! `STITCHWORT_8257_CATCHES` and `_VIEWS` replace the two limits.
++use std::cell::RefCell;
++use std::collections::{BTreeMap, HashMap};
++use std::time::{Duration, Instant};
++
++#[derive(Default)]
++pub struct C {
++    pub at: BTreeMap<&'static str, (usize, Duration)>,
++    pub why: BTreeMap<String, usize>,
++    pub fuel: Vec<usize>,
++    pub outcome: BTreeMap<&'static str, usize>,
++    pub asked: HashMap<String, usize>,
++    pub last: Option<String>,
++    pub stop: Option<&'static str>,
++}
++
++thread_local! {
++    pub static C: RefCell<C> = RefCell::new(C::default());
++    static ON: bool = std::env::var_os("STITCHWORT_8257").is_some();
++    static KEYS: bool = std::env::var_os("STITCHWORT_8257_KEYS").is_some();
++    static MEMO: bool = std::env::var_os("STITCHWORT_8257_MEMO").is_some();
++    static CATCHES: Option<usize> = number("STITCHWORT_8257_CATCHES");
++    static VIEWS: Option<usize> = number("STITCHWORT_8257_VIEWS");
++}
++
++fn number(name: &str) -> Option<usize> {
++    std::env::var(name).ok()?.parse().ok()
++}
++pub fn on() -> bool {
++    ON.with(|x| *x)
++}
++pub fn keys() -> bool {
++    KEYS.with(|x| *x)
++}
++pub fn memo() -> bool {
++    MEMO.with(|x| *x)
++}
++pub fn catches(usual: usize) -> usize {
++    CATCHES.with(|x| x.unwrap_or(usual))
++}
++pub fn views(usual: usize) -> usize {
++    VIEWS.with(|x| x.unwrap_or(usual))
++}
++
++/// `f`, its calls and time counted under `name` (time includes what it calls).
++pub fn time<R>(name: &'static str, f: impl FnOnce() -> R) -> R {
++    if !on() {
++        return f();
++    }
++    let start = Instant::now();
++    let out = f();
++    let took = start.elapsed();
++    C.with_borrow_mut(|c| {
++        let e = c.at.entry(name).or_default();
++        e.0 += 1;
++        e.1 += took;
++    });
++    out
++}
++
++/// Why the next residual fold is one.
++pub fn note(why: &str) {
++    if on() {
++        C.with_borrow_mut(|c| c.last = Some(why.to_string()));
++    }
++}
++pub fn clear() {
++    if on() {
++        C.with_borrow_mut(|c| c.last = None);
++    }
++}
++pub fn residual(otherwise: impl FnOnce() -> String) {
++    if on() {
++        C.with_borrow_mut(|c| {
++            let why = c.last.take().unwrap_or_else(otherwise);
++            *c.why.entry(why).or_default() += 1;
++        });
++    }
++}
++/// Why a mapping's reading stopped (the first reason of a call is kept).
++pub fn stop(why: &'static str) {
++    if on() {
++        C.with_borrow_mut(|c| {
++            c.stop.get_or_insert(why);
++        });
++    }
++}
++
++/// The counts since the last call, to standard error.
++pub fn print(title: &str) {
++    if !on() {
++        return;
++    }
++    let c = C.take();
++    eprintln!("8257 == {title}");
++    for (name, (n, t)) in &c.at {
++        eprintln!(
++            "8257 time {name}: {n} calls {:.1} ms",
++            t.as_secs_f64() * 1e3
++        );
++    }
++    let (sum, max) = (c.fuel.iter().sum::<usize>(), c.fuel.iter().max());
++    eprintln!(
++        "8257 rules: {} calls, fuel {sum}, most {}, outcomes {:?}, distinct {}",
++        c.fuel.len(),
++        max.unwrap_or(&0),
++        c.outcome,
++        c.asked.len()
++    );
++    for (why, n) in &c.why {
++        eprintln!("8257 residual {n}: {why}");
++    }
++}
+diff --git a/crates/rt/src/direct/handlers.rs b/crates/rt/src/direct/handlers.rs
+index 68ac5d2924..7c2ae28577 100644
+--- a/crates/rt/src/direct/handlers.rs
++++ b/crates/rt/src/direct/handlers.rs
+@@ -191,7 +191,7 @@ use stitchwort_core::DefId;
+ use stitchwort_core::collections::{HashMap, HashSet};
+ use stitchwort_core::partial::Primitive;
+ 
+-use super::{MAX_DEPTH, maps, rename, with_lets};
++use super::{MAX_DEPTH, count, maps, rename, with_lets};
+ use crate::effect::{EffectOp, Rule};
+ use crate::ir::{
+     Arm, Body, CtorInfo, Expr, Global, GlobalId, GlobalKind, LambdaId, Lit, MatchKind, PrimOp,
+@@ -535,6 +535,7 @@ struct Twins {
+     /// The sites around partial code left as they are, by key: some code
+     /// under one wasn't direct.
+     declined: HashSet<String>,
++    read: HashMap<String, Option<Vec<Rule>>>,
+ }
+ 
+ /// A table of direct entries: its constant, and its index by lambda.
+@@ -815,8 +816,36 @@ pub(super) fn apply(
+     let mut lambdas = Vec::new();
+     let mut rounds = 1;
+     let round = loop {
+-        let mut round = translate(&cx, n, views, lambdas, skip.clone(), declined.clone());
+-        let lost = losing(&round.calls, &round.work);
++        let mut round = count::time("translate", || {
++            translate(&cx, n, views, lambdas, skip.clone(), declined.clone())
++        });
++        let lost = count::time("losing", || losing(&round.calls, &round.work));
++        if count::on() {
++            let mut deep = [0; 8];
++            for v in &round.twins.views {
++                deep[v.catches.len().min(7)] += 1;
++            }
++            let bodies: usize = (round.made.iter().flatten())
++                .map(|g| match &g.kind {
++                    GlobalKind::Function { body, .. } => size(&body.expr),
++                    _ => 0,
++                })
++                .sum();
++            count::print(&format!(
++                "round {rounds}: conventions {}, views {} by catches {deep:?}, twins {}, spent {} of {}, refused {}, nodes {bodies}, folds {}, answered {}, skipped before {}, lost {}, sites rewritten {}",
++                cx.conventions.len(),
++                round.twins.views.len(),
++                round.twins.ids.len(),
++                round.twins.spent,
++                round.twins.allowance,
++                round.twins.refused,
++                round.work.iter().map(|w| w.folds).sum::<u32>(),
++                round.work.iter().map(|w| w.answered).sum::<u32>(),
++                skip.len(),
++                lost.iter().filter(|l| **l).count(),
++                round.rewritten.len() + round.with_sites.len(),
++            ));
++        }
+         let before = skip.len();
+         if rounds < MAX_ROUNDS {
+             skip.extend(
+@@ -928,7 +957,7 @@ pub(super) fn apply(
+             .map(|t| t.expect("every twin asked for is made")),
+     );
+     program.lambdas.append(&mut twins.lambdas);
+-    empty_unused_twins(program, n);
++    count::time("empty_unused_twins", || empty_unused_twins(program, n));
+     program
+         .globals
+         .push(budget_marker(program, twins.allowance, twins.refused));
+@@ -994,6 +1023,7 @@ fn translate(
+         lambdas,
+         sites: Vec::new(),
+         declined,
++        read: HashMap::default(),
+     };
+     let mut places = vec![Place::Entry];
+     places.extend((0..program.globals.len()).map(Place::Global));
+@@ -1008,7 +1038,9 @@ fn translate(
+                 GlobalKind::Native(_) => continue,
+             },
+         };
+-        if let Some(body) = rewrite_sites(cx, &mut twins, body) {
++        if let Some(body) = count::time("rewrite_sites in the program", || {
++            rewrite_sites(cx, &mut twins, body)
++        }) {
+             rewritten.push((place, body));
+         }
+     }
+@@ -1032,7 +1064,9 @@ fn translate(
+             work.resize(at + 1, Work::default());
+         }
+         if let GlobalKind::Function { body, .. } = &twin.kind
+-            && let Some(body) = rewrite_sites(cx, &mut twins, body)
++            && let Some(body) = count::time("rewrite_sites in twins", || {
++                rewrite_sites(cx, &mut twins, body)
++            })
+         {
+             with_sites.push((at, body));
+         }
+@@ -1050,7 +1084,7 @@ fn translate(
+         work[at] = Work { folds, answered: 0 };
+         sites.push((at, key));
+     }
+-    let calls = calls_of(n, &made);
++    let calls = count::time("calls_of", || calls_of(n, &made));
+     Round {
+         twins,
+         rewritten,
+@@ -2938,11 +2972,32 @@ impl T<'_, '_> {
+     /// the others compile to as it was: the rule is as true for them.
+     fn view_under(&mut self, m: &Expr) -> Option<usize> {
+         if !(self.open() || self.partial()) || !maps::closed(m) {
++            count::note(if maps::closed(m) {
++                "mapping: the handler's row holds nothing else"
++            } else {
++                "mapping: not closed code"
++            });
+             return None;
+         }
+-        let rules = maps::rules(self.cx.program, self.cx.plus, m)?;
++        let key = count::memo().then(|| format!("{m:?}"));
++        let kept = key.as_ref().and_then(|k| self.twins.read.get(k)).cloned();
++        let read = match kept {
++            Some(read) => read,
++            None => {
++                let read = maps::rules(self.cx.program, self.cx.plus, m);
++                if let Some(key) = key {
++                    self.twins.read.insert(key, read.clone());
++                }
++                read
++            }
++        };
++        let Some(rules) = read else {
++            count::note("mapping: not read as a renaming");
++            return None;
++        };
++        count::note("mapping: no view left");
+         let here = &self.twins.views[self.conv];
+-        let rules = maps::compose(&rules, &here.rules);
++        let rules = count::time("compose", || maps::compose(&rules, &here.rules));
+         let maps = [&[Rc::new(m.clone())][..], &here.maps[..]].concat();
+         let catches = here.catches.clone();
+         // Code of another row makes no request of this body's.
+@@ -2999,9 +3054,11 @@ impl T<'_, '_> {
+     fn view_caught(&mut self, ability: TypeId, passed: &[Rule]) -> Option<usize> {
+         let shapes = self.cx.program.shapes;
+         let here = &self.twins.views[self.conv];
+-        if here.catches.len() >= MAX_CATCHES {
++        if here.catches.len() >= count::catches(MAX_CATCHES) {
++            count::note("catch: under the most catches a view may be");
+             return None;
+         }
++        count::note("catch: no view left");
+         let outside = maps::compose(passed, &here.rules);
+         let rules = maps::under_catch(&outside, shapes.left, shapes.right);
+         let catches = [&here.catches[..], &[ability]].concat();
+@@ -3034,14 +3091,20 @@ impl T<'_, '_> {
+                 && v.catches == catches
+                 && same_tie(&v.tie)
+         });
+-        if found.is_some() || self.twins.views.len() >= MAX_VIEWS {
++        if found.is_some() || self.twins.views.len() >= count::views(MAX_VIEWS) {
+             return found;
+         }
+         // (A handler around partial code has no residual fold to give one.)
+         let dispatch = if catches.is_empty() || self.partial() {
+             None
+         } else {
+-            let lambda = caught_dispatch(self.cx, self.conv(), &rules, catches.len())?;
++            let lambda = count::time("caught_dispatch", || {
++                caught_dispatch(self.cx, self.conv(), &rules, catches.len())
++            });
++            if lambda.is_none() {
++                count::note("no dispatch for the view");
++            }
++            let lambda = lambda?;
+             let id = self.cx.program.lambdas.len() + self.twins.lambdas.len();
+             self.twins.lambdas.push(lambda);
+             Some(LambdaId(id as u32))
+@@ -3090,6 +3153,7 @@ impl T<'_, '_> {
+         let mut work = self.work.get();
+         work.folds += 1;
+         self.work.set(work);
++        count::residual(|| format!("other: {}", self.describe(c)));
+         if residuals_reported() {
+             self.why.borrow_mut().push(self.describe(c));
+         }
+@@ -3480,6 +3544,7 @@ impl T<'_, '_> {
+         }
+         let depth = depth + 1;
+         let shapes = self.cx.program.shapes;
++        count::clear();
+         match c {
+             Expr::Ctor(t, tag, f) if *t == self.cx.comp && *tag == shapes.done && f.len() == 1 => {
+                 self.done(f[0].clone(), Expr::Local(s))
+@@ -3743,7 +3808,7 @@ impl T<'_, '_> {
+             return self.comp(first, s, depth);
+         }
+         // It moves into the scope of what `first` binds.
+-        let k = &self.fresh_binders(k);
++        let k = &count::time("fresh_binders", || self.fresh_binders(k));
+         let head = self.comp(first, s, depth);
+         let s1 = self.fresh();
+         let known = self.closure(k);
+@@ -4273,6 +4338,7 @@ impl T<'_, '_> {
+             return Some(*id);
+         }
+         if self.twins.skip.contains(&(of.clone(), self.conv)) {
++            count::note("call: twin not worth making (`losing`)");
+             return None;
+         }
+         let cost = match &of {
+@@ -4287,6 +4353,7 @@ impl T<'_, '_> {
+         };
+         if self.twins.ids.len() >= MAX_TWINS || self.twins.spent >= self.twins.allowance {
+             self.twins.refused += 1;
++            count::note("call: allowance or twins spent");
+             return None;
+         }
+         self.twins.spent += cost;
+@@ -4383,6 +4450,7 @@ impl T<'_, '_> {
+             None
+         };
+         let Some((table, index)) = table else {
++            count::note("value: no direct entry");
+             return self.residual(&apply(g.clone(), args.to_vec()), s);
+         };
+         self.size += LOOKUP_SIZE;
+diff --git a/crates/rt/src/direct/maps.rs b/crates/rt/src/direct/maps.rs
+index a856d77572..2fc41b2da7 100644
+--- a/crates/rt/src/direct/maps.rs
++++ b/crates/rt/src/direct/maps.rs
+@@ -59,11 +59,32 @@ struct Reader<'a> {
+ /// The renaming that signature map `m` (closed code) does: disjoint rules
+ /// that cover its operations, in order. `None` if it isn't one.
+ pub(super) fn rules(program: &Program, plus: TypeId, m: &Expr) -> Option<Vec<Rule>> {
++    use super::count;
+     let mut reader = Reader {
+         program,
+         plus,
+         fuel: FUEL,
+     };
++    let out = count::time("maps::rules", || rules_with(&mut reader, program, m));
++    if count::on() {
++        let key = count::keys().then(|| format!("{m:?}"));
++        count::C.with_borrow_mut(|c| {
++            c.fuel.push(FUEL - reader.fuel);
++            let stop = c.stop.take();
++            let outcome = match &out {
++                Some(_) => "read",
++                None => stop.unwrap_or("another shape"),
++            };
++            *c.outcome.entry(outcome).or_default() += 1;
++            if let Some(key) = key {
++                *c.asked.entry(key).or_default() += 1;
++            }
++        });
++    }
++    out
++}
++
++fn rules_with(reader: &mut Reader, program: &Program, m: &Expr) -> Option<Vec<Rule>> {
+     let Ok(Sym::Ctor(_, tag, fields)) = reader.eval(m, &mut Vec::new(), &[], 0) else {
+         return None;
+     };
+@@ -78,6 +99,7 @@ pub(super) fn rules(program: &Program, plus: TypeId, m: &Expr) -> Option<Vec<Rul
+     let mut todo: Vec<Vec<u32>> = vec![Vec::new()];
+     while let Some(from) = todo.pop() {
+         if out.len() + todo.len() > MAX_RULES {
++            super::count::stop("more than 64 rules");
+             return None;
+         }
+         let operation = reader.wrapped(&from);
+@@ -228,6 +250,11 @@ impl Reader<'_> {
+         depth: usize,
+     ) -> Result<Sym, Stop> {
+         if self.fuel == 0 || depth > MAX_DEPTH {
++            super::count::stop(if self.fuel == 0 {
++                "out of fuel"
++            } else {
++                "too deep"
++            });
+             return Err(Stop::Unknown);
+         }
+         self.fuel -= 1;
