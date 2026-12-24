@@ -1,0 +1,27 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `Some _, None`
+| Some _, None => ?
+    ╭─[ reject/match-two-decisions-at-once.sw:24:81 ]
+    │
+ 24 │ ╭─▶ theorem atOnce ∀ (a b total: Nat) (got: sum a b = Some total): 0 < total + 1 := match half a, small b with
+ 25 │ ├─▶   | Some x, Some y => arithmetic
+    │ │                                      
+    │ ╰────────────────────────────────────── missing case: no alternative of this `match` matches `Some _, None`
+────╯
+try: add `| Some value, None => ?`
+[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
+    ╭─[ reject/match-two-decisions-at-once.sw:24:95 ]
+    │
+ 24 │ theorem atOnce ∀ (a b total: Nat) (got: sum a b = Some total): 0 < total + 1 := match half a, small b with
+    │                                                                                               ───┬───  
+    │                                                                                                  ╰───── looked for `small b`
+    │ 
+    │ Note 1: in the goal `0 < Succ total`
+    │ 
+    │ Note 2: the search compares what terms compute to: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
+    │ 
+    │ Note 3: a `match` on several expressions looks for all of them before deciding any, and this one found `half a`. If `small b` only appears once `half a` is decided (the program tests it in an arm of its `match` or `let … else` on `half a`), nest the two: `match` on `half a` alone, and on `small b` inside its arm
+────╯
