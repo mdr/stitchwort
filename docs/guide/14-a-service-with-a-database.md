@@ -15,9 +15,11 @@ The whole program is [examples/workshop.sw](examples/workshop.sw). `POST /jobs` 
 <!-- snippet: workshop.sw#records -->
 ```stitchwort
 --| A bicycle left for repair. The database numbers the jobs.
+@[sql]
 type Job = { id: Nat, bike: Text, owner: Text, done: Bool }
 
 --| What a finished job cost, in pence.
+@[sql]
 type Charge = { job: Nat, pence: Nat }
 
 --| Everything the workshop's database holds: the model of it.
@@ -34,31 +36,19 @@ A row of a table is a record. `Shop` is the model: all the service's tables, eac
 def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link "charges" (.charges) (.job) "jobs" (.jobs) (.id)
 
 def Jobs.table: Sql.Table Shop Job :=
-  Sql.table "jobs"
-    (.jobs)
-    (Sql.Shape.of (id bike owner done => { id, bike, owner, done })
-      |> .with (.id)
-      |> .with (.bike)
-      |> .with (.owner)
-      |> .with (.done))
-    (key := (.id))
-    |> .withMade (.id)
-    |> .withReferrer Shop.chargeOf
+  Sql.tableOf "jobs" (.jobs) (key := (.id)) |> .withMade (.id) |> .withReferrer Shop.chargeOf
 
 def Charges.table: Sql.Table Shop Charge :=
-  Sql.table "charges"
-    (.charges)
-    (Sql.Shape.of (job pence => { job, pence }) |> .with (.job) |> .with (.pence))
-    (key := (.job))
-    |> .withReference Shop.chargeOf
+  Sql.tableOf "charges" (.charges) (key := (.job)) |> .withReference Shop.chargeOf
 ```
 
-A `Sql.Table Shop Job` says where the jobs are, in the database and in the model. `Sql.table` takes:
+A `Sql.Table Shop Job` says where the jobs are, in the database and in the model. Its columns are the fields of `Job`, which `@[sql]` before the type asks for: one column for each field, in order, called what the field is called. A field that can't be a column (a list, say) is an error at that field. `Sql.tableOf` takes the rest:
 
 - the table's name in the database;
 - where its rows are in the model, as the model's field: `(.jobs)`. This is the field itself (a `FieldOf Shop (List Job)`, [chapter 4](04-functions.md)), so the library knows how to read the rows and how to replace them;
-- the `shape`: how a row is made from its columns, and which columns there are. `Sql.Shape.of` takes the function that builds the record, and each `.with (.bike)` adds one column, in the function's order. Again `.bike` is the field: the column's name is the field's, and no column name is written as text. The compiler checks that a row built again from its own columns is the same row, so two swapped columns are an error that names them, even when both are `Text`;
 - the `key`, the primary key's column.
+
+A record without the mark can be a table too. `Sql.table` takes the columns written out, as a shape: `Sql.table "charges" (.charges) (Sql.Shape.of (job pence => { job, pence }) |> .with (.job) |> .with (.pence)) (key := (.job))`. `Sql.Shape.of` takes the function that builds the record, and each `.with (.job)` adds one column, in the function's order. The compiler checks that a row built again from its own columns is the same row, so two swapped columns are an error that names them.
 
 The pipes after it add what only some tables have: `.withMade (.id)` says the database numbers this column itself (`generated always as identity`; a row of such a table is added with `table.add`, below), and `.withUnique` adds a unique column ([used below](#a-column-that-may-be-null-and-a-unique-one)).
 
@@ -567,10 +557,12 @@ The new parts are in a second program, [examples/workshop-mechanics.sw](examples
 <!-- snippet: workshop-mechanics.sw#records -->
 ```stitchwort
 --| Someone who mends bicycles. No two have the same name.
+@[sql]
 type Mechanic = { id: Nat, name: Text }
 
 --| A bicycle left for repair. `mechanic`, and when the job was `taken` on,
 --| are `None` until somebody takes it on.
+@[sql]
 type Job = {
   id: Nat,
   bike: Text,
@@ -581,6 +573,7 @@ type Job = {
 }
 
 --| What a finished job cost, in pence.
+@[sql]
 type Charge = { job: Nat, pence: Nat }
 
 type Shop = { mechanics: List Mechanic, jobs: List Job, charges: List Charge }
@@ -594,25 +587,13 @@ A column that may be null is an `Option`: `mechanic: Option Nat` is `None` until
 def Shop.mechanicOf: Sql.Link Shop Job Mechanic := Sql.link "jobs" (.jobs) (.mechanic) "mechanics" (.mechanics) (.id)
 
 def Mechanics.table: Sql.Table Shop Mechanic :=
-  Sql.table "mechanics"
-    (.mechanics)
-    (Sql.Shape.of (id name => { id, name }) |> .with (.id) |> .with (.name))
-    (key := (.id))
+  Sql.tableOf "mechanics" (.mechanics) (key := (.id))
     |> .withMade (.id)
     |> .withUnique (.name)
     |> .withReferrer Shop.mechanicOf
 
 def Jobs.table: Sql.Table Shop Job :=
-  Sql.table "jobs"
-    (.jobs)
-    (Sql.Shape.of (id bike owner done mechanic taken => { id, bike, owner, done, mechanic, taken })
-      |> .with (.id)
-      |> .with (.bike)
-      |> .with (.owner)
-      |> .with (.done)
-      |> .with (.mechanic)
-      |> .with (.taken))
-    (key := (.id))
+  Sql.tableOf "jobs" (.jobs) (key := (.id))
     |> .withMade (.id)
     |> .withReference Shop.mechanicOf
     |> .withReferrer Shop.chargeOf
@@ -799,9 +780,9 @@ On a database the text is what runs. The model can't run SQL, so `meaning` gives
 <!-- output: audit workshop.sw --no-search -->
 ```
 ✓ everyRequestKeepsCharged
-    rests on the meaning `latest` (workshop.sw:203) gives to the text `latestText`, which nothing checks against the text
+    rests on the meaning `latest` (workshop.sw:192) gives to the text `latestText`, which nothing checks against the text
 ✓ everyMixtureKeepsCharged
-    rests on the meaning `latest` (workshop.sw:203) gives to the text `latestText`, which nothing checks against the text
+    rests on the meaning `latest` (workshop.sw:192) gives to the text `latestText`, which nothing checks against the text
 What `main` trusts beyond the kernel (each explained by `--trust`):
   it may not end: the type of `main` says `Partial`, so nothing shows that it does
   outside itself, it can do 17 things:

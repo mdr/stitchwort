@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-NONE] Error: no `Sql.Stored` instance for `List Nat`
+   ╭─[ reject/sql-mark-field.sw:6:33 ]
+   │
+ 6 │ type Runner = { id: Nat, times: List Nat }
+   │                                 ────┬───  
+   │                                     ╰───── this needs `Sql.Stored (List Nat)`
+───╯

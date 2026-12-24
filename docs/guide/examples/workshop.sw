@@ -30,9 +30,11 @@ import Std.Sql.Way (Kept, Reversed)
 
 -- begin records
 --| A bicycle left for repair. The database numbers the jobs.
+@[sql]
 type Job = { id: Nat, bike: Text, owner: Text, done: Bool }
 
 --| What a finished job cost, in pence.
+@[sql]
 type Charge = { job: Nat, pence: Nat }
 
 --| Everything the workshop's database holds: the model of it.
@@ -44,23 +46,10 @@ type Shop = { jobs: List Job, charges: List Charge }
 def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link "charges" (.charges) (.job) "jobs" (.jobs) (.id)
 
 def Jobs.table: Sql.Table Shop Job :=
-  Sql.table "jobs"
-    (.jobs)
-    (Sql.Shape.of (id bike owner done => { id, bike, owner, done })
-      |> .with (.id)
-      |> .with (.bike)
-      |> .with (.owner)
-      |> .with (.done))
-    (key := (.id))
-    |> .withMade (.id)
-    |> .withReferrer Shop.chargeOf
+  Sql.tableOf "jobs" (.jobs) (key := (.id)) |> .withMade (.id) |> .withReferrer Shop.chargeOf
 
 def Charges.table: Sql.Table Shop Charge :=
-  Sql.table "charges"
-    (.charges)
-    (Sql.Shape.of (job pence => { job, pence }) |> .with (.job) |> .with (.pence))
-    (key := (.job))
-    |> .withReference Shop.chargeOf
+  Sql.tableOf "charges" (.charges) (key := (.job)) |> .withReference Shop.chargeOf
 -- end tables
 
 -- begin schema

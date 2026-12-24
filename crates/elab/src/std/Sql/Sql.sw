@@ -886,6 +886,34 @@ def Sql.table [auto stored: Sql.Stored k] (name: Text) (rows: FieldOf db (List r
     Sql.Table db row :=
   { name, shape, whole, key = Sql.unique key, rows = rows.get, put = rows.put, stored = rows.putGet }
 
+--| A record's columns, one for each of its fields: `@[sql]` on the
+--| record's declaration gives it, each column named as its field and in the
+--| fields' order. `whole` says that they are the whole row.
+@[mark "sql"]
+interface Sql.Columns (row: Type) = {
+  shape: Sql.Shape row row,
+  whole: Sql.Shape.Whole row shape.again
+}
+
+--| What `@[sql]` begins with: the function from a record's fields to the
+--| record.
+def Sql.Columns.begin (make: f): Sql.Shape row f := Sql.Shape.of make
+
+--| What `@[sql]` does with each field in turn: its column.
+def Sql.Columns.field [auto stored: Sql.Stored a] (shape: Sql.Shape row (a → f)) (of: FieldOf row a): Sql.Shape row f :=
+  shape.with of
+
+--| What `@[sql]` ends with: the columns, which are the whole row.
+def Sql.Columns.finish (shape: Sql.Shape row row) [auto whole: Sql.Shape.Whole row shape.again]: Sql.Columns row :=
+  { shape, whole }
+
+--| A table of a record marked `@[sql]`, as [`Sql.table`] makes one from
+--| a shape: `Sql.tableOf "jobs" (.jobs) (key := (.id))`.
+def Sql.tableOf [auto columns: Sql.Columns row] [auto stored: Sql.Stored k] (name: Text)
+    (rows: FieldOf db (List row)) (key: FieldOf row k):
+    Sql.Table db row :=
+  Sql.table name rows columns.shape [whole := columns.whole] (key := key)
+
 --| The table with another column no two rows may share.
 def Sql.Table.withUnique [auto stored: Sql.Stored a] (table: Sql.Table db row) (of: FieldOf row a): Sql.Table db row :=
   { table | unique = table.unique ++ [Sql.unique of] }

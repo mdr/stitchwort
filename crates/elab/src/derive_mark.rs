@@ -19,7 +19,7 @@
 
 use std::rc::Rc;
 
-use crate::marks::{self, FieldKind, Held, Mark, Marked, Member};
+use crate::marks::{self, FieldKind, Held, Made, Mark, Marked, Member};
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{eval, force, unused};
 use stitchwort_core::{DataId, Name, Sort, Term, Value};
@@ -53,6 +53,12 @@ impl Elaborator {
         for p in placeholders {
             self.unit.module.item = Some(p.index);
             match self.declared_type(&p.marked.name().text) {
+                // The fold asks the type's fields what they are; without one
+                // that checked, it would only repeat the type's error.
+                Some(d) if p.marked.mark.made == Made::Folded && self.marked_type_failed(p) => {
+                    let failed = vec![(0, self.failed_global(p.marked.name()))];
+                    found.extend(self.failed_marks(&[(p, d)], failed));
+                }
                 Some(d) => types.push((p, d)),
                 // The type has an error of its own: checking the
                 // placeholder's signature, which names it, says so as any
@@ -76,6 +82,12 @@ impl Elaborator {
             found.extend(self.marked_group(&group));
         }
         found
+    }
+
+    fn marked_type_failed(&self, p: &Placeholder) -> bool {
+        let module = &self.unit.module;
+        (module.marked.get(&p.index))
+            .is_some_and(|marked| module.items[marked.ty].status == Status::Failed)
     }
 
     /// `types` in groups that hold each other, by the types of the data in
@@ -123,6 +135,10 @@ impl Elaborator {
         };
         let mut errors = Vec::new();
         for (m, (p, d)) in group.iter().enumerate() {
+            // The library's `field` says what it asks of a field's type.
+            if p.marked.mark.made == Made::Folded {
+                continue;
+            }
             self.unit.module.item = Some(p.index);
             match self.mark_field_errors(*d, &members[m]) {
                 Ok(found) => errors.extend(found.into_iter().map(|e| (m, e))),

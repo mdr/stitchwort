@@ -32,10 +32,12 @@ import Std.Sql.Way (Kept, Reversed)
 
 -- begin records
 --| Someone who mends bicycles. No two have the same name.
+@[sql]
 type Mechanic = { id: Nat, name: Text }
 
 --| A bicycle left for repair. `mechanic`, and when the job was `taken` on,
 --| are `None` until somebody takes it on.
+@[sql]
 type Job = {
   id: Nat,
   bike: Text,
@@ -46,6 +48,7 @@ type Job = {
 }
 
 --| What a finished job cost, in pence.
+@[sql]
 type Charge = { job: Nat, pence: Nat }
 
 type Shop = { mechanics: List Mechanic, jobs: List Job, charges: List Charge }
@@ -58,36 +61,20 @@ def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link "charges" (.charges) (.j
 def Shop.mechanicOf: Sql.Link Shop Job Mechanic := Sql.link "jobs" (.jobs) (.mechanic) "mechanics" (.mechanics) (.id)
 
 def Mechanics.table: Sql.Table Shop Mechanic :=
-  Sql.table "mechanics"
-    (.mechanics)
-    (Sql.Shape.of (id name => { id, name }) |> .with (.id) |> .with (.name))
-    (key := (.id))
+  Sql.tableOf "mechanics" (.mechanics) (key := (.id))
     |> .withMade (.id)
     |> .withUnique (.name)
     |> .withReferrer Shop.mechanicOf
 
 def Jobs.table: Sql.Table Shop Job :=
-  Sql.table "jobs"
-    (.jobs)
-    (Sql.Shape.of (id bike owner done mechanic taken => { id, bike, owner, done, mechanic, taken })
-      |> .with (.id)
-      |> .with (.bike)
-      |> .with (.owner)
-      |> .with (.done)
-      |> .with (.mechanic)
-      |> .with (.taken))
-    (key := (.id))
+  Sql.tableOf "jobs" (.jobs) (key := (.id))
     |> .withMade (.id)
     |> .withReference Shop.mechanicOf
     |> .withReferrer Shop.chargeOf
 -- end tables
 
 def Charges.table: Sql.Table Shop Charge :=
-  Sql.table "charges"
-    (.charges)
-    (Sql.Shape.of (job pence => { job, pence }) |> .with (.job) |> .with (.pence))
-    (key := (.job))
-    |> .withReference Shop.chargeOf
+  Sql.tableOf "charges" (.charges) (key := (.job)) |> .withReference Shop.chargeOf
 
 --| Written by `Sql.Migrate` from both migrations: see "A second migration".
 def Schema.current: Sql.Schema := {

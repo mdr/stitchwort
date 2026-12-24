@@ -232,6 +232,16 @@ impl LibraryIndex {
             .clone()
     }
 
+    /// Tells `marks` which marks the library's interfaces declare. Only a
+    /// file that writes `@[mark` is parsed for it.
+    pub(crate) fn declare_marks(&self) {
+        for file in &self.files {
+            if file.text.contains("@[mark \"") {
+                crate::marks::declare(file.module());
+            }
+        }
+    }
+
     /// The index of a core and library files given as text, for tests of
     /// the index and of the loader. Rejects a name declared twice.
     pub fn build(
@@ -1465,6 +1475,15 @@ impl Elaborator {
     /// The library index, if there is one.
     pub(crate) fn library_index(&self) -> Option<Arc<LibraryIndex>> {
         self.session.library.as_ref().map(|lib| lib.index.clone())
+    }
+
+    /// Tells `marks` which marks the library declares. Called before an
+    /// attribute is looked up, so that whether one is known never depends on
+    /// what else the process checked.
+    pub(crate) fn declare_marks(&self) {
+        if let Some(index) = self.library_index() {
+            index.declare_marks();
+        }
     }
 
     /// Whether the core or a library file declares the full name `path`,

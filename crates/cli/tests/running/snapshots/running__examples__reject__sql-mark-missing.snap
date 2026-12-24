@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-NONE] Error: no `Sql.Columns` instance for `Runner`
+   ╭─[ reject/sql-mark-missing.sw:8:45 ]
+   │
+ 8 │ def Runners.table: Sql.Table Race Runner := Sql.tableOf "runners" (.runners) (key := (.id))
+   │                                             ───────────────────────┬───────────────────────  
+   │                                                                    ╰───────────────────────── this needs `Sql.Columns Runner`
+   │ 
+   │ Note: mark `Runner` with `@[sql]` where it is declared, or declare an instance of `Sql.Columns` for it by hand in `Main`
+───╯

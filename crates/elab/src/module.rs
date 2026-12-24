@@ -594,6 +594,9 @@ impl Elaborator {
         // What the attributes on each file's types ask for. The placeholders
         // are items of the module that no file declares, so they are kept
         // here for as long as the items are.
+        if files.iter().any(|f| !f.module.attributed.is_empty()) {
+            self.declare_marks();
+        }
         let marks: Vec<crate::marks::Reading> =
             files.iter().map(|f| crate::marks::read(f.module)).collect();
         let (items, decl_spans) = self.collect(files, &marks, &mut diagnostics);

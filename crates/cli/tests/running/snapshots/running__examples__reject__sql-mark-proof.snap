@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `Loan` can't be marked `@[sql]`: its field `inOrder` is a fact about the others
+   ╭─[ reject/sql-mark-proof.sw:7:54 ]
+   │
+ 6 │ @[sql]
+   │   ─┬─  
+   │    ╰─── marked here
+ 7 │ type Loan = { id: Nat, lent: Nat, due: Nat, inOrder: lent ≤ due }
+   │                                                      ─────┬────  
+   │                                                           ╰────── a proof
+   │ 
+   │ Note: the record is made from its fields' values, whatever they are, so nothing proves this. Give the field the fact is about a type of its own that holds the fact
+───╯
