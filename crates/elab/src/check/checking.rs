@@ -2777,21 +2777,22 @@ pub(super) fn rfl_against_other(cx: &mut Ctx, name: &AstName, expected: &Value) 
     })
 }
 
-/// The built-in `byComputing` as the compiler writes it in code it
-/// generates at a use site (`field_value.rs`). Users can't write the name,
-/// so a local variable called `byComputing` never captures it.
+/// The built-in `byComputing` as the compiler writes it in the code it
+/// generates (a field value, a derived instance's laws, the step that
+/// closes a `rewrite`). Users can't write the name, so nothing of theirs
+/// called `byComputing` (a local variable, a type's parameter) captures it.
 pub(crate) const BY_COMPUTING: &str = "%byComputing";
 
 /// Whether `name` is the built-in `byComputing`: written where no local
 /// variable has that name, or the compiler's own [`BY_COMPUTING`].
-fn by_computing(cx: &Ctx, name: &AstName) -> bool {
+pub(super) fn by_computing(cx: &Ctx, name: &AstName) -> bool {
     name.text == BY_COMPUTING || (name.text == "byComputing" && cx.lookup("byComputing").is_none())
 }
 
 /// Whether `value` is `byComputing` alone, so that checking it is
 /// [`rfl_against_equation`] or [`rfl_against_other`] at once.
 pub(crate) fn bare_by_computing(value: &Expr) -> bool {
-    matches!(value, Expr::Var(name) if name.text == "byComputing")
+    matches!(value, Expr::Var(name) if name.text == "byComputing" || name.text == BY_COMPUTING)
 }
 
 /// The note pointing from `byComputing` to `byDecision`, where `expected`
