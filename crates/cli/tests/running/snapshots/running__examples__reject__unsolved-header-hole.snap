@@ -1,9 +1,8 @@
 ---
 source: crates/cli/tests/running/examples.rs
-assertion_line: 692
 expression: output
 ---
-[E-UNSOLVED] Error: can't work out an implicit argument
+[E-UNSOLVED] Error: can't work out what `_` stands for
    ╭─[ reject/unsolved-header-hole.sw:7:17 ]
    │
  7 │ def mynil: List _ := Nil
