@@ -4,6 +4,7 @@ import Sql.Clash (Taken, CantHold, NotMade, Missing, StillUsed)
 import Sql.Way (Kept)
 import Sql.Wrong (Unreadable)
 import Postgres.Status (Idle, InTransaction, FailedTransaction)
+import Postgres.Failure (StatementRefused, Closed)
 
 -- Tests of `Sql.overPostgres` (Sql/OverPostgres.sw) against scripted
 -- servers, as Postgres/ConnectionTests.sw tests the connection: each says
@@ -1130,12 +1131,33 @@ test "Sql.overPostgres: an update of a key refused for a row it couldn't see goe
     (() => Sql.Tests.how Sql.Tests.renumbered.save)
     == ("refused: Taken \"books\"", [])
 
-test "Sql.overPostgres: a write that asked and was refused for such a row on every try ran out of tries, as at a conflict" :=
-  Sql.Tests.lending
-    (Sql.Tests.renumberedUnseen ++ Sql.Tests.renumberedUnseen ++ Sql.Tests.renumberedUnseen ++ [Postgres.Tests.goodbye])
-    (() => Sql.Tests.how Sql.Tests.renumbered.save)
+test "Sql.Live.goesAgain: with no tries left, only a refusal known to be for an unseen row still counts as a conflict" :=
+  let refused := (code: Text) =>
+    match Postgres.Error.ofFields [(67, code), (77, "clash"), (116, "books")] with
+      | Some error => StatementRefused error
+      | None => Closed
+  let books := (unique: List (List Text)) =>
+    ({ tables = [{ name = "books", columns = [], key = ["id"], unique, references = [] }] }: Sql.Schema)
+  let last := (schema: Sql.Schema) (code: Text) (asked: Bool) => Sql.Live.goesAgain schema (refused code) asked 0
+  Sql.Live.asksTaken Sql.Tests.renumbered.steps
+    ∧ !(Sql.Live.asksTaken Sql.Tests.givenBack.steps)
+    ∧ last (books [["title"]]) "23505" True
+    ∧ !(last (books [["title"]]) "23505" False)
+    -- Not asked about: a constraint of several columns, and an exclusion constraint.
+    ∧ !(last (books [["title"], ["shelf", "place"]]) "23505" True)
+    ∧ !(last (books [["title"]]) "23P01" True)
+    ∧ last { tables = [] } "40001" False
+    ∧ !(Sql.Live.goesAgain (books []) (refused "23503") True 2)
+
+test "Sql.overPostgres: a connection lost on the last try is told as that, not as tries that ran out" :=
+  Sql.Tests.talk 1
+    [
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+      Postgres.Tests.on Postgres.Tests.insert [Net.Step.HangsUp]
+    ]
+    (() => Sql.Tests.trying Sql.Tests.booking)
     == (
-      "failed: the write was tried 3 times and met a conflict or lost the connection each time; nothing of it was saved",
+      "failed: the database failed inside a transaction, and nothing of it was saved: the connection was lost: the server hung up",
       []
     )
 

@@ -164,18 +164,24 @@ def Sql.Live.asksTaken (steps: List Sql.Step): Bool := steps.any (step =>
 --| (23P01) also refuses an update for a row that the transaction can't
 --| see, which for an insert would have been a conflict: a run again sees
 --| the row. But the row may have been there to be seen, and then it is
---| refused each time. A write that asked first if the value was `Taken`
---| saw no such row, so its last refusal counts as a conflict too; of any
---| other the last is told as it is, with the constraint's name.
+--| refused each time. So the last try's refusal is told as it is, with
+--| the constraint's name, but for one that is known to be a conflict: a
+--| unique constraint's, of a write that asked first if the value was
+--| `Taken` and so saw no such row. A `set` doesn't ask about a key of
+--| several columns, and the error doesn't say which columns its
+--| constraint has, so a table that has such a key in `schema` is never
+--| known.
 --|
 --| A foreign key needs none of this: the write and its rival each read
 --| what the other writes, and PostgreSQL answers that with a conflict.
 -- docs/reviews/SW-8278 has the runs.
-def Sql.Live.goesAgain (failure: Postgres.Failure) (asked: Bool) (left: Nat): Bool :=
-  let refused := match failure with
-    | StatementRefused error => error.code == "23505" ∨ error.code == "23P01"
+def Sql.Live.goesAgain (schema: Sql.Schema) (failure: Postgres.Failure) (asked: Bool) (left: Nat): Bool :=
+  match failure with
+    | StatementRefused error =>
+      let table := schema.tables.find (table => Some table.name == error.table)
+      let unseen := asked ∧ (table.any (table => [table.key, ..table.unique].all (columns => columns.length == 1)))
+      error.isConflict ∨ (error.code == "23505" ∧ (0 < left ∨ unseen)) ∨ (error.code == "23P01" ∧ 0 < left)
     | _ => False
-  failure.isConflict ∨ (refused ∧ (asked ∨ 0 < left))
 
 --| Sends what is waiting and then `queries`, in one write: the answers
 --| to `queries`. A statement that ends the transaction it is in is a
@@ -464,7 +470,7 @@ def Sql.Live.together (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail 
             let opened: Sql.Live () := { connection = looked, depth = 1, unsent = Postgres.Connection.opening }
             match work opened with
               | (Err failure, after) =>
-                if Sql.Live.goesAgain failure asked left ∨ failure.isLoss then
+                if Sql.Live.goesAgain door.schema failure asked left ∨ failure.isLoss then
                   Sql.Live.together door work asked tries after.connection.rolledBack left
                 else (Err (Sql.Live.unsaved failure), after.connection.rolledBack)
               | (Ok result, after) =>
@@ -473,7 +479,7 @@ def Sql.Live.together (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail 
                   | (Committed, closed) => (Ok result, closed)
                   | (Again, closed) => Sql.Live.together door work asked tries closed left
                   -- A constraint checked only at `COMMIT`.
-                  | (Unsaved why, closed) if Sql.Live.goesAgain why asked left =>
+                  | (Unsaved why, closed) if Sql.Live.goesAgain door.schema why asked left =>
                     Sql.Live.together door work asked tries closed left
                   | (Unsaved why, closed) => (Err (Sql.Live.unsaved why), closed)
                   | (Unanswered why, closed) =>
@@ -512,7 +518,8 @@ def Sql.Live.written (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail |
 --| whether the write asked first if a value was taken),
 --| runs the outermost transaction again; so does a lost connection, on a
 --| new one, since `COMMIT` was not sent and the server rolled it back.
---| Anything else, or no new connection, breaks the transaction: `broke`
+--| Anything else, no new connection, or a connection lost on the last
+--| try, breaks the transaction: `broke`
 --| answers the operation that met it, and the rest of the transaction's
 --| operations are answered the same without being sent.
 def Sql.Live.stopped (live: Sql.Live (Postgres.Connection → {Net, Clock, Entropy, Fail | e} a))
@@ -524,8 +531,8 @@ def Sql.Live.stopped (live: Sql.Live (Postgres.Connection → {Net, Clock, Entro
   let link := live.connection.rolledBack
   let why := Sql.Live.unsaved failure
   match live.again with
-    | Some again if Sql.Live.goesAgain failure asked live.left => again link
-    | Some again if failure.isLoss =>
+    | Some again if Sql.Live.goesAgain door.schema failure asked live.left => again link
+    | Some again if failure.isLoss ∧ 0 < live.left =>
       (match Sql.Live.connect door with
         | Ok fresh => again fresh
         | Err _ => broke why (live.breaking link why))
@@ -533,7 +540,8 @@ def Sql.Live.stopped (live: Sql.Live (Postgres.Connection → {Net, Clock, Entro
 
 --| The outermost transaction from its beginning, with `left` tries left
 --| of `tries`: `resume` is the program from just after `Begin`, answered
---| `Ok`, or `Err` when the tries have run out. Nothing is sent yet:
+--| `Ok`, or `Err` when the tries have run out, the last of them at a
+--| conflict. Nothing is sent yet:
 --| `BEGIN` waits for the first statement.
 def Sql.Live.beginning
     (resume: Result () Text
@@ -712,7 +720,7 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
                     | (Unsaved why, after) =>
                       (match live.again with
                         -- A constraint checked only at `COMMIT`.
-                        | Some again if Sql.Live.goesAgain why False live.left => again after
+                        | Some again if Sql.Live.goesAgain schema why False live.left => again after
                         | _ => resume (Err (Sql.Live.unsaved why)) (Sql.Live.idle after))
                     | (Unanswered why, after) => resume (Err (Sql.Live.nobodyKnows why)) (Sql.Live.idle after))
               | TakeBack _, None =>
