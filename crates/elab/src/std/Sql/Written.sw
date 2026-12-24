@@ -34,8 +34,13 @@ import Sql.Written.Atom (Compare, Nullity)
 --| `having`, another function, a write. A statement is never passed on
 --| unread.
 --|
---| A written statement has no meaning on the model: nothing here says
---| what rows it gives, so no theorem can speak of them.
+--| It is run with `checked.fetch values` ([`Sql.Checked.fetch`]). A
+--| written statement has no meaning on the model unless its author gives
+--| one: nothing here says what rows a text gives, so the model fails
+--| saying so, and never answers empty. [`Sql.Checked.meaning`] puts a
+--| plain function beside the text for the model to answer with; that the
+--| two agree is then the author's word, which theorems about the program
+--| lean on.
 
 --| A piece of a statement's text and where it starts, counted in
 --| characters from 0. A `Word` is a name or keyword, in lower case as
@@ -785,9 +790,15 @@ def Sql.Written.Statement.found (statement: Sql.Written.Statement) (schema: Sql.
   Ok (columns, uses ++ found)
 
 --| The values a statement is given: the kind of each parameter, `$1`
---| first, and how a value of `a` is written as them. Built with
---| [`Sql.Given.none`], [`Sql.Given.one`] and [`Sql.Given.and`].
-type Sql.Given (a: Type) = { kinds: List Sql.Kind, write: a → List Sql.Value }
+--| first, and how a value of `a` is written as them. Found from the type
+--| by [`Sql.written`]: `()` for none, a type a column can hold for one, a
+--| pair for the parameters of one and then of the other. By hand it is
+--| built with [`Sql.Given.none`], [`Sql.Given.one`] and
+--| [`Sql.Given.and`].
+interface Sql.Given (a: Type) = {
+  kinds: List Sql.Kind,
+  write: a → List Sql.Value
+}
 
 --| No parameters.
 def Sql.Given.none: Sql.Given () := { kinds = [], write = _ => [] }
@@ -798,6 +809,20 @@ def Sql.Given.one [auto stored: Sql.Stored a]: Sql.Given a := { kinds = [stored.
 --| The parameters of one, then of the other, given as a pair.
 def Sql.Given.and (first: Sql.Given a) (second: Sql.Given b): Sql.Given (a, b) :=
   { kinds = first.kinds ++ second.kinds, write = pair => first.write pair.fst ++ second.write pair.snd }
+
+instance Sql.Given.unit: Sql.Given () := Sql.Given.none
+
+instance Sql.Given.text: Sql.Given Text := Sql.Given.one
+
+instance Sql.Given.nat: Sql.Given Nat := Sql.Given.one
+
+instance Sql.Given.int: Sql.Given Int := Sql.Given.one
+
+instance Sql.Given.bool: Sql.Given Bool := Sql.Given.one
+
+instance Sql.Given.option [auto plain: Sql.Plain a]: Sql.Given (Option a) := Sql.Given.one
+
+instance Sql.Given.pair [auto first: Sql.Given a] [auto second: Sql.Given b]: Sql.Given (a, b) := first.and second
 
 --| A query written as SQL text: the text, the types of its parameters,
 --| and how a row of its answer is made into `row`, as a table says it
@@ -882,6 +907,17 @@ type Sql.Checked (schema: Sql.Schema) (input: Type) (row: Type) = {
   written: Sql.Written input row,
   fits: written.faults schema = []
 }
+
+--| The text as a written statement, its parameters' kinds found from
+--| `input`; `shape` says how the answer's columns make a `row`.
+--|
+--|   def latest: Sql.Checked Schema.current () Latest := {
+--|     written = Sql.written "select distinct on (parcel) parcel, kind from events order by parcel, id desc"
+--|       (Sql.Shape.of ((parcel: Nat) (kind: Text) => { parcel, kind }) |> .column "parcel" .parcel |> .column "kind" .kind),
+--|     fits = byDecision
+--|   }
+def Sql.written [auto given: Sql.Given input] (text: Text) (shape: Sql.Shape row row): Sql.Written input row :=
+  { text, given, shape }
 
 --| What is sent: the text, and the values apart.
 def Sql.Checked.statement [schema: Sql.Schema] (checked: Sql.Checked schema input row) (values: input): Sql.Statement :=
@@ -1003,3 +1039,12 @@ test "Sql.Written: what isn't read is refused, never passed on" :=
     "select a, b from pairs where a = $1 offset $1", "select a, coalesce(b, a) as b from pairs where a = $1", ""].map
     (text => (Sql.Written.exampleFault text).isSome)
     == [True, True, True, True, True, True, True, True, True, True, True, True, True, True]
+
+--| For this library's tests: a statement made with [`Sql.written`], its
+--| two parameters found from the pair.
+def Sql.Written.exampleText: Sql.Checked Sql.Written.exampleSchema (Nat, Nat) (Nat, Option Nat) :=
+  { written = Sql.written "select a, b from pairs where a >= $1 and a < $2" Sql.Example.table.shape, fits = byDecision }
+
+test "Sql.written: the parameters' kinds come from the type, and the values travel apart" :=
+  Sql.Written.exampleText.statement (2, 5)
+    == { text = "select a, b from pairs where a >= $1 and a < $2", values = [Sql.Value.Whole 2, Sql.Value.Whole 5] }

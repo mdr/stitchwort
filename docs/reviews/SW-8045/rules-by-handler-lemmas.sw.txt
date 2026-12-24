@@ -1,0 +1,348 @@
+-- Probe (SW-8045): the library-loans trial's Rules.sw with rules 1 and 2
+-- over `respond` proved from lemmas about each handler, each route's proof
+-- one lemma. It checks, and `stitchwort audit Village` passes (31 theorems,
+-- 0 failed), only on a compiler that sorts `Fail` and `Throw` first in a
+-- row (fail-throw-first.patch.txt beside this file: an experiment, not
+-- merged). On main the two theorems at the end are refused, and their
+-- mismatches show the moves:
+--   expected: … (((registerAnswer new as {Fail, Throw ApiError, Sql Library})
+--                  as {Fail, Sql Library, Throw ApiError})
+--                  as {Fail, Throw ApiError, Sql Library}) …
+--      found: … (registerAnswer new as {Fail, Throw ApiError, Sql Library}) …
+-- To see it: copy this over docs/reviews/library-loans/src/Village/Rules.sw
+-- and run `stitchwort check Village` in that folder.
+namespace Village
+
+import Std (Exists, Fail, Http, List, Sql, Throw)
+import Std.Http (ApiError, Path, Route)
+import Std.Http.Method (Get, Post)
+
+--| The open loans of a book, in the model.
+def Library.openLoans (library: Library) (book: Nat): List Loan :=
+  library.loans.filter (loan => loan.book == book && loan.isOpen)
+
+--| No book is on two open loans at once.
+def Library.OneLoanEach (library: Library): Prop := ∀ (book: Nat) => (library.openLoans book).length ≤ 1
+
+--| What a lend leaves: the library as it was, or one more loan of a
+--| book that had no open loan.
+theorem lendLeaves ∀ (library: Library) (way: Sql.Way) (request: Http.Request) (new: NewLoan) (today: Nat):
+    (Sql.onModel library way (() => Http.answer (_ => lendAnswer new today) request)).fst = library
+      ∨ ((openOf new.book.toNat).rows library).isEmpty = True
+        ∧ (∃ (id: Nat) =>
+          (Sql.onModel library way (() => Http.answer (_ => lendAnswer new today) request)).fst
+            = { library | loans = [
+              { id, book = new.book.toNat, reader = new.reader.toNat, lent = today, due = today + loanDays, returned = None },
+              ..library.loans
+            ] }) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same => rewrite same then cases way then
+    match ((Books.table.all |> .where (Books.id.is new.book.toNat)).rows library).isEmpty with
+      | True => Inl byComputing
+      | False =>
+        match ((Readers.table.all |> .where (Readers.id.is new.reader.toNat)).rows library).isEmpty with
+          | True => Inl byComputing
+          | False =>
+            match shelved: ((openOf new.book.toNat).rows library).isEmpty with
+              | False => Inl byComputing
+              | True =>
+                match saved: (Loans.table.insert {
+                  id = nextNumber (way.arrange ((Loans.table.all |> .total Loans.id.expr.greatest).rows library)),
+                  book = new.book.toNat,
+                  reader = new.reader.toNat,
+                  lent = today,
+                  due = today + loanDays,
+                  returned = None
+                }).apply library with
+                  | Err clash => Inl byComputing
+                  | Ok after =>
+                    Inr (Both shelved (Witness _ (Sql.Table.insertSaved Loans.table library after _ saved).left))
+
+--| The query for a book's open loans finds the book's open loans.
+theorem openOfMeans ∀ (loans: List Loan) (book: Nat):
+    (loans.filter (Sql.Condition.holds (Loans.book.is book))).filter (Sql.Condition.holds Loans.returned.isNull)
+      = loans.filter (loan => loan.book == book && loan.isOpen) :=
+  match loans with
+    | [] => byComputing
+    | [loan, ..rest] => rewrite <- openOfMeans rest book then cases
+
+--| A book whose open loans the query finds none of has none.
+theorem noOpenLoans ∀ (library: Library) (book: Nat) (none: ((openOf book).rows library).isEmpty = True):
+    library.openLoans book = [] :=
+  rewrite openOfMeans library.loans book at none then cases
+
+--| One more loan, of a book with no open loan, puts no book on two.
+theorem oneMoreLoan ∀ (library: Library) (new: Loan) (book: Nat)
+    (before: library.OneLoanEach)
+    (free: library.openLoans new.book = []):
+    ({ library | loans = [new, ..library.loans] }.openLoans book).length ≤ 1 :=
+  if same: new.book = book then rewrite <- same then (rewrite free then cases) else cases then before book
+
+--| Rule 1, of lending: if no book was on two open loans, none is after
+--| a lend, whatever is asked and whichever way the model answers.
+theorem lendKeepsOneLoanEach ∀ (library: Library) (way: Sql.Way) (request: Http.Request) (new: NewLoan) (today: Nat)
+    (before: library.OneLoanEach):
+    (Sql.onModel library way (() => Http.answer (_ => lendAnswer new today) request)).fst.OneLoanEach :=
+  match lendLeaves library way request new today with
+    | Inl same => rewrite same then before
+    | Inr lent =>
+      Exists.elim lent.right (id added =>
+        rewrite added then book1 => oneMoreLoan library _ book1 before (noOpenLoans library new.book.toNat lent.left))
+
+--| Registering a reader leaves the loans as they were.
+theorem registerKeepsLoans ∀ (library: Library) (way: Sql.Way) (request: Http.Request) (new: NewReader):
+    (Sql.onModel library way (() => Http.answer (_ => registerAnswer new) request)).fst.loans = library.loans :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same => rewrite same then cases way then
+    match saved: (Readers.table.insert {
+      id = nextNumber (way.arrange ((Readers.table.all |> .total Readers.id.expr.greatest).rows library)),
+      name = new.name
+    }).apply library with
+      | Err clash => cases clash then byComputing
+      | Ok after => rewrite (Sql.Table.insertSaved Readers.table library after _ saved).left
+
+--| Rule 1, of registering.
+theorem registerKeepsOneLoanEach ∀ (library: Library) (way: Sql.Way) (request: Http.Request) (new: NewReader) (before: library.OneLoanEach):
+    (Sql.onModel library way (() => Http.answer (_ => registerAnswer new) request)).fst.OneLoanEach :=
+  book => rewrite registerKeepsLoans library way request new then before book
+
+--| A loan as a return on the day `today` of the loan `loan` leaves it.
+def returning (loan today: Nat) (row: Loan): Loan :=
+  if (stillOut loan).holds row then { row | returned = Some today } else row
+
+--| What a return leaves: the library as it was, or the loans with the
+--| one returned.
+theorem giveBackLeaves ∀ (library: Library) (way: Sql.Way) (request: Http.Request) (loan today: Nat):
+    (Sql.onModel library way (() => Http.answer (_ => giveBackAnswer loan today) request)).fst = library
+      ∨ (Sql.onModel library way (() => Http.answer (_ => giveBackAnswer loan today) request)).fst
+        = { library | loans = library.loans.map (returning loan today) } :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same => rewrite same then cases way then
+    match ((Loans.table.all |> .where (stillOut loan)).rows library).isEmpty with
+      | True => Inl byComputing
+      | False =>
+        match saved: (Loans.table.set [Loans.returned.to (Some today)] (stillOut loan)).apply library with
+          | Err clash => Inl byComputing
+          | Ok after => Inr (Sql.Table.setSaved Loans.table library after _ _ saved).left
+
+--| Changing each item so that it passes a test only if it did before
+--| leaves no more that pass.
+theorem filterAfterMapShrinks ∀ [a: Type] (change: a → a) (passes: a → Bool) (xs: List a)
+    (weaker: ∀ (x: a) => passes (change x) = True → passes x = True):
+    ((xs.map change).filter passes).length ≤ (xs.filter passes).length :=
+  match xs with
+    | [] => byComputing
+    | [head, ..rest] =>
+      let fewer := filterAfterMapShrinks change passes rest weaker
+      match after: passes (change head) with
+        | True => rewrite weaker head after then arithmetic
+        | False =>
+          match passes head with
+            | True => arithmetic
+            | False => fewer
+
+--| A return opens no loan: a book's open loans are no more than before.
+theorem returningShrinks ∀ (loans: List Loan) (loan today book: Nat):
+    ((loans.map (returning loan today)).filter (row => row.book == book && row.isOpen)).length
+      ≤ (loans.filter (row => row.book == book && row.isOpen)).length :=
+  filterAfterMapShrinks (returning loan today) (row => row.book == book && row.isOpen) loans (row => cases)
+
+--| Rule 1, of returning.
+theorem giveBackKeepsOneLoanEach ∀ (library: Library) (way: Sql.Way) (request: Http.Request) (loan today: Nat)
+    (before: library.OneLoanEach):
+    (Sql.onModel library way (() => Http.answer (_ => giveBackAnswer loan today) request)).fst.OneLoanEach :=
+  match giveBackLeaves library way request loan today with
+    | Inl same => rewrite same then before
+    | Inr changed =>
+      rewrite changed then
+        book =>
+          let fewer := returningShrinks library.loans loan today book
+          let one := before book
+          arithmetic
+
+--| Rule 2: every loan that had come back is still in `after`, as it was.
+def Library.KeepsHistory (before after: Library): Prop :=
+  ∀ (loan ∈ before.loans) => loan.returned.isSome = True → loan ∈ after.loans
+
+--| A return leaves a loan that had come back as it was.
+theorem returnedStays ∀ (loan today: Nat) (row: Loan) (back: row.returned.isSome = True):
+    returning loan today row = row :=
+  cases
+
+--| Rule 2, of lending.
+theorem lendKeepsHistory ∀ (library: Library) (way: Sql.Way) (request: Http.Request) (new: NewLoan) (today: Nat):
+    library.KeepsHistory (Sql.onModel library way (() => Http.answer (_ => lendAnswer new today) request)).fst :=
+  match lendLeaves library way request new today with
+    | Inl same => rewrite same then (loan member back => member)
+    | Inr lent => Exists.elim lent.right (id added => rewrite added then (loan member back => Inr member))
+
+--| Rule 2, of returning.
+theorem giveBackKeepsHistory ∀ (library: Library) (way: Sql.Way) (request: Http.Request) (loan today: Nat):
+    library.KeepsHistory (Sql.onModel library way (() => Http.answer (_ => giveBackAnswer loan today) request)).fst :=
+  match giveBackLeaves library way request loan today with
+    | Inl same => rewrite same then (row member back => member)
+    | Inr changed =>
+      rewrite changed then
+        (row member back =>
+          rewrite <- returnedStays loan today row back then
+            List.memMap library.loans row member (returning loan today))
+
+--| Rule 2, of registering.
+theorem registerKeepsHistory ∀ (library: Library) (way: Sql.Way) (request: Http.Request) (new: NewReader):
+    library.KeepsHistory (Sql.onModel library way (() => Http.answer (_ => registerAnswer new) request)).fst :=
+  rewrite registerKeepsLoans library way request new then (loan member back => member)
+
+--| What the overdue list says of a loan and its reader.
+def Loan.listed (loan: Loan) (reader: Reader): Overdue :=
+  { loan = loan.id, book = loan.book, reader = reader.name, due = loan.due }
+
+theorem openMeans ∀ (loan: Loan) (holds: Loans.returned.isNull.holds loan = True): loan.returned = None := cases
+
+theorem lateMeans ∀ (loan: Loan) (today: Nat) (holds: (Loans.due.atLeast today).not.holds loan = True):
+    loan.due < today :=
+  cases
+
+theorem borrowerMeans ∀ (loan: Loan) (reader: Reader) (holds: Library.borrower.toTarget.matches loan reader = True):
+    reader.id = loan.reader :=
+  cases
+
+--| The open loans due before `today`: the overdue list's left side.
+def lateLoans (today: Nat): Sql.Query Library Loan :=
+  Loans.table.all |> .where Loans.returned.isNull |> .where (Loans.due.atLeast today).not
+
+--| Rule 3, only: whatever a database may answer the overdue list with,
+--| each line is an open loan due before today, with its reader's name.
+theorem overdueOnly ∀ (library: Library) (today: Nat) (answer: List Overdue)
+    (allowed: (overdue today).Allows library answer)
+    (line: Overdue)
+    (given: line ∈ answer):
+    ∃ (loan ∈ library.loans) => ∃ (reader ∈ library.readers) =>
+      loan.returned = None ∧ loan.due < today ∧ reader.id = loan.reader ∧ line = loan.listed reader :=
+  Exists.elim (Sql.Ordered.allowedFrom (overdue today) library answer allowed line given) (pair found =>
+    let joined := Sql.Query.joinSound (lateLoans today) Readers.table.all Library.borrower.toTarget library pair found.left
+    let late := Sql.Query.whereSound (Loans.table.all |> .where Loans.returned.isNull) (Loans.due.atLeast today).not
+      library pair.left joined.left
+    let open := Sql.Query.whereSound Loans.table.all Loans.returned.isNull library pair.left late.left
+    Witness pair.left
+      (Both open.left
+        (Witness pair.right
+          (Both joined.right.left
+            (Both (openMeans pair.left open.right)
+              (Both (lateMeans pair.left today late.right)
+                (Both (borrowerMeans pair.left pair.right joined.right.right) found.right.flipped)))))))
+
+theorem openHolds ∀ (loan: Loan) (out: loan.returned = None): Loans.returned.isNull.holds loan = True := cases
+
+theorem lateHolds ∀ (loan: Loan) (today: Nat) (late: loan.due < today):
+    (Loans.due.atLeast today).not.holds loan = True :=
+  cases
+
+theorem borrowerHolds ∀ (loan: Loan) (reader: Reader) (borrowed: reader.id = loan.reader):
+    Library.borrower.toTarget.matches loan reader = True :=
+  cases
+
+--| Rule 3, all: whatever a database may answer the overdue list with,
+--| every open loan due before today is on it, with its reader's name.
+theorem overdueAll ∀ (library: Library) (today: Nat) (answer: List Overdue)
+    (allowed: (overdue today).Allows library answer)
+    (loan: Loan)
+    (lent: loan ∈ library.loans)
+    (out: loan.returned = None)
+    (late: loan.due < today)
+    (reader: Reader)
+    (known: reader ∈ library.readers)
+    (borrowed: reader.id = loan.reader):
+    loan.listed reader ∈ answer :=
+  Exists.elim allowed (whole fact =>
+    let inLate: loan ∈ (lateLoans today).rows library :=
+      List.memFilterIntro (library.loans.filter (Sql.Condition.holds Loans.returned.isNull))
+        (Sql.Condition.holds (Loans.due.atLeast today).not)
+        (List.memFilterIntro library.loans (Sql.Condition.holds Loans.returned.isNull) lent (openHolds loan out))
+        (lateHolds loan today late)
+    let joined := Sql.Query.joinFinds (lateLoans today) Readers.table.all Library.borrower.toTarget library loan reader
+      inLate
+      known
+      (borrowerHolds loan reader borrowed)
+    let inWhole := List.memPerm _ whole (List.permSym whole _ fact.left.left) { left = loan, right = reader } joined
+    rewrite fact.right then List.memMap whole { left = loan, right = reader } inWhole (overdue today).shown)
+
+--| A sorted list mapped by a function that carries the order over is
+--| sorted.
+theorem sortedMap ∀ [a b: Type] (le: a → a → Bool) (after: b → b → Bool) (change: a → b) (xs: List a)
+    (carries: ∀ (x y: a) => le x y = True → after (change x) (change y) = True)
+    (sorted: List.Sorted le xs):
+    List.Sorted after (xs.map change) :=
+  match xs with
+    | [] => byComputing
+    | [x] => Both byComputing byComputing
+    | [x, y, ..more] => Both (carries x y sorted.left) (sortedMap le after change [y, ..more] carries sorted.right)
+
+--| Rule 3, oldest first: whatever a database may answer the overdue
+--| list with, each line was due no later than the next.
+theorem overdueOldestFirst ∀ (library: Library) (today: Nat) (answer: List Overdue)
+    (allowed: (overdue today).Allows library answer):
+    List.Sorted (first second => first.due ≤ second.due) answer :=
+  Exists.elim (Sql.Ordered.allowedSorted (overdue today) library answer byComputing allowed) (whole fact =>
+    rewrite fact.right then
+      sortedMap (overdue today).inOrder (first second => first.due ≤ second.due) (overdue today).shown whole
+        (x y inOrder => cases)
+        fact.left)
+
+--| Rule 3, of the request: on the model the overdue list is read, the
+--| library is left as it was, and the answer is one a database may give,
+--| so the three theorems above are about it.
+theorem overdueOnModel ∀ (library: Library) (way: Sql.Way) (today: Nat):
+    ∃ (answer: List Overdue) =>
+      Sql.onModel library way (() => Fail.toResult (() => (overdue today).fetch)) = (library, Ok answer)
+        ∧ (overdue today).Allows library answer :=
+  Witness ((overdue today).reading.means way library)
+    (Both (Sql.fetchOnModel (overdue today).reading way library) (Sql.Ordered.fetchAllowed (overdue today) way library))
+
+--| Rule 1, of the service: whatever is asked, on whatever day, if no
+--| book was on two open loans then none is afterwards. Proof idea:
+--| `Http.Routes.everyRespond` over the routes inside `respond`; the three
+--| routes that write have their lemmas above, and the rest change nothing.
+theorem respondKeepsOneLoanEach ∀ (library: Library) (way: Sql.Way) (today: Nat) (request: Http.Request)
+    (before: library.OneLoanEach):
+    (Sql.onModel library way (() => Http.answer (respond today) request)).fst.OneLoanEach :=
+  book =>
+    (Http.Routes.everyRespond _ request
+      (answer =>
+        let service: () → {Throw ApiError, Fail, Sql Library} Http.Response := () => answer ()
+        ((Sql.onModel library way (() => Http.answer (_ => service ()) request)).fst.openLoans book).length ≤ 1)
+      (before book)
+      (allowed => before book)
+      (
+        Http.Route.onKeeps _ _ _ _ _ (new => registerKeepsOneLoanEach library way request new before book)
+          (error bad => before book),
+        Http.Route.onKeeps _ _ _ _ _ (new => lendKeepsOneLoanEach library way request new today before book)
+          (error bad => before book),
+        Http.Route.onKeeps _ _ _ _ _ (loan => giveBackKeepsOneLoanEach library way request loan today before book)
+          (error bad => before book),
+        Http.Route.onKeeps _ _ _ _ _ (reader => before book) (error bad => before book),
+        Http.Route.fixedKeeps _ _ _ _ _ (before book),
+        ()
+      ))
+
+--| Rule 2, of the service: whatever is asked, on whatever day, every
+--| loan that had come back is still there afterwards, as it was.
+theorem respondKeepsHistory ∀ (library: Library) (way: Sql.Way) (today: Nat) (request: Http.Request):
+    library.KeepsHistory (Sql.onModel library way (() => Http.answer (respond today) request)).fst :=
+  row member back =>
+    (Http.Routes.everyRespond _ request
+      (answer =>
+        let service: () → {Throw ApiError, Fail, Sql Library} Http.Response := () => answer ()
+        row ∈ (Sql.onModel library way (() => Http.answer (_ => service ()) request)).fst.loans)
+      member
+      (allowed => member)
+      (
+        Http.Route.onKeeps _ _ _ _ _ (new => registerKeepsHistory library way request new row member back)
+          (error bad => member),
+        Http.Route.onKeeps _ _ _ _ _ (new => lendKeepsHistory library way request new today row member back)
+          (error bad => member),
+        Http.Route.onKeeps _ _ _ _ _ (loan => giveBackKeepsHistory library way request loan today row member back)
+          (error bad => member),
+        Http.Route.onKeeps _ _ _ _ _ (reader => member) (error bad => member),
+        Http.Route.fixedKeeps _ _ _ _ _ member,
+        ()
+      ))

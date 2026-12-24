@@ -6,7 +6,7 @@
 --   $ stitchwort run conformance.sw -- PORT stopped   (the server is stopped under it)
 --
 -- output.txt is what run.sh printed against PostgreSQL 18.7.
-import Std (Clock, Duration, IO, List, Nat, Net, Option, Postgres, Result, Text, Throw)
+import Std (Clock, Duration, Entropy, IO, List, Nat, Net, Option, Postgres, Result, Text, Throw)
 import Std.Postgres.Ended (Saved, Declined, NotSaved, NobodyKnows)
 
 def settings (port: Nat): Postgres.Settings :=
@@ -26,7 +26,7 @@ def ended: Postgres.Ended Text Text → Text
 
 --| Runs `queries` in one write and prints how it went under `label`.
 def show (label: Text) (connection: Postgres.Connection) (queries: List Postgres.Query):
-    {Net, Clock, IO} Postgres.Connection :=
+    {Net, Clock, Entropy, IO} Postgres.Connection :=
   let (answer, after) := connection.run queries
   IO.print "${label}: ${line answer}"
   after
@@ -35,7 +35,7 @@ def plain (texts: List Text): List Postgres.Query := texts.map Postgres.Query.pl
 
 --| Another connection, which is sent `texts` in one write and never
 --| listened to: the server works through them while this program goes on.
-def rival (port: Nat) (texts: List Text): {Net, Clock, IO} () := match Postgres.connect (settings port) with
+def rival (port: Nat) (texts: List Text): {Net, Clock, Entropy, IO} () := match Postgres.connect (settings port) with
   | Err failure => IO.print "the rival can't connect: ${failure.describe}"
   | Ok connection =>
     match connection.socket, Postgres.Exchange.write (texts.map (text => (text, []))) with
@@ -67,7 +67,7 @@ def book (who: Text) (): {Postgres.Asking, Throw Text} Text :=
   if 2 ≤ taken then Throw.throw "full, with ${taken} seats taken inside the transaction"
   "booked"
 
-def scenarios (port: Nat) (start: Postgres.Connection): {Net, Clock, IO} () :=
+def scenarios (port: Nat) (start: Postgres.Connection): {Net, Clock, Entropy, IO} () :=
   IO.print "connected: server ${(start.server.lookup "server_version").getOr "?"}"
   let made :=
     show "create a table" start
@@ -143,7 +143,7 @@ def scenarios (port: Nat) (start: Postgres.Connection): {Net, Clock, IO} () :=
     | Err failure => IO.print "a port nobody listens on: ${failure.describe}"
     | Ok _ => IO.print "a port nobody listens on: connected"
 
-def stopped (port: Nat) (connection: Postgres.Connection): {Net, Clock, IO} () :=
+def stopped (port: Nat) (connection: Postgres.Connection): {Net, Clock, Entropy, IO} () :=
   let begun :=
     show "begin by hand, and a write" connection (plain ["BEGIN", "insert into seats (id, who) values (9, 'zed')"])
   IO.print "waiting to be stopped"
@@ -155,12 +155,13 @@ def stopped (port: Nat) (connection: Postgres.Connection): {Net, Clock, IO} () :
     | Err failure => IO.print "connecting again: ${failure.describe}"
     | Ok _ => IO.print "connecting again: connected"
 
-def main (): {IO} () := Net.real (() =>
-  Clock.real (() =>
-    match IO.args () with
-      | [portText, mode] =>
-        let port := portText.toNat.getOr 5432
-        (match Postgres.connect (settings port) with
-          | Err failure => IO.print "can't connect: ${failure.describe}"
-          | Ok connection => if mode == "stopped" then stopped port connection else scenarios port connection)
-      | _ => IO.print "usage: stitchwort run conformance.sw -- PORT main|stopped"))
+def main (): {IO} () := Entropy.system (() =>
+  Net.real (() =>
+    Clock.real (() =>
+      match IO.args () with
+        | [portText, mode] =>
+          let port := portText.toNat.getOr 5432
+          (match Postgres.connect (settings port) with
+            | Err failure => IO.print "can't connect: ${failure.describe}"
+            | Ok connection => if mode == "stopped" then stopped port connection else scenarios port connection)
+        | _ => IO.print "usage: stitchwort run conformance.sw -- PORT main|stopped")))

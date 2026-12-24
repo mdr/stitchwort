@@ -1,0 +1,10 @@
+namespace Huge
+
+import Std (Bytes, Crypto, IO, List, Nat, Option, Text)
+
+def main (): {IO} () :=
+  let n := ((IO.readLine ()).flatMap (line => line.trim.toNat)).getOr 0
+  let count := Nat.pow 2 n + 1
+  IO.print "asking for ${count} rounds"
+  let out := Crypto.pbkdf2HmacSha256 Bytes.empty Bytes.empty count
+  IO.print "got ${out.length} bytes"

@@ -104,6 +104,28 @@ fn pause(state: &mut HostState, argument: Wire) -> Wire {
     Wire::Absent
 }
 
+/// The most bytes one `entropy.bytes` gives.
+pub const MOST_ENTROPY: usize = 1024;
+
+/// `entropy.bytes`: `count` bytes read from `/dev/urandom`, the kernel's
+/// generator, which on Linux and macOS never blocks once the system has
+/// started and needs no `unsafe` and no dependency to read.
+#[cfg(unix)]
+fn entropy(count: Wire) -> Wire {
+    use std::io::Read;
+    let Wire::Number(count) = count else {
+        return Wire::Absent;
+    };
+    let Some(count) = usize::try_from(count).ok().filter(|n| *n <= MOST_ENTROPY) else {
+        return Wire::Absent;
+    };
+    let mut bytes = vec![0; count];
+    match std::fs::File::open("/dev/urandom").and_then(|mut source| source.read_exact(&mut bytes)) {
+        Ok(()) => Wire::Bytes(bytes),
+        Err(_) => Wire::Absent,
+    }
+}
+
 /// A host operation.
 pub struct Operation {
     /// Dotted, starting with a word that is ours (`clock.`, `env.`), so a
@@ -206,6 +228,20 @@ pub const TABLE: &[Operation] = &[
         }),
         js: Some(
             "(name) => (typeof name === \"string\" && typeof process.env[name] === \"string\" ? process.env[name] : null)",
+        ),
+        waits: false,
+    },
+    // Bytes nobody can guess, from the system's own source, for a nonce or
+    // an identifier: `Number count`, at most [`MOST_ENTROPY`], answers
+    // `Bytes` of that length. `Absent` for any other argument, and where
+    // the source can't be read, so that a wrapper never takes fewer bytes,
+    // or guessable ones, for random.
+    Operation {
+        name: "entropy.bytes",
+        does: "reads random bytes from the system",
+        native: on_unix!(|_, count| entropy(count)),
+        js: Some(
+            "(count) => (typeof count === \"bigint\" && count >= 0n && count <= 1024n && globalThis.crypto ? globalThis.crypto.getRandomValues(new Uint8Array(Number(count))) : null)",
         ),
         waits: false,
     },
@@ -631,6 +667,30 @@ mod tests {
             panic!("not a number")
         };
         assert!(now > BigInt::from(1_577_836_800_000_000u64));
+    }
+
+    /// As many bytes as asked, different each time; and nothing, never
+    /// fewer bytes, for a count over the limit or an argument of another
+    /// shape.
+    #[cfg(unix)]
+    #[test]
+    fn entropy_gives_the_bytes_asked_for_or_nothing() {
+        let bytes = |count: usize| call("entropy.bytes", Wire::Number(count.into()));
+        let Some(Wire::Bytes(first)) = bytes(32) else {
+            panic!("not bytes")
+        };
+        let Some(Wire::Bytes(second)) = bytes(32) else {
+            panic!("not bytes")
+        };
+        assert_eq!((first.len(), second.len()), (32, 32));
+        assert_ne!(first, second);
+        assert_eq!(bytes(0), Some(Wire::Bytes(Vec::new())));
+        assert_eq!(bytes(MOST_ENTROPY + 1), Some(Wire::Absent));
+        assert_eq!(
+            call("entropy.bytes", Wire::Number((-1).into())),
+            Some(Wire::Absent)
+        );
+        assert_eq!(call("entropy.bytes", Wire::Absent), Some(Wire::Absent));
     }
 
     /// Malformed arguments get `Absent`, never a panic.

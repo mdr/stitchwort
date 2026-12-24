@@ -170,6 +170,11 @@ pub struct Detail {
     /// A counterexample to the statement, when one of the notes says the
     /// statement is false: its bindings, for the index.
     pub counterexample: Option<Counterexample>,
+    /// For `E-AUTO-FALSE`: its notes that show what a side computed to as a
+    /// list of texts, one to a line. A note that the statement is false
+    /// shows the sides too, and these are then dropped, so the list is
+    /// shown once.
+    pub listed_sides: Vec<String>,
     /// For `E-NONEXHAUSTIVE` on a constructor case: every case no arm
     /// matches, as patterns, for the index.
     pub missing: Option<MissingCases>,
