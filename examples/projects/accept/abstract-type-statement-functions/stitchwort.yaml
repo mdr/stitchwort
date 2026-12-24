@@ -1,0 +1,3 @@
+# What the checker works out about an abstract type outside its home when the home
+# states its lemmas and values with the type's functions: values the home made
+# (SW-8038, docs/proposals/abstract-values-worked-out.md).

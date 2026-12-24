@@ -1,0 +1,4 @@
+# expect-error: E-ABSTRACT
+# Outside an abstract type's home, a declaration whose statement shows the type's
+# constructor or a field can't be named: the checker would copy a hidden value from
+# it into the program (SW-8038, docs/proposals/abstract-values-worked-out.md).

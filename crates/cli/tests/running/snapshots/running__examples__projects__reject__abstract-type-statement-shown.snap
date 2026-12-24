@@ -1,0 +1,334 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-UNUSED-IMPORT] Hint: `List` is imported but not used
+   ╭─[ abstract-type-statement-shown/src/home.sw:4:18 ]
+   │
+ 4 │ import Std (Nat, List)
+   │                  ──┬─  
+   │                    ╰─── nothing in this file uses `List`
+   │ 
+   │ Note: dot calls (`xs.toSet`), pipe sections (`|> .size`) and instances are found from types and need no import
+───╯
+try: remove the unused import
+[E-ABSTRACT] Error: `Pass` is abstract: `Pass.shown` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/out.sw:26:31 ]
+    │
+ 26 │ def viaImplicit: Pass := grab Pass.shown
+    │                               ─────┬────  
+    │                                    ╰────── a lemma stated with what a `Pass` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Pass.shown` outside `Home` could hand a program a `Pass` that `Home` never made, or a field it never gave out. A lemma for use outside is stated with `Pass`'s functions in place of its fields and constructors
+    │ 
+    │ Note 2: outside `Home`, a `Pass` is made, read and changed with its functions: `Pass.make`, `Pass.use`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
+────╯
+[E-ABSTRACT] Error: `Pass` is abstract: `Pass.shown` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/out.sw:29:36 ]
+    │
+ 29 │ def viaHole: Pass := grabWritten _ Pass.shown
+    │                                    ─────┬────  
+    │                                         ╰────── a lemma stated with what a `Pass` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Pass.shown` outside `Home` could hand a program a `Pass` that `Home` never made, or a field it never gave out. A lemma for use outside is stated with `Pass`'s functions in place of its fields and constructors
+    │ 
+    │ Note 2: outside `Home`, a `Pass` is made, read and changed with its functions: `Pass.make`, `Pass.use`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
+────╯
+[E-ABSTRACT] Error: `Pass` is abstract: `Pass.makeIs` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/out.sw:32:32 ]
+    │
+ 32 │ def viaLemma: Pass := grabMade Pass.makeIs
+    │                                ─────┬─────  
+    │                                     ╰─────── a lemma stated with what a `Pass` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Pass.makeIs` outside `Home` could hand a program a `Pass` that `Home` never made, or a field it never gave out. A lemma for use outside is stated with `Pass`'s functions in place of its fields and constructors
+    │ 
+    │ Note 2: outside `Home`, a `Pass` is made, read and changed with its functions: `Pass.make`, `Pass.use`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
+────╯
+[E-ABSTRACT] Error: `Pass` is abstract: `Pass.makeIs` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/out.sw:36:15 ]
+    │
+ 36 │   let same := Pass.makeIs
+    │               ─────┬─────  
+    │                    ╰─────── a lemma stated with what a `Pass` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Pass.makeIs` outside `Home` could hand a program a `Pass` that `Home` never made, or a field it never gave out. A lemma for use outside is stated with `Pass`'s functions in place of its fields and constructors
+    │ 
+    │ Note 2: outside `Home`, a `Pass` is made, read and changed with its functions: `Pass.make`, `Pass.use`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
+────╯
+[E-ABSTRACT] Error: `Pass` is abstract: `Held` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/out.sw:40:34 ]
+    │
+ 40 │ def viaConstructor: Pass := held Held
+    │                                  ──┬─  
+    │                                    ╰─── a constructor stated with what a `Pass` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Held` outside `Home` could hand a program a `Pass` that `Home` never made, or a field it never gave out. In `Home`, state the type with one of `Pass`'s functions in place of the constructor or field
+    │ 
+    │ Note 2: outside `Home`, a `Pass` is made, read and changed with its functions: `Pass.make`, `Pass.use`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
+────╯
+[E-ABSTRACT] Error: `Pass` is abstract: `Pass.shown` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/out.sw:43:22 ]
+    │
+ 43 │ def viaPipe: Pass := Pass.shown |> grab
+    │                      ─────┬────  
+    │                           ╰────── a lemma stated with what a `Pass` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Pass.shown` outside `Home` could hand a program a `Pass` that `Home` never made, or a field it never gave out. A lemma for use outside is stated with `Pass`'s functions in place of its fields and constructors
+    │ 
+    │ Note 2: outside `Home`, a `Pass` is made, read and changed with its functions: `Pass.make`, `Pass.use`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
+────╯
+[E-ABSTRACT] Error: `Pass` is abstract: `Pass.shown` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/out.sw:45:41 ]
+    │
+ 45 │ def viaSection: Pass := (grabWritten _) Pass.shown
+    │                                         ─────┬────  
+    │                                              ╰────── a lemma stated with what a `Pass` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Pass.shown` outside `Home` could hand a program a `Pass` that `Home` never made, or a field it never gave out. A lemma for use outside is stated with `Pass`'s functions in place of its fields and constructors
+    │ 
+    │ Note 2: outside `Home`, a `Pass` is made, read and changed with its functions: `Pass.make`, `Pass.use`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
+────╯
+[E-ABSTRACT] Error: `Pass` is abstract: `Pass.listed` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/out.sw:48:36 ]
+    │
+ 48 │ def viaList: List Pass := grabList Pass.listed
+    │                                    ─────┬─────  
+    │                                         ╰─────── a lemma stated with what a `Pass` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Pass.listed` outside `Home` could hand a program a `Pass` that `Home` never made, or a field it never gave out. A lemma for use outside is stated with `Pass`'s functions in place of its fields and constructors
+    │ 
+    │ Note 2: outside `Home`, a `Pass` is made, read and changed with its functions: `Pass.make`, `Pass.use`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
+────╯
+[E-ABSTRACT] Error: `Pass` is abstract: `Pass.shown` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/out.sw:51:35 ]
+    │
+ 51 │ def viaPair: (Pass, Nat) := (grab Pass.shown, 1)
+    │                                   ─────┬────  
+    │                                        ╰────── a lemma stated with what a `Pass` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Pass.shown` outside `Home` could hand a program a `Pass` that `Home` never made, or a field it never gave out. A lemma for use outside is stated with `Pass`'s functions in place of its fields and constructors
+    │ 
+    │ Note 2: outside `Home`, a `Pass` is made, read and changed with its functions: `Pass.make`, `Pass.use`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
+────╯
+[E-ABSTRACT] Error: `Pass` is abstract: `Pass.shown` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/out.sw:54:46 ]
+    │
+ 54 │ test "a pass in a test" := match Begin (grab Pass.shown) with
+    │                                              ─────┬────  
+    │                                                   ╰────── a lemma stated with what a `Pass` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Pass.shown` outside `Home` could hand a program a `Pass` that `Home` never made, or a field it never gave out. A lemma for use outside is stated with `Pass`'s functions in place of its fields and constructors
+    │ 
+    │ Note 2: outside `Home`, a `Pass` is made, read and changed with its functions: `Pass.make`, `Pass.use`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
+────╯
+[E-ABSTRACT] Error: `Pass` is abstract: `Pass.shown` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/out.sw:59:27 ]
+    │
+ 59 │ def viaIndex: Nat := (tag Pass.shown).n
+    │                           ─────┬────  
+    │                                ╰────── a lemma stated with what a `Pass` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Pass.shown` outside `Home` could hand a program a `Pass` that `Home` never made, or a field it never gave out. A lemma for use outside is stated with `Pass`'s functions in place of its fields and constructors
+    │ 
+    │ Note 2: outside `Home`, a `Pass` is made, read and changed with its functions: `Pass.make`, `Pass.use`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
+────╯
+[E-ABSTRACT] Error: `Pass` is abstract: `Home.aTag` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/out.sw:61:26 ]
+    │
+ 61 │ def viaValue: Nat := nOf Home.aTag
+    │                          ────┬────  
+    │                              ╰────── its type is stated with what a `Pass` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Home.aTag` outside `Home` could hand a program a `Pass` that `Home` never made, or a field it never gave out. In `Home`, state the type with one of `Pass`'s functions in place of the constructor or field
+    │ 
+    │ Note 2: outside `Home`, a `Pass` is made, read and changed with its functions: `Pass.make`, `Pass.use`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
+────╯
+[E-ABSTRACT] Error: `Tally` is abstract: `Tally.emptyIs` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/out.sw:64:30 ]
+    │
+ 64 │ def viaRecord: Tally := keep Tally.emptyIs
+    │                              ──────┬──────  
+    │                                    ╰──────── a lemma stated with what a `Tally` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Tally.emptyIs` outside `Home` could hand a program a `Tally` that `Home` never made, or a field it never gave out. A lemma for use outside is stated with `Tally`'s functions in place of its fields and constructors
+    │ 
+    │ Note 2: outside `Home`, a `Tally` is made, read and changed with its functions: `Tally.empty`, `Tally.yeses`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Tally`'s library: add it in `Home`, stated with `Tally`'s functions only
+────╯
+[E-ABSTRACT] Error: `Tally` is abstract: `Tally.yesesIs` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/out.sw:67:48 ]
+    │
+ 67 │ def viaRead (tally: Tally): Nat := peek tally (Tally.yesesIs tally)
+    │                                                ──────┬──────  
+    │                                                      ╰──────── a lemma stated with what a `Tally` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Tally.yesesIs` outside `Home` could hand a program a `Tally` that `Home` never made, or a field it never gave out. A lemma for use outside is stated with `Tally`'s functions in place of its fields and constructors
+    │ 
+    │ Note 2: outside `Home`, a `Tally` is made, read and changed with its functions: `Tally.empty`, `Tally.yeses`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Tally`'s library: add it in `Home`, stated with `Tally`'s functions only
+────╯
+[E-ABSTRACT] Error: `Pass` is abstract: `Home.Mine` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/out.sw:70:23 ]
+    │
+ 70 │ def viaSynonym (mine: Home.Mine): Pass := held mine
+    │                       ────┬────  
+    │                           ╰────── stands for a type stated with what a `Pass` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Home.Mine` outside `Home` could hand a program a `Pass` that `Home` never made, or a field it never gave out. In `Home`, state the type with one of `Pass`'s functions in place of the constructor or field
+    │ 
+    │ Note 2: outside `Home`, a `Pass` is made, read and changed with its functions: `Pass.make`, `Pass.use`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
+────╯
+[E-ABSTRACT] Error: `Pass` is abstract: `Home.Ticket.holds` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/out.sw:74:50 ]
+    │
+ 74 │ def viaDot (ticket: Ticket): Pass := held ticket.holds
+    │                                                  ──┬──  
+    │                                                    ╰──── its type is stated with what a `Pass` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Home.Ticket.holds` outside `Home` could hand a program a `Pass` that `Home` never made, or a field it never gave out. In `Home`, state the type with one of `Pass`'s functions in place of the constructor or field
+    │ 
+    │ Note 2: outside `Home`, a `Pass` is made, read and changed with its functions: `Pass.make`, `Pass.use`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
+────╯
+[E-ABSTRACT] Error: `Pass` is abstract: `Home.Ticket.holds` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/out.sw:76:62 ]
+    │
+ 76 │ def viaPattern (ticket: Ticket): Pass := match ticket with | { holds, seat } => held holds
+    │                                                              ───────┬───────  
+    │                                                                     ╰───────── its type is stated with what a `Pass` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Home.Ticket.holds` outside `Home` could hand a program a `Pass` that `Home` never made, or a field it never gave out. In `Home`, state the type with one of `Pass`'s functions in place of the constructor or field
+    │ 
+    │ Note 2: outside `Home`, a `Pass` is made, read and changed with its functions: `Pass.make`, `Pass.use`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
+────╯
+[E-ABSTRACT] Error: `Pass` is abstract: `Home.Ticket.holds` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/out.sw:79:7 ]
+    │
+ 79 │   let { holds, .. } := ticket
+    │       ──────┬──────  
+    │             ╰──────── its type is stated with what a `Pass` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Home.Ticket.holds` outside `Home` could hand a program a `Pass` that `Home` never made, or a field it never gave out. In `Home`, state the type with one of `Pass`'s functions in place of the constructor or field
+    │ 
+    │ Note 2: outside `Home`, a `Pass` is made, read and changed with its functions: `Pass.make`, `Pass.use`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
+────╯
+[E-ABSTRACT] Error: `Pass` is abstract: `Home.Ticket.holds` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/out.sw:82:54 ]
+    │
+ 82 │ def viaUpdate (ticket: Ticket): Ticket := { ticket | holds = ticket.holds }
+    │                                                      ──────────┬─────────  
+    │                                                                ╰─────────── its type is stated with what a `Pass` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Home.Ticket.holds` outside `Home` could hand a program a `Pass` that `Home` never made, or a field it never gave out. In `Home`, state the type with one of `Pass`'s functions in place of the constructor or field
+    │ 
+    │ Note 2: outside `Home`, a `Pass` is made, read and changed with its functions: `Pass.make`, `Pass.use`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
+────╯
+[E-ABSTRACT] Error: `Pass` is abstract: `Home.Ticket.holds` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/out.sw:84:66 ]
+    │
+ 84 │ def viaLiteral (holding: (pass: Pass) → Holds pass): Ticket := { seat = 1, holds = holding _ }
+    │                                                                  ─────────────┬─────────────  
+    │                                                                               ╰─────────────── its type is stated with what a `Pass` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Home.Ticket.holds` outside `Home` could hand a program a `Pass` that `Home` never made, or a field it never gave out. In `Home`, state the type with one of `Pass`'s functions in place of the constructor or field
+    │ 
+    │ Note 2: outside `Home`, a `Pass` is made, read and changed with its functions: `Pass.make`, `Pass.use`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
+────╯
+[E-ABSTRACT] Error: `Pass` is abstract: `Pass.shown` states its representation, so it can't be used outside `Home`
+    ╭─[ abstract-type-statement-shown/src/proofs.sw:10:20 ]
+    │
+ 10 │   let pass := grab Pass.shown
+    │                    ─────┬────  
+    │                         ╰────── a lemma stated with what a `Pass` is made of
+    │ 
+    │ Note 1: the checker copies values from the types it meets, so using `Pass.shown` outside `Home` could hand a program a `Pass` that `Home` never made, or a field it never gave out. A lemma for use outside is stated with `Pass`'s functions in place of its fields and constructors
+    │ 
+    │ Note 2: outside `Home`, a `Pass` is made, read and changed with its functions: `Pass.make`, `Pass.use`
+    │ 
+    │ Note 3: if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
+────╯
+[E-AUTO-NONE] Error: no way to decide `IsMarked _ballot`
+    ╭─[ abstract-type-statement-shown/src/found.sw:12:24 ]
+    │
+ 12 │ def viaAuto: Ballot := grabAuto
+    │                        ────┬───  
+    │                            ╰───── the compiler needs a proof of this
+    │ 
+    │ Note: supply a proof by name, or write a decision procedure: an `instance` returning `Decidable …`
+────╯
+[E-NO-READING] Error: this test fact can't be read with `.read`
+    ╭─[ abstract-type-statement-shown/src/found.sw:15:103 ]
+    │
+ 15 │ def viaReading (ballot: Ballot): Option Ballot := if h: ballot.isMarked then Some (grabEqual ballot h.read) else None
+    │                                                                                                       ──┬─  
+    │                                                                                                         ╰─── `ballot.isMarked` has no reading, so it has no parts
+    │ 
+    │ Note 1: a reading says what a test means: a theorem `Urn.Ballot.isMarked … = True ↔ P` marked `@[reading]`, declared with `Urn.Ballot.isMarked`
+    │ 
+    │ Note 2: a test fact can always be matched by a name
+────╯
+[E-REWRITE-NO-RULES] Error: `marks` gives no rules here: each of its rules states what an abstract type is made of, which is hidden outside the type's home
+    ╭─[ abstract-type-statement-shown/src/found.sw:18:89 ]
+    │
+ 18 │ def viaRules (h: Ballot.make = Ballot.make): Ballot := grabEqual _ (rewrite repeatedly [marks] at h)
+    │                                                                                         ──┬──  
+    │                                                                                           ╰──── none of its rules can be used here
+    │ 
+    │ Note: list lemmas stated with the type's functions (docs/syntax.md, "Abstract types")
+────╯
+[E-REWRITE-CONG] Error: `rewrite` can't go inside the function passed to `Urn.Ballot.sumBelow`: there is no `Urn.Ballot.sumBelowCong`
+    ╭─[ abstract-type-statement-shown/src/found.sw:23:16 ]
+    │
+ 23 │   h => rewrite h
+    │                ┬  
+    │                ╰── looking for `f _`, which is in the goal only inside a function passed to `Urn.Ballot.sumBelow`, where it uses the function's variable
+    │ 
+    │ Note 1: to rewrite inside a function passed to `Urn.Ballot.sumBelow`, `rewrite` needs `Urn.Ballot.sumBelowCong`: `Urn.Ballot.sumBelow`'s parameters in order, each function parameter twice (`f1`, `f2`), then `(x…) → f1 x… = f2 x…` for each, proving `Urn.Ballot.sumBelow … f1 … = Urn.Ballot.sumBelow … f2 …` (as `List.sumByCong` does)
+    │ 
+    │ Note 2: such as `theorem Urn.Ballot.sumBelowCong (ballot: Urn.Ballot) (f1: Nat → Nat) (f2: Nat → Nat) (ef: (x: Nat) → f1 x = f2 x): Urn.Ballot.sumBelow ballot f1 = Urn.Ballot.sumBelow ballot f2`
+────╯
+[E-UNKNOWN-FIELD] Error: `Urn.Ballot` has no field or function `isMarkedRead`
+    ╭─[ abstract-type-statement-shown/src/found.sw:26:45 ]
+    │
+ 26 │ def viaTypo (ballot: Ballot): Nat := ballot.isMarkedRead
+    │                                             ──────┬─────  
+    │                                                   ╰─────── looked in `Urn.Ballot`
+────╯
