@@ -221,3 +221,168 @@ and a field value of `.steps` (`E-RECORD-UPDATE`), another field's stamp
 (`E-TYPE-MISMATCH`), the constructor by hand and a `match` on a stamp
 (`E-ABSTRACT`). No theorem of the library shows the stamp's constructor,
 so the unifier has nothing to fill one in from (that note's finding 1).
+
+## 9. Std.Sql taking fields: the places (SW-8021, before the library changes)
+
+[`parcel-service-with-fields.sw.txt`](field-values/parcel-service-with-fields.sw.txt)
+is the parcel service written the new way, a page to read.
+[`sql-places.sw`](field-values/sql-places.sw) has every place the library
+takes a column, on a cut-down copy of its types, **[run]**: the shape's
+`.with (.id)`, a link's two columns, keys and uniqueness, the made
+column (`made = Some (.id)`), `.where`, `.whereIs`, `.orderBy`, a join's
+sides (`Sql.ofLeft (.name)`), totals, changes, a condition alone in a
+theorem's statement, and a law applied to a field
+(`isSound (.owner) owner parcel holds`). All of them give the section a
+record to be a field of, some only after waiting for a later argument or
+the expected type. A statement about a condition still computes through
+the field on a variable row (`holds` is `False = True` in the `Some` case
+with no rewriting).
+
+- **A condition is read in one place.** `Sql.Test a` is a test of one
+  value (`Sql.is x`, `Sql.atLeast x`, `Sql.isNull`, `test.not`), and
+  `test.on field` is the `Sql.Condition row`. `.where field test`,
+  `.whereIs field x` and a table's `set` and `delete` all go through
+  `on`, so D4210's other reading (`Sql.is (.owner) owner`) is a change to
+  that one function's name and argument order.
+- **What needs more than the field.**
+  1. *A one-step condition can't be asked for.* The sketch gave each
+     function `[auto plain: field.steps.length = 1]`. Where the section
+     waits for its record (the shape's `.with (.id)`, `Sql.to (.owner)
+     "eve"` in a list of changes) the automatic argument is decided before
+     the section is, and is `E-AUTO-STUCK`
+     ([`sql-places-one-step.sw.txt`](field-values/sql-places-one-step.sw.txt)).
+     So the library asks no condition: a column's name is its field's
+     steps joined with `.`, which for a record's own field is the field's
+     name, and for `.weight.grams` is `weight.grams`, a name no table
+     has, so the database refuses the statement. A nested record
+     isn't `Sql.Stored`, so no table's shape can hold one today. The gap
+     in the compiler (an automatic argument that mentions a waiting
+     section should wait too) is worth its own ticket.
+  2. *A column of a joined table* is not a field of the join's row: a
+     left join's right side is an `Option`. It stays a function round the
+     field, `Sql.ofLeft (.due)`, `Sql.ofRight (.name)`, `Sql.ifAny
+     (.name)`.
+  3. *An order that isn't one field ascending* keeps `Sql.Order`:
+     `.orderBy (.grams)` for the common case, `.orderByThe
+     (Sql.descending (.grams))` and `.orderByThe Sql.byKey.ascending` for
+     the rest.
+  4. *A column whose name isn't the field's.* Neither service has one
+     (all 21 declared columns are named as their fields). Nothing is
+     built for it: a condition is made from the field alone, with no
+     table to ask, so a table's list of other names couldn't reach it. It
+     wants a mark on the field, once declared marks exist.
+**As built (SW-8021).** `Std.Sql` takes the field wherever a program
+named a column, and the parcel examples, the trial's service
+(`docs/reviews/library-loans`) and the library's own tests declare none.
+
+| Was | Is |
+| --- | --- |
+| `def Parcels.owner: Sql.Column Parcel Text := { name = "owner", get = .owner, put = … }` | nothing |
+| `.with Parcels.id` (a table's shape) | `.with (.id)` |
+| `Parcels.id.unique`, `Parcels.courier.field` | `Sql.unique (.id)`, `Sql.field (.courier)` |
+| `.where (Parcels.owner.is owner)` | `.whereIs (.owner) owner`, or `.where (.owner) (Sql.is owner)` |
+| `.where Loans.returned.isNull` | `.where (.returned) Sql.isNull` |
+| `.where (Loans.due.atLeast today).not` | `.where (.due) (Sql.atLeast today).not` |
+| `(Loans.id.is loan).and Loans.returned.isNull` | `((Sql.is loan).on (.id)).and (Sql.isNull.on (.returned))`, passed to `.whereThat` |
+| `.orderBy Parcels.grams.ascending` | `.orderBy (.grams)` |
+| `.orderBy Parcels.grams.descending`, `.orderBy Sql.byKey.ascending` | `.ordered (Sql.descending (.grams))`, `.ordered Sql.byKey.ascending` |
+| `Parcels.grams.expr.sumOrZero`, `.with Loans.id.expr` | `(Sql.the (.grams)).sumOrZero`, `.with (Sql.the (.id))` |
+| `Loans.due.ofLeft`, `Readers.name.ofRight`, `.ifAny` | `Sql.ofLeft (.due)`, `Sql.ofRight (.name)`, `Sql.ifAny (.name)` |
+| `Parcels.delivered.to True` | `Sql.to (.delivered) True` |
+| `Sql.Column.isSound Parcels.owner owner parcel …` | `Sql.isSound (.owner) owner parcel …` |
+| `table.makes Parcels.id`, `made = Some Parcels.id` | `table.makes (.id)`, `made = Some (Sql.column (.id))` |
+
+- `Sql.Test a` (in `Sql/Sql.sw`) is a test of one value, and
+  `Sql.Test.on` the one place a test and a field become a
+  `Sql.Condition`. `where field test` is `whereThat (test.on field)`, so
+  the laws about `whereThat` (`Sql.Query.whereSound` and the rest) apply
+  to it by computing. A table's `set` and `delete` take the condition.
+- "At least" and "at most" are `Sql.atLeast` and `Sql.atMost`, for a
+  column and for a total alike: `having` takes a `Sql.Test Int` of the
+  total (SW-8024), so there is one pair of names.
+- `Sql.Column` stays as what the library holds, since a join's side and a
+  written statement's answer have columns that are no field of the row;
+  `Sql.column (.id)` is the column a field is, and
+  `Sql.Shape.withColumn` adds one to a shape for a written statement
+  (`Sql/Written.sw`). A program has no reason to write a `Sql.Column`.
+- The library's example table (`Sql.Example.table`) and the tables of
+  its PostgreSQL tests had pairs and bare numbers for rows; they are
+  records now, since a column is a field.
+- Whether `.weight.grams` can reach a database: it can, and what
+  reaches it is consistent ([`sql-nested-field.sw`](field-values/sql-nested-field.sw),
+  **[run]**). A shape may make a nested record from flat columns,
+  `Sql.Shape.of ((id grams: Nat) => { id, weight = { grams } }) |> .with
+  (.id) |> .with (.weight.grams)`, and `whole` holds for it. The column
+  is then called `weight.grams` in every statement, the select list and
+  a condition alike, since both names come from `Sql.column`; so a proof
+  on the model and the server's answer agree when the database's column
+  has that name (legal in PostgreSQL, quoted as the library quotes every
+  name), and when it hasn't, `Sql.Table.faults` reports it as it reports
+  any column the schema doesn't have. A nested field the shape *doesn't*
+  list (a condition on `.weight.grams` with no such column) needs a row
+  type with a field outside the shape, which `whole` refuses. So there
+  is no hole, and nothing was added to refuse it.
+
+- **The measure.** Lines of column declarations, before and after: the
+  parcel service (`examples/accept/sql-service.sw`) 14 to 0, the trial's
+  service (`Village/Tables.sw`) 11 to 0, `sql-parcels.sw` 14 to 0,
+  `sql-made-keys.sw` (part of `sql-parcels.sw` since SW-8025) 6 to 0. Other lines change in place, one for one.
+
+
+## 10. Describing a table with fields only (SW-8096)
+
+Four things were tried, each in a small file first.
+
+- **One way to hand over a field.** A record field can't take `(.id)`
+  where its type isn't a `FieldOf`: `key: Sql.Unique row` forgets the
+  column's type, and a field `key: FieldOf row k` would put `k` among
+  the table's type parameters. A function's parameter can, so a table is
+  made by a function: `Sql.table "jobs" (.jobs) shape (whole := job =>
+  byComputing) (key := (.id))`, then `.withUnique (.code)`, `.withMade
+  (.id)`, `.withReference link`, `.withReferrer link`; a link by
+  `Sql.link "charges" (.charges) (.job) "jobs" (.jobs) (.id)`. A program
+  no longer writes `Sql.unique`, `Sql.field` or `Sql.column`. The record
+  `Sql.Table` is unchanged, for a model that is no record (the library's
+  own example table is a list) or a key of several columns, so nothing a
+  table accepted is refused.
+- **Where the rows are.** `rows`, `put` and `stored` together are a field
+  of the model: its getter, its setter and its law `putGet`. So the
+  model's field, `(.jobs)`, replaces the three, and `stored` is no longer
+  written.
+- **A link from its two tables: a cycle.** Each table is defined with the
+  link (the holder checks `Missing`, the target `StillUsed`), so the link
+  can't be defined with either table. The smallest repetition is what the
+  link has now: each table's name and the model's field of its rows, once
+  more than the tables say them.
+- **`whole` without writing it: not as the language is.** An automatic
+  argument doesn't decide a `∀`: for a correct shape the call is refused
+  with E-AUTO-NONE, "no way to decide `∀ (r: Job) => _ ((.id).get r)
+  ((.bike).get r) ((.owner).get r) ((.done).get r) = r`". A default
+  (`whole := r => byComputing`, on the record's field or the function's
+  parameter) is refused where it is declared: "a default must work for
+  any values of the earlier parameters". It would take the compiler
+  trying `r => byComputing` for an automatic `∀ … = …` (a language
+  change, not made here). So `whole` is still written.
+- **`set` and `delete` as `where`.** `table.set changes (.id) (Sql.is
+  id)` and `table.delete (.id) (Sql.is id)`; the forms that take a
+  condition are `setThat` and `deleteThat`, as `whereThat` is, and the
+  laws are about those.
+
+**The messages.** Two columns swapped: the same before and after, at
+`whole`: "`byComputing` can't prove this: `{ job | bike = job.owner,
+owner = job.bike }` and `job` aren't equal". A column left out: before,
+in the record, E-TYPE-MISMATCH at the shape, "expected `Sql.Shape Job
+Job`, but this has type `Sql.Shape Job ((done: Bool) → _)`"; after, in
+the call, E-NOT-A-FIELD at the key, "`.id` can't be a field here: a
+field of `(done: Bool) → _` is expected, which is not a record". The new
+one still names the missing column and is less clear. The cause is the
+order a call is elaborated in: the shape is read before the result type
+`Sql.Table Shop Job` has said what the row is, so the row is taken from
+the shape's unfinished function. Giving the shape a definition of its
+own with its type (`def Jobs.shape: Sql.Shape Job Job := …`) gives the
+old message.
+
+**The measure.** Lines of table and link declarations, before and after:
+the guide's workshop 33 to 20, `sql-service.sw` 58 to 36, `sql-parcels.sw`
+71 to 49, `sql-made-keys.sw` 34 to 21, the trial's `Tables.sw` 53 to 30
+(counted by script, as the formatter leaves them).

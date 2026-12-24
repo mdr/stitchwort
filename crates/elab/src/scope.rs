@@ -4521,6 +4521,31 @@ impl Elaborator {
     }
 
     fn import_unknown(&self, namespace: &str, item: &ast::Name) -> Diagnostic {
+        // A name the language itself gives a meaning is in no namespace,
+        // and reads as if `Std` should have it: `Partial` sits in a row
+        // beside `IO` and `Fail`, which are imported.
+        if crate::RESERVED.contains(&item.text.as_str()) {
+            let d = error(
+                "E-IMPORT-UNKNOWN",
+                item.span,
+                format!(
+                    "`{}` is part of the language and needs no import",
+                    item.text
+                ),
+            );
+            return if item.text == "Partial" {
+                d.with_note(
+                    "leave it out of the import: `Partial` is written in a row with nothing \
+                     imported for it, as in `def main(): {IO, Partial} ()`",
+                )
+            } else {
+                d.with_note(format!(
+                    "leave it out of the import: `{}` means the same in every file, and no \
+                     namespace declares it",
+                    item.text
+                ))
+            };
+        }
         let mut d = error(
             "E-IMPORT-UNKNOWN",
             item.span,

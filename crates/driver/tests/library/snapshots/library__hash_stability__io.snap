@@ -73,12 +73,12 @@ Main.test "IO then State, State handled inside" eaad25dff5a6d8e6cbf916e71b89dc59
 Main.test "IO then State, State handled outside" 275623be4e7ae57050d2fe6dd4a4dae770709c3d27fe417a9e7cb262ae7d63ae
 Main.test "State then IO, State handled inside" eaad25dff5a6d8e6cbf916e71b89dc59f4b3868bc6e5f6d084a1e98102be0b61
 Main.test "State then IO, State handled outside" 275623be4e7ae57050d2fe6dd4a4dae770709c3d27fe417a9e7cb262ae7d63ae
-Main.printThenAbort 2c79ad29da6d3bcb19d3852bf62680091b6633e59171179cafdd43840fbeea1a
-Main.abortThenPrint 2c79ad29da6d3bcb19d3852bf62680091b6633e59171179cafdd43840fbeea1a
-Main.test "abort inside simulate keeps earlier prints" 37e804c3da72711901646ac36611eba08b97bcd6397618a8ce3a83f9e656fdd4
-Main.test "abort inside simulate, the other row order" 37e804c3da72711901646ac36611eba08b97bcd6397618a8ce3a83f9e656fdd4
-Main.test "abort outside simulate discards the run" d8b41e280823c53ffc6b1560ab7fc8579a6edf567d073dc96786923511d5a32b
-Main.test "abort outside simulate, the other row order" d8b41e280823c53ffc6b1560ab7fc8579a6edf567d073dc96786923511d5a32b
+Main.printThenAbort 16edc2531c4798d8cdd6f95340f59304c456982a7eec868417da6f56877fdfa4
+Main.abortThenPrint 16edc2531c4798d8cdd6f95340f59304c456982a7eec868417da6f56877fdfa4
+Main.test "abort inside simulate keeps earlier prints" 61e4901795a6a995dbddb2b6c73ff4d51c0715e47c6fc7070543d1d9a543e452
+Main.test "abort inside simulate, the other row order" 61e4901795a6a995dbddb2b6c73ff4d51c0715e47c6fc7070543d1d9a543e452
+Main.test "abort outside simulate discards the run" 505f28cb4d834e83679758594333a1c24ecff7651764d96322bbbc0110051600
+Main.test "abort outside simulate, the other row order" 505f28cb4d834e83679758594333a1c24ecff7651764d96322bbbc0110051600
 Main.test "a pure program prints nothing" 35eac049160568e8c248c2ea62583e05a147d6a929cd89272907ead61ad82a34
 Main.test "a program with only State" 8347485975adc0b8e1d973d7bb1104a3f0c54ccf10fee76de102b9b10a1d0143
 Main.printMany cc97003896670d849d30edeae77e488c575854cd6be6a58ffd6d94bb92af85eb

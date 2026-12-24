@@ -1,0 +1,14 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/row-order-stopping-first.sw:41:3 ]
+    │
+ 41 │   performs
+    │   ────┬───  
+    │       ╰───── this has the `found` type below
+    │ 
+    │ Note: expected: Nat
+    │          found: () → {Abort, Fail, Throw Text, Quit, QuitAlias, QuitOwn, State Nat, Mixed, Odd Empty, QuitHidden} ()
+────╯

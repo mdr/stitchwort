@@ -1,11 +1,24 @@
--- A parcel service on `Std.Sql` (docs/proposals/sql-library.md): tables as
--- values, queries and writes that hold both the SQL they would send and
--- what they mean on a model, a schema the descriptions are checked
--- against, and three things the author is sure of: an owner is shown only
--- their own parcels, no two parcels share a code, and every delivered
--- parcel has its event. No database is involved: `Depot` is the model.
+-- `Std.Sql` piece by piece, on a parcel depot (docs/proposals/sql-library.md):
+-- tables as values, queries and writes that hold both the SQL they would
+-- send and what they mean on a model, and laws about both. No database is
+-- involved: `Depot` is the model. In the order of the file:
+--
+--   1. tables, their links, and the schema they are checked against;
+--   2. queries of one table, and what is sent;
+--   3. writes and their refusals, as values;
+--   4. reading a database's rows, and a description gone stale;
+--   5. what the author is sure of: a query means a plain function, an
+--      owner is shown only their own parcels, no two parcels share a code,
+--      every delivered parcel has its event;
+--   6. two tables at once, and totals: joins, exists, groups, limits;
+--   7. what the author is sure of across tables;
+--   8. a key the database makes: an add, its two runs, and its laws;
+--   9. SQL text, for what the pipes can't say.
+--
+-- sql-service.sw is a service made of these, with the `Sql` ability, HTTP
+-- and a real PostgreSQL.
 
-import Std (Bool, DecEq, Eq, Exists, Int, List, Nat, Option, Result, Sql, Text, byDecision)
+import Std (Bool, Eq, Exists, Int, List, Nat, Option, Result, Sql, Text, Void, byDecision)
 import Std.Sql.Clash (Taken, Missing, StillUsed, CantHold)
 import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)
 
@@ -19,89 +32,58 @@ type Parcel = {
 }
 type Courier = { id: Nat, name: Text }
 type Event = { id: Nat, parcel: Nat, kind: Text }
+-- A claim for a parcel gone astray and the stages it goes through: the
+-- two tables of "A key the database makes", far below.
+type Claim = { id: Nat, reference: Text, owner: Text, settled: Bool }
+type Stage = { claim: Nat, kind: Text }
 type Depot = {
   parcels: List Parcel,
   couriers: List Courier,
-  events: List Event
+  events: List Event,
+  claims: List Claim := [],
+  stages: List Stage := []
 }
 
-def Parcels.id: Sql.Column Parcel Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Parcels.tracking: Sql.Column Parcel Text :=
-  { name = "tracking", get = .tracking, put = r x => { r | tracking = x } }
-def Parcels.owner: Sql.Column Parcel Text := { name = "owner", get = .owner, put = r x => { r | owner = x } }
-def Parcels.grams: Sql.Column Parcel Nat := { name = "grams", get = .grams, put = r x => { r | grams = x } }
-def Parcels.courier: Sql.Column Parcel (Option Nat) :=
-  { name = "courier", get = .courier, put = r x => { r | courier = x } }
-def Parcels.delivered: Sql.Column Parcel Bool :=
-  { name = "delivered", get = .delivered, put = r x => { r | delivered = x } }
-def Couriers.id: Sql.Column Courier Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Couriers.name: Sql.Column Courier Text := { name = "name", get = .name, put = r x => { r | name = x } }
-def Events.id: Sql.Column Event Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Events.parcel: Sql.Column Event Nat := { name = "parcel", get = .parcel, put = r x => { r | parcel = x } }
-def Events.kind: Sql.Column Event Text := { name = "kind", get = .kind, put = r x => { r | kind = x } }
+def Depot.carriedBy: Sql.Link Depot Parcel Courier :=
+  Sql.link "parcels" (.parcels) (.courier) "couriers" (.couriers) (.id)
 
-def Depot.carriedBy: Sql.Link Depot Parcel Courier := {
-  table = "parcels",
-  column = Parcels.courier.field,
-  rows = .parcels,
-  target = "couriers",
-  key = Couriers.id.field,
-  targetRows = .couriers
-}
+def Depot.eventOf: Sql.Link Depot Event Parcel := Sql.link "events" (.events) (.parcel) "parcels" (.parcels) (.id)
 
-def Depot.eventOf: Sql.Link Depot Event Parcel := {
-  table = "events",
-  column = Events.parcel.field,
-  rows = .events,
-  target = "parcels",
-  key = Parcels.id.field,
-  targetRows = .parcels
-}
+def Couriers.table: Sql.Table Depot Courier :=
+  Sql.table "couriers"
+    (.couriers)
+    (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
+    (whole := courier => byComputing)
+    (key := (.id))
+    |> .withReferrer Depot.carriedBy
 
-def Couriers.table: Sql.Table Depot Courier := {
-  name = "couriers",
-  shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with Couriers.id |> .with Couriers.name,
-  whole = courier => byComputing,
-  key = Couriers.id.unique,
-  referredBy = [Depot.carriedBy.back],
-  rows = .couriers,
-  put = depot rows => { depot | couriers = rows },
-  stored = depot rows => byComputing
-}
+def Parcels.table: Sql.Table Depot Parcel :=
+  Sql.table "parcels"
+    (.parcels)
+    (Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
+      { id, tracking, owner, grams, courier, delivered })
+      |> .with (.id)
+      |> .with (.tracking)
+      |> .with (.owner)
+      |> .with (.grams)
+      |> .with (.courier)
+      |> .with (.delivered))
+    (whole := parcel => byComputing)
+    (key := (.id))
+    |> .withUnique (.tracking)
+    |> .withReference Depot.carriedBy
+    |> .withReferrer Depot.eventOf
 
-def Parcels.table: Sql.Table Depot Parcel := {
-  name = "parcels",
-  shape = Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
-    { id, tracking, owner, grams, courier, delivered })
-    |> .with Parcels.id
-    |> .with Parcels.tracking
-    |> .with Parcels.owner
-    |> .with Parcels.grams
-    |> .with Parcels.courier
-    |> .with Parcels.delivered,
-  whole = parcel => byComputing,
-  key = Parcels.id.unique,
-  unique = [Parcels.tracking.unique],
-  references = [Depot.carriedBy.out],
-  referredBy = [Depot.eventOf.back],
-  rows = .parcels,
-  put = depot rows => { depot | parcels = rows },
-  stored = depot rows => byComputing
-}
-
-def Events.table: Sql.Table Depot Event := {
-  name = "events",
-  shape = Sql.Shape.of ((id parcel: Nat) (kind: Text) => { id, parcel, kind })
-    |> .with Events.id
-    |> .with Events.parcel
-    |> .with Events.kind,
-  whole = event => byComputing,
-  key = Events.id.unique,
-  references = [Depot.eventOf.out],
-  rows = .events,
-  put = depot rows => { depot | events = rows },
-  stored = depot rows => byComputing
-}
+def Events.table: Sql.Table Depot Event :=
+  Sql.table "events"
+    (.events)
+    (Sql.Shape.of ((id parcel: Nat) (kind: Text) => { id, parcel, kind })
+      |> .with (.id)
+      |> .with (.parcel)
+      |> .with (.kind))
+    (whole := event => byComputing)
+    (key := (.id))
+    |> .withReference Depot.eventOf
 
 -- The database's tables, as data. Here by hand; a tool may write it from
 -- the migrations later.
@@ -151,19 +133,19 @@ theorem couriersFit: Couriers.table.faults Schema.current = [] := byDecision
 theorem parcelsFit: Parcels.table.faults Schema.current = [] := byDecision
 theorem eventsFit: Events.table.faults Schema.current = [] := byDecision
 
-def parcelById (id: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .where (Parcels.id.is id)
+def parcelById (id: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .whereIs (.id) id
 
 def parcelsOf (owner: Text) (atLeast: Nat): Sql.Ordered Depot Parcel Parcel :=
   Parcels.table.all
-    |> .where (Parcels.owner.is owner)
-    |> .where (Parcels.grams.atLeast atLeast)
-    |> .orderBy Parcels.grams.ascending
-    |> .thenBy Parcels.id.ascending
+    |> .whereIs (.owner) owner
+    |> .where (.grams) (Sql.atLeast atLeast)
+    |> .orderBy (.grams)
+    |> .thenBy (Sql.ascending (.id))
 
 def book (parcel: Parcel): Sql.Write Depot := Parcels.table.insert parcel
 
 def deliver (id event: Nat): Sql.Write Depot :=
-  Parcels.table.set [Parcels.delivered.to True] (Parcels.id.is id)
+  Parcels.table.set [Sql.to (.delivered) True] (.id) (Sql.is id)
     |> .then (Events.table.insert { id = event, parcel = id, kind = "delivered" })
 
 def depot: Depot := {
@@ -210,15 +192,16 @@ test "both or neither: no such parcel, so no event and nothing saved" :=
   (deliver (id := 9) (event := 1)).leaves depot == depot
 
 test "a courier with parcels can't be deleted" :=
-  ((Couriers.table.delete (Couriers.id.is 7)).apply depot).map (.couriers.length)
+  ((Couriers.table.delete (.id) (Sql.is 7)).apply depot).map (.couriers.length)
     == Err (StillUsed "couriers" "parcels" "courier")
 
 test "a courier with none can" :=
-  ((Couriers.table.delete (Couriers.id.is 8)).apply depot).map (.couriers.map .id) == Ok [7]
+  ((Couriers.table.delete (.id) (Sql.is 8)).apply depot).map (.couriers.map .id) == Ok [7]
 
 test "a null passes neither a condition nor its opposite" :=
-  let with7 := Parcels.courier.is (Some 7)
-  ((Parcels.table.all |> .where with7).run depot).length + ((Parcels.table.all |> .where with7.not).run depot).length
+  let with7: Sql.Condition Parcel := (Sql.is (Some 7)).on (.courier)
+  ((Parcels.table.all |> .whereThat with7).run depot).length
+    + ((Parcels.table.all |> .whereThat with7.not).run depot).length
     == 2
 
 test "what an insert sends" :=
@@ -258,12 +241,12 @@ test "a change asks who is in its way before it updates" :=
 def Parcels.stale: Sql.Table Depot Parcel := { Parcels.table |
   shape = Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
     { id, tracking, owner, grams, courier, delivered })
-    |> .with Parcels.id
-    |> .with { Parcels.tracking | name = "traking" }
-    |> .with Parcels.owner
-    |> .with Parcels.grams
-    |> .with Parcels.courier
-    |> .with Parcels.delivered,
+    |> .with (.id)
+    |> .withColumn { Sql.column (.tracking) | name = "traking" }
+    |> .with (.owner)
+    |> .with (.grams)
+    |> .with (.courier)
+    |> .with (.delivered),
   whole = parcel => byComputing,
   unique = [],
   referredBy = []
@@ -282,8 +265,8 @@ def Depot.ownedBy (depot: Depot) (owner: Text): List Parcel := depot.parcels.fil
 
 --| The query built with pipes means the plain function, on every database.
 theorem ownedByIsTheQuery ∀ (owner: Text) (depot: Depot):
-    (Parcels.table.all |> .where (Parcels.owner.is owner)).rows depot = depot.ownedBy owner :=
-  Sql.Query.whereMeans Parcels.table.all (Parcels.owner.is owner) (.owner == owner) (p => cases) depot
+    (Parcels.table.all |> .whereIs (.owner) owner).rows depot = depot.ownedBy owner :=
+  Sql.Query.whereMeans Parcels.table.all ((Sql.is owner).on (.owner)) (.owner == owner) (p => cases) depot
 
 --| What an owner is shown is theirs: whatever order a database answers
 --| in and however it breaks ties, every parcel in the answer has that
@@ -292,11 +275,14 @@ theorem shownAreTheirs ∀ (owner: Text) (atLeast: Nat) (depot: Depot) (answer: 
     (allowed: (parcelsOf owner atLeast).Allows depot answer) (parcel: Parcel)
     (shown: parcel ∈ answer):
     parcel.owner = owner :=
-  let theirs := Parcels.table.all |> .where (Parcels.owner.is owner)
+  let theirs := Parcels.table.all |> .whereIs (.owner) owner
   let inQuery := Sql.Ordered.allowedRows (parcelsOf owner atLeast) depot answer (r => byComputing) allowed parcel shown
-  let heavy := Sql.Query.whereSound theirs (Parcels.grams.atLeast atLeast) depot parcel inQuery
-  Sql.Column.isSound Parcels.owner owner parcel
-    (Sql.Query.whereSound Parcels.table.all (Parcels.owner.is owner) depot parcel heavy.left).right
+  let heavy := Sql.Query.whereSound theirs ((Sql.atLeast atLeast).on (.grams)) depot parcel inQuery
+  Sql.isSound
+    (.owner)
+    owner
+    parcel
+    (Sql.Query.whereSound Parcels.table.all ((Sql.is owner).on (.owner)) depot parcel heavy.left).right
 
 --| No two parcels share a code, in any depot whose keys are distinct.
 theorem noSharedCode ∀ (depot: Depot)
@@ -305,9 +291,9 @@ theorem noSharedCode ∀ (depot: Depot)
     first.tracking ≠ second.tracking :=
   same =>
     let kept :=
-      List.allMember (.kept depot.parcels) Parcels.table.uniques sound Parcels.tracking.unique (Inr (Inl byComputing))
-    let apart := Sql.Unique.keptApart Parcels.tracking.unique depot.parcels kept first second together
-    let clash := Sql.Unique.clashOfSame Parcels.tracking.unique first second byComputing (rewrite same)
+      List.allMember (.kept depot.parcels) Parcels.table.uniques sound (Sql.unique (.tracking)) (Inr (Inl byComputing))
+    let apart := Sql.Unique.keptApart (Sql.unique (.tracking)) depot.parcels kept first second together
+    let clash := Sql.Unique.clashOfSame (Sql.unique (.tracking)) first second byComputing (rewrite same)
     (Bool.falseNotTrue (Eq.trans apart.flipped clash)).impossible
 
 --| And booking keeps it so: after any booking that was saved, the keys
@@ -345,7 +331,7 @@ theorem deliverRecorded ∀ (depot after: Depot) (id event: Nat) (before: depot.
   (rewrite (deliver id event).savedIs depot after done then
     (p member wasDelivered =>
       match List.memMapIf _ _ _ p member with
-        | (old, _, Inl (isIt, same)) => (_, Inl byComputing, rewrite same then (Parcels.id.isSound id old isIt).flipped)
+        | (old, _, Inl (isIt, same)) => (_, Inl byComputing, rewrite same then (Sql.isSound (.id) id old isIt).flipped)
         | (old, wasThere, Inr (_, same)) =>
           match before old wasThere (rewrite <- same then wasDelivered) with
             | (e, eMember, eIsIts) => (e, Inr eMember, rewrite same then eIsIts)))
@@ -360,8 +346,8 @@ def labelOf (id: Nat): Sql.Rows Depot Label :=
     |> .join Couriers.table.all Depot.carriedBy.toTarget
     |> .select
       (Sql.Choice.of ((tracking courier: Text) => { tracking, courier })
-        |> .with Parcels.tracking.ofLeft
-        |> .with Couriers.name.ofRight)
+        |> .with (Sql.ofLeft (.tracking))
+        |> .with (Sql.ofRight (.name)))
 
 --| Every parcel, with its courier if it has one.
 def manifest: Sql.From Depot (Sql.Joined Parcel (Option Courier)) :=
@@ -373,27 +359,27 @@ def untouched: Sql.Query Depot Parcel := Parcels.table.all |> .whereNone Events.
 --| What happened to an owner's parcels, newest first.
 def historyOf (owner: Text): Sql.Ordered Depot Event Event :=
   Events.table.all
-    |> .whereAny (Parcels.table.all |> .where (Parcels.owner.is owner)) Depot.eventOf.toTarget
-    |> .orderBy Events.id.descending
+    |> .whereAny (Parcels.table.all |> .whereIs (.owner) owner) Depot.eventOf.toTarget
+    |> .ordered (Sql.descending (.id))
 
 --| How many parcels each courier carries, a courier with none included.
 def loads: Sql.Ordered Depot (Sql.Group Nat Nat) (Sql.Group Nat Nat) :=
   Couriers.table.all
     |> .leftJoin Parcels.table.all Depot.carriedBy.fromTarget
-    |> .groupBy Couriers.id.ofLeft Parcels.id.ifAny.counted
-    |> .orderBy Sql.byKey.ascending
+    |> .groupBy (Sql.ofLeft (.id)) (Sql.ifAny (.id)).counted
+    |> .ordered Sql.byKey.ascending
 
 --| The owners whose parcels weigh `grams` or more together.
 def heavyOwners (grams: Int): Sql.Groups Depot Text (Option Int) :=
-  Parcels.table.all |> .groupBy Parcels.owner.expr Parcels.grams.expr.sum |> .having (Sql.atLeast grams)
+  Parcels.table.all |> .groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum |> .having (Sql.atLeast grams)
 
 --| The three heaviest parcels.
 def heaviest: Sql.Ordered Depot Parcel Parcel :=
-  Parcels.table.all |> .orderBy Parcels.grams.descending |> .thenBy Parcels.id.ascending |> .limit 3
+  Parcels.table.all |> .ordered (Sql.descending (.grams)) |> .thenBy (Sql.ascending (.id)) |> .limit 3
 
 --| Whether an owner still waits for a parcel.
 def waits (owner: Text): Sql.One Depot Bool :=
-  Parcels.table.all |> .where (Parcels.owner.is owner) |> .where (Parcels.delivered.is False) |> .any
+  Parcels.table.all |> .whereIs (.owner) owner |> .whereIs (.delivered) False |> .any
 
 def busy: Depot := {
   parcels = [
@@ -458,18 +444,19 @@ theorem historyIsTheirs ∀ (owner: Text) (depot: Depot) (answer: List Event)
     (allowed: (historyOf owner).Allows depot answer) (event: Event)
     (shown: event ∈ answer):
     ∃ (parcel ∈ depot.parcels) => parcel.owner = owner ∧ parcel.id = event.parcel :=
-  let theirs := Parcels.table.all |> .where (Parcels.owner.is owner)
+  let theirs := Parcels.table.all |> .whereIs (.owner) owner
   match Sql.Ordered.allowedFrom (historyOf owner) depot answer allowed event shown with
     | (row, inRows, same) =>
       let isRow: row = event := same
       match (Sql.Query.whereAnyMeans Events.table.all theirs Depot.eventOf.toTarget depot row).forward inRows with
         | (pair, joined, isLeft) =>
           let sound := Sql.Query.joinSound Events.table.all theirs Depot.eventOf.toTarget depot pair joined
-          let owned := Sql.Query.whereSound Parcels.table.all (Parcels.owner.is owner) depot pair.right sound.right.left
+          let owned :=
+            Sql.Query.whereSound Parcels.table.all ((Sql.is owner).on (.owner)) depot pair.right sound.right.left
           let goes: Depot.eventOf.toTarget.matches event pair.right = True :=
             rewrite <- isRow, <- isLeft then sound.right.right
           let sameId: pair.right.id = event.parcel := cases
-          (pair.right, owned.left, Both (Sql.Column.isSound Parcels.owner owner pair.right owned.right) sameId)
+          (pair.right, owned.left, Both (Sql.isSound (.owner) owner pair.right owned.right) sameId)
 
 --| The manifest leaves no parcel out, carried or not.
 theorem manifestHasAll ∀ (depot: Depot) (parcel: Parcel)
@@ -484,14 +471,148 @@ theorem carriedOnce ∀ (depot: Depot) (parcel: Parcel) (courier: Nat)
     (carried: parcel.courier = Some courier)
     (present: Depot.carriedBy.present depot parcel = True):
     (depot.couriers.filter (Depot.carriedBy.toTarget.matches parcel)).length = 1 :=
-  let kept := List.allMember (.kept depot.couriers) Couriers.table.uniques sound Couriers.id.unique (Inl byComputing)
+  let kept := List.allMember (.kept depot.couriers) Couriers.table.uniques sound (Sql.unique (.id)) (Inl byComputing)
   Sql.Link.findsOne Depot.carriedBy depot parcel kept (rewrite carried) present
 
 --| Counting parcels courier by courier counts each parcel once.
 theorem countsCoverParcels ∀ (depot: Depot):
-    List.sum (((Parcels.table.all.groupBy Parcels.courier.expr Sql.count).rows depot).map (group => group.total))
+    List.sum (((Parcels.table.all.groupBy (Sql.the (.courier)) Sql.count).rows depot).map (group => group.total))
       = depot.parcels.length :=
-  Sql.From.countsAddUp Parcels.table.all.asFrom Parcels.courier.expr depot
+  Sql.From.countsAddUp Parcels.table.all.asFrom (Sql.the (.courier)) depot
+
+-- A key the database makes (docs/proposals/sql-library.md, "A key the
+-- database makes"). A claim's number is made by the database, not given
+-- by the caller. Opening one adds the claim and its first stage in one
+-- write; the stage uses the number the claim was given. What the
+-- database promises of the number is only that no claim has it, so the
+-- model run two ways gives two numbers, and the theorems are about every
+-- number it may be. sql-service.sw numbers its parcels this way.
+
+def Depot.stageOf: Sql.Link Depot Stage Claim := {
+  table = "stages",
+  column = Sql.field (.claim),
+  rows = .stages,
+  target = "claims",
+  key = Sql.field (.id),
+  targetRows = .claims
+}
+
+def Claims.table: Sql.Table Depot Claim := {
+  name = "claims",
+  shape = Sql.Shape.of ((id: Nat) (reference owner: Text) (settled: Bool) => { id, reference, owner, settled })
+    |> .with (.id)
+    |> .with (.reference)
+    |> .with (.owner)
+    |> .with (.settled),
+  whole = claim => byComputing,
+  key = Sql.unique (.id),
+  unique = [Sql.unique (.reference)],
+  referredBy = [Depot.stageOf.back],
+  made = Some (Sql.column (.id)),
+  rows = .claims,
+  put = depot rows => { depot | claims = rows },
+  stored = depot rows => byComputing
+}
+
+def Stages.table: Sql.Table Depot Stage := {
+  name = "stages",
+  shape = Sql.Shape.of ((claim: Nat) (kind: Text) => { claim, kind }) |> .with (.claim) |> .with (.kind),
+  whole = stage => byComputing,
+  key = Sql.unique (.claim),
+  references = [Depot.stageOf.out],
+  rows = .stages,
+  put = depot rows => { depot | stages = rows },
+  stored = depot rows => byComputing
+}
+
+--| The claims with their made column, for the laws to name: the table
+--| itself declares `id` as made by the database, `id bigint generated
+--| always as identity primary key`.
+def Claims.made: Sql.Made Depot Claim := Claims.table.makes (.id)
+
+--| A claim as it is opened, whatever number it gets.
+def Claim.opened (reference owner: Text) (id: Nat): Claim := { id, reference, owner, settled = False }
+
+--| Opens a claim: the claim, and its first stage under the number the
+--| database gave the claim, saved together or not at all.
+def open (reference owner: Text): Sql.Add Depot :=
+  Claims.table.add (Claim.opened reference owner) |> .then (claim => Stages.table.insert { claim, kind = "opened" })
+
+--| One claim, settled, with its stage.
+def desk: Depot := { depot |
+  claims = [{ id = 1, reference = "C1", owner = "ada", settled = True }],
+  stages = [{ claim = 1, kind = "settled" }]
+}
+
+-- A stage points at its claim, so before it is inserted the library asks whether its key is
+-- taken and whether the claim is there: a refusal is asked for, never a foreign key's error.
+test "what opening a claim sends: the claim without its number, then the stage with it" :=
+  (open "C2" "bob").steps.map (.statement.text)
+    == ["insert into \"claims\" (\"reference\", \"owner\", \"settled\") values ($1, $2, $3) on conflict do nothing returning \"id\""]
+    ∧ ((open "C2" "bob").rest 9).map (.statement)
+      == [
+        {
+          text = "select 1 from \"stages\" where \"claim\" = $1 limit $2",
+          values = [Sql.Value.Whole 9, Sql.Value.Whole 1]
+        },
+        { text = "select 1 from \"claims\" where \"id\" = $1", values = [Sql.Value.Whole 9] },
+        {
+          text = "insert into \"stages\" (\"claim\", \"kind\") values ($1, $2) on conflict do nothing returning \"claim\"",
+          values = [Sql.Value.Whole 9, Sql.Value.Words "opened"]
+        }
+      ]
+
+test "opened on the model: the stage has the claim's number, whichever it is" :=
+  let check := (gap: Nat) =>
+    match (open "C2" "bob").run gap desk with
+      | Err _ => False
+      | Ok (claim, after) =>
+        after.claims.any (p => p.id == claim && p.reference == "C2")
+          && after.stages.any (s => s.claim == claim && s.kind == "opened")
+          && claim != 1
+  check 0 ∧ check 1
+
+test "the two runs make different numbers: a test that names one passes only one way" :=
+  ((open "C2" "bob").run 0 desk).map (.fst) != ((open "C2" "bob").run 1 desk).map (.fst)
+
+test "a code in use: refused, whichever number would have been made" :=
+  (open "C1" "bob").run 0 desk == Err (Taken "claims") ∧ (open "C1" "bob").run 1 desk == Err (Taken "claims")
+
+--| The model's own outcome is one a database may give, so what is proved
+--| of every allowed outcome is true of every test above.
+theorem openRunsAllowed ∀ (reference owner: Text) (gap: Nat) (state: Depot):
+    (open reference owner).Allows state ((open reference owner).run gap state) :=
+  (open reference owner).runAllowed gap state
+
+--| The number opening a claim answers is no earlier one's, whatever the
+--| database chose.
+theorem openedIsNew ∀ (state after: Depot) (reference owner: Text) (claim: Nat)
+    (opened: (open reference owner).Allows state (Ok (claim, after))) (p: Claim)
+    (earlier: p ∈ state.claims):
+    p.id ≠ claim :=
+  let stage := (key: Nat) => Stages.table.insert { claim = key, kind = "opened" }
+  match Sql.Add.thenSaved (Claims.made.insert (Claim.opened reference owner)) stage state after claim opened with
+    | Witness middle (Both added _) =>
+      Claims.made.insertNew (Claim.opened reference owner) state middle claim added p earlier
+
+--| Every settled claim has a stage. No constraint in a database can
+--| say this: it is kept only if every write keeps it.
+def Depot.Staged (depot: Depot): Prop :=
+  ∀ (c ∈ depot.claims) => c.settled = True → ∃ (s ∈ depot.stages) => s.claim = c.id
+
+--| Opening a claim keeps it, whichever number the database makes: the claims
+--| afterwards are the new one, which isn't settled, and the old ones,
+--| whose stages are all still there.
+theorem openStaged ∀ (state after: Depot) (reference owner: Text) (claim: Nat)
+    (before: state.Staged) (opened: (open reference owner).Allows state (Ok (claim, after))):
+    after.Staged :=
+  (rewrite (open reference owner).savedIs state claim after opened then
+    (p member wasSettled =>
+      match member with
+        | Inl isNew => Void.impossible (Bool.falseNotTrue (rewrite <- isNew at wasSettled then wasSettled))
+        | Inr old =>
+          match before p old wasSettled with
+            | (s, sMember, its) => (s, Inr sMember, its)))
 
 -- What the pipes can't say is written as SQL text, read against the
 -- schema when this file is checked: `fits = byDecision` fails, with the

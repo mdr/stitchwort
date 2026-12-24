@@ -559,8 +559,9 @@ def Sql.Migrate.locked (connection: Postgres.Connection) (migrations: List Sql.M
           let hashed := Sql.Migrate.hashed migrations
           let plan :=
             let pending <- Sql.Migrate.pending hashed recorded
-            let runs <- Result.traverse pending .run
-            Ok (runs.map (run => (run, (hashed.find (.fst.number == run.migration.number)).map .snd |> .getOr "")))
+            Result.traverse
+              (hashed.sortOn .fst.number |> .filter ((migration, _) => pending.any (.number == migration.number)))
+              ((migration, hash) => migration.run.map (run => (run, hash)))
           match plan with
             | Err why => (Err why, read)
             | Ok runs => Sql.Migrate.runAll [] runs read
