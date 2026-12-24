@@ -1,0 +1,23 @@
+namespace FirstClass
+
+import Std (Bytes, Crypto, IO, List, Nat, Option, Text)
+
+def hex (bytes: Bytes): Text :=
+  let digit := (n: Nat) => "0123456789abcdef".slice n (n + 1)
+  Text.concat (bytes.toNats.map (byte => digit (byte / 16) ++ digit (byte % 16)))
+
+def twice (f: Bytes → Bytes) (b: Bytes): Bytes := f (f b)
+
+def main (): {IO} () :=
+  let n := ((IO.readLine ()).flatMap (line => line.trim.toNat)).getOr 0
+  let p := "pw".utf8
+  let s := "na".utf8
+  IO.print "firstBlock ${hex (Crypto.Pbkdf2.firstBlock Crypto.hmacSha256 p s 3)}"
+  IO.print "map ${["a".utf8, "b".utf8].map Crypto.sha256 |> .map hex}"
+  IO.print "twice ${hex (twice Crypto.sha256 p)}"
+  IO.print "partial ${hex (twice (Crypto.hmacSha256 p) s)}"
+  IO.print "fold ${hex ([p, s, "xyz".utf8].foldLeft "abcdef".utf8 Crypto.xor)}"
+  IO.print "zip ${List.zipWith [p, s] [p, p] Crypto.sameBytes}"
+  let slow := Crypto.pbkdf2HmacSha256 p s
+  IO.print "rounds ${[1, 2, n].map slow |> .map hex}"
+  IO.print "absurd ${[Nat.pow 2 (n + 67)].map slow |> .map hex}"

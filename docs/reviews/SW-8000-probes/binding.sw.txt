@@ -1,0 +1,12 @@
+namespace Bind
+
+import Std (Bytes, Crypto, IO, List, Nat, Text)
+
+def hex (bytes: Bytes): Text :=
+  let digit := (n: Nat) => "0123456789abcdef".slice n (n + 1)
+  Text.concat (bytes.toNats.map (byte => digit (byte / 16) ++ digit (byte % 16)))
+
+def main (): {IO} () :=
+  IO.print "sha ${hex (Crypto.sha256 "abc".utf8)}"
+  IO.print "hmac ${hex (Crypto.hmacSha256 "Jefe".utf8 "what do ya want for nothing?".utf8)}"
+  IO.print "pbkdf2 ${hex (Crypto.pbkdf2HmacSha256 "passwd".utf8 "salt".utf8 2)}"

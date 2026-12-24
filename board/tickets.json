@@ -1,5 +1,5 @@
 {
-  "next": 8060,
+  "next": 8074,
   "tickets": [
     {
       "id": 47,
@@ -74395,7 +74395,7 @@
     {
       "id": 7788,
       "title": "A field as a value: its name and its getter together, so a column or a form field can't be paired with the wrong getter",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77621,7 +77621,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-7967; probe 4 in docs/proposals/stateful-service-laws/ is the test, and also runs past 110 s instead of failing. Sort an inferred tail when it closes; hashes move, so with its own review. Also: a mismatch between rows that differ only in order prints two identical terms.\n\nBuilt on lane/SW-7986: a body whose rows came out in another order than a written row's is checked once more with them sorted. The desk's theorem over every request checks with the service unchanged; 5 library and 70 example declarations affected, nothing refused. Seed key being tightened, then an independent review. Model result: Fable, worked, 100 min (est. 75).\n\nSecond round: a seeded row must hold exactly its seed's abilities or the second check is thrown away (never fired in 32 files). Independent review started.",
+      "body": "From SW-7967; probe 4 in docs/proposals/stateful-service-laws/ is the test, and also runs past 110 s instead of failing. Sort an inferred tail when it closes; hashes move, so with its own review. Also: a mismatch between rows that differ only in order prints two identical terms.\n\nBuilt on lane/SW-7986: a body whose rows came out in another order than a written row's is checked once more with them sorted. The desk's theorem over every request checks with the service unchanged; 5 library and 70 example declarations affected, nothing refused. Seed key being tightened, then an independent review. Model result: Fable, worked, 100 min (est. 75).\n\nSecond round: a seeded row must hold exactly its seed's abilities or the second check is thrown away (never fired in 32 files). Independent review started.\n\nReview: merge after two wording fixes. No program differs on any runner; a handler that catches a failure (Fail.toResult in a route) still leaves the rows unsorted: SW-8055 completes it.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77717,7 +77717,7 @@
     {
       "id": 7992,
       "title": "The type of a lambda passed where the expected type is still unknown: take it from later pipes, or say what to write",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77725,7 +77725,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Sql.Shape.of and Sql.choose need their constructor's parameter types written (SW-7973, SW-7974): 'this is a function, but the expected type is _out'.",
+      "body": "Sql.Shape.of and Sql.choose need their constructor's parameter types written (SW-7973, SW-7974): 'this is a function, but the expected type is _out'.\n\nBuilt by inferring the lambda where the expected type is unknown; no hash moved over all examples and projects. Trigger to be decided by kind, not code, before the merge. Model result: Fable, needed fixes (retry decided by an error code), 64 min (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77860,7 +77860,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/service-crypto.md sections 1.5, 5 and 6. Matt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4207: yes. Trusted code: gets its own review.\n\nBuilt (848f8ec072): SCRAM-SHA-256 against PostgreSQL 18.7. Trusted: sha2, hmac, subtle behind Stitchwort definitions, and the system's random bytes. Independent review started. Model result: Fable, worked, 84 min (est. 100).\n\nIndependent review: merge (57 forged-server cases refused; natives equal to Python's hashlib). Follow-ups going in first: a least iteration count, Entropy.predictable, server text escaped, the forged cases as a test.",
+      "body": "docs/proposals/service-crypto.md sections 1.5, 5 and 6. Matt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4207: yes. Trusted code: gets its own review.\n\nBuilt (848f8ec072): SCRAM-SHA-256 against PostgreSQL 18.7. Trusted: sha2, hmac, subtle behind Stitchwort definitions, and the system's random bytes. Independent review started. Model result: Fable, worked, 84 min (est. 100).\n\nIndependent review: merge (57 forged-server cases refused; natives equal to Python's hashlib). Follow-ups going in first: a least iteration count, Entropy.predictable, server text escaped, the forged cases as a test.\n\nReview's eight points done, 66 forged-server cases as a test. Model result: Fable, worked, 84 + 48 min (est. 100 + 40).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77973,8 +77973,8 @@
     {
       "id": 8007,
       "title": "SHA-256 of a text for programs, once SW-8000's natives are in; Sql.Migrate then hashes its files itself",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature",
@@ -78219,7 +78219,7 @@
     {
       "id": 8022,
       "title": "FieldOf can be built by hand with a wrong name: make it abstract, with the compiler's own literal let through",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78299,7 +78299,7 @@
     {
       "id": 8027,
       "title": "goal_index::lemmas_check_as_the_same_goal takes over 10 minutes on a loaded machine: docs/testing.md says 10 s",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78347,7 +78347,7 @@
     {
       "id": 8030,
       "title": "A fourth trial service, on the database, written by someone new to the library: what stops or misleads them",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78419,7 +78419,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-8003.",
+      "body": "Found by SW-8003.\n\nNot reproduced by Overmind in some 45 tries; the finder is asked for the failing source.\n\nReproduced from the real source (a record update with plain matches in two fields and named matches in two proof fields); sent to Overmind. Not 'a proof field' alone.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78435,7 +78435,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "match name: e with | None => …, e only in a pending hypothesis; taking it inside the arm fixes it. Found by SW-8003.",
+      "body": "match name: e with | None => …, e only in a pending hypothesis; taking it inside the arm fixes it. Found by SW-8003.\n\nNot reproduced by Overmind in some 45 tries; the finder is asked for the failing source.\n\nReproduced from the real source: another field's match on the same expression, with a lambda in an arm, hides the match. The hypothesis was introduced. Sent to Overmind.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78459,7 +78459,7 @@
     {
       "id": 8037,
       "title": "A failed theorem's one-line 'left:' note puts a long list of texts on one line of up to 8,000 characters: give it SW-7997's form, and say it once",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78467,7 +78467,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-7997: in the theorem form the list appears twice.",
+      "body": "Found by SW-7997: in the theorem form the list appears twice.\n\nModel result: Fable, worked, 55 min with two others not reproduced (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78483,7 +78483,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "docs/proposals/computing-through-abstract.md, finding 1: if a home theorem's statement shows the constructor, def grab [pass: Pass] (same: Pass.use pass 0 = Pass.use pass 0): Pass := pass, then grab Pass.shown checks outside the home. Fix sketched there; must not refuse ordinary programs (a Bag solved from a lemma's statement), nor proofs.",
+      "body": "docs/proposals/computing-through-abstract.md, finding 1: if a home theorem's statement shows the constructor, def grab [pass: Pass] (same: Pass.use pass 0 = Pass.use pass 0): Pass := pass, then grab Pass.shown checks outside the home. Fix sketched there; must not refuse ordinary programs (a Bag solved from a lemma's statement), nor proofs.\n\nFirst round: every route that built a hidden value is refused, 0 firings in std, 62 examples and six AoC days. Being narrowed: a field read of a home's own value must stay allowed. Then a review here.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78571,7 +78571,7 @@
     {
       "id": 8044,
       "title": "A real database ends the request on a missing or still-used reference; the model answers Missing or StillUsed",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78587,7 +78587,7 @@
     {
       "id": 8045,
       "title": "A lemma used inside Http.Route.onKeeps is refused with 'expected X, found X', both sides printed the same; and how to state a rule over respond is written nowhere",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78595,7 +78595,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-8030 finding 2: probe-identical-mismatch.sw.txt. everyRespond unifies only with let service: () → {…} Http.Response := () => answer ().",
+      "body": "SW-8030 finding 2: probe-identical-mismatch.sw.txt. everyRespond unifies only with let service: () → {…} Http.Response := () => answer ().\n\nReal mismatch: hidden moves between rows (written rows sorted, the routes' {Throw ApiError, Fail | e} not). Message shows them now. With Fail and Throw sorted first, each route's proof is its handler's lemma (experiment, docs/reviews/SW-8045). Model result: Fable, worked, 49 min (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78603,7 +78603,7 @@
     {
       "id": 8046,
       "title": "Std.Sql laws a newcomer missed: an unlimited answer holds every row, what holds means for isNull, atLeast, not and matches; List.filterAfterMapShrinks and sortedMap",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78611,7 +78611,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "SW-8030 findings 3 and 'missing'. Proofs are in docs/reviews/library-loans/src/Village/Rules.sw.",
+      "body": "SW-8030 findings 3 and 'missing'. Proofs are in docs/reviews/library-loans/src/Village/Rules.sw.\n\nLaws for whole answers and for what conditions mean; the trial's Rules.sw 287 to 261 lines without blanks, statements unchanged. It had stopped checking on batch 41 (closed transactions): repaired. Model result: Fable, worked, 24 min with SW-8047 (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78619,7 +78619,7 @@
     {
       "id": 8047,
       "title": ".any.fetch is a List Bool and .total.fetch a List (Option Int), though the docs say one answer, always: fetch one value",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78667,8 +78667,8 @@
     {
       "id": 8050,
       "title": "cases on a handler keeps a case holding x = Some v and x.isNone = True together, and runs out of steps",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -78715,7 +78715,7 @@
     {
       "id": 8053,
       "title": "A local named byComputing captures generated proofs in the derive code too (derive.rs, derive_index.rs, derive_ord.rs, update_lemmas.rs)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78731,7 +78731,7 @@
     {
       "id": 8054,
       "title": "SQL text through the Sql ability: a checked query as a reading a program can run, with an optional meaning the audit lists",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78747,8 +78747,8 @@
     {
       "id": 8055,
       "title": "A call's row argument may repeat an ability the call's own type names ({Fail | e} with Fail in e); a written row like that is refused",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug",
@@ -78820,6 +78820,230 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-7969's warnings lane: 15 minutes over tools/fmt and aoc with no output.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8060,
+      "title": "The newcomer's loans service is a measure: check it with the examples, so a library change that breaks its proofs is seen",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "SW-8046 found docs/reviews/library-loans broken on batch 41 and nothing had noticed. Move it to examples or docs/guide/examples, or add it to a test.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8061,
+      "title": "An automatic argument that mentions a section still waiting for its record is decided too early: E-AUTO-STUCK",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8021: [auto plain: field.steps.length = 1] at .with (.id), Sql.to (.owner) \"eve\" in a list. It should wait as the section does; then Std.Sql can refuse .weight.grams as a column. Probe docs/proposals/field-values/sql-places.sw on lane/SW-8021.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8062,
+      "title": "rewrite … at h.right is refused: only a local name can follow at",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Found by SW-8046.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8063,
+      "title": "A failing body with a row out of order is checked three times per pass (six where the baseline does two): cheaper",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Finding 2 of docs/reviews/SW-7986-row-order-review.md; what an editor mostly sees.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8064,
+      "title": "audit --trust lists the meanings given to SQL text (Sql.Checked.meaning, or a Sql.Meant built by hand)",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "D4209 (provisional) says the audit lists them. crates/driver/src/trust.rs, found as reached.unnamed finds callers of IO.host.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8065,
+      "title": "Idea: a mark that describes a record's columns, as @[json] does for JSON, so a table needs no shape written out",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-8054 and SW-8021. D4171: libraries declare their own marks. Matt's call before building.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8066,
+      "title": "A misfit in a pipeline is reported on the whole of it: Builder.of (a => a + 1) |> .with \"x\" against Builder Nat blames the pipeline, not a + 1",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-7992.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8067,
+      "title": "Rows sort Fail and Throw first, so a handler's lemma fits its route with nothing moved in between",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Orchestrator's call: nothing a user writes changes; terms and hashes do. Experiment docs/reviews/SW-8045/fail-throw-first.patch.txt; needs a marker, not names in text. Note first, own review.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8068,
+      "title": "everyRespond's plain form is refused even with rows in one order: second cause not traced",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "docs/reviews/SW-8045/plain-form-same-order.sw.txt.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8069,
+      "title": "E-REFL should show moves between rows as E-TYPE-MISMATCH now does",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8045.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8070,
+      "title": "Several errors in one declaration for independent parts of a proof (items of a route tuple, parts of ∧)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8045: elaboration stops at the first error; only ? goals are collected. A design change.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8071,
+      "title": "Outside an abstract type's home a hidden field can be read through a worked-out argument: peek tally (Tally.yesesIs tally)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8038. It reads the representation and can't build a value. Arrives as a call of the field's accessor; the home's transparent instance means x == y can compute to a field read, so a check must not refuse ordinary programs. Not probed: auto filling a data argument, a function parameter's default.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8072,
+      "title": "In a test, an error's label spans the whole test and not the call; and task snap:hashes NAME=<project> runs every project (6 min) for one",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8038.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8073,
+      "title": "A program run by Sql.overPostgres can't use Entropy itself (E-DUPLICATE): name it in the program's row as Net and Clock are",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-8000. A service that makes session tokens or ids meets it at once.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []

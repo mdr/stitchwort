@@ -17,6 +17,7 @@
 import Std (
   Bool,
   Clock,
+  Entropy,
   Exists,
   Fail,
   Http,
@@ -178,6 +179,33 @@ def carriedBy (courier: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .wh
 def gramsByCourier: Sql.Ordered Depot (Sql.Group (Option Nat) Int) (Sql.Group (Option Nat) Int) :=
   Parcels.table.all.groupBy (Sql.the (.courier)) (Sql.the (.grams)).sumOrZero |> .ordered Sql.byKey.ascending
 
+type Top = { owner: Text, tracking: Text, grams: Nat }
+
+--| Whether `other` is counted before `parcel` among their owner's
+--| parcels: the heavier first, and the lower number first of two as heavy.
+def Parcel.before (other parcel: Parcel): Bool :=
+  other.owner == parcel.owner && (parcel.grams < other.grams || (other.grams == parcel.grams && other.id < parcel.id))
+
+-- Each owner's heaviest parcels, as many as asked for. Pipes can't number
+-- the rows of each group; a window function does, so this one is SQL text,
+-- read against the schema when this file is checked. On a database the
+-- text is what runs.
+def heaviestText: Sql.Checked Schema.current Nat Top := {
+  written = Sql.written "with ranked as (select owner, tracking, grams, row_number() over (partition by owner order by grams desc, id) as place from parcels) select owner, tracking, grams from ranked where place <= $1"
+    (Sql.Shape.of ((owner tracking: Text) (grams: Nat) => { owner, tracking, grams })
+      |> .column "owner" .owner
+      |> .column "tracking" .tracking
+      |> .column "grams" .grams),
+  fits = byDecision
+}
+
+-- What the text means, in the author's words: the model answers with this,
+-- and the theorems about `tops` lean on it. Nothing checks it against the
+-- text; `stitchwort audit` is to list it as trusted.
+def heaviest: Sql.Meant Schema.current Depot Nat Top := heaviestText.meaning (places way depot =>
+  (way.arrange depot.parcels).filter (parcel => (depot.parcels.filter (.before parcel)).length < places)
+    |> .map (parcel => { owner = parcel.owner, tracking = parcel.tracking, grams = parcel.grams }))
+
 def deliver (id: Nat): Sql.Write Depot :=
   Parcels.table.set [Sql.to (.delivered) True] ((Sql.is id).on (.id))
     |> .then (Events.table.insert { id, parcel = id, kind = "delivered" })
@@ -221,6 +249,9 @@ def carried (courier: Nat): {Sql Depot, Fail} Response := Http.ok "${(carriedBy 
 def totals: {Sql Depot, Fail} Response :=
   Http.ok (gramsByCourier.fetch.map (group => "${(group.key.map .toText).getOr "none"}: ${group.total}"))
 
+def tops: {Sql Depot, Fail} Response :=
+  Http.ok ((heaviest.fetch 1).sortOn .owner |> .map (top => "${top.owner}: ${top.tracking}"))
+
 def respond (request: Request): {Throw ApiError, Fail, Sql Depot} Response :=
   Http.Routes.respond
     [
@@ -228,7 +259,8 @@ def respond (request: Request): {Throw ApiError, Fail, Sql Depot} Response :=
       Route.on Post (Paths.parcel |> .at "delivery") delivered,
       Route.on Get (Path.from "owners" |> .hole (Hole.text "owner") |> .at "parcels") listed,
       Route.on Get (Path.from "couriers" |> .hole (Hole.nat "id") |> .at "grams") carried,
-      Route.fixed Get (Path.from "couriers" |> .at "grams") (() => totals)
+      Route.fixed Get (Path.from "couriers" |> .at "grams") (() => totals),
+      Route.fixed Get (Path.from "owners" |> .at "heaviest") (() => tops)
     ]
     request
 
@@ -273,6 +305,14 @@ test "a courier's grams" := (served Reversed [Http.Test.get "/couriers/7/grams"]
 test "a total for each courier" :=
   (served Kept [Http.Test.get "/couriers/grams"]).snd == [(200, "[\"7: 1700\",\"none: 20\"]")]
 
+test "each owner's heaviest parcel, from SQL text: the model answers with the meaning beside it" :=
+  (served Kept [Http.Test.get "/owners/heaviest"]).snd == [(200, "[\"ada: SW1\",\"bob: SW3\"]")]
+    ∧ (served Reversed [Http.Test.get "/owners/heaviest"]).snd == [(200, "[\"ada: SW1\",\"bob: SW3\"]")]
+
+test "the same text with no meaning given can't be answered by the model, and says so" :=
+  (Sql.onModel depot Kept (() => Fail.toResult (() => heaviestText.fetch 1))).snd
+    == Err (Sql.Checked.unmeant heaviestText.written.text)
+
 test "an unordered answer changes with the order, so a test that leans on it is found out" :=
   (Sql.onModel depot Kept (() => Fail.toResult (() => (carriedBy 7).fetch.map .id))).snd == Ok [1, 3]
     ∧ (Sql.onModel depot Reversed (() => Fail.toResult (() => (carriedBy 7).fetch.map .id))).snd == Ok [3, 1]
@@ -282,8 +322,7 @@ test "what a delivery sends" :=
     == ["begin",
       "select \"id\", \"tracking\", \"owner\", \"grams\", \"courier\", \"delivered\" from \"parcels\" where \"id\" = $1",
       "update \"parcels\" set \"delivered\" = $1 where \"id\" = $2",
-      "select 1 from \"events\" where \"id\" = $1 limit $2",
-      "select 1 where (not exists (select 1)) or exists (select 1 from \"parcels\" where \"id\" = $1)",
+      "select 1 from \"events\" where \"id\" = $1 limit $2", "select 1 from \"parcels\" where \"id\" = $1",
       "insert into \"events\" (\"id\", \"parcel\", \"kind\") values ($1, $2, $3) on conflict do nothing returning \"id\"",
       "commit"]
 
@@ -310,6 +349,35 @@ theorem shownAreTheirs ∀ (owner: Text) (depot: Depot) (way: Sql.Way) (answer: 
     owner
     parcel
     (Sql.Query.whereSound Parcels.table.all ((Sql.is owner).on (.owner)) depot parcel inQuery).right
+
+--| A list with something in it isn't shorter than one.
+theorem noneBefore ∀ (xs: List a) (x: a) (member: x ∈ xs) (short: xs.length < 1): Void := match xs with
+  | [_, .._] => Bool.falseNotTrue short
+
+--| The parcel answered as an owner's heaviest is as heavy as any parcel of
+--| theirs, whatever the depot holds and whichever way the database orders
+--| its answer. This is about the meaning given beside the SQL text: on a
+--| database it holds as far as the text means what `heaviest` says.
+--|
+--| The proof: the answer is the meaning's (`Sql.Meant.fetchOnModel`), so
+--| the row comes from a parcel that nothing is counted before; a heavier
+--| parcel of the same owner would be counted before it.
+theorem topIsHeaviest ∀ (depot: Depot) (way: Sql.Way) (answer: List Top)
+    (answered: (Sql.onModel depot way (() => Fail.toResult (() => heaviest.fetch 1))).snd = Ok answer) (top: Top)
+    (given: top ∈ answer) (parcel: Parcel)
+    (theirs: parcel ∈ depot.parcels)
+    (same: parcel.owner = top.owner):
+    parcel.grams ≤ top.grams :=
+  let meant: Ok (heaviest.means 1 way depot) = Ok answer := answered
+  let inMeaning: top ∈ heaviest.means 1 way depot := rewrite Result.okInjective meant then given
+  let Witness first (Both kept made) := List.memMapElim _ top _ inMeaning
+  let (Both _ alone) := List.memFilter _ _ kept
+  let theirOwner: parcel.owner = first.owner := rewrite <- made at same then same
+  rewrite <- made then
+    Nat.leOfNotLt first.grams parcel.grams (heavier =>
+      let counted: parcel.before first = True :=
+        rewrite repeatedly [Text.beqOfEq parcel.owner first.owner theirOwner, heavier]
+      noneBefore (depot.parcels.filter (.before first)) parcel (List.memFilterIntro _ _ theirs counted) alone)
 
 --| Every delivered parcel has its event. No constraint in a database can
 --| say this: it is kept only if every write keeps it.
@@ -377,7 +445,8 @@ theorem everyRequestKeepsRecorded ∀ (depot: Depot) (way: Sql.Way) (request: Re
               Route.on Post (Paths.parcel |> .at "delivery") delivered,
               Route.on Get (Path.from "owners" |> .hole (Hole.text "owner") |> .at "parcels") listed,
               Route.on Get (Path.from "couriers" |> .hole (Hole.nat "id") |> .at "grams") carried,
-              Route.fixed Get (Path.from "couriers" |> .at "grams") (() => totals)
+              Route.fixed Get (Path.from "couriers" |> .at "grams") (() => totals),
+              Route.fixed Get (Path.from "owners" |> .at "heaviest") (() => tops)
             ]
             request)))).fst).Recorded :=
   Http.Routes.everyRespond
@@ -386,7 +455,8 @@ theorem everyRequestKeepsRecorded ∀ (depot: Depot) (way: Sql.Way) (request: Re
       Route.on Post (Paths.parcel |> .at "delivery") delivered,
       Route.on Get (Path.from "owners" |> .hole (Hole.text "owner") |> .at "parcels") listed,
       Route.on Get (Path.from "couriers" |> .hole (Hole.nat "id") |> .at "grams") carried,
-      Route.fixed Get (Path.from "couriers" |> .at "grams") (() => totals)
+      Route.fixed Get (Path.from "couriers" |> .at "grams") (() => totals),
+      Route.fixed Get (Path.from "owners" |> .at "heaviest") (() => tops)
     ]
     request
     (run => ((Sql.onModel depot way (() => Fail.toResult (() => Throw.toResult run))).fst).Recorded)
@@ -413,6 +483,7 @@ theorem everyRequestKeepsRecorded ∀ (depot: Depot) (way: Sql.Way) (request: Re
         (error refused => before),
       Http.Route.onKeeps _ _ _ _ _ (owner => before) (error refused => before),
       Http.Route.onKeeps _ _ _ _ _ (id => before) (error refused => before),
+      Http.Route.fixedKeeps _ _ _ _ _ before,
       Http.Route.fixedKeeps _ _ _ _ _ before,
       ()
     )
@@ -460,7 +531,8 @@ def trial: List Request := [
   Http.Test.request Post "/parcels/9/delivery" "".utf8,
   Http.Test.get "/owners/ada/parcels",
   Http.Test.get "/couriers/7/grams",
-  Http.Test.get "/couriers/grams"
+  Http.Test.get "/couriers/grams",
+  Http.Test.get "/owners/heaviest"
 ]
 
 --| Fills the tables with `depot`'s rows, then answers the trial's requests.
@@ -471,7 +543,7 @@ def onDatabase (): {Sql Depot, Net, Clock, Fail} List (Nat, Text) :=
     let response := Http.answer respond request
     (response.status.code, response.body.toText.getOr ""))
 
-def onServer (port: Nat): {Net, Clock, IO} () :=
+def onServer (port: Nat): {Net, Clock, Entropy, IO} () :=
   let settings: Postgres.Settings := { address = { host = "127.0.0.1", port }, user = "desk", database = "desk" }
   match Postgres.connect settings with
     | Err failure => IO.print "can't connect: ${failure.describe}"
@@ -496,16 +568,18 @@ def noted (notes: List Text): {IO} () := notes.forEach (note => IO.print "the da
 --| `Schema.current` first; a database that differs stops the service at
 --| the start, and fails a request when it is found on connecting again.
 def serve (settings: Postgres.Settings) (port: Nat): {IO, Fail, Partial} () := Net.real (() =>
-  Clock.real (() =>
-    Sql.overPostgres settings Schema.current (notes := noted) (() =>
-      Http.serveWith (port := port) (request => respond request))))
+  Entropy.system (() =>
+    Clock.real (() =>
+      Sql.overPostgres settings Schema.current (notes := noted) (() =>
+        Http.serveWith (port := port) (request => respond request)))))
 
 def main (): {IO, Fail, Partial} () := match IO.args () with
   | ["serve", database, port] =>
     serve
       { address = { host = "127.0.0.1", port = database.toNat.getOr 5432 }, user = "desk", database = "desk" }
       (port.toNat.getOr 8080)
-  | [port] if port.toNat.isSome => Net.real (() => Clock.real (() => onServer (port.toNat.getOr 0)))
+  | [port] if port.toNat.isSome =>
+    Net.real (() => Entropy.system (() => Clock.real (() => onServer (port.toNat.getOr 0))))
   | _ =>
     IO.print
         "usage: stitchwort run sql-service.sw -- PORT, for the trial on a PostgreSQL on 127.0.0.1, or -- serve PORT HTTP-PORT"

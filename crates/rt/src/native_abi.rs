@@ -2147,6 +2147,9 @@ fn charge_prim(context: &mut Context, shapes: &Shapes, op: PrimOp, args: &[&Valu
                 return false;
             }
         },
+        // A step for each round, so that a count no run could finish ends
+        // as out of steps.
+        PrimOp::Bytes(BytesNative::Pbkdf2HmacSha256) => crate::crypto::steps(args[2]),
         PrimOp::Array(ArrayNative::Replicate) => crate::prims::replicate_cost(args[0]),
         PrimOp::Text(TextNative::TextRepeat) => crate::prims::text_repeat_cost(args[0], args[1]),
         PrimOp::Text(TextNative::TextAppend | TextNative::TextJoin | TextNative::TextConcat) => {
@@ -2180,7 +2183,8 @@ pub fn charges_steps(op: PrimOp, number_words: bool) -> bool {
                 BytesNative::FromList
                     | BytesNative::Append
                     | BytesNative::Concat
-                    | BytesNative::Utf8,
+                    | BytesNative::Utf8
+                    | BytesNative::Pbkdf2HmacSha256,
             )
             | PrimOp::Text(
                 TextNative::TextRepeat

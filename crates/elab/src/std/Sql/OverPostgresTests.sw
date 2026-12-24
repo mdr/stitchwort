@@ -72,11 +72,12 @@ def Sql.Tests.talk (tries: Nat) (script: List Net.Exchange) (prog: () → {Sql (
 --| makes, in turn; a connection past the last is refused.
 def Sql.Tests.talks (tries: Nat) (scripts: List (List Net.Exchange)) (prog: () → {Sql (), Net, Clock, Fail} Text):
     (Text, List Net.Unexpected) :=
-  Clock.fixed (Instant.ofSeconds 0) (() =>
-    Net.expecting (scripts.map (script => [Postgres.Tests.hello, ..Sql.Tests.checked] ++ script)) (() =>
-      match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } (tries := tries) prog) with
-        | Ok said => said
-        | Err why => "failed: ${why}"))
+  Entropy.predictable 0 (() =>
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.expecting (scripts.map (script => [Postgres.Tests.hello, ..Sql.Tests.checked] ++ script)) (() =>
+        match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } (tries := tries) prog) with
+          | Ok said => said
+          | Err why => "failed: ${why}")))
 
 --| What `prog` gave, or how it failed, in a line: for a program that
 --| goes on after a failure.
@@ -395,10 +396,11 @@ test "Sql.overPostgres: a transaction inside another joins it as a savepoint, an
     == ("1, Err \"no seats left\"", [])
 
 test "Sql.overPostgres: a server that can't be reached is a Fail, and the program's own Fail closes the connection" :=
-  Clock.fixed (Instant.ofSeconds 0) (() =>
-    Net.expecting [] (() =>
-      Fail.toResult (() =>
-        Sql.overPostgres Postgres.Tests.desk { tables = [] } ((() => "ran"): () → {Sql (), Net, Clock, Fail} Text))))
+  Entropy.predictable 0 (() =>
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.expecting [] (() =>
+        Fail.toResult (() =>
+          Sql.overPostgres Postgres.Tests.desk { tables = [] } ((() => "ran"): () → {Sql (), Net, Clock, Fail} Text)))))
     |> .fst
     |> .isErr
     ∧ Sql.Tests.talk 3 [Postgres.Tests.goodbye] (() => Fail.fail "the program's own")
@@ -629,14 +631,15 @@ def Sql.Tests.behind: Text :=
 --| failed, and where the script was left.
 def Sql.Tests.starting (schema: Sql.Schema) (accepted: List Text) (script: List Net.Exchange):
     ((List Text, Text), List Net.Unexpected) :=
-  Clock.fixed (Instant.ofSeconds 0) (() =>
-    Net.expecting [[Postgres.Tests.hello, ..script]] (() =>
-      State.run ([]: List Text) (() =>
-        match Fail.toResult (() =>
-          Sql.overPostgres Postgres.Tests.desk schema (accepted := accepted) [db := ()] (notes := State.put) (() =>
-            "started")) with
-          | Ok said => said
-          | Err why => "failed: ${why}")))
+  Entropy.predictable 0 (() =>
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.expecting [[Postgres.Tests.hello, ..script]] (() =>
+        State.run ([]: List Text) (() =>
+          match Fail.toResult (() =>
+            Sql.overPostgres Postgres.Tests.desk schema (accepted := accepted) [db := ()] (notes := State.put) (() =>
+              "started")) with
+            | Ok said => said
+            | Err why => "failed: ${why}"))))
 
 test "Sql.overPostgres: a database behind the schema's migrations stops the handler at the start, and the connection is closed" :=
   Sql.Tests.starting Sql.Tests.ahead [] (Sql.Tests.checked ++ [Postgres.Tests.goodbye])
@@ -674,14 +677,15 @@ test "Sql.overPostgres: no tries is read as one" :=
     == ("saved: seat 1", [])
 
 test "Sql.overPostgres: a notes function that fails stops the handler with its reason, and the connection is closed" :=
-  Clock.fixed (Instant.ofSeconds 0) (() =>
-    Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ [Postgres.Tests.goodbye]] (() =>
-      Fail.toResult (() =>
-        Sql.overPostgres Postgres.Tests.desk
-          { tables = [] }
-          [db := ()]
-          (notes := lines => Fail.fail "no log to write to")
-          (() => "started"))))
+  Entropy.predictable 0 (() =>
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ [Postgres.Tests.goodbye]] (() =>
+        Fail.toResult (() =>
+          Sql.overPostgres Postgres.Tests.desk
+            { tables = [] }
+            [db := ()]
+            (notes := lines => Fail.fail "no log to write to")
+            (() => "started")))))
     == (Err "no log to write to", [])
 
 -- ── Refusals the model answers: a row pointed at that isn't there, or still pointed at ──
@@ -741,11 +745,12 @@ def Sql.Tests.asked (before: List Text) (steps: List Sql.Step) (says: List Bytes
 --| [`Sql.Tests.talk`] for a program on the shelf.
 def Sql.Tests.lending (script: List Net.Exchange) (prog: () → {Sql Sql.Tests.Shelf, Net, Clock, Fail} Text):
     (Text, List Net.Unexpected) :=
-  Clock.fixed (Instant.ofSeconds 0) (() =>
-    Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ script] (() =>
-      match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } prog) with
-        | Ok said => said
-        | Err why => "failed: ${why}"))
+  Entropy.predictable 0 (() =>
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ script] (() =>
+        match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } prog) with
+          | Ok said => said
+          | Err why => "failed: ${why}")))
 
 def Sql.Tests.opened: List Text := ["BEGIN ISOLATION LEVEL SERIALIZABLE", "SAVEPOINT body"]
 
@@ -758,11 +763,7 @@ test "Sql: a loan's insert asks first whether the number is taken, then whether 
   Sql.Tests.stray.steps.map (step => (step.statement.text, step.noRow, step.atRows))
     == [
       ("select 1 from \"loans\" where \"id\" = $1 limit $2", None, Some (1, Taken "loans")),
-      (
-        "select 1 where (not exists (select 1)) or exists (select 1 from \"books\" where \"id\" = $1)",
-        Some (Missing "loans" "book" "books"),
-        None
-      ),
+      ("select 1 from \"books\" where \"id\" = $1", Some (Missing "loans" "book" "books"), None),
       (
         "insert into \"loans\" (\"id\", \"book\") values ($1, $2) on conflict do nothing returning \"id\"",
         Some (Taken "loans"),
@@ -861,3 +862,21 @@ test "Sql.overPostgres: inside a transaction a Missing takes back to the write's
         | Ok said => said
         | Err why => why)
     == ("refused: Missing \"loans\" \"book\" \"books\", then saved", [])
+
+-- ── SQL text ─────────────────────────────────────────────────────────────
+
+--| The server hears the statement with its values, and answers these
+--| rows of `who`.
+def Sql.Tests.heard (statement: Sql.Statement) (rows: List Text): Net.Exchange :=
+  Sql.Tests.asked [] [{ statement }] [Postgres.Tests.gave rows, Postgres.Tests.ready Idle]
+
+test "Sql.overPostgres: a written statement is sent as its text with the values apart, and its rows are read" :=
+  Sql.Tests.talk 3
+    [Sql.Tests.heard (Sql.Meant.exampleOthers.statement "ada") ["bob", "cy"], Postgres.Tests.goodbye]
+    (() => Text.join (Sql.Meant.exampleOthers.fetch "ada") ',')
+    == ("bob,cy", [])
+
+test "Sql.overPostgres: a statement with a meaning is sent the same; the database never sees the meaning" :=
+  Sql.Tests.talk 3 [Sql.Tests.heard (Sql.Meant.exampleOthers.statement "ada") ["cy"], Postgres.Tests.goodbye] (() =>
+    Text.join ((Sql.Meant.exampleOthers.meaning (_ _ (_: ()) => ["nobody"])).fetch "ada") ',')
+    == ("cy", [])

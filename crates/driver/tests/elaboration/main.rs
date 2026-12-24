@@ -41,6 +41,7 @@ mod postponement;
 mod prelude_errors;
 mod readings;
 mod records;
+mod row_order;
 mod signature_defaults;
 mod syntax_recovery;
 mod text_interpolation;
