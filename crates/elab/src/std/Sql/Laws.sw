@@ -782,3 +782,46 @@ theorem Sql.Table.deleteKeeps ∀ (table: Sql.Table db row) (state after: db)
     (saved: (table.deleteThat condition).apply state = Ok after):
     other after = other state :=
   rewrite (table.deleteSaved state after condition saved).left then apart _
+
+--| Rows that were settled left every reference to the table whole: each
+--| row that points at it still finds its row. `referrer` is one the table
+--| lists in its `referredBy`, a link's [`Sql.Link.back`].
+theorem Sql.Table.settleIntact ∀ (table: Sql.Table db row) (state after: db) (new: List row)
+    (saved: table.settle state new = Ok after) (referrer: Sql.Referrer db)
+    (listed: referrer ∈ table.referredBy):
+    referrer.intact after = True :=
+  let whole: referrer.intact (table.put state new) = True :=
+    match taken: table.uniques.find (unique => !(unique.kept new)) with
+      | None =>
+        match missing: table.references.find (reference => !(new.all (reference.present (table.put state new)))) with
+          | None =>
+            match used: table.referredBy.find (referrer => !(referrer.intact (table.put state new))) with
+              | None =>
+                Bool.notFalse
+                  (referrer.intact (table.put state new))
+                  (List.findNoneFails table.referredBy
+                    (referrer => !(referrer.intact (table.put state new)))
+                    used
+                    referrer
+                    listed)
+  rewrite table.settleIs state after new saved then whole
+
+--| A saved `delete` leaves every reference to the table whole: no row
+--| that pointed at a removed row is left. For a link `Shop.jobOf` from
+--| charges to jobs, `Jobs.table.deleteIntact shop after ((Sql.is id).on
+--| (.id)) saved Shop.jobOf.back (Inl byComputing)` says so of every
+--| charge, and [`Sql.Link.intactFinds`] gives one charge's job.
+theorem Sql.Table.deleteIntact ∀ (table: Sql.Table db row) (state after: db) (condition: Sql.Condition row)
+    (saved: (table.deleteThat condition).apply state = Ok after) (referrer: Sql.Referrer db)
+    (listed: referrer ∈ table.referredBy):
+    referrer.intact after = True :=
+  table.settleIntact state after _ saved referrer listed
+
+--| A saved `set` leaves every reference to the table whole: no key that
+--| a row points at was changed away.
+theorem Sql.Table.setIntact ∀ (table: Sql.Table db row) (state after: db)
+    (changes: List (Sql.Change row)) (condition: Sql.Condition row)
+    (saved: (table.setThat changes condition).apply state = Ok after) (referrer: Sql.Referrer db)
+    (listed: referrer ∈ table.referredBy):
+    referrer.intact after = True :=
+  match fit: table.setRefusal changes with | None => table.settleIntact state after _ saved referrer listed
