@@ -20,7 +20,7 @@ theorem late ∀ (p: Prop) (q: p → Prop) (k: p) (x: q k): Nat = Nat :=
 
 The same body checks with `(h: p)` written. A clause lambda and an
 unannotated `let f := (h => …)` fail the same way
-(`docs/reviews/SW-7732-probes/late.sw`, `late2.sw`).
+(`docs/reviews/SW-7732-probes/late.sw.txt`, `late2.sw.txt`).
 
 Nothing at the binding can fix this: the type isn't known there. Nor can a
 pass that marks the variable when the unknown is solved: the values that

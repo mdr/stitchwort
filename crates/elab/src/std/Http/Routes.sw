@@ -31,6 +31,9 @@ import Described.Shape (SRecord, SUnion)
 --| with `allow`, and a query or body that doesn't read a 400: all thrown
 --| [`Http.ApiError`]s, so every refusal has one body. A list in which one
 --| route hides another doesn't compile ([`Http.Routes.hidden`]).
+--|
+--| A `Get` route answers `HEAD` as well ([`Http.Routes.find`]): a server
+--| must take both (RFC 9110 §9.1).
 -- (docs/proposals/routing.md, candidate A; D4178, D4183)
 
 --| How one piece of an address (a path segment, a query value) is read as
@@ -64,9 +67,16 @@ def Http.Hole.text (name: Text): Http.Hole Text := {
   show = text => text
 }
 
---| A hole that takes a number written in digits: `Hole.nat "id"`.
+--| The number `text` writes, if it writes it the one way [`Nat.toText`]
+--| does: `"7"` is 7, and `"07"` is no number, so that an address has one
+--| spelling.
+def Http.Hole.readNat (text: Text): Option Nat :=
+  text.toNat.flatMap (number => if number.toText == text then Some number else None)
+
+--| A hole that takes a number written in digits, with no zero in front:
+--| `Hole.nat "id"`. `/zones/7` fits and `/zones/07` doesn't.
 def Http.Hole.nat (name: Text): Http.Hole Nat :=
-  { name, kind = "Nat", anyText = False, read = Text.toNat, show = Nat.toText }
+  { name, kind = "Nat", anyText = False, read = Http.Hole.readNat, show = Nat.toText }
 
 --| A hole for a program's own type that wraps another:
 --| `(Hole.nat "id").as "ParcelId" ParcelId (.value)`. `kind` is the name a
@@ -124,9 +134,19 @@ def Http.Link.encode (text: Text): Text :=
       if char.isAsciiAlphanumeric ∨ char == '-' ∨ char == '.' ∨ char == '_' ∨ char == '~' then [char]
       else (Char.utf8 char).flatMap (byte => ['%', hex (byte / 16), hex (byte % 16)])))
 
+--| A path's segment as an address writes it: as [`Http.Link.encode`], but
+--| with `!$&'()*+,;=:@` as themselves too, which mean nothing special
+--| inside a segment (RFC 3986 §2.2, §3.3): `"a b/c@d"` is `a%20b%2Fc@d`.
+--| A server reads this spelling and its equivalents, `%40` for `@`
+--| ([`Http.Target.read`]).
+def Http.Link.encodeSegment (text: Text): Text :=
+  Text.fromList
+    (text.toList.flatMap (char =>
+      if char ∈ "!$&'()*+,;=:@".toList then [char] else (Http.Link.encode (Text.fromList [char])).toList))
+
 --| The address as text, percent-encoded: `/parcels/7?status=booked`.
 def Http.Link.text (link: Http.Link): Text :=
-  let path := "/" ++ (link.segments.map Http.Link.encode |> Text.join '/')
+  let path := "/" ++ (link.segments.map Http.Link.encodeSegment |> Text.join '/')
   if link.query.isEmpty then path
   else
     path
@@ -446,23 +466,55 @@ type Http.Found (e: Effect.Effects) =
 def Http.Routes.distinct (methods: List Http.Method): List Http.Method :=
   methods.foldLeft [] (seen method => if seen.any (.name == method.name) then seen else seen ++ [method])
 
+--| The methods a client may use where routes take `methods`: those, and
+--| `HEAD` after `GET`, which a `Get` route answers too.
+def Http.Routes.withHead (methods: List Http.Method): List Http.Method :=
+  Http.Routes.distinct
+    (methods.flatMap (match
+      | Get => [Get, Http.Method.Head]
+      | method => [method]))
+
+--| Of `onPath`, routes whose addresses all fit a request, the one that
+--| takes `method`: the first with that method, or for `Head` with none,
+--| the first `Get` route.
+def Http.Routes.taking (onPath: List (Http.Route e)) (method: Http.Method): Option (Http.Route e) :=
+  let takes := (wanted: Http.Method) => List.find onPath (.method.name == wanted.name)
+  match (takes method, method) with
+    | (None, Http.Method.Head) => takes Get
+    | (found, _) => found
+
+--| The route that answers `request`, in one line as the listing has it
+--| but for its method, which is the request's: `HEAD /zones/{id: Nat}`.
+--| `None` when no route takes the request. The service's own words for a
+--| request: nothing of the client's text is in it.
+def Http.Routes.lineFor (routes: Http.Routes e) (request: Http.Request): Option Text :=
+  (Http.Routes.taking (routes.filter (route => (route.run request).onPath)) request.method).map (route =>
+    "${route.method.name} ${route.address}")
+
 --| The first route whose method and address fit. When only addresses fit,
 --| the methods of the routes they belong to: a 405 must list them
 --| (RFC 9110 §15.5.6).
+--|
+--| A `HEAD` with no `Head` route at its address goes to the first `Get`
+--| route there, since `HEAD` is `GET` without the content (RFC 9110
+--| §9.3.2). The handler runs as for a `GET` and sees the request as it was
+--| sent, method `Head`; its response keeps its body, from which
+--| [`Http.Response.toBytes`] counts `content-length` and then leaves the
+--| body out. A `Head` route, wherever it is in the list, is tried first.
 def Http.Routes.find (routes: Http.Routes e) (request: Http.Request): Http.Found e :=
   let onPath := routes.filter (route => (route.run request).onPath)
-  match onPath.find (.method.name == request.method.name) with
+  match Http.Routes.taking onPath request.method with
     | Some route =>
       match route.run request with
         | Fits run => Handler run
         | Refused error => BadRequest error
         | NoFit => NoSuchPath
-    | None => if onPath.isEmpty then NoSuchPath else WrongMethod (Http.Routes.distinct (onPath.map (.method)))
+    | None => if onPath.isEmpty then NoSuchPath else WrongMethod (Http.Routes.withHead (onPath.map (.method)))
 
 --| The methods the routes take at this request's address: what a 405's
---| `allow` lists.
+--| `allow` lists. `HEAD` is among them wherever `GET` is.
 def Http.Routes.allowed (routes: Http.Routes e) (request: Http.Request): List Http.Method :=
-  Http.Routes.distinct (routes.filter (route => (route.run request).onPath) |> .map (.method))
+  Http.Routes.withHead (routes.filter (route => (route.run request).onPath) |> .map (.method))
 
 --| A route that can never answer, and the earlier route that takes every
 --| request it would: both as [`Http.Route.line`] writes them.
@@ -470,6 +522,8 @@ type Http.Routes.Hidden = { route: Text, hiddenBy: Text }
 
 --| Whether every address the route `later` takes, `route` takes first:
 --| the same method, and each segment covered ([`Http.Segment.covers`]).
+--| A `Get` route doesn't hide a `Head` route, which is tried first for a
+--| `HEAD` wherever it stands.
 def Http.Route.hides (route later: Http.Route e): Bool :=
   route.method.name == later.method.name
     ∧ route.shape.length == later.shape.length
@@ -540,7 +594,12 @@ def Http.Routes.respondUnchecked (routes: Http.Routes e) (request: Http.Request)
 --| A number hole reads back what it shows.
 theorem Http.Hole.natReadShow ∀ (name: Text) (n: Nat):
     (Http.Hole.nat name).read ((Http.Hole.nat name).show n) = Some n :=
-  Text.toNatToText n
+  calc n.toText.toNat.flatMap (number => if number.toText == n.toText then Some number else None)
+    _ = (Some n).flatMap (number => if number.toText == n.toText then Some number else None) :=
+      Eq.cong
+        (read => Option.flatMap read (number => if number.toText == n.toText then Some number else None))
+        (Text.toNatToText n)
+    _ = Some n := Eq.cong (same => if same then Some n else None) (DecEq.refl n.toText)
 
 --| A text hole reads back what it shows, when that can be a segment: the
 --| empty text, `.` and `..` have no address to be read back from.
@@ -613,6 +672,16 @@ def Http.Tests.parcelRoutes: Http.Routes e := [
   ..Http.Tests.admin.under "admin"
 ]
 
+--| A `Head` route after the `Get` route for the same address, and an
+--| address only `Post` takes. The handlers say which method they saw.
+def Http.Tests.heads: Http.Routes e := [
+  Http.Route.on Get (Http.Tests.Paths.parcel |> .request) ((id, request) =>
+    (Http.ok "parcel ${id.value} by ${request.method.name}").withHeader "cache-control" "no-store"),
+  Http.Route.fixed Get Http.Tests.Paths.blank (() => Http.ok "a blank form"),
+  Http.Route.fixed Http.Method.Head Http.Tests.Paths.blank (() => Http.noContent),
+  Http.Route.on Post Http.Tests.Paths.refund (id => Http.ok "refunds ${id.value}")
+]
+
 --| A hole that reads any text, put before a fixed segment, hides it.
 def Http.Tests.hiding: Http.Routes e := [
   Http.Route.on Get (Http.Path.from "users" |> .hole (Http.Hole.text "user")) (user => Http.ok user),
@@ -655,18 +724,18 @@ test "Routes: eleven requests" :=
       (404, Http.Tests.refusal "no_such_route" "nothing here"),
       (
         405,
-        "{\"code\":\"method_not_allowed\",\"message\":\"this address takes GET, DELETE\",\"details\":{\"allow\":[\"GET\",\"DELETE\"]}}"
+        "{\"code\":\"method_not_allowed\",\"message\":\"this address takes GET, HEAD, DELETE\",\"details\":{\"allow\":[\"GET\",\"HEAD\",\"DELETE\"]}}"
       ),
       (200, "\"nobody reads grace's parcels\""),
       (200, "\"ada reads grace's parcels\"")
     ]
 test "Routes: a 405 says what the address takes, in allow" :=
   (Http.answer Http.Tests.parcelRoutes.respond (Http.Test.postText "/parcels/7" "")).headers.get "allow"
-    == Some "GET, DELETE"
+    == Some "GET, HEAD, DELETE"
 test "Routes: allow lists each method once, and only those of the address" :=
   [Http.Test.get "/quotes", Http.Test.get "/parcels/7", Http.Test.get "/nowhere"].map (request =>
     (Http.Tests.parcelRoutes.allowed request).map (.name))
-    == [["POST"], ["GET", "DELETE"], []]
+    == [["POST"], ["GET", "HEAD", "DELETE"], []]
 test "Routes: links are printed from the same values" :=
   [
     Http.Tests.Paths.event.link (Http.Tests.parcel 7, 2),
@@ -676,7 +745,7 @@ test "Routes: links are printed from the same values" :=
     Http.Tests.Paths.parcelsOf.link "ada lovelace/é&co"
   ]
     == ["/parcels/7/events/2", "/parcels?status=booked", "/parcels", "/parcels/new",
-      "/users/ada%20lovelace%2F%C3%A9%26co/parcels"]
+      "/users/ada%20lovelace%2F%C3%A9&co/parcels"]
 test "Routes: a link reads back through its own path" :=
   Http.Tests.Paths.event.parse (Http.Tests.Paths.event.link (Http.Tests.parcel 7, 2)) == Some (Http.Tests.parcel 7, 2)
     ∧ Http.Tests.Paths.search.parse (Http.Tests.Paths.search.link (Some Http.Tests.Stage.Delivered))
@@ -693,6 +762,14 @@ test "Routes: an address has one spelling, so a slash at the end is another addr
     ∧ ["/parcels//new", "//parcels", "/parcels/./new", "/parcels/../parcels", "/p%61rcels", "/parcels/7%2E5"].map
       (target => (Http.Target.served target, Http.Tests.Paths.blank.path.parse target))
       == List.replicate 6 (False, None)
+test "Routes: a number in an address has one spelling, so a zero in front is another address" :=
+  [Http.Test.get "/parcels/7", Http.Test.get "/parcels/07", Http.Test.get "/parcels/0", Http.Test.get "/parcels/00"].map
+    (request => (Http.answer Http.Tests.parcelRoutes.respond request).status.code)
+    == [200, 404, 200, 404]
+    ∧ ["/parcels/7/events/3", "/parcels/7/events/03", "/parcels/07/events/3"].map Http.Tests.Paths.event.parse
+      == [Some (Http.Tests.parcel 7, 3), None, None]
+    ∧ ["7", "07", "0", "00", "", "७"].map Http.Hole.readNat == [Some 7, None, Some 0, None, None, None]
+
 test "Routes: a text hole holding nothing, . or .. has no address" :=
   ["", ".", "..", "...", "a.b"].map (user =>
     (Http.Tests.Paths.parcelsOf.link user, Http.Tests.Paths.parcelsOf.address user))
@@ -715,3 +792,36 @@ test "Routes: a hidden route is found" :=
   Http.Tests.hiding.hidden == [{ route = "GET /users/me", hiddenBy = "GET /users/{user: Text}" }]
 test "Routes: the parcel routes hide nothing, though /parcels/new follows a hole" :=
   Http.Tests.parcelRoutes.hidden == []
+test "Routes: a Get route answers HEAD with the same status and headers, and its handler sees HEAD" :=
+  let got := Http.Tests.heads.answer (Http.Test.get "/parcels/7")
+  let head := Http.Tests.heads.answer (Http.Test.request Http.Method.Head "/parcels/7" Bytes.empty)
+  (got.status.code, got.headers.get "cache-control", Http.Tests.bodyText got)
+    == (200, Some "no-store", "\"parcel 7 by GET\"")
+    ∧ (head.status.code, head.headers.get "cache-control", Http.Tests.bodyText head)
+      == (200, Some "no-store", "\"parcel 7 by HEAD\"")
+test "Routes: a Head route wins over the Get route before it, and neither hides the other" :=
+  [Http.Method.Head, Get].map (method =>
+    (Http.Tests.heads.answer (Http.Test.request method "/parcels/new" Bytes.empty)).status.code)
+    == [204, 200]
+    ∧ Http.Tests.heads.hidden == []
+test "Routes: HEAD where no route takes GET is a 405, and allow has HEAD only beside GET" :=
+  let refused := Http.Tests.heads.answer (Http.Test.request Http.Method.Head "/parcels/7/refund" Bytes.empty)
+  (refused.status.code, refused.headers.get "allow") == (405, Some "POST")
+    ∧ (Http.Tests.heads.answer (Http.Test.postText "/parcels/7" "")).headers.get "allow" == Some "GET, HEAD"
+    ∧ (Http.Tests.heads.answer (Http.Test.postText "/parcels/new" "")).headers.get "allow" == Some "GET, HEAD"
+    ∧ (Http.Tests.heads.answer (Http.Test.request Http.Method.Head "/nowhere" Bytes.empty)).status.code == 404
+test "Routes: lineFor names the route that answers, in the service's words" :=
+  [
+    Http.Test.get "/parcels/7",
+    Http.Test.request Http.Method.Head "/parcels/7" Bytes.empty,
+    Http.Test.request Http.Method.Head "/parcels/new" Bytes.empty,
+    Http.Test.postText "/parcels/7" "",
+    Http.Test.get "/nowhere"
+  ].map
+    (Http.Routes.lineFor Http.Tests.heads)
+    == [Some "GET /parcels/{id: ParcelId}", Some "GET /parcels/{id: ParcelId}", Some "HEAD /parcels/new", None, None]
+test "Routes: an address escaped as a browser's encodeURIComponent writes it, or not at all, reaches the same route" :=
+  [Http.Test.get "/users/ada%40example.com/parcels", Http.Test.get "/users/ada@example.com/parcels"].map (request =>
+    Http.Tests.bodyText (Http.Tests.admin.answer request))
+    == List.replicate 2 "\"nobody reads ada@example.com's parcels\""
+    ∧ Http.Tests.Paths.parcelsOf.link "ada@example.com" == "/users/ada@example.com/parcels"

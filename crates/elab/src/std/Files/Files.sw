@@ -9,9 +9,11 @@
 --| permissions. Checking and testing never do: in a test,
 --| [`Files.simulate`] runs the same code against a [`Disk`] held in memory.
 --|
+--|   import Std (Disk, FileError, Files, Path)
+--|
 --|   def shout (path: Path): {Files} (Result () FileError) := match Files.read path with
 --|     | Err error => Err error
---|     | Ok text => Files.write (path, text.toUpper)
+--|     | Ok text => Files.write (path, text.toAsciiUpper)
 --|
 --|   test "shout a missing file" :=
 --|     (Files.simulate Disk.empty (() => shout "a.txt".toPath)).snd == Err (NotFound "a.txt".toPath)
@@ -350,6 +352,8 @@ def Files.infoAnswer (path: Path): (answer: Host.Wire) → Result FileInfo FileE
 
 --| Runs `prog` on the real disk, with the program's own permissions:
 --| what `main` wraps its body in.
+--|
+--|   import Std (Fail, Files, IO)
 --|
 --|   def main(): {IO, Fail} () := Files.onDisk (() =>
 --|     let notes := (Files.read "notes.txt".toPath).mapError .show |> .orFail

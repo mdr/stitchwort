@@ -2419,6 +2419,7 @@ fn run(mut cli: Cli) -> ExitCode {
             cache,
         } => {
             let log = log.or_else(|| std::env::var_os("STITCHWORT_SEARCH_LOG").map(PathBuf::from));
+            stitchwort_driver::check_cache::on_first_library_miss(note_library_check);
             if let Some(namespace) = duplicates {
                 if at.is_some() || (query.is_some() && file.is_some()) {
                     eprintln!("error: --duplicates takes no query and no --at, only a file");
@@ -4128,6 +4129,20 @@ fn print_progress_note(note: &str) {
     if first {
         eprintln!("note: {note}");
     }
+}
+
+/// Says, before a `search` that finds the library not yet checked in its
+/// cache directory, what the wait is for. `search` loads every library
+/// file, where `check` loads only those a program uses, so the first search
+/// in a folder checks most of the library from source: a minute or more,
+/// against a second or two once the entries are there. They are found again
+/// only by the build that wrote them, in the directory it wrote them to.
+fn note_library_check(cache_dir: &Path) {
+    eprintln!(
+        "note: checking the standard library before searching it: this can take a minute or more, \
+         once for this folder and this build of stitchwort (the result is kept in {})",
+        cache_dir.display()
+    );
 }
 
 /// After `check --carry-over`: how many units came from entries carried over

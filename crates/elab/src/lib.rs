@@ -4046,7 +4046,10 @@ impl Elaborator {
                     _ => None,
                 })
                 .collect();
-            let d = crate::attributes::mark_field_error(&def_name.text, d);
+            let library = |name: &str| {
+                !name.contains('.') && self.scope.get(&format!("Std.{name}")).is_some()
+            };
+            let d = crate::attributes::mark_field_error(&def_name.text, d, &library);
             crate::arrow_bind::last_line_note(d, &bodies)
         })
     }

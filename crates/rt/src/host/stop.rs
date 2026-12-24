@@ -22,6 +22,26 @@ fn heeded() -> MutexGuard<'static, Option<(PipeWriter, Duration)>> {
     HEEDED.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// What the program says it is in the middle of (`stop.doing`), for the
+/// line written if it is ended at its limit. The program's own words.
+static DOING: Mutex<Option<String>> = Mutex::new(None);
+
+/// The program is now doing `what`, or with `None` nothing it has named.
+pub fn doing(what: Option<String>) {
+    *DOING.lock().unwrap_or_else(PoisonError::into_inner) = what;
+}
+
+/// What the program last said it was doing, if it hasn't finished it: one
+/// line, with anything that would start another left out. For the thread
+/// that ends a program at its limit, not for a signal handler: it takes a
+/// lock.
+pub fn still_doing() -> Option<String> {
+    let doing = DOING.lock().unwrap_or_else(PoisonError::into_inner);
+    doing
+        .as_ref()
+        .map(|what| what.chars().filter(|c| !c.is_control()).collect())
+}
+
 /// From now on the first signal asks the program to stop: a byte goes to
 /// `wake`, and the program has `limit` to end. The latest call is the one
 /// that counts.
@@ -35,6 +55,7 @@ pub fn heed(wake: PipeWriter, limit: Duration) {
 /// ended at once by a signal.
 pub fn forget() {
     *heeded() = None;
+    doing(None);
 }
 
 /// A signal that would end the run has come. If a program heeds, it is
@@ -79,5 +100,18 @@ mod tests {
         heed(write, Duration::from_secs(8));
         assert_eq!(ask(), None);
         drop(read);
+
+        // What the program is doing is kept until it says otherwise or ends.
+        assert_eq!(still_doing(), None);
+        doing(Some("GET /zones/{id: Nat}\nnot a second line".into()));
+        assert_eq!(
+            still_doing().as_deref(),
+            Some("GET /zones/{id: Nat}not a second line")
+        );
+        doing(None);
+        assert_eq!(still_doing(), None);
+        doing(Some("GET /".into()));
+        forget();
+        assert_eq!(still_doing(), None);
     }
 }

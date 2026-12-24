@@ -66,7 +66,7 @@ unannotated lambda parameter has an unknown for a type; when the unknown is
 later solved to a proposition, the variable already in the environment (and
 in every value built from it) still says `Unknown`, and the unifier's
 `is_proof` only looks up a type for unknowns, not variables.
-`SW-7732-probes/late.sw` and `late2.sw`:
+`SW-7732-probes/late.sw.txt` and `late2.sw.txt`:
 
 ```
 def app [a: Prop] [b: Prop] (f: a → b) (x: a): b := f x
@@ -94,7 +94,7 @@ right thing with the wrong information.
 a proof.** `infer_big_o` rebinds the function's leading implicit and `auto`
 parameters around the statement and marks every one `NotProof`. With
 `[auto pos: 0 < n]` the kernel refuses the statement
-(`SW-7732-probes/cost2.sw`):
+(`SW-7732-probes/cost2.sw.txt`):
 
 ```
 def pad [n: Nat] [auto pos: 0 < n] (xs: List Nat): Nat := n

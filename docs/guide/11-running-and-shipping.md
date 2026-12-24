@@ -433,3 +433,5 @@ def IndexedPrices.lookup (prices: IndexedPrices) (item: Text): Option Nat := pri
 Now `prices.lookup item` reads the stored map, built once when the record is built. Make updates through `IndexedPrices.of` too, so `entries` and `byName` stay in step. The map is built even if nothing is looked up, so for a single pass the `let` form does less work.
 
 More: DESIGN.md §12 (the JavaScript contract), [evaluator-speed.md](../evaluator-speed.md), [fast-runtime.md](../proposals/fast-runtime.md), and [publishing.md](../publishing.md) for publishing the playground.
+
+Next: [chapter 12](12-write-a-service.md) puts the pieces together in an HTTP service, tested without a network, run, built and stopped.

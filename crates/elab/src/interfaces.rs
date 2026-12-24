@@ -2129,7 +2129,21 @@ fn none(cx: &Ctx, interface: DataId, goal: &Value, head: Option<DataId>) -> Diag
                     g.data(h).name()
                 )
             };
-            if !(user && io == "Std" && ho == "Std") {
+            // A format's interface: the type is marked, not given an
+            // instance (`stitchwort_syntax::marks`).
+            let mark = stitchwort_syntax::marks::MARKS.iter().find(|mark| {
+                e.scope
+                    .get(mark.interface)
+                    .is_some_and(|(global, _)| global == Global::Data(interface))
+            });
+            if let Some(mark) = mark.filter(|_| user && ho != "Std") {
+                d = d.with_note(format!(
+                    "only marked types convert: mark `{}` with `@[{}]` where it is declared, \
+                     or declare an instance of `{iface_name}` for it by hand {where_}",
+                    g.data(h).name(),
+                    mark.name
+                ));
+            } else if !(user && io == "Std" && ho == "Std") {
                 d = d.with_note(format!(
                     "an instance of `{iface_name}` for `{}` can be declared {where_}",
                     g.data(h).name()

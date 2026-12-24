@@ -91,61 +91,83 @@ def Json.Reader.string (read chars: List Char): Result (Text, List Char) Json.Re
       Err { left = chars, problem = "${Json.Reader.found chars} in a string, where it must be escaped" }
     else Json.Reader.string [char, ..read] rest
 
---| The digits at the front: the number they write after `value`, how many
---| there were after `count`, and what follows.
-def Json.Reader.digits (value count: Nat): (chars: List Char) → (Nat, Nat, List Char)
+--| The digits at the front, at most `room` of them: the number they write
+--| after `value`, how many there were after `count`, and what follows. At a
+--| digit past `room` it stops with that digit counted and not read, so a
+--| count over the limit says the run is too long, and no number is built
+--| from more digits than the limit: building one costs more than its
+--| length, and a text may be mostly digits.
+def Json.Reader.digits (room value count: Nat): (chars: List Char) → (Nat, Nat, List Char)
   | [] => (value, count, [])
   | [char, ..rest] =>
-    if char.isAsciiDigit then Json.Reader.digits (value * 10 + (char.toNat - 48)) (count + 1) rest
+    if char.isAsciiDigit then
+      match room with
+        | 0 => (value, count + 1, [char, ..rest])
+        | Succ room => Json.Reader.digits room (value * 10 + (char.toNat - 48)) (count + 1) rest
     else (value, count, [char, ..rest])
 
+--| The stop for a run of more than `maxDigits` digits that starts `chars`.
+def Json.Reader.tooLong (maxDigits: Nat) (chars: List Char): Result a Json.Reader.Stop :=
+  Err { left = chars, problem = "a number with more than ${maxDigits} digits in a row" }
+
 --| A number's whole part: `0` alone, or digits that don't start with 0.
-def Json.Reader.wholePart (chars: List Char): Result (Nat, List Char) Json.Reader.Stop := match chars with
-  | ['0', ..rest] =>
-    match rest with
-      | [char, .._] =>
-        if char.isAsciiDigit then Err { left = chars, problem = "a number with a leading zero" } else Ok (0, rest)
-      | [] => Ok (0, rest)
-  | _ =>
-    let (value, count, rest) := Json.Reader.digits 0 0 chars
-    if count == 0 then Json.Reader.expected "a digit" chars else Ok (value, rest)
+def Json.Reader.wholePart (maxDigits: Nat) (chars: List Char): Result (Nat, List Char) Json.Reader.Stop :=
+  match chars with
+    | ['0', ..rest] =>
+      match rest with
+        | [char, .._] =>
+          if char.isAsciiDigit then Err { left = chars, problem = "a number with a leading zero" } else Ok (0, rest)
+        | [] => Ok (0, rest)
+    | _ =>
+      let (value, count, rest) := Json.Reader.digits maxDigits 0 0 chars
+      if count == 0 then Json.Reader.expected "a digit" chars
+      else if count > maxDigits then Json.Reader.tooLong maxDigits chars
+      else Ok (value, rest)
 
 --| A number's fraction, if it has one: the digits after the point joined
 --| onto `whole`, how many there were, and what follows.
-def Json.Reader.fraction (whole: Nat) (chars: List Char): Result (Nat, Nat, List Char) Json.Reader.Stop :=
+def Json.Reader.fraction (maxDigits whole: Nat) (chars: List Char): Result (Nat, Nat, List Char) Json.Reader.Stop :=
   match chars with
     | ['.', ..rest] =>
-      let (value, count, after) := Json.Reader.digits whole 0 rest
-      if count == 0 then Json.Reader.expected "a digit after the point" rest else Ok (value, count, after)
+      let (value, count, after) := Json.Reader.digits maxDigits whole 0 rest
+      if count == 0 then Json.Reader.expected "a digit after the point" rest
+      else if count > maxDigits then Json.Reader.tooLong maxDigits rest
+      else Ok (value, count, after)
     | _ => Ok (whole, 0, chars)
 
 --| The digits of an exponent, at least one.
-def Json.Reader.exponentDigits (chars: List Char): Result (Nat, List Char) Json.Reader.Stop :=
-  let (value, count, rest) := Json.Reader.digits 0 0 chars
-  if count == 0 then Json.Reader.expected "a digit in the exponent" chars else Ok (value, rest)
+def Json.Reader.exponentDigits (maxDigits: Nat) (chars: List Char): Result (Nat, List Char) Json.Reader.Stop :=
+  let (value, count, rest) := Json.Reader.digits maxDigits 0 0 chars
+  if count == 0 then Json.Reader.expected "a digit in the exponent" chars
+  else if count > maxDigits then Json.Reader.tooLong maxDigits chars
+  else Ok (value, rest)
 
 --| A number's exponent, 0 if it has none, and what follows.
-def Json.Reader.exponent (chars: List Char): Result (Int, List Char) Json.Reader.Stop := match chars with
-  | ['e', ..rest] => Json.Reader.signedExponent rest
-  | ['E', ..rest] => Json.Reader.signedExponent rest
-  | _ => Ok (0, chars)
+def Json.Reader.exponent (maxDigits: Nat) (chars: List Char): Result (Int, List Char) Json.Reader.Stop :=
+  match chars with
+    | ['e', ..rest] => Json.Reader.signedExponent maxDigits rest
+    | ['E', ..rest] => Json.Reader.signedExponent maxDigits rest
+    | _ => Ok (0, chars)
 
 --| An exponent after its `e`.
-def Json.Reader.signedExponent (chars: List Char): Result (Int, List Char) Json.Reader.Stop := match chars with
-  | ['-', ..rest] => (Json.Reader.exponentDigits rest).map ((value, after) => (value.toInt.neg, after))
-  | ['+', ..rest] => (Json.Reader.exponentDigits rest).map ((value, after) => (value.toInt, after))
-  | _ => (Json.Reader.exponentDigits chars).map ((value, after) => (value.toInt, after))
+def Json.Reader.signedExponent (maxDigits: Nat) (chars: List Char): Result (Int, List Char) Json.Reader.Stop :=
+  match chars with
+    | ['-', ..rest] => (Json.Reader.exponentDigits maxDigits rest).map ((value, after) => (value.toInt.neg, after))
+    | ['+', ..rest] => (Json.Reader.exponentDigits maxDigits rest).map ((value, after) => (value.toInt, after))
+    | _ => (Json.Reader.exponentDigits maxDigits chars).map ((value, after) => (value.toInt, after))
 
 --| A number. RFC 8259 §6: an optional minus; `0` or digits not starting
 --| with 0; an optional point with digits after it; an optional exponent. No
---| leading plus, no `.5` or `1.`, no `NaN` or `Infinity`.
-def Json.Reader.number (chars: List Char): Result (Json, List Char) Json.Reader.Stop :=
+--| leading plus, no `.5` or `1.`, no `NaN` or `Infinity`. Each run of
+--| digits (before the point, after it, in the exponent) is at most
+--| `maxDigits` long.
+def Json.Reader.number (maxDigits: Nat) (chars: List Char): Result (Json, List Char) Json.Reader.Stop :=
   let (negative, unsigned) := match chars with
     | ['-', ..rest] => (True, rest)
     | _ => (False, chars)
-  (Json.Reader.wholePart unsigned).flatMap ((whole, afterWhole) =>
-    (Json.Reader.fraction whole afterWhole).flatMap ((size, places, afterFraction) =>
-      (Json.Reader.exponent afterFraction).map ((exponent, rest) =>
+  (Json.Reader.wholePart maxDigits unsigned).flatMap ((whole, afterWhole) =>
+    (Json.Reader.fraction maxDigits whole afterWhole).flatMap ((size, places, afterFraction) =>
+      (Json.Reader.exponent maxDigits afterFraction).map ((exponent, rest) =>
         let digits := if negative then size.toInt.neg else size.toInt
         (JNumber { digits, exponent = exponent - places.toInt }, rest))))
 
@@ -154,44 +176,46 @@ def Json.Reader.number (chars: List Char): Result (Json, List Char) Json.Reader.
 --| another. `fuel` only shows the checker that reading ends: each nested
 --| call gets one less, and `Json.parse` starts with more than the text can
 --| use.
-def Json.Reader.value (fuel depth: Nat) (chars: List Char): Result (Json, List Char) Json.Reader.Stop := match fuel with
-  | 0 => Err { left = chars, problem = "the reader ran out of steps" }
-  | Succ fuel =>
-    match chars with
-      | ['n', 'u', 'l', 'l', ..rest] => Ok (JNull, rest)
-      | ['t', 'r', 'u', 'e', ..rest] => Ok (JBool True, rest)
-      | ['f', 'a', 'l', 's', 'e', ..rest] => Ok (JBool False, rest)
-      | ['"', ..rest] => (Json.Reader.string [] rest).map ((text, after) => (JText text, after))
-      | ['[', ..rest] =>
-        match depth with
-          | 0 => Err { left = chars, problem = "arrays and objects nested too deeply" }
-          | Succ depth =>
-            match Json.Reader.space rest with
-              | [']', ..after] => Ok (JList [], after)
-              | inside => Json.Reader.items fuel depth [] inside
-      | ['{', ..rest] =>
-        match depth with
-          | 0 => Err { left = chars, problem = "arrays and objects nested too deeply" }
-          | Succ depth =>
-            match Json.Reader.space rest with
-              | ['}', ..after] => Ok (JObject [], after)
-              | inside => Json.Reader.members fuel depth Set.empty [] inside
-      | [char, .._] =>
-        if char == '-' ∨ char.isAsciiDigit then Json.Reader.number chars else Json.Reader.expected "a value" chars
-      | [] => Json.Reader.expected "a value" chars
+def Json.Reader.value (maxDigits fuel depth: Nat) (chars: List Char): Result (Json, List Char) Json.Reader.Stop :=
+  match fuel with
+    | 0 => Err { left = chars, problem = "the reader ran out of steps" }
+    | Succ fuel =>
+      match chars with
+        | ['n', 'u', 'l', 'l', ..rest] => Ok (JNull, rest)
+        | ['t', 'r', 'u', 'e', ..rest] => Ok (JBool True, rest)
+        | ['f', 'a', 'l', 's', 'e', ..rest] => Ok (JBool False, rest)
+        | ['"', ..rest] => (Json.Reader.string [] rest).map ((text, after) => (JText text, after))
+        | ['[', ..rest] =>
+          match depth with
+            | 0 => Err { left = chars, problem = "arrays and objects nested too deeply" }
+            | Succ depth =>
+              match Json.Reader.space rest with
+                | [']', ..after] => Ok (JList [], after)
+                | inside => Json.Reader.items maxDigits fuel depth [] inside
+        | ['{', ..rest] =>
+          match depth with
+            | 0 => Err { left = chars, problem = "arrays and objects nested too deeply" }
+            | Succ depth =>
+              match Json.Reader.space rest with
+                | ['}', ..after] => Ok (JObject [], after)
+                | inside => Json.Reader.members maxDigits fuel depth Set.empty [] inside
+        | [char, .._] =>
+          if char == '-' ∨ char.isAsciiDigit then Json.Reader.number maxDigits chars
+          else Json.Reader.expected "a value" chars
+        | [] => Json.Reader.expected "a value" chars
 
 --| An array's items from the next one on, to its closing bracket. `read`
 --| holds the items so far, last first.
-def Json.Reader.items (fuel depth: Nat) (read: List Json) (chars: List Char):
+def Json.Reader.items (maxDigits fuel depth: Nat) (read: List Json) (chars: List Char):
     Result (Json, List Char) Json.Reader.Stop :=
   match fuel with
     | 0 => Err { left = chars, problem = "the reader ran out of steps" }
     | Succ fuel =>
-      match Json.Reader.value fuel depth chars with
+      match Json.Reader.value maxDigits fuel depth chars with
         | Err stop => Err stop
         | Ok (item, rest) =>
           match Json.Reader.space rest with
-            | [',', ..after] => Json.Reader.items fuel depth [item, ..read] (Json.Reader.space after)
+            | [',', ..after] => Json.Reader.items maxDigits fuel depth [item, ..read] (Json.Reader.space after)
             | [']', ..after] => Ok (JList [item, ..read].reverse, after)
             | other => Json.Reader.expected "',' or ']'" other
 
@@ -199,7 +223,7 @@ def Json.Reader.items (fuel depth: Nat) (read: List Json) (chars: List Char):
 --| holds the entries so far, last first, and `seen` their keys: a key used
 --| twice is refused (RFC 8259 §4: names should be unique, and what a reader
 --| does with two is unpredictable).
-def Json.Reader.members (fuel depth: Nat) (seen: Set Text) (read: List (Text, Json)) (chars: List Char):
+def Json.Reader.members (maxDigits fuel depth: Nat) (seen: Set Text) (read: List (Text, Json)) (chars: List Char):
     Result (Json, List Char) Json.Reader.Stop :=
   match fuel with
     | 0 => Err { left = chars, problem = "the reader ran out of steps" }
@@ -213,12 +237,12 @@ def Json.Reader.members (fuel depth: Nat) (seen: Set Text) (read: List (Text, Js
               else
                 match Json.Reader.space afterKey with
                   | [':', ..afterColon] =>
-                    match Json.Reader.value fuel depth (Json.Reader.space afterColon) with
+                    match Json.Reader.value maxDigits fuel depth (Json.Reader.space afterColon) with
                       | Err stop => Err stop
                       | Ok (value, rest) =>
                         match Json.Reader.space rest with
                           | [',', ..after] =>
-                            Json.Reader.members fuel depth
+                            Json.Reader.members maxDigits fuel depth
                               (seen.insert key)
                               [(key, value), ..read]
                               (Json.Reader.space after)
@@ -245,12 +269,21 @@ def Json.Reader.Stop.error (stop: Json.Reader.Stop) (chars: List Char): Json.Err
 --| takes another.
 def Json.maxDepth: Nat := 128
 
---| [`Json.parse`] with a nesting limit of your own: `[[1]]` is two deep.
-def Json.parseWithin (maxDepth: Nat) (text: Text): Result Json Json.Error :=
+--| How many digits in a row a number may have in a text [`Json.parse`]
+--| reads: 1,000 before the point, after it, and in the exponent. RFC 8259
+--| §9 lets a parser limit a number's range and precision; ours keeps a
+--| hostile text of a million digits from costing minutes, since a number
+--| costs more to build than its length. A number of 1,000 digits is over
+--| 3,300 bits. [`Json.parseWithin`] takes another.
+def Json.maxDigits: Nat := 1000
+
+--| [`Json.parse`] with limits of your own: on nesting (`[[1]]` is two
+--| deep) and on the digits in a row a number may have.
+def Json.parseWithin (maxDepth: Nat) (text: Text) (maxDigits: Nat := Json.maxDigits): Result Json Json.Error :=
   let chars := text.toList
   -- Every nested call of the reader has read a character or will read one
   -- before the next, so twice the length is more than it can nest.
-  match Json.Reader.value (2 * chars.length + 2) maxDepth (Json.Reader.space chars) with
+  match Json.Reader.value maxDigits (2 * chars.length + 2) maxDepth (Json.Reader.space chars) with
     | Err stop => Err (stop.error chars)
     | Ok (json, rest) =>
       match Json.Reader.space rest with
@@ -264,8 +297,9 @@ def Json.parseWithin (maxDepth: Nat) (text: Text): Result Json Json.Error :=
 --| with whitespace around it. Numbers are kept as written
 --| ([`Json.Number`]), so no digits are lost. The file doc of `Json` lists
 --| what is refused beyond the grammar: a key twice in one object, an escaped
---| surrogate without its partner, a byte order mark, and nesting deeper than
---| [`Json.maxDepth`].
+--| surrogate without its partner, a byte order mark, nesting deeper than
+--| [`Json.maxDepth`], and a number with more digits in a row than
+--| [`Json.maxDigits`].
 def Json.parse (text: Text): Result Json Json.Error := Json.parseWithin Json.maxDepth text
 
 --| The problem [`Json.parse`] finds, as text; "" if the text is JSON.
@@ -357,6 +391,19 @@ test "Json.parse: nesting up to the limit, and no deeper" :=
     ∧ Json.Reader.problem (Text.fromList (List.replicate 129 '['))
       == "line 1, column 129: arrays and objects nested too deeply"
     ∧ (Json.parse (Text.fromList (List.replicate 128 '[' ++ List.replicate 128 ']'))).isOk
+
+test "Json.parse: a number's digits up to the limit, and no more" :=
+  (Json.parse ("9".repeat 1000)).isOk
+    ∧ Json.Reader.problem ("9".repeat 1001) == "line 1, column 1: a number with more than 1000 digits in a row"
+    ∧ ["123.456e-789", "[1, 1234]", "0.1234", "1e1234", "-1234"].map (text =>
+      (Json.parseWithin 8 text (maxDigits := 3)).mapError (.message))
+      == [
+        Ok (JNumber { digits = 123456, exponent = -792 }),
+        Err "line 1, column 5: a number with more than 3 digits in a row",
+        Err "line 1, column 3: a number with more than 3 digits in a row",
+        Err "line 1, column 3: a number with more than 3 digits in a row",
+        Err "line 1, column 2: a number with more than 3 digits in a row"
+      ]
 
 test "Json.parse: where the text stops being JSON" :=
   ["", "  ", "[1,]", "[1 2]", "{\"a\" 1}", "{\"a\":1,}", "{a:1}", "[1", "{\"a\":1}\n{\"b\":2}", "[\n  1,\n  tru\n]",

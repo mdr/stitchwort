@@ -6,6 +6,8 @@
 --|
 --|   import Std (ExitStatus, IO)
 --|
+--|   def clean: Bool := False
+--|
 --|   def main(): {IO} ExitStatus :=
 --|     IO.print "checked"
 --|     if clean then ExitStatus.success else ExitStatus.of 3

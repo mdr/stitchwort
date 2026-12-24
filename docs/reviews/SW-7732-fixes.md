@@ -4,7 +4,7 @@ Reviewed: `git diff main...lane/SW-7732`, commits fa31f08f38 to a7394f0845
 (80 files, +1106/−352). Read in full: `crates/core`, the unifier, `Ctx`,
 `undo.rs`, and every hunk of the elaborator that is not a plain rename.
 Two probes were run on the lane's compiler
-(`docs/reviews/SW-7732-fixes-probes/`); nothing was built.
+(now `examples/accept/proof-parameter-in-constructor-result.sw` and `examples/reject/lambda-parameter-typed-late-is-data.sw`); nothing was built.
 
 **The kernel's behaviour does not change.** `crates/core` gains three
 public functions and one import; no existing line of it is altered and
@@ -38,7 +38,7 @@ one.
 |---|---|---|
 | 1.1 The type is still an unsolved unknown | "unknown": compared by shape, as on `main` | A good program can be refused if the comparison runs before the type is solved. `main` refuses it always; this is order-dependent, not new |
 | 1.2 The type is solved later to a proposition | "proof" from then on | None. The kernel gives the lambda's binder the same mark from the function type's domain |
-| 1.3 The type is solved later to data | "not a proof"; compared by value | None. Probe `data-typed-late.sw`: `q n` against `q m`, and `q n` against `q 1`, are still refused, with the right message |
+| 1.3 The type is solved later to data | "not a proof"; compared by value | None. `examples/reject/lambda-parameter-typed-late-is-data.sw`: `q n` against `q m`, and `q n` against `q 1`, are still refused, with the right message |
 | 1.4 A type variable `x: a` | `a: Prop` gives proof, `a: Type` gives not; `a` of unknown sort gives unknown | None. A context variable isn't instantiated, so the sort can't move |
 | 1.5 A universe-polymorphic binder | Doesn't exist: `Sort` is `Prop` or `Type n` | None |
 | 1.6 A level reused after its binder is left, or a value from another context | See below | A wrong error, or another candidate picked; never a wrong proof |
@@ -124,7 +124,7 @@ All read once.
 - **`families.rs` 217** compares each parameter of a constructor's written
   result with `Value::var_unmarked(i)` through `cx.unify`, which is now
   typed. For a type with a proof parameter, a result that names another
-  proof is now accepted (probe `proof-parameter-result.sw`):
+  proof is now accepted (`examples/accept/proof-parameter-in-constructor-result.sw`):
 
   ```
   type T (p: Prop) (h: p): Nat → Type =
@@ -177,7 +177,7 @@ keep the answer per level while no solution has been taken back.
 2. `families.rs` 217: compare with `cx.env[i]`, and add the program above
    as an accept example, with a line in the note's "What it should do".
    (Or keep the old refusal on purpose; then say so. I'd accept it.)
-3. Add `data-typed-late.sw` as a reject example. The tests added pin the
+3. Add the data-typed-late probe as a reject example. The tests added pin the
    direction that was broken (a proof read as unknown). Nothing pins the
    dangerous one: a parameter typed late as data must still be compared
    by value.

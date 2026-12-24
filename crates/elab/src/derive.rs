@@ -1127,6 +1127,12 @@ impl Elaborator {
                 e.message
             ));
         }
+        // What is generated for a type is declared in the type's namespace,
+        // which for a type named `Std` is the library's: the refusal is of
+        // the type's name, not a fault in the generated source.
+        if e.code == "E-STD-NAMESPACE" && crate::scope::short(data.name()) == crate::scope::STD {
+            return Err(type_named_std(data.span()));
+        }
         Err(generated_failure_diagnostic(
             what,
             data.name(),
@@ -3396,6 +3402,18 @@ fn generated_failure_diagnostic(
         "this is a bug in the compiler: {} {}",
         inner.code, inner.message
     ))
+}
+
+/// The error for a type named `Std`, whose derived declarations (`Std.==`)
+/// would be in the library's namespace.
+fn type_named_std(span: stitchwort_syntax::Span) -> Diagnostic {
+    Diagnostic::error(
+        "E-STD-NAMESPACE",
+        "a type can't be named `Std`: `Std` is the standard library's namespace, which a program \
+         can't add to",
+    )
+    .with_label(span, "`Std` always means the standard library")
+    .with_note("choose another name for the type")
 }
 
 /// What `STITCHWORT_TRACE_DERIVE` prints for a failed derivation.
