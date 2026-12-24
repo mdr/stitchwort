@@ -1,5 +1,5 @@
 {
-  "next": 8044,
+  "next": 8052,
   "tickets": [
     {
       "id": 47,
@@ -78347,7 +78347,7 @@
     {
       "id": 8030,
       "title": "A fourth trial service, on the database, written by someone new to the library: what stops or misleads them",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78355,7 +78355,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "After docs/reviews/second-service and third-service. A library's book loans, on Std.Sql, the Sql ability, migrations and a real PostgreSQL.",
+      "body": "After docs/reviews/second-service and third-service. A library's book loans, on Std.Sql, the Sql ability, migrations and a real PostgreSQL.\n\nService, tests, real PostgreSQL run and three rules proved in 34 min (est. 75). Report docs/reviews/library-loans.md. Model result: Fable, worked.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78564,6 +78564,134 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by SW-7996. 'Ok (Count window at, after)' is reported as 'expected _a, but this has type (Option _a2, List Token)'. The retries nest (pure_first in propagate_failed in pure_first): about four tries per level of nested let <- and if.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8044,
+      "title": "A real database ends the request on a missing or still-used reference; the model answers Missing or StillUsed",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "SW-8030: insert of a loan whose book is not there. Model: Err (Missing …). PostgreSQL: error 23503 (loans_book_fkey), the request fails. Repro docs/reviews/library-loans/probe-missing-reference.sw.txt on lane/SW-8030. The handler must answer as the model does (D4201: every operation has a provable meaning).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8045,
+      "title": "A lemma used inside Http.Route.onKeeps is refused with 'expected X, found X', both sides printed the same; and how to state a rule over respond is written nowhere",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "SW-8030 finding 2: probe-identical-mismatch.sw.txt. everyRespond unifies only with let service: () → {…} Http.Response := () => answer ().",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8046,
+      "title": "Std.Sql laws a newcomer missed: an unlimited answer holds every row, what holds means for isNull, atLeast, not and matches; List.filterAfterMapShrinks and sortedMap",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "SW-8030 findings 3 and 'missing'. Proofs are in docs/reviews/library-loans/src/Village/Rules.sw.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8047,
+      "title": ".any.fetch is a List Bool and .total.fetch a List (Option Int), though the docs say one answer, always: fetch one value",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "SW-8030 finding 5; also a one-row fetch.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8048,
+      "title": "A match in a theorem's statement is read as a Bool: after = library became library == library, and the message doesn't say so",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "SW-8030 finding 6.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8049,
+      "title": "Names of a project's own type from another namespace: (..) gives unknown name with no note, importing Loans gives there's no type Loans",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "SW-8030 finding 4: Loans.table used outside its namespace.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8050,
+      "title": "cases on a handler keeps a case holding x = Some v and x.isNone = True together, and runs out of steps",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "SW-8030 finding 7.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8051,
+      "title": "Guide chapter: a service with a database, from tables to a proved rule (every request is a step)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "docs-tutorials",
+      "body": "SW-8030. After SW-8021 (columns as fields) settles the names. Chapter 12 still says there is no database; say what overPostgres's schema argument is for.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
