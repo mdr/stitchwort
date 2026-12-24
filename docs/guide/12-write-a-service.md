@@ -456,9 +456,51 @@ The first list is every operation the program can perform outside itself. It pri
 
 The second list is the natives: definitions of numbers, text and bytes that the runtime runs as its own code, for speed. Your proofs are about the definitions as written; that the runtime's code agrees with them is tested, not proved, which is why they are named here.
 
+## A service that calls another
+
+A service that asks another machine for something makes the connection itself, with `Net.connect` (chapter 8), and says so in `main`. This one answers how many of an item are in stock by asking a warehouse service, which takes a line and answers with one. The asking is an ability of the program's own, `Stock`, with a handler that performs it over the network:
+
+<!-- snippet: calling-service.sw#stock -->
+```stitchwort
+```
+
+The routes know only `Stock`. A warehouse that can't be reached is not the caller's fault and not a broken service, so the handler turns it into a 503:
+
+<!-- snippet: calling-service.sw#respond -->
+```stitchwort
+```
+
+`main` puts the pieces round the server, the real network outermost:
+
+<!-- snippet: calling-service.sw#main -->
+```stitchwort
+```
+
+`Stock.overNet` is round `Http.serveWith`, so each `Stock.count` leaves the server and is answered out there, where `Net.connect` reaches `Net.real`. The connect can't go in the route's handler itself. The server runs its own loop on `Net.listenOnly`, and the nearest handler takes an operation, so a `Net.connect` written directly in a handler is answered by the server's network: `Err (Other "this network only listens (`Net.listenOnly`, which `Http.serve` runs on): the code that connects must run under `Net.real`, outside the server's own handlers")`. Nothing is asked of the machine.
+
+Keep the connect's limit well under the server's stop time (8 seconds unless `settings` says otherwise): a clean stop waits for the request in hand, and a connect is not interrupted, so a longer limit turns a stop into a kill whenever the warehouse is unreachable at that moment.
+
+### Testing both sides, with no network
+
+The scripted network plays the caller and the warehouse at once. Its peers are met in order, one at each `accept` and one at each `connect`, so a script lists a caller of the service and then the warehouse that the caller's request makes the service call. `Http.serveOver` is the server's loop with its clock and its printing handed in, which is what `Http.serveWith` runs on the real ones; here it runs on a clock that moves only when the program waits:
+
+<!-- snippet: calling-service.sw#tests -->
+```stitchwort
+```
+
+The second test has the first connect refused (`Net.Faults`' `connect`) and shows the service still serving afterwards; the third has it time out, and the clock shows what that cost: the connect's two seconds and the second the server gives every caller to hang up. `connectedTo` tells the warehouse's connection from a caller's, and holds the address the service asked for. The last test needs no network at all: a handler that plays the warehouse is enough to test the routes. The example is [examples/calling-service.sw](examples/calling-service.sw).
+
+Its trust report differs from the parcel service's in the one place it should:
+
+<!-- output: audit calling-service.sw --no-search -->
+```
+```
+
+`net.connect` is in the list because `main` puts `Net.real` on, and it is the only way to get it there: of two services, the report shows which one can reach out. (`env.get` has gone only because this service reads no `PORT`.) The list doesn't say where it connects; that is in the code, here the one address `warehouse`.
+
 ## What it can't do yet
 
-- There is no database and no HTTP client yet. A service can keep state between requests and save it to a file, as [chapter 13](13-a-service-that-remembers.md) does.
+- There is no database and no HTTP client yet: a service that calls another speaks the other's protocol over `Net.connect` itself, as above. A service can keep state between requests and save it to a file, as [chapter 13](13-a-service-that-remembers.md) does.
 - One connection at a time. A slow request holds up the next.
 - No keep-alive: each connection carries one request, then closes.
 - No sign-in and no logging built in: the server prints a line when it starts and one for each 500, and anything more is an ability of your own, as above.
