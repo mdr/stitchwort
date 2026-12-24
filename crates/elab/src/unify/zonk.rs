@@ -481,14 +481,21 @@ pub(super) fn zonk_let(
         .into_iter()
         .filter(|n| worth_folding(g, n))
         .collect();
-    // A solution can hold the value as elaborated: an annotated lambda
-    // (`let check := r => 3 ∈ r.items`, `r`'s type found later), whose
-    // read-backs, the bare lambda, `type_fixed` doesn't fold. The
-    // annotation fixes its type as the `let`'s, so it folds as it is.
+    // A solution can hold the value as elaborated, annotated: a queued
+    // check's term is written with each `let`'s variable as its value
+    // (`queue::placeholder_call`). For an annotated lambda (`let check := r
+    // => 3 ∈ r.items`, `r`'s type found later) no read-back folds: `type_fixed`
+    // doesn't take the bare lambda. The annotation fixes its type as the
+    // `let`'s, so it folds as it is. It goes before the read-backs, which
+    // are what is under its annotation: folded first, they would leave the
+    // variable annotated (`let weights := [600, 600]`, its literals' type
+    // found later, as `(weights: List Nat)`), and a later `let`'s value that
+    // uses it (`weights.sum`) would no longer be found, and be computed
+    // again where its variable was written.
     if matches!(v_now.strip_loc(), Term::Ann(..))
         && !(normals.iter()).any(|n| stitchwort_core::value::same_term(n, &v_now))
     {
-        normals.push(v_now.strip_loc().clone());
+        normals.insert(0, v_now.strip_loc().clone());
     }
     // The value as computed where the enclosing `let`s are their values,
     // as they are where the body was elaborated: a solution found there
