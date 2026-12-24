@@ -1521,6 +1521,20 @@ Each was run on the example named; the output is quoted, shortened.
     An unnamed `match` is given it too, but only when its arms fail: it
     is often a case split for the arms' own sake (SW-1721,
     `examples/reject/match-not-found-unnamed.sw`).
+    **Decisions that depend on each other are nested, not matched
+    together.** `match e1, e2 with` looks for both expressions before
+    deciding either. A program that tests `e2` only after `e1` came out one
+    way (`let Some x := e1 else …` and then `let Some y := e2 else …`, or a
+    `match` inside an arm) has `e2` inside an arm of its first decision,
+    which the search never reads: a hypothesis about the program shows `e2`
+    only once `e1` is decided. So the one `match` refines for `e1` alone,
+    the impossible cases aren't dropped (`E-NONEXHAUSTIVE` for `Some _,
+    None`), and the warning names `e2` and says to nest: `match e1 with |
+    Some x => match e2 with | Some y => …`, one `match` for each decision,
+    in the program's order (SW-7751,
+    `examples/reject/match-two-decisions-at-once.sw`; `quoteNeverOver` in
+    `docs/guide/examples/quotes.sw`). Expressions the hypotheses show side
+    by side (`f a = Some 1 ∧ g b = Some 2`) can share a `match`.
   - `E-REWRITE-MOTIVE`: replacing the term makes the goal ill-typed, usually
     because an `auto` proof (the `i < xs.length` in `xs.getLt i`) is about
     it. Rewrite a larger term (`xs.getLt i`), or use `calc`

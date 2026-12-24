@@ -360,7 +360,7 @@ theorem quoteNeverOver ∀ (ask: Ask) (given: Quote)
         | Some zone => rewrite <- Result.okInjective answered then Tariff.neverOver zone weight
 ```
 
-`Throw.toResult` runs the handler and gives `Ok` with its quote or `Err` with its refusal, so the statement reads: whenever `quote` answers, the answer is at most £47.50. The proof follows the handler's two decisions. Where it refused, `answered` would say that an `Err` equals an `Ok`, and the compiler drops those cases itself; where it answered, the quote is `Tariff.pence zone weight`, and the first theorem finishes it. Chapter 10 has the tools.
+`Throw.toResult` runs the handler and gives `Ok` with its quote or `Err` with its refusal, so the statement reads: whenever `quote` answers, the answer is at most £47.50. The proof follows the handler's two decisions, one `match` inside the other as the handler makes them: the postcode is only looked at once the weight is accepted, so there is nothing to decide about it until then, and a single `match` on both wouldn't find the second. Where it refused, `answered` would say that an `Err` equals an `Ok`, and the compiler drops those cases itself; where it answered, the quote is `Tariff.pence zone weight`, and the first theorem finishes it. Chapter 10 has the tools.
 
 ## What it can't do yet
 
