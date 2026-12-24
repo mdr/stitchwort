@@ -1,5 +1,5 @@
 import Sql.Piece (Raw, Hole)
-import Sql.Value (Whole)
+import Sql.Value (Whole, Words, Null)
 import Sql.Wrong (NoColumn, Typed, Extra)
 
 -- Joins of two queries, `exists` along a link, choosing columns, and
@@ -170,7 +170,11 @@ def Sql.Stored.cell [auto stored: Sql.Stored a] (cell: Sql.Cell): Result a Sql.W
 --| own row (`column.expr`) or of one side of a join (`column.ofLeft`,
 --| `column.ofRight`, `column.ifAny`). `column` reads the value from the
 --| row, and names and reads its cell in an answer.
-type Sql.Expr (row: Type) (a: Type) = { text: Text, column: Sql.Column row a }
+type Sql.Expr (row: Type) (a: Type) = {
+  text: Text,
+  column: Sql.Column row a,
+  ordinal: Bool := False -- the SQL is a place in the answer (`1`), which can be ordered by and nothing else
+}
 
 --| The column, of a query on its own table.
 def Sql.Column.expr (column: Sql.Column row a): Sql.Expr row a := { text = Sql.name column.name, column }
@@ -315,7 +319,7 @@ def Sql.From.any (from: Sql.From db row): Sql.Rows db Bool := {
 def Sql.Query.any (query: Sql.Query db row): Sql.Rows db Bool := query.asFrom.any
 
 --| One column of an order: its SQL, and each row's place in it.
-type Sql.Order (row: Type) = { text: Text, rank: row → (Int, Int) }
+type Sql.Order (row: Type) = { text: Text, rank: row → (Int, List Int) }
 
 --| Smallest first, nulls last.
 def Sql.Expr.ascending [auto ranked: Sql.Ranked a] (expr: Sql.Expr row a): Sql.Order row :=
@@ -325,7 +329,7 @@ def Sql.Expr.ascending [auto ranked: Sql.Ranked a] (expr: Sql.Expr row a): Sql.O
 --| is where PostgreSQL puts nulls under `desc`.
 def Sql.Expr.descending [auto ranked: Sql.Ranked a] (expr: Sql.Expr row a): Sql.Order row := {
   text = expr.text ++ " desc",
-  rank = r => match ranked.rank (expr.column.get r) with | (group, place) => (0 - group.toInt, 0 - place)
+  rank = r => match ranked.rank (expr.column.get r) with | (group, place) => (0 - group.toInt, place.map (n => 0 - n))
 }
 
 --| The column of a query on its own table, smallest first.
@@ -334,6 +338,106 @@ def Sql.Column.ascending [auto ranked: Sql.Ranked a] (column: Sql.Column row a):
 --| The column of a query on its own table, greatest first.
 def Sql.Column.descending [auto ranked: Sql.Ranked a] (column: Sql.Column row a): Sql.Order row :=
   column.expr.descending
+
+--| A text value of each row, to be ordered and compared by code point:
+--| `Parcels.owner.byCodePoint.ascending`, `.descending`, `.atLeast "m"`,
+--| `.atMost "m"`, and as totals `.least` and `.greatest`.
+--|
+--| This is the only order of text the library gives, and it is not the
+--| dictionary's: every capital comes before every small letter (`Zebra`
+--| before `apple`), an accented letter after all the plain ones (`zoo`
+--| before `École`), a space and most punctuation before the digits and
+--| letters, a text before every longer text that starts with it. A
+--| database's own order of text is its collation's, different from one
+--| database to the next and stated nowhere a proof could use, so none is
+--| offered.
+--|
+--| What is sent names the order, `collate "C"`, whatever the database's
+--| or the column's collation is. PostgreSQL's manual says of the `C`
+--| collation that it sorts "by byte values rather than natural language
+--| order"; a database's text is UTF-8 (the library's schema is for such a
+--| database), whose byte order is code point order.
+--|
+--| The cost: the manual also says "An index can support only one
+--| collation per index column", so an ordinary index on the column can't
+--| serve these orders and comparisons. One made for them can: `create
+--| index … on parcels (owner collate "C")`, or the column itself declared
+--| `text collate "C"`.
+type Sql.ByCodePoint (row: Type) (a: Type) = {
+  expr: Sql.Expr row a,
+  worded: Sql.Worded a
+}
+
+--| The value, to order and compare by code point: see [`Sql.ByCodePoint`].
+def Sql.Expr.byCodePoint [auto worded: Sql.Worded a] (expr: Sql.Expr row a): Sql.ByCodePoint row a := { expr, worded }
+
+--| The column of a query on its own table, to order and compare by code
+--| point: see [`Sql.ByCodePoint`].
+def Sql.Column.byCodePoint [auto worded: Sql.Worded a] (column: Sql.Column row a): Sql.ByCodePoint row a :=
+  column.expr.byCodePoint
+
+--| The value's SQL with its order named.
+def Sql.ByCodePoint.text (by: Sql.ByCodePoint row a): Text := by.expr.text ++ " collate \"C\""
+
+--| First by code point first, nulls last. A place in the answer (a
+--| group's key, `Sql.byKey`) can't be given a collation, so there the
+--| order is named by its operator, `using ~<~`: of that operator's class
+--| the manual says "the values are compared strictly character by
+--| character rather than according to the locale-specific collation
+--| rules".
+def Sql.ByCodePoint.ascending (by: Sql.ByCodePoint row a): Sql.Order row := { Sql.Expr.ascending
+  [ranked := Sql.Worded.ranked [worded := by.worded]]
+  by.expr |
+  text = if by.expr.ordinal then by.expr.text ++ " using ~<~" else by.text
+}
+
+--| Last by code point first, nulls first.
+def Sql.ByCodePoint.descending (by: Sql.ByCodePoint row a): Sql.Order row := { Sql.Expr.descending
+  [ranked := Sql.Worded.ranked [worded := by.worded]]
+  by.expr |
+  text = if by.expr.ordinal then by.expr.text ++ " using ~>~" else by.text ++ " desc"
+}
+
+--| A text up to its first U+0000, and whether it had one. No column
+--| holds that character, so a comparison with a text that has it is
+--| settled by the part before: a column's text is past the whole text
+--| exactly when it is past that part.
+def Sql.ByCodePoint.sendable (text: Text): (Text, Bool) :=
+  let kept := text.toList.takeWhile (.toNat != 0)
+  (Text.fromList kept, kept.length != text.length)
+
+--| The comparison's SQL: `atLeast` says which way.
+def Sql.ByCodePoint.compared (by: Sql.ByCodePoint row a) (atLeast: Bool) (x: a): List Sql.Piece :=
+  match by.worded.words x with
+    | None => [Raw "${by.text} ${if atLeast then ">=" else "<="} ", Hole Null]
+    | Some text =>
+      match Sql.ByCodePoint.sendable text with
+        | (whole, False) => [Raw "${by.text} ${if atLeast then ">=" else "<="} ", Hole (Words whole)]
+        | (start, True) =>
+          if atLeast then [Raw "not (${by.text} <= ", Hole (Words start), Raw ")"]
+          else [Raw "${by.text} <= ", Hole (Words start)]
+
+--| The text is `x` or after it by code point. Unknown when either is
+--| null.
+def Sql.ByCodePoint.atLeast (by: Sql.ByCodePoint row a) (x: a): Sql.Condition row :=
+  let ranked := Sql.Worded.ranked [worded := by.worded]
+  {
+    pieces = by.compared True x,
+    truth = r =>
+      if (by.worded.words (by.expr.column.get r)).isNone || (by.worded.words x).isNone then None
+      else Some (ranked.rank x ≤ ranked.rank (by.expr.column.get r))
+  }
+
+--| The text is `x` or before it by code point. Unknown when either is
+--| null.
+def Sql.ByCodePoint.atMost (by: Sql.ByCodePoint row a) (x: a): Sql.Condition row :=
+  let ranked := Sql.Worded.ranked [worded := by.worded]
+  {
+    pieces = by.compared False x,
+    truth = r =>
+      if (by.worded.words (by.expr.column.get r)).isNone || (by.worded.words x).isNone then None
+      else Some (ranked.rank (by.expr.column.get r) ≤ ranked.rank x)
+  }
 
 --| Rows asked for in an order, perhaps only the first few, and perhaps
 --| only some values of each: `row` is what is put in order and `out` what
@@ -346,7 +450,7 @@ type Sql.Ordered (db: Type) (row: Type) (out: Type) = {
   source: List Sql.Piece,
   rows: db → List row,
   by: List Text,
-  rank: row → List (Int, Int),
+  rank: row → List (Int, List Int),
   count: Option Nat,
   shown: row → out,
   read: List Sql.Cell → Result out Sql.Unread
@@ -563,3 +667,27 @@ test "Sql: order is ascending with nulls last, and a limit takes the first" :=
 test "Sql: a limit past bigint is not sent" :=
   (Sql.Example.table.all.orderBy Sql.Example.a.ascending |> .limit 9223372036854775808).statement
     == { text = "select \"a\", \"b\" from \"pairs\" order by \"a\"", values = [] }
+
+test "Sql: text is ordered by code point, and what is sent says so" :=
+  let word: Sql.Column Text Text := { name = "w", get = text => text, put = old new => new }
+  let texts := ["apple", "Zebra", "", "École", "ab", "a", "zoo"]
+  word.byCodePoint.ascending.text == "\"w\" collate \"C\""
+    ∧ word.byCodePoint.descending.text == "\"w\" collate \"C\" desc"
+    ∧ texts.sortOn word.byCodePoint.ascending.rank == ["", "Zebra", "a", "ab", "apple", "zoo", "École"]
+    ∧ texts.sortOn word.byCodePoint.descending.rank == ["École", "zoo", "apple", "ab", "a", "Zebra", ""]
+    ∧ texts.filter (word.byCodePoint.atLeast "ab").holds == ["apple", "École", "ab", "zoo"]
+    ∧ (word.byCodePoint.atMost "ab").pieces == [Raw "\"w\" collate \"C\" <= ", Hole (Words "ab")]
+
+test "Sql: a comparison with a text that has U+0000 is settled by the part before it" :=
+  let word: Sql.Column Text Text := { name = "w", get = text => text, put = old new => new }
+  let texts := ["a", "ab", "b", ""]
+  (word.byCodePoint.atLeast "a\u{0}b").pieces == [Raw "not (\"w\" collate \"C\" <= ", Hole (Words "a"), Raw ")"]
+    ∧ (word.byCodePoint.atMost "a\u{0}b").pieces == [Raw "\"w\" collate \"C\" <= ", Hole (Words "a")]
+    ∧ texts.filter (word.byCodePoint.atLeast "a\u{0}b").holds == ["ab", "b"]
+    ∧ texts.filter (word.byCodePoint.atMost "a\u{0}b").holds == ["a", ""]
+
+test "Sql: a text column that may be null: nulls last, and unknown in a comparison" :=
+  let word: Sql.Column (Option Text) (Option Text) := { name = "w", get = text => text, put = old new => new }
+  [None, Some "b", Some "a"].sortOn word.byCodePoint.ascending.rank == [Some "a", Some "b", None]
+    ∧ [None, Some "b", Some "a"].sortOn word.byCodePoint.descending.rank == [None, Some "b", Some "a"]
+    ∧ (word.byCodePoint.atLeast (Some "a")).truth None == None

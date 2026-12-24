@@ -134,6 +134,86 @@ theorem Sql.Write.thenRefused ∀ (first second: Sql.Write db) (state: db) (clas
             | Ok middle => Inr (Inr (Witness middle (Both byComputing refused)))
             | Err other => Inr (Inl refused)
 
+--| A write whose refusal before sending is also its model's answer, on
+--| every state: what `refused` should mean, and does for every write the
+--| library makes ([`Sql.Table.insertHonest`], `setHonest`,
+--| `changeHonest`, `deleteHonest`, [`Sql.Write.thenHonest`]). A write
+--| made by hand without `refused` is honest too
+--| ([`Sql.Write.plainHonest`]).
+def Sql.Write.Honest (write: Sql.Write db): Prop :=
+  ∀ (state: db) (clash: Sql.Clash) (known: write.refused = Some clash) => write.apply state = Err clash
+
+--| A write that refuses nothing before sending is honest.
+theorem Sql.Write.plainHonest ∀ (write: Sql.Write db) (plain: write.refused = None): write.Honest :=
+  state clash known => Void.impossible (Option.someNotNone clash (Eq.trans known.flipped plain))
+
+--| An insert refused before sending is refused by the model, whatever
+--| the state.
+theorem Sql.Table.insertHonest ∀ (table: Sql.Table db row) (new: row): (table.insert new).Honest := state clash known =>
+  match fit: table.unfit new with | Some other => Eq.cong Err (Option.someInjective known)
+
+--| A `set` refused before sending is refused by the model, whatever the
+--| state.
+theorem Sql.Table.setHonest ∀ (table: Sql.Table db row) (changes: List (Sql.Change row)) (condition: Sql.Condition row):
+    (table.set changes condition).Honest :=
+  state clash known =>
+    match fit: Sql.Change.unfit table.name changes with | Some other => Eq.cong Err (Option.someInjective known)
+
+--| A `change` refused before sending is refused by the model, whatever
+--| the state.
+theorem Sql.Table.changeHonest ∀ (table: Sql.Table db row) (new: row): (table.change new).Honest := state clash known =>
+  match fit: table.unfit new with | Some other => Eq.cong Err (Option.someInjective known)
+
+--| A delete is never refused before sending.
+theorem Sql.Table.deleteHonest ∀ (table: Sql.Table db row) (condition: Sql.Condition row):
+    (table.delete condition).Honest :=
+  (table.delete condition).plainHonest byComputing
+
+--| Two writes together are honest, whatever they are: the model of
+--| `then` answers the refusal before sending first.
+theorem Sql.Write.thenHonest ∀ (first second: Sql.Write db): (first.then second).Honest := state clash known =>
+  match firstFits: first.refused with
+    | Some other => Eq.cong Err (Option.someInjective known)
+    | None =>
+      match secondFits: second.refused with
+        | Some other => Eq.cong Err (Option.someInjective known)
+
+--| [`Sql.Write.thenRefused`] for honest writes, with no word of
+--| `refused`: two writes together are refused only for a cause one of
+--| them had, which is the first's on the state before, or the second's
+--| on what the first would have left, or the second's on every state
+--| (a value no database can hold, known before anything is sent; then
+--| the first may have had a cause of its own, which goes unsaid, so the
+--| third case can't be folded into the other two: an insert of a taken
+--| key, then one of a value that can't be held, answers `CantHold`).
+--|
+--| By cases on each write's `refused`: a clash there is the clash
+--| answered, and honesty turns it into a fact about `apply`; with
+--| neither, it is [`Sql.Write.thenRefused`]'s argument.
+theorem Sql.Write.thenRefusedHonest ∀ (first second: Sql.Write db) (firstHonest: first.Honest)
+    (secondHonest: second.Honest) (state: db) (clash: Sql.Clash)
+    (refused: (first.then second).apply state = Err clash):
+    first.apply state = Err clash
+      ∨ (∃ (middle: db) => first.apply state = Ok middle ∧ second.apply middle = Err clash)
+      ∨ (∀ (any: db) => second.apply any = Err clash) :=
+  let cause := (result: Result db Sql.Clash) =>
+    match result with
+      | Err why => Some why
+      | Ok _ => None
+  match firstFits: first.refused with
+    | Some known =>
+      let same: known = clash := Option.someInjective (Eq.cong cause refused)
+      Inl (firstHonest state clash (Eq.trans firstFits (Eq.cong Some same)))
+    | None =>
+      match secondFits: second.refused with
+        | Some known =>
+          let same: known = clash := Option.someInjective (Eq.cong cause refused)
+          Inr (Inr (any => secondHonest any clash (Eq.trans secondFits (Eq.cong Some same))))
+        | None =>
+          match firstDid: first.apply state with
+            | Ok middle => Inr (Inl (Witness middle (Both byComputing refused)))
+            | Err other => Inl refused
+
 --| A table's rows that were settled are the rows the model now has, and
 --| no two share a key or unique constraint.
 theorem Sql.Table.settleSaved ∀ (table: Sql.Table db row) (state after: db) (new: List row)
