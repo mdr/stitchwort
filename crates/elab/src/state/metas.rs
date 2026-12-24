@@ -571,7 +571,7 @@ pub(crate) struct Opened {
 
 impl Drop for Opened {
     fn drop(&mut self) {
-        drop(self.guard.take());
+        self.guard = None;
         self.epoch.set(self.epoch.get() + 1);
     }
 }
