@@ -443,7 +443,7 @@ fn is_name(text: &str) -> bool {
 /// to be looked for in names.
 fn bare_word(mut error: Diagnostic, text: &str, holes: &[String]) -> Diagnostic {
     let word = is_name(text) && is_hole_name(text) && holes.is_empty();
-    if word && error.code == "E-SEARCH-PATTERN" {
+    if word && error.kind == stitchwort_syntax::Kind::HoleAlone {
         error.message = format!("`{text}` on its own is a hole, which would match everything");
         error.notes = vec![format!(
             "to search for `{text}` in names, quote it: `search '\"{text}\"'`"
