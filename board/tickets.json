@@ -1,5 +1,5 @@
 {
-  "next": 7820,
+  "next": 7821,
   "tickets": [
     {
       "id": 47,
@@ -71122,7 +71122,7 @@
     {
       "id": 7585,
       "title": "Lexing then parsing fails on a trailing blank when the lexer is written as the guide shows: \"1 + 2 \"",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -71391,15 +71391,15 @@
     {
       "id": 7602,
       "title": "A handler clause's argument can't be a pattern: | Courier.quote (postcode, weight), resume is refused (E-HANDLER)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:feature"
       ],
-      "body": "From SW-7600's sample service: an operation takes one argument, so a tuple is taken apart on the next line in every clause. Other clauses take patterns. Syntax, so Matt sees it before it's built; see SW-5918 for repeated names there.",
+      "body": "From SW-7600's sample service: an operation takes one argument, so a tuple is taken apart on the next line in every clause. Other clauses take patterns. Syntax, so Matt sees it before it's built; see SW-5918 for repeated names there.\n\nStep 1 (patterns that can't fail) starts on Overmind as a fix under the 18 Oct decision (declaration-syntax.md question 5); step 2 is D4195.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -71481,7 +71481,7 @@
     {
       "id": 7608,
       "title": "List.lookup has no lemmas in std (found here, skipped past a prefix, absent)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -71489,7 +71489,7 @@
       ],
       "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). Proved by hand in deriving-from-shape/codes.sw.\n\nModel result: Fable, worked, 12 min for five items (est. 60).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": [
         "8c2fc0b906"
       ]
@@ -71853,7 +71853,7 @@
     {
       "id": 7633,
       "title": "Printing is derived for every type, so a record holding a password prints it in a log line",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -71862,7 +71862,7 @@
       "epic": "microservice",
       "body": "Found while revising docs/proposals/deriving-from-shape.md (5.1): JSON will need a mark (D4170), printing doesn't, unless the type writes its own Show. A language question for Matt when the logging part of the microservice work comes up.\n\n23 Dec 18:03: the request-pipeline paper (section 4, question 3) recommends a Secret type that prints *** and has no JSON form, over a mark on every printed type; for the first-milestone talk.\n\n23 Dec 19:35: D4182 (is a Secret type that prints as *** enough, or should only marked types print?): Matt, chat: \"Don't worry about this for now. Put it on the backlog.\"",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": [
         "9f315ed270",
         "a5bc2d6093"
@@ -71929,7 +71929,7 @@
     {
       "id": 7638,
       "title": "SafeNat: checked arithmetic (SafeNat.add giving an Option) and SafeNat.ofBounded n (h: n <= k) for a number with a smaller proved bound",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -72215,7 +72215,7 @@
     {
       "id": 7657,
       "title": "A new type's .value is always public, so a program can't make an opaque type such as Secret",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -72223,7 +72223,7 @@
       ],
       "body": "Found by SW-7653. Check first what private fields and namespaces offer today.\n\nAnswered by abstract type (D3867): abstract type Secret = new Text refuses .value, printing, == and JSON outside its home. A guide section is being written.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": [
         "ed787cdb97"
       ]
@@ -72786,7 +72786,7 @@
     {
       "id": 7693,
       "title": "let p <- e in a std library file is E-INTERNAL: the loader's reference analysis misses Monad",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -72794,7 +72794,7 @@
       ],
       "body": "Found by SW-7668; user code is fine. std's JSON code uses flatMap instead.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": [
         "4a8f2af67a"
       ]
@@ -73250,7 +73250,7 @@
     {
       "id": 7721,
       "title": "std lemmas a service's proofs wanted: the sum of List.replicate, a share fits in the sum, SafeNat.ofNat's value; and a JSON codec's round trip",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -73682,7 +73682,7 @@
     {
       "id": 7747,
       "title": "@[json] is written after the type is checked, as Show is, not while parsing",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73700,7 +73700,7 @@
     {
       "id": 7748,
       "title": "type Std = | S is E-INTERNAL: deriving == for Std failed",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73709,7 +73709,7 @@
       ],
       "body": "From the review of SW-7692; on main too.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": [
         "1f5eb1d7af"
       ]
@@ -73717,7 +73717,7 @@
     {
       "id": 7749,
       "title": "File operations on Node: bodies for file.read, write, list and info; then E-JS-FILES and its check go",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73955,7 +73955,7 @@
     {
       "id": 7763,
       "title": "The HTTP reader's strongest law: its answers are Http.read's of everything it was fed; needs Bytes find, take and drop over append",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74009,7 +74009,7 @@
     {
       "id": 7766,
       "title": "Law: bytes that read as text read the same with toTextLossy",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -74019,7 +74019,7 @@
       "epic": "microservice",
       "body": "bytes.toText = Some text -> bytes.toTextLossy = text; SW-7724 proved it for a text's own UTF-8 only.\n\nModel result: Fable, worked, 12 min for five items (est. 60).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": [
         "d986d98198"
       ]
@@ -74296,7 +74296,7 @@
       "epic": "microservice",
       "body": "Obstacle 7 of the newcomer trial. Needs a design: an attribute beside @[json.name], or something else. Matt's, since it is syntax.\n\nDesign: docs/proposals/service-words.md. D4189 asked (the words), D4190 (Secret and JSON). Model result: Fable, worked, 18 min (est. 45).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": [
         "04b16fd02e"
       ]
@@ -74566,7 +74566,7 @@
     {
       "id": 7801,
       "title": "A connection that has sent nothing gets the whole 30 s: 135 idle sockets are over an hour of outage",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74856,6 +74856,21 @@
         "impact:low"
       ],
       "body": "docs/reviews/SW-7714-messages.md, finding 6. Also there: a nested && test prints as if if if ... in E-AUTO-FALSE's headline; and a list on the line after `let items := [..]` may be read as an argument (not checked on main).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7820,
+      "title": "Library tests that fail on main: Float loads Text, a list of Decidable names in another order, two local helpers missing from the index, a stale soundness snapshot",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "Found by batch 12's check (24 Dec 2026).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
