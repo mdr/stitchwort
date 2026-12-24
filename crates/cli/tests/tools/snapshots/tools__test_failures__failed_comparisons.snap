@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/test_failures.rs
+source: crates/cli/tests/tools/test_failures.rs
 expression: "run(&dir, &[\"--no-cache\"])"
 ---
   ✓ equal                  ran
@@ -30,5 +30,9 @@ expression: "run(&dir, &[\"--no-cache\"])"
   ✗ huge value             ran  (`==` is False)
       left:  … (too large to show)
       right: []
-  ✗ not a comparison       ran  (evaluated to False)
+  ✗ not a comparison       ran  (`<` is False)
+      left:  3
+      right: 3
+      in: n < 3  (t.sw:14:53)
+      note: the first item it is false for is `3`, at [2]
 10 test(s): 1 passed, 9 failed (0 from the cache)

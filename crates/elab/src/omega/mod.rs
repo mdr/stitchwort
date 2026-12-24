@@ -527,7 +527,7 @@ fn note_redundant_items(
 /// directly (not any goal by contradiction), and `None` if it isn't, if
 /// `arithmetic` can't prove it, or if its library isn't loaded.
 pub(crate) fn prove_premise(cx: &mut Ctx, goal: &Value, span: Span) -> Result<Option<Term>> {
-    prove_premise_within(cx, goal, span, search::LIMITS, |_| {})
+    prove_premise_within(cx, goal, span, search::LIMITS, |_| {}, &mut false)
 }
 
 /// [`prove_premise`] for a premise of a `rewrite` rule left unknown
@@ -536,7 +536,8 @@ pub(crate) fn prove_premise(cx: &mut Ctx, goal: &Value, span: Span) -> Result<Op
 /// more premises makes it rewrite more, and a goal that a hypothesis closed as
 /// it was left would no longer close.
 pub(crate) fn prove_rule_premise(cx: &mut Ctx, goal: &Value, span: Span) -> Result<Option<Term>> {
-    prove_premise_within(cx, goal, span, search::LIMITS, |lib| lib.arms = false)
+    let set = |lib: &mut Lib| lib.arms = false;
+    prove_premise_within(cx, goal, span, search::LIMITS, set, &mut false)
 }
 
 /// The search limits of `arithmetic` for an `auto` argument: smaller than those
@@ -551,11 +552,35 @@ const AUTO_LIMITS: search::Limits = search::Limits {
 };
 
 /// `arithmetic` for an `auto` argument nothing else proves (`auto.rs`): as
-/// [`prove_premise`], within [`AUTO_LIMITS`].
-pub(crate) fn prove_for_auto(cx: &mut Ctx, goal: &Value, span: Span) -> Result<Option<Term>> {
-    prove_premise_within(cx, goal, span, AUTO_LIMITS, |lib| {
-        lib.auto_goal = Some(goal.clone());
-    })
+/// [`prove_premise`], within [`AUTO_LIMITS`]. `cut_short` is set where it
+/// gave up at one of them.
+pub(crate) fn prove_for_auto(
+    cx: &mut Ctx,
+    goal: &Value,
+    span: Span,
+    cut_short: &mut bool,
+) -> Result<Option<Term>> {
+    prove_premise_within(
+        cx,
+        goal,
+        span,
+        AUTO_LIMITS,
+        |lib| lib.auto_goal = Some(goal.clone()),
+        cut_short,
+    )
+}
+
+/// Whether `arithmetic` written out would prove `goal`, which
+/// [`prove_for_auto`] gave up on at its limits: for a message, so what it did
+/// is undone, and more work than [`HINT_TRY`] is "no".
+pub(crate) fn proves_written_out(cx: &mut Ctx, goal: &Value, span: Span) -> Result<bool> {
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let tried = within_try(cx, HINT_TRY, |cx| prove_premise(cx, goal, span));
+    snapshot.restore(cx);
+    match tried {
+        Some(proof) => Ok(proof?.is_some()),
+        None => Ok(false),
+    }
 }
 
 fn prove_premise_within(
@@ -564,6 +589,7 @@ fn prove_premise_within(
     span: Span,
     limits: search::Limits,
     set: impl FnOnce(&mut Lib),
+    cut_short: &mut bool,
 ) -> Result<Option<Term>> {
     // One that computes to `a = a`, such as `2 <= 2`.
     if let Value::Eq(_, l, r) = force(&cx.g(), goal.clone())?
@@ -608,6 +634,7 @@ fn prove_premise_within(
         Ok(proof) => Ok(Some(proof)),
         Err(e) if crate::undo::fatal(&e) => Err(e),
         Err(_) => {
+            *cut_short = lib.cut_short.get();
             snapshot.restore(cx);
             Ok(None)
         }

@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `100 ≤ n`
+     ╭─[ reject/arithmetic-catch-all-many-arms.sw:107:14 ]
+     │
+ 107 │   | _ => Inr arithmetic
+     │              ─────┬────  
+     │                   ╰────── the search stopped before using what the arms above rule out
+     │ 
+     │ Note 1: facts: none in scope
+     │ 
+     │ Note 2: atoms: `n`
+     │ 
+     │ Note 3: limit reached: the arms above rule out 100 values (such as `n ≠ 0`), too many for `arithmetic` to use, and without them it finds no proof; nothing is claimed about the goal. Settle some first (`match` on a comparison, or a lemma for part of the goal)
+─────╯
