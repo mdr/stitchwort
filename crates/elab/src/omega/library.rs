@@ -28,6 +28,9 @@ pub(super) struct Lib {
     pub(super) chains: std::cell::Cell<bool>,
     /// Set when a search runs out of depth for its case splits.
     pub(super) too_deep: std::cell::Cell<bool>,
+    /// Set when a proof uses what the `match` arms around it rule out
+    /// (`linear.rs`, `arm_facts`).
+    pub(super) used_arms: std::cell::Cell<bool>,
     pub(super) prove: DefId,
     pub(super) prove_eq: DefId,
     pub(super) prove_int_eq: DefId,
@@ -483,6 +486,7 @@ impl Lib {
             record_fields: std::cell::Cell::new(false),
             chains: std::cell::Cell::new(false),
             too_deep: std::cell::Cell::new(false),
+            used_arms: std::cell::Cell::new(false),
             prove: def("Std.Omega.prove")?,
             prove_eq: def("Std.Omega.proveEq")?,
             prove_int_eq: def("Std.Omega.proveIntEq")?,

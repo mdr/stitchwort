@@ -593,7 +593,17 @@ fn prove_premise_within(
     }
     let snapshot = crate::undo::Snapshot::take(cx);
     match prove_goal(cx, &lib, goal, &[], span) {
-        Ok(proof) => Ok(Some(proof)),
+        Ok(proof) => {
+            // `n ≠ 3` itself, in the catch-all of a `match` on 3, has a
+            // much shorter proof than a search's, the one `auto` gives it.
+            // It is made again after the restore, which drops what the
+            // first one refers to.
+            if lib.used_arms.get() && crate::literal_facts::prove(cx, goal)?.is_some() {
+                snapshot.restore(cx);
+                return crate::literal_facts::prove(cx, goal);
+            }
+            Ok(Some(proof))
+        }
         Err(e) if crate::undo::fatal(&e) => Err(e),
         Err(_) => {
             snapshot.restore(cx);
