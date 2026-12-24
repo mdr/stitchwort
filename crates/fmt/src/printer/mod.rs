@@ -262,9 +262,17 @@ fn compare(
     after: &str,
     shapes: impl FnOnce() -> Result<Option<String>, String>,
 ) -> Result<(), (&'static str, String)> {
-    let (Ok(a), Ok(b)) = (lex_with_trivia(file, before), lex_with_trivia(file, after)) else {
-        return Err(("doesn't lex", String::new()));
+    let lex = |text: &str, which: &str| {
+        lex_with_trivia(file, text).map_err(|d| {
+            let at = d
+                .labels
+                .first()
+                .map_or(0, |label| label.span.start as usize);
+            let at = check::position(text, at);
+            ("doesn't lex", format!("{which} at {at}: {}", d.message))
+        })
     };
+    let (a, b) = (lex(before, "the tidied input")?, lex(after, "the output")?);
     check::same_tokens(before, &a, after, &b).map_err(|e| ("tokens", e))?;
     let (x, y) = (comment_anchors(&a), comment_anchors(&b));
     if x != y {

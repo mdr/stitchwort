@@ -1659,7 +1659,7 @@ test "a password, right and wrong" :=
   { Server.stocked | password = "sesame" }.gives (() => (findTool saw).isSome) == Ok True
     ∧ { Server.stocked | password = "other" }.gives (() => (findTool saw).isSome) == Err "error 28P01"
 
--- On a script from std, whose peer can't wait to be asked
+-- On a script from std whose peer says its lines without waiting to be asked
 
 --| Each connection's peer is the script's next caller.
 def Dial.scripted (prog: () → {Dial, Net | e} a): {Net | e} a :=
@@ -1906,13 +1906,13 @@ def fromHex (hex: Text): Bytes :=
 
 test "a real server's bytes, played back in pieces: the same answers, to the same bytes as were sent" :=
   [3, 65536].all (size =>
-    let steps := realBytes.flatMap ((_, answered) =>
-      [Net.Step.Waits (Duration.ofMillis 1)] ++ Net.Step.inPieces size (fromHex answered))
-    let (gave, peers) := Clock.fixed (Instant.ofSeconds 0) (() =>
-      Net.scriptedTimed Net.Faults.none [steps] (() =>
-        Dial.scripted (() => Sql.overNet settings (_ => ()) (() => Fail.toResult recorded))))
-    gave == Ok "Ok 1 name Ok 3 [\"saw\", \"axe\"] 22012 [] division by zero"
-      ∧ (peers.map (peer => Bytes.concat peer.got)) == [Bytes.concat (realBytes.map (.fst >> fromHex))])
+    let script := [
+      realBytes.map ((sent, answered) =>
+        ({ hears = fromHex sent, does = Net.Step.inPieces size (fromHex answered) }: Net.Exchange))
+    ]
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.expecting script (() => Dial.scripted (() => Sql.overNet settings (_ => ()) (() => Fail.toResult recorded))))
+      == (Ok "Ok 1 name Ok 3 [\"saw\", \"axe\"] 22012 [] division by zero", []))
 
 def main(): {IO} () := Net.real (() =>
   Clock.real (() =>

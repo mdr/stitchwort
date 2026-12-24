@@ -120,7 +120,7 @@ theorem Rat.compareMulPos ∀ (x y z: Rat) (positive: Rat.zero < z): Rat.compare
   let above: 0 < z.num := arithmetic
   let product := Int.mulNonneg (z.num - 1) z.den.toInt arithmetic arithmetic
   let expand: (z.num - 1) * z.den.toInt = z.num * z.den.toInt - z.den.toInt := algebra
-  let scale: 0 < z.num * z.den.toInt := arithmetic [z.denPos]
+  let scale: 0 < z.num * z.den.toInt := arithmetic
   Eq.trans
     (Rat.compareFraction
       (x.num * z.num)

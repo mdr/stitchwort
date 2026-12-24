@@ -45,6 +45,10 @@ pub enum Kind {
     /// its type mentions another: the `match` may check without a
     /// scrutinee that is only carried along (SW-7730).
     ScrutineesOverlap,
+    /// `auto` could neither prove nor refute what it was asked.
+    StuckGoal,
+    /// `auto` found what it was asked false.
+    FalseGoal,
 }
 
 /// Which limit a [`Kind::Resource`] ran out of: `ResourceError` without its

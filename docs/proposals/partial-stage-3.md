@@ -298,6 +298,14 @@ then the narrower one" that tests (D1183) and `main` (stage 2) already use.
   body handles it at line 7"), and a caller who passes a partial callback
   gets that sentence in the error.
 
+> **Update, 24 Dec 2026 (SW-7863): a local lambda with no written type.** In
+> a definition whose signature binds an index, such a lambda's result gets an
+> unknown index beside its unknown row (`CompD ?d ?e t`), settled when its
+> body is checked: `d` if the body runs something in `e`, `Total` if it runs
+> nothing that may be partial. Before, the result was always `CompIn ?e t`, so a
+> helper that called a callback in `e` sent the whole definition to the
+> second check above, and it took only total callbacks.
+
 The alternative is to make it an error and add syntax to say "`e` is total".
 Every option for that syntax is a new word in rows, and no program needs it.
 

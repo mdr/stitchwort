@@ -56,6 +56,8 @@ fn units(index: &LibraryIndex, f: usize) -> Vec<Unit> {
                 failed_imports: Vec::new(),
                 doc_links: Vec::new(),
                 redundant_brackets: Vec::new(),
+                marked: Vec::new(),
+                refused_marks: Vec::new(),
             }),
             stack: 0,
             parse_errors: Vec::new(),

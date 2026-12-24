@@ -1702,3 +1702,15 @@ fn an_interpolation_holding_a_layout_stays_on_one_line() {
         "def t (n: Nat): Text := \"${ match n with | 0 => 1 | _ => 2 }\"\n",
     );
 }
+
+#[test]
+fn output_that_does_not_lex_is_reported_with_the_lexers_error() {
+    let file = SourceMap::new().add("t.sw", "");
+    let (before, after) = ("def t := \"${a}\"\n", "def t :=\n  \"${a\n}\"\n");
+    let (check, message) = super::compare(file, before, after, || Ok(None)).unwrap_err();
+    assert_eq!(check, "doesn't lex");
+    assert!(
+        message.starts_with("the output at 2:4: this `${…}` isn't closed on its line"),
+        "{message}"
+    );
+}
