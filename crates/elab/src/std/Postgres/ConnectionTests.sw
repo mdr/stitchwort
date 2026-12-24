@@ -161,6 +161,33 @@ test "Postgres.Connection.run: a notice or a changed setting while idle is passe
       (Postgres.Tests.runs [["select 2"]])).fst
       == "[the connection was found closed; nothing was sent]"
 
+--| What one statement comes to against a server that takes `seconds`
+--| before each half of its answer, on a clock that the waiting moves.
+def Postgres.Tests.slow (seconds: Nat): Text :=
+  let wait := Net.Step.Waits (Duration.ofSeconds seconds)
+  let server := Net.Exchange.peer [
+    Postgres.Tests.hello,
+    Postgres.Tests.on ["select 2"] [
+      wait,
+      Net.Step.Says (Postgres.Tests.did "SELECT 0"),
+      wait,
+      Net.Step.Says (Postgres.Tests.ready Idle)
+    ],
+    Postgres.Tests.goodbye
+  ]
+  (Clock.fixed (Instant.ofSeconds 0) (() =>
+    Net.answeringTimed Net.Faults.none [server] (() =>
+      match Postgres.connect Postgres.Tests.desk with
+        | Err failure => failure.describe
+        | Ok connection =>
+          let (said, after) := Postgres.Tests.runs [["select 2"]] connection
+          let _ := after.close
+          said))).fst
+
+test "Postgres.Connection.run: the limit is on the whole answer, however steadily its pieces come" :=
+  Postgres.Tests.slow 10 == "[SELECT 0 []]"
+    ∧ Postgres.Tests.slow 20 == "[the connection was lost: no whole answer came in time]"
+
 test "Postgres.Connection.run: a statement with a zero byte is not sent, and the connection stays" :=
   Postgres.Tests.talk
     [
