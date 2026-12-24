@@ -204,7 +204,8 @@ fn report_unused(
     found.extend(unused.iter().map(|b| unused_diagnostic(b.name, b.pun)));
 }
 
-fn has_goal(exprs: &[&Expr]) -> bool {
+/// Whether a `?` is written in one of `exprs`.
+pub(crate) fn has_goal(exprs: &[&Expr]) -> bool {
     let mut stack: Vec<&Expr> = exprs.to_vec();
     while let Some(e) = stack.pop() {
         if matches!(e, Expr::Goal(_)) {

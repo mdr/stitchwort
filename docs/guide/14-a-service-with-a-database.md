@@ -889,7 +889,7 @@ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Reque
     )
 ```
 
-`Http.Routes.everyRespond` is chapter 13's law. It wants the property with the routes' answer left open (`answer`), a proof for the library's 404 and for its 405, and one proof for each route in order. A route that only reads has `before`. Add a route that marks a job done without charging, and this theorem stops compiling. The proofs go by place, so one left out is reported at the route after it: count them first.
+`Http.Routes.everyRespond` is chapter 13's law. It wants the property with the routes' answer left open (`answer`), a proof for the library's 404 and for its 405, and one proof for each route in order. A route that only reads has `before`. Add a route that marks a job done without charging, and this theorem stops compiling. The proofs go by place. With one left out, or one too many, the error says how many there are and how many the routes take, and lists the routes.
 
 **Requests at once.** So far the others were assumed to keep the rule. They are requests too, so the assumption can go:
 
