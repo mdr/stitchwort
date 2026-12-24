@@ -230,6 +230,36 @@ pub(crate) fn not_function_note(cx: &Ctx, expr: &Expr, expected: &Value) -> Resu
     })
 }
 
+/// The note where a function and a field value are compared: a section is a
+/// field only where one is expected as it is written, and is the function
+/// that reads it everywhere else, also where nothing said yet what was
+/// expected (`Builder.of (.weight)`). `None` for any other two types.
+pub(crate) fn function_and_field_note(cx: &Ctx, expected: &Value, found: &Value) -> Option<String> {
+    let Some((Global::Data(field_of), _)) = cx.e.scope.get("Std.FieldOf") else {
+        return None;
+    };
+    let g = cx.g();
+    let (expected, found) = (
+        force(&g, expected.clone()).ok()?,
+        force(&g, found.clone()).ok()?,
+    );
+    let field = match (&expected, &found) {
+        (Value::Pi(_, Icit::Explicit, ..), field @ Value::Data(d, _))
+        | (field @ Value::Data(d, _), Value::Pi(_, Icit::Explicit, ..))
+            if *d == field_of =>
+        {
+            field
+        }
+        _ => return None,
+    };
+    Some(format!(
+        "a section such as `.owner` is a field only where a `FieldOf` is already expected, and \
+         otherwise the function that reads it: to pass the field, write its type with it, \
+         `(.owner: {})`",
+        cx.show(field)
+    ))
+}
+
 /// The fields `param.a.b` reads, if `body` is only that.
 fn reads_of<'a>(body: &'a Expr, param: &str) -> Option<Vec<&'a str>> {
     let mut names = Vec::new();
