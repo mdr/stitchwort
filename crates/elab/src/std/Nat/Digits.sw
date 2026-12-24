@@ -618,7 +618,8 @@ theorem Text.toIntToText ∀ (x: Int): Text.toInt (Int.toText x) = Some x := mat
 --| The last `count` digits of `n`, the most significant first, with zeros
 --| in front where `n` has fewer: `Nat.lowDigits 3 1205` is `[2, 0, 5]` and
 --| `Nat.lowDigits 3 7` is `[0, 0, 7]`. They are the digits of
---| `n % 10 ^ count`, padded with zeros to `count`.
+--| `n % 10 ^ count`, padded with zeros to `count` ([`Nat.lowDigitsMod`],
+--| [`Nat.lowDigitsOfSmall`]).
 def Nat.lowDigits: (count: Nat) → (n: Nat) → List Nat
   | Zero, _ => []
   | Succ count, n => Nat.lowDigits count (n / 10) ++ [n % 10]
@@ -700,7 +701,8 @@ theorem Nat.digitsSplit ∀ (places n: Nat)
 --| `10 ^ places`, then its low digits as characters, the digits of
 --| `n % 10 ^ places` padded with zeros to `places`. `"1205"` two from the
 --| end is `"12"` and `"05"`. The text must be longer than `places`
---| ([`Nat.digitsSplit`] says why).
+--| ([`Nat.digitsSplit`] says why). [`Nat.toTextSplitPadded`] says it with the
+--| remainder's own text.
 theorem Nat.toTextSplit ∀ (places n: Nat)
     (within: places < n.toText.length):
     n.toText.toList = (n / Nat.pow 10 places).toText.toList ++ (Nat.lowDigits places n).map Nat.digitChar :=
@@ -781,3 +783,97 @@ theorem Nat.toTextSplitAt ∀ (places n: Nat)
       Eq.cong (chars => MkPair (List.take chars cut) (List.drop chars cut)) split
     _ = MkPair front back :=
       rewrite List.takeAppendLength front back cut frontLength, List.dropAppendLength front back cut frontLength
+
+--| The low digits of 0 are zeros.
+theorem Nat.lowDigitsZero ∀ (count: Nat): Nat.lowDigits count 0 = List.replicate count 0 := match count with
+  | Zero => byComputing
+  | Succ k =>
+    calc Nat.lowDigits (Succ k) 0
+      _ = Nat.lowDigits k 0 ++ [0] := byComputing
+      _ = List.replicate k 0 ++ List.replicate 1 0 := rewrite Nat.lowDigitsZero k
+      _ = List.replicate (k + 1) 0 := (List.replicateAdd 0 k 1).flipped
+      _ = List.replicate (Succ k) 0 := rewrite Nat.addOne k
+
+--| The low digits are those of the remainder by that power of ten: nothing
+--| above them matters.
+theorem Nat.lowDigitsMod ∀ (count n: Nat): Nat.lowDigits count (n % Nat.pow 10 count) = Nat.lowDigits count n :=
+  match count with
+    | Zero => byComputing
+    | Succ k =>
+      let tenth := n / 10 % Nat.pow 10 k
+      let last: n % 10 < 10 := Nat.modLess n 10 (Nat.succNotZero 9)
+      let front: (tenth * 10 + n % 10) / 10 = tenth :=
+        Nat.divUnique (tenth * 10 + n % 10) 10 tenth (n % 10) last byComputing
+      let back: (tenth * 10 + n % 10) % 10 = n % 10 :=
+        Nat.modUnique (tenth * 10 + n % 10) 10 tenth (n % 10) last byComputing
+      rewrite Nat.modPowTenSucc n k, back, front, Nat.lowDigitsMod k (n / 10)
+
+--| The low digits of a number with no more than `count` digits are its
+--| digits, with zeros in front to `count`. There must be a place for the
+--| digit of 0.
+theorem Nat.lowDigitsOfSmall ∀ (count n: Nat)
+    (some: 0 < count)
+    (small: n < Nat.pow 10 count):
+    Nat.lowDigits count n = List.replicate (count - Nat.digitCount n) 0 ++ Nat.digitsAcc n [] :=
+  match count with
+    | Succ k =>
+      match single: Nat.leq n 9 with
+        | True =>
+          let tenth: n / 10 = 0 := Nat.divUnique n 10 0 n arithmetic byComputing
+          let last: n % 10 = n := Nat.modUnique n 10 0 n arithmetic byComputing
+          let digits: Nat.digitsAcc n [] = [n] := Nat.digitsAccSmall n [] single
+          let one: Nat.digitCount n = 1 := Eq.cong List.length digits
+          calc Nat.lowDigits (Succ k) n
+            _ = Nat.lowDigits k (n / 10) ++ [n % 10] := byComputing
+            _ = List.replicate k 0 ++ [n] := rewrite last, tenth, Nat.lowDigitsZero k
+            _ = List.replicate (Succ k - Nat.digitCount n) 0 ++ Nat.digitsAcc n [] := rewrite one, digits
+        | False =>
+          let big: 9 < n := arithmetic
+          let tenthSmall: n / 10 < Nat.pow 10 k := arithmetic [Nat.divModEq n 10]
+          let more: 0 < k := match k with
+            | Zero => arithmetic
+            | Succ _ => byComputing
+          let zeros := List.replicate (k - Nat.digitCount (n / 10)) 0
+          calc Nat.lowDigits (Succ k) n
+            _ = Nat.lowDigits k (n / 10) ++ [n % 10] := byComputing
+            _ = (zeros ++ Nat.digitsAcc (n / 10) []) ++ [n % 10] :=
+              Eq.cong (front => front ++ [n % 10]) (Nat.lowDigitsOfSmall k (n / 10) more tenthSmall)
+            _ = zeros ++ (Nat.digitsAcc (n / 10) [] ++ [n % 10]) :=
+              List.appendAssoc zeros (Nat.digitsAcc (n / 10) []) [n % 10]
+            _ = zeros ++ Nat.digitsAcc n [] :=
+              Eq.cong
+                (digits => zeros ++ digits)
+                (Eq.trans (Nat.digitsAccBig n [] big) (Nat.digitsAccAppend (n / 10) [n % 10])).flipped
+            _ = List.replicate (Succ k - Nat.digitCount n) 0 ++ Nat.digitsAcc n [] := rewrite Nat.digitCountBig n big
+
+--| A number's text split `places` from the end, in texts alone: the text of
+--| its quotient by `10 ^ places`, then the text of its remainder with `0`s
+--| in front to `places` characters. `"1205"` two from the end is `"12"` and
+--| `"0" ++ "5"`. For no places at all the second part is empty, and the
+--| text of the remainder, `"0"`, isn't, so there is at least one place;
+--| [`Nat.toTextSplit`] needs no such condition.
+theorem Nat.toTextSplitPadded ∀ (places n: Nat)
+    (some: 0 < places)
+    (within: places < n.toText.length):
+    n.toText.toList
+      = (n / Nat.pow 10 places).toText.toList
+        ++ (List.replicate (places - (n % Nat.pow 10 places).toText.length) '0'
+          ++ (n % Nat.pow 10 places).toText.toList) :=
+  let rest := n % Nat.pow 10 places
+  let small: rest < Nat.pow 10 places :=
+    Nat.modLess n (Nat.pow 10 places) (Nat.nonzeroOfPos (Nat.pow 10 places) (Nat.powSuccPos 9 places))
+  let zeros := List.replicate (places - Nat.digitCount rest) 0
+  let low: (Nat.lowDigits places n).map Nat.digitChar
+    = List.replicate (places - rest.toText.length) '0' ++ rest.toText.toList :=
+    calc (Nat.lowDigits places n).map Nat.digitChar
+      _ = (Nat.lowDigits places rest).map Nat.digitChar := rewrite Nat.lowDigitsMod places n
+      _ = (zeros ++ Nat.digitsAcc rest []).map Nat.digitChar :=
+        Eq.cong (digits => List.map digits Nat.digitChar) (Nat.lowDigitsOfSmall places rest some small)
+      _ = zeros.map Nat.digitChar ++ (Nat.digitsAcc rest []).map Nat.digitChar :=
+        List.mapAppend zeros (Nat.digitsAcc rest []) Nat.digitChar
+      _ = List.replicate (places - rest.toText.length) '0' ++ rest.toText.toList :=
+        rewrite List.mapReplicate (places - Nat.digitCount rest) 0 Nat.digitChar,
+            Nat.toTextLength rest,
+            Char.toTextMap rest,
+            Nat.digitsToList rest
+  Eq.trans (Nat.toTextSplit places n within) (Eq.cong (back => (n / Nat.pow 10 places).toText.toList ++ back) low)
