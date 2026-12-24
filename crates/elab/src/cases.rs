@@ -47,11 +47,10 @@
 //! True → fact` once `b` is split, or a hypothesis of type `P`) adds `Q`,
 //! and the case starts again (SW-948, [`apply_guarded`]).
 //!
-//! A `cases` that fails after a case with a hypothesis that equates two
-//! different numbers once it computes (`made: 200 = 201`) went on to split
-//! makes a last try in which `arithmetic` closes such a case before it
-//! splits ([`false_number_equation`], SW-7981): the splits follow what is
-//! stuck, which such a case may have no end of.
+//! Where a case would go on to split, a hypothesis that equates two
+//! different numbers once it computes (`made: 200 = 201`) closes it by
+//! `arithmetic` first ([`false_number_equation`], SW-7981): the splits
+//! follow what is stuck, which such a case may have no end of.
 //!
 //! In the first try ([`Run::or_first`], SW-4472), a hypothesis `A ∨ B`,
 //! neither side known, is then split into a case with `A` and one with `B`,
@@ -244,10 +243,6 @@ enum Last {
     /// resort's splits included ([`Finder::chain`], SW-7731). Not the only
     /// last try: a long text pattern inside takes more cases than the call.
     Inside,
-    /// As [`Last::Closing`], and a case that would go on to split, with a
-    /// hypothesis that equates two different numbers in scope, is closed
-    /// by `arithmetic` instead ([`false_number_equation`], SW-7981).
-    Numbers,
 }
 
 /// Which last tries are worth making after a try.
@@ -258,16 +253,12 @@ struct Wants {
     closing: Cell<bool>,
     /// [`Last::Inside`]: a stuck call of computation type was split.
     inside: Cell<bool>,
-    /// [`Last::Numbers`]: a case that went on to split had a hypothesis
-    /// that equates two different numbers.
-    numbers: Cell<bool>,
 }
 
 impl Wants {
     fn add(&self, other: &Wants) {
         self.closing.set(self.closing.get() || other.closing.get());
         self.inside.set(self.inside.get() || other.inside.get());
-        self.numbers.set(self.numbers.get() || other.numbers.get());
     }
 }
 
@@ -346,10 +337,10 @@ pub(crate) struct Run {
     named_facts: RefCell<Vec<(Name, usize)>>,
     /// The named split being made, as the budget error shows it.
     splitting: RefCell<Option<String>>,
-    /// Set once, in the try of [`Last::Numbers`], [`false_number_equation`]
-    /// found a hypothesis and `arithmetic` didn't close the case from it:
-    /// it isn't asked again in this try, so a try that fails pays for one
-    /// such search, not one a case.
+    /// Set once [`false_number_equation`] found a hypothesis and
+    /// `arithmetic` didn't close the case from it: it isn't asked again in
+    /// this try, so a try that fails pays for one such search, not one a
+    /// case.
     false_equation_failed: Cell<bool>,
     /// The types of the facts with no variables whose decision procedure
     /// didn't say they are false ([`decided_false`]): a fact with no
@@ -593,14 +584,13 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     };
     // An outer `cases` whose `t` this one is: this one goes as far as that
     // one does, and tells it what more is worth trying.
-    let furthest = cx.cases.as_ref().map_or(Last::Numbers, |outer| outer.last);
+    let furthest = cx.cases.as_ref().map_or(Last::Inside, |outer| outer.last);
     if let Some(outer) = &cx.cases {
         outer.wants.add(&wants);
     }
     let tries = [
         (wants.closing.get(), Last::Closing),
         (wants.inside.get(), Last::Inside),
-        (wants.numbers.get(), Last::Numbers),
     ];
     let tries = tries
         .into_iter()
@@ -621,9 +611,6 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
             (false, targets.is_empty(), last),
             (&unused, &unused, &Wants::default()),
         ) {
-            // The try for numbers failing says nothing new: the error
-            // stays the one of the tries that follow the goal.
-            Err(e) if !crate::undo::fatal(&e) && last == Last::Numbers => {}
             Err(e) if !crate::undo::fatal(&e) => error = e,
             result => return result,
         }
@@ -1079,18 +1066,14 @@ fn node_splits(
     // Before any split: a hypothesis that equates two different numbers
     // (`made: 200 = 201`, once a status computes) closes the case, where the
     // splits would go on taking apart whatever else is stuck (SW-7981).
-    // Only in a last try, so a proof `cases` gave by splitting keeps its
-    // term; the tries before it note that it is worth making.
-    if run.last == Last::Numbers {
-        if !run.false_equation_failed.get() && false_number_equation(cx)? {
-            if let Some(term) = crate::omega::prove_case(cx, goal, run.span)? {
-                run.closed.borrow_mut().omega += 1;
-                return Ok(term);
-            }
-            run.false_equation_failed.set(true);
+    // `arithmetic` is asked only with such a hypothesis in scope, and not
+    // again in this try once it couldn't close a case from one.
+    if !run.false_equation_failed.get() && false_number_equation(cx)? {
+        if let Some(term) = crate::omega::prove_case(cx, goal, run.span)? {
+            run.closed.borrow_mut().omega += 1;
+            return Ok(term);
         }
-    } else if !run.wants.numbers.get() && false_number_equation(cx)? {
-        run.wants.numbers.set(true);
+        run.false_equation_failed.set(true);
     }
     if let Some(term) = open_parts(cx, run, goal)? {
         return Ok(term);
