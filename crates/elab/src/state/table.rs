@@ -95,6 +95,12 @@ impl<T> GrowVec<T> {
         self.rows.push(row);
     }
 
+    /// Keeps the rows `keep` accepts. Only within the unit that pushed the
+    /// others.
+    pub(crate) fn retain(&mut self, keep: impl FnMut(&T) -> bool) {
+        self.rows.retain(keep);
+    }
+
     /// How many rows there are: not a read of any.
     pub(crate) fn count(&self) -> usize {
         self.rows.len()
@@ -348,6 +354,12 @@ impl<I: Id, V> OwnedBy<I, V> {
     pub(crate) fn remove(&mut self, owners: &Owners, id: &I) -> Option<V> {
         owned(owners, *id);
         self.rows.remove(id)
+    }
+
+    /// Removes the rows of the ids from `cut` on, whose declarations were
+    /// forgotten.
+    pub(crate) fn forget_from(&mut self, cut: usize) {
+        self.rows.retain(|id, _| id.index() < cut);
     }
 }
 

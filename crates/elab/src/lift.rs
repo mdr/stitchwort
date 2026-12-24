@@ -329,6 +329,10 @@ pub(crate) struct Preadmitted {
     /// What the declaration's attempts learnt about helpers that need a
     /// catch-all arm's marks ([`MarkRetries`]).
     pub marks: MarkRetries,
+    /// Where the kernel's declarations were after the last helper kept for
+    /// the next attempts, or before the first attempt: those since are a
+    /// failed attempt's own (`Elaborator::forget_failed_attempt`).
+    pub kept: Option<stitchwort_core::globals::KernelMark>,
 }
 
 /// Helpers the kernel refused while a variable they capture was marked by
@@ -420,6 +424,7 @@ impl Preadmitted {
             && !self.deferred.get()
             && !self.declining
             && self.marks.is_clear()
+            && self.kept.is_none()
     }
 
     pub(crate) fn clear(&mut self) {
@@ -432,6 +437,7 @@ impl Preadmitted {
         self.deferred.set(false);
         self.declining = false;
         self.marks = MarkRetries::default();
+        self.kept = None;
     }
 
     /// Whether the next attempt elaborates the code at `span` again: it
@@ -4258,6 +4264,9 @@ mod tests {
         assert!(!p.is_clear());
         p.clear();
         p.marks.taken.insert("f.go".into());
+        assert!(!p.is_clear());
+        p.clear();
+        p.kept = Some(stitchwort_core::Kernel::default().mark());
         assert!(!p.is_clear());
         p.clear();
         assert!(p.is_clear());

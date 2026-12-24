@@ -2266,6 +2266,29 @@ impl Elaborator {
             .retain(|t| live(&t.helper) && live(&t.twin) && t.members.iter().all(live));
     }
 
+    /// Forgets what the attempts at a body that failed declared and nothing
+    /// kept for the next one (`Preadmitted::kept`): a `match` or lifted
+    /// proof the kernel refused, or that it admitted before the body failed.
+    /// The next attempt makes its own, under the same names, so nothing
+    /// declares one twice. Only between attempts, when no term of the
+    /// failed one is left.
+    fn forget_failed_attempt(&mut self) {
+        let kept = self.decl.preadmitted.borrow().kept.clone();
+        let Some(mark) = kept.filter(|m| m.defs() < self.kernel.env.def_count()) else {
+            return;
+        };
+        self.rewind_globals(&mark);
+        let defs = mark.defs();
+        self.tables.forget_helpers_from(defs);
+        self.caches.forget_from(defs);
+        self.decl.local_helpers.retain(|(_, id, _)| id.0 < defs);
+        self.decl
+            .owner_helpers
+            .borrow_mut()
+            .retain(|id| id.0 < defs);
+        self.kernel.machine.transparent.forget_from(defs);
+    }
+
     pub(crate) fn clear_metas(&self) {
         self.flush_navigation();
         self.flush_goals();
@@ -4073,9 +4096,12 @@ impl Elaborator {
         mut attempt: impl FnMut(&mut Self) -> Result<T>,
     ) -> Result<T> {
         let outer = std::mem::take(&mut *self.decl.builds.borrow_mut());
+        let mark = self.kernel.mark();
+        let outer_kept = (self.decl.preadmitted.borrow_mut().kept).replace(mark);
         let result = self.propositions_retried(|e| {
             e.variables_retried(|e| e.settle_retried(|e| e.local_retries(key, owner, &mut attempt)))
         });
+        self.decl.preadmitted.borrow_mut().kept = outer_kept;
         *self.decl.builds.borrow_mut() = outer;
         result
     }
@@ -4333,6 +4359,7 @@ impl Elaborator {
             drop(preadmitted);
             drop(warnings);
             self.clear_metas();
+            self.forget_failed_attempt();
             *self.decl.owner.borrow_mut() = vec![key.to_string()];
             self.attempt.local_keys.borrow_mut().clear();
             self.attempt.branch_errors.borrow_mut().truncate(others);
@@ -4379,8 +4406,8 @@ impl Elaborator {
             // A helper the kernel refused while a variable it captures was
             // marked by a catch-all arm is lifted again with the marks kept
             // (`lift::MarkRetries`), once nothing else can be admitted.
-            // The helpers the attempt declared stay declared, so the next
-            // numbers its own past them.
+            // The helpers the attempt declared stay declared
+            // (`Self::keep_declared`), so the next numbers its own past them.
             let marks = |e: &Self| {
                 let mut preadmitted = e.decl.preadmitted.borrow_mut();
                 if !preadmitted.marks.want_refused() {
@@ -4394,11 +4421,15 @@ impl Elaborator {
                 );
                 true
             };
-            match self.preadmit(key) {
+            let preadmitted = self.preadmit(key);
+            if matches!(&preadmitted, Ok(p) if p.admitted) {
+                self.keep_declared();
+            }
+            match preadmitted {
                 Ok(p) if p.admitted && self.decl.preadmitted.borrow().len() > before => {}
                 Err(e) if undo::fatal(&e) => return Err(e),
                 Ok(_) | Err(_) if declining(self) => {}
-                Ok(_) | Err(_) if marks(self) => {}
+                Ok(_) | Err(_) if marks(self) => self.keep_declared(),
                 Ok(p) => {
                     let d = local::unfinished(d, &p.waiting, owner);
                     return Err(lift::draft_note(d, p.left, owner));
@@ -4406,6 +4437,13 @@ impl Elaborator {
                 Err(_) => return Err(lift::draft_note(d, Default::default(), owner)),
             }
         }
+    }
+
+    /// Keeps every helper declared so far for the next attempts at the body
+    /// ([`Self::forget_failed_attempt`]).
+    fn keep_declared(&self) {
+        let mark = self.kernel.mark();
+        self.decl.preadmitted.borrow_mut().kept = Some(mark);
     }
 
     /// The errors of the body of definition `id` (one of the group `ids`),
