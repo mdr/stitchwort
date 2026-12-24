@@ -218,6 +218,13 @@ default-filter = """
 [profile.quick.junit]
 path = "junit.xml"
 
+# The sample of the accepted examples gets thirty minutes, as the hash tests
+# over the same examples do. Only here: a default override would also cut the
+# two hours it has in the heavy set.
+[[profile.quick.overrides]]
+filter = "package(stitchwort-cli) & binary(running) & test(=examples::accepted_examples_check)"
+slow-timeout = { period = "60s", terminate-after = 30 }
+
 # ------------------------------------------------------------- lane areas
 #
 # `task test:lane AREA=…`: one area's handful of fast tests, under 10 s with
@@ -541,8 +548,10 @@ slow-timeout = { period = "120s", terminate-after = 30 }
 # 24 Dec 2026 at a load of 11 to 19 (SW-8188), past the 20-minute cap. Of
 # 885 s of CPU, the reference evaluator running the tests was 546 s and
 # checking the library with its tests, from source, 311 s; both grow with it.
+# The third runs none of them, but the check alone took it past ten minutes
+# that day (SW-8257).
 [[profile.default.overrides]]
-filter = "package(stitchwort-rt) & binary(it) & test(/^lower::the_library_(lowers_and_its_tests_agree|rebuilds_its_determined_fields)$/)"
+filter = "package(stitchwort-rt) & binary(it) & test(/^lower::the_library_(lowers_and_its_tests_agree|rebuilds_its_determined_fields|s_determined_fields)$/)"
 slow-timeout = { period = "120s", terminate-after = 20 }
 
 # The fuzzers run as single long tests sized by their task's counts
