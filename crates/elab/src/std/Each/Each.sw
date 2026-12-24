@@ -4,6 +4,9 @@
 --| and drops the current choice with `require`. The handler `Each.collect`
 --| resumes once per element and joins the results in order.
 --|
+--|   import Std (Each, List)
+--|   import Std.Each (each, require)
+--|
 --|   def pairs (n: Nat): List (Pair Nat Nat) := Each.collect (() =>
 --|     let a := each (List.range 1 (n + 1))
 --|     let b := each (List.range a (n + 1))

@@ -2,6 +2,8 @@
 --| `{Clock}` in its row; `main` puts the real clock on with [`Clock.real`],
 --| and a test puts on one it controls, [`Clock.fixed`] or [`Clock.ticking`].
 --|
+--|   import Std (Clock, Instant, IO)
+--|
 --|   def stamp (line: Text): {Clock} Text := "${(Clock.now ()).toMillis} ${line}"
 --|
 --|   test "stamped" := Clock.fixed (Instant.ofMillis 7) (() => stamp "hello") == "7 hello"

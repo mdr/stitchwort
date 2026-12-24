@@ -5,13 +5,15 @@
 --| items: collect them in order ([`Emit.toList`]), fold them
 --| ([`Emit.fold`]), or act on each as it comes ([`Emit.forEach`]).
 --|
+--|   import Std (Emit)
+--|
 --|   def evensUpTo: Nat → {Emit Nat} ()
 --|     | Zero => Emit.emit 0
 --|     | Succ m =>
 --|       evensUpTo m
 --|       if (Succ m) % 2 == 0 then Emit.emit (Succ m) else ()
 --|
---|   Emit.items (() => evensUpTo 8) == [0, 2, 4, 6, 8]
+--|   test "the evens up to 8" := Emit.items (() => evensUpTo 8) == [0, 2, 4, 6, 8]
 --|
 --| A row holds one `Emit` of one item type, so a computation emits one kind
 --| of item; for several kinds, emit a sum type. Proofs about a producer

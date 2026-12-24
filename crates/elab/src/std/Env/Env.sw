@@ -3,6 +3,8 @@
 --| real environment on with [`Env.real`], and a test puts on a list,
 --| [`Env.fixed`].
 --|
+--|   import Std (Env, IO)
+--|
 --|   def port (): {Env} Nat := ((Env.get "PORT").flatMap .toNat).getOr 8080
 --|
 --|   test "the port can be set" := Env.fixed [("PORT", "9000")] port == 9000

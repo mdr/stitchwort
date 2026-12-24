@@ -7,6 +7,8 @@ import Http.Method (Get, Head, Post, Put, Patch, Options)
 --|   import Std (Http, Throw)
 --|   import Std.Http.Method (Get, Post)
 --|
+--|   -- … the program's own `Ask`, `Quote`, `quote` and `zoneRate`
+--|
 --|   def routes (request: Http.Request): {Throw Http.ApiError} Http.Response :=
 --|     match (request.method, request.path) with
 --|       | (Post, ["quotes"]) => Http.ok (quote (request.json Ask))
