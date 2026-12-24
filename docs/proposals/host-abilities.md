@@ -606,7 +606,9 @@ gets `E-MAIN-TYPE` with a note saying to wrap its body in `Files.onDisk`.
   before anything runs for a program that reaches a definition calling
   `IO.host` and holding the name of a row without JavaScript (the disk's,
   and the sockets'): without the check the first read would stop a program
-  half way with stage 1's "this runner can't perform `file.read`".
+  half way with stage 1's "this runner can't perform `file.read`". (Since
+  SW-7749 the disk's rows have JavaScript, over Node's `fs`, so only the
+  sockets' are refused.)
 - **Speed.** The self-hosted formatter, built natively, over all 5,465
   `.sw` files of the repository (19.7 MB) in batch mode, three runs each,
   alternating, on a machine at load 100: 14.2 s of processor time before

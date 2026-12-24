@@ -369,9 +369,9 @@ Before running somebody's service, or your own a year on, you can ask what it is
 <!-- output: audit quotes.sw --no-search -->
 ```
 What `main` trusts beyond the kernel (each explained by `--trust`):
-  outside itself, it can do 13 things:
+  outside itself, it can do 14 things:
     IO.print, clock.now, clock.elapsed, clock.pause, net.listen, net.accept, net.receive, net.send,
-    net.finish, net.close, net.stopListening, stop.heed, stop.asked
+    net.finish, net.close, net.stopListening, stop.heed, stop.doing, stop.asked
   50 definitions run as the runtime's own code, not as written:
     Bytes.append, Bytes.concat, Bytes.decEq, Bytes.drop, Bytes.find, Bytes.get, Bytes.length,
     Bytes.slice, Bytes.startsWith, Bytes.take, Bytes.toText, Effect.bind, Effect.bindD,

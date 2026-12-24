@@ -6,13 +6,16 @@
 --| `body` with what `acquire` gives, then `release` of it, also when `body`
 --| fails: "close this afterwards".
 --|
+--|   import Std (Emit, Fail)
+--|
 --|   def logged (name: Text): {Emit Text, Fail} Nat :=
 --|     Fail.closing (() => Emit.emit "open ${name}") (opened => Emit.emit "close ${name}") (opened =>
 --|       Emit.emit "write ${name}"
 --|       7)
 --|
---|   Emit.toListIn (() => Fail.toResult (() => logged "ledger"))
---|     == (["open ledger", "write ledger", "close ledger"], Ok 7)
+--|   test "the ledger is closed" :=
+--|     Emit.toListIn (() => Fail.toResult (() => logged "ledger"))
+--|       == (["open ledger", "write ledger", "close ledger"], Ok 7)
 --|
 --| The order is `acquire`, `body`, `release`. If `body` fails, `release`
 --| still runs and then the same failure goes on. If `release` fails, that

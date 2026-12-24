@@ -391,7 +391,7 @@ A choice always backs up: when one alternative fails, the next starts from the s
 
 ### Lex, then parse
 
-A grammar with operators and brackets is easier in two passes: a lexer reads the characters into tokens, and a parser reads the tokens. Both are written with the same combinators. A lexer is a `{Parse Char}` parser whose value is a token wrapped in `Parse.located`, which keeps where the token was read (`offset` and `length`, in characters); a token parser is a `{Parse (Parse.Located Token)}` parser, and `Parse.tokens` runs the two one after the other:
+A grammar with operators and brackets is easier in two passes: a lexer reads the characters into tokens, and a parser reads the tokens. Both are written with the same combinators. A lexer is a `{Parse Char}` parser that gives the tokens, each a `Parse.Located Token`, which keeps where the token was read (`offset` and `length`, in characters). `Parse.lexer blanks token` makes one from a parser of what separates tokens and a parser of one token: it reads the blanks before the first token, between tokens and after the last one. A token parser is a `{Parse (Parse.Located Token)}` parser, and `Parse.tokens` runs the two one after the other:
 
 <!-- snippet: abilities.sw#lex-parse -->
 ```stitchwort
@@ -409,25 +409,22 @@ type Expr =
   | Add (left: Expr) (right: Expr)
   | Mul (left: Expr) (right: Expr)
 
-def lexToken(): {Parse Char} Parse.Located Token :=
-  Parse.spaces()
-  Parse.located (() =>
-    Parse.oneOf [
-      () => Num nat(),
-      () => Name (Parse.takeWhile1 "a name" Char.isAsciiLetter),
-      () =>
-        char '+'
-        Plus,
-      () =>
-        char '*'
-        Times,
-      () =>
-        char '('
-        Open,
-      () =>
-        char ')'
-        Close
-    ])
+def token(): {Parse Char} Token := Parse.oneOf [
+  () => Num nat(),
+  () => Name (Parse.takeWhile1 "a name" Char.isAsciiLetter),
+  () =>
+    char '+'
+    Plus,
+  () =>
+    char '*'
+    Times,
+  () =>
+    char '('
+    Open,
+  () =>
+    char ')'
+    Close
+]
 
 def operandOf (token: Parse.Located Token): Option Expr :=
   token
@@ -457,10 +454,11 @@ def expression(): {Parse (Parse.Located Token)} Expr := Parse.recursive (self =>
     symbol "'+'" Plus
     (left right => Add left right)))
 
-def parseExpression (input: Text): {Fail} Expr := Parse.tokens input (() => Parse.many lexToken) expression
+def parseExpression (input: Text): {Fail} Expr := Parse.tokens input (() => Parse.lexer Parse.spaces token) expression
 
 test "lex, then parse" :=
   toResult (() => parseExpression "1 + 2 * (x + 3)") == Ok (Add (Lit 1) (Mul (Lit 2) (Add (Var "x") (Lit 3))))
+test "spaces around the tokens" := toResult (() => parseExpression " 1 + 2 ") == Ok (Add (Lit 1) (Lit 2))
 test "a bad token" :=
   toResult (() => parseExpression "1 + * 2") == Err "line 1, column 5: expected an operand or '(', got '*'"
 test "the end of the input" :=
@@ -468,10 +466,10 @@ test "the end of the input" :=
     == Err "line 1, column 7: expected '*', '+' or ')', got the end of the input"
 test "a character no token starts with" :=
   toResult (() => parseExpression "1 + ?")
-    == Err "line 1, column 5: expected a number, a name, '+', '*', '(' or ')', got '?'"
+    == Err "line 1, column 5: expected a number, a name, '+', '*', '(', ')' or the end of the line, got '?'"
 ```
 
-`Parse.one what select` reads the next token if `select` gives a value for it and fails with "expected `what`" if not, so `operandOf` says which tokens are operands and what an operand means. `Parse.span1` is the same for a run of tokens that pass a test (`takeWhile1` for any items). A selector is a named function, with the token's type written, because a record pattern in a lambda (`match some | { value = Num value, .. } => …`) needs to know the type it matches where the lambda is checked, and that type is only known from the parser's signature once the call is done. The rest is as for characters: `oneOf`, `many`, `chainLeft` and `recursive` work on tokens, and so do the `Parse.Reads` and `Parse.Runs` lemmas. A recursive rule that passes something down, such as the layout a nested part is read at, is `Parse.recursiveWith (self argument => …) first`, with `self` taking the argument. A lexer in which every character belongs to some token (spaces and comments included) is `Parse.locatedToEnd lexeme`, where `lexeme` reads one token from the characters left: it keeps no handler per token, so it is about a third faster than `many` of `located` (a lexeme that fails then fails the whole lex). A lexer with something to give besides its tokens, such as the comments after the last one, returns a pair and goes through `Parse.tokensWith`, whose parser takes the second part. `Parse.lastRead start Parse.mark()` is the last item read since `start`.
+`Parse.one what select` reads the next token if `select` gives a value for it and fails with "expected `what`" if not, so `operandOf` says which tokens are operands and what an operand means. `Parse.span1` is the same for a run of tokens that pass a test (`takeWhile1` for any items). A selector is a named function, with the token's type written, because a record pattern in a lambda (`match some | { value = Num value, .. } => …`) needs to know the type it matches where the lambda is checked, and that type is only known from the parser's signature once the call is done. The rest is as for characters: `oneOf`, `many`, `chainLeft` and `recursive` work on tokens, and so do the `Parse.Reads` and `Parse.Runs` lemmas. A recursive rule that passes something down, such as the layout a nested part is read at, is `Parse.recursiveWith (self argument => …) first`, with `self` taking the argument. A lexer written by hand wraps each token in `Parse.located`, and has to read the blanks after the last token as well as those before each one: `Parse.many` of "spaces, then a token" stops before the spaces that end `"1 + 2 "`, and the parse fails there. A lexer in which every character belongs to some token (spaces and comments included) is `Parse.locatedToEnd lexeme`, where `lexeme` reads one token from the characters left: it keeps no handler per token, so it is about a third faster than `many` of `located` (a lexeme that fails then fails the whole lex). A lexer with something to give besides its tokens, such as the comments after the last one, returns a pair and goes through `Parse.tokensWith`, whose parser takes the second part. `Parse.lastRead start Parse.mark()` is the last item read since `start`.
 
 Errors are in the source's terms. A failure in the lexer reads as it does for `Parse.all`. A failure in the token parser names the line and column of the token it stopped at, what it expected, and the token as it was written (`got '*'`), or "got the end of the input" when it ran out; `Parse.tokens` works these out from each token's `offset` and `length`, so a token needs no `Show`. To keep the failure itself and map it your own way, run `Parse.run tokens parser`: its `offset` counts tokens.
 
@@ -522,7 +520,7 @@ test "a failure's reason is beside the answer, not in it" :=
 
 A header is set with `response.withHeader "cache-control" "no-store"`, checked when compiled: a name or value that could start a new line doesn't compile, and text made at run time goes through `Http.Header.parse`, which gives `None` for it.
 
-HTTP itself is in the library as bytes in and bytes out, still with no network. `Http.read bytes` gives a pair: what the bytes hold, and the bytes after it. What they hold is `More` (not a whole request yet), `Complete request close` (a request, and whether the connection closes after its answer) or `Refused refusal` (a status and a reason). The reader is strict: where two programs could disagree about where a request ends (a length given twice, a length beside `Transfer-Encoding`, a line that ends without a carriage return, a folded header, no `Host`) it refuses the request instead of choosing a reading. The path arrives cut at its slashes and then percent-decoded, so `%2F` is a slash inside one segment. An address has one spelling: `/shelves//3`, a `.` or `..` segment, and an escape of a character that needs none (`%61` for `a`) are refused with 400, and `/shelves/` is another address than `/shelves`, so a rule about an address can't be passed by writing it another way. `Http.Limits` sets the sizes allowed, 1 MiB of body unless you say otherwise: `Http.read bytes (limits := { body = 4096 })`. A connection's reader is a value, `Http.Reader.start`, that is fed with `reader.feed bytes` and asked with `reader.next`. It gives the requests `Http.read` would, and keeps its place, so a client that sends a byte at a time costs a byte's work each time. However the bytes were cut up on the way makes no difference to it (`Http.Reader.feedFeedAlike`, `Http.Reader.nextAlike`). Once it has refused a request, or read one that asks for the connection to close, it reads nothing more (`reader.isClosed`).
+HTTP itself is in the library as bytes in and bytes out, still with no network. `Http.read bytes` gives a pair: what the bytes hold, and the bytes after it. What they hold is `More` (not a whole request yet), `Complete request close` (a request, and whether the connection closes after its answer) or `Refused refusal` (a status and a reason). The reader is strict: where two programs could disagree about where a request ends (a length given twice, a length beside `Transfer-Encoding`, a line that ends without a carriage return, a folded header, no `Host`) it refuses the request instead of choosing a reading. The path arrives cut at its slashes and then percent-decoded, so `%2F` is a slash inside one segment. An address has one spelling: `/shelves//3`, a `.` or `..` segment, and an escape of a character that needs none (`%61` for `a`) are refused with 400, and `/shelves/` is another address than `/shelves`, so a rule about an address can't be passed by writing it another way. `Http.Limits` sets the sizes allowed, 1 MiB of body unless you say otherwise: `Http.read bytes (limits := { body = 4096 })`. A connection's reader is a value, `Http.Reader.start`, that is fed with `reader.feed bytes` and asked with `reader.next`. It gives the requests `Http.read` would, and keeps its place, so a client that sends a byte at a time costs a byte's work each time. That is proved, not only tested: fed the bytes in any pieces and asked after each, its answers are `Http.read`'s of the bytes so far (`Http.Reader.readingsAgree`), so however the bytes were cut up on the way makes no difference to it. Once it has refused a request, or read one that asks for the connection to close, it reads nothing more (`reader.isClosed`).
 
 `response.toBytes (method := request.method) (close := close)` writes a response; both arguments must be given. The length it writes is counted from the body, a response to `HEAD` gets the length without the body, and a 204 gets neither. `Http.Test.overBytes respond bytes` does all three steps for every request in `bytes`, as a server would on one connection:
 
@@ -544,7 +542,7 @@ Listening on a port is `Http.serve`, after the routes below.
 
 A `match` is a route table that can only be run. `Http.Routes` is one that can also be read: a list of routes, each a method, a path and a handler. From the list the library answers 405 with the methods an address does take, prints the service's listing, and checks that no route hides another. A `Get` route answers `HEAD` too: the handler runs as for a `GET` (the request it sees says `Head`), and the server sends the same status and headers, with the body's length and no body. A route written for `Head` at the same address is used instead, wherever it is in the list, and a 405's `allow` names `HEAD` beside `GET`. Shorten the names with `import Std.Http (Hole, Path, Route)`.
 
-A path is built with pipes. `Path.from "shelves"` starts one, `.at` adds a fixed segment, `.hole` a segment read as a value, `.query` a query parameter that may be absent, and `.body T` the request's JSON body, last. The path's type says what its holes hold, in order: `Path Nat`, `Path (Shelf, Nat)`. A `Hole` says how a segment is read and printed: `Hole.nat "place"`, `Hole.text "title"`, and for a type of your own `.as` (a wrapper) or `.refine` (only some values). `Route.on method path handler` gives the handler exactly what the path holds, so a second hole is a pair; a path with no holes takes `Route.fixed` and a handler of `()`. A handler that wants the request itself asks for it with `|> .request` on the route's path, and gets it as one more value.
+A path is built with pipes. `Path.from "shelves"` starts one, `.at` adds a fixed segment, `.hole` a segment read as a value, `.query` a query parameter that may be absent, and `.body T` the request's JSON body, last. The path's type says what its holes hold, in order: `Path Nat`, `Path (Shelf, Nat)`. A `Hole` says how a segment is read and printed: `Hole.nat "place"` (a number as it is normally written: `7`, never `07`), `Hole.text "title"`, and for a type of your own `.as` (a wrapper) or `.refine` (only some values). `Route.on method path handler` gives the handler exactly what the path holds, so a second hole is a pair; a path with no holes takes `Route.fixed` and a handler of `()`. A handler that wants the request itself asks for it with `|> .request` on the route's path, and gets it as one more value.
 
 <!-- snippet: routes.sw#routes -->
 ```stitchwort
@@ -613,7 +611,7 @@ theorem nothingHidden: Http.Routes.hidden (routes: Http.Routes e) = [] := byComp
 def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes
 ```
 
-It listens, then takes one connection at a time: reads one request (within 30 seconds for the whole request), answers it as `Http.answer` does, and closes the connection, in stages so that the answer isn't lost: it stops sending, drops what the client still sends for up to a second, then closes. It asks for the same proof as `routes.respond`, that no route is hidden. Nothing a client does stops it: a request that isn't read gets its refusal, a client that goes quiet part-way a 408, and one that hangs up is closed. It prints `listening on 127.0.0.1:8080` when it starts and one line for each 500, with the failure's reason, which the client is never sent (the path in it is percent-encoded). `Fail` is in `main`'s row because a port that can't be listened on is a failure at the start; `Partial` because the loop has no end of its own. It stops when the program is told to: on SIGTERM (what `docker stop` and `kill` send) or Ctrl-C it takes no more connections, finishes the request it has, and `Http.serve` returns, so `main` ends with status 0 and everything it printed written out. It has 8 seconds for that (`settings.stopTime`); after them, or on a second signal, the program is ended at once, as any other program is by the first (status 143 for SIGTERM). It listens on this machine only; `Http.serve (port := 8080) routes (reach := Net.Interface.Everywhere)` listens on every address, which a container needs. The sockets under it are `Net`'s ([the network](#the-network)), so it serves under `stitchwort run`, `--native` and in a built executable, on Linux and macOS, and not under `--js` or in the playground.
+It listens, then takes one connection at a time: reads one request (its first byte within 5 seconds, `settings.firstByteTime`, after which a connection that has said nothing is closed without an answer, and the whole request within 30, `settings.requestTime`), answers it as `Http.answer` does, and closes the connection, in stages so that the answer isn't lost: it stops sending, drops what the client still sends for up to a second, then closes. It asks for the same proof as `routes.respond`, that no route is hidden. Nothing a client does stops it: a request that isn't read gets its refusal, a client that goes quiet part-way a 408, and one that hangs up is closed. It prints `listening on 127.0.0.1:8080` when it starts and one line for each 500, with the failure's reason, which the client is never sent (the path in it is percent-encoded). `Fail` is in `main`'s row because a port that can't be listened on is a failure at the start; `Partial` because the loop has no end of its own. It stops when the program is told to: on SIGTERM (what `docker stop` and `kill` send) or Ctrl-C it takes no more connections, finishes the request it has, prints `stopped`, and `Http.serve` returns, so `main` ends with status 0 and everything it printed written out. It has 8 seconds for that (`settings.stopTime`); after them, or on a second signal, the program is ended at once, as any other program is by the first (status 143 for SIGTERM). A client can't use those seconds up: from when the stop is seen, a request still arriving and an answer the client is slow to take have half of them between them. A handler can, and then the program's last line, on the error stream, names the route it was in: `asked to stop 8s ago, and still answering GET /zones/{id: Nat}: ended`. It listens on this machine only; `Http.serve (port := 8080) routes (reach := Net.Interface.Everywhere)` listens on every address, which a container needs. The sockets under it are `Net`'s ([the network](#the-network)), so it serves under `stitchwort run`, `--native` and in a built executable, on Linux and macOS, and not under `--js` or in the playground.
 
 ## `IO` and `main`
 
@@ -740,7 +738,7 @@ A signal that ends a program ends it at once. A server that calls `Net.stopClean
 
 A `Path` is a small record of its parts, not a bare `Text`: `"notes/today.txt".toPath` (or `Path.parse`) makes one, `folder.child "today.txt"` puts a name inside a folder (and `folder.childPath other` a relative path), and `path.name`, `path.parent`, `path.extension` and `path.show` take it apart. `/` separates parts on every system, and a path that doesn't start with `/` is relative to the folder the program was started in. A failure is a `FileError`: `NotFound`, `NotPermitted`, `NotAFile` (a folder where a file was wanted), `NotAFolder` (a file where a folder was wanted), `NotText`, or `OtherError` with the system's own message. Each holds its path, and `${error}` says what went wrong for people.
 
-`main` can't leave `Files` in its row: it wraps its body in `Files.onDisk`, the handler that performs the operations on the real disk, with your permissions, as a program in any other language would. What is left is `IO`, so the body may print too. Under `--js` it isn't supported yet. This one counts the lines of the files it's given:
+`main` can't leave `Files` in its row: it wraps its body in `Files.onDisk`, the handler that performs the operations on the real disk, with your permissions, as a program in any other language would. What is left is `IO`, so the body may print too. It works the same under `--js`, with Node. This one counts the lines of the files it's given:
 
 <!-- snippet: files.sw#count -->
 ```stitchwort

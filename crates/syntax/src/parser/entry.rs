@@ -36,6 +36,24 @@ pub fn parse_module_within(
     }
 }
 
+/// The module as the file writes it, without what the marks on its types
+/// generate ([`crate::marks`]), and so without the errors of a misused
+/// mark: for the formatter and the fixes, which show or rewrite the source
+/// and check nothing.
+pub fn parse_module_as_written(
+    file: FileId,
+    text: &str,
+    stack: usize,
+) -> std::result::Result<Module, Vec<Diagnostic>> {
+    let (mut errors, tree) = parse_with_tree(file, text, stack);
+    let module = lowered_module(&tree, text, file, stack, &mut errors, false);
+    if errors.is_empty() {
+        Ok(module)
+    } else {
+        Err(errors)
+    }
+}
+
 /// Like [`parse_module_within`], but keeps going after a syntax error
 /// (docs/proposals/language-server.md, stage 0a). Parsing recovers at
 /// declaration boundaries: a declaration that doesn't parse is left out of
@@ -111,7 +129,7 @@ pub fn parse_module_and_tree(
     stack: usize,
 ) -> (Module, Vec<Diagnostic>, SyntaxFile) {
     let (mut errors, tree) = parse_with_tree(file, text, stack);
-    let module = lowered_module(&tree, text, file, stack, &mut errors);
+    let module = lowered_module(&tree, text, file, stack, &mut errors, true);
     (module, errors, tree)
 }
 
@@ -119,17 +137,24 @@ pub fn parse_module_and_tree(
 /// lowering's own: a declaration the lowering refuses
 /// ([`Unsupported::Invalid`], a check on what was written, such as a
 /// repeated parameter) or can't lower is failed, like one that didn't parse,
-/// with that error in place of any the parser found in it later.
+/// with that error in place of any the parser found in it later. With
+/// `marks`, the module also has what the marks on its types generate, for
+/// checking.
 fn lowered_module(
     tree: &SyntaxFile,
     text: &str,
     file: FileId,
     stack: usize,
     errors: &mut Vec<Diagnostic>,
+    marks: bool,
 ) -> Module {
     let lower = Lower::new(tree, text, file, errors).with_stack(stack);
     let (mut module, unlowered) = lower.module();
-    let marks = crate::marks::expand(&mut module, text);
+    let marks = if marks {
+        crate::marks::expand(&mut module, text)
+    } else {
+        Vec::new()
+    };
     if unlowered.is_empty() {
         if !marks.is_empty() {
             errors.extend(marks);

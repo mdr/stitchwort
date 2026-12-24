@@ -67,9 +67,16 @@ def Http.Hole.text (name: Text): Http.Hole Text := {
   show = text => text
 }
 
---| A hole that takes a number written in digits: `Hole.nat "id"`.
+--| The number `text` writes, if it writes it the one way [`Nat.toText`]
+--| does: `"7"` is 7, and `"07"` is no number, so that an address has one
+--| spelling.
+def Http.Hole.readNat (text: Text): Option Nat :=
+  text.toNat.flatMap (number => if number.toText == text then Some number else None)
+
+--| A hole that takes a number written in digits, with no zero in front:
+--| `Hole.nat "id"`. `/zones/7` fits and `/zones/07` doesn't.
 def Http.Hole.nat (name: Text): Http.Hole Nat :=
-  { name, kind = "Nat", anyText = False, read = Text.toNat, show = Nat.toText }
+  { name, kind = "Nat", anyText = False, read = Http.Hole.readNat, show = Nat.toText }
 
 --| A hole for a program's own type that wraps another:
 --| `(Hole.nat "id").as "ParcelId" ParcelId (.value)`. `kind` is the name a
@@ -127,9 +134,19 @@ def Http.Link.encode (text: Text): Text :=
       if char.isAsciiAlphanumeric ∨ char == '-' ∨ char == '.' ∨ char == '_' ∨ char == '~' then [char]
       else (Char.utf8 char).flatMap (byte => ['%', hex (byte / 16), hex (byte % 16)])))
 
+--| A path's segment as an address writes it: as [`Http.Link.encode`], but
+--| with `!$&'()*+,;=:@` as themselves too, which mean nothing special
+--| inside a segment (RFC 3986 §2.2, §3.3): `"a b/c@d"` is `a%20b%2Fc@d`.
+--| A server reads this spelling and its equivalents, `%40` for `@`
+--| ([`Http.Target.read`]).
+def Http.Link.encodeSegment (text: Text): Text :=
+  Text.fromList
+    (text.toList.flatMap (char =>
+      if char ∈ "!$&'()*+,;=:@".toList then [char] else (Http.Link.encode (Text.fromList [char])).toList))
+
 --| The address as text, percent-encoded: `/parcels/7?status=booked`.
 def Http.Link.text (link: Http.Link): Text :=
-  let path := "/" ++ (link.segments.map Http.Link.encode |> Text.join '/')
+  let path := "/" ++ (link.segments.map Http.Link.encodeSegment |> Text.join '/')
   if link.query.isEmpty then path
   else
     path
@@ -493,6 +510,23 @@ def Http.Routes.withHead (methods: List Http.Method): List Http.Method :=
       | Get => [Get, Http.Method.Head]
       | method => [method]))
 
+--| Of `onPath`, routes whose addresses all fit a request, the one that
+--| takes `method`: the first with that method, or for `Head` with none,
+--| the first `Get` route.
+def Http.Routes.taking (onPath: List (Http.Route e)) (method: Http.Method): Option (Http.Route e) :=
+  let takes := (wanted: Http.Method) => List.find onPath (.method.name == wanted.name)
+  match (takes method, method) with
+    | (None, Http.Method.Head) => takes Get
+    | (found, _) => found
+
+--| The route that answers `request`, in one line as the listing has it
+--| but for its method, which is the request's: `HEAD /zones/{id: Nat}`.
+--| `None` when no route takes the request. The service's own words for a
+--| request: nothing of the client's text is in it.
+def Http.Routes.lineFor (routes: Http.Routes e) (request: Http.Request): Option Text :=
+  (Http.Routes.taking (routes.filter (route => (route.run request).onPath)) request.method).map (route =>
+    "${route.method.name} ${route.address}")
+
 --| The first route whose method and address fit. When only addresses fit,
 --| the methods of the routes they belong to: a 405 must list them
 --| (RFC 9110 §15.5.6).
@@ -505,11 +539,7 @@ def Http.Routes.withHead (methods: List Http.Method): List Http.Method :=
 --| body out. A `Head` route, wherever it is in the list, is tried first.
 def Http.Routes.find (routes: Http.Routes e) (request: Http.Request): Http.Found e :=
   let onPath := routes.filter (route => (route.run request).onPath)
-  let takes := (method: Http.Method) => onPath.find (.method.name == method.name)
-  let route := match (takes request.method, request.method) with
-    | (None, Http.Method.Head) => takes Get
-    | (found, _) => found
-  match route with
+  match Http.Routes.taking onPath request.method with
     | Some route =>
       match route.run request with
         | Fits run => Handler run
@@ -600,7 +630,12 @@ def Http.Routes.respondUnchecked (routes: Http.Routes e) (request: Http.Request)
 --| A number hole reads back what it shows.
 theorem Http.Hole.natReadShow ∀ (name: Text) (n: Nat):
     (Http.Hole.nat name).read ((Http.Hole.nat name).show n) = Some n :=
-  Text.toNatToText n
+  calc n.toText.toNat.flatMap (number => if number.toText == n.toText then Some number else None)
+    _ = (Some n).flatMap (number => if number.toText == n.toText then Some number else None) :=
+      Eq.cong
+        (read => Option.flatMap read (number => if number.toText == n.toText then Some number else None))
+        (Text.toNatToText n)
+    _ = Some n := Eq.cong (same => if same then Some n else None) (DecEq.refl n.toText)
 
 --| A text hole reads back what it shows, when that can be a segment: the
 --| empty text, `.` and `..` have no address to be read back from.
@@ -746,7 +781,7 @@ test "Routes: links are printed from the same values" :=
     Http.Tests.Paths.parcelsOf.link "ada lovelace/é&co"
   ]
     == ["/parcels/7/events/2", "/parcels?status=booked", "/parcels", "/parcels/new",
-      "/users/ada%20lovelace%2F%C3%A9%26co/parcels"]
+      "/users/ada%20lovelace%2F%C3%A9&co/parcels"]
 test "Routes: a link reads back through its own path" :=
   Http.Tests.Paths.event.parse (Http.Tests.Paths.event.link (Http.Tests.parcel 7, 2)) == Some (Http.Tests.parcel 7, 2)
     ∧ Http.Tests.Paths.search.parse (Http.Tests.Paths.search.link (Some Http.Tests.Stage.Delivered))
@@ -763,6 +798,14 @@ test "Routes: an address has one spelling, so a slash at the end is another addr
     ∧ ["/parcels//new", "//parcels", "/parcels/./new", "/parcels/../parcels", "/p%61rcels", "/parcels/7%2E5"].map
       (target => (Http.Target.served target, Http.Tests.Paths.blank.path.parse target))
       == List.replicate 6 (False, None)
+test "Routes: a number in an address has one spelling, so a zero in front is another address" :=
+  [Http.Test.get "/parcels/7", Http.Test.get "/parcels/07", Http.Test.get "/parcels/0", Http.Test.get "/parcels/00"].map
+    (request => (Http.answer Http.Tests.parcelRoutes.respond request).status.code)
+    == [200, 404, 200, 404]
+    ∧ ["/parcels/7/events/3", "/parcels/7/events/03", "/parcels/07/events/3"].map Http.Tests.Paths.event.parse
+      == [Some (Http.Tests.parcel 7, 3), None, None]
+    ∧ ["7", "07", "0", "00", "", "७"].map Http.Hole.readNat == [Some 7, None, Some 0, None, None, None]
+
 test "Routes: a text hole holding nothing, . or .. has no address" :=
   ["", ".", "..", "...", "a.b"].map (user =>
     (Http.Tests.Paths.parcelsOf.link user, Http.Tests.Paths.parcelsOf.address user))
@@ -823,3 +866,18 @@ test "Routes: HEAD where no route takes GET is a 405, and allow has HEAD only be
     ∧ (Http.Tests.heads.answer (Http.Test.postText "/parcels/7" "")).headers.get "allow" == Some "GET, HEAD"
     ∧ (Http.Tests.heads.answer (Http.Test.postText "/parcels/new" "")).headers.get "allow" == Some "GET, HEAD"
     ∧ (Http.Tests.heads.answer (Http.Test.request Http.Method.Head "/nowhere" Bytes.empty)).status.code == 404
+test "Routes: lineFor names the route that answers, in the service's words" :=
+  [
+    Http.Test.get "/parcels/7",
+    Http.Test.request Http.Method.Head "/parcels/7" Bytes.empty,
+    Http.Test.request Http.Method.Head "/parcels/new" Bytes.empty,
+    Http.Test.postText "/parcels/7" "",
+    Http.Test.get "/nowhere"
+  ].map
+    (Http.Routes.lineFor Http.Tests.heads)
+    == [Some "GET /parcels/{id: ParcelId}", Some "GET /parcels/{id: ParcelId}", Some "HEAD /parcels/new", None, None]
+test "Routes: an address escaped as a browser's encodeURIComponent writes it, or not at all, reaches the same route" :=
+  [Http.Test.get "/users/ada%40example.com/parcels", Http.Test.get "/users/ada@example.com/parcels"].map (request =>
+    Http.Tests.bodyText (Http.Tests.admin.answer request))
+    == List.replicate 2 "\"nobody reads ada@example.com's parcels\""
+    ∧ Http.Tests.Paths.parcelsOf.link "ada@example.com" == "/users/ada@example.com/parcels"
