@@ -1,0 +1,29 @@
+import Std (Nat)
+
+type Span = { low: Nat, high: Nat, ok: low ≤ high }
+
+def Span.read (low high: Nat): Option Span := if ok: low ≤ high then Some { low, high, ok } else None
+
+-- g alone closes the goal; the first rule failed before
+theorem t1 ∀ (low high n: Nat)
+    (ok: low ≤ high) (f: Nat → Nat)
+    (e: Span.read low high = Some { low, high, ok } → f n = f (n + 1))
+    (g: f n = 0):
+    f n = 0 :=
+  rewrite repeatedly [e (rewrite ok), g]
+
+-- a loop: e forward, back backward
+theorem t2 ∀ (low high n: Nat)
+    (ok: low ≤ high) (f: Nat → Nat)
+    (e: Span.read low high = Some { low, high, ok } → f n = f (n + 1))
+    (back: f (n + 1) = f n)
+    (g: f n = 0):
+    f n = 0 :=
+  rewrite repeatedly [e (rewrite ok), back, g]
+
+theorem t3 ∀ (low high n: Nat)
+    (ok: low ≤ high) (f: Nat → Nat)
+    (e: Span.read low high = Some { low, high, ok } → f n = f (n + 1))
+    (g: f n = 0):
+    f n = 0 :=
+  rewrite repeatedly [g, e (rewrite ok)]
