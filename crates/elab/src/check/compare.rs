@@ -1258,7 +1258,9 @@ pub(super) fn with_bool_result(ty: &Term, bool_ty: &Term) -> Term {
             name.clone(),
             *icit,
             dom.clone(),
-            // Depth: one level per parameter of a type the user wrote.
+            // Depth: one level per parameter of a function's type, which can
+            // be computed (`arrows 5000`): checking the function against it
+            // stops at the stack guard first, in larger frames.
             Rc::new(with_bool_result(body, bool_ty)),
             *mark,
         ),

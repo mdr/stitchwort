@@ -568,6 +568,65 @@ fn a_counterexample_is_taken_from_a_long_list_without_using_the_stack() {
     assert!(notes.contains("a counterexample:\n  x = 1"), "{notes}");
 }
 
+/// The errors of checking `source`, with the default limits and stack.
+fn errors_of(source: &str) -> Vec<&'static str> {
+    codes(Session::new().load("computed.sw", source))
+}
+
+/// `algebra` and `arithmetic` read a sum as long as a short goal computes it
+/// to, on either side of its `+`, without a level of stack for each term
+/// (SW-8211). The kernel then checks it, or runs out.
+#[test]
+fn tactics_read_long_computed_sums_without_using_the_stack() {
+    // 10,001 terms, nested on the right.
+    let right = "import Std (Nat)\n\n\
+         def right (x y: Nat): Nat → Nat\n  \
+           | Zero => x\n  \
+           | Succ n => x + (y + right x y n)\n\n\
+         theorem t (x y: Nat): right x y 5000 * x = x * right x y 5000 := algebra\n";
+    assert_eq!(errors_of(right), [""; 0]);
+    let left = |ty: &str, goal: &str| {
+        format!(
+            "import Std (Nat, Int)\n\n\
+             def left (x: {ty}): Nat → {ty}\n  \
+               | Zero => x\n  \
+               | Succ n => left x n + x\n\n\
+             theorem t (x y: {ty}): {goal}\n"
+        )
+    };
+    for (ty, goal, expected) in [
+        (
+            "Nat",
+            "left (x * y) 2500 = left (y * x) 2500 := algebra",
+            &[][..],
+        ),
+        (
+            "Int",
+            "left (x * y) 4000 = left (y * x) 4000 := algebra",
+            &["E-RESOURCE"],
+        ),
+        (
+            "Int",
+            "left x 2500 ≤ left x 2500 + 1 := arithmetic",
+            &["E-RESOURCE"],
+        ),
+    ] {
+        assert_eq!(errors_of(&left(ty, goal)), expected, "{ty}: {goal}");
+    }
+}
+
+/// The counterexample search tells types apart without a level of stack for
+/// each type inside another: here a variable's type is computed, 6,000 lists
+/// deep (SW-8211).
+#[test]
+fn a_search_over_a_deep_computed_type_does_not_use_the_stack() {
+    let source = "def nest: Nat → Type\n  \
+           | Zero => Nat\n  \
+           | Succ n => List (nest n)\n\n\
+         theorem t (xs: nest 6000): 1 = 2 := byComputing\n";
+    assert_eq!(errors_of(source), ["E-REFL"]);
+}
+
 /// The adversarial `let` (docs/proposals/let.md §A.5, "Compile-time cost"),
 /// through the elaborator: 20 nested `let`s on an unknown, each the previous
 /// one used twice, in a type that is compared (and, for the false claim,

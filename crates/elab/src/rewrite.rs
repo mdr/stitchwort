@@ -714,7 +714,9 @@ fn as_written_first(
 /// to each unknown, with nothing unfolded or computed. Parts of the pattern
 /// that hold no unknown are not compared: the unifier's to judge.
 fn fits_as_written(pattern: &Term, t: &Term, rule_metas: usize) -> bool {
-    // Depth: the pattern's, a rule's left side as read back.
+    // Depth: the pattern's, a rule's left side as read back. A rule's type
+    // can compute it to a long list; the attempt that comes before unifies
+    // it, and stops at the stack guard first.
     let (pattern, t) = (pattern.strip_loc(), t.strip_loc());
     let open = |p: &Term| {
         p.subterms()

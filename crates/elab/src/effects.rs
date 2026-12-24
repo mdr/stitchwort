@@ -5183,8 +5183,9 @@ fn blocked_call(cx: &Ctx, expr: &Expr) -> Result<Option<(usize, Diagnostic)>> {
 /// operand of an operator that isn't a proposition or short-circuiting, a
 /// receiver, a list's items and a tuple's parts; not a lambda's body, a
 /// branch, or an implicit argument.
-// Depth: each call goes one written node in, so the parser's nesting limit
-// bounds it.
+// Depth: each call goes one written node in, so the stack guard of the
+// lowering that made the nodes bounds it (a long `a + b + …` is as deep as it
+// is long, and the parser reads it in a loop).
 fn take_waiting_dot(cx: &Ctx, e: &mut Expr) -> Result<Option<(Expr, usize, Diagnostic)>> {
     if let Some((blocker, error)) = blocked_call(cx, e)? {
         let span = e.span();
