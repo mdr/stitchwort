@@ -17,6 +17,16 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::host::table::Wire;
 
+/// The four operations for the JavaScript runner (Node): an object
+/// `__files` with `read`, `write`, `list` and `info`, which the table's rows
+/// name. It follows this file's functions call for call, over Node's
+/// `node:fs`, so the conformance tests hold for it as for the machine
+/// (crates/cli/tests/running/files.rs). Where it can't agree: an error of
+/// no `FileError` kind carries Node's words, not Rust's; and a file Node
+/// can't read whole or hold as one string (over about 512 MB of text) is
+/// such an error, where the machine reads up to 4 GB.
+pub const JS: &str = include_str!("files.js");
+
 /// What a path is: `FileKind`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {

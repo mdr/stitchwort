@@ -2515,7 +2515,7 @@ fn clause_definition_edits(
     let written = text.get(from..to)?;
     let file = SourceMap::new().add("fix", written);
     let module =
-        stitchwort_syntax::parse_module_within(file, written, stitchwort_syntax::DEFAULT_STACK)
+        stitchwort_syntax::parse_module_as_written(file, written, stitchwort_syntax::DEFAULT_STACK)
             .ok()?;
     let [
         Decl::Signature {
@@ -2679,9 +2679,12 @@ fn clause_definition_edits(
         edited.replace_range(a - from..b - from, &edit.new_text);
     }
     let again = SourceMap::new().add("fix", edited.as_str());
-    let reparsed =
-        stitchwort_syntax::parse_module_within(again, &edited, stitchwort_syntax::DEFAULT_STACK)
-            .ok()?;
+    let reparsed = stitchwort_syntax::parse_module_as_written(
+        again,
+        &edited,
+        stitchwort_syntax::DEFAULT_STACK,
+    )
+    .ok()?;
     // The clause form adds the last arm `_ => None` (or `_ => False`) itself.
     (reparsed.decls.len() == arms.len() + 2).then_some((edits, same_term))
 }

@@ -183,7 +183,7 @@ fn start_folder(name: &str) -> PathBuf {
 #[test]
 fn files_scripts_agree_with_the_model_on_each_runner() {
     let sources = work_dir("conformance-sources");
-    let mut runners: Vec<&[&str]> = vec![&[], &["--machine"], &["--reference"]];
+    let mut runners: Vec<&[&str]> = vec![&[], &["--machine"], &["--reference"], &["--js"]];
     if cfg!(feature = "native") {
         runners.push(&["--native"]);
     }
@@ -254,21 +254,26 @@ def main(): {IO} () := Files.onDisk (() =>
 "#,
     )
     .expect("write the program");
-    let ran = run(&dir, &[], &source, &[]);
-    assert!(ran.status.success(), "{}", text(&ran.stderr));
-    assert_eq!(text(&ran.stdout), "ok\n");
-    assert_eq!(
-        text(&ran.stderr),
-        "missing.txt: no such file or folder\n\
-         folder: is a folder, not a file\n\
-         plain.txt: is a file, not a folder\n\
-         plain.txt/inside: is a file, not a folder\n\
-         bytes.bin: isn't UTF-8 text\n"
-    );
-    assert_eq!(
-        std::fs::read_to_string(dir.join("plain.txt")).expect("read"),
-        "replaced"
-    );
+    for flags in [&[][..], &["--js"]] {
+        std::fs::write(dir.join("plain.txt"), "plain").expect("write");
+        let ran = run(&dir, flags, &source, &[]);
+        assert!(ran.status.success(), "{flags:?}: {}", text(&ran.stderr));
+        assert_eq!(text(&ran.stdout), "ok\n", "{flags:?}");
+        assert_eq!(
+            text(&ran.stderr),
+            "missing.txt: no such file or folder\n\
+             folder: is a folder, not a file\n\
+             plain.txt: is a file, not a folder\n\
+             plain.txt/inside: is a file, not a folder\n\
+             bytes.bin: isn't UTF-8 text\n",
+            "{flags:?}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.join("plain.txt")).expect("read"),
+            "replaced",
+            "{flags:?}"
+        );
+    }
 }
 
 /// Every kind of error a file operation gives reads the same on each
@@ -315,7 +320,7 @@ def main(): {IO} () := Files.onDisk (() =>
 "#,
     )
     .expect("write the program");
-    let mut runners: Vec<&[&str]> = vec![&[], &["--machine"], &["--reference"]];
+    let mut runners: Vec<&[&str]> = vec![&[], &["--machine"], &["--reference"], &["--js"]];
     if cfg!(feature = "native") {
         runners.push(&["--native"]);
     }
@@ -428,7 +433,9 @@ fn the_advice_to_wrap_main_is_for_the_library_s_files() {
 
 /// `--js` refuses a program that calls a host operation Node has no code
 /// for by `IO.host` itself, before it prints; a program that only holds
-/// such a name as a text runs.
+/// such a name as a text runs. The sockets' operations are the ones Node
+/// lacks, and only a Unix host has them at all; the disk's it performs.
+#[cfg(unix)]
 #[test]
 fn js_refuses_by_the_operations_a_program_calls() {
     let dir = work_dir("js-names");
@@ -437,14 +444,14 @@ fn js_refuses_by_the_operations_a_program_calls() {
         &direct,
         "import Std (Host, IO)\n\n\
          def main(): {IO} () :=\n  IO.print \"start\"\n  \
-         IO.print \"${(IO.host (\"file.read\", Host.Wire.Words \"a.txt\")).asText}\"\n",
+         IO.print \"${(IO.host (\"net.close\", Host.Wire.Number 0)).asText}\"\n",
     )
     .expect("write the program");
     let ran = run(&dir, &["--js"], &direct, &[]);
     assert_eq!(text(&ran.stdout), "");
     let errors = text(&ran.stderr);
     assert!(
-        errors.contains("[E-JS-HOST]") && errors.contains("the host operation `file.read`"),
+        errors.contains("[E-JS-HOST]") && errors.contains("the host operation `net.close`"),
         "{errors}"
     );
     let mention = dir.join("mention.sw");
@@ -455,6 +462,16 @@ fn js_refuses_by_the_operations_a_program_calls() {
     .expect("write the program");
     let ran = run(&dir, &["--js"], &mention, &[]);
     assert_eq!(text(&ran.stdout), "file.read and net.send are names\n");
+    let disk = dir.join("disk.sw");
+    std::fs::write(
+        &disk,
+        "import Std (Host, IO)\n\n\
+         def main(): {IO} () :=\n  \
+         IO.print \"${(IO.host (\"file.read\", Host.Wire.Number 1)).asText}\"\n",
+    )
+    .expect("write the program");
+    let ran = run(&dir, &["--js"], &disk, &[]);
+    assert_eq!(text(&ran.stdout), "None\n", "{}", text(&ran.stderr));
 }
 
 /// The program the invariant test checks: `main` overwrites its own source
@@ -508,21 +525,159 @@ fn checking_and_testing_never_touch_files() {
     assert!(dir.join("marker.txt").exists());
 }
 
-/// `--js` can't perform the disk's host operations yet: a program that
-/// reaches `Files.onDisk` is refused before anything runs.
+/// `--js` performs the disk's host operations with Node's own: the program
+/// that overwrites its source and writes a marker does both.
 #[test]
-fn files_under_js_is_refused() {
+fn files_under_js_are_read_and_written() {
     let dir = work_dir("js");
     let source = dir.join("vandal.sw");
     std::fs::write(&source, VANDAL).expect("write the program");
     let ran = run(&dir, &["--js"], &source, &[]);
-    assert!(!ran.status.success());
-    assert!(
-        text(&ran.stderr).contains("E-JS-HOST"),
-        "{}",
-        text(&ran.stderr)
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert_eq!(std::fs::read_to_string(&source).expect("read"), "gone");
+    assert_eq!(
+        std::fs::read_to_string(dir.join("marker.txt")).expect("read"),
+        "here"
     );
-    assert_eq!(std::fs::read_to_string(&source).expect("read"), VANDAL);
+    // No temporary file is left beside them.
+    let mut names: Vec<String> = std::fs::read_dir(&dir)
+        .expect("list")
+        .map(|entry| {
+            entry
+                .expect("an entry")
+                .file_name()
+                .into_string()
+                .expect("a name")
+        })
+        .collect();
+    names.sort();
+    assert_eq!(names, ["marker.txt", "vandal.sw"]);
+}
+
+/// What the scripts and the error cases above don't reach, the same under
+/// Node as on the machine: a listing's order (by scalar value, where a
+/// JavaScript sort goes by UTF-16 unit) and its kinds, a name that isn't
+/// UTF-8, a leading byte-order mark kept, a write through a link and one
+/// that keeps the file's permissions, and a file's size in bytes.
+#[cfg(unix)]
+#[test]
+fn listings_links_and_permissions_agree_under_js() {
+    use std::os::unix::ffi::OsStrExt;
+    use std::os::unix::fs::PermissionsExt;
+    let source = work_dir("corners-source").join("corners.sw");
+    std::fs::write(
+        &source,
+        r#"import Std (Char, Entry, FileError, FileInfo, FileKind, Files, IO, List, Nat, Path, Result, Text)
+import Std.FileKind (File, Folder, Other)
+
+def kindName: (kind: FileKind) → Text
+  | File => "file"
+  | Folder => "folder"
+  | Other => "other"
+
+def points (text: Text): List Nat := text.toList.map (.toNat)
+
+def main(): {IO} () := Files.onDisk (() =>
+  match Files.list "names".toPath with
+    | Ok found => found.forEach (e => IO.print "${points e.name} ${kindName e.kind}")
+    | Err error => IO.print "${error}"
+  IO.print "${(Files.read "bom.txt".toPath).map points}"
+  IO.print "${(Files.write ("link".toPath, "through")).isOk}"
+  IO.print "${(Files.write ("fresh".toPath, "made")).isOk}"
+  IO.print "${(Files.write ("private.txt".toPath, "é")).isOk}"
+  IO.print "${(Files.info "private.txt".toPath).map (.size)}"
+  IO.print "${(Files.info "names".toPath).map (.size)}"
+  IO.print "${(Files.info "/".toPath).map (i => kindName i.kind)}"
+  IO.print "${(Files.write ("/".toPath, "x")).isOk}"
+  IO.print "${(Files.write ("names/..".toPath, "x")).isOk}")
+"#,
+    )
+    .expect("write the program");
+    let mut outputs = Vec::new();
+    for flags in [&[][..], &["--js"]] {
+        let dir = work_dir("corners");
+        let names = dir.join("names");
+        std::fs::create_dir(&names).expect("make the folder");
+        for name in ["b", "Z", "\u{ff5e}", "\u{1f600}", "é"] {
+            std::fs::write(names.join(name), "").expect("write");
+        }
+        // macOS refuses to make a file whose name isn't UTF-8.
+        if cfg!(target_os = "linux") {
+            std::fs::write(
+                names.join(std::ffi::OsStr::from_bytes(b"bad\xff\xfename")),
+                "",
+            )
+            .expect("write");
+        }
+        std::fs::create_dir(names.join("sub")).expect("make the folder");
+        std::os::unix::fs::symlink("sub", names.join("to-sub")).expect("link");
+        std::os::unix::fs::symlink("gone", names.join("to-nothing")).expect("link");
+        std::fs::write(dir.join("bom.txt"), "\u{feff}a").expect("write");
+        std::fs::write(dir.join("target.txt"), "old").expect("write");
+        std::os::unix::fs::symlink("target.txt", dir.join("link")).expect("link");
+        std::fs::write(dir.join("private.txt"), "old").expect("write");
+        std::fs::set_permissions(
+            dir.join("private.txt"),
+            std::fs::Permissions::from_mode(0o640),
+        )
+        .expect("set the permissions");
+        let ran = run(&dir, flags, &source, &[]);
+        assert!(ran.status.success(), "{flags:?}: {}", text(&ran.stderr));
+        assert!(
+            std::fs::symlink_metadata(dir.join("link"))
+                .expect("the link")
+                .file_type()
+                .is_symlink(),
+            "{flags:?}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.join("target.txt")).expect("read"),
+            "through",
+            "{flags:?}"
+        );
+        let mode = |name: &str| {
+            std::fs::metadata(dir.join(name))
+                .expect("the file")
+                .permissions()
+                .mode()
+                & 0o777
+        };
+        assert_eq!(mode("private.txt"), 0o640, "{flags:?}");
+        // A new file's permissions are the system's for one, not the
+        // temporary file's.
+        std::fs::write(dir.join("plain"), "").expect("write");
+        assert_eq!(mode("fresh"), mode("plain"), "{flags:?}");
+        let left: Vec<_> = std::fs::read_dir(&dir)
+            .expect("list")
+            .map(|entry| entry.expect("an entry").file_name())
+            .filter(|name| name.to_string_lossy().ends_with(".tmp"))
+            .collect();
+        assert!(left.is_empty(), "{flags:?}: {left:?}");
+        outputs.push(text(&ran.stdout));
+    }
+    assert_eq!(outputs[1], outputs[0], "`--js` and the machine differ");
+    let not_utf8 = "[98, 97, 100, 65533, 65533, 110, 97, 109, 101] file\n";
+    let listed = if cfg!(target_os = "linux") {
+        outputs[0].replacen(not_utf8, "", 1)
+    } else {
+        outputs[0].clone()
+    };
+    assert_eq!(outputs[0].contains(not_utf8), cfg!(target_os = "linux"));
+    assert_eq!(
+        listed,
+        "[90] file\n\
+         [98] file\n\
+         [115, 117, 98] folder\n\
+         [116, 111, 45, 110, 111, 116, 104, 105, 110, 103] other\n\
+         [116, 111, 45, 115, 117, 98] folder\n\
+         [233] file\n\
+         [65374] file\n\
+         [128512] file\n\
+         Ok [65279, 97]\n\
+         True\nTrue\nTrue\n\
+         Ok 2\nOk 0\nOk \"folder\"\n\
+         False\nFalse\n"
+    );
 }
 
 /// A `main` with every ability that reaches the runner: `Files` through
@@ -549,7 +704,7 @@ def main(): {IO, Fail, Partial} () := Files.onDisk (() =>
 fn a_main_with_files_io_fail_and_partial_runs_on_each_runner() {
     let source = work_dir("every-source").join("every.sw");
     std::fs::write(&source, EVERY_ABILITY).expect("write the program");
-    let mut runners: Vec<&[&str]> = vec![&[], &["--machine"], &["--reference"]];
+    let mut runners: Vec<&[&str]> = vec![&[], &["--machine"], &["--reference"], &["--js"]];
     if cfg!(feature = "native") {
         runners.push(&["--native"]);
     }

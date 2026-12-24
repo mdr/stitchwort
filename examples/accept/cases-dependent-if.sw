@@ -38,3 +38,16 @@ theorem Weight.parseKeeps ∀ (grams: Nat) (weight: Weight)
     (found: Fail.toOption (() => Weight.parse grams) = Some weight):
     weight.grams = grams :=
   cases
+
+-- A condition that is a `Bool` function's call: its decision isn't a
+-- record written in place but a call the test is inside, so its proofs
+-- are carried along the test's equation (SW-7762).
+def isSmall (n: Nat): Bool := n < 4
+
+type Tiny = { value: Nat, ok: isSmall value = True }
+
+def Tiny.ofNat (n: Nat): Option Tiny := if h: isSmall n then Some { value = n, ok = h } else None
+
+theorem Tiny.ofNatKeeps ∀ (n: Nat) (tiny: Tiny) (found: Tiny.ofNat n = Some tiny): tiny.value = n := cases
+
+theorem Tiny.ofNatTakes ∀ (n: Nat) (small: isSmall n = True): (Tiny.ofNat n).map (.value) = Some n := cases

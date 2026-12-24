@@ -954,7 +954,8 @@ fn shadow_names_the_binder_it_hides_and_has_no_fix() {
 
 /// A lambda parameter in a theorem's proof restates a program's function or
 /// a statement's variables, named as those are, so it is exempt (D3815); a
-/// `let` in a proof and a lambda in a `def` still fire.
+/// `let` in a proof and a lambda in a `def` still fire, and so does a name
+/// in a `match induct` case that the call isn't passed.
 #[test]
 fn a_lambda_in_a_theorem_proof_is_left_alone() {
     let (path, text) = example("lint-shadow-proof.sw");
@@ -969,7 +970,11 @@ fn a_lambda_in_a_theorem_proof_is_left_alone() {
         })
         .collect();
     let first = |needle: &str| text.lines().position(|l| l.contains(needle)).unwrap() + 1;
-    let mut want = vec![first("let n := n"), first("def lambdaInDef")];
+    let mut want = vec![
+        first("let n := n"),
+        first("def lambdaInDef"),
+        first("| eq2 d n xs _"),
+    ];
     want.sort_unstable();
     let mut lines = lines;
     lines.sort_unstable();

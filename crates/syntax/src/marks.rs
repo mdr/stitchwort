@@ -115,6 +115,11 @@ pub fn generated_field(name: &str) -> Option<(&'static Mark, &str, &str)> {
     })
 }
 
+/// Whether a mark generated the declaration `name`.
+pub fn generated(name: &str) -> bool {
+    shown_name(name) != name
+}
+
 /// The name to show for the declaration `name`: the marked type's, for a
 /// declaration its mark generated, since that is where the user wrote it.
 pub fn shown_name(name: &str) -> &str {
@@ -874,6 +879,30 @@ impl<'a> Gen<'a> {
             let mut keys: Vec<(String, &Name)> = Vec::new();
             for (k, field) in ctor.fields.iter().enumerate() {
                 let kind = self.kind(ctor, k)?;
+                if let Some(Some(default)) = ctor.defaults.get(k)
+                    && let Some(earlier) = ctor.fields[..k]
+                        .iter()
+                        .find(|earlier| self.mentions(default.span(), &earlier.name.text))
+                {
+                    return Err(Box::new(
+                        Diagnostic::error(
+                            "E-MARK-FIELD",
+                            format!(
+                                "`{}` can't be marked `@[{}]`: the default of its field `{}` \
+                                 is worked out from `{}`",
+                                self.name.text, self.mark.name, field.name.text, earlier.name.text
+                            ),
+                        )
+                        .with_label(default.span(), "a default that needs another field")
+                        .with_label(self.span, "marked here")
+                        .with_note(format!(
+                            "a field's default is part of the type's form, which is the same \
+                             for every value: a reader is told it without having a value. Give \
+                             `{}` a default that stands alone, or none",
+                            field.name.text
+                        )),
+                    ));
+                }
                 if !matches!(kind, Kind::Proof(_)) {
                     let key = self.written_name(&field.attrs, &field.name.text);
                     if let Some((_, first)) = keys.iter().find(|(x, _)| *x == key) {
@@ -1058,6 +1087,10 @@ impl<'a> Gen<'a> {
             };
             let mut body = self.ok(built);
             let mut patterns = Vec::new();
+            // Each field's description under a name of its own, taken
+            // before any field is bound: a field may have the name of one
+            // of the type's parameters, which the description is given.
+            let taken = |g: &Self, k: usize| g.n(&format!("%c{k}"));
             for (k, field) in ctor.fields.iter().enumerate().rev() {
                 match &kinds[c][k] {
                     Kind::Proof(proposition) => {
@@ -1074,7 +1107,13 @@ impl<'a> Gen<'a> {
                     }
                     kind => {
                         let d = self.n(&format!("%d{k}"));
-                        let read = from_of(&self, kind, Expr::Var(d.clone()));
+                        let read = match kind {
+                            Kind::Data(_) => self.app(
+                                self.field(Expr::Var(taken(&self, k)), "fromData"),
+                                vec![Expr::Var(d.clone())],
+                            ),
+                            kind => from_of(&self, kind, Expr::Var(d.clone())),
+                        };
                         let read = if self.new_type {
                             read
                         } else {
@@ -1087,6 +1126,17 @@ impl<'a> Gen<'a> {
                         );
                         patterns.push(Pattern::Var(d));
                     }
+                }
+            }
+            for (k, kind) in kinds[c].iter().enumerate().rev() {
+                if let Kind::Data(described) = kind {
+                    body = Expr::Let {
+                        name: taken(&self, k),
+                        ty: None,
+                        value: Box::new(described.clone()),
+                        body: Box::new(body),
+                        span: self.span,
+                    };
                 }
             }
             patterns.reverse();

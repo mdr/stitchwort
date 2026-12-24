@@ -43,5 +43,6 @@ pub mod search_in;
 pub mod std_terms;
 pub mod tactic_hover;
 pub mod test_run;
+pub mod trust;
 mod underline;
 pub mod uses;

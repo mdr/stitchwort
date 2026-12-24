@@ -606,7 +606,9 @@ gets `E-MAIN-TYPE` with a note saying to wrap its body in `Files.onDisk`.
   before anything runs for a program that reaches a definition calling
   `IO.host` and holding the name of a row without JavaScript (the disk's,
   and the sockets'): without the check the first read would stop a program
-  half way with stage 1's "this runner can't perform `file.read`".
+  half way with stage 1's "this runner can't perform `file.read`". (Since
+  SW-7749 the disk's rows have JavaScript, over Node's `fs`, so only the
+  sockets' are refused.)
 - **Speed.** The self-hosted formatter, built natively, over all 5,465
   `.sw` files of the repository (19.7 MB) in batch mode, three runs each,
   alternating, on a machine at load 100: 14.2 s of processor time before
@@ -626,6 +628,17 @@ std. `IO.readBytes` is `IO`'s own operation and doesn't cross the table.
 The file rows are marked as not waiting (`waits: false`): a regular file
 answers at once, and the runners never wrote the program's output out
 before a file operation.
+
+**What a program can reach, listed (SW-7606).** `stitchwort audit FILE`
+lists, for a file with a `main`, the host operations it can reach and
+`IO`'s own, and the natives; `--trust` gives each operation's line from
+the table (`Operation::does`, a field, so a new row can't be without
+one). It is found from the code, as `E-JS-HOST` is: a definition that
+calls `IO.host` counts for every table name it holds, so a handler
+brings all the operations it has arms for (`Files.onDisk` lists
+`file.write` for a program that only reads). Narrowing that to the
+operations of the ability the program performs is not built. There is no
+users' foreign code to list (D4168), which is what §3 dropped.
 
 ## 6. The questions that are Matt's
 

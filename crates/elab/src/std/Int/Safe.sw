@@ -225,3 +225,27 @@ theorem SafeNat.sumSome ∀ (numbers: List SafeNat) (total: SafeNat)
     (found: SafeNat.sum numbers = Some total):
     total.value = List.sum (numbers.map (.value)) :=
   SafeNat.ofNatSome (List.sum (numbers.map (.value))) total found
+
+--| The value of the `SafeNat` made from a number within the bound.
+theorem SafeNat.ofNatValue ∀ (n: Nat) (fits: n ≤ 9007199254740991): (SafeNat.ofNat n).map (.value) = Some n :=
+  rewrite SafeNat.ofNatFits n fits
+
+--| A `SafeNat`'s value makes the same `SafeNat` again.
+theorem SafeNat.ofNatOfValue ∀ (number: SafeNat): SafeNat.ofNat number.value = Some number := match number with
+  | { value, fits } => SafeNat.ofNatFits value fits
+
+--| A number within the bounds is a `SafeInt`, with that value.
+theorem SafeInt.ofIntFits ∀ (n: Int)
+    (fits: Int.natAbs n ≤ 9007199254740991):
+    SafeInt.ofInt n = Some { value = n, fits } :=
+  rewrite SafeInt.ofInt.eq.ifTrue n fits
+
+--| The value of the `SafeInt` made from a number within the bounds.
+theorem SafeInt.ofIntValue ∀ (n: Int)
+    (fits: Int.natAbs n ≤ 9007199254740991):
+    (SafeInt.ofInt n).map (.value) = Some n :=
+  rewrite SafeInt.ofIntFits n fits
+
+--| A `SafeInt`'s value makes the same `SafeInt` again.
+theorem SafeInt.ofIntOfValue ∀ (number: SafeInt): SafeInt.ofInt number.value = Some number := match number with
+  | { value, fits } => SafeInt.ofIntFits value fits

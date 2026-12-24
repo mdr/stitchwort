@@ -906,6 +906,64 @@ paper's); and the other direction (`encode (decode json) = json`) is
 false by design, since unknown fields are skipped and field order is
 free.
 
+**As built (SW-7721, 23 Dec 2026).** The library half is proved, in
+`Json/RoundTrip.sw`; the generated half is not written, so the theorem
+above still has two conditions for the caller:
+
+```
+theorem Json.toDataOfData ∀ (scope: Described.Scope) (shape: Described.Shape) (data: Described.Data)
+    (fits: Json.fits scope shape data):
+    Json.toData scope shape (Json.ofData scope shape data) = Ok data
+
+theorem Json.decodeEncode ∀ [a: Type] [auto codec: Json.Codec a] (x: a)
+    (fits: Json.fits Described.Scope.empty (Json.shapeOf a) (Json.dataOf x))
+    (back: Json.valueOf (Json.dataOf x) = Ok x):
+    Json.decode (Json.encode x) = Ok x
+```
+
+`Json.fits` is one test of shape and data together (there is no separate
+`sound`). It asks, and nothing else:
+
+| What `Json.fits` asks | Who guarantees it today |
+|---|---|
+| A record's or constructor's fields have different names | `@[json]` refuses a clash (`E-MARK-NAME-CLASH`) |
+| A constructor is the first with its tag | `@[json]` refuses a clash |
+| No field of a constructor is named as the union's tag key | `@[json]` refuses a clash |
+| A `Bounded` number is within ±(2^53 − 1) | the types `SafeNat` and `SafeInt` |
+| The data is laid out as the shape says (as many values as fields, a constructor the union has, a map's entries as key and value) | generated `toData`, by construction; not proved |
+| Free-form JSON's data is what `Json.toAny` makes | proved, `Json.faithfulJson` |
+| An option's value is not written as `null`: a reference under an option names a record or union | true of what `@[json]` writes (it refers only to the type itself); not proved |
+| `back`: `fromData (toData x) = Ok x` | nobody: a property of the generated functions |
+
+Not asked: a map's keys need not differ (entries are read back in the
+order written; `Map`'s own `fromData` is what merges them), and nothing
+is asked of depth (the value codec has no fuel).
+
+`Json.Faithful a codec` (`Json/Faithful.sw`) packs `fits` (in any scope)
+and `back` for all of a type's values, so that a type's proof is made of
+its fields': it is proved for `Text`, `Bool`, `SafeNat`, `SafeInt`, the
+`Nat` and `Int` forms of any size, `Json`, and `List` and `Option` of a
+faithful codec, and `Map` of one whose keys are read back from their text
+(`Json.FaithfulKey`, SW-7817). `Json/Tests/RoundTrip.sw` proves
+it by hand for a recursive union (`Tree`), 30 lines that a mark could
+generate. Stage 4's remaining work is that generation.
+
+The text law is stated, not proved:
+
+```
+theorem Json.parseToText ∀ (json: Json) (apart: Json.keysApart json) (shallow: Json.depth json ≤ Json.maxDepth):
+    Json.parse json.toText = Ok json
+```
+
+(`Json.keysApart`, every object's keys different, and `Json.depth`, how
+deeply arrays and objects nest, are not defined yet.) Both conditions
+are needed: `{"a":null,"a":null}` is refused by the
+reader (a key a second time), and 129 arrays inside one another are
+refused as too deep; so `decodeText (encodeText x) = Ok x` is false for a
+free-form `Json` field holding either. For a marked type with no `Json`
+or `Map` field the first holds by the mark's checks; depth is bounded
+only for a type that does not hold itself.
+
 ### 5.7 Keeping the promise
 
 What the mark protects: the type can always be converted. Add a field
@@ -1153,8 +1211,10 @@ generated code would not.
 kernel is untouched.
 
 **How.** The instance is written as source: `crates/syntax/src/marks.rs`
-adds declarations to the module beside the type's, when the file is
-lowered, so the elaborator, the check cache, the lazy library loader and
+adds declarations to the module beside the type's, when a file is parsed
+to be checked (the formatter and the fixes read the file as written,
+`parse_module_as_written`, so a misused mark never stops `fmt`; SW-7747),
+so the elaborator, the check cache, the lazy library loader and
 the hashes treat them as any definitions. For `@[json] type T (a: Type)`
 they are `T.%json%shape`, `T.%json%to`, `T.%json%from`, one description
 per data field (`T.%json%field%NAME`, so that a type without a codec is
@@ -1201,4 +1261,13 @@ user's terms (`E-MARK-FIELD`).
   `parcels[1].weight: ``Weight`` needs 0 < grams.value ∧ grams.value ≤ 30000`.
 - *`json.text` and `json.digits`* apply to a field whose type is written
   `Nat` or `Int` itself, not to `List Nat` or `Option Int`.
+- *A default* that is worked out from another field (`end: SafeNat :=
+  start`) is refused in words: a default is part of the shape, which no
+  value is at hand for (SW-7747).
+- *Order.* What a mark generates waits for the module's own instances of
+  other interfaces, so a proof field may be decided by an instance
+  declared below the type, and for instances of the format only where it
+  names their type (`instance_edges`, SW-7747). Generating at the mark's
+  own turn in the module's order, from the checked type, is the move
+  [declaring-marks.md](declaring-marks.md) §3 describes; not built.
 - *The law* (stage 4) and a second format (stage 5) are as planned.
