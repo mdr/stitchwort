@@ -1,0 +1,22 @@
+== beside a check constraint, which the schema file names
+wrote desk/src/Desk/Schema.sw: 1 table
+0001_bookings.sql: run and recorded, in one transaction
+the service listens; on standard error:
+a booking; one that ends before it starts; two in one transaction, the second broken:
+POST /bookings {"id":1,"starts":10,"ends":20} -> "saved" 200
+POST /bookings {"id":2,"starts":9,"ends":4} -> {"code":"internal","message":"something went wrong"} 500
+POST /both {"first":{"id":3,"starts":30,"ends":40},"second":{"id":4,"starts":9,"ends":4}} -> {"code":"internal","message":"something went wrong"} 500
+GET /bookings  -> ["1: 10 to 20"] 200
+the service's log of the failures:
+  500 POST /bookings: the database refused a statement: error 23514 (ends_after_start)
+  500 POST /both: the database failed inside a transaction, and nothing of it was saved: error 23514 (ends_after_start)
+== the same, with a check added by hand that the schema file doesn't name
+the service listens; on standard error:
+  the database: bookings: the database's CHECK (((ends - starts) < 100)) is not in the schema (the model knows no checks: a write one refuses fails)
+== a migration adds an exclusion constraint
+not in the schema file's data: bookings: the constraint no_overlap: EXCLUDE USING gist (int8range(starts, ends) WITH &&)
+wrote desk/src/Desk/Schema.sw: 1 table
+0002_exclude.sql: run and recorded, in one transaction
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings: the constraint no_overlap: EXCLUDE USING gist (int8range(starts, ends) WITH &&)

@@ -106,6 +106,12 @@ theorem Bool.notOfFalse ∀ (a: Bool) (h: a = False): (¬a) = True := match a wi
 
 theorem Bool.notOfTrue ∀ (a: Bool) (h: a = True): (¬a) = False := match a with | True => byComputing
 
+--| A flag is `True` or `False`: for a proof that goes on with each as a fact,
+--| `match Bool.trueOrFalse flag with | Inl yes => … | Inr no => …`.
+theorem Bool.trueOrFalse ∀ (flag: Bool): flag = True ∨ flag = False := match flag with
+  | True => Inl byComputing
+  | False => Inr byComputing
+
 --| Negating twice gives the value back.
 theorem Bool.notNot ∀ (a: Bool): (¬¬a) = a := cases
 
@@ -210,10 +216,6 @@ theorem Float.notNotAndNotAnd ∀ (a b c d: Bool)
     (¬a ∧ ¬b ∧ ¬c ∧ d) = True :=
   rewrite ha, hb, hc, hd
 
-theorem Float.Theory.boolCases ∀ (b: Bool): (b = True) ∨ (b = False) := match b with
-  | True => Inl byComputing
-  | False => Inr byComputing
-
 theorem Float.Theory.andFalseRight ∀ (b: Bool): (b ∧ False) = False := match b with | True | False => byComputing
 
 theorem Float.Theory.andTrueRight ∀ (b: Bool): (b ∧ True) = b := match b with | True | False => byComputing
@@ -254,11 +256,6 @@ theorem Float.Theory.xorComm ∀ (a b: Bool): Bool.xor a b = Bool.xor b a := mat
 --| A disjunction that is false has a false right side.
 theorem Doc.orFalseRight ∀ (left right: Bool) (plain: (left || right) = False): right = False :=
   match left, right, plain with | False, False, _ => byComputing
-
---| A flag is true or false.
-theorem Doc.Proofs.trueOrFalse ∀ (flag: Bool): flag = True ∨ flag = False := match flag with
-  | True => Inl byComputing
-  | False => Inr byComputing
 
 --| Booleans that are `True` together are equal.
 theorem Quot.boolEq ∀ (b c: Bool) (toC: b = True → c = True) (toB: c = True → b = True): b = c := match b, c with

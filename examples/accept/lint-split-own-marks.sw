@@ -2,7 +2,7 @@
 -- A library of one's own says what its operations share, and gets the warning
 -- `Sql` has: `@[shared.read …]`, `@[shared.write …]` and `@[shared.whole …]`
 -- on the functions that read, write and make several of these one step.
-import Std (Nat)
+import Std (IO, Nat)
 
 ability Shelf where
   look: () → {Shelf} Nat
@@ -28,3 +28,42 @@ def fresh (): {Shelf} Nat :=
   let before := looked ()
   stored 0
   before
+
+--| Not: it answers `Shelf` itself and does only what `work` does besides, here
+--| nothing, so it is a model.
+def onModel (count: Nat) (work: () → {Shelf | e} a): {e} (Nat, a) :=
+  let go: Nat → {e} (Nat, a) :=
+    handle work() with
+      | return result => now => (now, result)
+      | Shelf.look _, resume => now => resume now now
+      | Shelf.put after, resume => _ => resume () after
+  go count
+
+--| Not: what is stored on a model is stored nowhere else.
+def played: Nat :=
+  let (now, before) := onModel 1 looked
+  (onModel now (() => stored (before + 1))).fst
+
+--| This one can reach a real shelf, through `IO`.
+def onDisk (work: () → {Shelf} a): {IO} a :=
+  handle work() with
+    | return result => result
+    | Shelf.look _, resume =>
+      match IO.readLine () with
+        | Some line => resume line.length
+        | None => resume 0
+    | Shelf.put after, resume =>
+      IO.print "${after}"
+      resume ()
+
+--| Reported.
+def moreOnDisk (): {IO} () :=
+  let before := onDisk looked
+  onDisk (() => stored (before + 1))
+
+--| Reported: the model's runner is given `IO` as well, which could be a shelf.
+def playedInIo (): {IO} Nat :=
+  let (now, before) := onModel 1 (() =>
+    IO.print "looking"
+    looked ())
+  (onModel now (() => stored (before + 1))).fst

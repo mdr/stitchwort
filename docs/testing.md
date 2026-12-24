@@ -156,6 +156,8 @@ A tier's `MEM_CAP_*` given on the command line (`task test:all MEM_CAP_ALL=12`) 
 
 The `check_cache` tests have a cache of their own, the seed each test copies (`std_seed` in `crates/driver/tests/projects/check_cache.rs`), which holds the whole library checked without and with navigation. The first of them to run after a compiler change fills it while the others wait, so a test that takes 4 s alone can take minutes then (SW-8201). The two checks run side by side, a std edit checks again only the files it reaches, and a fill stopped at the time limit goes on from what it wrote.
 
+The language server's start-up fill tests (`a_startup_fill_gives_the_same_diagnostics`, `shutdown_during_a_startup_fill_writes_nothing_partial`) have one too, `lsp-fill-library` in Cargo's temporary folder for tests (`fill_library_cache` in `crates/cli/tests/server/lsp.rs`): the library checked in a session like the server's, which each test copies into its project's own cache. It is filled in the same way: by one process, file by file, going on from where a stopped run got to (SW-8242).
+
 **Two corpus sweeps at a time.** A corpus sweep checks every example, std file or AoC day (or its tier's sample) on a thread pool of its own (`par_map` in `crates/driver/src/driver.rs`). The sweeps are in the nextest test group `corpus-sweeps` (`max-threads = 2`, in `.config/nextest.toml`, for every profile), so no more than two sweeps' pools hold memory together; other tests run beside them. One at a time (the setting until 3 Nov 2026) left cores idle while a sweep's last items ran, 400 s of the broad tier on one to three cores. Measured on 3 Nov 2026 (SW-1104): the two biggest broad sweeps together (`search_at_aoc` `search_at_on_aoc_goals` and `examples_wide` `rewinding_changes_nothing_for_the_examples` (then in `rewind`), pools of 5) peaked at 2.95 GB; the quick tier, whose sweeps overlap in the same way on pools of 8, at 2.75 GB. A new test that runs `par_map` over a corpus belongs in the group's filter, unless its pool is small and the group would only make it wait: `extract` `generated_code_is_stable` (about 320 MB at its peak) runs beside the sweeps, since the group's chain of sweeps is the end of the quick tier and it would add its own 4 to 7 s to it. `cargo nextest show-config test-groups --profile broad` lists the members.
 
 **The pools' size.** `par_map` runs `STITCHWORT_TEST_THREADS` threads (default: the cores, at most 8). The broad and all tiers set 5 (`task test:broad`, `task test:all` and the flake), so that two sweeps' pools together are the 10 cores; quick keeps the default. A thread's stack is reserved, not used, so a thread costs what its session holds: about 10 MB in `cli` `examples`, about 50 MB in `hash_stability` `examples` (lane sample, 1 thread against 8). Set `STITCHWORT_TEST_THREADS=2` to shrink every sweep's pool.
@@ -619,6 +621,16 @@ $ STITCHWORT_TRACE_UNIFY=useIt stitchwort check --no-cache Probe.Main
 ```
 
 Use `--no-cache` (a cached namespace isn't elaborated, so nothing prints). Printing reads each side back, so a traced run is slower, spends some of the declaration's steps, and prints a lot: trace one declaration on a cut-down probe ("Debugging environment variables"). An unknown the trace meets prints as `?7`, including one that is a dictionary, not as the type instance search would look for (SW-6338). Test: `kernel_dump::traces_unification_and_rows_only_when_asked` (and `kernel_dump::traces_a_proof_match_only_when_asked`, `kernel_dump::traces_a_rewrite_only_when_asked`, `kernel_dump::dumps_a_decided_if_as_its_helper_call_in_raw_mode`); the dictionary is `trace::tests::an_unsolved_dictionary_prints_as_an_unknown`.
+
+### Finding where a message is built
+
+The release binary keeps its symbols, so a debugger shows which code builds an error, with no `eprintln!` and no rebuild. Stop at a function on the way, named by a regular expression, and print who called it:
+
+```
+/usr/bin/lldb --batch -o 'breakpoint set -r note_origin' -o run -o bt -- ./target/release/stitchwort check --no-cache FILE.sw
+```
+
+It stops at the first call only. Calls the compiler inlined are missing from the backtrace, or have no breakpoint: then name a function they call.
 
 ### The formatter twin harness
 

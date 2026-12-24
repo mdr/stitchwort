@@ -105,3 +105,26 @@ fn a_body_that_fails_with_rows_in_order_is_checked_once() {
     assert_eq!(error_codes(&errors), ["E-UNKNOWN-NAME"], "{errors:#?}");
     assert_eq!(count(&lines, "fired"), 0, "{lines:#?}");
 }
+
+/// A loop whose turn catches a `Fail` in a function that may itself fail:
+/// the row argument of `Fail.toResult`, in `{Fail | e}`, comes out holding
+/// `Fail` too. Given that whole row, the second check would be refused as
+/// naming `Fail` twice, and the loop's row would stay out of order (SW-8287).
+#[test]
+fn a_handler_of_an_ability_around_it_does_not_undo_the_second_check() {
+    let (errors, lines) = load_collecting(
+        "import Std (Emit, Fail, State)
+
+def counted (xs: List Nat): {Fail, Emit Text, State Nat} Nat :=
+  xs.foldLeft 0 (total x =>
+    State.put x
+    Emit.emit \"seen\"
+    match Fail.toResult (() => if State.get () = 3 then Fail.fail \"three\" else x) with
+      | Ok n => total + n
+      | Err _ => Fail.fail \"stopped\")
+",
+    );
+    assert!(errors.is_empty(), "{errors:#?}");
+    assert_eq!(count(&lines, "rescued"), 1, "{lines:#?}");
+    assert_eq!(count(&lines, "failed again"), 0, "{lines:#?}");
+}

@@ -1,0 +1,52 @@
+== nothing beside the key: job 2 is another red bike
+  note: the schema names no migrations: whether all have run was not checked
+  PostgreSQL: saved; the model: saved
+== an exclusion constraint
+  refused to start: stop: jobs: the constraint one_bike: EXCLUDE USING btree (bike WITH =)
+  refused to start: note: the schema names no migrations: whether all have run was not checked
+== the same, its stop accepted by name
+  note: accepted: jobs: the constraint one_bike: EXCLUDE USING btree (bike WITH =)
+  note: the schema names no migrations: whether all have run was not checked
+  PostgreSQL: Taken "jobs"; the model: saved
+== a unique index the schema doesn't say
+  refused to start: stop: jobs: the database keeps (bike) unique, and the schema doesn't say so: a row the model saves would be refused
+  refused to start: note: the schema names no migrations: whether all have run was not checked
+== a unique column in the schema, not in the table value, which is given
+  refused to start: stop: jobs (bike) is unique in the schema and not here
+== the same, with no tables given
+  note: the program's tables were not compared with the schema: give them to `Sql.overPostgres`, as `tables := [Jobs.table.described, …]`
+  note: the schema names no migrations: whether all have run was not checked
+  PostgreSQL: Taken "jobs"; the model: saved
+== a unique index on an expression
+  refused to start: stop: jobs: the unique index one_bike is partial or over an expression
+  refused to start: note: the schema names no migrations: whether all have run was not checked
+== a partial unique index
+  refused to start: stop: jobs: the unique index one_bike is partial or over an expression
+  refused to start: note: the schema names no migrations: whether all have run was not checked
+== an invalid unique index
+  psql: ERROR:  CREATE INDEX CONCURRENTLY cannot run inside a transaction block
+  note: the schema names no migrations: whether all have run was not checked
+  PostgreSQL: saved; the model: saved
+== a unique column, nulls not distinct
+  refused to start: stop: jobs: the unique index jobs_owner_key is `nulls not distinct`, where the library's model lets nulls repeat
+  refused to start: note: the schema names no migrations: whether all have run was not checked
+== a unique index under a collation that takes RED for red
+  note: the schema names no migrations: whether all have run was not checked
+  PostgreSQL: Taken "jobs"; the model: saved
+== a unique index on the bike that includes the owner, read as a key of both
+  note: the schema names no migrations: whether all have run was not checked
+  PostgreSQL: Taken "jobs"; the model: saved
+== a trigger that drops the row
+  refused to start: stop: jobs: the trigger quiet
+  refused to start: note: the schema names no migrations: whether all have run was not checked
+== a rule that drops the row
+  refused to start: stop: jobs: the rule quiet
+  refused to start: note: the schema names no migrations: whether all have run was not checked
+== a deferrable unique constraint
+  refused to start: stop: jobs: the constraint jobs_bike_key is deferrable
+  refused to start: note: the schema names no migrations: whether all have run was not checked
+== a check the schema doesn't name
+  note: jobs: the database's CHECK ((bike <> 'blue'::text)) is not in the schema (the model knows no checks: a write one refuses fails)
+  note: the schema names no migrations: whether all have run was not checked
+  PostgreSQL: Fail, the database refused a statement: error 23514 (no_blue); the model: saved
+jobs afterwards: 1

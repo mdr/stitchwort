@@ -24,7 +24,11 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --| uses the number, unless that is known to be refused once the number
 --| is read; a refusal anywhere takes back all of it. Each of these is
 --| sent again when the server takes it back for a conflict with another
---| connection. [`Sql.transaction`] is one serializable transaction, by
+--| connection. An insert that gave no row is followed by one question more:
+--| does a row share one of the keys the table value declares? If not, a
+--| rule of the database's that the program doesn't know refused it, and it
+--| fails instead of answering `Taken` ([`Sql.Sharing`]).
+--| [`Sql.transaction`] is one serializable transaction, by
 --| the rules of [`Postgres.Connection.transaction`]: `BEGIN` travels with
 --| its first statement, a body that refuses has its writes taken back and
 --| its reads committed, and at a conflict, at a statement or at `COMMIT`,
@@ -155,6 +159,43 @@ def Sql.Live.send (live: Sql.Live again) (queries: List Postgres.Query):
       if after.status == InTransaction then (Ok (answers.drop live.unsent.length), now)
       else (Err (OutOfTurn Sql.Live.endedItself), now)
 
+--| Why an insert that gave no row fails when no row of the table shares a
+--| declared key with the new one ([`Sql.Sharing`]). `rules` are the names
+--| of the table's unique and exclusion constraints, declared or not.
+def Sql.Sharing.hidden (sharing: Sql.Sharing) (rules: List (List (Option Text))): Text :=
+  let named := match rules with
+    | [[Some names]] => "the unique and exclusion constraints on it are ${names}"
+    | _ => "it has no unique or exclusion constraint, so it was a trigger or a rule"
+  "a new row of ${sharing.table} was refused by a rule of the database's that the program doesn't declare, for no row there shares a declared key with it (${named}). Declare a unique column with `withUnique`; keep any other rule in a transaction that reads before it writes, and drop it from the database"
+
+--| The names of the unique and exclusion constraints of the table asked
+--| about, and of its unique indexes, joined.
+def Sql.Sharing.rules (sharing: Sql.Sharing): Postgres.Query := {
+  text = "select string_agg(i.relname, ', ' order by i.relname) from pg_index x join pg_class i on i.oid = x.indexrelid where x.indrelid = $1::regclass and (x.indisunique or x.indisexclusion)",
+  values = [Some (Sql.name sharing.table)]
+}
+
+--| The clash the server's answer to the step means, inside the open
+--| transaction. An insert's `Taken` is believed only when a row does
+--| share a declared key, which is asked here, of the snapshot the insert
+--| was refused in: a row the snapshot can't see would have been a
+--| conflict (40001) at the insert, not an answer of no row.
+def Sql.Live.judged (live: Sql.Live again) (step: Sql.Step) (answer: Postgres.Answer):
+    {Net, Clock} (Result (Option Sql.Clash) Postgres.Failure, Sql.Live again) :=
+  match step.clash answer, step.unsure with
+    | None, _ => (Ok None, live)
+    | Some clash, None => (Ok (Some clash), live)
+    | Some clash, Some sharing =>
+      match live.send [sharing.statement.query] with
+        | (Err failure, after) => (Err failure, after)
+        | (Ok [found], after) =>
+          if !found.rows.isEmpty then (Ok (Some clash), after)
+          else
+            (match after.send [sharing.rules] with
+              | (Err failure, last) => (Err failure, last)
+              | (Ok answers, last) => (Err (OutOfTurn (sharing.hidden (answers.flatMap .rows))), last))
+        | (Ok _, after) => (Err (OutOfTurn "one statement was not given one answer"), after)
+
 --| Sends a write's steps one at a time inside the open transaction, and
 --| stops at the first that clashes: its clash, or `None` when all ran.
 def Sql.Live.steps (live: Sql.Live again):
@@ -165,9 +206,9 @@ def Sql.Live.steps (live: Sql.Live again):
       | (Err failure, after) => (Err failure, after)
       | (Ok answers, after) =>
         let [answer] := answers else (Err (OutOfTurn "one statement was not given one answer"), after)
-        match step.clash answer with
-          | Some clash => (Ok (Some clash), after)
-          | None => after.steps rest
+        match after.judged step answer with
+          | (Ok None, sure) => sure.steps rest
+          | other => other
 
 --| A write's steps inside the open transaction: saved so far, or the
 --| clash that stopped them.
@@ -206,9 +247,10 @@ def Sql.Live.adding (live: Sql.Live again) (add: Sql.Add db):
               match answers.last with
                 | None => (Err (OutOfTurn "one statement was not given one answer"), after)
                 | Some answer =>
-                  match insert.clash answer with
-                    | Some clash => (Ok (Err clash), after)
-                    | None =>
+                  match after.judged insert answer with
+                    | (Err failure, last) => (Err failure, last)
+                    | (Ok (Some clash), last) => (Ok (Err clash), last)
+                    | (Ok None, after) =>
                       match add.number answer with
                         | Err failure => (Err failure, after)
                         | Ok key =>
@@ -259,11 +301,15 @@ def Sql.Live.triedOut (what: Text) (tries: Nat): Text :=
   "${what} was tried ${tries} times and met a conflict or lost the connection each time; nothing of it was saved"
 
 --| What [`Sql.overPostgres`] connects with: where, what the database
---| must be, and which differences from it the author has accepted.
-type Sql.Door = {
+--| must be, and which differences from it the author has accepted. `tell`
+--| is a function from the notes of a later connection that were not among
+--| `told`, the first one's.
+type Sql.Door (tell: Type) = {
   settings: Postgres.Settings,
   schema: Sql.Schema,
-  accepted: List Text
+  accepted: List Text,
+  told: List Text,
+  tell: tell
 }
 
 --| What a new connection is asked about how it is set.
@@ -295,7 +341,7 @@ def Sql.Door.unlike (answers: List (List (List (Option Text)))): Option Text :=
 --| must be the schema's ([`Sql.verify`]); a stop not in
 --| `accepted` refuses the connection. A refused connection is closed, so
 --| nothing is held, and the next operation looks again.
-def Sql.Door.connect (door: Sql.Door): {Net, Clock, Entropy} Result (Postgres.Connection, List Text) Text :=
+def Sql.Door.connect (door: Sql.Door tell): {Net, Clock, Entropy} Result (Postgres.Connection, List Text) Text :=
   match Postgres.connect door.settings with
     | Err failure => Err "can't reach the database: ${failure.describe}"
     | Ok connection =>
@@ -309,7 +355,7 @@ def Sql.Door.connect (door: Sql.Door): {Net, Clock, Entropy} Result (Postgres.Co
               let _ := asked.close
               Err why
             | None =>
-              match Sql.verify asked door.schema with
+              match Sql.verify asked door.schema (accepted := door.accepted) with
                 | (Err why, after) =>
                   let _ := after.close
                   Err "the database can't be compared with the schema: ${why}"
@@ -320,12 +366,20 @@ def Sql.Door.connect (door: Sql.Door): {Net, Clock, Entropy} Result (Postgres.Co
                     let _ := after.close
                     Err "the database is not what the schema says:\n${judged.describe}"
 
---| [`Sql.Door.connect`] without the notes.
-def Sql.Live.connect (door: Sql.Door): {Net, Clock, Entropy} Result Postgres.Connection Text := door.connect.map (.fst)
+--| [`Sql.Door.connect`] for a connection after the first. Its notes are
+--| told, those that are new.
+def Sql.Live.connect (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e} ())):
+    {Net, Clock, Entropy, Fail | e} Result Postgres.Connection Text :=
+  match door.connect with
+    | Err why => Err why
+    | Ok (connection, notes) =>
+      let fresh := notes.filter (note => note ∉ door.told)
+      if !fresh.isEmpty then door.tell fresh
+      Ok connection
 
 --| The connection if it is open, else a new one.
-def Sql.Live.ready (door: Sql.Door) (connection: Postgres.Connection):
-    {Net, Clock, Entropy} Result Postgres.Connection Text :=
+def Sql.Live.ready (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e} ())) (connection: Postgres.Connection):
+    {Net, Clock, Entropy, Fail | e} Result Postgres.Connection Text :=
   if connection.isOpen then Ok connection else Sql.Live.connect door
 
 --| One statement outside a transaction, with `left` tries left of
@@ -333,8 +387,9 @@ def Sql.Live.ready (door: Sql.Door) (connection: Postgres.Connection):
 --| found closed before anything was sent. A read is also sent again when
 --| the connection is lost under it; a write is not, since nobody knows
 --| whether it was received (`write` says which this is).
-def Sql.Live.lone (door: Sql.Door) (query: Postgres.Query) (write: Bool) (tries: Nat) (connection: Postgres.Connection):
-    (left: Nat) → {Net, Clock, Entropy} (Result Postgres.Answer Text, Postgres.Connection)
+def Sql.Live.lone (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e} ())) (query: Postgres.Query)
+    (write: Bool) (tries: Nat) (connection: Postgres.Connection):
+    (left: Nat) → {Net, Clock, Entropy, Fail | e} (Result Postgres.Answer Text, Postgres.Connection)
   | Zero => (Err (Sql.Live.triedOut "the statement" tries), connection)
   | Succ left =>
     match Sql.Live.ready door connection with
@@ -359,10 +414,10 @@ def Sql.Live.lone (door: Sql.Door) (query: Postgres.Query) (write: Bool) (tries:
 --| read, as a refusal does. It runs
 --| again at a conflict, and when the connection is lost before `COMMIT`
 --| is sent; never when `COMMIT`'s answer is lost.
-def Sql.Live.together (door: Sql.Door)
+def Sql.Live.together (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e} ()))
     (work: Sql.Live () → {Net, Clock, Entropy} (Result (Result v Sql.Clash) Postgres.Failure, Sql.Live ()))
     (tries: Nat) (connection: Postgres.Connection):
-    (left: Nat) → {Net, Clock, Entropy} (Result (Result v Sql.Clash) Text, Postgres.Connection)
+    (left: Nat) → {Net, Clock, Entropy, Fail | e} (Result (Result v Sql.Clash) Text, Postgres.Connection)
   | Zero => (Err (Sql.Live.triedOut "the write" tries), connection)
   | Succ left =>
     match Sql.Live.ready door connection with
@@ -387,18 +442,31 @@ def Sql.Live.together (door: Sql.Door)
                     (Err (if result.isErr then Sql.Live.unsaved (Lost why) else Sql.Live.nobodyKnows why), closed)
 
 --| A write outside a transaction: nothing for no steps, one statement
---| for one, a transaction for more.
-def Sql.Live.written (door: Sql.Door) (steps: List Sql.Step) (tries: Nat) (connection: Postgres.Connection):
-    {Net, Clock, Entropy} (Result (Result () Sql.Clash) Text, Postgres.Connection) :=
+--| for one, a transaction for more. An insert that gave no row is asked
+--| about by a second statement ([`Sql.Sharing`]): a row that shares a
+--| declared key by then makes `Taken` true, for the insert would be
+--| refused after it too.
+def Sql.Live.written (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e} ())) (steps: List Sql.Step)
+    (tries: Nat) (connection: Postgres.Connection):
+    {Net, Clock, Entropy, Fail | e} (Result (Result () Sql.Clash) Text, Postgres.Connection) :=
   match steps with
     | [] => (Ok (Ok ()), connection)
     | [step] =>
       (match Sql.Live.lone door step.statement.query True tries connection tries with
         | (Err why, after) => (Err why, after)
         | (Ok answer, after) =>
-          (match step.clash answer with
-            | Some clash => (Ok (Err clash), after)
-            | None => (Ok (Ok ()), after)))
+          (match step.clash answer, step.unsure with
+            | None, _ => (Ok (Ok ()), after)
+            | Some clash, None => (Ok (Err clash), after)
+            | Some clash, Some sharing =>
+              match Sql.Live.lone door sharing.statement.query False tries after tries with
+                | (Err why, last) => (Err why, last)
+                | (Ok found, last) =>
+                  if !found.rows.isEmpty then (Ok (Err clash), last)
+                  -- The row in the way may have gone between the two statements, so nothing is said of a
+                  -- hidden rule yet: the write goes again, with its question in the same transaction.
+                  else
+                    Sql.Live.together door (.writing steps) tries last tries))
     | _ => Sql.Live.together door (.writing steps) tries connection tries
 
 --| What a failure at a statement inside a transaction does. A conflict
@@ -407,8 +475,8 @@ def Sql.Live.written (door: Sql.Door) (steps: List Sql.Step) (tries: Nat) (conne
 --| Anything else, or no new connection, breaks the transaction: `broke`
 --| answers the operation that met it, and the rest of the transaction's
 --| operations are answered the same without being sent.
-def Sql.Live.stopped (live: Sql.Live (Postgres.Connection → {Net, Clock, Entropy, Fail | e} a)) (door: Sql.Door)
-    (failure: Postgres.Failure)
+def Sql.Live.stopped (live: Sql.Live (Postgres.Connection → {Net, Clock, Entropy, Fail | e} a))
+    (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e} ())) (failure: Postgres.Failure)
     (broke: Text
       → Sql.Live (Postgres.Connection → {Net, Clock, Entropy, Fail | e} a)
       → {Net, Clock, Entropy, Fail | e} a):
@@ -451,7 +519,13 @@ def Sql.Live.beginning
 --| that the author takes on themselves. `notes` is given the first
 --| connection's notes, before `prog` starts, to print or log; if it
 --| fails, the connection is closed and the handler fails with its reason.
---| A later connection's notes are not passed on.
+--| When a later connection has notes the first didn't, `notes` is given
+--| those, and a failure of it is ignored.
+--|
+--| The database may be ahead of the program, for a rollout in which the
+--| old copy works on beside a newer one: which migrations it goes on
+--| beside, at its start as at a new connection, is the table at the top of
+--| [`Sql.verify`]'s file. Each is a note.
 --|
 --| `tables` are the program's tables, `[Jobs.table.described,
 --| Charges.table.described]`: each is compared with `schema` before the
@@ -475,13 +549,18 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
     (tables: List Sql.Described := []) (notes: List Text → {Net, Clock, Entropy, Fail | e} () := _ => ())
     (prog: () → {Sql db, Net, Clock, Entropy, Fail | e} a):
     {Net, Clock, Entropy, Fail | e} a :=
-  let door: Sql.Door := { settings, schema, accepted }
+  let first: Sql.Door () := { settings, schema, accepted, told = [], tell = () }
   let attempts := tries.max 1
   let own := (schema.compared tables).allowing accepted
   (if own.stops.isEmpty then () else Fail.fail "the program's tables are not what the schema says:\n${own.describe}")
-  match door.connect with
+  match first.connect with
     | Err why => Fail.fail why
     | Ok (connection, noted) =>
+      -- Later, an operation of the program's is waiting for the connection: a `notes` that fails doesn't fail it.
+      let tell: List Text → {Net, Clock, Entropy, Fail | e} () := lines =>
+        let _ := Fail.toResult (() => notes lines)
+        ()
+      let door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e} ()) := { first | told = noted, tell }
       -- A `notes` that fails stops the handler before the program starts: not with a connection held.
       (match Fail.toResult (() => notes (own.notes ++ noted)) with
         | Ok _ => ()

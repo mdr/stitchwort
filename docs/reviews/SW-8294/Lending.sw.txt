@@ -1,0 +1,213 @@
+-- A small library that lends tools: its tables, queries, handlers and routes.
+namespace Lending
+import Std (
+  Clock,
+  Date,
+  Entropy,
+  Env,
+  Fail,
+  Http,
+  IO,
+  Json,
+  List,
+  Nat,
+  Net,
+  Option,
+  Postgres,
+  Result,
+  SafeNat,
+  Sql,
+  Text,
+  Throw,
+  byDecision
+)
+import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
+import Std.Http.Method (Get, Post)
+import Std.Sql.Clash (Taken, Missing)
+import Lending.Schema (Schema)
+
+--| Someone who borrows. No two have the same name.
+@[sql]
+type Member = { id: Nat, name: Text }
+
+--| A thing to lend. No two have the same name.
+@[sql]
+type Tool = { id: Nat, name: Text }
+
+--| A tool promised to a member from the day it `starts` to the day it
+--| `ends`, both included. `returned` is `None` while the loan is open.
+@[sql]
+type Loan = {
+  id: Nat,
+  tool: Nat,
+  member: Nat,
+  starts: Date,
+  ends: Date,
+  returned: Option Date
+}
+
+--| Everything the database holds: the model of it.
+type Shed = { members: List Member, tools: List Tool, loans: List Loan }
+
+def Shed.toolOf: Sql.Link Shed Loan Tool := Sql.link .loans .tool (to := .tools) (key := .id)
+
+def Shed.memberOf: Sql.Link Shed Loan Member := Sql.link .loans .member (to := .members) (key := .id)
+
+def Members.table: Sql.Table Shed Member :=
+  Sql.table .members (key := .id) |> .withMade .id |> .withUnique .name |> .referredToBy Shed.memberOf
+
+def Tools.table: Sql.Table Shed Tool :=
+  Sql.table .tools (key := .id) |> .withMade .id |> .withUnique .name |> .referredToBy Shed.toolOf
+
+def Loans.table: Sql.Table Shed Loan :=
+  Sql.table .loans (key := .id) |> .withMade .id |> .refersBy Shed.toolOf |> .refersBy Shed.memberOf
+
+theorem membersFit: Members.table.faults Schema.current = [] := byDecision
+theorem toolsFit: Tools.table.faults Schema.current = [] := byDecision
+theorem loansFit: Loans.table.faults Schema.current = [] := byDecision
+
+def Tables.all: List Sql.Described := [Members.table.described, Tools.table.described, Loans.table.described]
+
+--| The open loans of a tool that share a day with `starts` to `ends`.
+def overlapping (tool: Nat) (starts ends: Date): Sql.Query Shed Loan :=
+  Loans.table.all
+    |> .whereIs .tool tool
+    |> .where .returned Sql.isNull
+    |> .where .starts (Sql.atMost ends)
+    |> .where .ends (Sql.atLeast starts)
+
+--| The loans a member has open.
+def openOf (member: Nat): Sql.Query Shed Loan :=
+  Loans.table.all |> .whereIs .member member |> .where .returned Sql.isNull
+
+--| The open loans that should have ended before `day`, with the tool.
+def overdue (day: Date): Sql.Ordered Shed (Sql.Joined Loan Tool) (Sql.Joined Loan Tool) :=
+  Loans.table.all
+    |> .where .returned Sql.isNull
+    |> .where .ends (Sql.atLeast day).not
+    |> .join Tools.table.all Shed.toolOf.toTarget
+    |> .ordered (Sql.ofLeft .id).ascending
+
+--| Every loan with its tool.
+def lent: Sql.Ordered Shed (Sql.Joined Loan Tool) (Sql.Joined Loan Tool) :=
+  Loans.table.all.join Tools.table.all Shed.toolOf.toTarget |> .ordered (Sql.ofLeft .id).ascending
+
+def enrol (name: Text): Sql.Add Shed := Members.table.add (id => { id, name })
+
+def stock (name: Text): Sql.Add Shed := Tools.table.add (id => { id, name })
+
+def lend (tool member: Nat) (starts ends: Date): Sql.Add Shed :=
+  Loans.table.add (id => { id, tool, member, starts, ends, returned = None })
+
+def giveBack (id: Nat) (day: Date): Sql.Write Shed :=
+  Loans.table.setExisting [Sql.to .returned (Some day)] .id (Sql.is id)
+
+@[json]
+type Named = { name: Text }
+
+@[json]
+type Asked = { tool: SafeNat, member: SafeNat, starts: Date, ends: Date }
+
+@[json]
+type Back = { day: Date }
+
+@[json]
+type Late = {
+  @[json.digits] loan: Nat,
+  tool: Text,
+  @[json.digits] member: Nat,
+  ends: Date
+}
+
+@[json]
+type Count = { tool: Text, period: Text, @[json.digits] loans: Nat }
+
+def joined (named: Named): {Sql Shed, Fail, Throw ApiError} Response := match (enrol named.name).save with
+  | Ok id => Http.created [codec := Json.digits] id
+  | Err (Taken _) => Http.refuse Status.conflict "name_taken" "there is a member of that name"
+  | Err _ => Http.refuse Status.conflict "not_added" "the member could not be added"
+
+def stocked (named: Named): {Sql Shed, Fail, Throw ApiError} Response := match (stock named.name).save with
+  | Ok id => Http.created [codec := Json.digits] id
+  | Err (Taken _) => Http.refuse Status.conflict "name_taken" "there is a tool of that name"
+  | Err _ => Http.refuse Status.conflict "not_added" "the tool could not be added"
+
+--| Lends a tool, unless it is promised for one of those days or the member
+--| has three out already.
+def lentNow (tool member: Nat) (starts ends: Date): {Sql Shed, Fail, Throw ApiError} Response := Sql.transaction (() =>
+  if (overlapping tool starts ends).any.fetch then
+    Http.refuse Status.conflict "tool_promised" "the tool is lent to somebody on one of those days"
+  if (openOf member).total Sql.count |> .fetch ≥ 3 then
+    Http.refuse Status.conflict "three_out" "the member has three tools out already"
+  match (lend tool member starts ends).save with
+    | Ok id => Http.created [codec := Json.digits] id
+    | Err (Missing _ column _) => Http.refuse Status.notFound "no_such_${column}" "no ${column} has that number"
+    | Err _ => Http.refuse Status.conflict "not_lent" "the tool could not be lent")
+
+def lending (asked: Asked): {Sql Shed, Fail, Throw ApiError} Response :=
+  if asked.ends < asked.starts then
+    Http.refuse Status.unprocessable "ends_before_it_starts" "the last day is before the first"
+  lentNow asked.tool.toNat asked.member.toNat asked.starts asked.ends
+
+def loanById (id: Nat): Sql.Query Shed Loan := Loans.table.all |> .whereIs .id id
+
+def returning (id: Nat) (back: Back): {Sql Shed, Fail, Throw ApiError} Response := Sql.transaction (() =>
+  match (loanById id).first.fetch with
+    | None => Http.refuse Status.notFound "no_such_loan" "no loan has that number"
+    | Some loan =>
+      if loan.returned.isSome then Http.refuse Status.conflict "already_returned" "that tool was given back before"
+      match (giveBack id back.day).save with
+        | Ok _ => Http.noContent
+        | Err _ => Http.refuse Status.conflict "not_returned" "the loan could not be ended")
+
+def lateOf (row: Sql.Joined Loan Tool): Late :=
+  { loan = row.left.id, tool = row.right.name, member = row.left.member, ends = row.left.ends }
+
+def late (day: Date): {Sql Shed, Fail} Response := Http.ok ((overdue day).fetch.map lateOf)
+
+--| Loans counted for each tool and period, a loan counting in the one it starts in.
+def counts (period: Date → Text) (rows: List (Sql.Joined Loan Tool)): List Count :=
+  (rows.map (row => (row.right.name, period row.left.starts))).toBag.entries
+    |> .map (((tool, during), loans) => { tool, period = during, loans })
+
+--| `2026-12` of `2026-12-24`.
+def monthOf (day: Date): Text := day.text.take 7
+
+def perMonth: {Sql Shed, Fail} Response := Http.ok (counts monthOf lent.fetch)
+
+def perDay: {Sql Shed, Fail} Response := Http.ok (counts .text lent.fetch)
+
+def Paths.back: Path (Nat, Back) := Path.from "loans" |> .hole (Hole.nat "id") |> .at "return" |> .body Back
+
+def respond (request: Request): {Throw ApiError, Fail, Sql Shed} Response :=
+  Http.Routes.respond
+    [
+      Route.on Post (Path.from "members" |> .body Named) joined,
+      Route.on Post (Path.from "tools" |> .body Named) stocked,
+      Route.on Post (Path.from "loans" |> .body Asked) lending,
+      Route.on Post Paths.back ((id, back) => returning id back),
+      Route.on Get (Path.from "overdue" |> .hole (Hole.date "day")) late,
+      Route.fixed Get (Path.from "counts" |> .at "monthly") (() => perMonth),
+      Route.fixed Get (Path.from "counts" |> .at "daily") (() => perDay)
+    ]
+    request
+
+type Settings = { database: Postgres.Settings, port: Nat }
+
+def Settings.read (): {Env, Fail} Settings :=
+  let written := Env.getOr "LENDING_PORT" "8080"
+  {
+    database = Postgres.Settings.fromEnv "LENDING_DB",
+    port = (written.toNat.filter (n => n ≤ 65535)).orFail
+      "LENDING_PORT: expected a number up to 65535, got '${written}'"
+  }
+
+def noted (notes: List Text): {IO} () := notes.forEach (note => IO.print "the database: ${note}")
+
+def main (): {IO, Fail, Partial} () := Net.real (() =>
+  Entropy.system (() =>
+    Clock.real (() =>
+      Env.real (() =>
+        let settings := Settings.read ()
+        Sql.overPostgres settings.database Schema.current (tables := Tables.all) (notes := noted) (() =>
+          Http.serveWith (port := settings.port) (request => respond request))))))

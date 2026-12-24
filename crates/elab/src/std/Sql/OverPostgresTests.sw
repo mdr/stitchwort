@@ -722,6 +722,43 @@ test "Sql.overPostgres: an accepted stop lets the handler start, and reaches the
   Sql.Tests.starting Sql.Tests.ahead [Sql.Tests.behind] (Sql.Tests.checked ++ [Postgres.Tests.goodbye])
     == ((["accepted: ${Sql.Tests.behind}"], "started"), [])
 
+test "Sql.overPostgres: a new connection to a database that has moved ahead goes on, and tells only the notes that are new" :=
+  let extra: Text → List Net.Exchange := name =>
+    [
+      Sql.Tests.set "serializable" "UTC" "ISO, MDY",
+      Postgres.Tests.hears
+        (Sql.Migrate.catalogueQueries ++ Sql.Verify.queries)
+        ([Sql.Verify.Tests.answer [["toys", "r"], if name != "" => [name, "r"]]]
+          ++ ((Sql.Migrate.catalogueQueries ++ Sql.Verify.queries).drop 1).map (_ => Postgres.Tests.gave [])
+          ++ [Postgres.Tests.ready Idle])
+    ]
+  Entropy.predictable 0 (() =>
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.expecting
+        [
+          [Postgres.Tests.hello, ..extra ""] ++ [Postgres.Tests.on ["select who from seats"] [Net.Step.HangsUp]],
+          [Postgres.Tests.hello, ..extra "boxes"] ++ [Sql.Tests.seats, Postgres.Tests.goodbye]
+        ]
+        (() =>
+          State.run ([]: List Text) (() =>
+            match Fail.toResult (() =>
+              Sql.overPostgres Postgres.Tests.desk
+                { tables = [] }
+                [db := ()]
+                (notes := lines => State.modify (said => said ++ ["told:", ..lines]))
+                (() => "${Sql.Tests.count "select who from seats"} seats")) with
+              | Ok said => said
+              | Err why => "failed: ${why}"))))
+    == (
+      (
+        ["told:", "toys is in the database and not in the schema: the library never touches it",
+          "the schema names no migrations: whether all have run was not checked", "told:",
+          "boxes is in the database and not in the schema: the library never touches it"],
+        "2 seats"
+      ),
+      []
+    )
+
 --| How the handler starts with [`Sql.Tests.shelfSchema`], when the program
 --| gives these tables: the notes, what it gave or how it failed, and
 --| where the scripts were left.
@@ -1036,6 +1073,80 @@ test "Sql.overPostgres: when a later step must find a row and doesn't, the steps
     (() => Sql.Tests.how both.save)
     == ("refused: NoSuchRow \"loans\"", [])
     ∧ both.leaves { books = [], loans = [] } == { books = [], loans = [] }
+
+-- ── An insert that gave no row: taken, or refused by a rule nobody declared ──
+
+--| Book 9 added, with nothing else to ask before it: one statement.
+def Sql.Tests.ninth: Sql.Write Sql.Tests.Shelf := Sql.Tests.books.insert { id = 9 }
+
+--| The question asked when the ninth book's insert gave no row.
+def Sql.Tests.ninthShares: List Sql.Step :=
+  Sql.Tests.ninth.steps.filterMap .unsure |> .map (sharing => { statement = sharing.statement })
+
+--| The ninth book sent again with its question in one transaction, which
+--| the server answers with these rows.
+def Sql.Tests.ninthAgain (added shares: List Text): List Net.Exchange := [
+  Sql.Tests.asked Sql.Tests.opened Sql.Tests.ninth.steps
+    (Sql.Tests.openedSaid ++ [Postgres.Tests.gave added, Postgres.Tests.ready InTransaction]),
+  if added.isEmpty => Sql.Tests.asked [] Sql.Tests.ninthShares [
+    Postgres.Tests.gave shares,
+    Postgres.Tests.ready InTransaction
+  ]
+]
+
+--| The ninth book sent alone, and no row for it or for its question.
+def Sql.Tests.ninthUnsure: List Net.Exchange := [
+  Sql.Tests.asked [] Sql.Tests.ninth.steps [Postgres.Tests.gave [], Postgres.Tests.ready Idle],
+  Sql.Tests.asked [] Sql.Tests.ninthShares [Postgres.Tests.gave [], Postgres.Tests.ready Idle]
+]
+
+test "Sql.overPostgres: an insert that gave no row is Taken when a row shares its key" :=
+  Sql.Tests.lending
+    [
+      Sql.Tests.asked [] Sql.Tests.ninth.steps [Postgres.Tests.gave [], Postgres.Tests.ready Idle],
+      Sql.Tests.asked [] Sql.Tests.ninthShares [Postgres.Tests.gave ["1"], Postgres.Tests.ready Idle],
+      Postgres.Tests.goodbye
+    ]
+    (() => Sql.Tests.how Sql.Tests.ninth.save)
+    == ("refused: Taken \"books\"", [])
+    ∧ Sql.Tests.ninthShares.map .statement.text == ["select 1 from \"books\" where (\"id\" = $1) limit $2"]
+
+test "Sql.overPostgres: an insert that gave no row fails when no row shares its key, naming the table's constraints" :=
+  let ((said, left), rules) := (
+    Sql.Tests.lending
+      (Sql.Tests.ninthUnsure
+        ++ Sql.Tests.ninthAgain [] []
+        ++ [
+          Sql.Tests.asked []
+            (Sql.Tests.ninth.steps.filterMap .unsure
+              |> .map (sharing =>
+                { statement = { text = sharing.rules.text, values = [Sql.Value.Words "\"books\""] } }))
+            [Postgres.Tests.gave ["books_pkey, odd_ones"], Postgres.Tests.ready InTransaction],
+          Sql.Tests.rolledBack,
+          Postgres.Tests.goodbye
+        ])
+      (() => Sql.Tests.how Sql.Tests.ninth.save),
+    "the unique and exclusion constraints on it are books_pkey, odd_ones"
+  )
+  left == []
+    ∧ said.startsWith
+        "failed: the database failed inside a transaction, and nothing of it was saved: a new row of books was refused by a rule of the database's that the program doesn't declare"
+    ∧ said.contains rules
+
+test "Sql.overPostgres: a row in the way that goes before it is asked about is no hidden rule: the insert goes again" :=
+  Sql.Tests.lending
+    (Sql.Tests.ninthUnsure
+      ++ Sql.Tests.ninthAgain ["9"] []
+      ++ [
+        Postgres.Tests.hears ["COMMIT"] [Postgres.Tests.did "COMMIT", Postgres.Tests.ready Idle],
+        Postgres.Tests.goodbye
+      ])
+    (() => Sql.Tests.how Sql.Tests.ninth.save)
+    == ("saved", [])
+
+test "Sql: an add asks about the number its sequence gave, and about the other unique columns" :=
+  (Sql.Example.numbered.add (a => { a, b = Some 5 })).steps.filterMap .unsure |> .map .statement.text
+    == ["select 1 from \"pairs\" where (\"a\" = (select currval(pg_get_serial_sequence($1, $2)::regclass))) or (\"b\" = $3) limit $4"]
 
 -- ── SQL text ─────────────────────────────────────────────────────────────
 

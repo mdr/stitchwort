@@ -1,0 +1,37 @@
+#!/bin/sh
+# two-keys.sw on a throwaway PostgreSQL (SW-8231): what the server answers
+# compared with what the model does, in a database of the C locale and in one
+# whose own order of text is English. PostgreSQL's tools on PATH:
+#   nix shell --inputs-from . nixpkgs#postgresql -c \
+#     sh docs/reviews/SW-8231/two-keys.sh.txt STITCHWORT STD WORK PORT
+# WORK is a folder that doesn't exist yet, and PORT a free one. The server is
+# stopped by this script, however it ends. The exit status is 0 when every
+# line says `same`.
+set -u
+stitchwort=$1
+std=$2
+work=$3
+port=$4
+here=$(cd "$(dirname "$0")" && pwd)
+mkdir "$work" || exit 1
+data=$work/data
+initdb -D "$data" -A trust -U desk -E UTF8 --locale=C > "$work/initdb.log" || exit 1
+trap 'pg_ctl stop -m fast -D "$data" > /dev/null' EXIT
+pg_ctl start -w -D "$data" -l "$work/server.log" \
+  -o "-c listen_addresses=127.0.0.1 -c port=$port -c unix_socket_directories=" > /dev/null || exit 1
+createdb -h 127.0.0.1 -p "$port" -U desk desk_c || exit 1
+createdb -h 127.0.0.1 -p "$port" -U desk --template=template0 --locale-provider=icu --icu-locale=en-US desk_en || exit 1
+cp "$here/two-keys.sw.txt" "$work/two-keys.sw"
+status=0
+for database in desk_c desk_en; do
+  echo "== $database"
+  psql -h 127.0.0.1 -p "$port" -U desk -d "$database" -q -c "create table bookings (id bigint primary key, room bigint, who text, starts timestamptz, seats bigint)"
+  (cd "$work" && STITCHWORT_STD_DIR="$std" "$stitchwort" run two-keys.sw -- "$port" "$database") > "$work/$database.txt" 2>&1
+  cat "$work/$database.txt"
+  grep -q '^done' "$work/$database.txt" || status=1
+  if grep -q DIFFERENT "$work/$database.txt"; then status=1; fi
+  echo "-- the server's own order of the names, and by the answer's second column where the total is:"
+  psql -h 127.0.0.1 -p "$port" -U desk -d "$database" -At -c "select string_agg(who, ' ' order by who) from bookings"
+  psql -h 127.0.0.1 -p "$port" -U desk -d "$database" -At -c "select room, count(*), (starts at time zone 'UTC')::date from bookings group by room, (starts at time zone 'UTC')::date order by 2 desc, 1, 3"
+done
+exit $status
