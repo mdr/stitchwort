@@ -830,10 +830,10 @@ fn running_out_of_steps_names_the_declaration_being_checked() {
 #[test]
 fn a_long_check_says_what_it_is_computing_while_it_runs() {
     static NOTES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
-    let source = format!(
-        "{REPLICATE}\ntheorem long : List.length (replicate 2000 1) = 2000 := byComputing\n"
-    );
-    let steps = |progress: bool| {
+    let steps = |n: u32, progress: bool| {
+        let source = format!(
+            "{REPLICATE}\ntheorem long : List.length (replicate {n} 1) = {n} := byComputing\n"
+        );
         let mut session = Session::new();
         if progress {
             stitchwort_elab::progress::report_to(|note| NOTES.lock().unwrap().push(note.into()));
@@ -844,9 +844,14 @@ fn a_long_check_says_what_it_is_computing_while_it_runs() {
         session.load("long.sw", &source).expect("checks");
         session.elab.kernel.machine.budget.total_work() - before
     };
-    let quiet = steps(false);
+    // Long enough for the notes looked for, whatever an element costs.
+    let (n, quiet) = (0..6)
+        .map(|doublings| 2000 << doublings)
+        .map(|n| (n, steps(n, false)))
+        .find(|(_, steps)| *steps > 300_000)
+        .expect("a list long enough");
     assert!(NOTES.lock().unwrap().is_empty());
-    assert_eq!(steps(true), quiet);
+    assert_eq!(steps(n, true), quiet);
     let notes = NOTES.lock().unwrap();
     let long: Vec<&String> = notes.iter().filter(|n| n.contains("long`")).collect();
     assert!(long.len() >= 3, "{notes:?}");
