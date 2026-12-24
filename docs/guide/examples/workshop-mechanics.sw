@@ -274,9 +274,11 @@ test "a job given to a mechanic says when, in the JSON" :=
   ((answers Kept [Http.Test.postText "/jobs/4/mechanic/1" "", Http.Test.get "/jobs/assigned"]).map .snd).any
     (.contains "{\"bike\":\"trike\",\"mechanic\":\"mo\",\"taken\":\"2026-12-24T08:00:00Z\"}")
 
+-- begin statuses
 test "a name that is taken is a 409, whichever way the database answers" :=
   let hire := Http.Test.post "/mechanics" ({ name = "kit" }: Hire)
   statuses Kept [hire, hire] == [201, 409] ∧ statuses Reversed [hire, hire] == [201, 409]
+-- end statuses
 
 test "a job given to a mechanic, to nobody there, and no job" :=
   statuses Kept [
