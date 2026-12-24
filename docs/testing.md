@@ -380,7 +380,7 @@ One row for each name the code reads from the environment (SW-7355): a quoted `"
 
 How to read the value column: a *switch* is off when unset, empty, `0` or `false` and on for anything else (`stitchwort_core::env_flag`, SW-4838); *set* means any value, even empty, turns it on; *on unless `0`* is the reverse; a *path*, *name* or *count* is read as that. The longer explanations are in the sections linked from the last column and are not repeated here. A name in the "Affects" column such as `check` means every command that checks; `tests` means the test code itself reads it, not the compiler.
 
-**What a built program reads.** An executable made by `stitchwort build` reads `STITCHWORT_NATIVE_FRAMES` when it runs (native code only, and only to lower its limit), and the counting switches of a runtime built with a counting feature (`STITCHWORT_CALL_COUNTS`, for one). Its step and frame limits are read by `build` and built in (`STITCHWORT_WORK_LIMIT`, `STITCHWORT_NATIVE_FRAMES`): setting `STITCHWORT_WORK_LIMIT` for the executable does nothing. "built programs" in the "Affects" column marks a variable read when the executable runs; the other rows haven't been checked one by one (SW-7695).
+**What a built program reads.** An executable made by `stitchwort build` reads `STITCHWORT_NATIVE_FRAMES` when it runs (native code only, and only to lower its limit), `STITCHWORT_TRACE_HOST`, and the counting switches of a runtime built with a counting feature (`STITCHWORT_CALL_COUNTS`, for one). Its step and frame limits are read by `build` and built in (`STITCHWORT_WORK_LIMIT`, `STITCHWORT_NATIVE_FRAMES`): setting `STITCHWORT_WORK_LIMIT` for the executable does nothing. "built programs" in the "Affects" column marks a variable read when the executable runs; the other rows haven't been checked one by one (SW-7695).
 
 | Name | What it does | Value | Affects | See |
 |---|---|---|---|---|
@@ -507,6 +507,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_TIMINGS` | Prints the timing tables, as `check --timings` does. | switch | `check` | |
 | `STITCHWORT_TRACE_DERIVE` | `1` prints each derivation as it is generated and elaborated. | `1` | `check` | [Tracing a derivation failure](#tracing-a-derivation-failure) |
 | `STITCHWORT_TRACE_GUARDS` | Prints the guard decisions of `match`. | set | `check` | |
+| `STITCHWORT_TRACE_HOST` | Prints each operation a program has the host perform, by name and sizes. No effect with `--js`. | switch | `run`, built programs | [Tracing host calls](#tracing-host-calls) |
 | `STITCHWORT_TRACE_MATCH` | Prints what a proof `match` generalises. | switch or name | `check` | [Debugging inference](#debugging-inference) |
 | `STITCHWORT_TRACE_RESOURCE` | `1` prints which elaborator pass the resource error came from. | `1` | `check` | [Tracing a resource error](#tracing-a-resource-error) |
 | `STITCHWORT_TRACE_REWRITE` | Prints each search a `rewrite` makes. | switch or name | `check` | [Debugging inference](#debugging-inference) |
@@ -556,6 +557,25 @@ Two read-only tools show whether a change kept the keys, without reading entry f
 ### Tracing a resource error
 
 `E-RESOURCE` points at the whole declaration, so it doesn't say which elaborator pass gave up. Build the release CLI (`nix develop -c cargo build --release --bin stitchwort`) and run the check with `STITCHWORT_TRACE_RESOURCE=1` (`STITCHWORT_TRACE_RESOURCE=1 target/release/stitchwort check FILE`): at the point the resource error becomes the diagnostic, it prints a one-line header naming the kind of limit (`steps`, `depth`, `nesting (pass)`, `size`, `deadline` or `cancelled`) and then a `std::backtrace::Backtrace::force_capture()` on stderr. The variable is read once (through a `OnceLock`), so it costs nothing when unset, and `RUST_BACKTRACE` isn't needed: the backtrace is captured whether or not it is set. For a backtrace you can trust, run `task trace:resource -- FILE.sw` (from `nix develop`): it builds the `trace` profile (release with `debug = "line-tables-only"`, in `Cargo.toml`) into `target/trace`, so `target/release` and the kache cache are untouched, with LLVM's function merging off (`-Zmerge-functions=disabled`, via `RUSTC_BOOTSTRAP=1`) and, on macOS, the linker's `-no_deduplicate`, then checks FILE with the variable set. The first run is a full build (5-8 minutes); the frames then read like `at crates/core/src/budget.rs:123:13`. The plain release trace can get three things wrong (SW-4338): a normal release build has no line tables, so its frames are only function names; inlining hides the real site, so the outermost frame shown may be an inlined caller; and LLVM merges functions with identical code into one symbol, so a frame can name `quote_internal` where `quote_unfolded` ran. Use the plain trace to see roughly where, and the task before acting on a frame. In a release test build the trace shows which side ran out (the unifier or the kernel) and where the error became a diagnostic, but not the place that recursed: that frame is gone by the time the error reaches `Diagnostic::from`. To find it, use a debug build, or bisect the input's depth, halving a chain or the nesting until the trace changes (SW-6801).
+
+### Tracing host calls
+
+`STITCHWORT_TRACE_HOST=1` prints a line to standard error for each operation a running program has the host perform (SW-8111), to see what a program really does, or to compare it with what `audit` says it can do:
+
+```
+[host] env.get(variable "DATABASE_URL") => 41 characters
+[host] net.connect(host "127.0.0.1", port 5432, a number) started
+[host] net.connect(host "127.0.0.1", port 5432, a number) => a number
+[host] net.send([a number, 1 item, a number]) started
+[host] net.send([a number, 1 item, a number]) => a number
+[host] print(13 characters) => nothing
+```
+
+- **Names and sizes, no contents.** The trace shows the host, the port, the file's path and the environment variable's name; every other argument, and every answer, is a size or a kind. A `Secret` is ordinary text by the time the host gets it (`reveal`), and the answer of `env.get` isn't a `Secret` yet, so the trace can't tell a password from other text. What may be shown is listed operation by operation in `crates/rt/src/host/trace.rs`; one that isn't listed shows sizes only. A program that puts a secret in a path or a host's name does show it.
+- **An operation that may wait** (`net.accept`, `net.connect`, `net.receive`, `net.send`, `clock.pause`, and reading standard input) has a line ending `started` before it, so one that never answers is the last line of the trace. The others have one line, once they have answered.
+- **One that fails** with an answer the program can handle, such as a file that isn't there or a refused connection, has its line like any other, with the size of that answer: `file.read(path "missing.txt") => [a number]`. One that stops the run, such as input that isn't UTF-8 or an operation the runner doesn't have, has no `=>` line; the run's error message follows.
+- **Which runners.** `run` in native code, `run --machine`, `run --reference`, and programs made by `build` with a runtime of this version. Not `run --js`: its operations are performed by generated JavaScript, which the trace would change.
+- **It always goes to standard error**, straight to the process's own, among the program's own `IO.printError` lines, and also where something captures what the program prints. So a program whose standard error is read by another needs the variable unset. Standard output isn't changed, nor written out sooner, so on a terminal a `print` can appear after its line.
 
 ### Tracing a derivation failure
 
