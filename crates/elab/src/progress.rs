@@ -18,7 +18,7 @@
 //! while the kernel holds it; a definition made during the check (an inner
 //! `match`'s function) isn't in it and isn't named.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::{Mutex, OnceLock};
 use std::thread::ThreadId;
@@ -116,10 +116,30 @@ pub fn note_errors<'d>(
     if !errors.is_empty() {
         let sources = stitchwort_syntax::recorded_sources();
         let mut found = found();
-        let lasting = errors.iter().filter(|d| lasts(d));
-        (found.lasting).extend(lasting.map(|d| (sources.clone(), d.clone())));
+        if !LEFT_OUT.get() {
+            let lasting = errors.iter().filter(|d| lasts(d));
+            (found.lasting).extend(lasting.map(|d| (sources.clone(), d.clone())));
+        }
         found.errors.push((sources, errors));
     }
+}
+
+thread_local! {
+    /// Whether the report leaves out the errors of what this thread checks.
+    static LEFT_OUT: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Runs `check`, the check of a namespace whose errors the report leaves
+/// out if `left_out`: none of them is lasting ([`each_lasting_error`]).
+pub fn leaving_out<T>(left_out: bool, check: impl FnOnce() -> T) -> T {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            LEFT_OUT.set(self.0);
+        }
+    }
+    let _restore = Restore(LEFT_OUT.replace(left_out));
+    check()
 }
 
 /// Calls `see` with each error noted and not reported yet that the report

@@ -219,11 +219,66 @@ fn a_long_check_says_which_errors_it_has_found() {
         let starts = format!("{early}{at}");
         assert!(lines.iter().any(|l| l.starts_with(&starts)), "{at}: {seen}");
     }
-    let quick = stitchwort(&run("quick", ""), &["check", "--jobs", "2"]);
+    let quick_project = run("quick", "");
+    let start = std::time::Instant::now();
+    let quick = stitchwort(&quick_project, &["check", "--jobs", "2"]);
+    // On a loaded machine this check is a long one too.
+    let ended_sooner = start.elapsed() < Duration::from_secs(5);
     let stderr = text(&quick.stderr);
     assert_eq!(quick.status.code(), Some(1), "{stderr}");
     assert!(stderr.contains("proj/src/First.sw:16:25"), "{stderr}");
-    assert!(!stderr.contains(early), "{stderr}");
+    assert!(!ended_sooner || !stderr.contains(early), "{stderr}");
+}
+
+/// Every error a long check says it has found is in its report too: a worker
+/// finds `Second`'s against the statements of `First`, whose proofs fail
+/// only later; and where `First` has a syntax error, so that the report
+/// leaves `Second`'s errors out, no line says one (SW-8233).
+#[test]
+fn an_error_said_early_is_in_the_report() {
+    let count = "def count: Nat → Nat → Nat\n  | Zero, sum => sum\n  \
+                 | Succ n, sum => count n (sum + 1)\n\n";
+    // `even` has no error of its own: it waits for `odd`, which runs out.
+    let failing = "theorem even: ∀ (n: Nat) => n = n\n  | Zero => byComputing\n  \
+                   | Succ n => (let other := odd n; byComputing)\n\n\
+                   theorem odd: ∀ (n: Nat) => n = n\n  \
+                   | Zero => (let big: count 3000000 0 = 5 := byComputing; byComputing)\n  \
+                   | Succ n => (let other := even n; byComputing)\n";
+    let wrong = "theorem wrong: 3 = 4 :=\n  let e := even 2\n  byComputing\n\n\
+                 theorem wrongType: 3 = 4 := even 2\n";
+    let early = "note: found an error at ";
+    let check = |test: &str, more_first: &str, more_second: &str| {
+        let first = format!("namespace First\n\nimport Std (Eq, Nat)\n\n{count}{more_first}");
+        let second = format!(
+            "namespace Second\n\nimport First (count, even)\nimport Std (Eq, Nat)\n\n\
+             {wrong}{more_second}"
+        );
+        let dir = project(
+            test,
+            &[
+                ("stitchwort.yaml", "sources: [src]\n"),
+                ("src/First.sw", &first),
+                ("src/Second.sw", &second),
+            ],
+        );
+        let stderr = text(&stitchwort(&dir, &["check", "--jobs", "2"]).stderr);
+        let said: Vec<String> = (stderr.lines())
+            .filter_map(|line| Some(line.strip_prefix(early)?.split(' ').next()?.to_string()))
+            .collect();
+        (said, stderr)
+    };
+
+    let (said, stderr) = check("late", failing, "");
+    assert!(said.iter().any(|at| at.contains("Second.sw")), "{stderr}");
+    for at in said {
+        assert!(stderr.contains(&format!("─[ {at} ]")), "{at}: {stderr}");
+    }
+
+    let unparsed = "theorem even (n: Nat): n = n := byComputing\n\ndef broken (: Nat := 1\n";
+    let slow = "\ntheorem slow: count 3000000 0 = 5 := byComputing\n";
+    let (said, stderr) = check("unparsed", unparsed, slow);
+    assert!(stderr.contains("W-AFTER-SYNTAX-ERROR"), "{stderr}");
+    assert!(said.is_empty(), "{stderr}");
 }
 
 /// It also prints what the namespaces it finished have to say besides

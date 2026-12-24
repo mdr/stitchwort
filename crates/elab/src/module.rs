@@ -781,7 +781,11 @@ impl Elaborator {
             );
             if !namespace.is_some_and(|ns| self.interface_pass_of(ns)) {
                 let new = diagnostics.iter().skip(before);
-                crate::progress::note_errors(new.map(|(_, d)| d), |d| self.is_own_error(d));
+                // The report has the parser's error in place of an unparsed
+                // body's.
+                crate::progress::note_errors(new.map(|(_, d)| d), |d| {
+                    self.is_own_error(d) && d.code != UNPARSED_BODY
+                });
             }
             // A component that checked leaves the metavariables of its last
             // pass over its own bodies, already zonked out of what it
