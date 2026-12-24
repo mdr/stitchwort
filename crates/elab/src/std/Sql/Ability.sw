@@ -50,7 +50,11 @@ import Sql.Wrong (NoColumn, NotOne)
 --| theorem about a handler splits on what its reads found and whether its
 --| writes were saved. Whichever [`Sql.Way`] the model answers, it is an
 --| answer a database may give ([`Sql.Query.fetchAllowed`] and its
---| likes), so a theorem about every allowed answer covers the handler.
+--| likes), so a theorem about every allowed answer covers a handler that
+--| is one operation or one [`Sql.transaction`]. A handler that does more
+--| than that is answered by the model as if nobody else used the
+--| database; on a real one, another request may change it between two of
+--| its operations.
 -- docs/proposals/sql-ability.md is the design (SW-7980), and its probes
 -- the evidence. D4201, D4203, D4205, D4208.
 
@@ -309,6 +313,12 @@ def Sql.World.marked (world: Sql.World db): (mark: Sql.Mark) → Sql.World db
 --| nothing; a transaction that throws or fails leaves the state it began
 --| with. The model never meets a conflict and is never down, so a test
 --| on it doesn't see a transaction run twice or a database's `Fail`.
+--|
+--| Nobody else uses the model: what one operation left, the next one
+--| finds. A real database promises that only inside a
+--| [`Sql.transaction`]. So what is proved here of a `prog` that is one
+--| operation or one transaction is true of a real database too, and what
+--| is proved of one that does several things apart may not be.
 def Sql.onModel (start: db) (way: Sql.Way) (prog: () → {Sql db | e} a): {e} (db, a) :=
   let go: Sql.World db → {e} (db, a) :=
     handle prog() with
