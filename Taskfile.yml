@@ -998,6 +998,20 @@ tasks:
       - |
         {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli --test tools -E 'test(/the_guide_quotes_its_examples_and_the_compiler/)'
 
+  guide:example:
+    desc: 'Check the language guide example files whose path contains FILE, with their tests (task guide:example FILE=desk)'
+    summary: |
+      Runs only the guide examples test, on the files of
+      docs/guide/examples whose path contains FILE, instead of on every one.
+      It fails when nothing matches.
+    requires:
+      vars: [FILE]
+    env:
+      STITCHWORT_GUIDE_EXAMPLE: '{{.FILE}}'
+    cmds:
+      - |
+        {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli --test tools -E 'test(/the_guide_examples_check_and_pass_their_tests/)'
+
   bench:
     desc: 'Benchmarks against bench/baseline.toml: counts and time (about 4 minutes on a quiet machine, 80 s with -- --no-time; args after --)'
     cmds:
