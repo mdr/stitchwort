@@ -249,6 +249,37 @@ def main(): {IO} () := IO.print "${Nat.log2 (squared 17 2)}"
     assert_eq!(out, "131072\n");
 }
 
+/// `Crypto.pbkdf2HmacSha256`'s native is charged a step a round before it
+/// runs, so an iteration count no run could finish ends as out of
+/// resources at once, where the library code would otherwise loop for
+/// years; a count within the limit runs.
+#[test]
+fn an_absurd_pbkdf2_count_runs_out_of_steps() {
+    let run = |rounds: &str| {
+        let source = format!(
+            "import Std (Bytes, Crypto, IO, Text)\n\n\
+             def main(): {{IO}} () :=\n  \
+             IO.print \"${{(Crypto.pbkdf2HmacSha256 \"passwd\".utf8 \"salt\".utf8 {rounds}).length}}\"\n"
+        );
+        on_the_machine(
+            &source,
+            Limits {
+                steps: 100_000,
+                frames: 10_000,
+                native_frames: 10_000,
+                number_words: true,
+            },
+        )
+    };
+    let (out, result) = run("5000");
+    assert_eq!((out.as_str(), result), ("32\n", Ok(())));
+    for absurd in ["1000000000000000", "100000000000000000000000000"] {
+        let (out, result) = run(absurd);
+        assert_eq!(out, "");
+        assert!(result.is_err(), "{absurd}: {result:?}");
+    }
+}
+
 /// The `Show` derived for a type held in lists of itself prints such a list
 /// in steps in proportion to its text too (SW-7567).
 #[test]

@@ -2,8 +2,9 @@ import Postgres.Frontend (Startup, Terminate)
 import Postgres.Reading (More, Message, Refused)
 import Postgres.Outcome (Answered, Failed, OutOfStep)
 import Postgres.Status (Idle, InTransaction)
-import Postgres.SignIn.Step (Listen, Reply, SignedIn, Rejected, NoPassword, UnknownMethod, Astray)
-import Postgres.SignInWith (NoPasswordSent, PasswordSentInTheClear)
+import Postgres.SignIn.Step (Listen, Reply, SignedIn, Rejected, NoPassword, UnknownMethod, Abandoned, Astray)
+import Postgres.SignInWith (NoPasswordSent, Password, PasswordSentInTheClear)
+import Postgres.Scram.Refusal (NoEntropy, PasswordNotAscii)
 import Postgres.Lost (HungUp, Silent, Nonsense, Disorder, Network)
 import Postgres.Failure (
   Unreachable,
@@ -11,6 +12,7 @@ import Postgres.Failure (
   SignInFailed,
   PasswordWanted,
   NotSupportedYet,
+  SignInAbandoned,
   Unsendable,
   StatementRefused,
   Gone,
@@ -26,9 +28,9 @@ import Postgres.Ended (Saved, Declined, NotSaved, NobodyKnows)
 --| signing in, statements, transactions that run again on a conflict, and
 --| closing. Every outcome is a value: nothing here fails with `Fail`.
 --|
---|   import Std (Clock, Net, Postgres, Result)
+--|   import Std (Clock, Entropy, Net, Postgres, Result)
 --|
---|   def count (settings: Postgres.Settings): {Net, Clock} Text :=
+--|   def count (settings: Postgres.Settings): {Net, Clock, Entropy} Text :=
 --|     match Postgres.connect settings with
 --|       | Err failure => failure.describe
 --|       | Ok connection =>
@@ -57,17 +59,24 @@ import Postgres.Ended (Saved, Declined, NotSaved, NobodyKnows)
 --| them). Statements outside one are serializable transactions of one
 --| statement: the connection asks for that level at its start.
 --|
---| **Signing in** is by trust, or by a password sent as it is when the
---| settings say, in so many words, that the link may carry it. A server
---| that asks for SCRAM is answered `NotSupportedYet`.
+--| **Signing in** is by trust, or with a password by SCRAM-SHA-256
+--| ([`Postgres.Scram`]): the password is never sent, and the server must
+--| prove it knows it, so a server that lets the client in without asking,
+--| or asks for the password itself, is refused. A password is sent as it
+--| is only when the settings say, in so many words, that the link may
+--| carry it. SCRAM needs a nonce nobody can guess, which is why
+--| [`Postgres.connect`] says [`Entropy`] in its row. Nothing here is
+--| encrypted: see [`Postgres.Scram`] for what a password does and doesn't
+--| protect.
 -- docs/proposals/postgres.md §3 and §5; docs/reviews/SW-7860-postgres-session-probe.md
 -- is the prototype.
 
---| Whether a password may be sent. The server chooses how to ask, and a
---| password sent in the clear is read by anyone on the path, or by
---| whoever answers in the server's place.
+--| How to sign in. The server chooses how to ask, and a password sent in
+--| the clear is read by anyone on the path, or by whoever answers in the
+--| server's place.
 type Postgres.SignInWith =
   | NoPasswordSent -- only a server that trusts the connection lets it in
+  | Password (password: Secret) -- by SCRAM-SHA-256 only: the password is never sent, and the server must prove it knows it
   | PasswordSentInTheClear (password: Secret) -- the link may carry the password unprotected: this machine's own, or a private one
 
 --| Where a database is and how to talk to it.
@@ -78,6 +87,7 @@ type Postgres.Settings = {
   signIn: Postgres.SignInWith := NoPasswordSent,
   connectWithin: Duration := Duration.ofSeconds 5, -- connecting and signing in, each
   replyWithin: Duration := Duration.ofSeconds 30, -- the whole answer to one write
+  scramRoundsAtMost: Nat := 1000000, -- the most iterations a server may ask of a SCRAM sign-in (PostgreSQL's own default is 4,096)
   limits: Postgres.Limits := Postgres.Limits.default, -- the most a message may claim to hold
   maxBytes: Nat := 268435456 -- the rows one write's answers may hold in all
 }
@@ -105,6 +115,7 @@ type Postgres.Failure =
   | SignInFailed (why: Postgres.Lost) -- signing in didn't finish: the server hung up, was silent, or isn't PostgreSQL
   | PasswordWanted -- the server asks for a password, and the settings send none
   | NotSupportedYet (method: Text) -- the server asks for a sign-in this client can't do yet
+  | SignInAbandoned (why: Postgres.Scram.Refusal) -- this client gave up on a password sign-in: the server didn't prove itself, or asked what the settings don't allow
   | Unsendable -- a statement holds a zero byte, or has over 65,535 values: nothing was sent
   | StatementRefused (error: Postgres.Error) -- the server refused a statement; the connection is still good
   | Gone -- the connection was found closed before anything was sent: connecting again is safe
@@ -121,6 +132,7 @@ def Postgres.Failure.describe: Postgres.Failure → Text
   | SignInFailed why => "signing in didn't finish: ${why.describe}"
   | PasswordWanted => "the server asks for a password, and the settings send none"
   | NotSupportedYet method => "the server asks for ${method}, which is not supported yet"
+  | SignInAbandoned why => "sign-in abandoned: ${why.describe}"
   | Unsendable => "a statement can't be sent: it holds a zero byte or too many values"
   | StatementRefused error => error.describe
   | Gone => "the connection was found closed; nothing was sent"
@@ -205,11 +217,11 @@ def Postgres.Connection.signedIn (step: Postgres.SignIn.Step): Option (Result Po
     | _ => Some (Ok step)
 
 --| Signs in on a socket whose start-up message has been sent, answering
---| at most once with the password.
+--| one time fewer than `replies`: once with a password, twice for SCRAM.
 def Postgres.Connection.signIn (settings: Postgres.Settings) (socket: Socket)
     (signIn: Postgres.SignIn) (reader: Postgres.Reader):
     (replies: Nat) → {Net, Clock} Result Postgres.Connection Postgres.Failure
-  | Zero => Err (SignInFailed (Disorder "the server asked for a password again"))
+  | Zero => Err (SignInFailed (Disorder "the server asked again"))
   | Succ replies =>
     let deadline := (Clock.elapsed ()).toMicros + settings.connectWithin.toMicros
     let heard :=
@@ -234,6 +246,7 @@ def Postgres.Connection.signIn (settings: Postgres.Settings) (socket: Socket)
           | Rejected error => Err (SignInRejected error)
           | NoPassword => Err PasswordWanted
           | UnknownMethod method => Err (NotSupportedYet method)
+          | Abandoned why => Err (SignInAbandoned why)
           | Reply message =>
             match message.toBytes with
               | None => Err Unsendable
@@ -255,25 +268,38 @@ def Postgres.Settings.startup (settings: Postgres.Settings): Postgres.Frontend :
   ("default_transaction_isolation", "serializable")
 ]
 
+--| How the settings sign in, with a fresh nonce if there is a password.
+--| `Password` is refused here, before anything is sent, if the password
+--| isn't ASCII or the system gives no random bytes. A password that may be
+--| sent in the clear is still used for SCRAM when the server asks for it
+--| and there is a nonce.
+def Postgres.Settings.signInStart (settings: Postgres.Settings): {Entropy} Result Postgres.SignIn Postgres.Failure :=
+  match settings.signIn with
+    | NoPasswordSent => Ok (Postgres.SignIn.start None)
+    | Password secret =>
+      if ¬Postgres.Scram.isAscii secret then Err (SignInAbandoned PasswordNotAscii)
+      else
+        match Postgres.Scram.Nonce.fresh () with
+          | None => Err (SignInAbandoned NoEntropy)
+          | Some nonce => Ok (Postgres.SignIn.proving secret False nonce settings.scramRoundsAtMost)
+    | PasswordSentInTheClear secret =>
+      match Postgres.Scram.Nonce.fresh () with
+        | None => Ok (Postgres.SignIn.start (Some secret))
+        | Some nonce => Ok (Postgres.SignIn.proving secret True nonce settings.scramRoundsAtMost)
+
 --| Connects and signs in. On any failure nothing is left open.
-def Postgres.connect (settings: Postgres.Settings): {Net, Clock} Result Postgres.Connection Postgres.Failure :=
-  match settings.startup.toBytes with
-    | None => Err Unsendable
-    | Some hello =>
+def Postgres.connect (settings: Postgres.Settings): {Net, Clock, Entropy} Result Postgres.Connection Postgres.Failure :=
+  match (settings.startup.toBytes, settings.signInStart) with
+    | (None, _) => Err Unsendable
+    | (_, Err failure) => Err failure
+    | (Some hello, Ok start) =>
       match Net.connect (settings.address, settings.connectWithin) with
         | Err error => Err (Unreachable error)
         | Ok socket =>
-          let password :=
-            settings.signIn
-              |> match some
-                | PasswordSentInTheClear secret => secret
           let signedIn := match Net.send (socket, [hello], settings.connectWithin) with
             | Err error => Err (SignInFailed (Network error))
             | Ok _ =>
-              Postgres.Connection.signIn settings socket
-                (Postgres.SignIn.start password)
-                (Postgres.Reader.start (limits := settings.limits))
-                2
+              Postgres.Connection.signIn settings socket start (Postgres.Reader.start (limits := settings.limits)) 3
           match signedIn with
             | Ok connection => Ok connection
             | Err failure =>
@@ -392,8 +418,8 @@ def Postgres.Connection.ask (connection: Postgres.Connection) (query: Postgres.Q
 --| that doesn't resume it): then the connection stays open until the
 --| program ends, when the network closes whatever is left
 --| (docs/proposals/scopes.md).
-def Postgres.connected (settings: Postgres.Settings) (body: Postgres.Connection → {Net, Clock, Fail | e} a):
-    {Net, Clock, Fail | e} Result a Postgres.Failure :=
+def Postgres.connected (settings: Postgres.Settings) (body: Postgres.Connection → {Net, Clock, Entropy, Fail | e} a):
+    {Net, Clock, Entropy, Fail | e} Result a Postgres.Failure :=
   match Postgres.connect settings with
     | Err failure => Err failure
     | Ok connection =>

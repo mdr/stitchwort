@@ -39,7 +39,7 @@ use crate::effect::{
     state_k, state_step,
 };
 use crate::ir::{GlobalId, GlobalKind, HoleOp, PrimOp, Program, Shapes};
-use crate::natives::{ArrayNative, TextNative};
+use crate::natives::{ArrayNative, BytesNative, TextNative};
 use crate::prims;
 use crate::profile::{Profile, Profiler, Sampling};
 pub use crate::shared::Limits;
@@ -761,6 +761,12 @@ impl State {
                         self.regs.truncate(at);
                         return Err(e);
                     }
+                    if let PrimOp::Bytes(BytesNative::Pbkdf2HmacSha256) = op
+                        && let Err(e) = self.charge(crate::crypto::iterations(&self.regs[at + 2]))
+                    {
+                        self.regs.truncate(at);
+                        return Err(e);
+                    }
                     if let PrimOp::Text(TextNative::TextRepeat) = op
                         && let Err(e) =
                             self.charge(prims::text_repeat_cost(&self.regs[at], &self.regs[at + 1]))
@@ -1475,6 +1481,10 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                     if let PrimOp::Array(ArrayNative::Replicate) = op {
                         save!();
                         st.charge(prims::replicate_cost(&reg!(o[0])))?;
+                    }
+                    if let PrimOp::Bytes(BytesNative::Pbkdf2HmacSha256) = op {
+                        save!();
+                        st.charge(crate::crypto::iterations(&reg!(o[2])))?;
                     }
                     if let PrimOp::Text(TextNative::TextRepeat) = op {
                         save!();

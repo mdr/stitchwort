@@ -76,9 +76,10 @@ fn native_rows(session: &Session) -> Vec<NativeRow> {
 fn rows() -> (Vec<Row>, Vec<NativeRow>) {
     match Session::try_with_prelude_falling_back(prelude()) {
         Ok(mut session) => {
-            // `Float`'s pins, and the natives of `Fin`, `Array`, `Bytes` and some of `Text`, are in library files loaded on demand.
-            let program = "import Std (Array, Bytes, Fin, Float, Text)\n\
+            // `Float`'s pins, and the natives of `Fin`, `Array`, `Bytes`, `Crypto` and some of `Text`, are in library files loaded on demand.
+            let program = "import Std (Array, Bytes, Crypto, Fin, Float, Text)\n\
                  def useBytes (b: Bytes): Nat := b.length\n\
+                 def useCrypto (b: Bytes): Bytes := Crypto.xor (Crypto.sha256 b) b\n\
                  def zero: Float := 0.0\n\
                  def useFin (n: Nat) (i: Fin n): Nat := i.toNat\n\
                  def useArray (a: Array Nat): Nat := a.size\n\
