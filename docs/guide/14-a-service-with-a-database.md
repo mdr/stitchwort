@@ -41,7 +41,6 @@ def Jobs.table: Sql.Table Shop Job :=
       |> .with (.bike)
       |> .with (.owner)
       |> .with (.done))
-    (whole := job => byComputing)
     (key := (.id))
     |> .withMade (.id)
     |> .withReferrer Shop.chargeOf
@@ -50,7 +49,6 @@ def Charges.table: Sql.Table Shop Charge :=
   Sql.table "charges"
     (.charges)
     (Sql.Shape.of (job pence => { job, pence }) |> .with (.job) |> .with (.pence))
-    (whole := charge => byComputing)
     (key := (.job))
     |> .withReference Shop.chargeOf
 ```
@@ -59,8 +57,7 @@ A `Sql.Table Shop Job` says where the jobs are, in the database and in the model
 
 - the table's name in the database;
 - where its rows are in the model, as the model's field: `(.jobs)`. This is the field itself (a `FieldOf Shop (List Job)`, [chapter 4](04-functions.md)), so the library knows how to read the rows and how to replace them;
-- the `shape`: how a row is made from its columns, and which columns there are. `Sql.Shape.of` takes the function that builds the record, and each `.with (.bike)` adds one column, in the function's order. Again `.bike` is the field: the column's name is the field's, and no column name is written as text;
-- `whole`, the proof that the columns given are the whole record: build a row from its own columns and you have the row. It is always `byComputing`, and it is what fails when two columns are swapped;
+- the `shape`: how a row is made from its columns, and which columns there are. `Sql.Shape.of` takes the function that builds the record, and each `.with (.bike)` adds one column, in the function's order. Again `.bike` is the field: the column's name is the field's, and no column name is written as text. The compiler checks that a row built again from its own columns is the same row, so two swapped columns are an error that names them, even when both are `Text`;
 - the `key`, the primary key's column.
 
 The pipes after it add what only some tables have: `.withMade (.id)` says the database numbers this column itself (`generated always as identity`; a row of such a table is added with `table.add`, below), and `.withUnique` adds a unique column ([used below](#a-column-that-may-be-null-and-a-unique-one)).
@@ -607,7 +604,6 @@ def Mechanics.table: Sql.Table Shop Mechanic :=
   Sql.table "mechanics"
     (.mechanics)
     (Sql.Shape.of (id name => { id, name }) |> .with (.id) |> .with (.name))
-    (whole := mechanic => byComputing)
     (key := (.id))
     |> .withMade (.id)
     |> .withUnique (.name)
@@ -623,7 +619,6 @@ def Jobs.table: Sql.Table Shop Job :=
       |> .with (.done)
       |> .with (.mechanic)
       |> .with (.taken))
-    (whole := job => byComputing)
     (key := (.id))
     |> .withMade (.id)
     |> .withReference Shop.mechanicOf
@@ -811,9 +806,9 @@ On a database the text is what runs. The model can't run SQL, so `meaning` gives
 <!-- output: audit workshop.sw --no-search -->
 ```
 ✓ everyRequestKeepsCharged
-    rests on the meaning `latest` (workshop.sw:205) gives to the text `latestText`, which nothing checks against the text
+    rests on the meaning `latest` (workshop.sw:203) gives to the text `latestText`, which nothing checks against the text
 ✓ everyMixtureKeepsCharged
-    rests on the meaning `latest` (workshop.sw:205) gives to the text `latestText`, which nothing checks against the text
+    rests on the meaning `latest` (workshop.sw:203) gives to the text `latestText`, which nothing checks against the text
 What `main` trusts beyond the kernel (each explained by `--trust`):
   it may not end: the type of `main` says `Partial`, so nothing shows that it does
   outside itself, it can do 17 things:

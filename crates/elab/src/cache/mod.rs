@@ -829,7 +829,7 @@ impl Elaborator {
     }
 
     /// Whether `ns` is being checked as an interface pass.
-    pub(crate) fn interface_pass_of(&self, ns: &str) -> bool {
+    pub fn interface_pass_of(&self, ns: &str) -> bool {
         self.options.interface_pass.as_deref() == Some(ns)
     }
 

@@ -439,6 +439,21 @@ fn an_append_of_holes_is_tried_as_lists_and_as_texts() {
 }
 
 #[test]
+fn an_append_of_holes_before_a_dot_is_tried_as_lists_and_as_texts() {
+    // Both types have a `length`.
+    let report = overloaded("(_ ++ _).length = _");
+    assert_eq!(report.query.resolutions.len(), 2, "{:?}", report.query);
+    // Only a list has a `sum`: one reading elaborates.
+    let report = overloaded("(_ ++ _).sum = _");
+    assert_eq!(
+        report.query.elaborated.as_deref(),
+        Some("(_ ++ _).sum = _"),
+        "{:?}",
+        report.query
+    );
+}
+
+#[test]
 fn arithmetic_on_holes_is_tried_at_nat_and_at_int() {
     let report = overloaded(r#"_ + 0 = _, "Main.""#);
     let found = names(&report);

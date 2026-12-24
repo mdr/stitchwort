@@ -61,7 +61,6 @@ def Mechanics.table: Sql.Table Shop Mechanic :=
   Sql.table "mechanics"
     (.mechanics)
     (Sql.Shape.of (id name => { id, name }) |> .with (.id) |> .with (.name))
-    (whole := mechanic => byComputing)
     (key := (.id))
     |> .withMade (.id)
     |> .withUnique (.name)
@@ -77,7 +76,6 @@ def Jobs.table: Sql.Table Shop Job :=
       |> .with (.done)
       |> .with (.mechanic)
       |> .with (.taken))
-    (whole := job => byComputing)
     (key := (.id))
     |> .withMade (.id)
     |> .withReference Shop.mechanicOf
@@ -88,7 +86,6 @@ def Charges.table: Sql.Table Shop Charge :=
   Sql.table "charges"
     (.charges)
     (Sql.Shape.of (job pence => { job, pence }) |> .with (.job) |> .with (.pence))
-    (whole := charge => byComputing)
     (key := (.job))
     |> .withReference Shop.chargeOf
 

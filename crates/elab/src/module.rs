@@ -1579,6 +1579,72 @@ impl Elaborator {
         }
     }
 
+    /// The names `component`, which failed with `found`, writes that nothing
+    /// in scope has, besides those `found` reports: a check stops at the
+    /// first (SW-7919). Only for a declaration one of whose errors is such a
+    /// name. Read from the names as written, so nothing here follows from
+    /// how the elaboration went; each name once, where it is first written.
+    /// Not a name whose loss is reported on an import, nor a dotted name
+    /// whose first part means something (what follows it may be a field), nor
+    /// one the header may be generalised over.
+    fn other_unknown_names(
+        &mut self,
+        items: &[Item],
+        component: &[usize],
+        found: &[(usize, Diagnostic)],
+    ) -> Vec<(usize, Diagnostic)> {
+        let unknown = |d: &Diagnostic| d.kind == ErrorKind::UnknownName;
+        let mut others = Vec::new();
+        let file = self.unit.module.file;
+        for &i in component {
+            let position = items[i].position;
+            let reported: Vec<&Diagnostic> = (found.iter())
+                .filter(|(at, d)| *at == position && unknown(d) && self.is_own_error(d))
+                .map(|(_, d)| d)
+                .collect();
+            let mut said: HashSet<String> = (reported.iter())
+                .filter_map(|d| Some(d.unknown_name_data()?.to_string()))
+                .collect();
+            // After `by` come another language's tactics.
+            if reported.is_empty() || said.contains("by") {
+                continue;
+            }
+            said.extend(
+                (bound_unseen(items[i].decl, items[i].equations).into_iter())
+                    .chain(crate::RESERVED.iter().copied())
+                    .map(String::from),
+            );
+            self.unit.module.file = Some(self.unit.module.items[i].file);
+            for (r, in_header) in decl_refs(items[i].decl, items[i].equations) {
+                // Not the names the compiler adds for syntax (`∈`,
+                // literals), or makes from what is written.
+                let Ref::Name(name) = r else { continue };
+                if name.span.start == name.span.end
+                    || name.text.starts_with('%')
+                    || said.contains(&name.text)
+                    || reported.iter().any(|d| d.primary_span() == Some(name.span))
+                {
+                    continue;
+                }
+                let generalised = name.text.starts_with(|c: char| c.is_lowercase());
+                if in_header && generalised {
+                    said.insert(name.text.clone());
+                    continue;
+                }
+                if !matches!(self.resolve(&name.text), crate::scope::Resolved::Missing) {
+                    continue;
+                }
+                said.insert(name.text.clone());
+                let d = self.not_found_with(name, &[], Default::default());
+                if unknown(&d) && !self.lost_to_a_failed_import(&d) {
+                    others.push((position, d));
+                }
+            }
+        }
+        self.unit.module.file = file;
+        others
+    }
+
     /// Records where the errors of `component`, which failed with `found`,
     /// come from, and, if it is a test that only failed because of what it
     /// uses, that it is a broken test (D3523). `used_failed` are the keys
@@ -3707,6 +3773,8 @@ impl Elaborator {
         if failed && !unfinished {
             self.note_error_source(items, component, &diagnostics[before..], &used_failed);
             self.note_hidden_imports(component, &mut diagnostics[before..]);
+            let others = self.other_unknown_names(items, component, &diagnostics[before..]);
+            diagnostics.extend(others);
             // Waiting for another namespace's error, which is reported
             // there, and once per file here (`E-USES-FAILED`).
             if component
@@ -5309,6 +5377,41 @@ pub(crate) fn decl_refs<'a>(decl: &'a Decl, equations: &'a [Decl]) -> Vec<(Ref<'
     out
 }
 
+/// Names [`decl_refs`] gives for signature `decl` though they are bound
+/// where they are written: those of `match`es' equations
+/// (`match e: x with`), and its parameters, which its measure can use.
+fn bound_unseen<'a>(decl: &'a Decl, equations: &'a [Decl]) -> Vec<&'a str> {
+    let mut names = Vec::new();
+    let mut work = Vec::new();
+    match decl {
+        Decl::Signature { ty, defaults, .. } => {
+            work.push(Work::Expr(ty));
+            work.extend(defaults.iter().flatten().map(Work::Expr));
+            let mut ty = ty;
+            loop {
+                ty = match ty {
+                    Expr::Pi { name, cod, .. } => {
+                        names.push(name.text.as_str());
+                        cod
+                    }
+                    Expr::Arrow(_, cod) => cod,
+                    _ => break,
+                };
+            }
+        }
+        Decl::Test { expr, .. } => work.push(Work::Expr(expr)),
+        _ => {}
+    }
+    for equation in equations {
+        if let Decl::Equation { guard, rhs, .. } = equation {
+            work.extend(guard.iter().map(|g| Work::Expr(&g.cond)));
+            work.extend(rhs.iter().map(Work::Expr));
+        }
+    }
+    names_watching(work, None, &mut names);
+    names
+}
+
 /// The references an expression makes (for `eval` and the REPL).
 pub(crate) fn expr_refs(expr: &Expr) -> Vec<Ref<'_>> {
     free_names(vec![Work::Expr(expr)])
@@ -5815,14 +5918,14 @@ pub(crate) fn free_names_of(e: &Expr) -> Vec<Ref<'_>> {
 /// argument is. A work list rather than recursion, since expressions can
 /// nest more deeply than recursion could follow.
 fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
-    names_watching(work, None).0
+    names_watching(work, None, &mut Vec::new()).0
 }
 
 /// The free uses of the name `from` in `e` (as the name or the head of a
 /// dotted one), if writing `to` in their place would capture none of them:
 /// `None` where a use sits under a binder of `to`.
 pub(crate) fn uses_renamable<'a>(e: &'a Expr, from: &str, to: &str) -> Option<Vec<&'a ast::Name>> {
-    let (refs, captured) = names_watching(vec![Work::Expr(e)], Some((from, to)));
+    let (refs, captured) = names_watching(vec![Work::Expr(e)], Some((from, to)), &mut Vec::new());
     if captured {
         return None;
     }
@@ -5837,8 +5940,13 @@ pub(crate) fn uses_renamable<'a>(e: &'a Expr, from: &str, to: &str) -> Option<Ve
 }
 
 /// [`names_and_proofs`], and with `watch = Some((from, to))` whether a free
-/// use of `from` sits under a binder of `to`.
-fn names_watching<'a>(work: Vec<Work<'a>>, watch: Option<(&str, &str)>) -> (Vec<Ref<'a>>, bool) {
+/// use of `from` sits under a binder of `to`. The names of the `match`es'
+/// equations, which it doesn't bind, are added to `equations`.
+fn names_watching<'a>(
+    work: Vec<Work<'a>>,
+    watch: Option<(&str, &str)>,
+    equations: &mut Vec<&'a str>,
+) -> (Vec<Ref<'a>>, bool) {
     let mut captured = false;
     let mut stack: Vec<Work> = work;
     stack.reverse();
@@ -6282,6 +6390,9 @@ fn names_watching<'a>(work: Vec<Work<'a>>, watch: Option<(&str, &str)>) -> (Vec<
             Expr::Match {
                 scrutinees, alts, ..
             } => {
+                equations.extend(
+                    (scrutinees.iter()).filter_map(|s| Some(s.name.as_ref()?.text.as_str())),
+                );
                 let mut steps: Vec<Work> = scrutinees.iter().map(|s| Work::Expr(&s.expr)).collect();
                 for alt in alts {
                     // The patterns' constructors are references; their

@@ -1,0 +1,71 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `doubled`
+    ╭─[ reject/unknown-names-every.sw:11:34 ]
+    │
+ 11 │ def total (xs: List Nat): Nat := doubled (summed xs) + doubled missing
+    │                                  ───┬───  
+    │                                     ╰───── not in scope
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `summed`
+    ╭─[ reject/unknown-names-every.sw:11:43 ]
+    │
+ 11 │ def total (xs: List Nat): Nat := doubled (summed xs) + doubled missing
+    │                                           ───┬──  
+    │                                              ╰──── not in scope
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `missing`
+    ╭─[ reject/unknown-names-every.sw:11:64 ]
+    │
+ 11 │ def total (xs: List Nat): Nat := doubled (summed xs) + doubled missing
+    │                                                                ───┬───  
+    │                                                                   ╰───── not in scope
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `Naat`
+    ╭─[ reject/unknown-names-every.sw:13:15 ]
+    │
+ 13 │ def typed (x: Naat) (y: Texxt): Nat := measured x + total [1]
+    │               ──┬─  
+    │                 ╰─── not in scope
+    │ 
+    │ Note: did you mean `Nat`?
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `Texxt`
+    ╭─[ reject/unknown-names-every.sw:13:25 ]
+    │
+ 13 │ def typed (x: Naat) (y: Texxt): Nat := measured x + total [1]
+    │                         ──┬──  
+    │                           ╰──── not in scope
+    │ 
+    │ Note: did you mean `Text`?
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `measured`
+    ╭─[ reject/unknown-names-every.sw:13:40 ]
+    │
+ 13 │ def typed (x: Naat) (y: Texxt): Nat := measured x + total [1]
+    │                                        ────┬───  
+    │                                            ╰───── not in scope
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `nothing`
+    ╭─[ reject/unknown-names-every.sw:17:13 ]
+    │
+ 17 │     | [] => nothing fits
+    │             ───┬───  
+    │                ╰───── not in scope
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `chosen`
+    ╭─[ reject/unknown-names-every.sw:18:22 ]
+    │
+ 18 │     | [x, ..rest] => chosen x rest (Lists.length rest) fits
+    │                      ───┬──  
+    │                         ╰──── not in scope
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `Lists.length`
+    ╭─[ reject/unknown-names-every.sw:18:37 ]
+    │
+ 18 │     | [x, ..rest] => chosen x rest (Lists.length rest) fits
+    │                                     ──────┬─────  
+    │                                           ╰─────── not in scope
+────╯

@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `(xs ++ ys).sum = xs.sum + ys.sum`
+   ╭─[ reject/arithmetic-sum-shown.sw:5:91 ]
+   │
+ 5 │ theorem same ∀ (xs ys: List Nat) (known: xs.sum = 3): (xs ++ ys).sum = xs.sum + ys.sum := arithmetic
+   │                                                                                           ─────┬────  
+   │                                                                                                ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: facts: `xs.sum = 3` (known)
+   │ 
+   │ Note 2: atoms: `(xs ++ ys).sum`, `xs.sum`, `ys.sum`
+   │ 
+   │ Note 3: `(xs ++ ys).sum` and `xs.sum` differ only in `xs ++ ys` and `xs`, and no fact connects them
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): (xs ++ ys).sum = 4, xs.sum = 3, ys.sum = 0
+───╯

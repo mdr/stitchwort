@@ -12,14 +12,12 @@ def Runners.table: Sql.Table Event Runner :=
   Sql.table "runners"
     (.runners)
     (Sql.Shape.of ((id: Nat) (withdrawn: Bool) => { id, withdrawn }) |> .with (.id) |> .with (.withdrawn))
-    (whole := runner => byComputing)
     (key := (.id))
 
 def Finishes.table: Sql.Table Event Finish :=
   Sql.table "finishes"
     (.finishes)
     (Sql.Shape.of ((runner seconds: Nat) => { runner, seconds }) |> .with (.runner) |> .with (.seconds))
-    (whole := finish => byComputing)
     (key := (.runner))
 
 def runnerById (id: Nat): Sql.Query Event Runner := Runners.table.all |> .whereIs (.id) id

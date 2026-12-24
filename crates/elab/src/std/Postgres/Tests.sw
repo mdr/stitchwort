@@ -262,6 +262,9 @@ test "Postgres: a name or a statement with a zero byte isn't sent" :=
     ∧ Postgres.Exchange.write [("select 1\u{0}", [])] == None
     ∧ Postgres.Exchange.write [("select $1", [Some "a\u{0}b"])] != None
 
+test "Postgres: a statement with more values than their two-byte count can say isn't sent" :=
+  (Postgres.Frontend.Bind (List.replicate 65536 None)).toBytes == None
+
 test "Postgres: nonsense is refused at once, and half a message waited for" :=
   let read := (bytes: Bytes) => (Postgres.read bytes).fst
   (read "HTTP/1.1 400 Bad Request\r\n".utf8 |> matches | Refused (UnknownType 72))

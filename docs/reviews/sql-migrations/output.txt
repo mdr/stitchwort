@@ -68,7 +68,7 @@ not in the schema file's data: sales.asked is needed, a type the library has no 
 not in the schema file's data: sales.paid is wanted, a type the library has no kind for: the column is left out, and since it must be given and has no default, every insert the library sends would be refused
 not in the schema file's data: sales.given is wanted, a type the library has no kind for: the column is left out
 wrote WORK/Needed.sw: 1 table
-error: sales.asked, sales.paid: must be given, has no default, and has a type the library has no kind for, so every insert the library sends to that table would be refused. Give the column a default, or let it be null
+error: sales.asked, sales.paid: must be given, has no default, and has a type the library has no kind for, so every insert the library sends to that table would be refused. Give the column a default, or let it be null; what keeps sales.asked from being null is its type, a domain: `alter domain needed drop not null`; what keeps sales.paid from being null is its type, a domain: `alter domain needed drop not null`
 (exit 1)
 
 == moments and days are in the schema file, and a timestamp without a zone is not (SW-8146)

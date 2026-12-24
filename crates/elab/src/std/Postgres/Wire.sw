@@ -52,20 +52,14 @@ import Postgres.Reading (More, Message, Refused)
 
 -- Numbers and strings
 
---| `n` in `width` bytes, most significant first; the low `width` bytes of
---| a number that needs more.
-def Postgres.Wire.bigEndian: (width: Nat) → (n: Nat) → List Nat
-  | Zero, _ => []
-  | Succ fewer, n => Postgres.Wire.bigEndian fewer (n / 256) ++ [n % 256]
+--| `n` as four bytes: the protocol's Int32, read as unsigned. A larger
+--| number would lose its high bytes, so each caller bounds what it writes:
+--| a length by [`Postgres.Wire.longestSent`].
+def Postgres.Wire.int32 (n: Nat): Bytes := Bytes.bigEndian (width := 4) n
 
---| `n` as `width` bytes, most significant first.
-def Postgres.Wire.number (width n: Nat): Bytes := Bytes.fromNats (Postgres.Wire.bigEndian width n)
-
---| `n` as four bytes: the protocol's Int32, read as unsigned.
-def Postgres.Wire.int32 (n: Nat): Bytes := Postgres.Wire.number 4 n
-
---| `n` as two bytes: the protocol's Int16, read as unsigned.
-def Postgres.Wire.int16 (n: Nat): Bytes := Postgres.Wire.number 2 n
+--| `n` as two bytes: the protocol's Int16, read as unsigned, with the same
+--| care: a count of values is at most 65,535.
+def Postgres.Wire.int16 (n: Nat): Bytes := Bytes.bigEndian (width := 2) n
 
 --| The number whose bytes these are, most significant first.
 def Postgres.Wire.toNumber (bytes: Bytes): Nat := bytes.foldLeft 0 (sofar byte => sofar * 256 + byte.value)
@@ -86,7 +80,7 @@ def Postgres.Wire.cutString (bytes: Bytes): Option (Text, Bytes) :=
 --| A message: its type byte, its length (which counts itself and not the
 --| type byte), and its body.
 def Postgres.Wire.framed (tag: Nat) (body: Bytes): Bytes :=
-  Bytes.concat [Postgres.Wire.number 1 tag, Postgres.Wire.int32 (body.length + 4), body]
+  Bytes.concat [Bytes.bigEndian (width := 1) tag, Postgres.Wire.int32 (body.length + 4), body]
 
 -- What the client sends
 
