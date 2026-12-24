@@ -254,3 +254,46 @@ is a rename of what is left.
   are right by the design, since the kernel fills them in, and I looked
   only at the decided ones.
 - `carry.rs:90` and `time.rs:3471` traced to the type they mark.
+
+## Follow-up: the fixes
+
+Built on the same branch after the audit. What changed against the
+sections above:
+
+- **F2** is fixed: the cost statement's binders take `cx.mark_of_type` of
+  their types. `examples/accept/time-bound-proof-parameter.sw` is
+  `cost2.sw` with its proof; it was `E-MALFORMED` before.
+- **F1** is fixed as section 4 proposed, with the design and its measured
+  cost in `docs/proposals/late-proof-marks.md`.
+  `examples/accept/proof-binder-typed-late.sw` holds the four programs
+  that were refused.
+- **Constructor fields:** `Ctor::field_vars` in core, used by
+  `enter_branch` and `decide_match.rs`.
+- **The sweep:** 44 function-type walks go through `Closure::open`, which
+  takes the binder's mark; about 20 context variables are read from the context
+  (`cx.env[level]`, `cx.fresh_var`, `cx.last_var`); the 144 calls left in
+  the elaborator are `Value::var_unmarked`, and `crates/elab/clippy.toml`
+  refuses `Value::var` there. Section 2 counted nine walks in `dot.rs`
+  that are not walks: they build an environment to evaluate one
+  parameter's type, which is the "fine" shape, and they stay unmarked.
+- **Steps moved, hashes did not.** The sweep was meant to change nothing,
+  and every example's hashes are as they were (`hash_stability::examples`).
+  On `check --std --no-cache --timings=all List/Filter.sw`, against a
+  binary built at the lane's base commit, 21 of 2,233 declarations take a
+  few more steps (the most, 486 on 1,186,773, in `Std.Omega.Fact`; 1,879
+  in 17 million in all) and none fewer: marks that used to be thrown away
+  are now there to be read. I didn't trace which of the sweep's sites
+  each of the 21 goes through.
+- **The agreement test:**
+  `proof_masks::marks_read_off_types_agree_with_the_kernel_s`, over every
+  binder of every loaded definition's type.
+
+The five suspicions, each tried once:
+
+| Suspicion | Outcome |
+|---|---|
+| `decide_match.rs` 416 | marked now. Not shown: `decide-match.sw` needs a decision found only by rule I, and a local `Decidable` instance isn't used for an arm's decision, so its control fails too |
+| `interfaces.rs` 1103 | marked now. Not shown: `instance-dictionary.sw`, a dictionary argument written with another proof of the instance's proof parameter, checks before and after; I didn't find why the unmarked variable didn't matter there |
+| `equations.rs` 5170 | left unmarked: there are no types to hand at that point. A miss costs a `J`, as its comment says |
+| `unify/structure.rs` 1318 | not a bug: `types_apart` compares only the forms of types, and a variable has none |
+| `cases.rs` 1235-1446 | read from the context now. No program |
