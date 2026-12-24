@@ -110,6 +110,7 @@ mod lint_unused_pattern;
 mod literal_facts;
 mod local;
 mod logic;
+mod marks;
 mod matching;
 mod membership;
 pub mod metrics;

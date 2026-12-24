@@ -5,6 +5,8 @@
 --| A test of a client, whose other end must hear before it answers, uses
 --| [`Net.expecting`] or [`Net.answering`].
 --|
+--|   import Std (Duration, Net, Socket)
+--|
 --|   def echo (socket: Socket): (turns: Nat) → {Net} ()
 --|     | 0 => Net.close socket
 --|     | Succ turns =>

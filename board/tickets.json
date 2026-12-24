@@ -1,5 +1,5 @@
 {
-  "next": 7956,
+  "next": 7967,
   "tickets": [
     {
       "id": 47,
@@ -73907,7 +73907,7 @@
     {
       "id": 7759,
       "title": "@[json] derived in the module's own order, after the instances it may use: the full move out of the parser",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73915,12 +73915,13 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "After SW-7747's cut. Pieces and sizes: a placeholder item per marked type, a hook in check_component, a generator fed from the checked type, groups of marked types, generated names out of the index, the check cache's reliance. About 4 h.\n\nStage 1 finished at 39597a8943, under review: the parser leaves one placeholder for a marked type and the instance is written from the checked type; nothing marked today is newly refused, no hash moves. Four faults of the first version fixed. Model result: Fable then Opus, worked, 99 min for the last leg (38 queueing).\n\nReview: fix first. A field with a default that holds its own type (List Folder := []) was refused; three small ones. Then B: an instance of another interface that converts a marked type. Back with the author.\n\nStage 1's review fixes at 01deb74807, read and merged for batch 20: the generated parts are ordered by what they use, defaults on fields of the type itself work, errors name the mark. Part B (an instance of another interface that converts a marked type) on lane/SW-7759b. Model result: Opus, needed one fix, then worked.\n\nPart B at 8cab1a13f9, read and accepted: an instance waits for what its functions may ask for, never closing a circle; Order.Line inside Order. One join with SW-7879 to come. Model result: Opus, worked, 53 min of work (128 by the clock, 75 queuing; est. 70).\n\nJoined with SW-7879 at 8eccccc0cc, for batch 24. Stages 2 and 3 not started.\n\nStage 2 part A at d32b82699f on lane/SW-7759c, under an independent review; one conflict with main in derive_mark.rs. Marked types may hold each other, in any order and across files. Also mends E-INTERNAL when a new type that holds itself derives its order (c83b13bf05). Refused, with the place named: a member not marked, containers other than List and Option, a new type that only holds itself, a loop through a hand-written instance. Part B (marks read by the elaborator, not the parser) isn't started: plan in the lane's report, 80 to 90 min. Model result: Opus, worked, 78 min (est. 75).\n\nStage 2 part A reviewed: merge; about 80 programs, no wrong codec, nothing newly refused. The author joins main into the branch (SW-7836 changed the same lines); for the day's first batch.",
+      "body": "After SW-7747's cut. Pieces and sizes: a placeholder item per marked type, a hook in check_component, a generator fed from the checked type, groups of marked types, generated names out of the index, the check cache's reliance. About 4 h.\n\nStage 1 finished at 39597a8943, under review: the parser leaves one placeholder for a marked type and the instance is written from the checked type; nothing marked today is newly refused, no hash moves. Four faults of the first version fixed. Model result: Fable then Opus, worked, 99 min for the last leg (38 queueing).\n\nReview: fix first. A field with a default that holds its own type (List Folder := []) was refused; three small ones. Then B: an instance of another interface that converts a marked type. Back with the author.\n\nStage 1's review fixes at 01deb74807, read and merged for batch 20: the generated parts are ordered by what they use, defaults on fields of the type itself work, errors name the mark. Part B (an instance of another interface that converts a marked type) on lane/SW-7759b. Model result: Opus, needed one fix, then worked.\n\nPart B at 8cab1a13f9, read and accepted: an instance waits for what its functions may ask for, never closing a circle; Order.Line inside Order. One join with SW-7879 to come. Model result: Opus, worked, 53 min of work (128 by the clock, 75 queuing; est. 70).\n\nJoined with SW-7879 at 8eccccc0cc, for batch 24. Stages 2 and 3 not started.\n\nStage 2 part A at d32b82699f on lane/SW-7759c, under an independent review; one conflict with main in derive_mark.rs. Marked types may hold each other, in any order and across files. Also mends E-INTERNAL when a new type that holds itself derives its order (c83b13bf05). Refused, with the place named: a member not marked, containers other than List and Option, a new type that only holds itself, a loop through a hand-written instance. Part B (marks read by the elaborator, not the parser) isn't started: plan in the lane's report, 80 to 90 min. Model result: Opus, worked, 78 min (est. 75).\n\nStage 2 part A reviewed: merge; about 80 programs, no wrong codec, nothing newly refused. The author joins main into the branch (SW-7836 changed the same lines); for the day's first batch.\n\nPart B merged: marks.rs is the elaborator's. Open for library-declared marks: marks::read runs before imports are resolved, so a library's mark needs a lookup there or a later read. Model result: Fable, worked, 43 min (est. 60).",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": [
         "8eccccc0cc",
-        "068ee04c27"
+        "068ee04c27",
+        "821f64cd61"
       ]
     },
     {
@@ -76111,8 +76112,8 @@
     {
       "id": 7897,
       "title": "cost_audit: two tests look for functions the optimiser now inlines (addSmall, recPing), and declared_times_bound_the_calls_counted takes nearly 8 GB",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:test",
@@ -76510,8 +76511,8 @@
     {
       "id": 7922,
       "title": "A task that runs a command under a real memory limit (footprint, not rss) and a time limit",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -76541,8 +76542,8 @@
     {
       "id": 7924,
       "title": "A failed comparison evaluates without its step limit in a very large project: 61 GB on RMismatchDeepFoldedGoal",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug",
@@ -76556,7 +76557,7 @@
     {
       "id": 7925,
       "title": "After rewrite, match or cases goes into an if's branch, show the goal and messages in terms the reader wrote",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76571,7 +76572,7 @@
     {
       "id": 7926,
       "title": "rewrite repeatedly [e (rewrite ok)] fails where the same rule works elsewhere",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -76586,7 +76587,7 @@
     {
       "id": 7927,
       "title": "rewrite goes into nested ifs on one condition in one step, as match and cases do",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -76735,7 +76736,7 @@
     {
       "id": 7936,
       "title": "The doc examples of the last four library files are checked too (Http/Serve, Json/Codec, Net/Net, Parse/Tokens)",
-      "status": "next",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76743,10 +76744,12 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "The end of SW-7704: main's doc_examples.rs still leaves them out (NOT_YET). A finished-looking but untested change is on origin/lane/SW-7704b at 59d39328e9 (17 lines added, the NOT_YET list removed), based on 6eb426d8fd. For Overmind.",
+      "body": "The end of SW-7704: main's doc_examples.rs still leaves them out (NOT_YET). A finished-looking but untested change is on origin/lane/SW-7704b at 59d39328e9 (17 lines added, the NOT_YET list removed), based on 6eb426d8fd. For Overmind.\n\nMerged; its test runs in the next batch. Model result: Fable, worked, 7 min after a resume.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "459812cdcd"
+      ]
     },
     {
       "id": 7937,
@@ -76796,7 +76799,7 @@
     {
       "id": 7940,
       "title": "Second audit: does the runtime run handler programs as they are proved? Every runner compared",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76804,10 +76807,12 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "What SW-7935 didn't cover: crates/rt/src/direct/handlers.rs, handlers/partial.rs, lower.rs, the optimiser on handlers, effects.rs; Host.Wire and IO.host.",
+      "body": "What SW-7935 didn't cover: crates/rt/src/direct/handlers.rs, handlers/partial.rs, lower.rs, the optimiser on handlers, effects.rs; Host.Wire and IO.host.\n\nNo wrong answer on any of seven runners. Merge after batch 30. Model result: Fable, worked, 31 min (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "c48397f247"
+      ]
     },
     {
       "id": 7941,
@@ -76974,7 +76979,7 @@
     {
       "id": 7951,
       "title": "Research: approaches to typed, provable database access in Stitchwort, each tried as a program with a proof",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76982,10 +76987,12 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Matt, 24 Dec 2026: 'the next step, which is DB integration. First, we need to do some research on how best to do typesafe DB / micro-ORM patterns in FP ... What are potential approaches in Stitchwort, where we have an empahsis on type safety and provability of correctness.' Research only; nothing about the design is decided. Earlier: docs/proposals/typed-database.md (SW-7770), postgres.md.",
+      "body": "Matt, 24 Dec 2026: 'the next step, which is DB integration. First, we need to do some research on how best to do typesafe DB / micro-ORM patterns in FP ... What are potential approaches in Stitchwort, where we have an empahsis on type safety and provability of correctness.' Research only; nothing about the design is decided. Earlier: docs/proposals/typed-database.md (SW-7770), postgres.md.\n\nPage for Matt: https://claude.ai/artifact/7NrSnTUJL8XcrorA4JyNnU; questions D4201, D4202, D4203. The seven programs were rerun by the orchestrator: all pass. Nothing is built until he chooses.\n\nMatt, 24 Dec 2026, on D4201, D4202 and D4203: 'I agree with your recommendations. Let's start work on some of this.' So: every database operation has a meaning one can prove about; pipes, with checked SQL text for what they can't say; transactions serializable and run again on a conflict.\n\nModel result: Fable, worked, 16 min (est. 75).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "8000104ba6"
+      ]
     },
     {
       "id": 7952,
@@ -77044,6 +77051,178 @@
         "impact:low"
       ],
       "body": "SW-7923: the dump hid the whole bug. With a line in docs/testing.md, Debugging inference.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7956,
+      "title": "A refused mark's conversion names Holder.%instJson in a note, and says to mark a type that is marked",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "body": "Found in SW-7759 part B; on main before it. A type with a refused @[json] is converted: E-INSTANCE-NONE's note names a generated instance and advises marking Keyed, which is marked.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7957,
+      "title": "Reaching a ? gives exit 1 from run and exit 2 from a built executable",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "body": "docs/reviews/handler-runtime-audit.md finding 3 (SW-7940).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7958,
+      "title": "The effect fuzzer also runs with STITCHWORT_DIRECT=0, built executables and --optimize, and State and Throw from std; the audit's programs become tests",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "body": "docs/reviews/handler-runtime-audit.md (SW-7940), gen.py.txt and its table of which test takes which program.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7959,
+      "title": "The machine stops a deep handled recursion at 2 million frames that every other runner finishes; the paper says 16 million",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "body": "docs/reviews/handler-runtime-audit.md finding 1 (SW-7940); docs/proposals/handler-removal.md Q1.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7960,
+      "title": "run --js loses what was printed when it is stopped by SIGTERM",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/handler-runtime-audit.md finding 2 (SW-7940): prints, then loops; the other runners keep the line.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7961,
+      "title": "Std: membership is kept by List.sortWith and sortOn",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "SW-7951: needed to prove a sorted query returns only the owner's rows.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7962,
+      "title": "A type mismatch shows a computed type computed: Option Nat, not CellAt \"courier\" Parcels.schema",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "SW-7951, gap 4.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7963,
+      "title": "Database, step 1: Sql tables, conditions and one-table queries and writes in std, each with its meaning on a model",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "D4201, D4202. From docs/proposals/database-approaches/pipes.sw. A short design note first, then the pure part: no ability, no network. Schema value and its faults.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7964,
+      "title": "Database: Net.connect with a time limit, a scripted peer that answers what it hears, big-endian numbers in Bytes (with SW-7865)",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/postgres.md section 9; docs/reviews/SW-7860-postgres-session-probe.md, 'What is needed first'. The HTTP client needs the first two as well.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7965,
+      "title": "Database: the Postgres wire protocol in std, from the session probe: messages both ways, start-up, one statement, errors and recovery",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/postgres.md stage 1, docs/reviews/postgres-session-probe/session.sw parts 1 to 3.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7966,
+      "title": "Database: try D4203 for real: serializable transactions run again on a conflict, two connections against a real Postgres",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "D4203's untried part, with SW-7871's two connections and for update. An experiment in Stitchwort; decides how Sql.transaction re-runs its body.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []

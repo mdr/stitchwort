@@ -2108,12 +2108,6 @@ impl Walk<'_> {
         let decls = &module.decls;
         let mut i = 0;
         while i < decls.len() {
-            // The placeholder for a mark's instance isn't in the source: it
-            // has no place in the outline, and nothing in it is a reference.
-            if module.is_placeholder(&decls[i]) {
-                i += 1;
-                continue;
-            }
             match &decls[i] {
                 Decl::Signature {
                     name,
