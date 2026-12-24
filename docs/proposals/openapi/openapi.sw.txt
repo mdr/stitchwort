@@ -1,0 +1,274 @@
+-- OpenAPI 3.1 from a list of routes, as far as today's std lets a function go.
+-- `OpenApi.document` is ordinary code over Http.Routes and Described.Shape.
+-- The service below is the guide's quotes service, unchanged.
+import Std (Described, Fail, Http, IO, Json, List, Nat, Option, Result, SafeNat, Text, Throw)
+import Std.Described.Shape (SNat, SInt, SText, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
+import Std.Described.Written (Bounded, Digits, Quoted)
+import Std.Http (ApiError, Hole, Path, Route, Status)
+import Std.Http.Method (Get, Post)
+import Std.Http.Segment (Fixed, Typed)
+import Std.Json (JBool, JList, JObject, JText)
+
+-- begin types
+@[json]
+type Ask = { postcode: Text, grams: SafeNat }
+
+@[json]
+type Quote = { @[json.digits] pence: Nat }
+
+@[json]
+type ZoneRate = { name: Text, @[json.digits] pencePer100g: Nat }
+-- end types
+
+-- begin rules
+--| A weight a courier will take: over nothing, and at most 30 kg.
+type Weight = { grams: Nat, ok: 0 < grams ∧ grams ≤ 30000 }
+
+def Weight.parse (grams: Nat): Option Weight := if h: 0 < grams ∧ grams ≤ 30000 then Some { grams, ok = h } else None
+
+type Zone = | Mainland | Highlands | Offshore
+
+def Zone.of (postcode: Text): Option Zone := match postcode with
+  | "EH" ++ _ => Some Mainland
+  | "IV" ++ _ => Some Highlands
+  | "ZE" ++ _ => Some Offshore
+  | _ => None
+
+def Zone.numbered: Nat → Option Zone := match some
+  | 1 => Mainland
+  | 2 => Highlands
+  | 3 => Offshore
+
+def Zone.name: Zone → Text
+  | Mainland => "Mainland"
+  | Highlands => "Highlands"
+  | Offshore => "Offshore"
+
+--| Pence for each whole 100 g.
+def Zone.rate: Zone → Nat
+  | Mainland => 4
+  | Highlands => 7
+  | Offshore => 15
+
+--| The price in pence: a fixed 250 and the zone's rate for each 100 g.
+def Tariff.pence (zone: Zone) (weight: Weight): Nat := 250 + zone.rate * (weight.grams / 100)
+-- end rules
+
+-- begin handlers
+def quote (ask: Ask): {Throw ApiError} Quote :=
+  let Some weight := Weight.parse ask.grams.toNat
+    else Http.refuse Status.unprocessable "weight_refused" "a parcel weighs between 1 g and 30 kg"
+  let Some zone := Zone.of ask.postcode else Http.refuse Status.unprocessable "no_delivery" "we don't deliver there"
+  { pence = Tariff.pence zone weight }
+
+def zoneRate (id: Nat): {Throw ApiError} ZoneRate :=
+  let Some zone := Zone.numbered id else Http.refuse Status.notFound "no_such_zone" "zones are numbered 1 to 3"
+  { name = zone.name, pencePer100g = zone.rate }
+-- end handlers
+
+-- begin routes
+def Paths.zone: Path Nat := Path.from "zones" |> .hole (Hole.nat "id")
+
+def routes: Http.Routes e := [
+  Route.on Post (Path.from "quotes" |> .body Ask) (ask => Http.ok (quote ask)),
+  Route.on Get Paths.zone (id => Http.ok (zoneRate id))
+]
+-- end routes
+
+
+-- The generator
+
+def OpenApi.ref (name: Text): Json := JObject [("$ref", JText "#/components/schemas/${name}")]
+
+def OpenApi.whole (written: Described.Written) (signed: Bool): Json := match written with
+  | Quoted => JObject [("type", JText "string"), ("pattern", JText (if signed then "^(0|-?[1-9][0-9]*)$" else "^(0|[1-9][0-9]*)$"))]
+  | Digits => JObject ([("type", JText "integer")] ++ (if signed then [] else [("minimum", Json.nat 0)]))
+  | Bounded =>
+    JObject [
+      ("type", JText "integer"),
+      ("minimum", if signed then Json.int (-9007199254740991) else Json.nat 0),
+      ("maximum", Json.nat 9007199254740991)
+    ]
+
+--| The schema for a shape where it is used: a named record or union is a
+--| reference to its entry under components.
+def OpenApi.schema: (shape: Described.Shape) → Json
+  | SNat written => OpenApi.whole written False
+  | SInt written => OpenApi.whole written True
+  | SText => JObject [("type", JText "string")]
+  | SBool => JObject [("type", JText "boolean")]
+  | SList item => JObject [("type", JText "array"), ("items", OpenApi.schema item)]
+  | SOption item => JObject [("anyOf", JList [OpenApi.schema item, JObject [("type", JText "null")]])]
+  | SMap item => JObject [("type", JText "object"), ("additionalProperties", OpenApi.schema item)]
+  | SRecord name _ => OpenApi.ref name
+  | SUnion name _ _ => OpenApi.ref name
+  | SRef name => OpenApi.ref name
+  | SAny => JObject []
+
+def OpenApi.properties: (fields: List Described.Field) → List (Text, Json)
+  | [] => []
+  | [{ name, shape = SOption item, default = _ }, ..rest] => [(name, OpenApi.schema item), ..OpenApi.properties rest]
+  | [{ name, shape, default = _ }, ..rest] => [(name, OpenApi.schema shape), ..OpenApi.properties rest]
+
+def OpenApi.required: (fields: List Described.Field) → List Json
+  | [] => []
+  | [{ name = _, shape = SOption _, default = _ }, ..rest] => OpenApi.required rest
+  | [{ name, shape = _, default = None }, ..rest] => [JText name, ..OpenApi.required rest]
+  | [_, ..rest] => OpenApi.required rest
+
+def OpenApi.object (fields: List Described.Field) (first: List (Text, Json)) (tagged: List Json): Json :=
+  JObject [
+    ("type", JText "object"),
+    ("properties", JObject (first ++ OpenApi.properties fields)),
+    ("required", JList (tagged ++ OpenApi.required fields))
+  ]
+
+def OpenApi.alts (tag: Text): (alts: List Described.Alt) → List Json
+  | [] => []
+  | [alt, ..rest] =>
+    [OpenApi.object alt.fields [(tag, JObject [("const", JText alt.tag)])] [JText tag], ..OpenApi.alts tag rest]
+
+--| The entries under components for a shape and the named shapes inside it.
+def OpenApi.components: (shape: Described.Shape) → List (Text, Json)
+  | SRecord name fields => [(name, OpenApi.object fields [] []), ..OpenApi.inFields fields]
+  | SUnion name tag alts =>
+    [(name, JObject [("oneOf", JList (OpenApi.alts tag alts))]), ..OpenApi.inAlts alts]
+  | SList item => OpenApi.components item
+  | SOption item => OpenApi.components item
+  | SMap item => OpenApi.components item
+  | _ => []
+
+def OpenApi.inFields: (fields: List Described.Field) → List (Text, Json)
+  | [] => []
+  | [{ name = _, shape, default = _ }, ..rest] => OpenApi.components shape ++ OpenApi.inFields rest
+
+def OpenApi.inAlts: (alts: List Described.Alt) → List (Text, Json)
+  | [] => []
+  | [{ tag = _, fields }, ..rest] => OpenApi.inFields fields ++ OpenApi.inAlts rest
+
+--| A hole's schema, from the one thing a route keeps of it: its kind's name.
+def OpenApi.ofKind: (kind: Text) → Json
+  | "Nat" => JObject [("type", JText "integer"), ("minimum", Json.nat 0)]
+  | _ => JObject [("type", JText "string")]
+
+def OpenApi.parameter (place: Text) (required: Bool) (name kind: Text): Json :=
+  JObject [("name", JText name), ("in", JText place), ("required", JBool required), ("schema", OpenApi.ofKind kind)]
+
+def OpenApi.pathParameters: (segments: List Http.Segment) → List Json
+  | [] => []
+  | [Fixed _, ..rest] => OpenApi.pathParameters rest
+  | [Typed name kind _ _, ..rest] => [OpenApi.parameter "path" True name kind, ..OpenApi.pathParameters rest]
+
+def OpenApi.address (segments: List Http.Segment): Text :=
+  "/" ++ (segments.map (match
+    | Fixed text => text
+    | Typed name _ _ _ => "{${name}}") |> Text.join '/')
+
+def OpenApi.json (schema: Json): Json := JObject [("application/json", JObject [("schema", schema)])]
+
+def OpenApi.refusal (description: Text): Json :=
+  JObject [("description", JText description), ("content", OpenApi.json (OpenApi.ref "ApiError"))]
+
+--| What a route's handler answers, which a route doesn't say: given by hand.
+type OpenApi.Answer = { line: Text, status: Text, shape: Described.Shape, refusals: List (Text, Text) }
+
+def OpenApi.operation (answers: List OpenApi.Answer) (route: Http.Route e): Json :=
+  let known := answers.find (answer => answer.line == route.line)
+  let parameters :=
+    OpenApi.pathParameters route.shape ++ route.query.map (pair => OpenApi.parameter "query" False pair.fst pair.snd)
+  let body := match route.body with
+    | Some kind =>
+      [("requestBody", JObject [("required", JBool True), ("content", OpenApi.json (OpenApi.ref kind))])]
+    | None => []
+  -- What the library itself answers on this route, whatever the handler does.
+  let always :=
+    (if route.body.isSome ∨ ¬route.query.isEmpty then
+      [("400", OpenApi.refusal "The request's body or query doesn't read: bad_body, bad_query.")]
+    else [])
+      ++ [("default", OpenApi.refusal "A refusal.")]
+  let answered := match known with
+    | Some answer =>
+      [(answer.status, JObject [("description", JText "The answer."), ("content", OpenApi.json (OpenApi.schema answer.shape))])]
+        ++ answer.refusals.map (pair => (pair.fst, OpenApi.refusal pair.snd))
+    | None => []
+  JObject
+    ([("operationId", JText route.line)]
+      ++ (if parameters.isEmpty then [] else [("parameters", JList parameters)])
+      ++ body
+      ++ [("responses", JObject (answered ++ always))])
+
+def OpenApi.apiError: (Text, Json) :=
+  ("ApiError", JObject [
+    ("type", JText "object"),
+    ("properties", JObject [
+      ("code", JObject [("type", JText "string")]),
+      ("message", JObject [("type", JText "string")]),
+      ("details", JObject [])
+    ]),
+    ("required", JList [JText "code", JText "message"])
+  ])
+
+--| The routes that share an address, as one path item, in the order the
+--| addresses first appear.
+def OpenApi.paths (answers: List OpenApi.Answer) (routes: List (Http.Route e)): List (Text, Json) :=
+  let addresses := routes.foldLeft [] (seen route =>
+    let address := OpenApi.address route.shape
+    if seen.contains address then seen else seen ++ [address])
+  addresses.map (address =>
+    (address,
+      JObject
+        (routes.filter (route => OpenApi.address route.shape == address)
+          |> .map (route => (route.method.name.toAsciiLower, OpenApi.operation answers route)))))
+
+--| An OpenAPI 3.1 document for `routes`. `bodies` are the shapes of the
+--| types the routes read and answer with; `answers` say what each handler
+--| answers. Both are given by hand because a route doesn't carry them.
+def OpenApi.document (title version: Text) (routes: Http.Routes e)
+    (bodies: List Described.Shape := []) (answers: List OpenApi.Answer := []): Json :=
+  JObject [
+    ("openapi", JText "3.1.0"),
+    ("info", JObject [("title", JText title), ("version", JText version)]),
+    ("paths", JObject (OpenApi.paths answers routes)),
+    ("components", JObject [("schemas", JObject ([OpenApi.apiError] ++ bodies.flatMap OpenApi.components))])
+  ]
+
+-- What the author would write if a route's handler gave back a value: the
+-- answer's type is then the route's to keep. (Here it is only shown to
+-- check; today's Route has nowhere to keep the shape.)
+def routeJson (method: Http.Method) (path: Path a) [auto codec: Json.Codec b]
+    (handler: a → {Throw ApiError, Fail | e} b):
+    Route e :=
+  Route.on method path (value => Http.ok (handler value))
+
+def routesByValue: Http.Routes e := [
+  routeJson Post (Path.from "quotes" |> .body Ask) quote,
+  routeJson Get Paths.zone zoneRate
+]
+
+test "the same service" :=
+  routesByValue.answer (Http.Test.get "/zones/2") == routes.answer (Http.Test.get "/zones/2")
+
+-- For the quotes service
+
+def answers: List OpenApi.Answer := [
+  {
+    line = "POST /quotes body: Ask",
+    status = "200",
+    shape = Json.shapeOf Quote,
+    refusals = [("422", "weight_refused: a parcel weighs between 1 g and 30 kg. no_delivery: we don't deliver there.")]
+  },
+  {
+    line = "GET /zones/{id: Nat}",
+    status = "200",
+    shape = Json.shapeOf ZoneRate,
+    refusals = [("404", "no_such_zone: zones are numbered 1 to 3.")]
+  }
+]
+
+def main(): {IO} () :=
+  IO.print "--- from routes alone"
+  IO.print (OpenApi.document "Quotes" "1" routes).toText
+  IO.print "--- with the shapes and the answers given by hand"
+  IO.print
+    (OpenApi.document "Quotes" "1" routes (bodies := [Json.shapeOf Ask, Json.shapeOf Quote, Json.shapeOf ZoneRate])
+      (answers := answers)).toText
