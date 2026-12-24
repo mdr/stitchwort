@@ -4216,11 +4216,9 @@ fn leave_arms(cx: &mut Ctx, arms: Box<Arms>, body: Result<Term>) -> Result<Term>
                     && d.primary_span() == Some(span) =>
             {
                 let mut d = d.with_missing_unrefined().with_note(
-                    "this `match` didn't find one of its expressions in the goal or a \
-                     hypothesis (`W-MATCH-NOT-FOUND`, below, says which and what to do), so \
-                     the hypotheses are unchanged for it and a case they rule out isn't \
-                     dropped: a case listed here may be impossible. Mend what the warning \
-                     says first; add a case only if it is still asked for",
+                    "see to the warning below first: this `match` didn't find one of its \
+                     expressions, so its hypotheses are unchanged and a case listed here \
+                     may be impossible",
                 );
                 for at in unfound {
                     d = d.with_label(at, "not found: see the warning");
