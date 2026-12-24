@@ -1,5 +1,5 @@
 {
-  "next": 7920,
+  "next": 7924,
   "tickets": [
     {
       "id": 47,
@@ -71397,7 +71397,7 @@
       "labels": [
         "kind:feature"
       ],
-      "body": "From SW-7600's sample service: an operation takes one argument, so a tuple is taken apart on the next line in every clause. Other clauses take patterns. Syntax, so Matt sees it before it's built; see SW-5918 for repeated names there.\n\nStep 1 (patterns that can't fail) starts on Overmind as a fix under the 18 Oct decision (declaration-syntax.md question 5); step 2 is D4195.\n\nStep 1 (patterns that can't fail) restarted here on lane/SW-7602, 24 Dec 05:40: Overmind went silent having pushed only the proposal. Expected 60 min.",
+      "body": "From SW-7600's sample service: an operation takes one argument, so a tuple is taken apart on the next line in every clause. Other clauses take patterns. Syntax, so Matt sees it before it's built; see SW-5918 for repeated names there.\n\nStep 1 (patterns that can't fail) starts on Overmind as a fix under the 18 Oct decision (declaration-syntax.md question 5); step 2 is D4195.\n\nStep 1 (patterns that can't fail) restarted here on lane/SW-7602, 24 Dec 05:40: Overmind went silent having pushed only the proposal. Expected 60 min.\n\nStep 1 at 430807c342 on lane/SW-7602, read and accepted for batch 26: a pattern that can't fail as a clause's argument, in handle and match reify; the term is the hand-written let's (6 pairs compared); no hash moved. For the verifier: guide::the_guide_quotes and the_syntax_crib weren't finished. Step 2 waits for D4195. Model result: Opus, worked, 61 min (est. 60).",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -75134,7 +75134,7 @@
     {
       "id": 7836,
       "title": "An unknown type in a marked type is reported twice, and only the first unknown name in a declaration is reported",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -75144,7 +75144,9 @@
       "body": "From SW-7769's lane. @[json] type Bill = { pence: SafeNat } without the import. On Overmind's queue.\n\nFixed at f68f3f9ba8 on lane/SW-7836, for batch 25: an unknown name in a marked type's parameter, and a marked type waiting for a failed one, are reported once. All unknown names of a declaration at once: not built; a few hours, by elaborating again with a placeholder for each unknown name. Model result: Sonnet, worked.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "96458b2f04"
+      ]
     },
     {
       "id": 7837,
@@ -76050,7 +76052,7 @@
     {
       "id": 7894,
       "title": "In a definition with {Fail}, e |> match also waits for the type and fails (E-INSTANCE-UNKNOWN-TYPE) where the same code without abilities checks",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -76061,7 +76063,9 @@
       "body": "From SW-7714 / SW-7694: docs/reviews/second-service/tools.sw line 194 without its annotation. Design A (arms first) doesn't help a service's load function.\n\nReproduced on batch 22 (37715e1734): read text |> match with Some/None arms checks in a Nat function and is E-UNSOLVED in a {Fail} Nat one. Lane started 24 Dec, expected 50 min.\n\nFixed at 3fe90ce609 on lane/SW-7894, read and accepted for batch 25: with abilities the pipe became a let whose value the match waited on; where only the arms can say its type they are read first, decided once, no second try. No existing hash moved. Left: let found := read text, then found |> match (an unknown from before the pipe) still waits. Model result: Opus, worked, 63 min (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "3fe90ce609"
+      ]
     },
     {
       "id": 7895,
@@ -76148,7 +76152,7 @@
         "kind:bug",
         "impact:medium"
       ],
-      "body": "\nFrom SW-7869's lane, by reading; not reproduced. Also there: a declaration rescued by the marks retry probably keeps a refused helper, so its namespace isn't cached; and a test retried as partial or fallible looks to have the same gap (no_helper_twice can't see it: tests all hash under Main.test).\n\nFrom the separate review of f778251c8d (24 Dec), all by reading:\n1. forget_failed_attempt doesn't clear present.goal_snapshots (search --at evaluates them: a wrong result or a panic at worst) nor decl.matches_shown (a message's label at the wrong match).\n2. result_heads can't go stale in user programs (only filled for instances), but performs, consume, time_skips and cong_candidates have the same gap after the equations', induction's and decreasing's rewinds: moving caches.forget_from into rewind_globals closes all of them.\n3. The retype_total, cost_times and test loops take a new mark, so helpers of the earlier run stay.\n4. cost_wanted and the wanted_equation/auto_equation memos weren't settled.\n",
+      "body": "\nFrom SW-7869's lane, by reading; not reproduced. Also there: a declaration rescued by the marks retry probably keeps a refused helper, so its namespace isn't cached; and a test retried as partial or fallible looks to have the same gap (no_helper_twice can't see it: tests all hash under Main.test).\n\nFrom the separate review of f778251c8d (24 Dec), all by reading:\n1. forget_failed_attempt doesn't clear present.goal_snapshots (search --at evaluates them: a wrong result or a panic at worst) nor decl.matches_shown (a message's label at the wrong match).\n2. result_heads can't go stale in user programs (only filled for instances), but performs, consume, time_skips and cong_candidates have the same gap after the equations', induction's and decreasing's rewinds: moving caches.forget_from into rewind_globals closes all of them.\n3. The retype_total, cost_times and test loops take a new mark, so helpers of the earlier run stay.\n4. cost_wanted and the wanted_equation/auto_equation memos weren't settled.\n\nFixed at d2942b1344: all cuts by number in rewind_globals; tests, retype_total, the marks retry and the cost loops forget the earlier run. catch-all-facts-in-helpers was never cached and is now. No hash moved, 39 leftover lines gone. Known gap: a cost loop followed by retype_total can leave helpers; no program for it. Model result: Opus, worked, 75 min with 45 waiting (est. 50).\n\nReviewed: merge (nothing forgotten in use, nothing stale kept, nothing newly refused). It also mends a wrong refusal: a local def in a body retried for a catch-all arm's facts was E-DUPLICATE; example added at 5cbe01614a.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -76208,7 +76212,7 @@
         "kind:bug",
         "impact:medium"
       ],
-      "body": "Found by the review of f778251c8d; on main too. Reproduce: a project with a file that doesn't parse, check --cache-dir twice (/private/tmp/claude-550/s/318779087158/scratchpad/lane-7869r/proj2; copy it into a test).",
+      "body": "Found by the review of f778251c8d; on main too. Reproduce: a project with a file that doesn't parse, check --cache-dir twice (/private/tmp/claude-550/s/318779087158/scratchpad/lane-7869r/proj2; copy it into a test).\n\nFixed at 02e0501f37 on lane/SW-7900, under a quick review for batch 26. The message hid a wrong cached result: checked beside a file that doesn't parse, a namespace was recorded without the names it declared, and that was replayed after the syntax error was mended (E-UNKNOWN-FIELD where a fresh check says E-PROOF-PRIVATE; nothing wrong accepted, only names lost). Model result: Opus, worked.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -76253,7 +76257,7 @@
         "kind:test",
         "impact:medium"
       ],
-      "body": "Gaps listed by the review of SW-7726 (docs/reviews/SW-7726-derived-equality.md), not added by the lane.\n\nRunners' agreement at 96458b2f04; the other four shapes wait for SW-7918, which they found. Model result: Sonnet, worked.",
+      "body": "Gaps listed by the review of SW-7726 (docs/reviews/SW-7726-derived-equality.md), not added by the lane.\n\nRunners' agreement at 96458b2f04; the other four shapes wait for SW-7918, which they found. Model result: Sonnet, worked.\n\nAll shapes covered at cc51b3346c, for batch 26.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -76261,7 +76265,7 @@
     {
       "id": 7908,
       "title": "In a project namespace, type Shape = | Circle (circle: Circle) above type Circle is refused as ambiguous (E-AMBIGUOUS)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -76272,7 +76276,9 @@
       "body": "In main from SW-7879; found by SW-7759's join. Likely the dependency step in crates/elab/src/module.rs compares an item's short name with its full key; only_unchecked_type there should do. Repro: /private/tmp/claude-550/s/318779087158/scratchpad/lane-7759/nsproj.\n\nFixed at 088b14b4a5 on lane/SW-7908, for batch 25: the dependency step uses only_unchecked_type. No existing hash moved; also mends two types that hold each other, and a new type, in a namespace. Model result: Opus, worked, 25 min (est. 25); its filter test(/project/) also started a whole-AoC run, stopped after 4 min.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "ab234c18f5"
+      ]
     },
     {
       "id": 7909,
@@ -76421,7 +76427,7 @@
         "kind:bug",
         "impact:medium"
       ],
-      "body": "Found by SW-7907's tests: type Folder = { size: Nat, ok: size = size, files: List File }, type File = { bytes: Nat, parent: Option Folder }. check and test pass; hash_stability's no_helper_twice fails. Probably older than SW-7726, and probably keeps the file out of the cache. Likely derive_record_ext in derive_ext.rs.",
+      "body": "Found by SW-7907's tests: type Folder = { size: Nat, ok: size = size, files: List File }, type File = { bytes: Nat, parent: Option Folder }. check and test pass; hash_stability's no_helper_twice fails. Probably older than SW-7726, and probably keeps the file out of the cache. Likely derive_record_ext in derive_ext.rs.\n\nFixed at 1f9e43ae14 on lane/SW-7836, for batch 26: derive_proof_type does nothing if the helper is there, so ext and == share it (same arguments, same helper). It didn't keep the file out of the cache. No existing hash moved. Model result: Sonnet, worked, 24 min (est. 35).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -76437,6 +76443,68 @@
         "impact:medium"
       ],
       "body": "From SW-7836. Way recommended there: put an error placeholder where the name is and elaborate again, reporting only further unknown names and nothing that follows from a placeholder. A few hours.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7920,
+      "title": "A handler that keeps its state in a function and takes its argument apart first isn't compiled to a loop: | op (a, b), resume => state => resume v s",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7602's lane, finding 1. StateFusion::clause (crates/rt/src/fusion.rs) doesn't look past a let for the state function; the same with a hand-written let before state =>, so not new, but the new syntax makes it easy to write. About 0.25 s against 0.07 s for 300,000 steps on a busy machine [rough]. Not checked: whether a long run then needs more stack, which would make it a bug and not a matter of speed. Performance work is closed until Matt asks.\n\nChecked: 3,000,000 steps finish with the right answer (1.9 s user, 480 MB, much of it the program's own recursion), so only speed, not a crash.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7921,
+      "title": "Use patterns in handler clauses in the other samples and in Net.sw",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "body": "From SW-7602: request-pipeline, host-abilities, http/routes.sw and parking under docs/proposals; Net.sw line 189 in std.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7922,
+      "title": "A task that runs a command under a real memory limit (footprint, not rss) and a time limit",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "24 Dec: a probe under a script's 8 GB cap reached 61 GB, because ps's rss leaves out what macOS compressed or swapped. Working script: /private/tmp/claude-550/s/318779087158/scratchpad/capped.py (run and guard); move it to dev/ with a task (cap: MB SECONDS CMD), and have the test runner's own guard, if any, checked for the same mistake.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7923,
+      "title": "A group of functions that call each other can't handle Fail for {e}, though the same function alone can",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Found by the review of SW-7900; the same on main. evens/odds, each (n: Nat) (f: () → {Fail | e} Nat): {e} Nat, where one runs f under Fail.orElse through a marked record (runJob (MkJob f)), is refused with a message that contradicts itself: this isn't a function ... its type is Nat → (() → {Fail | e} Nat) → {e} Nat. The same function alone (alone in the file) is accepted. Cause not found. Program: /private/tmp/claude-550/s/318779087158/scratchpad/keep-7923/A.sw (project namespace P.A).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
