@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MATCH-MOTIVE] Error: a `match` is needed before it is finished
+    ╭─[ reject/match-needed-unfinished-calls-partner.sw:18:7 ]
+    │
+ 18 │ ╭───▶       match step n with
+    ┆ ┆     
+ 20 │ ├───▶         | Err _ => 1,
+    │ │                             
+    │ ╰───────────────────────────── this `match`
+    │ 
+ 22 │   ╭─▶       match did: step n with
+    ┆   ┆   
+ 24 │   ├─▶         | Err _ => below _
+    │   │                                
+    │   ╰──────────────────────────────── needed by this `match`, whose own type or expression mentions it
+    │       
+    │       Note 1: a `match` inside an expression is made into a definition of its own, and a definition's type can only mention finished ones
+    │       
+    │       Note 2: it calls `partner`, which is defined together with `nested`, so it is too, and isn't finished until `nested` is: write what needs it as a top-level helper that takes what it uses of `partner` as a parameter, and call the helper from `nested`
+────╯

@@ -493,6 +493,53 @@ fn a_project_name_looks_in_its_namespace_and_those_that_use_it() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// In a namespace with an error, `doc` says whether the declaration asked
+/// about is one of those that didn't check, and answers from the rest
+/// (SW-8106).
+#[test]
+fn a_name_in_a_namespace_with_an_error_says_whether_it_checked() {
+    let dir = folder("unchecked");
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(
+        dir.join("src/prices.sw"),
+        "\
+namespace Prices
+
+def twice (pence: Nat): Nat := pence + pence
+
+theorem twiceIsSum ∀ (pence: Nat): twice pence = pence + pence := byComputing
+
+def rate: Pence := 3
+
+def rated (pence: Nat): Nat := pence * rate
+",
+    )
+    .unwrap();
+    let ask = |name: &str| {
+        let (code, out, err) = doc_in(&dir, &shared_cache(), &[name]);
+        assert_eq!(code, 0, "{out}\n{err}");
+        assert!(err.contains("the project doesn't check"), "{err}");
+        out
+    };
+    let out = ask("Prices.twice");
+    assert!(out.contains("Theorems: 1 mentions it\n"), "{out}");
+    assert!(
+        out.contains("2 declarations of `Prices`, where `Prices.twice` is, didn't check"),
+        "{out}"
+    );
+    let out = ask("Prices.rate");
+    assert!(out.contains("`Prices.rate` has an error"), "{out}");
+    assert!(!out.contains("searched as a pattern"), "{out}");
+    let out = ask("Prices.rated");
+    assert!(
+        out.contains("it relies on `rate`, which has an error"),
+        "{out}"
+    );
+    assert!(out.contains("prices.sw:7)"), "{out}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_project_namespace_and_its_members() {
     let dir = shop("namespace");
