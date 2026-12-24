@@ -3,42 +3,44 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-REWRITE-NOTHING] Error: `rewrite` found no `Sql.Closed.around _` in the goal
-    ╭─[ reject/sql-transaction-missing.sw:61:15 ]
-    │
- 47 │ ╭─▶ def finished (id seconds: Nat): {Sql Event, Fail, Throw Text} () := match (runnerById id).first.fetch with
-    ┆ ┆   
- 54 │ ├─▶         | Err _ => Throw.throw "that runner has finished already"
-    │ │                                                                       
-    │ ╰─────────────────────────────────────────────────────────────────────── this `match`
-    │ 
- 61 │           rewrite same then
-    │                   ──┬─  
-    │                     ╰─── looking for `Sql.Closed.around _`
-    │
-    ├─[ std/Sql/Keeps.sw:_:_ ]
-    │
-  _ │ ╭─▶           match write.apply inside.world.now with
-    ┆ ┆   
-  _ │ ├─▶             | Err clash => resume (Ok (Err clash)) inside)
-    │ │                                                                
-    │ ╰──────────────────────────────────────────────────────────────── this `match`
-    │     
-    │     Note 1: `Sql.Closed.around _` is what a `Sql.transaction` leaves in a goal, and the code this goal is about has none at this point: either the `Sql.transaction` is missing from it, or this proof is for other code
-    │     
-    │     Note 2: goal as written: `Sql.keeps Event.Fair event way (_ => Fail.toResult (_ => Throw.toResult (_ => finished id seconds)))`
-    │     
-    │     Note 3: goal as it computes: `({ world = { now = event, kept = [], way = way }, used = False }.next (inside => Std.Effect.runPure (handle (handle (handle (match List.head … with …) with …) with …) with …) inside)).Keeps Event.Fair (left _ => left.Fair)`
-    │     
-    │     Note 4: occurrences are looked for by their outer function and compared by computing; one that uses a variable bound inside a function argument is rewritten through the congruence lemma of the call the function is passed to
-    │     
-    │     Note 5: to replace the right side by the left, write `rewrite <- …`
-    │     
-    │     Note 6: the goal holds a `(match … with …)` whose test isn't known, so it hasn't computed to one arm: the search looks at its test and the values it is passed, never inside its arms, and an earlier `rewrite` doesn't change the arms either; `match` on its test first, and look for the term in the arm
-    │     
-    │     Note 7: `(match …)` is a `match` written inside `Sql.pieces` and `finished`, marked "this `match`" above; the compiler turned it into a function that source can't name. The same `match` written again can be that function, but only if it is alike in every arm and captures the same variables (a `let` or parameter in scope before the copy that the original didn't see makes it another), and the original is in a definition this declaration names; otherwise it is another such function, equal to it only if neither calls the definition it's written in. To state a lemma about it, make it a local `def` in its arm and refer to it as `owner.name`, where `owner` is the definition it is written in (docs/syntax.md, "Proving things about a definition with an inner `match`")
-    │     
-    │     Note 8: two different `(match …)` appear here, which print alike but are different hidden functions; two such functions are equal only when they split the same value and every branch gives the same result, and neither calls the definition it's written in; to prove something about both, name the step as a `def` and use it in both places
-────╯
+     ╭─[ reject/sql-transaction-missing.sw:61:15 ]
+     │
+  47 │ ╭─▶ def finished (id seconds: Nat): {Sql Event, Fail, Throw Text} () := match (runnerById id).first.fetch with
+     ┆ ┆   
+  54 │ ├─▶         | Err _ => Throw.throw "that runner has finished already"
+     │ │                                                                       
+     │ ╰─────────────────────────────────────────────────────────────────────── this `match`
+     │ 
+  61 │           rewrite same then
+     │                   ──┬─  
+     │                     ╰─── looking for `Sql.Closed.around _`
+     │
+     ├─[ std/Sql/Keeps.sw:_:_ ]
+     │
+   _ │ ╭─▶           match write.apply inside.world.now with
+     ┆ ┆   
+   _ │ ├─▶             | Err clash => resume (Ok (Err clash)) inside)
+     │ │                                                                
+     │ ╰──────────────────────────────────────────────────────────────── this `match`
+     │     
+     │     Note 1: `Sql.Closed.around _` is what a `Sql.transaction` leaves in a goal, and the code this goal is about has none at this point: either the `Sql.transaction` is missing from it, or this proof is for other code
+     │     
+     │     Note 2: goal as written: `Sql.keeps Event.Fair event way (_ => Fail.toResult (_ => Throw.toResult (_ => finished id seconds)))`
+     │     
+     │     Note 3: goal as it computes: `({ world = { now = event, kept = [], way = way }, used = False }.next (inside => Std.Effect.runPure (handle (handle (handle (match List.head … with …) with …) with …) with …) inside)).Keeps Event.Fair (left _ => left.Fair)`
+     │     
+     │     Note 4: occurrences are looked for by their outer function and compared by computing; one that uses a variable bound inside a function argument is rewritten through the congruence lemma of the call the function is passed to
+     │     
+     │     Note 5: to replace the right side by the left, write `rewrite <- …`
+     │     
+     │     Note 6: the goal holds a `(match … with …)` whose test isn't known, so it hasn't computed to one arm: the search looks at its test and the values it is passed, never inside its arms, and an earlier `rewrite` doesn't change the arms either; `match` on its test first, and look for the term in the arm
+     │     
+     │     Note 7: `(match …)` is the `match` marked "this `match`" above, inside `Sql.pieces`, a library definition: source has no name for it. Prove this from the library's theorems about it (`stitchwort search Sql.pieces` finds some), rather than by computing into the definition
+     │     
+     │     Note 8: `(match …)` is the `match` marked "this `match`" above, inside `finished`: source has no name for it. To state a lemma about it, make it a local `def` there and write `finished.name` (docs/syntax.md, "Proving things about a definition with an inner `match`", which also says when the same `match` written again is equal to it)
+     │     
+     │     Note 9: two different `(match …)` appear here, which print alike but are different hidden functions; two such functions are equal only when they split the same value and every branch gives the same result, and neither calls the definition it's written in; to prove something about both, name the step as a `def` and use it in both places
+─────╯
 [L-SPLIT-TRANSACTION] Warning: `finished` changes the database because of what it read there, and somebody else may change it in between
     ╭─[ reject/sql-transaction-missing.sw:52:7 ]
     │
