@@ -1,0 +1,10 @@
+namespace Probe
+import Std (Bool, Nat, List)
+
+def slow (n: Nat): Bool := (List.range 0 n).foldLeft 0 (a k => a + k) == 1
+
+-- One `&&`, nothing nested: the shape of most tests with two rules.
+def take (n: Nat) [auto ok: (slow n && n > 3) = True]: Nat := n
+def use: Nat := take 1500000
+
+def after: Nat := 1
