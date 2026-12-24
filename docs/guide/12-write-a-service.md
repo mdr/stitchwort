@@ -403,10 +403,9 @@ Before running somebody's service, or your own a year on, you can ask what it is
 <!-- output: audit quotes.sw --no-search -->
 ```
 What `main` trusts beyond the kernel (each explained by `--trust`):
-  outside itself, it can do 16 things:
-    IO.print, clock.now, clock.elapsed, clock.pause, env.get, net.listen, net.accept, net.connect,
-    net.receive, net.send, net.finish, net.close, net.stopListening, stop.heed, stop.doing,
-    stop.asked
+  outside itself, it can do 15 things:
+    IO.print, clock.now, clock.elapsed, clock.pause, env.get, net.listen, net.accept, net.receive,
+    net.send, net.finish, net.close, net.stopListening, stop.heed, stop.doing, stop.asked
   52 definitions run as the runtime's own code, not as written:
     Bytes.append, Bytes.concat, Bytes.decEq, Bytes.drop, Bytes.find, Bytes.get, Bytes.length,
     Bytes.slice, Bytes.startsWith, Bytes.take, Bytes.toText, Effect.bind, Effect.bindD,
@@ -419,7 +418,7 @@ What `main` trusts beyond the kernel (each explained by `--trust`):
 audited 2 theorems and 37 generated lemmas: 0 failed, 0 with warnings, 39 passed
 ```
 
-The first list is every operation the program can perform outside itself. It prints, reads the clock, reads the environment (`env.get`, for `PORT`), and listens on a port. `net.connect` is there though this service calls nobody: `Http.serve` puts the real network on with `Net.real`, and a handler counts for every operation it could perform, so the list says a service on the network may connect out as well as listen. There is no `file.read`, so this service can't read a file, whatever a request says: the list is found from the code `main` reaches, not from a run. `--trust` explains each one, as in `net.listen  starts listening for connections on a port (in \`Net.real\`)`.
+The first list is every operation the program can perform outside itself. It prints, reads the clock, reads the environment (`env.get`, for `PORT`), and listens on a port. There is no `net.connect`: `Http.serve` runs on a network that only listens (`Net.listenOnly`), so this service can't call another machine, and a service that does (its `main` puts `Net.real` on, for a database client say) shows `net.connect` here. There is no `file.read` either, so this service can't read a file, whatever a request says: the list is found from the code `main` reaches, not from a run. `--trust` explains each one, as in `net.listen  starts listening for connections on a port (in \`Net.onHost\`)`.
 
 The second list is the natives: definitions of numbers, text and bytes that the runtime runs as its own code, for speed. Your proofs are about the definitions as written; that the runtime's code agrees with them is tested, not proved, which is why they are named here.
 

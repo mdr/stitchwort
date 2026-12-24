@@ -39,12 +39,21 @@
 --|
 --| The host is a name, which the system looks up as it does for every
 --| program on the machine (its hosts file, then its resolver), or an
---| address, `127.0.0.1` or `::1`, which isn't looked up. A name with several
---| addresses has each tried in the system's order, with what is left of the
---| limit, until one connects; if none does the answer is why the first
---| failed, or `TimedOut` if the time ran out. A limit of zero is `TimedOut`
---| at once. The socket is as one from `accept`. A name is looked up at each
---| `connect`: nothing is remembered.
+--| address, `127.0.0.1` or `::1`, which isn't looked up. The system's lookup
+--| also reads the old short forms of an IPv4 address as addresses, not
+--| names: `127.1` and `2130706433` are both 127.0.0.1. A name with several
+--| addresses has each tried in the system's order, one at a time, until one
+--| connects: each is given the time that is left divided by the addresses
+--| that are left, and at least two seconds while that much is left, so one
+--| that never answers can't use up the others' time. If none connects the
+--| answer is why the first failed, `TimedOut` if it used up its share. A
+--| port over 65535 is `Other`, and then a limit of zero is `TimedOut`, at
+--| once and with no lookup. The socket is as one from `accept`. A name is
+--| looked up at each `connect`: nothing is remembered.
+--|
+--| [`Net.listenOnly`] is [`Net.real`] without `connect`, for a program that
+--| only answers: [`Http.serve`] runs on it, so `stitchwort audit` doesn't
+--| say that every service can call out.
 --|
 --| **Addresses.** Listening is IPv4 only: `Loopback` is 127.0.0.1 and
 --| `Everywhere` is 0.0.0.0, so a caller who uses an IPv6 address (`::1`)
@@ -205,13 +214,19 @@ def Net.sent: (answer: Host.Wire) → Result () Net.Error
     if which == 0 then Ok () else Err (Net.Error.Other "the host gave an answer `Net` doesn't know")
   | answer => Err (Net.errorOf answer)
 
---| Runs `prog` on the machine's network. Every listener and socket it
---| leaves open is closed when the program ends, however it ends. Where
---| there is no network (under `--js`, in the playground) the first
---| operation stops the run; under [`IO.simulate`] `listen`, `accept`,
---| `connect`, `receive` and `send` answer `Err (Other …)`, so nothing is
---| ever open.
-def Net.real (prog: () → {Net, IO | e} a): {IO | e} a :=
+--| A `connect` on the machine's network: [`Net.real`]'s.
+def Net.connectOnHost (ask: (Net.Address, Duration)): {IO | e} Result Socket Net.Error :=
+  let argument := Host.Wire.Items [Host.Wire.Words ask.fst.host, Net.number ask.fst.port, Net.limit ask.snd]
+  Net.accepted (IO.host ("net.connect", argument))
+
+--| What a `connect` under [`Net.listenOnly`] is told, in `Net.Error.Other`.
+def Net.listenOnlyRefusal: Text :=
+  "this network only listens (`Net.listenOnly`, which `Http.serve` runs on): the code that connects must run under `Net.real`, outside the server's own handlers"
+
+--| Runs `prog` on the machine's network, with `connect` for its connects:
+--| what [`Net.real`] and [`Net.listenOnly`] share.
+def Net.onHost (connect: (Net.Address, Duration) → {IO | e} Result Socket Net.Error) (prog: () → {Net, IO | e} a):
+    {IO | e} a :=
   handle prog() with
     | return result => result
     | Net.listen ask, resume =>
@@ -221,9 +236,7 @@ def Net.real (prog: () → {Net, IO | e} a): {IO | e} a :=
       let argument := Host.Wire.Items [Net.number which, Net.number ask.snd]
       resume (Net.listened (IO.host ("net.listen", argument)))
     | Net.accept listener, resume => resume (Net.accepted (IO.host ("net.accept", Net.number listener.toNumber)))
-    | Net.connect ask, resume =>
-      let argument := Host.Wire.Items [Host.Wire.Words ask.fst.host, Net.number ask.fst.port, Net.limit ask.snd]
-      resume (Net.accepted (IO.host ("net.connect", argument)))
+    | Net.connect ask, resume => resume (connect ask)
     | Net.receive ask, resume =>
       let argument := Host.Wire.Items [Net.number ask.fst.toNumber, Net.limit ask.snd]
       resume (Net.received (IO.host ("net.receive", argument)))
@@ -246,6 +259,26 @@ def Net.real (prog: () → {Net, IO | e} a): {IO | e} a :=
     | Net.stopListening listener, resume =>
       let _ := IO.host ("net.stopListening", Net.number listener.toNumber)
       resume ()
+
+--| Runs `prog` on the machine's network. Every listener and socket it
+--| leaves open is closed when the program ends, however it ends. Where
+--| there is no network (under `--js`, in the playground) the first
+--| operation stops the run; under [`IO.simulate`] `listen`, `accept`,
+--| `connect`, `receive` and `send` answer `Err (Other …)`, so nothing is
+--| ever open.
+def Net.real (prog: () → {Net, IO | e} a): {IO | e} a := Net.onHost Net.connectOnHost prog
+
+--| [`Net.real`] for a program that only listens: every operation is the
+--| machine's but `connect`, which answers `Err (Other why)` with
+--| [`Net.listenOnlyRefusal`] and asks nothing of the machine. So a program
+--| whose only network is this one can't call out, and `stitchwort audit`
+--| says so: its list has no `net.connect`. [`Http.serve`] runs on it. The
+--| nearest handler takes an operation, so a `Net.connect` performed
+--| directly inside `prog` is refused even with a `Net.real` further out;
+--| code that calls out performs an ability of its own, whose handler,
+--| round this one and under `Net.real`, does the connecting.
+def Net.listenOnly (prog: () → {Net, IO | e} a): {IO | e} a :=
+  Net.onHost (_ => Err (Net.Error.Other Net.listenOnlyRefusal)) prog
 
 --| Asks for a clean stop. As it is, a signal that ends a program (SIGTERM,
 --| which `docker stop` and `kill` send, or SIGINT, Ctrl-C; SIGHUP, a
@@ -406,6 +439,62 @@ def Net.World.join (world: Net.World) (steps: List Net.Step)
     }
   )
 
+--| What a `connect` to `address` within `limit` answers, the world after
+--| it, and how long it waited, in microseconds. As on the real network, a
+--| port over 65535 is `Other`, whatever else is so, and then a limit of
+--| zero is `TimedOut`; neither uses up a failure of the script or reaches
+--| a peer. Otherwise the script's next failure, if it has one (a
+--| `TimedOut` waits the whole limit), or the next peer, or `Refused` when
+--| none is left.
+def Net.World.connect (world: Net.World) (address: Net.Address) (limit: Duration):
+    (Result Socket Net.Error, Net.World, Nat) :=
+  if address.port > 65535 then (Err (Net.Error.Other "${address.port} is not a port: the largest is 65535"), world, 0)
+  else if limit.toMicros == 0 then (Err Net.Error.TimedOut, world, 0)
+  else
+    match world.unreachable, world.toCome with
+      | [Net.Error.TimedOut, ..later], _ => (Err Net.Error.TimedOut, { world | unreachable = later }, limit.toMicros)
+      | [error, ..later], _ => (Err error, { world | unreachable = later }, 0)
+      | [], [] => (Err Net.Error.Refused, world, 0)
+      | [], [steps, ..rest] =>
+        let joined := world.join steps rest (Some address)
+        (Ok joined.fst, joined.snd, 0)
+
+--| A port over 65535 is refused as no port, and the world is as it was:
+--| no failure of the script is used and no peer reached.
+theorem Net.World.connectNoPort ∀ (world: Net.World) (address: Net.Address) (limit: Duration)
+    (over: address.port > 65535):
+    world.connect address limit
+      = (Err (Net.Error.Other "${address.port} is not a port: the largest is 65535"), world, 0) :=
+  rewrite over
+
+--| With no failure scripted and no peer left, a connect to a real port,
+--| with time allowed, is refused, and the world is as it was.
+theorem Net.World.connectNobody ∀ (world: Net.World) (address: Net.Address) (limit: Duration)
+    (port: (address.port > 65535) = False)
+    (time: (limit.toMicros == 0) = False)
+    (reachable: world.unreachable = [])
+    (nobody: world.toCome = []):
+    world.connect address limit = (Err Net.Error.Refused, world, 0) :=
+  rewrite port, time, reachable, nobody
+
+--| The socket of a peer that joins is numbered by how many joined before.
+theorem Net.World.joinSocket ∀ (world: Net.World) (steps: List Net.Step)
+    (later: List (List Net.Step)) (connectedTo: Option Net.Address):
+    (world.join steps later connectedTo).fst = Socket.fromNumber world.callers.length :=
+  byComputing
+
+--| With no failure scripted, a connect to a real port, with time allowed,
+--| reaches the next peer: the answer is a socket, numbered by how many
+--| joined before.
+theorem Net.World.connectReaches ∀ (world: Net.World) (address: Net.Address) (limit: Duration)
+    (steps: List Net.Step) (later: List (List Net.Step))
+    (port: (address.port > 65535) = False)
+    (time: (limit.toMicros == 0) = False)
+    (reachable: world.unreachable = [])
+    (next: world.toCome = [steps, ..later]):
+    (world.connect address limit).fst = Ok (Socket.fromNumber world.callers.length) :=
+  rewrite port, time, reachable, next
+
 --| Whether `listener` is one this world made and has since stopped. One
 --| it never made is not: a test may accept from `Listener.fromNumber 0`
 --| without listening.
@@ -499,17 +588,9 @@ def Net.scriptedOn (pause: Duration → {e} ()) (stopAsked: () → {e} Bool) (fa
             let joined := world.join steps rest None
             resume (Ok joined.fst) joined.snd
       | Net.connect ask, resume => world =>
-        let (address, limit) := ask
-        match world.unreachable, world.toCome with
-          | _, _ if limit.toMicros == 0 => resume (Err Net.Error.TimedOut) world
-          | [Net.Error.TimedOut, ..later], _ =>
-            pause limit
-            resume (Err Net.Error.TimedOut) { world | unreachable = later }
-          | [error, ..later], _ => resume (Err error) { world | unreachable = later }
-          | [], [] => resume (Err Net.Error.Refused) world
-          | [], [steps, ..rest] =>
-            let joined := world.join steps rest (Some address)
-            resume (Ok joined.fst) joined.snd
+        let (answer, after, waited) := world.connect ask.fst ask.snd
+        pause (Duration.ofMicros waited)
+        resume answer after
       | Net.receive ask, resume => world =>
         let (answer, after, waited) := world.receive ask.fst ask.snd
         pause (Duration.ofMicros waited)
@@ -1165,6 +1246,18 @@ test "Net.real under IO.simulate can't connect" :=
     Net.real (() => Net.connect ({ host = "127.0.0.1", port = 5432 }, Duration.ofSeconds 1)))).snd with
     | Err (Net.Error.Other _) => True
     | _ => False
+
+test "Net.connect: a port over 65535 is no port, whatever the limit, as on the real network, and reaches no peer" :=
+  let far: Net.Address := { host = "db.internal", port = 65536 }
+  let tried := Net.scripted [[]] (() =>
+    [Net.whyNot (Net.connect (far, Duration.ofSeconds 5)), Net.whyNot (Net.connect (far, Duration.ofSeconds 0))])
+  let why := Some (Net.Error.Other "65536 is not a port: the largest is 65535")
+  tried.fst == [why, why] ∧ tried.snd.length == 0
+
+test "Net.listenOnly: a connect is refused in words, and nothing is asked of the host" :=
+  let tried := IO.simulate [] (() =>
+    Net.listenOnly (() => Net.whyNot (Net.connect ({ host = "127.0.0.1", port = 5432 }, Duration.ofSeconds 1))))
+  tried.snd == Some (Net.Error.Other Net.listenOnlyRefusal)
 
 test "Net.errorOf: connect's codes" :=
   let answer := (code: Text) => Net.errorOf (Host.Wire.Items [Host.Wire.Words code, Host.Wire.Words "why"])

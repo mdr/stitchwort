@@ -319,7 +319,7 @@ def Http.serveNaming (naming: Http.Request → Text) (port: Nat)
     (reach: Net.Interface) (settings: Http.Serve.Settings):
     {IO, Fail, Partial | e} () :=
   Net.stopCleanly settings.stopTime
-  Net.real (() =>
+  Net.listenOnly (() =>
     Http.serveOver
       {
         now = () => Clock.real (() => Clock.now ()),
@@ -347,6 +347,13 @@ def Http.serveNaming (naming: Http.Request → Text) (port: Nat)
 --| be `IO`, which the server performs itself (`E-DUPLICATE`). When they
 --| print, or perform an ability of the program's own, write the service
 --| as a function and serve it with [`Http.serveWith`], which this calls.
+--|
+--| The server's network only listens ([`Net.listenOnly`]), so a service
+--| isn't able to call another machine unless it says so: one that does
+--| puts [`Net.real`] on in `main`, and connects from the handler of an
+--| ability of its own, round the server. A `Net.connect` performed
+--| directly in a route's handler reaches the server's network and is
+--| answered `Err (Other …)` ([`Net.listenOnlyRefusal`]).
 --|
 --| It returns when the program is asked to stop (SIGTERM, SIGINT, SIGHUP
 --| or SIGQUIT; a second one ends the program at once), once the request
