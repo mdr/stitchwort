@@ -40,10 +40,10 @@ fn sources(name: &str) -> std::path::PathBuf {
     dir
 }
 
-/// A fresh folder holding the first service (docs/proposals/first-service)
+/// A fresh folder holding the guide's service (docs/guide/examples/quotes.sw)
 /// as the program, on a port the system picks: `Http.serve` says which.
 fn service_sources(name: &str) -> std::path::PathBuf {
-    let quotes = include_str!("../../../../docs/proposals/first-service/quotes-today.sw");
+    let quotes = include_str!("../../../../docs/guide/examples/quotes.sw");
     let anywhere = quotes.replace("Http.serve (port := 8080)", "Http.serve (port := 0)");
     assert_ne!(quotes, anywhere, "the service's `main` has changed");
     let dir = work_dir(name);
@@ -61,6 +61,23 @@ fn asked(server: &Server, request: &str) -> String {
     answer
 }
 
+/// An answer without its `date` line, which says when it was sent, after
+/// checking that it has exactly one, in HTTP's form
+/// (`date: Sun, 06 Nov 1994 08:49:37 GMT`).
+fn undated(how: &str, answer: &str) -> String {
+    let dates: Vec<&str> = answer
+        .split("\r\n")
+        .filter(|line| line.starts_with("date: "))
+        .collect();
+    assert!(
+        dates.len() == 1
+            && dates[0].len() == "date: Sun, 06 Nov 1994 08:49:37 GMT".len()
+            && dates[0].ends_with(" GMT"),
+        "{how}: one date line, in HTTP's form: {answer:?}"
+    );
+    answer.replacen(&format!("{}\r\n", dates[0]), "", 1)
+}
+
 /// `Http.serve` on real sockets: an answer, a body read and answered, a
 /// refusal of the service's and one of the reader's, each on a connection
 /// of its own, and the service still there afterwards.
@@ -68,7 +85,10 @@ fn service(how: &str, start: Start) {
     let server = Server::start_saying(how, start(""), "listening on 127.0.0.1:");
     let json = "content-type: application/json\r\n";
     assert_eq!(
-        asked(&server, "GET /zones/3 HTTP/1.1\r\nHost: a\r\n\r\n"),
+        undated(
+            how,
+            &asked(&server, "GET /zones/3 HTTP/1.1\r\nHost: a\r\n\r\n")
+        ),
         format!(
             "HTTP/1.1 200 OK\r\n{json}content-length: 37\r\nconnection: close\r\n\r\n{}",
             r#"{"name":"Offshore","pencePer100g":15}"#
@@ -81,7 +101,7 @@ fn service(how: &str, start: Start) {
         body.len()
     );
     assert_eq!(
-        asked(&server, &post),
+        undated(how, &asked(&server, &post)),
         format!(
             "HTTP/1.1 200 OK\r\n{json}content-length: 13\r\nconnection: close\r\n\r\n{}",
             r#"{"pence":320}"#
@@ -217,6 +237,12 @@ impl Server {
             TcpStream::connect(("127.0.0.1", self.port)).is_err(),
             "{how}: the port still answers"
         );
+    }
+
+    /// The service has said that it stopped, and then as [`Server::ended`].
+    fn stopped(mut self, how: &str) {
+        assert_eq!(self.line(how), "stopped", "{how}");
+        self.ended(how);
     }
 
     /// Sends the program SIGTERM, as `docker stop` and `kill` do.
@@ -486,15 +512,18 @@ fn the_first_service_answers_in_native_code() {
     service("run --native", &|mode: &str| run(&dir, &["--native"], mode));
 }
 
-/// How long the service of [`stopping_sources`] has to stop cleanly.
-const STOP_TIME: Duration = Duration::from_secs(3);
+/// How long the service of [`stopping_sources`] has to stop cleanly: enough
+/// to build its 8 MB answer, over a second on a busy machine, and still have
+/// half the limit to spare.
+const STOP_TIME: Duration = Duration::from_secs(6);
 
-/// The first service again, with [`STOP_TIME`] in place of 8 seconds.
+/// The guide's service again, with [`STOP_TIME`] in place of 8 seconds,
+/// and a route whose answer is larger than a connection holds unread.
 fn stopping_sources(name: &str) -> std::path::PathBuf {
-    let quotes = include_str!("../../../../docs/proposals/first-service/quotes-today.sw");
+    let quotes = include_str!("../../../../docs/guide/examples/quotes.sw");
     let quick = quotes.replace(
         "Http.serve (port := 8080) routes",
-        "Http.serve (port := 0) routes (settings := { stopTime = Std.Duration.ofSeconds 3 })",
+        "Http.serve (port := 0) [Route.fixed Get (Path.from \"big\") (() => Http.ok (Text.repeat \"x\" 8000000)), ..routes] (settings := { stopTime = Std.Duration.ofSeconds 6 })",
     );
     assert_ne!(quotes, quick, "the service's `main` has changed");
     let dir = work_dir(name);
@@ -503,6 +532,7 @@ fn stopping_sources(name: &str) -> std::path::PathBuf {
 }
 
 const ZONE: &str = "GET /zones/3 HTTP/1.1\r\nHost: a\r\n\r\n";
+const BIG: &str = "GET /big HTTP/1.1\r\nHost: a\r\n\r\n";
 const ZONE_ANSWER: &str = r#"{"name":"Offshore","pencePer100g":15}"#;
 
 /// A clean stop (docs/proposals/running-a-service.md §3.2), with a real
@@ -517,7 +547,7 @@ fn stopping(how: &str, start: Start) {
     assert!(asked(&server, ZONE).ends_with(ZONE_ANSWER), "{how}");
     let since = std::time::Instant::now();
     server.ask_to_stop();
-    server.ended(how);
+    server.stopped(how);
     assert!(since.elapsed() < soon, "{how}: idle, {:?}", since.elapsed());
 
     // In the middle of a request that arrives slowly: the request is
@@ -537,7 +567,7 @@ fn stopping(how: &str, start: Start) {
         answer.starts_with("HTTP/1.1 200 OK\r\n") && answer.ends_with(ZONE_ANSWER),
         "{how}: {answer}"
     );
-    server.ended(how);
+    server.stopped(how);
     assert!(
         since.elapsed() < soon,
         "{how}: mid-request, {:?}",
@@ -568,7 +598,7 @@ fn stopping(how: &str, start: Start) {
             std::thread::sleep(Duration::from_millis(50));
         }
     });
-    server.ended(how);
+    server.stopped(how);
     assert!(
         since.elapsed() < soon,
         "{how}: draining, {:?}",
@@ -579,11 +609,14 @@ fn stopping(how: &str, start: Start) {
     talker.join().expect("the caller's chatter");
 
     // A caller who trickles a request that never ends can't hold the stop
-    // past the limit: then the program is ended as a signal always ended
-    // it.
+    // past the limit: once asked to stop, the request has a quarter of
+    // the limit more to arrive, then it is answered 408 and the program
+    // ends well. The answer is read as it comes, as above.
     let server = begin();
     let mut caller = server.call();
     caller.write_all(b"GET /zo").expect("write");
+    let mut reader = caller.try_clone().expect("a second handle");
+    let answer = std::thread::spawn(move || to_the_end(&mut reader));
     let trickle = std::thread::spawn(move || {
         while caller.write_all(b"n").is_ok() {
             std::thread::sleep(Duration::from_millis(100));
@@ -592,12 +625,39 @@ fn stopping(how: &str, start: Start) {
     std::thread::sleep(Duration::from_millis(200));
     let since = std::time::Instant::now();
     server.ask_to_stop();
-    let took = server.ended_by_the_signal(how, since);
+    server.stopped(how);
     assert!(
-        took >= STOP_TIME - Duration::from_millis(100) && took < STOP_TIME + Duration::from_secs(3),
-        "{how}: trickling, {took:?}"
+        since.elapsed() < STOP_TIME,
+        "{how}: trickling, {:?}",
+        since.elapsed()
     );
-    trickle.join().expect("the caller");
+    let answer = String::from_utf8_lossy(&answer.join().expect("the caller")).into_owned();
+    assert!(
+        answer.starts_with("HTTP/1.1 408 Request Timeout\r\n"),
+        "{how}: {answer}"
+    );
+    trickle.join().expect("the caller's trickle");
+
+    // A caller who asks for a large answer and never reads it: asked to
+    // stop while the request is still arriving, the service gives the
+    // answer what is left of half the limit, not its ten seconds, leaves
+    // the caller and ends well.
+    let server = begin();
+    let (first, rest) = BIG.split_at(10);
+    let mut caller = server.call();
+    caller.write_all(first.as_bytes()).expect("write");
+    std::thread::sleep(Duration::from_millis(200));
+    let since = std::time::Instant::now();
+    server.ask_to_stop();
+    std::thread::sleep(Duration::from_millis(300));
+    caller.write_all(rest.as_bytes()).expect("write");
+    server.stopped(how);
+    assert!(
+        since.elapsed() < STOP_TIME,
+        "{how}: not taking the answer, {:?}",
+        since.elapsed()
+    );
+    drop(caller);
 
     // Asked twice: the second ends it at once, request in hand or not.
     let server = begin();

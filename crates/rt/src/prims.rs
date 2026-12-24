@@ -1025,6 +1025,14 @@ fn bytes(s: &Shapes, op: PrimOp, b: BytesNative, args: &[&Value]) -> Value {
             Ok(text) => some(s, Value::text(Text::from(text))),
             Err(_) => Value::Tag(s.none),
         },
+        // `Bytes.toTextLossy bytes`: one U+FFFD for each maximal ill-formed
+        // part, the rule of the Unicode Standard (chapter 3, D93b). Rust
+        // documents no more than that such a part is at most three bytes; that
+        // the two agree on every input is checked, by `bytes/agree.sw` and in
+        // docs/reviews/SW-7724-lossy.md.
+        BytesNative::ToTextLossy => Value::text(Text::from(&*String::from_utf8_lossy(
+            bytes_of(args[0]).as_slice(),
+        ))),
     }
 }
 

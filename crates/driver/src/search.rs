@@ -479,6 +479,11 @@ pub struct Report {
     pub total: usize,
     pub budget: Budget,
     pub warnings: Vec<String>,
+    /// Those of `warnings` the text output leaves out, because the reader
+    /// can do nothing about them (comparisons with the library's own
+    /// declarations that ran out of steps). The JSON has them all.
+    #[serde(skip)]
+    pub unprinted: Vec<String>,
 }
 
 #[derive(Serialize, Debug)]
@@ -872,8 +877,12 @@ impl Session {
             ),
             _ => {}
         }
-        if let Some(w) = out_of_budget_warning(&self.elab.ev(), &found.stats) {
-            warnings.push(w);
+        let mut unprinted = Vec::new();
+        if let Some(ran_out) = out_of_budget_warning(&self.elab.ev(), &found.stats) {
+            if ran_out.library_only {
+                unprinted.push(ran_out.text.clone());
+            }
+            warnings.push(ran_out.text);
         }
         if found.stats.internal_errors > 0 {
             warnings.push(format!(
@@ -915,6 +924,7 @@ impl Session {
                 internal_errors: found.stats.internal_errors,
             },
             warnings,
+            unprinted,
         })
     }
 
@@ -1389,7 +1399,7 @@ pub(crate) fn partial_helpers(g: &Ev) -> BTreeSet<String> {
 pub(crate) fn out_of_budget_warning(
     g: &Ev,
     stats: &stitchwort_elab::search::Stats,
-) -> Option<String> {
+) -> Option<RanOut> {
     if stats.out_of_budget == 0 {
         return None;
     }
@@ -1406,11 +1416,24 @@ pub(crate) fn out_of_budget_warning(
         n => format!(" and {n} more"),
     };
     let n = stats.out_of_budget;
-    Some(format!(
-        "{n} comparison{} ran out of steps (with {}{more}): those may match and weren't listed",
-        if n == 1 { "" } else { "s" },
-        shown.join(", ")
-    ))
+    Some(RanOut {
+        text: format!(
+            "{n} comparison{} ran out of steps (with {}{more}): those may match and weren't listed",
+            if n == 1 { "" } else { "s" },
+            shown.join(", ")
+        ),
+        library_only: names.iter().all(|name| name.starts_with("Std.")),
+    })
+}
+
+/// [`out_of_budget_warning`]'s warning.
+pub(crate) struct RanOut {
+    pub text: String,
+    /// Every declaration it names is the library's. The steps a comparison
+    /// gets are fixed and the statements aren't the reader's to change, so
+    /// there is nothing to do about it: the text output leaves it out, where
+    /// one that names a declaration of the reader's own is printed.
+    pub library_only: bool,
 }
 
 /// The import that brings `item` into scope: `import Std (List)` for

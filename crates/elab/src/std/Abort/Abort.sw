@@ -4,6 +4,9 @@
 --| computation, and a handler (`Abort.toOption`, `Abort.orElse`) decides
 --| what giving up means.
 --|
+--|   import Std (Abort)
+--|   import Std.Abort (need)
+--|
 --|   def turn (t: Text): {Abort} Int :=
 --|     let (c, rest) := need t.uncons
 --|     let n := need rest.toInt

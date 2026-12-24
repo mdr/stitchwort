@@ -989,10 +989,12 @@ pub enum BytesNative {
     Utf8,
     /// `Bytes.toText`: strict UTF-8.
     ToText,
+    /// `Bytes.toTextLossy`: U+FFFD for each maximal ill-formed part.
+    ToTextLossy,
 }
 
 impl BytesNative {
-    pub const ALL: [BytesNative; 15] = [
+    pub const ALL: [BytesNative; 16] = [
         BytesNative::FromList,
         BytesNative::ToList,
         BytesNative::Length,
@@ -1008,6 +1010,7 @@ impl BytesNative {
         BytesNative::DecEq,
         BytesNative::Utf8,
         BytesNative::ToText,
+        BytesNative::ToTextLossy,
     ];
 
     /// How many runtime arguments it takes.
@@ -1019,7 +1022,8 @@ impl BytesNative {
             | BytesNative::Uncons
             | BytesNative::Concat
             | BytesNative::Utf8
-            | BytesNative::ToText => 1,
+            | BytesNative::ToText
+            | BytesNative::ToTextLossy => 1,
             BytesNative::Get
             | BytesNative::Take
             | BytesNative::Drop
@@ -1099,6 +1103,11 @@ const BYTES_NATIVES: &[(Builtin, BytesNative, &str)] = &[
         Builtin::BytesToText,
         BytesNative::ToText,
         "50469b6b9156e9fd1afcab39a632804e7d1a0f74d2a3e5b70cdceeb4b330d22a",
+    ),
+    (
+        Builtin::BytesToTextLossy,
+        BytesNative::ToTextLossy,
+        "8fa501632345a0faed659f359b0835a851a6393ed209f17a8690dc43fef64228",
     ),
 ];
 

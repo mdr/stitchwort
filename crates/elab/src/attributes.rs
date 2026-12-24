@@ -330,7 +330,14 @@ fn spec(a: &Attribute) -> Result<&'static Spec> {
 /// terms: a field's description that a mark generated
 /// (`stitchwort_syntax::marks`) fails for want of an instance when the
 /// field's type has no codec, and the way out is on the field or its type.
-pub(crate) fn mark_field_error(name: &str, d: Diagnostic) -> Diagnostic {
+///
+/// `library` says whether a type of that name is the library's, which a
+/// program can neither mark nor give an instance.
+pub(crate) fn mark_field_error(
+    name: &str,
+    d: Diagnostic,
+    library: &dyn Fn(&str) -> bool,
+) -> Diagnostic {
     use stitchwort_syntax::marks;
     // A proof field is decided again when a value is read.
     let no_instance = d.kind == stitchwort_syntax::Kind::NoInstance;
@@ -377,9 +384,14 @@ pub(crate) fn mark_field_error(name: &str, d: Diagnostic) -> Diagnostic {
     let mut out = Diagnostic::error(
         "E-MARK-FIELD",
         format!(
-            "`{ty}` is marked `@[{}]`, and its field {field} holds a `{wanted}`, which has no \
+            "`{ty}` is marked `@[{}]`, and its field {field} holds {} `{wanted}`, which has no \
              `{interface}`",
-            mark.name
+            mark.name,
+            if wanted.starts_with(['A', 'E', 'I', 'O', 'U']) {
+                "an"
+            } else {
+                "a"
+            }
         ),
     );
     if let Some(span) = d.primary_span() {
@@ -396,10 +408,13 @@ pub(crate) fn mark_field_error(name: &str, d: Diagnostic) -> Diagnostic {
         .all(|c| c.is_alphanumeric() || c == '.' || c == '_' || c == '\'');
     if !numbers.is_empty() {
         let list: Vec<String> = numbers.iter().map(|a| format!("`@[{a}]`")).collect();
+        // The attributes are for a field that is the number itself; inside
+        // another type (`List Int`) only the bounded type is a way out.
         out.with_note(format!(
-            "a `{wanted}` can be any size, and most JSON readers keep a number as a float, \
-             which is exact only up to 2^53: use `Safe{wanted}`, which stays inside that, or \
-             say how the field is written with {}",
+            "`{wanted}` can be any size, and most JSON readers keep a number as a float, \
+             which is exact only up to 2^53: use `Safe{wanted}`, which stays inside that. A \
+             field whose type is `{wanted}` itself, not one inside another type, can say \
+             instead how it is written, with {}",
             list.join(" or ")
         ))
     } else if wanted.contains('→') || wanted.contains("->") {
@@ -407,6 +422,12 @@ pub(crate) fn mark_field_error(name: &str, d: Diagnostic) -> Diagnostic {
             "a function can't be written out: keep it out of the type, or give the type its \
              conversion by hand",
         )
+    } else if named && library(&wanted) {
+        out.with_note(format!(
+            "`{wanted}` is the library's and has no `{interface}`, and a program can't give \
+             it one: hold it in a type of your own (`type Reading = new {wanted}`) and give \
+             that type its instance of `{interface}` by hand"
+        ))
     } else if named {
         out.with_note(format!(
             "only marked types convert: mark `{wanted}` with `@[{}]` where it is declared, or \

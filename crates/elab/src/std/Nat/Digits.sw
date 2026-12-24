@@ -566,3 +566,48 @@ theorem Text.toNatToText ∀ (n: Nat): Text.toNat (Nat.toText n) = Some n := cal
   _ = Some (Nat.fromDigits (Nat.digits n).toList) :=
     Text.toNatMap (Nat.digits n).toList byComputing (Nat.digitsDigits n)
   _ = Some n := Eq.cong Some (Nat.fromDigitsDigits n)
+
+--| A number's text has as many characters as the number has digits.
+theorem Nat.toTextLength ∀ (n: Nat): (Nat.toText n).length = Nat.digitCount n := calc (Nat.toText n).length
+  _ = (List.map (Nat.digits n).toList Nat.digitChar).length := Eq.cong List.length (Char.toTextMap n)
+  _ = (Nat.digits n).length := List.lengthMap (Nat.digits n).toList Nat.digitChar
+  _ = Nat.digitCount n := (Nat.digitCountLength n).flipped
+
+--| A digit's character is not the minus sign.
+theorem Nat.digitCharNotMinus ∀ (d: Nat) (h: d ≤ 9): Nat.equal (Nat.digitChar d).toNat 45 = False := match d with
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 => byComputing
+  | Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ d))))))))) => cases
+
+--| A text that starts with a digit and reads as a `Nat` reads as that `Int`.
+theorem Text.toIntOfDigit ∀ (text: Text) (n d: Nat) (rest: List Char)
+    (digit: d ≤ 9)
+    (starts: text.toList = [Nat.digitChar d, ..rest])
+    (reads: text.toNat = Some n):
+    text.toInt = Some (OfNat n) :=
+  match text with
+    | MkText chars =>
+      let readsDigits: (MkText [Nat.digitChar d, ..rest]).toNat = Some n := rewrite <- starts then reads
+      rewrite starts, Nat.digitCharNotMinus d digit, readsDigits
+
+--| A text that spells one or more digits and reads as a `Nat` reads as that `Int`.
+theorem Text.toIntOfDigits ∀ (text: Text) (n: Nat) (digits: List Nat)
+    (nonEmpty: 1 ≤ digits.length)
+    (all: Nat.Digits digits)
+    (spelt: text.toList = digits.map Nat.digitChar)
+    (reads: text.toNat = Some n):
+    text.toInt = Some (OfNat n) :=
+  match digits, all with
+    | [d, ..more], Both small _ => Text.toIntOfDigit text n d (more.map Nat.digitChar) (arithmetic) spelt reads
+
+--| Writing an integer in decimal and reading it back gives the integer.
+theorem Text.toIntToText ∀ (x: Int): Text.toInt (Int.toText x) = Some x := match x with
+  | NegSucc n => rewrite Text.fromToList (Nat.toText (Succ n)), Text.toNatToText (Succ n)
+  | OfNat n =>
+    Text.toIntOfDigits
+      (Nat.toText n)
+      n
+      (Nat.digits n).toList
+      (rewrite <- Nat.digitCountLength n then Nat.digitsNonEmpty n)
+      (Nat.digitsDigits n)
+      (Char.toTextMap n)
+      (Text.toNatToText n)

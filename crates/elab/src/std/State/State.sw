@@ -4,13 +4,15 @@
 --| outside ([`State.run`]) starts it from an initial value and hands back
 --| the final one: a counter, a set of things already seen, a seed.
 --|
+--|   import Std (State)
+--|
 --|   def tick: () → {State Nat} Nat :=
 --|     () =>
 --|       let n := State.get ()
 --|       State.put (n + 1)
 --|       n
 --|
---|   State.run 5 (() => (tick (); tick ())) == (7, 6)
+--|   test "two ticks from 5" := State.run 5 (() => (tick (); tick ())) == (7, 6)
 --|
 --| Its use is code that does something else (a `map`, a `filter`, a parse)
 --| and also counts or remembers along the way: `xs.filter firstSight`

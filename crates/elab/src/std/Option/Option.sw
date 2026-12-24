@@ -38,6 +38,13 @@ theorem Option.mapCong ∀ (x: Option a) (f1 f2: a → b)
     | None => byComputing
     | Some y => Eq.cong Some (ef y)
 
+--| `f` on the value, if there is one, for what it performs, and nothing
+--| otherwise: `ask.note.forEach IO.print`. Where [`Option.map`] with
+--| such an `f` would give an `Option ()` to throw away, this gives `()`.
+def Option.forEach: (option: Option a) → (f: a → {e} ()) → {e} ()
+  | None, _ => ()
+  | Some x, f => f x
+
 --| Whether there is a value: `(Some 3).isSome` is `True`.
 def Option.isSome: (option: Option a) → Bool
   | None => False

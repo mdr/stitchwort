@@ -1,0 +1,3 @@
+GET /zones/2 http/1.1
+Host: x
+

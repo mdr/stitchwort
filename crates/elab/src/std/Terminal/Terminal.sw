@@ -3,6 +3,8 @@
 --| escape bytes, raw mode or the cursor. `Terminal.toIO` runs it on the
 --| console, and `Terminal.simulate` runs it in tests, from scripted keys.
 --|
+--|   -- … the program's own `Game`, `newGame`, `view` and `update`
+--|
 --|   def play (state: Game): {Terminal, Partial} Game :=
 --|     Terminal.draw (view state)
 --|     match Terminal.readKey () with
