@@ -11,7 +11,7 @@
 //! never creates a folder. Symbolic links are followed.
 
 use std::fs;
-use std::io::{self, Write as _};
+use std::io::{self, Read, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -23,9 +23,10 @@ use crate::host::table::Wire;
 /// name. It follows this file's functions call for call, over Node's
 /// `node:fs`, so the conformance tests hold for it as for the machine
 /// (crates/cli/tests/running/files.rs). Where it can't agree: an error of
-/// no `FileError` kind carries Node's words, not Rust's; and a file Node
-/// can't read whole or hold as one string (over about 512 MB of text) is
-/// such an error, where the machine reads up to 4 GB. And a signal in the
+/// no `FileError` kind carries Node's words, not Rust's; a file Node can't
+/// read whole or hold as one string (over about 512 MB of text) is such an
+/// error, where the machine reads up to 4 GB; and a file that grows while it
+/// is read is cut at the size it had. And a signal in the
 /// middle of a write leaves the temporary file there: Node runs a signal's
 /// handler only between a program's steps, so one that removed the file
 /// would come too late, and would stop the signal ending a busy program.
@@ -94,18 +95,55 @@ fn kind_of(metadata: &fs::Metadata) -> Kind {
 
 /// `Files.read`: the whole file, as UTF-8. The checked bytes are returned
 /// as they were read: a runner's `Text::from` takes an ASCII file's `String`
-/// as its buffer with no copy.
+/// as its buffer with no copy. Only a regular file is read, links followed: a
+/// pipe or a device could give nothing for ever, or never end.
 pub fn read(path: &Path) -> Result<String, Failure> {
-    // Checked before the file is read, so a huge one is never held in memory.
-    if fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() > crate::text::MAX_LEN as u64) {
-        return Err(Failure::Other(crate::text::TOO_LONG.to_string()));
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        // Without this, opening a pipe waits until somebody writes to it.
+        options.custom_flags(libc::O_NONBLOCK);
     }
-    let bytes = fs::read(path).map_err(|e| match failure(&e) {
-        // Opening a folder succeeds on some hosts and reading it fails.
-        Failure::Other(_) if path.is_dir() => Failure::NotAFile,
-        other => other,
-    })?;
+    let file = options.open(path).map_err(|e| failure(&e))?;
+    // Asked of what was opened, not of the path, which may by now name
+    // something else.
+    let metadata = file.metadata().map_err(|e| failure(&e))?;
+    match kind_of(&metadata) {
+        Kind::File => {}
+        Kind::Folder => return Err(Failure::NotAFile),
+        Kind::Other => return Err(Failure::Other(NOT_REGULAR.to_string())),
+    }
+    let bytes = contents(file, metadata.len(), crate::text::MAX_LEN)?;
     String::from_utf8(bytes).map_err(|_| Failure::NotText)
+}
+
+/// What [`read`] says of a pipe, a device or a socket.
+const NOT_REGULAR: &str = "not a regular file, so it isn't read";
+
+/// All of `source`, which says it holds `size` bytes, or that it is too long
+/// if it holds more than `most`. The size only saves work: a file may grow
+/// while it is read, and one of `/proc` says 0, so never more than a byte
+/// past `most` is taken, whatever it says.
+fn contents(source: impl Read, size: u64, most: usize) -> Result<Vec<u8>, Failure> {
+    let too_long = || Failure::Other(crate::text::TOO_LONG.to_string());
+    if size > most as u64 {
+        return Err(too_long());
+    }
+    let mut bytes = Vec::new();
+    usize::try_from(size)
+        .ok()
+        .and_then(|size| bytes.try_reserve_exact(size).ok())
+        .ok_or_else(|| failure(&io::ErrorKind::OutOfMemory.into()))?;
+    source
+        .take(most as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| failure(&e))?;
+    if bytes.len() > most {
+        return Err(too_long());
+    }
+    Ok(bytes)
 }
 
 /// A number for each temporary file this process makes, so that two writes
@@ -372,6 +410,62 @@ mod tests {
         f.set_len(u64::from(u32::MAX) + 1).unwrap();
         drop(f);
         assert!(matches!(read(&file), Err(Failure::Other(_))));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// What a file yields decides, not the size it says it has; and only a
+    /// byte past the limit is taken from one that never ends.
+    #[test]
+    fn a_file_that_yields_more_than_it_said_is_read_only_to_the_limit() {
+        let too_long = Err(Failure::Other(crate::text::TOO_LONG.to_string()));
+        let mut growing = io::repeat(b'x').take(5000);
+        assert_eq!(contents(&mut growing, 3, 1000), too_long);
+        assert_eq!(growing.limit(), 5000 - 1001);
+        // At the limit, and with a size that is right, short or over.
+        for size in [1000, 3, 0] {
+            let whole = contents(&[b'x'; 1000][..], size, 1000);
+            assert_eq!(whole, Ok(vec![b'x'; 1000]), "{size}");
+        }
+        assert_eq!(contents(&b"abc"[..], 900, 1000), Ok(b"abc".to_vec()));
+        assert_eq!(contents(&b"abc"[..], 1001, 1000), too_long);
+    }
+
+    /// A file of `/proc` says it is empty and isn't.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_file_that_says_it_is_empty_is_read_whole() {
+        let status = Path::new("/proc/self/status");
+        assert_eq!(info(status), Ok((Kind::File, 0)));
+        assert!(read(status).unwrap().starts_with("Name:"));
+    }
+
+    /// Reading a pipe nobody writes to, by its own name or a link's, answers
+    /// at once, as does reading a device; a file through a link is read.
+    #[cfg(unix)]
+    #[test]
+    fn only_a_regular_file_is_read_and_a_pipe_is_not_waited_for() {
+        let dir = scratch("pipe-read");
+        let pipe = dir.join("pipe");
+        let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+        assert!(made.unwrap().success());
+        std::os::unix::fs::symlink("pipe", dir.join("to-pipe")).unwrap();
+        fs::write(dir.join("a.txt"), "ordinary").unwrap();
+        std::os::unix::fs::symlink("a.txt", dir.join("to-a")).unwrap();
+        // On a thread of its own, so that a read which waits fails the test.
+        let within = |path: PathBuf| {
+            let (answer, heard) = std::sync::mpsc::channel();
+            std::thread::spawn(move || answer.send(read(&path)));
+            heard
+                .recv_timeout(std::time::Duration::from_secs(10))
+                .expect("an answer, not a wait for a writer")
+        };
+        let refused = Err(Failure::Other(NOT_REGULAR.to_string()));
+        assert_eq!(within(pipe.clone()), refused);
+        assert_eq!(within(dir.join("to-pipe")), refused);
+        assert_eq!(within(PathBuf::from("/dev/null")), refused);
+        assert_eq!(within(dir.join("to-a")).as_deref(), Ok("ordinary"));
+        assert_eq!(within(dir.clone()), Err(Failure::NotAFile));
+        assert_eq!(info(&pipe), Ok((Kind::Other, 0)));
         fs::remove_dir_all(&dir).unwrap();
     }
 
