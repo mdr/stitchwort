@@ -491,9 +491,15 @@ pub(super) fn unknowns_met(v: &Value) -> Option<Vec<usize>> {
 }
 
 /// The name of the definition the application `term` calls, for a message
-/// about one of its automatic arguments.
+/// about one of its automatic arguments. A call whose argument a default
+/// needs too has that argument bound by a `let` around it
+/// (`defaults::bind_needed`).
 pub(super) fn call_name(cx: &Ctx, term: &Term) -> Option<String> {
-    match term.spine().0 {
+    let mut head = term.spine().0;
+    while let Term::Let(_, _, _, body, ..) = head {
+        head = body.spine().0;
+    }
+    match head {
         Term::Def(id) => Some(cx.g().def(*id).name().to_string()),
         _ => None,
     }

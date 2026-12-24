@@ -2166,10 +2166,12 @@ fn none(
                     mark.name
                 ));
             } else if !(user && io == "Std" && ho == "Std") {
-                d = d.with_note(format!(
+                let note = format!(
                     "an instance of `{iface_name}` for `{}` can be declared {where_}",
                     g.data(h).name()
-                ));
+                );
+                d.detail_mut().declare_note = Some(note.clone());
+                d = d.with_note(note);
             }
         }
         // The obligation's own note names the right `[auto …]` to add, and
