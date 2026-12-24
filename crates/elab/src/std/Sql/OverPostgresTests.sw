@@ -1,5 +1,5 @@
 import Sql.Answer (Cells)
-import Sql.Clash (Taken, CantHold, NotMade, Missing, StillUsed)
+import Sql.Clash (Taken, CantHold, NotMade, Missing, StillUsed, NoSuchRow)
 import Sql.Way (Kept)
 import Sql.Wrong (Unreadable)
 import Postgres.Status (Idle, InTransaction, FailedTransaction)
@@ -873,6 +873,42 @@ test "Sql.overPostgres: inside a transaction a Missing takes back to the write's
         | Ok said => said
         | Err why => why)
     == ("refused: Missing \"loans\" \"book\" \"books\", then saved", [])
+
+--| Loan 77 given back, which must be there.
+def Sql.Tests.givenBack: Sql.Write Sql.Tests.Shelf := Sql.Tests.loans.deleteExisting (.id) (Sql.is 77)
+
+test "Sql.overPostgres: a delete that must find a row is one statement, refused by the server's count of none" :=
+  Sql.Tests.lending
+    [
+      Sql.Tests.asked [] Sql.Tests.givenBack.steps [Postgres.Tests.did "DELETE 1", Postgres.Tests.ready Idle],
+      Sql.Tests.asked [] Sql.Tests.givenBack.steps [Postgres.Tests.did "DELETE 0", Postgres.Tests.ready Idle],
+      Postgres.Tests.goodbye
+    ]
+    (() => "${Sql.Tests.how Sql.Tests.givenBack.save}, then ${Sql.Tests.how Sql.Tests.givenBack.save}")
+    == ("saved, then refused: NoSuchRow \"loans\"", [])
+    ∧ (Sql.Tests.givenBack.steps.map .statement.text) == ["delete from \"loans\" where \"id\" = $1"]
+
+test "Sql.overPostgres: a plain delete of no row is saved, as on the model" :=
+  let gone := Sql.Tests.loans.delete (.id) (Sql.is 77)
+  Sql.Tests.lending
+    [Sql.Tests.asked [] gone.steps [Postgres.Tests.did "DELETE 0", Postgres.Tests.ready Idle], Postgres.Tests.goodbye]
+    (() => Sql.Tests.how gone.save)
+    == ("saved", [])
+
+test "Sql.overPostgres: when a later step must find a row and doesn't, the steps before it are taken back" :=
+  let both := (Sql.Tests.books.insert { id = 9 }).then Sql.Tests.givenBack
+  Sql.Tests.lending
+    [
+      Sql.Tests.asked Sql.Tests.opened
+        (both.steps.take 1)
+        (Sql.Tests.openedSaid ++ [Postgres.Tests.gave ["9"], Postgres.Tests.ready InTransaction]),
+      Sql.Tests.asked [] (both.steps.drop 1) [Postgres.Tests.did "DELETE 0", Postgres.Tests.ready InTransaction],
+      Sql.Tests.declined,
+      Postgres.Tests.goodbye
+    ]
+    (() => Sql.Tests.how both.save)
+    == ("refused: NoSuchRow \"loans\"", [])
+    ∧ both.leaves { books = [], loans = [] } == { books = [], loans = [] }
 
 -- ── SQL text ─────────────────────────────────────────────────────────────
 

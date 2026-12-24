@@ -146,7 +146,7 @@ def finish (id pence: Nat): Sql.Write Shop :=
   Jobs.table.set [Sql.to (.done) True] (.id) (Sql.is id) |> .then (Charges.table.insert { job = id, pence })
 ```
 
-A `Sql.Write` is one or more statements saved together or not at all: `.then` joins two. `set` is an `update`: the list says which columns get which values, and the field and test after it say which rows, as they do for `where`. `table.delete (.id) (Sql.is id)` is written the same way. One that matches no row is saved all the same, having changed nothing.
+A `Sql.Write` is one or more statements saved together or not at all: `.then` joins two. `set` is an `update`: the list says which columns get which values, and the field and test after it say which rows, as they do for `where`. `table.delete (.id) (Sql.is id)` is written the same way. One that matches no row is saved all the same, having changed nothing, as in SQL. When there must be a row, write `setExisting` or `deleteExisting`, which are refused if there is none ([used below](#a-column-that-may-be-null-and-a-unique-one)).
 
 `book` is a `Sql.Add`, not a `Sql.Write`, because it answers something: the number the database gave the new job. `add` takes the row as a function of that number.
 
@@ -639,18 +639,16 @@ def hired (hire: Hire): {Sql Shop, Fail, Throw ApiError} Response :=
     | Err _ => Http.refuse Status.conflict "not_hired" "the mechanic could not be added"
 
 --| Gives a job to a mechanic: 404 for no such job, 409 for no such mechanic.
-def given (job mechanic: Nat): {Sql Shop, Fail, Throw ApiError} Response := Sql.transaction (() =>
-  match (jobById job).first.fetch with
-    | None => Http.refuse Status.notFound "no_such_job" "no job has that number"
-    | Some _ =>
-      match (Jobs.table.set [Sql.to (.mechanic) (Some mechanic)] (.id) (Sql.is job)).save with
-        | Ok _ => Http.noContent
-        | Err _ => Http.refuse Status.conflict "no_such_mechanic" "no mechanic has that number")
+def given (job mechanic: Nat): {Sql Shop, Fail, Throw ApiError} Response :=
+  match (Jobs.table.setExisting [Sql.to (.mechanic) (Some mechanic)] (.id) (Sql.is job)).save with
+    | Ok _ => Http.noContent
+    | Err (NoSuchRow _) => Http.refuse Status.notFound "no_such_job" "no job has that number"
+    | Err _ => Http.refuse Status.conflict "no_such_mechanic" "no mechanic has that number"
 ```
 
 A name that somebody has is `Taken "mechanics"`, and `hired` answers it with a 409. There is no need to look for the name first. The database decides, so two requests with one name can't both be saved. `Taken` also stands for a primary key that is taken; it names the table and not the column.
 
-`given` does read first, for another reason. An update or a delete that matches no row is not a clash: it saves nothing and answers `Ok`. To answer 404 for a job that isn't there, ask for the job, in the same transaction. `Http.noContent` is a 204, an answer with no body.
+`given` doesn't read first either. With a plain `set` it would have to: an update or a delete that matches no row answers `Ok`, so a job that isn't there would be a 204. `setExisting` is the same statement, refused with the clash `NoSuchRow` when the database says it changed no row, and that is the 404. `deleteExisting` and `changeExisting` are `delete` and `change` in the same way. In a write of several steps the refusal is the whole write's: nothing of it is saved. The laws are those of the plain writes: `Jobs.table.setExistingSaved` says that one that was saved is a `set` that was saved, and that there was a row, and `setExistingRefused` that `NoSuchRow` is answered only when there was none. `Http.noContent` is a 204, an answer with no body.
 
 The test runs the service on the model, as before (`statuses` is `served` with only the status codes kept):
 
@@ -818,7 +816,7 @@ Three things are outside the theorems altogether. One is code that catches a `Fa
 - No dates or times. A column holds text, whole numbers or a truth value, and nothing else: no decimals, no `uuid`, no `json` either. `schema` leaves a column of another type out of the schema file and says so. The service can then neither read nor write it. If the column must be given (its own `not null`, or its domain's) and has no default, no row could be added to its table: `schema` still writes the file, but fails and says why, and the service refuses to start. Until there is a type for times, keep one as a whole number in a `bigint`, such as seconds since 1970.
 - No warning for a handler that reads and writes outside a transaction, unless a theorem about it is stated with `Sql.keeps` ([Handlers](#handlers)).
 - No join of more than two tables with the pipes: write the SQL.
-- No count of the rows an update or a delete changed.
+- No count of the rows an update or a delete changed, only whether there were any (`setExisting`, `deleteExisting`). For the number, ask for `.total Sql.count` first, in the same transaction.
 - No TLS, as said above.
 - One connection, and one request at a time, as in chapters 12 and 13.
 - A made number is all an add answers, and one add makes one number. Two rows that each need a made number are two adds in one `Sql.transaction`.

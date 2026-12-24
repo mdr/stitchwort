@@ -645,7 +645,7 @@ def genChange (depot: Depot): {State Nat} Sql.Change Parcel := match Random.draw
   | 4 => Sql.to (.id) (pick [1, 2, 9, largest] 9)
   | _ => Sql.to (.owner) (pick texts "")
 
-def genSimpleWrite (depot: Depot): {State Nat} (Text, Sql.Write Depot) := match Random.drawBelow 10 with
+def genSimpleWrite (depot: Depot): {State Nat} (Text, Sql.Write Depot) := match Random.drawBelow 14 with
   | 0 => ("insert a parcel", Parcels.table.insert (genParcel depot))
   | 1 => ("insert a parcel", Parcels.table.insert (genParcel depot))
   | 2 => ("insert a courier", Couriers.table.insert (newCourier (pick [7, 8, 9, 10] 9) (pick texts "")))
@@ -655,6 +655,10 @@ def genSimpleWrite (depot: Depot): {State Nat} (Text, Sql.Write Depot) := match 
   | 6 => ("change a parcel", Parcels.table.change (genParcel depot))
   | 7 => ("delete parcels", Parcels.table.deleteThat (parcelCondition depot 1))
   | 8 => ("delete couriers", Couriers.table.deleteThat (courierCondition ()))
+  | 9 => ("set where there is a parcel", Parcels.table.setExistingThat [genChange depot] (parcelCondition depot 1))
+  | 10 => ("change a parcel that must be there", Parcels.table.changeExisting (genParcel depot))
+  | 11 => ("delete parcels, one at least", Parcels.table.deleteExistingThat (parcelCondition depot 1))
+  | 12 => ("delete couriers, one at least", Couriers.table.deleteExistingThat (courierCondition ()))
   | _ => ("delete events", Events.table.deleteThat (eventCondition ()))
 
 def genWrite (depot: Depot) (number: Nat): {State Nat} (Text, Sql.Write Depot) :=
@@ -744,6 +748,29 @@ def fixedWrites: List (Text, Sql.Write Depot) := [
   ("a parcel changed", Parcels.table.change (newParcel 2 "SW2" "o'brien" 0 (Some 9) False)),
   ("a parcel changed to a tracking that is taken", Parcels.table.change (newParcel 2 "SW1" "ada" 20 None True)),
   ("a parcel that isn't there changed", Parcels.table.change (newParcel 60 "SW60" "ada" 20 None True)),
+  (
+    "a parcel that must be there changed, and isn't",
+    Parcels.table.changeExisting (newParcel 60 "SW60" "ada" 20 None True)
+  ),
+  ("a parcel that must be there changed", Parcels.table.changeExisting (newParcel 2 "SW2" "bo" 0 None False)),
+  ("a parcel that must be there deleted", Parcels.table.deleteExisting (.id) (Sql.is 4)),
+  ("a parcel that must be there deleted, and isn't", Parcels.table.deleteExisting (.id) (Sql.is 9)),
+  ("a courier with parcels that must be there deleted", Couriers.table.deleteExisting (.id) (Sql.is 7)),
+  ("a parcel set to what it held", Parcels.table.setExisting [Sql.to (.owner) "ada"] (.id) (Sql.is 1)),
+  (
+    "a tracking that is taken set on a parcel that isn't there",
+    Parcels.table.setExisting [Sql.to (.tracking) "SW1"] (.id) (Sql.is 9)
+  ),
+  (
+    "delivered, but the parcel that must be there isn't: no event",
+    Parcels.table.setExisting [Sql.to (.delivered) True] (.id) (Sql.is 9)
+      |> .then (Events.table.insert (newEvent 5 4 "delivered"))
+  ),
+  (
+    "an event, then a parcel that must be there and isn't: neither",
+    Events.table.insert (newEvent 5 4 "delivered")
+      |> .then (Parcels.table.setExisting [Sql.to (.delivered) True] (.id) (Sql.is 9))
+  ),
   ("one column set twice", Parcels.table.set [Sql.to (.grams) 1, Sql.to (.grams) 2] (.id) (Sql.is 1)),
   (
     "a parcel that isn't there changed to a tracking that is taken",
@@ -910,11 +937,7 @@ def performSteps: List Sql.Step → {Postgres.Asking, Throw Sql.Clash} ()
   | [] => ()
   | [step, ..rest] =>
     let answer := Postgres.Asking.ask (send step.statement)
-    let refused := match step.noRow, step.atRows with
-      | Some clash, _ if answer.rows.isEmpty => Some clash
-      | _, Some (count, clash) if count ≤ answer.rows.length => Some clash
-      | _, _ => None
-    match refused with
+    match step.clash answer with
       | Some clash => Throw.throw clash
       | None => performSteps rest
 
@@ -931,15 +954,10 @@ def Run.fill (run: Run) (state: Depot): {Net, Clock, IO} Run :=
   ]
   -- Each step is judged as its write says: an insert gives a row back, and what it asks first
   -- (is the key taken, is the row pointed at there) gives the rows of no refusal.
-  let refuses := (step: Sql.Step) (rows: Nat) =>
-    match step.noRow, step.atRows with
-      | Some _, _ if rows == 0 => True
-      | _, Some (count, _) if count ≤ rows => True
-      | _, _ => False
   let stored := match answer with
     | Ok answers =>
       answers.length == inserts.length + 1
-        ∧ !((inserts.zip (answers.drop 1)).any (pair => refuses pair.fst pair.snd.rows.length))
+        ∧ !((inserts.zip (answers.drop 1)).any (pair => (pair.fst.clash pair.snd).isSome))
     | Err _ => False
   if stored then { run | connection = after }
   else
@@ -963,6 +981,7 @@ def fits (clash: Sql.Clash) (code: Text): Bool := match clash with
   | CantHold _ _ => code.startsWith "22"
   | Sql.Clash.IsMade _ _ => False
   | Sql.Clash.NotMade _ => False
+  | Sql.Clash.NoSuchRow _ => False
 
 --| Sends a write as one transaction, or nothing when the write says it is
 --| refused before sending, and compares how it ended, and the tables

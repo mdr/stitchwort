@@ -24,7 +24,7 @@ import Std (
 )
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
 import Std.Http.Method (Get, Post)
-import Std.Sql.Clash (Taken)
+import Std.Sql.Clash (NoSuchRow, Taken)
 import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)
 import Std.Sql.Way (Kept, Reversed)
 
@@ -187,13 +187,11 @@ def hired (hire: Hire): {Sql Shop, Fail, Throw ApiError} Response :=
     | Err _ => Http.refuse Status.conflict "not_hired" "the mechanic could not be added"
 
 --| Gives a job to a mechanic: 404 for no such job, 409 for no such mechanic.
-def given (job mechanic: Nat): {Sql Shop, Fail, Throw ApiError} Response := Sql.transaction (() =>
-  match (jobById job).first.fetch with
-    | None => Http.refuse Status.notFound "no_such_job" "no job has that number"
-    | Some _ =>
-      match (Jobs.table.set [Sql.to (.mechanic) (Some mechanic)] (.id) (Sql.is job)).save with
-        | Ok _ => Http.noContent
-        | Err _ => Http.refuse Status.conflict "no_such_mechanic" "no mechanic has that number")
+def given (job mechanic: Nat): {Sql Shop, Fail, Throw ApiError} Response :=
+  match (Jobs.table.setExisting [Sql.to (.mechanic) (Some mechanic)] (.id) (Sql.is job)).save with
+    | Ok _ => Http.noContent
+    | Err (NoSuchRow _) => Http.refuse Status.notFound "no_such_job" "no job has that number"
+    | Err _ => Http.refuse Status.conflict "no_such_mechanic" "no mechanic has that number"
 -- end handlers
 
 def respond (request: Request): {Throw ApiError, Fail, Sql Shop} Response :=

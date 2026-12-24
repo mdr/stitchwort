@@ -1410,3 +1410,60 @@ together). From the trial into the list library:
 Left out: the `Nat` equations for `Int`, `Text` and `Option` columns
 (an `Option` column's comparison is unknown on a null, so its law has a
 condition); `first` on a join or an ordered read.
+
+## A write that must find a row (`Sql/Existing.sw`, SW-8139)
+
+A saved `delete` or `set` that matches no row answers `Ok`, so a handler
+that wants a 404 had to read first, inside a transaction. Three ways to
+say it in one statement, each as the handler that deletes a runner:
+
+```stitchwort
+-- 1. The write answers a count.
+match (Runners.table.delete (.id) (Sql.is id)).saveCounting with
+  | Ok 0 => noSuchRunner
+  | Ok _ => Http.noContent
+  | Err _ => Http.refuse Status.conflict "has_finished" "…"
+
+-- 2. An operation of its own beside `save`: whether there was a row.
+match (Runners.table.delete (.id) (Sql.is id)).saveIfAny with
+  | Ok True => Http.noContent
+  | Ok False => noSuchRunner
+  | Err _ => Http.refuse Status.conflict "has_finished" "…"
+
+-- 3. A write that is refused when it finds nothing.
+match (Runners.table.deleteExisting (.id) (Sql.is id)).save with
+  | Ok _ => Http.noContent
+  | Err (NoSuchRow _) => noSuchRunner
+  | Err _ => Http.refuse Status.conflict "has_finished" "…"
+```
+
+All three read well for one step. The third is built, for what happens
+past that.
+
+- *Several steps.* `finish` marks a job and inserts its charge. A count
+  of the whole write is never 0, since the insert counts one, and by the
+  time a handler sees a count per step the insert has been saved. In the
+  third the refusal is a clash like the others, so `then` takes back
+  everything, and the step after the missing row is never sent.
+- *A proof.* The first two add an answer to the ability, a function to
+  the model that says what the count is, and a law between that and
+  `apply`. A proof about a handler then needs two facts, that the write
+  was saved and how many rows it changed. The third is a `Sql.Write`,
+  so a proof splits on `apply` as before. In the `Ok` arm
+  `deleteExistingSaved` gives the plain write's own law; the
+  `NoSuchRow` arm left the state as it was, like every refusal.
+- *What it leaves alone.* `save`, the ability, its handlers and the plain
+  writes are unchanged. The third adds a constructor to `Sql.Clash`, so
+  a `match` that lists every clash gains an arm.
+
+What the third doesn't give is a number. Nothing has asked for one yet;
+if something does, it is a new operation, and these stay.
+
+**On the server.** The statements are the plain write's. The last step
+has `noChange`, read from the count in the command's answer (`DELETE 0`),
+so there is no `returning` and no row is sent back. PostgreSQL's
+count for an update is "the number of rows updated, including matched rows
+whose values did not change"
+([UPDATE](https://www.postgresql.org/docs/current/sql-update.html)), which
+is the model's: whether the condition is true of some row. A trigger can
+change the count, and `Sql.verify` stops on one.

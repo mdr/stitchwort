@@ -99,11 +99,15 @@ def Sql.Statement.query (statement: Sql.Statement): Postgres.Query := {
 def Sql.Answer.ofPostgres (answer: Postgres.Answer): Sql.Answer db :=
   Cells (answer.columns.map (column => (column.name, column.typeNumber))) answer.rows
 
---| The clash an answer of `rows` rows to the step means, if any.
-def Sql.Step.clash (step: Sql.Step) (rows: Nat): Option Sql.Clash := match step.noRow, step.atRows with
-  | Some clash, _ if rows == 0 => Some clash
-  | _, Some (count, clash) if count ≤ rows => Some clash
-  | _, _ => None
+--| The clash the server's answer to the step means, if any: by the rows
+--| it gave, or for `noChange` by the count of rows changed, which the
+--| server's tag ends with (`DELETE 0`).
+def Sql.Step.clash (step: Sql.Step) (answer: Postgres.Answer): Option Sql.Clash :=
+  match step.noRow, step.atRows, step.noChange with
+    | Some clash, _, _ if answer.rows.isEmpty => Some clash
+    | _, Some (count, clash), _ if count ≤ answer.rows.length => Some clash
+    | _, _, Some clash if answer.changed == Some 0 => Some clash
+    | _, _, _ => None
 
 --| Where [`Sql.overPostgres`] is in its conversation. `again` is the
 --| outermost open transaction from its beginning, given a connection with
@@ -150,7 +154,8 @@ def Sql.Live.steps (live: Sql.Live again):
     match live.send [step.statement.query] with
       | (Err failure, after) => (Err failure, after)
       | (Ok answers, after) =>
-        match step.clash ((answers.last.map (.rows.length)).getOr 0) with
+        let [answer] := answers else (Err (OutOfTurn "one statement was not given one answer"), after)
+        match step.clash answer with
           | Some clash => (Ok (Some clash), after)
           | None => after.steps rest
 
@@ -191,7 +196,7 @@ def Sql.Live.adding (live: Sql.Live again) (add: Sql.Add db):
               match answers.last with
                 | None => (Err (OutOfTurn "one statement was not given one answer"), after)
                 | Some answer =>
-                  match insert.clash answer.rows.length with
+                  match insert.clash answer with
                     | Some clash => (Ok (Err clash), after)
                     | None =>
                       match add.number answer with
@@ -357,7 +362,7 @@ def Sql.Live.written (door: Sql.Door) (steps: List Sql.Step) (tries: Nat) (conne
       (match Sql.Live.lone door step.statement.query True tries connection tries with
         | (Err why, after) => (Err why, after)
         | (Ok answer, after) =>
-          (match step.clash answer.rows.length with
+          (match step.clash answer with
             | Some clash => (Ok (Err clash), after)
             | None => (Ok (Ok ()), after)))
     | _ => Sql.Live.together door (.writing steps) tries connection tries
