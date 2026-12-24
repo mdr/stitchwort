@@ -112,6 +112,18 @@ def Listener.toNumber (listener: Listener): Nat := listener.number
 --| handler, such as [`Net.scripted`], goes on.
 theorem Socket.toNumberFromNumber ∀ (number: Nat): (Socket.fromNumber number).toNumber = number := byComputing
 
+--| Sockets with the same number are the same socket.
+theorem Socket.ext ∀ (x y: Socket) (e: x.toNumber = y.toNumber): x = y := match x, y with
+  | { number = _ }, { number = _ } => Eq.cong Socket.fromNumber e
+
+--| `==` on sockets: whether they are the same connection, not whether two
+--| connections go to the same place. It asks nothing of the network, so a
+--| socket is still equal to itself once closed. It never equals one opened
+--| later: neither [`Net.real`] nor a scripted network uses a number twice.
+--| It says nothing about sockets of two networks, a scripted one and the
+--| real one say: each numbers its own.
+instance Socket.instDecEq: DecEq Socket := DecEq.byKey Socket.toNumber Socket.ext
+
 --| A listener made from a number has that number.
 theorem Listener.toNumberFromNumber ∀ (number: Nat): (Listener.fromNumber number).toNumber = number := byComputing
 
@@ -1205,7 +1217,7 @@ def Net.askDatabase (question: Text) (): {Net} Result (Option Text) Net.Error :=
       Net.close socket
       Ok answer
 
---| Why a `connect` failed, or `None` if it didn't: a socket has no `==`.
+--| Why a `connect` failed, or `None` if it didn't.
 def Net.whyNot: (answer: Result Socket Net.Error) → Option Net.Error
   | Ok _ => None
   | Err error => Some error
@@ -1248,6 +1260,16 @@ test "Net.scriptedTimed: a connect that times out takes its limit on the clock, 
       let slow := Net.whyNot (Net.connect (to, Duration.ofSeconds 5))
       (refused, before, slow, (Clock.elapsed ()).toMillis)))).fst
     == (Some Net.Error.Refused, 0, Some Net.Error.TimedOut, 5000)
+
+test "Socket: == is the same connection, closed or not, and not another to the same place" :=
+  let home: Net.Address := { host = "db.internal", port = 5432 }
+  let ran := Net.scripted [[], []] (() =>
+    match Net.connect (home, Duration.ofSeconds 1), Net.connect (home, Duration.ofSeconds 1) with
+      | Ok first, Ok second =>
+        Net.close first
+        [first == first, first == second, Ok first == (Err Net.Error.Refused: Result Socket Net.Error)]
+      | _, _ => [])
+  ran.fst == [True, False, False]
 
 test "Net.real under IO.simulate can't connect" :=
   match (IO.simulate [] (() =>

@@ -973,6 +973,82 @@ fn a_handler_running_past_the_stop_is_named_by_a_built_executable() {
     computing_at_a_stop("build", &|mode: &str| built(&dir, mode));
 }
 
+/// A listener on 127.0.0.1 that answers nobody, and the callers that fill
+/// its queue: nothing accepts from it, so once the queue is full the next
+/// connection is left waiting. `None`, with a line saying so, if this
+/// process may not open enough descriptors to fill it.
+fn answers_nobody() -> Option<(std::net::TcpListener, Vec<TcpStream>)> {
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("a listener");
+    let address = listener.local_addr().expect("its address");
+    let mut held = Vec::new();
+    for _ in 0..600 {
+        match TcpStream::connect_timeout(&address, Duration::from_millis(250)) {
+            Ok(caller) => held.push(caller),
+            Err(error) if error.kind() == std::io::ErrorKind::TimedOut => {
+                return Some((listener, held));
+            }
+            Err(error) => {
+                eprintln!(
+                    "SKIPPED a listener that answers nobody: after {} callers, {error}",
+                    held.len()
+                );
+                return None;
+            }
+        }
+    }
+    panic!("the queue of a listener that accepts nobody never filled");
+}
+
+/// A stop asked for while a `connect` waits for an answer that never comes
+/// (docs/proposals/net.md §10). A program that never asked for a clean stop
+/// is ended at once. In one that did, the connect keeps its own limit:
+/// if that is sooner the program goes on and ends well, and if the stop's
+/// is, the program is ended then.
+fn connecting_at_a_stop(how: &str, start: Start) {
+    let Some((listener, _held)) = answers_nobody() else {
+        return;
+    };
+    let port = listener.local_addr().expect("its address").port();
+    let begin = |millis: &str, heeding: &[&str]| {
+        let mut command = start("connect");
+        command.arg(port.to_string()).arg(millis).args(heeding);
+        Server::start_saying(how, command, "connecting to ")
+    };
+    let unheeding = begin("60000", &[]);
+    let long = begin("60000", &["heeding"]);
+    let mut short = begin("2000", &["heeding"]);
+    std::thread::sleep(Duration::from_millis(300));
+    let since = std::time::Instant::now();
+    unheeding.ask_to_stop();
+    long.ask_to_stop();
+    short.ask_to_stop();
+
+    let took = unheeding.ended_by_the_signal(how, since);
+    assert!(took < SHORT_STOP, "{how}: never asked to be, {took:?}");
+    assert_eq!(short.line(how), "timed out", "{how}");
+    let status = short.child.wait().expect("wait for the program");
+    assert!(status.success(), "{how}: {status}");
+    let took = long.ended_by_the_signal(how, since);
+    assert!(took >= SHORT_STOP, "{how}: ended early, {took:?}");
+    assert!(took < Duration::from_secs(20), "{how}: {took:?}");
+}
+
+#[test]
+fn a_stop_during_a_connect_that_hangs_on_the_machine() {
+    let dir = stop_sources("net-stop-connecting");
+    connecting_at_a_stop("run", &|mode: &str| run(&dir, &[], mode));
+}
+
+#[test]
+fn a_stop_during_a_connect_that_hangs_in_a_built_executable() {
+    if !have_cc() {
+        return;
+    }
+    let dir = stop_sources("net-stop-connecting-build");
+    build(&dir, &[]);
+    connecting_at_a_stop("build", &|mode: &str| built(&dir, mode));
+}
+
 #[cfg(feature = "native")]
 #[test]
 fn sockets_in_optimized_native_code() {
