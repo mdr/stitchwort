@@ -1,5 +1,5 @@
 {
-  "next": 8110,
+  "next": 8115,
   "tickets": [
     {
       "id": 47,
@@ -74995,7 +74995,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-7606. Narrow it to the operations of an ability that the program actually performs. It never lists too few.\n\nSince SW-7964 it matters more: the guide's quotes service only listens, and its audit now lists net.connect, because Net.real has an arm for it. Settle with the HTTP client's design (SW-7738).\n\nThe audit lists an operation only if code main reaches names it; a handler's clause is read once its operation has been named. net.sw loses net.connect, files.sw loses writes it never makes. Separate review: can it list too little? Model result: Fable, worked, 35 min with SW-8078 (est. 60).",
+      "body": "From SW-7606. Narrow it to the operations of an ability that the program actually performs. It never lists too few.\n\nSince SW-7964 it matters more: the guide's quotes service only listens, and its audit now lists net.connect, because Net.real has an arm for it. Settle with the HTTP client's design (SW-7738).\n\nThe audit lists an operation only if code main reaches names it; a handler's clause is read once its operation has been named. net.sw loses net.connect, files.sw loses writes it never makes. Separate review: can it list too little? Model result: Fable, worked, 35 min with SW-8078 (est. 60).\n\nReviewed: eight programs built to hide an operation, twelve examples; none got past the audit. Merge after wording edits, with SW-8107.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78997,7 +78997,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Orchestrator's call: nothing a user writes changes; terms and hashes do. Experiment docs/reviews/SW-8045/fail-throw-first.patch.txt; needs a marker, not names in text. Note first, own review.\n\nNote written (docs/proposals/row-order-control-first.md, lane/SW-8067): an ability none of whose operations can be resumed sorts first, computed from its declaration. Orchestrator's calls: build it so, no attribute; joining moves waits for a real proof that needs it.\n\nBuilt: an ability whose every operation returns a type with no constructors sorts first, stored with its declaration. The loans service's respondSteps from one lemma per handler, each route one line (285 lines against 283). Separate review running. Model result: Fable, worked, 50 min (est. 50).\n\nReviewed (docs/reviews/SW-8067-row-order-review.md): merge after two documentation edits; no two readers disagree, eight identical outputs on four runners before and after. Rows print Fail first: orchestrator's call.",
+      "body": "Orchestrator's call: nothing a user writes changes; terms and hashes do. Experiment docs/reviews/SW-8045/fail-throw-first.patch.txt; needs a marker, not names in text. Note first, own review.\n\nNote written (docs/proposals/row-order-control-first.md, lane/SW-8067): an ability none of whose operations can be resumed sorts first, computed from its declaration. Orchestrator's calls: build it so, no attribute; joining moves waits for a real proof that needs it.\n\nBuilt: an ability whose every operation returns a type with no constructors sorts first, stored with its declaration. The loans service's respondSteps from one lemma per handler, each route one line (285 lines against 283). Separate review running. Model result: Fable, worked, 50 min (est. 50).\n\nReviewed (docs/reviews/SW-8067-row-order-review.md): merge after two documentation edits; no two readers disagree, eight identical outputs on four runners before and after. Rows print Fail first: orchestrator's call.\n\nMerged into batch-45. Model result: Fable, worked, needed small edits after review, 50 + 31 min (est. 50 + 25).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -79120,7 +79120,7 @@
     {
       "id": 8075,
       "title": "When two arms of a match disagree about its type, a correct arm can be blamed: say which arm fixed the type",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -79128,7 +79128,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-8043: arms are checked in case-tree order, so the last one written can fix the type.",
+      "body": "Found by SW-8043: arms are checked in case-tree order, so the last one written can fix the type.\n\nMerged into batch-45 with SW-8079 and SW-8082. Model result: Fable, worked, 40 min for the three (est. 55).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -79184,7 +79184,7 @@
     {
       "id": 8079,
       "title": "An unknown name in a schema also reports the statement checked against it as undecidable (E-AUTO-STUCK over the whole reader): only the first is the user's",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -79234,7 +79234,7 @@
     {
       "id": 8082,
       "title": "E-AUTO-FALSE prints a field value as its record ({ steps = …, get = … }.then …) where (.weight.grams) was written",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -79314,7 +79314,7 @@
     {
       "id": 8087,
       "title": "A let's value is written into a call in place of its variable when the body takes the first way: weights.sum is in the term twice",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -79322,7 +79322,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by the review of SW-8061 (finding 1); batch 41 does it too. First: does the program compute it twice?\n\nYes, twice on the machine: List.foldLeft 4,802 calls against 2,401 with the let's type written. Only where the call is an operand of == with the let's number type still open. Being fixed.",
+      "body": "Found by the review of SW-8061 (finding 1); batch 41 does it too. First: does the program compute it twice?\n\nYes, twice on the machine: List.foldLeft 4,802 calls against 2,401 with the let's type written. Only where the call is an operand of == with the let's number type still open. Being fixed.\n\nMerged into batch-45. One line in zonk_let: the annotated form of a let's value folds first. 4,802 calls to 2,401, 12,005 to 2,401 in a filter. A let of a bare constant is still written as the constant: orchestrator's call to leave, nothing runs twice. Model result: Fable, worked, about 45 min (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -79458,7 +79458,7 @@
     {
       "id": 8096,
       "title": "Describing a table: one way to hand over a field, and a link that takes its two tables' facts from the tables",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -79466,7 +79466,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Found writing the guide's chapter 14 (SW-8051): .with (.id), Sql.unique (.id), Sql.field (.job), Some (Sql.column (.id)) are four forms for one idea; a Sql.Link repeats table names and rows functions; every table writes whole/stored as byComputing; a query takes .where (.id) (Sql.is id) and a write (Sql.is id).on (.id).",
+      "body": "Found writing the guide's chapter 14 (SW-8051): .with (.id), Sql.unique (.id), Sql.field (.job), Some (Sql.column (.id)) are four forms for one idea; a Sql.Link repeats table names and rows functions; every table writes whole/stored as byComputing; a query takes .where (.id) (Sql.is id) and a write (Sql.is id).on (.id).\n\nMerged into batch-45. Sql.table and Sql.link take fields; table and link declarations 33 to 20 lines in the workshop, 58 to 36 in the parcel service. whole is still written; a link still repeats its tables' names. A forgotten column's message got worse (new ticket). Model result: Fable, worked, 30 min with SW-8097 (est. 75).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -79474,7 +79474,7 @@
     {
       "id": 8097,
       "title": "Proofs about adds and transactions go through named laws, not the model's insides (above, gap, Closed.aroundIs)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -79482,7 +79482,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Found writing the guide's chapter 14 (SW-8051): the booking route's proof matches on (book …).apply ((book …).above shop + way.gap) shop; opening a transaction is match Sql.Closed.aroundIs with | Witness closed same => rewrite same then …; the proof must know first.fetch computes to (way.arrange …).head.",
+      "body": "Found writing the guide's chapter 14 (SW-8051): the booking route's proof matches on (book …).apply ((book …).above shop + way.gap) shop; opening a transaction is match Sql.Closed.aroundIs with | Witness closed same => rewrite same then …; the proof must know first.fetch computes to (way.arrange …).head.\n\nMerged into batch-45. An add's proof splits on add.onModel, a first row on query.first.means; no law for a transaction helped, so Closed.aroundIs stays.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -79675,6 +79675,86 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-8055. infer_list and infer_if check later items against the first one's type; nothing widens the first. Way (a): when a later item mismatches, undo and take the element type from that item, keeping the result only if the whole checks; terms of programs that check today don't move. Accepts new programs in general, so it needs a review; est. 60 min. D4213 may ask for it first.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8110,
+      "title": "The audit doesn't say that a program may not end (main in {IO, Partial})",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7826's review, finding 4.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8111,
+      "title": "A switch that prints each host call a program makes, to compare the audit with what really happens",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-7826's review: STITCHWORT_TRACE_HOST or the like. It would also let a test check audits against runs.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8112,
+      "title": "A forgotten column in Sql.table is reported at the key, not at the shape: a call's arguments are read before its declared result type is used",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Regression from SW-8096. Before: 'expected Sql.Shape Job Job, but this has type Sql.Shape Job ((done: Bool) -> _)' at the shape. Now: '.id can't be a field here: a field of (done: Bool) -> _ is expected' at the key. Any builder that takes field sections is affected.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8113,
+      "title": "An automatic argument whose type is a for-all of an equation could be tried by computing, so a table needn't write whole",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8096: (whole := job => byComputing) in every table; auto gives E-AUTO-NONE. A language change: needs a review.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8114,
+      "title": "Large goals stuck on a failed declaration (a rewrite, a type mismatch) still report fallout: the printer's stand-in check gives up past 10,000 nodes",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8079, which covers automatic proofs only: stuck_on_goal in crates/core/src/pretty.rs.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
