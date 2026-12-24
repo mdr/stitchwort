@@ -1,0 +1,4 @@
+# expect-error: E-IMPORT-UNKNOWN
+# `Shop` is this namespace's own type, whose constructors an import may name,
+# and a project namespace too: the type comes first, and the error says so.
+sources: [src]

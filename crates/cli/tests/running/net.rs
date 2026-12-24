@@ -170,6 +170,8 @@ fn built(dir: &Path, mode: &str) -> Command {
 struct Server {
     child: Child,
     lines: Receiver<String>,
+    /// Gives the whole of its error stream once it has ended.
+    errors: Option<std::thread::JoinHandle<String>>,
     port: u16,
 }
 
@@ -183,9 +185,18 @@ impl Server {
         let mut child = command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
+            .stderr(Stdio::piped())
             .spawn()
             .expect("start the program");
+        // Kept for [`Server::said_wrong`], and shown with a failed test.
+        let mut stderr = child.stderr.take().expect("stderr");
+        let errors = std::thread::spawn(move || {
+            let mut said = Vec::new();
+            let _ = stderr.read_to_end(&mut said);
+            let said = String::from_utf8_lossy(&said).into_owned();
+            eprint!("{said}");
+            said
+        });
         let stdout = BufReader::new(child.stdout.take().expect("stdout"));
         let (send, lines) = channel();
         std::thread::spawn(move || {
@@ -198,6 +209,7 @@ impl Server {
         let mut server = Server {
             child,
             lines,
+            errors: Some(errors),
             port: 0,
         };
         let first = server.line(how);
@@ -250,6 +262,12 @@ impl Server {
         use nix::sys::signal::{Signal, kill};
         let pid = nix::unistd::Pid::from_raw(self.child.id().cast_signed());
         kill(pid, Signal::SIGTERM).expect("signal the program");
+    }
+
+    /// Everything the program writes to its error stream, waiting for its end.
+    fn said_wrong(&mut self) -> String {
+        let errors = self.errors.take().expect("asked for once");
+        errors.join().expect("the reader of the error stream")
     }
 
     /// Waits for the program to end by SIGTERM, as it does when it isn't
@@ -819,6 +837,212 @@ fn a_service_stops_cleanly_in_native_code() {
     }
     let dir = stopping_sources("net-stop-native");
     stopping("run --native", &|mode: &str| run(&dir, &["--native"], mode));
+}
+
+/// The `stopTime` of `stop.sw`, and what it gives `Net.stopCleanly`.
+const SHORT_STOP: Duration = Duration::from_secs(3);
+
+/// A fresh folder holding `stop.sw` as the program.
+fn stop_sources(name: &str) -> std::path::PathBuf {
+    let dir = work_dir(name);
+    std::fs::write(dir.join("serve.sw"), include_str!("net/stop.sw")).expect("write the source");
+    dir
+}
+
+/// A send already under way when the stop is asked for (docs/proposals/net.md
+/// §3): to a caller who takes none of it, it ends when the stop is due, not
+/// after its own 10 seconds, so the service ends well; to one who starts to
+/// read a second after the signal, it is finished.
+fn sending_at_a_stop(how: &str, start: Start) {
+    let begin = || {
+        let server = Server::start_saying(how, start("routes"), "listening on 127.0.0.1:");
+        let mut caller = server.call();
+        caller.write_all(BIG.as_bytes()).expect("write");
+        // The answer has begun, and is more than a connection holds.
+        let mut first = [0];
+        caller.read_exact(&mut first).expect("the first byte");
+        (server, caller)
+    };
+    let (deaf, unread) = begin();
+    let (slow, mut late) = begin();
+    std::thread::sleep(Duration::from_millis(200));
+    let since = std::time::Instant::now();
+    deaf.ask_to_stop();
+    slow.ask_to_stop();
+
+    std::thread::sleep(Duration::from_secs(1));
+    let mut rest = Vec::new();
+    late.read_to_end(&mut rest).expect("read the answer");
+    // Hung up, so that the service has nothing more to wait for.
+    drop(late);
+    let xs = rest.iter().rev().take_while(|byte| **byte == b'x').count();
+    assert_eq!(xs, 48_000_000, "{how}: the answer read late");
+    slow.stopped(how);
+
+    deaf.stopped(how);
+    let took = since.elapsed();
+    assert!(took >= SHORT_STOP, "{how}: given up on early, {took:?}");
+    assert!(took < Duration::from_secs(9), "{how}: {took:?}");
+    drop(unread);
+}
+
+#[test]
+fn a_send_under_way_at_a_stop_ends_with_it_on_the_machine() {
+    let dir = stop_sources("net-stop-sending");
+    sending_at_a_stop("run", &|mode: &str| run(&dir, &[], mode));
+}
+
+#[test]
+fn a_send_under_way_at_a_stop_ends_with_it_as_a_built_executable() {
+    if !have_cc() {
+        return;
+    }
+    let dir = stop_sources("net-stop-sending-build");
+    build(&dir, &[]);
+    sending_at_a_stop("build", &|mode: &str| built(&dir, mode));
+}
+
+#[cfg(feature = "native")]
+#[test]
+fn a_send_under_way_at_a_stop_ends_with_it_in_native_code() {
+    if !have_cc() {
+        return;
+    }
+    let dir = stop_sources("net-stop-sending-native");
+    sending_at_a_stop("run --native", &|mode: &str| run(&dir, &["--native"], mode));
+}
+
+/// A handler that computes past `stopTime`: the program is ended by the
+/// signal when that is up, and its error stream says which request it was
+/// answering: `Http.serve` by the route, `Http.serveWith` by the method and
+/// the path, encoded and without the query.
+fn computing_at_a_stop(how: &str, start: Start) {
+    let begin = |mode: &str, request: &str| {
+        let server = Server::start_saying(how, start(mode), "listening on 127.0.0.1:");
+        let mut caller = server.call();
+        caller.write_all(request.as_bytes()).expect("write");
+        (server, caller)
+    };
+    // The count is far more than the time allows, on any runner.
+    let (mut routes, _one) = begin(
+        "routes",
+        "GET /busy/1000000000000 HTTP/1.1\r\nHost: a\r\n\r\n",
+    );
+    let (mut function, _two) = begin(
+        "function",
+        "GET /busy/1000000000000/x:%20ended%E2%80%AE?token=abc HTTP/1.1\r\nHost: a\r\n\r\n",
+    );
+    // Time for each to accept its caller and be in the handler.
+    std::thread::sleep(Duration::from_secs(1));
+    let since = std::time::Instant::now();
+    routes.ask_to_stop();
+    function.ask_to_stop();
+    assert_eq!(
+        routes.said_wrong(),
+        "asked to stop 3s ago, and still answering GET /busy/{count: Nat}: ended\n",
+        "{how}"
+    );
+    assert_eq!(
+        function.said_wrong(),
+        "asked to stop 3s ago, and still answering GET /busy/1000000000000/x:%20ended%E2%80%AE: ended\n",
+        "{how}"
+    );
+    for server in [routes, function] {
+        let took = server.ended_by_the_signal(how, since);
+        assert!(took >= SHORT_STOP, "{how}: ended early, {took:?}");
+    }
+}
+
+#[test]
+fn a_handler_running_past_the_stop_is_named_on_the_machine() {
+    let dir = stop_sources("net-stop-computing");
+    computing_at_a_stop("run", &|mode: &str| run(&dir, &[], mode));
+}
+
+#[test]
+fn a_handler_running_past_the_stop_is_named_by_a_built_executable() {
+    if !have_cc() {
+        return;
+    }
+    let dir = stop_sources("net-stop-computing-build");
+    build(&dir, &[]);
+    computing_at_a_stop("build", &|mode: &str| built(&dir, mode));
+}
+
+/// A listener on 127.0.0.1 that answers nobody, and the callers that fill
+/// its queue: nothing accepts from it, so once the queue is full the next
+/// connection is left waiting. `None`, with a line saying so, if this
+/// process may not open enough descriptors to fill it.
+fn answers_nobody() -> Option<(std::net::TcpListener, Vec<TcpStream>)> {
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("a listener");
+    let address = listener.local_addr().expect("its address");
+    let mut held = Vec::new();
+    for _ in 0..600 {
+        match TcpStream::connect_timeout(&address, Duration::from_millis(250)) {
+            Ok(caller) => held.push(caller),
+            Err(error) if error.kind() == std::io::ErrorKind::TimedOut => {
+                return Some((listener, held));
+            }
+            Err(error) => {
+                eprintln!(
+                    "SKIPPED a listener that answers nobody: after {} callers, {error}",
+                    held.len()
+                );
+                return None;
+            }
+        }
+    }
+    panic!("the queue of a listener that accepts nobody never filled");
+}
+
+/// A stop asked for while a `connect` waits for an answer that never comes
+/// (docs/proposals/net.md §10). A program that never asked for a clean stop
+/// is ended at once. In one that did, the connect keeps its own limit:
+/// if that is sooner the program goes on and ends well, and if the stop's
+/// is, the program is ended then.
+fn connecting_at_a_stop(how: &str, start: Start) {
+    let Some((listener, _held)) = answers_nobody() else {
+        return;
+    };
+    let port = listener.local_addr().expect("its address").port();
+    let begin = |millis: &str, heeding: &[&str]| {
+        let mut command = start("connect");
+        command.arg(port.to_string()).arg(millis).args(heeding);
+        Server::start_saying(how, command, "connecting to ")
+    };
+    let unheeding = begin("60000", &[]);
+    let long = begin("60000", &["heeding"]);
+    let mut short = begin("2000", &["heeding"]);
+    std::thread::sleep(Duration::from_millis(300));
+    let since = std::time::Instant::now();
+    unheeding.ask_to_stop();
+    long.ask_to_stop();
+    short.ask_to_stop();
+
+    let took = unheeding.ended_by_the_signal(how, since);
+    assert!(took < SHORT_STOP, "{how}: never asked to be, {took:?}");
+    assert_eq!(short.line(how), "timed out", "{how}");
+    let status = short.child.wait().expect("wait for the program");
+    assert!(status.success(), "{how}: {status}");
+    let took = long.ended_by_the_signal(how, since);
+    assert!(took >= SHORT_STOP, "{how}: ended early, {took:?}");
+    assert!(took < Duration::from_secs(20), "{how}: {took:?}");
+}
+
+#[test]
+fn a_stop_during_a_connect_that_hangs_on_the_machine() {
+    let dir = stop_sources("net-stop-connecting");
+    connecting_at_a_stop("run", &|mode: &str| run(&dir, &[], mode));
+}
+
+#[test]
+fn a_stop_during_a_connect_that_hangs_in_a_built_executable() {
+    if !have_cc() {
+        return;
+    }
+    let dir = stop_sources("net-stop-connecting-build");
+    build(&dir, &[]);
+    connecting_at_a_stop("build", &|mode: &str| built(&dir, mode));
 }
 
 #[cfg(feature = "native")]

@@ -1,6 +1,6 @@
 import Sql.Answer (Cells)
 import Sql.Mark (Begin, Commit, TakeBack)
-import Sql.Value (Null, Words, Whole, Flag)
+import Sql.Value (Flag)
 import Postgres.Status (InTransaction)
 import Postgres.Failure (Lost, OutOfTurn)
 import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
@@ -62,7 +62,9 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --|
 --| **Every connection is checked** before it is used, the first and each
 --| one made again: `show transaction_isolation` must answer
---| `serializable`, and [`Sql.verify`] must find the live tables to be the
+--| `serializable`, `show timezone` `UTC` and `show datestyle` a style that
+--| starts with `ISO`, which the connection asked for when it began, and
+--| [`Sql.verify`] must find the live tables to be the
 --| schema's, but for stops listed in `accepted`. A connection that fails
 --| the check is closed, and what asked for it fails; nothing is
 --| remembered, so the next operation looks again, and a database put
@@ -89,10 +91,8 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 def Sql.Statement.query (statement: Sql.Statement): Postgres.Query := {
   text = statement.text,
   values = statement.values.map (match
-    | Null => None
-    | Words text => Some text
-    | Whole number => Some number.toText
-    | Flag flag => Some (if flag then "true" else "false"))
+    | Flag flag => Some (if flag then "true" else "false")
+    | value => value.sent)
 }
 
 --| The server's answer as the ability gives it to a read.
@@ -247,39 +247,59 @@ type Sql.Door = {
   accepted: List Text
 }
 
+--| What a new connection is asked about how it is set.
+def Sql.Door.asked: List Text := ["show transaction_isolation", "show timezone", "show datestyle"]
+
+--| What is wrong with the answers to [`Sql.Door.asked`], if anything.
+def Sql.Door.unlike (answers: List (List (List (Option Text)))): Option Text :=
+  let otherwise := (name asked found: Text) =>
+    Some
+      "the connection's ${name} is ${found}, though it was asked to be ${asked}, the only one the library reads dates and times in: the database, or a pooler in front of it, sets ${name} itself"
+  match answers with
+    | [[[Some level]], [[Some zone]], [[Some style]]] =>
+      if level != "serializable" then
+        Some
+            "the connection is not serializable, though it was asked to be: the database, or a pooler in front of it, sets transaction_isolation itself"
+      else if zone != "UTC" then otherwise "TimeZone" "UTC" zone
+      else if !(style.startsWith "ISO") then otherwise "DateStyle" "ISO" style
+      else None
+    | _ => Some "the database didn't say how the connection is set"
+
 --| A new connection, checked: one attempt, within the settings' limits,
---| with the notes of the check. Two things are looked at on every
+--| with the notes of the check. Three things are looked at on every
 --| connection, since a database can change while a service runs, and one
 --| put right should be found right without a restart. The session must
 --| be serializable: everything here rests on it, and a pooler that
---| drops the start-up setting would take it away without a word. And
---| the live tables must be the schema's ([`Sql.verify`]); a stop not in
+--| drops the start-up setting would take it away without a word. Its times
+--| must be written in UTC and in ISO's form, the only ones a column of
+--| moments or days is read in ([`Sql.Door.unlike`]). And the live tables
+--| must be the schema's ([`Sql.verify`]); a stop not in
 --| `accepted` refuses the connection. A refused connection is closed, so
 --| nothing is held, and the next operation looks again.
 def Sql.Door.connect (door: Sql.Door): {Net, Clock, Entropy} Result (Postgres.Connection, List Text) Text :=
   match Postgres.connect door.settings with
     | Err failure => Err "can't reach the database: ${failure.describe}"
     | Ok connection =>
-      match connection.ask (Postgres.Query.plain "show transaction_isolation") with
+      match connection.run (Sql.Door.asked.map Postgres.Query.plain) with
         | (Err failure, after) =>
           let _ := after.close
           Err "can't reach the database: ${failure.describe}"
-        | (Ok level, asked) =>
-          if level.rows != [[Some "serializable"]] then
-            let _ := asked.close
-            Err
-                "the connection is not serializable, though it was asked to be: the database, or a pooler in front of it, sets transaction_isolation itself"
-          else
-            match Sql.verify asked door.schema with
-              | (Err why, after) =>
-                let _ := after.close
-                Err "the database can't be compared with the schema: ${why}"
-              | (Ok report, after) =>
-                let judged := report.allowing door.accepted
-                if judged.stops.isEmpty then Ok (after, judged.notes)
-                else
+        | (Ok answers, asked) =>
+          match Sql.Door.unlike (answers.map .rows) with
+            | Some why =>
+              let _ := asked.close
+              Err why
+            | None =>
+              match Sql.verify asked door.schema with
+                | (Err why, after) =>
                   let _ := after.close
-                  Err "the database is not what the schema says:\n${judged.describe}"
+                  Err "the database can't be compared with the schema: ${why}"
+                | (Ok report, after) =>
+                  let judged := report.allowing door.accepted
+                  if judged.stops.isEmpty then Ok (after, judged.notes)
+                  else
+                    let _ := after.close
+                    Err "the database is not what the schema says:\n${judged.describe}"
 
 --| [`Sql.Door.connect`] without the notes.
 def Sql.Live.connect (door: Sql.Door): {Net, Clock, Entropy} Result Postgres.Connection Text := door.connect.map (.fst)
@@ -407,7 +427,7 @@ def Sql.Live.beginning
 --| statement outside one, is sent before giving up; 0 is read as 1.
 --|
 --| Every connection is checked before it is used ([`Sql.Door.connect`]):
---| it must be serializable, and the live tables must be `schema`'s by
+--| it must be serializable, with its times in UTC, and the live tables must be `schema`'s by
 --| [`Sql.verify`]. `accepted` lists stops of that report, word for word,
 --| that the author takes on themselves. `notes` is given the first
 --| connection's notes, before `prog` starts, to print or log; if it

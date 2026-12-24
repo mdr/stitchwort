@@ -14,6 +14,7 @@ pub mod net;
 #[cfg(unix)]
 pub mod stop;
 pub mod table;
+pub mod trace;
 
 /// Why a run stopped early.
 #[derive(Debug)]

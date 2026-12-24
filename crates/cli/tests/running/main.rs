@@ -29,6 +29,8 @@ mod run;
 mod run_js;
 mod run_reference;
 mod test_files;
+#[cfg(unix)]
+mod trace_host;
 mod walk_expand;
 
 use stitchwort_test_alloc as _;

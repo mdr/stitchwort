@@ -129,10 +129,39 @@ blocked `accept`. With `poll` the question goes away: `HostState` owns a
 pipe that `accept` polls beside the listener. Stage C's `stop.heed` gives
 its writing end to the signal thread, which writes a byte on the first
 SIGTERM; `accept` then answers `Stopping`, at once if it was waiting, and
-on every later call. `receive` and `send` ignore the pipe, so the request
-in hand is finished. In this step nothing writes to the pipe; stage C adds
+on every later call. `receive` ignores the pipe, and `send` heeds it as
+below, so the request in hand is finished. In this step nothing writes to the pipe; stage C adds
 the writer and no rewiring. The fake answers `Stopping` when its callers
 run out, so loops are tested against it from the start **[run]**.
+
+**A `send` and the stop** (SW-7803). A program that asked for a clean stop
+of `within` (`Net.stopCleanly`) must be done that long after the signal, so
+no `send` waits past that moment:
+
+- **Until a stop is asked for, nothing changes**: a `send` has its own
+  limit, measured from when it is called.
+- **Once it is asked for, the `send` ends at the sooner of two moments**:
+  its own limit, and `within` after the signal came. That holds for each
+  `send` under way at the signal, however many there are, and for each one
+  begun later.
+- **The stop itself doesn't fail it.** It goes on sending, and is `Ok` if
+  the caller takes every byte by then. If not it is `TooSlow`, as for its
+  own limit: some bytes may have gone, and the socket is only good for
+  `close`. As for its own limit, only a wait is cut short: bytes the system
+  takes at once are sent, even after that moment.
+- **What is left is the margin**, a second after `within` before the
+  program is ended (a quarter of one until SW-7803, which a loaded machine
+  used up in the process's own exit), for closing up and for `main` to
+  return. So a loop that has seen a `send` fail while stopping does nothing
+  more with that caller but close it; `Http.serve` does so, and ends its
+  drain by the stop's limit too.
+- **The clock** is the machine's monotonic one, read by the thread that
+  catches the signal just before it writes to the pipe. A program that
+  never called `stopCleanly` has no such moment: the signal ends it.
+- **Not `receive` or `connect`**: each still has only its own limit (for
+  `connect` see §10). A loop asks `Net.askedToStop` between short receives.
+- **The scripted `Net`** isn't told `within`, so there a `send` made
+  `TooSlow` takes its own whole limit, stop or no stop.
 
 ## 4. The scripted `Net`
 
@@ -301,7 +330,10 @@ http-client.md §6).
   exists that is neither in the table nor closed.
 - **Stopping.** A request to stop doesn't end a connect early, as it
   doesn't a `receive`: the connect has its limit, and the stop's own
-  limit ends the program if that comes first.
+  limit ends the program if that comes first. `send`'s rule (§3) doesn't
+  reach it, because its two waits aren't `poll`s of ours that could watch
+  the pipe: the lookup is waited for on a channel, and the connection
+  inside the standard library's `connect_timeout` (SW-7985).
 - **`Net.listenOnly`** is `Net.real` with a `connect` that answers
   `Other` and asks nothing of the host; both are `Net.onHost` with a
   function for connect. `Http.serve` runs on it, so `stitchwort audit`

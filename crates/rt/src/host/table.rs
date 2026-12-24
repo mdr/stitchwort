@@ -15,6 +15,8 @@
 
 use num_bigint::BigInt;
 
+use super::trace;
+
 /// Plain data, as `Host.Wire` in the library's core: what crosses to a host
 /// operation and back. Owned, with nothing of a runner's in it, so that a
 /// call can later be a request answered from elsewhere.
@@ -416,7 +418,18 @@ pub fn waits(name: &str) -> bool {
 /// Performs the operation called `name` on `argument`: its answer, or
 /// `None` if there is no such operation, or this build can't perform it.
 pub fn perform(state: &mut HostState, name: &str, argument: Wire) -> Option<Wire> {
-    Some((operation(name)?.native?)(state, argument))
+    let op = operation(name)?;
+    let body = op.native?;
+    if !trace::on() {
+        return Some(body(state, argument));
+    }
+    let asked = trace::asked(op.name, &argument);
+    if op.waits {
+        trace::started(op.name, &asked);
+    }
+    let answer = body(state, argument);
+    trace::done(op.name, &asked, &trace::size(&answer));
+    Some(answer)
 }
 
 /// Where the time comes from. A native build asks the operating system; the
