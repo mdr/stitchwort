@@ -1,0 +1,54 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "g",
+          "type": "Nat → Option Nat"
+        },
+        {
+          "name": "n",
+          "type": "Nat"
+        },
+        {
+          "name": "known",
+          "type": "g n = Some 1"
+        },
+        {
+          "name": "fact",
+          "type": "(g n).isNone"
+        }
+      ],
+      "lemma": "theorem holeGoal1 (g: Nat → Option Nat) (n: Nat) (known: g n = Some 1) (fact: (g n).isNone): n = 5 := ?",
+      "target": "n = 5"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "g: Nat → Option Nat\nn: Nat\nknown: g n = Some 1\nfact: (g n).isNone\n⊢ n = 5",
+        "range": [
+          2,
+          117,
+          2,
+          118
+        ]
+      }
+    ],
+    "message": "in `hole`",
+    "notes": [],
+    "range": [
+      2,
+      117,
+      2,
+      118
+    ],
+    "severity": "goal"
+  }
+]

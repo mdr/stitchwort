@@ -151,3 +151,36 @@ I haven't built this: the claim that nothing is lost is from reading the code.
 No test suite, hash test, audit, AoC or roguelike check. The snapshots in
 74bc09bbe9 weren't re-recorded. I didn't check whether any program in the
 repository outside library-loans and the `cases` examples hits findings 1 or 2.
+
+## What was done (lane/SW-8050-fixes)
+
+Written by the reviewer, so it needs another reader. "Before" is batch 45.
+
+- **Place.** The step runs before the search for a split, after a hypothesis,
+  `then t` and the pair of proofs, and in `named_rest` for named splits.
+- **Limits.** 200,000 steps, 10,000 frames and 100,000 nodes a case, 2 million
+  steps a try, and 1,000 pairs of a known value and an equation that mentions
+  it. Running out means "not closed this way". The steps are the step's own and
+  don't count towards the 20 million of `cases`, so a proof near that limit
+  can't go over it for this. Two things still end the declaration, as for every
+  attempt in the elaborator: its stack and its deadline.
+- **Work that wasn't counted.** Each fact is walked once for all known values.
+  Each node visited and each comparison made is now charged as a step.
+- **Unknowns.** Nothing is closed while the goal holds one.
+- **Hashes.** The three examples that moved in 74bc09bbe9 are back to batch 45's
+  hashes, and no other `cases-*` example moved: only the new examples are new.
+- **`bool_clash` stays.** The new step would lose proofs: `clash` has
+  `boolLarge` (a value of over 2,000 nodes) and `boolUnknown` (a goal with an
+  unknown), which `bool_clash` closes, and the same two about an `Option`,
+  which stay open.
+
+| steps | before | after | change |
+|---|---|---|---|
+| `cases-*` examples, without the new ones | 150,973,214 | 155,699,613 | +3.1% |
+| library-loans and its library | 273,050,750 | 275,759,917 | +1.0% |
+| `Std.Sql.Table.change`, the most in number | 62,133,625 | 64,332,465 | +3.5% |
+| `grow40` | 129,218 | 218,910 | +69% |
+| `growbig`, 30 by 30 | 3,241,781 | 4,908,053 | +51% |
+
+These are higher than the first version's in the tables above, in part because
+work that went uncounted there is counted here.

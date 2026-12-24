@@ -1,0 +1,7 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+1 lemmas, 0 goals without one
+
+cases-known-constructor-hole goal 1: theorem holeGoal1 (g: Nat → Option Nat) (n: Nat) (known: g n = Some 1) (fact: (g n).isNone): n = 5 := ?
