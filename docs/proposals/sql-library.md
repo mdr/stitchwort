@@ -649,7 +649,7 @@ Parcels.table.all |> .where (Parcels.owner.is owner) |> .where (Parcels.delivere
 | `.total total` | The total of all rows: one answer, always: a `Sql.One db a`, whose `fetch` is the answer. |
 | `.groupBy key total` | `Sql.Groups db k t`, rows `Sql.Group k t = { key, total }`. |
 | `.having (Sql.atLeast n)`, `Sql.atMost n` | A bound on the total. |
-| `Sql.byKey`, `Sql.byTotal` | A group's key and total, to sort groups by (`order by 1`, `order by 2`). |
+| `Sql.byKey`, `Sql.byTotal` | A group's key and total, to sort groups by: its fields, `Sql.the (.key)` and `Sql.the (.total)`. Sorted groups are sent as a query of their own, `select "key", "total" from (…) as "groups" order by "key"`, so a field of a group is never a column of the table that was grouped (docs/reviews/SW-8306). |
 
 ### SQL's edges, and what the types say
 

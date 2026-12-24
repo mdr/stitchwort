@@ -92,10 +92,10 @@ test "Sql: moments grouped by their day in UTC" :=
   let perDay := Sql.Times.Races.table.all.groupBy (Sql.dayOf (.began)) Sql.count |> .ordered Sql.byKey.ascending
   perDay.run Sql.Times.season == [{ key = day, total = 2 }, { key = day.addDays 1, total = 2 }]
     ∧ perDay.statement.text
-      == "select (\"began\" at time zone 'UTC')::date as \"day in UTC\", count(*) from \"races\" group by (\"began\" at time zone 'UTC')::date order by 1"
+      == "select \"key\", \"total\" from (select (\"began\" at time zone 'UTC')::date as \"key\", count(*) as \"total\" from \"races\" group by (\"began\" at time zone 'UTC')::date) as \"groups\" order by \"key\""
     ∧ perDay.read [
-      { name = "day in UTC", number = 1082, text = Some "2024-02-29" },
-      { name = "count", number = 20, text = Some "2" }
+      { name = "key", number = 1082, text = Some "2024-02-29" },
+      { name = "total", number = 20, text = Some "2" }
     ]
       == Ok { key = day, total = 2 }
 

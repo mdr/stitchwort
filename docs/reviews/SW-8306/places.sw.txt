@@ -1,0 +1,93 @@
+-- SW-8288: every place that takes a value of a row, given a group's key or
+-- total, on the model and on PostgreSQL.
+import Std (Bool, Clock, Date, Entropy, Fail, IO, Instant, List, Nat, Net, Option, Postgres, Result, Show, Sql, Text)
+
+@[sql]
+type Job = { id: Nat, bike: Text, opened: Instant }
+
+@[sql]
+type Bill = { id: Nat, total: Nat }
+
+--| `counts` is a table whose row type is the library's own `Sql.Group`: the
+--| only way to a where, a join, a group or a total over a group's values.
+type Shop = { jobs: List Job, bills: List Bill, counts: List (Sql.Group Nat Nat) }
+
+def Jobs.table: Sql.Table Shop Job := Sql.table .jobs (key := .id)
+
+def Bills.table: Sql.Table Shop Bill := Sql.table .bills (key := .id)
+
+def Counts.table: Sql.Table Shop (Sql.Group Nat Nat) :=
+  Sql.table .counts (key := .key)
+    [columns := Sql.Shape.of ((key total: Nat) => { key, total }) |> .with .key |> .with .total |> .columns]
+
+def schema: Sql.Schema := { tables = [] }
+
+def eve: Date := Date.of 2026 12 24
+
+def shop: Shop := {
+  jobs = [
+    { id = 1, bike = "red", opened = Instant.at eve 9 0 0 },
+    { id = 2, bike = "red", opened = Instant.at (eve.addDays 1) 9 0 0 },
+    { id = 3, bike = "blue", opened = Instant.at eve 9 0 0 }
+  ],
+  bills = [{ id = 1, total = 5 }, { id = 2, total = 5 }, { id = 3, total = 9 }],
+  counts = [{ key = 1, total = 5 }, { key = 7, total = 1 }, { key = 8, total = 5 }]
+}
+
+def said [auto show: Show a] (name sent: Text) (model: a) (fetch: () → {Sql Shop, Fail} a): {Sql Shop, IO} () :=
+  let _ := IO.print "## ${name}"
+  let _ := IO.print "sent:   ${sent}"
+  let _ := IO.print "model:  ${model}"
+  match Fail.toResult fetch with
+    | Ok found => IO.print "server: ${found}"
+    | Err why => IO.print "server FAILED: ${why}"
+
+def places: {Sql Shop, Fail, IO} () :=
+  let perBike := Jobs.table.all.groupBy (Sql.the (.bike)) Sql.count
+  let perBikeLast := Jobs.table.all.groupBy (Sql.the (.bike)) (Sql.the (.opened)).greatest
+  let perMoment := Jobs.table.all.groupBy (Sql.the (.opened)) Sql.count
+  let counts := Counts.table.all
+  let q := perBike.ordered Sql.byTotal.descending |> .select (Sql.Choice.of ((n: Nat) => n) |> .with Sql.byTotal)
+  let _ := said "select byTotal" q.statement.text (q.run shop) (() => q.fetch)
+  let q := perBike.ordered Sql.byKey.byCodePoint.ascending |> .select (Sql.Choice.of ((k: Text) => k) |> .with Sql.byKey)
+  let _ := said "select byKey" q.statement.text (q.run shop) (() => q.fetch)
+  let q := perMoment.ordered Sql.byKey.ascending |> .select (Sql.Choice.of ((d: Date) => d.text) |> .with Sql.byKey.dayOf)
+  let _ := said "select byKey.dayOf" q.statement.text (q.run shop) (() => q.fetch)
+  let q := perMoment.ordered Sql.byKey.dayOf.ascending
+  let _ := said "order by byKey.dayOf" q.statement.text ((q.run shop).map .total) (() => q.fetch.map .total)
+  let q := counts.whereThat (Sql.byTotal.passes (Sql.is 5)) |> .ordered (Sql.ascending (.key))
+  let _ := said "where byTotal is 5" q.statement.text ((q.run shop).map .key) (() => q.fetch.map .key)
+  let q := counts.whereThat (Sql.byTotal.passes (Sql.atMost 2)) |> .ordered (Sql.ascending (.key))
+  let _ := said "where byTotal is at most 2" q.statement.text ((q.run shop).map .key) (() => q.fetch.map .key)
+  let q := counts.groupBy Sql.byTotal Sql.count
+  let _ := said "groupBy byTotal" q.statement.text ((q.run shop).map .key) (() => q.fetch.map .key)
+  let q := counts.groupByAll (Sql.byTotal, Sql.byKey) Sql.count
+  let _ := said "groupByAll byTotal, byKey" q.statement.text ((q.run shop).map .key) (() => q.fetch.map .key)
+  let q := counts.groupBy (Sql.the (.total)) Sql.byKey.greatest |> .having (Sql.atLeast 2)
+  let _ := said "having the greatest byKey" q.statement.text ((q.run shop).map .total) (() => q.fetch.map .total)
+  let q := counts.total Sql.byTotal.sumOrZero
+  let _ := said "sum of byTotal" q.statement.text (q.run shop) (() => q.fetch)
+  let q := counts.total Sql.byTotal.greatest
+  let _ := said "greatest byTotal" q.statement.text (q.run shop) (() => q.fetch)
+  let q := counts.total Sql.byTotal.counted
+  let _ := said "counted byTotal" q.statement.text (q.run shop) (() => q.fetch)
+  let q := counts.select (Sql.Choice.of ((n: Nat) => n) |> .with Sql.byTotal)
+  let _ := said "select byTotal from the table" q.statement.text (q.run shop) (() => q.fetch)
+  let perTotal := Bills.table.all.groupBy (Sql.the (.total)) Sql.count
+  let q := perBike.ordered (Sql.descending (.total))
+  let _ := said "groups by bike, ordered (Sql.descending (.total))" q.statement.text ((q.run shop).map .total) (() => q.fetch.map .total)
+  let q := perTotal.ordered (Sql.ascending (.total))
+  let _ := said "groups by a column total, ordered (Sql.ascending (.total))" q.statement.text ((q.run shop).map .total) (() => q.fetch.map .total)
+  let q := perTotal.ordered Sql.byKey.ascending |> .select (Sql.Choice.of ((n: Nat) => n) |> .with (Sql.the (.total)))
+  said "groups by a column total, select (Sql.the (.total))" q.statement.text (q.run shop) (() => q.fetch)
+
+def main (): {IO} () := match IO.args () with
+  | [port, database] =>
+    let settings: Postgres.Settings :=
+      { address = { host = "127.0.0.1", port = port.toNat.getOr 0 }, user = "desk", database }
+    match Net.real (() =>
+      Entropy.system (() =>
+        Clock.real (() => Fail.toResult (() => Sql.overPostgres settings schema (() => places))))) with
+      | Ok _ => IO.print "done"
+      | Err why => IO.print "failed: ${why}"
+  | _ => IO.print "usage: PORT DATABASE"
