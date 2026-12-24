@@ -136,6 +136,11 @@ Sql.Error}`, which doesn't hold: a function's row takes one `Throw`
 every call, and couldn't throw a refusal inside a transaction **[run,
 probe]**.
 
+A library never throws an error type of its own. The one `Throw` in a row is
+the program's. What a program would act on is returned as a value; anything
+else is a `Fail`. The HTTP client's design keeps the same rule
+(`docs/proposals/http-client.md`).
+
 ### A. SQL text with typed holes, rows read by description
 
 postgres.md's design, with its `row` mark (**decided:** marks, D4171 and
