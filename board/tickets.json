@@ -1,5 +1,5 @@
 {
-  "next": 7891,
+  "next": 7895,
   "tickets": [
     {
       "id": 47,
@@ -73142,7 +73142,7 @@
       "labels": [
         "kind:improvement"
       ],
-      "body": "A small bundle: SW-7713, SW-7712, SW-7698.\n\nTaken over on Speedwell at 02:57: Sonnet checks the review's fixes (47c4d3f27d), merges main and hands over.",
+      "body": "A small bundle: SW-7713, SW-7712, SW-7698.\n\nTaken over on Speedwell at 02:57: Sonnet checks the review's fixes (47c4d3f27d), merges main and hands over.\n\nFinished at 79d7ab79fc, accepted for batch 21: notes that only explain an error work within an allowance of their own, and the wrong note on e |> match is gone. Model result: Fable then Sonnet, worked, 78 min by the clock, 35 of them queuing (est. 40).",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -73348,7 +73348,7 @@
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "From SW-7706: Http.Status and Http.Header each write about 20 lines of ext and DecEq by hand.\n\nWaits for D4187: D179 (accepted) refused proof fields that aren't equations, because the kernel had no proof irrelevance then. It has now (SW-4674); a theorem that two Weights with equal grams are equal checks byComputing. Design ready, about 45 min: planner accepts any Prop field, the Hedberg loop goes, Ord and the extensionality lemmas share it.\n\nD4187: yes (Matt, 23 Dec 2026: 'yes, that's fine'). On Overmind.\n\nReview (docs/reviews/SW-7726-derived-equality.md, on lane/SW-7726-review): merge after small fixes. == never decides less than equality of the data; runners agree. A T.ext written by hand in another namespace than its type now clashes (E-EXTENSION-CLASH); none in aoc, rogue or tools/fmt.",
+      "body": "From SW-7706: Http.Status and Http.Header each write about 20 lines of ext and DecEq by hand.\n\nWaits for D4187: D179 (accepted) refused proof fields that aren't equations, because the kernel had no proof irrelevance then. It has now (SW-4674); a theorem that two Weights with equal grams are equal checks byComputing. Design ready, about 45 min: planner accepts any Prop field, the Hedberg loop goes, Ord and the extensionality lemmas share it.\n\nD4187: yes (Matt, 23 Dec 2026: 'yes, that's fine'). On Overmind.\n\nReview (docs/reviews/SW-7726-derived-equality.md, on lane/SW-7726-review): merge after small fixes. == never decides less than equality of the data; runners agree. A T.ext written by hand in another namespace than its type now clashes (E-EXTENSION-CLASH); none in aoc, rogue or tools/fmt.\n\nTaken over from Overmind, silent since 00:56: merge, review fixes and first uses, on lane/SW-7726b.",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -75548,7 +75548,7 @@
     {
       "id": 7864,
       "title": "Net: a scripted peer that answers what it hears, for testing clients (database, HTTP)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75632,7 +75632,7 @@
         "kind:bug",
         "impact:medium"
       ],
-      "body": "From SW-7790's lane: tiny 3 h still fails.",
+      "body": "From SW-7790's lane: tiny 3 h still fails.\n\nDone at f47fa9ff43 (on SW-7655): in the second try, a named match's equation over literals says its proposition, so match h: 3 ≤ 5 passes a bound. No term moves. Model result: Opus, worked.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75783,7 +75783,7 @@
         "kind:bug",
         "impact:medium"
       ],
-      "body": "From SW-7759's lane; main too.",
+      "body": "From SW-7759's lane; main too.\n\nDone at 5202ffc51d, read and accepted: derived instances name their type exactly, and where a type is written a type's name wins over other types' constructors (orchestrator's call: only errors become accepted). Being joined with SW-7759. Model result: Sonnet, worked, 56 min (est. 35; 13+ queuing).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75854,7 +75854,7 @@
     {
       "id": 7884,
       "title": "JSON text round trip with no conditions for ordinary types: keys apart and depth bounded, proved once from a type's shape",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -75955,6 +75955,68 @@
         "impact:low"
       ],
       "body": "From SW-7814's second review; both compilers refuse it.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7891,
+      "title": "A constructor named as a library type (| Text (text: Text)) gives E-MUTUAL-CONSTRUCTOR: say that Text means the constructor here and Std.Text the type",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7879. Also Nat elsewhere in a file with a constructor Nat. Only the message: making the short name work could change what an accepted program means.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7892,
+      "title": "The commit hook's stitchwort check skips new examples when its binary looks older than std",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7879's lane: it said so and passed; harmless with the batch check, but a lane may take it for a check.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7893,
+      "title": "match h: n = 5 with | True => f h: h is n == 5, not n = 5, so the note's advice (match h: … with) doesn't hold for equalities",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "From SW-7869. Also: matching n again under h: n ≤ 5 leaves m ≤ 4, so the bound can't be found; the same under if h:.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7894,
+      "title": "In a definition with {Fail}, e |> match also waits for the type and fails (E-INSTANCE-UNKNOWN-TYPE) where the same code without abilities checks",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7714 / SW-7694: docs/reviews/second-service/tools.sw line 194 without its annotation. Design A (arms first) doesn't help a service's load function.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
