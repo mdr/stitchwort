@@ -1,0 +1,44 @@
+#!/bin/sh
+# SW-8307: a join as it is sent today, and with each side's columns named after the side, on 10,000 rows.
+set -u; port=$1; work=$2
+mkdir "$work" || exit 1
+initdb -D "$work/data" -A trust -U desk -E UTF8 --locale=C > "$work/initdb.log" || exit 1
+trap 'pg_ctl stop -m fast -D "$work/data" > /dev/null' EXIT
+pg_ctl start -w -D "$work/data" -l "$work/server.log" -o "-c listen_addresses=127.0.0.1 -c port=$port -c unix_socket_directories=" > /dev/null || exit 1
+q() { echo "-- $1"; psql -h 127.0.0.1 -p "$port" -U desk -d postgres -At -c "$1" 2>&1; }
+s() { psql -h 127.0.0.1 -p "$port" -U desk -d postgres -q -At -c "$1" 2>&1; }
+s 'create table loans (id bigint primary key, due bigint not null, reader bigint, "left.due" bigint not null)'
+s 'create table readers (id bigint primary key, name text not null)'
+s 'insert into loans select i, (i * 7919) % 10007, case when i % 5 = 0 then null else 1 + i % 1000 end, 20000 - (i * 7919) % 10007 from generate_series(1, 10000) i'
+s "insert into readers select i, 'reader ' || i from generate_series(1, 1000) i"
+s 'create index loans_due on loans (due)'
+s 'create index loans_reader on loans (reader)'
+s 'analyze'
+L='(select "id", "due", "reader", "left.due" from "loans") as "l"'; R='(select "id", "name" from "readers") as "r"'
+NL='(select "id" as "left.id", "due" as "left.due", "reader" as "left.reader", "left.due" as "left.left.due" from "loans") as "l"'
+NR='(select "id" as "right.id", "name" as "right.name" from "readers") as "r"'
+for kind in join "left join"; do
+echo "== $kind, ordered by an indexed column, limit 10: today, named sides, the whole nested"
+q "explain (costs off) select \"l\".\"id\", \"l\".\"due\", \"r\".\"name\" from $L $kind $R on \"l\".\"reader\" = \"r\".\"id\" order by \"l\".\"due\", \"l\".\"id\" limit 10"
+q "explain (costs off) select \"left.id\", \"left.due\", \"right.name\" from $NL $kind $NR on \"left.reader\" = \"right.id\" order by \"left.due\", \"left.id\" limit 10"
+q "explain (costs off) select \"left.id\", \"left.due\", \"right.name\" from (select \"l\".\"id\" as \"left.id\", \"l\".\"due\" as \"left.due\", \"r\".\"name\" as \"right.name\" from $L $kind $R on \"l\".\"reader\" = \"r\".\"id\") as \"joined\" order by \"left.due\", \"left.id\" limit 10"
+q "select md5(string_agg(t::text, ',')) from (select \"l\".\"id\", \"l\".\"due\", \"r\".\"name\" from $L $kind $R on \"l\".\"reader\" = \"r\".\"id\" order by \"l\".\"due\", \"l\".\"id\" limit 50) t"
+q "select md5(string_agg(t::text, ',')) from (select \"left.id\", \"left.due\", \"right.name\" from $NL $kind $NR on \"left.reader\" = \"right.id\" order by \"left.due\", \"left.id\" limit 50) t"
+echo "== $kind, one reader's loans, by an index"
+q "explain (costs off) select \"l\".\"id\", \"r\".\"name\" from (select \"id\", \"due\", \"reader\" from \"loans\" where \"reader\" = 7) as \"l\" $kind $R on \"l\".\"reader\" = \"r\".\"id\" order by \"l\".\"due\""
+q "explain (costs off) select \"left.id\", \"right.name\" from (select \"id\" as \"left.id\", \"due\" as \"left.due\", \"reader\" as \"left.reader\" from \"loans\" where \"reader\" = 7) as \"l\" $kind $NR on \"left.reader\" = \"right.id\" order by \"left.due\""
+echo "== $kind, grouped"
+q "explain (costs off) select \"r\".\"name\", count(\"l\".\"id\") from $L $kind $R on \"l\".\"reader\" = \"r\".\"id\" group by \"r\".\"name\""
+q "explain (costs off) select \"right.name\", count(\"left.id\") from $NL $kind $NR on \"left.reader\" = \"right.id\" group by \"right.name\""
+done
+echo "== a column really called left.due: a guess at (.left.due) today, and with named sides"
+q "select \"l\".\"id\", \"l\".\"due\" from $L join $R on \"l\".\"reader\" = \"r\".\"id\" order by \"left.due\" limit 3"
+q "select \"left.id\", \"left.due\" from $NL join $NR on \"left.reader\" = \"right.id\" order by \"left.due\" limit 3"
+q "select \"left.id\", \"left.left.due\" from $NL join $NR on \"left.reader\" = \"right.id\" order by \"left.left.due\" limit 3"
+echo "== names near 63 bytes"
+a57=$(printf 'a%.0s' $(seq 57))
+s "create table wide (id bigint primary key, \"${a57}xx\" bigint, \"${a57}xy\" bigint)"
+s "insert into wide values (1, 10, 20)"
+q "select \"id\" as \"right.id\", \"${a57}xx\" as \"right.${a57}xx\" from wide"
+psql -h 127.0.0.1 -p "$port" -U desk -d postgres -A -c "select \"right.${a57}xx\" from (select \"${a57}xx\" as \"right.${a57}xx\" from wide) as r" 2>&1
+q "select \"right.${a57}xx\" from (select \"${a57}xx\" as \"right.${a57}xx\", \"${a57}xy\" as \"right.${a57}xy\" from wide) as r"

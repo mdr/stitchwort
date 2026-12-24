@@ -1,0 +1,189 @@
+== join, ordered by an indexed column, limit 10: today, named sides, the whole nested
+-- explain (costs off) select "l"."id", "l"."due", "r"."name" from (select "id", "due", "reader", "left.due" from "loans") as "l" join (select "id", "name" from "readers") as "r" on "l"."reader" = "r"."id" order by "l"."due", "l"."id" limit 10
+Limit
+  ->  Incremental Sort
+        Sort Key: loans.due, loans.id
+        Presorted Key: loans.due
+        ->  Nested Loop
+              ->  Index Scan using loans_due on loans
+              ->  Memoize
+                    Cache Key: loans.reader
+                    Cache Mode: logical
+                    ->  Index Scan using readers_pkey on readers
+                          Index Cond: (id = loans.reader)
+-- explain (costs off) select "left.id", "left.due", "right.name" from (select "id" as "left.id", "due" as "left.due", "reader" as "left.reader", "left.due" as "left.left.due" from "loans") as "l" join (select "id" as "right.id", "name" as "right.name" from "readers") as "r" on "left.reader" = "right.id" order by "left.due", "left.id" limit 10
+Limit
+  ->  Incremental Sort
+        Sort Key: loans.due, loans.id
+        Presorted Key: loans.due
+        ->  Nested Loop
+              ->  Index Scan using loans_due on loans
+              ->  Memoize
+                    Cache Key: loans.reader
+                    Cache Mode: logical
+                    ->  Index Scan using readers_pkey on readers
+                          Index Cond: (id = loans.reader)
+-- explain (costs off) select "left.id", "left.due", "right.name" from (select "l"."id" as "left.id", "l"."due" as "left.due", "r"."name" as "right.name" from (select "id", "due", "reader", "left.due" from "loans") as "l" join (select "id", "name" from "readers") as "r" on "l"."reader" = "r"."id") as "joined" order by "left.due", "left.id" limit 10
+Limit
+  ->  Incremental Sort
+        Sort Key: loans.due, loans.id
+        Presorted Key: loans.due
+        ->  Nested Loop
+              ->  Index Scan using loans_due on loans
+              ->  Memoize
+                    Cache Key: loans.reader
+                    Cache Mode: logical
+                    ->  Index Scan using readers_pkey on readers
+                          Index Cond: (id = loans.reader)
+-- select md5(string_agg(t::text, ',')) from (select "l"."id", "l"."due", "r"."name" from (select "id", "due", "reader", "left.due" from "loans") as "l" join (select "id", "name" from "readers") as "r" on "l"."reader" = "r"."id" order by "l"."due", "l"."id" limit 50) t
+1f539ae7f517956f1ff6a3fc13a70566
+-- select md5(string_agg(t::text, ',')) from (select "left.id", "left.due", "right.name" from (select "id" as "left.id", "due" as "left.due", "reader" as "left.reader", "left.due" as "left.left.due" from "loans") as "l" join (select "id" as "right.id", "name" as "right.name" from "readers") as "r" on "left.reader" = "right.id" order by "left.due", "left.id" limit 50) t
+1f539ae7f517956f1ff6a3fc13a70566
+== join, one reader's loans, by an index
+-- explain (costs off) select "l"."id", "r"."name" from (select "id", "due", "reader" from "loans" where "reader" = 7) as "l" join (select "id", "name" from "readers") as "r" on "l"."reader" = "r"."id" order by "l"."due"
+Sort
+  Sort Key: loans.due
+  ->  Nested Loop
+        ->  Index Scan using readers_pkey on readers
+              Index Cond: (id = 7)
+        ->  Bitmap Heap Scan on loans
+              Recheck Cond: (reader = 7)
+              ->  Bitmap Index Scan on loans_reader
+                    Index Cond: (reader = 7)
+-- explain (costs off) select "left.id", "right.name" from (select "id" as "left.id", "due" as "left.due", "reader" as "left.reader" from "loans" where "reader" = 7) as "l" join (select "id" as "right.id", "name" as "right.name" from "readers") as "r" on "left.reader" = "right.id" order by "left.due"
+Sort
+  Sort Key: loans.due
+  ->  Nested Loop
+        ->  Index Scan using readers_pkey on readers
+              Index Cond: (id = 7)
+        ->  Bitmap Heap Scan on loans
+              Recheck Cond: (reader = 7)
+              ->  Bitmap Index Scan on loans_reader
+                    Index Cond: (reader = 7)
+== join, grouped
+-- explain (costs off) select "r"."name", count("l"."id") from (select "id", "due", "reader", "left.due" from "loans") as "l" join (select "id", "name" from "readers") as "r" on "l"."reader" = "r"."id" group by "r"."name"
+HashAggregate
+  Group Key: readers.name
+  ->  Hash Join
+        Hash Cond: (loans.reader = readers.id)
+        ->  Seq Scan on loans
+        ->  Hash
+              ->  Seq Scan on readers
+-- explain (costs off) select "right.name", count("left.id") from (select "id" as "left.id", "due" as "left.due", "reader" as "left.reader", "left.due" as "left.left.due" from "loans") as "l" join (select "id" as "right.id", "name" as "right.name" from "readers") as "r" on "left.reader" = "right.id" group by "right.name"
+HashAggregate
+  Group Key: readers.name
+  ->  Hash Join
+        Hash Cond: (loans.reader = readers.id)
+        ->  Seq Scan on loans
+        ->  Hash
+              ->  Seq Scan on readers
+== left join, ordered by an indexed column, limit 10: today, named sides, the whole nested
+-- explain (costs off) select "l"."id", "l"."due", "r"."name" from (select "id", "due", "reader", "left.due" from "loans") as "l" left join (select "id", "name" from "readers") as "r" on "l"."reader" = "r"."id" order by "l"."due", "l"."id" limit 10
+Limit
+  ->  Incremental Sort
+        Sort Key: loans.due, loans.id
+        Presorted Key: loans.due
+        ->  Nested Loop Left Join
+              ->  Index Scan using loans_due on loans
+              ->  Memoize
+                    Cache Key: loans.reader
+                    Cache Mode: logical
+                    ->  Index Scan using readers_pkey on readers
+                          Index Cond: (id = loans.reader)
+-- explain (costs off) select "left.id", "left.due", "right.name" from (select "id" as "left.id", "due" as "left.due", "reader" as "left.reader", "left.due" as "left.left.due" from "loans") as "l" left join (select "id" as "right.id", "name" as "right.name" from "readers") as "r" on "left.reader" = "right.id" order by "left.due", "left.id" limit 10
+Limit
+  ->  Incremental Sort
+        Sort Key: loans.due, loans.id
+        Presorted Key: loans.due
+        ->  Nested Loop Left Join
+              ->  Index Scan using loans_due on loans
+              ->  Memoize
+                    Cache Key: loans.reader
+                    Cache Mode: logical
+                    ->  Index Scan using readers_pkey on readers
+                          Index Cond: (id = loans.reader)
+-- explain (costs off) select "left.id", "left.due", "right.name" from (select "l"."id" as "left.id", "l"."due" as "left.due", "r"."name" as "right.name" from (select "id", "due", "reader", "left.due" from "loans") as "l" left join (select "id", "name" from "readers") as "r" on "l"."reader" = "r"."id") as "joined" order by "left.due", "left.id" limit 10
+Limit
+  ->  Incremental Sort
+        Sort Key: loans.due, loans.id
+        Presorted Key: loans.due
+        ->  Nested Loop Left Join
+              ->  Index Scan using loans_due on loans
+              ->  Memoize
+                    Cache Key: loans.reader
+                    Cache Mode: logical
+                    ->  Index Scan using readers_pkey on readers
+                          Index Cond: (id = loans.reader)
+-- select md5(string_agg(t::text, ',')) from (select "l"."id", "l"."due", "r"."name" from (select "id", "due", "reader", "left.due" from "loans") as "l" left join (select "id", "name" from "readers") as "r" on "l"."reader" = "r"."id" order by "l"."due", "l"."id" limit 50) t
+bbf34217de92d005601541faaf29c90e
+-- select md5(string_agg(t::text, ',')) from (select "left.id", "left.due", "right.name" from (select "id" as "left.id", "due" as "left.due", "reader" as "left.reader", "left.due" as "left.left.due" from "loans") as "l" left join (select "id" as "right.id", "name" as "right.name" from "readers") as "r" on "left.reader" = "right.id" order by "left.due", "left.id" limit 50) t
+bbf34217de92d005601541faaf29c90e
+== left join, one reader's loans, by an index
+-- explain (costs off) select "l"."id", "r"."name" from (select "id", "due", "reader" from "loans" where "reader" = 7) as "l" left join (select "id", "name" from "readers") as "r" on "l"."reader" = "r"."id" order by "l"."due"
+Sort
+  Sort Key: loans.due
+  ->  Nested Loop Left Join
+        ->  Bitmap Heap Scan on loans
+              Recheck Cond: (reader = 7)
+              ->  Bitmap Index Scan on loans_reader
+                    Index Cond: (reader = 7)
+        ->  Materialize
+              ->  Index Scan using readers_pkey on readers
+                    Index Cond: (id = 7)
+-- explain (costs off) select "left.id", "right.name" from (select "id" as "left.id", "due" as "left.due", "reader" as "left.reader" from "loans" where "reader" = 7) as "l" left join (select "id" as "right.id", "name" as "right.name" from "readers") as "r" on "left.reader" = "right.id" order by "left.due"
+Sort
+  Sort Key: loans.due
+  ->  Nested Loop Left Join
+        ->  Bitmap Heap Scan on loans
+              Recheck Cond: (reader = 7)
+              ->  Bitmap Index Scan on loans_reader
+                    Index Cond: (reader = 7)
+        ->  Materialize
+              ->  Index Scan using readers_pkey on readers
+                    Index Cond: (id = 7)
+== left join, grouped
+-- explain (costs off) select "r"."name", count("l"."id") from (select "id", "due", "reader", "left.due" from "loans") as "l" left join (select "id", "name" from "readers") as "r" on "l"."reader" = "r"."id" group by "r"."name"
+HashAggregate
+  Group Key: readers.name
+  ->  Hash Left Join
+        Hash Cond: (loans.reader = readers.id)
+        ->  Seq Scan on loans
+        ->  Hash
+              ->  Seq Scan on readers
+-- explain (costs off) select "right.name", count("left.id") from (select "id" as "left.id", "due" as "left.due", "reader" as "left.reader", "left.due" as "left.left.due" from "loans") as "l" left join (select "id" as "right.id", "name" as "right.name" from "readers") as "r" on "left.reader" = "right.id" group by "right.name"
+HashAggregate
+  Group Key: readers.name
+  ->  Hash Left Join
+        Hash Cond: (loans.reader = readers.id)
+        ->  Seq Scan on loans
+        ->  Hash
+              ->  Seq Scan on readers
+== a column really called left.due: a guess at (.left.due) today, and with named sides
+-- select "l"."id", "l"."due" from (select "id", "due", "reader", "left.due" from "loans") as "l" join (select "id", "name" from "readers") as "r" on "l"."reader" = "r"."id" order by "left.due" limit 3
+393|9997
+1433|9996
+2473|9995
+-- select "left.id", "left.due" from (select "id" as "left.id", "due" as "left.due", "reader" as "left.reader", "left.due" as "left.left.due" from "loans") as "l" join (select "id" as "right.id", "name" as "right.name" from "readers") as "r" on "left.reader" = "right.id" order by "left.due" limit 3
+8967|1
+7927|2
+6887|3
+-- select "left.id", "left.left.due" from (select "id" as "left.id", "due" as "left.due", "reader" as "left.reader", "left.due" as "left.left.due" from "loans") as "l" join (select "id" as "right.id", "name" as "right.name" from "readers") as "r" on "left.reader" = "right.id" order by "left.left.due" limit 3
+393|10003
+1433|10004
+2473|10005
+== names near 63 bytes
+-- select "id" as "right.id", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaxx" as "right.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaxx" from wide
+NOTICE:  identifier "right.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaxx" will be truncated to "right.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+1|10
+NOTICE:  identifier "right.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaxx" will be truncated to "right.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+NOTICE:  identifier "right.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaxx" will be truncated to "right.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+right.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+10
+(1 row)
+-- select "right.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaxx" from (select "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaxx" as "right.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaxx", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaxy" as "right.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaxy" from wide) as r
+NOTICE:  identifier "right.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaxx" will be truncated to "right.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+NOTICE:  identifier "right.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaxx" will be truncated to "right.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+NOTICE:  identifier "right.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaxy" will be truncated to "right.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+ERROR:  column reference "right.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" is ambiguous
+LINE 1: select "right.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...
+               ^
