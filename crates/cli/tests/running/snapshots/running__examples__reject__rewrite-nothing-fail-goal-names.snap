@@ -14,7 +14,7 @@ expression: output
     │                                        ───────────────────┬──────────────────  
     │                                                           ╰──────────────────── looking for `side == 1`
     │     
-    │     Note 1: goal after the 2 rules before this one: `∃ (sq: Sq) => Std.Effect.foldComp (x => Ok x) (Std.Effect.handlePlus ((eliminator of Fail) (msg k => …)) (o k => k …)) (if side * side ≠ side * side then Call (L …) (y => …) else (match Nat.equal … 1 with …)) = Ok sq ∧ sq.side = side`
+    │     Note 1: goal after the 2 rules before this one: `∃ (sq: Sq) => (handle if side * side ≠ side * side then let y := Fail.stop "not square"; y.absurd else (match (side % 2).equal 1 with …) with …) = Ok sq ∧ sq.side = side`
     │     
     │     Note 2: the search compares what terms compute to: it looked for `side.equal 1`, what `side == 1` computes to, in what the goal computes to
     │     

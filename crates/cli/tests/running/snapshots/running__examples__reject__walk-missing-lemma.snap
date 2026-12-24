@@ -13,5 +13,5 @@ expression: output
     │ 
     │ Note 2: give a lemma for it in the brackets, register one with `@[walk]`, or write `unfold look` in the brackets to walk its body
     │ 
-    │ Note 3: the goal there is Parse.Gives Parse.Invariant.any (arg => lookTwice ()) (pair => True = True)
+    │ Note 3: the goal there is Parse.Gives Parse.Invariant.any (_ => lookTwice ()) (pair => True = True)
 ────╯

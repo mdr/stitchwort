@@ -9,7 +9,7 @@ expression: output
     │                                                                                       ─────┬─────  
     │                                                                                            ╰─────── `u => caught 5` and `u => settled 5` aren't equal
     │ 
-    │ Note 1: computing both sides gives `u => Std.Effect.foldD (x => Std.Effect.now (Ok x)) (Std.Effect.handlePlus ((eliminator of Fail) (msg k => Std.Effect.now …)) (o k => Std.Effect.bindD (Std.Effect.lift …) (y => …))) (Std.Effect.pfix countdown.body (countdown.request 5))` and `u => Std.Effect.now (Err "three")`
+    │ Note 1: computing both sides gives `u => (handle Std.Effect.pfix countdown.body (countdown.request 5) with …)` and `u => Std.Effect.now (Err "three")`
     │ 
     │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
 ────╯

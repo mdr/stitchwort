@@ -784,7 +784,8 @@ fn display_goal(cx: &Ctx) -> Option<Value> {
         if crate::matching::same_shifted(&shown.computation, t, under, 0) {
             return Some(done(under));
         }
-        // A thunk of the computation: `() => y`.
+        // A thunk of the computation, `() => y`: shown `_ => y`, as the
+        // printer shows a thunk written in the source.
         let Term::Lam(_, icit, body, _) = t.strip_loc() else {
             return None;
         };
@@ -797,7 +798,7 @@ fn display_goal(cx: &Ctx) -> Option<Value> {
         (applied_thunk || crate::matching::same_shifted(&shown.computation, body, under + 1, 0))
             .then(|| {
                 Term::Lam(
-                    "()".into(),
+                    "_".into(),
                     *icit,
                     std::rc::Rc::new(done(under + 1)),
                     ProofMark::Unknown,
@@ -2280,6 +2281,15 @@ impl Elaborator {
                 "{n} hidden by a later one of the same name (as a `match` or `rewrite … \
                  at` binds) {are} listed, as nothing shown mentions {them}"
             ));
+        }
+        if lines
+            .iter()
+            .any(|l| l.contains("(handle ") && l.contains(" with …)"))
+        {
+            diagnostic = diagnostic.with_note(
+                "`(handle c with …)` is a handler that has started on the computation `c`: \
+                 its clauses aren't shown, and what remains is what `c` does next",
+            );
         }
         if let Some(a) = arm
             && let Some((n, _)) = &a.cases

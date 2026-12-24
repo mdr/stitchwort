@@ -7,11 +7,11 @@ expression: output
     │
  14 │ theorem oneHolds: Holds one := composite _ _
     │                                ──────┬──────  
-    │                                      ╰──────── expected `one () = one ()`, but this has type `Holds (arg => _j (_p ()))`
+    │                                      ╰──────── expected `one () = one ()`, but this has type `Holds (_ => _j (_p ()))`
     │ 
     │ Note 1: `_j` is `composite`'s `_` for `j`, not worked out
     │ 
     │ Note 2: `_p` is `composite`'s `_` for `p`, not worked out
     │ 
-    │ Note 3: `Holds (arg => _j (_p ()))` is `_j (_p ()) = _j (_p ())`
+    │ Note 3: `Holds (_ => _j (_p ()))` is `_j (_p ()) = _j (_p ())`
 ────╯
