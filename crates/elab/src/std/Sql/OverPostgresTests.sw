@@ -677,14 +677,15 @@ test "Sql.overPostgres: no tries is read as one" :=
     == ("saved: seat 1", [])
 
 test "Sql.overPostgres: a notes function that fails stops the handler with its reason, and the connection is closed" :=
-  Clock.fixed (Instant.ofSeconds 0) (() =>
-    Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ [Postgres.Tests.goodbye]] (() =>
-      Fail.toResult (() =>
-        Sql.overPostgres Postgres.Tests.desk
-          { tables = [] }
-          [db := ()]
-          (notes := lines => Fail.fail "no log to write to")
-          (() => "started"))))
+  Entropy.predictable 0 (() =>
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ [Postgres.Tests.goodbye]] (() =>
+        Fail.toResult (() =>
+          Sql.overPostgres Postgres.Tests.desk
+            { tables = [] }
+            [db := ()]
+            (notes := lines => Fail.fail "no log to write to")
+            (() => "started")))))
     == (Err "no log to write to", [])
 
 -- ── Refusals the model answers: a row pointed at that isn't there, or still pointed at ──
@@ -743,11 +744,12 @@ def Sql.Tests.asked (before: List Text) (steps: List Sql.Step) (says: List Bytes
 --| [`Sql.Tests.talk`] for a program on the shelf.
 def Sql.Tests.lending (script: List Net.Exchange) (prog: () → {Sql Sql.Tests.Shelf, Net, Clock, Fail} Text):
     (Text, List Net.Unexpected) :=
-  Clock.fixed (Instant.ofSeconds 0) (() =>
-    Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ script] (() =>
-      match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } prog) with
-        | Ok said => said
-        | Err why => "failed: ${why}"))
+  Entropy.predictable 0 (() =>
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ script] (() =>
+        match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } prog) with
+          | Ok said => said
+          | Err why => "failed: ${why}")))
 
 def Sql.Tests.opened: List Text := ["BEGIN ISOLATION LEVEL SERIALIZABLE", "SAVEPOINT body"]
 
