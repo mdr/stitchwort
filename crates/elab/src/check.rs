@@ -253,6 +253,10 @@ pub struct Ctx<'e> {
     /// The call whose automatic argument is being proved, named in an
     /// `E-AUTO-FALSE` message (`auto.rs`).
     pub(crate) auto_call: Option<crate::auto::Wanted>,
+    /// The record literal's field whose written value, `byComputing` alone,
+    /// is being checked: its error may say the field can be left out
+    /// (`rfl_against_other`).
+    pub(crate) by_computing_field: Option<String>,
     /// The left side of the `∧` or `∨` whose right side asked for the
     /// automatic argument being proved, for `E-AUTO-STUCK` (`auto.rs`).
     pub(crate) auto_beside: Option<Rc<crate::auto::Beside>>,
@@ -458,6 +462,7 @@ impl Saved {
             reify_display: c.reify_display.clone(),
             cases: c.cases.clone(),
             auto_call: None,
+            by_computing_field: None,
             auto_beside: None,
             parts_as_written: false,
             guard_facts: Vec::new(),
