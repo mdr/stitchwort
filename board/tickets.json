@@ -77685,7 +77685,9 @@
       "body": "From SW-7974: two types for one idea, since Sql.sw was another lane's that day. Also Sql.On.Says into Join.sw, and the module doc naming the new files.\n\nOne ordered type, a choice is a shape, read-back laws for joins, totals and chosen columns; deliverRecorded 28 lines to 15; no SQL text changed. Model result: Fable, worked, 20 min (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "be6371b823"
+      ]
     },
     {
       "id": 7992,
