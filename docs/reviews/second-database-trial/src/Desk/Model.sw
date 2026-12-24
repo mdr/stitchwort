@@ -45,7 +45,6 @@ def Rooms.table: Sql.Table Building Room :=
       |> .with (.name)
       |> .with (.seats)
       |> .with (.floor))
-    (whole := room => byComputing)
     (key := (.id))
     |> .withMade (.id)
     |> .withUnique (.name)
@@ -55,7 +54,6 @@ def People.table: Sql.Table Building Person :=
   Sql.table "people"
     (.people)
     (Sql.Shape.of (id email => { id, email }) |> .with (.id) |> .with (.email))
-    (whole := person => byComputing)
     (key := (.id))
     |> .withMade (.id)
     |> .withUnique (.email)
@@ -72,7 +70,6 @@ def Bookings.table: Sql.Table Building Booking :=
       |> .with (.ends)
       |> .with (.note)
       |> .with (.made))
-    (whole := booking => byComputing)
     (key := (.id))
     |> .withMade (.id)
     |> .withReference Building.roomOf
