@@ -8005,12 +8005,62 @@ fn check_tree_here(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
     check_tree_from(cx, start, tree, goal)
 }
 
-/// [`check_tree`] for a tree whose variables start at level `start`.
+/// [`check_tree`] for a tree whose variables start at level `start`: one
+/// walk of a `match`'s cases, with its own record of the arms that have
+/// failed ([`FailedArms`]).
 fn check_tree_from(cx: &mut Ctx, start: usize, tree: &Tree, goal: &Value) -> Result<Term> {
     let saved = std::mem::replace(&mut cx.tree_start, start);
+    let outer = cx.e.decl.failed_arms.take();
     let result = check_tree(cx, tree, goal);
+    cx.e.decl.failed_arms.replace(outer);
     cx.tree_start = saved;
     result
+}
+
+/// The arms of the `match` whose cases are being checked that have failed
+/// in one of them, each with its body's error (SW-7996).
+///
+/// A failed branch's error is kept and the other branches are checked, so
+/// that one run reports every bad arm ([`branch_failed`]). But one arm can
+/// be the body of many cases (text patterns split a character at a time:
+/// 112 cases for one arm of four), and its body usually fails in each the
+/// same way, after the same retries. So once an arm's error has reached
+/// [`branch_failed`], which makes the whole walk fail, the arm's body
+/// isn't checked in its other cases: there it fails with the same error,
+/// which is reported once for the place anyway. What can differ is only
+/// what a failing `match` says: an arm with a different error in a later
+/// case shows the first one's. Only an arm that is the body of several
+/// cases, with an error that is reported for its first failing case
+/// alone (`arm_display::in_case`): an open goal is shown in every case,
+/// and `cases` counts how each alternative it made ended.
+///
+/// An arm is `settled` only from there, never when its body fails: a
+/// guarded arm's body is checked by `if`, which may check it again
+/// another way. `last` is the leaf that failed most recently, with no
+/// leaf started since, so the error a branch fails with is that leaf's.
+/// Each walk has a record of its own ([`check_tree_from`]): a `match`
+/// that failed is often checked again another way, where its arms may
+/// check.
+#[derive(Default)]
+pub(crate) struct FailedArms {
+    last: Option<(ArmAt, Diagnostic)>,
+    settled: Vec<(ArmAt, Diagnostic)>,
+}
+
+/// An arm for [`FailedArms`]: where its row and its body are written.
+type ArmAt = (Span, Span);
+
+impl FailedArms {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.last.is_none() && self.settled.is_empty()
+    }
+
+    /// The error `arm` has failed with.
+    fn of(&self, arm: ArmAt) -> Option<Diagnostic> {
+        (self.settled.iter())
+            .find(|(at, _)| *at == arm)
+            .map(|(_, e)| e.clone())
+    }
 }
 
 /// A branch of a case failed: keep its error and go on with the other
@@ -8018,7 +8068,21 @@ fn check_tree_from(cx: &mut Ctx, start: usize, tree: &Tree, goal: &Value) -> Res
 /// Running out of resources stops everything instead.
 fn branch_failed(cx: &Ctx, error: Diagnostic, failed: &mut Vec<Diagnostic>) -> Result<()> {
     if crate::undo::fatal(&error) || cx.g().machine.budget.exhausted().is_some() {
+        cx.e.decl.failed_arms.borrow_mut().last = None;
         return Err(error);
+    }
+    {
+        // The leaf's error with the arm's notes on it, as far as can be
+        // told: an `if` around a guarded arm may have got past the arm's
+        // error and failed later, elsewhere.
+        let at = |e: &Diagnostic| e.labels.first().map(|label| label.span);
+        let mut arms = cx.e.decl.failed_arms.borrow_mut();
+        if let Some(arm) = arms.last.take()
+            && arm.1.kind == error.kind
+            && at(&arm.1) == at(&error)
+        {
+            arms.settled.push(arm);
+        }
     }
     failed.push(error);
     Ok(())
@@ -8077,7 +8141,13 @@ fn check_leaf_in(
     guarded: bool,
     texts_bound: bool,
 ) -> Result<Term> {
-    let Tree::Leaf { rhs, .. } = tree else {
+    let Tree::Leaf {
+        rhs,
+        span: arm,
+        cases,
+        ..
+    } = tree
+    else {
         unreachable!("a leaf")
     };
     // Coverage alone is checked (`deletable`): the arms' bodies aren't.
@@ -8086,7 +8156,17 @@ fn check_leaf_in(
     }
     let open = enter_leaf(cx, tree, goal, guarded, texts_bound)?;
     let rhs = rhs.expect("enter_leaf refuses an arm without a right-hand side");
-    let result = {
+    // The arm as [`FailedArms`] knows it, if it is the body of several
+    // cases.
+    let arm = (*cases > 1).then(|| (*arm, rhs.span()));
+    let failed = {
+        let mut arms = cx.e.decl.failed_arms.borrow_mut();
+        arms.last = None;
+        arm.and_then(|arm| arms.of(arm))
+    };
+    let result = if let Some(error) = failed {
+        Err(error)
+    } else {
         let in_tree = match rhs {
             Expr::Match { .. } if !guarded => {
                 cx.statement_arms = open.statement_arms;
@@ -8096,12 +8176,27 @@ fn check_leaf_in(
             }
             _ => None,
         };
-        match in_tree {
+        let mut split = false;
+        let result = match in_tree {
             Some(result) => result,
             // An alternative of a split `cases` made goes straight on to
             // the next case (SW-6814).
-            None => cases::split_arm(cx, rhs, goal).unwrap_or_else(|| check(cx, rhs, goal)),
-        }
+            None => match cases::split_arm(cx, rhs, goal) {
+                Some(result) => {
+                    split = true;
+                    result
+                }
+                None => check(cx, rhs, goal),
+            },
+        };
+        // Not an alternative `cases` made: it counts how each one ended.
+        cx.e.decl.failed_arms.borrow_mut().last = match (&result, arm) {
+            (Err(e), Some(arm)) if !split && arm_display::first_case_only(e) => {
+                Some((arm, e.clone()))
+            }
+            _ => None,
+        };
+        result
     };
     leave_leaf(cx, tree, open, result)
 }

@@ -1,0 +1,4 @@
+  ✗ PROBE: by hand, what is done outside between the marks                                                                          ran  (`==` is False)
+      left:  ((["mail sent: 0 taken", "mail sent: 1 taken"], "done"), [])
+      right: (([], "x"), [])
+      first difference at .0.0[0]: right ends, left has "mail sent: 0 taken" (left has 2 elements, right has 0 elements)

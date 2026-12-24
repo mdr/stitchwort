@@ -179,6 +179,51 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 24 Dec 2026
+
+### SW-7990, SW-7996: two errors that took minutes to get past (24 Dec 2026)
+
+Checking, not running: evaluation steps of one declaration, from `check
+--timings=all`; `main` at `88eee95cfa` against the lane. Each has a test
+with a step limit (`tools`, `slow_failures::`).
+
+- **Two stuck handler trees that differ deep inside (SW-7990):
+  166,467,674 steps to 15,673,452** for `getChangesNothing` of
+  `docs/proposals/stateful-service-laws/4-two-abilities.sw.txt` (51 s to
+  2.6 s of elaboration, on a loaded machine). *Why it was slow.* Two calls
+  of one definition are compared by their arguments, then by their
+  unfoldings, which hold the arguments again; the record of pairs found
+  different (`CallMemo`, SW-1521) keeps that linear. But a part that
+  differs while one side is stuck on an unknown is put aside to the end
+  of its run, and when it failed there, every pair of calls it was part
+  of had left the work list, so none was recorded and each was compared
+  again in full, at every level. *The change.* A part put aside keeps the
+  pairs of calls open at that moment; when it fails for good, those that
+  solved nothing since they were opened are recorded with the parts put
+  aside under them, and such a pair met again has those parts put aside
+  again instead of being compared (`unify/run.rs`, "Pairs that failed
+  late"). The 13.5 million steps left in the unifier weren't looked at.
+- **An arm that fails, in a `match` on text patterns (SW-7996): over
+  300 million steps (stopped there) to 23,411,258** for `item` of
+  `crates/cli/tests/tools/slow_failures/arm-of-many-cases.sw.txt`; the
+  same with one arm fewer, which the old compiler finishes, 164,545,984
+  to 8,563,336, with every declaration's hash the same. *Why it was
+  slow.* Text patterns are split a character at a time, so one arm was
+  the body of 112 cases. Its body failed the first way it was tried (the
+  `let … <- match` had no stated type), and a failed branch's error is
+  kept while the others are checked, so the same body failed 111 more
+  times, each with its own nested retries (as plain calls, run in the
+  empty row, without propagation), before the `match` was checked again
+  another way and passed. *The change.* Once an arm's error has made the
+  walk of the cases fail, its body isn't checked in its other cases of
+  that walk (`FailedArms` in `lib.rs`). Not for an open goal, which is
+  shown in every case, nor for the alternatives `cases` makes, which it
+  counts: a first version without that changed two `cases` messages.
+- **Not done.** The retries themselves still nest (`pure_first` inside
+  `propagate_failed` inside `pure_first`: about 4 tries a level of nested
+  `let <-` and `if`); and why the first way fails at all for a `match`
+  that passes in a definition of its own.
+
 ## 23 Dec 2026
 
 ### SW-7582: a `State` loop that may not finish is plain code; 16,232 instructions a step to 194 (23 Dec 2026)
