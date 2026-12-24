@@ -401,22 +401,22 @@ Before running somebody's service, or your own a year on, you can ask what it is
 <!-- output: audit quotes.sw --no-search -->
 ```
 What `main` trusts beyond the kernel (each explained by `--trust`):
-  outside itself, it can do 14 things:
-    IO.print, clock.now, clock.elapsed, clock.pause, net.listen, net.accept, net.receive, net.send,
-    net.finish, net.close, net.stopListening, stop.heed, stop.doing, stop.asked
-  50 definitions run as the runtime's own code, not as written:
+  outside itself, it can do 15 things:
+    IO.print, clock.now, clock.elapsed, clock.pause, env.get, net.listen, net.accept, net.receive,
+    net.send, net.finish, net.close, net.stopListening, stop.heed, stop.doing, stop.asked
+  52 definitions run as the runtime's own code, not as written:
     Bytes.append, Bytes.concat, Bytes.decEq, Bytes.drop, Bytes.find, Bytes.get, Bytes.length,
     Bytes.slice, Bytes.startsWith, Bytes.take, Bytes.toText, Effect.bind, Effect.bindD,
     Effect.foldComp, Effect.foldD, Effect.lift, Effect.mapSig, Effect.now, Effect.pfix,
-    Effect.runPure, Effect.translate, Int.decEq, Int.natAbs, Int.neg, Int.sub, Int.toText, Nat.add,
-    Nat.divFuel, Nat.equal, Nat.leq, Nat.mul, Nat.sub, Nat.toInt, Nat.toText, Text.append,
+    Effect.runPure, Effect.translate, Int.decEq, Int.less, Int.natAbs, Int.neg, Int.sub, Int.toText,
+    Nat.add, Nat.divFuel, Nat.equal, Nat.leq, Nat.mul, Nat.sub, Nat.toInt, Nat.toText, Text.append,
     Text.compare, Text.concat, Text.contains, Text.decEq, Text.drop, Text.fromList, Text.join,
-    Text.length, Text.splitList, Text.take, Text.toInt, Text.toList, Text.toNat, Text.trim,
-    Text.utf8
-audited 2 theorems and 35 generated lemmas: 0 failed, 0 with warnings, 37 passed
+    Text.length, Text.repeat, Text.splitList, Text.take, Text.toInt, Text.toList, Text.toNat,
+    Text.trim, Text.utf8
+audited 2 theorems and 36 generated lemmas: 0 failed, 0 with warnings, 38 passed
 ```
 
-The first list is every operation the program can perform outside itself. It prints, reads the clock, and listens on a port. There is no `file.read` and no `env.get`, so this service can't read a file or the environment, whatever a request says: the list is found from the code `main` reaches, not from a run. `--trust` explains each one, as in `net.listen  starts listening for connections on a port (in \`Net.real\`)`.
+The first list is every operation the program can perform outside itself. It prints, reads the clock, reads the environment (`env.get`, for `PORT`), and listens on a port. There is no `file.read`, so this service can't read a file, whatever a request says: the list is found from the code `main` reaches, not from a run. `--trust` explains each one, as in `net.listen  starts listening for connections on a port (in \`Net.real\`)`.
 
 The second list is the natives: definitions of numbers, text and bytes that the runtime runs as its own code, for speed. Your proofs are about the definitions as written; that the runtime's code agrees with them is tested, not proved, which is why they are named here.
 
