@@ -143,8 +143,8 @@ fn dump_full_wanted() -> bool {
     *WANTED.get_or_init(|| stitchwort_core::env_flag::env_flag("STITCHWORT_DUMP_KERNEL_FULL"))
 }
 
-/// Whether `STITCHWORT_DUMP_KERNEL_RAW` is on: terms print without sugar
-/// ([`pretty::term_raw`]). Read once.
+/// Whether `STITCHWORT_DUMP_KERNEL_RAW` is on: terms print as the core terms
+/// they are ([`pretty::term_core`]). Read once.
 fn dump_raw_wanted() -> bool {
     static WANTED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *WANTED.get_or_init(|| stitchwort_core::env_flag::env_flag("STITCHWORT_DUMP_KERNEL_RAW"))
@@ -155,9 +155,10 @@ fn dump_raw_wanted() -> bool {
 /// saturation: exactly the terms it checks. With
 /// `STITCHWORT_DUMP_KERNEL_FULL=1` too, case trees print with their arms
 /// (`case x of { … }`) rather than elided as `case x of …`. With
-/// `STITCHWORT_DUMP_KERNEL_RAW=1`, every call prints as a call with all its
-/// arguments and no `if` sugar: a decided `if` shows its helper with the
-/// test and the proof (SW-7023).
+/// `STITCHWORT_DUMP_KERNEL_RAW=1`, terms print as `dev term --core` prints
+/// them, with no notation: a decided `if` shows as its helper's call
+/// (SW-7023) and a bind as `Effect.bind`. `FULL` then adds the implicit
+/// arguments and types, as `--full` does there.
 fn dump_kernel_declaration(g: &Kernel, members: &[(DefId, Term)]) {
     let Some(wanted) = dump_wanted() else {
         return;
@@ -177,7 +178,7 @@ fn dump_kernel_declaration(g: &Kernel, members: &[(DefId, Term)]) {
         let ev = g.ev();
         let show = |term: &Term| {
             if raw {
-                pretty::term_raw(&ev, &[], term)
+                pretty::term_core(&ev, &[], term, full)
             } else if full {
                 pretty::term_with_cases(&ev, &[], term)
             } else {
