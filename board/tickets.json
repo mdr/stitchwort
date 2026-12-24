@@ -1,5 +1,5 @@
 {
-  "next": 7808,
+  "next": 7820,
   "tickets": [
     {
       "id": 47,
@@ -71128,9 +71128,9 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "From SW-7556, by reading, not run: skipping blanks before each token leaves those after the last one unread, and the error points past the end and lists every symbol. First reproduce with the guide's own lexToken and std's test lexer; then fix the guide's form (blanks after each token, once at the start), or give Parse a token helper that does it.",
+      "body": "From SW-7556, by reading, not run: skipping blanks before each token leaves those after the last one unread, and the error points past the end and lists every symbol. First reproduce with the guide's own lexToken and std's test lexer; then fix the guide's form (blanks after each token, once at the start), or give Parse a token helper that does it.\n\nModel result: Fable, worked, 34 min.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": [
         "84c4872fb6"
       ]
@@ -71405,14 +71405,14 @@
     {
       "id": 7603,
       "title": "No typed failure in std: Fail carries only Text, so a typed error needs a hand-written ability, wrapper and handler (about ten lines)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "From SW-7600's sample service: a Throw e with toResult would replace its Stop ability. Std design, Matt's. The open-row work (SW-7580) treats such an ability like Fail, so it would be fast.",
+      "body": "From SW-7600's sample service: a Throw e with toResult would replace its Stop ability. Std design, Matt's. The open-row work (SW-7580) treats such an ability like Fail, so it would be fast.\n\nDone by std's Throw err (Throw.toResult, orElse, recover, catch, mapError), which arrived after this was filed.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71914,15 +71914,16 @@
     {
       "id": 7637,
       "title": "Text.toNat is slow on long input: 80,000 digits took about 7 s in a probe",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:perf"
       ],
+      "epic": "microservice",
       "body": "Found by SW-7636; the probe also built the text by appending, so measure it alone. Matters before Std.Json reads untrusted numbers.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -71934,9 +71935,9 @@
       "labels": [
         "kind:improvement"
       ],
-      "body": "From docs/proposals/json-numbers.md; takes much of the friction out of SafeNat in JSON types.\n\nModel result: Fable, worked, 12 min for five items (est. 60).",
+      "body": "From docs/proposals/json-numbers.md; takes much of the friction out of SafeNat in JSON types.\n\nModel result: Fable, worked, 12 min for five items (est. 60).\n\nModel result: Fable, worked, 12 min.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": [
         "8930fa1212"
       ]
@@ -72801,7 +72802,7 @@
     {
       "id": 7694,
       "title": "match Json.decodeText body with | Ok request => QuoteRequest.price request can't work out the type; it needs an annotation",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -73249,17 +73250,21 @@
     {
       "id": 7721,
       "title": "std lemmas a service's proofs wanted: the sum of List.replicate, a share fits in the sum, SafeNat.ofNat's value; and a JSON codec's round trip",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/proving-a-service.md section 5.",
+      "body": "docs/proposals/proving-a-service.md section 5.\n\nMerged at 95061161c0. Model result: Fable, worked, 79 min (est. 120).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
-      "commits": []
+      "updated": "2026-12-24",
+      "commits": [
+        "84cdc8cb2f",
+        "71ce1cc736",
+        "3fb7c47289"
+      ]
     },
     {
       "id": 7722,
@@ -73685,9 +73690,9 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "declaring-marks.md §3 and half of its stage 1: the move alone, nothing a user writes changes. Gains: proof fields told by their sort, marked types that hold each other, recursion through any container with an instance, fmt no longer refuses a file with a misused mark, the ordering rule in module.rs goes. Covers SW-7743 and SW-7744 if it goes well.\n\nModel result: Fable, worked, 56 min (est. 70).",
+      "body": "declaring-marks.md §3 and half of its stage 1: the move alone, nothing a user writes changes. Gains: proof fields told by their sort, marked types that hold each other, recursion through any container with an instance, fmt no longer refuses a file with a misused mark, the ordering rule in module.rs goes. Covers SW-7743 and SW-7744 if it goes well.\n\nModel result: Fable, worked, 56 min (est. 70).\n\nModel result: Fable, worked, 56 min; missed a caller in a unit test of crates/syntax.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": [
         "5c45599988"
       ]
@@ -73719,9 +73724,9 @@
         "kind:feature",
         "impact:low"
       ],
-      "body": "From SW-7632.",
+      "body": "From SW-7632.\n\nMerged at d4ed8eb46b; one test made a file name macOS refuses, now only on Linux. Model result: Fable, worked, 23 min.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": [
         "227aa65bf6"
       ]
@@ -73876,9 +73881,11 @@
       "epic": "microservice",
       "body": "Overmind's two suggestions after SW-7696. The second matters once a service sits behind a balancer.\n\nMerged; in batch 10's check.\n\nChecked (batch 10) and pushed at fee023aa33. Model result: Fable, worked.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": [
-        "efdf35ef0b"
+        "efdf35ef0b",
+        "1c7e3c629a",
+        "a36f58e1dd"
       ]
     },
     {
@@ -73956,13 +73963,14 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Tested on 41,500 cases by SW-7735, not proved.\n\nStatement read by the orchestrator: Http.readings is written with Http.read alone, no hypotheses. Model result: Fable, worked, 56 min (est. 90).",
+      "body": "Tested on 41,500 cases by SW-7735, not proved.\n\nStatement read by the orchestrator: Http.readings is written with Http.read alone, no hypotheses. Model result: Fable, worked, 56 min (est. 90).\n\nModel result: Fable, worked, 56 min; its first proof was against an older reader and passed its step limit on main, mended in 15 min.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": [
         "a5f72b2c7a",
         "e3a88380c7",
-        "ed14aa2a14"
+        "ed14aa2a14",
+        "2b6865564e"
       ]
     },
     {
@@ -74434,8 +74442,8 @@
     {
       "id": 7793,
       "title": "Reading a value stops at the first rule that fails: a form or a set of settings wants every refusal at once",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature",
@@ -74510,7 +74518,7 @@
     {
       "id": 7798,
       "title": "One JSON number of a million digits holds a service for 113 s: a limit on a number's length",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74534,7 +74542,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/service-from-outside.md, findings 6 and 7.",
+      "body": "docs/reviews/service-from-outside.md, findings 6 and 7.\n\nThe Date header is built (lane SW-7800). The Host and Content-Type halves wait for D4191 and D4192.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -74558,7 +74566,7 @@
     {
       "id": 7801,
       "title": "A connection that has sent nothing gets the whole 30 s: 135 idle sockets are over an hour of outage",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74566,10 +74574,12 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Finding 2 of SW-7777; a 5 s limit for the first byte, in SW-7757's lane. The real answer is reading many connections at once (SW-7772).",
+      "body": "Finding 2 of SW-7777; a 5 s limit for the first byte, in SW-7757's lane. The real answer is reading many connections at once (SW-7772).\n\nModel result: Fable, worked (part of 36 min, est. 40).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
-      "commits": []
+      "updated": "2026-12-24",
+      "commits": [
+        "a36f58e1dd"
+      ]
     },
     {
       "id": 7802,
@@ -74664,6 +74674,190 @@
       "body": "docs/proposals/deriving-from-shape.md §5.6; false without the two conditions (SW-7721's counterexamples). On Overmind, in three stages.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7808,
+      "title": "Reading a 1 MiB JSON body takes about 160 MB, reused but not given back: the reader makes a list of characters first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/service-from-outside.md and SW-7777's report: 93 MB for a megabyte of spaces, 161 for one long string. Once for each process while one connection is served at a time; it would multiply with many. A reader over bytes would bring it near the body's size.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7809,
+      "title": "A handler's own refusal that quotes the caller isn't escaped for direction marks",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "SW-7777's report: the library's own messages are.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7810,
+      "title": "The library's check cache belongs to a project's folder, so each new project's first search checks all of std again (a minute or more): share std's entries for a user",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "SW-7782's finding. Two ways it names: a user-level cache for std entries, or using the installed library bundle (LibraryBundle::installed) with repo builds. docs/proposals/check-cache-trust.md first. check in a new folder has the same silent wait; the note's hook (check_cache::on_first_library_miss) could serve it meanwhile.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7811,
+      "title": "A few Std.Float.Theory lemmas run out of steps against every ≤ goal on Nat in search --at: leave them out or restate them",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "SW-7782's finding.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7812,
+      "title": "task test:one can't run a crate's own unit test: an option, or a line in docs/testing.md",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "Working friction of SW-7782.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7813,
+      "title": "An unknown name declared in a sibling namespace of the project gets no import suggestion; the suggestion is printed twice (note and try:); a proof field with a default gets no hint to leave it out",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "SW-7781's findings.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7814,
+      "title": "In a chain of else-ifs, a later || or && condition loses what it knows when an earlier condition reads a list safely (xs.getLt a == x)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "body": "SW-7762's lane found the cause: auto_wants_equation (crates/elab/src/matching.rs) skips an obligation whose context holds an unsolved unknown (context_open), and the earlier condition's own [auto] proof is one until the declaration ends. Older than SW-7755. Repro: def orAfterTest (xs: List Nat) (a b x: Nat): Nat := if a >= xs.length then 0 else if xs.getLt a == x then 0 else if b >= xs.length || x == 3 then 0 else xs.getLt b. Likely fix: don't count an outstanding [auto] proof as open. Hashes may move; term-generating, so a fresh review.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7815,
+      "title": "cases can't split through if h: a && b where both are calls: a decision's record has to be carried along two equations",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "SW-7762's lane, its item 4: transported_inside only carries a record's proofs when the scrutinee is a decision's test.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7816,
+      "title": "arithmetic in the else of an unnamed || sees none of the condition's facts, where auto does",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "SW-7762's lane.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7817,
+      "title": "Json.Faithful for Map: needs Map.fromList m.toList = m, and a law on Json.Key that a key's text reads back",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "SW-7807's lane.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7818,
+      "title": "An OpenAPI description from a service's routes: a paper with a working probe",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:design",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "http.md §5.4 and first-service.md list it as later work. Paper only.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7819,
+      "title": "Three patterns on an abstract type outside its home say \"isn't a constructor\" instead of E-ABSTRACT: a type renamed by an import, Tally { yes, .. }, and Counts.Voter n",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "docs/reviews/SW-7714-messages.md, finding 6. Also there: a nested && test prints as if if if ... in E-AUTO-FALSE's headline; and a list on the line after `let items := [..]` may be read as an argument (not checked on main).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
       "commits": []
     }
   ]
