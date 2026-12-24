@@ -209,6 +209,7 @@ def Sql.unreadable (unread: Sql.Unread): {Sql db, Fail} a :=
 --| have changed under the program, or a row holds what the program's type
 --| can't, such as a negative number for a `Nat`). Either way a
 --| transaction it was in can only fail.
+@[shared.read "the database"]
 def Sql.Reading.fetch (reading: Sql.Reading db a): {Sql db, Fail} a := match Sql.ask reading.statement with
   | Known state way => reading.means way state
   | Cells heading rows =>
@@ -303,12 +304,14 @@ def Sql.Groups.fetch (groups: Sql.Groups db k t): {Sql db, Fail} List (Sql.Group
 --| Saves the write, all of it or none: `Err` is the constraint that
 --| refused it, and then nothing of it was saved. Outside a transaction it
 --| is a transaction of its own.
+@[shared.write "the database"]
 def Sql.Write.save (write: Sql.Write db): {Sql db, Fail} Result () Sql.Clash := (Sql.write write).orFail
 
 --| Saves the add, all of it or none, and answers the number the database
 --| made for the new row. Nothing is promised of the number but that no
 --| row had it: run a test on the model both ways round, which make
 --| different numbers ([`Sql.Way.gap`]).
+@[shared.write "the database"]
 def Sql.Add.save (add: Sql.Add db): {Sql db, Fail} Result Nat Sql.Clash := (Sql.add add).orFail
 
 --| How far above the rows' numbers the model makes a new one, when `way`
@@ -372,9 +375,14 @@ theorem Sql.Closed.aroundIs: ∃ (closed: Sql.Closed) => ∀ [db r a: Type] (bod
 --| A transaction inside another joins it: its refusal takes back only
 --| its own writes.
 --|
+--| Without one, another request may change the database between a read and
+--| the write that rests on it. The warning `L-SPLIT-TRANSACTION` names the
+--| definitions where it sees that.
+--|
 --| On a real database it fails, with `Fail`, when the database breaks
 --| under it: then nothing of it was saved, unless the failure says that
 --| nobody knows (the connection was lost while it was being committed).
+@[shared.whole "the database"]
 def Sql.transaction (body: () → {Sql db, Fail, Throw r} a): {Sql db, Fail, Throw r} a := Sql.Closed.around body
 
 --| The model as [`Sql.onModel`] holds it: the state now, the state to go

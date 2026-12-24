@@ -1,16 +1,17 @@
 ---
 source: crates/cli/tests/running/examples.rs
-assertion_line: 1218
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: type mismatch
+[E-TYPE-MISMATCH] Error: what `byComputing` is to prove isn't known here
     ╭─[ reject/piped-match-no-refine.sw:13:18 ]
     │
  13 │       | False => byComputing
     │                  ─────┬─────  
-    │                       ╰─────── `byComputing` proves an equation or `Unit`, but the expected type is `_`
+    │                       ╰─────── nothing says which equation this proves
     │ 
-    │ Note: a piped `match` doesn't refine the goal by the value matched: write `match b with | …`, which does
+    │ Note 1: a proof by computing takes its equation from the type expected where it is written: write that around it, as in `(byComputing: a = b)`, or on the `let` or function it is in
+    │ 
+    │ Note 2: a piped `match` doesn't refine the goal by the value matched: write `match b with | …`, which does
 ────╯
 [E-TYPE-MISMATCH] Error: type mismatch
     ╭─[ reject/piped-match-no-refine.sw:18:17 ]

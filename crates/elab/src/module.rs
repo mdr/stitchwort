@@ -177,6 +177,8 @@ pub(crate) struct ItemInfo {
     /// A definition whose written type is a function type, which `W-LAMBDA-SHADOW`
     /// needs to know before the definition is checked.
     pub function: bool,
+    /// Declared with `theorem`.
+    pub theorem: bool,
     /// Declared with `instance`.
     pub instance: bool,
     /// For an instance: what the head of its type names, as far as names
@@ -891,6 +893,13 @@ impl Elaborator {
                 self.drop_spec_only_hints(files, &mut diagnostics);
                 diagnostics.extend(self.redundant_brackets(files));
             }
+        }
+        // Beside errors too: a theorem that fails because a transaction is
+        // missing is when this is wanted most.
+        if !namespace.is_some_and(|ns| self.interface_pass_of(ns)) {
+            let whole = !(diagnostics.iter())
+                .any(|d| matches!(d.severity, Severity::Error | Severity::Goal));
+            diagnostics.extend(self.split_transactions(files, whole));
         }
         // A body that didn't parse is reported by the parser, not here; it
         // stays until the two are merged, so that a counterexample found for
@@ -1941,6 +1950,7 @@ impl Elaborator {
                     status,
                     decides,
                     function: false,
+                    theorem: matches!(decl, Decl::Signature { theorem: true, .. }),
                     instance,
                     interface: None,
                     head: None,
@@ -1970,6 +1980,7 @@ impl Elaborator {
                         status: Status::Waiting,
                         decides: false,
                         function: false,
+                        theorem: false,
                         instance: true,
                         interface: None,
                         head: None,

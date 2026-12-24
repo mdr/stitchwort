@@ -1,0 +1,17 @@
+namespace Village
+
+import Std (Fail, Sql, Throw)
+
+--| The same, with the rule written out.
+theorem lendKeepsWritten ∀ (library: Library) (way: Sql.Way) (book reader today asked: Nat)
+    (before: (library.openLoans asked).length ≤ 1):
+    ((Sql.onModel library way (() => Fail.toResult (() => Throw.toResult (() => lend book reader today)))).fst.openLoans
+      asked).length
+      ≤ 1 :=
+  cases
+
+--| A lend leaves the books alone: an equation stuck on what the handler decides.
+theorem lendKeepsBooks ∀ (library: Library) (way: Sql.Way) (book reader today: Nat):
+    (Sql.onModel library way (() => Fail.toResult (() => Throw.toResult (() => lend book reader today)))).fst.books
+      = library.books :=
+  cases

@@ -2,12 +2,12 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-UNSOLVED] Error: can't work out an implicit argument
+[E-UNSOLVED] Error: can't work out what `_` stands for
     ╭─[ reject/zero-le-hole.sw:15:27 ]
     │
  15 │     | False => Nat.zeroLe _)
     │                           ┬  
     │                           ╰── the compiler couldn't work out what goes here
     │ 
-    │ Note: supply it explicitly with `f [x := …]`, or add a type annotation
+    │ Note: nothing around it says what this is, only what type it has: write it, or write `?` here to see what's needed
 ────╯

@@ -89,6 +89,7 @@ theorem askedAgainTellsTrue ∀ (shop: Shop) (way: Sql.Way) (why: Text) (id penc
 --| more. The first may still arrive after that. Then the second is refused,
 --| or the first is, because a job has one charge: that is what makes it
 --| safe to send again.
+@[allow "split-transaction"] -- a job has one charge, so a second write is refused: `finishedSurelyKeeps`
 def finishedSurely (id pence: Nat): {Sql Shop, Fail} Text := match Fail.toResult (() => (finish id pence).save) with
   | Ok _ => "finished"
   | Err _ =>

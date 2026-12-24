@@ -1,0 +1,18 @@
+#!/usr/bin/env zsh
+# steps.zsh BINARY FILE…: for each file, the check's result and the sum of the
+# evaluation steps of its declarations (check --timings=all, the "steps" column).
+S=/tmp/claude-1000/-home-matt-repos-mdr-stitchwort/ff760f9c-630d-4595-a832-584f3dbf82fc/scratchpad/SW-8050
+W=/home/matt/repos/mdr/stitchwort/.claude/worktrees/SW-8050
+bin=$1
+shift
+cd $W
+for f in "$@"; do
+  out=$(STITCHWORT_JOBS=2 nice -n 15 timeout 110 $bin check --no-project-cache --timings=all --std-dir $W/crates/elab/src/std --cache-dir $S/cache $f 2>&1)
+  code=$?
+  total=$(print -r -- "$out" | awk '
+    /^declaration / { intable = 1; next }
+    intable && NF < 5 { intable = 0 }
+    intable && $1 !~ /^Std\./ { n = $(NF - 3); if (n ~ /^[0-9]+$/) sum += n }
+    END { print sum + 0 }')
+  print "$f exit=$code steps=$total"
+done
