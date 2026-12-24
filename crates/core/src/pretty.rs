@@ -1852,6 +1852,11 @@ impl<'g> Printer<'g> {
                 {
                     return (row, Prec::Atom);
                 }
+                if !self.show_hidden.get()
+                    && let Some(shown) = self.performed(names, *d, *c, args)
+                {
+                    return shown;
+                }
                 if let Some((negative, n)) = int_literal(self.g, term) {
                     return if negative {
                         (format!("-{n}"), Prec::Neg)
@@ -2151,7 +2156,7 @@ impl<'g> Printer<'g> {
             // where the lambda isn't shown as the section, gets a readable
             // name; a section inside the run ends it.
             Term::Lam(x, icit, b, _) => {
-                let x = binder(x, names, b);
+                let x = lambda_binder(x, names, b);
                 let mut params = vec![lambda_param(&x, *icit)];
                 names.push(x);
                 let mut body = &**b;
@@ -2159,7 +2164,7 @@ impl<'g> Printer<'g> {
                     if self.section(names, body).is_some() {
                         break;
                     }
-                    let y = binder(y, names, inner);
+                    let y = lambda_binder(y, names, inner);
                     params.push(lambda_param(&y, *icit));
                     names.push(y);
                     body = inner;
@@ -2178,7 +2183,10 @@ impl<'g> Printer<'g> {
             }
             // The annotation isn't shown, as for `Ann`.
             Term::Let(x, _, v, b, _, _) => {
-                let value = self.print(names, v, Prec::Arrow);
+                if let Some(nested) = self.nested_call(x, v, b) {
+                    return self.go(names, &nested);
+                }
+                let value = self.let_value(names, v);
                 let x = binder(x, names, b);
                 names.push(x.clone());
                 let body = self.print(names, b, Prec::Arrow);
@@ -2341,6 +2349,33 @@ impl<'g> Printer<'g> {
             }
         {
             return Some(self.go(names, value));
+        }
+        // A computation the compiler moved into another row, and a handler
+        // that has run as far as it can, as the reader wrote them.
+        if !self.show_hidden.get() {
+            if let Some(inner) = self.moved_between_rows(*id, args) {
+                return Some(self.go(names, inner));
+            }
+            if let Some(shown) = self.handler_run(names, *id, args) {
+                return Some(shown);
+            }
+            let registry = self.g.env.registry();
+            let bound = match args {
+                [comp, next]
+                    if registry.is_def(Builtin::Bind, *id)
+                        || registry.is_def(Builtin::BindD, *id) =>
+                {
+                    Some((comp, next))
+                }
+                [_, comp, next] if registry.is_def(Builtin::BindIn, *id) => Some((comp, next)),
+                [_, _, comp, next] if registry.is_def(Builtin::BindDv, *id) => Some((comp, next)),
+                _ => None,
+            };
+            if let Some((comp, next)) = bound
+                && let Some(shown) = self.then_rest(names, comp, next)
+            {
+                return Some(shown);
+            }
         }
         // A computation in a bare row that may be partial
         // (docs/proposals/partial-stage-3.md): `CompD d e a` is
@@ -4068,6 +4103,216 @@ impl<'g> Printer<'g> {
         Some(shown)
     }
 
+    /// The computation, operation or reply inside a call of one of the
+    /// compiler's own conversions between rows: `liftD d e c`, `translate m
+    /// c`, `widenIn … c` and the like are `c` as written, where the program
+    /// called a function whose row is narrower than its own; `sigInject m o`
+    /// is the operation `o` in the wider row, and `sigReply m o r` its reply
+    /// `r`. What is left out is the row and the map between rows, neither of
+    /// which the reader wrote.
+    fn moved_between_rows<'t>(&self, id: DefId, args: &[&'t Term]) -> Option<&'t Term> {
+        let registry = self.g.env.registry();
+        let is = |b: Builtin| registry.is_def(b, id);
+        match args {
+            [comp] if is(Builtin::Lift) => Some(comp),
+            [_, inner]
+                if is(Builtin::Translate)
+                    || is(Builtin::LiftIn)
+                    || is(Builtin::LowerIn)
+                    || is(Builtin::MapSig)
+                    || is(Builtin::SigInject) =>
+            {
+                Some(inner)
+            }
+            [_, _, inner] if is(Builtin::LiftD) || is(Builtin::DelayD) || is(Builtin::SigReply) => {
+                Some(inner)
+            }
+            [_, _, _, _, comp] if is(Builtin::TranslateD) || is(Builtin::WidenIn) => Some(comp),
+            _ => None,
+        }
+    }
+
+    /// A handler unfolded to the fold it compiles to (`foldComp done call
+    /// comp`), as `(handle comp with …)`: its clauses are the generated
+    /// functions over operations in a row, which can't be shown as the
+    /// clauses written. Arguments after the computation (a state handler's
+    /// state) follow it.
+    fn handler_run(
+        &self,
+        names: &mut Vec<Name>,
+        id: DefId,
+        args: &[&Term],
+    ) -> Option<(String, Prec)> {
+        let registry = self.g.env.registry();
+        let fixed = if registry.is_def(Builtin::FoldComp, id) || registry.is_def(Builtin::FoldD, id)
+        {
+            3
+        } else if registry.is_def(Builtin::FoldCompD, id) {
+            5
+        } else {
+            return None;
+        };
+        if args.len() < fixed {
+            return None;
+        }
+        let comp = self.print(names, args[fixed - 1], Prec::Arrow);
+        let head = format!("(handle {comp} with …)");
+        if args.len() == fixed {
+            return Some((head, Prec::Atom));
+        }
+        let (text, _) = self.applied_to(names, head, &args[fixed..], &[]);
+        Some((text, Prec::App))
+    }
+
+    /// A computation's own constructors, as the program that builds them:
+    /// `Done x` is `x`; `Call op (r => rest)` is `let r := op; rest`, the
+    /// operation performed and the rest run with its reply; and `Call op (r
+    /// => Done r)` is the operation alone.
+    fn performed(
+        &self,
+        names: &mut Vec<Name>,
+        d: DataId,
+        c: usize,
+        fields: &[Rc<Term>],
+    ) -> Option<(String, Prec)> {
+        let registry = self.g.env.registry();
+        if registry.ctor(Builtin::Done) == Some((d, c))
+            && let [value] = fields
+        {
+            return Some(self.go(names, value));
+        }
+        if registry.ctor(Builtin::Call) != Some((d, c)) {
+            return None;
+        }
+        let [op, rest] = fields else {
+            return None;
+        };
+        self.then_rest(names, self.operation_performed(op), rest)
+    }
+
+    /// `let r := first; rest`, for the computation `first` followed by the
+    /// function `r => rest` of its result, as direct style writes a
+    /// computation that carries on; `first` alone where the function only
+    /// returns the result; and `first.f a` where the compiler took `first`
+    /// out of a call it was written in ([`Printer::nested_call`]).
+    /// `None` if the function isn't a lambda.
+    fn then_rest(
+        &self,
+        names: &mut Vec<Name>,
+        first: &Term,
+        rest: &Term,
+    ) -> Option<(String, Prec)> {
+        let Term::Lam(x, Icit::Explicit, body, _) = rest.strip_loc() else {
+            return None;
+        };
+        if let Some(nested) = self.nested_call(x, first, body) {
+            return Some(self.go(names, &nested));
+        }
+        let x = lambda_binder(x, names, body);
+        names.push(x.clone());
+        let body = self.print(names, body, Prec::Arrow);
+        names.pop();
+        // The rest only returns the result: `Done r`, shown `r`, however the
+        // compiler wrapped it.
+        if body == *x {
+            return Some(self.go(names, first));
+        }
+        let first = self.let_value(names, first);
+        Some((format!("let {x} := {first}; {body}"), Prec::Arrow))
+    }
+
+    /// `rest`, under the binder `x` of `first`'s result, with `first` back
+    /// in the call it was written in: the compiler runs the argument of
+    /// `(find key).map f` first, into a variable of its own making. `None`
+    /// for a `let` the program wrote, and where that would say something
+    /// else ([`Printer::starts_with_result`]).
+    fn nested_call(&self, x: &Name, first: &Term, rest: &Term) -> Option<Term> {
+        if self.show_hidden.get() || !x.starts_with('%') || !self.starts_with_result(rest) {
+            return None;
+        }
+        rest.instantiate(self.g, first).ok()
+    }
+
+    /// Whether `rest`, under the binder of a computation's result, uses the
+    /// result once, as the first argument of the call it starts with: `x.f
+    /// a`, `x + 1`, `x.f.g`. The computation can then be shown in its place,
+    /// as the program wrote it, and still runs first. Anywhere else it might
+    /// not: put in a branch (`if c then x else 0`), it would read as run
+    /// only there.
+    fn starts_with_result(&self, rest: &Term) -> bool {
+        let uses = rest.subterms().filter(|(t, binders)| match t {
+            Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..) => i == binders,
+            _ => false,
+        });
+        if uses.take(2).count() != 1 {
+            return false;
+        }
+        let registry = self.g.env.registry();
+        let mut at = rest;
+        loop {
+            let next = match bare(at) {
+                Term::Var(i) => return *i == 0,
+                Term::Ctor(_, _, fields) => fields.first().map(|f| &**f),
+                Term::Proj(_, _, of) => Some(&**of),
+                call @ Term::App(..) => match explicit_spine(call) {
+                    (Term::Var(_) | Term::Ctor(..) | Term::Lam(..), args) => args.first().copied(),
+                    (Term::Def(id), args) => {
+                        if registry.is_def(Builtin::DoneIn, *id)
+                            || registry.is_def(Builtin::DoneD, *id)
+                        {
+                            args.last().copied()
+                        } else if self.g.def(*id).name().contains(".%match") {
+                            // Its arguments aren't all shown.
+                            None
+                        } else {
+                            (self.moved_between_rows(*id, &args)).or(args.first().copied())
+                        }
+                    }
+                    _ => None,
+                },
+                _ => None,
+            };
+            let Some(next) = next else {
+                return false;
+            };
+            at = next;
+        }
+    }
+
+    /// The value of a `let` as shown. One that is itself a `let` gets
+    /// brackets: bare, it would take the outer `let`'s body for its own.
+    fn let_value(&self, names: &mut Vec<Name>, value: &Term) -> String {
+        match self.print(names, value, Prec::Arrow) {
+            inner if inner.starts_with("let ") => format!("({inner})"),
+            value => value,
+        }
+    }
+
+    /// The operation `op` of a `Call`, without its place in the row: the
+    /// `L`s and `R`s of `Plus` around it, and the compiler's `sigInject`.
+    fn operation_performed<'t>(&self, op: &'t Term) -> &'t Term {
+        let mut op = op.strip_loc();
+        loop {
+            match op {
+                Term::Ctor(d, _, fields) if is(self.g, Builtin::Plus, *d) && fields.len() == 1 => {
+                    op = fields[0].strip_loc();
+                }
+                Term::App(..) => {
+                    let (head, args) = explicit_spine(op);
+                    match (head, &args[..]) {
+                        (Term::Def(id), [_, inner])
+                            if self.g.env.registry().is_def(Builtin::SigInject, *id) =>
+                        {
+                            op = inner.strip_loc();
+                        }
+                        _ => return op,
+                    }
+                }
+                _ => return op,
+            }
+        }
+    }
+
     /// A call of an update's helper (`Shown::update_shown`), as the update:
     /// `{ x | f = s, g = t }`.
     fn update(&self, names: &mut Vec<Name>, term: &Term) -> Option<String> {
@@ -4609,6 +4854,23 @@ fn binder(x: &Name, names: &[Name], body: &Term) -> Name {
         .find(|candidate| !names.iter().any(|n| **n == **candidate))
         .expect("some name is free")
         .into()
+}
+
+/// A lambda's binder `x` over `body` as shown: [`binder`], except for the two
+/// names that would say something false. A pattern's hidden parameter
+/// (`() => e`, `(_, _) => e`) that `body` never mentions is `_`, since the
+/// term doesn't record which pattern was written and every one of them
+/// ignores the argument; and a parameter written `_` that `body` does
+/// mention (the compiler passes it on where it wraps a function) gets a
+/// name, since `_` can't be mentioned.
+fn lambda_binder(x: &Name, names: &[Name], body: &Term) -> Name {
+    if x.starts_with("%arg") && !body.mentions(0) {
+        return "_".into();
+    }
+    if **x == *"_" && body.mentions(0) {
+        return binder(&"%x".into(), names, body);
+    }
+    binder(x, names, body)
 }
 
 /// Two corresponding calls around the place being compared, with the names

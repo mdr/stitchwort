@@ -3,26 +3,34 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-CASES] Error: `cases` couldn't close the case it reached by the splits headers.lookup 1 = Some value✝, (match Some value✝ with …) = Call (L (Throw.raise UnknownToken)) rest✝, o✝¹ = L (Throw.raise UnknownToken), o✝ = Throw.raise UnknownToken (fallback), x✝ = UnknownToken (fallback)
-    ╭─[ reject/cases-stuck-in-helper.sw:19:3 ]
+    ╭─[ reject/cases-stuck-in-helper.sw:20:3 ]
     │
- 11 │ ╭─▶   let Some ("Bearer " ++ token) := headers.lookup 1 else Throw.throw NoToken
- 12 │ ├─▶   if token == "s3cret" then "ada" else Throw.throw NoToken
-    │ │                                                                
-    │ ╰──────────────────────────────────────────────────────────────── this `match`
+ 12 │ ╭─▶   let Some (Succ _) := headers.lookup 1 else Throw.throw NoToken
+ 13 │ ├─▶   Throw.throw UnknownToken
+    │ │                                
+    │ ╰──────────────────────────────── this `match`
     │ 
- 19 │       cases
+ 20 │       cases
     │       ──┬──  
     │         ╰──── this `cases`
     │     
-    │     Note 1: `refusal` is replaced by `o✝.x`: an equation `cases` took apart says they are equal
+    │     Note 1: this statement is false; a counterexample:
+    │               headers = [(1, 1)]
+    │               refusal = UnknownToken
+    │             `whoIs headers = Err refusal` holds
+    │             `refusal = NoToken` is false at those values:
+    │               left:  UnknownToken
+    │               right: NoToken
     │     
-    │     Note 2: goal: UnknownToken = NoToken
+    │     Note 2: `refusal` is replaced by `o✝.x`: an equation `cases` took apart says they are equal
     │     
-    │     Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+    │     Note 3: goal: UnknownToken = NoToken
     │     
-    │     Note 4: it split `o✝`, `x✝` as a fallback, though the goal wasn't stuck on them
+    │     Note 4: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
     │     
-    │     Note 5: 4 other cases were closed (2 by computation, 2 by contradiction)
+    │     Note 5: it split `o✝`, `x✝` as a fallback, though the goal wasn't stuck on them
     │     
-    │     Note 6: the goal is stuck inside `caller`, which performs `{Throw Refusal}`: to split on what a call of it did, without going into it, write `match reify (() => caller headers) with` (with the call's own arguments), then `| return result => …` and a clause for each operation of `{Throw Refusal}`, written as a handler's; in each clause every such call in the goal is what it did, under whatever handlers. It splits on the first thing the call does (docs/syntax.md, "Proofs about effectful code")
+    │     Note 6: 4 other cases were closed (2 by computation, 2 by contradiction)
+    │     
+    │     Note 7: the goal is stuck inside `caller`, which performs `{Throw Refusal}`: to split on what a call of it did, without going into it, write `match reify (() => caller headers) with` (with the call's own arguments), then `| return result => …` and a clause for each operation of `{Throw Refusal}`, written as a handler's; in each clause every such call in the goal is what it did, under whatever handlers. It splits on the first thing the call does (docs/syntax.md, "Proofs about effectful code")
 ────╯

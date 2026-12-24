@@ -2182,6 +2182,20 @@ fn none(cx: &Ctx, interface: DataId, goal: &Value, head: Option<DataId>) -> Diag
     }
     // Instances of this module that aren't checked where this is.
     for name in e.unchecked_instances(interface) {
+        let marked = stitchwort_syntax::marks::Mark::of_instance(&name)
+            .and_then(|mark| Some((mark, name.strip_suffix(&mark.instance_name(""))?)));
+        if let Some((mark, ty)) = marked {
+            // Every such instance is listed, and a mark's is for one type.
+            if head.is_none_or(|h| **g.data(h).name() != *ty) {
+                continue;
+            }
+            d = d.with_note(format!(
+                "`{ty}` is marked `@[{}]`, but its instance is checked after this, since it \
+                 depends on it: move what it needs out of this declaration",
+                mark.name
+            ));
+            continue;
+        }
         d = d.with_note(format!(
             "`{name}` is an instance in this module, but it's checked after this, since it \
              depends on it: move what it needs out of this declaration, or pass it by name"
@@ -2474,21 +2488,32 @@ pub(crate) fn has_unsolved(cx: &Ctx, v: &Value) -> Result<bool> {
 
 /// [`has_unsolved`], with no bound on big-number work.
 fn meets_unsolved(cx: &Ctx, v: &Value) -> Result<bool> {
+    Ok(unsolved_besides(cx, v, &|_| false)?.is_some())
+}
+
+/// An unknown that `v` mentions, that nothing has solved and that `besides`
+/// doesn't take, if any.
+pub(crate) fn unsolved_besides(
+    cx: &Ctx,
+    v: &Value,
+    besides: &dyn Fn(usize) -> bool,
+) -> Result<Option<usize>> {
     let g = cx.g();
     // The erased placeholder (`ELIDED`) is no unknown, and no index into
     // the store.
-    let unsolved = |m: usize| m != ELIDED && g.meta_solution(m).is_none();
+    let unsolved = |m: usize| m != ELIDED && g.meta_solution(m).is_none() && !besides(m);
     let met = crate::check::within_read_steps(&g, || {
         stitchwort_core::value::normal_form_meets(&g, cx.level(), v, SCAN_LIMIT, &unsolved)
     })?;
     match met.flatten() {
-        Some(met) => Ok(met.is_some()),
+        Some(met) => Ok(met),
         None => {
             let term = cx.quote_folded(v)?;
             let term = cx.e.zonk_keeping(&term, cx.level(), &|_| true)?;
-            Ok(term
-                .subterms()
-                .any(|(t, _)| matches!(t, Term::Meta(m) if unsolved(*m))))
+            Ok(term.subterms().find_map(|(t, _)| match t {
+                Term::Meta(m) if unsolved(*m) => Some(*m),
+                _ => None,
+            }))
         }
     }
 }

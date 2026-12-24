@@ -4078,9 +4078,11 @@ pub(super) fn check_if_in(
                     // checked again as `match %if: test with`, whose
                     // branches have it, and that is kept only if every
                     // `auto` made in it is then found. Otherwise the plain
-                    // `if` is checked again, so its term and error are
-                    // today's. Inside an `if` being checked plainly, this
-                    // is left to the outer one (`Decl::plain_bool_ifs`).
+                    // `if` is checked again, so its term is today's; its
+                    // error is the retry's, where that got further
+                    // (`note_retry_failed`). Inside an `if` being checked
+                    // plainly, this is left to the outer one
+                    // (`Decl::plain_bool_ifs`).
                     // A `?` for a proof wants the fact too: its goal lists
                     // what is known there.
                     let retry = then.as_expr().is_some()
@@ -4093,13 +4095,18 @@ pub(super) fn check_if_in(
                     let goals = cx.e.pending_goals();
                     let before = crate::undo::Snapshot::take(cx);
                     let first = counted(cx, |d| &d.plain_bool_ifs, |cx| plain(cx, then, otherwise));
+                    let mut unfound = None;
                     let wanted = match &first {
                         // An `auto` in a branch is searched for once the
                         // declaration is elaborated: asked now whether it
                         // would find nothing.
                         Ok(_) => {
-                            cx.e.proof_goal_since(goals)
-                                || cx.e.unprovable_since(queued, true)?.is_some()
+                            if cx.e.proof_goal_since(goals) {
+                                true
+                            } else {
+                                unfound = cx.e.unprovable_since(queued, true)?;
+                                unfound.is_some()
+                            }
                         }
                         Err(e) => !crate::undo::fatal(e) && wants_test_fact(e),
                     };
@@ -4107,10 +4114,9 @@ pub(super) fn check_if_in(
                         return first;
                     }
                     before.restore(cx);
-                    if let Some(term) =
-                        bool_if_as_match(cx, cond_expr, then, otherwise, named, queued)?
-                    {
-                        return Ok(term);
+                    match bool_if_as_match(cx, cond_expr, then, otherwise, named, queued)? {
+                        Ok(term) => return Ok(term),
+                        Err(retry) => note_retry_failed(cx, unfound, retry),
                     }
                     return counted(cx, |d| &d.plain_bool_ifs, |cx| plain(cx, then, otherwise));
                 }
@@ -4149,9 +4155,9 @@ pub(crate) const TEST_FACT: &str = "%if";
 /// `if cond then a else b` on a `Bool` `cond` as `match %if: cond with | True
 /// => a | False => b`, whose branches have `cond = True` and `cond = False`
 /// (which `auto` reads as the test's proposition, `a == b` as `a = b`,
-/// `a != b` as `a ≠ b`). `None` where a branch isn't an expression, or this
+/// `a != b` as `a ≠ b`). `Err` where a branch isn't an expression, or this
 /// doesn't check, or an `auto` made in it since the `queued`th still finds
-/// nothing; what it did is then undone.
+/// nothing, with that one; what it did is then undone.
 pub(super) fn bool_if_as_match(
     cx: &mut Ctx,
     cond: &Expr,
@@ -4159,9 +4165,9 @@ pub(super) fn bool_if_as_match(
     otherwise: &mut dyn IfBranch,
     named: &Value,
     queued: usize,
-) -> Result<Option<Term>> {
+) -> Result<std::result::Result<Term, Option<crate::auto::Unprovable>>> {
     let (Some(then), Some(otherwise)) = (then.as_expr(), otherwise.as_expr()) else {
-        return Ok(None);
+        return Ok(Err(None));
     };
     let span = cond.span();
     let arm = |ctor: &str, body: &Expr| Alt {
@@ -4189,18 +4195,43 @@ pub(super) fn bool_if_as_match(
         span: then.span().to(otherwise.span()),
         kind: MatchKind::Match,
     };
-    crate::undo::transaction(cx, |cx| {
+    let mut unfound = None;
+    let kept = crate::undo::transaction(cx, |cx| {
         let term = match check(cx, &expr, named) {
             Ok(term) => term,
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             Err(_) => return Ok(None),
         };
-        Ok(cx
-            .e
-            .unprovable_since(queued, true)?
-            .is_none()
-            .then_some(term))
-    })
+        unfound = cx.e.unprovable_since(queued, true)?;
+        Ok(unfound.is_none().then_some(term))
+    })?;
+    Ok(kept.ok_or(unfound))
+}
+
+/// Records for the report that an `if` checked again as a `match` failed at
+/// `retry`, where the plain `if` fails first at `plain`
+/// (`Decl::if_retry_failed`). Both ways ask in the program's order, so where
+/// they differ the retry proved `plain`'s. An inner `if`'s own retry may have
+/// got further still from there. What an earlier check of the `if` recorded
+/// goes.
+fn note_retry_failed(
+    cx: &Ctx,
+    plain: Option<crate::auto::Unprovable>,
+    retry: Option<crate::auto::Unprovable>,
+) {
+    let Some(plain) = plain.map(|p| (p.span, p.error.message.clone())) else {
+        return;
+    };
+    let mut failed = cx.e.decl.if_retry_failed.borrow_mut();
+    failed.remove(&plain);
+    let Some(retry) = retry else {
+        return;
+    };
+    let at = (retry.span, retry.error.message.clone());
+    if at != plain {
+        let further = failed.get(&at).cloned().unwrap_or(retry.error);
+        failed.insert(plain, further);
+    }
 }
 
 /// Whether `cond` is `… = True`, an `if h:` guard written as a `Bool` test.

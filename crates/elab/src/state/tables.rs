@@ -510,6 +510,16 @@ impl Tables {
         }
     }
 
+    /// Forgets the rows a lifted helper has of its own (`lift.rs`), for the
+    /// definitions numbered `defs` and up: a failed attempt's helpers, whose
+    /// numbers the next attempt's reuse.
+    pub(crate) fn forget_helpers_from(&mut self, defs: usize) {
+        self.lifted.retain(|(id, _)| id.0 < defs);
+        self.match_columns.forget_from(defs);
+        self.update_shown.forget_from(defs);
+        self.unfinished_defs.forget_from(defs);
+    }
+
     /// Back to `m`.
     pub(crate) fn rewind(&mut self, m: &Mark) {
         let Tables {

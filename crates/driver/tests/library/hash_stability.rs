@@ -477,6 +477,26 @@ fn own_lines(text: &str) -> String {
     lines(&session, d, f)
 }
 
+/// A body checked again after the kernel refused the helper of a `match` in
+/// it (here `h2` is only `h3`'s statement once its literals are settled, in
+/// the second go) leaves nothing of the first go: one helper, not two of
+/// the same name (SW-7655).
+#[test]
+fn a_body_checked_again_leaves_no_helper_of_the_first_go() {
+    let own = own_lines(
+        "def pick (b: Bool): Nat := if b then 1 else 0
+theorem written ∀ (n: Nat) (c: Char) (h2: 0 < pick (c == 'a')): 0 < 1 := match n with
+  | 0 if g: c == 'a' =>
+    let h3: 0 < pick (c == 'a') := h2
+    let k: 0 < 1 := h3
+    k
+  | _ => byComputing
+",
+    );
+    no_helper_twice("written", &own);
+    assert!(own.contains("Main.written.%match1 "), "{own}");
+}
+
 /// A proof inside a computing definition is lifted to a theorem the
 /// definition mentions by its statement (docs/proposals/importer-needs.md
 /// §3.2), closed over every variable in scope (`small` and `k` too, which only

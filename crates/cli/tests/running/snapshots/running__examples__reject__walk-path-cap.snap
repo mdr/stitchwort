@@ -20,5 +20,5 @@ expression: output
     │ 
     │ Note 1: make the split a function with a lemma of its own, and use that lemma
     │ 
-    │ Note 2: the goal there is Parse.Gives Parse.Invariant.any (arg => if g then Done 1 else Done 0) (n => n ≤ 1)
+    │ Note 2: the goal there is Parse.Gives Parse.Invariant.any (arg => if g then 1 else 0) (n => n ≤ 1)
 ────╯

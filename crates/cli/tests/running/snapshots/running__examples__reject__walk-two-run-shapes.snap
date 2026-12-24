@@ -38,11 +38,11 @@ try: write a method section
     │                                                                                                  ────┬────  
     │                                                                                                      ╰────── in `reading` and `fixed`
     │ 
-    │ Note 1: the first run is at Std.Effect.bind (here ()) (at => Done (at + 1))
+    │ Note 1: the first run is at let at := here (); at + 1
     │ 
-    │ Note 2: the second run is at Done 1
+    │ Note 2: the second run is at 1
     │ 
     │ Note 3: a two-run walk follows both runs only where their code has the same shape; prove this point by hand, or with a lemma for the pair named in the brackets
     │ 
-    │ Note 4: the goal there is Parse.Follows SameNat (x y => True = True) (arg => reading ()) (arg => fixed ())
+    │ Note 4: the goal there is Parse.Follows SameNat (x y => True = True) (_ => reading ()) (_ => fixed ())
 ────╯

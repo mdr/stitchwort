@@ -2,7 +2,7 @@
 source: crates/cli/tests/server/goal_index.rs
 expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
 ---
-253 lemmas, 60 goals without one
+264 lemmas, 55 goals without one
 
 arm-as-written-computes goal 1: no lemma
 arm-as-written-computes goal 2: theorem stepsGoal2: f "" ≠ 0 ∨ "" = "" := ?
@@ -150,6 +150,7 @@ facts-then-goal goal 1: theorem partlyGoal1 (a: Prop) (b: Prop) (c: Prop) (x: a)
 facts-then-substituted goal 1: theorem thenSubstGoal1 (f: Nat → Nat) (a: Nat) (b: Nat) (e: a = b) (k: f a = 1): f b = 2 ∨ f a = 1 := ?
 false-in-statement goal 1: theorem noProofGoal1 (n: Nat) (n0: n = 0): False = True := ?
 forall-printed goal 1: theorem shownGoal1 (p: Nat → Prop) (all: ∀ (n: Nat) => p n) (comm: ∀ (a b: Nat) => a + b = b + a) (positive: ∀ (n: Nat) => 0 < n → Positive n) (hidden: ∀ [n: Nat] => n = n) (q: Nat → Type) (bad: (n: Nat) → q n) (f: (n: Nat) → Vec Nat n): ∀ (xs ys: List Nat) => (xs ++ ys).length = xs.length + ys.length := ?
+goal-after-safe-read goal 1: theorem goalAfterReadGoal1 (xs: List Nat) (a: Nat) (b: Nat) (x: Nat) (h: (xs.length <= a || x == 3) = False) (h2: (xs.getLt a == x) = False) (h3: (6 <= b || x == 4) = False): x < xs.length := ?
 guard-facts goal 1: theorem charactersGoal1 (p: Char → Prop) (c: Char) (h: c == '('): p c := ?
 guard-facts goal 2: theorem charactersGoal2 (p: Char → Prop) (c: Char) (h: (c == '(') = False) (h2: c == ')'): p c := ?
 guard-facts goal 3: theorem charactersGoal3 (p: Char → Prop) (c: Char) (h: (c == '(') = False) (h2: (c == ')') = False): p c := ?
@@ -161,14 +162,19 @@ guard-hypotheses-as-written goal 1: theorem characterGoal1 (c: Char) (h: 0 < pic
 guard-hypotheses-as-written goal 2: theorem characterGoal2 (n: Nat) (c: Char) (h: 0 < pick (c == 'a')): pick (c == 'a') = 1 ∨ 0 < 1 := ?
 guard-hypotheses-as-written goal 3: theorem variableGoal1 (b: Bool) (h: 0 < pick True) (h2: pick True = 1) (g: b): pick True = 1 := ?
 guard-hypotheses-as-written goal 4: theorem variableGoal2 (n: Nat) (b: Bool) (h: 0 < pick b) (h2: pick b = 1): pick b = 1 := ?
+handler-computation goal 1: theorem halfDoublesGoal1 (n: Nat) (k: Nat) (halved: Fail.toResult (_ => half n) = Ok k): k + k = n := ?
+handler-computation goal 2: theorem laterIsHalfGoal1 (start: Nat) (now: Nat) (k: Nat) (answered: Fail.toResult (_ => Clock.fixed now (_ => later start)) = Ok k): k + k = start := ?
+handler-computation goal 3: no lemma
+handler-computation goal 4: no lemma
+handler-computation goal 5: theorem countedGoal1 (start: Nat): (State.run start (_ => State.modify (c => c + 1))).fst = start + 1 := ?
 hypothesis-keeps-calls goal 1: theorem fromAFactGoal1 (x: Nat) (k: Nat) (deep: depthAt k (grow 2 (Leaf x)) = k): k = k := ?
 hypothesis-keeps-calls goal 2: theorem fromABigFactGoal1 (x: Nat) (k: Nat) (deep: depthAt k (grow 6 (Leaf x)) = k): k = k := ?
 hypothesis-keeps-calls goal 3: theorem afterRewriteGoal1 (x: Nat) (k: Nat) (b: Nat) (same: k = b) (deep: depthAt b (grow 2 (Leaf x)) = b): b = b := ?
 if-line-proof-goal goal 1: theorem zeroOrPositiveGoal1 (n: Nat) (h: n = 0): n = 0 ∨ 0 < n := ?
-if-match-partial-unfold goal 1: no lemma
-if-match-partial-unfold goal 2: no lemma
-if-match-partial-unfold goal 3: theorem followsStartHGoal1 (lower: Bool) (n: Nat) (h: n = 0): Parse.Follows SameNat SameNat (arg => start lower n) (arg => start lower n) := ?
-if-match-partial-unfold goal 4: no lemma
+if-match-partial-unfold goal 1: theorem followsStartGoal1 (lower: Bool) (n: Nat) (h: n == 0): Parse.Follows SameNat SameNat (_ => if False then 0 else Succ (here ())) (_ => if False then 0 else Succ (here ())) := ?
+if-match-partial-unfold goal 2: theorem followsStartGoal2 (lower: Bool) (n: Nat) (h: ¬(n == 0)): Parse.Follows SameNat SameNat (_ => if False then 0 else Succ (here ())) (_ => if False then 0 else Succ (here ())) := ?
+if-match-partial-unfold goal 3: theorem followsStartHGoal1 (lower: Bool) (n: Nat) (h: n = 0): Parse.Follows SameNat SameNat (_ => start lower n) (_ => start lower n) := ?
+if-match-partial-unfold goal 4: theorem followsStartHGoal2 (lower: Bool) (n: Nat) (h: n ≠ 0): Parse.Follows SameNat SameNat (_ => if False then 0 else Succ (here ())) (_ => if False then 0 else Succ (here ())) := ?
 implicit-parameter goal 1: def identityGoal1 (a: Type) (x: a): a := ?
 implicit-parameter goal 2: theorem symmetricGoal1 (a: Type) (x: a) (y: a) (h: x = y): y = x := ?
 inferring-position goal 1: no lemma
@@ -211,7 +217,7 @@ match-induct-cases-unstated goal 1: theorem leGoal1 (k: Nat) (x: Nat) (xs: List 
 match-induct-list-cases goal 1: theorem leGoal1 (k: Nat) (x: Nat) (xs: List Nat) (h1: (k ≤ x) = False) (ih: countAbove k xs ≤ xs.length): countAbove k xs ≤ [x, ..xs].length := ?
 match-no-rescue-through-calls goal 1: theorem boundedGoal1 (more: Nat) (lists: List (List Nat)) (cap: Nat) (found: (lists.map (chainThrough more)).maximum = None): chainOf more lists ≤ cap := ?
 match-no-rescue-through-calls goal 2: theorem boundedGoal2 (more: Nat) (lists: List (List Nat)) (cap: Nat) (most: Nat) (found: (lists.map (chainThrough more)).maximum = Some most): chainOf more lists ≤ cap := ?
-match-partial-unfold goal 1: no lemma
+match-partial-unfold goal 1: theorem followsStartGoal1 (lower: Bool) (n: Nat): Parse.Follows SameNat SameNat (_ => if False then 0 else Succ (here ())) (_ => if False then 0 else Succ (here ())) := ?
 match-refined-hypothesis goal 1: theorem boundedGoal1 (p: Nat → Prop) (small: ∀ (m: Nat) => p m → m < 3) (k: Nat) (holds: p (Succ k)): Succ k < 4 := ?
 match-unnamed-fields goal 1: theorem shownGoal1 (next: Bool) (all: allTrue [True, next]): allTrue [next] := ?
 match-unnamed-fields goal 2: no lemma
@@ -262,11 +268,11 @@ readable-forms goal 4: theorem rewrittenGoal1 (n: Nat) (h: n = 3): n = 3 := ?
 record-update goal 1: theorem renamedKeepsRefGoal1 (shape: Shape) (newId: Text): ({ shape | id = newId ++ "!" }.ref = shape.ref) := ?
 record-update goal 2: theorem renamedTwiceGoal1 (shape: Shape) (other: Shape) (newId: Text) (newRef: Nat): ({ pick shape other | id = newId, ref = newRef } = { other | ref = newRef, id = newId }) := ?
 record-update goal 3: theorem paidGoal1 (player: Player) (amount: Nat) (same: ({ player | gold = amount } = player)): ({ player | hitPoints = 3, gold = amount } = { player | hitPoints = 3 }) := ?
-reify-return goal 1: no lemma
+reify-return goal 1: theorem toResultThenGoal1 (a: Type) (b: Type) (t: () → {Fail} a) (k: a → {Fail} b) (y: a): Fail.toResult (_ => k y) = (Fail.toResult (_ => y)).flatMap (x => Fail.toResult (_ => k x)) := ?
 reify-return goal 2: theorem toResultThenGoal2 (a: Type) (b: Type) (t: () → {Fail} a) (k: a → {Fail} b) (msg: Text): (Err msg: Result b Text) = Err msg := ?
-reify-return goal 3: no lemma
+reify-return goal 3: theorem toResultMapGoal1 (a: Type) (b: Type) (f: a → {Fail} b) (x: a) (xs: List a) (y: b): Fail.toResult (_ => let x1 := xs.map f; [y, ..x1]) = (Fail.toResult (_ => y)).flatMap (y => (Result.traverse xs (z => Fail.toResult (_ => f z))).map (tail => [y, ..tail])) := ?
 rewrite-keeps-calls goal 1: theorem onTheGoalGoal1 (x: Nat) (k: Nat) (b: Nat) (same: b = k): depthAt k (grow 2 (Leaf x)) = k := ?
-rewrite-partial-unfold goal 1: no lemma
+rewrite-partial-unfold goal 1: theorem followsLineGoal1 (items: List Nat) (others: List Nat) (same: size items = size others): ∀ (state other: Parse.State Nat) (value: Nat) (after: Parse.Mark Nat) => Parse.Mark.Alike SameNat state.at other.at → Parse.runFrom state (_ => let x := here () + size others; let y := Parse.mark (); (x, y)) = Ok (value, after) → ∃ (twin: Nat) => ∃ (afterTwin: Parse.Mark Nat) => Parse.runFrom other (_ => let x := line others; let y := Parse.mark (); (x, y)) = Ok (twin, afterTwin) ∧ Parse.Mark.Alike SameNat after afterTwin ∧ SameNat value twin := ?
 rewrite-repeated-near-miss goal 1: theorem confirmedGoal1 (xs: List Nat) (j: Nat) (b: Nat) (r: Nat) (picked: (xs.map double).getOr j 0 = b): b + copies xs j = r := ?
 rewrite-repeatedly-then-goal goal 1: theorem leftGoal1 (xs: List Nat) (ys: List Nat): xs ++ ys = ys ++ xs := ?
 rewrite-steps goal 1: theorem rewriteStepsGoal1 (a: Nat) (b: Nat) (same: a = b): f (Succ b) = f (Succ b) := ?

@@ -1995,6 +1995,21 @@ impl Elaborator {
         (!hidden.is_empty()).then(|| (key.to_string(), level, hidden))
     }
 
+    /// The note for `x`, a constructor where a field's type was written,
+    /// when it is also the name of a library type: which `x` means here,
+    /// and how the type is written.
+    pub(crate) fn constructor_hides_type_note(&self, x: &str) -> Option<String> {
+        let (key, _, hidden) = self.hidden_meanings(x)?;
+        let (library, _) = hidden.iter().find(|(k, _)| {
+            k.starts_with("Std.") && matches!(self.scope.get(k), Some((Global::Data(_), _)))
+        })?;
+        Some(format!(
+            "`{x}` here means the constructor `{}`, declared in this file; for the type, \
+             write `{library}`",
+            display(&key)
+        ))
+    }
+
     /// `d`, with a note saying what the short name `x` means here when that
     /// hides another meaning at a later level, and how to reach the hidden
     /// one: for an error whose cause may be that the other was meant.
@@ -2035,8 +2050,11 @@ impl Elaborator {
             how(&key, level),
             hidden_list.join(" and ")
         ));
+        // A name shown as `x` itself is written by its whole key
+        // (`Std.Nat`): `x` is what means something else here.
         let write: Vec<String> = (hidden.iter())
-            .map(|(k, _)| format!("`{}`", display(k)))
+            .map(|(k, _)| if display(k) == x { k } else { display(k) })
+            .map(|k| format!("`{k}`"))
             .collect();
         d = d.with_note(format!(
             "to mean the hidden one, write {} in full, or narrow an import list so that only one import brings `{x}`",
@@ -2522,6 +2540,12 @@ impl Elaborator {
         }
     }
 
+    /// Data type `d` as the compiler writes it in a declaration it
+    /// generates: by its key, which no name of the program's can catch.
+    pub(crate) fn exact_type(&self, d: stitchwort_core::DataId) -> String {
+        format!("{EXACT_KEY}{}", self.data_key(d))
+    }
+
     /// The key of `member` (a constructor, an operation, or a generated
     /// name) of the type or ability whose key is `owner`.
     pub(crate) fn member_key(owner: &str, member: &str) -> String {
@@ -2707,14 +2731,17 @@ impl Elaborator {
     pub(crate) fn named(&self, written: &str) -> Option<&(Global, Span)> {
         match self.resolve(written) {
             Resolved::Found { key, rest, .. } if rest.is_empty() => self.scope.stored(key),
-            // A type and its constructor of the same name, where a type is
-            // written: the type. A `new` type's name anywhere else is its
-            // constructor (docs/proposals/microtypes-2.md §4 (a)).
+            // Where a type is written, a type and constructors of its name
+            // mean the type: no constructor can be one. A `new` type's name
+            // anywhere else is its constructor
+            // (docs/proposals/microtypes-2.md §4 (a)).
             Resolved::Ambiguous(keys, _) => {
-                let (type_key, ctor_key) = self.type_and_constructor(&keys)?;
-                if self.decl.type_names.borrow().iter().any(|n| n == written) {
+                if self.decl.type_names.borrow().iter().any(|n| n == written)
+                    && let Some(type_key) = self.only_type(&keys)
+                {
                     return self.scope.stored(type_key);
                 }
+                let (type_key, ctor_key) = self.type_and_constructor(&keys)?;
                 match self.scope.stored(type_key) {
                     Some((Global::Data(d), _)) if self.kernel.data(*d).new_type() => {
                         self.scope.stored(ctor_key)
@@ -3067,6 +3094,26 @@ impl Elaborator {
         } else {
             name.to_string()
         }
+    }
+
+    /// The data type among `keys`, if there is one and every other is a
+    /// constructor or an operation.
+    pub(crate) fn only_type<'a>(&self, keys: &'a [String]) -> Option<&'a str> {
+        let mut types = keys
+            .iter()
+            .filter(|k| matches!(self.scope.get(k), Some((Global::Data(_), _))));
+        let (type_key, None) = (types.next()?, types.next()) else {
+            return None;
+        };
+        let member = |k: &String| match self.scope.get(k) {
+            Some((Global::Ctor(..) | Global::Op(..), _)) => true,
+            // Not checked yet: what is named under a type is its member.
+            Some((Global::Unchecked(_), _)) => parent(k).is_some(),
+            _ => false,
+        };
+        (keys.iter())
+            .all(|k| k == type_key || member(k))
+            .then_some(type_key)
     }
 
     /// The type and constructor among `keys`, if exactly two candidates are
