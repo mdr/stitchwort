@@ -529,6 +529,10 @@ pub(crate) struct Decl {
     /// proof around them would make again (`cases_failed.rs`). Kept across
     /// the attempts at one body on purpose.
     pub(crate) failed_cases: RefCell<crate::cases_failed::FailedCases>,
+    /// Which part of a tuple of proofs the body failed in, while it is
+    /// elaborated again other ways (`failed_part.rs`). Set and put back
+    /// around one run at the body.
+    pub(crate) failed_part: crate::failed_part::FailedPart,
 }
 
 /// [`Decl::conjunction`].
@@ -707,6 +711,7 @@ impl Decl {
             taken_proofs,
             search_rows,
             failed_cases,
+            failed_part,
         } = self;
         let fields = [
             ("sides_capture", sides_capture.borrow().is_empty()),
@@ -809,6 +814,7 @@ impl Decl {
             ("taken_proofs", taken_proofs.borrow().is_empty()),
             ("search_rows", search_rows.borrow().is_none()),
             ("failed_cases", failed_cases.borrow().is_empty()),
+            ("failed_part", failed_part.is_empty()),
         ];
         fields
             .into_iter()
