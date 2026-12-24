@@ -7,7 +7,7 @@ import Postgres.Status (Idle, InTransaction, FailedTransaction)
 -- what it answers, and ends by comparing where the client left that script
 -- with nowhere. The sign-in and the select are the bytes a real
 -- PostgreSQL 18.7 sent (Postgres/Tests.sw); the rest are built here.
--- tools/postgres-conformance runs the same things against a real server.
+-- docs/reviews/postgres-conformance runs the same things against a real server.
 
 def Postgres.Tests.desk: Postgres.Settings :=
   { address = { host = "db.internal", port = 5432 }, user = "desk", database = "desk" }
@@ -198,7 +198,7 @@ test "Postgres.connect: SCRAM is not supported yet, a refusal is a value, and so
     == "the server asks for SASL (SCRAM-SHA-256), which is not supported yet"
     ∧ (Postgres.Tests.signIn Postgres.Tests.desk (Postgres.Tests.erred "28000")).fst == "sign-in refused: error 28000"
     ∧ (Postgres.Tests.signIn Postgres.Tests.desk "HTTP/1.1 400".utf8).fst
-      == "the connection was lost: the server sent a message of unknown type 72"
+      == "signing in didn't finish: the server sent a message of unknown type 72"
     ∧ (Clock.fixed (Instant.ofSeconds 0) (() =>
       Net.expecting [] (() =>
         match Postgres.connect Postgres.Tests.desk with
@@ -225,7 +225,7 @@ def Postgres.Tests.ended: Postgres.Ended Text Nat → Text
 --| Books the last seat for ada in a transaction of `tries` tries, then
 --| asks one more thing if the connection is still open.
 def Postgres.Tests.booking (tries: Nat) (connection: Postgres.Connection): {Net, Clock} (Text, Postgres.Connection) :=
-  let (ended, after) := connection.transaction (Postgres.Tests.lastSeat "ada") (tries := tries)
+  let (ended, after) := connection.transaction (tries := tries) (Postgres.Tests.lastSeat "ada")
   (Postgres.Tests.ended ended, after)
 
 def Postgres.Tests.begin: List Text := ["BEGIN ISOLATION LEVEL SERIALIZABLE", "SAVEPOINT body", "select who from seats"]
@@ -359,7 +359,7 @@ test "Postgres.Connection.transaction: a COMMIT answered ROLLBACK saved nothing"
 
 test "Postgres.Connection.transaction: a body that asks nothing sends nothing" :=
   Postgres.Tests.talk [Postgres.Tests.goodbye] (connection =>
-    let (ended, after) := connection.transaction (() => (7: Nat)) (tries := 3)
+    let (ended, after) := connection.transaction (tries := 3) (() => (7: Nat))
     (Postgres.Tests.ended ended, after))
     == ("saved: seat 7", [])
 
@@ -395,7 +395,7 @@ test "Postgres.inner: a refusal inside takes back its own writes, and the outer 
       Postgres.Tests.goodbye
     ]
     (connection =>
-      let (ended, after) := connection.transaction Postgres.Tests.twoBookings (tries := 3)
+      let (ended, after) := connection.transaction (tries := 3) Postgres.Tests.twoBookings
       (Postgres.Tests.ended ended, after))
     == ("saved: seat 100", [])
 
@@ -411,13 +411,10 @@ test "Postgres.Connection.transaction: a body that ends the transaction itself i
       Postgres.Tests.goodbye
     ]
     (connection =>
-      let (ended, after) :=
-        connection.transaction
-          (() =>
-            let _ := Postgres.Asking.ask (Postgres.Query.plain "COMMIT")
-            let _ := Postgres.Asking.ask (Postgres.Query.plain "insert into seats values ('ada')")
-            (1: Nat))
-          (tries := 3)
+      let (ended, after) := connection.transaction (tries := 3) (() =>
+        let _ := Postgres.Asking.ask (Postgres.Query.plain "COMMIT")
+        let _ := Postgres.Asking.ask (Postgres.Query.plain "insert into seats values ('ada')")
+        (1: Nat))
       (Postgres.Tests.ended ended, after)))
     == ("not saved: a statement in a transaction's body ended the transaction itself", [])
 

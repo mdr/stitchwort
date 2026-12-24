@@ -8,6 +8,7 @@ import Postgres.Lost (HungUp, Silent, Nonsense, Disorder, Network)
 import Postgres.Failure (
   Unreachable,
   SignInRejected,
+  SignInFailed,
   PasswordWanted,
   NotSupportedYet,
   Unsendable,
@@ -101,6 +102,7 @@ def Postgres.Lost.describe: Postgres.Lost → Text
 type Postgres.Failure =
   | Unreachable (error: Net.Error) -- no connection was made
   | SignInRejected (error: Postgres.Error) -- the server refused the user or the database
+  | SignInFailed (why: Postgres.Lost) -- signing in didn't finish: the server hung up, was silent, or isn't PostgreSQL
   | PasswordWanted -- the server asks for a password, and the settings send none
   | NotSupportedYet (method: Text) -- the server asks for a sign-in this client can't do yet
   | Unsendable -- a statement holds a zero byte, or has over 65,535 values: nothing was sent
@@ -116,6 +118,7 @@ type Postgres.Failure =
 def Postgres.Failure.describe: Postgres.Failure → Text
   | Unreachable error => "can't connect: ${error}"
   | SignInRejected error => "sign-in refused: ${error.describe}"
+  | SignInFailed why => "signing in didn't finish: ${why.describe}"
   | PasswordWanted => "the server asks for a password, and the settings send none"
   | NotSupportedYet method => "the server asks for ${method}, which is not supported yet"
   | Unsendable => "a statement can't be sent: it holds a zero byte or too many values"
@@ -206,7 +209,7 @@ def Postgres.Connection.signedIn (step: Postgres.SignIn.Step): Option (Result Po
 def Postgres.Connection.signIn (settings: Postgres.Settings) (socket: Socket)
     (signIn: Postgres.SignIn) (reader: Postgres.Reader):
     (replies: Nat) → {Net, Clock} Result Postgres.Connection Postgres.Failure
-  | Zero => Err (Lost (Disorder "the server asked for a password again"))
+  | Zero => Err (SignInFailed (Disorder "the server asked for a password again"))
   | Succ replies =>
     let deadline := (Clock.elapsed ()).toMicros + settings.connectWithin.toMicros
     let heard :=
@@ -217,7 +220,7 @@ def Postgres.Connection.signIn (settings: Postgres.Settings) (socket: Socket)
         reader
         Postgres.Connection.turns
     match heard.result with
-      | Err why => Err (Lost why)
+      | Err why => Err (SignInFailed why)
       | Ok (step, after) =>
         match step with
           | SignedIn session =>
@@ -236,9 +239,9 @@ def Postgres.Connection.signIn (settings: Postgres.Settings) (socket: Socket)
               | None => Err Unsendable
               | Some bytes =>
                 match Net.send (socket, [bytes], settings.connectWithin) with
-                  | Err error => Err (Lost (Network error))
+                  | Err error => Err (SignInFailed (Network error))
                   | Ok _ => Postgres.Connection.signIn settings socket after heard.reader replies
-          | _ => Err (Lost (Disorder "signing in didn't end"))
+          | _ => Err (SignInFailed (Disorder "signing in didn't end"))
 
 --| What the start-up message asks for: text as UTF-8, dates in ISO form,
 --| times in UTC, and every statement outside a transaction a serializable
@@ -265,7 +268,7 @@ def Postgres.connect (settings: Postgres.Settings): {Net, Clock} Result Postgres
               |> match some
                 | PasswordSentInTheClear secret => secret
           let signedIn := match Net.send (socket, [hello], settings.connectWithin) with
-            | Err error => Err (Lost (Network error))
+            | Err error => Err (SignInFailed (Network error))
             | Ok _ =>
               Postgres.Connection.signIn settings socket
                 (Postgres.SignIn.start password)
@@ -518,7 +521,7 @@ def Postgres.Connection.rerunning (connection: Postgres.Connection)
 --|     taken + 1
 --|
 --|   def book (connection: Postgres.Connection): {Net, Clock} Text :=
---|     match (connection.transaction (lastSeat "ada")).fst with
+--|     match (connection.transaction (tries := 3) (lastSeat "ada")).fst with
 --|       | Saved seat => "seat ${seat}"
 --|       | Declined why => why
 --|       | NotSaved why => "not booked: ${why.describe}"
@@ -557,7 +560,7 @@ def Postgres.Connection.rerunning (connection: Postgres.Connection)
 --| hand) the answer is `NotSaved (OutOfTurn …)`.
 -- docs/reviews/serializable-rerun.md, rules 1 to 9.
 def Postgres.Connection.transaction (connection: Postgres.Connection)
-    (body: () → {Postgres.Asking, Throw r} a) (tries: Nat := 3):
+    (tries: Nat) (body: () → {Postgres.Asking, Throw r} a):
     {Net, Clock} (Postgres.Ended r a, Postgres.Connection) :=
   if ¬connection.isOpen then (NotSaved Closed, connection)
   else if connection.status != Idle then (NotSaved (OutOfTurn "the connection is already in a transaction"), connection)
