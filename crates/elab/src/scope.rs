@@ -1995,6 +1995,21 @@ impl Elaborator {
         (!hidden.is_empty()).then(|| (key.to_string(), level, hidden))
     }
 
+    /// The note for `x`, a constructor where a field's type was written,
+    /// when it is also the name of a library type: which `x` means here,
+    /// and how the type is written.
+    pub(crate) fn constructor_hides_type_note(&self, x: &str) -> Option<String> {
+        let (key, _, hidden) = self.hidden_meanings(x)?;
+        let (library, _) = hidden.iter().find(|(k, _)| {
+            k.starts_with("Std.") && matches!(self.scope.get(k), Some((Global::Data(_), _)))
+        })?;
+        Some(format!(
+            "`{x}` here means the constructor `{}`, declared in this file; for the type, \
+             write `{library}`",
+            display(&key)
+        ))
+    }
+
     /// `d`, with a note saying what the short name `x` means here when that
     /// hides another meaning at a later level, and how to reach the hidden
     /// one: for an error whose cause may be that the other was meant.
@@ -2035,8 +2050,11 @@ impl Elaborator {
             how(&key, level),
             hidden_list.join(" and ")
         ));
+        // A name shown as `x` itself is written by its whole key
+        // (`Std.Nat`): `x` is what means something else here.
         let write: Vec<String> = (hidden.iter())
-            .map(|(k, _)| format!("`{}`", display(k)))
+            .map(|(k, _)| if display(k) == x { k } else { display(k) })
+            .map(|k| format!("`{k}`"))
             .collect();
         d = d.with_note(format!(
             "to mean the hidden one, write {} in full, or narrow an import list so that only one import brings `{x}`",
