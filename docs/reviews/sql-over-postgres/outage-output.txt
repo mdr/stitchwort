@@ -1,0 +1,14 @@
+the database up, an owner's parcels: 200 in 0.006884 s
+the database stopped, the same: 500 in 0.002568 s
+stopped, a courier's grams: 500 in 0.003001 s
+stopped, a delivery: 500 in 0.002903 s
+the database started, an owner's parcels: 200 in 0.035263 s
+started, a delivery: 200 in 0.007588 s
+a courier's grams: 200 in 0.002730 s
+the service's own lines:
+  the database: the schema names no migrations: whether all have run was not checked
+  listening on 127.0.0.1:55484
+  500 GET /owners/ada/parcels: can't reach the database: can't connect: Refused
+  500 GET /couriers/7/grams: can't reach the database: can't connect: Refused
+  500 POST /parcels/3/delivery: can't reach the database: can't connect: Refused
+  stopped

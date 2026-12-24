@@ -730,6 +730,18 @@ def Sql.Table.settle (table: Sql.Table db row) (state: db) (new: List row): Resu
             | Some referrer => Err (StillUsed table.name referrer.table referrer.column)
             | None => Ok after
 
+--| A settle that was saved left the model with the table's rows
+--| replaced, and nothing else changed.
+theorem Sql.Table.settleIs ∀ (table: Sql.Table db row) (state after: db) (new: List row)
+    (saved: table.settle state new = Ok after):
+    after = table.put state new :=
+  match taken: table.uniques.find (unique => !(unique.kept new)) with
+    | None =>
+      match missing: table.references.find (reference => !(new.all (reference.present (table.put state new)))) with
+        | None =>
+          match used: table.referredBy.find (referrer => !(referrer.intact (table.put state new))) with
+            | None => (Result.okInjective saved).flipped
+
 --| A query on one table that may still be narrowed: what is sent, and the
 --| rows it means on the model. `rows` is in the model's order, which the
 --| database doesn't promise: what a server may answer is
@@ -809,6 +821,11 @@ def Sql.Step.of (pieces: List Sql.Piece): Sql.Step := { statement = Sql.Statemen
 --| rows it returns, the transaction is rolled back, so the steps before
 --| it are not saved either, and the steps after it are not sent.
 --|
+--| `does` is the model a saved write leaves, as a plain function of the
+--| model before, with no constraint in it, and `saves` its law: a proof
+--| about a write that was saved rewrites the state after into `does` of
+--| the state before ([`Sql.Write.savedIs`]) and computes from there.
+--|
 --| `refused` is a refusal known before anything is sent: a value a
 --| database can't hold. Then there are no steps, and whoever runs the
 --| write looks here first, sends nothing and answers the clash; a write
@@ -816,8 +833,19 @@ def Sql.Step.of (pieces: List Sql.Piece): Sql.Step := { statement = Sql.Statemen
 type Sql.Write (db: Type) = {
   steps: List Sql.Step,
   apply: db → Result db Sql.Clash,
+  does: db → db,
+  saves: ∀ (state after: db) => apply state = Ok after → after = does state,
   refused: Option Sql.Clash := None
 }
+
+--| The state after a saved write is `does` of the state before: the
+--| first step of a proof about one. `rewrite (deliver id).savedIs depot
+--| after done` leaves a goal about the tables as the write changed
+--| them, with every `then` walked and the other tables as they were.
+theorem Sql.Write.savedIs ∀ (write: Sql.Write db) (state after: db)
+    (saved: write.apply state = Ok after):
+    after = write.does state :=
+  write.saves state after saved
 
 --| The model after the write: the new state, or the old one unchanged
 --| when it was refused.
@@ -842,6 +870,14 @@ def Sql.Write.then (first second: Sql.Write db): Sql.Write db :=
       match refused with
         | Some clash => Err clash
         | None => (first.apply state).flatMap second.apply,
+    does = second.does ∘ first.does,
+    saves = state after saved =>
+      match one: first.refused with
+        | None =>
+          match other: second.refused with
+            | None =>
+              match did: first.apply state with
+                | Ok middle => rewrite <- first.saves state middle did then second.saves middle after saved,
     refused
   }
 
@@ -937,6 +973,11 @@ def Sql.Table.insert (table: Sql.Table db row) (new: row): Sql.Write db := {
     match table.insertRefusal new with
       | Some clash => Err clash
       | None => table.settle state [new, ..table.rows state],
+  does = state => table.put state [new, ..table.rows state],
+  saves = state after =>
+    match fit: table.insertRefusal new with
+      | Some _ => cases
+      | None => saved => table.settleIs state after _ saved,
   refused = table.insertRefusal new
 }
 
@@ -1043,6 +1084,12 @@ def Sql.Table.set (table: Sql.Table db row) (changes: List (Sql.Change row)) (co
         | Some clash => Err clash
         | None =>
           table.settle state ((table.rows state).map (r => if condition.holds r then Sql.Change.all changes r else r)),
+    does = state =>
+      table.put state ((table.rows state).map (r => if condition.holds r then Sql.Change.all changes r else r)),
+    saves = state after =>
+      match fit: table.setRefusal changes with
+        | Some _ => cases
+        | None => saved => table.settleIs state after _ saved,
     refused = table.setRefusal changes
   }
 
@@ -1085,6 +1132,11 @@ def Sql.Table.change (table: Sql.Table db row) (new: row): Sql.Write db := {
     match table.changeRefusal new with
       | Some clash => Err clash
       | None => table.settle state ((table.rows state).map (r => if table.key.clash r new then new else r)),
+  does = state => table.put state ((table.rows state).map (r => if table.key.clash r new then new else r)),
+  saves = state after =>
+    match fit: table.changeRefusal new with
+      | Some _ => cases
+      | None => saved => table.settleIs state after _ saved,
   refused = table.changeRefusal new
 }
 
@@ -1092,7 +1144,9 @@ def Sql.Table.change (table: Sql.Table db row) (new: row): Sql.Write db := {
 --| while another table's row points at one of them.
 def Sql.Table.delete (table: Sql.Table db row) (condition: Sql.Condition row): Sql.Write db := {
   steps = [Sql.Step.of [Raw "delete from ${Sql.name table.name} where ", ..condition.pieces]],
-  apply = state => table.settle state ((table.rows state).filter (r => !(condition.holds r)))
+  apply = state => table.settle state ((table.rows state).filter (r => !(condition.holds r))),
+  does = state => table.put state ((table.rows state).filter (r => !(condition.holds r))),
+  saves = state after saved => table.settleIs state after _ saved
 }
 
 --| The key column of [`Sql.Example.table`]: a pair's first part.
@@ -1149,6 +1203,15 @@ test "Sql: an insert is saved or refused with its cause" :=
     ∧ (Sql.Example.table.insert (1, None)).apply [(1, Some 4)] == Err (Taken "pairs")
     ∧ (Sql.Example.table.insert (2, Some 4)).apply [(1, Some 4)] == Err (Taken "pairs")
     ∧ (Sql.Example.table.insert (2, None)).apply [(1, None)] == Ok [(2, None), (1, None)]
+
+test "Sql: a saved write leaves what `does` says, joined writes too" :=
+  let both :=
+    Sql.Example.table.set [Sql.Example.b.to None] (Sql.Example.a.is 1) |> .then (Sql.Example.table.insert (3, Some 9))
+  let old := [(1, Some 4), (2, Some 5)]
+  both.apply old == Ok (both.does old)
+    ∧ both.does old == [(3, Some 9), (1, None), (2, Some 5)]
+    ∧ (Sql.Example.table.delete (Sql.Example.a.is 2)).does old == [(1, Some 4)]
+    ∧ (Sql.Example.table.change (2, None)).does old == [(1, Some 4), (2, None)]
 
 test "Sql: change by key, set on a condition, delete" :=
   (Sql.Example.table.change (1, Some 7)).apply [(1, Some 4), (2, None)] == Ok [(1, Some 7), (2, None)]

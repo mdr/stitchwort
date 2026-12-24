@@ -11,8 +11,20 @@ use super::*;
 #[derive(Default)]
 pub(crate) struct CallMemo {
     calls: ShapeMemo<CallKey>,
+    /// The pairs that failed only at the end of their run, when a part put
+    /// aside ([`Task::Later`]) differed for good, and beside each, in
+    /// `aside` at the same place, the parts it had put aside ("Pairs that
+    /// failed late" in `run.rs`).
+    late: ShapeMemo<CallKey>,
+    aside: HashMap<ShapeKey<CallKey>, Vec<Rc<[Aside]>>>,
     sums: (Effects, nat_add::Unread),
 }
+
+/// A pair put aside ([`Task::Later`]): its level and two sides.
+pub(super) type Aside = (usize, Value, Value);
+
+/// A pair of calls whose comparison is open ([`Task::Open`]).
+pub(super) type OpenCalls = (ShapeKey<CallKey>, Value, Value);
 
 /// What a pair of calls in a [`CallMemo`] is filed under besides its
 /// shapes: level, the definition called, and what had been solved and put
@@ -87,6 +99,64 @@ pub(super) fn known_different(
     match g.attempt.call_memo.borrow().as_ref() {
         Some(memo) => memo.calls.contains(&g.ev, at, a, b),
         None => Ok(false),
+    }
+}
+
+/// The parts `a` against `b`, filed at `at`, had put aside when it failed
+/// late, if it did ([`CallMemo`]'s `late`).
+pub(super) fn known_late(
+    g: &Unifier<'_>,
+    at: &ShapeKey<CallKey>,
+    a: &Value,
+    b: &Value,
+) -> Result<Option<Rc<[Aside]>>> {
+    let memo = g.attempt.call_memo.borrow();
+    let Some(memo) = memo.as_ref() else {
+        return Ok(None);
+    };
+    Ok(match memo.late.position(&g.ev, at, a, b)? {
+        Some(i) => memo.aside.get(at).and_then(|filed| filed.get(i)).cloned(),
+        None => None,
+    })
+}
+
+/// The pairs of calls whose comparison is open on `work`, outermost first.
+pub(super) fn open_on(work: &[Task]) -> Rc<[OpenCalls]> {
+    work.iter()
+        .filter_map(|task| match task {
+            Task::Open(at, a, b) => Some((*at, a.clone(), b.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Records as failing late the pairs in `open`, those whose comparison
+/// was open when `first` was put aside, now that `first` differs for
+/// good and the run with it: those that solved nothing, each with the
+/// parts put aside while it was open, in the order they were put aside
+/// (`first`, the oldest still waiting, then those still on `work`, whose
+/// bottom is the newest). `open` is a stack, so a pair at the same place
+/// in a later part's list is the same comparison still open.
+pub(super) fn record_late(g: &Unifier<'_>, first: Aside, open: &[OpenCalls], work: &[Task]) {
+    let now = effects(g);
+    let mut memo = g.attempt.call_memo.borrow_mut();
+    let Some(memo) = memo.as_mut() else {
+        return;
+    };
+    for (i, (at, a, b)) in open.iter().enumerate() {
+        if at.0.2 != now {
+            continue;
+        }
+        let mut aside = vec![first.clone()];
+        for task in work.iter().rev() {
+            if let Task::Later(level, x, y, _, under) = task
+                && under.get(i).is_some_and(|(other, _, _)| other == at)
+            {
+                aside.push((*level, x.clone(), y.clone()));
+            }
+        }
+        memo.late.insert(*at, a, b);
+        memo.aside.entry(*at).or_default().push(aside.into());
     }
 }
 
