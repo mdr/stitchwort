@@ -1,0 +1,8 @@
+namespace B14
+
+import Std (FieldOf)
+
+type W = { grams: Nat }
+type Parcel = { owner: Text, w: W, ok: 1 < 2 }
+def is (f: FieldOf r a) (x: a): r → Bool := _ => True
+def d: Parcel → Bool := .owner.is "x"

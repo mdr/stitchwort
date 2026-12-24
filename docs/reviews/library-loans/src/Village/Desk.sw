@@ -62,9 +62,9 @@ def overdue (today: Nat): Sql.Ordered Library (Sql.Joined Loan Reader) Overdue :
 
 --| One more than the greatest number in use, read inside the caller's
 --| transaction. The ability can't yet ask the database for a number.
-def nextNumber (greatest: List (Option Int)): Nat := match greatest with
-  | [Some n, .._] => n.natAbs + 1
-  | _ => 1
+def nextNumber (greatest: Option Int): Nat := match greatest with
+  | Some n => n.natAbs + 1
+  | None => 1
 
 --| Registers a reader: the reader's new number.
 def register (name: Text): {Sql Library, Fail, Throw ApiError} Nat := Sql.transaction (() =>
@@ -78,11 +78,11 @@ def register (name: Text): {Sql Library, Fail, Throw ApiError} Nat := Sql.transa
 --| Lends `book` to `reader` on the day `today`: the loan's number.
 --| Refused when the book is out, or the book or reader isn't known.
 def lend (book reader today: Nat): {Sql Library, Fail, Throw ApiError} Nat := Sql.transaction (() =>
-  if (Books.table.all |> .where (Books.id.is book)).any.fetch != [True] then
+  if !((Books.table.all |> .where (Books.id.is book)).any.fetch) then
     Http.refuse Status.notFound "no_such_book" "no book has that number"
-  if (Readers.table.all |> .where (Readers.id.is reader)).any.fetch != [True] then
+  if !((Readers.table.all |> .where (Readers.id.is reader)).any.fetch) then
     Http.refuse Status.notFound "no_such_reader" "no reader has that number"
-  if (openOf book).any.fetch == [True] then Http.refuse Status.conflict "book_out" "that book is out"
+  if (openOf book).any.fetch then Http.refuse Status.conflict "book_out" "that book is out"
   let id := nextNumber (Loans.table.all |> .total Loans.id.expr.greatest |> .fetch)
   match (Loans.table.insert { id, book, reader, lent = today, due = today + loanDays, returned = None }).save with
     | Ok _ => id
@@ -93,7 +93,7 @@ def stillOut (loan: Nat): Sql.Condition Loan := (Loans.id.is loan).and Loans.ret
 
 --| Takes back the book of loan `loan` on the day `today`.
 def giveBack (loan today: Nat): {Sql Library, Fail, Throw ApiError} () := Sql.transaction (() =>
-  if (Loans.table.all |> .where (stillOut loan)).any.fetch != [True] then
+  if !((Loans.table.all |> .where (stillOut loan)).any.fetch) then
     Http.refuse Status.notFound "no_open_loan" "no open loan has that number"
   match (Loans.table.set [Loans.returned.to (Some today)] (stillOut loan)).save with
     | Ok _ => ()

@@ -1,0 +1,10 @@
+namespace FieldOf
+
+type FieldOf (r: Type) (a: Type) = { get: r → a }
+type Step = { place: Nat, name: Text }
+type W = { grams: Nat }
+type Parcel = { owner: Text, w: W }
+def mine: FieldOf Parcel Text := { get = .owner }
+def std: Std.FieldOf Parcel Nat := .w.grams
+test "user FieldOf" := std.at == "w.grams" ∧ mine.get { owner = "a", w = { grams = 1 } } == "a"
+def bad: FieldOf Parcel Text := .owner

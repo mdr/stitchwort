@@ -1,0 +1,10 @@
+namespace Use.Main
+
+import Lens.Types (Lens)
+
+type Parcel = { owner: Text, sender: Text }
+
+def owner: Lens Parcel Text := Lens.make "owner" .owner
+
+theorem closed: owner.read { owner = "a", sender = "b" } = "a" := byComputing
+theorem open ∀ (p: Parcel): owner.read p = p.owner := byComputing

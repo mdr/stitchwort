@@ -1,0 +1,10 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+4 lemmas, 0 goals without one
+
+guard-hypotheses-as-written goal 1: theorem characterGoal1 (c: Char) (h: 0 < pick True) (g: c == 'a'): pick True = 1 ∨ 0 < 1 := ?
+guard-hypotheses-as-written goal 2: theorem characterGoal2 (n: Nat) (c: Char) (h: 0 < pick (c == 'a')): pick (c == 'a') = 1 ∨ 0 < 1 := ?
+guard-hypotheses-as-written goal 3: theorem variableGoal1 (b: Bool) (h: 0 < pick True) (h2: pick True = 1) (g: b): pick True = 1 := ?
+guard-hypotheses-as-written goal 4: theorem variableGoal2 (n: Nat) (b: Bool) (h: 0 < pick b) (h2: pick b = 1): pick b = 1 := ?

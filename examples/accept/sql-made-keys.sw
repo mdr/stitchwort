@@ -77,11 +77,21 @@ def depot: Depot := {
   statuses = [{ parcel = 1, kind = "delivered" }]
 }
 
+-- A status points at its parcel, so before it is inserted the library asks whether its key is
+-- taken and whether the parcel is there: a refusal is asked for, never a foreign key's error.
 test "what booking sends: the parcel without its number, then the status with it" :=
   (book "SW2" "bob").steps.map (.statement.text)
     == ["insert into \"parcels\" (\"tracking\", \"owner\", \"delivered\") values ($1, $2, $3) on conflict do nothing returning \"id\""]
     ∧ ((book "SW2" "bob").rest 9).map (.statement)
       == [
+        {
+          text = "select 1 from \"statuses\" where \"parcel\" = $1 limit $2",
+          values = [Sql.Value.Whole 9, Sql.Value.Whole 1]
+        },
+        {
+          text = "select 1 where (not exists (select 1)) or exists (select 1 from \"parcels\" where \"id\" = $1)",
+          values = [Sql.Value.Whole 9]
+        },
         {
           text = "insert into \"statuses\" (\"parcel\", \"kind\") values ($1, $2) on conflict do nothing returning \"parcel\"",
           values = [Sql.Value.Whole 9, Sql.Value.Words "booked"]

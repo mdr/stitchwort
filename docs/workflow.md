@@ -357,7 +357,8 @@ two-minute check into six or more:
 - Pick test names, not whole binaries or packages beyond core and syntax,
   and look up how long the slow ones took before including them. All of
   `package(stitchwort-web)` pulled in the every-AoC-day test (about 3.5
-  min); `goal_index` and `search` single tests take about 350 s under load;
+  min); `search` single tests take about 350 s under load, and all of
+  `goal_index` 280 to 510 s (its parts 12 to 116 s each, SW-8027);
   the lsp memory tests about 30 s each.
 - `test(=name)` must match the whole name, module path included: the web
   crate's tests are `project::tests::…`, so `test(=every_aoc_day…)` selects
@@ -828,10 +829,10 @@ added after a lane missed it and a batch failed:
   `.claude/worktrees/.cargo/config.toml` (`task kache:config` rewrites it)
   into a `.cargo/` folder in a parent of the checkout, or the build runs
   without kache and takes minutes" (SW-4900).
-- **Adds files under `examples/goals`:** re-record the server's goal_index
-  snapshots with `INSTA_UPDATE=always cargo nextest run --release -p
-  stitchwort-cli --test server -E 'test(/^goal_index::/)'`, reading each
-  changed line.
+- **Adds files under `examples/goals`:** record each new file's two
+  goal-index snapshots with `task test:goal-index NAME=<file name>
+  UPDATE=1` (seconds; it reads and writes only that example's snapshots,
+  SW-8027), `git add` them, and read them. Never edit them by hand.
 - **Changes a std file:** "check it from `crates/elab/src/std` with
   `stitchwort check --std --std-dir . FILE`; `core/*.sw` files may be named
   too, but the core is checked as every session starts, so that only counts

@@ -1,0 +1,22 @@
+namespace B4
+
+import Std (FieldOf, Json, SafeNat)
+
+-- json: single field record, proof field before, renamed
+@[json]
+type One = { @[json.name "uno"] only: Text }
+def only: FieldOf One Text := .only
+test "single json" := only.namesIn (Json.shapeOf One) == Some ["uno"]
+
+@[json]
+type Pr = { n: SafeNat, ok: 1 < 2, @[json.name "bee"] b: Text, @[json.name "cee"] c: Text }
+def c: FieldOf Pr Text := .c
+test "proof before" := c.steps.map .place == [2] ∧ c.namesIn (Json.shapeOf Pr) == Some ["cee"]
+
+@[json]
+type Outer = { @[json.name "in"] inner: One, z: Text }
+def deep: FieldOf Outer Text := .inner.only
+test "deep through single" := deep.namesIn (Json.shapeOf Outer) == Some ["in", "uno"]
+
+@[json]
+type Opt = { @[json.name "m"] maybe: Option One }

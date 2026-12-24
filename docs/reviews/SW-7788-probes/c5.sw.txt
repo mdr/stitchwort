@@ -1,0 +1,15 @@
+namespace C5
+
+import Std (FieldOf)
+
+type W = { grams: Nat }
+type Parcel = { owner: Text, sender: Text, w: W, active: Bool }
+def parcel: Parcel := { owner = "ada", sender = "bob", w = { grams = 1 }, active = True }
+def heading (field: FieldOf Parcel a): Text := field.at
+def read (field: FieldOf r a) (record: r): a := field.get record
+def nameOf (field: FieldOf r a): Text := field.at
+
+type Cond (r: Type) = { sql: Text }
+def FieldOf.is (f: FieldOf r a) (x: a): Cond r := { sql = f.at }
+def wher (c: Cond Parcel): Text := c.sql
+def q: Text := wher (.owner.is "x")

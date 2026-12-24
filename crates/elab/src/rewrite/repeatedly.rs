@@ -1346,7 +1346,7 @@ fn written_after(cx: &Ctx, written: &Term, found: &[Step]) -> Result<Option<Term
 /// which closer it was.
 fn try_close(cx: &mut Ctx, header: Span, goal: &Value) -> Result<Option<(Term, Closer)>> {
     let rfl = Expr::Var(AstName {
-        text: "byComputing".into(),
+        text: crate::check::BY_COMPUTING.into(),
         span: header,
     });
     let snapshot = Snapshot::take(cx);

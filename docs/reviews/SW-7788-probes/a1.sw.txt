@@ -1,0 +1,32 @@
+namespace A1
+
+import Std (FieldOf, Json, SafeNat)
+
+-- proof field before, implicit params, parameters
+type Sized = { ok: 1 < 2, size: Nat, label: Text }
+
+def lbl: FieldOf Sized Text := .label
+def sz: FieldOf Sized Nat := .size
+
+test "places skip proof" := lbl.steps.map .place == [1] ∧ sz.steps.map .place == [0]
+
+type Box (a: Type) = { item: a, count: Nat }
+def cnt: FieldOf (Box Text) Nat := .count
+test "params not counted" := cnt.steps.map .place == [1] ∧ cnt.at == "count"
+
+type One = { only: Nat }
+def only: FieldOf One Nat := .only
+test "single" := only.steps.map .place == [0] ∧ (only.put { only = 1 } 2).only == 2
+
+type Tagged = { {n: Nat}, tag: Text, m: Nat }
+def tg: FieldOf Tagged Text := .tag
+def tm: FieldOf Tagged Nat := .m
+test "implicit field" := tg.steps.map .place == [0] ∧ tm.steps.map .place == [1]
+
+type WithTy = { t: Type, name: Text }
+def wn: FieldOf WithTy Text := .name
+test "type field" := wn.steps.map .place == [0]
+
+type U = { u: Unit, v: Nat }
+def uv: FieldOf U Nat := .v
+test "unit" := uv.steps.map .place == [1]

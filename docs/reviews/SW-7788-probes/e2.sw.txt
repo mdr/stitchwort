@@ -1,0 +1,10 @@
+namespace E2
+
+import Std (FieldOf)
+
+type Parcel = { owner: Text, sender: Text }
+def honest: FieldOf Parcel Text := .owner
+def forged: FieldOf Parcel Text := { honest | steps = [{ place = 1, name = "sender" }] }
+def stepsOf: FieldOf (FieldOf Parcel Text) (List FieldOf.Step) := .steps
+def forged2: FieldOf Parcel Text := stepsOf.put honest []
+test "a FieldOf's name can be replaced by hand" := forged.at == "sender" ∧ forged.get { owner = "a", sender = "b" } == "a" ∧ forged2.at == ""

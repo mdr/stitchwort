@@ -1,3 +1,6 @@
+-- A record of the design: it no longer checks. `add` is in `Std.Sql` now, and
+-- only `Sql.transaction` can make a mark (examples/accept/sql-made-keys.sw).
+--
 -- What the `Sql` ability needs for an insert whose key the database
 -- makes (`Std.Sql.Add`, SW-8004): one more operation, `add`, beside
 -- `write`. A write answers `Result () Sql.Clash`, which has no room for

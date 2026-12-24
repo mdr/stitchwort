@@ -11,9 +11,9 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --|
 --|   import Std (Clock, Entropy, Fail, IO, Net, Postgres, Sql)
 --|
---|   def served (door: Sql.Door) (count: () → {Sql db, Net, Clock, Fail, IO} Nat):
---|       {Net, Clock, Entropy, IO} () :=
---|     match Fail.toResult (() => Sql.overPostgres door count) with
+--|   def served (settings: Postgres.Settings) (schema: Sql.Schema)
+--|       (count: () → {Sql db, Net, Clock, Fail, IO} Nat): {Net, Clock, Entropy, IO} () :=
+--|     match Fail.toResult (() => Sql.overPostgres settings schema count) with
 --|       | Ok rows => IO.print "${rows} rows"
 --|       | Err why => IO.print "the database: ${why}"
 --|
@@ -410,8 +410,9 @@ def Sql.Live.beginning
 --| it must be serializable, and the live tables must be `schema`'s by
 --| [`Sql.verify`]. `accepted` lists stops of that report, word for word,
 --| that the author takes on themselves. `notes` is given the first
---| connection's notes, before `prog` starts, to print or log; a later
---| connection's are not passed on.
+--| connection's notes, before `prog` starts, to print or log; if it
+--| fails, the connection is closed and the handler fails with its reason.
+--| A later connection's notes are not passed on.
 --|
 --| The handler itself fails, with `Fail`, only when no connection that
 --| passes the check can be made at the start. After that a broken database fails the operation
@@ -426,7 +427,12 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
   match door.connect with
     | Err why => Fail.fail why
     | Ok (connection, noted) =>
-      notes noted
+      -- A `notes` that fails stops the handler before the program starts: not with a connection held.
+      (match Fail.toResult (() => notes noted) with
+        | Ok _ => ()
+        | Err why =>
+          let _ := connection.close
+          Fail.fail why)
       let run: Sql.Live (Postgres.Connection → {Net, Clock, Entropy, Fail | e} a) → {Net, Clock, Entropy, Fail | e} a :=
         handle Fail.toResult prog with
           | return outcome => live =>
