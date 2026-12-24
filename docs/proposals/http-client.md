@@ -1,7 +1,9 @@
 # Calling other services: the HTTP client (SW-7771)
 
-**Status:** a design, for Matt's decisions (23 December 2026, Fable).
-Nothing is built. The client comes after the first version of a service;
+**Status:** a design, for Matt's decisions (23 December 2026, Fable);
+corrected 24 December (SW-7858) after it was tried as a program,
+[SW-7855](../reviews/SW-7855-http-client-probe.md) ("the probe"; its tests
+are marked **[run, probe]**). Nothing is built. The client comes after the first version of a service;
 this note is so that it can be built well, and so that nothing built
 before it has to be rebuilt. It reads with [http.md](http.md),
 [net.md](net.md), [host-abilities.md](host-abilities.md),
@@ -37,17 +39,15 @@ def quote (ask: Ask): {Zones, Throw ApiError} Quote := match Zones.find ask.post
   | Some zone => price zone ask.grams
   | None => Http.refuse Status.unprocessable "unknown_postcode" "we don't deliver there"
 
-def Zones.overHttp (addresses: Http.Origin) (prog: () → {Zones, Throw ApiError | e} a):
-    {Http.Client, Throw ApiError | e} a :=
+def Zones.overHttp (addresses: Http.Origin) (down: Http.Problem → err)
+    (prog: () → {Zones, Throw err | e} a): {Http.Client, Throw err | e} a :=
   handle prog() with
     | return result => result
     | Zones.find postcode, resume =>
       match Addresses.zone.call addresses postcode with                      -- NEW: one typed call
         | Ok zone => resume (Some zone)
-        | Err (Refused status _) =>
-          if status == Status.notFound then resume None
-          else Http.refuse (Status.of 502) "addresses_refused" "the address service refused"
-        | Err _ => Http.refuse (Status.of 503) "addresses_unavailable" "try again shortly"
+        | Err Unaddressed | Err (Refused _ (Some "no_such_postcode")) => resume None
+        | Err problem => Throw.throw (down problem)
 
 def respond (request: Http.Request): {Zones, Throw ApiError, Fail} Response :=
   Http.Routes.respond [Route.on Post (Path.from "quotes" |> .body Ask) (ask => Http.ok (quote ask))] request
@@ -56,12 +56,13 @@ def addresses: Http.Origin := Http.Origin.of "http://addresses:8080"          --
 
 def main(): {IO, Fail, Partial} () :=
   Http.Client.real (() =>
-    Http.serveWith (port := 8080) (request => Zones.overHttp addresses (() => respond request)))
+    Http.serveWith (port := 8080) (request => Zones.overHttp addresses zonesDown (() => respond request)))
 ```
 
 `quote`'s type says it needs zones and may refuse; it doesn't say HTTP.
-`Zones.overHttp`'s type says zones are got by HTTP calls. `main` puts the
-real client on, once, round the whole server. All of this but the lines
+`Zones.overHttp`'s type says zones are got by HTTP calls; `zonesDown`
+(§1.2) makes a failed call a 502 or 503. `main` puts the real client on,
+once, round the server. All of this but the lines
 marked NEW and `Http.Client.real` checks and runs today, with a stand-in
 for the client **[run]**.
 
@@ -115,13 +116,12 @@ takes a list only when the handlers refuse and fail and nothing more
 call and the in-memory fakes, with no network: two services can already be
 tested against each other, 3 h; (2) `Net.connect`, 3 h; (3) the response
 reader, 4 h; (4) the real client, one connection a call, 3 h; (5) reuse
-and retries, 3 h; (6) one definition for both sides of an API, 4 h; (7)
+and retries, 3 h; (6) one definition for both sides of an API, 2 h; (7)
 TLS, by question 1.
 
-**Questions for Matt** (§10): 1, TLS by the host's library when it's
-needed, `http://` and a proxy until then [rec: yes]; 2, an `Endpoint`
-value as the one definition of both sides of an API, beside `Route.on`
-[rec: yes].
+**Questions for Matt** (§10), when the client is scheduled: TLS by the
+host's library [rec: yes]; an `Endpoint` value for both sides of an API
+[rec: yes]; a refusal's reason, logged and never sent [rec: yes].
 
 ## 1. The handler, and what its type says
 
@@ -134,10 +134,9 @@ Both styles, for the same call. Each was run with a stand-in ability
 def quote (addresses: Http.Origin) (ask: Ask): {Http.Client, Throw ApiError} Quote :=
   match Addresses.zone.call addresses ask.postcode with
     | Ok zone => price zone ask.grams
-    | Err (Refused status _) =>
-      if status == Status.notFound then Http.refuse Status.unprocessable "unknown_postcode" "we don't deliver there"
-      else Http.refuse (Status.of 502) "addresses_refused" "the address service refused"
-    | Err _ => Http.refuse (Status.of 503) "addresses_unavailable" "try again shortly"
+    | Err Unaddressed | Err (Refused _ (Some "no_such_postcode")) =>
+      Http.refuse Status.unprocessable "unknown_postcode" "we don't deliver there"
+    | Err problem => Throw.throw (zonesDown problem)
 ```
 
 The type says: this may make HTTP calls. It doesn't say to whom or for
@@ -146,7 +145,35 @@ address `addresses` is threaded through the service's code.
 
 ### 1.2 An ability of the domain, handled into the client
 
-The code of §0. `quote: Ask → {Zones, Throw ApiError} Quote`.
+The code of §0. `quote: Ask → {Zones, Throw ApiError} Quote`. What a failed
+call is to our own caller is one more function:
+
+```
+def zonesDown (problem: Http.Problem): ApiError :=
+  let status := match problem with
+    | Failed (NotSent _) | Failed (NoAnswer _) => Status.of 503
+    | _ => Status.of 502
+  { status, code = "zones_unavailable", message = "try again shortly", details = Json.JNull }
+```
+
+**Why the handler takes `down`.** An earlier draft's handler threw
+`ApiError` itself. A function's row takes one `Throw`, so a service that
+refuses with a type of its own (`Throw Refusal`) couldn't run under it:
+`` `Throw` is used with different arguments: `Refusal` and `ApiError` ``.
+With `down: Http.Problem → err` it throws whatever the service throws
+**[run, probe]**. The rule behind it is the database library's too
+([typed-database.md](typed-database.md) §2): **a library never throws an
+error type of its own.** The one `Throw` in a row is the program's. What a
+program would act on is returned as a value; anything else is a `Fail`. So
+`send` and the typed calls return a `Result`. An author who doesn't mind a
+500 can answer `Err problem` with `Fail.fail problem.describe`, which also
+puts the reason in the log.
+
+**Why it matches the refusal's `code` and not its status.** The earlier
+draft read every 404 as "no such postcode". A service that hasn't that
+route answers 404 too (the library's own is `no_such_route`), so a wrong
+address in the configuration told customers "we don't deliver there"
+**[run, probe]**.
 
 | | Direct | Domain ability |
 |---|---|---|
@@ -162,14 +189,16 @@ handler. It is what layered.sw's `Courier` and host-abilities.md §5.2
 (`Courier.overHttp`) already assume, and the guide's chapter on abilities
 teaches the same move for `Files`.
 
-**Where each handler sits.** `Zones.overHttp` may refuse (`Throw
-ApiError`), so it must be *inside* the route, where `Http.outcome` turns a
+**Where each handler sits.** `Zones.overHttp` may refuse, so it must be
+*inside* the route, where `Http.outcome` turns a
 refusal into an answer; round the server, a refusal would end the server.
-`Http.Client.real` holds the open connection between requests and performs
-`IO`, so it is *outside* the server: `Http.serve`'s row is `{IO, Fail,
-Partial | e}`, and a handler's row can't have a second `IO` in it (a
-handler that calls `Net.real` or `Clock.real` itself is refused with
-`E-DUPLICATE` today **[run]**).
+`Http.Client.real` goes *outside* the server, because it holds the open
+connection between requests (§6.3). It isn't forced there: a service
+written as a function may perform `IO` (SW-7768), so `request =>
+Http.Client.real (() => …)` inside `Http.serveWith` checks and serves
+**[run, probe: every call refused, for want of `connect`]**; it would open
+a new connection for each request. Handlers in a list
+given to `Http.serve` still can't perform `IO` (`E-DUPLICATE`).
 
 **The service is a function, and the ability is on its arrow (D4186).**
 `Http.Routes {Zones}` can't be written, and by D4186 it won't be: an
@@ -185,7 +214,7 @@ test "a quote" := Zones.fixed [("IV27 4AA", 4)] (() => Http.answer respond (ask 
 
 def main(): {IO, Fail, Partial} () :=
   Http.Client.real (() =>
-    Http.serveWith (port := 8080) (request => Zones.overHttp addresses (() => respond request)))
+    Http.serveWith (port := 8080) (request => Zones.overHttp addresses zonesDown (() => respond request)))
 ```
 
 All of it but `Http.Client.real` checks, and the tests pass **[run:
@@ -195,9 +224,8 @@ routes where `Http.Routes.respond` is called; what a function loses is
 `describe`, which wants the list.
 
 One thing met on the way **[run]**: a handler that itself refuses, as
-`Zones.overHttp` does, must name `Throw ApiError` in the row of the
-program it takes (`prog: () → {Zones, Throw ApiError | e} a`), or its own
-`Throw ApiError` is in a row twice.
+`Zones.overHttp` does, must name its `Throw` in the row of the program it
+takes (`prog: () → {Zones, Throw err | e} a`), or it is in a row twice.
 
 ## 2. `Net` twice in a row (SW-7738)
 
@@ -281,16 +309,24 @@ Over `send` sit the typed calls, which are ordinary functions:
 ```
 --| What went wrong with a typed call.
 type Http.Problem =
-  | Failed (error: Http.Client.Error)                      -- no response
-  | Refused (status: Http.Status) (error: Option ApiError) -- a response, not 2xx; the body, if it has our shape
-  | Misread (why: Text)                                    -- 2xx, and the body isn't the type promised
+  | Unaddressed                                       -- not sent: what a hole holds can't be written in an address
+  | Failed (error: Http.Client.Error)                 -- no response
+  | Refused (status: Http.Status) (code: Option Text) -- a response, not 2xx; its `code`, if the body has our shape
+  | Misread (why: Text)                               -- 2xx, and the body isn't the type promised
 
 def Http.Client.get (to: Http.Origin) (path: Http.Path a) (holes: a) (b: Type) [auto codec: Json.Codec b]:
     {Http.Client} Result b Http.Problem
 def Http.Client.post …                                     -- the same, with a body to send
 ```
 
-and, with §4's `Endpoint`, `Addresses.zone.call addresses postcode`.
+and, with §4's `Endpoint`, `Addresses.zone.call addresses postcode`. They
+return the problem and never throw it (§1.2).
+
+`Unaddressed` was missing from an earlier draft. An empty text, `.` and
+`..` have no address (`Http.Request.to` gives `None`), and such a text
+often comes from our own caller: counted with the failures, a customer's
+empty postcode was a 503 **[run, probe]**. It is the caller's mistake, and
+nothing was sent.
 
 What other libraries do, for comparison:
 
@@ -351,22 +387,26 @@ Addresses.zone.call addresses postcode          -- {Http.Client} Result Zone Htt
 - Every refusal has one body (`Http.ApiError`: `code`, `message`,
   `details`), so a client can read any refusal of any Stitchwort service.
   `Http.Request` and `Http.Response` have nothing server-only in them.
+- A path prints into a request, body and all: `Http.Request.to method path
+  holes` is the request a route on the path answers, for holes known only
+  at run time, and `Http.Test.to` is the same for a test (SW-7789, built
+  since this was first written).
 
 **What doesn't.**
 
 | Gap | Today | What is needed |
 |---|---|---|
-| A body can't be printed | `Path.ofBody`'s `print` drops the value: a path prints to an `Http.Link`, which is segments and a query **[read]** | a path prints to a request (the link, and the body's bytes) |
 | A route doesn't know what it answers with | a handler returns `Http.Response`; the type of a 200's body is in no value | `Http.Endpoint a b` holds the method, the path and `b`'s codec; `Route.serving` takes a handler `a → {…} b` and writes the 200 (or the endpoint's own success status) |
-| `.request` can't be printed | `Path.request` hands the handler the raw request; no client can print one | an endpoint is made only from a path with no `.request`: a field of the path says so, checked when compiled, as `Http.Routes.hidden` is |
-| Reading a refusal back | `ApiError.toResponse` only | `ApiError.ofResponse: Response → Option ApiError`; small |
-| A request for an address known only at run time | `Http.Test.get` wants the address as a literal, checked when compiled; the sketch builds the record by hand **[run]** | what the endpoint's `call` does; and `Path.request` for calls without one |
+| `.request` prints only part of what it holds | the held request's headers and body, by design; its query is left out, as `Http.Request.to`'s doc says, so a call would lose it **[run, probe]** | an endpoint is made only from a path with no `.request`: a field of the path says so, checked when compiled, as `Http.Routes.hidden` is |
+| Reading a refusal back | `ApiError.toResponse` only | its `code`, for `Refused`; small |
 | Headers both sides agree on (a token) | not in `Path` | a header hole, later; until then the client adds headers to the call and the server reads them with `.request`, outside the shared definition |
-| The refusals a route may make | nowhere: a `code` is a text | later, if wanted: an endpoint lists its codes. Not proposed now |
+| The refusals a route may make | nowhere: a `code` is a text, and the client matches it as one (§1.2) | later, if wanted: an endpoint lists its codes. Not proposed now |
 
 So the path and the types fit; the endpoint, which ties a path to an
-answer, is the missing value. It is about 4 hours with its tests
-**[guess]**, changes nothing that exists (`Route.on` stays, for routes
+answer, is the missing value. The probe has it, both sides, in 37 lines:
+a handler that answers with another type and a client that reads a field
+no longer there are both refused when compiled **[run, probe]**. It is
+about 2 hours with its tests and the `.request` check **[guess]**, changes nothing that exists (`Route.on` stays, for routes
 that answer with more than a typed 200), and can be built before any
 network code. tapir is the same idea in Scala: "describe HTTP APIs, expose
 them as a server, consume as a client"
@@ -385,18 +425,19 @@ answers of §8.3 are what catch the rest.
 
 | Case | What happened | Did the other side act? | Whose fault, usually | Repeat it? |
 |---|---|---|---|---|
+| `Unaddressed` | a hole holds a text no address can have, such as an empty one | no: nothing was sent | our own caller, usually | no |
 | `Failed (NotSent …)` | no such name; connection refused; no connection within the time; the address has no route | no | deployment: wrong address, service down | yes, any method |
 | `Failed (NoAnswer …)` | sent, wholly or partly; then the time ran out or the connection was lost | **perhaps** | the other side slow or restarting; the network | only a call that is safe twice |
 | `Failed (BadAnswer …)` | a response that isn't HTTP as we read it, or is over a limit, or doesn't say where it ends | yes | the other side, or something between | no: it will say the same again |
-| `Refused status error` with 4xx | the other side read our request and said no | no, by convention | us: a wrong request; or a real "no" (404, 409) | no |
-| `Refused status error` with 5xx | the other side failed | perhaps | the other side | the author's choice (§5.2) |
+| `Refused status code` with 4xx | the other side read our request and said no | no, by convention | us: a wrong request; or a real "no" (404, 409) | no |
+| `Refused status code` with 5xx | the other side failed | perhaps | the other side | the author's choice (§5.2) |
 | `Refused status _` with 3xx | a redirect, which we don't follow (§7.3) | no | deployment | no |
 | `Misread why` | 2xx, and the body isn't the JSON, or the type, promised | yes | the two sides disagree about the API | no |
 
 **An error against a refusal.** `Failed` is the client's: there is no
 response. `Refused` is the other side's decision, delivered intact: there
-is a response, its status and, if the body has our shape, its `code` and
-`message`. `Misread` is neither: a contract broken. sttp draws the first
+is a response, its status and, if the body has our shape, its `code`.
+Which 404 it is, only the `code` says (§1.2). `Misread` is neither: a contract broken. sttp draws the first
 line the same way: "it's safe to assume that the request hasn't been sent
 in case of connect exceptions. With read exceptions, the target host might
 or might not have received and processed the request"
@@ -419,8 +460,8 @@ The library decides nothing here, on purpose:
    is not our 404: for a quote it is "we don't deliver there" (422). Its
    401 is certainly not our 401. So there is no function that turns an
    `Http.Problem` into an `ApiError` by copying the status. There is
-   `problem.describe: Text` for a log line, and the author writes the
-   five lines of §0. A problem nobody handled is a `Fail`, so a
+   `problem.describe: Text` for a log line, and the author writes
+   §1.2's `zonesDown`. A problem nobody handled is a `Fail`, so a
    500 with the reason printed and not sent, as any failure nobody meant
    (first-service.md §6).
 2. **Whether the service can answer without the other one.** A default
@@ -431,6 +472,15 @@ The library decides nothing here, on purpose:
 4. **How long this call is worth.** 5 s is a default, not a
    recommendation: a quote that is itself wanted in 1 s gives its zone
    lookup less.
+
+### 5.3 Who logs the reason
+
+An earlier draft left this out. The server prints a reason only for a
+`Fail`. A failure handled as §1.2 handles it is a refusal, so an address
+service that is down gives our callers 503s and our log nothing **[run,
+probe]**. Since SW-7768 `Zones.overHttp` can print
+`problem.describe` itself, with `IO` in its row, if each author remembers.
+Question 3 proposes that the refusal carry its reason to the server.
 
 ## 6. Time limits, retries, and the reused connection
 
@@ -689,7 +739,8 @@ needs `connection: close` or HTTP/1.0 to be believed.
 **Worth a test both ways.** Both printers and one reader exist; with the
 response reader there are two of each, and each reader must read what the
 other side's printer writes: `readResponse (response.toBytes …)` gives
-`response` back, as `Http.read (request.toBytes)` gives the request
+back `response`'s status and body (and the framing headers the printer
+adds, so not the same value **[run, probe]**), as `Http.read (request.toBytes)` gives the request
 **[read: stated in `Http.Request.toBytes`'s doc, tested]**. And the
 however-cut tests of the request reader (`agreesHoweverCut`) apply
 unchanged.
@@ -708,7 +759,7 @@ know nothing of HTTP **[run]**.
 ```
 test "a quote, with the real address service" :=
   Http.Client.answeredBy Addresses.routes.answer (() =>
-    Zones.overHttp addresses (() => Http.answer respond (ask "IV27 4AA")))
+    Zones.overHttp addresses zonesDown (() => Http.answer respond (ask "IV27 4AA")))
     == Http.ok ({ pence = 500 }: Quote)
 ```
 
@@ -807,12 +858,12 @@ stage 5), so stage 2 below serves both.
 
 | Stage | What is built | What it is good for by itself | Hours **[guess]** |
 |---|---|---|---|
-| 1 | `Http.Origin`, `Http.Call`, `Http.Client` and its error; `Http.Problem`, typed `get` and `post`; `Path.request`; `ApiError.ofResponse`; `answeredBy`, `served`, `replaying`, `recording`, a failing fake; the guide's section | a service that calls another is written, and tested against the other's own routes, with no network; two services run in one process | 3 |
+| 1 | `Http.Origin`, `Http.Call`, `Http.Client` and its error; `Http.Problem`, typed `get` and `post`; reading a refusal's `code`; `answeredBy`, `served`, `replaying`, `recording`, a failing fake; the guide's section | a service that calls another is written, and tested against the other's own routes, with no network; two services run in one process | 3 |
 | 2 | `net.connect` in the host, by name, with the lookup's time limit; `Net.connect`; scripted peers | any client protocol: this one, and Postgres | 3 |
 | 3 | The response reader, on recorded bytes and however cut; both readers against both printers | proof that our reader takes what real servers send (recorded from `curl -i` against two or three servers) | 4 |
 | 4 | `Http.Client.overNet` and `real`: one connection a call, the one deadline, the retry after `NotSent`; the loopback test | the parcel service really asks the address service | 3 |
 | 5 | The kept connection and its checks; the retry on a dead reused one | fewer handshakes, once the server keeps connections or TLS exists | 3 |
-| 6 | `Http.Endpoint`, `Route.serving`, `endpoint.call`; a path that prints a body | one definition for both sides (§4). Needs only stage 1, so it can come second | 4 |
+| 6 | `Http.Endpoint`, `Route.serving`, `endpoint.call` | one definition for both sides (§4). Needs only stage 1, and is small enough to be built with it | 2 |
 | 7 | TLS, as question 1 is answered | `https://` | A: 6 to 8 |
 
 Stage 1 first because it is useful with nothing else built, fixes the
@@ -829,8 +880,8 @@ answer with.
 
 ## 10. Questions for Matt
 
-Numbered by the orchestrator. Each is one that changes what is built
-next.
+Numbered by the orchestrator. Each changes what is built, and waits here
+until the client is scheduled.
 
 **1. TLS for outgoing calls: by the host's library (rustls and a C
 cryptography library in the runtime) when a service first needs
@@ -849,13 +900,23 @@ address and its request body's type but not what it answers with, so a
 client must be told the answer's type separately, and the two can
 disagree. The change: `Http.Endpoint a b`, `Route.serving endpoint
 handler` (the handler returns a `b`, not a response) and `endpoint.call`;
-`Route.on` stays for answers that aren't a typed 200. What it does: a
+`Route.on` stays for answers that aren't a typed 200. The effect: a
 changed field breaks the build of whichever side hasn't followed, when it
-is rebuilt (§4 says what that does not catch). About 4 hours. If no:
-typed `get` and `post` take a path and an answer type, and agreement is
-by tests (§8.3).
+is rebuilt (§4 says what that does not catch). The probe wrote it in 37
+lines and served and called one rates service with it, so it is about 2
+hours and could be built with stage 1. If no: typed `get` and `post` take
+a path and an answer type, and agreement is by tests (§8.3).
 
-A third question, whether a row might be written as a type's argument
+**3. May a refusal carry a reason that the server logs and never sends?**
+[rec: yes]. The problem: when a service we call is down, our callers
+rightly get "try again shortly", and our own log says nothing, so whoever
+is on call sees 503s with no cause. The change: `Http.ApiError` gains a
+reason that is left out of the answer, and the server prints it as it
+prints a 500's. The effect: `rates: not sent: connection refused` is in
+the log without the author remembering to print it, and no caller can read
+it. Not tried yet. If no: each handler prints for itself (§5.3).
+
+One more, whether a row might be written as a type's argument
 (`Http.Routes {Zones}`), was answered while this was written: no (D4186).
 §1.2 is written to that.
 
@@ -871,19 +932,16 @@ a response that ends by closing refused (D4179); the host looks names up.
    handler run` checks. Either it should check, or the message should
    speak of rows. Repro: `def routes (zones: (() → {Zones, Throw ApiError}
    Response) → {Throw ApiError, Fail | e} Response): Http.Routes e`, then
-   `routes (Zones.overHttp addresses)`, with `zones.sw`'s definitions.
-2. A route handler under `Http.serve` can't use `Clock.real`, `Env.real`
-   or `Net.real` itself: `IO` would be in the server's row twice
-   (`E-DUPLICATE`). The message is right and gives no way out. The way out
-   is the handler round the server; the note could say so when the
-   duplicate is `IO`, and the guide's service chapter should.
-3. `Http.Test.get` and `Http.Test.post` need the address as a literal. A
-   test that builds an address with `Path.link` has to write the request
-   record by hand. `Path.request` (stage 1) fixes it; worth doing even
-   without the client.
-4. `Http.Path.ofBody`'s `print` silently drops the value. Harmless while
-   `print` only makes links; a trap the day anything prints a request.
-   Stage 6 changes it; until then its doc should say so.
+   `routes (Zones.overHttp addresses zonesDown)`, with `zones.sw`'s definitions.
+2. A handler in a list given to `Http.serve` can't use `Clock.real`,
+   `Env.real` or `Net.real` itself: `IO` would be in the server's row twice
+   (`E-DUPLICATE`). The way out is SW-7768's: write the service as a
+   function and serve it with `Http.serveWith`, whose handlers may perform
+   `IO`. The guide's service chapter says so.
+3. *Done (SW-7789).* A test that builds an address at run time had to write
+   the request record by hand; now `Http.Test.to`.
+4. *Done (SW-7789).* `Http.Path.ofBody`'s `print` dropped the value; now it
+   is the request's body.
 5. `Net`'s doc says "IPv4 only" under "Addresses"; with `connect` by name
    that becomes "listening is IPv4 only", in stage 2.
 
