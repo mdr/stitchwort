@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-OVERLAP] Error: `Parcel` is marked `@[json]`, which gives it its `Json.Codec`
+   ╭─[ reject/json-mark-and-instance.sw:8:10 ]
+   │
+ 5 │ @[json]
+   │   ──┬─  
+   │     ╰─── marked here
+   │ 
+ 8 │ instance Parcel.json: Json.Codec Parcel := { described = Json.Codec.described }
+   │          ─────┬─────  
+   │               ╰─────── `Parcel` is marked `@[json]`, which gives it its `Json.Codec`
+   │ 
+   │ Note: a type has one instance of an interface: remove the mark to write `Parcel`'s by hand, or remove this one
+───╯

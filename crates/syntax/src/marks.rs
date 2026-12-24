@@ -44,6 +44,8 @@
 //! is at the mark's span, or at the field's type where it is about one
 //! field, so an error in it points at what the user wrote.
 
+use std::collections::BTreeMap;
+
 use num_bigint::BigUint;
 
 use crate::ast::{Attribute, Binder, Bracket, CtorDecl, Decl, Expr, Module, Name, NodeId, Pattern};
@@ -106,6 +108,13 @@ impl Mark {
         format!("{ty}.%inst{}", capitalised(self.name))
     }
 
+    /// The mark that gave the instance called `instance`, if one did.
+    pub fn of_instance(instance: &str) -> Option<&'static Mark> {
+        MARKS
+            .iter()
+            .find(|m| instance.ends_with(&m.instance_name("")))
+    }
+
     /// The prefix of the generated functions' names for the type `ty`.
     fn prefix(&self, ty: &str) -> String {
         format!("{ty}.%{}%", self.name)
@@ -166,40 +175,20 @@ pub struct Generated {
 /// field `k` of constructor `c` is a proof, which only the checked type
 /// tells.
 pub fn generate(marked: &Marked, proof: &dyn Fn(usize, usize) -> bool) -> Res<Generated> {
-    let decls = Gen::new(marked, proof)?.declarations()?;
-    let mut definitions: Vec<(Decl, Vec<Decl>)> = Vec::new();
-    for decl in decls {
-        match decl {
-            Decl::Equation { ref name, .. } => {
-                let of = definitions.iter_mut().find(
-                    |(signature, _)| matches!(signature, Decl::Signature { name: n, .. } if n.text == name.text),
-                );
-                of.expect("an equation follows its signature").1.push(decl);
-            }
-            signature => definitions.push((signature, Vec::new())),
-        }
+    let mut definitions = Gen::new(marked, proof)?.declarations()?;
+    let (.., instance) = definitions.pop().expect("the instance is generated last");
+    let mut parts: BTreeMap<Part, Vec<(Decl, Vec<Decl>)>> = BTreeMap::new();
+    for (part, signature, equations) in definitions {
+        parts.entry(part).or_default().push((signature, equations));
     }
-    let (_, instance) = definitions.pop().expect("the instance is generated last");
-    // The functions to data call each other where the type holds itself,
-    // and so do the functions back; everything else stands alone.
-    let prefix = marked.mark.prefix(&marked.name().text);
     let mut groups = Vec::new();
-    let (mut to, mut from) = (Vec::new(), Vec::new());
-    for definition in definitions {
-        let Decl::Signature { name, .. } = &definition.0 else {
-            unreachable!()
-        };
-        let part = name.text.strip_prefix(&prefix).unwrap_or_default();
-        if part.starts_with("to") || part.starts_with("items") {
-            to.push(definition);
-        } else if part.starts_with("from") || part.starts_with("read") {
-            from.push(definition);
+    for (part, definitions) in parts {
+        if part == Part::Field {
+            groups.extend(definitions.into_iter().map(|d| vec![d]));
         } else {
-            groups.push(vec![definition]);
+            groups.push(definitions);
         }
     }
-    groups.push(to);
-    groups.push(from);
     Ok(Generated { groups, instance })
 }
 
@@ -240,7 +229,13 @@ pub fn expand(module: &mut Module, text: &str) -> Vec<Diagnostic> {
                             placeholder = Some(generator.instance_signature());
                             module.marked.push(marked);
                         }
-                        Err(error) => errors.push(*error),
+                        Err(error) => {
+                            module.refused_marks.push(Name {
+                                text: name.text.clone(),
+                                span: at.span,
+                            });
+                            errors.push(*error);
+                        }
                     }
                     continue;
                 }
@@ -278,6 +273,29 @@ pub fn expand(module: &mut Module, text: &str) -> Vec<Diagnostic> {
 }
 
 type Res<T> = Result<T, Box<Diagnostic>>;
+
+/// The parts of what a mark generates, in the order they are defined: each
+/// uses only itself and those before it.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Part {
+    /// A data field's description, from its type's instance. Each stands
+    /// alone.
+    Field,
+    /// The functions to data. They call each other where the type holds
+    /// itself.
+    To,
+    /// The shape. It holds the defaults as data, so where a field that
+    /// holds the type has one (`inside: List Folder := []`), it calls the
+    /// functions to data.
+    Shape,
+    /// The functions back, which call each other as those to data do.
+    From,
+    /// The instance itself.
+    Instance,
+}
+
+/// A generated definition: its part, its signature and its equations.
+type Definition = (Part, Decl, Vec<Decl>);
 
 /// How a field holds the marked type itself.
 enum Holds {
@@ -333,8 +351,8 @@ struct Gen<'a> {
     base: u32,
     /// Whether field `k` of constructor `c` is a proof.
     proof: &'a dyn Fn(usize, usize) -> bool,
-    /// The declarations made so far.
-    decls: Vec<Decl>,
+    /// The definitions made so far.
+    definitions: Vec<Definition>,
     /// How many pairs of list and option functions there are.
     helpers: usize,
 }
@@ -406,7 +424,7 @@ impl<'a> Gen<'a> {
             attrs,
             base: marked.base,
             proof,
-            decls: Vec::new(),
+            definitions: Vec::new(),
             helpers: 0,
         })
     }
@@ -534,15 +552,15 @@ impl<'a> Gen<'a> {
         })
     }
 
-    fn signature(&mut self, name: &str, ty: Expr, instance: bool) -> Name {
+    fn signature(&mut self, part: Part, name: &str, ty: Expr) -> Name {
         let name = self.n(name);
-        self.decls.push(Decl::Signature {
+        let signature = Decl::Signature {
             name: name.clone(),
             ty: self.with_params(ty),
             theorem: false,
             export: false,
             synonym: false,
-            instance,
+            instance: part == Part::Instance,
             decreasing: None,
             opaque: false,
             unfolding: Vec::new(),
@@ -550,19 +568,26 @@ impl<'a> Gen<'a> {
             attrs: Vec::new(),
             syntax_error: None,
             span: self.span,
-        });
+        };
+        self.definitions.push((part, signature, Vec::new()));
         name
     }
 
     fn equation(&mut self, name: &Name, patterns: Vec<Pattern>, rhs: Expr) {
-        self.decls.push(Decl::Equation {
+        let equation = Decl::Equation {
             name: name.clone(),
             patterns,
             guard: None,
             rhs: Some(rhs),
             arm: None,
             span: self.span,
-        });
+        };
+        let of = (self.definitions.iter_mut()).find(
+            |(_, signature, _)| matches!(signature, Decl::Signature { name: n, .. } if n.text == name.text),
+        );
+        of.expect("a signature comes before its equations")
+            .2
+            .push(equation);
     }
 
     fn arrow(&self, dom: Expr, cod: Expr) -> Expr {
@@ -669,7 +694,7 @@ impl<'a> Gen<'a> {
                 };
                 // Its items' data.
                 let items_ty = self.arrow(ty.clone(), self.call("Std.List", vec![self.data_ty()]));
-                let items = self.signature(&format!("{prefix}items{k}"), items_ty, false);
+                let items = self.signature(Part::To, &format!("{prefix}items{k}"), items_ty);
                 self.equation(&items, vec![Pattern::Nil(self.span)], self.list(Vec::new()));
                 let rhs = self.call(
                     "Std.List.Cons",
@@ -687,7 +712,7 @@ impl<'a> Gen<'a> {
                         self.result_ty(ty.clone()),
                     ),
                 );
-                let read = self.signature(&format!("{prefix}read{k}"), read_ty, false);
+                let read = self.signature(Part::From, &format!("{prefix}read{k}"), read_ty);
                 let index = self.n("%i");
                 self.equation(
                     &read,
@@ -711,7 +736,7 @@ impl<'a> Gen<'a> {
                 self.equation(&read, vec![Pattern::Var(index.clone()), cons(self)], rhs);
                 // The list from one piece of data.
                 let from_ty = self.arrow(self.data_ty(), self.result_ty(ty.clone()));
-                let from = self.signature(&format!("{prefix}from{k}"), from_ty, false);
+                let from = self.signature(Part::From, &format!("{prefix}from{k}"), from_ty);
                 let pattern = Pattern::Ctor(
                     self.n("Std.Described.Data.DList"),
                     vec![Pattern::Var(xs.clone())],
@@ -747,13 +772,13 @@ impl<'a> Gen<'a> {
                     )
                 };
                 let to_ty = self.arrow(ty.clone(), self.data_ty());
-                let to_name = self.signature(&format!("{prefix}to{k}"), to_ty, false);
+                let to_name = self.signature(Part::To, &format!("{prefix}to{k}"), to_ty);
                 let none = Pattern::Ctor(self.n("Std.Option.None"), Vec::new(), self.span);
                 self.equation(&to_name, vec![none], self.case(0, Vec::new()));
                 let rhs = self.case(1, vec![self.to_data(&to, Expr::Var(x.clone()))]);
                 self.equation(&to_name, vec![some(self)], rhs);
                 let from_ty = self.arrow(self.data_ty(), self.result_ty(ty.clone()));
-                let from_name = self.signature(&format!("{prefix}from{k}"), from_ty, false);
+                let from_name = self.signature(Part::From, &format!("{prefix}from{k}"), from_ty);
                 self.equation(
                     &from_name,
                     vec![self.case_pattern(0, Vec::new())],
@@ -893,7 +918,7 @@ impl<'a> Gen<'a> {
             format!("{prefix}field%{}%{}", ctor.name.text, field.name.text)
         };
         let ty = self.call("Std.Described", vec![field.ty.clone()]);
-        let name = self.signature(&name, ty, false);
+        let name = self.signature(Part::Field, &name, ty);
         // At the field's type, so an error in it points there.
         let at = |decl: &mut Decl| {
             if let Decl::Signature { span, name, .. } | Decl::Equation { span, name, .. } = decl {
@@ -901,9 +926,10 @@ impl<'a> Gen<'a> {
                 name.span = ty_span;
             }
         };
-        self.decls.last_mut().map(at);
         self.equation(&name, Vec::new(), described);
-        self.decls.last_mut().map(at);
+        let (_, signature, equations) = self.definitions.last_mut().expect("just made");
+        at(signature);
+        equations.iter_mut().for_each(at);
         Ok(Kind::Data(self.at_params(Expr::Var(name))))
     }
 
@@ -936,11 +962,13 @@ impl<'a> Gen<'a> {
     /// placeholder among the module's declarations.
     fn instance_signature(&mut self) -> Decl {
         let instance_ty = self.call(self.mark.interface, vec![self.this()]);
-        self.signature(&self.mark.instance_name(&self.name.text), instance_ty, true);
-        self.decls.last().expect("just made").clone()
+        let name = self.mark.instance_name(&self.name.text);
+        self.signature(Part::Instance, &name, instance_ty);
+        let (_, signature, _) = self.definitions.last().expect("just made");
+        signature.clone()
     }
 
-    fn declarations(mut self) -> Res<Vec<Decl>> {
+    fn declarations(mut self) -> Res<Vec<Definition>> {
         let prefix = self.mark.prefix(&self.name.text);
         let ctors = self.ctors;
         let union = !self.record;
@@ -1032,11 +1060,8 @@ impl<'a> Gen<'a> {
         };
 
         // The shape.
-        let shape_name = self.signature(
-            &format!("{prefix}shape"),
-            self.var("Std.Described.Shape"),
-            false,
-        );
+        let shape_ty = self.var("Std.Described.Shape");
+        let shape_name = self.signature(Part::Shape, &format!("{prefix}shape"), shape_ty);
         let fields_of = |g: &Self, c: usize| {
             let mut fields = Vec::new();
             for (k, field) in ctors[c].fields.iter().enumerate() {
@@ -1092,7 +1117,7 @@ impl<'a> Gen<'a> {
 
         // To data.
         let to_ty = self.arrow(self.this(), self.data_ty());
-        let to_name = self.signature(&format!("{prefix}to"), to_ty, false);
+        let to_name = self.signature(Part::To, &format!("{prefix}to"), to_ty);
         let whole = self.n("%r");
         if self.new_type {
             let field = &ctors[0].fields[0];
@@ -1142,7 +1167,7 @@ impl<'a> Gen<'a> {
         // From data: each field read in turn under its own name, so that a
         // proof's proposition means what it says; then the value.
         let from_ty = self.arrow(self.data_ty(), self.result_ty(self.this()));
-        let from_name = self.signature(&format!("{prefix}from"), from_ty, false);
+        let from_name = self.signature(Part::From, &format!("{prefix}from"), from_ty);
         for (c, ctor) in ctors.iter().enumerate() {
             let built = if self.new_type {
                 self.call(
@@ -1253,6 +1278,6 @@ impl<'a> Gen<'a> {
             span: self.span,
         };
         self.equation(&instance, Vec::new(), rhs);
-        Ok(self.decls)
+        Ok(self.definitions)
     }
 }

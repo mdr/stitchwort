@@ -294,6 +294,8 @@ pub(crate) struct ModuleState {
     /// The items that stand for the instances marks ask for (`@[json]`),
     /// each a placeholder the parser left (`derive_mark.rs`).
     pub marked: HashMap<usize, MarkedItem>,
+    /// The types whose mark the parser refused, each at its mark.
+    pub refused_marks: Vec<ast::Name>,
 }
 
 /// A placeholder for the instance a mark asks for.
@@ -1848,6 +1850,15 @@ impl Elaborator {
                     && let Err(d) = self.register(index, item.decl)
                 {
                     let (d, fatal) = *d;
+                    // Two marked types of one name: the types' error says so.
+                    if fatal
+                        && files[self.unit.module.items[index].file]
+                            .module
+                            .is_placeholder(item.decl)
+                    {
+                        left_out.insert(index);
+                        continue;
+                    }
                     let duplicate = d.code == DUPLICATE && fatal;
                     let error_at = d.primary_span();
                     diagnostics.push((item.position, d));
@@ -2732,6 +2743,9 @@ impl Elaborator {
         if files.iter().all(|f| f.module.marked.is_empty()) {
             return;
         }
+        self.unit.module.refused_marks = (files.iter())
+            .flat_map(|f| f.module.refused_marks.iter().cloned())
+            .collect();
         for (i, item) in items.iter().enumerate() {
             let Decl::Signature { name, .. } = item.decl else {
                 continue;

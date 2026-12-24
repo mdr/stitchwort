@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DUPLICATE] Error: `Parcel` is already defined
+   ╭─[ reject/json-mark-twice.sw:9:6 ]
+   │
+ 6 │ type Parcel = { grams: SafeNat }
+   │      ───┬──  
+   │         ╰──── first defined here
+   │ 
+ 9 │ type Parcel = { weight: SafeNat }
+   │      ───┬──  
+   │         ╰──── `Parcel` is already defined
+───╯

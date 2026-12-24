@@ -1928,6 +1928,9 @@ pub struct Module {
     /// instance needs ([`crate::marks`]); only a parse for checking fills
     /// it, and `decls` then has a placeholder for each instance.
     pub marked: Vec<crate::marks::Marked>,
+    /// The types whose mark was refused while parsing, each at its mark:
+    /// what holds one isn't told that it has no mark.
+    pub refused_marks: Vec<Name>,
 }
 
 impl Module {

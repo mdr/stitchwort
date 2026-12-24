@@ -167,6 +167,21 @@ test "a bound as a parameter" :=
     ∧ (Json.decodeText "{\"value\":6}": Result (Bounded 5) Json.Error).map Json.encodeText
       == Err (Mismatch [] "`Bounded` needs value.value ≤ max")
 
+-- A default on a field that holds the type itself.
+@[json]
+type Shelf = {
+  name: Text,
+  above: Option Shelf := None,
+  inside: List Shelf := [],
+  rows: List (List Shelf) := []
+}
+
+test "defaults of fields that hold the type" :=
+  let text := "{\"name\":\"a\",\"above\":null,\"inside\":[{\"name\":\"b\"}]}"
+  (Json.decodeText text: Result Shelf Json.Error).map Json.encodeText
+    == Ok
+        "{\"name\":\"a\",\"above\":null,\"inside\":[{\"name\":\"b\",\"above\":null,\"inside\":[],\"rows\":[]}],\"rows\":[]}"
+
 -- A field is a proof by what it is, not by naming another field: this one
 -- is about the parameter alone, and reading decides it all the same.
 @[json]

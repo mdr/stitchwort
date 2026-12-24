@@ -19,10 +19,11 @@ use stitchwort_core::value::{eval, force, unused};
 use stitchwort_core::{DataId, Name, Sort, Term, Value};
 use stitchwort_syntax::ast::Decl;
 use stitchwort_syntax::marks::{self, Marked};
-use stitchwort_syntax::{Diagnostic, Kind};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::attributes::{FieldProblem, mark_field_error, mark_proof_error};
 use crate::check::Ctx;
+use crate::module::unparsed_body;
 use crate::{Elaborator, Global, Result, interfaces};
 
 impl Elaborator {
@@ -34,24 +35,9 @@ impl Elaborator {
         placeholder: &Decl,
         marked: &Marked,
     ) -> Vec<(usize, Diagnostic)> {
-        // A type's name may be a constructor's too (a new type's always
-        // is): the mark is on the type.
-        let d = match self.resolve_any(&marked.name().text) {
-            crate::scope::Resolved::Found {
-                global: Global::Data(d),
-                ..
-            } => Some(d),
-            crate::scope::Resolved::Ambiguous(keys, _) => self
-                .type_and_constructor(&keys)
-                .and_then(|(type_key, _)| match self.scope.stored(type_key) {
-                    Some((Global::Data(d), _)) => Some(*d),
-                    _ => None,
-                }),
-            _ => None,
-        };
         // The type has an error of its own: checking the placeholder's
         // signature, which names it, says so as any use of it would.
-        let Some(d) = d else {
+        let Some(d) = self.declared_type(&marked.name().text) else {
             return self.group(&[(index, placeholder, &[])], false);
         };
         let proofs: Vec<Vec<bool>> = (self.kernel.data(d).ctors().iter())
@@ -93,6 +79,26 @@ impl Elaborator {
         self.clear_metas();
         self.present.nav = nav;
         errors
+    }
+
+    /// The checked type a declaration of this module calls `name`.
+    fn declared_type(&self, name: &str) -> Option<DataId> {
+        match self.resolve_any(name) {
+            crate::scope::Resolved::Found {
+                global: Global::Data(d),
+                ..
+            } => Some(d),
+            // A type's name may be a constructor's too (a new type's
+            // always is): the type is meant.
+            crate::scope::Resolved::Ambiguous(keys, _) => {
+                let (key, _) = self.type_and_constructor(&keys)?;
+                match self.scope.stored(key) {
+                    Some((Global::Data(d), _)) => Some(*d),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
     }
 
     /// The errors of a mark whose instance can't be made. The instance is
@@ -181,6 +187,9 @@ impl Elaborator {
                 }
             }
         }
+        let refused: Vec<(DataId, Span)> = (self.unit.module.refused_marks.iter())
+            .filter_map(|name| Some((self.declared_type(&name.text)?, name.span)))
+            .collect();
         // Asked as the generated code will: under the type's parameters,
         // each parameter that is a type with its own instance.
         let mut cx = Ctx::new(self, marked.at);
@@ -208,6 +217,14 @@ impl Elaborator {
             let Some(wanted) = without_instance(&mut cx, interface, &value, true)? else {
                 continue;
             };
+            // Its mark has an error, which the parser reported: this field
+            // fails for it without another.
+            if let Value::Data(held, _) = &wanted
+                && let Some((_, at)) = refused.iter().find(|(d, _)| d == held)
+            {
+                errors.push(unparsed_body(*at));
+                continue;
+            }
             let problem = match &wanted {
                 Value::Pi(..) => FieldProblem::Function,
                 Value::Data(held, args) => {
