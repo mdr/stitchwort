@@ -12,6 +12,16 @@ expression: output
    │ Note: `Shop.Tables` declares `Items.table`: add `import Shop.Tables (Items)`
 ───╯
 try: add `import Shop.Tables (Items)`
+[E-UNKNOWN-NAME] Error: unknown name `Items.first`
+   ╭─[ dotted-name-not-imported/src/nothing.sw:4:40 ]
+   │
+ 4 │ def count: Nat := Items.table.length + Items.first.id
+   │                                        ─────┬─────  
+   │                                             ╰─────── not in scope
+   │ 
+   │ Note: `Shop.Tables` declares `Items.first`: add `import Shop.Tables (Items)`
+───╯
+try: add `import Shop.Tables (Items)`
 [E-UNKNOWN-NAME] Error: unknown name `Items.table`
    ╭─[ dotted-name-not-imported/src/everything.sw:8:19 ]
    │

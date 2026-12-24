@@ -17,3 +17,6 @@ def shown: Nat := Rows.shown
 def dear: Price := 100
 
 def limit: Nat := 1000
+
+-- Several in one declaration: each has its hint.
+def isPaid (item: Item) (status: Status): Bool := status == Paid && item.id < Rows.shown
