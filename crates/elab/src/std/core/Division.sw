@@ -103,6 +103,22 @@ theorem Nat.lexSecondLess ∀ (a1 a2 b1 b2 k: Nat)
     | Nat.LexLess.First first => (no first).impossible
     | Nat.LexLess.Second same second => Nat.leTrans (Succ a2) b2 k second h
 
+--| `Nat.LexLess` chains: before something that is before a third is before
+--| the third.
+theorem Nat.lexLessTrans ∀ [a1 a2 b1 b2 c1 c2: Nat]
+    (first: Nat.LexLess a1 a2 b1 b2)
+    (second: Nat.LexLess b1 b2 c1 c2):
+    Nat.LexLess a1 a2 c1 c2 :=
+  match first, second with
+    | Nat.LexLess.First less, Nat.LexLess.First more =>
+      Nat.LexLess.First (Nat.leTrans (Succ a1) b1 c1 less (Nat.leTrans b1 (Succ b1) c1 (Nat.leSucc b1) more))
+    | Nat.LexLess.First less, Nat.LexLess.Second same more => Nat.LexLess.First (J (z q => a1 < z) less same)
+    | Nat.LexLess.Second same less, Nat.LexLess.First more => Nat.LexLess.First (J (z q => z < c1) more same.flipped)
+    | Nat.LexLess.Second same less, Nat.LexLess.Second same2 more =>
+      Nat.LexLess.Second
+        (Eq.trans same same2)
+        (Nat.leTrans (Succ a2) b2 c2 less (Nat.leTrans b2 (Succ b2) c2 (Nat.leSucc b2) more))
+
 --| `(a1, a2, a3)` comes before `(b1, b2, b3)`: the first number is smaller; or
 --| it's the same and the second is smaller; or the first two are the same and
 --| the third is smaller. A recursive call of a definition with `decreasing

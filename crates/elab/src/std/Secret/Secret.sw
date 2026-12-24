@@ -7,13 +7,15 @@
 --| to read the text: search a program for `reveal` to find every place a
 --| secret leaves its wrapper.
 --|
+--|   import Std (Env, Secret)
+--|
 --|   type Config = { port: Nat, proxySecret: Secret }
 --|
---|   def config (): {Env} Option Config :=
---|     (Secret.fromEnv "PROXY_SECRET").map (proxySecret => { port = 8080, proxySecret })
+--|   def config (): {Env} Option Config := (Secret.fromEnv "PROXY_SECRET").map (proxySecret => { port = 8080, proxySecret })
 --|
---|   "${config}"                       -- { port = 8080, proxySecret = *** }
---|   request.headers.get "x-proxy" == Some config.proxySecret.reveal
+--|   test "the secret is read and not shown" :=
+--|     let read := Env.fixed [("PROXY_SECRET", "abc123")] config
+--|     "${read}" == "Some { port = 8080, proxySecret = *** }" ∧ read.map (.proxySecret.reveal) == Some "abc123"
 --|
 --| `Secret` is abstract: outside `Std.Secret` its text can't be read by
 --| `.value` or a pattern, only by `reveal`.

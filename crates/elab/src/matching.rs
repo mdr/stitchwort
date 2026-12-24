@@ -4707,6 +4707,26 @@ fn not_found(
         if let Some(note) = unsplit_match_note(&goal_shown) {
             warning = warning.with_note(note);
         }
+        // Every expression is looked for before any is decided, so one that
+        // is only in an arm of the program's `match` on another is out of
+        // reach here, and within it once that other is decided (SW-7751).
+        let other = exprs.iter().zip(normals).enumerate().find(|(j, (_, n))| {
+            *j != i
+                && n.as_ref().is_some_and(|n| {
+                    occurs(n, goal_normal) || copied.iter().any(|&l| occurs(n, &type_terms[l]))
+                })
+        });
+        if let Some((_, (other, _))) = other {
+            let other = pretty::term_for_message_in(&g, cx.e, &names, &other.term);
+            let this = pretty::term_for_message_in(&g, cx.e, &names, &s.term);
+            warning = warning.with_note(format!(
+                "a `match` on several expressions looks for all of them before deciding any, \
+                 and this one found `{other}`. If `{this}` only appears once `{other}` is \
+                 decided (the program tests it in an arm of its `match` or `let … else` on \
+                 `{other}`), nest the two: `match` on `{other}` alone, and on `{this}` inside \
+                 its arm"
+            ));
+        }
         out.push((i, warning));
     }
     Ok(Some(out))

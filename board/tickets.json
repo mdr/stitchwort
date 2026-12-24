@@ -1,5 +1,5 @@
 {
-  "next": 7828,
+  "next": 7848,
   "tickets": [
     {
       "id": 47,
@@ -55861,16 +55861,16 @@
     {
       "id": 6716,
       "title": "[Sonnet] Std batches from SW-6712 (docs/reviews/std-candidates-2026-12.md): A (Array.getOr lemmas, 2026 day 4), B (Nat/Mod lemmas, 2026 day 4), C (List: memTailOfNe, memSnocElim, …), D (Parse.NatWritten, Parse.runsNatWritten); also List.memSort, List.distinctSnocIntro; SW-2170's getMapRange rows are covered by List.getMapRangeFrom",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:proof"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Built on lane/SW-6716. Model result: Fable, worked, 10 min for three tickets (est. 60).",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -55883,9 +55883,9 @@
         "kind:cleanup"
       ],
       "epic": "aoc-common",
-      "body": "",
+      "body": "SW-6716's lane listed the copies in aoc/ of its 23 new lemmas: in docs/reviews/std-candidates-2026-12.md's Done notes and the lane's report; aoc/ is the AoC session's to change.",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -69817,16 +69817,16 @@
     {
       "id": 7505,
       "title": "[DeepSeek] Std: move List.sumByLeMem and List.sumByLtMem to List/Sum.sw, Nat.lexLessTrans beside Nat.LexLess",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:cleanup"
       ],
       "epic": "performance",
-      "body": "From SW-7485; they are in Graph/Search.sw.",
+      "body": "From SW-7485; they are in Graph/Search.sw.\n\nBuilt on lane/SW-6716. Model result: Fable, worked, 10 min for three tickets (est. 60).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -71914,14 +71914,14 @@
     {
       "id": 7637,
       "title": "Text.toNat is slow on long input: 80,000 digits took about 7 s in a probe",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "microservice",
-      "body": "Found by SW-7636; the probe also built the text by appending, so measure it alone. Matters before Std.Json reads untrusted numbers.\n\nOption B: Text.toNat stays as it is (cost theorems in Text/Time.sw and an AoC proof rest on its body); a reader by halves with a theorem that it equals toNat, used by the JSON codec's quoted numbers. Measured: a million digits in 0.4 s against 113.",
+      "body": "Found by SW-7636; the probe also built the text by appending, so measure it alone. Matters before Std.Json reads untrusted numbers.\n\nOption B: Text.toNat stays as it is (cost theorems in Text/Time.sw and an AoC proof rest on its body); a reader by halves with a theorem that it equals toNat, used by the JSON codec's quoted numbers. Measured: a million digits in 0.4 s against 113.\n\nDropped: the premise was wrong. Text.toNat has its own reader in the runtime, so a million quoted digits took 1.5 s, not 113; the halves reader (lane/SW-7637, 70a3892c0c, proved) saves 0.7 s for 180 lines. Replaced by SW-7828. Every caller a stranger's text reaches is bounded (table in the lane's report). Model result: Fable, worked, not merged.",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -72966,7 +72966,7 @@
     {
       "id": 7704,
       "title": "Examples in std's doc comments aren't checked: Env's had one that didn't compile",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -72974,7 +72974,7 @@
       ],
       "body": "Found by SW-7670's review.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -73760,9 +73760,9 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "SW-7745's report, item 7; quoteNeverOver in docs/guide/examples/quotes.sw.",
+      "body": "SW-7745's report, item 7; quoteNeverOver in docs/guide/examples/quotes.sw.\n\nImproved the message and docs (lane/SW-7751, fd19f47943); no one-match form, since every fix changes how existing programs elaborate. Design note: SW-7835. Model result: Fable, worked, 50 min (est. 60).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -73819,7 +73819,7 @@
     {
       "id": 7755,
       "title": "The unnamed if a || b whose right side needs the left tells its else branch nothing",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73828,7 +73828,7 @@
       ],
       "body": "From SW-7719; the second half of SW-7701's reproducer.\n\nModel result: Fable, worked, 36 min (est. 60).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": [
         "e343f36017"
       ]
@@ -73907,7 +73907,7 @@
     {
       "id": 7760,
       "title": "HTTP addresses: two spellings are left, %2f beside %2F and an escape nobody needs (%21); and a fixed path segment no request can reach isn't refused",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73917,7 +73917,7 @@
       "epic": "microservice",
       "body": "From SW-7746 (D4185).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -73938,7 +73938,7 @@
     {
       "id": 7762,
       "title": "cases on a function that uses if h: over a Bool function of the program's own (isSmall n) is still E-TYPE-MISMATCH",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73947,7 +73947,7 @@
       ],
       "body": "docs/reviews/SW-7719-conditions.md; the review's three wording follow-ups to the E-AUTO-STUCK advice belong here too.\n\nModel result: Fable, worked, 36 min (est. 60).\n\nReviewed (2d15cd84ae): merge; small fixes being made by the reviewer.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": [
         "11cddf05c1"
       ]
@@ -74192,7 +74192,7 @@
     {
       "id": 7777,
       "title": "Attack the running service from outside: malformed, split, endless and unkind requests against the built quotes service, and an hour's steady use",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74202,7 +74202,7 @@
       "epic": "microservice",
       "body": "Output docs/reviews/service-from-outside.md.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74263,15 +74263,15 @@
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "Obstacles 2 and 3 and mistake 8 of the newcomer trial. Also whether byDecision should be a default name as byComputing is.",
+      "body": "Obstacles 2 and 3 and mistake 8 of the newcomer trial. Also whether byDecision should be a default name as byComputing is.\n\nFinished at 3bad7118ae (origin/lane/SW-7781): the note no longer decides on message text. Read; next batch. Model result: Fable, needed fixes (decided on message text).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
       "id": 7782,
       "title": "stitchwort search: the first run took 91 s and 719 MB; --at ends with warnings about Std.Float.Theory candidates that mean nothing to the reader",
-      "status": "next",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74280,7 +74280,7 @@
       ],
       "body": "Obstacle 8 of the newcomer trial.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74365,17 +74365,17 @@
     {
       "id": 7788,
       "title": "A field as a value: its name and its getter together, so a column or a form field can't be paired with the wrong getter",
-      "status": "backlog",
-      "agent": "",
+      "status": "review",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature",
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/typed-database.md section 7: only pipe queries (design C) need it. A design note first.",
+      "body": "docs/proposals/typed-database.md section 7: only pipe queries (design C) need it. A design note first.\n\nPaper done (lane/SW-7788, 39fc58c172, docs/proposals/field-values.md): a library function Field.of works today but names each field by hand; it recommends that a getter section such as .weight.grams is read as a field where one is expected. Its question for Matt is held until pipe queries or forms are scheduled. Model result: Fable, worked, 10 min (est. 30).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74450,9 +74450,9 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/service-words.md section 2.",
+      "body": "docs/proposals/service-words.md section 2.\n\nStage 1 built on lane/SW-7793-build (566fd978ba, da7fc987a7, 357ae319fc): Json.decodeAll with four laws, and a 400 whose details.problems lists every problem with the body's layout, at most 20. Waits for D4194, except 566fd978ba (Json.brief writes only the start), which merges at once. Model result: Fable, worked, 15 min (est. 45). A missing field's at becomes the field's own path in that list (orchestrator's call).\n\nBranch finished at 1f56455039: a missing field's at is the field's own path, direction marks escaped, main merged. Chapter 12's change is in every-refusal.md, As built. Waits for D4194.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74465,9 +74465,9 @@
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "Finding 1 of SW-7763's lane; three places in Http.Reader.lookHeadSought. A pilot first.",
+      "body": "Finding 1 of SW-7763's lane; three places in Http.Reader.lookHeadSought. A pilot first.\n\nCapture change not built: the extra captures come from proofs lifted out of an arm, chosen in SW-6146 so that rewriting a proof never moves its owner's hash; only 11 of 2,784 matches in std are affected. Docs, two messages and an L-SHADOW exemption on lane/SW-7794 (cdb18d346f, f6968872c8). Model result: Fable, worked, 85 min (45 waiting).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74518,7 +74518,7 @@
     {
       "id": 7798,
       "title": "One JSON number of a million digits holds a service for 113 s: a limit on a number's length",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74528,13 +74528,13 @@
       "epic": "microservice",
       "body": "docs/reviews/service-from-outside.md, finding 1 (SW-7777).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
       "id": 7799,
       "title": "HTTP responses have no Date header (RFC 9110 6.6.1); any Host and any Content-Type are served, which lets a web page reach a service on 127.0.0.1",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74544,13 +74544,13 @@
       "epic": "microservice",
       "body": "docs/reviews/service-from-outside.md, findings 6 and 7.\n\nThe Date header is built (lane SW-7800). The Host and Content-Type halves wait for D4191 and D4192.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
       "id": 7800,
       "title": "The guide's quotes service has its port compiled in: read it from an argument or the environment",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74560,7 +74560,7 @@
       "epic": "microservice",
       "body": "Working friction of SW-7777; every deployed service needs it.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74591,9 +74591,9 @@
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "Found merging SW-7763: Http.Reader.readIsLooked compares two functions that make the same call to Http.Wire.head. The proof went through until head grew one more check, then E-CASES-BUDGET. Treating a call with the same arguments on both sides as one unknown would keep such a proof independent of what the function does inside.",
+      "body": "Found merging SW-7763: Http.Reader.readIsLooked compares two functions that make the same call to Http.Wire.head. The proof went through until head grew one more check, then E-CASES-BUDGET. Treating a call with the same arguments on both sides as one unknown would keep such a proof independent of what the function does inside.\n\nSeen again in SW-7793's decodeAllNeverEmpty: cases ran out of budget on a goal that needed only the outer match; match by hand with match read: closed it.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74671,9 +74671,9 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/deriving-from-shape.md §5.6; false without the two conditions (SW-7721's counterexamples). On Overmind, in three stages.",
+      "body": "docs/proposals/deriving-from-shape.md §5.6; false without the two conditions (SW-7721's counterexamples). On Overmind, in three stages.\n\nStage (b), numbers, done on origin/lane/SW-7807 (c7e08b5fda, 26 theorems). Its weakening of SW-7721's statements for quoted numbers isn't taken: the limit on quoted numbers was removed before merging. Stage (c) started; the digit condition goes if SW-7828 removes the limit.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74703,7 +74703,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "SW-7777's report: the library's own messages are.",
+      "body": "SW-7777's report: the library's own messages are.\n\nDone (lane/SW-7809, 8c96e85d46): the terminal was already covered; the response must keep the author's text, so this is a doc and three tests. Model result: Fable, worked, with SW-7817, 15 min (est. 60).",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -74771,8 +74771,8 @@
     {
       "id": 7814,
       "title": "In a chain of else-ifs, a later || or && condition loses what it knows when an earlier condition reads a list safely (xs.getLt a == x)",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug",
@@ -74824,7 +74824,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "SW-7807's lane.",
+      "body": "SW-7807's lane.\n\nDone (lane/SW-7809, 2208f9b0b1): Map.fromListToList, Json.FaithfulKey, Json.faithfulMap. No statement or codec changed.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -74909,14 +74909,14 @@
     {
       "id": 7823,
       "title": "Text.toUpper and Char.toUpper are missing from the library",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature",
         "impact:low"
       ],
-      "body": "Found by a microservice lane, 23 Dec 2026. Check first whether a lowercase counterpart fixes the shape (ASCII only, or Unicode).",
+      "body": "Found by a microservice lane, 23 Dec 2026. Check first whether a lowercase counterpart fixes the shape (ASCII only, or Unicode).\n\nBuilt on lane/SW-6716. Model result: Fable, worked, 10 min for three tickets (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -74947,7 +74947,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Step 1 of docs/proposals/openapi.md (SW-7818). Requests only; answers wait for D4196.",
+      "body": "Step 1 of docs/proposals/openapi.md (SW-7818). Requests only; answers wait for D4196.\n\nBuilt and read (lane/SW-7825, dd019f4e28): Http.OpenApi.document; accepts and answers unchanged. Next batch; prelude hashes to record. Model result: Fable, worked, 12 min (est. 35).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -74979,6 +74979,319 @@
         "impact:low"
       ],
       "body": "From the review of SW-7726. The note about a proof about a proof could also name the earlier field.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7828,
+      "title": "Read a bare JSON number's digits with Text.toNat, which the runtime does fast, and take the 1,000-digit limit out",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "SW-7637 found that only Json.Reader.digits is slow (113 s for a million digits); Text.toNat takes about 1 s. Removes the refusal SW-7777 added and the digits condition in SW-7721's round trip.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7829,
+      "title": "OpenAPI document: two types with one name share an entry under components (the first wins, silently), and routes differing only in a hole's name become two paths",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7825. Described.Shape holds a type's short name only; a shape with its namespace would fix the first. OpenAPI treats /a/{id} and /a/{name} as one template.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7830,
+      "title": "A second service written by a newcomer: one that keeps data between requests, reads settings and a secret, and saves to a file",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "After SW-7769's first trial. Different in kind from the guide's quotes service. Findings become tickets.\n\nDone: works end to end from the guide alone, 17 minutes; 9 tests, 2 theorems, live with a stop and a restart. lane/SW-7830, a8eee5a36c. Model result: Fable, worked, 17 min (est. 50).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7831,
+      "title": "E-AUTO-FALSE on a failed lookup prints the whole lookup expression; a library function has no way to give its own words for a failed auto condition",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "From SW-7788's paper. Related to D4189 (a type's own words for a refused value).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7832,
+      "title": "Json.Key has no law: a program's own key type can write two keys as one text, giving an object with a repeated key",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7817. Json.FaithfulKey states the law without enforcing it; a law field on the interface would be Matt's to decide.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7833,
+      "title": "The JSON writer could write direction marks as \\u202e escapes, so raw JSON shown in a terminal can't be reordered",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7809. Parses back to the same text; the round-trip proofs over Json.escapeOnto move.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7834,
+      "title": "Review of host code merged on 23 Dec without one: files under --js, and the clean stop",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Commits 227aa65bf6, a36f58e1dd, efdf35ef0b, 1c7e3c629a.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7835,
+      "title": "Paper: a match on two decisions where the second only appears once the first is decided (deferred scrutinees)",
+      "status": "done",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "Option A of SW-7751; on Overmind. First asks whether cases already answers the friction.\n\nDone (docs/proposals/deferred-scrutinees.md): cases already proves the example, so option A isn't built. Model result: Fable, worked, 5 min.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7836,
+      "title": "An unknown type in a marked type is reported twice, and only the first unknown name in a declaration is reported",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "From SW-7769's lane. @[json] type Bill = { pence: SafeNat } without the import. On Overmind's queue.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7837,
+      "title": "An equality that fails between two calls printed alike should say which captured value differs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "From SW-7794 and SW-7763: a match with a proof in an arm takes every variable in scope, so two calls differ in a value the display hides, and the note talks about the same match written again. Say: these two calls differ in a captured value the display hides: searched.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7838,
+      "title": "Goals and messages: pfix, now and runPure still print for {Partial}; (handle … with …) in an error note has no explanation; fromZero twice shows as fromZero (x => twice x)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "Left over from SW-7784. Also: two terms differing only in the row map of a translate print the same in a mismatch (see SW-7837), and goal_index tests take no EXAMPLES filter.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7839,
+      "title": "W-MATCH-NOT-FOUND's note names cases too, and E-NONEXHAUSTIVE doesn't come first when the same match has an expression that wasn't found",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "Follow-ups of SW-7751 and SW-7835; on Overmind.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7840,
+      "title": "A saved compiler with a newer library folder fails only when the program performs a host operation it lacks: say so when the folder is loaded",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7768. Scan the folder's IO.host names against the runtime's table in the cli or driver, as the_library_s_host_names_are_in_the_table does.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7841,
+      "title": "Guide: a chapter on a service that remembers: state between requests, a file, settings and a key from the environment",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Chapter 12 says a handler can compute and that is all; five lines of main do all of this today. From SW-7830 (docs/reviews/second-service.md).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7842,
+      "title": "A loan given back can't be given back again: a true fact about a list after a set that cases and match can't prove in reasonable time",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Desk.backOnce. First prove it with today's means, then name the smallest change that would make it easy. From SW-7830 (docs/reviews/second-service.md).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7843,
+      "title": "Maps keyed by numbers in JSON (Json.Key for SafeNat, Nat and Int), Http.Test for DELETE and PUT, and a Hole for true or false",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Finding 4 and 7. From SW-7830 (docs/reviews/second-service.md).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7844,
+      "title": "A List Nat field can't be marked for JSON, and a map with an unsupported key is refused with a message about the wrong thing",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "@[json.digits] applies only to a field whose own type is Nat or Int; waits for SW-7759, which is moving the mark. The message says SafeNat has no Json.Codec when it is the key that has none. From SW-7830 (docs/reviews/second-service.md).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7845,
+      "title": "NoSuchTool.refuse in an else gives 'expected Response, but this has type {Throw ApiError} _' without saying what is wrong; Refusal.refuse NoSuchTool checks",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Finding 5: a constructor before a dot. From SW-7830 (docs/reviews/second-service.md).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7846,
+      "title": "search with a bare word says 'a hole on its own': say to quote it ('\"header\"'), and that a name with a dot matched nothing as a pattern",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Finding 6. From SW-7830 (docs/reviews/second-service.md).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7847,
+      "title": "Http.Routes {State Nat} is a parse error worded as a record update",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "Finding 3; SW-7768 adds a note to it. From SW-7830 (docs/reviews/second-service.md).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
