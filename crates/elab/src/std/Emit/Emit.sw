@@ -5,13 +5,15 @@
 --| items: collect them in order ([`Emit.toList`]), fold them
 --| ([`Emit.fold`]), or act on each as it comes ([`Emit.forEach`]).
 --|
+--|   import Std (Emit)
+--|
 --|   def evensUpTo: Nat → {Emit Nat} ()
 --|     | Zero => Emit.emit 0
 --|     | Succ m =>
 --|       evensUpTo m
 --|       if (Succ m) % 2 == 0 then Emit.emit (Succ m) else ()
 --|
---|   Emit.items (() => evensUpTo 8) == [0, 2, 4, 6, 8]
+--|   test "the evens up to 8" := Emit.items (() => evensUpTo 8) == [0, 2, 4, 6, 8]
 --|
 --| A row holds one `Emit` of one item type, so a computation emits one kind
 --| of item; for several kinds, emit a sum type. Proofs about a producer
@@ -145,6 +147,8 @@ theorem Emit.foldItems ∀ (t: () → {Emit a} ()) (init: s) (step: s → a → 
 
 test "toList" := Emit.toList (() => (Emit.emit 1; Emit.emit 2; 7)) == ([1, 2], 7)
 test "items" := Emit.items (() => (Emit.emit "a"; Emit.emit "b")) == ["a", "b"]
+test "Option.forEach performs for the value, if there is one" :=
+  Emit.items (() => (Some 3).forEach Emit.emit) == [3] ∧ Emit.items (() => (None: Option Nat).forEach Emit.emit) == []
 test "items of a pure computation" := (Emit.items (() => 3): List Nat) == []
 test "items of a recursive producer" :=
   Emit.items (() => List.range 0 9 |>.forEach (n => if n % 2 == 0 then Emit.emit n else ())) == [0, 2, 4, 6, 8]

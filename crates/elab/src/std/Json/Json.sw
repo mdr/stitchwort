@@ -13,7 +13,7 @@ import Json.Whole (Whole, Fraction, TooBig)
 --|
 --| `Json.encode` and `Json.decode` work for a type with a `Json.Codec`
 --| instance, which holds the type's description (`Described`): text,
---| booleans, `SafeNat`, `SafeInt`, lists, options, maps with text keys, `Json`
+--| booleans, `SafeNat`, `SafeInt`, lists, options, maps with text or number keys, `Json`
 --| itself, and a program's own types where it gives them an instance (see
 --| `Json.Codec`). A plain `Nat` or `Int` has none, because a reader that
 --| keeps numbers as 64-bit floats rounds one above 2^53 − 1 without an
@@ -31,7 +31,7 @@ import Json.Whole (Whole, Fraction, TooBig)
 --| - arrays and objects nested more than [`Json.maxDepth`] deep (§9 lets a
 --|   parser set a limit).
 --|
---| It has no limit on a text's size, a string's length or a number's digits.
+--| It has no limit on a text's size or a string's length.
 
 --| A JSON number, kept as written and never as a float: the whole number
 --| `digits` times ten to the `exponent`. `1200` is `{ digits = 1200,
@@ -71,6 +71,21 @@ def Json.nat (number: Nat): Json := Json.int number.toInt
 def Json.Number.toText (number: Json.Number): Text :=
   if number.exponent == 0 then number.digits.toText else "${number.digits}e${number.exponent}"
 
+--| The number as a person would write it, for error messages: `1200.5`
+--| where [`Json.Number.toText`] writes `12005e-1`, and `1200` for `12e2`.
+--| A number with an exponent beyond ±20 keeps its exponent (`1e400`).
+def Json.Number.plain (number: Json.Number): Text :=
+  let places := number.exponent.natAbs
+  if number.exponent == 0 ∨ places > 20 then number.toText
+  else
+    let sign := if number.digits < 0 then "-" else ""
+    let digits := number.digits.natAbs.toText
+    if number.exponent > 0 then sign ++ digits ++ "0".repeat places
+    else
+      let padded := digits.padLeft (places + 1) '0'
+      let whole := padded.length - places
+      "${sign}${padded.take whole}.${padded.drop whole}"
+
 --| What [`Json.Number.whole`] finds.
 type Json.Whole = | Whole (number: Int) | Fraction | TooBig
 
@@ -90,8 +105,13 @@ def Json.Number.whole (number: Json.Number): Json.Whole :=
         let places := before + 1
         if places ≥ count then Fraction
         else
-          let unit := 10.pow places
-          if size % unit == 0 then Json.Whole.bounded number.digits.isNeg (size / unit) else Fraction
+          -- Whole if the last `places` digits are zeros, and then the
+          -- digits before them: asked of the digits' text, since ten to
+          -- the `places` costs the square of `places` to work out, and a
+          -- stranger chooses how long a fraction is.
+          let MkPair front back := size.toText.toList.splitAt (count - places)
+          if back.all (== '0') then Json.Whole.bounded number.digits.isNeg ((Text.fromList front).toNat.getOrElse 0)
+          else Fraction
 
 --| The whole number of this sign and size, if it is within the bounds.
 def Json.Whole.bounded (negative: Bool) (size: Nat): Json.Whole :=
@@ -165,10 +185,65 @@ def Json.writeFieldsOnto (rest: List Char): (fields: List (Text, Json)) → List
 --| they are. [`Json.parse`] reads it back to the same value.
 def Json.toText (json: Json): Text := Text.fromList (Json.writeOnto [] json)
 
+--| The start of the value's text ([`Json.toText`]), written from the
+--| front so that a large value costs no more than a small one: all of the
+--| text if it has at most `most` characters, and otherwise at least `most`
+--| characters of which the first `most` are the text's. A number is
+--| written whole.
+@[noReceiver]
+def Json.start (most: Nat) (json: Json): List Char :=
+  if most == 0 then []
+  else
+    match json with
+      | JText text => ['"', ..Json.quoteOnto [] (text.toList.take most)]
+      | JList [] => ['[', ']']
+      | JList [item, ..items] =>
+        let first := Json.start (most - 1) item
+        ['[', ..first ++ Json.startItems (most - 1 - first.length) items]
+      | JObject [] => ['{', '}']
+      | JObject [(key, value), ..fields] =>
+        let first := Json.startField (most - 1) key value
+        ['{', ..first ++ Json.startFields (most - 1 - first.length) fields]
+      | other => Json.writeOnto [] other
+
+--| The start of an entry's text, `"key":value`, as [`Json.start`] gives a value's.
+@[noReceiver]
+def Json.startField (most: Nat) (key: Text) (value: Json): List Char :=
+  let name := ['"', ..Json.quoteOnto [':'] (key.toList.take most)]
+  name ++ Json.start (most - name.length) value
+
+--| The start of a list's text after its first item, closing bracket
+--| included, as [`Json.start`] gives a value's.
+@[noReceiver]
+def Json.startItems (most: Nat): (items: List Json) → List Char
+  | [] => [']']
+  | [item, ..items] =>
+    if most == 0 then []
+    else
+      let next := [',', ..Json.start (most - 1) item]
+      next ++ Json.startItems (most - next.length) items
+
+--| The start of an object's text after its first entry, closing brace
+--| included, as [`Json.start`] gives a value's.
+@[noReceiver]
+def Json.startFields (most: Nat): (fields: List (Text, Json)) → List Char
+  | [] => ['}']
+  | [(key, value), ..fields] =>
+    if most == 0 then []
+    else
+      let next := [',', ..Json.startField (most - 1) key value]
+      next ++ Json.startFields (most - next.length) fields
+
 --| The value's text, cut short with `…` if it is long: for error messages.
-def Json.brief (json: Json): Text :=
-  let text := json.toText
-  if text.length > 40 then text.take 40 ++ "…" else text
+--| Only the start of the value is written out ([`Json.start`]), so a
+--| megabyte of JSON in the wrong place costs what forty characters do. A
+--| number is written plainly ([`Json.Number.plain`]), near enough as it
+--| was sent.
+def Json.brief (json: Json): Text := match json with
+  | JNumber number => number.plain
+  | _ =>
+    let start := Json.start 41 json
+    if start.length > 40 then Text.fromList (start.take 40) ++ "…" else Text.fromList start
 
 -- Errors
 
@@ -187,11 +262,16 @@ def Json.Step.restText: (path: List Json.Step) → Text
 
 --| The error for a reader: `line 1, column 9: expected ':', found '1'`,
 --| `parcel.weight: expected a whole number, found "ten"`; with no path, for
---| the outermost value, the problem alone.
-def Json.Error.message: (error: Json.Error) → Text
-  | Malformed line column problem => "line ${line}, column ${column}: ${problem}"
-  | Mismatch [] problem => problem
-  | Mismatch path problem => "${Json.Step.pathText path}: ${problem}"
+--| the outermost value, the problem alone. A character in it that changes
+--| the direction of text is written as its escape ([`Text.showingDirection`]).
+def Json.Error.message (error: Json.Error): Text :=
+  let said := match error with
+    | Malformed line column problem => "line ${line}, column ${column}: ${problem}"
+    | Mismatch [] problem => problem
+    | Mismatch path problem => "${Json.Step.pathText path}: ${problem}"
+  -- A problem quotes the text that was read (a key, a value's start), which
+  -- may be a stranger's.
+  said.showingDirection
 
 --| The same error one step further in: a `Mismatch` found inside the value
 --| at `step`.
@@ -210,6 +290,11 @@ test "Json: a value's text" :=
 test "Json: numbers are written as kept" :=
   [Json.int (-5), JNumber { digits = 125, exponent = -1 }, JNumber { digits = 1, exponent = 400 }].map .toText
     == ["-5", "125e-1", "1e400"]
+
+test "Json: a number in a message is written plainly" :=
+  [(12005, -1), (12, 2), (-5, -3), (5, 0), (0, -2), (1, 400), (1, -21)].map ((digits, exponent) =>
+    (JNumber { digits, exponent }).brief)
+    == ["1200.5", "1200", "-0.005", "5", "0.00", "1e400", "1e-21"]
 
 test "Json: a string's quote, backslash and control characters are escaped, and nothing else" :=
   Json.quote "a\"b\\c\n\t\u{8}\u{c}\r\u{1}\u{1f}/é\u{1F600}\u{7f}"
@@ -251,3 +336,37 @@ test "Json: an error's path" :=
       ].map .message
     == ["parcel.weight: expected a whole number, found \"ten\"", "items[2].name: expected text, found 3",
       "[0]: expected text, found 3", "expected an object, found 3", "line 1, column 9: expected ':', found '1'"]
+
+--| What [`Json.brief`] must equal: the whole text written out, then cut.
+def Json.Tests.briefWhole (json: Json): Text :=
+  let text := json.toText
+  if text.length > 40 then text.take 40 ++ "…" else text
+
+test "Json.brief: the same as cutting the whole text, for values short, long, nested and just at the limit" :=
+  let long := Text.repeat "é\"\n" 30
+  let values := [
+    JNull,
+    JBool True,
+    Json.int 7,
+    JText "",
+    JText "short",
+    JText long,
+    JText (Text.repeat "x" 38),
+    JText (Text.repeat "x" 39),
+    JText (Text.repeat "x" 40),
+    JList [],
+    JObject [],
+    JList (List.replicate 19 (Json.int 1)),
+    JList (List.replicate 20 (Json.int 1)),
+    JList (List.replicate 21 (Json.int 1)),
+    JList [JText long, Json.int 1],
+    JList [JList [JList [JText long]], JNull],
+    JObject [("a", Json.int 1), ("b", JList [JText "x", JNull])],
+    JObject [(long, Json.int 1)],
+    JObject [("key", JText long), ("other", JNull)],
+    JObject [("k", JObject [("k", JObject [("k", JList (List.replicate 30 (JBool False)))])])],
+    JObject (List.replicate 12 ("ab", Json.int 12))
+  ]
+  values.map Json.brief == values.map Json.Tests.briefWhole
+test "Json.start: a list of a hundred thousand items is not written out" :=
+  (Json.start 41 (JList (List.replicate 100000 (JText (Text.repeat "y" 100))))).length < 200

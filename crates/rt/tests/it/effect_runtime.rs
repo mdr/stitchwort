@@ -189,7 +189,9 @@ const SHAPES: &[(&str, Check)] = &[
 ];
 
 /// The state-passing handlers among [`SHAPES`]: each operation is a jump of
-/// the handler's loop (stage 4d).
+/// the handler's loop (stage 4d), unless handler removal
+/// (`stitchwort_rt::direct::handlers`) compiled the handler away, when the
+/// runtime does no work for it at all.
 const STATE_SHAPES: &[&str] = &["counted", "countedChecked", "countedOpen", "logged"];
 
 fn args(name: &str, p: &Program, n: u64) -> Vec<Value> {
@@ -276,14 +278,24 @@ fn every_shape_runs_at_a_million_elements() {
 /// pending continuations, routes and resumptions per element are the same
 /// at 1,000, 10,000 and 100,000 elements (so nothing rebuilds a pending list
 /// or rescans it), and an operation is routed through each handler and
-/// `translate` it crosses once, however long the pending list is.
+/// `translate` it crosses once, however long the pending list is. The
+/// state shapes run a second time with handler removal off, so that the
+/// runtime's loop, which a handler the pass declines still takes, is
+/// measured whether or not the pass reaches these.
 #[test]
 fn the_work_per_element_is_constant() {
+    use stitchwort_rt::direct::handlers::with_handlers;
     with_stack(STACK, || {
         let (session, _) = example("effect-runtime.sw");
         let limits = Limits::from_core(session.elab.options.limits);
-        for (name, how) in SHAPES {
-            let export = Export::new(&session, name);
+        let runs = SHAPES.iter().flat_map(|(name, how)| {
+            let state = STATE_SHAPES.contains(name);
+            [(name, how, true)]
+                .into_iter()
+                .chain(state.then_some((name, how, false)))
+        });
+        for (name, how, removed) in runs {
+            let export = with_handlers(removed, || Export::new(&session, name));
             let p = &export.program;
             let mut per = Vec::new();
             let mut last = EffectCounts::default();
@@ -300,7 +312,8 @@ fn the_work_per_element_is_constant() {
                     f(c.binds),
                     f(c.jumps),
                 ]);
-                if STATE_SHAPES.contains(name) {
+                let compiled_away = removed && c.jumps == 0 && c.routes == 0;
+                if STATE_SHAPES.contains(name) && !compiled_away {
                     // Every operation is a jump of the handler's loop, and none
                     // a resumption by a call (`countedChecked`'s `Fail` handler
                     // resumes each `next` it forwards lazily, a node each).
@@ -332,7 +345,7 @@ fn the_work_per_element_is_constant() {
                 );
             }
             assert_eq!(last.pushes, last.pops, "{name}: pushes and pops differ");
-            eprintln!("{name}: {last:?}");
+            eprintln!("{name} (handler removal {removed}): {last:?}");
         }
     });
 }

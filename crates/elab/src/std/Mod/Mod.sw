@@ -46,6 +46,10 @@ def Mod.ofNat [n: Nat] (x: Nat): Mod n :=
 
 theorem Mod.valueOfNat ∀ [n: Nat] (x: Nat): (Mod.ofNat x: Mod n).value = x % Mod.size n := byComputing
 
+--| A number below the modulus is its own residue.
+theorem Mod.valueOfNatSmall ∀ [n: Nat] (x: Nat) (below: x < n): (Mod.ofNat x: Mod n).value = x := match n with
+  | Succ size => rewrite Mod.valueOfNat x then Nat.modSmall x (Succ size) below
+
 --| `x` wrapped into range, Euclidean: `(Mod.ofInt (-1): Mod 100)` is 99.
 def Mod.ofInt [n: Nat] (x: Int): Mod n := Mod.ofNat (Int.modNat x (Mod.size n))
 

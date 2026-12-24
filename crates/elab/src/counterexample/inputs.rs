@@ -453,7 +453,7 @@ impl<'g> Inputs<'g> {
                     let field = eval(g, &env, field_ty).ok()?;
                     fields.push(Field::Data(self.plan(&field)?));
                 }
-                env.push(Value::var(args.len() + j));
+                env.push(Value::var_unmarked(args.len() + j));
             }
             ctors.push(fields);
         }

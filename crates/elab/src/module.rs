@@ -2799,35 +2799,56 @@ impl Elaborator {
                 }
             }
         }
-        // Everything else that may use one.
-        for &y in &instances {
-            let reached = self.reachable(y);
-            for x in 0..self.unit.module.items.len() {
-                let kind = self.unit.module.items[x].kind;
-                if self.unit.module.items[x].instance || !matches!(kind, Kind::Def | Kind::Test) {
-                    continue;
-                }
-                // What a mark generated for a type is a part of that
-                // type's instance: it waits only for the instances of the
-                // types it names. Waiting for every instance above it
-                // would put a marked type's instance before the parts of
-                // one it holds that is declared below it.
-                let generated = items.get(x).filter(|item| {
-                    matches!(
-                        item.decl,
-                        Decl::Signature { name, .. }
-                            if stitchwort_syntax::marks::shown_name(&name.text) != name.text
-                    )
-                });
-                if let Some(item) = generated {
-                    let Some(head) = self.unit.module.items[y].head else {
-                        continue;
-                    };
-                    if !self.mentions_global(x, item, head) {
+        // Everything else that may use one. What a mark generated for a
+        // type is a part of that type's instance. Of the instances of a
+        // mark's interface, generated or written, it waits only for those
+        // of the types it names: waiting for every one above it would put
+        // a marked type's instance before the parts of one it holds that
+        // is declared below it. An instance of any other interface it
+        // waits for as any definition does (a proof field may be decided
+        // by one), and its edges are added first: otherwise a definition
+        // between the marked type and that instance would wait for the
+        // mark's instance, and the edge that matters would close a cycle
+        // and be left out.
+        let formats: Vec<Global> = stitchwort_syntax::marks::MARKS
+            .iter()
+            .filter_map(|mark| self.scope.get(mark.interface).map(|(global, _)| global))
+            .collect();
+        let by_mark = |z: usize| {
+            items.get(z).filter(|item| {
+                matches!(
+                    item.decl,
+                    Decl::Signature { name, .. }
+                        if stitchwort_syntax::marks::generated(&name.text)
+                )
+            })
+        };
+        for marks_first in [true, false] {
+            for &y in &instances {
+                let reached = self.reachable(y);
+                for x in 0..self.unit.module.items.len() {
+                    let kind = self.unit.module.items[x].kind;
+                    if self.unit.module.items[x].instance
+                        || !matches!(kind, Kind::Def | Kind::Test)
+                        || by_mark(x).is_some() != marks_first
+                    {
                         continue;
                     }
+                    if let Some(item) = by_mark(x)
+                        && (by_mark(y).is_some()
+                            || self.unit.module.items[y]
+                                .interface
+                                .is_some_and(|interface| formats.contains(&interface)))
+                    {
+                        let Some(head) = self.unit.module.items[y].head else {
+                            continue;
+                        };
+                        if !self.mentions_global(x, item, head) {
+                            continue;
+                        }
+                    }
+                    add(self, &reached, x, y);
                 }
-                add(self, &reached, x, y);
             }
         }
     }

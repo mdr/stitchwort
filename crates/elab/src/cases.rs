@@ -1232,7 +1232,7 @@ fn named_target(cx: &Ctx, run: &Run) -> Result<Option<Planned>> {
             continue;
         };
         let open = match split {
-            NamedSplit::Data(..) => !finder.is_known(&Value::var(level))?,
+            NamedSplit::Data(..) => !finder.is_known(&cx.env[level])?,
             NamedSplit::Or(_) => !run.split_ors.borrow().contains(&cx.names[level]),
         };
         if open {
@@ -1272,7 +1272,7 @@ fn named_split(cx: &mut Ctx, run: &Rc<Run>, planned: Planned, goal: &Value) -> R
             cx,
             run,
             Atom {
-                value: Value::var(level),
+                value: cx.env[level].clone(),
                 d,
                 side: false,
                 numbers: None,
@@ -1298,7 +1298,7 @@ fn named_aliases(cx: &mut Ctx, run: &Run) -> Result<Vec<(Name, Term, Term)>> {
         let Ok(NamedSplit::Data(..)) = classify(cx, level) else {
             continue;
         };
-        let value = case_value(cx, &Value::var(level), 32)?;
+        let value = case_value(cx, &cx.env[level], 32)?;
         if matches!(&value, Value::Neutral(Head::Var(l, _, _), spine) if *l == level && spine.is_empty())
         {
             continue;
@@ -1440,10 +1440,10 @@ fn named_candidates(cx: &Ctx, run: &Run, goal: &Value) -> Result<Vec<Planned>> {
         let Value::Data(d, _) = force(&g, cx.types[level].clone())? else {
             continue;
         };
-        if finder.ctors(d).is_none() || finder.is_known(&Value::var(level))? {
+        if finder.ctors(d).is_none() || finder.is_known(&cx.env[level])? {
             continue;
         }
-        let field = cx.show(&Value::var(level));
+        let field = cx.show(&cx.env[level]);
         out.push(Planned {
             split: NamedSplit::Data(level, d),
             root,
@@ -2892,7 +2892,7 @@ fn family(
         Value::Eq(
             Rc::new(ty.clone()).into(),
             Rc::new(l.clone()).into(),
-            Rc::new(Value::var(y)).into(),
+            Rc::new(cx.env[y].clone()).into(),
         ),
     );
     let body = Term::Case(1, d, branches.into());
@@ -3295,7 +3295,7 @@ fn substitute(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
         let mut env = cx.env[..n].to_vec();
         env[x] = with;
         for (i, &d) in deps.iter().enumerate() {
-            env[d] = Value::var(copies + i);
+            env[d] = Value::var_unmarked(copies + i);
         }
         Ok(eval(&g, &env, value)?)
     };
@@ -3305,7 +3305,7 @@ fn substitute(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
     // The motive, `z q => (d…: D… [z/x]) → G [z/x]`.
     let mark = cx.mark();
     let motive = (|| -> Result<Term> {
-        let z = Value::var(n);
+        let z = cx.fresh_var(&a);
         cx.bind_hidden("z".into(), a.clone());
         let q_ty = Value::Eq(
             Rc::new(a.clone()).into(),
@@ -3348,12 +3348,12 @@ fn substitute(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
     let shown = match cx.name_of_level(fact) {
         Some(name) if !injected.contains(&cx.names[fact]) => format!(
             "`{}` is replaced by `{}`: `{name}` says they are equal",
-            cx.show(&Value::var(x)),
+            cx.show(&Value::var_unmarked(x)),
             cx.show(&t),
         ),
         _ => format!(
             "`{}` is replaced by `{}`: an equation `cases` took apart says they are equal",
-            cx.show(&Value::var(x)),
+            cx.show(&Value::var_unmarked(x)),
             cx.show(&t),
         ),
     };
@@ -4369,8 +4369,7 @@ impl<'a, 'e> Finder<'a, 'e> {
             let Some(count) = self.ctors(d) else {
                 continue;
             };
-            let value = Value::var(level);
-            if self.is_known(&value)? {
+            if self.is_known(&cx.env[level])? {
                 continue;
             }
             let better = match best {
@@ -4382,7 +4381,7 @@ impl<'a, 'e> Finder<'a, 'e> {
             }
         }
         Ok(best.map(|(_, level, d)| Atom {
-            value: Value::var(level),
+            value: cx.env[level].clone(),
             d,
             side: false,
             numbers: None,
@@ -5135,7 +5134,7 @@ fn open_exists(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>
     let mark = cx.mark();
     let x = cx.level();
     cx.bind_hidden(Name::from(format!("{shown}✝").as_str()), args[0].clone());
-    let fact_ty = stitchwort_core::value::apply(&g, args[1].clone(), Value::var(x))?;
+    let fact_ty = stitchwort_core::value::apply(&g, args[1].clone(), cx.env[x].clone())?;
     run.facts.set(run.facts.get() + 1);
     let fact = Name::from(format!("{FACT}{}", run.facts.get()).as_str());
     run.injected.borrow_mut().push(fact.clone());

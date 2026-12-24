@@ -9,7 +9,9 @@ use stitchwort_core::hash::ContentHash;
 use stitchwort_core::value::{eval, force};
 use stitchwort_core::{Limits, ResourceError, Term, Value};
 use stitchwort_elab::project::{FileModeContext, SourceUnit};
-use stitchwort_elab::shown::{SHOWN_SIDE, SHOWN_SIDE_NODES, cut_to, first_difference, text_lines};
+use stitchwort_elab::shown::{
+    SHOWN_SIDE, SHOWN_SIDE_NODES, ShownParts, cut_to, first_difference_shown, text_lines,
+};
 use stitchwort_elab::{Elaborator, LibraryIndex, prelude};
 use stitchwort_syntax::ast::{Expr, Module};
 use stitchwort_syntax::{
@@ -2837,7 +2839,9 @@ impl Session {
             size: SHOWN_SIDE_NODES,
             ..self.elab.options.limits
         };
-        let show = |term: &Term| -> (String, Option<Term>) {
+        // The value read back is boxed, so that the parts shown by their own
+        // `Show`, which are found by where they are in it, stay put.
+        let show = |term: &Term| -> (String, Option<(Box<Term>, ShownParts)>) {
             let _op = g.machine.budget.operation(limits);
             let _erasing = g.machine.erasure.running();
             let Ok(mut v) = eval(g, &[], term) else {
@@ -2860,26 +2864,34 @@ impl Session {
             #[allow(clippy::disallowed_methods)]
             let read = stitchwort_core::value::quote(g, 0, &v);
             match read {
-                Ok(t) => (
-                    cut_to(&stitchwort_core::pretty::term(g, &[], &t), SHOWN_SIDE),
-                    Some(t),
-                ),
+                Ok(t) => {
+                    let t = Box::new(t);
+                    let parts = self.elab.shown_parts(g, &t);
+                    let shown =
+                        stitchwort_core::pretty::term_shown(g, &[], &t, &|part| parts.get(part));
+                    (cut_to(&shown, SHOWN_SIDE), Some((t, parts)))
+                }
                 Err(_) => ("… (too large to show)".to_string(), None),
             }
         };
         let (left, left_term) = show(left);
         let (right, right_term) = show(right);
-        let difference = match (op, &left_term, &right_term) {
-            ("==" | "=", Some(l), Some(r)) => first_difference(g, l, r),
+        let lines = |term: &Option<(Box<Term>, ShownParts)>| {
+            (term.as_ref()).and_then(|(t, _)| text_lines(g, t, SHOWN_SIDE))
+        };
+        let (left_lines, right_lines) = (lines(&left_term), lines(&right_term));
+        let difference = match (op, left_term, right_term) {
+            ("==" | "=", Some((l, left_parts)), Some((r, right_parts))) => {
+                first_difference_shown(g, &left_parts.and(right_parts), &l, &r)
+            }
             _ => None,
         };
-        let lines = |term: &Option<Term>| term.as_ref().and_then(|t| text_lines(g, t, SHOWN_SIDE));
         Comparison {
             op,
             left,
             right,
-            left_lines: lines(&left_term),
-            right_lines: lines(&right_term),
+            left_lines,
+            right_lines,
             difference,
         }
     }

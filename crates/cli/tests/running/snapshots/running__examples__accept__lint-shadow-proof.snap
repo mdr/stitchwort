@@ -25,3 +25,16 @@ expression: warnings
     │ 
     │ Note: two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, "Lints")
 ────╯
+[L-SHADOW] Hint: `n` hides the `n` bound by the enclosing parameter (see the second label); give it its own name
+    ╭─[ accept/lint-shadow-proof.sw:30:13 ]
+    │
+ 27 │ theorem inductCase ∀ (d: Nat) (xs: List Nat) (n: Nat): lastOr d xs + n = n + lastOr d xs :=
+    │                                               ┬  
+    │                                               ╰── the `n` it hides
+    │ 
+ 30 │     | eq2 d n xs _ => arithmetic
+    │             ┬  
+    │             ╰── this match arm binds `n` again
+    │ 
+    │ Note: two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, "Lints")
+────╯

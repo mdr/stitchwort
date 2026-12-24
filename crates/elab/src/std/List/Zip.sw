@@ -64,6 +64,12 @@ theorem List.getSet ∀ (xs: List a) (i: Nat) (v: a) (below: i < List.length xs)
     | [x, ..xs], Zero => byComputing
     | [x, ..xs], Succ i => List.getSet xs i v (arithmetic)
 
+--| Where `get` found something, `get` after a `set` there finds the new
+--| value: [`List.getSet`] from the fact a program usually has, what was at
+--| the index before, in place of a bound on the index.
+theorem List.getSetFound ∀ (xs: List a) (i: Nat) (v x: a) (found: xs.get i = Some x): (xs.set i v).get i = Some v :=
+  List.getSet xs i v (List.getSomeLt xs i x found)
+
 --| Setting an element to what it already is changes nothing.
 theorem List.setSame ∀ (xs: List a) (i: Nat) (x: a) (found: xs.get i = Some x): xs.set i x = xs := match xs, i with
   | [y, ..rest], Zero => rewrite Option.someInjective found

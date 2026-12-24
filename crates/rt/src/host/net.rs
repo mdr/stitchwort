@@ -531,6 +531,15 @@ impl Net {
         Ok(&self.stop.as_ref().expect("just made").1)
     }
 
+    /// `stop.asked`: whether the program has been asked to stop, `Number 1`
+    /// or `Number 0`. It doesn't wait. For a program in the middle of
+    /// something, which no `accept` will tell.
+    pub fn asked(&mut self, _: Wire) -> Wire {
+        let mut stop = [watch(self.stop_fd().unwrap_or(-1), libc::POLLIN)];
+        let asked = matches!(wait(&mut stop, Some(Instant::now())), Ok(true));
+        Wire::Number(u8::from(asked).into())
+    }
+
     /// `stop.heed`: `Number millis`, at most a day. From now on the first
     /// signal that would end the program asks it to stop instead
     /// ([`super::stop`]): `accept` answers `Stopping` and a pause ends, and
@@ -1113,6 +1122,18 @@ mod tests {
         // Nor does a table with no room, which was `TooMany` before.
         net.opened = u64::MAX;
         assert_eq!(code(&net.accept(listener)), "Stopping");
+    }
+
+    #[test]
+    fn asked_says_whether_the_program_has_been_asked_to_stop() {
+        let mut net = Net::default();
+        // With no pipe yet, nobody can have asked.
+        assert_eq!(net.asked(Wire::Absent), number(0));
+        let _listening = listen(&mut net);
+        assert_eq!(net.asked(Wire::Absent), number(0));
+        net.ask_to_stop();
+        assert_eq!(net.asked(Wire::Absent), number(1));
+        assert_eq!(net.asked(number(7)), number(1));
     }
 
     #[test]

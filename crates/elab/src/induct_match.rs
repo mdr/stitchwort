@@ -415,12 +415,12 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
         let mut cur = (*motive_ty).clone();
         let mut names: Vec<Name> = Vec::new();
         for _ in 0..params.len() {
-            let Value::Pi(name, _, dom, cod, _) = force(&g, cur)? else {
+            let Value::Pi(name, _, dom, cod, binder) = force(&g, cur)? else {
                 unreachable!("counted")
             };
             cx.bind_hidden(name.clone(), (*dom).clone());
             names.push(name);
-            cur = cod.apply(&g, Value::var(cx.level() - 1))?;
+            cur = cod.open(&g, cx.level() - 1, binder)?;
         }
         let mut map: HashMap<usize, usize> = HashMap::default();
         for (i, &l) in targets.iter().enumerate() {
@@ -519,21 +519,21 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
         term = Term::app(term, case);
     }
     for &l in &targets {
-        let Value::Pi(_, _, _, cod, _) = force(&g, cur)? else {
+        let Value::Pi(_, _, _, cod, binder) = force(&g, cur)? else {
             unreachable!("counted")
         };
-        cur = cod.apply(&g, Value::var(l))?;
+        cur = cod.open(&g, l, binder)?;
         term = Term::app(term, Term::Var(base - 1 - l));
     }
     // Applied to the variables the motive took as premises.
     for &l in &copied {
-        let Value::Pi(_, _, _, cod, _) = force(&g, cur)? else {
+        let Value::Pi(_, _, _, cod, binder) = force(&g, cur)? else {
             return Err(motive_error(
                 span,
                 "the motive's premises aren't as expected",
             ));
         };
-        cur = cod.apply(&g, Value::var(l))?;
+        cur = cod.open(&g, l, binder)?;
         term = Term::app(term, Term::Var(base - 1 - l));
     }
     if !cx.unify(&cur, goal)? {
@@ -747,14 +747,14 @@ fn alternative(
                 cx.bind(&b.text, (*dom).clone());
             }
             lams.push(shown);
-            cur = cod.apply(&g, Value::var(cx.level() - 1))?;
-            if let Value::Pi(_, _, _, cod, _) = force(&g, cur_shape.clone())? {
-                cur_shape = cod.apply(&g, Value::var(cx.level() - 1))?;
+            cur = cod.apply(&g, cx.last_var())?;
+            if let Value::Pi(_, _, _, cod, binder) = force(&g, cur_shape.clone())? {
+                cur_shape = cod.open(&g, cx.level() - 1, binder)?;
             }
         }
         let mut premises = Vec::new();
         for &l in copied {
-            let Value::Pi(name, _, dom, cod, _) = force(&g, cur)? else {
+            let Value::Pi(name, _, dom, cod, binder) = force(&g, cur)? else {
                 return Err(motive_error(
                     alt.span,
                     "the case's premises aren't as the motive made them",
@@ -765,7 +765,7 @@ fn alternative(
             cx.rebind(l, level);
             premises.push(level);
             lams.push(name);
-            cur = cod.apply(&g, Value::var(level))?;
+            cur = cod.open(&g, level, binder)?;
         }
         let for_case =
             (shape.for_case(cx, &cur_shape, copied, &premises, alt.body.span())).map(Rc::new);

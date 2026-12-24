@@ -55,8 +55,8 @@ use declarations::misplaced_attributes;
 pub(crate) use entry::parse_with_tree;
 pub use entry::{
     parse_expression, parse_expression_tree, parse_expression_within, parse_module,
-    parse_module_and_tree, parse_module_recovering, parse_module_within, parse_namespace_line,
-    parse_result_type_within, parse_tree,
+    parse_module_and_tree, parse_module_as_written, parse_module_recovering, parse_module_within,
+    parse_namespace_line, parse_result_type_within, parse_tree,
 };
 pub(crate) use failed_names::{failed_names_in, failed_names_of};
 
@@ -688,6 +688,35 @@ fn rewrite_at_without_target(at: Span) -> Diagnostic {
     .with_note(
         "`at` is reserved after a rule, so a hypothesis called `at` can't be passed to the rule: \
          give the hypothesis another name",
+    )
+}
+
+/// `rewrite f at, h`: an `at` where a rule's argument was meant, with nothing
+/// after it that could be a hypothesis.
+fn rewrite_at_as_name(at: Span) -> Diagnostic {
+    error(
+        at,
+        "`at` after a `rewrite` rule names the hypothesis to rewrite, so it can't be a rule's \
+         argument here",
+    )
+    .with_note(
+        "`at` is reserved after a rule (`rewrite p, q at h then …`). To pass a variable called \
+         `at` to a rule, write it in brackets, `(at)`, or give the variable another name",
+    )
+}
+
+/// `rewrite f at b, h`: a comma after the hypothesis to rewrite, which ends
+/// the rules.
+fn rewrite_rule_after_target(at: Span, comma: Span) -> Diagnostic {
+    error(
+        comma,
+        "a `rewrite`'s rules all come before `at`, and one hypothesis after it: \
+         `rewrite p, q at h then …`",
+    )
+    .with_label(at, "this `at` starts the hypothesis to rewrite")
+    .with_note(
+        "if `at` here is a variable passed to the rule, write it in brackets, `(at)`, or give \
+         the variable another name",
     )
 }
 

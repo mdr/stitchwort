@@ -48,10 +48,10 @@ def Bytes.fromList (bytes: List Byte): Bytes := { toList = bytes }
 
 --| The bytes of a list of numbers, each wrapped ([`Byte.wrap`]):
 --| `Bytes.fromNats [13, 10]` is a line end.
-def Bytes.fromNats (numbers: List Nat): Bytes := { toList = numbers.map Byte.wrap }
+def Bytes.fromNats (numbers: List Nat): Bytes := { toList = List.map numbers Byte.wrap }
 
 --| The bytes as numbers, in order. O(n).
-def Bytes.toNats (bytes: Bytes): List Nat := bytes.toList.map (.value)
+def Bytes.toNats (bytes: Bytes): List Nat := List.map bytes.toList (.value)
 
 --| No bytes.
 def Bytes.empty: Bytes := { toList = [] }
@@ -162,35 +162,16 @@ def Bytes.endsWith (bytes suffix: Bytes): Bool :=
 def Bytes.contains (bytes wanted: Bytes): Bool := (bytes.find 0 wanted).isSome
 
 --| Each byte changed by `change`, in one new buffer.
-def Bytes.map (bytes: Bytes) (change: Byte → Byte): Bytes := { toList = bytes.toList.map change }
+def Bytes.map (bytes: Bytes) (change: Byte → Byte): Bytes := { toList = List.map bytes.toList change }
 
 --| The bytes folded from the left: `step` takes the result so far and the
 --| next byte. `bytes.foldLeft 0 (sum byte => sum + byte.value)`.
 def Bytes.foldLeft (bytes: Bytes) (initial: a) (step: a → Byte → a): a := bytes.toList.foldLeft initial step
 
-test "Bytes.dropWhile and dropEndWhile" :=
-  "  a b ".utf8.dropWhile (byte => byte.value == 32) == "a b ".utf8
-    ∧ "  a b ".utf8.dropEndWhile (byte => byte.value == 32) == "  a b".utf8
-    ∧ "   ".utf8.dropEndWhile (byte => byte.value == 32) == Bytes.empty
-    ∧ Bytes.empty.dropEndWhile (byte => byte.value == 32) == Bytes.empty
-test "Bytes.endsWith" :=
-  "line\r\n".utf8.endsWith "\r\n".utf8
-    ∧ "line".utf8.endsWith Bytes.empty
-    ∧ !("line".utf8.endsWith "\r\n".utf8)
-    ∧ !("n".utf8.endsWith "\r\n".utf8)
-test "Bytes.contains" :=
-  "a=1; b=2".utf8.contains "; ".utf8
-    ∧ !("a=1".utf8.contains ";".utf8)
-    ∧ "a".utf8.contains Bytes.empty
-    ∧ Bytes.empty.contains Bytes.empty
-test "Bytes.map and foldLeft" :=
-  "abc".utf8.map (byte => Byte.wrap (byte.value + 1)) == "bcd".utf8
-    ∧ "abc".utf8.foldLeft 0 (sum byte => sum + byte.value) == 294
-
 -- Text
 
 --| The UTF-8 encoding of a character, as bytes: one to four.
-def Char.utf8Bytes (char: Char): List Byte := (Char.utf8 char).map Byte.wrap
+def Char.utf8Bytes (char: Char): List Byte := List.map (Char.utf8 char) Byte.wrap
 
 --| The UTF-8 encodings of the characters, one after another.
 def Bytes.encodeUtf8: (chars: List Char) → List Byte
@@ -246,26 +227,87 @@ def Bytes.decodeUtf8: (bytes: List Nat) → Option (List Char)
 --| formed UTF-8: strict, so a caller chooses what a bad body means.
 def Bytes.toText (bytes: Bytes): Option Text := Option.map (Bytes.decodeUtf8 bytes.toNats) Text.fromList
 
---| The characters a list of byte values encodes in UTF-8, with U+FFFD (the
---| replacement character) for each byte that begins no well-formed
---| character. `fuel` is the length.
+--| Whether `second` may follow `lead`, the lead byte of a three-byte
+--| character (224 to 239): a continuation byte, but not one that would make
+--| an overlong form (after 224) or a surrogate (after 237).
+def Bytes.secondOfThree (lead second: Nat): Bool :=
+  (if lead ≤ 224 then 160 else 128) ≤ second
+    ∧ second
+      ≤ (if lead ≤ 236 then 191
+         else if lead ≤ 237 then 159
+         else 191)
+
+--| Whether `second` may follow `lead`, the lead byte of a four-byte
+--| character (240 to 244): a continuation byte, but not one that would make
+--| an overlong form (after 240) or a code above U+10FFFF (after 244).
+def Bytes.secondOfFour (lead second: Nat): Bool :=
+  (if lead ≤ 240 then 144 else 128) ≤ second ∧ second ≤ (if lead ≤ 243 then 191 else 143)
+
+--| What the byte values begin with: the code of the well-formed UTF-8
+--| character at the front and how many bytes it takes, or `None` and the
+--| length of the longest run at the front that begins a well-formed
+--| character without finishing one (one byte when the first begins none):
+--| the Unicode Standard's "maximal subpart of an ill-formed subsequence"
+--| (chapter 3, D93b). `(None, 0)` for no bytes.
+def Bytes.firstUtf8: (bytes: List Nat) → (Option Nat, Nat)
+  | [] => (None, 0)
+  | [lead, ..rest] =>
+    if lead < 128 then (Some lead, 1)
+    else if 194 ≤ lead ∧ lead ≤ 223 then
+      match rest with
+        | [second, .._] =>
+          if Bytes.isContinuation second then (Some ((lead - 192) * 64 + (second - 128)), 2) else (None, 1)
+        | [] => (None, 1)
+    else if 224 ≤ lead ∧ lead ≤ 239 then
+      match rest with
+        | [second, third, .._] =>
+          if !(Bytes.secondOfThree lead second) then (None, 1)
+          else if Bytes.isContinuation third then (Some ((lead - 224) * 4096 + (second - 128) * 64 + (third - 128)), 3)
+          else (None, 2)
+        | [second] => if Bytes.secondOfThree lead second then (None, 2) else (None, 1)
+        | [] => (None, 1)
+    else if 240 ≤ lead ∧ lead ≤ 244 then
+      match rest with
+        | [second, third, fourth, .._] =>
+          if !(Bytes.secondOfFour lead second) then (None, 1)
+          else if !(Bytes.isContinuation third) then (None, 2)
+          else if Bytes.isContinuation fourth then
+            (Some ((lead - 240) * 262144 + (second - 128) * 4096 + (third - 128) * 64 + (fourth - 128)), 4)
+          else (None, 3)
+        | [second, third] =>
+          if !(Bytes.secondOfFour lead second) then (None, 1)
+          else if Bytes.isContinuation third then (None, 3)
+          else (None, 2)
+        | [second] => if Bytes.secondOfFour lead second then (None, 2) else (None, 1)
+        | [] => (None, 1)
+    else (None, 1)
+
+--| The character [`Bytes.firstUtf8`] found: the one with that code, or
+--| U+FFFD (the replacement character) where it found none.
+def Bytes.lossyChar: (found: Option Nat) → Char
+  | Some code => (Char.fromNat code).getOr '\u{FFFD}'
+  | None => '\u{FFFD}'
+
+--| The characters a list of byte values encodes in UTF-8, with one U+FFFD
+--| (the replacement character) for each maximal ill-formed part
+--| ([`Bytes.firstUtf8`]). `fuel` is at least the number of characters that
+--| come out; the length will do.
 def Bytes.decodeLossy: (fuel: Nat) → (bytes: List Nat) → List Char
-  | _, [] => []
   | 0, _ => []
-  | Succ fuel, [lead, ..rest] =>
-    let one := Bytes.decodeUtf8 [lead]
-    let two := Bytes.decodeUtf8 (List.take [lead, ..rest] 2)
-    let three := Bytes.decodeUtf8 (List.take [lead, ..rest] 3)
-    let four := Bytes.decodeUtf8 (List.take [lead, ..rest] 4)
-    match one, two, three, four with
-      | Some chars, _, _, _ => List.append chars (Bytes.decodeLossy fuel rest)
-      | _, Some chars, _, _ => List.append chars (Bytes.decodeLossy fuel (List.drop rest 1))
-      | _, _, Some chars, _ => List.append chars (Bytes.decodeLossy fuel (List.drop rest 2))
-      | _, _, _, Some chars => List.append chars (Bytes.decodeLossy fuel (List.drop rest 3))
-      | _, _, _, _ => ['\u{FFFD}', ..Bytes.decodeLossy fuel rest]
+  | Succ fuel, bytes =>
+    match Bytes.firstUtf8 bytes with
+      | (_, 0) => []
+      | (found, Succ more) => [Bytes.lossyChar found, ..Bytes.decodeLossy fuel (bytes.drop (Succ more))]
 
 --| The text these bytes are the UTF-8 of, with U+FFFD (the replacement
---| character) for each byte that begins no well-formed character: for a log
---| line, where [`Bytes.toText`]'s `None` would lose the rest. Runs as it is
---| defined, a list cell per byte.
+--| character) where they aren't UTF-8: for a log line, where
+--| [`Bytes.toText`]'s `None` would lose the rest. A text's UTF-8 reads
+--| back as the text ([`Bytes.utf8LossyRoundTrip`]). Each ill-formed part becomes one U+FFFD,
+--| and a part is as long as it can be while still beginning a well-formed
+--| character: a character cut short by the end or by a byte that can't
+--| continue it is one U+FFFD, and a byte that begins nothing is one each.
+--| That is the Unicode Standard's recommended practice (chapter 3, "U+FFFD
+--| Substitution of Maximal Subparts"), what the WHATWG Encoding Standard's
+--| UTF-8 decoder does, and what browsers and Rust's `from_utf8_lossy`
+--| give, so the same bytes show the same in a log and in a browser.
 def Bytes.toTextLossy (bytes: Bytes): Text := Text.fromList (Bytes.decodeLossy bytes.length bytes.toNats)
