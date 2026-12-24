@@ -4784,9 +4784,10 @@ impl<'a, 'e> Finder<'a, 'e> {
         }
         let g = self.cx.g();
         let mut best: Option<Atom> = None;
-        // The innermost value on this chain that only the last resort
-        // splits.
-        let mut resort: Option<Atom> = None;
+        // The innermost value on this chain that perhaps only the last resort
+        // splits, asked after the loop: what the chain passes on the way in
+        // can each be as large as the goal, and asking reads it back.
+        let mut innermost: Option<(Value, DataId, Option<Vec<BigUint>>)> = None;
         let mut resplit: Option<Atom> = None;
         // In the last try ([`Last::Inside`]): the innermost call of computation
         // type on the chain, and the innermost value inside it that a
@@ -4902,7 +4903,7 @@ impl<'a, 'e> Finder<'a, 'e> {
                                 inside = Some(atom);
                             }
                         } else if !is_first && (numbers.is_some() || recursive(self.cx, d)) {
-                            resort = self.last_resort_atom(&raw, d, numbers, false)?;
+                            innermost = Some((raw.clone(), d, numbers));
                         }
                         last_unsplittable = Some((raw.clone(), d));
                     }
@@ -4940,17 +4941,19 @@ impl<'a, 'e> Finder<'a, 'e> {
                 again: recursive(self.cx, d),
             });
         }
-        if let Some(call) = deferred {
-            resort = inside.or(Some(call));
+        if self.last_resort.is_none() && (self.resort_only || best.is_none()) {
+            let again = resplit.filter(|_| !self.resort_only);
+            self.last_resort = match (again, deferred, innermost) {
+                (Some(again), ..) => Some(again),
+                (None, Some(call), _) => inside.or(Some(call)),
+                (None, None, Some((raw, d, numbers))) => {
+                    self.last_resort_atom(&raw, d, numbers, false)?
+                }
+                (None, None, None) => None,
+            };
         }
         if self.resort_only {
-            if self.last_resort.is_none() {
-                self.last_resort = resort;
-            }
             return Ok(None);
-        }
-        if best.is_none() && self.last_resort.is_none() {
-            self.last_resort = resplit.or(resort);
         }
         Ok(best)
     }
