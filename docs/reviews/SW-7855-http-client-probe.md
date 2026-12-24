@@ -111,8 +111,10 @@ to forget and easy to fix. Neither needs a language change.
 - §3, §5: add `Unaddressed`; say who logs the reason.
 - §4: out of date for the better. Paths now print a body, and
   `Http.Request.to` builds the request, so `Endpoint` is about 40 lines and
-  stage 6 can join stage 1. `.request` prints now too, but **drops its
-  query without a word**, so an endpoint must still refuse such a path.
+  stage 6 can join stage 1. `.request` prints now too, but only the held
+  request's headers and body: its query is left out, as
+  `Http.Path.ofRequest`'s doc says, so an endpoint must still refuse such a
+  path.
 - §7.3: points 5 and 6. §8.4: peers by address.
 
 ## The paper's questions for Matt
