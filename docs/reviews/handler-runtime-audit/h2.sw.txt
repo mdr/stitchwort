@@ -1,0 +1,32 @@
+namespace Probe
+
+-- A host call whose answer is an argument the callee ignores, inside a
+-- computation run under a state handler (a direct twin). Reference meaning:
+-- stdout "told 1" then "echo 5", then the unknown operation stops the run
+-- (stderr: this runner can't perform `probe.none`); never "told 2" or "end".
+import Std (Host, IO)
+
+ability Tell where
+  tell: Nat → {Tell} ()
+
+def count (prog: () → {Tell | e} a): {e} (a, Nat) :=
+  let run: Nat → {e} (a, Nat) :=
+    handle prog() with
+      | return x => st => (x, st)
+      | Tell.tell n, k => st => k () (st * 10 + n)
+  run 0
+
+def ignore (w: Host.Wire) (n: Nat): Nat := n
+
+def work(): {Tell, IO} Nat :=
+  Tell.tell 1
+  IO.print "told 1"
+  IO.print "echo ${(IO.host ("wire.echo", Host.Wire.Number 5)).asNat}"
+  let n := ignore (IO.host ("probe.none", Host.Wire.Absent)) 7
+  Tell.tell 2
+  IO.print "told 2"
+  n
+
+def main(): {IO} () :=
+  let r := count work
+  IO.print "end ${r}"

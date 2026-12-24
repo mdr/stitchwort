@@ -1,0 +1,105 @@
+namespace Probe
+
+import Std (Array, Fail, List, State, Throw, Abort, Option, Result)
+
+ability Tell where
+  tell: Nat → {Tell} ()
+
+ability Desk where
+  note: Nat → {Desk} ()
+  ask: Nat → {Desk} Nat
+
+def tells (prog: () → {Tell | e} a): {e} (a, List Nat) :=
+  handle prog() with
+    | return x => (x, [])
+    | Tell.tell n, k =>
+      let (x, rest) := k ()
+      (x, [n, ..rest])
+
+def count (prog: () → {Tell | e} a): {e} (a, Nat) :=
+  let run: Nat → {e} (a, Nat) :=
+    handle prog() with
+      | return x => st => (x, st)
+      | Tell.tell n, k => st => k () (st * 10 + n)
+  run 0
+
+-- state taken apart: a pair
+def pairState (prog: () → {Desk | e} a): {e} (a, Nat, Nat) :=
+  let run: (Nat, Nat) → {e} (a, Nat, Nat) :=
+    handle prog() with
+      | return x => (told, asked) => (x, told, asked)
+      | Desk.note n, k => (told, asked) => k () (told + n, asked)
+      | Desk.ask n, k => (told, asked) => k (told + asked) (told, asked + n)
+  run (0, 1)
+
+type Acc = { told: Nat, asked: Nat }
+
+def recState (prog: () → {Desk | e} a): {e} (a, Nat, Nat) :=
+  let run: Acc → {e} (a, Nat, Nat) :=
+    handle prog() with
+      | return x => { told, asked } => (x, told, asked)
+      | Desk.note n, k => { told, asked } => k () { told = told + n, asked }
+      | Desk.ask n, k => acc => k (acc.told + acc.asked) { acc | asked = acc.asked + n }
+  run { told = 0, asked = 1 }
+
+def t (n: Nat): {Tell} Nat :=
+  Tell.tell n
+  n
+
+def ignore (a: Nat) (b: Nat): Nat := 0
+
+def second (a: Nat) (b: Nat): Nat := b
+
+type P3 = { x: Nat, y: Nat, z: Nat }
+
+def work(): {Desk, Tell} Nat :=
+  Desk.note 3
+  let a := Desk.ask 5
+  Tell.tell a
+  Desk.note a
+  let b := Desk.ask 7
+  Desk.note 1
+  a * 100 + b
+
+def boom (n: Nat): {Tell, Throw Text} Nat :=
+  Tell.tell n
+  if n > 2 then Throw.throw "big ${n}" else n
+
+def failing (n: Nat): {Tell, Fail} Nat :=
+  Tell.tell n
+  if n > 2 then Fail.fail "bigf ${n}" else n
+
+def showR (r: Result Nat Text): Text := match r with
+  | Ok n => "ok ${n}"
+  | Err m => "err ${m}"
+
+def main(): {IO} () :=
+  IO.print "o1 ${tells (() => t 1 + t 2 * t 3)}"
+  IO.print "o2 ${tells (() => ignore (t 1) (t 2))}"
+  IO.print "o3 ${tells (() => second (b := t 1) (a := t 2))}"
+  IO.print "o4 ${tells (() => [t 1, t 2, t 3].reverse)}"
+  IO.print "o5 ${tells (() => (t 1, t 2).snd)}"
+  IO.print "o6 ${tells (() => ({ z = t 1, x = t 2, y = t 3 }: P3).x)}"
+  IO.print "o7 ${tells (() => if t 1 > 0 && t 2 > 5 && t 3 > 0 then t 4 else t 5)}"
+  IO.print "o8 ${tells (() => if t 1 > 5 || t 2 > 0 || t 3 > 0 then t 4 else t 5)}"
+  IO.print "o9 ${tells (() => "${t 1} ${t 2}".length)}"
+  IO.print "o10 ${tells (() => [3, 1, 2].map t |> .foldLeft 0 (acc x => acc + t (x * 10)))}"
+  let o11 := tells (() =>
+    let unused := t 9
+    let _ := t 8
+    t 7)
+  IO.print "o11 ${o11}"
+  IO.print "o12 ${count (() => (t 1; t 2; t 3))}"
+  IO.print "p1 ${tells (() => pairState work)} ${count (() => recState work)}"
+  IO.print "p2 ${pairState (() => tells work)} ${recState (() => count work)}"
+  IO.print "x1 ${tells (() => showR (Throw.toResult (() => boom 1 + boom 2 + boom 3 + boom 4)))}"
+  IO.print "x2 ${showR (Throw.toResult (() => (tells (() => boom 1 + boom 3 + boom 4)).fst))}"
+  IO.print "x3 ${tells (() => showR (Fail.toResult (() => failing 1 + failing 3 + failing 4)))}"
+  IO.print "x4 ${showR (Fail.toResult (() => (count (() => failing 1 + failing 3 + failing 4)).snd))}"
+  IO.print "x5 ${count (() => Throw.recover (m => t 5 + m.length) (() => boom 1 + boom 3 + boom 4))}"
+  IO.print "x6 ${tells (() => showR (Throw.toResult (() => Throw.catch (m => (t 6; Throw.throw (m ++ "!"))) (() => boom 2 + boom 5))))}"
+  let x7 := showR (Throw.toResult (() =>
+    let unused: Nat := Throw.throw "dropped?"
+    1))
+  IO.print "x7 ${x7}"
+  IO.print "x8 ${showR (Throw.toResult (() => ignore (Throw.throw "arg") 2))}"

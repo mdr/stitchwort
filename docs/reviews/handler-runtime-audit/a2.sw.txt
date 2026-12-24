@@ -1,0 +1,102 @@
+namespace Probe
+
+import Std (Array, Fail, List, State, Throw, Abort, Option, Result)
+
+ability Choose where
+  choose: () → {Choose} Bool
+
+ability Ask where
+  ask: Nat → {Ask} Nat
+
+ability Tell where
+  tell: Nat → {Tell} ()
+
+type Paused: Type = | Finished (x: Nat) | Wait (n: Nat) (k: Nat → Paused)
+
+-- resume stored, called later
+def start (prog: () → {Ask} Nat): Paused :=
+  handle prog() with
+    | return x => Finished x
+    | Ask.ask n, k => Wait n (v => k v)
+
+def Paused.feed: Paused → Nat → Paused
+  | Finished x, _ => Finished x
+  | Wait n k, v => k v
+
+def Paused.show: Paused → Text
+  | Finished x => "fin ${x}"
+  | Wait n k => "wait ${n}"
+
+def tells (prog: () → {Tell | e} a): {e} (a, List Nat) :=
+  handle prog() with
+    | return x => (x, [])
+    | Tell.tell n, k =>
+      let (x, rest) := k ()
+      (x, [n, ..rest])
+
+def allResults (prog: () → {Choose | e} a): {e} List a :=
+  handle prog() with
+    | return x => [x]
+    | Choose.choose u, k => List.append (k True) (k False)
+
+def reversed (prog: () → {Choose | e} a): {e} List a :=
+  handle prog() with
+    | return x => [x]
+    | Choose.choose u, k =>
+      let second := k False
+      List.append (k True) second
+
+def three(): {Ask} Nat :=
+  let a := Ask.ask 1
+  let arr := (Array.replicate 3 0).set 0 a
+  let b := Ask.ask (a + 1)
+  let arr2 := arr.set 1 b
+  let c := Ask.ask (a + b)
+  let arr3 := arr2.set 2 c
+  arr3.toList.foldLeft 0 (acc x => acc * 10 + x)
+
+-- state held by the handler is an array, and the computation forks
+def arrChoice(): {State (Array Nat), Choose} Nat :=
+  State.modify (a => a.set 0 1)
+  let b := Choose.choose ()
+  State.modify (a => a.set 1 (if b then 2 else 3))
+  let c := Choose.choose ()
+  State.modify (a => a.set 2 (if c then 4 else 5))
+  (State.get ()).toList.foldLeft 0 (acc x => acc * 10 + x)
+
+def localArr(): {Choose} Nat :=
+  let arr := Array.replicate 3 7
+  let b := Choose.choose ()
+  let arr2 := arr.set 0 (if b then 1 else 2)
+  let c := Choose.choose ()
+  let arr3 := arr2.set 1 (if c then 3 else 4)
+  arr3.toList.foldLeft 0 (acc x => acc * 10 + x)
+
+def main(): {IO} () :=
+  let p0 := start three
+  IO.print "s0 ${p0.show}"
+  let p1 := p0.feed 2
+  let p1b := p0.feed 5
+  IO.print "s1 ${p1.show} ${p1b.show}"
+  let p2 := p1.feed 3
+  let p2b := p1b.feed 3
+  let p2c := p1.feed 4
+  IO.print "s2 ${p2.show} ${p2b.show} ${p2c.show}"
+  IO.print "s3 ${(p2.feed 9).show} ${(p2b.feed 8).show} ${(p2c.feed 7).show} ${(p2.feed 6).show}"
+  IO.print "s4 ${(p1.feed 1 |> .feed 1).show} ${(p0.feed 1 |> .feed 1 |> .feed 1).show}"
+  IO.print "a1 ${allResults (() => (State.run (Array.replicate 3 0) arrChoice).snd)}"
+  IO.print "a2 ${State.run (Array.replicate 3 0) (() => allResults arrChoice) |> (p => (p.fst.toList, p.snd))}"
+  IO.print "a3 ${reversed (() => (State.run (Array.replicate 3 0) arrChoice).snd)}"
+  IO.print "a4 ${State.run (Array.replicate 3 0) (() => reversed arrChoice) |> (p => (p.fst.toList, p.snd))}"
+  IO.print "a5 ${allResults localArr} ${reversed localArr}"
+  -- a resume called inside another handler
+  let a6 := tells (() => match start (() => Ask.ask 1 + Ask.ask 2) with
+    | Finished x => x
+    | Wait n k =>
+      Tell.tell n
+      match k 10 with
+        | Finished x => x
+        | Wait m k2 =>
+          Tell.tell m
+          (k2 100).show.length + (k2 5).show.length)
+  IO.print "a6 ${a6}"
