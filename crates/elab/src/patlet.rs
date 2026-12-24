@@ -468,6 +468,7 @@ fn destructure(cx: &mut Ctx, p: &Pattern, level: usize, lets: &mut Lets) -> Resu
         Pattern::Record { fields, rest, span } => {
             let pattern = cx.e.record_pattern(fields, *rest, *span, Some(&ty))?;
             (cx.e).check_abstract(pattern.data, *span, crate::abstract_types::Use::Match)?;
+            (cx.e).check_shown_in_pattern(pattern.data, &pattern.args, *span)?;
             let Value::Data(_, params) = ty else {
                 unreachable!("`record_pattern` accepts only a record type")
             };

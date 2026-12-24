@@ -3551,6 +3551,9 @@ fn instantiate(
     depth: usize,
     as_written: bool,
 ) -> Result<Option<Term>> {
+    if cx.e.states_hidden(id) {
+        return Ok(None);
+    }
     let g = &cx.u();
     let mut ty = g.def(id).ty_value().clone();
     // Whether each parameter is mentioned by the ones after it or the

@@ -1157,8 +1157,9 @@ enum Command {
         /// How many results to show
         #[arg(long, default_value_t = 10)]
         limit: usize,
-        /// Also the library's hidden helpers (`%` in the name) and
-        /// `…Example` theorems
+        /// Also the library's hidden helpers (`%` in the name),
+        /// `…Example` theorems, and declarations only an abstract type's
+        /// home can name
         #[arg(long)]
         all: bool,
         /// Theorems only (with --definitions or --constructors: those too)

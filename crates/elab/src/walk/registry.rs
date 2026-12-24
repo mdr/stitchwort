@@ -399,7 +399,7 @@ pub(super) fn families(cx: &Ctx) -> Vec<Family> {
     // depends on, the library files it needs. Never a lemma only because
     // the run happened to check its namespace first.
     let mut tags: Vec<(DefId, String)> = (cx.e.tables.walk_tags.iter())
-        .filter(|(id, _)| crate::auto::visible(cx.e, **id))
+        .filter(|(id, _)| crate::auto::visible(cx.e, **id) && !cx.e.states_hidden(**id))
         .map(|(id, (tag, _))| (*id, tag.clone()))
         .collect();
     // A weaken-lemma's statement has no thunk written as one (`R … first
@@ -879,7 +879,9 @@ pub(super) fn choose(
     if !matches!(callee, Callee::Local(_)) {
         let g = cx.g();
         let all: Vec<(DefId, Vec<Callee>)> = (cx.e.tables.walk_tags.iter())
-            .filter(|(lemma, (tag, _))| tag == WALK && crate::auto::visible(cx.e, **lemma))
+            .filter(|(lemma, (tag, _))| {
+                tag == WALK && crate::auto::visible(cx.e, **lemma) && !cx.e.states_hidden(**lemma)
+            })
             .filter_map(|(lemma, _)| {
                 let s = statement(g.def(*lemma).ty())?;
                 Some((

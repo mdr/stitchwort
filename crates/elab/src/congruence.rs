@@ -83,8 +83,20 @@ pub(crate) type Candidates = Rc<[Rc<Contextual>]>;
 
 /// `F`'s congruence lemmas for `rewrite` ([`SUFFIXES`]), beside `F` as for
 /// [`lookup`], those whose statement fits ([`validate_contextual`]); looked
-/// up once per definition until another declaration is added.
+/// up once per definition until another declaration is added. Not those
+/// hidden here with an abstract type's representation, which depends on the
+/// declaration being elaborated, so it is asked each time.
 pub(crate) fn candidates(e: &Elaborator, f: DefId) -> Result<Candidates> {
+    let found = all_candidates(e, f)?;
+    if !found.iter().any(|c| e.states_hidden(c.lemma)) {
+        return Ok(found);
+    }
+    let offered = found.iter().filter(|c| !e.states_hidden(c.lemma));
+    Ok(offered.cloned().collect())
+}
+
+/// [`candidates`], the hidden ones too.
+fn all_candidates(e: &Elaborator, f: DefId) -> Result<Candidates> {
     let defs = e.kernel.env.def_count();
     if let Some((at, filled, found)) = e.caches.cong_candidates.borrow().get(&f)
         && *at == defs
@@ -301,6 +313,7 @@ pub(crate) fn lookup(e: &Elaborator, f: DefId) -> Result<Lookup> {
                 Some((Global::Def(id), _)) => Some(id),
                 _ => None,
             })
+            .filter(|&lemma| !e.states_hidden(lemma))
     };
     Ok(match lemma {
         None => Lookup::Missing(lemma_name),

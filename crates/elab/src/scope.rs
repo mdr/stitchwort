@@ -1521,7 +1521,16 @@ impl Elaborator {
             Resolved::Found { key, .. } if self.proof_private_elsewhere(key).is_some() => {
                 Resolved::Missing
             }
-            Resolved::Found { global, .. } if self.abstract_global(global).is_some() => {
+            // A constructor the compiler names by its key (a shared-field
+            // update's cases) is no use of its statement: the fields given
+            // are checked where the update is.
+            Resolved::Found { global, .. }
+                if self.abstract_global(global).is_some_and(|(_, what)| {
+                    !(written.starts_with(EXACT_KEY)
+                        && matches!(global, Global::Ctor(..))
+                        && matches!(what, crate::abstract_types::Use::Shown(..)))
+                }) =>
+            {
                 Resolved::Missing
             }
             Resolved::Found {
@@ -1574,17 +1583,27 @@ impl Elaborator {
         }
     }
 
-    /// `what`, with the name as written where it has one to say.
+    /// `what`, with the name as written where it has one to say (without
+    /// the mark of a key the compiler wrote).
     fn abstract_use_named<'n>(
         what: crate::abstract_types::Use<'static>,
         name: &'n str,
     ) -> crate::abstract_types::Use<'n> {
         match what {
             crate::abstract_types::Use::Shown(_, stated) => {
+                let name = name.strip_prefix(EXACT_KEY).unwrap_or(name);
                 crate::abstract_types::Use::Shown(name, stated)
             }
             other => other,
         }
+    }
+
+    /// Whether a message or a completion may offer `key`: not one hidden
+    /// here with an abstract type's representation
+    /// ([`Self::abstract_global`]), which writing it would be `E-ABSTRACT`.
+    pub(crate) fn offers(&self, key: &str) -> bool {
+        (self.scope.stored_unrecorded(key))
+            .is_none_or(|(global, _)| self.abstract_global(*global).is_none())
     }
 
     /// The theorem whose proof defined the local definition `key`, if any
@@ -2698,11 +2717,15 @@ impl Elaborator {
             .filter_map(|k| k.strip_prefix(&prefix))
             .filter(|m| !m.contains('.') && !m.starts_with('%'))
             .map(|m| (edit_distance(m, member), m))
-            .filter(|&(distance, _)| near_miss(distance, member))
+            .filter(|&(distance, m)| {
+                near_miss(distance, member) && self.offers(&format!("{prefix}{m}"))
+            })
             .collect();
         near.sort_unstable();
         near.dedup();
-        let meant = meaning_suggestions(key, member, |full| self.scope.get(full).is_some());
+        let meant = meaning_suggestions(key, member, |full| {
+            self.scope.get(full).is_some() && self.offers(full)
+        });
         let mut suggestions: Vec<String> = self.conversion_suggestions(key, member);
         if !meant.is_empty() {
             suggestions.extend(meant.iter().map(|m| format!("`{shown}.{m}`")));
@@ -2735,7 +2758,7 @@ impl Elaborator {
         let target = format!("to{}", short(key));
         for prefix in ["Std.", ""] {
             let full = format!("{prefix}{source}.{target}");
-            if self.scope.get(&full).is_some() {
+            if self.scope.get(&full).is_some() && self.offers(&full) {
                 return vec![format!("`{}`", display(&full))];
             }
         }
@@ -3434,8 +3457,9 @@ impl Elaborator {
                             continue;
                         }
                         let distance = edit_distance(m, member);
-                        if near_miss(distance, member) {
-                            near.push((distance, format!("{first}.{m}"), format!("{key}.{m}")));
+                        let full = format!("{key}.{m}");
+                        if near_miss(distance, member) && self.offers(&full) {
+                            near.push((distance, format!("{first}.{m}"), full));
                         }
                     }
                 }
@@ -3445,9 +3469,11 @@ impl Elaborator {
                 let meant: Vec<(String, String)> = imported
                     .iter()
                     .flat_map(|key| {
-                        meaning_suggestions(key, member, |full| self.scope.get(full).is_some())
-                            .into_iter()
-                            .map(move |m| (format!("{first}.{m}"), format!("{key}.{m}")))
+                        meaning_suggestions(key, member, |full| {
+                            self.scope.get(full).is_some() && self.offers(full)
+                        })
+                        .into_iter()
+                        .map(move |m| (format!("{first}.{m}"), format!("{key}.{m}")))
                     })
                     .collect();
                 let meant = self.filter_by_wanted(meant, |(_, full)| full.clone(), proof);
@@ -4282,6 +4308,7 @@ impl Elaborator {
                 .keys()
                 .filter_map(|key| key.strip_prefix(&prefix))
                 .filter(|x| !x.contains('.') && !x.starts_with('%'))
+                .filter(|x| self.offers(&format!("{prefix}{x}")))
                 // A record's generated `ext` lemma is a poor example of its
                 // names: prefer anything else.
                 .min_by_key(|x| (*x == "ext", *x))
@@ -4506,6 +4533,7 @@ impl Elaborator {
             .filter_map(|k| k.strip_prefix(&prefix))
             .filter(|m| !m.contains('.') && !m.starts_with('%'))
             .filter(|m| near_miss(edit_distance(m, &item.text), &item.text))
+            .filter(|m| self.offers(&format!("{prefix}{m}")))
             .collect();
         near.sort_unstable();
         if let Some(m) = near.first() {

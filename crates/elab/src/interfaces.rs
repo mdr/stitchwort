@@ -1734,7 +1734,8 @@ fn attempt_here(cx: &mut Ctx, ob: &Obligation, interface: DataId, arg: &Value) -
         }
         _ => return Err(none(cx, interface, &goal, None)),
     };
-    let Some(info) = cx.e.tables.instances.get(&(interface, head)) else {
+    let found = cx.e.tables.instances.get(&(interface, head));
+    let Some(info) = found.filter(|info| !cx.e.states_hidden(info.def)) else {
         return Err(none(cx, interface, &goal, Some(head)));
     };
     if !info.valid {
@@ -2228,6 +2229,7 @@ fn none(cx: &Ctx, interface: DataId, goal: &Value, head: Option<DataId>) -> Diag
             && conv(&g, cx.level(), &args[0], &arg).unwrap_or(false)
             && !e.tables.helper_keys.contains_key(def.name().as_ref())
             && crate::auto::visible(e, DefId(k))
+            && !e.states_hidden(DefId(k))
         {
             d = d.with_note(format!(
                 "`{}` has type `{}`: pass it with `[{dict} := {}]`",
@@ -2960,6 +2962,7 @@ pub(crate) fn unify_guessing_instance(
                 || !info.valid
                 || !info.params.is_empty()
                 || !crate::auto::visible(cx.e, info.def)
+                || cx.e.states_hidden(info.def)
             {
                 continue;
             }

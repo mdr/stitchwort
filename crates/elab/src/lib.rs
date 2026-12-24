@@ -7279,8 +7279,28 @@ impl Elaborator {
         let found = self.pattern_ctor_any(pattern, ty)?;
         if let Some(found) = &found {
             self.check_abstract(found.data, found.span, abstract_types::Use::Match)?;
+            self.check_shown_in_pattern(found.data, &found.args, found.span)?;
         }
         Ok(found)
+    }
+
+    /// `E-ABSTRACT` if a pattern of record `data` with these `args`, one a
+    /// field, takes out a field whose type shows a representation hidden
+    /// here: it reads the field as `x.f` does, without naming the
+    /// constructor. Other types' patterns name theirs.
+    pub(crate) fn check_shown_in_pattern<P: std::borrow::Borrow<Pattern>>(
+        &self,
+        data: DataId,
+        args: &[P],
+        span: Span,
+    ) -> Result<()> {
+        if !self.tables.records.contains_key(&data) {
+            return Ok(());
+        }
+        let taken = (args.iter().enumerate())
+            .filter(|(_, p)| !matches!((*p).borrow(), Pattern::Wildcard(_)))
+            .map(|(i, _)| i);
+        self.check_shown_fields(data, 0, taken, span)
     }
 
     /// [`Self::pattern_ctor`], whatever the type.

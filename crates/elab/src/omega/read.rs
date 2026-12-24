@@ -243,6 +243,11 @@ impl Reader<'_> {
             let field = Term::Proj(d, i, value.clone());
             let ty = stitchwort_core::value::eval(&g, &env, field_ty)?;
             if ctor.field_sorts[i] == stitchwort_core::Sort::Prop {
+                // As hidden as `value.i` is where it is written.
+                if cx.e.field_shown_outside(d, 0, i).is_some() {
+                    env.push(cx.eval(&field)?);
+                    continue;
+                }
                 if left.fields == 0 {
                     left.cut = true;
                     return Ok(());

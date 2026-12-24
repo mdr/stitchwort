@@ -35,8 +35,8 @@ pub struct Options {
     pub rewrite: bool,
     /// The kinds of declaration searched (D2089: all, unless narrowed).
     pub kinds: Kinds,
-    /// Also the library's hidden helpers (`%` in the name) and its
-    /// `…Example` theorems.
+    /// Also the library's hidden helpers (`%` in the name), its
+    /// `…Example` theorems, and what only an abstract type's home can name.
     pub all: bool,
     /// How many results to show.
     pub limit: usize,
@@ -777,7 +777,8 @@ impl Session {
                 && (all
                     || !(hidden(path)
                         || helpers.contains(path)
-                        || matches!(item, Item::Def(id) if self.elab.is_local_helper(id))))
+                        || matches!(item, Item::Def(id) if self.elab.is_local_helper(id)
+                            || self.elab.shows_library_representation(id))))
                 && query.names.iter().all(|n| path.contains(n.as_str()))
                 && in_namespaces(path, &options.within)
         });

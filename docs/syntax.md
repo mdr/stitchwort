@@ -1708,6 +1708,24 @@ theorem Tally.yesesEmpty: Tally.empty.yeses = 0 := byComputing
   home. So is a `T.ext` whose hypotheses name the fields, as the one
   generated for a record does (`a.yes = b.yes`): the home states its own
   with its functions if callers need one (`Bag.ext`, in counts).
+- **A statement that shows the representation is hidden with it** (SW-8038,
+  docs/proposals/abstract-values-worked-out.md). A declaration of the home
+  whose type mentions one of the type's constructors or fields can be named
+  only in the home: with `abstract type Pass = | Token`, a lemma
+  `Pass.makeIs: Pass.make = Token`, a value `aTag: Tagged Token`, a
+  constructor `Held: Holds Token` of an ordinary type, a synonym `type Mine
+  = Tagged Token`, and a field of an ordinary record whose type shows it
+  (by `x.f`, in a pattern, or given in a literal or an update). Outside,
+  naming one is `E-ABSTRACT`, in a program or a proof: the checker works
+  out implicit arguments and `_` from the types it meets, so from such a
+  statement it would write a `Token` nobody outside may write. What the
+  checker finds without its being named, such as an instance, an
+  `@[reading]`, a congruence or `@[walk]` lemma, or a member of a `rules`
+  set, is passed over outside the home, and no message or completion offers
+  one. In the home nothing changes. State what others need with the type's
+  functions (`aTag: Tagged Pass.make`). The rule looks at statements as
+  written, so a call of a home's `def` (`theorem h: Shows`) is not looked
+  into: outside it is sealed, and stays a call.
 - **Sealed functions** (D3868, compute on values, not on variables): every
   `def` in the home is opaque, and unfolds the home's earlier ones. Outside
   the home, naming one in `unfolding` or using its generated equations
@@ -1758,6 +1776,8 @@ In the library, `Bag` is abstract (D3869): its counts are read with
 Examples: `examples/projects/accept/abstract-type`,
 `examples/projects/accept/abstract-type-neighbours` (ordinary types and an
 ability in the home), `examples/projects/accept/abstract-type-auto`,
+`examples/projects/accept/abstract-type-statement-functions` (lemmas and
+values stated with the home's functions),
 `examples/projects/reject/abstract-type-*`.
 
 ## Generated equations
@@ -3061,7 +3081,7 @@ The summary is shown, never matched: no query finds a result by the words of its
 - **A name on its own** (`List.length`, `Ord`): the type must mention it.
 - **`"text"`**: the full name must contain it.
 
-**What is searched**: every theorem, definition and constructor of the library (loaded whole, through the check cache: below, "The first search") and of the project found from the folder you're in (or `--project DIR`), or of `FILE` instead of the project. A pattern sees the project's names as `import N (..)` brings them and the library's namespaces as `import Std (List, Map, …)` does, leaving out any the project's names already give a meaning, so a name means what it means in the project's code: a project's own `Pair` or `length` is the project's, and `Std.Pair` is the library's (SW-4951); with a file, it sees names as the file does, the library's namespaces added the same way. A project or file that doesn't check is reported in one line (how many errors, and the first; `stitchwort check` shows them all), and what checked is searched. Declarations with an open `?` aren't searched. Hidden unless `--all`: generated helpers (a `%` in the name) and the library's `…Example` theorems. `--theorems`, `--definitions` and `--constructors` narrow to those kinds (any of them together); the text marks each result that isn't a definition. `--in NAMESPACE` (repeatable) narrows to the declarations in that namespace or one inside it, written in full (`--in Std.List`, `--in Aoc.Year2021.Day16`); one that holds nothing gives a warning. An interface's law (a field whose type is a proposition, `Ord.flip`) is a `theorem`, and so is a generated `T.ext`.
+**What is searched**: every theorem, definition and constructor of the library (loaded whole, through the check cache: below, "The first search") and of the project found from the folder you're in (or `--project DIR`), or of `FILE` instead of the project. A pattern sees the project's names as `import N (..)` brings them and the library's namespaces as `import Std (List, Map, …)` does, leaving out any the project's names already give a meaning, so a name means what it means in the project's code: a project's own `Pair` or `length` is the project's, and `Std.Pair` is the library's (SW-4951); with a file, it sees names as the file does, the library's namespaces added the same way. A project or file that doesn't check is reported in one line (how many errors, and the first; `stitchwort check` shows them all), and what checked is searched. Declarations with an open `?` aren't searched. Hidden unless `--all`: generated helpers (a `%` in the name), the library's `…Example` theorems, and the library's declarations that only an abstract type's home can name (their statements show its representation). `--theorems`, `--definitions` and `--constructors` narrow to those kinds (any of them together); the text marks each result that isn't a definition. `--in NAMESPACE` (repeatable) narrows to the declarations in that namespace or one inside it, written in full (`--in Std.List`, `--in Aoc.Year2021.Day16`); one that holds nothing gives a warning. An interface's law (a field whose type is a proposition, `Ord.flip`) is a `theorem`, and so is a generated `T.ext`.
 
 **Conjuncts**: a theorem whose conclusion is a conjunction, written (`A ∧ B`) or a call of a definition whose body is one (`Graph.distancesShortest`'s `Graph.Shortest graph sources (graph.distances (numbering := numbering) sources)`), is also searched as each conjunct, nested ones too (to eight deep), where its body writes them as a conjunction (a conjunct that is a call of another definition isn't unfolded): the result is the theorem's name with `conjunct` (`left`, `right.left`), shown as `Std.Graph.distancesShortest (its left conjunct)`, with the conjunct's type, to take with `(Graph.distancesShortest …).left`. A theorem whose conclusion is a record of proofs (a `Prop` record whose fields' statements don't mention one another, D3782) is searched as each field the same way, and a field may itself be a conjunction or a record: the `conjunct` is the field's name (`withinBound`, or `right.withinBound` below an `∧`), `field` is also given when the last step is a field, and it shows as `(its withinBound field)`, to take with `(found s n r e).withinBound`. It ranks after declarations that match as well.
 

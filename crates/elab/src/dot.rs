@@ -498,6 +498,8 @@ fn dot_or_block(cx: &mut Ctx, recv: &Expr, field: &AstName, args: &[Arg]) -> Res
             let span = dotted(recv).map_or(field.span, |(_, span)| span.to(field.span));
             return Err(cx.e.unfold_sealed_error(f, &home, span));
         }
+        let span = dotted(recv).map_or(field.span, |(_, span)| span.to(field.span));
+        cx.e.check_abstract_def(id, span)?;
         cx.e.note_dot(field, id);
         // `f.eq2`: the `f` is a use of the definition, which renaming it
         // must find.
@@ -1649,6 +1651,7 @@ fn find_in_view(
                         let bare = || Diagnostic::error("E-UNKNOWN-FIELD", "");
                         return match fallback {
                             Fallback::Found(alias, f, key) => {
+                                cx.e.check_abstract_def(f, field.span)?;
                                 Ok(Lookup::Found(TyHead::Def(alias), f, key))
                             }
                             Fallback::Ambiguous(_) | Fallback::Unsettled(_) if quiet => Err(bare()),
@@ -2257,7 +2260,8 @@ fn unknown_member_worded(
                     return None;
                 }
                 let distance = scope::edit_distance(member, &field.text);
-                scope::near_miss(distance, &field.text).then(|| (distance, member.to_string()))
+                (scope::near_miss(distance, &field.text) && cx.e.offers(k))
+                    .then(|| (distance, member.to_string()))
             })
             .collect();
     let wanted = cx.body_wants_proof();
@@ -2271,7 +2275,9 @@ fn unknown_member_worded(
     let meant = if explained {
         Vec::new()
     } else {
-        scope::meaning_suggestions(&ns, &field.text, |full| cx.e.scope.get(full).is_some())
+        scope::meaning_suggestions(&ns, &field.text, |full| {
+            cx.e.scope.get(full).is_some() && cx.e.offers(full)
+        })
     };
     let meant =
         cx.e.filter_by_wanted(meant, |member| format!("{prefix}{member}"), wanted);
@@ -2539,6 +2545,9 @@ fn elsewhere_taking(
                     && is_alias(&g, alias)
                     && !takes_receiver(cx, f, depth, &receiver).ok()?
                 {
+                    return None;
+                }
+                if !cx.e.offers(key) {
                     return None;
                 }
                 let more = all[depth + 1..].iter().any(|p| p.icit == Icit::Explicit);
@@ -3642,7 +3651,10 @@ fn receiver_members(cx: &mut Ctx, recv: &Expr) -> Result<Vec<crate::nav::ScopeNa
             )
         });
         for (name, key) in keys {
-            if out.iter().any(|n| n.name == name) || cx.e.tables.helper_keys.contains_key(&key) {
+            if out.iter().any(|n| n.name == name)
+                || cx.e.tables.helper_keys.contains_key(&key)
+                || !cx.e.offers(&key)
+            {
                 continue;
             }
             let Some((global, _)) = cx.e.scope.get(&key) else {
@@ -3671,7 +3683,7 @@ fn receiver_members(cx: &mut Ctx, recv: &Expr) -> Result<Vec<crate::nav::ScopeNa
     }
     // Last: what the lookup falls back to once the view has nothing.
     for (name, key, f) in alias_members(cx, &tried, &Ty::Value(rty))? {
-        if out.iter().any(|n| n.name == name) {
+        if out.iter().any(|n| n.name == name) || cx.e.states_hidden(f) {
             continue;
         }
         out.push(cx.e.scope_name(name, &key, Global::Def(f), false));

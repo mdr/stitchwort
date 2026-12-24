@@ -366,6 +366,9 @@ impl Elaborator {
         let (id, _) = (self.tables.readings.rows_unrecorded().iter())
             .find(|(_, r)| r.polarity == polarity && r.head == head)?;
         let id = *id;
+        if self.states_hidden(id) {
+            return None;
+        }
         Some((id, Rc::clone(self.tables.readings.get(&id)?)))
     }
 

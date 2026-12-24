@@ -11,6 +11,11 @@ lemma; the paper recommends no).
 This branch, `lane/SW-8038-source`, from main `e0ad09c5bc`, holds rule A as built for
 its first, counting build. The work stopped there for a machine switch-over.
 
+**Since finished on this branch (the same day):** the count found nothing outside this
+ticket's own probes, the counting switch (`STITCHWORT_ABSTRACT_SHOWN_COUNT`, `count_shown`)
+is out, so the script and the runs below can't be repeated on a later build, and what the
+checker finds without its being named is covered too. The rest describes the counting build.
+
 ## What is done
 
 Three files, 222 lines added.

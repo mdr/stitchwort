@@ -1815,7 +1815,10 @@ fn searchable(
     let g = &elab.ev();
     let helpers = crate::search::partial_helpers(g);
     let mut candidates = elab.search_candidates(&|item, path| {
-        (options.all || !(hidden(path) || helpers.contains(path)))
+        (options.all
+            || !(hidden(path)
+                || helpers.contains(path)
+                || matches!(item, stitchwort_elab::search::Item::Def(id) if elab.shows_library_representation(id))))
             && (!prop || item.kind(g) != Kind::Definition)
             && !options.exclude.iter().any(|e| e == path)
             && crate::search::in_namespaces(path, &options.within)

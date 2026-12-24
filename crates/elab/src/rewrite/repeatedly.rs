@@ -742,12 +742,10 @@ fn rewrite_repeatedly_once(
     };
     let header = keyword.to(written.last().map_or(*keyword, |r| r.span));
     let mut rules = Vec::new();
-    // Written rules that give no listed rule: a function whose arms are all
-    // constructor patterns (its calls compute at once), or a set whose
-    // members are such functions. Reported below, once the whole list is
+    // Written rules that give no listed rule ([`NoRules`]). Reported below, once the whole list is
     // known: an error if nothing at all is left to rewrite with, a warning
     // for each otherwise.
-    let mut no_rules: Vec<(usize, bool)> = Vec::new();
+    let mut no_rules: Vec<(usize, NoRules)> = Vec::new();
     for (origin, rule) in written.iter().enumerate() {
         let before = rules.len();
         let named = set_named(cx, &rule.proof)?;
@@ -757,6 +755,9 @@ fn rewrite_repeatedly_once(
                 .rules
                 .iter()
                 .enumerate()
+                // The set's name says nothing of its members, so one that
+                // can't be used here is left out, not an error.
+                .filter(|(_, (d, _))| !cx.e.states_hidden(*d))
                 .map(|(k, &(d, reverse))| {
                     (
                         member_rule(cx, d, reverse != rule.reverse, rule.span),
@@ -808,7 +809,12 @@ fn rewrite_repeatedly_once(
             }
         }
         if rules.len() == before {
-            no_rules.push((origin, origin_set));
+            let why = match origin_set {
+                false => NoRules::Function,
+                true if members.is_empty() => NoRules::HiddenSet,
+                true => NoRules::Set,
+            };
+            no_rules.push((origin, why));
         }
     }
     if rules.is_empty() {
@@ -1198,21 +1204,40 @@ pub(crate) const NO_RULES: &str = "W-REWRITE-NO-RULES";
 /// `E-REWRITE-NO-RULES`: the whole list gave no rules.
 const NO_RULES_ERROR: &str = "E-REWRITE-NO-RULES";
 
+/// Why a written rule expands to no rule of its own.
+#[derive(Clone, Copy)]
+enum NoRules {
+    /// A function whose arms are all unguarded constructor patterns: a call
+    /// on a constructor computes at once, so an arm equation would only be
+    /// matched against what it computes to.
+    Function,
+    /// A set of such functions.
+    Set,
+    /// A set whose members are all hidden here, with an abstract type's
+    /// representation (`Elaborator::states_hidden`).
+    HiddenSet,
+}
+
 /// `E-REWRITE-NO-RULES` or `W-REWRITE-NO-RULES` for a written rule that
-/// expands to no rule of its own. A function whose arms are all unguarded
-/// constructor patterns does this: a call on a constructor computes at once, so an arm
-/// equation would only be matched against what it computes to.
-fn no_rules_diagnostic(rule: &RewriteRule, set: bool, severity: Severity) -> Diagnostic {
+/// expands to no rule of its own.
+fn no_rules_diagnostic(rule: &RewriteRule, why: NoRules, severity: Severity) -> Diagnostic {
     let name = rule_name(rule);
-    let (message, label) = match set {
-        true => (
+    let (message, label) = match why {
+        NoRules::HiddenSet => (
+            format!(
+                "`{name}` gives no rules here: each of its rules states what an abstract type is \
+                 made of, which is hidden outside the type's home"
+            ),
+            "none of its rules can be used here",
+        ),
+        NoRules::Set => (
             format!(
                 "`{name}` gives no rules: each of its rules names a function whose arms are \
                  unguarded constructor patterns, so its calls already compute"
             ),
             "none of its rules gives anything to rewrite with",
         ),
-        false => (
+        NoRules::Function => (
             format!(
                 "`{name}` gives no rules: each of its arms is an unguarded constructor pattern, so its calls \
                  already compute"
@@ -1220,22 +1245,26 @@ fn no_rules_diagnostic(rule: &RewriteRule, set: bool, severity: Severity) -> Dia
             "every arm is an unguarded constructor pattern",
         ),
     };
-    let note = match (severity, set) {
-        (Severity::Error, true) => {
+    let note = match (severity, why) {
+        (_, NoRules::HiddenSet) => {
+            "list lemmas stated with the type's functions (docs/syntax.md, \"Abstract types\")"
+                .to_string()
+        }
+        (Severity::Error, NoRules::Set) => {
             "close with `byComputing`, or list one of the functions' arm equations instead \
              (`rewrite f.eq1`)"
                 .to_string()
         }
-        (Severity::Error, false) => format!(
+        (Severity::Error, NoRules::Function) => format!(
             "close with `byComputing`, or list one of its arm equations instead \
              (`rewrite {name}.eq1`)"
         ),
-        (_, true) => {
+        (_, NoRules::Set) => {
             "take it out of the list: `byComputing` proves goals over calls like these, or list \
              one of the functions' arm equations (`rewrite f.eq1`)"
                 .to_string()
         }
-        (_, false) => format!(
+        (_, NoRules::Function) => format!(
             "take it out of the list: `byComputing` proves goals over calls like these, or use \
              one of its arm equations (`rewrite {name}.eq1`)"
         ),

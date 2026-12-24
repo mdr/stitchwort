@@ -24,7 +24,7 @@ use stitchwort_core::DefId;
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::globals::HashKey;
 
-use crate::{auto, congruence, dot, effects};
+use crate::{abstract_types, auto, congruence, dot, effects};
 
 #[derive(Default)]
 pub(crate) struct Caches {
@@ -53,7 +53,7 @@ pub(crate) struct Caches {
     /// type shows (`Elaborator::abstract_shown`): asked each time the
     /// definition is named, and fixed once it is final, like
     /// `result_heads`.
-    pub(crate) abstract_shown: RefCell<Vec<Option<std::rc::Rc<[DataId]>>>>,
+    pub(crate) abstract_shown: RefCell<Vec<Option<std::rc::Rc<abstract_types::Shown>>>>,
     /// The candidates `auto::decision_procedures` tries after the current
     /// module's own definitions, in order, once worked out, with what the
     /// order was worked out from (`auto::DecisionOrder`).
@@ -176,8 +176,8 @@ impl Caches {
         *consume.get_mut() = Default::default();
         cong_candidates.get_mut().clear();
         result_heads.get_mut().truncate(defs);
-        // A surviving definition's entry names only data types declared
-        // before it, which survive too.
+        // A surviving definition's entry names only data types and
+        // definitions declared before it, which survive too.
         abstract_shown.get_mut().truncate(defs);
         // Data types' numbers aren't known here: theirs go.
         (unhashed.get_mut()).retain(|key, _| matches!(key, HashKey::Def(id) if id.0 < defs));

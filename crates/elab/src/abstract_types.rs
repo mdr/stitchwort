@@ -15,7 +15,7 @@ use std::rc::Rc;
 
 use stitchwort_core::budget::ResourceError;
 use stitchwort_core::collections::HashSet;
-use stitchwort_core::globals::State;
+use stitchwort_core::globals::{HashKey, State};
 use stitchwort_core::value::{conv, eval, force, quote_as_written, quote_at_most};
 use stitchwort_core::{DataId, DefId, Ev, QuotForm, Sort, Term, Value};
 use stitchwort_syntax::{Diagnostic, Span};
@@ -104,8 +104,21 @@ pub(crate) enum Stated {
     Lemma,
     /// Any other definition: its type is indexed by the representation.
     Value,
+    /// A synonym that stands for a type indexed by it.
+    Synonym,
     /// A constructor of another type, from its fields or its result.
     Constructor,
+}
+
+/// What a statement shows of abstract types' insides
+/// (`Elaborator::shown_by`).
+#[derive(Debug, Default)]
+pub(crate) struct Shown {
+    /// The abstract types one of whose constructors, field reads or matches
+    /// is written in it.
+    types: Vec<DataId>,
+    /// The homes' synonyms in it, which were looked through.
+    through: Vec<DefId>,
 }
 
 impl Elaborator {
@@ -258,14 +271,16 @@ impl Elaborator {
     /// group in source order; at most eight per id.
     fn lemmas_about(&self, ids: &[DefId], home: &str) -> Vec<String> {
         let g = self.ev();
-        let mut found: Vec<(usize, String)> = (g.env.defs().iter())
-            .filter(|def| {
+        let mut found: Vec<(usize, String)> = (g.env.def_ids())
+            .map(|id| (id, g.def(id)))
+            .filter(|(id, def)| {
                 def.theorem()
                     && under(def.path(), home)
                     && !def.path().contains('%')
                     && !generated_equation(def.path())
+                    && !self.states_hidden(*id)
             })
-            .filter_map(|def| {
+            .filter_map(|(_, def)| {
                 let ty = def.ty();
                 let mentioned = (ids.iter())
                     .filter(|id| {
@@ -460,12 +475,13 @@ impl Elaborator {
             .then_some(d)
     }
 
-    /// The abstract types whose representation `types` show: one of whose
-    /// constructors, field reads or matches is written in them. A term the
-    /// checker works out is copied from a type, so a type that shows a
-    /// representation is how a hidden value reaches a namespace that can't
-    /// write one (docs/proposals/abstract-values-worked-out.md §2).
-    fn shown_by<'t>(&self, types: impl Iterator<Item = &'t Term>) -> Vec<DataId> {
+    /// What `types` show ([`Shown`]). A term the checker works out is copied
+    /// from a type, so a type that shows a representation is how a hidden
+    /// value reaches a namespace that can't write one
+    /// (docs/proposals/abstract-values-worked-out.md §2).
+    ///
+    /// Reads are the caller's to note: the recorder is off here.
+    fn shown_by<'e>(&'e self, types: impl IntoIterator<Item = &'e Term>) -> Shown {
         let homes = self.tables.abstract_homes_all();
         let accessor_of = |f: DefId| {
             homes.keys().copied().find(|d| {
@@ -473,56 +489,99 @@ impl Elaborator {
                     .is_some_and(|record| record.projections.contains(&Some(f)))
             })
         };
-        let mut shown = Vec::new();
-        for ty in types {
+        let paused = self.kernel.env.pause_reads();
+        let saved = crate::reads::take();
+        let mut shown = Shown::default();
+        let mut left: Vec<&Term> = types.into_iter().collect();
+        while let Some(ty) = left.pop() {
             for (term, _) in ty.subterms() {
                 let d = match term {
                     Term::Ctor(d, ..) | Term::Proj(d, ..) | Term::Case(_, d, _) => {
                         homes.contains_key(d).then_some(*d)
                     }
-                    Term::Def(f) => accessor_of(*f),
+                    Term::Def(f) => {
+                        if let Some(meaning) = self.home_synonym(*f)
+                            && !shown.through.contains(f)
+                        {
+                            shown.through.push(*f);
+                            left.push(meaning);
+                        }
+                        accessor_of(*f)
+                    }
                     _ => None,
                 };
                 if let Some(d) = d
-                    && !shown.contains(&d)
+                    && !shown.types.contains(&d)
                 {
-                    shown.push(d);
+                    shown.types.push(d);
                 }
             }
         }
-        shown
-    }
-
-    /// [`Self::shown_by`] the type of definition `id`. Remembered once
-    /// `id` is final (`Caches::abstract_shown`).
-    pub(crate) fn abstract_shown(&self, id: DefId) -> Rc<[DataId]> {
-        if self.tables.abstract_homes_all().is_empty() {
-            return Rc::from([]);
-        }
-        // A memo keyed by a declaration: a hit is a read of it, as a miss
-        // is, so a read list doesn't depend on what this session had
-        // worked out before (as `auto::result_head`).
-        crate::reads::note_row(stitchwort_core::globals::HashKey::Def(id));
-        if let Some(Some(shown)) = self.caches.abstract_shown.borrow().get(id.0) {
-            return shown.clone();
-        }
-        let paused = self.kernel.env.pause_reads();
-        let saved = crate::reads::take();
-        let def = self.kernel.def(id);
-        let shown: Rc<[DataId]> = self.shown_by(std::iter::once(def.ty())).into();
-        let fixed = def.state() == State::Final;
         if let Some(saved) = saved {
             crate::reads::resume(saved);
         }
         self.kernel.env.resume_reads(paused);
-        if fixed {
-            let mut memo = self.caches.abstract_shown.borrow_mut();
-            if memo.len() <= id.0 {
-                memo.resize(id.0 + 1, None);
+        shown
+    }
+
+    /// What `f` stands for, if it is a synonym (`type Mine = Tagged Token`)
+    /// declared in an abstract type's home. The home's other definitions
+    /// are sealed, so a type that calls one says nothing of what it
+    /// computes to; a synonym is its meaning everywhere.
+    fn home_synonym(&self, f: DefId) -> Option<&Term> {
+        let def = self.kernel.def(f);
+        if def.opaque() || def.proof() || def.instance() {
+            return None;
+        }
+        let mut result = def.ty().strip_loc();
+        while let Term::Pi(_, _, _, cod, _) = result {
+            result = cod.strip_loc();
+        }
+        if !matches!(result, Term::Sort(_)) {
+            return None;
+        }
+        self.sealing_home(def.path())?;
+        def.body().map(|body| &**body)
+    }
+
+    /// The abstract types whose representation the statement of definition
+    /// `id` shows: its type, and for a synonym what it stands for.
+    /// Remembered once `id` is final (`Caches::abstract_shown`).
+    fn abstract_shown(&self, id: DefId) -> Rc<Shown> {
+        if self.tables.abstract_homes_all().is_empty() {
+            return Rc::default();
+        }
+        // A memo keyed by a declaration: a hit is a read of it, as a miss
+        // is, so a read list doesn't depend on what this session had
+        // worked out before (as `auto::result_head`).
+        crate::reads::note_row(HashKey::Def(id));
+        let known = (self.caches.abstract_shown.borrow().get(id.0)).and_then(Option::clone);
+        let shown = known.unwrap_or_else(|| {
+            let paused = self.kernel.env.pause_reads();
+            let def = self.kernel.def(id);
+            let fixed = def.state() == State::Final;
+            let types = std::iter::once(def.ty()).chain(self.home_synonym(id));
+            self.kernel.env.resume_reads(paused);
+            let shown = Rc::new(self.shown_by(types));
+            if fixed {
+                let mut memo = self.caches.abstract_shown.borrow_mut();
+                if memo.len() <= id.0 {
+                    memo.resize(id.0 + 1, None);
+                }
+                memo[id.0] = Some(shown.clone());
             }
-            memo[id.0] = Some(shown.clone());
+            shown
+        });
+        for &f in &shown.through {
+            crate::reads::note_row(HashKey::Def(f));
         }
         shown
+    }
+
+    /// The first abstract type `shown` whose home the declaration being
+    /// elaborated is outside.
+    fn first_outside(&self, shown: &Shown) -> Option<DataId> {
+        (shown.types.iter().copied()).find(|d| self.abstract_outside(*d).is_some())
     }
 
     /// The abstract type whose representation the statement of `global`
@@ -530,72 +589,110 @@ impl Elaborator {
     /// what kind of declaration `global` is: a definition by its type, a
     /// constructor by its fields and its result. Outside the home such a
     /// declaration is as hidden as the representation, since using it
-    /// hands the checker a hidden value to copy.
+    /// hands the checker a hidden value to copy. In a proof too: nothing
+    /// outside the home depends on the representation.
     pub(crate) fn shown_outside(&self, global: Global) -> Option<(DataId, Stated)> {
-        let (shown, stated): (Rc<[DataId]>, Stated) = match global {
+        match global {
             Global::Def(id) => {
-                let shown = self.abstract_shown(id);
-                if shown.is_empty() {
-                    return None;
-                }
-                let lemma = self.kernel.def(id).proof();
-                (shown, if lemma { Stated::Lemma } else { Stated::Value })
+                let d = self.first_outside(&self.abstract_shown(id))?;
+                let def = self.kernel.def(id);
+                let stated = if def.proof() {
+                    Stated::Lemma
+                } else if self.home_synonym(id).is_some() {
+                    Stated::Synonym
+                } else {
+                    Stated::Value
+                };
+                Some((d, stated))
             }
-            Global::Ctor(d, c) => {
+            Global::Ctor(data, c) => {
                 if self.tables.abstract_homes_all().is_empty() {
                     return None;
                 }
-                crate::reads::note_row(stitchwort_core::globals::HashKey::Data(d));
-                let paused = self.kernel.env.pause_reads();
-                let saved = crate::reads::take();
-                let constructor = &self.kernel.data(d).ctors()[c];
-                let types =
-                    (constructor.fields.iter().map(|(_, ty)| ty)).chain(constructor.result.iter());
-                let shown = self.shown_by(types);
-                if let Some(saved) = saved {
-                    crate::reads::resume(saved);
-                }
-                self.kernel.env.resume_reads(paused);
-                (shown.into(), Stated::Constructor)
+                let ctor = &self.kernel.data(data).ctors()[c];
+                let types = (ctor.fields.iter().map(|(_, ty)| ty)).chain(&ctor.result);
+                let d = self.first_outside(&self.shown_by_ctor(data, types))?;
+                Some((d, Stated::Constructor))
             }
-            _ => return None,
-        };
-        let d = (shown.iter().copied()).find(|d| self.abstract_outside(*d).is_some())?;
-        if stitchwort_core::env_flag::env_flag("STITCHWORT_ABSTRACT_SHOWN_COUNT") {
-            self.count_shown(global, d, stated);
-            return None;
+            _ => None,
         }
-        Some((d, stated))
     }
 
-    /// One line on standard error for a use that [`Self::shown_outside`]
-    /// would refuse: what is named, the declaration naming it, and whether
-    /// that is in a statement, a proof or a program.
-    fn count_shown(&self, global: Global, d: DataId, stated: Stated) {
-        let named = match global {
-            Global::Def(id) => self.kernel.def(id).path().to_string(),
-            Global::Ctor(data, c) => {
-                let data = self.kernel.data(data);
-                format!("{}.{}", data.path(), data.ctors()[c].name)
-            }
-            _ => String::new(),
-        };
-        let owner = self.decl.owner.borrow();
-        let user = match owner.first() {
-            Some(key) => key.clone(),
-            None => format!("{}(a test or an expression)", self.root()),
-        };
-        let place = if self.unit.module.phase != crate::module::Phase::Body {
-            "statement"
-        } else if matches!(self.body_erased(), Ok(Some(true))) {
-            "proof"
-        } else {
-            "program"
-        };
-        eprintln!(
-            "abstract-shown: {named} ({stated:?}, shows {}) used in {user}: {place}",
-            display(&self.data_key(d))
-        );
+    /// [`Self::shown_by`] types of a constructor of `data`, noted as a read
+    /// of it.
+    fn shown_by_ctor<'e>(&'e self, data: DataId, types: impl Iterator<Item = &'e Term>) -> Shown {
+        crate::reads::note_row(HashKey::Data(data));
+        let shown = self.shown_by(types);
+        for &f in &shown.through {
+            crate::reads::note_row(HashKey::Def(f));
+        }
+        shown
+    }
+
+    /// Whether definition `id` can't be named here because its statement
+    /// shows an abstract type's representation ([`Self::shown_outside`]).
+    /// What the checker finds by itself (`auto`'s instances, readings,
+    /// congruence and walk lemmas, a rule set's members) skips these, and
+    /// no message offers one.
+    pub(crate) fn states_hidden(&self, id: DefId) -> bool {
+        self.shown_outside(Global::Def(id)).is_some()
+    }
+
+    /// The abstract type whose representation the type of field `field` of
+    /// `data`'s constructor `ctor` shows, if the declaration being
+    /// elaborated is outside its home.
+    pub(crate) fn field_shown_outside(
+        &self,
+        data: DataId,
+        ctor: usize,
+        field: usize,
+    ) -> Option<DataId> {
+        if self.tables.abstract_homes_all().is_empty() {
+            return None;
+        }
+        let (_, ty) = &self.kernel.data(data).ctors()[ctor].fields[field];
+        self.first_outside(&self.shown_by_ctor(data, std::iter::once(ty)))
+    }
+
+    /// `E-ABSTRACT` if the type of one of `fields` of `data`'s constructor
+    /// `ctor` shows a representation hidden here. For a record's literals,
+    /// updates and patterns, which use its constructor without naming it;
+    /// `x.f` and a constructor's name are found where they are resolved.
+    pub(crate) fn check_shown_fields(
+        &self,
+        data: DataId,
+        ctor: usize,
+        fields: impl IntoIterator<Item = usize>,
+        span: Span,
+    ) -> crate::Result<()> {
+        if self.tables.abstract_homes_all().is_empty() {
+            return Ok(());
+        }
+        for field in fields {
+            let Some(d) = self.field_shown_outside(data, ctor, field) else {
+                continue;
+            };
+            let declared = &self.kernel.data(data).ctors()[ctor];
+            let stated = match declared.field_sorts.get(field) {
+                Some(Sort::Prop) => Stated::Lemma,
+                _ => Stated::Value,
+            };
+            let name = format!(
+                "{}.{}",
+                display(&self.data_key(data)),
+                declared.fields[field].0
+            );
+            return Err(self.abstract_error(d, span, Use::Shown(&name, stated)));
+        }
+        Ok(())
+    }
+
+    /// Whether declaration `id`'s statement shows the representation of one
+    /// of the standard library's abstract types: no program can name it.
+    pub fn shows_library_representation(&self, id: DefId) -> bool {
+        (self.abstract_shown(id).types.iter()).any(|d| {
+            (self.tables.abstract_homes_all().get(d)).is_some_and(|home| home.starts_with("Std."))
+        })
     }
 
     /// `E-ABSTRACT` if `d` is abstract and the declaration being elaborated
@@ -652,6 +749,9 @@ impl Elaborator {
                 match stated {
                     Stated::Lemma => format!("a lemma stated with what a `{short}` is made of"),
                     Stated::Value => format!("its type is stated with what a `{short}` is made of"),
+                    Stated::Synonym => {
+                        format!("stands for a type stated with what a `{short}` is made of")
+                    }
                     Stated::Constructor => {
                         format!("a constructor stated with what a `{short}` is made of")
                     }
@@ -700,9 +800,9 @@ impl Elaborator {
                         "A lemma for use outside is stated with `{short}`'s functions in place of \
                          its fields and constructors"
                     ),
-                    Stated::Value | Stated::Constructor => format!(
+                    Stated::Value | Stated::Synonym | Stated::Constructor => format!(
                         "In `{home}`, state the type with one of `{short}`'s functions in place \
-                         of the constructor"
+                         of the constructor or field"
                     ),
                 }
             ));
@@ -762,13 +862,17 @@ impl Elaborator {
                 .any(|c| c.fields.iter().any(|(n, _)| **n == *name))
         };
         let g = self.ev();
-        let mut out: Vec<String> = (g.env.defs().iter())
-            .filter(|def| !def.theorem() && !def.instance())
-            .filter_map(|def| {
+        let mut out: Vec<String> = (g.env.def_ids())
+            .map(|id| (id, g.def(id)))
+            .filter(|(_, def)| !def.theorem() && !def.instance())
+            .filter_map(|(id, def)| {
                 let rest = display(def.path()).strip_prefix(&prefix)?;
                 let first = rest.split('.').next().unwrap_or(rest);
-                (!rest.contains('%') && !rest.contains('.') && !is_field(first))
-                    .then(|| def.path().to_string())
+                (!rest.contains('%')
+                    && !rest.contains('.')
+                    && !is_field(first)
+                    && !self.states_hidden(id))
+                .then(|| def.path().to_string())
             })
             .collect();
         out.sort();

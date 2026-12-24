@@ -570,6 +570,10 @@ pub(crate) fn variant_update(
             ));
     }
     let named = |f: &Name| fields.iter().any(|(n, _)| *n.text == **f);
+    for (c, ctor) in data.ctors().iter().enumerate() {
+        let given = (ctor.fields.iter().enumerate()).filter(|(_, (f, _))| named(f));
+        (cx.e).check_shown_fields(d, c, given.map(|(i, _)| i), span)?;
+    }
     closed(cx, d, &shared, &named, &type_name)?;
 
     let params: Vec<Value> = args[..data.params().len()].to_vec();

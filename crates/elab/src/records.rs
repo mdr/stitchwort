@@ -1711,8 +1711,10 @@ fn literal(
     let g = cx.g();
     cx.e.check_abstract(d, fields_span(cx, fields), Use::Build)?;
     check_field_names(&g, d, fields.iter().map(|(n, _)| n))?;
-    fields.iter().for_each(|(n, _)| cx.e.note_field(d, n));
     let ctor = &g.data(d).ctors()[0];
+    // Every field, given or not: a literal uses the whole constructor.
+    cx.e.check_shown_fields(d, 0, 0..ctor.fields.len(), fields_span(cx, fields))?;
+    fields.iter().for_each(|(n, _)| cx.e.note_field(d, n));
     // An interface's superclass fields may be left out: they're filled in
     // (docs/proposals/interfaces.md §5.8 (a)).
     let supers: Vec<usize> = match cx.e.tables.interfaces.get(&d) {
@@ -1897,6 +1899,8 @@ fn update(
     let data = g.data(d);
     let ctor = &data.ctors()[0];
     let replaced = |f: &str| fields.iter().any(|(n, _)| n.text == f);
+    let given = (ctor.fields.iter().enumerate()).filter(|(_, (f, _))| replaced(f));
+    cx.e.check_shown_fields(d, 0, given.map(|(i, _)| i), fields_span(cx, fields))?;
     for (j, (field, field_ty)) in ctor.fields.iter().enumerate() {
         if replaced(field) {
             continue;
