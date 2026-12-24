@@ -416,9 +416,12 @@ def Http.Route.line (route: Http.Route e): Text :=
     " "
 
 --| A service's routes, in the order they are tried. Every handler may
---| refuse and fail; `e` is whatever else the handlers perform, and a
---| service whose handlers do nothing else leaves it open:
---| `def routes: Http.Routes e := […]`.
+--| refuse and fail, and a service whose handlers do nothing else leaves
+--| `e` open: `def routes: Http.Routes e := […]`. A row can't be written
+--| in `e`'s place (`Http.Routes {IO}` isn't a type), so a named list's
+--| handlers perform nothing of their own: handlers that print, or perform
+--| an ability of the program's, are written as a function from the
+--| request and served by `Http.serveWith`.
 type Http.Routes (e: Effect.Effects) = List (Http.Route e)
 
 --| Every route in one line each ([`Http.Route.line`]): what a service

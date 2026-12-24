@@ -1810,6 +1810,15 @@ impl<'g> Printer<'g> {
                 (self.tuple(names, &items), Prec::Atom)
             }
             Term::Ctor(d, c, args) => {
+                // A row on its own, where a type has one as its argument
+                // (`Route {Now | e}`): as a row is written, never as the
+                // constructors it is made of.
+                if self.g.env.registry().ctor(Builtin::RowOps) == Some((*d, *c))
+                    && let [op, _] = &args[..]
+                    && let Some(row) = self.row(names, op)
+                {
+                    return (row, Prec::Atom);
+                }
                 if let Some((negative, n)) = int_literal(self.g, term) {
                     return if negative {
                         (format!("-{n}"), Prec::Neg)

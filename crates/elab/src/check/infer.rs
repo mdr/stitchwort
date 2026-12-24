@@ -575,10 +575,11 @@ pub(crate) fn infer_value(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
 pub(super) fn infer_call(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     if let Some((call, args)) = finished_call(cx, expr) {
         let head = infer(cx, call)?;
-        return apply_args(cx, head, &args);
+        apply_args(cx, head, &args)
+    } else {
+        let (head, args) = spine(expr);
+        infer_app(cx, head, &args)
     }
-    let (head, args) = spine(expr);
-    infer_app(cx, head, &args)
 }
 
 /// [`infer_value`] of an effect type.
@@ -1003,12 +1004,40 @@ pub(crate) fn apply_named_head(
     fill: bool,
     at: Span,
 ) -> Result<(Term, Value)> {
-    match crate::defaults::of_head(cx, &head.0) {
+    let called = match head.0.strip_loc() {
+        Term::Def(id) => Some(*id),
+        _ => None,
+    };
+    let applied = match crate::defaults::of_head(cx, &head.0) {
         Some(defaults) if fill => {
             crate::defaults::note_left_out(cx, at, &head, args);
             crate::defaults::apply(cx, head, defaults, args)
         }
         _ => apply_args_named(cx, head, args),
+    };
+    // For the message, should the call's row hold an ability twice: found
+    // here, or when the row is read later.
+    match (applied, called) {
+        (Err(e), Some(id)) if e.code == "E-DUPLICATE" => Err(duplicate_at_call(cx, id, at, e)),
+        (applied, Some(id)) => {
+            effects::note_call(at, id);
+            applied
+        }
+        (applied, None) => applied,
+    }
+}
+
+/// An `E-DUPLICATE` raised while `id`, written at `at`, was applied: when
+/// it is reported at the whole call and not inside one argument, the note
+/// saying which argument brought the second copy.
+#[cold]
+#[inline(never)]
+fn duplicate_at_call(cx: &Ctx, id: stitchwort_core::DefId, at: Span, e: Diagnostic) -> Diagnostic {
+    match e.labels.first() {
+        Some(label) if label.span.start <= at.start && at.end < label.span.end => {
+            effects::duplicate_through_argument(cx, id, e)
+        }
+        _ => e,
     }
 }
 
@@ -1312,6 +1341,12 @@ pub(super) fn infer_other_global_app(
                 format!("`{}` is an ability, not a type or a value", name.text),
                 "abilities go in a function type's row: `-> {State s} …`",
             )
+            .with_note(format!(
+                "an ability isn't a type, so it can't be a type's argument, and neither can a \
+                 row of them: abilities go on a function's arrow, `A → {{{0}}} B`, so write the \
+                 function that performs `{0}` and give it that type",
+                name.text
+            ))
             .with_kind(Kind::Ability)),
         Global::Op(a, i) if args.is_empty() => {
             let (term, ty) = effects::op_value(cx, *a, *i)?;
