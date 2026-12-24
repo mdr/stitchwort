@@ -14,7 +14,8 @@ use std::rc::Rc;
 
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::globals::{PlaceholderSyntax, PrintLabel};
-use stitchwort_core::{BigUint, Term, Value};
+use stitchwort_core::machine::{Transparency, TransparencyGuard};
+use stitchwort_core::{BigUint, DefId, Term, Value};
 use stitchwort_syntax::Span;
 
 /// A metavariable created by the elaborator. Solutions are closed values
@@ -142,6 +143,14 @@ pub struct MetaStore {
     /// it folds the lambda back (`queue::placeholder_call`). Cleared with
     /// `metas`.
     pub lifted_calls: RefCell<HashMap<usize, LiftedCall>>,
+    /// The solutions zonking read back that mention no variable and no
+    /// metavariable, by metavariable: the term, how many variables the
+    /// metavariable was applied to, and the [`MetaStore::meta_epoch`] then.
+    /// One is read only at that epoch, as it may have used a solution taken
+    /// back since, or seen other definitions' bodies. Made and read only
+    /// while gluing, without which a read-back is another term. Cleared with
+    /// `metas`, and when a solution is replaced.
+    closed_solutions: RefCell<HashMap<usize, (Term, usize, u64)>>,
     /// What the queue tells the unifier and the printer of its
     /// placeholders ([`QueueMirrors`]). Written only by the queue.
     pub mirrors: QueueMirrors,
@@ -151,12 +160,14 @@ pub struct MetaStore {
     /// affects messages.
     pub print_labels: RefCell<Vec<PrintLabel>>,
     /// Counts the times metavariable solutions were taken back (undone or
-    /// cleared), from 1: 0 is the epoch of values made with no
-    /// metavariables at all ([`stitchwort_core::Metas::epoch`]). A call's
-    /// kept unfolding records the count it was computed at, and is
-    /// computed again if the count has moved since: it may have used a
-    /// solution that's gone.
-    pub meta_epoch: Cell<u64>,
+    /// cleared), or the bodies that may be used changed (a definition
+    /// opened or sealed, a lifted helper defined), from 1: 0 is the epoch of
+    /// values made with no metavariables at all
+    /// ([`stitchwort_core::Metas::epoch`]). A call's kept unfolding records
+    /// the count it was computed at, and is computed again if the count has
+    /// moved since: it may have used a solution that's gone, or a body it
+    /// can't now, or missed one it can.
+    pub meta_epoch: Rc<Cell<u64>>,
     /// Whether unknowns print with subscripts that tell apart those with
     /// the same parameter name (`_n`, `_n₂`). Set only while a type
     /// mismatch is worded, where several are compared and its notes name
@@ -173,9 +184,10 @@ impl Default for MetaStore {
             subject_log: Default::default(),
             field_log: Default::default(),
             lifted_calls: Default::default(),
+            closed_solutions: Default::default(),
             mirrors: Default::default(),
             print_labels: Default::default(),
-            meta_epoch: Cell::new(1),
+            meta_epoch: Rc::new(Cell::new(1)),
             label_subscripts: Cell::new(false),
         }
     }
@@ -374,7 +386,25 @@ impl MetaStore {
 
     pub fn solve_meta(&self, m: usize, solution: Value) {
         let old = self.metas.borrow_mut()[m].solution.replace(solution);
+        if old.is_some() {
+            self.closed_solutions.borrow_mut().clear();
+        }
         self.meta_trail.borrow_mut().push((m, old));
+    }
+
+    /// `m`'s solution as zonking read it back, if it was found to mention
+    /// no variable when `m` was applied to `args` variables, and nothing has
+    /// been taken back since.
+    pub(crate) fn closed_solution(&self, m: usize, args: usize) -> Option<Term> {
+        let kept = self.closed_solutions.borrow();
+        let (term, taken, epoch) = kept.get(&m)?;
+        (*taken == args && *epoch == self.meta_epoch.get()).then(|| term.clone())
+    }
+
+    /// Keeps `term` for [`MetaStore::closed_solution`].
+    pub(crate) fn keep_closed_solution(&self, m: usize, args: usize, term: Term) {
+        let kept = (term, args, self.meta_epoch.get());
+        self.closed_solutions.borrow_mut().insert(m, kept);
     }
 
     /// Takes back the solutions of `ms` alone, keeping every other solution
@@ -392,6 +422,34 @@ impl MetaStore {
     /// [`MetaStore::meta_epoch`]).
     pub fn metas_taken_back(&self) {
         self.meta_epoch.set(self.meta_epoch.get() + 1);
+    }
+
+    /// Opens the opaque definitions `set` (sorted), and seals every other,
+    /// until the guard returned is dropped. What was worked out from
+    /// solutions before, or under the guard, may have seen other bodies, so
+    /// both ends count as [`MetaStore::metas_taken_back`]. The elaborator
+    /// changes what is open only through this and the two methods after it
+    /// (`scan_tests` checks).
+    #[must_use]
+    pub(crate) fn open_only(&self, open: &Transparency, set: Rc<[DefId]>) -> Opened {
+        self.metas_taken_back();
+        Opened {
+            guard: Some(open.set(set)),
+            epoch: self.meta_epoch.clone(),
+        }
+    }
+
+    /// Opens `id` too, until the guard in force is dropped.
+    pub(crate) fn open_also(&self, open: &Transparency, id: DefId) {
+        open.insert(id);
+        self.metas_taken_back();
+    }
+
+    /// Takes the definitions numbered `defs` and up, which were forgotten,
+    /// out of the open ones.
+    pub(crate) fn forget_opened_from(&self, open: &Transparency, defs: usize) {
+        open.forget_from(defs);
+        self.metas_taken_back();
     }
 
     /// Where the store is now, for [`MetaStore::restore`].
@@ -416,6 +474,8 @@ impl MetaStore {
             field_log,
             lifted_calls,
             print_labels,
+            // Not read once the epoch has moved.
+            closed_solutions: _,
             // Put back by the queue's own restore, item by item
             // (`Queue::restore`, which `Attempt::restore` calls next).
             mirrors: _,
@@ -483,6 +543,7 @@ impl MetaStore {
             subject_log,
             field_log,
             lifted_calls,
+            closed_solutions,
             mirrors,
             print_labels,
             // Bumped: no kept unfolding is trusted after.
@@ -495,9 +556,23 @@ impl MetaStore {
         subject_log.borrow_mut().clear();
         field_log.borrow_mut().clear();
         lifted_calls.borrow_mut().clear();
+        closed_solutions.borrow_mut().clear();
         mirrors.clear();
         meta_trail.borrow_mut().clear();
         print_labels.borrow_mut().clear();
+    }
+}
+
+/// While it lives, the definitions [`MetaStore::open_only`] opened are open.
+pub(crate) struct Opened {
+    guard: Option<TransparencyGuard>,
+    epoch: Rc<Cell<u64>>,
+}
+
+impl Drop for Opened {
+    fn drop(&mut self) {
+        drop(self.guard.take());
+        self.epoch.set(self.epoch.get() + 1);
     }
 }
 

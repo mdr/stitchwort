@@ -627,6 +627,48 @@ fn a_long_block_does_no_scans_of_its_names() {
     });
 }
 
+/// A block of calls each under a handler per ability: the end of the check
+/// reads a row unknown's solution back once, not once for each place it
+/// occurs (SW-7623). Each reading applies it to every variable in scope,
+/// and with 8 abilities and 120 such lines the check took minutes. Before,
+/// six more lines read 876 more solutions with 4 abilities and 2,262 with
+/// 6: more than twice as many for half as many handlers again.
+#[test]
+fn rows_under_nested_handlers_are_read_back_once() {
+    isolated("rows_under_nested_handlers_are_read_back_once", || {
+        let read = |abilities: usize, lines: usize| {
+            let mut program = String::from("import Std (Empty, IO, Nat)\n\n");
+            for i in 0..abilities {
+                program += &format!(
+                    "ability E{i} where\n  stop{i}: Nat → {{E{i}}} Empty\n\n\
+                     def caught{i} (prog: () → {{E{i} | e}} Nat): {{e}} Nat :=\n\
+                     \x20 handle prog() with\n    | return x => x\n    | E{i}.stop{i} n, _ => n\n\n"
+                );
+            }
+            let row: Vec<String> = (0..abilities).map(|i| format!("E{i}")).collect();
+            program += &format!(
+                "def work (n: Nat): {{{}}} Nat := if n == 3 then Empty.absurd (E0.stop0 n) else n\n\n",
+                row.join(", ")
+            );
+            let call = (0..abilities).fold("work 4".to_string(), |call, i| {
+                format!("caught{i} (() => {call})")
+            });
+            program += "def main(): {IO} () :=\n";
+            program += &format!("  IO.print \"${{{call}}}\"\n").repeat(lines);
+            let mut session = Session::new();
+            stitchwort_elab::work_counts::reset();
+            assert_eq!(first_error(&mut session, "x.sw", &program), None);
+            stitchwort_elab::work_counts::counts().solutions_read
+        };
+        // The library is checked too, the same at every size, so only what
+        // more lines add is compared.
+        let added = |abilities| read(abilities, 8) - read(abilities, 2);
+        let (four, six) = (added(4), added(6));
+        println!("six more lines: {four} more solutions read with 4 abilities, {six} with 6");
+        assert!(four < 200 && six < 300, "{four} then {six}");
+    });
+}
+
 /// The `[auto]` arguments in a plain `Bool` `if`'s branches that its early
 /// check already proves are not searched a second time by the queue: one
 /// search each, as under a decided `if` (SW-7008). Before, the early check
