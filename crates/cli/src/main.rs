@@ -625,8 +625,10 @@ enum Command {
         /// The targets are standard library files or folders, not a
         /// project's: `Nat/Arith.sw`, `Nat`, or `Std.Nat.Arith`. Each is
         /// checked in full, theorem bodies included, with the files it
-        /// needs, from the library `--std-dir` names (or the usual one);
-        /// unchanged files come from the check cache. A library file is
+        /// needs, from the library `--std-dir` names (or the usual one).
+        /// The named files' tests are checked too (not run: `test --std`
+        /// runs them), so those files are checked afresh each time; the
+        /// files they need come from the check cache. A library file is
         /// only checked when something needs it, so `check FILE` of a
         /// program that doesn't use an edited library file doesn't see it
         #[arg(
@@ -3521,7 +3523,8 @@ fn write_index(
 }
 
 /// `check --std`: the library files and folders `targets` name, with what
-/// they need, checked in full.
+/// they need, checked in full: the named files with their tests, which are
+/// checked and not run.
 #[inline(never)]
 fn check_std(targets: &[String], warnings: bool, cache: &CacheArgs) -> ExitCode {
     use_index_cache(cache, Path::new("."));
@@ -3545,7 +3548,9 @@ fn check_std(targets: &[String], warnings: bool, cache: &CacheArgs) -> ExitCode 
         .filter(|t| t.as_str() == "Std" || stitchwort_elab::core_files_named(t).is_empty())
         .cloned()
         .collect();
-    match session.elab.check_library_targets(&library_targets) {
+    // With their tests, so that a file this passes has tests that check:
+    // `test --std` then only has to run them (SW-7977).
+    match (session.elab).check_library_targets_with_tests(&library_targets) {
         Ok(files) => {
             if warnings {
                 report_library_warnings(&session, &files);
