@@ -201,6 +201,51 @@ impl Row {
     }
 }
 
+/// The row with the abilities of `a` and `b`, in a written row's order, in
+/// a type with `level` variables in scope. `None` if no row holds both (an
+/// ability at two types, two row variables, two divergence indices), or if it
+/// holds no more than `a`.
+pub(crate) fn row_of_both(cx: &Ctx, level: usize, a: &Row, b: &Row) -> Result<Option<Row>> {
+    let g = cx.g();
+    let same = |a: &Value, b: &Value| stitchwort_core::value::conv(&g, level, a, b);
+    match (&a.div, &b.div) {
+        (None, None) => {}
+        (Some(x), Some(y)) if same(x, y)? => {}
+        _ => return Ok(None),
+    }
+    let mut row = a.clone();
+    for label in &b.labels {
+        match a.position(label.ability) {
+            Some(at) => {
+                for (x, y) in a.labels[at].args.iter().zip(&label.args) {
+                    if !same(x, y)? {
+                        return Ok(None);
+                    }
+                }
+            }
+            None => row.labels.push(label.clone()),
+        }
+    }
+    match (&a.tail, &b.tail) {
+        (Some(x), Some(y)) if !same(x, y)? => return Ok(None),
+        (None, Some(y)) => row.tail = Some(y.clone()),
+        _ => {}
+    }
+    row.partial |= b.partial;
+    if row.labels.iter().any(|l| l.ability == REC)
+        || (row.labels.len(), row.tail.is_some(), row.partial)
+            == (a.labels.len(), a.tail.is_some(), a.partial)
+    {
+        return Ok(None);
+    }
+    row.labels.sort_by(|x, y| {
+        cx.e.tables.abilities[x.ability]
+            .order
+            .cmp(&cx.e.tables.abilities[y.ability].order)
+    });
+    Ok(Some(row))
+}
+
 // The prelude's machinery, by identity (the built-in registry)
 
 fn data(cx: &Ctx, b: Builtin) -> Result<DataId> {
@@ -4832,6 +4877,7 @@ fn comp_check_in_unhinted(
             if cx.unify(&ty, t)? {
                 Ok(c)
             } else {
+                crate::row_joins::note(cx, t, &ty)?;
                 Err(cx.mismatch(t, &ty))
             }
         }
@@ -5462,14 +5508,21 @@ pub fn comp_infer(cx: &mut Ctx, expr: &Expr, row: &Row) -> Result<(Term, Value)>
         | Expr::Handle { .. } => {
             let t = cx.fresh_meta();
             let t = cx.eval(&t)?;
-            let c = comp_check(cx, expr, row, &t)?;
-            Ok((c, t))
+            let whole = match expr {
+                Expr::If { .. } | Expr::IfLine { .. } => crate::row_joins::Whole::If,
+                _ => crate::row_joins::Whole::Other,
+            };
+            crate::row_joins::check_joining(cx, expr.span(), whole, t, |cx, t| {
+                comp_check(cx, expr, row, t)
+            })
         }
         Expr::Match { .. } => {
             let t = crate::matching::unknown_type(cx, expr);
             let t = cx.eval(&t)?;
-            let c = comp_check(cx, expr, row, &t)?;
-            Ok((c, t))
+            let whole = crate::row_joins::Whole::Other;
+            crate::row_joins::check_joining(cx, expr.span(), whole, t, |cx, t| {
+                comp_check(cx, expr, row, t)
+            })
         }
         Expr::Binary(BinOp::And | BinOp::Or, ..) if may_perform(cx, expr)? => {
             let t = Value::Data(data(cx, Builtin::Bool)?, Vec::new().into());
@@ -6153,6 +6206,7 @@ fn comp_app_at(
             // literal whose type isn't known yet) is waited for.
             let mismatch = crate::queue::Failure::Mismatch;
             if !crate::queue::compare_waiting(cx, &result_ty, t, mismatch)? {
+                crate::row_joins::note(cx, t, &result_ty)?;
                 let error = cx.mismatch(t, &result_ty);
                 if let Some(first) = bound.first() {
                     cx.reset(first.mark);

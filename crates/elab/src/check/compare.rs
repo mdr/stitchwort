@@ -1061,6 +1061,7 @@ pub(super) fn compare_failed(
     // The message shows the types as the failed comparison left them, as it
     // always has: repeat it, keeping what it solved before failing.
     cx.unify(found, expected)?;
+    crate::row_joins::note(cx, expected, found)?;
     if let Some(d) = effects::partial_mismatch(cx, found, expected)? {
         return Err(d);
     }

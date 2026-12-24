@@ -2881,6 +2881,35 @@ fn by_decision_note(cx: &Ctx, expected: &Value) -> Result<Option<String>> {
     )))
 }
 
+/// The items of a list literal, each checked against `elem`; `whole` is the
+/// type of the list.
+fn list_parts(cx: &mut Ctx, items: &[Expr], whole: &Value, elem: &Value) -> Result<Vec<ListPart>> {
+    // In order: a number literal in an item waits while the element
+    // type is unknown (K4), so a later item can still say it. A
+    // `..xs` item is a list of the same type (docs/proposals/
+    // list-spread.md).
+    let mut parts: Vec<ListPart> = Vec::new();
+    for item in items {
+        if let Expr::Spread(list_expr, _) = item {
+            let term = spread(cx, list_expr, whole, elem)?;
+            parts.push(ListPart::Spread(term));
+        } else {
+            // An item whose type nothing has said yet, and which is a
+            // function, says it: `[x => x + 1, y => y]`.
+            let term = if matches!(item, Expr::Lam(..)) && lambda_is_inferred(cx, elem)? {
+                lambda_of_unknown_type(cx, item, elem)?
+            } else {
+                check(cx, item, elem)?
+            };
+            match parts.last_mut() {
+                Some(ListPart::Items(run)) => run.push(term),
+                _ => parts.push(ListPart::Items(vec![term])),
+            }
+        }
+    }
+    Ok(parts)
+}
+
 /// The list literal `expr`, with `items`, checked against `expected`, the
 /// data type `d` applied to `params` (named `named`).
 #[inline(never)]
@@ -2898,30 +2927,20 @@ pub(super) fn list_literal(
     if d != list {
         return fallback_named(cx, expr, expected, named);
     }
-    let elem = params[0].clone();
-    // In order: a number literal in an item waits while the element
-    // type is unknown (K4), so a later item can still say it. A
-    // `..xs` item is a list of the same type (docs/proposals/
-    // list-spread.md).
-    let mut parts: Vec<ListPart> = Vec::new();
-    for item in items {
-        if let Expr::Spread(list_expr, _) = item {
-            let term = spread(cx, list_expr, expected, &elem)?;
-            parts.push(ListPart::Spread(term));
-        } else {
-            // An item whose type nothing has said yet, and which is a
-            // function, says it: `[x => x + 1, y => y]`.
-            let term = if matches!(item, Expr::Lam(..)) && lambda_is_inferred(cx, &elem)? {
-                lambda_of_unknown_type(cx, item, &elem)?
-            } else {
-                check(cx, item, &elem)?
-            };
-            match parts.last_mut() {
-                Some(ListPart::Items(run)) => run.push(term),
-                _ => parts.push(ListPart::Items(vec![term])),
-            }
-        }
-    }
+    // Where nothing has said the items' type, functions whose abilities
+    // differ get one they all fit. Here rather than in `infer_list`: a dot
+    // call's receiver is checked as an argument first (`List.length [f, g]`).
+    let (parts, elem) = if crate::row_joins::is_open(cx, &params[0])? {
+        let whole = crate::row_joins::Whole::List;
+        crate::row_joins::check_joining(cx, expr.span(), whole, params[0].clone(), |cx, elem| {
+            list_parts(cx, items, &Value::Data(d, vec![elem.clone()].into()), elem)
+        })?
+    } else {
+        (
+            list_parts(cx, items, expected, &params[0])?,
+            params[0].clone(),
+        )
+    };
     // A long literal would be a `Cons` chain as deep as it is long,
     // and every pass over terms recurses on that depth (the checker,
     // zonking, lowering, code generation, …): so it's cut into chunks
