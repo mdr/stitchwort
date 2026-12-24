@@ -177,6 +177,15 @@ pub(crate) struct Decl {
     /// 40 million steps, the innermost elaborated 192 times; put off, 2.4
     /// million (SW-4582, SW-4595).
     pub(crate) holds_put_off: Cell<bool>,
+    /// Whether a failure here isn't an error yet: an enclosing argument is
+    /// being checked in place that is checked again, with more known, if it
+    /// fails (`check::explicit_arg`, `check::lambda_arg`), or an enclosing
+    /// call is elaborated one way that has another to fall back on. A
+    /// lambda whose parameter's type is still unknown isn't inferred then
+    /// (`check::lambda_arg`), as the type to come may not be the one its
+    /// body gives alone: `x => x + 1` is `Nat → Nat`, and doesn't fit
+    /// `Nat → {Fail} Nat` once inferred (SW-7992).
+    pub(crate) checked_again: Cell<bool>,
     /// Above zero while a lambda is checked in place in an application
     /// elaborated again after a propagation by `_`s failed
     /// (`check::apply_args_postponing`): a lambda inside is not tried in
@@ -614,6 +623,7 @@ impl Decl {
             holes_retry,
             holes_retry_skipped,
             holds_put_off,
+            checked_again,
             in_place_trial,
             proof_depth,
             bare_rows_pure,
@@ -709,6 +719,7 @@ impl Decl {
             ("holes_retry", holes_retry.get() == HolesRetry::Now),
             ("holes_retry_skipped", !holes_retry_skipped.get()),
             ("holds_put_off", !holds_put_off.get()),
+            ("checked_again", !checked_again.get()),
             ("in_place_trial", in_place_trial.get() == 0),
             ("proof_depth", proof_depth.get() == 0),
             ("bare_rows_pure", !bare_rows_pure.get()),
