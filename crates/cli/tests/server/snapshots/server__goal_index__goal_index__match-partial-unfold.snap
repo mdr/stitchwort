@@ -18,13 +18,14 @@ expression: json
           "type": "Nat"
         }
       ],
-      "target": "Parse.Follows SameNat SameNat (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x))) (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x)))",
-      "targetComputed": "∀ (state other: Parse.State Nat) (value: Nat) (after: Parse.Mark Nat) => Parse.Mark.Alike SameNat state.at other.at → Parse.runFrom state (arg => Call (L (Parse.mark ())) (y => Call (L (Parse.mark ())) (y1 => Done (Succ y.offset, y1)))) = Ok (value, after) → ∃ (twin: Nat) => ∃ (afterTwin: Parse.Mark Nat) => Parse.runFrom other (arg => Call (L (Parse.mark ())) (y => Call (L (Parse.mark ())) (y1 => Done (Succ y.offset, y1)))) = Ok (twin, afterTwin) ∧ Parse.Mark.Alike SameNat after afterTwin ∧ SameNat value twin"
+      "lemma": "theorem followsStartGoal1 (lower: Bool) (n: Nat): Parse.Follows SameNat SameNat (_ => if False then 0 else let x := here (); Succ x) (_ => if False then 0 else let x := here (); Succ x) := ?",
+      "target": "Parse.Follows SameNat SameNat (_ => if False then 0 else let x := here (); Succ x) (_ => if False then 0 else let x := here (); Succ x)",
+      "targetComputed": "∀ (state other: Parse.State Nat) (value: Nat) (after: Parse.Mark Nat) => Parse.Mark.Alike SameNat state.at other.at → Parse.runFrom state (_ => let y := Parse.mark (); let y1 := Parse.mark (); (Succ y.offset, y1)) = Ok (value, after) → ∃ (twin: Nat) => ∃ (afterTwin: Parse.Mark Nat) => Parse.runFrom other (_ => let y := Parse.mark (); let y1 := Parse.mark (); (Succ y.offset, y1)) = Ok (twin, afterTwin) ∧ Parse.Mark.Alike SameNat after afterTwin ∧ SameNat value twin"
     },
     "labels": [
       {
         "file": 0,
-        "message": "lower: Bool\nn: Nat\n⊢ Parse.Follows SameNat SameNat (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x))) (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x)))",
+        "message": "lower: Bool\nn: Nat\n⊢ Parse.Follows SameNat SameNat (_ => if False then 0 else let x := here (); Succ x) (_ => if False then 0 else let x := here (); Succ x)",
         "range": [
           17,
           15,

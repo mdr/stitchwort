@@ -9,5 +9,5 @@ expression: output
     │                ┬  
     │                ╰── lower: Bool
     │                    n: Nat
-    │                    ⊢ Parse.Follows SameNat SameNat (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x))) (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x)))
+    │                    ⊢ Parse.Follows SameNat SameNat (_ => if False then 0 else let x := here (); Succ x) (_ => if False then 0 else let x := here (); Succ x)
 ────╯
