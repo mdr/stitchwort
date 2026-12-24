@@ -40,6 +40,27 @@ fn prints_a_library_definitions_type_and_value() {
     assert!(stdout.contains("\nvalue: "), "{stdout}");
 }
 
+/// A library name is found without `--std`, with or without its `Std.`: in
+/// a project, beside a file, and with neither.
+#[test]
+fn finds_a_library_name_as_it_is_printed() {
+    let project = project();
+    let nowhere = std::env::temp_dir();
+    let file = project.join("src/main.sw");
+    let file = file.to_str().expect("a UTF-8 path");
+    let names = ["Bool.orOfNotTrue", "Std.Bool.orOfNotTrue"];
+    for (dir, before) in [(&project, None), (&nowhere, None), (&nowhere, Some(file))] {
+        let args: Vec<&str> = before.into_iter().chain(names).collect();
+        let out = run(dir, &args);
+        let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
+        assert!(out.status.success(), "{args:?}: {stderr}");
+        for name in names {
+            let heading = format!("== {name}\nvalue: ");
+            assert!(stdout.contains(&heading), "{args:?}: {stdout}");
+        }
+    }
+}
+
 #[test]
 fn prints_a_project_definition() {
     let out = run(&project(), &["Demo.double"]);
