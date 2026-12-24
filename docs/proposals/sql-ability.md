@@ -14,6 +14,13 @@ this branch's library; the files are in [sql-ability/](sql-ability/) and
 `check.sh` there re-runs them. **[read]** from this repository. **[guess]**
 nothing run behind it.
 
+**Built** (SW-7999): the ability is in the library as written here
+(`Sql/Ability.sw`), except that `Sql.Order` is `Sql.Way` there, the joins
+having taken the name. The probe `parcels.sw` that this paper cites is
+replaced by `examples/accept/sql-service.sw`, the same service on the
+library's ability; the probe, with its hand-made ability, its stand-in for
+the real handler and `main`, is in this repository's history (20f600e077).
+
 In the probes the ability is called `Db`, and `Db.rows query` and `Db.save
 write` stand for `query.fetch` and `write.save`: a program can't add to the
 library's `Sql` namespace. This paper writes the names the library would have.
@@ -29,8 +36,8 @@ The tables, columns and `Schema.current` are those of
 ```
 def parcelById (id: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .where (Parcels.id.is id)
 
-def parcelsOf (owner: Text): Sql.Ordered Depot Parcel :=
-  Parcels.table.all |> .where (Parcels.owner.is owner) |> .orderBy Parcels.grams
+def parcelsOf (owner: Text): Sql.Ordered Depot Parcel Parcel :=
+  Parcels.table.all |> .where (Parcels.owner.is owner) |> .orderBy Parcels.grams.ascending
 
 def deliver (id: Nat): Sql.Write Depot :=
   Parcels.table.set [Parcels.delivered.to True] (Parcels.id.is id)
@@ -115,7 +122,7 @@ All **[run]**, in `parcels.sw`, on the service exactly as written above.
 | Theorem | Says | Author's lines |
 |---|---|---|
 | `shownAreTheirs` | whatever the depot holds and whichever way the database orders its answer, every parcel `shown owner` answers has that owner | 11 as formatted: three steps |
-| `deliveredKeepsRecorded` | the delivery handler, answering 200, 404 or 409, leaves "every delivered parcel has its event" true if it was | 6, on the write's own theorem (27 lines, from the library's example) |
+| `deliveredKeepsRecorded` | the delivery handler, answering 200, 404 or 409, leaves "every delivered parcel has its event" true if it was | 6, on the write's own theorem (15 lines, from the library's example; 28 before the library said what `set` and `insert` leave, SW-7991) |
 | `everyRequestKeepsRecorded` | whatever request is sent to the five routes (a body that doesn't read, the 404 and 405 included), the rule is kept | 20 for the five routes, 8 for the booking |
 | `findMeans` | a storage ability of the service's own, handled into the database, means its query: by computing | 1 |
 
@@ -201,8 +208,9 @@ fact is separate, "what is written reads back", proved once for a table
 (`Parcels.readBack` in `reader.sw` **[run]**: a blank row, a line for each
 column, a 3-line proof). Under D4204 (a field as a value) the blank row and
 the lines would be generated. The proof as written splits on each nullable
-column, so the library should give the law for each cell and make a table's
-one line **[guess]**.
+column; the library now gives the law for each cell (`Sql.Stored.cellBack`,
+`Sql.Column.readWritten`) and for every reader (joins, chosen columns, totals:
+`sql-library.md`), and a table's is one line, `Sql.Table.readWritten`.
 
 **One ability, not two.** With reading apart from writing, every writing
 handler's row lists both, the transaction's closed row lists both, and each
@@ -350,8 +358,10 @@ transactions would be two bodies, and would need its theorem for each. Not
 run here.
 
 **How much is the author's work.** The rule (3 lines), the write's theorem
-(27, mostly unpacking what `set` and `insert` leave: the candidate for a
-library tactic or lemma), and 6 to 12 for each handler or service theorem. No
+(15 on the library's lemmas for what `set` and `insert` leave, from 28; a
+tactic that walked a write would leave about 5: `sql-library.md`, "Tidied
+before the ability is built on it"), and 6 to 12 for each handler or service
+theorem. No
 line is about handlers, transactions or the model's plumbing.
 
 ## 4. Beside a storage ability of the service's own
