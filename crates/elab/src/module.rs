@@ -1797,9 +1797,11 @@ impl Elaborator {
                 };
                 // The core's and the library files' tests run under the
                 // library test target (`library_tests`), and are skipped
-                // otherwise.
+                // otherwise, except in the files `check --std` names, whose
+                // tests it checks (`check_library_targets_with_tests`).
                 if self.unit.loading_prelude
                     && !self.options.library_tests
+                    && !self.loading_with_tests()
                     && matches!(decl, Decl::Test { .. })
                 {
                     if self.present.nav.is_some() || self.lints_on() {
@@ -3968,7 +3970,10 @@ impl Elaborator {
                 {
                     result = self.test(name, expr, *span);
                 }
-                if result.is_ok() {
+                // Not a library file's test checked by `check --std`: the
+                // library's tests are checked, not linted, as under the
+                // library test target (which shows no lints).
+                if result.is_ok() && !self.loading_with_tests() {
                     let site = crate::lint::Site {
                         test: true,
                         ..Default::default()
