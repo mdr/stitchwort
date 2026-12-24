@@ -169,7 +169,8 @@ theorem Sql.Table.settleSaved ∀ (table: Sql.Table db row) (state after: db) (n
               let same: table.put state new = after := Result.okInjective saved
               let kept: table.uniques.all (.kept new) = True :=
                 Eq.trans
-                  (List.allCong table.uniques (.kept new) (unique => !(!(unique.kept new))) (unique => cases))
+                  (List.allCong table.uniques (.kept new) (unique => !(!(unique.kept new))) (unique =>
+                    (Bool.notNot (unique.kept new)).flipped))
                   (List.findNoneAll table.uniques (unique => !(unique.kept new)) taken)
               Both same.flipped (rewrite <- same, table.stored state new then kept)
 
@@ -400,3 +401,144 @@ theorem Sql.Table.insertSucceeds ∀ (table: Sql.Table db row) (state: db) (new:
   let noneUsed := List.findNoneOfMem (referrer => !(referrer.intact after)) table.referredBy (referrer member =>
     rewrite intact referrer member)
   rewrite fits, noneTaken, noneMissing, noneUsed
+
+--| A three-valued "and" is true only when both sides are.
+theorem Sql.and3True ∀ (a b: Option Bool) (both: Sql.and3 a b = Some True): a = Some True ∧ b = Some True := cases
+
+--| The other way from [`Sql.Field.allSameOfEqual`]: fields all the same
+--| by SQL's `=` hold equal values in the two rows, none of them null.
+theorem Sql.Field.equalOfAllSame ∀ (fields: List (Sql.Field row)) (new r: row)
+    (same: Sql.Field.allSame fields new r = Some True):
+    (fields.map (.write new)).any .isNull = False ∧ fields.map (.write new) = fields.map (.write r) :=
+  match fields with
+    | [] => Both byComputing byComputing
+    | [field, ..rest] =>
+      match Sql.and3True (field.same new r) (Sql.Field.allSame rest new r) same with
+        | Both head tail =>
+          match nullR: (field.write r).isNull, nullNew: (field.write new).isNull, equal: field.write r
+            == field.write new with
+            | False, False, True =>
+              match Sql.Field.equalOfAllSame rest new r tail with
+                | Both present values => Both present (rewrite DecEq.sound equal, values)
+
+--| A row that passes a key's `shares` condition clashes with `new` on
+--| the key: with [`Sql.Unique.sharesOfClash`], the read and the model
+--| agree on what a clash is.
+theorem Sql.Unique.clashOfShares ∀ (unique: Sql.Unique row) (new r: row)
+    (passes: (unique.shares new).holds r = True):
+    unique.clash new r = True :=
+  match same: Sql.Field.allSame unique.fields new r with
+    | Some True =>
+      match Sql.Field.equalOfAllSame unique.fields new r same with
+        | Both present values => unique.clashOfSame new r present values
+
+--| A clash is the same either way round.
+theorem Sql.Unique.clashFlip ∀ (unique: Sql.Unique row) (a b: row)
+    (clash: unique.clash a b = True):
+    unique.clash b a = True :=
+  match present: (unique.values a).any .isNull, same: unique.values a == unique.values b with
+    | False, True => rewrite <- DecEq.sound same, present then DecEq.refl (unique.values a)
+
+--| Two rows that each clash with a third clash with each other.
+theorem Sql.Unique.clashVia ∀ (unique: Sql.Unique row) (a b via: row)
+    (first: unique.clash a via = True)
+    (second: unique.clash b via = True):
+    unique.clash a b = True :=
+  match presentA: (unique.values a).any .isNull, sameA: unique.values a
+    == unique.values via, presentB: (unique.values b).any .isNull, sameB: unique.values b == unique.values via with
+    | False, True, False, True =>
+      unique.clashOfSame a b presentA (Eq.trans (DecEq.sound sameA) (DecEq.sound sameB).flipped)
+
+--| When rows that kept a key no longer keep it after each is passed
+--| through `f`, two of them clash afterwards: an earlier and a later one.
+theorem Sql.Unique.brokenBy ∀ (unique: Sql.Unique row) (f: row → row) (rows: List row)
+    (kept: unique.kept rows = True)
+    (broken: unique.kept (rows.map f) = False):
+    ∃ (pair ∈ rows.pairs) => unique.clash (f pair.fst) (f pair.snd) = True :=
+  match rows with
+    | [head, ..rest] =>
+      match noClash: rest.any (unique.clash head), keptRest: unique.kept rest with
+        | False, True =>
+          match hit: (rest.map f).any (unique.clash (f head)) with
+            | True =>
+              match (List.anyReads (rest.map f) (unique.clash (f head))).forward hit with
+                | Witness after (Both inMapped clash) =>
+                  match List.memMapElim f after rest inMapped with
+                    | Witness later (Both inRest isAfter) => (
+                      (head, later),
+                      (List.memPairsCons head later head rest).backward (Inl (Both byComputing inRest)),
+                      rewrite isAfter then clash
+                    )
+            | False =>
+              match unique.brokenBy f rest keptRest broken with
+                | (pair, member, clash) =>
+                  match pair with
+                    | (first, second) =>
+                      ((first, second), (List.memPairsCons first second head rest).backward (Inr member), clash)
+
+--| A row of the table that clashes with `new` on one of the table's keys,
+--| and not on its own key, is one [`Sql.Table.blocking`] finds.
+theorem Sql.Table.blockingOfClash ∀ (table: Sql.Table db row) (state: db) (new r: row) (unique: Sql.Unique row)
+    (inTable: r ∈ table.rows state)
+    (member: unique ∈ table.uniques)
+    (apart: table.key.clash r new = False)
+    (hit: unique.clash new r = True):
+    r ∈ (table.blocking new).rows state :=
+  let onKey: (table.key.shares new).holds r = False := match passes: (table.key.shares new).holds r with
+    | False => byComputing
+    | True =>
+      (Bool.falseNotTrue
+        (Eq.trans apart.flipped (table.key.clashFlip new r (table.key.clashOfShares new r passes)))).impossible
+  let other: (Sql.Unique.anyShares table.unique new).holds r = True := match member with
+    | Inl isKey =>
+      (Bool.falseNotTrue (Eq.trans apart.flipped (table.key.clashFlip new r (rewrite isKey then hit)))).impossible
+    | Inr listed => Sql.Unique.anySharesOfMember table.unique unique new r listed (unique.sharesOfClash new r hit)
+  List.memFilterIntro
+    (table.rows state)
+    ((Sql.Unique.anyShares table.unique new).and (table.key.shares new).notTrue).holds
+    inTable
+    (rewrite Sql.Condition.andHolds (Sql.Unique.anyShares table.unique new) (table.key.shares new).notTrue r,
+        other,
+        onKey)
+
+--| A `change` refused as taken has a cause the read before it finds: in
+--| a table whose keys were distinct, [`Sql.Table.blocking`] gives at
+--| least one row, which is why the read is sent first and its answer
+--| trusted, with no error to catch.
+--|
+--| Proof idea: the changed rows no longer keep some key, so two of them
+--| clash after the change ([`Sql.Unique.brokenBy`]); they didn't before,
+--| so one of the two is the changed row, and both can't be, since two
+--| rows with `new`'s key would have clashed on it. The other is the row
+--| in the way.
+theorem Sql.Table.changeTakenFound ∀ (table: Sql.Table db row) (state: db) (new: row) (name: Text)
+    (sound: table.sound state = True)
+    (refused: (table.change new).apply state = Err (Taken name)):
+    ∃ (r ∈ (table.blocking new).rows state) => r ∈ table.rows state :=
+  match fit: table.columns.find (field => !(field.fits new)) with
+    | None =>
+      let swap := (r: row) => if table.key.clash r new then new else r
+      match table.settleTaken state ((table.rows state).map swap) name refused with
+        | (unique, member, broken) =>
+          let wasKept: unique.kept (table.rows state) = True :=
+            List.allMember (.kept (table.rows state)) table.uniques sound unique member
+          let keyKept: table.key.kept (table.rows state) = True :=
+            List.allMember (.kept (table.rows state)) table.uniques sound table.key (Inl byComputing)
+          match unique.brokenBy swap (table.rows state) wasKept broken with
+            | (pair, together, hit) =>
+              match pair with
+                | (a, b) =>
+                  let members := List.memPairs (a, b) (table.rows state) together
+                  let apart := unique.keptApart (table.rows state) wasKept a b together
+                  let keyApart := table.key.keptApart (table.rows state) keyKept a b together
+                  match onA: table.key.clash a new, onB: table.key.clash b new with
+                    | False, False => (Bool.falseNotTrue (Eq.trans apart.flipped hit)).impossible
+                    | True, True =>
+                      (Bool.falseNotTrue (Eq.trans keyApart.flipped (table.key.clashVia a b new onA onB))).impossible
+                    | True, False =>
+                      (b, table.blockingOfClash state new b unique members.right member onB hit, members.right)
+                    | False, True => (
+                      a,
+                      table.blockingOfClash state new a unique members.left member onA (unique.clashFlip a new hit),
+                      members.left
+                    )

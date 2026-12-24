@@ -6,7 +6,7 @@
 -- parcel has its event. No database is involved: `Depot` is the model.
 
 import Std (Bool, Eq, Exists, List, Nat, Option, Result, Sql, Text, byDecision)
-import Std.Sql.Clash (Taken, Missing, StillUsed)
+import Std.Sql.Clash (Taken, Missing, StillUsed, CantHold)
 import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)
 
 type Parcel = {
@@ -240,6 +240,19 @@ test "a row that doesn't fit says where and what, never the value" :=
     ∧ ((parcelById 3).answer heading [[Some "3", Some "SW3", Some "bob", Some "-500", None, Some "f"]]).mapError .words
       == Err "parcels.grams: a negative number, and the type here is Nat"
 
+test "a tracking code a database can't hold is refused, and nothing is sent" :=
+  (book (parcel4 "SW\u{0}4" None)).apply depot == Err (CantHold "parcels" "tracking")
+    ∧ (book (parcel4 "SW\u{0}4" None)).steps == []
+
+-- Changing a whole parcel can break the tracking code's uniqueness, and
+-- the database's error for that ends the transaction; so the read that
+-- finds a clash is sent first.
+test "a change asks who is in its way before it updates" :=
+  let moved := parcel4 "SW1" None |> (parcel => { parcel | id = 2 })
+  ((Parcels.table.change moved).steps.map .atRows) == [Some (1, Taken "parcels"), None]
+    ∧ ((Parcels.table.blocking moved).run depot).map .id == [1]
+    ∧ (Parcels.table.change moved).apply depot == Err (Taken "parcels")
+
 -- A description gone stale: the tracking column misspelt and no longer
 -- unique, and the events' reference forgotten.
 def Parcels.stale: Sql.Table Depot Parcel := { Parcels.table |
@@ -304,6 +317,19 @@ theorem bookingKeepsCodes ∀ (depot after: Depot) (parcel: Parcel)
     (booked: (book parcel).apply depot = Ok after):
     Parcels.table.sound after = True :=
   (Sql.Table.insertSaved Parcels.table depot after parcel booked).right
+
+--| Whatever parcel is booked, the row a database sends back for it reads
+--| as that parcel: no column is read into the wrong field.
+theorem parcelReadBack ∀ (parcel: Parcel): Parcels.table.read (Parcels.table.columns.map (.cell parcel)) = Ok parcel :=
+  Parcels.table.readWritten parcel
+
+--| A booking refused as taken has a cause one can read: some parcel
+--| there shares the new one's id or tracking code.
+theorem refusedBookingHasACause ∀ (depot: Depot) (parcel: Parcel) (name: Text)
+    (sound: Parcels.table.sound depot = True)
+    (refused: (book parcel).apply depot = Err (Taken name)):
+    ∃ (other ∈ (Parcels.table.clashing parcel).rows depot) => other ∈ depot.parcels :=
+  Parcels.table.insertTakenFound depot parcel name sound refused
 
 --| Every delivered parcel has its event. No constraint in a database can
 --| say this: it is kept only if every write keeps it.
