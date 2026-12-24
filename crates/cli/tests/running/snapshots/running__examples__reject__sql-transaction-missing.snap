@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-REWRITE-NOTHING] Error: `rewrite` found no `Sql.Closed.around _` in the goal
+[E-REWRITE-NOTHING] Error: `rewrite` found no `Sql.Closed.around (busy := _busy) _` in the goal
      ╭─[ reject/sql-transaction-missing.sw:57:15 ]
      │
   43 │ ╭─▶ def finished (id seconds: Nat): {Sql Event, Fail, Throw Text} () := match (runnerById id).first.fetch with
@@ -13,7 +13,7 @@ expression: output
      │ 
   57 │           rewrite same then
      │                   ──┬─  
-     │                     ╰─── looking for `Sql.Closed.around _`
+     │                     ╰─── looking for `Sql.Closed.around (busy := _busy) _`
      │
      ├─[ std/Sql/Ability.sw:_:_ ]
      │
@@ -23,7 +23,7 @@ expression: output
      │ │                                     
      │ ╰───────────────────────────────────── this `match`
      │     
-     │     Note 1: `Sql.Closed.around _` is what a `Sql.transaction` leaves in a goal, and the code this goal is about has none at this point: either the `Sql.transaction` is missing from it, or this proof is for other code
+     │     Note 1: `Sql.Closed.around (busy := _busy) _` is what a `Sql.transaction` leaves in a goal, and the code this goal is about has none at this point: either the `Sql.transaction` is missing from it, or this proof is for other code
      │     
      │     Note 2: goal as written: `Sql.keeps Event.Fair event way (_ => Fail.toResult (_ => Throw.toResult (_ => finished id seconds)))`
      │     

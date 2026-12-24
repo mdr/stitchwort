@@ -101,21 +101,25 @@ type Sql.Attempts.World (db: Type) = {
 def Sql.Attempts.World.failed (inside: Sql.Attempts.World db): Sql.Attempts.World db :=
   { inside | world = { inside.world | way = inside.world.way.failed } }
 
+--| Whether the next failure is of a transaction that was only `busy`.
+def Sql.Attempts.World.busy (inside: Sql.Attempts.World db): Bool := inside.world.way.busy.head.getOr False
+
 --| Does an operation, or begins a transaction. Inside an open transaction
 --| it goes `well`: a transaction fails as a whole, at its beginning.
 --| Outside one it is a piece of its own, which may fail; and if the
---| program has used the database before, there is a gap first.
+--| program has used the database before, there is a gap first. Whether a
+--| failure is of a transaction that was only `busy`, the way says.
 def Sql.Attempts.World.attempt (inside: Sql.Attempts.World db)
-    (well: Sql.Attempts.World db → Sql.Attempts db a) (failed: Text → Sql.Attempts.World db → Sql.Attempts db a):
+    (well: Sql.Attempts.World db → Sql.Attempts db a) (failed: Sql.Fault → Sql.Attempts.World db → Sql.Attempts db a):
     Sql.Attempts db a :=
   match inside.world.kept, inside.used with
     | [_, .._], _ => well inside
     | [], False =>
       let begun := { inside | used = True }
-      (well begun).orFails (failed inside.why begun.failed)
+      (well begun).orFails (failed { why = inside.why, busy = inside.busy } begun.failed)
     | [], True => Then inside.world.now (now why =>
       let begun := { inside | world = { inside.world | now }, why }
-      (well begun).orFails (failed why begun.failed))
+      (well begun).orFails (failed { why, busy = inside.busy } begun.failed))
 
 --| The pieces of `prog` from the middle of one, as [`Sql.piecesFrom`] has
 --| them, each of which may fail. [`Sql.attempts`] begins here with a piece
@@ -124,15 +128,15 @@ def Sql.attemptsFrom (prog: () → {Sql db} a): Sql.Attempts.World db → Sql.At
   handle prog() with
     | return answer => inside => Last inside.world.now answer
     | Sql.ask statement, resume =>
-      .attempt (inside => resume (Known inside.world.now inside.world.way) inside) (why inside =>
-        resume (Broken why) inside)
+      .attempt (inside => resume (Known inside.world.now inside.world.way) inside) (fault inside =>
+        resume (Broken fault.why) inside)
     | Sql.write write, resume =>
       .attempt
         (inside =>
           match write.apply inside.world.now with
             | Ok after => resume (Ok (Ok ())) { inside | world = { inside.world | now = after } }
             | Err clash => resume (Ok (Err clash)) inside)
-        (why inside => resume (Err why) inside)
+        (fault inside => resume (Err fault.why) inside)
     | Sql.add add, resume =>
       .attempt
         (inside =>
@@ -141,12 +145,12 @@ def Sql.attemptsFrom (prog: () → {Sql db} a): Sql.Attempts.World db → Sql.At
               world = { inside.world | now = saved.snd, way = inside.world.way.next }
             }
             | Err clash => resume (Ok (Err clash)) { inside | world = { inside.world | way = inside.world.way.next } })
-        (why inside => resume (Err why) inside)
+        (fault inside => resume (Err fault.why) inside)
     | Sql.mark mark, resume => before =>
       match mark with
         | Begin _ =>
-          before.attempt (inside => resume (Ok ()) { inside | world = inside.world.marked mark }) (why inside =>
-            resume (Err why) inside)
+          before.attempt (inside => resume (Ok ()) { inside | world = inside.world.marked mark }) (fault inside =>
+            resume (Err fault) inside)
         | Unmeant text => Stuck text
         | _ => resume (Ok ()) { before | world = before.world.marked mark }
 
@@ -199,6 +203,12 @@ def Sql.Attempts.Keeps (attempts: Sql.Attempts db a) (rule: db → Prop)
 --| nothing: nothing of that transaction is saved, and it ends with a
 --| `Fail` of its own. That is so of a read whose answer doesn't read too
 --| ([`Sql.unreadable`]).
+--|
+--| **A transaction with a `busy`** ([`Sql.transaction`]) that fails ends in
+--| one of two ways, a refusal or a `Fail`, and `way` says which. So its proof
+--| splits on that where the transaction begins, after the two lines that open
+--| it: `match said: way.busy.head with | None => … | Some True => … | Some
+--| False => …`, each with the proof there is without `busy`.
 --|
 --| **The proof is of `rule` and of nothing else.** A program that saves
 --| again after a failure may save twice, since the first may have been

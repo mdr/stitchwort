@@ -68,7 +68,9 @@ import Sql.Wrong (NoColumn, NotOne)
 --| `afterFailures` are the `numbers` for after the first failure of the
 --| database, for after the second, and so on
 --| ([`Sql.keepsThroughFailures`]): what failed may be saved after all,
---| with numbers of its own.
+--| with numbers of its own. `busy` says of each of those failures whether,
+--| if it is a transaction's, only other transactions were in its way
+--| ([`Sql.Fault`]); the ones it doesn't reach are of a broken database.
 --|
 --| A test uses [`Sql.Way.Kept`] and [`Sql.Way.Reversed`]. One that passes
 --| one way and not the other leans on an order or a number no database
@@ -77,7 +79,8 @@ import Sql.Wrong (NoColumn, NotOne)
 type Sql.Way = {
   reversed: Bool,
   numbers: List Nat := [],
-  afterFailures: List (List Nat) := []
+  afterFailures: List (List Nat) := [],
+  busy: List Bool := []
 }
 
 --| Rows as the model keeps them, and each new number one above every
@@ -95,7 +98,15 @@ def Sql.Way.next (way: Sql.Way): Sql.Way := { way | numbers = way.numbers.drop 1
 
 --| The way after a failure of the database.
 def Sql.Way.failed (way: Sql.Way): Sql.Way :=
-  { way | numbers = way.afterFailures.head.getOr [], afterFailures = way.afterFailures.drop 1 }
+  { way | numbers = way.afterFailures.head.getOr [], afterFailures = way.afterFailures.drop 1, busy = way.busy.drop 1 }
+
+--| Why a database's handler didn't do what a [`Sql.Mark`] asked. `why` is
+--| for a log. `busy` is said of a transaction that met another on its last
+--| try, and so can be expected to go through if it is asked for again: not
+--| of a database that can't be reached or refuses the program, a statement
+--| that is refused, or a connection lost on the last try, any of which may
+--| be so each time.
+type Sql.Fault = { why: Text, busy: Bool := False }
 
 --| A read: what is sent, what it means on the model (given the way round
 --| the model answers), and how a database's answer is read: its heading
@@ -180,13 +191,14 @@ type Sql.Mark =
 --|
 --| Each can also answer that the database is broken (`Broken`, or `Err`
 --| with the reason), which `fetch`, `save` and [`Sql.transaction`] turn
---| into a `Fail` where the program asked. Only a real database's handler
+--| into a `Fail` where the program asked; of a transaction it also says
+--| whether it was only `busy` ([`Sql.Fault`]). Only a real database's handler
 --| answers so: [`Sql.onModel`] never does.
 ability Sql (db: Type) where
   ask: Sql.Statement → {Sql db} Sql.Answer db
   write: Sql.Write db → {Sql db} Result (Result () Sql.Clash) Text
   add: Sql.Add db → {Sql db} Result (Result Nat Sql.Clash) Text
-  mark: Sql.Mark → {Sql db} Result () Text
+  mark: Sql.Mark → {Sql db} Result () Sql.Fault
 
 --| Fails because a database's answer didn't read, naming the table, the
 --| column and what was wrong, and spoils the open transaction, if there is
@@ -331,30 +343,40 @@ def Sql.Add.onModel (add: Sql.Add db) (way: Sql.Way) (state: db): Result (Nat, d
 --| [`Sql.transaction`] given what it marks its edges with. A program has
 --| no [`Sql.Closed`] to call it with; it is here for theorems, which meet
 --| it through [`Sql.Closed.aroundIs`].
-def Sql.transactionWith (closed: Sql.Closed) (body: () → {Sql db, Fail, Throw r} a): {Sql db, Fail, Throw r} a :=
-  (Sql.mark (Begin closed)).orFail
+def Sql.transactionWith (closed: Sql.Closed)
+    (busy: Text → {Fail} r := why => Fail.fail why) (body: () → {Sql db, Fail, Throw r} a):
+    {Sql db, Fail, Throw r} a :=
+  (match Sql.mark (Begin closed) with
+    | Ok _ => ()
+    | Err fault =>
+      -- `busy` first: with none given nothing then hangs on `fault.busy`, which a proof doesn't know.
+      match Fail.toResult (() => busy fault.why) with
+        | Ok refusal => if fault.busy then Throw.throw refusal else Fail.fail fault.why
+        | Err _ => Fail.fail fault.why)
   match Fail.toResult (() => Throw.toResult body) with
     | Ok (Ok value) =>
-      (Sql.mark (Commit closed)).orFail
+      (Sql.mark (Commit closed)).mapError (.why) |> .orFail
       value
     | Ok (Err refusal) =>
-      (Sql.mark (TakeBack closed)).orFail
+      (Sql.mark (TakeBack closed)).mapError (.why) |> .orFail
       Throw.throw refusal
     | Err why =>
       let _ := Sql.mark (TakeBack closed)
       Fail.fail why
 
 --| [`Sql.transaction`], where a [`Sql.Closed`] can be made.
-def Sql.Closed.around (body: () → {Sql db, Fail, Throw r} a): {Sql db, Fail, Throw r} a :=
-  Sql.transactionWith Sql.Closed.Token body
+def Sql.Closed.around (busy: Text → {Fail} r := why => Fail.fail why) (body: () → {Sql db, Fail, Throw r} a):
+    {Sql db, Fail, Throw r} a :=
+  Sql.transactionWith Sql.Closed.Token (busy := busy) body
 
 --| Every transaction is [`Sql.transactionWith`] one [`Sql.Closed`]: how a
 --| theorem about a handler with a transaction in it gets at what the
 --| transaction does. The model never looks at the `Sql.Closed`, so the
 --| handler computes once the goal is rewritten with this:
 --| `match Sql.Closed.aroundIs with | Witness closed same => rewrite same then …`.
-theorem Sql.Closed.aroundIs: ∃ (closed: Sql.Closed) => ∀ [db r a: Type] (body: ()
-      → {Sql db, Fail, Throw r} a) => Sql.Closed.around body = Sql.transactionWith closed body :=
+theorem Sql.Closed.aroundIs: ∃ (closed: Sql.Closed) => ∀ [db r a: Type] [busy: Text → {Fail} r] (body: ()
+      → {Sql db, Fail, Throw r} a) => Sql.Closed.around (busy := busy) body
+      = Sql.transactionWith closed (busy := busy) body :=
   Witness Sql.Closed.Token (body => byComputing)
 
 --| Runs `body` as one transaction: what it saved is kept when it returns,
@@ -376,8 +398,22 @@ theorem Sql.Closed.aroundIs: ∃ (closed: Sql.Closed) => ∀ [db r a: Type] (bod
 --| On a real database it fails, with `Fail`, when the database breaks
 --| under it: then nothing of it was saved, unless the failure says that
 --| nobody knows (the connection was lost while it was being committed).
+--|
+--| **`busy`** makes what is thrown when the tries have run out, the last of
+--| them at a conflict with another transaction: a refusal of the body's own
+--| type, from the reason. A service answers a 503 with
+--| `Sql.transaction (busy := Http.busy) (() => …)` ([`Http.busy`]), and
+--| the caller may ask again: nothing was saved. Left out, that is a `Fail`
+--| like any other. Every other failure is a `Fail` with `busy` too, for
+--| asking again may never help. The model never meets another transaction,
+--| so [`Sql.keeps`] and its proofs are the same with `busy`;
+--| [`Sql.keepsThroughFailures`] looks at both endings
+--| ([`Sql.Way`]'s `busy`). Of a transaction inside another only the
+--| outer one's `busy` counts.
 @[shared.whole "the database"]
-def Sql.transaction (body: () → {Sql db, Fail, Throw r} a): {Sql db, Fail, Throw r} a := Sql.Closed.around body
+def Sql.transaction (busy: Text → {Fail} r := why => Fail.fail why) (body: () → {Sql db, Fail, Throw r} a):
+    {Sql db, Fail, Throw r} a :=
+  Sql.Closed.around (busy := busy) body
 
 --| The model as [`Sql.onModel`] holds it: the state now, the state to go
 --| back to for each transaction that is open (innermost first), and the
