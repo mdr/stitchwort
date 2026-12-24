@@ -312,17 +312,17 @@ theorem finishCharged ∀ (shop after: Shop) (id pence: Nat) (before: shop.Charg
 
 --| Booking keeps the rule, whichever number the database gives: the new
 --| job isn't done.
-theorem bookCharged ∀ (shop after: Shop) (bike owner: Text) (id: Nat) (before: shop.Charged)
-    (done: (book bike owner).apply id shop = Ok after):
+theorem bookCharged ∀ (shop after: Shop) (bike owner: Text) (id: Nat)
+    (before: shop.Charged) (done: (book bike owner).Allows shop (Ok (id, after))):
     after.Charged :=
-  (rewrite (book bike owner).saves id shop after done then
+  (rewrite (book bike owner).savedIs shop id after done then
     (j member wasDone =>
       match member with
         | Inl isNew => Void.impossible (Bool.falseNotTrue (rewrite <- isNew at wasDone then wasDone))
         | Inr old => before j old wasDone))
 ```
 
-Both begin the same way. A write carries `does`, the model it leaves when it is saved, and the law `savedIs` says so (for an add the field is `saves`, given the number): after that one rewrite the goal is about the tables as the write changed them, and the table the write didn't touch is as it was by computing. What is left is the rule's own argument. For `finish`, a job in the changed table either is the one just marked, whose charge was just inserted, or is an old one, unchanged, whose charge is still there (`List.memMapIf` splits a member of a conditionally changed list that way). For `book`, the new job isn't done, and `id` is any number at all: nothing leans on which one the database picks.
+Both begin the same way. A write carries `does`, the model it leaves when it is saved, and the law `savedIs` says so (for an add, given the number): after that one rewrite the goal is about the tables as the write changed them, and the table the write didn't touch is as it was by computing. What is left is the rule's own argument. For `finish`, a job in the changed table either is the one just marked, whose charge was just inserted, or is an old one, unchanged, whose charge is still there (`List.memMapIf` splits a member of a conditionally changed list that way). For `book`, the hypothesis is `Allows`: every outcome a database may give, the job saved under any number no job had. The new job isn't done, and nothing leans on which number it got.
 
 Then the whole service:
 
@@ -344,10 +344,9 @@ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Reque
     (
       Http.Route.onKeeps _ _ _ _ _
         (booking =>
-          match saved: (book booking.bike booking.owner).apply
-            ((book booking.bike booking.owner).above shop + way.gap)
-            shop with
-            | Ok after => bookCharged shop after booking.bike booking.owner _ before saved
+          match ran: (book booking.bike booking.owner).onModel way shop with
+            | Ok (id, after) =>
+              bookCharged shop after booking.bike booking.owner id before (Sql.Add.onModelSaved _ way shop after id ran)
             | Err clash => before)
         (error refused => before),
       Http.Route.onKeeps _ _ _ _ _
@@ -355,7 +354,7 @@ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Reque
           match Sql.Closed.aroundIs with
             | Witness closed same =>
               rewrite same then
-                match found: (way.arrange ((jobById id).rows shop)).head with
+                match found: (jobById id).first.means way shop with
                   | None => before
                   | Some job =>
                     match saved: (finish id bill.pence.toNat).apply shop with
@@ -371,7 +370,7 @@ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Reque
 
 The statement is about `respond` itself, run on the model: any shop that keeps the rule, either `way`, any request. `Http.Routes.everyRespond` is chapter 13's law. It wants the property with the routes' answer left open (`answer`), a proof for the library's 404 and for its 405, and one proof for each route in order.
 
-Each route's proof is the handler's own case analysis. The booking route splits on whether the add was saved, at the number the model picks, and uses `bookCharged`. The finishing route opens the transaction (`Sql.Closed.aroundIs`), then splits as the handler does: no such job, the write saved (`finishCharged`), the write refused. Everything that only reads, and every refusal, leaves the shop as it was, which is `before`. Add a route that marks a job done without charging, and this theorem stops compiling.
+Each route's proof is the handler's own case analysis. The booking route splits on what the model answered the add, `onModel`. `Sql.Add.onModelSaved` says that a saved one was saved as a database may save it, which is what `bookCharged` asks, so the proof never says how the model chose the number. The finishing route opens the transaction (`Sql.Closed.aroundIs`), then splits as the handler does: on the first row the query means on the model (`first.means`), which is no job or some job, and then on the write, saved (`finishCharged`) or refused. Everything that only reads, and every refusal, leaves the shop as it was, which is `before`. Add a route that marks a job done without charging, and this theorem stops compiling.
 
 The theorem is about the model. What makes it a fact about the real service is that the handlers are the same, and that PostgreSQL does what the model says each statement does: the next section says how far that is checked.
 

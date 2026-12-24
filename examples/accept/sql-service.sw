@@ -389,7 +389,7 @@ theorem deliveredKeepsRecorded ∀ (depot: Depot) (way: Sql.Way) (id: Nat) (befo
   match Sql.Closed.aroundIs with
     | Witness closed same =>
       rewrite same then
-        match found: way.arrange ((parcelById id).rows depot) with
+        match found: (parcelById id).reading.means way depot with
           | [] => before
           | [parcel, ..rest] =>
             match saved: (deliver id).apply depot with
@@ -453,7 +453,7 @@ theorem everyRequestKeepsRecorded ∀ (depot: Depot) (way: Sql.Way) (request: Re
           match Sql.Closed.aroundIs with
             | Witness closed same =>
               rewrite same then
-                match found: way.arrange ((parcelById id).rows depot) with
+                match found: (parcelById id).reading.means way depot with
                   | [] => before
                   | [parcel, ..rest] =>
                     match saved: (deliver id).apply depot with

@@ -277,10 +277,10 @@ theorem finishCharged ∀ (shop after: Shop) (id pence: Nat) (before: shop.Charg
 
 --| Booking keeps the rule, whichever number the database gives: the new
 --| job isn't done.
-theorem bookCharged ∀ (shop after: Shop) (bike owner: Text) (id: Nat) (before: shop.Charged)
-    (done: (book bike owner).apply id shop = Ok after):
+theorem bookCharged ∀ (shop after: Shop) (bike owner: Text) (id: Nat)
+    (before: shop.Charged) (done: (book bike owner).Allows shop (Ok (id, after))):
     after.Charged :=
-  (rewrite (book bike owner).saves id shop after done then
+  (rewrite (book bike owner).savedIs shop id after done then
     (j member wasDone =>
       match member with
         | Inl isNew => Void.impossible (Bool.falseNotTrue (rewrite <- isNew at wasDone then wasDone))
@@ -304,10 +304,9 @@ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Reque
     (
       Http.Route.onKeeps _ _ _ _ _
         (booking =>
-          match saved: (book booking.bike booking.owner).apply
-            ((book booking.bike booking.owner).above shop + way.gap)
-            shop with
-            | Ok after => bookCharged shop after booking.bike booking.owner _ before saved
+          match ran: (book booking.bike booking.owner).onModel way shop with
+            | Ok (id, after) =>
+              bookCharged shop after booking.bike booking.owner id before (Sql.Add.onModelSaved _ way shop after id ran)
             | Err clash => before)
         (error refused => before),
       Http.Route.onKeeps _ _ _ _ _
@@ -315,7 +314,7 @@ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Reque
           match Sql.Closed.aroundIs with
             | Witness closed same =>
               rewrite same then
-                match found: (way.arrange ((jobById id).rows shop)).head with
+                match found: (jobById id).first.means way shop with
                   | None => before
                   | Some job =>
                     match saved: (finish id bill.pence.toNat).apply shop with
