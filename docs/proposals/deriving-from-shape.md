@@ -1346,3 +1346,116 @@ next stages take up; what stage 1's review says to them is in
   own turn in the module's order, from the checked type, is the move
   [declaring-marks.md](declaring-marks.md) §3 describes; not built.
 - *The law* (stage 4) and a second format (stage 5) are as planned.
+
+## 11. Pilot: could the mark also prove that a value is read back? (SW-7806, 24 December 2026)
+
+**The question.** `Json.Faithful.textReadBack` says that decoding the text
+of a value gives the value, for a type with a proof of `Json.IsFaithful`.
+The guide's lending desk writes that proof by hand for its two types, 16
+lines (`Tool.faithful` and `Desk.faithful` in
+`docs/guide/examples/desk.sw`). Could `@[json]` write it?
+
+**The answer.** Yes, in one fixed form, for every kind of type a mark
+takes. But not under every mark: the proofs cost about as much to check as
+the rest of a marked type, and few programs ask for them. Nothing is built.
+
+**The form.** For a type `T`, with a proof `p` for each field that is data:
+
+- `whole` is `byComputing`.
+- `fits` is a match on the constructors, each `rewrite p.fits scope field`
+  for its fields.
+- `back` is the same match with `rewrite p.back field`. At a proof field
+  the rest goes inside `Decidable.elimEq _ _ _ _ (_ => …) (over => (over
+  ok).impossible)`, since reading decides the fact again.
+- A field whose law holds by computing (`Text`, `Bool`, a number in digits
+  or in quotes) is left out: `rewrite` refuses a rule with nothing to do.
+  A constructor with no field left is `byComputing`.
+- `p` follows the field's type: the library's proof, `Json.faithfulList`,
+  `Json.faithfulOption` or `Json.faithfulMap` of one, another marked
+  type's, or an argument for a type parameter.
+- A type that holds itself has, for each of its generated functions, a
+  theorem that recurses as that function does, and those are its `fits`
+  and `back`.
+
+Written by hand in
+[deriving-from-shape/readback.sw](deriving-from-shape/readback.sw) and
+[readback-recursive.sw](deriving-from-shape/readback-recursive.sw), both of
+which check. The times are the lowest of ten copies of each type on a busy
+machine (load about 100), or of one run where it says so; "the type" is
+its declaration and its `Json.Codec`, not the functions the mark
+generates.
+
+| Kind of type | Example | The form works | Its proof, ms | The type, ms |
+|---|---|---|---|---|
+| Record with a proof field | `Weight` | yes | 1.9 | 1.5 |
+| Record: a renamed field, a default, an option, a held type | `Parcel` | yes | 6.3 | 2.7 |
+| Record of a list | `Batch` | yes | 2.3 | 1.1 |
+| Union, with its own tag and names | `Event` | yes | 7.9 | 1.2 |
+| Enum | `Colour` | yes, all `byComputing` | 0.6 | 8.2 |
+| New type | `ParcelId` | yes | 1.0 | 2.6 |
+| Numbers in digits and in quotes | `Ledger` | yes, all `byComputing` | 1.6 | 7.2 |
+| Defaults on options, an option of an option, free-form `Json` | `Defaults` | yes | 14.6 | 12.7 |
+| Type parameter | `Page`, `Box` | yes, given the parameter's proof; a bare field of the parameter also needs `Json.resolveWhole` | 5.0, 4.7 | 9.8, 8.6 |
+| A parameter that isn't a type, with a fact about it | `Bounded` | yes | 2.0 | 6.2 |
+| Proof fields between others | `Middle` | yes, nested in field order | 15 (one run) | |
+| Holds itself, in a list and an option | `Folder` | yes, for a copy of the generated functions | 85 (one run) | |
+| Two that hold each other | | can't be marked yet, so there is no codec to prove anything of | | |
+| Holds a type whose codec is by hand and has no proof | `Holder` | no: there is nothing to rewrite with | | |
+
+Not tried: a list of lists of the type itself (`Shelf`), a map field, and
+the form as the mark would generate it. A type that holds itself has
+`textReadBackShallow`, which keeps one condition on the value, its depth.
+
+**What it costs a program that never asks.** User CPU time of `check` with
+the library from the cache, the lowest of five:
+
+| Program | Without the proofs | With them | More |
+|---|---|---|---|
+| One type of two fields | 0.21 s | 0.25 s | 19% |
+| The 11 types timed above | 0.26 s | 0.37 s | 42% |
+| Ten copies of them, 110 types | 0.94 s | 1.56 s | 66% |
+| One type, the library checked afresh (one run) | 6.96 s | 9.79 s | 41% |
+
+The first and last rows are mostly the library: a program that converts to
+JSON doesn't need `Json/Faithful.sw`, `Json/FaithfulAsText.sw` or what
+they stand on, and with the proofs it would. That is far over the few per
+cent that would have let this go under the existing mark.
+
+**Where a held type has no proof.** The mark must go on working, so the
+proof would have to be left out without a word, and so would that of every
+type that holds this one. Who then asks for it sees what they see today:
+
+```
+[E-UNKNOWN-NAME] Error: no function `faithful` in `Plain`
+```
+
+It doesn't say which field is the cause, perhaps two types down. Under
+every mark this can't be better than a note on that error. Where the proof
+is asked for, it can be an error at the field.
+
+**Recommendation: made only when asked for.** An attribute beside the
+mark, say `@[json, json.faithful]`, declares `T.faithful: Json.IsFaithful
+T` (for a type with parameters, given theirs).
+
+- A program without it pays nothing.
+- A field's type without a proof is an error at that field: "`odd` holds
+  an `Odd`, which has no `Odd.faithful`: mark it `@[json.faithful]`, or
+  prove it by hand".
+- A proof by hand of that name and statement serves as a field's, so a
+  codec by hand joins in.
+- The desk's 16 lines become two attributes.
+
+Its cost to build: a generator beside `marks::generate`, a new part after
+`Part::From` in its order, and for a type that holds itself theorems for
+each helper function. A second format would need its own form of the law,
+so the attribute belongs to JSON's row of the table of marks.
+
+**The alternative: under every mark.** Nothing to learn, and `T.faithful`
+is always there when it can be. Against it are the times above, a proof
+that is missing in silence, and a name, `faithful`, taken in every marked
+type. It would be worth another look if the library's part were cheap to
+load and the proof were checked only when something uses it.
+
+**Question for Matt.** Is the attribute worth building, or do the 16 lines
+stay as they are until a second program wants them? The orchestrator's to
+number and put.
