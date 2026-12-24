@@ -2,12 +2,30 @@
 -- (`Sql/Made.sw`). Each is about every outcome a database may give
 -- (`Sql.Add.Allows`), so none leans on which number was made.
 
+--| With a number no row has, an add comes to an outcome a database may
+--| give.
+theorem Sql.Add.numberedAllowed ∀ (add: Sql.Add db) (key: Nat) (state: db)
+    (fresh: add.fresh state key = True):
+    add.Allows state (add.numbered key state) :=
+  match did: add.apply key state with
+    | Ok after => Both fresh did
+    | Err clash => Witness key (Both fresh did)
+
+--| And every outcome a database may give is one of those.
+theorem Sql.Add.allowedNumbered ∀ (add: Sql.Add db) (state: db)
+    (outcome: Result (Nat, db) Sql.Clash) (allowed: add.Allows state outcome):
+    ∃ (key: Nat) => add.fresh state key = True ∧ add.numbered key state = outcome :=
+  match outcome with
+    | Ok (key, after) => Witness key (Both allowed.left (Eq.cong (r => r.map (after => (key, after))) allowed.right))
+    | Err clash =>
+      match allowed with
+        | Witness key (Both fresh refused) =>
+          Witness key (Both fresh (Eq.cong (r => r.map (after => (key, after))) refused))
+
 --| The model's outcome when run is one a database may give, whichever
 --| gap it leaves.
 theorem Sql.Add.runAllowed ∀ (add: Sql.Add db) (gap: Nat) (state: db): add.Allows state (add.run gap state) :=
-  match did: add.apply (add.above state + gap) state with
-    | Ok after => Both (add.aboveFresh state gap) did
-    | Err clash => Witness (add.above state + gap) (Both (add.aboveFresh state gap) did)
+  add.numberedAllowed (add.above state + gap) state (add.aboveFresh state gap)
 
 --| A fresh number is no row's.
 theorem Sql.Made.freshMeans ∀ (made: Sql.Made db row) (state: db) (key: Nat)

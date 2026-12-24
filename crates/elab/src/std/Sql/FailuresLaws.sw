@@ -302,6 +302,24 @@ test "Sql.mixedWithFailures: a failed write that never lands, lands at once, or 
     ∧ after [Arrives 0 Kept, Fails 0 "lost", GoesOn 0, Lands 0, GoesOn 0] == ([2, 1], [Ok 0])
     ∧ after [Arrives 0 Kept, Fails 0 "lost", Fails 0 "down"] == ([], [Err "down"])
 
+--| For this library's tests: adds a pair the database numbers; if that
+--| fails, adds another. The number of the one it was told of.
+def Sql.Example.addAgain (): {Sql (List Sql.Example.Pair), Fail} Result Nat Sql.Clash :=
+  let add := Sql.Example.numbered.add (a => { a, b = None })
+  match Fail.toResult (() => add.save) with
+    | Ok saved => saved
+    | Err _ => add.save
+
+test "Sql.mixedWithFailures: an add that failed and lands late has a number of its own, whichever comes first" :=
+  let after := (landing: List (Sql.Attempts.Turn ())) =>
+    let mixture :=
+      Sql.mixedWithFailures
+        (_ => () => Fail.toResult Sql.Example.addAgain)
+        []
+        ([Arrives () { reversed = False, numbers = [7], afterFailures = [[9]] }, Fails 0 "lost"] ++ landing)
+    (mixture.now.map .a, mixture.answered.map .answer)
+  after [GoesOn 0, Lands 0] == ([7, 9], [Ok (Ok 9)]) ∧ after [Lands 0, GoesOn 0] == ([9, 7], [Ok (Ok 9)])
+
 test "Sql.mixedWithFailures: a transaction fails as a whole, even if its body catches a failure" :=
   let serve: Nat → () → {Sql (List Sql.Example.Pair)} Result (Result Nat Text) Text := _ =>
     () => Fail.toResult (() => Throw.toResult (() => Sql.transaction Sql.Example.addOrCount))

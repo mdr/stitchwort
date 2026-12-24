@@ -99,6 +99,11 @@ type Sql.Attempts.World (db: Type) = {
   why: Text
 }
 
+--| The program after a failure. What failed may be saved after all, with
+--| the numbers it had, so the program's next adds have others.
+def Sql.Attempts.World.failed (inside: Sql.Attempts.World db): Sql.Attempts.World db :=
+  { inside | world = { inside.world | way = inside.world.way.failed } }
+
 --| Does an operation, or begins a transaction. Inside an open transaction
 --| it goes `well`: a transaction fails as a whole, at its beginning.
 --| Outside one it is a piece of its own, which may fail; and if the
@@ -110,10 +115,10 @@ def Sql.Attempts.World.attempt (inside: Sql.Attempts.World db)
     | [_, .._], _ => well inside
     | [], False =>
       let begun := { inside | used = True }
-      (well begun).orFails (failed inside.why begun)
+      (well begun).orFails (failed inside.why begun.failed)
     | [], True => Then inside.world.now (now why =>
       let begun := { inside | world = { inside.world | now }, why }
-      (well begun).orFails (failed why begun))
+      (well begun).orFails (failed why begun.failed))
 
 --| `prog` cut into pieces that may each fail: its first piece, from the
 --| state given, and told the reason given if it fails.
@@ -141,8 +146,11 @@ def Sql.attempts (way: Sql.Way) (prog: () → {Sql db} a): db → Text → Sql.A
         .attempt
           (inside =>
             match add.onModel inside.world.way inside.world.now with
-              | Ok saved => resume (Ok (Ok saved.fst)) { inside | world = { inside.world | now = saved.snd } }
-              | Err clash => resume (Ok (Err clash)) inside)
+              | Ok saved => resume (Ok (Ok saved.fst)) { inside |
+                world = { inside.world | now = saved.snd, way = inside.world.way.next }
+              }
+              | Err clash =>
+                resume (Ok (Err clash)) { inside | world = { inside.world | way = inside.world.way.next } })
           (why inside => resume (Err why) inside)
       | Sql.mark mark, resume => before =>
         match mark with

@@ -468,10 +468,9 @@ theorem everyRequestKeepsRecorded ∀ (depot: Depot) (way: Sql.Way) (request: Re
     (
       Http.Route.onKeeps _ _ _ _ _
         (booking =>
-          match ran: booking.add.run way.gap depot with
+          match ran: booking.add.onModel way depot with
             | Ok (number, after) =>
-              let allowed := booking.add.runAllowed way.gap depot
-              bookRecorded depot after booking number before (rewrite ran at allowed then allowed)
+              bookRecorded depot after booking number before (Sql.Add.onModelSaved _ way depot after number ran)
             | Err clash => before)
         (error refused => before),
       Http.Route.onKeeps _ _ _ _ _

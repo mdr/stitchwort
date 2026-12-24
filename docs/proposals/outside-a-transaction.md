@@ -324,6 +324,15 @@ text, with `Sql.keeps` or with failures: `fetch` says so with a mark, `Unmeant`,
 and what is left to prove is `Sql.NeedsMeaning text`, which has no proofs. The laws about mixtures didn't
 change, since a request that keeps a rule is never stuck.
 
+**The number an add makes (SW-8182).** The model made one of two numbers, the sum of the rows' plus 1 or 2, so
+the second of two adds in a transaction was always numbered twice the first. A handler that took its writes
+back in just that case was proved to keep every rule, and on PostgreSQL kept two rows, numbered 3 and 4
+**[run]**. Now a `Sql.Way` holds the numbers the adds make, so a theorem for every `way` is for every number no
+row has. `Sql.Add.onModelEvery` says so: for each outcome that `Sql.Add.Allows`, some way gives it, whatever
+the later adds are to make. Proofs about one add didn't change; the second add of a transaction is answered
+`way.next`. What failed and lands late keeps the number it was to have, and the program has others after a
+failure (`afterFailures`).
+
 **Not covered: a program that can tell the model from a database.** One is proved to keep every rule, and
 breaks one on PostgreSQL **[run: `told-apart.sw.txt`, `raw`]**:
 

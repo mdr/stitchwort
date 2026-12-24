@@ -1,4 +1,3 @@
-import Sql.Way (Kept, Reversed)
 import Sql.Answer (Known, Cells, Broken)
 import Sql.Mark (Begin, Commit, TakeBack, Spoil, Unmeant)
 import Sql.Wrong (NoColumn, NotOne)
@@ -59,16 +58,48 @@ import Sql.Wrong (NoColumn, NotOne)
 -- docs/proposals/sql-ability.md is the design (SW-7980), and its probes
 -- the evidence. D4201, D4203, D4205, D4208.
 
---| Which of the answers a database may give the model gives: an unordered
---| read's rows as the model keeps them, or the other way round. The tied
---| rows of an ordered read follow it too. A test that passes one way and
---| not the other leans on an order no database promises.
-type Sql.Way = | Kept | Reversed
+--| Which of the answers a database may give the model gives.
+--|
+--| `reversed` is for an unordered read: its rows as the model keeps them,
+--| or the other way round. The tied rows of an ordered read follow it too.
+--|
+--| `numbers` are the numbers the database makes for the program's adds
+--| ([`Sql.Add.save`]), the first add's first. One that some row has can't
+--| be made and is passed over, and when there are none left the model
+--| makes one above every row's ([`Sql.Way.number`]). A theorem about every
+--| `way` is about every number a database may make
+--| ([`Sql.Add.onModelEvery`]).
+--|
+--| `afterFailures` are the `numbers` for after the first failure of the
+--| database, for after the second, and so on
+--| ([`Sql.keepsThroughFailures`]): what failed may be saved after all,
+--| with numbers of its own.
+--|
+--| A test uses [`Sql.Way.Kept`] and [`Sql.Way.Reversed`]. One that passes
+--| one way and not the other leans on an order or a number no database
+--| promises.
+type Sql.Way = {
+  reversed: Bool,
+  numbers: List Nat := [],
+  afterFailures: List (List Nat) := []
+}
+
+--| Rows as the model keeps them, and each new number one above every
+--| row's.
+def Sql.Way.Kept: Sql.Way := { reversed = False }
+
+--| Rows the other way round, and each new number two above every row's.
+def Sql.Way.Reversed: Sql.Way := { reversed = True }
 
 --| The rows this way round.
-def Sql.Way.arrange (way: Sql.Way) (rows: List a): List a := match way with
-  | Kept => rows
-  | Reversed => rows.reverse
+def Sql.Way.arrange (way: Sql.Way) (rows: List a): List a := if way.reversed then rows.reverse else rows
+
+--| The way after an add: its number is used.
+def Sql.Way.next (way: Sql.Way): Sql.Way := { way | numbers = way.numbers.drop 1 }
+
+--| The way after a failure of the database.
+def Sql.Way.failed (way: Sql.Way): Sql.Way :=
+  { way | numbers = way.afterFailures.head.getOr [], afterFailures = way.afterFailures.drop 1 }
 
 --| A read: what is sent, what it means on the model (given the way round
 --| the model answers), and how a database's answer is read: its heading
@@ -278,18 +309,25 @@ def Sql.Write.save (write: Sql.Write db): {Sql db, Fail} Result () Sql.Clash := 
 --| different numbers ([`Sql.Way.gap`]).
 def Sql.Add.save (add: Sql.Add db): {Sql db, Fail} Result Nat Sql.Clash := (Sql.add add).orFail
 
---| How far above the rows' numbers the model makes a new one: a
---| different number each way, so a test that names a number passes one
---| way and not the other.
-def Sql.Way.gap: (way: Sql.Way) → Nat
-  | Kept => 0
-  | Reversed => 1
+--| How far above the rows' numbers the model makes a new one, when `way`
+--| doesn't say which: a different number each way round, so a test that
+--| names a number passes one way and not the other.
+def Sql.Way.gap (way: Sql.Way): Nat := if way.reversed then 1 else 0
 
---| What the model answers an add in `state`, this way round: one of the
---| outcomes a database may give ([`Sql.Add.onModelSaved`]), with a
---| different number each way. A proof about a handler that saves an add
---| splits on this: `match ran: add.onModel way state with`.
-def Sql.Add.onModel (add: Sql.Add db) (way: Sql.Way) (state: db): Result (Nat, db) Sql.Clash := add.run way.gap state
+--| The number the model makes for an add in `state`: the first of the
+--| way's `numbers` that no row has, or one above every row's.
+-- `find`, not a `match`: `cases` splits every `match` it meets in a
+-- hypothesis, and one here made a proof about two adds run out of steps.
+def Sql.Way.number (way: Sql.Way) (add: Sql.Add db) (state: db): Nat :=
+  (way.numbers.find (add.fresh state)).getOr (add.above state + way.gap)
+
+--| What the model answers an add in `state`: one of the outcomes a
+--| database may give ([`Sql.Add.onModelSaved`]), and for every such
+--| outcome there is a way that gives it ([`Sql.Add.onModelEvery`]). A
+--| proof about a handler that saves an add splits on this: `match ran:
+--| add.onModel way state with`; for the next add the way is `way.next`.
+def Sql.Add.onModel (add: Sql.Add db) (way: Sql.Way) (state: db): Result (Nat, db) Sql.Clash :=
+  add.numbered (way.number add state) state
 
 --| [`Sql.transaction`] given what it marks its edges with. A program has
 --| no [`Sql.Closed`] to call it with; it is here for theorems, which meet
@@ -379,8 +417,8 @@ def Sql.onModel (start: db) (way: Sql.Way) (prog: () → {Sql db | e} a): {e} (d
           | Err clash => resume (Ok (Err clash)) world
       | Sql.add add, resume => world =>
         match add.onModel world.way world.now with
-          | Ok saved => resume (Ok (Ok saved.fst)) { world | now = saved.snd }
-          | Err clash => resume (Ok (Err clash)) world
+          | Ok saved => resume (Ok (Ok saved.fst)) { world | now = saved.snd, way = world.way.next }
+          | Err clash => resume (Ok (Err clash)) { world | way = world.way.next }
       | Sql.mark mark, resume => world => resume (Ok ()) (world.marked mark)
   go { now = start, kept = [], way }
 

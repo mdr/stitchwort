@@ -103,8 +103,8 @@ theorem Sql.Mixture.turnsSound ∀ (turns: List (Sql.Turn request)) (mixture: Sq
 --| **If each request keeps the rule, every mixture of requests does.**
 --|
 --| `serve` is what the service does for a request, and `each` is the
---| theorem about one request: from any state that keeps the rule, either
---| way round, [`Sql.keeps`]. Then after any list of turns ([`Sql.mixed`])
+--| theorem about one request: from any state that keeps the rule, any
+--| `way`, [`Sql.keeps`]. Then after any list of turns ([`Sql.mixed`])
 --| the rule holds: any number of requests, their pieces in any order, any
 --| of them stopped at any gap and never finished. Since it holds for every
 --| list of turns, it holds at every moment on the way too.

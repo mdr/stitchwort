@@ -103,8 +103,10 @@ def Sql.pieces (way: Sql.Way) (prog: () → {Sql db} a): db → Sql.Pieces db a 
       | Sql.add add, resume =>
         .next (inside =>
           match add.onModel inside.world.way inside.world.now with
-            | Ok saved => resume (Ok (Ok saved.fst)) { inside | world = { inside.world | now = saved.snd } }
-            | Err clash => resume (Ok (Err clash)) inside)
+            | Ok saved => resume (Ok (Ok saved.fst)) { inside |
+              world = { inside.world | now = saved.snd, way = inside.world.way.next }
+            }
+            | Err clash => resume (Ok (Err clash)) { inside | world = { inside.world | way = inside.world.way.next } })
       | Sql.mark mark, resume => inside =>
         match mark with
           | Begin _ => inside.next (inside => resume (Ok ()) { inside | world = inside.world.marked mark })
@@ -139,6 +141,9 @@ def Sql.Pieces.Keeps (pieces: Sql.Pieces db a) (rule: db → Prop) (ends: db →
 --| [`Sql.onModel`] gives is tested on programs, not proved of all.
 --| For more, a proof gives a pair at each gap: that the rule holds there,
 --| and a function from any later state that keeps it, `now kept => …`.
+--|
+--| Stated for every `way`, it is about every number the database may make
+--| for each of the program's adds ([`Sql.Way`]).
 --|
 --| What `prog` answers is not looked at: [`Sql.keepsAnswering`] does that.
 --|
