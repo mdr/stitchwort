@@ -598,8 +598,7 @@ def Mechanics.table: Sql.Table Shop Mechanic :=
 def Jobs.table: Sql.Table Shop Job :=
   Sql.table "jobs"
     (.jobs)
-    (Sql.Shape.of (id bike owner done mechanic =>
-      { id, bike, owner, done, mechanic })
+    (Sql.Shape.of (id bike owner done mechanic => { id, bike, owner, done, mechanic })
       |> .with (.id)
       |> .with (.bike)
       |> .with (.owner)
