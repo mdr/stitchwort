@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-MARK-FIELD] Error: `Shelf` can't be marked `@[json]`: the type of its field `slot` depends on a field before it
+[E-MARK-FIELD] Error: `Shelf` can't be marked `@[json]`: the type of its field `slot` depends on `size`, a field before it
    ╭─[ reject/json-mark-field-depends.sw:7:37 ]
    │
  6 │ @[json]
@@ -10,7 +10,9 @@ expression: output
    │     ╰─── marked here
  7 │ type Shelf = { size: SafeNat, slot: Fin size.value }
    │                                     ───────┬──────  
-   │                                            ╰──────── depends on another field
+   │                                            ╰──────── depends on `size`
    │ 
-   │ Note: a field's form is fixed by the type, so it can't follow from another field's value: give the type its conversion by hand
+   │ Note 1: a field's form is fixed by the type, so it can't follow from another field's value
+   │ 
+   │ Note 2: where `size` only limits which values are allowed, give `slot` a type that stands alone and say the limit in a proof field after it, which is checked when a value is read: `{ size: SafeNat, slot: SafeNat, fits: slot.value < size.value }`. Otherwise give the type its conversion by hand
 ───╯

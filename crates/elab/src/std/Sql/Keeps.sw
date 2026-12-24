@@ -1,6 +1,6 @@
 import Sql.Answer (Known)
-import Sql.Mark (Begin)
-import Sql.Pieces (Last, Then)
+import Sql.Mark (Begin, Unmeant)
+import Sql.Pieces (Last, Then, Stuck)
 import Sql.Turn (Arrives, GoesOn, Stops)
 
 --| What it means that a handler keeps a rule while other requests use the
@@ -51,14 +51,25 @@ import Sql.Turn (Arrives, GoesOn, Stops)
 --| between one another.
 -- docs/proposals/outside-a-transaction.md is the design (SW-8129).
 
+--| What is left to prove where a program asks the model an SQL text that
+--| has no meaning there ([`Sql.Checked.fetch`]). Nothing proves it: a
+--| database would answer the text, so the model doesn't know what the
+--| program does next. Give the text a meaning with
+--| [`Sql.Checked.meaning`], `text.meaning (values way state => rows)`, and
+--| fetch that instead.
+type Sql.NeedsMeaning (text: Text): Prop
+
 --| What a program does to the database from a given state, one piece at a
 --| time. `Last left answer`: this piece leaves the state `left`, and the
 --| program ends with `answer`. `Then left rest`: this piece leaves `left`,
 --| and the program has more to do. `rest` takes the state the next piece
---| finds, which need not be `left`.
+--| finds, which need not be `left`. `Stuck text`: in this piece the
+--| program asked for `text`, which has no meaning on the model, so what it
+--| does isn't known.
 type Sql.Pieces (db: Type) (a: Type) =
   | Last (left: db) (answer: a)
   | Then (left: db) (rest: db → Sql.Pieces db a)
+  | Stuck (text: Text)
 
 --| A program inside a piece: the model as [`Sql.onModel`] holds it, and
 --| whether the program has used the database yet.
@@ -91,21 +102,26 @@ def Sql.pieces (way: Sql.Way) (prog: () → {Sql db} a): db → Sql.Pieces db a 
       | Sql.add add, resume =>
         .next (inside =>
           match add.onModel inside.world.way inside.world.now with
-            | Ok saved => resume (Ok (Ok saved.fst)) { inside | world = { inside.world | now = saved.snd } }
-            | Err clash => resume (Ok (Err clash)) inside)
+            | Ok saved => resume (Ok (Ok saved.fst)) { inside |
+              world = { inside.world | now = saved.snd, way = inside.world.way.next }
+            }
+            | Err clash => resume (Ok (Err clash)) { inside | world = { inside.world | way = inside.world.way.next } })
       | Sql.mark mark, resume => inside =>
         match mark with
           | Begin _ => inside.next (inside => resume (Ok ()) { inside | world = inside.world.marked mark })
+          | Unmeant text => Stuck text
           | _ => resume (Ok ()) { inside | world = inside.world.marked mark }
   start => go { world = { now = start, kept = [], way }, used = False }
 
 --| The rule holds each time the program leaves the database to others, if
 --| the others keep it: at every gap between two pieces the state left
 --| keeps `rule`, and the next piece starts from *any* state that keeps it.
---| At the end, `ends` holds of the state left and the answer.
+--| At the end, `ends` holds of the state left and the answer. Of a program
+--| that is `Stuck` nothing can be proved.
 def Sql.Pieces.Keeps (pieces: Sql.Pieces db a) (rule: db → Prop) (ends: db → a → Prop): Prop := match pieces with
   | Last left answer => ends left answer
   | Then left rest => rule left ∧ ∀ (now: db) => rule now → (rest now).Keeps rule ends
+  | Stuck text => Sql.NeedsMeaning text
 
 --| `prog`, begun in the state `start`, keeps `rule` whatever others do
 --| meanwhile, as long as they keep it too. The rule holds:
@@ -125,6 +141,9 @@ def Sql.Pieces.Keeps (pieces: Sql.Pieces db a) (rule: db → Prop) (ends: db →
 --| For more, a proof gives a pair at each gap: that the rule holds there,
 --| and a function from any later state that keeps it, `now kept => …`.
 --|
+--| Stated for every `way`, it is about every number the database may make
+--| for each of the program's adds ([`Sql.Way`]).
+--|
 --| What `prog` answers is not looked at: [`Sql.keepsAnswering`] does that.
 --|
 --| **A `Fail` from the database is not looked at either.** The model never
@@ -140,9 +159,10 @@ def Sql.Pieces.Keeps (pieces: Sql.Pieces db a) (rule: db → Prop) (ends: db →
 --| outside a transaction and goes on to use the database, use
 --| [`Sql.keepsThroughFailures`].
 --|
---| Nor is anything proved of what a program does with the rows of an SQL
---| text that has no meaning ([`Sql.Checked.fetch`]): the model only fails
---| there.
+--| **An SQL text needs a meaning.** If `prog` can get to a
+--| [`Sql.Checked.fetch`], the statement can't be proved: there the goal is
+--| [`Sql.NeedsMeaning`] of the text. Give it one
+--| ([`Sql.Checked.meaning`]).
 --|
 --| `prog` performs [`Sql`] only. Any other ability, such as another
 --| service, is handled inside the statement by a stand-in, and the
@@ -201,6 +221,9 @@ type Sql.Mixture (request: Type) (db: Type) (a: Type) = {
 }
 
 --| The service after one more turn. `serve` is what it does for a request.
+--| A request whose next piece asks for an SQL text with no meaning stays
+--| where it is: what a database would answer isn't known, so the mixture
+--| doesn't say what it does. No request that keeps a rule is one.
 def Sql.Mixture.turn (mixture: Sql.Mixture request db a) (serve: request → () → {Sql db} a):
     (turn: Sql.Turn request) → Sql.Mixture request db a
   | Arrives asked way => { mixture | open = mixture.open ++ [{ asked, next = Sql.pieces way (serve asked) }] }
@@ -214,6 +237,7 @@ def Sql.Mixture.turn (mixture: Sql.Mixture request db a) (serve: request → () 
           | Last left answer =>
             { now = left, open = earlier ++ later, answered = [{ asked, left, answer }, ..mixture.answered] }
           | Then left rest => { mixture | now = left, open = earlier ++ [{ asked, next = rest }, ..later] }
+          | Stuck _ => mixture
 
 --| A mixture of requests, played on the model: from the database `start`
 --| and no requests, one turn after another. Each turn is one piece of one

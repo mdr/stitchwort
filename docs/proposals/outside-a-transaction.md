@@ -305,6 +305,11 @@ most of them nested pairs inside transactions. Two observations removed them all
   holds by how `Sql.overPostgres` is written, and is tested, not proved.
 - A piece that lands late does so as if the whole of it ran at that moment. This is PostgreSQL's promise about
   a serial order, taken to cover a transaction whose `COMMIT` lost its answer.
+- What is read and written means what it says. Of the library's own queries and writes that is tested against
+  PostgreSQL. Of a `Sql.Meant`, and of a `Sql.Reading`, `Sql.Write` or `Sql.Add` made by hand as a record, it
+  is the author's word: a write that sends an insert and says that it changes nothing is proved to keep every
+  rule, and saves a row on PostgreSQL **[run: `hand-made.sw.txt`, and `spying` in
+  `docs/reviews/SW-8142/second.sw.txt`]**.
 
 **The second was false when this was built.** The review
 ([SW-8142-review](../reviews/SW-8142-review.md)) found it: when a row didn't read, for example a negative
@@ -312,13 +317,32 @@ number in a `Nat` column, the library's `fetch` failed and the database's handle
 catch that and be saved. Since SW-8181 `fetch` says so with a mark, `Spoil`, and the handler rolls the
 transaction back **[run on PostgreSQL: `docs/reviews/sql-over-postgres/refused.sh`]**.
 
-**Not covered: a program that can tell the model from a database.** Two are proved to keep every rule, and
-break one on PostgreSQL **[run: `told-apart.sw.txt`]**:
+**A text with no meaning (SW-8186).** The model only fails on an SQL text with no meaning beside it, and a
+database answers. So a handler that used the rows was proved to keep every rule, and broke one on PostgreSQL
+**[run: `told-apart.sw.txt`, `unmeant`]**. Now nothing can be proved of a program where the model meets such a
+text, with `Sql.keeps` or with failures: `fetch` says so with a mark, `Unmeant`, the program is `Stuck` there,
+and what is left to prove is `Sql.NeedsMeaning text`, which has no proofs. The laws about mixtures didn't
+change, since a request that keeps a rule is never stuck.
 
-- One fetches an SQL text with no meaning beside it. The model only fails there, and a database answers, so no
-  proof sees what the program does with the rows. `Sql.keeps` has the same gap.
+**The number an add makes (SW-8182).** The model made one of two numbers, the sum of the rows' plus 1 or 2, so
+the second of two adds in a transaction was always numbered twice the first. A handler that took its writes
+back in just that case was proved to keep every rule, and on PostgreSQL kept two rows, numbered 3 and 4
+**[run]**. Now a `Sql.Way` holds the numbers the adds make, so a theorem for every `way` is for every number no
+row has. `Sql.Add.onModelEvery` says so: for each outcome that `Sql.Add.Allows`, some way gives it, whatever
+the later adds are to make. Proofs about one add didn't change; the second add of a transaction is answered
+`way.next`. What failed and lands late keeps the number it was to have, and the program has others after a
+failure (`afterFailures`).
+
+**Not covered: a program that can tell the model from a database.** One is proved to keep every rule, and
+breaks one on PostgreSQL **[run: `told-apart.sw.txt`, `raw`]**:
+
 - One performs `Sql.ask` itself and looks whether it was given `Known` or `Cells`. The library's own functions
-  never show a program the difference.
+  never show a program the difference. Making `Sql.Answer` an abstract type, read only by those functions,
+  would close this, and was tried (SW-8187): the function that reads an answer is then sealed like every
+  function of an abstract type's home, so no proof computes through a `fetch`. `Sql.Meant.fetchOnModel`, by
+  computing, was the first to fail. It needs the `@[computing]` mark of
+  [computing-through-abstract.md](computing-through-abstract.md), which isn't built. Until then such a program
+  is outside the theorems, and to write one an author must perform the library's own operation.
 
 **The names (the orchestrator's provisional call).** `Sql.keeps` stays the plain statement, and
 `Sql.keepsThroughFailures` stands beside it, for a program that catches a `Fail` from the database outside a

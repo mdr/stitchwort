@@ -57,5 +57,31 @@ def branching: Sql.Table Shop Job :=
     [whole := { same = madeWhole }]
     (key := (.id))
 
+--| The record itself, which leaves the proof out too.
+def inFull: Sql.Table Shop Job := {
+  name = "jobs",
+  shape = Sql.Shape.of (id bike owner done => { id, bike, owner, done })
+    |> .with (.id)
+    |> .with (.bike)
+    |> .with (.owner)
+    |> .with (.done),
+  key = Sql.unique (.id),
+  rows = .jobs,
+  put = shop rows => { shop | jobs = rows },
+  stored = shop rows => byComputing
+}
+
+--| Its proof given, where computing isn't enough.
+def branchingInFull: Sql.Table Shop Job := {
+  name = "jobs",
+  shape = Sql.Shape.of make |> .with (.id) |> .with (.bike) |> .with (.owner) |> .with (.done),
+  whole = { same = madeWhole },
+  key = Sql.unique (.id),
+  rows = .jobs,
+  put = shop rows => { shop | jobs = rows },
+  stored = shop rows => byComputing
+}
+
 test "the columns are the row's" :=
-  [found, piped, byHand, branching].map (.shape.fields.map .name) == List.replicate 4 ["id", "bike", "owner", "done"]
+  [found, piped, byHand, branching, inFull, branchingInFull].map (.shape.fields.map .name)
+    == List.replicate 6 ["id", "bike", "owner", "done"]

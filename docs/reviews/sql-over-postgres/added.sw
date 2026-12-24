@@ -15,7 +15,6 @@ type Depot = { parcels: List Parcel, labels: List Label }
 def Parcels.table: Sql.Table Depot Parcel := {
   name = "parcels",
   shape = Sql.Shape.of ((id: Nat) (tracking: Text) => { id, tracking }) |> .with (.id) |> .with (.tracking),
-  whole = parcel => byComputing,
   key = Sql.unique (.id),
   unique = [Sql.unique (.tracking)],
   made = Some (Sql.column (.id)),
@@ -27,7 +26,6 @@ def Parcels.table: Sql.Table Depot Parcel := {
 def Labels.table: Sql.Table Depot Label := {
   name = "labels",
   shape = Sql.Shape.of ((code: Text) (parcel: Nat) => { code, parcel }) |> .with (.code) |> .with (.parcel),
-  whole = label => byComputing,
   key = Sql.unique (.code),
   rows = .labels,
   put = depot rows => { depot | labels = rows },

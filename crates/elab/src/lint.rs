@@ -190,6 +190,7 @@ pub const SUBSET: &str = "L-SUBSET";
 pub const UNUSED_ABILITY: &str = "L-UNUSED-ABILITY";
 pub const UNUSED_IMPORT: &str = "L-UNUSED-IMPORT";
 pub const ARBITRARY_FUEL: &str = "L-ARBITRARY-FUEL";
+pub const MARK_UNUSED: &str = "L-MARK-UNUSED";
 pub const GUARD_REPEAT: &str = "L-GUARD-REPEAT";
 pub const OR_FAIL: &str = "L-OR-FAIL";
 pub const CONDITIONAL_ITEM: &str = "L-CONDITIONAL-ITEM";
@@ -686,6 +687,17 @@ pub const LINTS: &[Lint] = &[
               `match` or a guard); not a `decreasing` definition, and not when a call computes \
               the fuel, passes the function on, is a dot call or has named arguments \
               (docs/proposals/fuel.md §4.3)",
+    },
+    Lint {
+        name: "mark-unused",
+        code: MARK_UNUSED,
+        level: Level::Hint,
+        class: FixClass::None,
+        looks: "the fields of types marked `@[json]`",
+        fix: None,
+        doc: "`json.digits` or `json.text` on a field that holds the marked type itself, or one \
+              that holds it in turn (`inside: List Folder` in `Folder`): it changes nothing, as \
+              that type's own fields say how their numbers are written",
     },
     Lint {
         name: "conditional-item",

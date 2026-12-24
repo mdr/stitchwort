@@ -19,20 +19,25 @@ impl Quoter {
         value: &Value,
         span: Span,
     ) -> Result<std::result::Result<NTerm, Unknown>> {
-        // What goes around the part in hand, innermost last.
-        let mut around: Vec<Around> = Vec::new();
+        let mut parts = Vec::new();
+        // What comes after the part in hand, innermost last.
+        let mut after = Vec::new();
         let mut value = value.clone();
-        let inner = loop {
+        loop {
             match self.quote_step(cx, lib, &value, span)? {
-                QuoteStep::Done(t) => break t,
+                QuoteStep::Done(t) => {
+                    parts.extend(t.0);
+                    break;
+                }
                 QuoteStep::Unknown => return Ok(Err(Unknown)),
-                QuoteStep::Within(a, part) => {
-                    around.push(a);
+                QuoteStep::Within(around, part) => {
+                    around.open(&mut parts, &mut after);
                     value = part;
                 }
             }
-        };
-        Ok(Ok(around.into_iter().rev().fold(inner, |t, a| a.apply(t))))
+        }
+        parts.extend(after.into_iter().rev());
+        Ok(Ok(NTerm(parts)))
     }
 
     /// One level of [`Quoter::quote`].
@@ -47,7 +52,7 @@ impl Quoter {
         let value = force(&g, value.clone())?;
         let (k, base) = stitchwort_core::native::view(&g, &value)?;
         let Some(base) = base else {
-            return Ok(QuoteStep::Done(NTerm::Lit(k)));
+            return Ok(QuoteStep::Done(NTerm::lit(k)));
         };
         if k != BigUint::default() {
             return Ok(QuoteStep::Within(Around::Plus(k), base));
@@ -111,7 +116,7 @@ impl Quoter {
             if i == before {
                 self.products.push((i, a, b, false));
             }
-            return Ok(QuoteStep::Done(NTerm::V(i)));
+            return Ok(QuoteStep::Done(NTerm::var(i)));
         }
         if let Some((kind, a, b)) = self.operation(cx, lib, &base)? {
             let t = self.atom(cx, base, None, false)?;
@@ -123,7 +128,7 @@ impl Quoter {
             {
                 self.ops.push(Op { kind, t, a, b });
             }
-            return Ok(QuoteStep::Done(NTerm::V(t)));
+            return Ok(QuoteStep::Done(NTerm::var(t)));
         }
         if let Some((numerator, fuel, divisor)) = self.division(cx, lib, &base)? {
             let q = self.atom(cx, base, None, false)?;
@@ -138,18 +143,20 @@ impl Quoter {
                     divisor,
                 });
             }
-            return Ok(QuoteStep::Done(NTerm::V(q)));
+            return Ok(QuoteStep::Done(NTerm::var(q)));
         }
         if let Some(unfolded) = self.unfolded_arithmetic(cx, lib, &base, false)? {
             return Ok(QuoteStep::Within(Around::Nothing, unfolded));
         }
         Ok(match self.stuck(cx, base, false)? {
-            Ok(i) => QuoteStep::Done(NTerm::V(i)),
+            Ok(i) => QuoteStep::Done(NTerm::var(i)),
             Err(reduced) => QuoteStep::Within(Around::Nothing, reduced),
         })
     }
 
     /// An `Int` term, mirroring what it computes to as `quote` does for `Nat`.
+    /// A value can be a sum as long as it computes to, nested on either side,
+    /// so it is quoted with a work list, left operands first.
     pub(super) fn quote_int(
         &mut self,
         cx: &mut Ctx,
@@ -157,6 +164,34 @@ impl Quoter {
         value: &Value,
         span: Span,
     ) -> Result<std::result::Result<ITerm, Unknown>> {
+        let mut parts = Vec::new();
+        let mut todo = vec![IntStep::Quote(value.clone())];
+        while let Some(next) = todo.pop() {
+            match next {
+                IntStep::Put(part) => parts.push(part),
+                IntStep::Quote(value) => {
+                    if let Err(u) =
+                        self.quote_int_step(cx, lib, value, span, &mut parts, &mut todo)?
+                    {
+                        return Ok(Err(u));
+                    }
+                }
+            }
+        }
+        Ok(Ok(ITerm(parts)))
+    }
+
+    /// One level of [`Quoter::quote_int`]: the parts that `value` starts
+    /// with, and what is left to do for the rest of it.
+    fn quote_int_step(
+        &mut self,
+        cx: &mut Ctx,
+        lib: &Lib,
+        value: Value,
+        span: Span,
+        parts: &mut Vec<Part>,
+        todo: &mut Vec<IntStep>,
+    ) -> Result<std::result::Result<(), Unknown>> {
         macro_rules! sub {
             ($e:expr) => {
                 match $e? {
@@ -165,41 +200,44 @@ impl Quoter {
                 }
             };
         }
-        let value = force(&cx.g(), value.clone())?;
+        let value = force(&cx.g(), value)?;
         if let Value::Ctor(d, c, fields) = &value
             && fields.len() == 1
             && (*d == lib.of_nat.0 && (*c == lib.of_nat.1 || *c == lib.neg_succ.1))
         {
             let inner = sub!(self.quote(cx, lib, &fields[0], span));
-            return Ok(Ok(if *c == lib.of_nat.1 {
-                ITerm::OfNat(inner)
+            parts.extend(inner.0);
+            parts.push(if *c == lib.of_nat.1 {
+                Part::OfNat
             } else {
-                ITerm::NegSucc(inner)
-            }));
+                Part::NegSucc
+            });
+            return Ok(Ok(()));
         }
         if let Value::Neutral(Head::Meta(_), _) = value {
             return Ok(Err(Unknown));
         }
         if let Some([a, b]) = call_args(&value, lib.int_add).as_deref() {
-            let (a, b) = (a.clone(), b.clone());
-            let a = sub!(self.quote_int(cx, lib, &a, span));
-            let b = sub!(self.quote_int(cx, lib, &b, span));
-            return Ok(Ok(ITerm::Add(Box::new(a), Box::new(b))));
+            todo.extend([
+                IntStep::Put(Part::IntAdd),
+                IntStep::Quote(b.clone()),
+                IntStep::Quote(a.clone()),
+            ]);
+            return Ok(Ok(()));
         }
         if let Some([a]) = call_args(&value, lib.int_neg).as_deref() {
-            let a = a.clone();
-            let a = sub!(self.quote_int(cx, lib, &a, span));
-            return Ok(Ok(ITerm::Neg(Box::new(a))));
+            todo.extend([IntStep::Put(Part::Neg), IntStep::Quote(a.clone())]);
+            return Ok(Ok(()));
         }
         if let Some([a, b]) = call_args(&value, lib.int_mul).as_deref() {
             let (a, b) = (a.clone(), b.clone());
             if let Some(k) = int_literal(cx, lib, &a)? {
-                let b = sub!(self.quote_int(cx, lib, &b, span));
-                return Ok(Ok(ITerm::MulLeft(k, Box::new(b))));
+                todo.extend([IntStep::Put(Part::IntMulLeft(k)), IntStep::Quote(b)]);
+                return Ok(Ok(()));
             }
             if let Some(k) = int_literal(cx, lib, &b)? {
-                let a = sub!(self.quote_int(cx, lib, &a, span));
-                return Ok(Ok(ITerm::MulRight(Box::new(a), k)));
+                todo.extend([IntStep::Put(Part::IntMulRight(k)), IntStep::Quote(a)]);
+                return Ok(Ok(()));
             }
             let before = self.atoms.len();
             let i = self.atom(
@@ -211,12 +249,16 @@ impl Quoter {
             if i == before {
                 self.products.push((i, a, b, true));
             }
-            return Ok(Ok(ITerm::V(i)));
+            parts.push(Part::IntV(i));
+            return Ok(Ok(()));
         }
         if let Some((m, n)) = self.sub_nat_nat(cx, lib, &value)? {
             let m = sub!(self.quote(cx, lib, &m, span));
             let n = sub!(self.quote(cx, lib, &n, span));
-            return Ok(Ok(ITerm::SubNat(m, n)));
+            parts.extend(m.0);
+            parts.extend(n.0);
+            parts.push(Part::SubNat);
+            return Ok(Ok(()));
         }
         let division = call_args(&value, lib.int_div).or_else(|| call_args(&value, lib.int_mod));
         if let Some([x, d]) = division.as_deref()
@@ -241,15 +283,18 @@ impl Quoter {
                     divisor: d,
                 });
             }
-            return Ok(Ok(ITerm::V(i)));
+            parts.push(Part::IntV(i));
+            return Ok(Ok(()));
         }
         if let Some(unfolded) = self.unfolded_arithmetic(cx, lib, &value, true)? {
-            return self.quote_int(cx, lib, &unfolded, span);
+            todo.push(IntStep::Quote(unfolded));
+            return Ok(Ok(()));
         }
         match self.stuck(cx, value, true)? {
-            Ok(i) => Ok(Ok(ITerm::V(i))),
-            Err(reduced) => self.quote_int(cx, lib, &reduced, span),
+            Ok(i) => parts.push(Part::IntV(i)),
+            Err(reduced) => todo.push(IntStep::Quote(reduced)),
         }
+        Ok(Ok(()))
     }
 
     /// `Int.subNatNat m n`, or what it computes to when `n - m` is stuck:

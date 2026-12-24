@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/record-of-functions-row-settled.sw:14:64 ]
+    │
+ 14 │ def hosted (elapsed: () → {r} Nat): Host r := { elapsed, say = Log.log }
+    │                                                                ───┬───  
+    │                                                                   ╰───── expected `Text → {r} ()`, but this has type `Text → {Log} ()`
+    │ 
+    │ Note: the abilities `r` of this `Host` are `{r}`, from the type it must have here, and `say` also performs `{Log}`: handle that in `say`, or pass this `Host` straight to a function that takes one with any `r`, before the arguments that say what `r` is
+────╯

@@ -20,16 +20,32 @@
 //! checked again starts from there: each literal is widened at most once per
 //! ability in the body, however they nest.
 //!
+//! A record literal or a constructor given its arguments, of a type with a
+//! row parameter (`type Host (r: Effect.Effects) = { now: () → {r} Nat, … }`)
+//! that nothing has said, is the same case ([`check_fields`], SW-7737): the
+//! first field that is a function says what `r` is, and a later one with
+//! another ability clashes. It differs in what is joined, which is the
+//! parameter and not a field's whole type, since the fields' types differ;
+//! so a clash also notes the two rows, and the parameter gets the abilities
+//! the second has and the first lacks. The clash may be deeper than a
+//! field's own value (a list of functions there, or a record inside the
+//! record): the parameter is the one whose abilities are all in the row
+//! that was too narrow.
+//!
+//! The rows are noted too where a lambda's body performs what the row
+//! expected of it lacks ([`note_row`]), so a lambda after a function with
+//! fewer abilities is joined as another function is (SW-8194).
+//!
 //! Two functions are joined where their parameters' types and their
 //! results are equal and no unknown is left in either. A row inside a
 //! parameter's or the result's type isn't: `coerce` can't convert there.
-//! Nor is one inside a record or a pair. The same ability at two types
-//! (`State Nat`, `State Text`), two row variables, or a row whose
+//! Nor are the types of two records or pairs in a list. The same ability at
+//! two types (`State Nat`, `State Text`), two row variables, or a row whose
 //! divergence isn't settled have no row both fit.
 
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::value::{Head, conv, force};
-use stitchwort_core::{Icit, Term, Value};
+use stitchwort_core::value::{Head, conv, eval, force};
+use stitchwort_core::{DataId, Icit, Name, ProofMark, Term, Value};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::check::{Ctx, Result, quote_folded};
@@ -43,12 +59,15 @@ pub(crate) struct Joins {
     /// Whether a literal met a clash whose types a wider one joins.
     pub(crate) wanted: bool,
     clash: Option<Clash>,
-    /// The type found for the literal at a place, with the number of
-    /// variables in scope there.
-    found: Vec<(Span, usize, Term)>,
-    /// In the second check, the types of the literals being checked, the
-    /// innermost last, each with the variables in scope at the literal.
-    open: Vec<(usize, Value)>,
+    /// What was found for the unknowns of the literal at a place (`None`
+    /// for one with nothing found), with the number of variables in scope
+    /// there.
+    found: Vec<(Span, usize, Vec<Option<Found>>)>,
+    /// The literals being checked, the innermost last, each with the
+    /// variables in scope at the literal.
+    open: Vec<(usize, Open)>,
+    /// Whether what fails now is a conversion being tried, not a clash.
+    converting: bool,
 }
 
 impl Joins {
@@ -63,19 +82,86 @@ impl Joins {
     pub(crate) fn is_unused(&self) -> bool {
         !self.on
             && !self.wanted
+            && !self.converting
             && self.clash.is_none()
             && self.found.is_empty()
             && self.open.is_empty()
     }
 }
 
-/// Two function types, met where one of them was expected, with the type
-/// that joins them if they differ in their rows only; terms with `level`
+/// A term refused for its type or its abilities; terms with `level`
 /// variables in scope.
+#[derive(Clone)]
 struct Clash {
     level: usize,
+    /// Where the error is.
+    span: Span,
+    types: Option<Types>,
+    rows: Option<Rows>,
+    /// Whether a literal's note already says why it couldn't take this.
+    told: bool,
+}
+
+/// Two function types, met where one of them was expected, with the type
+/// that joins them if they differ in their rows only.
+#[derive(Clone)]
+struct Types {
     expected: Term,
     joined: Option<Term>,
+}
+
+/// The row that was expected, and the abilities that what was found has
+/// besides, if one row can hold both.
+#[derive(Clone)]
+struct Rows {
+    held: Term,
+    more: Option<Found>,
+}
+
+/// A row, or a function type with a row, that can be read after the check
+/// that found it is undone.
+#[derive(Clone)]
+struct Found {
+    /// Without `unsaid`.
+    term: Term,
+    /// The abilities it has besides whose arguments nothing had said (the
+    /// `t` of `Emit t`): they are unknowns, new each time it is read.
+    unsaid: Vec<usize>,
+}
+
+/// What a literal's items or fields are checked against.
+#[derive(Clone)]
+enum Open {
+    /// The type of the items of a list, an `if` or a `match`.
+    Items(Value),
+    /// The row parameters of a record or another data type.
+    Fields(Fields),
+}
+
+#[derive(Clone)]
+struct Fields {
+    data: DataId,
+    ctor: usize,
+    /// The field being checked.
+    field: usize,
+    params: Vec<RowParam>,
+}
+
+/// A parameter of a data type that is a row.
+#[derive(Clone)]
+struct RowParam {
+    /// Which parameter of the type it is.
+    index: usize,
+    row: Value,
+    /// Whether nothing had said what it is before the fields.
+    open: bool,
+}
+
+/// What a literal makes of a clash that is its own.
+enum Taken {
+    /// Its unknown of this number becomes this, in the literal's scope.
+    Wider(usize, Found),
+    Refused,
 }
 
 /// What gets its type from its first item, for the message.
@@ -110,23 +196,58 @@ fn note_items(cx: &Ctx, expected: &Value, found: &Value, as_found: bool) -> Resu
     // budget, and so its errors, as they were.
     let joined =
         (cx.g().machine.budget).aside(crate::assume::side_limits(), || join(cx, expected, found));
-    let Ok(Some(joined)) = joined else {
+    let Ok(Some((joined, rows))) = joined else {
         return Ok(());
     };
     let joined = match joined.filter(|joined| !mentions_unknown(joined)) {
         Some(joined) if as_found && !cx.conv_now(&cx.eval(&joined)?, found)? => None,
         joined => joined,
     };
-    let wanted = match &joined {
-        Some(joined) => wanted_around(cx, expected, joined)?,
-        None => false,
-    };
     let expected = quote_folded(&cx.g(), cx.level(), expected)?;
-    cx.e.decl.row_joins.borrow_mut().clash = Some(Clash {
-        level: cx.level(),
-        expected,
-        joined,
+    set_clash(
+        cx,
+        Some(Types { expected, joined }),
+        rows.filter(|_| !as_found),
+    )
+}
+
+/// Notes that a computation in the row `from` was refused in the row `to`,
+/// inside a literal's item or field. An error, as [`note`]'s is.
+pub(crate) fn note_row(cx: &Ctx, from: &Row, to: &Row) -> Result<()> {
+    {
+        let joins = cx.e.decl.row_joins.borrow();
+        if joins.open.is_empty() || joins.converting {
+            return Ok(());
+        }
+    }
+    let rows = (cx.g().machine.budget).aside(crate::assume::side_limits(), || {
+        rows(cx, cx.level(), to, from)
     });
+    match rows {
+        Ok(Some(rows)) => set_clash(cx, None, Some(rows)),
+        _ => Ok(()),
+    }
+}
+
+/// Runs `convert`, which tries to make a term fit and may fail with nothing
+/// wrong: what it refuses is no clash.
+pub(crate) fn converting<T>(cx: &mut Ctx, convert: impl FnOnce(&mut Ctx) -> T) -> T {
+    let around = std::mem::replace(&mut cx.e.decl.row_joins.borrow_mut().converting, true);
+    let result = convert(cx);
+    cx.e.decl.row_joins.borrow_mut().converting = around;
+    result
+}
+
+fn set_clash(cx: &Ctx, types: Option<Types>, rows: Option<Rows>) -> Result<()> {
+    let clash = Clash {
+        level: cx.level(),
+        span: cx.span,
+        types,
+        rows,
+        told: false,
+    };
+    let wanted = wanted_around(cx, &clash)?;
+    cx.e.decl.row_joins.borrow_mut().clash = Some(clash);
     if wanted {
         return Err(cx
             .error(
@@ -139,31 +260,327 @@ fn note_items(cx: &Ctx, expected: &Value, found: &Value, as_found: bool) -> Resu
     Ok(())
 }
 
-/// Whether a literal being checked, in the second check, has items of the
-/// type `expected`, and `joined` can be written where it stands.
-fn wanted_around(cx: &Ctx, expected: &Value, joined: &Term) -> Result<bool> {
+/// Whether a literal being checked, in the second check, is to be checked
+/// again for `clash`.
+fn wanted_around(cx: &Ctx, clash: &Clash) -> Result<bool> {
+    if !cx.e.decl.row_joins.borrow().on {
+        return Ok(false);
+    }
     let open = cx.e.decl.row_joins.borrow().open.clone();
-    let g = cx.g();
-    for (level, ty) in open.iter().rev() {
-        if matches!(force(&g, ty.clone())?, Value::Pi(..))
-            && cx.level() >= *level
-            && cx.conv_now(ty, expected)?
-            && joined.drop_vars(&g, 0, cx.level() - level)?.is_some()
-        {
+    for (level, open) in open.iter().rev() {
+        if matches!(take(cx, *level, open, clash)?, Some(Taken::Wider(..))) {
             return Ok(true);
         }
     }
     Ok(false)
 }
 
+/// What the literal `open`, with `level` variables in scope, makes of
+/// `clash`; `None` if it isn't the literal's.
+fn take(cx: &Ctx, level: usize, open: &Open, clash: &Clash) -> Result<Option<Taken>> {
+    let Some(inner) = clash.level.checked_sub(level) else {
+        return Ok(None);
+    };
+    match open {
+        Open::Items(ty) => take_item(cx, level, ty, clash, inner),
+        Open::Fields(fields) => take_field(cx, level, fields, clash, inner),
+    }
+}
+
+/// `term`, from under `inner` variables more than the literal has, in the
+/// literal's scope, if it mentions none of them (an arm's variables, say).
+fn outward(cx: &Ctx, level: usize, term: &Term, inner: usize) -> Result<Option<Value>> {
+    let g = cx.g();
+    let Some(term) = term.drop_vars(&g, 0, inner)? else {
+        return Ok(None);
+    };
+    Ok(Some(eval(&g, &cx.env[..level], &term)?))
+}
+
+fn take_item(
+    cx: &Ctx,
+    level: usize,
+    ty: &Value,
+    clash: &Clash,
+    inner: usize,
+) -> Result<Option<Taken>> {
+    let g = cx.g();
+    if !matches!(force(&g, ty.clone())?, Value::Pi(..)) {
+        return Ok(None);
+    }
+    if let Some(types) = &clash.types {
+        let Some(expected) = outward(cx, level, &types.expected, inner)? else {
+            return Ok(None);
+        };
+        if !cx.conv_now(ty, &expected)? {
+            return Ok(None);
+        }
+        let joined = match &types.joined {
+            Some(joined) => joined.drop_vars(&g, 0, inner)?,
+            None => None,
+        };
+        return Ok(Some(match joined {
+            Some(term) => Taken::Wider(
+                0,
+                Found {
+                    term,
+                    unsaid: Vec::new(),
+                },
+            ),
+            None => Taken::Refused,
+        }));
+    }
+    // A lambda's body: the row refused must be the item's own.
+    let Some((held, Some(more))) = rows_outward(cx, level, clash, inner)? else {
+        return Ok(None);
+    };
+    let (binders, row, result) = parts(cx, level, ty)?;
+    let deep = level + binders.len();
+    let row = row.unwrap_or_else(Row::empty);
+    if !effects::row_within(cx, deep, &row, &held)? || !effects::row_within(cx, deep, &held, &row)?
+    {
+        return Ok(None);
+    }
+    let (row, unsaid) = more.onto(cx, deep, &row)?;
+    let term = function(cx, deep, binders, &row, result)?;
+    if mentions_unknown(&term) {
+        return Ok(None);
+    }
+    Ok(Some(Taken::Wider(0, Found { term, unsaid })))
+}
+
+fn take_field(
+    cx: &Ctx,
+    level: usize,
+    fields: &Fields,
+    clash: &Clash,
+    inner: usize,
+) -> Result<Option<Taken>> {
+    let Some((held, more)) = rows_outward(cx, level, clash, inner)? else {
+        return Ok(None);
+    };
+    let Some((at, row)) = fields.param_within(cx, level, &held)? else {
+        return Ok(None);
+    };
+    if !fields.params[at].open {
+        return Ok(Some(Taken::Refused));
+    }
+    Ok(Some(match more {
+        Some(more) => {
+            let (row, unsaid) = more.onto(cx, level, &row)?;
+            let row = effects::row_value(cx, &row)?;
+            let term = quote_folded(&cx.g(), level, &row)?;
+            Taken::Wider(at, Found { term, unsaid })
+        }
+        None => Taken::Refused,
+    }))
+}
+
+/// The rows of `clash` in the literal's scope: the one expected, and what
+/// it lacks if one row holds both.
+fn rows_outward(
+    cx: &Ctx,
+    level: usize,
+    clash: &Clash,
+    inner: usize,
+) -> Result<Option<(Row, Option<More>)>> {
+    let Some(rows) = &clash.rows else {
+        return Ok(None);
+    };
+    let row = |term: &Term| -> Result<Option<Row>> {
+        match outward(cx, level, term, inner)? {
+            Some(row) => effects::decode_row_value(cx, &row),
+            None => Ok(None),
+        }
+    };
+    let Some(held) = row(&rows.held)? else {
+        return Ok(None);
+    };
+    let more = match &rows.more {
+        Some(more) => row(&more.term)?.map(|row| More {
+            row,
+            unsaid: more.unsaid.clone(),
+        }),
+        None => None,
+    };
+    Ok(Some((held, more)))
+}
+
+/// What a row lacks: a row with no ability of it, and the abilities whose
+/// arguments nothing has said.
+struct More {
+    row: Row,
+    unsaid: Vec<usize>,
+}
+
+impl More {
+    /// `row`, all of which is in the row that lacked this, with this too: as
+    /// far as it is said, and the abilities that aren't.
+    fn onto(&self, cx: &Ctx, level: usize, row: &Row) -> Result<(Row, Vec<usize>)> {
+        let (row, mut unsaid) = said(cx, level, row.clone())?;
+        unsaid.extend(&self.unsaid);
+        Ok((effects::with_row(cx, &row, &self.row), unsaid))
+    }
+
+    /// The abilities as a message writes them.
+    fn shown(&self, cx: &Ctx) -> Result<String> {
+        let row = effects::with_abilities(cx, &self.row, &self.unsaid)?;
+        Ok(effects::show_row(cx, &row))
+    }
+}
+
+impl Fields {
+    /// The row parameter that `held`, the row a function in the field being
+    /// checked may perform, has its abilities from, with that row.
+    fn param_within(&self, cx: &Ctx, level: usize, held: &Row) -> Result<Option<(usize, Row)>> {
+        let g = cx.g();
+        let data = g.data(self.data);
+        let last = self.field + data.params().len() - 1;
+        let mut ty = &data.ctors()[self.ctor].fields[self.field].1;
+        let mut binders = 0;
+        // Of a function field the result's row is the one its value
+        // performs; the parameter may also be only in its parameters' types.
+        let whole = ty;
+        while let Term::Pi(_, _, _, cod, _) = ty.strip_loc() {
+            ty = cod;
+            binders += 1;
+        }
+        for (ty, binders) in [(ty, binders), (whole, 0)] {
+            for (at, param) in self.params.iter().enumerate() {
+                if !ty.mentions(last - param.index + binders) {
+                    continue;
+                }
+                let Some(row) = effects::decode_row_value(cx, &param.row)? else {
+                    continue;
+                };
+                let unknown = match &row.tail {
+                    Some(tail) => is_open(cx, tail)?,
+                    None => false,
+                };
+                if !unknown && effects::row_within(cx, level, &row, held)? {
+                    return Ok(Some((at, row)));
+                }
+            }
+        }
+        Ok(None)
+    }
+}
+
 fn mentions_unknown(term: &Term) -> bool {
     term.subterms().any(|(t, _)| matches!(t, Term::Meta(_)))
 }
 
+/// The row `held` and what `found` has besides, in `cx`'s scope, both rows
+/// read with `level` variables in scope. `None` if they can't be written
+/// there, or if what `found` has is `Partial`, which no row value says.
+fn rows(cx: &Ctx, level: usize, held: &Row, found: &Row) -> Result<Option<Rows>> {
+    if (found.partial && !held.partial) || held.div.is_some() || found.div.is_some() {
+        return Ok(None);
+    }
+    let abilities = |row: &Row| Row {
+        partial: false,
+        ..row.clone()
+    };
+    let (held, found) = (abilities(held), abilities(found));
+    if held.has_recursion() || found.has_recursion() {
+        return Ok(None);
+    }
+    let term = |row: &Row| -> Result<Option<Term>> {
+        let term = quote_folded(&cx.g(), level, &effects::row_value(cx, row)?)?;
+        Ok(term.drop_vars(&cx.g(), 0, level - cx.level())?)
+    };
+    let Some(held_term) = term(&held)? else {
+        return Ok(None);
+    };
+    let more = match effects::row_of_both(cx, level, &held, &found)? {
+        Some(_) => {
+            let (row, unsaid) = said(cx, level, found.besides(&held))?;
+            term(&row)?
+                .filter(|term| !mentions_unknown(term))
+                .map(|term| Found { term, unsaid })
+        }
+        None => None,
+    };
+    Ok(Some(Rows {
+        held: held_term,
+        more,
+    }))
+}
+
+/// `row`, read with `level` variables in scope, without the abilities whose
+/// arguments mention an unknown, and those.
+fn said(cx: &Ctx, level: usize, mut row: Row) -> Result<(Row, Vec<usize>)> {
+    let mut unsaid = Vec::new();
+    for label in std::mem::take(&mut row.labels) {
+        let mut known = true;
+        for arg in &label.args {
+            known &= !mentions_unknown(&quote_folded(&cx.g(), level, arg)?);
+        }
+        if known {
+            row.labels.push(label);
+        } else {
+            unsaid.push(label.ability);
+        }
+    }
+    Ok((row, unsaid))
+}
+
+/// What `found` says for an unknown of `open`, in the literal's scope.
+fn read(cx: &Ctx, open: &Open, found: &Found) -> Result<Value> {
+    let value = cx.eval(&found.term)?;
+    if found.unsaid.is_empty() {
+        return Ok(value);
+    }
+    let level = cx.level();
+    match open {
+        Open::Items(_) => {
+            let (binders, row, result) = parts(cx, level, &value)?;
+            let row = row.unwrap_or_else(Row::empty);
+            let row = effects::with_abilities(cx, &row, &found.unsaid)?;
+            let deep = level + binders.len();
+            cx.eval(&function(cx, deep, binders, &row, result)?)
+        }
+        Open::Fields(_) => {
+            let row = effects::decode_row_value(cx, &value)?.unwrap_or_else(Row::empty);
+            effects::row_value(cx, &effects::with_abilities(cx, &row, &found.unsaid)?)
+        }
+    }
+}
+
+type Binders = Vec<(Name, Term, ProofMark)>;
+
+/// The parameters of the function type `ty`, read with `level` variables in
+/// scope, then its result's row, if it is a computation, and the result.
+fn parts(cx: &Ctx, mut level: usize, ty: &Value) -> Result<(Binders, Option<Row>, Value)> {
+    let g = cx.g();
+    let mut ty = force(&g, ty.clone())?;
+    let mut binders = Vec::new();
+    while let Value::Pi(name, Icit::Explicit, dom, cod, mark) = &ty {
+        binders.push((name.clone(), quote_folded(&g, level, dom)?, *mark));
+        let next = force(&g, cod.open(&g, level, mark)?)?;
+        ty = next;
+        level += 1;
+    }
+    Ok(match effects::comp_parts_at(cx, level, &ty)? {
+        Some((row, result)) => (binders, Some(row), result),
+        None => (binders, None, ty),
+    })
+}
+
+/// The function type with these parameters and a computation of `result` in
+/// `row`, read with `level` variables in scope, the parameters included.
+fn function(cx: &Ctx, level: usize, binders: Binders, row: &Row, result: Value) -> Result<Term> {
+    let mut ty = quote_folded(&cx.g(), level, &effects::comp_type(cx, row, result)?)?;
+    for (name, dom, mark) in binders.into_iter().rev() {
+        ty = Term::Pi(name, Icit::Explicit, dom.into(), ty.into(), mark);
+    }
+    Ok(ty)
+}
+
 /// `None` unless `a` and `b` are functions; then, if they have the same
-/// parameters and the same result, the type with the abilities of both.
-/// `Some(None)` if there is none, or none wider than `a`.
-fn join(cx: &Ctx, a: &Value, b: &Value) -> Result<Option<Option<Term>>> {
+/// parameters and the same result, the type with the abilities of both, if
+/// there is one and it is wider than `a`, and their rows.
+fn join(cx: &Ctx, a: &Value, b: &Value) -> Result<Option<(Option<Term>, Option<Rows>)>> {
     let g = cx.g();
     let mut level = cx.level();
     let (mut a, mut b) = (force(&g, a.clone())?, force(&g, b.clone())?);
@@ -174,7 +591,7 @@ fn join(cx: &Ctx, a: &Value, b: &Value) -> Result<Option<Option<Term>>> {
     ) = (&a, &b)
     {
         if !conv(&g, level, dom, dom_b)? {
-            return Ok(Some(None));
+            return Ok(Some((None, None)));
         }
         binders.push((name.clone(), quote_folded(&g, level, dom)?, *mark));
         let next = (
@@ -192,36 +609,37 @@ fn join(cx: &Ctx, a: &Value, b: &Value) -> Result<Option<Option<Term>>> {
         return Ok(None);
     }
     if row_a.is_none() && row_b.is_none() {
-        return Ok(Some(None));
+        return Ok(Some((None, None)));
     }
     let (row_a, result) = row_a.unwrap_or_else(|| (Row::empty(), a));
     let (row_b, result_b) = row_b.unwrap_or_else(|| (Row::empty(), b));
     if !conv(&g, level, &result, &result_b)? {
-        return Ok(Some(None));
+        return Ok(Some((None, None)));
     }
+    let rows = rows(cx, level, &row_a, &row_b)?;
     let Some(row) = effects::row_of_both(cx, level, &row_a, &row_b)? else {
-        return Ok(Some(None));
+        return Ok(Some((None, rows)));
     };
-    let mut ty = quote_folded(&g, level, &effects::comp_type(cx, &row, result)?)?;
-    for (name, dom, mark) in binders.into_iter().rev() {
-        ty = Term::Pi(name, Icit::Explicit, dom.into(), ty.into(), mark);
-    }
-    Ok(Some(Some(ty)))
+    Ok(Some((
+        Some(function(cx, level, binders, &row, result)?),
+        rows,
+    )))
 }
 
-/// Whether nothing has said what the type `ty` is yet.
+/// Whether nothing has said what the type or row `ty` is yet.
 pub(crate) fn is_open(cx: &Ctx, ty: &Value) -> Result<bool> {
     let ty = force(&cx.g(), ty.clone())?;
     Ok(matches!(ty, Value::Neutral(Head::Meta(_), _)))
 }
 
-/// Gives the unknown type `open` of a literal's items the type `ty`: others
-/// may wait for it (the `A` of `List.length` in `List.length [f, g]`).
-fn settle(cx: &mut Ctx, open: &Value, ty: &Value) -> Result<()> {
-    if cx.unify(open, ty)? {
+/// Gives the unknown `open` of a literal (its items' type, or a row) the
+/// value `value`: others may wait for it (the `A` of `List.length` in
+/// `List.length [f, g]`).
+fn settle(cx: &mut Ctx, open: &Value, value: &Value) -> Result<()> {
+    if cx.unify(open, value)? {
         Ok(())
     } else {
-        Err(cx.mismatch(open, ty))
+        Err(cx.mismatch(open, value))
     }
 }
 
@@ -235,90 +653,285 @@ pub(crate) fn check_joining<T>(
     open: Value,
     mut check: impl FnMut(&mut Ctx, &Value) -> Result<T>,
 ) -> Result<(T, Value)> {
+    let mut items = Open::Items(open);
+    let checked = check_open(
+        cx,
+        span,
+        &mut items,
+        |cx, open| match open {
+            Open::Items(ty) => check(cx, ty),
+            Open::Fields(_) => unreachable!("a list's items"),
+        },
+        |cx, error, open| match open {
+            Open::Items(ty) => first_item_note(cx, whole, error, ty),
+            Open::Fields(_) => error,
+        },
+    )?;
+    let Open::Items(ty) = items else {
+        unreachable!("a list's items");
+    };
+    Ok((checked, ty))
+}
+
+/// Says which field of a constructor is being checked ([`check_fields`]).
+#[derive(Clone, Copy)]
+pub(crate) struct FieldAt(Option<usize>);
+
+impl FieldAt {
+    pub(crate) fn field(self, cx: &Ctx, field: usize) {
+        if let Some(at) = self.0
+            && let Some((_, Open::Fields(fields))) =
+                cx.e.decl.row_joins.borrow_mut().open.get_mut(at)
+        {
+            fields.field = field;
+        }
+    }
+}
+
+/// Checks the fields of constructor `ctor` of `data`, whose parameters are
+/// `params`, by `check`, which says when it comes to each field. A row
+/// among the parameters that nothing has said yet gets the abilities of all
+/// the fields.
+pub(crate) fn check_fields<T>(
+    cx: &mut Ctx,
+    (data, ctor): (DataId, usize),
+    params: &[Value],
+    mut check: impl FnMut(&mut Ctx, FieldAt) -> Result<T>,
+) -> Result<T> {
+    let rows = row_params(cx, data, params)?;
+    if rows.is_empty() {
+        return check(cx, FieldAt(None));
+    }
+    let mut fields = Open::Fields(Fields {
+        data,
+        ctor,
+        field: 0,
+        params: rows,
+    });
+    let span = cx.span;
+    check_open(
+        cx,
+        span,
+        &mut fields,
+        |cx, _| {
+            let at = cx.e.decl.row_joins.borrow().open.len() - 1;
+            check(cx, FieldAt(Some(at)))
+        },
+        |cx, error, open| match open {
+            Open::Fields(fields) => fields_note(cx, error, fields),
+            Open::Items(_) => error,
+        },
+    )
+}
+
+/// The parameters of `data` that are rows, among `params`.
+fn row_params(cx: &Ctx, data: DataId, params: &[Value]) -> Result<Vec<RowParam>> {
+    let g = cx.g();
+    let Some(effects) = g.env.registry().data(Builtin::Row) else {
+        return Ok(Vec::new());
+    };
+    let mut rows = Vec::new();
+    for (index, (_, ty)) in g.data(data).params().iter().enumerate() {
+        if matches!(ty.strip_loc(), Term::Data(d, _) if *d == effects) {
+            rows.push(RowParam {
+                index,
+                row: params[index].clone(),
+                open: is_open(cx, &params[index])?,
+            });
+        }
+    }
+    Ok(rows)
+}
+
+impl Open {
+    /// Its unknowns, in order.
+    fn values(&self) -> Vec<Value> {
+        match self {
+            Open::Items(ty) => vec![ty.clone()],
+            Open::Fields(fields) => fields.params.iter().map(|p| p.row.clone()).collect(),
+        }
+    }
+
+    fn set(&mut self, at: usize, value: Value) {
+        match self {
+            Open::Items(ty) => *ty = value,
+            Open::Fields(fields) => fields.params[at].row = value,
+        }
+    }
+}
+
+/// Checks the literal at `span` by `check` against `open`; in the second
+/// check of the body, again with a wider `open` for each clash of its items
+/// or fields that one joins. `refused` words the error at one that none does.
+/// Out of line, as every record and constructor inside another has its
+/// callers' frames on the stack.
+#[inline(never)]
+fn check_open<T>(
+    cx: &mut Ctx,
+    span: Span,
+    open: &mut Open,
+    mut check: impl FnMut(&mut Ctx, &Open) -> Result<T>,
+    refused: impl Fn(&Ctx, Diagnostic, &Open) -> Diagnostic,
+) -> Result<T> {
     let level = cx.level();
+    let mark = cx.mark();
     let on = cx.e.decl.row_joins.borrow().on;
-    let mut ty = open.clone();
-    let mut widened = false;
-    if on {
-        let known = (cx.e.decl.row_joins.borrow().found.iter())
+    let unknowns = open.values();
+    let mut known: Vec<Option<Found>> = vec![None; unknowns.len()];
+    if on
+        && let Some((_, _, found)) = (cx.e.decl.row_joins.borrow().found.iter())
             .find(|(at, l, _)| (*at, *l) == (span, level))
-            .map(|(_, _, known)| known.clone());
-        if let Some(known) = known {
-            ty = cx.eval(&known)?;
-            widened = true;
+    {
+        known.clone_from(found);
+    }
+    // What a literal around this one has said since stands.
+    for (at, value) in unknowns.iter().enumerate() {
+        if known[at].is_some() && !is_open(cx, value)? {
+            known[at] = None;
         }
     }
     loop {
         let snapshot = on.then(|| crate::undo::Snapshot::take(cx));
-        if widened {
-            settle(cx, &open, &ty)?;
+        for (at, found) in known.iter().enumerate() {
+            if let Some(found) = found {
+                let value = read(cx, open, found)?;
+                settle(cx, &unknowns[at], &value)?;
+                open.set(at, value);
+            }
         }
         {
             let mut joins = cx.e.decl.row_joins.borrow_mut();
             joins.clash = None;
-            if on {
-                joins.open.push((level, ty.clone()));
-            }
+            joins.open.push((level, open.clone()));
         }
-        let result = check(cx, &ty);
-        if on {
-            cx.e.decl.row_joins.borrow_mut().open.pop();
+        let result = check(cx, open);
+        if let Some((_, checked)) = cx.e.decl.row_joins.borrow_mut().open.pop() {
+            *open = checked;
         }
         let error = match result {
-            Ok(term) => return Ok((term, ty)),
+            Ok(term) => return Ok(term),
             Err(error) => error,
         };
         if error.kind != Kind::ItemsJoin && crate::undo::fatal(&error) {
             return Err(error);
         }
+        cx.reset(mark);
         // The clash stays for a literal around this one, if it isn't its.
-        let Some(joined) = clash_here(cx, &ty)? else {
-            return Err(error);
+        let clash = cx.e.decl.row_joins.borrow().clash.clone();
+        let taken = match &clash {
+            Some(clash) => take(cx, level, open, clash)?,
+            None => None,
         };
-        let Some(joined) = joined else {
-            return Err(first_item_note(cx, whole, error, &ty));
+        let (at, wider) = match taken {
+            None => return Err(error),
+            Some(Taken::Refused) => return Err(tell(cx, error, open, refused)),
+            Some(Taken::Wider(at, wider)) => (at, wider),
         };
         let Some(snapshot) = snapshot else {
             cx.e.decl.row_joins.borrow_mut().wanted = true;
             return Err(error);
         };
-        snapshot.restore(cx);
-        ty = cx.eval(&joined)?;
-        widened = true;
         if crate::retries::tracing() {
             eprintln!(
-                "  row_joins: at {} the items are given the type `{}`",
+                "  row_joins: at {} the {} `{}`",
                 crate::retries::place(Some(span)),
-                cx.show(&ty),
+                match open {
+                    Open::Items(_) => "items are given the type",
+                    Open::Fields(_) => "fields are given the row",
+                },
+                cx.show(&read(cx, open, &wider)?),
             );
         }
+        snapshot.restore(cx);
+        known[at] = Some(wider);
         let mut joins = cx.e.decl.row_joins.borrow_mut();
         joins.found.retain(|(at, l, _)| (*at, *l) != (span, level));
-        joins.found.push((span, level, joined));
+        joins.found.push((span, level, known.clone()));
     }
 }
 
-/// If the clash noted last was met by an item of the literal whose items
-/// have the type `ty`: the type that joins the two, in the literal's scope.
-fn clash_here(cx: &Ctx, ty: &Value) -> Result<Option<Option<Term>>> {
-    let joins = cx.e.decl.row_joins.borrow();
-    let Some(clash) = &joins.clash else {
+/// `error` with the note of `refused`, unless a literal inside this one has
+/// given its own for the same clash. An [`Kind::ItemsJoin`] error is for a
+/// literal around this one, which takes it.
+fn tell(
+    cx: &Ctx,
+    error: Diagnostic,
+    open: &Open,
+    refused: impl Fn(&Ctx, Diagnostic, &Open) -> Diagnostic,
+) -> Diagnostic {
+    if error.kind == Kind::ItemsJoin {
+        return error;
+    }
+    let first = match &mut cx.e.decl.row_joins.borrow_mut().clash {
+        Some(clash) => {
+            // A clash that was got past isn't what failed.
+            let here = error.labels.iter().any(|label| label.span == clash.span);
+            let first = !clash.told && (here || matches!(open, Open::Items(_)));
+            clash.told |= first;
+            first
+        }
+        None => false,
+    };
+    if first {
+        refused(cx, error, open)
+    } else {
+        error
+    }
+}
+
+/// Says which field has the abilities that its record's row parameter lacks.
+fn fields_note(cx: &Ctx, error: Diagnostic, fields: &Fields) -> Diagnostic {
+    fields_note_text(cx, fields)
+        .ok()
+        .flatten()
+        .into_iter()
+        .fold(error, Diagnostic::with_note)
+}
+
+fn fields_note_text(cx: &Ctx, fields: &Fields) -> Result<Option<String>> {
+    let Some(clash) = cx.e.decl.row_joins.borrow().clash.clone() else {
+        return Ok(None);
+    };
+    let level = cx.level();
+    let Some((held, more)) = rows_outward(cx, level, &clash, clash.level - level)? else {
+        return Ok(None);
+    };
+    let Some((at, row)) = fields.param_within(cx, level, &held)? else {
         return Ok(None);
     };
     let g = cx.g();
-    let Some(inner) = clash.level.checked_sub(cx.level()) else {
-        return Ok(None);
-    };
-    // An item's own variables (an arm's) aren't in the literal's scope.
-    let Some(expected) = clash.expected.drop_vars(&g, 0, inner)? else {
-        return Ok(None);
-    };
-    if !matches!(force(&g, ty.clone())?, Value::Pi(..)) || !cx.conv_now(ty, &cx.eval(&expected)?)? {
-        return Ok(None);
-    }
-    Ok(Some(match &clash.joined {
-        Some(joined) => joined.drop_vars(&g, 0, inner)?,
-        None => None,
+    let data = g.data(fields.data);
+    let ctor = &data.ctors()[fields.ctor];
+    let param = &fields.params[at];
+    let (name, field) = (&data.params()[param.index].0, &ctor.fields[fields.field].0);
+    let row_shown = effects::show_row(cx, &row);
+    let ty = data.name();
+    Ok(Some(match more {
+        // A record bound by a `let` with no type has its row settled before
+        // it is checked, as the empty one.
+        Some(_) if row.is_empty() => {
+            let blanks = vec!["_"; data.params().len()].join(" ");
+            format!(
+                "the abilities `{name}` of this `{ty}` are none (`{{}}`) here, and `{field}` \
+                 performs some: if no type is written for it, write one that leaves `{name}` \
+                 open, as in `let x: {ty} {blanks} := …`"
+            )
+        }
+        Some(more) => {
+            let more_shown = more.shown(cx)?;
+            format!(
+                "the abilities `{name}` of this `{ty}` are `{row_shown}`, from the type it must \
+                 have here, and `{field}` also performs `{more_shown}`: handle that in \
+                 `{field}`, or pass this `{ty}` straight to a function that takes one with any \
+                 `{name}`, before the arguments that say what `{name}` is"
+            )
+        }
+        None if param.open => format!(
+            "nothing else says what the abilities `{name}` of this `{ty}` are, so its fields \
+             do: those before `{field}` perform `{row_shown}`, and no row holds both those \
+             and what `{field}` performs"
+        ),
+        None => return Ok(None),
     }))
 }
 

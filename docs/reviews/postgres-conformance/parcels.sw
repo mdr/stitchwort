@@ -49,7 +49,6 @@ def Depot.eventOf: Sql.Link Depot Event Parcel := {
 def Couriers.table: Sql.Table Depot Courier := {
   name = "couriers",
   shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name),
-  whole = courier => byComputing,
   key = Sql.unique (.id),
   referredBy = [Depot.carriedBy.back],
   rows = .couriers,
@@ -67,7 +66,6 @@ def Parcels.table: Sql.Table Depot Parcel := {
     |> .with (.grams)
     |> .with (.courier)
     |> .with (.delivered),
-  whole = parcel => byComputing,
   key = Sql.unique (.id),
   unique = [Sql.unique (.tracking)],
   references = [Depot.carriedBy.out],
@@ -83,7 +81,6 @@ def Events.table: Sql.Table Depot Event := {
     |> .with (.id)
     |> .with (.parcel)
     |> .with (.kind),
-  whole = event => byComputing,
   key = Sql.unique (.id),
   references = [Depot.eventOf.out],
   rows = .events,

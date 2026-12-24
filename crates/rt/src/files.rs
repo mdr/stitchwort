@@ -103,8 +103,10 @@ pub fn read(path: &Path) -> Result<String, Failure> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        // Without this, opening a pipe waits until somebody writes to it.
-        options.custom_flags(libc::O_NONBLOCK);
+        // Without the first, opening a pipe waits until somebody writes to
+        // it. Without the second, a terminal's path could make that
+        // terminal this process's own, whose hang-up would then end it.
+        options.custom_flags(libc::O_NONBLOCK | libc::O_NOCTTY);
     }
     let file = options.open(path).map_err(|e| failure(&e))?;
     // Asked of what was opened, not of the path, which may by now name
@@ -252,10 +254,15 @@ fn in_hand() -> MutexGuard<'static, Vec<PathBuf>> {
 #[must_use]
 pub fn remove_temporaries() -> impl Sized {
     let in_hand = in_hand();
-    for temporary in in_hand.iter() {
+    remove_each(&in_hand);
+    in_hand
+}
+
+/// Removes each of `temporaries` that is there.
+fn remove_each(temporaries: &[PathBuf]) {
+    for temporary in temporaries {
         let _ = fs::remove_file(temporary);
     }
-    in_hand
 }
 
 /// Where a write to `path` goes: the file a link points at, or `path`
@@ -480,12 +487,18 @@ mod tests {
         let temporary = dir.join(".out.txt.1-0.tmp");
         fs::write(&temporary, "half of the ne").unwrap();
         in_hand().push(temporary.clone());
-        let held = remove_temporaries();
+        // As `remove_temporaries` does, but only to this test's own: the
+        // list is the whole process's, and another test may be writing.
+        {
+            let mut in_hand = in_hand();
+            let ours: Vec<_> = in_hand
+                .extract_if(.., |path| path.starts_with(&dir))
+                .collect();
+            assert_eq!(ours, std::slice::from_ref(&temporary));
+            remove_each(&ours);
+        }
         assert!(!temporary.exists());
         assert_eq!(fs::read_to_string(&target).unwrap(), "old");
-        // Let go only because the test's process goes on.
-        drop(held);
-        in_hand().retain(|path| *path != temporary);
         // A write that finishes or fails notes nothing.
         write(&target, "new").unwrap();
         assert_eq!(
@@ -641,9 +654,12 @@ mod tests {
         let dir = scratch("atomic");
         let file = dir.join("a.txt");
         write(&file, "old").unwrap();
+        // More than the next number: another test may take some meanwhile.
         let next = TEMPORARY.load(Ordering::Relaxed);
-        let blocker = dir.join(format!(".a.txt.{}-{next}.tmp", std::process::id()));
-        fs::create_dir(&blocker).unwrap();
+        for number in next..next + 100 {
+            let blocker = dir.join(format!(".a.txt.{}-{number}.tmp", std::process::id()));
+            fs::create_dir(&blocker).unwrap();
+        }
         assert!(write(&file, "new").is_err());
         assert_eq!(read(&file).as_deref(), Ok("old"));
         fs::remove_dir_all(&dir).unwrap();

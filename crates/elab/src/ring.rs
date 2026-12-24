@@ -1061,34 +1061,77 @@ fn internal(span: Span, message: String) -> Diagnostic {
         .with_note("this is a bug in the compiler's `algebra`, not in the program")
 }
 
-/// A side read as syntax: `Nat`-valued or `Int`-valued.
+/// One part of a [`Side`], an operand or an operation. A `Sort` in it says which of the library's
+/// syntaxes (`Std.Ring`'s `NExpr`, `ZExpr` and `RExpr`) it belongs to.
 #[derive(Clone, Debug)]
-enum N {
-    Atom(usize),
+enum Part {
+    /// The atom of this number among its sort's.
+    Atom(Sort, usize),
+    /// A `Nat` literal.
     Num(BigUint),
-    Add(Box<N>, Box<N>),
-    Mul(Box<N>, Box<N>),
-    Succ(Box<N>),
+    Succ,
+    Add(Sort),
+    Mul(Sort),
+    Neg(Sort),
+    Sub(Sort),
+    /// A `Nat` side as an `Int` or a ring's element.
+    OfNat(Sort),
+    NegSucc,
+    /// The ring's own zero and one.
+    Zero,
+    One,
+    Pow(BigUint),
 }
 
-/// A link of a `Nat` chain being read, around the rest of the chain.
-enum NatLink {
-    /// `k` `Succ`s: `N::Succ` for one, `k + rest` for more.
-    Succs(BigUint),
-    /// The sum of this left operand and the rest.
-    Add(N),
-    /// The product of this left operand and the rest.
-    Mul(N),
+/// Starts reading `k` `Succ`s around what is read into `parts` next: `Succ`
+/// for one, `k + …` for more. The operation to put after it.
+fn succs(k: BigUint, parts: &mut Vec<Part>) -> Part {
+    if k == BigUint::from(1u32) {
+        return Part::Succ;
+    }
+    parts.push(Part::Num(k));
+    Part::Add(Sort::Nat)
 }
 
-impl NatLink {
-    fn wrap(self, rest: N) -> N {
-        match self {
-            NatLink::Succs(k) if k == BigUint::from(1u32) => N::Succ(Box::new(rest)),
-            NatLink::Succs(k) => N::Add(Box::new(N::Num(k)), Box::new(rest)),
-            NatLink::Add(a) => N::Add(Box::new(a), Box::new(rest)),
-            NatLink::Mul(a) => N::Mul(Box::new(a), Box::new(rest)),
-        }
+/// What reading a side still has to do, the next thing last. A value can be
+/// nested as deeply as it computes to (`sumTo 5000`, whichever operand of its
+/// `+` is the rest; `571 * w`, which unfolds one copy at a time), so it is
+/// read with this list, taking no stack for a level.
+enum Todo {
+    /// Read this value as a side of this sort.
+    Read(Sort, Value),
+    /// Put this part, so many times.
+    Put(Part, usize),
+    /// Put these parts.
+    Append(Vec<Part>),
+    /// The parts from `start` on are the left operand of `copies` sums:
+    /// repeat them.
+    Copies { start: usize, copies: usize },
+    /// The parts from `start` on are the right factor of a product, read
+    /// first so that its atoms are numbered first. Its left one goes before
+    /// them: `copies + 1`, or `copies` and `end`.
+    Product {
+        start: usize,
+        copies: usize,
+        end: Option<Value>,
+    },
+}
+
+/// Puts in `todo` the reading of `operands`, of sort `sort`, and then `part`.
+fn operation(todo: &mut Vec<Todo>, part: Part, sort: Sort, operands: &[Value]) {
+    todo.push(Todo::Put(part, 1));
+    todo.extend(operands.iter().rev().map(|v| Todo::Read(sort, v.clone())));
+}
+
+/// The operation that `Int.add`, `Int.mul`, `Int.neg` or `Int.sub` (`id`),
+/// applied to `args`, is.
+fn int_op(lib: &Lib, id: DefId, args: &[Value]) -> Option<Part> {
+    match args {
+        [_, _] if id == lib.int_add => Some(Part::Add(Sort::Int)),
+        [_, _] if id == lib.int_mul => Some(Part::Mul(Sort::Int)),
+        [_, _] if id == lib.int_sub => Some(Part::Sub(Sort::Int)),
+        [_] if id == lib.int_neg => Some(Part::Neg(Sort::Int)),
+        _ => None,
     }
 }
 
@@ -1142,162 +1185,101 @@ fn repeated_sum(cx: &Ctx, lib: &Lib, a: &Value, b: &Value) -> Result<(usize, Sum
     Ok((copies, end, rest))
 }
 
-/// What a step of reading a `Nat` side found.
-enum NatStep {
-    /// The whole of what was left.
-    Done(N),
-    /// A link, and the value the rest of the chain is.
-    Link(NatLink, Value),
-    /// `count` links adding the same left operand, and the rest.
-    Sums(N, usize, Value),
-}
-
+/// A side read as syntax: its parts in postfix order, each operation after its
+/// operands. A value that computes to a sum can be a chain of thousands of
+/// links (`sumTo 5000`), so the side is kept flat: as a tree, turning it into
+/// a polynomial or a term and freeing it would take stack for every link.
 #[derive(Clone, Debug)]
-enum Z {
-    Atom(usize),
-    Add(Box<Z>, Box<Z>),
-    Mul(Box<Z>, Box<Z>),
-    Neg(Box<Z>),
-    Sub(Box<Z>, Box<Z>),
-    OfNat(N),
-    NegSucc(N),
-}
-
-/// A side in a commutative ring (`Std.Ring.RExpr`).
-#[derive(Clone, Debug)]
-enum R {
-    Atom(usize),
-    Nat(N),
-    Zero,
-    One,
-    Add(Box<R>, Box<R>),
-    Mul(Box<R>, Box<R>),
-    Neg(Box<R>),
-    Sub(Box<R>, Box<R>),
-    Pow(Box<R>, BigUint),
-}
-
-#[derive(Clone, Debug)]
-enum Side {
-    N(N),
-    Z(Z),
-    R(R),
-}
+struct Side(Vec<Part>);
 
 impl Side {
     fn zero(sort: Sort) -> Side {
-        match sort {
-            Sort::Nat => Side::N(N::Num(BigUint::default())),
-            Sort::Int => Side::Z(Z::OfNat(N::Num(BigUint::default()))),
-            Sort::Ring => Side::R(R::Zero),
-        }
+        let zero = Part::Num(BigUint::default());
+        Side(match sort {
+            Sort::Nat => vec![zero],
+            Sort::Int => vec![zero, Part::OfNat(Sort::Int)],
+            Sort::Ring => vec![Part::Zero],
+        })
     }
 
     fn poly(&self) -> Poly {
-        match self {
-            Side::N(n) => n.poly(),
-            Side::Z(z) => z.poly(),
-            Side::R(r) => r.poly(),
-        }
-    }
-
-    fn term(&self, lib: &Lib) -> Term {
-        match self {
-            Side::N(n) => n.term(lib),
-            Side::Z(z) => z.term(lib),
-            Side::R(r) => r.term(lib),
-        }
-    }
-}
-
-impl R {
-    // Depth: the side's own nesting, as `N::poly` and `Z::poly`.
-    fn poly(&self) -> Poly {
-        match self {
-            R::Atom(i) => Poly::var(2 * i + 1),
-            R::Nat(n) => n.poly(),
-            R::Zero => Poly::default(),
-            R::One => Poly::constant(BigInt::from(1)),
-            R::Add(a, b) => a.poly().add(&b.poly()),
-            R::Mul(a, b) => a.poly().mul(&b.poly()),
-            R::Neg(a) => a.poly().neg(),
-            R::Sub(a, b) => a.poly().add(&b.poly().neg()),
-            R::Pow(a, k) => {
-                let base = a.poly();
-                let mut p = Poly::constant(BigInt::from(1));
-                let mut i = BigUint::default();
-                while &i < k {
-                    p = base.mul(&p);
-                    i += 1u32;
+        const OPERAND: &str = "an operation comes after its operands";
+        let one = || Poly::constant(BigInt::from(1));
+        let mut done: Vec<Poly> = Vec::new();
+        for op in &self.0 {
+            let poly = match op {
+                Part::Atom(Sort::Nat, i) => Poly::var(2 * i),
+                Part::Atom(Sort::Int | Sort::Ring, i) => Poly::var(2 * i + 1),
+                Part::Num(k) => Poly::constant(BigInt::from(k.clone())),
+                Part::Zero => Poly::default(),
+                Part::One => one(),
+                Part::OfNat(_) => continue,
+                Part::Add(_) | Part::Mul(_) | Part::Sub(_) => {
+                    let b = done.pop().expect(OPERAND);
+                    let a = done.pop().expect(OPERAND);
+                    match op {
+                        Part::Add(_) => a.add(&b),
+                        Part::Mul(_) => a.mul(&b),
+                        _ => a.add(&b.neg()),
+                    }
                 }
-                p
-            }
+                Part::Succ => done.pop().expect(OPERAND).add(&one()),
+                Part::NegSucc => done.pop().expect(OPERAND).add(&one()).neg(),
+                Part::Neg(_) => done.pop().expect(OPERAND).neg(),
+                Part::Pow(k) => {
+                    let base = done.pop().expect(OPERAND);
+                    let mut p = one();
+                    let mut i = BigUint::default();
+                    while &i < k {
+                        p = base.mul(&p);
+                        i += 1u32;
+                    }
+                    p
+                }
+            };
+            done.push(poly);
         }
-    }
-
-    // Depth: the side's own nesting, as `N::term` and `Z::term`.
-    fn term(&self, lib: &Lib) -> Term {
-        let g = lib.generic();
-        let ctor = |which: (DataId, usize), fields: Vec<Term>| Term::ctor(which.0, which.1, fields);
-        match self {
-            R::Atom(i) => ctor(g.ratom, vec![nat_term(*i as u64)]),
-            R::Nat(n) => ctor(g.rnat, vec![n.term(lib)]),
-            R::Zero => ctor(g.rzero, Vec::new()),
-            R::One => ctor(g.rone, Vec::new()),
-            R::Add(a, b) => ctor(g.radd, vec![a.term(lib), b.term(lib)]),
-            R::Mul(a, b) => ctor(g.rmul, vec![a.term(lib), b.term(lib)]),
-            R::Neg(a) => ctor(g.rneg, vec![a.term(lib)]),
-            R::Sub(a, b) => ctor(g.rsub, vec![a.term(lib), b.term(lib)]),
-            R::Pow(a, k) => ctor(g.rpow, vec![a.term(lib), nat_term(k.clone())]),
-        }
-    }
-}
-
-impl N {
-    fn poly(&self) -> Poly {
-        match self {
-            N::Atom(i) => Poly::var(2 * i),
-            N::Num(k) => Poly::constant(BigInt::from(k.clone())),
-            N::Add(a, b) => a.poly().add(&b.poly()),
-            N::Mul(a, b) => a.poly().mul(&b.poly()),
-            N::Succ(a) => a.poly().add(&Poly::constant(BigInt::from(1))),
-        }
+        done.pop().expect("a side is one expression")
     }
 
     fn term(&self, lib: &Lib) -> Term {
-        match self {
-            N::Atom(i) => lib.ctor(lib.natom, vec![nat_term(*i as u64)]),
-            N::Num(k) => lib.ctor(lib.nnum, vec![nat_term(k.clone())]),
-            N::Add(a, b) => lib.ctor(lib.nadd, vec![a.term(lib), b.term(lib)]),
-            N::Mul(a, b) => lib.ctor(lib.nmul, vec![a.term(lib), b.term(lib)]),
-            N::Succ(a) => lib.ctor(lib.nsucc, vec![a.term(lib)]),
+        let mut done: Vec<Term> = Vec::new();
+        for op in &self.0 {
+            // The constructor, how many operands it takes, and its literal
+            // argument, which comes last.
+            let (ctor, operands, literal) = match op {
+                Part::Atom(sort, i) => {
+                    let ctor = match sort {
+                        Sort::Nat => lib.natom,
+                        Sort::Int => lib.zatom,
+                        Sort::Ring => lib.generic().ratom,
+                    };
+                    (ctor, 0, Some(nat_term(*i as u64)))
+                }
+                Part::Num(k) => (lib.nnum, 0, Some(nat_term(k.clone()))),
+                Part::Succ => (lib.nsucc, 1, None),
+                Part::Add(Sort::Nat) => (lib.nadd, 2, None),
+                Part::Add(Sort::Int) => (lib.zadd, 2, None),
+                Part::Add(Sort::Ring) => (lib.generic().radd, 2, None),
+                Part::Mul(Sort::Nat) => (lib.nmul, 2, None),
+                Part::Mul(Sort::Int) => (lib.zmul, 2, None),
+                Part::Mul(Sort::Ring) => (lib.generic().rmul, 2, None),
+                Part::Neg(Sort::Ring) => (lib.generic().rneg, 1, None),
+                Part::Neg(_) => (lib.zneg, 1, None),
+                Part::Sub(Sort::Ring) => (lib.generic().rsub, 2, None),
+                Part::Sub(_) => (lib.zsub, 2, None),
+                Part::OfNat(Sort::Ring) => (lib.generic().rnat, 1, None),
+                Part::OfNat(_) => (lib.zofnat, 1, None),
+                Part::NegSucc => (lib.znegsucc, 1, None),
+                Part::Zero => (lib.generic().rzero, 0, None),
+                Part::One => (lib.generic().rone, 0, None),
+                Part::Pow(k) => (lib.generic().rpow, 1, Some(nat_term(k.clone()))),
+            };
+            let mut fields = done.split_off(done.len() - operands);
+            fields.extend(literal);
+            done.push(lib.ctor(ctor, fields));
         }
-    }
-}
-
-impl Z {
-    fn poly(&self) -> Poly {
-        match self {
-            Z::Atom(i) => Poly::var(2 * i + 1),
-            Z::Add(a, b) => a.poly().add(&b.poly()),
-            Z::Mul(a, b) => a.poly().mul(&b.poly()),
-            Z::Neg(a) => a.poly().neg(),
-            Z::Sub(a, b) => a.poly().add(&b.poly().neg()),
-            Z::OfNat(n) => n.poly(),
-            Z::NegSucc(n) => n.poly().add(&Poly::constant(BigInt::from(1))).neg(),
-        }
-    }
-
-    fn term(&self, lib: &Lib) -> Term {
-        match self {
-            Z::Atom(i) => lib.ctor(lib.zatom, vec![nat_term(*i as u64)]),
-            Z::Add(a, b) => lib.ctor(lib.zadd, vec![a.term(lib), b.term(lib)]),
-            Z::Mul(a, b) => lib.ctor(lib.zmul, vec![a.term(lib), b.term(lib)]),
-            Z::Neg(a) => lib.ctor(lib.zneg, vec![a.term(lib)]),
-            Z::Sub(a, b) => lib.ctor(lib.zsub, vec![a.term(lib), b.term(lib)]),
-            Z::OfNat(n) => lib.ctor(lib.zofnat, vec![n.term(lib)]),
-            Z::NegSucc(n) => lib.ctor(lib.znegsucc, vec![n.term(lib)]),
-        }
+        done.pop().expect("a side is one expression")
     }
 }
 
@@ -1428,64 +1410,107 @@ impl Reader {
         sort: Sort,
         value: &Value,
     ) -> Result<std::result::Result<Side, Unknown>> {
-        Ok(match sort {
-            Sort::Nat => self.read_nat(cx, lib, value)?.map(Side::N),
-            Sort::Int => self.read_int(cx, lib, value)?.map(Side::Z),
-            Sort::Ring => self.read_ring(cx, lib, value)?.map(Side::R),
-        })
+        let mut parts = Vec::new();
+        let mut todo = vec![Todo::Read(sort, value.clone())];
+        while let Some(next) = todo.pop() {
+            let known = match next {
+                Todo::Read(Sort::Nat, value) => {
+                    self.read_nat(cx, lib, &value, &mut parts, &mut todo)?
+                }
+                Todo::Read(Sort::Int, value) => {
+                    self.read_int(cx, lib, &value, &mut parts, &mut todo)?
+                }
+                Todo::Read(Sort::Ring, value) => {
+                    self.read_ring(cx, lib, &value, &mut parts, &mut todo)?
+                }
+                Todo::Put(part, times) => {
+                    parts.extend(std::iter::repeat_n(part, times));
+                    Ok(())
+                }
+                Todo::Append(read) => {
+                    parts.extend(read);
+                    Ok(())
+                }
+                Todo::Copies { start, copies } => {
+                    let copy = parts[start..].to_vec();
+                    for _ in 1..copies {
+                        parts.extend_from_slice(&copy);
+                    }
+                    Ok(())
+                }
+                Todo::Product { start, copies, end } => {
+                    let mut factor = parts.split_off(start);
+                    factor.push(Part::Mul(Sort::Nat));
+                    todo.push(Todo::Append(factor));
+                    match end {
+                        None => parts.push(Part::Num(BigUint::from(copies + 1))),
+                        Some(m) => {
+                            let add = succs(BigUint::from(copies), &mut parts);
+                            todo.push(Todo::Put(add, 1));
+                            todo.push(Todo::Read(Sort::Nat, m));
+                        }
+                    }
+                    Ok(())
+                }
+            };
+            if let Err(u) = known {
+                return Ok(Err(u));
+            }
+        }
+        Ok(Ok(Side(parts)))
     }
 
-    /// A side in the ring. An operation is read where it is a call, before
-    /// anything is unfolded: `Mod.add x y` unfolds to a record, which isn't
-    /// arithmetic `algebra` knows. A value that is no operation is forced
-    /// and looked at again (a `let`, a solved unknown); anything else is
-    /// an atom, written as the call where it was one.
+    /// One step of reading a side in the ring. An operation is read where it
+    /// is a call, before anything is unfolded: `Mod.add x y` unfolds to a
+    /// record, which isn't arithmetic `algebra` knows. A value that is no
+    /// operation is forced and looked at again (a `let`, a solved unknown);
+    /// anything else is an atom, written as the call where it was one.
     fn read_ring(
         &mut self,
         cx: &Ctx,
         lib: &Lib,
         value: &Value,
-    ) -> Result<std::result::Result<R, Unknown>> {
-        if let Some(r) = self.ring_op(cx, lib, value)? {
-            return Ok(r);
-        }
-        if let Some(r) = self.unfold_ring_call(cx, lib, value)? {
-            return Ok(r);
+        parts: &mut Vec<Part>,
+        todo: &mut Vec<Todo>,
+    ) -> Result<std::result::Result<(), Unknown>> {
+        if self.ring_op(cx, lib, value, todo)? || self.unfold_ring_call(cx, lib, value, todo)? {
+            return Ok(Ok(()));
         }
         let forced = force(&cx.g(), value.clone())?;
         if let Value::Neutral(Head::Meta(_), _) = forced {
             return Ok(Err(Unknown));
         }
-        if !matches!(value, Value::Call(..))
-            && let Some(r) = self.ring_op(cx, lib, &forced)?
-        {
-            return Ok(r);
+        if !matches!(value, Value::Call(..)) && self.ring_op(cx, lib, &forced, todo)? {
+            return Ok(Ok(()));
         }
         let atom = if matches!(value, Value::Call(..)) {
             value.clone()
         } else {
             forced
         };
-        Ok(Ok(R::Atom(self.atom(cx, lib, Sort::Ring, atom)?)))
+        let atom = self.atom(cx, lib, Sort::Ring, atom)?;
+        parts.push(Part::Atom(Sort::Ring, atom));
+        Ok(Ok(()))
     }
 
     /// A call of the user's own function, unfolded once and read if its body
     /// starts with one of the ring's operations (`double x` for
-    /// `def double x := x + x`). `Mod`'s own functions are never unfolded
-    /// (each is a record), nor are the operations themselves, whose
-    /// failure to read has a reason (another dictionary, an exponent too
-    /// large).
+    /// `def double x := x + x`): whether it was. `Mod`'s own functions are
+    /// never unfolded (each is a record), nor are the operations themselves,
+    /// whose failure to read has a reason (another dictionary, an exponent
+    /// too large).
     fn unfold_ring_call(
         &mut self,
         cx: &Ctx,
         lib: &Lib,
         value: &Value,
-    ) -> Result<Option<std::result::Result<R, Unknown>>> {
+        todo: &mut Vec<Todo>,
+    ) -> Result<bool> {
         let Value::Call(id, spine, _) = value else {
-            return Ok(None);
+            return Ok(false);
         };
         if stitchwort_core::value::is_call_field(spine) {
-            return Ok(None);
+            return Ok(false);
         }
         let g = cx.g();
         let path = g.def(*id).path();
@@ -1493,68 +1518,57 @@ impl Reader {
             || path.starts_with("Std.Mod.")
             || path.starts_with("Std.Rat.")
         {
-            return Ok(None);
+            return Ok(false);
         }
         let unfolded = stitchwort_core::value::unfold_once(&g, *id, spine.clone())?;
-        match def_args(&unfolded) {
-            Some((head, _)) if lib.generic().op(head).is_some() => self.ring_op(cx, lib, &unfolded),
-            _ => Ok(None),
-        }
+        self.ring_op(cx, lib, &unfolded, todo)
     }
 
-    /// `value` read as one of the ring's operations, if it is one with its
-    /// operands, and (a method) with the ring's own dictionary.
+    /// Whether `value` is one of the ring's operations, with its operands,
+    /// and (a method) with the ring's own dictionary; it is put in `todo`.
     fn ring_op(
         &mut self,
         cx: &Ctx,
         lib: &Lib,
         value: &Value,
-    ) -> Result<Option<std::result::Result<R, Unknown>>> {
+        todo: &mut Vec<Todo>,
+    ) -> Result<bool> {
         let Some((id, args)) = def_args(value) else {
-            return Ok(None);
+            return Ok(false);
         };
         let Some(op) = lib.generic().op(id) else {
-            return Ok(None);
+            return Ok(false);
         };
         if args.len() != op.leading + op.kind.operands() {
-            return Ok(None);
+            return Ok(false);
         }
         let ring = self.ring.as_ref().expect("reading a ring side");
         if let Some(which) = op.dict
             && !ring.is_dict(cx, which, &args[1])?
         {
             self.other_dict = true;
-            return Ok(None);
+            return Ok(false);
         }
         let operands = &args[op.leading..];
-        macro_rules! side {
-            ($v:expr) => {
-                match self.read_ring(cx, lib, $v)? {
-                    Ok(r) => Box::new(r),
-                    Err(u) => return Ok(Some(Err(u))),
-                }
-            };
-        }
-        Ok(Some(Ok(match op.kind {
-            OpKind::Add => R::Add(side!(&operands[0]), side!(&operands[1])),
-            OpKind::Mul => R::Mul(side!(&operands[0]), side!(&operands[1])),
-            OpKind::Sub => R::Sub(side!(&operands[0]), side!(&operands[1])),
-            OpKind::Neg => R::Neg(side!(&operands[0])),
-            OpKind::Zero => R::Zero,
-            OpKind::One => R::One,
-            OpKind::OfNat => match self.read_nat(cx, lib, &operands[0])? {
-                Ok(n) => R::Nat(n),
-                Err(u) => return Ok(Some(Err(u))),
-            },
+        let (part, sort, operands) = match op.kind {
+            OpKind::Add => (Part::Add(Sort::Ring), Sort::Ring, operands),
+            OpKind::Mul => (Part::Mul(Sort::Ring), Sort::Ring, operands),
+            OpKind::Sub => (Part::Sub(Sort::Ring), Sort::Ring, operands),
+            OpKind::Neg => (Part::Neg(Sort::Ring), Sort::Ring, operands),
+            OpKind::Zero => (Part::Zero, Sort::Ring, operands),
+            OpKind::One => (Part::One, Sort::Ring, operands),
+            OpKind::OfNat => (Part::OfNat(Sort::Ring), Sort::Nat, operands),
             OpKind::Pow => {
                 let exponent = force(&cx.g(), operands[1].clone())?;
                 let (k, base) = stitchwort_core::native::view(&cx.g(), &exponent)?;
                 if base.is_some() || k > BigUint::from(MAX_EXPONENT) {
-                    return Ok(None);
+                    return Ok(false);
                 }
-                R::Pow(side!(&operands[0]), k)
+                (Part::Pow(k), Sort::Ring, &operands[..1])
             }
-        })))
+        };
+        operation(todo, part, sort, operands);
+        Ok(true)
     }
 
     /// A folded call is read as its unfolding when that is arithmetic, and
@@ -1591,145 +1605,107 @@ impl Reader {
         })
     }
 
-    /// A `Nat` side. Chains are read by a loop rather than a level of
-    /// recursion a link: `Nat.mul` unfolds a literal factor one copy at a
-    /// time (`571 * w` to `w + 570 * w`), and `Nat.add` a literal summand
-    /// one `Succ` at a time, so either would nest as deep as the number.
-    /// Only a sum's or product's left operand is read by recursion; the
-    /// side read, and the order its atoms are met, are a recursive read's.
-    // Depth: the nesting of left operands of sums and products.
+    /// One step of reading a `Nat` side.
     fn read_nat(
         &mut self,
         cx: &Ctx,
         lib: &Lib,
         value: &Value,
-    ) -> Result<std::result::Result<N, Unknown>> {
-        let mut outer: Vec<NatLink> = Vec::new();
-        let mut value = value.clone();
-        let innermost = loop {
-            match self.read_nat_link(cx, lib, &value)? {
-                Ok(NatStep::Done(n)) => break n,
-                Ok(NatStep::Link(link, rest)) => {
-                    outer.push(link);
-                    value = rest;
-                }
-                Ok(NatStep::Sums(a, count, rest)) => {
-                    outer.extend(std::iter::repeat_n(a, count).map(NatLink::Add));
-                    value = rest;
-                }
-                Err(u) => return Ok(Err(u)),
-            }
-        };
-        Ok(Ok(outer
-            .into_iter()
-            .rev()
-            .fold(innermost, |inner, link| link.wrap(inner))))
-    }
-
-    /// One step of [`Reader::read_nat`]: `value` read whole, or the
-    /// outermost link of a chain (its left operand read) and the rest.
-    // Depth: the nesting of left operands, through `read_nat`.
-    #[inline(never)]
-    fn read_nat_link(
-        &mut self,
-        cx: &Ctx,
-        lib: &Lib,
-        value: &Value,
-    ) -> Result<std::result::Result<NatStep, Unknown>> {
+        parts: &mut Vec<Part>,
+        todo: &mut Vec<Todo>,
+    ) -> Result<std::result::Result<(), Unknown>> {
         let (value, folded) = self.unfold(cx, lib, Sort::Nat, value)?;
         if let Some(call) = folded {
-            return Ok(Ok(NatStep::Done(N::Atom(self.atom(
-                cx,
-                lib,
-                Sort::Nat,
-                call,
-            )?))));
+            let atom = self.atom(cx, lib, Sort::Nat, call)?;
+            parts.push(Part::Atom(Sort::Nat, atom));
+            return Ok(Ok(()));
         }
         let (k, base) = stitchwort_core::native::view(&cx.g(), &value)?;
         let Some(base) = base else {
-            return Ok(Ok(NatStep::Done(N::Num(k))));
+            parts.push(Part::Num(k));
+            return Ok(Ok(()));
         };
         if k != BigUint::default() {
-            return Ok(Ok(NatStep::Link(NatLink::Succs(k), base)));
+            todo.push(Todo::Put(succs(k, parts), 1));
+            todo.push(Todo::Read(Sort::Nat, base));
+            return Ok(Ok(()));
         }
         let base = force(&cx.g(), base)?;
         if let Value::Neutral(Head::Meta(_), _) = base {
             return Ok(Err(Unknown));
         }
         if let Some((id, args)) = def_args(&base)
-            && id == lib.add
             && let [a, b] = args.as_slice()
         {
-            let (copies, end, rest) = repeated_sum(cx, lib, a, b)?;
-            return self.read_repeated_sum(cx, lib, a, copies, end, rest);
+            if id == lib.add {
+                self.read_sum(cx, lib, a, b, parts.len(), todo)?;
+                return Ok(Ok(()));
+            }
+            if id == lib.mul {
+                operation(todo, Part::Mul(Sort::Nat), Sort::Nat, &args);
+                return Ok(Ok(()));
+            }
         }
-        if let Some((id, args)) = def_args(&base)
-            && id == lib.mul
-            && let [a, b] = args.as_slice()
-        {
-            let a = match self.read_nat(cx, lib, a)? {
-                Ok(t) => t,
-                Err(u) => return Ok(Err(u)),
-            };
-            return Ok(Ok(NatStep::Link(NatLink::Mul(a), b.clone())));
-        }
-        Ok(Ok(NatStep::Done(N::Atom(self.atom(
-            cx,
-            lib,
-            Sort::Nat,
-            base,
-        )?))))
+        let atom = self.atom(cx, lib, Sort::Nat, base)?;
+        parts.push(Part::Atom(Sort::Nat, atom));
+        Ok(Ok(()))
     }
 
-    /// A sum that [`repeated_sum`] found starts with `copies` copies of
-    /// `a`. One that is a product unfolded is read as the product, `NMul
-    /// count a`, which evaluates back to that same sum, so the reflected
-    /// side stays as shallow as the product was written rather than
-    /// `copies` deep. Any other is read as the sum it is, `a` read once for
-    /// all its copies; so is every sum when [`Reader::products`] is off.
-    fn read_repeated_sum(
-        &mut self,
+    /// The sum `a + b`, whose parts will start at `start`. One that
+    /// [`repeated_sum`] finds to be a product unfolded is read as the
+    /// product, `NMul count a`, which evaluates back to that same sum, so
+    /// the reflected side stays as shallow as the product was written rather
+    /// than as deep as its copies of `a`. Any other is read as the sum it
+    /// is, `a` read once for all its copies; so is every sum when
+    /// [`Reader::products`] is off.
+    fn read_sum(
+        &self,
         cx: &Ctx,
         lib: &Lib,
         a: &Value,
-        copies: usize,
-        end: SumEnd,
-        rest: Value,
-    ) -> Result<std::result::Result<NatStep, Unknown>> {
-        let a = match self.read_nat(cx, lib, a)? {
-            Ok(t) => t,
-            Err(u) => return Ok(Err(u)),
+        b: &Value,
+        start: usize,
+        todo: &mut Vec<Todo>,
+    ) -> Result<()> {
+        let (copies, end, rest) = repeated_sum(cx, lib, a, b)?;
+        let end = match end {
+            SumEnd::Copy if self.products => Some(None),
+            SumEnd::Times(m) if self.products => Some(Some(m)),
+            _ => None,
         };
-        if !self.products || matches!(end, SumEnd::Other) {
-            return Ok(Ok(NatStep::Sums(a, copies, rest)));
+        if let Some(end) = end {
+            todo.push(Todo::Product { start, copies, end });
+        } else {
+            todo.push(Todo::Put(Part::Add(Sort::Nat), copies));
+            todo.push(Todo::Read(Sort::Nat, rest));
+            todo.push(Todo::Copies { start, copies });
         }
-        let count = match end {
-            SumEnd::Other => unreachable!("read as a sum above"),
-            SumEnd::Copy => N::Num(BigUint::from(copies + 1)),
-            SumEnd::Times(m) => match self.read_nat(cx, lib, &m)? {
-                Ok(m) => NatLink::Succs(BigUint::from(copies)).wrap(m),
-                Err(u) => return Ok(Err(u)),
-            },
-        };
-        Ok(Ok(NatStep::Done(N::Mul(Box::new(count), Box::new(a)))))
+        todo.push(Todo::Read(Sort::Nat, a.clone()));
+        Ok(())
     }
 
+    /// One step of reading an `Int` side.
     fn read_int(
         &mut self,
         cx: &Ctx,
         lib: &Lib,
         value: &Value,
-    ) -> Result<std::result::Result<Z, Unknown>> {
+        parts: &mut Vec<Part>,
+        todo: &mut Vec<Todo>,
+    ) -> Result<std::result::Result<(), Unknown>> {
         // `Int.add a b` and friends kept as calls are read without unfolding.
         if let Value::Call(..) = value
             && let Some((id, args)) = def_args(value)
-            && let Some(z) = self.int_op(cx, lib, id, &args)?
+            && let Some(part) = int_op(lib, id, &args)
         {
-            return Ok(z);
+            operation(todo, part, Sort::Int, &args);
+            return Ok(Ok(()));
         }
         let (value, folded) = self.unfold(cx, lib, Sort::Int, value)?;
         if let Some(call) = folded {
-            return Ok(Ok(Z::Atom(self.atom(cx, lib, Sort::Int, call)?)));
+            let atom = self.atom(cx, lib, Sort::Int, call)?;
+            parts.push(Part::Atom(Sort::Int, atom));
+            return Ok(Ok(()));
         }
         if let Value::Neutral(Head::Meta(_), _) = value {
             return Ok(Err(Unknown));
@@ -1738,62 +1714,24 @@ impl Reader {
             && *d == lib.int
             && let [n] = fields.as_ref()
         {
-            let n = match self.read_nat(cx, lib, n)? {
-                Ok(t) => t,
-                Err(u) => return Ok(Err(u)),
-            };
-            return Ok(Ok(if (*d, *c) == lib.of_nat {
-                Z::OfNat(n)
+            let part = if (*d, *c) == lib.of_nat {
+                Part::OfNat(Sort::Int)
             } else {
                 debug_assert_eq!((*d, *c), lib.neg_succ);
-                Z::NegSucc(n)
-            }));
+                Part::NegSucc
+            };
+            operation(todo, part, Sort::Nat, std::slice::from_ref(n));
+            return Ok(Ok(()));
         }
         if let Some((id, args)) = def_args(&value)
-            && let Some(z) = self.int_op(cx, lib, id, &args)?
+            && let Some(part) = int_op(lib, id, &args)
         {
-            return Ok(z);
+            operation(todo, part, Sort::Int, &args);
+            return Ok(Ok(()));
         }
-        Ok(Ok(Z::Atom(self.atom(cx, lib, Sort::Int, value)?)))
-    }
-
-    /// `Int.add`, `Int.mul`, `Int.neg` or `Int.sub` applied to `args`.
-    fn int_op(
-        &mut self,
-        cx: &Ctx,
-        lib: &Lib,
-        id: DefId,
-        args: &[Value],
-    ) -> Result<Option<std::result::Result<Z, Unknown>>> {
-        let binary = [lib.int_add, lib.int_mul, lib.int_sub];
-        if binary.contains(&id)
-            && let [a, b] = args
-        {
-            let a = match self.read_int(cx, lib, a)? {
-                Ok(t) => Box::new(t),
-                Err(u) => return Ok(Some(Err(u))),
-            };
-            let b = match self.read_int(cx, lib, b)? {
-                Ok(t) => Box::new(t),
-                Err(u) => return Ok(Some(Err(u))),
-            };
-            return Ok(Some(Ok(if id == lib.int_add {
-                Z::Add(a, b)
-            } else if id == lib.int_mul {
-                Z::Mul(a, b)
-            } else {
-                Z::Sub(a, b)
-            })));
-        }
-        if id == lib.int_neg
-            && let [a] = args
-        {
-            return Ok(Some(match self.read_int(cx, lib, a)? {
-                Ok(t) => Ok(Z::Neg(Box::new(t))),
-                Err(u) => Err(u),
-            }));
-        }
-        Ok(None)
+        let atom = self.atom(cx, lib, Sort::Int, value)?;
+        parts.push(Part::Atom(Sort::Int, atom));
+        Ok(Ok(()))
     }
 
     /// The atom `value` is, adding it if it's new; its number in its sort's
