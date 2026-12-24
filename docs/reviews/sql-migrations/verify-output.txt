@@ -67,6 +67,7 @@ stop: events: the reference events_parcel_fkey is `on delete cascade`, where the
 stop: events: row security is on: rows may be hidden from the service, or its writes refused
 stop: parcels.grams is integer in the database, narrower than the schema's bigint: a value the model holds would be refused there
 stop: parcels.delivered may be null in the database, and the schema says it never is: a row with a null there can't be read
+stop: parcels.sender has the collation nocase, which is nondeterministic: the database takes texts for equal that the model holds apart, in `=`, keys, unique columns and groups
 stop: parcels: the schema says (tracking) is unique, and the database doesn't keep it so: a second row the model refuses would be saved
 stop: parcels: the trigger parcels_touch
 (exit 1)
