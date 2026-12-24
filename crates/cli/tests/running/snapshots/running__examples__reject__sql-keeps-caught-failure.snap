@@ -9,6 +9,24 @@ expression: output
     │   ───┬──  
     │      ╰──── this has the `found` type below
     │ 
-    │ Note: expected: Sql.keepsThroughFailures Shop.Charged shop way why (_ => Fail.toResult (_ => careless id))
-    │          found: shop.Charged
+    │ Note 1: expected: Sql.keepsThroughFailures Shop.Charged shop way why (_ => Fail.toResult (_ => careless id))
+    │            found: shop.Charged
+    │ 
+    │ Note 2: two things are to be shown here, and this is a proof of the first only, `shop.Charged`; left to show is `(now: Shop) → Text → now.Charged → …`: write the two as a pair, `(…, ?)`, and the goal of `?` is what is left
+────╯
+[L-SPLIT-TRANSACTION] Warning: `careless` changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ reject/sql-keeps-caught-failure.sw:34:5 ]
+    │
+ 31 │     def careless (id: Nat): {Sql Shop, Fail} Text := match Fail.toResult (() => (jobById id).first.fetch) with
+    │                                                                                  ───────────┬───────────  
+    │                                                                                             ╰───────────── read here
+    │ 
+ 34 │ ╭─▶     let _ := (Jobs.table.set [Sql.to (.done) True] (.id) (Sql.is id)).save
+ 35 │ ├─▶     "marked done"
+    │ │                       
+    │ ╰─────────────────────── written here (`Sql.Write.save`): what `Sql.Reading.fetch` found may no longer be so
+    │     
+    │     Note 1: put the read and the write in one `Sql.transaction (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │     
+    │     Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
 ────╯

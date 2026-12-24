@@ -598,7 +598,9 @@ Import what you use: std's theorems live in namespaces that need an import
   divisor doesn't matter to a remainder, `(y + 400) % 4 = y % 4` and
   `(y + j * 4) % 4 = y % 4`, and moves the quotient, `(y + 400) / 4 = y / 4
   + 100`, on `Nat` and `Int`. `x * y`, `List.length xs` and calls are atoms
-  it knows nothing about. It reads a hypothesis `x ∈ a ..< b` (or `..=`) as `a ≤ x` and
+  it knows nothing about. In a `match`'s catch-all arm it knows the value is
+  none of the numbers above (`| 10 => … | _ => arithmetic` has `month ≠ 10`).
+  It reads a hypothesis `x ∈ a ..< b` (or `..=`) as `a ≤ x` and
   `x < b`, and proves such a goal from the bounds. A membership in a list
   written out is one case per element, each with the element on the left:
   `q ∈ [x]` unfolds to `x = q`, not `q = x`. Its failure

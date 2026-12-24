@@ -11,5 +11,5 @@ expression: output
    │ 
    │ Note 1: did you mean `js.name`?
    │ 
-   │ Note 2: the attributes are `noReceiver`, `tailrec`, `reading`, `time`, `nativeTime`, `walk`, `walk.bind`, `walk.done`, `walk.weaken`, `allow`, `json`, `json.name`, `json.tag`, `json.text`, `json.digits`, `js.tag`, `js.enum`, `js.name`, `js.optional` and `js.unboxed`
+   │ Note 2: the attributes are `noReceiver`, `tailrec`, `reading`, `time`, `nativeTime`, `walk`, `walk.bind`, `walk.done`, `walk.weaken`, `allow`, `json`, `json.name`, `json.tag`, `json.text`, `json.digits`, `js.tag`, `js.enum`, `js.name`, `shared.read`, `shared.write`, `shared.whole`, `js.optional` and `js.unboxed`
 ───╯

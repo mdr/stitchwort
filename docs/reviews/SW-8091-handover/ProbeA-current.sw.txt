@@ -1,0 +1,13 @@
+namespace Village
+
+import Std (List, Sql)
+
+--| A return opens no loan, by induction and `cases` (the trial's first form).
+theorem returningShrinksCases ∀ (loans: List Loan) (loan today book: Nat):
+    ((loans.map (returning loan today)).filter (row => row.book == book && row.isOpen)).length
+      ≤ (loans.filter (row => row.book == book && row.isOpen)).length :=
+  match loans with
+    | [] => byComputing
+    | [head, ..rest] =>
+      let fewer := returningShrinksCases rest loan today book
+      cases

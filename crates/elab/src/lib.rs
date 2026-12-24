@@ -105,6 +105,7 @@ mod lint_redundant_brackets;
 mod lint_shadow;
 mod lint_spec_only;
 mod lint_spec_shape;
+mod lint_split;
 mod lint_unused_ability;
 mod lint_unused_import;
 mod lint_unused_pattern;
@@ -2537,6 +2538,10 @@ impl Elaborator {
             m if self.attempt.local_metas.borrow().contains_key(&m) => {
                 let span = self.attempt.store.metas.borrow()[m].span;
                 let name = self.attempt.local_metas.borrow()[&m].clone();
+                // In a body it is lifted: it was only met too early.
+                if self.unit.module.phase == Phase::Body {
+                    return lift::unfinished_local(span, &name);
+                }
                 Diagnostic::error(
                     "E-LOCAL-DEFINITION",
                     format!("the local definition `{name}` can't be used here"),
@@ -2615,6 +2620,7 @@ impl Elaborator {
             m => {
                 let span = self.attempt.store.metas.borrow()[m].span;
                 let bounded = self.bounded_at(span);
+                let written = self.attempt.written_holes.borrow().contains(&m);
                 let bounded_note;
                 let origin_note;
                 let note = if let Some(name) = bounded {
@@ -2633,11 +2639,17 @@ impl Elaborator {
                     // body, so no argument or body can fill it (SW-2850).
                     "a `_` in a declaration's type must be worked out from the type alone, \
                      since the header is checked before the body: write the type here"
+                } else if written {
+                    "nothing around it says what this is, only what type it has: write it, or \
+                     write `?` here to see what's needed"
                 } else {
                     "supply it explicitly with `f [x := …]`, or add a type annotation"
                 };
-                let unsolved =
-                    Diagnostic::error("E-UNSOLVED", "can't work out an implicit argument");
+                let title = match written {
+                    true => "can't work out what `_` stands for",
+                    false => "can't work out an implicit argument",
+                };
+                let unsolved = Diagnostic::error("E-UNSOLVED", title);
                 // A record literal before it whose type was only chosen at
                 // the end, from its field names: what came after it needed
                 // the type sooner (SW-946).
@@ -5788,6 +5800,9 @@ impl Elaborator {
         }
         if let Some((tag, at)) = attributes.walk {
             self.register_walk(id, tag, at)?;
+        }
+        if let Some((tag, what)) = attributes.shared {
+            (self.tables.shared_marks).insert(&self.session.owners, id, (tag.to_string(), what));
         }
         if let Some((owner, at)) = &attributes.time {
             self.declare_time_of(id, owner, *at)?;
