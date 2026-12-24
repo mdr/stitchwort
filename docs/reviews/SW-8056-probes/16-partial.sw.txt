@@ -1,0 +1,30 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+def spin (n: Nat): {Partial} Nat := if n == 0 then 5 else spin (n - 1)
+
+def spun (n: Nat): {Partial} Nat := 6
+
+def go (c: Nat): {IO, Partial} Nat :=
+  (if c == 0 then spin else spun) 3
+  let r := (if c == 0 then spin else spun) 3
+  let q: Nat := (if c == 0 then spin else spun) 3
+  (if c == 0 then spin else spun) (r + q)
+
+def total (c: Nat): {IO} Nat :=
+  let r := (if c == 0 then spin else spun) 3
+  4
+
+def main(): {IO, Partial} () :=
+  IO.print "${go 0} ${total 0}"

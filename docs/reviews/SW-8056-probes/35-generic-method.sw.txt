@@ -1,0 +1,27 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+def go (c: Nat): {IO} Nat :=
+  let job := (if c == 0 then shout else whisper)
+  let r := (if c == 0 then job else whisper) "x"
+  r
+
+def rigid (f: Nat → {e} Nat) (g: Nat → {e} Nat) (c: Nat): {e} Nat :=
+  let a := (if c == 0 then f else g) 1
+  let b: Nat := (if c == 0 then f else g) 2
+  (if c == 0 then f else g) 3
+  (if c == 0 then f else g) (a + b)
+
+def main(): {IO} () :=
+  IO.print "${rigid (x => shout "${x}") (x => whisper "${x}") 0} ${rigid (x => x + 1) (x => x) 0}"

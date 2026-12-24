@@ -1,0 +1,43 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+def lastRow (c: Nat): {IO} Nat :=
+  IO.print "a"
+  (if c == 0 then bad else good) "x"
+
+def typedRow (c: Nat): {IO} Nat :=
+  let r: Nat := (if c == 0 then bad else good) "x"
+  r
+
+def lastArg (c: Nat): {IO} Nat :=
+  IO.print "a"
+  (if c == 0 then shout else whisper) 3
+
+def lastType (c: Nat): {IO} Text :=
+  IO.print "a"
+  (if c == 0 then shout else whisper) "x"
+
+def typedType (c: Nat): {IO} Text :=
+  let r: Text := (if c == 0 then shout else whisper) "x"
+  r
+
+def lineArg (c: Nat): {IO} Text :=
+  (if c == 0 then shout else whisper)
+  "x"
+
+def pureLast (c: Nat): Nat := (if c == 0 then shout else whisper) "x"
+
+def namedRow (c: Nat): {IO} Nat :=
+  IO.print "a"
+  bad "x"

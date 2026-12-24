@@ -1,0 +1,25 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+def named (c: Nat): {Fail} Nat :=
+  let attempt := bad "x"
+  Fail.orElse 9 (() => attempt)
+
+def computed (c: Nat): {Fail} Nat :=
+  let attempt := (if c == 0 then bad else good) "x"
+  Fail.orElse 9 (() => attempt)
+
+def main(): {IO} () :=
+  IO.print "named ${Fail.orElse 100 (() => named 0)}"
+  IO.print "computed ${Fail.orElse 100 (() => computed 0)}"
