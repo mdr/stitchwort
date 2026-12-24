@@ -181,6 +181,42 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 24 Dec 2026
 
+### SW-7623: a row unknown's solution is read back once (24 Dec 2026)
+
+Checking, not running. Programs of `docs/reviews/SW-7580/grow.py`: K
+abilities that can only fail, F functions over shuffled subsets of them, and
+a `main` that runs each function under its own nest of handlers. Load and
+check, one run each on a shared machine, `main` near `d988c80421` against the
+lane:
+
+| K, F | before | after |
+|---|---|---|
+| 8, 30 | 18.0 s | 6.9 s |
+| 8, 60 | 51.7 s | 17.2 s |
+| 6, 120 | 74.7 s | 23.2 s |
+| 8, 120 | not done at 120 s | 53.6 s, peak 2.95 GB |
+
+- **Why it was slow.** An unknown is applied to every variable in scope,
+  and each line of a block that performs adds one. A line of nested
+  handlers makes some hundreds of occurrences of row unknowns (growing about
+  as K²), and the last pass over the body (`zonk_solved`) applied and read
+  back the solution at each: lines × occurrences × variables, so quadratic
+  in lines. Nothing found is exponential. One line repeated 8, 16, 32, 64
+  times with 6 abilities took 2.1, 5.8, 17.8 and 60.4 million steps; the
+  last pass was 77% of them at 64.
+- **The change.** A solution that turns out to mention no variable and no
+  unknown is the same term everywhere, so it is kept by unknown until any
+  solution is taken back (`MetaStore::closed_solution`). The four sizes now
+  take 1.1, 2.4, 5.9 and 16.0 million steps. The terms are the same: the
+  IR and JavaScript compared were identical.
+- **Not done.** Checking still grows faster than its lines (2.7 times from
+  32 to 64), in the row mapping and row settling passes, and `build` of
+  8, 120 still doesn't finish in 120 s. Lowering goes from 1.0 to 5.4 s
+  between 6 and 8 abilities at 30 functions, 4.9 s of it in handler removal
+  (`direct::handlers::apply`); 0.7 s with that off.
+- **Test.** `nesting::rows_under_nested_handlers_are_read_back_once` counts
+  the solutions read, not time.
+
 ### SW-7990, SW-7996: two errors that took minutes to get past (24 Dec 2026)
 
 Checking, not running: evaluation steps of one declaration, from `check

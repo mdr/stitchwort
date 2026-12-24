@@ -388,8 +388,38 @@ pub(super) fn zonk_lifted(
     zonk_call(g, level, &call, annotated, &args, keep, lets)
 }
 
+/// The metavariable `term` applies to distinct variables, outermost first,
+/// as [`crate::check::Ctx::fresh_meta`] writes it, and to how many.
+fn as_made(term: &Term) -> Option<(usize, usize)> {
+    let (mut head, mut args, mut inner) = (term.strip_loc(), 0, None);
+    while let Term::App(f, a, _) = head {
+        let Term::Var(ix) = a.strip_loc() else {
+            return None;
+        };
+        if inner.is_some_and(|inner| *ix <= inner) {
+            return None;
+        }
+        inner = Some(*ix);
+        args += 1;
+        head = f.strip_loc();
+    }
+    match head {
+        Term::Meta(m) => Some((*m, args)),
+        _ => None,
+    }
+}
+
 /// [`zonk_changed`] for a term headed by an unknown: its solution
 /// substituted.
+///
+/// A solution that turns out to mention no variable (a row of abilities, a
+/// closed type) is the same term wherever the unknown stands, so it is kept
+/// ([`MetaStore::closed_solution`](crate::state::metas::MetaStore)). The
+/// unknown is applied to every variable in scope, one more for each line of
+/// a block that performs, and so is each unknown in its solution: a call
+/// under nested handlers has hundreds of occurrences of a few row unknowns,
+/// and applying them all again at each made a block quadratic in its lines
+/// (SW-7623).
 #[inline(never)]
 pub(super) fn zonk_solved(
     g: &Unifier<'_>,
@@ -399,6 +429,15 @@ pub(super) fn zonk_solved(
     lets: &[Around],
 ) -> std::result::Result<Term, ZonkError> {
     let _scope = stitchwort_core::open_counts::scope("zonk");
+    // Without gluing a solution is read back unfolded, another term.
+    let whole_scope = as_made(term).filter(|_| g.machine.glue.get());
+    if let Some((m, args)) = whole_scope
+        && let Some(closed) = g.store.closed_solution(m, args)
+    {
+        return refold(g, closed, level, lets);
+    }
+    #[cfg(feature = "test-bypass")]
+    crate::work_counts::solution_read();
     let env: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
     let value = eval(g, &env, term)?;
     let unsolved = |t: &Term| {
@@ -412,6 +451,12 @@ pub(super) fn zonk_solved(
     // computes nothing a solution doesn't (docs/proposals/
     // folded-calls.md, stage 3; SW-2843).
     let mut solved = quote_as_written(g, level, &value)?;
+    if let Some((m, args)) = whole_scope
+        && !(solved.subterms()).any(|(t, _)| matches!(t, Term::Meta(_)))
+        && crate::matching::free_levels(&solved, level).is_empty()
+    {
+        g.store.keep_closed_solution(m, args, solved.clone());
+    }
     // A call's argument may mention an unknown its unfolding drops
     // (`const 0 []`, the list's element type unknown): then the
     // unfolding, as without gluing, but only within a small budget,

@@ -142,6 +142,12 @@ pub struct MetaStore {
     /// it folds the lambda back (`queue::placeholder_call`). Cleared with
     /// `metas`.
     pub lifted_calls: RefCell<HashMap<usize, LiftedCall>>,
+    /// The solutions zonking read back that mention no variable and no
+    /// metavariable, by metavariable: the term, how many variables the
+    /// metavariable was applied to, and the [`MetaStore::meta_epoch`] then.
+    /// One is read only at that epoch, as it may have used a solution taken
+    /// back since. Cleared with `metas`, and when a solution is replaced.
+    closed_solutions: RefCell<HashMap<usize, (Term, usize, u64)>>,
     /// What the queue tells the unifier and the printer of its
     /// placeholders ([`QueueMirrors`]). Written only by the queue.
     pub mirrors: QueueMirrors,
@@ -173,6 +179,7 @@ impl Default for MetaStore {
             subject_log: Default::default(),
             field_log: Default::default(),
             lifted_calls: Default::default(),
+            closed_solutions: Default::default(),
             mirrors: Default::default(),
             print_labels: Default::default(),
             meta_epoch: Cell::new(1),
@@ -374,7 +381,25 @@ impl MetaStore {
 
     pub fn solve_meta(&self, m: usize, solution: Value) {
         let old = self.metas.borrow_mut()[m].solution.replace(solution);
+        if old.is_some() {
+            self.closed_solutions.borrow_mut().clear();
+        }
         self.meta_trail.borrow_mut().push((m, old));
+    }
+
+    /// `m`'s solution as zonking read it back, if it was found to mention
+    /// no variable when `m` was applied to `args` variables, and nothing has
+    /// been taken back since.
+    pub(crate) fn closed_solution(&self, m: usize, args: usize) -> Option<Term> {
+        let kept = self.closed_solutions.borrow();
+        let (term, taken, epoch) = kept.get(&m)?;
+        (*taken == args && *epoch == self.meta_epoch.get()).then(|| term.clone())
+    }
+
+    /// Keeps `term` for [`MetaStore::closed_solution`].
+    pub(crate) fn keep_closed_solution(&self, m: usize, args: usize, term: Term) {
+        let kept = (term, args, self.meta_epoch.get());
+        self.closed_solutions.borrow_mut().insert(m, kept);
     }
 
     /// Takes back the solutions of `ms` alone, keeping every other solution
@@ -416,6 +441,8 @@ impl MetaStore {
             field_log,
             lifted_calls,
             print_labels,
+            // Not read once the epoch has moved.
+            closed_solutions: _,
             // Put back by the queue's own restore, item by item
             // (`Queue::restore`, which `Attempt::restore` calls next).
             mirrors: _,
@@ -483,6 +510,7 @@ impl MetaStore {
             subject_log,
             field_log,
             lifted_calls,
+            closed_solutions,
             mirrors,
             print_labels,
             // Bumped: no kept unfolding is trusted after.
@@ -495,6 +523,7 @@ impl MetaStore {
         subject_log.borrow_mut().clear();
         field_log.borrow_mut().clear();
         lifted_calls.borrow_mut().clear();
+        closed_solutions.borrow_mut().clear();
         mirrors.clear();
         meta_trail.borrow_mut().clear();
         print_labels.borrow_mut().clear();

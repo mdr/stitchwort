@@ -1036,6 +1036,53 @@ fn zonk_goes_down_to_an_empty_row_done_below_the_look_ahead_depth() {
     assert!(Rc::ptr_eq(t, &huge), "kept as it was");
 }
 
+/// The kept read-back of a solution that mentions no variable (SW-7623) is
+/// not used after that solution, or one it went through, is taken back or
+/// replaced, nor for an unknown that reuses the number.
+#[test]
+fn a_kept_solution_is_not_read_after_it_changes() {
+    let fresh = Fresh::default();
+    let g = &fresh.unifier();
+    // As while elaborating: nothing is kept without it.
+    g.machine.glue.set(true);
+    let universe = |i: u32| Term::Sort(Sort::Type(i));
+    let constant = |i: u32| eval(g, &[], &lam(universe(i))).unwrap();
+    let at_x = |m: usize| Term::app(Term::Meta(m), Term::Var(0));
+    let read = |m: usize| match zonk(g, 1, &at_x(m)) {
+        Ok(Term::Sort(Sort::Type(i))) => Some(i),
+        Ok(other) => panic!("{other:?}"),
+        Err(_) => None,
+    };
+    let before = g.store.mark();
+    // `?outer` is solved by `?inner`, and `?inner` by a universe.
+    let (outer, inner) = (meta(g, &[0]).0, meta(g, &[0]).0);
+    let through = eval(g, &[], &lam(at_x(inner))).unwrap();
+    g.store.solve_meta(outer, through);
+    let len = g.store.meta_trail.borrow().len();
+    g.store.solve_meta(inner, constant(1));
+    assert_eq!((read(outer), read(inner)), (Some(1), Some(1)));
+    assert!(g.store.closed_solution(outer, 1).is_some(), "kept");
+    // A failed attempt's solution undone.
+    undo_since(g, len);
+    assert_eq!((read(outer), read(inner)), (None, None));
+    g.store.solve_meta(inner, constant(2));
+    assert_eq!((read(outer), read(inner)), (Some(2), Some(2)));
+    // One solution taken back alone.
+    g.store.take_back(&[inner]);
+    assert_eq!((read(outer), read(inner)), (None, None));
+    g.store.solve_meta(inner, constant(3));
+    assert_eq!((read(outer), read(inner)), (Some(3), Some(3)));
+    // Replaced where it stands.
+    g.store.solve_meta(inner, constant(4));
+    assert_eq!((read(outer), read(inner)), (Some(4), Some(4)));
+    // The unknowns dropped, and their numbers used again.
+    g.store.restore(before);
+    let again = meta(g, &[0]).0;
+    assert_eq!(again, outer);
+    g.store.solve_meta(again, constant(5));
+    assert_eq!(read(again), Some(5));
+}
+
 fn closed(g: &Unifier<'_>, t: &Term) -> Value {
     eval(g, &[], t).unwrap()
 }
