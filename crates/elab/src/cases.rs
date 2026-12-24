@@ -2085,6 +2085,61 @@ fn shown_split(cx: &Ctx, l: usize) -> String {
     }
 }
 
+/// `cases`' failure where the kernel refuses, for the reason `e`, the type
+/// of a helper that one of its splits was lifted as, `draft`: something in
+/// that case (a decision's proof, in the goal) is typed by the value split
+/// as it was (SW-7868). Found only once the declaration's body is done, so
+/// no other split is tried. `None` for a `match` that isn't a split of
+/// `cases`.
+#[cold]
+#[inline(never)]
+pub(crate) fn refused_split(
+    e: &crate::Elaborator,
+    draft: &crate::lift::Draft,
+    refusal: &Diagnostic,
+) -> Option<Diagnostic> {
+    let cx = Ctx::from_parts(
+        e,
+        draft.env.to_vec(),
+        draft.types.to_vec(),
+        draft.names.to_vec(),
+        draft.span,
+    );
+    // The split's own equation, not a copy of an earlier one that a written
+    // `match` in `t` carries along (a copy keeps the name).
+    let own = (draft.base..cx.level())
+        .find(|&l| is_equation(&cx, l) && !cx.names[..draft.base].contains(&cx.names[l]))?;
+    let value = match force(&cx.g(), cx.types[own].clone()) {
+        Ok(Value::Eq(_, a, _)) => cx.show_side(&a),
+        _ => return None,
+    };
+    let before: Vec<String> = (0..draft.base)
+        .filter(|&l| is_equation(&cx, l) && !stale(&cx, l))
+        .map(|l| shown_split(&cx, l))
+        .collect();
+    let reached = match before.is_empty() {
+        true => "it is the first split".to_string(),
+        false => format!("the case was reached by the splits {}", before.join(", ")),
+    };
+    Some(
+        Diagnostic::error(
+            "E-CASES",
+            format!(
+                "`cases` can't split `{value}`: the goal or a hypothesis of that case holds a \
+                 proof about the value as it is"
+            ),
+        )
+        .with_label(draft.span, "this `cases`")
+        .with_note(reached)
+        .with_note(format!("the kernel's reason: {}", refusal.message))
+        .with_note(
+            "split by hand on the call that tests this value, with `cases` in each \
+             alternative (`match headers.lookup \"name\" with`, where the lookup compares the \
+             keys), or on what a call with abilities did (`match reify (() => …) with`)",
+        ),
+    )
+}
+
 /// The end of the names of the equations of fallback splits.
 const FALLBACK: &str = "%fallback";
 

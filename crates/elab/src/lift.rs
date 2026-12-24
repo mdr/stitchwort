@@ -2578,6 +2578,9 @@ impl Elaborator {
             if draft.local.is_some() {
                 return d;
             }
+            if let Some(split) = crate::cases::refused_split(self, draft, &d) {
+                return split;
+            }
             Diagnostic::error(
                 "E-MATCH-MOTIVE",
                 "this `match` can't be given a type: generalising its scrutinee makes the \
