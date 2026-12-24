@@ -404,6 +404,36 @@ def Json.Codec.via [auto inner: Json.Codec b] (to: a → b) (from: b → Result 
 
 -- The outline
 
+--| Whether a type inside the shape is written as `name`, meaning the type
+--| of that name around it (`SRef`): not one inside another type called
+--| `name`, which means that one.
+def Json.refersTo (name: Text): (shape: Described.Shape) → Bool
+  | SRef other => other == name
+  | SList item => Json.refersTo name item
+  | SOption item => Json.refersTo name item
+  | SMap item => Json.refersTo name item
+  | SRecord other fields => other != name && Json.refersToInFields name fields
+  | SUnion other _ alts => other != name && Json.refersToInAlts name alts
+  | _ => False
+
+def Json.refersToInFields (name: Text): (fields: List Described.Field) → Bool
+  | [] => False
+  | [{ name = _, shape, default = _ }, ..rest] => Json.refersTo name shape || Json.refersToInFields name rest
+
+def Json.refersToInAlts (name: Text): (alts: List Described.Alt) → Bool
+  | [] => False
+  | [{ tag = _, fields }, ..rest] => Json.refersToInFields name fields || Json.refersToInAlts name rest
+
+--| Whether the outline gives a type its name, `Tree = …`: when something
+--| inside it is written as that name.
+def Json.isNamed: (shape: Described.Shape) → Bool := matches
+  | SRecord name fields => Json.refersToInFields name fields
+  | SUnion name _ alts => Json.refersToInAlts name alts
+
+--| The outline `text` of a shape, where something is written before or
+--| after it: in brackets if it begins with a name.
+def Json.bracketed (shape: Described.Shape) (text: Text): Text := if Json.isNamed shape then "(${text})" else text
+
 --| A shape's JSON form as text; see [`Json.outline`].
 def Json.outlineOf: (shape: Described.Shape) → Text
   | SNat Bounded => "SafeNat"
@@ -416,19 +446,25 @@ def Json.outlineOf: (shape: Described.Shape) → Text
   | SFormatted format => "Text(${format})"
   | SBool => "Bool"
   | SList item => "[${Json.outlineOf item}]"
-  | SOption item => "${Json.outlineOf item}?"
-  | SMap item => "{Text: ${Json.outlineOf item}}"
-  | SRecord _ fields => "{${Json.outlineOfFields fields |> .joinWith ", "}}"
-  | SUnion _ _ alts => Json.outlineOfAlts alts |> .joinWith " | "
+  | SOption item => "${Json.bracketed item (Json.outlineOf item)}?"
+  | SMap item => "{Text: ${Json.bracketed item (Json.outlineOf item)}}"
+  | SRecord name fields =>
+    let label := if Json.refersToInFields name fields then "${name} = " else ""
+    "${label}{${Json.outlineOfFields fields |> .joinWith ", "}}"
+  | SUnion name _ alts =>
+    let label := if Json.refersToInAlts name alts then "${name} = " else ""
+    "${label}${Json.outlineOfAlts alts |> .joinWith " | "}"
   | SRef name => name
   | SAny => "Json"
 
 def Json.outlineOfFields: (fields: List Described.Field) → List Text
   | [] => []
   | [{ name, shape = SOption item, default = _ }, ..rest] =>
-    ["${name}?: ${Json.outlineOf item}", ..Json.outlineOfFields rest]
-  | [{ name, shape, default = Some _ }, ..rest] => ["${name}?: ${Json.outlineOf shape}", ..Json.outlineOfFields rest]
-  | [{ name, shape, default = None }, ..rest] => ["${name}: ${Json.outlineOf shape}", ..Json.outlineOfFields rest]
+    ["${name}?: ${Json.bracketed item (Json.outlineOf item)}", ..Json.outlineOfFields rest]
+  | [{ name, shape, default = Some _ }, ..rest] =>
+    ["${name}?: ${Json.bracketed shape (Json.outlineOf shape)}", ..Json.outlineOfFields rest]
+  | [{ name, shape, default = None }, ..rest] =>
+    ["${name}: ${Json.bracketed shape (Json.outlineOf shape)}", ..Json.outlineOfFields rest]
 
 def Json.outlineOfAlts: (alts: List Described.Alt) → List Text
   | [] => []
@@ -445,8 +481,9 @@ def Json.outlineOfAlts: (alts: List Described.Alt) → List Text
 --| `name?: T` for a field that may be left out; a union is its
 --| constructors, `Leaf {weight: SafeNat} | Node {…}`, each an object that
 --| also has the tag; a list is `[T]`, an option outside a record `T?`, a
---| map `{Text: T}`; `"Nat"` is a number in quotes; a type inside itself is
---| its name.
+--| map `{Text: T}`; `"Nat"` is a number in quotes. A type inside itself is
+--| its name, and the part of the outline that the name means begins with
+--| it: `Tree = Leaf {weight: SafeNat} | Node {children: [Tree]}`.
 def Json.outline (a: Type) [auto codec: Json.Codec a]: Text := Json.outlineOf codec.described.shape
 
 -- The library's instances

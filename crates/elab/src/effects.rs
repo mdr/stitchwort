@@ -7860,6 +7860,33 @@ fn done_value(cx: &Ctx, c: &Term) -> Result<Option<Term>> {
 
 // Handlers
 
+/// The error for two clauses of one handler for the operation `name`, named
+/// at `first` and `second`, with these patterns for its argument: when one of
+/// them takes the argument apart, the clauses were meant as a `match`'s arms.
+pub(crate) fn two_clauses(
+    name: &str,
+    first: Span,
+    second: Span,
+    arguments: &[&Pattern],
+) -> Diagnostic {
+    let d = Diagnostic::error("E-DUPLICATE", format!("two clauses for `{name}`"))
+        .with_label(second, "the second")
+        .with_label(first, "the first");
+    let apart = |p: &&Pattern| {
+        !matches!(
+            p,
+            Pattern::Var(_) | Pattern::Wildcard(_) | Pattern::Absurd(_)
+        )
+    };
+    if !arguments.iter().any(apart) {
+        return d;
+    }
+    d.with_note(format!(
+        "an operation has one clause, which takes every argument it may be given; to tell them \
+         apart, `match` inside it: `| {name} x, k => match x with | … => … | … => …`"
+    ))
+}
+
 /// `| op p, k => body` for a `p` that isn't a name, `_` or `()`: the
 /// generated name the clause gives its argument, and `let p := x; body` on it.
 /// The `let` comes after `k`, so the clause has the term of one written with
@@ -7954,6 +7981,9 @@ fn handle(cx: &mut Ctx, body: &Expr, clauses: &[Clause], out: &Row, t: &Value) -
             .collect();
         match matching[..] {
             [one] => op_clauses.push(one),
+            [(first, p, ..), (second, q, ..), ..] => {
+                return Err(two_clauses(name, first.span, second.span, &[p, q]));
+            }
             [] => {
                 return Err(cx
                     .error(
@@ -7964,9 +7994,6 @@ fn handle(cx: &mut Ctx, body: &Expr, clauses: &[Clause], out: &Row, t: &Value) -
                     .with_note(
                         "a handler for an ability needs a clause for each of its operations",
                     ));
-            }
-            _ => {
-                return Err(cx.error("E-DUPLICATE", format!("two clauses for `{name}`"), "here"));
             }
         }
     }

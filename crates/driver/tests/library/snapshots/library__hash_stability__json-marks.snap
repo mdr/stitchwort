@@ -800,10 +800,10 @@ Main.test "a record, out" 680e26ad25d01bc0be186cf2f503fec539536f16d3e54967f99126
 Main.test "a record, back: the proof is found again" 03de8a8bca17240d204680be50cc8e76c323472b3560f87dbb29e89e22e6b8e7
 Main.test "a value that fails a proof field's fact is refused, with the fact" 15f285d9294c24898f265c3cb0ee9c6c949346568b0d9e4b40f08183fbf8e49e
 Main.test "the refusal says where: the path to the record whose fact fails" d9625d2b5e633ffeb82eabd371c4d8ce7b3031cadb7c3f0b8f0b41fabee5a935
-Main.test "the outline" a50fa77dc67f1f71f8510cfce6b46f17f6ac8665c009b0f2044225685548368e
+Main.test "the outline" a9f27f82fa7650b33bd8a93b6c5d4577c86940881c3303be7346e93c912ace81
 Main.test "a union, out and back" bf4f17d220e40dd03725f63d29b89509061473e35ff115166aa5cfc7f32be603
 Main.test "numbers of any size" a063947f6e0c928b400bdb384626de4c545f376a97e34aa1006c3f7ba47c9e37
-Main.test "a page of ids" defd383e1fdbf71d58da6df136fe0b0dbcfe27d84afe9ace28c481fb36681dae
+Main.test "a page of ids" 22719a276e21c25480b4bfb251ac90a417f56b634aec7e47c12ed410e53a53c5
 Main.test "a type declared below its use" 0b6a0ab56ad847db41d579fbe42bc40dd8370ea8f5ccd1c0b2af08846dd693b1
 Main.Tree.sample 9feb03d374eecc4e018a64930143d1014192b49284d41d06d8d9d53b1e895091
 Main.test "a tree, out and back" c38eff756e36613324071e31b8477881fa67012860fd44881dff35e57b8ab8f2

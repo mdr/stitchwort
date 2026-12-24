@@ -78,4 +78,4 @@ test "a proof is checked again" :=
     == Err (Json.Error.Mismatch [Json.Step.AtKey "lines", Json.Step.AtIndex 0] "`Statement` needs 0 < times.value")
 test "the outline" :=
   Json.outline Block
-    == "{note?: Text, lines?: [Say {text: Text} | repeat {times: SafeNat, block: Block} | Choose {options: [[Statement]?]}]}"
+    == "Block = {note?: Text, lines?: [Statement = Say {text: Text} | repeat {times: SafeNat, block: Block} | Choose {options: [[Statement]?]}]}"

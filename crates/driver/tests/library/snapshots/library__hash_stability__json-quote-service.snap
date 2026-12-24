@@ -295,7 +295,7 @@ Main.test "a wrong field is named" 9aa06b4c7e17a6f7bd0dc6176d2ad9eb1db81240b1068
 Main.test "a missing field is named" 32b4c5ae714c7603684d244abd1260afe6bee68c2ca093362960f4a406f5eeb4
 Main.test "a body that isn't JSON says where" 7cc96f33f468412addc77ecd8ab3ec998622f383eddf62eb83e5786ae0902e4a
 Main.test "a number a float can't hold is refused, not rounded" 682552fd5f1b97f25628092aa9e50c0de6d1768f5c8767414cc7c72d28176da5
-Main.test "the request's JSON form, pinned" f1175af6444dc374aadc8ac02bfcf41919d88f4075b338d46eccd81cf8d0a146
+Main.test "the request's JSON form, pinned" e098b34ea9e0c1d035ab3167219b54a2fd4db0a1eb2ae7c7539462dc7195a512
 Main.ParcelError.toApi 5455b69c3b650ff73de72f703f432eea4524ed62b91eee2d5170b0bb3b7fe2ab
 Main.ParcelError.toApi.eq1 36c1b0918a303061c5e10a21385d44805a8660d2e567e760e0516e34aace2ed3
 Main.ParcelError.toApi.eq2 56a065579a47557698342a4e8a9b2a15987d757db2c5a690d24d53d2328c9810

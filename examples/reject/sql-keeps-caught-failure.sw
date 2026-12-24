@@ -12,14 +12,12 @@ def Jobs.table: Sql.Table Shop Job :=
   Sql.table "jobs"
     (.jobs)
     (Sql.Shape.of (id bike done => { id, bike, done }) |> .with (.id) |> .with (.bike) |> .with (.done))
-    (whole := job => byComputing)
     (key := (.id))
 
 def Charges.table: Sql.Table Shop Charge :=
   Sql.table "charges"
     (.charges)
     (Sql.Shape.of (job pence => { job, pence }) |> .with (.job) |> .with (.pence))
-    (whole := charge => byComputing)
     (key := (.job))
 
 def jobById (id: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs (.id) id

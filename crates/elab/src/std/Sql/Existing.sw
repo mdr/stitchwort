@@ -59,7 +59,6 @@ def Sql.Table.setExistingThat (table: Sql.Table db row) (changes: List (Sql.Chan
 --|     Sql.table "runners"
 --|       (.runners)
 --|       (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
---|       (whole := runner => byComputing)
 --|       (key := (.id))
 --|
 --|   def removed (id: Nat): {Sql Race, Fail} Nat :=

@@ -345,7 +345,18 @@ pub(super) fn atom_name(cx: &Ctx, quoter: &Quoter, i: usize) -> String {
         return format!("{} / {}", arg(&division.quoted), division.divisor);
     }
     let Some(op) = quoter.ops.iter().find(|o| o.t == i) else {
-        return cx.show(&quoter.atoms[i].value);
+        let value = &quoter.atoms[i].value;
+        return match summed(cx, value) {
+            Some(xs) => {
+                let xs = cx.show(&xs);
+                if xs.contains(' ') {
+                    format!("({xs}).sum")
+                } else {
+                    format!("{xs}.sum")
+                }
+            }
+            None => cx.show(value),
+        };
     };
     match op.kind {
         OpKind::Sub => match remainder(cx, quoter, op) {
@@ -355,6 +366,46 @@ pub(super) fn atom_name(cx: &Ctx, quoter: &Quoter, i: usize) -> String {
         OpKind::Max => format!("Nat.max {} {}", arg(&op.a), arg(&op.b)),
         OpKind::Min => format!("Nat.min {} {}", arg(&op.a), arg(&op.b)),
     }
+}
+
+/// The list `xs` when `value` is `xs.foldLeft 0 Nat.add`, or `Int`'s, which
+/// `xs.sum` unfolds to. The `0` and the `+` are there as themselves or as
+/// fields of the `Add` instance, by how far the goal was computed.
+fn summed(cx: &Ctx, value: &Value) -> Option<Value> {
+    let g = cx.g();
+    let Value::Neutral(Head::Def(id), spine) = value else {
+        return None;
+    };
+    if &**g.def(*id).path() != "Std.List.foldLeft" {
+        return None;
+    }
+    let mut args = Vec::new();
+    for elim in spine.iter() {
+        match elim {
+            Elim::App(v, Icit::Explicit) => args.push(v),
+            Elim::App(..) => {}
+            Elim::J { .. } | Elim::Proj(..) => return None,
+        }
+    }
+    let [xs, from, step] = args[..] else {
+        return None;
+    };
+    let registry = g.env.registry();
+    let adds = match force(&g, step.clone()).ok()? {
+        Value::Neutral(Head::Def(add), s) if s.is_empty() => {
+            registry.is_def(Builtin::Add, add) || registry.is_def(Builtin::IntAdd, add)
+        }
+        _ => false,
+    };
+    let from = match force(&g, from.clone()).ok()? {
+        // An `Int`'s `0` is `Int.OfNat 0`.
+        Value::Ctor(d, c, fields) if builtin_ctor(cx, Builtin::OfNat).ok() == Some((d, c)) => {
+            fields.first()?.clone()
+        }
+        from => from,
+    };
+    let (k, rest) = stitchwort_core::native::view(&g, &from).ok()?;
+    (adds && rest.is_none() && k == BigUint::default()).then(|| xs.clone())
 }
 
 /// `k` when the subtraction `op` is `x - x / k * k`, which `x % k` computes to.
