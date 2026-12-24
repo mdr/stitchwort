@@ -87,7 +87,15 @@ theorem Json.Tests.parcelDecodeEncode ∀ (parcel: Json.Tests.Parcel): Json.deco
     | { weight = { value, fits }, note = None, fragile } | { weight = { value, fits }, note = Some _, fragile } =>
       Json.decodeEncode parcel (rewrite fits) (rewrite SafeNat.ofNatFits value fits)
 
---| A `Parcel` is read back from its JSON text, whatever it holds.
+--| A `Parcel` is read back from its JSON text, whatever it holds: both of
+--| the text's conditions hold by computing.
+theorem Json.Tests.parcelDecodeText ∀ (parcel: Json.Tests.Parcel):
+    Json.decodeText (Json.encodeText parcel) = Ok parcel :=
+  match parcel with
+    | { weight, note = None, fragile } | { weight, note = Some _, fragile } =>
+      Json.decodeTextOfDecode parcel (Json.Tests.parcelDecodeEncode parcel) byComputing byComputing
+
+--| [`Json.Tests.parcelDecodeText`] from checks on the type alone.
 theorem Json.Tests.parcelTextBack ∀ (parcel: Json.Tests.Parcel): Json.decodeText (Json.encodeText parcel) = Ok parcel :=
   Json.textReadBack parcel (Json.Tests.parcelDecodeEncode parcel) byComputing byComputing byComputing
 
@@ -119,24 +127,10 @@ theorem Json.Tests.treesBack ∀ (trees: List Json.Tests.Tree):
     | [] => byComputing
     | [tree, ..rest] => rewrite Json.Tests.treeBack tree, Json.Tests.treesBack rest
 
---| A tree holds no map, so none with a key twice.
-theorem Json.Tests.treeKeys ∀ (scope: Described.Scope) (tree: Json.Tests.Tree):
-    Json.mapKeysApart scope (Json.shapeOf Json.Tests.Tree) tree.toData :=
-  match tree with
-    | Leaf _ => byComputing
-    | Node label children => rewrite Json.Tests.treesKeys (scope.inside (Json.shapeOf Json.Tests.Tree)) children
-
---| [`Json.Tests.treeKeys`] for a tree's children.
-theorem Json.Tests.treesKeys ∀ (scope: Described.Scope) (trees: List Json.Tests.Tree):
-    Json.itemsMapKeysApart scope (Json.shapeOf Json.Tests.Tree) (Json.Tests.Tree.allToData trees) :=
-  match trees with
-    | [] => byComputing
-    | [tree, ..rest] => (Json.Tests.treeKeys scope tree, Json.Tests.treesKeys scope rest)
-
 --| The codec of a type that holds itself is faithful: what a mark on the
 --| type would have to prove for it.
 theorem Json.Tests.treeFaithful: Json.Faithful Json.Tests.Tree Json.Tests.Tree.json :=
-  { whole = byComputing, fits = Json.Tests.treeFits, back = Json.Tests.treeBack, keys = Json.Tests.treeKeys }
+  { whole = byComputing, fits = Json.Tests.treeFits, back = Json.Tests.treeBack }
 
 --| A `Tree` of any size is read back from its JSON.
 theorem Json.Tests.treeDecodeEncode ∀ (tree: Json.Tests.Tree): Json.decode (Json.encode tree) = Ok tree :=
@@ -153,15 +147,64 @@ theorem Json.Tests.treesDecodeEncode ∀ (trees: List (Option Json.Tests.Tree)):
 theorem Json.Tests.treeTextBack ∀ (tree: Json.Tests.Tree)
     (shallow: Json.depth (Json.encode tree) ≤ Json.maxDepth):
     Json.decodeText (Json.encodeText tree) = Ok tree :=
-  Json.Tests.treeFaithful.textReadBackShallow tree byComputing shallow
+  (Json.Tests.treeFaithful.asText byComputing).textReadBackShallow tree byComputing shallow
 
 --| A list of maps, some with number keys, is read back from its JSON text.
 theorem Json.Tests.mapsTextBack ∀ (maps: List (Map SafeNat (Option (Map Text SafeInt)))):
     Json.decodeText (Json.encodeText maps) = Ok maps :=
-  (Json.faithfulList
-        (Json.faithfulMap Json.faithfulKeySafeNat
-          (Json.faithfulOption (Json.faithfulMap Json.faithfulKeyText Json.faithfulSafeInt)))).textReadBack maps
-      byComputing byComputing
+  (Json.faithfulListAsText
+        (Json.faithfulMapAsText Json.faithfulKeySafeNat
+          (Json.faithfulOptionAsText
+            (Json.faithfulMapAsText Json.faithfulKeyText Json.faithfulSafeIntAsText)))).textReadBack maps byComputing
+      byComputing
+
+--| Two booleans, written as an object with both under the key `"a"`.
+type Json.Tests.Twice = { first: Bool, second: Bool }
+
+instance Json.Tests.Twice.json: Json.Codec Json.Tests.Twice := {
+  described = {
+    shape = SMap SBool,
+    toData = twice => DList [DCase 0 [DText "a", DBool twice.first], DCase 0 [DText "a", DBool twice.second]],
+    fromData = match
+      | DList [DCase 0 [_, DBool first], DCase 0 [_, DBool second]] => Ok { first, second }
+      | _ => Described.notA "Twice"
+  }
+}
+
+--| A codec that writes one key twice is faithful: its JSON value is read
+--| back.
+theorem Json.Tests.twiceFaithful: Json.Faithful Json.Tests.Twice Json.Tests.Twice.json :=
+  { whole = byComputing, fits = (scope twice => byComputing), back = (twice => byComputing) }
+
+theorem Json.Tests.twiceDecodeEncode ∀ (twice: Json.Tests.Twice): Json.decode (Json.encode twice) = Ok twice :=
+  Json.Tests.twiceFaithful.decodeEncode twice
+
+--| It is not faithful as text.
+theorem Json.Tests.twiceNotAsText: ¬(Json.FaithfulAsText Json.Tests.Twice Json.Tests.Twice.json) := asText =>
+  Bool.falseNotTrue (asText.keys Described.Scope.empty { first = True, second = False })
+
+test "Json.FaithfulAsText: JSON with one key twice is read back as a value, and refused as text" :=
+  let twice: Json.Tests.Twice := { first = True, second = False }
+  Json.decode (Json.encode twice) == Ok twice
+    ∧ Json.encodeText twice == "{\"a\":true,\"a\":false}"
+    ∧ (Json.decodeText (Json.encodeText twice): Result Json.Tests.Twice Json.Error).toOption == None
+    ∧ !(Json.mapless [] (Json.shapeOf Json.Tests.Twice))
+
+test "Json.mapless: a map anywhere, and a reference to nothing around it" :=
+  let holding := (shape: Described.Shape) => SRecord "Box" [{ name = "a", shape }]
+  [
+    holding (SMap SText),
+    SList (SOption (holding (SMap SText))),
+    SUnion "Kinds" "tag" [{ tag = "A", fields = [] }, { tag = "B", fields = [{ name = "b", shape = SMap SText }] }],
+    holding (SRef "Other"),
+    SRef "Box",
+    holding (SRef "Box"),
+    holding (holding (SRef "Box")),
+    SAny,
+    Json.shapeOf Json.Tests.Tree
+  ].map
+    (shape => Json.mapless [] shape)
+    == [False, False, False, False, False, True, True, True, True]
 
 test "Json.shapeKeysApart: a clash of names, or of a name and the union's tag, and free-form JSON" :=
   let twice := [{ name = "a", shape = SText }, { name = "a", shape = SBool }]

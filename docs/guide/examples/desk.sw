@@ -169,8 +169,7 @@ theorem Tool.faithful: Json.IsFaithful Tool := {
   whole = byComputing,
   fits = (scope tool => byComputing),
   back = (match
-    | { name, owned, lent, ok } => Decidable.elimEq _ _ _ _ (_ => byComputing) (over => (over ok).impossible)),
-  keys = (scope tool => byComputing)
+    | { name, owned, lent, ok } => Decidable.elimEq _ _ _ _ (_ => byComputing) (over => (over ok).impossible))
 }
 
 --| A desk is, since its tools are.
@@ -179,13 +178,12 @@ theorem Desk.faithful: Json.IsFaithful Desk :=
   {
     whole = byComputing,
     fits = (scope desk => rewrite tools.fits (scope.inside (Json.shapeOf Desk)) desk.tools),
-    back = (desk => rewrite tools.back desk.tools),
-    keys = (scope desk => Json.mapKeysApartMapless scope _ _ byComputing)
+    back = (desk => rewrite tools.back desk.tools)
   }
 -- end read-back-facts
 
 -- begin read-back
 --| What the service saves, it can load: every desk's file reads as that desk.
 theorem Desk.fileReadBack ∀ (desk: Desk): Json.decodeText (Json.encodeText desk) = Ok desk :=
-  Desk.faithful.textReadBack desk byComputing byComputing
+  Desk.faithful.textReadBack desk byComputing byComputing byComputing
 -- end read-back

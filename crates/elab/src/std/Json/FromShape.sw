@@ -11,7 +11,7 @@ import Described.Shape (SNat, SInt, SList, SOption, SMap, SRecord, SUnion, SRef,
 --
 -- One thing isn't in a shape: a map's keys. A map is written with a key
 -- twice if two of its keys have the same text, so that is asked of the
--- data (`Json.mapKeysApart`).
+-- data (`Json.mapKeysApart`), unless the shape has no map (`Json.mapless`).
 
 --| Whether every object written for data of this shape has different keys,
 --| but for a map's own keys, which are the data's
@@ -88,28 +88,6 @@ def Json.fieldsNestWithin (depth: Nat): (fields: List Described.Field) → Bool
 def Json.altsNestWithin (depth: Nat): (alts: List Described.Alt) → Bool
   | [] => True
   | [{ fields, .. }, ..rest] => Json.fieldsNestWithin depth fields && Json.altsNestWithin depth rest
-
---| Whether no map is in the shape, and no reference, which could lead to
---| one: then [`Json.mapKeysApart`] holds of any data
---| ([`Json.mapKeysApartMapless`]).
-def Json.mapless: (shape: Described.Shape) → Bool
-  | SList item => Json.mapless item
-  | SOption item => Json.mapless item
-  | SMap _ => False
-  | SRecord _ fields => Json.fieldsMapless fields
-  | SUnion _ _ alts => Json.altsMapless alts
-  | SRef _ => False
-  | _ => True
-
---| [`Json.mapless`] of each field's shape.
-def Json.fieldsMapless: (fields: List Described.Field) → Bool
-  | [] => True
-  | [{ shape, .. }, ..rest] => Json.mapless shape && Json.fieldsMapless rest
-
---| [`Json.mapless`] of each constructor's fields.
-def Json.altsMapless: (alts: List Described.Alt) → Bool
-  | [] => True
-  | [{ fields, .. }, ..rest] => Json.fieldsMapless fields && Json.altsMapless rest
 
 --| The keys a map's entries are written under.
 def Json.entryKeys: (entries: List Described.Data) → List Text
@@ -482,66 +460,5 @@ theorem Json.keysApartOfDataFields ∀ (scope: Described.Scope) (fields: List De
             (Json.resolveKeysApart scope shape known passes.left)
             maps.left,
           later
-        )
-    | _, _ => byComputing
-
---| Data of a shape with no map in it has no map whose keys clash.
-theorem Json.mapKeysApartMapless ∀ (scope: Described.Scope) (shape: Described.Shape)
-    (data: Described.Data) (mapless: Json.mapless shape):
-    Json.mapKeysApart scope shape data :=
-  match shape, data with
-    | SList item, DList items =>
-      rewrite Json.resolveMapless scope item mapless then Json.itemsMapless scope item items mapless
-    | SOption item, DCase 1 [value] =>
-      rewrite Json.resolveMapless scope item mapless then Json.mapKeysApartMapless scope item value mapless
-    | SRecord name fields, DCase 0 values =>
-      Json.fieldsDataMapless (scope.inside (SRecord name fields)) fields values mapless
-    | SUnion name tag alts, DCase index values =>
-      match got: alts.get index with
-        | None => byComputing
-        | Some alt =>
-          Json.fieldsDataMapless
-            (scope.inside (SUnion name tag alts))
-            alt.fields
-            values
-            (Json.altMapless alts index alt mapless got)
-    | SOption _, DCase 0 [] | DCase 0 [_, .._] | DCase 1 [] | DCase 1 [_, _, .._] | DCase (Succ (Succ _)) _ =>
-      byComputing
-    | SRecord _ _, DCase (Succ _) _ => byComputing
-    | _, _ => cases data
-
---| A shape with no map or reference in it stands for itself in any scope.
-theorem Json.resolveMapless ∀ (scope: Described.Scope) (shape: Described.Shape) (mapless: Json.mapless shape):
-    scope.resolve shape = shape :=
-  match shape with
-    | SRef _ => cases
-    | other => byComputing
-
---| A union's constructor has no map in it when none of them does.
-theorem Json.altMapless ∀ (alts: List Described.Alt) (index: Nat) (alt: Described.Alt) (mapless: Json.altsMapless alts)
-    (got: alts.get index = Some alt):
-    Json.fieldsMapless alt.fields :=
-  match alts, index with
-    | [{ fields, .. }, ..rest], Zero => rewrite <- Option.someInjective got then mapless.left
-    | [{ fields, .. }, ..rest], Succ index => Json.altMapless rest index alt mapless.right got
-
---| [`Json.mapKeysApartMapless`] for a list's items.
-theorem Json.itemsMapless ∀ (scope: Described.Scope) (item: Described.Shape)
-    (items: List Described.Data) (mapless: Json.mapless item):
-    Json.itemsMapKeysApart scope item items :=
-  match items with
-    | [] => byComputing
-    | [value, ..rest] => (Json.mapKeysApartMapless scope item value mapless, Json.itemsMapless scope item rest mapless)
-
---| [`Json.mapKeysApartMapless`] for a record's or constructor's fields.
-theorem Json.fieldsDataMapless ∀ (scope: Described.Scope) (fields: List Described.Field)
-    (values: List Described.Data) (mapless: Json.fieldsMapless fields):
-    Json.fieldsMapKeysApart scope fields values :=
-  match fields, values with
-    | [{ name, shape, default }, ..fields], [value, ..values] =>
-      rewrite Json.resolveMapless scope shape mapless.left then
-        (
-          Json.mapKeysApartMapless scope shape value mapless.left,
-          Json.fieldsDataMapless scope fields values mapless.right
         )
     | _, _ => byComputing

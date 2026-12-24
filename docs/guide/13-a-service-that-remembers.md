@@ -209,10 +209,10 @@ The restart test saves one desk. A theorem says it of every desk:
 ```stitchwort
 --| What the service saves, it can load: every desk's file reads as that desk.
 theorem Desk.fileReadBack ∀ (desk: Desk): Json.decodeText (Json.encodeText desk) = Ok desk :=
-  Desk.faithful.textReadBack desk byComputing byComputing
+  Desk.faithful.textReadBack desk byComputing byComputing byComputing
 ```
 
-`Desk.faithful`, just above it in the file, is about a dozen lines: a tool is read back from its JSON (reading checks `lent ≤ owned` again, and it still holds), so a list of tools is, so a desk is. `Json.Faithful.textReadBack` then does the text, and asks two things of the *type*, each `byComputing`: that no object is written with a key twice, and that nothing nests deeper than the reader takes. A type that holds itself fails the second, and has `Json.Faithful.textReadBackShallow`, with a condition on the value.
+`Desk.faithful`, just above it in the file, is about a dozen lines: a tool is read back from its JSON (reading checks `lent ≤ owned` again, and it still holds), so a list of tools is, so a desk is. `Json.Faithful.textReadBack` then does the text, and asks three things of the *type*, each `byComputing`: that it holds no map, that no object is written with a key twice, and that nothing nests deeper than the reader takes. A type that holds a map proves `Json.FaithfulAsText` instead, which adds that a map's keys are written as different texts. A type that holds itself fails the third, and has `Json.FaithfulAsText.textReadBackShallow`, with a condition on the value.
 
 ## Running it
 

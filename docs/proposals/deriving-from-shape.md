@@ -939,8 +939,8 @@ Not asked: a map's keys need not differ (entries are read back in the
 order written; `Map`'s own `fromData` is what merges them), and nothing
 is asked of depth (the value codec has no fuel).
 
-`Json.Faithful a codec` (`Json/Faithful.sw`) packs `fits` (in any scope),
-`back` and `keys` (below) for all of a type's values, so that a type's proof is made of
+`Json.Faithful a codec` (`Json/Faithful.sw`) packs `fits` (in any scope)
+and `back` for all of a type's values, so that a type's proof is made of
 its fields': it is proved for `Text`, `Bool`, `SafeNat`, `SafeInt`, the
 `Nat` and `Int` forms of any size, `Json`, and `List` and `Option` of a
 faithful codec, and `Map` of one whose keys are read back from their text
@@ -981,13 +981,14 @@ the law asks nothing of the value:
 
 ```
 theorem Json.Faithful.textReadBack ∀ [a: Type] [auto codec: Json.Codec a]
-    (faithful: Json.Faithful a codec) (x: a) (keys: Json.shapeKeysApart (Json.shapeOf a))
-    (nests: Json.nestsWithin Json.maxDepth (Json.shapeOf a)):
+    (faithful: Json.Faithful a codec) (x: a) (mapless: Json.mapless [] (Json.shapeOf a))
+    (keys: Json.shapeKeysApart (Json.shapeOf a)) (nests: Json.nestsWithin Json.maxDepth (Json.shapeOf a)):
     Json.decodeText (Json.encodeText x) = Ok x
 ```
 
-The two checks are `byComputing` in a user's proof:
+The three checks are `byComputing` in a user's proof:
 
+- `Json.mapless []`: no map is in the shape. A type may refer to itself.
 - `Json.shapeKeysApart`: fields have different names, none is the union's
   tag key (both of which the mark refuses), and there is no free-form
   `Json`. A type may refer to itself.
@@ -996,20 +997,25 @@ The two checks are `byComputing` in a user's proof:
   option of an option, which is written in an array and adds one. No depth
   is enough for a type that refers to itself or holds free-form `Json`.
 
-A map's keys are data, not shape. `Json.Faithful` has a fourth part for
-them, `keys`: every map in a value's data has its keys written as different
-texts. It is proved for the library's codecs. A map's follows from
-`Json.FaithfulKey`, which the text and number keys have, and which a
-program's own key type proves for itself (one field, that a key is read back
-from its text) until that is a law of `Json.Key` (SW-7832); without it the
-map has no `Json.Faithful`, as before. A type with no map gets `keys` from
-`Json.mapKeysApartMapless`, or by computing.
+A map's keys are data, not shape, and matter only for text: a JSON value
+with a key twice is decoded, and its text is refused. So a type with a map
+has a second notion, `Json.FaithfulAsText` (`Json/FaithfulAsText.sw`): a
+`Json.Faithful`, and `keys`, that every map in a value's data has its keys
+written as different texts. `Json.Faithful` stays as it was, and a codec
+that writes one key twice still is faithful, only not as text
+(`Json.Tests.twiceNotAsText`). The library's codecs each have both. A map's
+second follows from `Json.FaithfulKey`, which the text and number keys
+have, and which a program's own key type proves for itself (one field, that
+a key is read back from its text) until that is a law of `Json.Key`
+(SW-7832). A type with no map has the second from the first
+(`Json.Faithful.asText`).
 
-| The type | What is left on the value |
-|---|---|
-| Ordinary: numbers, text, lists, options, maps, records, unions | nothing (`Json.Faithful.textReadBack`; `Json.textReadBack` from `decodeEncode` alone, for a type with no map) |
-| Holds itself | its JSON is within `Json.maxDepth` (`Json.Faithful.textReadBackShallow`) |
-| Holds free-form `Json` | both conditions (`Json.Faithful.decodeEncodeText`) |
+| The type | What proves it | What is left on the value |
+|---|---|---|
+| No map in it | `Json.Faithful.textReadBack`; `Json.textReadBack` from `decodeEncode` alone | nothing |
+| Holds a map | `Json.FaithfulAsText.textReadBack` | nothing |
+| Holds itself | `Json.FaithfulAsText.textReadBackShallow` | its JSON is within `Json.maxDepth` |
+| Holds free-form `Json` | `Json.Faithful.decodeEncodeText` | both conditions |
 
 `Json.IsFaithful a` states faithfulness for a marked type, whose codec has
 no name to write. The lending desk proves it for its file
