@@ -297,6 +297,18 @@ theorem List.dropAppendLength ∀ (xs ys: List a) (k: Nat)
     List.drop (List.append xs ys) k = ys :=
   rewrite <- h then List.dropAppend xs ys
 
+--| A list taken apart at a place it has: what is before it, the element
+--| there and what is after it.
+theorem List.splitAtPlace ∀ (xs: List a) (place: Nat)
+    (within: place < xs.length):
+    ∃ (earlier: List a) (one: a) (later: List a) => xs = earlier ++ [one, ..later] ∧ earlier.length = place :=
+  match xs, place with
+    | [one, ..later], Zero => Witness [] (Witness one (Witness later (Both byComputing byComputing)))
+    | [x, ..rest], Succ place =>
+      match List.splitAtPlace rest place within with
+        | Witness earlier (Witness one (Witness later (Both parts at))) =>
+          Witness [x, ..earlier] (Witness one (Witness later (Both (rewrite <- parts) (rewrite at))))
+
 --| What lies between a start and a stop: from `before`, `middle.length` elements of a join of the three are `middle`.
 theorem List.takeDropAppend ∀ (xs before middle after: List a)
     (made: xs = before ++ (middle ++ after)):
