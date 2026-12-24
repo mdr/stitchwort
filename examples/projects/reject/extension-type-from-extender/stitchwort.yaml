@@ -1,0 +1,6 @@
+# expect-error: E-AMBIGUOUS
+# Routing.Patterns declares no `Route`: it adds `Route.on` to
+# Routing.Base's. Importing `Route` from it too makes `Route` a qualifier
+# for those additions, which clashes with the type; the error says to
+# import the function by name, or `(..)`.
+sources: [src]

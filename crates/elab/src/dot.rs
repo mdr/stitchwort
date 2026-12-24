@@ -1885,7 +1885,7 @@ fn ambiguous_extension(cx: &Ctx, recv: &Expr, field: &AstName, keys: &[String]) 
         "two imported namespaces add this function",
     )
     .with_note(format!(
-        "both come in through `(..)` imports; write the one you mean in full, e.g. {example}"
+        "this file imports both; write the one you mean in full, e.g. {example}"
     ))
 }
 
@@ -2334,24 +2334,10 @@ fn unknown_member_worded(
         }
     }
     // An extension in a namespace this file doesn't import.
-    let hidden: Vec<(String, String, String)> = tried
-        .iter()
-        .flat_map(|h| {
-            let target = format!("{}.{}", namespace(cx, *h), field.text);
-            cx.e.hidden_extenders(&target)
-                .into_iter()
-                .map(move |ns| (ns, target.clone()))
-        })
-        .map(|(ns, target)| {
-            let ty = target.rsplit_once('.').map_or(target.as_str(), |(t, _)| t);
-            let item = format!("{}.{}", scope::short(ty), field.text);
-            let note = format!(
-                "`{ns}` adds `{item}`; import just it with `import {ns} ({item})`, or all of `{ns}` with `import {ns} (..)`"
-            );
-            (note, ns, item)
-        })
-        .collect();
-    if let Some((note, ns, item)) = hidden.into_iter().next() {
+    let hidden = tried.iter().find_map(|h| {
+        cx.e.hidden_extender_note(&format!("{}.{}", namespace(cx, *h), field.text))
+    });
+    if let Some((note, ns, item)) = hidden {
         return d.with_note(note).with_import(ns, item);
     }
     if last == TyHead::Function

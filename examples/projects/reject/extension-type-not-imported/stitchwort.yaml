@@ -1,0 +1,5 @@
+# expect-error: E-UNKNOWN-NAME
+# Mistakes imports all of Routing.Patterns, so it sees the `Route.on` that
+# adds to Routing.Base's `Route`, but not the name `Route` itself: the
+# error says which import brings it.
+sources: [src]

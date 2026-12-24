@@ -2422,7 +2422,7 @@ impl Elaborator {
         if let Some((_, span)) = self.scope.get(target) {
             let mut d = Diagnostic::error(
                 "E-EXTENSION-CLASH",
-                format!("`{ty}` already has a `{}`", short(target)),
+                format!("`{ty}` already has `{}`", short(target)),
             )
             .with_label(
                 name.span,
@@ -2507,6 +2507,77 @@ impl Elaborator {
         out.sort();
         out.dedup();
         out
+    }
+
+    /// For an unknown `T.f` or `x.f`, `target` being `T.f`'s key in `T`'s
+    /// namespace: where a namespace this file doesn't import adds it, the
+    /// note saying so, with the namespace and the item to import.
+    pub(crate) fn hidden_extender_note(&self, target: &str) -> Option<(String, String, String)> {
+        let ns = self.hidden_extenders(target).into_iter().next()?;
+        let (ty, member) = target.rsplit_once('.')?;
+        let item = format!("{}.{member}", short(ty));
+        let note = format!(
+            "`{ns}` adds `{item}`; import just it with `import {ns} ({item})`, or all of `{ns}` with `import {ns} (..)`"
+        );
+        Some((note, ns, item))
+    }
+
+    /// For an unknown `first.member` whose `first` names nothing here: the
+    /// type `first` is, if this file sees a function another namespace adds
+    /// to that type under the name `member` (by its imports of that
+    /// namespace, as a dot call finds it) and only lacks the type's name.
+    fn visible_extension_type(&self, first: &str, member: &str) -> Option<String> {
+        let mut types: Vec<&str> = (self.scope.all_extended())
+            .filter_map(|(_, target, _)| parent(target))
+            .filter(|ty| short(ty) == first)
+            .collect();
+        types.sort_unstable();
+        types.dedup();
+        types
+            .into_iter()
+            .find(|ty| {
+                !matches!(
+                    self.visible_extension(&format!("{ty}.{member}")),
+                    Extension::Missing
+                )
+            })
+            .map(str::to_string)
+    }
+
+    /// For an ambiguous `T.f` (`keys`, at `level`), where `T` is a type and
+    /// also, imported by name, the namespace holding the functions another
+    /// namespace adds to that type (`import B (T)`, `B` declaring no `T`):
+    /// the type's key, that namespace's key, and one of those functions
+    /// (`f` itself if it is one).
+    fn imported_additions(
+        &self,
+        name: &ast::Name,
+        keys: &[String],
+        level: Level,
+    ) -> Option<(String, String, String)> {
+        let (first, after) = name.text.split_once('.')?;
+        if level != Level::Import {
+            return None;
+        }
+        let imported = self.imported_namespaces(first);
+        let suffix = format!(".{after}");
+        let prefixes: Vec<&str> = (keys.iter())
+            .filter_map(|k| k.strip_suffix(&suffix))
+            .collect();
+        let ns = *prefixes.iter().find(|k| imported.iter().any(|i| i == *k))?;
+        let ty = *(prefixes.iter()).find(|k| **k != ns && self.scope.get(k).is_some())?;
+        let (in_ns, in_ty) = (format!("{ns}."), format!("{ty}."));
+        reads::for_diagnostic(|| {
+            let mut members: Vec<&str> = (self.scope.all_extended())
+                .filter_map(|(extension, target, _)| {
+                    let member = extension.strip_prefix(&in_ns)?;
+                    (target.strip_prefix(&in_ty) == Some(member)).then_some(member)
+                })
+                .collect();
+            members.sort_unstable();
+            let member = (members.iter().find(|m| **m == after)).or(members.first())?;
+            Some((ty.to_string(), ns.to_string(), member.to_string()))
+        })
     }
 
     /// [`Self::hidden_extenders`] from what the session has loaded, in the
@@ -2706,6 +2777,10 @@ impl Elaborator {
                 "`{shown}` has no generated `iso` (its isomorphism with the tuple of its \
                  fields): {why}. Declare `def {shown}.iso` to give it one"
             ));
+        }
+        // A function another namespace adds to the type, not imported here.
+        if let Some((note, ns, item)) = self.hidden_extender_note(&format!("{key}.{member}")) {
+            d = d.with_note(note).with_import(ns, item);
         }
         d
     }
@@ -3163,9 +3238,17 @@ impl Elaborator {
             .map(|k| format!("`{}`", self.written(k)))
             .collect();
         let same_named = self.type_and_constructor(keys);
+        let additions = self.imported_additions(name, keys, level);
         let mut d = Diagnostic::error(
             "E-AMBIGUOUS",
-            format!("`{}` could mean {}", name.text, or_list(&shown)),
+            match &additions {
+                Some((ty, ns, _)) => format!(
+                    "`{}` in `{}` could mean `{ty}` or the namespace `{ns}`",
+                    name.text.split('.').next().unwrap_or(&name.text),
+                    name.text
+                ),
+                None => format!("`{}` could mean {}", name.text, or_list(&shown)),
+            },
         );
         d = match same_named {
             Some((type_key, ctor_key)) => {
@@ -3198,6 +3281,20 @@ impl Elaborator {
                          that share constructor names in separate files"
                     })
             }
+            // Only the meanings that are declared: the type needn't have
+            // the function its namespace's additions have.
+            None if additions.is_some() => {
+                let declared: Vec<String> = (keys.iter())
+                    .filter(|k| self.scope.get(k).is_some())
+                    .map(|k| format!("`{}`", self.written(k)))
+                    .collect();
+                let full = if declared.is_empty() {
+                    &shown
+                } else {
+                    &declared
+                };
+                d.with_label(name.span, format!("write {} in full", or_list(full)))
+            }
             None => d.with_label(name.span, format!("write {} in full", or_list(&shown))),
         };
         for key in keys {
@@ -3227,11 +3324,24 @@ impl Elaborator {
                     }
                 })
                 .collect();
-            d = d.with_note(format!(
-                "`{first}` here could be {}; an imported namespace never hides another meaning, \
-                 so write the full name, or import only one `{first}`",
-                or_list(&meanings)
-            ));
+            d = d.with_note(match &additions {
+                Some((ty, ns, member)) => {
+                    let extender = parent(ns).unwrap_or(ns);
+                    format!(
+                        "importing `{ns}` by name makes `{first}` a qualifier for the functions \
+                         `{extender}` adds to `{ty}`, and an imported namespace never hides \
+                         another meaning; to call them as `{first}.{member}` and with a dot, \
+                         import them by name, `import {extender} ({}.{member})`, or all of \
+                         `{extender}`, `import {extender} (..)`, in place of that item",
+                        short(ty)
+                    )
+                }
+                None => format!(
+                    "`{first}` here could be {}; an imported namespace never hides another \
+                     meaning, so write the full name, or import only one `{first}`",
+                    or_list(&meanings)
+                ),
+            });
             for (_, span) in self.qualifier_imports(first) {
                 if span.file == name.span.file {
                     d = d.with_label(span, format!("`{first}` imported here"));
@@ -3510,6 +3620,25 @@ impl Elaborator {
                     name.text
                 ));
             }
+        }
+        // A function another namespace adds to a type, which this file sees,
+        // written through the type's name, which it doesn't import.
+        if let Some((first, rest)) = name.text.split_once('.')
+            && !self.unit.loading_prelude
+            && d.import_data().is_none()
+            && matches!(
+                qualifier(&CheckingLevels(self, true), first),
+                Qualifier::Missing
+            )
+            && let Some(ty) =
+                self.visible_extension_type(first, rest.split('.').next().unwrap_or(rest))
+            && let Some(owner) = self.longest_namespace(&ty, false)
+        {
+            d = d
+                .with_note(format!(
+                    "`{first}` is `{ty}`, which this file doesn't import: add `import {owner} ({first})`"
+                ))
+                .with_import(owner, first);
         }
         // A project namespace written by its last name, not imported.
         if let Some((first, _)) = name.text.split_once('.')
