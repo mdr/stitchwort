@@ -195,7 +195,9 @@ def Http.Serve.converse (host: Http.Serve.Host r) (settings: Http.Serve.Settings
       let outcome := respond request
       match outcome.failure with
         | Some why =>
-          host.say "500 ${request.method.name} ${Http.Link.text { segments = request.path, query = [] }}: ${why}"
+          -- The reason is the service's own words, which may quote the caller's.
+          host.say
+            "500 ${request.method.name} ${Http.Link.text { segments = request.path, query = [] }}: ${why}".showingDirection
         | None => ()
       Http.Serve.write host settings socket stopBy request.method outcome.response
     | Refused refusal => Http.Serve.write host settings socket stopBy Http.Method.Get refusal.toResponse
@@ -350,6 +352,7 @@ def Http.serve (port: Nat := 8080) (routes: Http.Routes e)
 def Http.Tests.Serve.respond (request: Http.Request): {Throw Http.ApiError, Fail} Http.Response :=
   match request.path with
     | ["hello"] => Http.Response.ofJson Http.Status.ok (Json.JText "hi")
+    | ["quoting", said] => Fail.fail "no such user ${said}"
     | ["broken", .._] => Fail.fail "the database is down"
     | _ => Http.refuse Http.Status.notFound "no_such_route" "nothing here"
 
@@ -495,6 +498,9 @@ test "Http.serve: a failing handler is a 500 without the reason, which is printe
       False,
       [False, False]
     )
+test "Http.serve: a direction mark from the caller is written out in the printed reason" :=
+  (Http.Tests.Serve.run [[Net.Step.Says "GET /quoting/ada%E2%80%AEnimda HTTP/1.1\r\nHost: a\r\n\r\n".utf8]]).lines
+    == ["listening on 127.0.0.1:8080", "500 GET /quoting/ada%E2%80%AEnimda: no such user ada\\u{202e}nimda", "stopped"]
 test "Http.serve: a second request in the same bytes isn't answered" :=
   let run := Http.Tests.Serve.run [[Net.Step.Says (Http.Tests.Serve.hello ++ Http.Tests.Serve.hello).utf8]]
   (run.heard, run.open) == ([Http.Tests.Serve.hi], [False])

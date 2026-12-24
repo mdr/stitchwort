@@ -67,9 +67,16 @@ def Http.Hole.text (name: Text): Http.Hole Text := {
   show = text => text
 }
 
---| A hole that takes a number written in digits: `Hole.nat "id"`.
+--| The number `text` writes, if it writes it the one way [`Nat.toText`]
+--| does: `"7"` is 7, and `"07"` is no number, so that an address has one
+--| spelling.
+def Http.Hole.readNat (text: Text): Option Nat :=
+  text.toNat.flatMap (number => if number.toText == text then Some number else None)
+
+--| A hole that takes a number written in digits, with no zero in front:
+--| `Hole.nat "id"`. `/zones/7` fits and `/zones/07` doesn't.
 def Http.Hole.nat (name: Text): Http.Hole Nat :=
-  { name, kind = "Nat", anyText = False, read = Text.toNat, show = Nat.toText }
+  { name, kind = "Nat", anyText = False, read = Http.Hole.readNat, show = Nat.toText }
 
 --| A hole for a program's own type that wraps another:
 --| `(Hole.nat "id").as "ParcelId" ParcelId (.value)`. `kind` is the name a
@@ -587,7 +594,12 @@ def Http.Routes.respondUnchecked (routes: Http.Routes e) (request: Http.Request)
 --| A number hole reads back what it shows.
 theorem Http.Hole.natReadShow ∀ (name: Text) (n: Nat):
     (Http.Hole.nat name).read ((Http.Hole.nat name).show n) = Some n :=
-  Text.toNatToText n
+  calc n.toText.toNat.flatMap (number => if number.toText == n.toText then Some number else None)
+    _ = (Some n).flatMap (number => if number.toText == n.toText then Some number else None) :=
+      Eq.cong
+        (read => Option.flatMap read (number => if number.toText == n.toText then Some number else None))
+        (Text.toNatToText n)
+    _ = Some n := Eq.cong (same => if same then Some n else None) (DecEq.refl n.toText)
 
 --| A text hole reads back what it shows, when that can be a segment: the
 --| empty text, `.` and `..` have no address to be read back from.
@@ -750,6 +762,14 @@ test "Routes: an address has one spelling, so a slash at the end is another addr
     ∧ ["/parcels//new", "//parcels", "/parcels/./new", "/parcels/../parcels", "/p%61rcels", "/parcels/7%2E5"].map
       (target => (Http.Target.served target, Http.Tests.Paths.blank.path.parse target))
       == List.replicate 6 (False, None)
+test "Routes: a number in an address has one spelling, so a zero in front is another address" :=
+  [Http.Test.get "/parcels/7", Http.Test.get "/parcels/07", Http.Test.get "/parcels/0", Http.Test.get "/parcels/00"].map
+    (request => (Http.answer Http.Tests.parcelRoutes.respond request).status.code)
+    == [200, 404, 200, 404]
+    ∧ ["/parcels/7/events/3", "/parcels/7/events/03", "/parcels/07/events/3"].map Http.Tests.Paths.event.parse
+      == [Some (Http.Tests.parcel 7, 3), None, None]
+    ∧ ["7", "07", "0", "00", "", "७"].map Http.Hole.readNat == [Some 7, None, Some 0, None, None, None]
+
 test "Routes: a text hole holding nothing, . or .. has no address" :=
   ["", ".", "..", "...", "a.b"].map (user =>
     (Http.Tests.Paths.parcelsOf.link user, Http.Tests.Paths.parcelsOf.address user))

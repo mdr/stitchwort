@@ -524,7 +524,11 @@ def Http.Test.target (target: Text): (List Text, List (Text, Text)) :=
 --| A request with this method, target and body, and no headers. The
 --| target is one the server reads: `Http.Test.get "/zones//2"` doesn't
 --| check, since a real request for it is answered 400 before any route
---| sees it.
+--| sees it. That is decided where the call is written, so the target is
+--| written out there: over several, map a list of requests
+--| (`[Http.Test.get "/a", Http.Test.get "/b"].map routes.answer`), not a
+--| list of targets, whose `target` in the function is not yet known
+--| (`E-AUTO-STUCK`).
 def Http.Test.request (method: Http.Method) (target: Text)
     [auto served: Http.Target.served target = True] (body: Bytes):
     Http.Request :=
