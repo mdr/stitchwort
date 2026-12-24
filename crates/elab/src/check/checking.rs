@@ -1675,6 +1675,52 @@ pub(super) fn fun_parameter_note(cx: &Ctx, names: &[AstName], error: Diagnostic)
     }
 }
 
+/// A lambda with parameters `names` where the expected type is still an
+/// unknown (an item of a list or a constructor's argument with nothing
+/// said about its type yet): there is no type to name, so the message
+/// says which parameters' types to write. The code and kind are a
+/// mismatch's, as when the expected type is known not to be a function:
+/// the paths that try an argument again decide by them.
+#[cold]
+#[inline(never)]
+fn lambda_type_unknown(cx: &Ctx, names: &[AstName]) -> Diagnostic {
+    // A pattern parameter is named `%arg…`.
+    let nameable = names
+        .iter()
+        .all(|name| !name.text.starts_with('%') && name.text != "_");
+    let (title, annotated) = match names {
+        [name] if nameable => (
+            format!("the type of `{}` isn't known here", name.text),
+            format!("`({}: …) => …`", name.text),
+        ),
+        _ if nameable => {
+            let quoted: Vec<String> = names.iter().map(|n| format!("`{}`", n.text)).collect();
+            let (last, others) = quoted.split_last().expect("a lambda has parameters");
+            let typed: Vec<String> = names.iter().map(|n| format!("({}: …)", n.text)).collect();
+            (
+                format!(
+                    "the types of {} and {last} aren't known here",
+                    others.join(", ")
+                ),
+                format!("`{} => …`", typed.join(" ")),
+            )
+        }
+        _ => (
+            "the types of this function's parameters aren't known here".to_string(),
+            "`(x: …) => …`".to_string(),
+        ),
+    };
+    cx.error(
+        "E-TYPE-MISMATCH",
+        title,
+        format!("write the types of this function's parameters: {annotated}"),
+    )
+    .with_note(
+        "a function's parameters take their types from the type expected where it is written, \
+         and nothing has said what that is yet: what comes after it isn't looked at first",
+    )
+}
+
 /// A lambda checked against `expected`, which isn't a function type: an
 /// error, unless `expected` is a test fact whose reading is a function
 /// type and the lambda builds it (`build.rs`). Apart from `check_value`,
@@ -1688,14 +1734,20 @@ pub(super) fn lambda_not_function(
     expected: &Value,
 ) -> Result<Term> {
     let shadowed = lambda_shadow(cx, names, span)?;
-    let error = cx.error(
-        "E-TYPE-MISMATCH",
-        "type mismatch",
-        format!(
-            "this is a function, but the expected type is `{}`",
-            cx.show(expected)
-        ),
-    );
+    let unknown =
+        expr.section_name().is_none() && matches!(expected, Value::Neutral(Head::Meta(_), _));
+    let error = if unknown {
+        lambda_type_unknown(cx, names)
+    } else {
+        cx.error(
+            "E-TYPE-MISMATCH",
+            "type mismatch",
+            format!(
+                "this is a function, but the expected type is `{}`",
+                cx.show(expected)
+            ),
+        )
+    };
     let error = if names.len() == 1 && names[0].text == SECTION {
         // A section inside the body of another section.
         error.with_note(
