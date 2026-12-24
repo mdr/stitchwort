@@ -193,6 +193,10 @@ pub(crate) enum Failure {
     Rational(Vec<Rat>),
     /// The row budget ran out (or a number grew too large).
     Budget,
+    /// A fact with two cases still had to be split where case splits were
+    /// already nested as deep as they may be. The solution in hand breaks
+    /// that fact, so it is a model of nothing and isn't kept.
+    Depth,
 }
 
 /// The limits of one `arithmetic`.
@@ -205,13 +209,24 @@ pub(crate) struct Limits {
     /// How many disjunctions among the facts `arithmetic` may split on
     /// (`omega/split.rs`, `linear_split`), each split a search per case.
     pub splits: usize,
+    /// Whether a split on a fact one of whose cases is contradicted at once
+    /// is a step along a chain, not counted in `depth`: seven facts `x ≠ 0`
+    /// about `Nat`s need seven such steps and no branching. Off, the search
+    /// is exactly the one every proof made before chains were free was
+    /// found by, so those proofs keep their certificates.
+    pub chains: bool,
 }
 
 pub(crate) const LIMITS: Limits = Limits {
     rows: 20_000,
     depth: 6,
     splits: 8,
+    chains: false,
 };
+
+/// The most chain steps ([`Limits::chains`]) on one path that cost no depth:
+/// the certificate nests once per step, and what reads it recurses as deep.
+pub(crate) const CHAIN: usize = 64;
 
 struct Search<'p> {
     n: usize,
@@ -526,7 +541,21 @@ impl Search<'_> {
     ) -> Result<Tree, Failure> {
         let mut start = base.to_vec();
         start.extend(splits.iter().copied());
-        let model = match self.fm(&start) {
+        let found = self.fm(&start);
+        self.refute_from(found, base, cases, splits, depth, used)
+    }
+
+    /// [`Search::refute`], given what elimination found for its rows.
+    fn refute_from(
+        &mut self,
+        found: Fm,
+        base: &[usize],
+        cases: &[usize],
+        splits: &mut Vec<usize>,
+        depth: usize,
+        used: &mut Vec<usize>,
+    ) -> Result<Tree, Failure> {
+        let model = match found {
             Fm::Contradiction(id) => return Ok(Tree::Closed(id)),
             Fm::Budget => return Err(Failure::Budget),
             Fm::Model(model) => model,
@@ -541,7 +570,9 @@ impl Search<'_> {
             return Err(Failure::Integer(model));
         }
         if depth >= self.limits.depth {
-            return Err(if fractional.is_some() {
+            return Err(if case.is_some() {
+                Failure::Depth
+            } else if fractional.is_some() {
                 Failure::Rational(model)
             } else {
                 Failure::Integer(model)
@@ -549,6 +580,16 @@ impl Search<'_> {
         }
         if let Some(k) = case {
             used.push(k);
+            if self.limits.chains {
+                let sides = self.chained_case(k, base, cases, splits, depth, used);
+                used.pop();
+                let (left, right) = sides?;
+                return Ok(Tree::Cases {
+                    case: k,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                });
+            }
             let left_rows = self.cases[k].left.clone();
             let right_rows = self.cases[k].right.clone();
             let left = self.refute_with(base, cases, splits, depth, used, &left_rows);
@@ -580,6 +621,59 @@ impl Search<'_> {
             left: Box::new(left),
             right: Box::new(right),
         })
+    }
+
+    /// Both cases of `self.cases[k]` refuted, for [`Limits::chains`]. When
+    /// elimination contradicts one case at once, the other carries on at
+    /// this depth (within [`CHAIN`] cases on the path); otherwise both are
+    /// one level down.
+    fn chained_case(
+        &mut self,
+        k: usize,
+        base: &[usize],
+        cases: &[usize],
+        splits: &mut Vec<usize>,
+        depth: usize,
+        used: &[usize],
+    ) -> Result<(Tree, Tree), Failure> {
+        let left_rows = self.cases[k].left.clone();
+        let right_rows = self.cases[k].right.clone();
+        let (left_ids, left) = self.enter(base, splits, &left_rows)?;
+        let (right_ids, right) = self.enter(base, splits, &right_rows)?;
+        let step = used.len() <= CHAIN
+            && (matches!(left, Fm::Contradiction(_)) || matches!(right, Fm::Contradiction(_)));
+        let below = if step { depth } else { depth + 1 };
+        let mut used = used.to_vec();
+        let mut resume = |search: &mut Self, ids: Vec<usize>, found: Fm| {
+            let mark = splits.len();
+            splits.extend(ids);
+            let tree = search.refute_from(found, base, cases, splits, below, &mut used);
+            splits.truncate(mark);
+            tree
+        };
+        let left = resume(self, left_ids, left)?;
+        let right = resume(self, right_ids, right)?;
+        Ok((left, right))
+    }
+
+    /// `rows` made split rows below `splits` (not added to it), and what
+    /// elimination finds with them.
+    fn enter(
+        &mut self,
+        base: &[usize],
+        splits: &[usize],
+        rows: &[Row],
+    ) -> Result<(Vec<usize>, Fm), Failure> {
+        let mut ids = Vec::new();
+        for row in rows {
+            let node = Node::Split(splits.len() + ids.len());
+            ids.push(self.push(node, row.clone()).ok_or(Failure::Budget)?);
+        }
+        let mut start = base.to_vec();
+        start.extend(splits.iter().copied());
+        start.extend(ids.iter().copied());
+        let found = self.fm(&start);
+        Ok((ids, found))
     }
 
     /// [`Search::refute`] one level down, with `rows` added as split rows.
@@ -800,6 +894,7 @@ pub(crate) fn refute_counted(
     let mut first_failure: Option<Failure> = None;
     let mut merged: Vec<Rat> = vec![Rat::int(0); n];
     let mut rational = false;
+    let mut too_deep = false;
     for group in order {
         let mut base: Vec<usize> = Vec::new();
         let mut atoms: Vec<usize> = Vec::new();
@@ -841,6 +936,10 @@ pub(crate) fn refute_counted(
         match search.refute(&base, &cases, &mut Vec::new(), 0, &mut Vec::new()) {
             Ok(tree) => return Ok(search.emit(&tree, 0)),
             Err(Failure::Budget) => return Err(Failure::Budget),
+            Err(Failure::Depth) => {
+                too_deep = true;
+                first_failure.get_or_insert(Failure::Depth);
+            }
             Err(failure) => {
                 let model = match &failure {
                     Failure::Integer(m) => m,
@@ -848,7 +947,7 @@ pub(crate) fn refute_counted(
                         rational = true;
                         m
                     }
-                    Failure::Budget => unreachable!(),
+                    Failure::Budget | Failure::Depth => unreachable!(),
                 };
                 for (j, v) in model.iter().enumerate() {
                     if group.is_some_and(|g| find(&mut parent, j) == g) {
@@ -859,7 +958,10 @@ pub(crate) fn refute_counted(
             }
         }
     }
+    // One group out of depth leaves its atoms without values, so no model
+    // of the whole is shown.
     Err(match first_failure {
+        Some(_) if too_deep => Failure::Depth,
         Some(_) if rational => Failure::Rational(merged),
         Some(_) => Failure::Integer(merged),
         None => Failure::Budget,
@@ -1152,6 +1254,61 @@ mod tests {
         assert!(matches!(cert, Cert::Cases(1, ..)), "{cert:?}");
     }
 
+    /// `x_i != 0` for `n` `Nat`s, as fact `i`, and the goal `bound <= Σ x_i`.
+    fn nonzero(n: usize, bound: i128) -> Problem {
+        // The negation: `bound - 1 - Σ x_i >= 0`.
+        let mut p = problem(n, &[], Some(row(bound - 1, &vec![-1; n])));
+        for i in 0..n {
+            let mut below = Row::zero(n);
+            below.c = -1;
+            below.a[i] = -1;
+            let mut above = Row::zero(n);
+            above.c = -1;
+            above.a[i] = 1;
+            p.cases.push(Case {
+                fact: i,
+                left: vec![below],
+                right: vec![above],
+            });
+        }
+        p
+    }
+
+    const CHAINS: Limits = Limits {
+        chains: true,
+        ..LIMITS
+    };
+
+    #[test]
+    fn a_chain_of_one_sided_cases_costs_no_depth() {
+        for n in [7, 40] {
+            let p = nonzero(n, n as i128);
+            let cert = refute(&p, CHAINS).expect("proved");
+            assert!(replay(&p, &cert));
+        }
+        // Without chains the seventh is one level too deep, and the model
+        // in hand (the seventh at 0) isn't given as one.
+        assert_eq!(refute(&nonzero(7, 7), LIMITS), Err(Failure::Depth));
+        assert!(proves(&nonzero(6, 6)));
+    }
+
+    #[test]
+    fn chains_leave_a_proof_within_depth_as_it_was() {
+        let p = nonzero(6, 6);
+        assert_eq!(refute(&p, CHAINS), refute(&p, LIMITS));
+        let q = sub_problem(&[row(0, &[0, 1, -1])], Some(row(-1, &[1, -1, 1])));
+        assert_eq!(refute(&q, CHAINS), refute(&q, LIMITS));
+    }
+
+    #[test]
+    fn a_false_goal_with_chains_keeps_its_model() {
+        // Every fact holds in the model: each `x_i` is at least 1.
+        match refute(&nonzero(7, 8), CHAINS) {
+            Err(Failure::Integer(m)) => assert!(m.iter().all(|v| v.n >= 1), "{m:?}"),
+            other => panic!("{other:?}"),
+        }
+    }
+
     #[test]
     fn replay_refuses_a_missing_case() {
         let p = sub_problem(&[row(0, &[0, 1, -1])], Some(row(-1, &[1, -1, 1])));
@@ -1167,6 +1324,7 @@ mod tests {
             rows: 3,
             depth: 6,
             splits: 0,
+            chains: false,
         };
         let p = problem(
             2,
