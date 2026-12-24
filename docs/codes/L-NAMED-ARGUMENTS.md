@@ -4,6 +4,8 @@ A hint: a call passing two or more `Nat`, `Int` or `Bool` literals by position r
 
 It also stays quiet when every literal goes to a parameter with a single-letter name and all of them have the same type (`Nat.xor 29 7`, `Nat.max 29 7`, `Nat.gcd 12 18`): such arguments are interchangeable and have no role to name (SW-5229, D4098). This holds for three or more such parameters too (`f 1 2 3` with `(a b c: Nat)`). It does not apply when one flagged parameter has a longer name (`(a: Nat) (high: Nat)`) or the types differ (`(a: Nat) (b: Int)`): those calls still get the hint.
 
+Nor does it fire when the parameters from the first literal to the last are neighbouring parts of a date or a time in the order they are written, `year`, `month`, `day`, `hour`, `minute`, `second`, `microsecond`: `Date.of 2026 12 24` and `Instant.at date 14 8 1` are read as a date and a time. It looks at the parameters' names, not the function's. Another order (`day month`), a gap (`hour second`) and lengths of time (`hours minutes`) still get the hint (SW-8160).
+
 ```sw broken
 import Std (Nat)
 

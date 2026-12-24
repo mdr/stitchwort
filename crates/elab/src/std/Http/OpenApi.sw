@@ -83,11 +83,9 @@ def Http.OpenApi.whole (written: Described.Written) (signed: Bool): Json := matc
 def Http.OpenApi.orNull (schema: Json): Json := JObject [("anyOf", JList [schema, JObject [("type", JText "null")]])]
 
 --| A record or union as one place in a document's types: `within` is the
---| types it is inside, innermost first, kept only when the shape refers
---| to one of them (an `SRef` to a type outside itself), since only then
---| does what it means depend on where it is. Two places that are equal
---| are written as the same JSON, so they may share an entry under
---| `components`.
+--| types it is inside that what it means depends on, innermost first: those
+--| its `SRef`s refer to, those theirs do, and so on. Empty for a shape that
+--| refers only to itself and what is in it.
 type Http.OpenApi.Named = {
   shape: Described.Shape,
   within: List Described.Shape
@@ -101,28 +99,38 @@ def Http.OpenApi.short: (shape: Described.Shape) → Text
   | SRef name => name
   | _ => ""
 
---| Whether a shape refers (`SRef`) to a type that isn't among `bound` or
---| inside the shape itself.
-def Http.OpenApi.open (bound: List Text): (shape: Described.Shape) → Bool
-  | SRef name => name ∉ bound
-  | SList item => Http.OpenApi.open bound item
-  | SOption item => Http.OpenApi.open bound item
-  | SMap item => Http.OpenApi.open bound item
-  | SRecord name fields => Http.OpenApi.openFields [name, ..bound] fields
-  | SUnion name _ alts => Http.OpenApi.openAlts [name, ..bound] alts
-  | _ => False
+--| The names a shape refers to (`SRef`) that aren't among `bound` or the
+--| types inside the shape itself, repeats and all.
+def Http.OpenApi.free (bound: List Text): (shape: Described.Shape) → List Text
+  | SRef name => [if name ∉ bound => name]
+  | SList item => Http.OpenApi.free bound item
+  | SOption item => Http.OpenApi.free bound item
+  | SMap item => Http.OpenApi.free bound item
+  | SRecord name fields => Http.OpenApi.freeOfFields [name, ..bound] fields
+  | SUnion name _ alts => Http.OpenApi.freeOfAlts [name, ..bound] alts
+  | _ => []
 
-def Http.OpenApi.openFields (bound: List Text): (fields: List Described.Field) → Bool
-  | [] => False
-  | [{ name = _, shape, default = _ }, ..rest] => Http.OpenApi.open bound shape ∨ Http.OpenApi.openFields bound rest
+def Http.OpenApi.freeOfFields (bound: List Text): (fields: List Described.Field) → List Text
+  | [] => []
+  | [{ name = _, shape, default = _ }, ..rest] => Http.OpenApi.free bound shape ++ Http.OpenApi.freeOfFields bound rest
 
-def Http.OpenApi.openAlts (bound: List Text): (alts: List Described.Alt) → Bool
-  | [] => False
-  | [{ tag = _, fields }, ..rest] => Http.OpenApi.openFields bound fields ∨ Http.OpenApi.openAlts bound rest
+def Http.OpenApi.freeOfAlts (bound: List Text): (alts: List Described.Alt) → List Text
+  | [] => []
+  | [{ tag = _, fields }, ..rest] => Http.OpenApi.freeOfFields bound fields ++ Http.OpenApi.freeOfAlts bound rest
+
+--| Of the types `within`, innermost first, those that the names `wanted`
+--| refer to, those that these refer to, and so on.
+def Http.OpenApi.needed (wanted: List Text): (within: List Described.Shape) → List Described.Shape
+  | [] => []
+  | [shape, ..outer] =>
+    let name := Http.OpenApi.short shape
+    if name ∈ wanted then
+      [shape, ..Http.OpenApi.needed (wanted.filter (other => other ≠ name) ++ Http.OpenApi.free [] shape) outer]
+    else Http.OpenApi.needed wanted outer
 
 --| The place of `shape`, met inside the types `within`.
 def Http.OpenApi.Named.of (within: List Described.Shape) (shape: Described.Shape): Http.OpenApi.Named :=
-  { shape, within = if Http.OpenApi.open [] shape then within else [] }
+  { shape, within = Http.OpenApi.needed (Http.OpenApi.free [] shape) within }
 
 --| Every record and union in a shape as a place, outermost first, repeats
 --| and all; `within` is what the shape itself is inside.
@@ -156,20 +164,6 @@ def Http.OpenApi.fresh (taken: List Text) (name: Text): Text :=
   else
     ((List.range 2 (taken.length + 3)).map (count => "${name}${count}") |> .find (candidate => candidate ∉ taken))
       |> .getOrElse name
-
---| The name under `components` of each place in `types`, in the order
---| first met. The first place of a short name has that name; a later
---| place of the same short name that isn't equal to it has the name with
---| a number, which is no type's own short name and no other entry's.
---| `ApiError` is kept for the refusals' body.
-def Http.OpenApi.naming (types: List Http.OpenApi.Named): List (Http.OpenApi.Named, Text) :=
-  let own := ["ApiError", ..types.map (place => Http.OpenApi.short place.shape)]
-  types.foldLeft [] (names place =>
-    let short := Http.OpenApi.short place.shape
-    if names.any (.fst == place) then names
-    else if short ≠ "ApiError" ∧ ¬names.any (named => Http.OpenApi.short named.fst.shape == short) then
-      names ++ [(place, short)]
-    else names ++ [(place, Http.OpenApi.fresh (own ++ names.map (.snd)) short)])
 
 --| Where a schema is being written: the document's names
 --| ([`Http.OpenApi.naming`]), the types this place is inside, innermost
@@ -300,6 +294,59 @@ def Http.OpenApi.entriesOfFields (scope: Http.OpenApi.Scope): (fields: List Desc
 def Http.OpenApi.entriesOfAlts (scope: Http.OpenApi.Scope): (alts: List Described.Alt) → List (Text, Json)
   | [] => []
   | [{ tag = _, fields }, ..rest] => Http.OpenApi.entriesOfFields scope fields ++ Http.OpenApi.entriesOfAlts scope rest
+
+--| The scope a place is met in.
+def Http.OpenApi.Named.scope (place: Http.OpenApi.Named) (names: List (Http.OpenApi.Named, Text)): Http.OpenApi.Scope :=
+  place.within.reverse.foldLeft (Http.OpenApi.Scope.of names) (.entering)
+
+--| The places in `names`, each now with a number that it shares with the
+--| places of its short name whose entries are written alike when every
+--| place is called what `names` calls it.
+def Http.OpenApi.split (names: List (Http.OpenApi.Named, Text)): List (Http.OpenApi.Named, Text) :=
+  let entries := names.map (named =>
+    (
+      Http.OpenApi.short named.fst.shape,
+      (Http.OpenApi.entries (named.fst.scope names) named.fst.shape).head.map (.snd)
+    ))
+  let kinds := entries.unique
+  names.zipWith entries (named entry => (named.fst, "${kinds.indexOf entry}"))
+
+--| [`Http.OpenApi.split`] until it tells no more places apart. `kinds` is how
+--| many kinds `names` has, and each round finds more of them or is the
+--| last, so `rounds` need be no more than the number of places.
+def Http.OpenApi.splitAll (names: List (Http.OpenApi.Named, Text)) (kinds: Nat):
+    (rounds: Nat) → List (Http.OpenApi.Named, Text)
+  | Zero => names
+  | Succ rounds =>
+    if kinds == names.length then names
+    else
+      let next := Http.OpenApi.split names
+      let found := (next.map (.snd)).unique.length
+      if found == kinds then names else Http.OpenApi.splitAll next found rounds
+
+--| The name under `components` of each place in `types`, in the order
+--| first met. Places of one short name that mean the same JSON have one
+--| name, wherever they were met: of two types that hold each other, each
+--| is met on its own and inside the other. The first kind of a short name
+--| has that name; a later one has the name with a number, which is no
+--| type's own short name and no other entry's. `ApiError` is kept for the
+--| refusals' body.
+-- Two places mean the same JSON when following their references never finds a
+-- difference. So all places of a short name start as one kind, and a kind is
+-- split while the entries of its places, references written as kinds, differ.
+def Http.OpenApi.naming (types: List Http.OpenApi.Named): List (Http.OpenApi.Named, Text) :=
+  let places := types.unique
+  let own := ["ApiError", ..places.map (place => Http.OpenApi.short place.shape)]
+  let alike := places.map (place => (place, Http.OpenApi.short place.shape))
+  let kinds := Http.OpenApi.splitAll alike (alike.map (.snd)).unique.length places.length
+  let named: List (Text, Text, Text) := kinds.foldLeft [] (named entry =>
+    let (place, kind) := entry
+    let short := Http.OpenApi.short place.shape
+    if named.any (.fst == kind) then named
+    else if short ≠ "ApiError" ∧ ¬named.any (.snd.fst == short) then named ++ [(kind, short, short)]
+    else named ++ [(kind, short, Http.OpenApi.fresh (own ++ named.map (.snd.snd)) short)])
+  kinds.map (entry =>
+    (entry.fst, (named.lookup entry.snd).map (.snd) |> .getOrElse (Http.OpenApi.short entry.fst.shape)))
 
 --| The entries without a later one of a name already there.
 def Http.OpenApi.firstOfEach (entries: List (Text, Json)): List (Text, Json) :=
@@ -699,6 +746,14 @@ def Http.Tests.OpenApi.clashing: Http.Routes e := [
   Http.Tests.OpenApi.taking "errors" (SRecord "ApiError" [{ name = "reason", shape = SText }])
 ]
 
+--| Two types that hold each other, as a body of each describes them: the
+--| other type is inside, and refers back.
+def Http.Tests.OpenApi.folder (files: Described.Shape): Described.Shape :=
+  SRecord "Folder" [{ name = "title", shape = SText }, { name = "files", shape = SList files }]
+
+def Http.Tests.OpenApi.file (parent: Described.Shape): Described.Shape :=
+  SRecord "File" [{ name = "size", shape = SNat Digits }, { name = "parent", shape = SOption parent }]
+
 --| Routes that differ only in their holes: two that take `Get`, tried in
 --| order, one that takes `Delete`, and under `Post` one with a body and
 --| one without.
@@ -735,6 +790,35 @@ test "OpenApi: two types of one name and different contents have an entry each, 
     ∧ Http.Tests.OpenApi.entry document "ApiError2"
       == Some "{\"type\":\"object\",\"properties\":{\"reason\":{\"type\":\"string\"}},\"required\":[\"reason\"]}"
     ∧ Http.Tests.OpenApi.entry document "ApiError" == Some Http.OpenApi.apiError.toText
+
+test "OpenApi: two types that hold each other have an entry each, however many bodies hold them" :=
+  let folder := Http.Tests.OpenApi.folder (Http.Tests.OpenApi.file (SRef "Folder"))
+  let file := Http.Tests.OpenApi.file (Http.Tests.OpenApi.folder (SRef "File"))
+  let disk := SRecord "Disk" [{ name = "top", shape = folder }, { name = "last", shape = file }]
+  let routes := [
+    Http.Tests.OpenApi.taking "folders" folder,
+    Http.Tests.OpenApi.taking "files" file,
+    Http.Tests.OpenApi.taking "disks" disk
+  ]
+  let document := Http.OpenApi.document "Files" "1" routes
+  (Http.OpenApi.schemasOf [folder, file, disk]).map (.fst) == ["Folder", "File", "Disk"]
+    ∧ Http.OpenApi.renamed routes == []
+    ∧ Http.OpenApi.undefined document == []
+    ∧ Http.Tests.OpenApi.entry document "File"
+      == Some
+          "{\"type\":\"object\",\"properties\":{\"size\":{\"type\":\"integer\",\"minimum\":0},\"parent\":{\"anyOf\":[{\"$ref\":\"#/components/schemas/Folder\"},{\"type\":\"null\"}]}},\"required\":[\"size\"]}"
+
+test "OpenApi: types of one name that differ only in what they refer to stay apart" :=
+  let holding := (shape: Described.Shape) => SRecord "Box" [{ name = "ask", shape }]
+  let document := Http.OpenApi.document "Boxes" "1" [
+    Http.Tests.OpenApi.taking "a" (holding Http.Tests.OpenApi.askByPost),
+    Http.Tests.OpenApi.taking "b" (holding Http.Tests.OpenApi.askByWeight)
+  ]
+  (Http.OpenApi.schemasOf [holding Http.Tests.OpenApi.askByPost, holding Http.Tests.OpenApi.askByWeight]).map (.fst)
+    == ["Box", "Ask", "Box2", "Ask2"]
+    ∧ Http.Tests.OpenApi.entry document "Box2"
+      == Some
+          "{\"type\":\"object\",\"properties\":{\"ask\":{\"$ref\":\"#/components/schemas/Ask2\"}},\"required\":[\"ask\"]}"
 
 test "OpenApi: the types under another name are listed, and a number no type has is chosen" :=
   Http.OpenApi.renamed Http.Tests.OpenApi.clashing == [("Ask", "Ask2"), ("ApiError", "ApiError2")]
