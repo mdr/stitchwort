@@ -274,6 +274,15 @@ of the one kind equals one of the other in the model. A schema file imports only
 model was made, on purpose, to order moments by the millisecond, so it now asks about the microsecond, and the day,
 either side of what is stored; the same fault then gave 102 differences in each database.
 
+**As built** (SW-8148): `Sql.dayOf (.crossed)` is a `Sql.Expr`, so it goes where a column's does: `groupBy`, an order, a
+choice, a total. For a condition it is `(Sql.dayOf (.crossed)).passes (Sql.is day)`, given to `whereThat`, since `where`
+takes a field; `Sql.dayOfIsRange` proves that this is the range of moments from midnight to midnight, which an index on
+the column serves. In an answer the day is called `day in UTC`: under the moment's own name, `order by` the moment would
+have meant the day. `least`, `greatest` and `having` work on whatever has a `Sql.Extremal`, which says the type they answer
+in, so a number's are still an `Int` and moments have no sum. The generator found no difference (seeds 1, 2 and 77); a model that
+gave the last microsecond of a day to the next one was noticed, and so was SQL that took the session's day, but the second
+only by the cases that run in another time zone.
+
 ## 5. JSON and text
 
 **Written.** An `Instant`: `2026-12-24T14:08:01Z`, always `Z`, with a fraction of three or six digits only when needed

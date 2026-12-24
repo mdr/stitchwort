@@ -174,8 +174,14 @@ def Sql.Stored.cell [auto stored: Sql.Stored a] (cell: Sql.Cell): Result a Sql.W
 type Sql.Expr (row: Type) (a: Type) = {
   text: Text,
   column: Sql.Column row a,
-  ordinal: Bool := False -- the SQL is a place in the answer (`1`), which can be ordered by and nothing else
+  ordinal: Bool := False, -- the SQL is a place in the answer (`1`), which can be ordered by and nothing else
+  worked: Bool := False -- the SQL is no column but worked out from one, so its answer has no name of its own
 }
+
+--| The value as an answer's column: its SQL, and `as` its column's name
+--| where it would have none, since a cell is read by its name.
+def Sql.Expr.answered (expr: Sql.Expr row a): Text :=
+  if expr.worked then "${expr.text} as ${Sql.name expr.column.name}" else expr.text
 
 --| The field's column, of a query on its own table: `Sql.the (.grams)`.
 def Sql.the (of: FieldOf row a): Sql.Expr row a := { text = Sql.name (Sql.column of).name, column = Sql.column of }
@@ -235,6 +241,52 @@ def Sql.ifAnyValue (of: FieldOf row (Option a)): Sql.Expr (Sql.Joined other (Opt
     }
   }
 
+--| A type that has a day, and `b`, the type of the day: a moment, whose
+--| day is a `Date`, and an `Option` of one, where a null has none. `day`
+--| is the day in UTC, and `onDay` the same time of another day (a null
+--| stays one).
+interface Sql.Dated (a: Type) (b: Type) = { day: a → b, onDay: a → b → a }
+
+instance Sql.Dated.instant: Sql.Dated Instant Date :=
+  { day = .date, onDay = instant day => { sinceEpoch = day.days * 86400000000 + instant.sinceEpoch % 86400000000 } }
+
+instance Sql.Dated.option [auto dated: Sql.Dated a b]: Sql.Dated (Option a) (Option b) :=
+  { day = moment => moment.map dated.day, onDay = moment day => moment.flatMap (at => day.map (dated.onDay at)) }
+
+--| The day a moment is on, in UTC, whatever the connection's time zone:
+--| see [`Sql.dayOf`].
+--|
+--| In an answer it is called `day in UTC`, a name no field has. Called as
+--| the moment's column is, it would be what `order by` that column means,
+--| since there PostgreSQL takes an answer's name before a table's.
+def Sql.Expr.dayOf [auto dated: Sql.Dated a b] (expr: Sql.Expr row a): Sql.Expr row b := {
+  text = "(${expr.text} at time zone 'UTC')::date",
+  column = {
+    name = "day in UTC",
+    get = dated.day ∘ expr.column.get,
+    put = r day => expr.column.put r (dated.onDay (expr.column.get r) day)
+  },
+  worked = True
+}
+
+--| The day a column of moments is on, a day being UTC's, from midnight to
+--| midnight: `instant.date` in a program. To group by
+--| (`.groupBy (Sql.dayOf (.placed)) Sql.count`), to order by
+--| (`(Sql.dayOf (.placed)).ascending`), to choose, and to ask for
+--| (`.whereThat ((Sql.dayOf (.placed)).passes (Sql.is day))`).
+--|
+--| An index on the column doesn't serve a question about its day. The
+--| rows of one day are also those from its first moment up to the next
+--| day's ([`Sql.dayOfIsRange`]), which an index does serve:
+--| `.where (.placed) (Sql.atLeast start) |> .where (.placed) (Sql.atLeast next).not`.
+def Sql.dayOf [auto dated: Sql.Dated a b] (of: FieldOf row a): Sql.Expr row b := (Sql.the of).dayOf
+
+--| The condition that the value passes a test, for a value that isn't a
+--| field as it is: `(Sql.dayOf (.placed)).passes (Sql.is day)`. A field's
+--| own is [`Sql.Test.on`].
+def Sql.Expr.passes (expr: Sql.Expr row a) (check: Sql.Test a): Sql.Condition row :=
+  { pieces = check.pieces expr.text, truth = check.truth ∘ expr.column.get }
+
 --| A whole row read by a shape: every value, and no cell over.
 def Sql.Shape.whole (shape: Sql.Shape row f) (table: Text) (cells: List Sql.Cell): Result f Sql.Unread :=
   match shape.read table cells with
@@ -259,7 +311,7 @@ def Sql.Choice.of (make: out): Sql.Choice row out := { columns = [], shape = Sql
 --| The choice with its next value.
 def Sql.Choice.with [auto stored: Sql.Stored a] (choice: Sql.Choice row (a → out)) (expr: Sql.Expr row a):
     Sql.Choice row out :=
-  { columns = choice.columns ++ [expr.text], shape = choice.shape.withColumn expr.column }
+  { columns = choice.columns ++ [expr.answered], shape = choice.shape.withColumn expr.column }
 
 --| A finished `select` with no order: what is sent, the rows it means on
 --| the model, in the model's order, which the database doesn't promise,
