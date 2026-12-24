@@ -166,6 +166,17 @@ impl Transparency {
         }
     }
 
+    /// Takes out the definitions numbered `defs` and up, which were forgotten
+    /// ([`Kernel::forget_since`](crate::globals::Kernel::forget_since)) while
+    /// the guard that set it stands: their numbers will be reused.
+    pub fn forget_from(&self, defs: usize) {
+        let mut set = self.0.borrow_mut();
+        let kept = set.partition_point(|id| id.0 < defs);
+        if kept < set.len() {
+            *set = set[..kept].into();
+        }
+    }
+
     /// Whether the set is empty now: every opaque definition is hidden.
     pub fn is_empty(&self) -> bool {
         self.0.borrow().is_empty()
