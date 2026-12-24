@@ -282,7 +282,7 @@ named a column, and the parcel examples, the trial's service
 | `Parcels.id.unique`, `Parcels.courier.field` | `Sql.unique (.id)`, `Sql.field (.courier)` |
 | `.where (Parcels.owner.is owner)` | `.whereIs (.owner) owner`, or `.where (.owner) (Sql.is owner)` |
 | `.where Loans.returned.isNull` | `.where (.returned) Sql.isNull` |
-| `.where (Loans.due.atLeast today).not` | `.where (.due) (Sql.orMore today).not` |
+| `.where (Loans.due.atLeast today).not` | `.where (.due) (Sql.atLeast today).not` |
 | `(Loans.id.is loan).and Loans.returned.isNull` | `((Sql.is loan).on (.id)).and (Sql.isNull.on (.returned))`, passed to `.whereThat` |
 | `.orderBy Parcels.grams.ascending` | `.orderBy (.grams)` |
 | `.orderBy Parcels.grams.descending`, `.orderBy Sql.byKey.ascending` | `.ordered (Sql.descending (.grams))`, `.ordered Sql.byKey.ascending` |
@@ -297,9 +297,9 @@ named a column, and the parcel examples, the trial's service
   `Sql.Condition`. `where field test` is `whereThat (test.on field)`, so
   the laws about `whereThat` (`Sql.Query.whereSound` and the rest) apply
   to it by computing. A table's `set` and `delete` take the condition.
-- "At least" and "at most" are `Sql.orMore` and `Sql.orLess`:
-  `Sql.atLeast` and `Sql.atMost` were already the bounds on a total
-  (`having`), of another type.
+- "At least" and "at most" are `Sql.atLeast` and `Sql.atMost`, for a
+  column and for a total alike: `having` takes a `Sql.Test Int` of the
+  total (SW-8024), so there is one pair of names.
 - `Sql.Column` stays as what the library holds, since a join's side and a
   written statement's answer have columns that are no field of the row;
   `Sql.column (.id)` is the column a field is, and
@@ -326,5 +326,5 @@ named a column, and the parcel examples, the trial's service
 - **The measure.** Lines of column declarations, before and after: the
   parcel service (`examples/accept/sql-service.sw`) 14 to 0, the trial's
   service (`Village/Tables.sw`) 11 to 0, `sql-parcels.sw` 14 to 0,
-  `sql-made-keys.sw` 6 to 0. Other lines change in place, one for one.
+  `sql-made-keys.sw` (part of `sql-parcels.sw` since SW-8025) 6 to 0. Other lines change in place, one for one.
 

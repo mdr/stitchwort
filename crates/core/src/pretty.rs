@@ -1517,6 +1517,15 @@ impl<'g> Printer<'g> {
         {
             return (text, Prec::Atom);
         }
+        // A field given as a value, as the section that wrote it: its
+        // record of a getter, a setter and their proofs says nothing a
+        // reader wants, and is cut short wherever it is shown.
+        if matches!(term, Term::Ctor(..) | Term::App(..))
+            && let Some(names) = field_section(self.g, term)
+        {
+            self.expect.take();
+            return (format!("(.{})", names.join(".")), Prec::Atom);
+        }
         let inside = self.inside.get();
         let here = self.expect.take().unwrap_or(if inside == 0 {
             Expect::Known
@@ -5449,6 +5458,63 @@ fn text_literal(g: &Ev, term: &Term) -> Option<Vec<char>> {
     match term.strip_loc() {
         Term::Ctor(d, 0, args) if is(g, Builtin::Text, *d) && args.len() == 1 => {
             char_list(g, &args[0])
+        }
+        _ => None,
+    }
+}
+
+/// The names of the fields that `term`, a value of the library's `FieldOf`,
+/// reads, outermost first: `weight`, `grams` for the section
+/// `.weight.grams`. It is the record a section makes, whose `steps` are
+/// written out and whose last field is the stamp only a section gets, or
+/// `FieldOf.then` of two such, which is what a section of two names is.
+/// `None` for any other term, and for a `FieldOf` not known in full (a
+/// variable, a call).
+fn field_section(g: &Ev, term: &Term) -> Option<Vec<String>> {
+    match term {
+        Term::Ctor(d, 0, args) => {
+            let [steps, _, _, _, _, _, stamp] = &args[..] else {
+                return None;
+            };
+            if &*g.data(*d).path != "Std.FieldOf" {
+                return None;
+            }
+            let Term::Ctor(stamped, 0, _) = stamp.strip_loc() else {
+                return None;
+            };
+            if &*g.data(*stamped).path != "Std.FieldOf.Genuine" {
+                return None;
+            }
+            let pieces = list_pieces(g, steps, false)?;
+            (pieces.iter())
+                .map(|piece| match piece {
+                    ListPiece::Item(step) => match step.strip_loc() {
+                        Term::Ctor(d, 0, step) if &*g.data(*d).path == "Std.FieldOf.Step" => {
+                            let [_, name] = &step[..] else { return None };
+                            Some(text_literal(g, name)?.into_iter().collect())
+                        }
+                        _ => None,
+                    },
+                    ListPiece::Spread(_) => None,
+                })
+                .collect()
+        }
+        Term::App(..) => {
+            let mut head = term;
+            while let Term::App(f, _, _) = head {
+                head = f.strip_loc();
+            }
+            let Term::Def(id) = head else { return None };
+            if &*g.def(*id).path != "Std.FieldOf.then" {
+                return None;
+            }
+            let (_, args) = term.spine();
+            let [.., outer, inner] = args[..] else {
+                return None;
+            };
+            let mut names = field_section(g, outer.strip_loc())?;
+            names.extend(field_section(g, inner.strip_loc())?);
+            Some(names)
         }
         _ => None,
     }

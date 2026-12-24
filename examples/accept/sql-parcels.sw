@@ -1,11 +1,24 @@
--- A parcel service on `Std.Sql` (docs/proposals/sql-library.md): tables as
--- values, queries and writes that hold both the SQL they would send and
--- what they mean on a model, a schema the descriptions are checked
--- against, and three things the author is sure of: an owner is shown only
--- their own parcels, no two parcels share a code, and every delivered
--- parcel has its event. No database is involved: `Depot` is the model.
+-- `Std.Sql` piece by piece, on a parcel depot (docs/proposals/sql-library.md):
+-- tables as values, queries and writes that hold both the SQL they would
+-- send and what they mean on a model, and laws about both. No database is
+-- involved: `Depot` is the model. In the order of the file:
+--
+--   1. tables, their links, and the schema they are checked against;
+--   2. queries of one table, and what is sent;
+--   3. writes and their refusals, as values;
+--   4. reading a database's rows, and a description gone stale;
+--   5. what the author is sure of: a query means a plain function, an
+--      owner is shown only their own parcels, no two parcels share a code,
+--      every delivered parcel has its event;
+--   6. two tables at once, and totals: joins, exists, groups, limits;
+--   7. what the author is sure of across tables;
+--   8. a key the database makes: an add, its two runs, and its laws;
+--   9. SQL text, for what the pipes can't say.
+--
+-- sql-service.sw is a service made of these, with the `Sql` ability, HTTP
+-- and a real PostgreSQL.
 
-import Std (Bool, DecEq, Eq, Exists, Int, List, Nat, Option, Result, Sql, Text, byDecision)
+import Std (Bool, Eq, Exists, Int, List, Nat, Option, Result, Sql, Text, Void, byDecision)
 import Std.Sql.Clash (Taken, Missing, StillUsed, CantHold)
 import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)
 
@@ -19,10 +32,16 @@ type Parcel = {
 }
 type Courier = { id: Nat, name: Text }
 type Event = { id: Nat, parcel: Nat, kind: Text }
+-- A claim for a parcel gone astray and the stages it goes through: the
+-- two tables of "A key the database makes", far below.
+type Claim = { id: Nat, reference: Text, owner: Text, settled: Bool }
+type Stage = { claim: Nat, kind: Text }
 type Depot = {
   parcels: List Parcel,
   couriers: List Courier,
-  events: List Event
+  events: List Event,
+  claims: List Claim := [],
+  stages: List Stage := []
 }
 
 def Depot.carriedBy: Sql.Link Depot Parcel Courier := {
@@ -141,7 +160,7 @@ def parcelById (id: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .whereI
 def parcelsOf (owner: Text) (atLeast: Nat): Sql.Ordered Depot Parcel Parcel :=
   Parcels.table.all
     |> .whereIs (.owner) owner
-    |> .where (.grams) (Sql.orMore atLeast)
+    |> .where (.grams) (Sql.atLeast atLeast)
     |> .orderBy (.grams)
     |> .thenBy (Sql.ascending (.id))
 
@@ -280,7 +299,7 @@ theorem shownAreTheirs ∀ (owner: Text) (atLeast: Nat) (depot: Depot) (answer: 
     parcel.owner = owner :=
   let theirs := Parcels.table.all |> .whereIs (.owner) owner
   let inQuery := Sql.Ordered.allowedRows (parcelsOf owner atLeast) depot answer (r => byComputing) allowed parcel shown
-  let heavy := Sql.Query.whereSound theirs ((Sql.orMore atLeast).on (.grams)) depot parcel inQuery
+  let heavy := Sql.Query.whereSound theirs ((Sql.atLeast atLeast).on (.grams)) depot parcel inQuery
   Sql.isSound
     (.owner)
     owner
@@ -482,6 +501,140 @@ theorem countsCoverParcels ∀ (depot: Depot):
     List.sum (((Parcels.table.all.groupBy (Sql.the (.courier)) Sql.count).rows depot).map (group => group.total))
       = depot.parcels.length :=
   Sql.From.countsAddUp Parcels.table.all.asFrom (Sql.the (.courier)) depot
+
+-- A key the database makes (docs/proposals/sql-library.md, "A key the
+-- database makes"). A claim's number is made by the database, not given
+-- by the caller. Opening one adds the claim and its first stage in one
+-- write; the stage uses the number the claim was given. What the
+-- database promises of the number is only that no claim has it, so the
+-- model run two ways gives two numbers, and the theorems are about every
+-- number it may be. sql-service.sw numbers its parcels this way.
+
+def Depot.stageOf: Sql.Link Depot Stage Claim := {
+  table = "stages",
+  column = Sql.field (.claim),
+  rows = .stages,
+  target = "claims",
+  key = Sql.field (.id),
+  targetRows = .claims
+}
+
+def Claims.table: Sql.Table Depot Claim := {
+  name = "claims",
+  shape = Sql.Shape.of ((id: Nat) (reference owner: Text) (settled: Bool) => { id, reference, owner, settled })
+    |> .with (.id)
+    |> .with (.reference)
+    |> .with (.owner)
+    |> .with (.settled),
+  whole = claim => byComputing,
+  key = Sql.unique (.id),
+  unique = [Sql.unique (.reference)],
+  referredBy = [Depot.stageOf.back],
+  made = Some (Sql.column (.id)),
+  rows = .claims,
+  put = depot rows => { depot | claims = rows },
+  stored = depot rows => byComputing
+}
+
+def Stages.table: Sql.Table Depot Stage := {
+  name = "stages",
+  shape = Sql.Shape.of ((claim: Nat) (kind: Text) => { claim, kind }) |> .with (.claim) |> .with (.kind),
+  whole = stage => byComputing,
+  key = Sql.unique (.claim),
+  references = [Depot.stageOf.out],
+  rows = .stages,
+  put = depot rows => { depot | stages = rows },
+  stored = depot rows => byComputing
+}
+
+--| The claims with their made column, for the laws to name: the table
+--| itself declares `id` as made by the database, `id bigint generated
+--| always as identity primary key`.
+def Claims.made: Sql.Made Depot Claim := Claims.table.makes (.id)
+
+--| A claim as it is opened, whatever number it gets.
+def Claim.opened (reference owner: Text) (id: Nat): Claim := { id, reference, owner, settled = False }
+
+--| Opens a claim: the claim, and its first stage under the number the
+--| database gave the claim, saved together or not at all.
+def open (reference owner: Text): Sql.Add Depot :=
+  Claims.table.add (Claim.opened reference owner) |> .then (claim => Stages.table.insert { claim, kind = "opened" })
+
+--| One claim, settled, with its stage.
+def desk: Depot := { depot |
+  claims = [{ id = 1, reference = "C1", owner = "ada", settled = True }],
+  stages = [{ claim = 1, kind = "settled" }]
+}
+
+-- A stage points at its claim, so before it is inserted the library asks whether its key is
+-- taken and whether the claim is there: a refusal is asked for, never a foreign key's error.
+test "what opening a claim sends: the claim without its number, then the stage with it" :=
+  (open "C2" "bob").steps.map (.statement.text)
+    == ["insert into \"claims\" (\"reference\", \"owner\", \"settled\") values ($1, $2, $3) on conflict do nothing returning \"id\""]
+    ∧ ((open "C2" "bob").rest 9).map (.statement)
+      == [
+        {
+          text = "select 1 from \"stages\" where \"claim\" = $1 limit $2",
+          values = [Sql.Value.Whole 9, Sql.Value.Whole 1]
+        },
+        { text = "select 1 from \"claims\" where \"id\" = $1", values = [Sql.Value.Whole 9] },
+        {
+          text = "insert into \"stages\" (\"claim\", \"kind\") values ($1, $2) on conflict do nothing returning \"claim\"",
+          values = [Sql.Value.Whole 9, Sql.Value.Words "opened"]
+        }
+      ]
+
+test "opened on the model: the stage has the claim's number, whichever it is" :=
+  let check := (gap: Nat) =>
+    match (open "C2" "bob").run gap desk with
+      | Err _ => False
+      | Ok (claim, after) =>
+        after.claims.any (p => p.id == claim && p.reference == "C2")
+          && after.stages.any (s => s.claim == claim && s.kind == "opened")
+          && claim != 1
+  check 0 ∧ check 1
+
+test "the two runs make different numbers: a test that names one passes only one way" :=
+  ((open "C2" "bob").run 0 desk).map (.fst) != ((open "C2" "bob").run 1 desk).map (.fst)
+
+test "a code in use: refused, whichever number would have been made" :=
+  (open "C1" "bob").run 0 desk == Err (Taken "claims") ∧ (open "C1" "bob").run 1 desk == Err (Taken "claims")
+
+--| The model's own outcome is one a database may give, so what is proved
+--| of every allowed outcome is true of every test above.
+theorem openRunsAllowed ∀ (reference owner: Text) (gap: Nat) (state: Depot):
+    (open reference owner).Allows state ((open reference owner).run gap state) :=
+  (open reference owner).runAllowed gap state
+
+--| The number opening a claim answers is no earlier one's, whatever the
+--| database chose.
+theorem openedIsNew ∀ (state after: Depot) (reference owner: Text) (claim: Nat)
+    (opened: (open reference owner).Allows state (Ok (claim, after))) (p: Claim)
+    (earlier: p ∈ state.claims):
+    p.id ≠ claim :=
+  let stage := (key: Nat) => Stages.table.insert { claim = key, kind = "opened" }
+  match Sql.Add.thenSaved (Claims.made.insert (Claim.opened reference owner)) stage state after claim opened with
+    | Witness middle (Both added _) =>
+      Claims.made.insertNew (Claim.opened reference owner) state middle claim added p earlier
+
+--| Every settled claim has a stage. No constraint in a database can
+--| say this: it is kept only if every write keeps it.
+def Depot.Staged (depot: Depot): Prop :=
+  ∀ (c ∈ depot.claims) => c.settled = True → ∃ (s ∈ depot.stages) => s.claim = c.id
+
+--| Opening a claim keeps it, whichever number the database makes: the claims
+--| afterwards are the new one, which isn't settled, and the old ones,
+--| whose stages are all still there.
+theorem openStaged ∀ (state after: Depot) (reference owner: Text) (claim: Nat)
+    (before: state.Staged) (opened: (open reference owner).Allows state (Ok (claim, after))):
+    after.Staged :=
+  (rewrite (open reference owner).savedIs state claim after opened then
+    (p member wasSettled =>
+      match member with
+        | Inl isNew => Void.impossible (Bool.falseNotTrue (rewrite <- isNew at wasSettled then wasSettled))
+        | Inr old =>
+          match before p old wasSettled with
+            | (s, sMember, its) => (s, Inr sMember, its)))
 
 -- What the pipes can't say is written as SQL text, read against the
 -- schema when this file is checked: `fits = byDecision` fails, with the

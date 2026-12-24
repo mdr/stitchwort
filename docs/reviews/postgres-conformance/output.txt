@@ -55,7 +55,7 @@ events:
   row ["1", "2", "delivered"]
 
 201 "SW4"
-409 {"code":"taken","message":"a parcel has that number or that tracking code"}
+409 {"code":"taken","message":"a parcel has that tracking code"}
 200 "SW2"
 409 {"code":"already_delivered","message":"that parcel was delivered before"}
 404 {"code":"no_such_parcel","message":"no parcel has that number"}
