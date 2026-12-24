@@ -1,5 +1,5 @@
 {
-  "next": 7980,
+  "next": 7983,
   "tickets": [
     {
       "id": 47,
@@ -77262,7 +77262,7 @@
     {
       "id": 7968,
       "title": "Http.Route.Keeps: a path refuses only with 400, a path of segments and holes never refuses, and Keeps through under and spreads",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77270,7 +77270,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-7941: needed for '201 only from this route' on a route with a query or body.",
+      "body": "From SW-7941: needed for '201 only from this route' on a route with a query or body.\n\nHttp.Path now carries the proof that it refuses only with 400, so authors supply nothing. docs/guide/examples/notes.sw proves that only a POST is ever answered 201. Model result: Fable, worked, 19 min (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77447,6 +77447,54 @@
       ],
       "epic": "microservice",
       "body": "Joins SW-7964 (Net.connect) and SW-7965 (the protocol), by the rules of docs/reviews/serializable-rerun.md. Failures as values: whether they become a Fail is D4205. No Sql ability yet.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7980,
+      "title": "Paper: the Sql ability: what a service's code writes, its real, model and recording handlers, and what a theorem about a handler then says",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:design",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "After SW-7963 and SW-7965; D4205 and D4206 are open, so it says what each answer changes. No code in std.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7981,
+      "title": "cases splits on an unrelated hypothesis before trying a plainly false equation: ten easy goals ran out of steps",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-7968: with created: (…).status.code = 201 in scope, cases ran 20,000,000 steps; arithmetic closes the goals at once. A quick pass for a false closed equation among the hypotheses first.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7982,
+      "title": "In a tuple argument, f … args loses the expected type of its second component where (f … args) hypothesis doesn't",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-7968, on docs/guide/examples/notes.sw with the theorem stated as '… = 201 → … = \"POST\"': 'this is a function, but the expected type is _holds …'.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
