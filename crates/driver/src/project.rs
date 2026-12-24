@@ -1039,7 +1039,7 @@ pub fn run_unknown_namespace(project: &str, name: &str, analysis: &Analysis) -> 
 /// `--only`'s errors for names that aren't theorems: one is reported for
 /// each, and since none of the theorems is checked while any name is
 /// wrong, the first says so when other names were given (SW-3596).
-fn nothing_checked(mut errors: Vec<Diagnostic>, named: usize) -> Vec<Diagnostic> {
+pub(crate) fn nothing_checked(mut errors: Vec<Diagnostic>, named: usize) -> Vec<Diagnostic> {
     if named > errors.len()
         && let Some(first) = errors.first_mut()
     {

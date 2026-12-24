@@ -659,7 +659,12 @@ impl Elaborator {
         }
         let order = self.components();
 
-        let skipped_theorems = namespace.and_then(|ns| self.options.skip_theorems.get(ns).cloned());
+        // A library file loaded for the program has no namespace either, as a
+        // program's file may not: only the program's theorems are left out.
+        let skipped_theorems = (!self.unit.loading_prelude && self.library_stack_is_empty())
+            .then(|| self.options.skip_theorems.get(namespace.unwrap_or("")))
+            .flatten()
+            .cloned();
         for component in order {
             // Each component ends by emptying the store (below), and a
             // namespace starts with it empty, as `Elaborator::mark` asserts.
