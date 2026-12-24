@@ -1,0 +1,4 @@
+# expect-error: E-IMPORT-UNKNOWN
+# An ability named like the first part of a namespace hides it from this
+# namespace's imports: the error names the ability.
+sources: [src]
