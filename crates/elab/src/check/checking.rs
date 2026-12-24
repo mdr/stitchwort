@@ -3229,12 +3229,15 @@ impl Append {
         }
         let other = cx.show(&self.ty);
         // Another type declared with the library's `Bytes`' name (a
-        // program's own `Bytes`): the library's is named in full.
+        // program's own `Bytes`): the library's is named in full. A
+        // declared name is dotted from its module's root (`Probe.Bytes`
+        // under `namespace Probe`), so it is the last part that clashes.
         let g = cx.g();
+        let last = |name: &stitchwort_core::Name| name.rsplit('.').next().map(str::to_string);
         if let Ok(Value::Data(d, _)) = force(&g, self.ty.clone())
             && let Some(bytes) = g.env.registry().loaded_data(Builtin::Bytes)
             && d != bytes
-            && g.data(d).name() == g.data(bytes).name()
+            && last(g.data(d).name()) == last(g.data(bytes).name())
         {
             let library = g.data(bytes).path().to_string();
             return cx
