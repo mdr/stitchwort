@@ -142,6 +142,7 @@ def Sql.Query.whereAny (query: Sql.Query db row) (others: Sql.Query db other) (o
     Sql.Query db row :=
   { query |
     conditions = query.conditions ++ [Sql.existsPieces query.table others on],
+    tests = state => query.tests state ++ [r => (others.rows state).any (on.matches r)],
     rows = state => (query.rows state).filter (r => (others.rows state).any (on.matches r))
   }
 
@@ -151,6 +152,7 @@ def Sql.Query.whereNone (query: Sql.Query db row) (others: Sql.Query db other) (
     Sql.Query db row :=
   { query |
     conditions = query.conditions ++ [[Raw "not ", ..Sql.existsPieces query.table others on]],
+    tests = state => query.tests state ++ [r => !((others.rows state).any (on.matches r))],
     rows = state => (query.rows state).filter (r => !((others.rows state).any (on.matches r)))
   }
 

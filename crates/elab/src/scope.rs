@@ -3769,7 +3769,16 @@ impl Elaborator {
                 })
                 .collect();
             found.sort();
-            if let Some((_, q)) = found.first() {
+            // `Desk.Schema` may be where `Schema.current` is declared, under
+            // that whole name: then its `Schema` is what to import, and the
+            // note below says so.
+            let member = &name.text[first.len() + 1..];
+            let deeper = member.split('.').next().unwrap_or(member);
+            let elsewhere = !found.iter().any(|(_, q)| {
+                self.declares_member(q, member)
+                    || self.session.project.is_prefix(&format!("{q}.{deeper}"))
+            }) && self.declared_elsewhere_note(&name.text).is_some();
+            if !elsewhere && let Some((_, q)) = found.first() {
                 let parent = &q[..q.len() - suffix.len()];
                 let mut note = format!(
                     "`{first}` is the namespace `{q}`: add `import {parent} ({first})`, or write `{q}.{}`",
@@ -3788,6 +3797,9 @@ impl Elaborator {
                 }
                 d = d.with_note(note).with_import(parent, first);
             }
+        }
+        if let Some(note) = self.beside_imported_note(&name.text) {
+            d = d.with_note(note);
         }
         if d.import_data().is_none()
             && let Some((note, import)) = self.declared_elsewhere_note(&name.text)
@@ -3973,6 +3985,46 @@ impl Elaborator {
             note.push_str(&format!(" (also declared in {})", others.join(", ")));
         }
         Some((note, found.is_empty().then(|| (ns, first.to_string()))))
+    }
+
+    /// Whether project namespace `ns` declares `member`, or `a` of a member
+    /// `a.b`.
+    fn declares_member(&self, ns: &str, member: &str) -> bool {
+        std::iter::successors(Some(member), |n| parent(n)).any(|n| {
+            (self.session.project.declaring(n).iter()).any(|(q, declared)| q == ns && declared == n)
+        })
+    }
+
+    /// For an unknown `F.x` where this file imports a namespace `F`, and a
+    /// definition is named like the namespace it is in (`def F.x` in `N.F`,
+    /// so `N.F.F.x`): which of the two imports, `N (F)` and `N.F (F)`, the
+    /// name needs. Both at once are ambiguous, so the note says to write one
+    /// for the other.
+    fn beside_imported_note(&self, name: &str) -> Option<String> {
+        let (first, member) = name.split_once('.')?;
+        if self.unit.loading_prelude {
+            return None;
+        }
+        self.imported_namespaces(first).iter().find_map(|key| {
+            if self.session.project.is_namespace(key) && self.declares_member(key, name) {
+                let from = parent(key)?;
+                return Some(format!(
+                    "`{key}` declares `{name}`, and `{first}` here is `{key}` itself: write \
+                     `import {key} ({first})` in place of `import {from} ({first})`, or write \
+                     `{key}.{name}`"
+                ));
+            }
+            let outer = parent(key)?;
+            (short(outer) == first
+                && self.session.project.is_namespace(outer)
+                && self.declares_member(outer, member))
+            .then(|| {
+                format!(
+                    "`{first}` here is only the names of `{outer}` that start `{first}.`: write \
+                     `{outer}.{member}`"
+                )
+            })
+        })
     }
 
     /// Whether `import ns (…)` in this file would import from project
@@ -4802,15 +4854,26 @@ impl Elaborator {
     /// extension `T.f`: `T` is no type, or `N` adds no `f` to it.
     fn import_not_extension(&self, namespace: &str, name: &ast::Name) -> Diagnostic {
         let (ty, method) = name.text.split_once('.').unwrap_or((&name.text, ""));
-        let known = self
-            .scope
-            .keys()
-            .any(|k| short(k) == ty && self.is_data_key(k));
+        // `def T.f` in `N`, where `N` has neither a type nor a namespace `T`,
+        // is a name of `N`'s own, whatever types are called `T` elsewhere.
+        let own = format!("{namespace}.{ty}");
+        let elsewhere = (self.scope.keys()).any(|k| short(k) == ty && self.is_data_key(k));
+        let known = elsewhere
+            && (self
+                .scope
+                .get(&format!("{namespace}.{}", name.text))
+                .is_none()
+                || self.is_data_key(&own)
+                || self.session.project.is_namespace(&own));
         if !known {
             return error(
                 "E-IMPORT-UNKNOWN",
                 name.span,
-                format!("there's no type `{ty}`"),
+                if elsewhere {
+                    format!("`{}` has no type `{ty}`", display(namespace))
+                } else {
+                    format!("there's no type `{ty}`")
+                },
             )
             .with_note(if self.scope.get(&format!("{namespace}.{}", name.text)).is_some() {
                 let ns = display(namespace);

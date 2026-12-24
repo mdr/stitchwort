@@ -13,6 +13,7 @@ thread_local! {
     static SEARCHED: Cell<usize> = const { Cell::new(0) };
     static REFOLD_COMPARED: Cell<usize> = const { Cell::new(0) };
     static REFOLD_PASSES: Cell<usize> = const { Cell::new(0) };
+    static SOLUTIONS_READ: Cell<usize> = const { Cell::new(0) };
 }
 
 /// What was counted since the last [`reset`].
@@ -40,6 +41,10 @@ pub struct Counts {
     /// The passes `unify::refold` made to fold a form back, each a walk
     /// over the term.
     pub refold_passes: usize,
+    /// The occurrences of an unknown whose solution the zonk applied to
+    /// their arguments and read back (`unify::zonk_solved`), each work in
+    /// proportion to the variables in scope.
+    pub solutions_read: usize,
 }
 
 /// Starts counting from zero.
@@ -51,6 +56,7 @@ pub fn reset() {
     SEARCHED.set(0);
     REFOLD_COMPARED.set(0);
     REFOLD_PASSES.set(0);
+    SOLUTIONS_READ.set(0);
 }
 
 /// The counts since the last [`reset`].
@@ -63,7 +69,12 @@ pub fn counts() -> Counts {
         searched: SEARCHED.get(),
         refold_compared: REFOLD_COMPARED.get(),
         refold_passes: REFOLD_PASSES.get(),
+        solutions_read: SOLUTIONS_READ.get(),
     }
+}
+
+pub(crate) fn solution_read() {
+    SOLUTIONS_READ.set(SOLUTIONS_READ.get().saturating_add(1));
 }
 
 pub(crate) fn refold_compared() {

@@ -858,6 +858,32 @@ fn a_long_if_chain_has_equations_quadratic_in_it() {
     assert!(work < 100_000_000, "{work} steps");
 }
 
+/// `byFacts then t` checks `t` in one search only, so a chain of them that
+/// fails costs steps in proportion to its length. With a second search at
+/// each (SW-8265) every level doubled them.
+#[test]
+fn a_failing_chain_of_by_facts_then_does_not_double() {
+    let mut session = Session::new();
+    let mut work = |depth: usize| {
+        let chain = "byFacts then (".repeat(depth);
+        let source = format!(
+            "theorem chain{depth} ∀ (free: Nat → Bool) (saved: Nat → Nat → Prop) (fine: Prop) (b: Nat)\n    \
+             (rule: ∀ (k j: Nat) => free (k + j) = True → saved k j → fine) (out: free b = True):\n    \
+             fine := {chain}byFacts{}\n",
+            ")".repeat(depth)
+        );
+        let before = session.elab.kernel.machine.budget.total_work();
+        let result = codes(session.load(&format!("chain{depth}.sw"), &source));
+        assert_eq!(result, ["E-FACTS"]);
+        session.elab.kernel.machine.budget.total_work() - before
+    };
+    // The first loads what the library needs, millions of steps.
+    work(1);
+    let (short, long) = (work(6), work(12));
+    eprintln!("byFacts then …: {short} steps at depth 6, {long} at 12");
+    assert!(long < 3 * short, "{short} steps at depth 6, {long} at 12");
+}
+
 /// Two different calls whose unfoldings are the same huge computation,
 /// `f x` against `g x`, unify without running it: `byComputing`'s unglued
 /// comparison, which would, is only for sides with no variable in them,

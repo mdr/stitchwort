@@ -403,3 +403,17 @@ theorem Date.lessIsDays ∀ (date later: Date): date < later ↔ date.days < lat
   forward = less => Int.lessOfCompare date.days later.days less,
   backward = less => Int.compareOfLess date.days later.days less
 }
+
+--| One date is before another or the same when its number of days is no more.
+--| [`Date.lessIsDays`] is the strict one.
+theorem Date.leIsDays ∀ (date later: Date): date ≤ later ↔ date.days ≤ later.days := {
+  forward = le =>
+    if less: later.days < date.days then
+      Void.impossible
+        (Ord.lessIrrefl date (Ord.leLessTrans date later date le ((Date.lessIsDays later date).backward less)))
+    else arithmetic,
+  backward = le =>
+    match Ord.lessOrLe later date with
+      | Inl before => arithmetic [(Date.lessIsDays later date).forward before]
+      | Inr same => same
+}
