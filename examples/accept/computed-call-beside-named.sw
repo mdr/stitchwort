@@ -1,4 +1,4 @@
--- The rule: a call runs where it is written, whether its function is a name or worked out by an expression. Each position below is written twice, once calling `shout` by name and once calling `(if c == 0 then shout else whisper)`, which is `shout` when `c` is 0; `main` runs each pair, and the two print the same. To keep such a call for later, wrap it in a function: `kept` below runs nothing until `later()` is called.
+-- A call whose function is worked out by an expression runs where it is written, as a call by name does, when it is a line of a block, a `let`'s value (with a type or without) or the last line. Each position below is written twice, once calling `shout` by name and once calling `(if c == 0 then shout else whisper)`, which is `shout` when `c` is 0; `main` runs each pair, and the two print the same. To keep such a call for later, wrap it in a function: `kept` below runs nothing until `later()` is called. Callbacks and branches are in `computed-call-in-callback.sw`; as an argument or an operand the call isn't run.
 import Std (IO, Nat, Text)
 
 def shout (tag: Text): {IO} Nat :=

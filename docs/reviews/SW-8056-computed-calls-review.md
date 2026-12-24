@@ -135,3 +135,21 @@ it, so the ability is the reason. Should: E-ABILITY where the result type fits a
 One release build of 8d5e9b9999. Every probe on both compilers natively, and `01`, `02`, `03`, `04b`, `10`, `12`, `13`, `16`, `17b`, `22`, `26`, `29`,
 `30`, `33b` with `--js` and `--reference` on the new build: same output on each. The baseline on `--js` and `--reference` for `01`, `03`, `04b` and `22` only.
 Not run: any test binary, the hash snapshots, aoc, games/rogue, tools/fmt. The fix in finding 1 is from reading, not tried.
+
+## The fixes (`lane/SW-8056-fixes`)
+
+Written by this review's author, so they need another reader. Everything above describes 8d5e9b9999, before them.
+
+- **1, 5 and 6.** `check_or_run_computed` decides from the two types. If the wanted type is a computation type, the call is passed unrun. Otherwise
+  the call's function alone is elaborated, undone, and its type read (`computed_call_reaches`): if it reaches a computation, the call is
+  run. Only a function in a bare row (`{e} b`) needs its arguments first. A call that can't run for want of an ability is E-ABILITY where
+  the wanted type is known; where it is unknown the call stays an unrun value, as before (finding 3's question).
+  Depth 12 of `14` now takes 0.11 s, with or without the error, and the error is the real one.
+- **2.** A `let`'s value or a line that is an `if`, a `match` or a block ending in a computed call is elaborated as the named twin is
+  (`plainly_or_run_branches`), when plain elaboration gives a computation or fails.
+- **A method that dot notation finds** (`x.f y`) is no longer taken for a computed call: it has been judged by its name.
+- **The counter** also prints for a call that is a callback's whole body (`callback`).
+- **4 and 7.** The words are corrected. Generic arguments still drop the call silently, and finding 3 is unchanged.
+
+Points worth a second look: the undone elaboration of the head; `plainly_or_run_branches` elaborating branches twice when they run, so nesting
+through `let`s of branches still doubles; and a branch whose call can't run here, which stays unrun under an untyped `let`.
