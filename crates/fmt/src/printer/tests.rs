@@ -1667,3 +1667,38 @@ fn a_minus_before_a_numeral_applied_to_a_keyword_keeps_its_space() {
         "def f: Int := g (- 1 arithmetic)\n",
     );
 }
+
+#[test]
+fn an_interpolation_holding_a_layout_stays_on_one_line() {
+    // SW-7870: each of these breaks lines anywhere else, which the lexer
+    // refuses inside `${…}`.
+    let long_arm = long(130);
+    for hole in [
+        "match n with | 0 => \"a\" | _ => \"b\"",
+        "(match n with | 0 => \"a\" | _ => \"b\")",
+        "f (match n with | 0 => 1 | _ => 2) 3",
+        "[match n with | 0 => 1 | _ => 2, 3]",
+        "(match n with | 0 => 1 | _ => 2, 3)",
+        "[n].map (match | 0 => 1 | _ => 2)",
+        "[n].map (x => match x with | 0 => 1 | _ => 2)",
+        "f (x => match x with | 0 => 1 | _ => 2) (y => y)",
+        "(let x := 1; match x with | 0 => 1 | _ => 2)",
+        "match n with | 0 => if a then b else c | _ => match m with | 0 => 1 | _ => 2",
+        "\"x ${match n with | 0 => \"a\" | _ => \"b\"} y\"",
+        &format!("match n with | 0 => {long_arm} | _ => -1"),
+    ] {
+        for text in [
+            format!("def t (n: Nat): Text := \"${{{hole}}}\"\n"),
+            format!("def t (n: Nat): Text :=\n  \"\"\"\n  v ${{{hole}}} w\n  \"\"\"\n"),
+        ] {
+            let once = fmt(&text);
+            assert!(once.contains(&format!("${{{hole}}}")), "{once}");
+            assert_eq!(fmt(&once), once);
+        }
+    }
+    // Spacing is still the usual rules'.
+    check(
+        "def t (n: Nat): Text := \"${ match n with |0=>1|_=>2 }\"\n",
+        "def t (n: Nat): Text := \"${ match n with | 0 => 1 | _ => 2 }\"\n",
+    );
+}
