@@ -1,5 +1,5 @@
 {
-  "next": 7979,
+  "next": 7980,
   "tickets": [
     {
       "id": 47,
@@ -75604,7 +75604,7 @@
     {
       "id": 7865,
       "title": "Bytes: big-endian numbers of a given width, both ways, with the round trip proved",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -77194,7 +77194,7 @@
     {
       "id": 7964,
       "title": "Database: Net.connect with a time limit, a scripted peer that answers what it hears, big-endian numbers in Bytes (with SW-7865)",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77431,6 +77431,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-7942: if h: n != 0 then None else Some { n, ok = arithmetic [h] } says it isn't an arithmetic fact it reads.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7979,
+      "title": "A connection to Postgres: sign in, run statements, transactions that run again, close; over Net.connect, tried on a real server",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Joins SW-7964 (Net.connect) and SW-7965 (the protocol), by the rules of docs/reviews/serializable-rerun.md. Failures as values: whether they become a Fail is D4205. No Sql ability yet.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
