@@ -1,6 +1,6 @@
 -- The program: the race's service on PostgreSQL, set up from the environment.
 namespace Race.Main
-import Race (respond)
+import Race (Tables, respond)
 import Race.Schema (Schema)
 import Std (Clock, Entropy, Env, Fail, Http, IO, List, Nat, Net, Postgres, Sql, Text)
 
@@ -22,5 +22,5 @@ def main (): {IO, Fail, Partial} () := Net.real (() =>
     Clock.real (() =>
       Env.real (() =>
         let settings := Settings.read ()
-        Sql.overPostgres settings.database Schema.current (notes := noted) (() =>
+        Sql.overPostgres settings.database Schema.current (tables := Tables.all) (notes := noted) (() =>
           Http.serveWith (port := settings.port) (request => respond request))))))

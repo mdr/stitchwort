@@ -143,12 +143,12 @@ def Sql.Schema.compared (schema: Sql.Schema) (tables: List Sql.Described): Sql.V
   stops = tables.flatMap (table => table.faults schema),
   notes = match tables with
     | [] => [
-      if !schema.tables.isEmpty => "the program's tables were not compared with the schema, so a unique column that a table value leaves out is only found when an insert it refuses fails: give them to `Sql.overPostgres`, as `tables := [Jobs.table.described, …]`"
+      if !schema.tables.isEmpty => "the program's tables were not compared with the schema, so a renamed column is only found by the first request that uses it, and a unique column that a table value leaves out when an insert it refuses fails: give them to `Sql.overPostgres`, as `tables := [Jobs.table.described, …]`"
     ]
     | _ =>
       [ for shape in schema.tables,
             if !(tables.any (.name == shape.name)) =>
-        "the schema's table ${shape.name} is not among the tables given to `Sql.overPostgres`, so nothing compared it with the program's" ]
+        "the schema's table ${shape.name} is not among the tables given to `Sql.overPostgres`, so nothing compared it with the program's: a renamed column of it is only found by the first request that uses it" ]
 }
 
 --| What one look at a database gives: its catalogue, and the rows of

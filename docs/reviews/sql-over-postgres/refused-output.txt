@@ -44,7 +44,7 @@ a unique bike that includes the owner, declared as a key of both:
   refused to start: stop: jobs: the database keeps (bike) unique, and the schema doesn't say so: a row the model saves would be refused
   refused to start: note: the schema names no migrations: whether all have run was not checked
 a unique bike the program doesn't declare, its tables not given:
-  note: the program's tables were not compared with the schema, so a unique column that a table value leaves out is only found when an insert it refuses fails: give them to `Sql.overPostgres`, as `tables := [Jobs.table.described, …]`
+  note: the program's tables were not compared with the schema, so a renamed column is only found by the first request that uses it, and a unique column that a table value leaves out when an insert it refuses fails: give them to `Sql.overPostgres`, as `tables := [Jobs.table.described, …]`
   note: the schema names no migrations: whether all have run was not checked
   PostgreSQL: Fail, the database failed inside a transaction, and nothing of it was saved: a new row of jobs was refused by a rule of the database's that the program doesn't declare, for no row there shares a declared key with it (the unique and exclusion constraints on it are jobs_pkey, one_bike). Declare a unique column with `withUnique`; keep any other rule in a transaction that reads before it writes, and drop it from the database; the model: saved
 an exclusion constraint, accepted by name:
@@ -52,6 +52,6 @@ an exclusion constraint, accepted by name:
   note: the schema names no migrations: whether all have run was not checked
   PostgreSQL: Fail, the database failed inside a transaction, and nothing of it was saved: a new row of jobs was refused by a rule of the database's that the program doesn't declare, for no row there shares a declared key with it (the unique and exclusion constraints on it are jobs_pkey, one_bike). Declare a unique column with `withUnique`; keep any other rule in a transaction that reads before it writes, and drop it from the database; the model: saved
 a number already used, of a database that makes them:
-  note: the program's tables were not compared with the schema, so a unique column that a table value leaves out is only found when an insert it refuses fails: give them to `Sql.overPostgres`, as `tables := [Jobs.table.described, …]`
+  note: the program's tables were not compared with the schema, so a renamed column is only found by the first request that uses it, and a unique column that a table value leaves out when an insert it refuses fails: give them to `Sql.overPostgres`, as `tables := [Jobs.table.described, …]`
   note: the schema names no migrations: whether all have run was not checked
   PostgreSQL: Err (Taken "jobs"); the model: Ok 2

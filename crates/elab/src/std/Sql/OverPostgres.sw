@@ -9,11 +9,11 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --| PostgreSQL server, over one [`Postgres.Connection`] that the handler
 --| opens, owns and closes.
 --|
---|   import Std (Clock, Entropy, Fail, IO, Net, Postgres, Sql)
+--|   import Std (Clock, Entropy, Fail, IO, List, Nat, Net, Postgres, Sql)
 --|
---|   def served (settings: Postgres.Settings) (schema: Sql.Schema)
+--|   def served (settings: Postgres.Settings) (schema: Sql.Schema) (tables: List Sql.Described)
 --|       (count: () → {Sql db, Net, Clock, Fail, IO} Nat): {Net, Clock, Entropy, IO} () :=
---|     match Fail.toResult (() => Sql.overPostgres settings schema count) with
+--|     match Fail.toResult (() => Sql.overPostgres settings schema (tables := tables) count) with
 --|       | Ok rows => IO.print "${rows} rows"
 --|       | Err why => IO.print "the database: ${why}"
 --|
@@ -527,11 +527,14 @@ def Sql.Live.beginning
 --| beside, at its start as at a new connection, is the table at the top of
 --| [`Sql.verify`]'s file. Each is a note.
 --|
---| `tables` are the program's tables, `[Jobs.table.described,
---| Charges.table.described]`: each is compared with `schema` before the
---| first connection is made ([`Sql.Schema.compared`]). A difference is a
---| stop, which `accepted` can pass. A table of the schema that isn't
---| given is a note, and so is giving none.
+--| `tables` are the program's tables, written `(tables :=
+--| [Jobs.table.described, Charges.table.described])`: each is compared
+--| with `schema` before the first connection is made
+--| ([`Sql.Schema.compared`]). A difference is a stop, which `accepted`
+--| can pass. A table of the schema that isn't given is a note. The list
+--| must be written, so that nobody leaves it out unawares: a program with
+--| no table values gives `(tables := [])`, which compares nothing and is
+--| a note when the schema has tables.
 --|
 --| The handler needs the network, the clock and random bytes (a
 --| password sign-in's nonce), and `prog` may use all three itself: a
@@ -546,7 +549,7 @@ def Sql.Live.beginning
 --| what is sent, what is sent again, and what each failure says of what
 --| was saved.
 def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: Nat := 3) (accepted: List Text := [])
-    (tables: List Sql.Described := []) (notes: List Text → {Net, Clock, Entropy, Fail | e} () := _ => ())
+    (tables: List Sql.Described) (notes: List Text → {Net, Clock, Entropy, Fail | e} () := _ => ())
     (prog: () → {Sql db, Net, Clock, Entropy, Fail | e} a):
     {Net, Clock, Entropy, Fail | e} a :=
   let first: Sql.Door () := { settings, schema, accepted, told = [], tell = () }
