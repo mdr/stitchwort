@@ -281,7 +281,7 @@ impl Elaborator {
                     guard: None,
                     name: name.clone(),
                     patterns,
-                    rhs: Some(var("byComputing")),
+                    rhs: Some(var(crate::check::BY_COMPUTING)),
                     arm: None,
                     span,
                 }

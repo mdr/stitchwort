@@ -1,7 +1,7 @@
 -- Uses of `Pass` outside its home that the checker works out and no program computes.
 namespace Out
-import Home (Pass, Ticket, Holds, Entry)
-import Std (Nat, Bag, Exists)
+import Home (Pass, Ticket, Holds, Entry, Tagged, Seat, aTag, aSeat, tagWith)
+import Std (Nat, List, Bag, Exists)
 
 def grab [pass: Pass] (same: Pass.use pass 0 = Pass.use pass 0): Pass := pass
 
@@ -34,6 +34,39 @@ def fromInstance: Pass := Entry.entry
 def fromDefault: Ticket := { seat = 1 }
 
 def fromIndex [pass: Pass] (held: Holds pass): Pass := match held with | Held => pass
+
+-- A value the home gave out whose type is stated with `Token` passes `Token` to every
+-- function that takes one: none of these computes with it.
+
+def nOf [pass: Pass] (tagged: Tagged pass): Nat := tagged.n
+
+def rowOf [pass: Pass] (seat: Seat pass): Nat := match seat with | Row n => n
+
+def readField: Nat := aTag.n
+
+def inList: List Nat := [aTag, aTag].map (.n)
+
+def takenApart: Nat :=
+  let { n, .. } := aTag
+  n
+
+def matched: Nat := match aSeat with | Row n => n
+
+def toOwnFunction: Nat := nOf aTag + rowOf aSeat
+
+def partlyApplied: Nat :=
+  let make := tagWith 1
+  (make 2).n
+
+def compared: Bool := aTag == aTag
+
+def shown: Text := "${aTag}"
+
+def updated: Nat := { aTag | n = 7 }.n
+
+test "values typed with the constructor are read" :=
+  (readField, inList, takenApart, matched, toOwnFunction, partlyApplied, compared, updated)
+    == (4, [4, 4], 4, 5, 9, 3, True, 7)
 
 -- A library bag worked out from a lemma's statement is stated with `Bag`'s functions.
 

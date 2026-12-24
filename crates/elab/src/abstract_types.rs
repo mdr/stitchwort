@@ -467,7 +467,8 @@ impl Elaborator {
     /// `E-ABSTRACT` at `span`, for `what` done to abstract type `d` outside
     /// its home.
     pub(crate) fn abstract_error(&self, d: DataId, span: Span, what: Use<'_>) -> Diagnostic {
-        abstract_diagnostic(&self.kernel, &self.tables, d, span, what)
+        let in_library = library_namespace(self.root().trim_end_matches('.'));
+        abstract_diagnostic(&self.kernel, &self.tables, d, span, what, in_library)
     }
 
     /// For abstract type `d`, just declared: no instance is derived (`==`,
@@ -538,13 +539,14 @@ impl Elaborator {
 }
 
 /// `E-ABSTRACT` at `span`, for `what` done to abstract type `d` outside
-/// its home.
+/// its home, `in_library` saying whether the standard library does it.
 pub(crate) fn abstract_diagnostic(
     kernel: &Kernel,
     tables: &Tables,
     d: DataId,
     span: Span,
     what: Use<'_>,
+    in_library: bool,
 ) -> Diagnostic {
     let key = crate::scope::data_key(kernel, d);
     let ty = display(&key).to_string();
@@ -642,7 +644,8 @@ pub(crate) fn abstract_diagnostic(
             "nothing written here builds a `{short}`: the checker worked this one out from a \
                  type, such as a lemma's statement. Outside `{home}` a program can't get a \
                  `{short}` that way, any more than by {by_hand}. It is allowed where nothing \
-                 runs: in a proof, a type, or an argument that is a proof"
+                 runs: in a proof, a type, an argument that is a proof, or an argument the \
+                 function never computes with"
         ));
         instead = match filled.argument {
             Some((function, parameter, true)) => format!(
@@ -655,10 +658,25 @@ pub(crate) fn abstract_diagnostic(
             None => format!("use a `{short}` made with one of them; "),
         };
     }
-    error.with_note(listed).with_note(format!(
-        "{instead}if none of them does what you need, a function is missing from `{short}`'s \
-             library: add it in `{home}`, stated with `{short}`'s functions only"
-    ))
+    // The standard library's own type, used from a program: its home
+    // isn't the program's to add to.
+    let theirs = library_namespace(&home) && !in_library;
+    error.with_note(listed).with_note(if theirs {
+        format!(
+            "{instead}`{short}` is the standard library's, and what a program may do with one \
+             is what its functions do: its documentation says what it is for"
+        )
+    } else {
+        format!(
+            "{instead}if none of them does what you need, a function is missing from \
+             `{short}`'s library: add it in `{home}`, stated with `{short}`'s functions only"
+        )
+    })
+}
+
+/// Whether `namespace` is the standard library or in it.
+fn library_namespace(namespace: &str) -> bool {
+    namespace == "Std" || namespace.starts_with("Std.")
 }
 
 /// The public functions of abstract type `d`: the definitions in its

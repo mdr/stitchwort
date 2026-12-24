@@ -1,0 +1,9 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+1 lemmas, 2 goals without one
+
+text-pattern-catch-all goal 1: def sizeGoal1: Nat := ?
+text-pattern-catch-all goal 2: no lemma
+text-pattern-catch-all goal 3: no lemma

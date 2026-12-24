@@ -392,7 +392,7 @@ def heaviest: Sql.Ordered Depot Parcel Parcel :=
   Parcels.table.all |> .orderBy Parcels.grams.descending |> .thenBy Parcels.id.ascending |> .limit 3
 
 --| Whether an owner still waits for a parcel.
-def waits (owner: Text): Sql.Rows Depot Bool :=
+def waits (owner: Text): Sql.One Depot Bool :=
   Parcels.table.all |> .where (Parcels.owner.is owner) |> .where (Parcels.delivered.is False) |> .any
 
 def busy: Depot := {
@@ -430,7 +430,7 @@ test "owners over a weight" := (heavyOwners 1500).run busy == [{ key = "bob", to
 
 test "the three heaviest, ties by id" := (heaviest.run busy).map .id == [1, 5, 3]
 
-test "does an owner still wait" := (waits "ada").run busy == [True] ∧ (waits "bob").run busy == [False]
+test "does an owner still wait" := (waits "ada").run busy ∧ !((waits "bob").run busy)
 
 test "what the eight send" :=
   (labelOf 1).statement.text

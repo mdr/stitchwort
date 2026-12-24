@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+7 lemmas, 0 goals without one
+
+open-proof-under-bool-test goal 1: theorem guardedGoal1 (xs: List Nat) (a: Nat) (x: Nat) (h: (xs.length <= a || x == 3) = False): a < xs.length := ?
+open-proof-under-bool-test goal 2: theorem inTestGoal1 (xs: List Nat) (a: Nat) (b: Nat) (x: Nat) (h: (6 <= b || x == 3) = False): a < xs.length := ?
+open-proof-under-bool-test goal 3: theorem twoInAChainGoal1 (xs: List Nat) (ys: List Nat) (a: Nat) (b: Nat) (x: Nat) (h: (xs.length <= a || x == 3) = False): a < xs.length := ?
+open-proof-under-bool-test goal 4: theorem twoInAChainGoal2 (xs: List Nat) (ys: List Nat) (a: Nat) (b: Nat) (x: Nat) (h: (xs.length <= a || x == 3) = False) (h2: (xs.getLt a == x) = False) (h3: (ys.length <= b || x == 4) = False): b < ys.length := ?
+open-proof-under-bool-test goal 5: theorem inLocalGoal1 (xs: List Nat) (a: Nat) (x: Nat) (k: Nat) (h: (xs.length <= a || k == 3) = False): a < xs.length := ?
+open-proof-under-bool-test goal 6: theorem inLocalGoal2 (xs: List Nat) (a: Nat) (x: Nat) (k: Nat) (h: (xs.length <= a || k == 3) = False) (h2: (xs.getLt a == k) = False): k ≤ 5 := ?
+open-proof-under-bool-test goal 7: theorem inLambdaGoal1 (xs: List Nat) (indices: List Nat) (i: Nat) (h: (xs.length <= i || i == 3) = False): i < xs.length := ?

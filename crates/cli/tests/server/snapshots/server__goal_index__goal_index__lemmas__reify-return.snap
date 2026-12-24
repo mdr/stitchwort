@@ -1,0 +1,9 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+3 lemmas, 0 goals without one
+
+reify-return goal 1: theorem toResultThenGoal1 (a: Type) (b: Type) (t: () → {Fail} a) (k: a → {Fail} b) (y: a): Fail.toResult (_ => k y) = (Fail.toResult (_ => y)).flatMap (x => Fail.toResult (_ => k x)) := ?
+reify-return goal 2: theorem toResultThenGoal2 (a: Type) (b: Type) (t: () → {Fail} a) (k: a → {Fail} b) (msg: Text): (Err msg: Result b Text) = Err msg := ?
+reify-return goal 3: theorem toResultMapGoal1 (a: Type) (b: Type) (f: a → {Fail} b) (x: a) (xs: List a) (y: b): Fail.toResult (_ => let x1 := xs.map f; [y, ..x1]) = (Fail.toResult (_ => y)).flatMap (y => (Result.traverse xs (z => Fail.toResult (_ => f z))).map (tail => [y, ..tail])) := ?

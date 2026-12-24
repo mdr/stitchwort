@@ -1,0 +1,14 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+4 lemmas, 4 goals without one
+
+open-proof-in-scrutinee goal 1: theorem namedGoal1 (xs: List Nat) (a: Nat): a < xs.length := ?
+open-proof-in-scrutinee goal 2: theorem withPatternGoal1 (xs: List Nat) (a: Nat): a < xs.length := ?
+open-proof-in-scrutinee goal 3: theorem insideAnotherGoal1 (xs: List Nat) (ys: List Nat) (a: Nat) (x: Nat): a < xs.length := ?
+open-proof-in-scrutinee goal 4: no lemma
+open-proof-in-scrutinee goal 5: no lemma
+open-proof-in-scrutinee goal 6: theorem nestedGoal1 (xs: List Nat) (a: Nat) (x: Nat): a < xs.length := ?
+open-proof-in-scrutinee goal 7: no lemma
+open-proof-in-scrutinee goal 8: no lemma

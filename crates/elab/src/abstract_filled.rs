@@ -21,14 +21,25 @@
 //!
 //! Where a part of a body runs is read off the kernel's records, with no
 //! type inferred: a definition's parameters from its checked type (a
-//! proof by the binder's mark, a type by its domain), a constructor's
-//! fields from [`stitchwort_core::globals::Ctor::field_erased`], a `let`
-//! from its written type, a `J` and a quotient form from their marks. The
-//! body isn't marked yet (the kernel marks it), so a lambda's variable is
-//! known only when its function type is at hand, and an application whose
-//! head isn't known to be a proof or a type is taken to run: the safe
-//! side, which refuses.
+//! proof by the binder's mark or its written type, a type by its domain),
+//! a constructor's fields from
+//! [`stitchwort_core::globals::Ctor::field_erased`], a `let` from its
+//! written type, a `J` and a quotient form from their marks. The body
+//! isn't marked yet (the kernel marks it), so a lambda's variable is known
+//! only when its function type is at hand, and an application whose head
+//! isn't known to be a proof or a type is taken to run: the safe side,
+//! which refuses.
+//!
+//! An argument that is data runs only if the function called runs its
+//! parameter ([`Reader::parameter_runs`]): a value of a type stated with a
+//! constructor, `aTag: Tagged Token`, passes `Token` to every function
+//! taking a `Tagged pass`, to the field's accessor `Tagged.n [pass]`
+//! first, and a function that only passes it on to such functions, or
+//! never names it where it runs, can't give it to the program. One that
+//! returns it, stores it or matches on it can (`grab` above), and so can
+//! one whose body isn't here to read.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use stitchwort_core::collections::HashMap;
@@ -85,17 +96,6 @@ fn lookup(scope: &Scope, index: usize) -> Lands {
     at.as_ref().map_or(Lands::Runs, |b| b.lands)
 }
 
-/// Where a variable of a binder with domain `dom` lands, `proof` saying
-/// whether the domain is known to be a proposition: as a parameter's
-/// erasure is decided, a proof or a type former is erased.
-fn binder(dom: &Term, proof: bool) -> Lands {
-    if proof || dom.is_type_former_type() {
-        Lands::Erased
-    } else {
-        Lands::Runs
-    }
-}
-
 /// Whether `ty`, as written, is a proposition: after its arrows an
 /// equation, a data type in `Prop`, or a call of a definition whose type
 /// ends in `Prop`. `false` when that can't be read off it.
@@ -120,10 +120,23 @@ fn states_prop(g: &Kernel, ty: &Term) -> bool {
     }
 }
 
+/// Where a variable of a binder with domain `dom` lands, `proof` saying
+/// whether the binder is marked as a proof's: as a parameter's erasure is
+/// decided, a proof or a type former is erased.
+fn binder(g: &Kernel, dom: &Term, proof: bool) -> Lands {
+    if proof || dom.is_type_former_type() || states_prop(g, dom) {
+        Lands::Erased
+    } else {
+        Lands::Runs
+    }
+}
+
 /// A part of the term still to read, which runs.
 struct Part<'a> {
     term: &'a Term,
     scope: Scope,
+    /// How many variables are in scope.
+    depth: usize,
     /// The part's type as far as it is at hand, for its lambdas' binders.
     /// Read only for its shape and marks, so it may be under fewer binders
     /// than the part.
@@ -132,204 +145,287 @@ struct Part<'a> {
     argument: Option<(DefId, usize)>,
 }
 
-/// The first constructor of an abstract type whose home `here` (a
-/// declaration's key) is outside, in a part of `term` that runs. `term` is
-/// a body of type `ty`, which runs as a whole.
-fn built_where_it_runs<'a>(
+/// What a reading looks for where the term runs.
+#[derive(Clone, Copy)]
+enum Seek {
+    /// A constructor of an abstract type whose home is outside.
+    Built,
+    /// The variable bound at this level (the term's outermost is 0).
+    Variable(usize),
+}
+
+/// What a reading found.
+enum Found {
+    Built(Built),
+    Variable,
+}
+
+/// Reads terms of the declaration keyed `here` for what runs in them.
+struct Reader<'a> {
     g: &'a Kernel,
-    homes: &HashMap<DataId, String>,
-    here: &str,
-    term: &'a Term,
-    ty: &'a Term,
-) -> Option<Built> {
-    let outside = |d: DataId| homes.get(&d).is_some_and(|home| !under(here, home));
-    // Most bodies hold none anywhere: one pass that looks at nothing else.
-    let any = term
-        .subterms()
-        .any(|(t, _)| matches!(t, Term::Ctor(d, ..) if outside(*d)));
-    if !any {
-        return None;
+    homes: &'a HashMap<DataId, String>,
+    here: &'a str,
+    /// [`Reader::parameter_runs`]' answers so far; `false` too for one
+    /// being worked out, so that a parameter a recursive function only
+    /// passes to itself doesn't run.
+    parameters: RefCell<HashMap<(DefId, usize), bool>>,
+}
+
+impl<'a> Reader<'a> {
+    fn outside(&self, d: DataId) -> bool {
+        (self.homes.get(&d)).is_some_and(|home| !under(self.here, home))
     }
-    // A work list, not recursion: a long list literal is a long chain of
-    // constructors.
-    let mut pending = vec![Part {
-        term,
-        scope: None,
-        ty: Some(ty),
-        span: None,
-        argument: None,
-    }];
-    while let Some(part) = pending.pop() {
-        let Part {
-            mut term,
-            scope,
-            ty,
-            mut span,
-            argument,
-        } = part;
-        loop {
-            match term {
-                Term::Loc(at, inner) => {
-                    if *at != Span::NOWHERE {
-                        span = Some(*at);
-                    }
-                    term = inner;
-                }
-                Term::Ann(inner, _) => term = inner,
-                _ => break,
-            }
+
+    /// Whether `term` holds what `seek` looks for anywhere, `depth`
+    /// variables in scope: if not, no part of it need be read.
+    fn holds(&self, term: &Term, depth: usize, seek: Seek) -> bool {
+        match seek {
+            Seek::Built => term
+                .subterms()
+                .any(|(t, _)| matches!(t, Term::Ctor(d, ..) if self.outside(*d))),
+            Seek::Variable(level) => depth > level && term.mentions(depth - 1 - level),
         }
-        // A part of this one that runs, in the same scope.
-        let sub = |term: &'a Term| Part {
-            term,
-            scope: scope.clone(),
-            ty: None,
-            span,
-            argument: None,
+    }
+
+    /// Whether definition `id` runs its parameter `i`: its body names the
+    /// parameter where it runs, other than as an argument for a parameter
+    /// that itself doesn't run. `true` for one whose body can't be read: a
+    /// definition with none yet (one being defined, a native), or whose
+    /// body has fewer lambdas than that.
+    fn parameter_runs(&self, id: DefId, i: usize) -> bool {
+        if let Some(&known) = self.parameters.borrow().get(&(id, i)) {
+            return known;
+        }
+        self.parameters.borrow_mut().insert((id, i), false);
+        let def = self.g.def(id);
+        let runs = match def.body() {
+            Some(body) if body.count_lams() > i => {
+                self.first(body, def.ty(), Seek::Variable(i)).is_some()
+            }
+            _ => true,
         };
-        match term {
-            // Nothing in a type runs.
-            Term::Data(..) | Term::Pi(..) | Term::Eq(..) | Term::Sort(_) => {}
-            Term::Var(_)
-            | Term::Def(_)
-            | Term::Nat(_)
-            | Term::Chars(_)
-            | Term::Refl
-            | Term::Meta(_)
-            | Term::Loc(..)
-            | Term::Ann(..) => {}
-            Term::Lam(_, _, body, mark) => {
-                let (variable, rest) = match ty.map(Term::strip_loc) {
-                    Some(Term::Pi(_, _, dom, cod, pi)) => {
-                        (binder(dom, pi.is_proof() || mark.is_proof()), Some(&**cod))
+        self.parameters.borrow_mut().insert((id, i), runs);
+        runs
+    }
+
+    /// The first thing `seek` looks for in a part of `term` that runs.
+    /// `term` is a body of type `ty`, which runs as a whole.
+    fn first(&self, term: &'a Term, ty: &'a Term, seek: Seek) -> Option<Found> {
+        let g = self.g;
+        // Most bodies hold none anywhere: one pass that looks at nothing else.
+        if matches!(seek, Seek::Built) && !self.holds(term, 0, seek) {
+            return None;
+        }
+        // A work list, not recursion: a long list literal is a long chain of
+        // constructors.
+        let mut pending = vec![Part {
+            term,
+            scope: None,
+            depth: 0,
+            ty: Some(ty),
+            span: None,
+            argument: None,
+        }];
+        while let Some(part) = pending.pop() {
+            let Part {
+                mut term,
+                scope,
+                depth,
+                ty,
+                mut span,
+                argument,
+            } = part;
+            loop {
+                match term {
+                    Term::Loc(at, inner) => {
+                        if *at != Span::NOWHERE {
+                            span = Some(*at);
+                        }
+                        term = inner;
                     }
-                    _ if mark.is_proof() => (Lands::Erased, None),
-                    _ => (Lands::Runs, None),
-                };
-                pending.push(Part {
-                    scope: bind(&scope, variable),
-                    ty: rest,
-                    ..sub(body)
-                });
+                    Term::Ann(inner, _) => term = inner,
+                    _ => break,
+                }
             }
-            Term::Let(_, of, value, body, _, mark) => {
-                let variable = binder(of, mark.is_proof() || states_prop(g, of));
-                if variable == Lands::Runs {
+            // A part of this one that runs, in the same scope.
+            let sub = |term: &'a Term| Part {
+                term,
+                scope: scope.clone(),
+                depth,
+                ty: None,
+                span,
+                argument: None,
+            };
+            let sought = |index: usize| match seek {
+                Seek::Variable(level) => depth > level && index == depth - 1 - level,
+                Seek::Built => false,
+            };
+            match term {
+                // Nothing in a type runs.
+                Term::Data(..) | Term::Pi(..) | Term::Eq(..) | Term::Sort(_) => {}
+                Term::Var(index) => {
+                    if sought(*index) {
+                        return Some(Found::Variable);
+                    }
+                }
+                Term::Def(_)
+                | Term::Nat(_)
+                | Term::Chars(_)
+                | Term::Refl
+                | Term::Meta(_)
+                | Term::Loc(..)
+                | Term::Ann(..) => {}
+                Term::Lam(_, _, body, mark) => {
+                    let (variable, rest) = match ty.map(Term::strip_loc) {
+                        Some(Term::Pi(_, _, dom, cod, pi)) => (
+                            binder(g, dom, pi.is_proof() || mark.is_proof()),
+                            Some(&**cod),
+                        ),
+                        _ if mark.is_proof() => (Lands::Erased, None),
+                        _ => (Lands::Runs, None),
+                    };
                     pending.push(Part {
-                        ty: Some(of),
-                        ..sub(value)
+                        scope: bind(&scope, variable),
+                        depth: depth + 1,
+                        ty: rest,
+                        ..sub(body)
                     });
                 }
-                pending.push(Part {
-                    scope: bind(&scope, variable),
-                    ty,
-                    ..sub(body)
-                });
-            }
-            Term::Ctor(d, c, fields) => {
-                let data = g.data(*d);
-                // A proof, whatever it holds: `Witness token proof`.
-                if data.sort() == Sort::Prop {
-                    continue;
-                }
-                if outside(*d) {
-                    return Some(Built {
-                        data: *d,
-                        constructor: *c,
-                        span,
-                        argument,
-                    });
-                }
-                let erased = data.ctors().get(*c).map(|ctor| &ctor.field_erased);
-                for (i, field) in fields.iter().enumerate() {
-                    if erased.and_then(|e| e.get(i)) != Some(&true) {
-                        pending.push(sub(field));
-                    }
-                }
-            }
-            Term::Proj(_, _, of) => pending.push(sub(of)),
-            Term::Case(_, d, branches) => {
-                let data = g.data(*d);
-                for (c, branch) in branches.iter().enumerate() {
-                    let Some(body) = &branch.body else { continue };
-                    let erased = data.ctors().get(c).map(|ctor| &ctor.field_erased);
-                    let mut inner = scope.clone();
-                    for i in 0..branch.names.len() {
-                        let field = match erased.and_then(|e| e.get(i)) {
-                            Some(true) => Lands::Erased,
-                            _ => Lands::Runs,
-                        };
-                        inner = bind(&inner, field);
+                Term::Let(_, of, value, body, _, mark) => {
+                    let variable = binder(g, of, mark.is_proof());
+                    if variable == Lands::Runs {
+                        pending.push(Part {
+                            ty: Some(of),
+                            ..sub(value)
+                        });
                     }
                     pending.push(Part {
-                        scope: inner,
+                        scope: bind(&scope, variable),
+                        depth: depth + 1,
                         ty,
                         ..sub(body)
                     });
                 }
-            }
-            Term::NumCase(_, arms, default) => {
-                let bodies = arms.iter().map(|arm| &arm.body).chain([default]);
-                pending.extend(bodies.map(|body| Part { ty, ..sub(body) }));
-            }
-            Term::J(_, base, _, mark) => {
-                if !mark.is_proof() {
-                    pending.push(sub(base));
-                }
-            }
-            Term::Quot(form, args, erased, mark) => {
-                // `Quot.mk A r a` runs `a`; `Quot.lift A r B f h q` runs
-                // `f` and `q`.
-                let run: &[usize] = match form {
-                    QuotForm::Mk if !*erased => &[2],
-                    QuotForm::Lift if !mark.is_proof() => &[3, 5],
-                    _ => &[],
-                };
-                pending.extend(run.iter().filter_map(|&i| args.get(i)).map(|a| sub(a)));
-            }
-            Term::App(..) => {
-                let (head, args) = term.spine();
-                match head {
-                    Term::Def(id) => {
-                        let def = g.def(*id);
-                        if def.proof() || def.ty().is_type_former_type() {
-                            continue;
+                Term::Ctor(d, c, fields) => {
+                    let data = g.data(*d);
+                    // A proof, whatever it holds: `Witness token proof`.
+                    if data.sort() == Sort::Prop {
+                        continue;
+                    }
+                    if matches!(seek, Seek::Built) && self.outside(*d) {
+                        return Some(Found::Built(Built {
+                            data: *d,
+                            constructor: *c,
+                            span,
+                            argument,
+                        }));
+                    }
+                    let erased = data.ctors().get(*c).map(|ctor| &ctor.field_erased);
+                    for (i, field) in fields.iter().enumerate() {
+                        if erased.and_then(|e| e.get(i)) != Some(&true) {
+                            pending.push(sub(field));
                         }
-                        let mut rest = Some(def.ty().strip_loc());
-                        for (i, arg) in args.into_iter().enumerate() {
-                            let (lands, of) = match rest {
-                                Some(Term::Pi(_, _, dom, cod, mark)) => {
-                                    rest = Some(cod.strip_loc());
-                                    (binder(dom, mark.is_proof()), Some(&**dom))
-                                }
-                                _ => {
-                                    rest = None;
-                                    (Lands::Runs, None)
-                                }
+                    }
+                }
+                Term::Proj(_, _, of) => pending.push(sub(of)),
+                Term::Case(index, d, branches) => {
+                    if sought(*index) {
+                        return Some(Found::Variable);
+                    }
+                    let data = g.data(*d);
+                    for (c, branch) in branches.iter().enumerate() {
+                        let Some(body) = &branch.body else { continue };
+                        let erased = data.ctors().get(c).map(|ctor| &ctor.field_erased);
+                        let mut inner = scope.clone();
+                        for i in 0..branch.names.len() {
+                            let field = match erased.and_then(|e| e.get(i)) {
+                                Some(true) => Lands::Erased,
+                                _ => Lands::Runs,
                             };
-                            if lands == Lands::Runs {
-                                pending.push(Part {
-                                    ty: of,
-                                    argument: Some((*id, i)),
-                                    ..sub(arg)
-                                });
+                            inner = bind(&inner, field);
+                        }
+                        pending.push(Part {
+                            scope: inner,
+                            depth: depth + branch.names.len(),
+                            ty,
+                            ..sub(body)
+                        });
+                    }
+                }
+                Term::NumCase(index, arms, default) => {
+                    if sought(*index) {
+                        return Some(Found::Variable);
+                    }
+                    let bodies = arms.iter().map(|arm| &arm.body).chain([default]);
+                    pending.extend(bodies.map(|body| Part { ty, ..sub(body) }));
+                }
+                Term::J(_, base, _, mark) => {
+                    if !mark.is_proof() {
+                        pending.push(sub(base));
+                    }
+                }
+                Term::Quot(form, args, erased, mark) => {
+                    // `Quot.mk A r a` runs `a`; `Quot.lift A r B f h q` runs
+                    // `f` and `q`.
+                    let run: &[usize] = match form {
+                        QuotForm::Mk if !*erased => &[2],
+                        QuotForm::Lift if !mark.is_proof() => &[3, 5],
+                        _ => &[],
+                    };
+                    pending.extend(run.iter().filter_map(|&i| args.get(i)).map(|a| sub(a)));
+                }
+                Term::App(..) => {
+                    let (head, args) = term.spine();
+                    match head {
+                        Term::Def(id) => {
+                            let def = g.def(*id);
+                            if def.proof() || def.ty().is_type_former_type() {
+                                continue;
+                            }
+                            let mut rest = Some(def.ty().strip_loc());
+                            for (i, arg) in args.into_iter().enumerate() {
+                                let (lands, of) = match rest {
+                                    Some(Term::Pi(_, _, dom, cod, mark)) => {
+                                        rest = Some(cod.strip_loc());
+                                        (binder(g, dom, mark.is_proof()), Some(&**dom))
+                                    }
+                                    _ => {
+                                        rest = None;
+                                        (Lands::Runs, None)
+                                    }
+                                };
+                                // The function's body is read only for an
+                                // argument that holds what is looked for.
+                                if lands == Lands::Runs
+                                    && self.holds(arg, depth, seek)
+                                    && self.parameter_runs(*id, i)
+                                {
+                                    pending.push(Part {
+                                        ty: of,
+                                        argument: Some((*id, i)),
+                                        ..sub(arg)
+                                    });
+                                }
                             }
                         }
-                    }
-                    Term::Var(index) => {
-                        if lookup(&scope, *index) == Lands::Runs {
+                        Term::Var(index) => {
+                            if sought(*index) {
+                                return Some(Found::Variable);
+                            }
+                            if lookup(&scope, *index) == Lands::Runs {
+                                pending.extend(args.into_iter().map(sub));
+                            }
+                        }
+                        _ => {
+                            pending.push(sub(head));
                             pending.extend(args.into_iter().map(sub));
                         }
-                    }
-                    _ => {
-                        pending.push(sub(head));
-                        pending.extend(args.into_iter().map(sub));
                     }
                 }
             }
         }
+        None
     }
-    None
 }
 
 /// `E-ABSTRACT` if a body of `members`, about to be defined, builds a
@@ -347,8 +443,14 @@ pub(crate) fn refuse_built(g: &Kernel, tables: &Tables, members: &[(DefId, Term)
         if def.proof() || def.ty().is_type_former_type() {
             continue;
         }
-        if let Some(built) = built_where_it_runs(g, homes, def.path(), body, def.ty()) {
-            return Err(refusal(g, tables, &built, def.span()));
+        let reader = Reader {
+            g,
+            homes,
+            here: def.path(),
+            parameters: RefCell::default(),
+        };
+        if let Some(Found::Built(built)) = reader.first(body, def.ty(), Seek::Built) {
+            return Err(refusal(g, tables, &built, def.path(), def.span()));
         }
     }
     Ok(())
@@ -367,19 +469,41 @@ pub(crate) fn refuse_built_in(
     if homes.is_empty() {
         return Ok(());
     }
+    let reader = Reader {
+        g,
+        homes,
+        here,
+        parameters: RefCell::default(),
+    };
     // No type is at hand: one is read only for a lambda's binders, and
     // without it they are taken to run.
-    match built_where_it_runs(g, homes, here, term, &Term::Refl) {
-        Some(built) => Err(refusal(g, tables, &built, span)),
-        None => Ok(()),
+    match reader.first(term, &Term::Refl, Seek::Built) {
+        Some(Found::Built(built)) => Err(refusal(g, tables, &built, here, span)),
+        _ => Ok(()),
     }
 }
 
-/// The error for `built`, at its own place or else at `around`.
+/// `key` as the declaration keyed `here` would write it: without the
+/// namespaces the two share.
+fn written<'k>(key: &'k str, here: &str) -> &'k str {
+    let key = crate::scope::display(key);
+    let mut rest = key;
+    for part in crate::scope::display(here).split('.') {
+        match rest.strip_prefix(part).and_then(|r| r.strip_prefix('.')) {
+            Some(after) => rest = after,
+            None => break,
+        }
+    }
+    rest
+}
+
+/// The error for `built` in the declaration keyed `here`, at its own place
+/// or else at `around`.
 fn refusal(
     g: &Kernel,
     tables: &Tables,
     built: &Built,
+    here: &str,
     around: Span,
 ) -> stitchwort_syntax::Diagnostic {
     let data = g.data(built.data);
@@ -404,7 +528,7 @@ fn refusal(
         constructor: named,
         argument: parameter
             .as_ref()
-            .map(|(def, name, implicit)| (crate::scope::display(def.path()), &***name, *implicit)),
+            .map(|(def, name, implicit)| (written(def.path(), here), &***name, *implicit)),
     };
     abstract_diagnostic(
         g,
@@ -412,5 +536,9 @@ fn refusal(
         built.data,
         built.span.unwrap_or(around),
         Use::Filled(filled),
+        // A definition's key doesn't say whether the library declares it;
+        // the library's own bodies are taken for a program's, which only
+        // changes the last note's advice.
+        false,
     )
 }

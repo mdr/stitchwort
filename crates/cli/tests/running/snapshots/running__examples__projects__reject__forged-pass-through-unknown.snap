@@ -7,11 +7,11 @@ expression: output
    │
  8 │ def viaUnifier: Pass := grab Pass.shown
    │                         ───────┬───────  
-   │                                ╰───────── `Out.grab`'s implicit `pass` is worked out to be `Token`
+   │                                ╰───────── `grab`'s implicit `pass` is worked out to be `Token`
    │ 
-   │ Note 1: nothing written here builds a `Pass`: the checker worked this one out from a type, such as a lemma's statement. Outside `Home` a program can't get a `Pass` that way, any more than by writing `Token`. It is allowed where nothing runs: in a proof, a type, or an argument that is a proof
+   │ Note 1: nothing written here builds a `Pass`: the checker worked this one out from a type, such as a lemma's statement. Outside `Home` a program can't get a `Pass` that way, any more than by writing `Token`. It is allowed where nothing runs: in a proof, a type, an argument that is a proof, or an argument the function never computes with
    │ 
    │ Note 2: outside `Home`, a `Pass` is made, read and changed with its functions: `Pass.use`
    │ 
-   │ Note 3: give `Out.grab` a `Pass` made with one of them, as `[pass := …]`; if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
+   │ Note 3: give `grab` a `Pass` made with one of them, as `[pass := …]`; if none of them does what you need, a function is missing from `Pass`'s library: add it in `Home`, stated with `Pass`'s functions only
 ───╯

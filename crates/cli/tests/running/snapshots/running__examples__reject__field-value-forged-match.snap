@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABSTRACT] Error: `Genuine` is abstract: it can't be matched on outside `Std.FieldOf.Genuine`
+    ╭─[ reject/field-value-forged-match.sw:12:5 ]
+    │
+ 12 │   | FieldOf.Genuine.Checked => 0
+    │     ───────────┬───────────  
+    │                ╰───────────── looks inside a `Genuine`
+    │ 
+    │ Note 1: outside `Std.FieldOf.Genuine` a pattern can name a whole `Genuine`, with a variable or `_`, but not what is inside it
+    │ 
+    │ Note 2: outside `Std.FieldOf.Genuine`, a `Genuine` is made, read and changed with its functions: `Genuine.then`
+    │ 
+    │ Note 3: `Genuine` is the standard library's, and what a program may do with one is what its functions do: its documentation says what it is for
+────╯

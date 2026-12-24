@@ -1,0 +1,10 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+4 lemmas, 0 goals without one
+
+ranges goal 1: theorem lengthThroughGoal1 (n: Nat): (1 ..= n).length = n := ?
+ranges goal 2: theorem lengthUpToGoal1 (n: Nat): (0 ..= n).length = n + 1 := ?
+ranges goal 3: theorem membersGoal1 (x: Nat) (n: Nat): x ∈ 2 ..< n := ?
+ranges goal 4: theorem pairsGoal1 (n: Nat): 1 ..= n = 1 ..= n := ?

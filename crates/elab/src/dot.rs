@@ -1790,6 +1790,17 @@ pub(crate) fn queue_section(
     dom: &Value,
     expected: &Value,
 ) -> Result<Option<Term>> {
+    queue_section_with(cx, section, dom, expected, section_unknown)
+}
+
+/// [`queue_section`], with the error to give if `dom` is never known.
+pub(crate) fn queue_section_with(
+    cx: &mut Ctx,
+    section: &Expr,
+    dom: &Value,
+    expected: &Value,
+    unknown: impl FnOnce(&Ctx, &AstName) -> Diagnostic,
+) -> Result<Option<Term>> {
     let Value::Neutral(Head::Meta(blocker), _) = force(&cx.g(), dom.clone())? else {
         return Ok(None);
     };
@@ -1798,7 +1809,7 @@ pub(crate) fn queue_section(
         section: section.clone(),
         expected: expected.clone(),
     };
-    let error = section_unknown(cx, field);
+    let error = unknown(cx, field);
     let term = crate::queue::queue(cx, Rc::new(check), on(blocker), expected.clone(), error)?;
     Ok(Some(term))
 }

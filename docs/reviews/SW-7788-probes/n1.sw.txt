@@ -1,0 +1,21 @@
+namespace N1
+
+import Std (FieldOf, Json, SafeNat)
+
+@[json]
+type Grams = new SafeNat
+
+@[json]
+type One = { @[json.name "uno"] only: Text }
+
+@[json]
+type Parcel = { @[json.name "g"] grams: Grams, @[json.name "o"] one: One, @[json.name "opt"] maybe: Option One, @[json.name "l"] many: List One }
+
+def a: FieldOf Parcel SafeNat := .grams.value
+def b: FieldOf Parcel Grams := .grams
+def c: FieldOf Parcel Text := .one.only
+def d: FieldOf Parcel (List One) := .many
+test "names through a new type and a one-field record" :=
+  a.namesIn (Json.shapeOf Parcel) == None ∧ b.namesIn (Json.shapeOf Parcel) == Some ["g"]
+  ∧ c.namesIn (Json.shapeOf Parcel) == Some ["o", "uno"] ∧ d.namesIn (Json.shapeOf Parcel) == Some ["l"]
+  ∧ a.at == "grams.value"
