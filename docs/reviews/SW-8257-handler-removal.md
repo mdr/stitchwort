@@ -228,10 +228,11 @@ that the pass asks for ([readers.patch](SW-8257/readers.patch), `STITCHWORT_8257
 | | read by both | the same rules | out of fuel before, read now | the same rules as the old reader with 100 times the fuel | read by neither |
 |---|---|---|---|---|---|
 | 24 generated programs, 8 to 10 abilities | 849 | 849 | 332 | 332 | 81 |
-| the library, with its tests | not run yet | | | | |
+| the library, with its tests | 49 | 49 | 0 | | 0 |
 
-A mapping is counted once for each program and place. Most steps for one mapping that both read:
-19,967 before, 1,575 now. None took more steps, and none went deeper.
+A mapping is counted once for each program, and again if the pass asks for it. Two of the library's
+and some of the programs' are not closed; neither reader is asked for those. Most steps for one
+mapping that both read: 19,967 before, 1,575 now. None took more steps, and none went deeper.
 
 **Programs that would show a handler wrongly removed.** [shapes.py](SW-8257/shapes.py) makes them:
 handlers of one ability nested, clauses that never resume, resume once or twice, the state inside and
@@ -249,15 +250,43 @@ reader, and on. (Eight of them ran before the depth of point 4 was settled.)
 One more at 9 has one twin fewer. The programs of `shapes.py` at 8 whose handlers can be removed stay
 under the fuel, so nothing changes there.
 
-**What else changes.** Where a handler is now removed, there is more code: `shapes.py 9 4 1 near` has
-316 handler twins where it had 14. The allowance for twins (32,768 nodes) is as it was.
+**The price.** One compiler, with the old reader (`STITCHWORT_8257_EAGER=1`) and the new. Lowered code
+is the text of `STITCHWORT_DUMP_IR='*'`, which leaves out the entry point; the binary includes the
+runtime, about 6.4 MB. Build is the processor time of `build --native` with the check cached, the
+lesser of two runs, on a machine at load 6 to 14, where one program's runs differ by up to half.
 
-**Where it still stops.** The fuel ran out nowhere. The depth limit of 64 now comes first: 81 of the
-mappings above, all in rows of about 10 abilities or more, stop at it after 1,500 to 2,100 steps, and
-their handlers stay, as today. Neither limit was raised.
+| program | lowered code, KB | | binary, MB | | build, s | |
+|---|---|---|---|---|---|---|
+| `shapes.py 9 4 1 near` (14 twins to 316) | 293 → 1,682 | 5.7 times | 10.2 → 12.1 | 1.19 | 7.23 → 7.59 (medians of 5) | 1.05 |
+| the workshop service of the guide's chapter 14 | 4,720, the same code | 1 | 25.2, the same | 1 | 8.76 → 8.88 (medians of 3) | 1.01 |
+| `grow.py 8 30 1` | 726 → 643 | 0.89 | 14.0 → 13.1 | 0.94 | 13.4 → 13.6 | 1.02 |
+| `grow.py 9 30 1` | 1,240 → 1,188 | 0.96 | 16.9 → 16.5 | 0.98 | 34.0 → 33.6 | 0.99 |
+| `shapes.py 9 4 2 near` | 435 → 486 | 1.12 | 10.1 → 10.7 | 1.07 | 6.3 → 3.9 | 0.62 |
+| `shapes.py 9 4 3 near` | 374 → 518 | 1.39 | 9.9 → 10.6 | 1.06 | 6.1 → 6.0 | 0.99 |
+| `shapes.py 9 4 4 near` | 901 → 527 | 0.58 | 11.9 → 11.1 | 0.93 | 7.7 → 5.8 | 0.74 |
+| `shapes.py 9 4 5 near` | 272 → 530 | 1.95 | 9.9 → 10.8 | 1.09 | 4.6 → 4.3 | 0.95 |
+| `shapes.py 9 5 4` | 486 → 475 | 0.98 | 10.7 → 10.6 | 0.99 | 5.1 → 6.3 | 1.22 |
+| `shapes.py 10 4 1 near` | 314 → 284 | 0.90 | 10.2 → 10.0 | 0.97 | 6.0 → 4.1 | 0.68 |
+| `loops.py stops-in 9` | 16 → 1.5 | 0.09 | 6.7 → 6.5 | 0.97 | 1.3 → 1.1 | 0.89 |
 
-**The cliff at 9.** Not timed yet. The loop of section 2 that took 9,400 ns a round there has its
-state's handler removed now.
+No binary and no build is near twice. Only lowered code is, in the first row. That program runs in
+4 ms both ways, most of it starting up. The allowance for twins (32,768 nodes) is as it was.
+
+**The cliff, and where the nesting limit takes over.** `loops.py stops-in`, native, ns a round, 300,000
+rounds, load 13:
+
+| abilities | before | after | the longest mapping: steps, depth |
+|---|---|---|---|
+| 9 | 9,533 | 100 | 1,575, 56 |
+| 10 | 10,333 | 67 | 1,945, 63 |
+| 11 | handler left | 11,167: handler left | stops at depth 64 |
+| 12 | handler left | 11,000: handler left | stops at depth 64 |
+
+The clock counts in hundredths of a second, so 67 and 100 are the same.
+
+The fuel ran out nowhere. The depth limit of 64 now comes first: in this loop from 11 abilities, and in
+the generated programs in some rows of 10, where 81 of the mappings above stop at it after 1,500 to
+2,100 steps. Their handlers stay, as today. Neither limit was raised.
 
 ## Repeating it
 
@@ -267,6 +296,10 @@ state's handler removed now.
     python3 docs/reviews/SW-8257/loops.py stops-in 9 > l.sw   # stops-out, resumes-in, resumes-out
     stitchwort build --native l.sw -o l.on
     python3 docs/reviews/SW-8257/time.py 100000 ./l.on
+
+Section 5: `git apply docs/reviews/SW-8257/readers.patch` at the head of the lane, then
+`STITCHWORT_8257_BOTH=1` or `STITCHWORT_8257_EAGER=1` for any run or build, and
+`STITCHWORT_8257_DIR=<folder of programs>` for the test `handler_direct::the_shapes_agree` that it adds.
 
 `STITCHWORT_8257_MEMO=1` keeps the mappings' rules, `STITCHWORT_8257_CATCHES=N` replaces the
 limit of 3. The counting switch prints one block a round of translation, then one for the pass.
