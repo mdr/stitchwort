@@ -1,5 +1,5 @@
 {
-  "next": 7983,
+  "next": 7985,
   "tickets": [
     {
       "id": 47,
@@ -76898,7 +76898,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/third-service.md finding 5; the same cause as SW-3309.\n\nBuilt with SW-7942 and SW-7946 on lane/SW-7945; in review. Model result: Fable, worked, 60 min for four tickets, SW-7943 stopped as the brief asked (est. 60).",
+      "body": "docs/reviews/third-service.md finding 5; the same cause as SW-3309.\n\nBuilt with SW-7942 and SW-7946 on lane/SW-7945; in review. Model result: Fable, worked, 60 min for four tickets, SW-7943 stopped as the brief asked (est. 60).\n\nReviewed: merge; docs/reviews/SW-7945-waiting-updates.md. Follow-ups: the misleading number note (being fixed), SW-7983, SW-7984.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77495,6 +77495,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-7968, on docs/guide/examples/notes.sw with the theorem stated as '… = 201 → … = \"POST\"': 'this is a function, but the expected type is _holds …'.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7983,
+      "title": "arithmetic fails with seven ≠ 0 hypotheses where six pass, and its model contradicts a fact it lists",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Review of SW-7945, F6; older than that lane. The model sets x6 = 0 against the listed fact x6 ≠ 0. If a limit on case splits is reached, say so instead of giving a model.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7984,
+      "title": "A record update that waits for its type misses the fact of the if around it, and can't change a type parameter",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Review of SW-7945, F2 and F3: if k == 0 then () else State.put { p | n = k, ok = arithmetic } fails when p is unannotated and checks when annotated. Say in docs/syntax.md, or mend.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
