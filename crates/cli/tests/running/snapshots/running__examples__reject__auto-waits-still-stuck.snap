@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `(written "b").count = wanted` here
+    ╭─[ reject/auto-waits-still-stuck.sw:25:49 ]
+    │
+ 25 │ def double (wanted: Nat): Checked (Nat, Nat) := checked (written "b") wanted
+    │                                                 ──────────────┬─────────────  
+    │                                                               ╰─────────────── it involves values that aren't known here, and computing it doesn't settle it
+    │ 
+    │ Note 1: establish it first, with `if h: … then … else …` or `match h: … with`
+    │ 
+    │ Note 2: computing it gives `2 = wanted`
+────╯
