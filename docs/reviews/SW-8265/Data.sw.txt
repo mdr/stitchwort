@@ -1,0 +1,17 @@
+-- Accepted by the merge base, refused by 7ea96c8883 (E-UNSOLVED in `whole`):
+-- docs/reviews/SW-8265-second-search.md, "The break".
+type Loan = { book: Nat, reader: Nat }
+type Marked (low high: Nat) = { n: Nat, ok: low < high }
+
+def pick (c: Nat → Bool) (free: Nat → Bool) (saved: Loan → Prop) (low high b r x: Nat)
+    (rule: ∀ (new: Loan) => free new.book = True → saved new → low < high)
+    (yes: c x = True → low < high) (no: c x = False → low < high)
+    (out: free b = True) (done: saved { book = b, reader = r }): Marked low high :=
+  if c x then { n = 1, ok = byFacts then arithmetic } else { n = 2, ok = byFacts then arithmetic }
+
+theorem whole ∀ (c: Nat → Bool) (free: Nat → Bool) (saved: Loan → Prop) (low high b r x: Nat)
+    (rule: ∀ (new: Loan) => free new.book = True → saved new → low < high)
+    (yes: c x = True → low < high) (no: c x = False → low < high)
+    (out: free b = True) (done: saved { book = b, reader = r }) (h: c x = True):
+    pick c free saved low high b r x rule yes no out done = { n = 1, ok = yes h } :=
+  rewrite repeatedly [pick, h]

@@ -31,5 +31,5 @@ try: write a range
     │ 
     │ Note 1: it split on 1: `map.depth <= 2`
     │ 
-    │ Note 2: prove a fact that decides some of the cases at once and give it as `cases then t`, or split by hand with `match`
+    │ Note 2: prove a fact that decides some of the cases at once and give it as `cases then t`; or name the values that decide it, and `cases` splits nothing else: `let found := …`, then `cases found then t`; or split by hand with `match`
 ────╯
