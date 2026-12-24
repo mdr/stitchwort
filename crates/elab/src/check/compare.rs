@@ -386,7 +386,7 @@ pub(super) fn as_named(
         return Ok(false);
     }
     let met = crate::undo::transaction(cx, |cx| {
-        let same = crate::unify::unify_abbreviation(&cx.u(), cx.level(), found, named)?;
+        let same = crate::unify::unify_abbreviation(&cx.u_typed(), cx.level(), found, named)?;
         Ok(same.unwrap_or(false).then_some(()))
     })?;
     Ok(met.is_some())

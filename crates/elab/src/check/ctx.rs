@@ -161,6 +161,18 @@ impl<'e> Ctx<'e> {
         self.e.unifier()
     }
 
+    /// [`Ctx::u`] with this context's types to hand, so that a variable
+    /// bound before its type was known is still read as a proof once the
+    /// type is a proposition (docs/proposals/late-proof-marks.md). It
+    /// borrows the context, where [`Ctx::u`] can be kept across a binding;
+    /// the values compared must be this context's.
+    pub(crate) fn u_typed(&self) -> crate::unify::Unifier<'_> {
+        crate::unify::Unifier {
+            types: Some(&self.types.0),
+            ..self.e.unifier()
+        }
+    }
+
     pub fn level(&self) -> usize {
         self.env.len()
     }
@@ -1132,7 +1144,7 @@ impl<'e> Ctx<'e> {
     #[track_caller]
     #[must_use = "`false` means the two can't be made equal"]
     pub fn unify(&self, a: &Value, b: &Value) -> Result<bool> {
-        Ok(unify(&self.u(), self.level(), a, b)?)
+        Ok(unify(&self.u_typed(), self.level(), a, b)?)
     }
 
     /// [`Ctx::unify`] where the two are expected to be made equal (an

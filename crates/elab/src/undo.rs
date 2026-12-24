@@ -225,7 +225,7 @@ pub(crate) fn attempt<T>(cx: &mut Ctx, f: impl FnOnce(&mut Ctx) -> Result<T>) ->
 pub(crate) fn unify(cx: &mut Ctx, a: &Value, b: &Value) -> Result<bool> {
     let at = std::panic::Location::caller();
     Ok(transaction(cx, |cx| {
-        Ok(crate::unify::unify_at(&cx.u(), cx.level(), a, b, at)?.then_some(()))
+        Ok(crate::unify::unify_at(&cx.u_typed(), cx.level(), a, b, at)?.then_some(()))
     })?
     .is_some())
 }
@@ -235,7 +235,10 @@ pub(crate) fn unify(cx: &mut Ctx, a: &Value, b: &Value) -> Result<bool> {
 pub(crate) fn unify_solving_arguments(cx: &mut Ctx, a: &Value, b: &Value) -> Result<bool> {
     let at = std::panic::Location::caller();
     Ok(transaction(cx, |cx| {
-        Ok(crate::unify::unify_solving_arguments_at(&cx.u(), cx.level(), a, b, at)?.then_some(()))
+        Ok(
+            crate::unify::unify_solving_arguments_at(&cx.u_typed(), cx.level(), a, b, at)?
+                .then_some(()),
+        )
     })?
     .is_some())
 }
@@ -245,7 +248,10 @@ pub(crate) fn unify_solving_arguments(cx: &mut Ctx, a: &Value, b: &Value) -> Res
 pub(crate) fn unify_reading_arguments(cx: &mut Ctx, a: &Value, b: &Value) -> Result<bool> {
     let at = std::panic::Location::caller();
     Ok(transaction(cx, |cx| {
-        Ok(crate::unify::unify_reading_arguments(&cx.u(), cx.level(), a, b, at)?.then_some(()))
+        Ok(
+            crate::unify::unify_reading_arguments(&cx.u_typed(), cx.level(), a, b, at)?
+                .then_some(()),
+        )
     })?
     .is_some())
 }
@@ -255,7 +261,7 @@ pub(crate) fn unify_reading_arguments(cx: &mut Ctx, a: &Value, b: &Value) -> Res
 pub(crate) fn unify_abstracting(cx: &mut Ctx, a: &Value, b: &Value) -> Result<bool> {
     let at = std::panic::Location::caller();
     Ok(transaction(cx, |cx| {
-        Ok(crate::unify::unify_abstracting(&cx.u(), cx.level(), a, b, at)?.then_some(()))
+        Ok(crate::unify::unify_abstracting(&cx.u_typed(), cx.level(), a, b, at)?.then_some(()))
     })?
     .is_some())
 }
@@ -265,7 +271,10 @@ pub(crate) fn unify_abstracting(cx: &mut Ctx, a: &Value, b: &Value) -> Result<bo
 pub(crate) fn unify_by_unknown_arguments(cx: &mut Ctx, a: &Value, b: &Value) -> Result<bool> {
     let at = std::panic::Location::caller();
     Ok(transaction(cx, |cx| {
-        Ok(crate::unify::unify_by_unknown_arguments(&cx.u(), cx.level(), a, b, at)?.then_some(()))
+        Ok(
+            crate::unify::unify_by_unknown_arguments(&cx.u_typed(), cx.level(), a, b, at)?
+                .then_some(()),
+        )
     })?
     .is_some())
 }

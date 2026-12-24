@@ -2052,7 +2052,12 @@ fn takes_receiver(cx: &Ctx, f: DefId, depth: usize, receiver: &Value) -> Result<
             env.push(cx.eval(&cx.fresh_meta())?);
         }
         let param = eval(&g, &env, &all[depth].ty)?;
-        Ok(crate::unify::unify(&cx.u(), cx.level(), &param, receiver)?)
+        Ok(crate::unify::unify(
+            &cx.u_typed(),
+            cx.level(),
+            &param,
+            receiver,
+        )?)
     })();
     cx.e.restore_attempt(mark);
     match result {

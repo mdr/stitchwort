@@ -956,7 +956,7 @@ mod tests {
         let source = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/check.rs"));
         let line = source
             .lines()
-            .position(|l| l.contains("Ok(unify(&self.u(), self.level(), a, b)?)"))
+            .position(|l| l.contains("Ok(unify(&self.u_typed(), self.level(), a, b)?)"))
             .map(|i| i + 1)
             .expect("the wrapper's forwarding line");
         let wrapper = format!("{this_file}:{line}");

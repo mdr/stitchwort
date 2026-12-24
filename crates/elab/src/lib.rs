@@ -1500,6 +1500,7 @@ impl Elaborator {
             attempt: &self.attempt,
             stats: &self.session.stats,
             instances: Some(&self.tables.instances),
+            types: None,
         }
     }
 

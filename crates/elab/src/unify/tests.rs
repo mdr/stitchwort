@@ -42,6 +42,7 @@ impl Fresh {
             attempt: &self.attempt,
             stats: &self.stats,
             instances: None,
+            types: None,
         }
     }
 }

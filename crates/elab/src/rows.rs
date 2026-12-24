@@ -269,7 +269,7 @@ fn missing(cx: &Ctx, b: Builtin) -> stitchwort_syntax::Diagnostic {
 /// otherwise nothing changes.
 pub(crate) fn postpone(cx: &mut Ctx, found: &Value, expected: &Value) -> Result<bool> {
     let snapshot = crate::undo::Snapshot::take(cx);
-    match unify_postponing(&cx.u(), cx.level(), found, expected)? {
+    match unify_postponing(&cx.u_typed(), cx.level(), found, expected)? {
         Some(put_aside) if !put_aside.is_empty() => {
             let mut kept = cx.e.attempt.row_constraints.borrow_mut();
             for constraint in put_aside {

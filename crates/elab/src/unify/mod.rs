@@ -59,6 +59,10 @@ pub(crate) struct Unifier<'a> {
     /// instance an obligation on it will take ([`by_instance`]); `None`
     /// where there are none to read (the unit tests).
     pub(crate) instances: Option<&'a crate::state::Instances>,
+    /// The types of the context's variables, by level, when the unifier was
+    /// made from a context ([`crate::check::Ctx::u`]): where a variable's
+    /// mark is read from once its own says "unknown" ([`is_proof`]).
+    pub(crate) types: Option<&'a [Value]>,
 }
 
 impl<'a> std::ops::Deref for Unifier<'a> {
@@ -129,8 +133,35 @@ pub(crate) fn is_proof(g: &Unifier<'_>, v: &Value) -> Result<ProofMark> {
         {
             meta_mark(g, *m)
         }
+        Value::Neutral(Head::Var(level, _, ProofMark::Unknown), spine)
+            if spine.iter().all(|e| matches!(e, Elim::App(..))) =>
+        {
+            late_mark(g, *level)
+        }
         _ => Ok(ProofMark::Unknown),
     }
+}
+
+/// The mark of the context's variable `level`, read off its type as the
+/// type now stands: for a variable bound while its type was an unknown (an
+/// unannotated lambda's parameter), whose own mark stays "unknown" after
+/// the type is solved to a proposition (docs/proposals/late-proof-marks.md).
+/// Nothing is kept, so a solution taken back leaves no stale mark. Unknown
+/// for a variable above the context (a binder opened here, which has its
+/// binder's mark already) and where the unifier has no context.
+fn late_mark(g: &Unifier<'_>, level: usize) -> Result<ProofMark> {
+    let Some(types) = g.types else {
+        return Ok(ProofMark::Unknown);
+    };
+    let Some(ty) = types.get(level) else {
+        return Ok(ProofMark::Unknown);
+    };
+    Ok(stitchwort_core::value::mark_of_type(
+        g,
+        ty,
+        &|l| types.get(l).cloned(),
+        types.len() + 1_000_000,
+    )?)
 }
 
 /// Whether unknown `m`, applied to anything, is a proof: whether its type
