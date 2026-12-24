@@ -7,3 +7,5 @@ type Status =
   | Owing
 
 type Row = { cells: List Nat }
+
+def Rows.shown: Nat := 10

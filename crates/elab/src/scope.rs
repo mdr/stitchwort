@@ -3711,9 +3711,12 @@ impl Elaborator {
             }
         }
         if d.import_data().is_none()
-            && let Some((note, ns, first)) = self.declared_elsewhere_note(&name.text)
+            && let Some((note, import)) = self.declared_elsewhere_note(&name.text)
         {
-            d = d.with_note(note).with_import(ns, first);
+            d = d.with_note(note);
+            if let Some((ns, first)) = import {
+                d = d.with_import(ns, first);
+            }
         }
         // A name of the project's own comes before the library's: only it
         // can be the line `try:` offers.
@@ -3848,10 +3851,11 @@ impl Elaborator {
     }
 
     /// For an unknown `T.f…` whose `T` means nothing here: the project
-    /// namespace that declares `T.f`, with the note saying so, and `T`, the
-    /// item to import. `T` needn't be a type there: `def Items.table` alone
-    /// makes `Items` a name that `import N (Items)` brings.
-    fn declared_elsewhere_note(&self, name: &str) -> Option<(String, String, String)> {
+    /// namespace that declares `T.f`, with the note saying so, and, if there
+    /// is only one, the import: the namespace and `T`, its item. `T` needn't
+    /// be a type there: `def Items.table` alone makes `Items` a name that
+    /// `import N (Items)` brings.
+    fn declared_elsewhere_note(&self, name: &str) -> Option<(String, Option<(String, String)>)> {
         let (first, _) = name.split_once('.')?;
         if self.unit.loading_prelude
             || !matches!(
@@ -3889,7 +3893,7 @@ impl Elaborator {
                 .collect();
             note.push_str(&format!(" (also declared in {})", others.join(", ")));
         }
-        Some((note, ns, first.to_string()))
+        Some((note, found.is_empty().then(|| (ns, first.to_string()))))
     }
 
     /// Whether `import ns (…)` in this file would import from project

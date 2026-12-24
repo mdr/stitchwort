@@ -4043,14 +4043,12 @@ impl Elaborator {
             .collect();
         lifted.sort_by_key(|(name, _, _)| std::cmp::Reverse(name.len()));
         let mut owners: Vec<String> = Vec::new();
-        // Where a proof of a statement that is a `match` read as a `Bool`
-        // failed, the note about that says what to do: naming the
-        // statement's own `match` for a lemma doesn't help.
-        let statement = (d.code == "E-REFL")
-            .then(|| self.decl.bool_statement.get())
-            .flatten();
+        // Where the error's note says that the statement, a `match`, was
+        // read as a `Bool`, that is what to act on: naming the statement's
+        // own `match` for a lemma doesn't help.
+        let statement = d.bool_statement();
         let in_statement = |at: Span| {
-            statement.is_some_and(|(_, whole)| {
+            statement.is_some_and(|whole| {
                 at.file == whole.file && whole.start <= at.start && at.end <= whole.end
             })
         };

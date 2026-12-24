@@ -10,6 +10,9 @@ def isOwing: Bool := Owing == Owing
 -- Two namespaces declare it.
 def rows: List Row := []
 
+-- And a name with a dot.
+def shown: Nat := Rows.shown
+
 -- Shop.Prices uses this namespace, so it can't be imported here.
 def dear: Price := 100
 
