@@ -1,5 +1,5 @@
 {
-  "next": 7948,
+  "next": 7949,
   "tickets": [
     {
       "id": 47,
@@ -76621,10 +76621,12 @@
         "kind:bug",
         "impact:medium"
       ],
-      "body": "From SW-7759's lane, not from its change: wire_of, wire_value, with_head, checked_only, pattern_match, pattern_of, name in lint.rs, read_record, with_trees. Unseen since the broad check stopped on 23 Dec. For each: a stack guard if a program's nesting sets its depth, else a // Depth: comment that says what bounds it. Try deep input before deciding (a crash of the compiler is the bug to look for).",
+      "body": "From SW-7759's lane, not from its change: wire_of, wire_value, with_head, checked_only, pattern_match, pattern_of, name in lint.rs, read_record, with_trees. Unseen since the broad check stopped on 23 Dec. For each: a stack guard if a program's nesting sets its depth, else a // Depth: comment that says what bounds it. Try deep input before deciding (a crash of the compiler is the bug to look for).\n\nMerged. Model result: Fable, worked, 21 min for both SW-7933 and SW-7929 (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "20a80ef66f"
+      ]
     },
     {
       "id": 7930,
@@ -76686,10 +76688,12 @@
         "kind:bug",
         "impact:high"
       ],
-      "body": "import Std (List, Nat, Text); import Std.List (length); type Menu = { title: Text, items: List Item }; type Item = | Sub (menu: Menu) (full: 0 < length menu.items) | Sep. E-INTERNAL, an index out of bounds in dot.rs (about line 1597 on main): the record's constructor doesn't exist yet. Should be checked, or refused in the reader's terms.",
+      "body": "import Std (List, Nat, Text); import Std.List (length); type Menu = { title: Text, items: List Item }; type Item = | Sub (menu: Menu) (full: 0 < length menu.items) | Sep. E-INTERNAL, an index out of bounds in dot.rs (about line 1597 on main): the record's constructor doesn't exist yet. Should be checked, or refused in the reader's terms.\n\nMerged. Model result: Fable, worked, 21 min for both SW-7933 and SW-7929 (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "20a80ef66f"
+      ]
     },
     {
       "id": 7934,
@@ -76822,8 +76826,8 @@
     {
       "id": 7942,
       "title": "L-IF-NAME-UNUSED's advice breaks the proof it speaks of: if n == 0 leaves arithmetic no fact",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug",
@@ -76838,8 +76842,8 @@
     {
       "id": 7943,
       "title": "The same bare rule twice in a rewrite does nothing the second time, silently",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug",
@@ -76869,8 +76873,8 @@
     {
       "id": 7945,
       "title": "A record update on let-bound State.get () in a lambda gives E-CANNOT-INFER: every route handler is a lambda",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug",
@@ -76885,8 +76889,8 @@
     {
       "id": 7946,
       "title": "Route.on with a path without holes says to use Route.fixed",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -76910,6 +76914,21 @@
       ],
       "epic": "microservice",
       "body": "docs/reviews/third-service.md findings 7, 8, 10. Near: SW-2155.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7948,
+      "title": "Reading a record's constructor goes through an accessor that can say there is none: about 45 places index ctors()[0]",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "body": "Found in SW-7933, which fixed the places a field's type can reach; the others looked unreachable while a group is pending, by inspection only.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
