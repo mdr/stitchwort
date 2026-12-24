@@ -1,5 +1,5 @@
 {
-  "next": 7929,
+  "next": 7932,
   "tickets": [
     {
       "id": 47,
@@ -71400,7 +71400,9 @@
       "body": "From SW-7600's sample service: an operation takes one argument, so a tuple is taken apart on the next line in every clause. Other clauses take patterns. Syntax, so Matt sees it before it's built; see SW-5918 for repeated names there.\n\nStep 1 (patterns that can't fail) starts on Overmind as a fix under the 18 Oct decision (declaration-syntax.md question 5); step 2 is D4195.\n\nStep 1 (patterns that can't fail) restarted here on lane/SW-7602, 24 Dec 05:40: Overmind went silent having pushed only the proposal. Expected 60 min.\n\nStep 1 at 430807c342 on lane/SW-7602, read and accepted for batch 26: a pattern that can't fail as a clause's argument, in handle and match reify; the term is the hand-written let's (6 pairs compared); no hash moved. For the verifier: guide::the_guide_quotes and the_syntax_crib weren't finished. Step 2 waits for D4195. Model result: Opus, worked, 61 min (est. 60).",
       "created": "2026-12-23",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "d93a5b5e64"
+      ]
     },
     {
       "id": 7603,
@@ -73913,7 +73915,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "After SW-7747's cut. Pieces and sizes: a placeholder item per marked type, a hook in check_component, a generator fed from the checked type, groups of marked types, generated names out of the index, the check cache's reliance. About 4 h.\n\nStage 1 finished at 39597a8943, under review: the parser leaves one placeholder for a marked type and the instance is written from the checked type; nothing marked today is newly refused, no hash moves. Four faults of the first version fixed. Model result: Fable then Opus, worked, 99 min for the last leg (38 queueing).\n\nReview: fix first. A field with a default that holds its own type (List Folder := []) was refused; three small ones. Then B: an instance of another interface that converts a marked type. Back with the author.\n\nStage 1's review fixes at 01deb74807, read and merged for batch 20: the generated parts are ordered by what they use, defaults on fields of the type itself work, errors name the mark. Part B (an instance of another interface that converts a marked type) on lane/SW-7759b. Model result: Opus, needed one fix, then worked.\n\nPart B at 8cab1a13f9, read and accepted: an instance waits for what its functions may ask for, never closing a circle; Order.Line inside Order. One join with SW-7879 to come. Model result: Opus, worked, 53 min of work (128 by the clock, 75 queuing; est. 70).\n\nJoined with SW-7879 at 8eccccc0cc, for batch 24. Stages 2 and 3 not started.",
+      "body": "After SW-7747's cut. Pieces and sizes: a placeholder item per marked type, a hook in check_component, a generator fed from the checked type, groups of marked types, generated names out of the index, the check cache's reliance. About 4 h.\n\nStage 1 finished at 39597a8943, under review: the parser leaves one placeholder for a marked type and the instance is written from the checked type; nothing marked today is newly refused, no hash moves. Four faults of the first version fixed. Model result: Fable then Opus, worked, 99 min for the last leg (38 queueing).\n\nReview: fix first. A field with a default that holds its own type (List Folder := []) was refused; three small ones. Then B: an instance of another interface that converts a marked type. Back with the author.\n\nStage 1's review fixes at 01deb74807, read and merged for batch 20: the generated parts are ordered by what they use, defaults on fields of the type itself work, errors name the mark. Part B (an instance of another interface that converts a marked type) on lane/SW-7759b. Model result: Opus, needed one fix, then worked.\n\nPart B at 8cab1a13f9, read and accepted: an instance waits for what its functions may ask for, never closing a circle; Order.Line inside Order. One join with SW-7879 to come. Model result: Opus, worked, 53 min of work (128 by the clock, 75 queuing; est. 70).\n\nJoined with SW-7879 at 8eccccc0cc, for batch 24. Stages 2 and 3 not started.\n\nStage 2 part A at d32b82699f on lane/SW-7759c, under an independent review; one conflict with main in derive_mark.rs. Marked types may hold each other, in any order and across files. Also mends E-INTERNAL when a new type that holds itself derives its order (c83b13bf05). Refused, with the place named: a member not marked, containers other than List and Option, a new type that only holds itself, a loop through a hand-written instance. Part B (marks read by the elaborator, not the parser) isn't started: plan in the lane's report, 80 to 90 min. Model result: Opus, worked, 78 min (est. 75).",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": [
@@ -75878,7 +75880,7 @@
     {
       "id": 7883,
       "title": "A handler's local helper that both performs an ability and calls something in e is refused (E-ABILITY): say \"a\" then Ask.ask ()",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75889,7 +75891,9 @@
       "body": "From SW-7863's lane: the likeliest next obstacle for people who write handlers. Also let f := .map say with say in {e} ('its row variable isn't part of the enclosing function's abilities'), and the note on a body that needs e total, which blames 'a field of a data type, say' whatever the cause.\n\nBoth on lane/SW-7883, under review: 94d67b9470 (SW-7886) and b296f1c763 (SW-7883). let f := .map say left out: it means changing when a call's row is settled (docs/proposals/row-settling-order.md); writing the lambda works. Model result: Opus, worked, about 40 min of work (74 by the clock, est. 60).\n\nReview: fix first. Sound, nothing accepted before is refused, but an unannotated partial helper fails when called from a match arm or with two typed parameters (an open row never closed). Back with the author, with the cost of nested helpers and a label at the wrong place.\n\nReview's findings fixed at 1d872f3e5e: a partial helper works from a match arm and with two parameters; three nested helpers with a slow proof take about 1 s (9 before). Second look and one clean-up to come. Model result: Opus, needed fixes (an open row), then worked; 51 min (est. 35).\n\nSecond look: sound, and all earlier findings fixed, but closing the row at the let refuses four programs main accepts (a helper later used at a wider row, under {e}). That part comes out: accepting less is Matt's. Three gains go with it unless there is a small way to have both.\n\nFinal at 4e2d12c82e, merged for batch 26: the row closes only for a helper checked again as partial, so nothing main accepts is refused; m1, m2, i13 and boxFor are refused as on main, with a note to write the helper's type. Model result: Opus, worked after two review rounds.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "cfd7907f13"
+      ]
     },
     {
       "id": 7884,
@@ -75925,7 +75929,7 @@
     {
       "id": 7886,
       "title": "A local helper with no written type is refused in a definition that says Partial itself ({Partial | e} or {Partial}); E-PARTIAL's own note leads people there",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75936,12 +75940,14 @@
       "body": "From SW-7863's review: def g (say: Nat → {Partial | e} Nat) (n: Nat): {Partial | e} Nat := let h := (k: Nat) => say k; spin (h n). Writing h's type is the way round. divergence_in_scope finds no index there, so the helper gets a total row. Same pass: a second label on the partial call inside the helper (`h` is Partial now hides spin k). When fixed, drop the limit in docs/syntax.md. Probes: scratchpad lane-7863r.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "cfd7907f13"
+      ]
     },
     {
       "id": 7887,
       "title": "A record with a proof field is awkward to prove things about: rewrite and a named match both fail where the goal depends on the decision, and no message points to Decidable.elimEq",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75952,7 +75958,9 @@
       "body": "From SW-7884's lane (the lending desk's Tool, with lent ≤ owned).\n\nRepro: def Tool.read … := if ok: lent ≤ owned then Some { owned, lent, ok } else None; readBack by rewrite ok (E-REWRITE-MOTIVE), match e: … (E-MATCH-MOTIVE), cases (E-MATCH-MOTIVE), byComputing (E-REFL). Only Decidable.elimEq works and no message names it. Best: rewrite ok and cases take the step themselves when a branch uses the test's own proof. Comes up for every @[json] record with a proof field.\n\nAt 97f796e1ba on lane/SW-7887, for a separate review: rewrite ok, a written match and cases go to the right branch of an if h: p whose branch uses h, only after every existing way fails. No hash moved. Model result: Opus, worked, about 100 min by the clock with builds queued (est. 60).\n\nReviewed at 2393112587: merge. 20 probes, no false statement through; 277 of 296 accept examples have the same digest and the other 17 match batch 24. A failing proof costs 1.5 to 3 times the steps, and a cases that runs out of budget spends it twice. Merged for batch 26.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "b79b28ebe1"
+      ]
     },
     {
       "id": 7888,
@@ -76145,7 +76153,7 @@
     {
       "id": 7900,
       "title": "After a rewind, caches such as result_heads keep entries under numbers that are then reused (rewind_globals: equations, induction, decreasing's plain view)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -76155,7 +76163,9 @@
       "body": "\nFrom SW-7869's lane, by reading; not reproduced. Also there: a declaration rescued by the marks retry probably keeps a refused helper, so its namespace isn't cached; and a test retried as partial or fallible looks to have the same gap (no_helper_twice can't see it: tests all hash under Main.test).\n\nFrom the separate review of f778251c8d (24 Dec), all by reading:\n1. forget_failed_attempt doesn't clear present.goal_snapshots (search --at evaluates them: a wrong result or a panic at worst) nor decl.matches_shown (a message's label at the wrong match).\n2. result_heads can't go stale in user programs (only filled for instances), but performs, consume, time_skips and cong_candidates have the same gap after the equations', induction's and decreasing's rewinds: moving caches.forget_from into rewind_globals closes all of them.\n3. The retype_total, cost_times and test loops take a new mark, so helpers of the earlier run stay.\n4. cost_wanted and the wanted_equation/auto_equation memos weren't settled.\n\nFixed at d2942b1344: all cuts by number in rewind_globals; tests, retype_total, the marks retry and the cost loops forget the earlier run. catch-all-facts-in-helpers was never cached and is now. No hash moved, 39 leftover lines gone. Known gap: a cost loop followed by retype_total can leave helpers; no program for it. Model result: Opus, worked, 75 min with 45 waiting (est. 50).\n\nReviewed: merge (nothing forgotten in use, nothing stale kept, nothing newly refused). It also mends a wrong refusal: a local def in a body retried for a catch-all arm's facts was E-DUPLICATE; example added at 5cbe01614a.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "22aecd479c"
+      ]
     },
     {
       "id": 7901,
@@ -76205,7 +76215,7 @@
     {
       "id": 7904,
       "title": "check cache: with a parse error in a project, the second run prints 'the read list would have hit, but checking gave another result (a read the recorder missed)'",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -76215,7 +76225,9 @@
       "body": "Found by the review of f778251c8d; on main too. Reproduce: a project with a file that doesn't parse, check --cache-dir twice (/private/tmp/claude-550/s/318779087158/scratchpad/lane-7869r/proj2; copy it into a test).\n\nFixed at 02e0501f37 on lane/SW-7900, under a quick review for batch 26. The message hid a wrong cached result: checked beside a file that doesn't parse, a namespace was recorded without the names it declared, and that was replayed after the syntax error was mended (E-UNKNOWN-FIELD where a fresh check says E-PROOF-PRIVATE; nothing wrong accepted, only names lost). Model result: Opus, worked.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "22aecd479c"
+      ]
     },
     {
       "id": 7905,
@@ -76250,7 +76262,7 @@
     {
       "id": 7907,
       "title": "Tests for derived ==, Ord and T.ext with proof fields: a mutual group, a Prop parameter, constructors with different proofs, runners agreeing, a module's own T.ext winning",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -76260,7 +76272,9 @@
       "body": "Gaps listed by the review of SW-7726 (docs/reviews/SW-7726-derived-equality.md), not added by the lane.\n\nRunners' agreement at 96458b2f04; the other four shapes wait for SW-7918, which they found. Model result: Sonnet, worked.\n\nAll shapes covered at cc51b3346c, for batch 26.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "26c08d8eaa"
+      ]
     },
     {
       "id": 7908,
@@ -76366,7 +76380,7 @@
         "kind:bug",
         "impact:medium"
       ],
-      "body": "From SW-7883's lane; on batch 21 too. At least the message must not show _ 1; writing the helper's type works for the partial version.",
+      "body": "From SW-7883's lane; on batch 21 too. At least the message must not show _ 1; writing the helper's type works for the partial version.\n\nFixed at cba805df8a on lane/SW-7914, read and accepted for the day's first batch: the call uses compare_waiting, as plain code does, where it would have been refused. No hash moved. Watch: whole-AoC and roguelike checks. SW-7916 is 31e0503897 (match some and matches may perform; the refusal was wrong) and SW-7917 is 45defa8c2e (a piped match checked against the Bool its condition needs). Model result: Opus, worked, 52 min (est. 40).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -76382,7 +76396,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Found by batch 24: examples/reject/counterexample-service-shows-anothers-parcel.sw. SW-7718 built the shortcut for types that can't be compared; it should apply wherever the hypothesis fixes the value. The example's comment about parcels not being comparable is out of date too.",
+      "body": "Found by batch 24: examples/reject/counterexample-service-shows-anothers-parcel.sw. SW-7718 built the shortcut for types that can't be compared; it should apply wherever the hypothesis fixes the value. The example's comment about parcels not being comparable is out of date too.\n\nDone at 305aa80165 on lane/SW-7915: a hypothesis whose other side can be computed gives its variables, with or without ==; the search goes on for a smaller whole within one input's steps. The parcel example is back to one parcel, snapshot unchanged. About 140 examples compared: none lost or larger; CPU the same. Model result: Opus, worked, 68 min (est. 35).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -76397,7 +76411,7 @@
         "kind:bug",
         "impact:low"
       ],
-      "body": "From SW-7894's lane; there before it, also when the value's type is known.",
+      "body": "From SW-7894's lane; there before it, also when the value's type is known.\n\nFixed on lane/SW-7914, waiting for the day's first batch: see SW-7914.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -76412,7 +76426,7 @@
         "kind:bug",
         "impact:medium"
       ],
-      "body": "From SW-7894's lane; there before it. The condition of an if in code with abilities, piped into a match.",
+      "body": "From SW-7894's lane; there before it. The condition of an if in code with abilities, piped into a match.\n\nFixed on lane/SW-7914, waiting for the day's first batch: see SW-7914.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -76420,7 +76434,7 @@
     {
       "id": 7918,
       "title": "Two records that hold each other, one with a proof field, declare a derived helper twice (%%mk%P%1)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -76430,7 +76444,9 @@
       "body": "Found by SW-7907's tests: type Folder = { size: Nat, ok: size = size, files: List File }, type File = { bytes: Nat, parent: Option Folder }. check and test pass; hash_stability's no_helper_twice fails. Probably older than SW-7726, and probably keeps the file out of the cache. Likely derive_record_ext in derive_ext.rs.\n\nFixed at 1f9e43ae14 on lane/SW-7836, for batch 26: derive_proof_type does nothing if the helper is there, so ext and == share it (same arguments, same helper). It didn't keep the file out of the cache. No existing hash moved. Model result: Sonnet, worked, 24 min (est. 35).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "26c08d8eaa"
+      ]
     },
     {
       "id": 7919,
@@ -76580,6 +76596,53 @@
         "impact:low"
       ],
       "body": "From SW-7883's lane; batch 21 does the same. let later := () => match n with | 0 => spin 1 | _ => 2, never used, is E-UNSOLVED; writing later's type avoids it.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7929,
+      "title": "Nine recursive compiler functions need a stack guard or a Depth comment: recursion::self_recursion_is_guarded_or_stated fails",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "From SW-7759's lane, not from its change: wire_of, wire_value, with_head, checked_only, pattern_match, pattern_of, name in lint.rs, read_record, with_trees. Unseen since the broad check stopped on 23 Dec. For each: a stack guard if a program's nesting sets its depth, else a // Depth: comment that says what bounds it. Try deep input before deciding (a crash of the compiler is the bug to look for).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7930,
+      "title": "The OpenAPI document of a service that takes both types of a pair that hold each other repeats them (File2, Folder2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7759 stage 2. The document is correct.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7931,
+      "title": "Json.outline says which part of an outline a name for an inner type refers to",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7759 stage 2: [[Statement]?] uses a name the outline doesn't explain.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
