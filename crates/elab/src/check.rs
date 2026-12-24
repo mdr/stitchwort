@@ -273,6 +273,16 @@ pub struct Ctx<'e> {
     /// skipped, so a way that `rewrite` tries only after every other fails
     /// isn't tried (`Carrying::KeepingIf`, `rewrite.rs`).
     pub(crate) failure_skips_rule: bool,
+    /// Set while the proof of a rule of `rewrite repeatedly` is elaborated
+    /// (`e (rewrite ok)`). A `rewrite` in it takes that way only when
+    /// [`Ctx::rule_proofs_take_ifs`] says so; otherwise it notes that it
+    /// was held (`Attempt::held_if_step`).
+    pub(crate) in_rule_proof: bool,
+    /// Set while a `rewrite repeatedly` that failed is run again
+    /// (`repeatedly::rewrite_repeatedly`): the proofs of its rules take every
+    /// way a `rewrite` has. Not the first time, so that a list that checks
+    /// with such a rule skipped checks as it did, with the same term.
+    pub(crate) rule_proofs_take_ifs: bool,
     /// The levels of the unnamed guards' facts in scope (`if c` in a proof
     /// arm), bound as `_`: the goal lists them under the context
     /// (display only).
@@ -496,6 +506,8 @@ impl Saved {
             auto_beside: None,
             parts_as_written: false,
             failure_skips_rule: false,
+            in_rule_proof: false,
+            rule_proofs_take_ifs: false,
             guard_facts: Vec::new(),
             partial_helpers: Vec::new(),
             guard_written: Vec::new(),

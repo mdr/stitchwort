@@ -677,6 +677,38 @@ pub(super) fn rewrite_repeatedly(
     expr: &Expr,
     expected: Option<&Value>,
 ) -> Result<(Term, Value)> {
+    // First as ever, where a `rewrite` in a rule's own proof (`e (rewrite
+    // ok)`) doesn't take an `if` to its branch, so the rule is skipped: a
+    // list that checks that way keeps its term and its warnings. Only where
+    // the whole of it fails, and such a `rewrite` was held, is it run again
+    // with that step. Inside another list's rule, that list does this.
+    let written = cx.written_goal.clone();
+    let before = Snapshot::take(cx);
+    let outer = cx.e.attempt.held_if_step.replace(false);
+    let first = rewrite_repeatedly_once(cx, expr, expected);
+    let held = cx.e.attempt.held_if_step.replace(outer);
+    let failed = match first {
+        Err(e) if held && !fatal(&e) => e,
+        first => return first,
+    };
+    if cx.in_rule_proof || cx.rule_proofs_take_ifs {
+        cx.e.attempt.held_if_step.set(true);
+        return Err(failed);
+    }
+    before.restore(cx);
+    cx.written_goal = written;
+    cx.rule_proofs_take_ifs = true;
+    let again = rewrite_repeatedly_once(cx, expr, expected);
+    cx.rule_proofs_take_ifs = false;
+    again
+}
+
+/// [`rewrite_repeatedly`], run once.
+fn rewrite_repeatedly_once(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: Option<&Value>,
+) -> Result<(Term, Value)> {
     let Expr::Rewrite {
         rules: written,
         target,
@@ -913,6 +945,7 @@ pub(super) fn rewrite_repeatedly(
         let mut stats = Stats::default();
         let t0 = stitchwort_core::budget::Instant::now();
         let outer = std::mem::replace(&mut cx.failure_skips_rule, true);
+        let inside = std::mem::replace(&mut cx.in_rule_proof, false);
         let found = rewrite_once(
             cx,
             &listed.rule,
@@ -932,6 +965,7 @@ pub(super) fn rewrite_repeatedly(
             }),
         );
         cx.failure_skips_rule = outer;
+        cx.in_rule_proof = inside;
         if crate::metrics::env_on("STITCHWORT_REWRITE_METRICS") {
             eprintln!(
                 "rewrite-repeatedly-metrics: at={}..{} rule={} pass={} applied={} steps={} us={}",

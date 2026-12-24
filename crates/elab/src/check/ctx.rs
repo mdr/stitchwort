@@ -33,6 +33,8 @@ impl<'e> Ctx<'e> {
             auto_beside: None,
             parts_as_written: false,
             failure_skips_rule: false,
+            in_rule_proof: false,
+            rule_proofs_take_ifs: false,
             guard_facts: Vec::new(),
             partial_helpers: Vec::new(),
             guard_written: Vec::new(),
@@ -91,6 +93,8 @@ impl<'e> Ctx<'e> {
             auto_beside: None,
             parts_as_written: false,
             failure_skips_rule: false,
+            in_rule_proof: false,
+            rule_proofs_take_ifs: false,
             guard_facts: Vec::new(),
             partial_helpers: Vec::new(),
             guard_written: Vec::new(),
@@ -1067,10 +1071,28 @@ impl<'e> Ctx<'e> {
     /// [`Ctx::quote_unfolded`] for a note in a message, or `None` past
     /// [`UNFOLD_NODES`] nodes: `Parse.exactly 2^128 p` unfolds 2^128 levels
     /// deep, and a note does without a side that big (SW-2580). `None` too
-    /// past `READ_WORDS` words of big-number work.
+    /// past the steps and big-number work of [`Ctx::within_note_work`].
     pub fn quote_for_note(&self, value: &Value) -> Option<Term> {
         let read = || Ok(quote_at_most(&self.g(), self.level(), value, UNFOLD_NODES)?);
-        self.within_words(read).ok().flatten().flatten()
+        self.within_note_work(read)
+    }
+
+    /// What `read` gives for a message's note, or `None` where it fails or
+    /// takes more than [`crate::check::READ_STEPS`] steps or `READ_WORDS`
+    /// words of big-number work: the note is then left out, and the error is
+    /// given without it. A node cap doesn't bound the steps: a chain of
+    /// `Succ`s is read back as one number, so `(count 2^128).length` is one
+    /// node however far it is computed, and each step keeps memory. Reading
+    /// it for the "is opaque" note ran towards the declaration's 10 billion
+    /// steps, 61 GB at 4 billion (SW-7924).
+    pub(crate) fn within_note_work(
+        &self,
+        read: impl FnOnce() -> Result<Option<Term>>,
+    ) -> Option<Term> {
+        crate::check::within_read_work(&self.g(), read)
+            .ok()
+            .flatten()
+            .flatten()
     }
 
     /// `side`'s normal form for a note, read back on first use ([`NoteSide`]).
@@ -1100,7 +1122,7 @@ impl<'e> Ctx<'e> {
                 UNFOLD_NODES,
             )?)
         };
-        self.within_words(read).ok().flatten().flatten()
+        self.within_note_work(read)
     }
 
     /// [`Ctx::quote_unfolded`] with calls written as calls, not their unfoldings
@@ -1417,18 +1439,21 @@ impl<'e> Ctx<'e> {
         // only this many levels are read back (and [`UNFOLD_NODES`] nodes,
         // for a value that is wide rather than deep).
         const UNFOLD_DEPTH: usize = 12;
-        match stitchwort_core::value::quote_unfolded_shown_to_depth(
-            &self.g(),
-            self.level(),
-            value,
-            UNFOLD_NODES,
-            UNFOLD_DEPTH,
-        ) {
-            Ok(Some(term)) => {
+        let read = || {
+            Ok(stitchwort_core::value::quote_unfolded_shown_to_depth(
+                &self.g(),
+                self.level(),
+                value,
+                UNFOLD_NODES,
+                UNFOLD_DEPTH,
+            )?)
+        };
+        match self.within_note_work(read) {
+            Some(term) => {
                 let term = self.with_taken_proofs_term(&term).unwrap_or(term);
                 pretty::term_for_message_in(&self.g(), self.e, &self.shown_names(false), &term)
             }
-            Ok(None) | Err(_) => "…".into(),
+            None => "…".into(),
         }
     }
 
@@ -1483,13 +1508,38 @@ impl<'e> Ctx<'e> {
     ) -> Diagnostic {
         let g = self.g();
         let level = self.level();
-        let hay: Vec<&Term> = sides.iter().filter_map(|s| self.normal_of(s)).collect();
+        // Not inside a proof the compiler made of a decision's: it holds the
+        // test of an `if` already taken to its branch, which no `rewrite`
+        // would reach or need to.
+        let hay: Vec<Term> = (sides.iter().filter_map(|s| self.normal_of(s)))
+            .map(|t| crate::carry::without_made_proofs(&g, t, level).unwrap_or_else(|_| t.clone()))
+            .collect();
         if hay.is_empty() {
             return d;
         }
         for l in (0..level).rev() {
             let Some(name) = self.name_of_level(l) else {
                 continue;
+            };
+            // A split's own hypothesis (`%case1`) can't be written: one of
+            // the same proposition that can be is the name to offer.
+            let name = match name.starts_with('%') {
+                false => name,
+                true => {
+                    let same = |m: &usize| {
+                        stitchwort_core::value::conv(&g, level, &self.types[*m], &self.types[l])
+                            .unwrap_or(false)
+                    };
+                    let written = (0..level).rev().filter(|m| *m != l).find(|m| {
+                        self.name_of_level(*m)
+                            .is_some_and(|n| !n.starts_with('%') && !n.starts_with('_'))
+                            && same(m)
+                    });
+                    match written.and_then(|m| self.name_of_level(m)) {
+                        Some(name) => name,
+                        None => continue,
+                    }
+                }
             };
             let Ok(Value::Eq(_, lhs, rhs)) = force(&g, self.types[l].clone()) else {
                 continue;
@@ -1506,7 +1556,7 @@ impl<'e> Ctx<'e> {
             if matches!(needle.strip_loc(), Term::Ctor(..) | Term::Nat(_)) {
                 continue;
             }
-            let under_binder = |t: &&Term| {
+            let under_binder = |t: &Term| {
                 t.subterms().any(|(sub, under)| {
                     under > 0 && crate::matching::same_shifted(&needle, sub, under, 0)
                 })
@@ -1615,7 +1665,7 @@ impl<'e> Ctx<'e> {
                     DIFFERENCE_DEPTH,
                 )?)
             };
-            self.within_words(read).ok().flatten().flatten()
+            self.within_note_work(read)
         };
         let (x, y) = (shown(a)?, shown(b)?);
         let found = pretty::first_difference_in(&g, self.e, &self.shown_names(false), &x, &y)?;

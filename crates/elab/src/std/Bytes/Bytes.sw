@@ -9,7 +9,8 @@
 --| **Cost.** When a program runs, `length`, `get`, `slice`, `take`, `drop`,
 --| `splitAt` and `uncons` take O(1), and a piece shares its buffer rather
 --| than copying it. A piece keeps the whole buffer alive, except that one of
---| at most 32 bytes, from a buffer of 1,024 or more, is copied. `append` and
+--| at most 32 bytes, from a buffer of 1,024 or more, is copied. `append`
+--| (written `a ++ b`) and
 --| `concat` copy each byte once into one new buffer, so build a long result
 --| by making the list of its pieces and calling `concat`, not by appending
 --| piece after piece. `find`, `startsWith`, `==`, `Text.utf8` and `toText`
@@ -24,8 +25,9 @@
 --| `"HTTP/1.1".utf8`.
 -- docs/proposals/http.md §1. The types `Byte` and `Bytes` are declared in the
 -- core (core/Bytes.sw), because `Host.Wire` carries a `Bytes`, and so their
--- instances and `Bytes.decEq` are too (core/BytesInstances.sw). The rest is
--- here, and `import Std (Bytes)` brings both the type's name and this file.
+-- instances and `Bytes.decEq` are too (core/BytesInstances.sw), and
+-- `Bytes.append`, which `++` calls. The rest is here, and `import Std (Bytes)`
+-- brings both the type's name and this file.
 
 --| `Some` of the number as a byte, if it is under 256.
 def Byte.ofNat (n: Nat): Option Byte := if h: n < 256 then Some { value = n, small = h } else None
@@ -55,10 +57,6 @@ def Bytes.toNats (bytes: Bytes): List Nat := List.map bytes.toList (.value)
 
 --| No bytes.
 def Bytes.empty: Bytes := { toList = [] }
-
---| The bytes of `bytes`, then those of `other`: one new buffer. To join
---| many pieces use [`Bytes.concat`], which copies each once.
-def Bytes.append (bytes other: Bytes): Bytes := { toList = List.append bytes.toList other.toList }
 
 --| The lists one after another.
 def Bytes.concatLists: (pieces: List Bytes) → List Byte

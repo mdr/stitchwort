@@ -468,7 +468,11 @@ impl<'e> Ctx<'e> {
                     }
                     _ => true,
                 };
-                if named && expected_shown != unfolded && !d.notes.contains(&note) {
+                if named
+                    && expected_shown != unfolded
+                    && unfolded != "…"
+                    && !d.notes.contains(&note)
+                {
                     d.with_note(note)
                 } else {
                     d
@@ -1044,7 +1048,7 @@ impl<'e> Ctx<'e> {
             }
             let full = self.show_unfolded(unfolded);
             let note = format!("`{shown}` is `{full}`");
-            if shown != full && !notes.contains(&note) {
+            if shown != full && full != "…" && !notes.contains(&note) {
                 notes.push(note);
             }
         };
@@ -1235,7 +1239,10 @@ pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
     } else {
         (shown_a.clone(), shown_b.clone())
     };
-    let computed = |sa: &str, sb: &str| match (sa != normal_a, sb != normal_b) {
+    // A side whose read was cut short ([`Ctx::within_note_work`]) is `…`,
+    // which says nothing of what it computes to.
+    let says = |shown: &str, normal: &str| shown != normal && normal != "…";
+    let computed = |sa: &str, sb: &str| match (says(sa, &normal_a), says(sb, &normal_b)) {
         (true, true) => Some(format!(
             "computing both sides gives `{normal_a}` and `{normal_b}`"
         )),
@@ -1259,7 +1266,8 @@ pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
     } else {
         (label, false)
     };
-    let alike = !hidden && (shown_a == shown_b || normal_a == normal_b || side_a == side_b);
+    let alike = !hidden
+        && (shown_a == shown_b || (normal_a == normal_b && normal_a != "…") || side_a == side_b);
     // Whether a printed pair may hide where the sides differ: the same text,
     // or parts shown as `…`.
     let unclear = |x: &str, y: &str| x == y || x.contains('…') || y.contains('…');

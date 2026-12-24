@@ -2,12 +2,12 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: `++` joins two texts or two lists
+[E-TYPE-MISMATCH] Error: `++` joins two texts, two lists or two `Bytes`
    ╭─[ reject/rewrite-rule-append-holes.sw:9:26 ]
    │
  9 │   rewrite (byComputing: (_ ++ _) = (_ ++ _)) then List.appendNil xs
    │                          ───┬──  
-   │                             ╰──── nothing here says whether this joins texts or lists
+   │                             ╰──── nothing here says whether this joins texts, lists or `Bytes`
    │ 
    │ Note: give one side a type: `(xs: List Nat) ++ ys`
 ───╯

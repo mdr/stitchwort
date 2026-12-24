@@ -433,6 +433,7 @@ pub(super) fn linear_once(
                     &reader.skipped,
                     &reader.waiting,
                     &failure,
+                    sides.as_ref(),
                     span,
                 ));
             }

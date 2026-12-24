@@ -618,6 +618,141 @@ theorem List.allSortWith ∀ (le: a → a → Bool) (p: a → Prop) (xs: List a)
     List.All p (List.sortWith xs le) :=
   List.mergeRunsAll le p [] (List.buildRuns le [] xs) Trivial (List.buildRunsAll le p [] xs a Trivial)
 
+--| What every element passes, every element of the list sorted by a comparison passes.
+theorem List.allSortBy ∀ (cmp: a → a → Ordering) (p: a → Prop) (xs: List a)
+    (a: List.All p xs):
+    List.All p (List.sortBy xs cmp) :=
+  List.allSortWith (x y => Ordering.isLessEq (cmp x y)) p xs a
+
+--| What every element passes, every element of the sorted list passes.
+theorem List.allSort ∀ [auto ord: Ord a] (p: a → Prop) (xs: List a) (a: List.All p xs): List.All p (List.sort xs) :=
+  List.allSortBy Ord.compare p xs a
+
+--| What every element passes, every element of the list sorted downwards passes.
+theorem List.allSortDescending ∀ [auto ord: Ord a] (p: a → Prop) (xs: List a)
+    (a: List.All p xs):
+    List.All p (List.sortDescending xs) :=
+  List.allSortBy (x y => Ord.compare y x) p xs a
+
+--| What every element passes, every element of the list sorted by a key passes.
+theorem List.allSortOn ∀ [auto ord: Ord k] (key: a → k) (p: a → Prop) (xs: List a)
+    (a: List.All p xs):
+    List.All p (List.sortOn xs key) :=
+  List.allSortBy (x y => Ord.compare (key x) (key y)) p xs a
+
+--| What every element passes, every element of the list sorted downwards by a key passes.
+theorem List.allSortOnDescending ∀ [auto ord: Ord k] (key: a → k) (p: a → Prop) (xs: List a)
+    (a: List.All p xs):
+    List.All p (List.sortOnDescending xs key) :=
+  List.allSortBy (x y => Ord.compare (key y) (key x)) p xs a
+
+--| `x` is in one of the counter's runs.
+@[noReceiver]
+def List.RunsMem (x: a): (runs: List (Option (List a))) → Prop
+  | [] => Void
+  | [None, ..rest] => List.RunsMem x rest
+  | [Some r, ..rest] => (x ∈ r) ∨ (List.RunsMem x rest)
+
+--| An element of either list is in their merge.
+theorem List.memMergeIntro ∀ (le: a → a → Bool) (x: a) (xs ys: List a)
+    (m: (x ∈ xs) ∨ (x ∈ ys)):
+    x ∈ List.merge le xs ys :=
+  match xs, ys, m with
+    | [], ys, Inl none => none.impossible
+    | [], ys, Inr inYs => inYs
+    | [z, ..zs], [], Inl inXs => inXs
+    | [z, ..zs], [], Inr none => none.impossible
+    | [z, ..zs], [y, ..ys], m =>
+      Bool.inspect
+        (le z y)
+        (c => x ∈ (if c then [z, ..List.merge le zs [y, ..ys]] else [y, ..List.merge le [z, ..zs] ys]))
+        (e =>
+          match m with
+            | Inl (Inl same) => Inl same
+            | Inl (Inr later) => Inr (List.memMergeIntro le x zs [y, ..ys] (Inl later))
+            | Inr inYs => Inr (List.memMergeIntro le x zs [y, ..ys] (Inr inYs)))
+        (e =>
+          match m with
+            | Inr (Inl same) => Inl same
+            | Inr (Inr later) => Inr (List.memMergeIntro le x [z, ..zs] ys (Inr later))
+            | Inl inXs => Inr (List.memMergeIntro le x [z, ..zs] ys (Inl inXs)))
+
+theorem List.pushRunMem ∀ (le: a → a → Bool) (x: a) (run: List a) (c: List (Option (List a)))
+    (m: (x ∈ run) ∨ (List.RunsMem x c)):
+    List.RunsMem x (List.pushRun le run c) :=
+  match c, m with
+    | [], Inl inRun => Inl inRun
+    | [], Inr none => none.impossible
+    | [None, ..rest], m => m
+    | [Some older, ..rest], Inl inRun =>
+      List.pushRunMem le x (List.merge le older run) rest (Inl (List.memMergeIntro le x older run (Inr inRun)))
+    | [Some older, ..rest], Inr (Inl inOlder) =>
+      List.pushRunMem le x (List.merge le older run) rest (Inl (List.memMergeIntro le x older run (Inl inOlder)))
+    | [Some older, ..rest], Inr (Inr later) => List.pushRunMem le x (List.merge le older run) rest (Inr later)
+
+theorem List.buildRunsMem ∀ (le: a → a → Bool) (x: a) (c: List (Option (List a))) (xs: List a)
+    (m: (x ∈ xs) ∨ (List.RunsMem x c)):
+    List.RunsMem x (List.buildRuns le c xs) :=
+  match xs, m with
+    | [], Inl none => none.impossible
+    | [], Inr inRuns => inRuns
+    | [y, ..ys], Inl (Inl same) =>
+      List.buildRunsMem le x (List.pushRun le [y] c) ys (Inr (List.pushRunMem le x [y] c (Inl (Inl same))))
+    | [y, ..ys], Inl (Inr later) => List.buildRunsMem le x (List.pushRun le [y] c) ys (Inl later)
+    | [y, ..ys], Inr inRuns =>
+      List.buildRunsMem le x (List.pushRun le [y] c) ys (Inr (List.pushRunMem le x [y] c (Inr inRuns)))
+
+theorem List.mergeRunsMem ∀ (le: a → a → Bool) (x: a) (acc: List a) (c: List (Option (List a)))
+    (m: (x ∈ acc) ∨ (List.RunsMem x c)):
+    x ∈ List.mergeRuns le acc c :=
+  match c, m with
+    | [], Inl inAcc => inAcc
+    | [], Inr none => none.impossible
+    | [None, ..rest], m => List.mergeRunsMem le x acc rest m
+    | [Some r, ..rest], Inl inAcc =>
+      List.mergeRunsMem le x (List.merge le r acc) rest (Inl (List.memMergeIntro le x r acc (Inr inAcc)))
+    | [Some r, ..rest], Inr (Inl inRun) =>
+      List.mergeRunsMem le x (List.merge le r acc) rest (Inl (List.memMergeIntro le x r acc (Inl inRun)))
+    | [Some r, ..rest], Inr (Inr later) => List.mergeRunsMem le x (List.merge le r acc) rest (Inr later)
+
+--| A list and the list sorted have the same elements, whatever `le` is. No
+--| `DecEq` is needed, unlike going through [`List.sortWithPerm`] and
+--| [`List.memPerm`]. So what is true of every row of a filtered list is true
+--| of every row once it is sorted:
+--| `(List.memFilter xs p ((List.memSortWith x (xs.filter p) le).forward found)).right`.
+theorem List.memSortWith ∀ (x: a) (xs: List a) (le: a → a → Bool): x ∈ List.sortWith xs le ↔ x ∈ xs := {
+  forward = m =>
+    List.allMem
+      (y => y ∈ xs)
+      x
+      (List.sortWith xs le)
+      (List.allSortWith le (y => y ∈ xs) xs (List.allOfMem (y => y ∈ xs) xs (y inXs => inXs)))
+      m,
+  backward = m => List.mergeRunsMem le x [] (List.buildRuns le [] xs) (Inr (List.buildRunsMem le x [] xs (Inl m)))
+}
+
+--| A list and the list sorted by a comparison have the same elements.
+theorem List.memSortBy ∀ (x: a) (xs: List a) (cmp: a → a → Ordering): x ∈ List.sortBy xs cmp ↔ x ∈ xs :=
+  List.memSortWith x xs (y z => Ordering.isLessEq (cmp y z))
+
+--| A list and the list sorted have the same elements.
+theorem List.memSort ∀ [auto ord: Ord a] (x: a) (xs: List a): x ∈ List.sort xs ↔ x ∈ xs :=
+  List.memSortBy x xs Ord.compare
+
+--| A list and the list sorted downwards have the same elements.
+theorem List.memSortDescending ∀ [auto ord: Ord a] (x: a) (xs: List a): x ∈ List.sortDescending xs ↔ x ∈ xs :=
+  List.memSortBy x xs (y z => Ord.compare z y)
+
+--| A list and the list sorted by a key have the same elements: sorting the
+--| rows a query found loses none and adds none.
+theorem List.memSortOn ∀ [auto ord: Ord k] (x: a) (xs: List a) (key: a → k): x ∈ List.sortOn xs key ↔ x ∈ xs :=
+  List.memSortBy x xs (y z => Ord.compare (key y) (key z))
+
+--| A list and the list sorted downwards by a key have the same elements.
+theorem List.memSortOnDescending ∀ [auto ord: Ord k] (x: a) (xs: List a) (key: a → k):
+    x ∈ List.sortOnDescending xs key ↔ x ∈ xs :=
+  List.memSortBy x xs (y z => Ord.compare (key z) (key y))
+
 theorem List.pushRunSortedOn ∀ (le: a → a → Bool) (p: a → Prop)
     (tot: ∀ (x y: a) => p x → p y → le x y = False → le y x = True)
     (run: List a) (c: List (Option (List a)))

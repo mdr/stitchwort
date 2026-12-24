@@ -502,6 +502,138 @@ pub(super) fn show_fact(cx: &Ctx, quoter: &Quoter, q: &Quoted) -> String {
     }
 }
 
+/// How many facts a failure lists before it says how many it left out.
+const FACTS_SHOWN: usize = 12;
+/// How many atoms a failure lists, and gives the model's values of.
+const ATOMS_SHOWN: usize = 12;
+
+/// How far each atom and each group of atoms (a fact's, say) is from the
+/// goal: 0 for the goal's own atoms, 1 for a group holding one of those and
+/// for its other atoms, 2 for a group holding one of those, and so on; `None`
+/// for what no chain of groups joins to the goal. With no atoms in the goal
+/// there is nothing to be near, and everything counts as 0.
+struct Reach {
+    atoms: Vec<Option<usize>>,
+    groups: Vec<Option<usize>>,
+    goal_has_atoms: bool,
+}
+
+/// What a list cut by [`Reach::shown`] left out.
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+struct LeftOut {
+    /// Left out, and joined to the goal (or there is nothing to be joined
+    /// to: the goal has no atoms, or nothing in the list is joined to it).
+    near: usize,
+    /// Left out, and not joined to the goal, while what is shown is.
+    apart: usize,
+    /// Whether the goal has atoms, so that an item can be joined to it.
+    goal_has_atoms: bool,
+    /// Whether any item of the list is joined to the goal.
+    any_joined: bool,
+}
+
+impl Reach {
+    fn new(atoms: usize, goal: &BTreeSet<usize>, groups: &[BTreeSet<usize>]) -> Reach {
+        if goal.is_empty() {
+            return Reach {
+                atoms: vec![Some(0); atoms],
+                groups: vec![Some(0); groups.len()],
+                goal_has_atoms: false,
+            };
+        }
+        let mut reach = Reach {
+            atoms: vec![None; atoms],
+            groups: vec![None; groups.len()],
+            goal_has_atoms: true,
+        };
+        for &atom in goal {
+            reach.atoms[atom] = Some(0);
+        }
+        for distance in 1.. {
+            let found: Vec<usize> = (0..groups.len())
+                .filter(|&g| {
+                    reach.groups[g].is_none()
+                        && groups[g].iter().any(|&atom| reach.atoms[atom].is_some())
+                })
+                .collect();
+            if found.is_empty() {
+                break;
+            }
+            for g in found {
+                reach.groups[g] = Some(distance);
+                for &atom in &groups[g] {
+                    reach.atoms[atom].get_or_insert(distance);
+                }
+            }
+        }
+        reach
+    }
+
+    /// Which of the items with these distances a message lists, and what it
+    /// leaves out. All of them, in their own order, when they are at most
+    /// `cap` or `full` is set; otherwise the nearest `cap` of those joined to
+    /// the goal, nearest first (and, when none is joined, the first `cap`,
+    /// so that the list is never empty while there are items).
+    fn shown(&self, distances: &[Option<usize>], cap: usize, full: bool) -> (Vec<usize>, LeftOut) {
+        let mut joined: Vec<usize> = (0..distances.len())
+            .filter(|&i| distances[i].is_some())
+            .collect();
+        let mut left = LeftOut {
+            near: 0,
+            apart: 0,
+            goal_has_atoms: self.goal_has_atoms,
+            any_joined: !joined.is_empty(),
+        };
+        if full || distances.len() <= cap {
+            return ((0..distances.len()).collect(), left);
+        }
+        if joined.is_empty() {
+            left.near = distances.len() - cap;
+            return ((0..cap).collect(), left);
+        }
+        left.apart = distances.len() - joined.len();
+        left.near = joined.len().saturating_sub(cap);
+        joined.sort_by_key(|&i| distances[i]);
+        joined.truncate(cap);
+        (joined, left)
+    }
+}
+
+impl LeftOut {
+    /// The last item of a cut list: how many were left out and why. `apart`
+    /// says what those not joined to the goal are ("about other values"),
+    /// after their count. It says that they exist and how to see them, since
+    /// one may be the fact the reader meant the goal to follow from.
+    fn tail(&self, one: &str, many: &str, apart: &str) -> Option<String> {
+        let noun = |n: usize| if n == 1 { one } else { many };
+        let near = match self.near {
+            0 => None,
+            n if !self.goal_has_atoms => Some(format!("{n} more {}", noun(n))),
+            n if self.any_joined => Some(format!("{n} more {} joined to the goal", noun(n))),
+            n => Some(format!("{n} more {}", noun(n))),
+        };
+        let far = match self.apart {
+            0 => None,
+            n => Some(format!("{n} {} {apart}", noun(n))),
+        };
+        let parts = match (near, far) {
+            (None, None) => return None,
+            (Some(part), None) | (None, Some(part)) => part,
+            (Some(near), Some(far)) => format!("{near} and {far}"),
+        };
+        // Nothing shown is joined to the goal either: say so, or the first
+        // few read as the ones that matter.
+        let none = if self.goal_has_atoms && !self.any_joined {
+            format!("; no {one} shares a value with the goal")
+        } else {
+            String::new()
+        };
+        Some(format!(
+            "… and {parts} (left out for length: `--full-goals` lists them){none}"
+        ))
+    }
+}
+
 /// `E-ARITHMETIC` for a goal the search couldn't prove, labelled with what it
 /// found (docs/proposals/omega.md §6.8). Nothing here claims the goal is false.
 #[allow(clippy::too_many_arguments)]
@@ -514,16 +646,48 @@ pub(super) fn failed(
     skipped: &[String],
     waiting: &[String],
     failure: &Failure,
+    goal: Option<&Sides>,
     span: Span,
 ) -> Diagnostic {
     let atom_name = |i: usize| atom_name(cx, quoter, i);
+    // What ties atoms together: each fact, and each atom that is an
+    // operation or a division with the atoms it is made of.
+    let mut groups: Vec<BTreeSet<usize>> = quoted
+        .iter()
+        .map(|q| {
+            let mut atoms = BTreeSet::new();
+            q.sides.atoms(&mut atoms);
+            if let Some(t) = &q.t {
+                t.atoms(&mut atoms);
+            }
+            atoms
+        })
+        .collect();
+    for op in &quoter.ops {
+        let mut atoms = BTreeSet::from([op.t]);
+        op.a.atoms(&mut atoms);
+        op.b.atoms(&mut atoms);
+        groups.push(atoms);
+    }
+    for division in &quoter.divisions {
+        let mut atoms = BTreeSet::from([division.q]);
+        division.quoted.atoms(&mut atoms);
+        groups.push(atoms);
+    }
+    let mut goal_atoms = BTreeSet::new();
+    if let Some(sides) = goal {
+        sides.atoms(&mut goal_atoms);
+    }
+    let reach = Reach::new(quoter.atoms.len(), &goal_atoms, &groups);
+    let full = stitchwort_core::pretty::full_terms();
+    let (atoms_shown, atoms_left) = reach.shown(&reach.atoms, ATOMS_SHOWN, full);
     let model = |values: &[Rat]| -> String {
-        values
+        let mut parts: Vec<String> = atoms_shown
             .iter()
-            .enumerate()
-            .map(|(i, v)| format!("{} = {v}", atom_name(i)))
-            .collect::<Vec<_>>()
-            .join(", ")
+            .filter_map(|&i| Some(format!("{} = {}", atom_name(i), values.get(i)?)))
+            .collect();
+        parts.extend(atoms_left.tail("value", "values", "of atoms that no fact joins to the goal"));
+        parts.join(", ")
     };
     let label = match failure {
         Failure::Integer(_) => {
@@ -538,17 +702,31 @@ pub(super) fn failed(
         format!("`arithmetic` can't prove `{shown}`"),
     )
     .with_label(span, label);
-    let facts: Vec<String> = quoted
-        .iter()
-        .filter(|q| !matches!(q.fact.kind, Kind::Op(_)))
-        .map(|q| format!("`{}` ({})", show_fact(cx, quoter, q), q.fact.origin))
+    // An operation's fact says what its atom is, which the atom's name
+    // already shows.
+    let stated: Vec<usize> = (0..quoted.len())
+        .filter(|&f| !matches!(quoted[f].fact.kind, Kind::Op(_)))
         .collect();
-    d = d.with_note(if facts.is_empty() {
+    let stated_reach: Vec<Option<usize>> = stated.iter().map(|&f| reach.groups[f]).collect();
+    let (facts_shown, facts_left) = reach.shown(&stated_reach, FACTS_SHOWN, full);
+    let mut facts: Vec<String> = facts_shown
+        .iter()
+        .map(|&k| {
+            let q = &quoted[stated[k]];
+            format!("`{}` ({})", show_fact(cx, quoter, q), q.fact.origin)
+        })
+        .collect();
+    facts.extend(facts_left.tail(
+        "fact",
+        "facts",
+        "about other values, which share none with the goal directly or through another fact",
+    ));
+    d = d.with_note(if stated.is_empty() {
         "facts: none in scope".to_string()
     } else {
         format!("facts: {}", facts.join(", "))
     });
-    if facts.is_empty()
+    if stated.is_empty()
         && let Some(shown) = crate::check::unnamed_comparison_scrutinee(cx)
     {
         d = d.with_note(format!(
@@ -557,9 +735,11 @@ pub(super) fn failed(
         ));
     }
     if !quoter.atoms.is_empty() {
-        let atoms: Vec<String> = (0..quoter.atoms.len())
-            .map(|i| format!("`{}`", atom_name(i)))
+        let mut atoms: Vec<String> = atoms_shown
+            .iter()
+            .map(|&i| format!("`{}`", atom_name(i)))
             .collect();
+        atoms.extend(atoms_left.tail("atom", "atoms", "that no fact joins to the goal"));
         d = d.with_note(format!("atoms: {}", atoms.join(", ")));
     }
     let truncated = truncated_subtraction_note(cx, quoter, quoted);
@@ -618,4 +798,87 @@ pub(super) fn failed(
         );
     }
     d
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn set(atoms: &[usize]) -> BTreeSet<usize> {
+        atoms.iter().copied().collect()
+    }
+
+    #[test]
+    fn a_fact_is_joined_to_the_goal_directly_or_through_another() {
+        // Goal about atom 0; facts: {0, 1}, {1, 2}, {3, 4}, {2, 5}.
+        let groups = [set(&[0, 1]), set(&[1, 2]), set(&[3, 4]), set(&[2, 5])];
+        let reach = Reach::new(6, &set(&[0]), &groups);
+        assert_eq!(reach.groups, [Some(1), Some(2), None, Some(3)]);
+        assert_eq!(
+            reach.atoms,
+            [Some(0), Some(1), Some(2), None, None, Some(3)]
+        );
+    }
+
+    #[test]
+    fn a_short_list_is_shown_whole_and_in_its_own_order() {
+        let groups = [set(&[3, 4]), set(&[1, 2]), set(&[0, 1])];
+        let reach = Reach::new(5, &set(&[0]), &groups);
+        let (shown, left) = reach.shown(&reach.groups, 3, false);
+        assert_eq!(shown, [0, 1, 2]);
+        assert_eq!(left.tail("fact", "facts", "about other values"), None);
+    }
+
+    #[test]
+    fn a_long_list_shows_the_nearest_and_counts_the_rest() {
+        let groups = [
+            set(&[3, 4]),
+            set(&[1, 2]),
+            set(&[0, 1]),
+            set(&[2, 5]),
+            set(&[6]),
+        ];
+        let reach = Reach::new(7, &set(&[0]), &groups);
+        let (shown, left) = reach.shown(&reach.groups, 2, false);
+        assert_eq!(shown, [2, 1]);
+        assert_eq!(
+            left.tail("fact", "facts", "about other values").unwrap(),
+            "… and 1 more fact joined to the goal and 2 facts about other values (left out for \
+             length: `--full-goals` lists them)"
+        );
+        let (shown, left) = reach.shown(&reach.groups, 3, false);
+        assert_eq!(shown, [2, 1, 3]);
+        assert_eq!(
+            left.tail("fact", "facts", "about other values").unwrap(),
+            "… and 2 facts about other values (left out for length: `--full-goals` lists them)"
+        );
+        let (shown, left) = reach.shown(&reach.groups, 2, true);
+        assert_eq!(shown, [0, 1, 2, 3, 4]);
+        assert_eq!(left.tail("fact", "facts", "about other values"), None);
+    }
+
+    #[test]
+    fn with_nothing_joined_the_first_are_shown() {
+        let groups = [set(&[1]), set(&[2]), set(&[3])];
+        let reach = Reach::new(4, &set(&[0]), &groups);
+        let (shown, left) = reach.shown(&reach.groups, 2, false);
+        assert_eq!(shown, [0, 1]);
+        assert_eq!(
+            left.tail("fact", "facts", "about other values").unwrap(),
+            "… and 1 more fact (left out for length: `--full-goals` lists them); no fact shares a \
+             value with the goal"
+        );
+    }
+
+    #[test]
+    fn a_goal_without_atoms_has_everything_near() {
+        let groups = [set(&[1]), set(&[2]), set(&[3])];
+        let reach = Reach::new(4, &set(&[]), &groups);
+        let (shown, left) = reach.shown(&reach.groups, 2, false);
+        assert_eq!(shown, [0, 1]);
+        assert_eq!(
+            left.tail("fact", "facts", "about other values").unwrap(),
+            "… and 1 more fact (left out for length: `--full-goals` lists them)"
+        );
+    }
 }
