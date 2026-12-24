@@ -1,5 +1,5 @@
 {
-  "next": 7839,
+  "next": 7841,
   "tickets": [
     {
       "id": 47,
@@ -73907,7 +73907,7 @@
     {
       "id": 7760,
       "title": "HTTP addresses: two spellings are left, %2f beside %2F and an escape nobody needs (%21); and a fixed path segment no request can reach isn't refused",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73917,7 +73917,7 @@
       "epic": "microservice",
       "body": "From SW-7746 (D4185).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74671,9 +74671,9 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/deriving-from-shape.md §5.6; false without the two conditions (SW-7721's counterexamples). On Overmind, in three stages.",
+      "body": "docs/proposals/deriving-from-shape.md §5.6; false without the two conditions (SW-7721's counterexamples). On Overmind, in three stages.\n\nStage (b), numbers, done on origin/lane/SW-7807 (c7e08b5fda, 26 theorems). Its weakening of SW-7721's statements for quoted numbers isn't taken: the limit on quoted numbers was removed before merging. Stage (c) started; the digit condition goes if SW-7828 removes the limit.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -75002,8 +75002,8 @@
     {
       "id": 7829,
       "title": "OpenAPI document: two types with one name share an entry under components (the first wins, silently), and routes differing only in a hole's name become two paths",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug",
@@ -75097,14 +75097,14 @@
     {
       "id": 7835,
       "title": "Paper: a match on two decisions where the second only appears once the first is decided (deferred scrutinees)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
-      "body": "Option A of SW-7751; on Overmind. First asks whether cases already answers the friction.",
+      "body": "Option A of SW-7751; on Overmind. First asks whether cases already answers the friction.\n\nDone (docs/proposals/deferred-scrutinees.md): cases already proves the example, so option A isn't built. Model result: Fable, worked, 5 min.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75150,6 +75150,36 @@
         "impact:low"
       ],
       "body": "Left over from SW-7784. Also: two terms differing only in the row map of a translate print the same in a mismatch (see SW-7837), and goal_index tests take no EXAMPLES filter.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7839,
+      "title": "W-MATCH-NOT-FOUND's note names cases too, and E-NONEXHAUSTIVE doesn't come first when the same match has an expression that wasn't found",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "Follow-ups of SW-7751 and SW-7835; on Overmind.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7840,
+      "title": "A saved compiler with a newer library folder fails only when the program performs a host operation it lacks: say so when the folder is loaded",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7768. Scan the folder's IO.host names against the runtime's table in the cli or driver, as the_library_s_host_names_are_in_the_table does.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
