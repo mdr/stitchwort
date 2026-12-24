@@ -172,6 +172,12 @@ in real code; finding 3.
 
 ### 1. Follow-up: a function with a default parameter loses the default when it is retyped total
 
+> Note, 24 Dec 2026: SW-7969 mended this. The three probes named below now
+> check and have moved out of `reject/` to `SW-7923-probes/a5-default-alone.sw`,
+> `a6-default-first-member.sw` and `a2-defaults.sw`, with their tests' values
+> corrected (they were written when the files didn't check). The review of the
+> fix is [SW-7969-defaults-after-retype.md](SW-7969-defaults-after-retype.md).
+
 Not caused by this branch: the baseline does the same for a function alone.
 The branch widens it from single functions to groups, which now get this
 far.
