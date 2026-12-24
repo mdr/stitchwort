@@ -41,9 +41,10 @@ import Http.Reading (More, Complete, Refused)
 --| is written. From when the stop is seen the conversation has half of
 --| `stopTime` in all: the answer is written within what is left of that,
 --| not `sendTime`, and the drain ends there too, so a client who won't
---| take the answer is left. What can still run past the limit is a
---| handler, and a write that had already begun when the signal came
---| (`sendTime` is longer than `stopTime`). When a handler does,
+--| take the answer is left. A write that had already begun when the signal
+--| came goes on, and has until `stopTime` is up ([`Net.send`]'s own rule),
+--| so an answer the client can still take by then is finished. What can
+--| still run past the limit is a handler. When one does,
 --| the program says which route it was still answering as it is ended:
 --| `asked to stop 8s ago, and still answering GET /zones/{id: Nat}: ended`
 --| on the error stream.
@@ -158,7 +159,12 @@ def Http.Serve.stopEnd (host: Http.Serve.Host r) (settings: Http.Serve.Settings)
 --|
 --| Once the program has been asked to stop ([`Http.Serve.stopEnd`] of
 --| `stopBy`), the write has only until that end, if `settings.sendTime`
---| would be longer, and the drain stops there.
+--| would be longer, and the drain stops there. Asked during the write, the
+--| write itself ends in time for the stop ([`Net.send`]), and the drain
+--| ends `settings.stopTime` after the write began, which is no later than
+--| the stop's own limit. Either way a caller who didn't take the answer
+--| isn't drained once the program is stopping: a failed `send` leaves
+--| nothing to wait for.
 def Http.Serve.write (host: Http.Serve.Host r) (settings: Http.Serve.Settings) (socket: Socket) (stopBy: Option Nat)
     (method: Http.Method) (response: Http.Response):
     {Net, Partial | r} () :=
@@ -168,10 +174,15 @@ def Http.Serve.write (host: Http.Serve.Host r) (settings: Http.Serve.Settings) (
   let sendTime := match end with
     | Some end => Duration.ofMicros (Nat.min settings.sendTime.toMicros (end - now))
     | None => settings.sendTime
-  let _ := Net.send (socket, [dated.toBytes (method := method) (close := True)], sendTime)
+  let sent := Net.send (socket, [dated.toBytes (method := method) (close := True)], sendTime)
   Net.finishSending socket
-  let drainEnd := (host.elapsed ()).toMicros + settings.drainTime.toMicros
-  Http.Serve.drain host socket ((end.map (Nat.min drainEnd)).getOrElse drainEnd) settings.drainBytes
+  let over := match end with
+    | Some end => Some end
+    | None => if Net.askedToStop () then Some (now + settings.stopTime.toMicros) else None
+  if over.isSome ∧ sent.isErr then ()
+  else
+    let drainEnd := (host.elapsed ()).toMicros + settings.drainTime.toMicros
+    Http.Serve.drain host socket ((over.map (Nat.min drainEnd)).getOrElse drainEnd) settings.drainBytes
 
 --| One request read from `socket` and answered, or given up on. `reader`
 --| holds what has arrived; `deadline` is when, by `host.elapsed` in
@@ -742,6 +753,14 @@ test "Http.serve: once stopping, a caller who won't take the answer has what is 
       (stopAfter := Some 1)
   -- Unasked: the send's 10 s and the drain's second. Asked: 4 s for both.
   (unasked.ended, unasked.millis) == (Ok (), 11000) ∧ (asked.ended, asked.open, asked.millis) == (Ok (), [False], 4000)
+test "Http.serve: asked to stop while a caller won't take the answer, it isn't drained once the send has failed" :=
+  -- The scripted send takes its whole 10 s; unasked, the drain's second follows it.
+  let run :=
+    Http.Tests.Serve.run
+      [[Net.Step.Says Http.Tests.Serve.hello.utf8]]
+      (send := Some Net.Error.TooSlow)
+      (stopAt := Some (Duration.ofSeconds 3))
+  (run.ended, run.open, run.millis, run.lines) == (Ok (), [False], 10000, ["listening on 127.0.0.1:8080", "stopped"])
 test "Http.serve: a caller who says nothing is closed after 5 seconds with no answer; one who has begun keeps the 30" :=
   let silent := Http.Tests.Serve.run [[], [Net.Step.Says Http.Tests.Serve.hello.utf8]]
   let begun := Http.Tests.Serve.run [[Net.Step.Says "G".utf8]]

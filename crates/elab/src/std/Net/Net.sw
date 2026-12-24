@@ -154,7 +154,7 @@ ability Net where
   listen: (Net.Interface, Nat) → {Net} Result Net.Listening Net.Error -- starts listening on a port; port 0 lets the system pick, and the answer says which
   accept: Listener → {Net} Result Socket Net.Error -- waits for the next caller
   receive: (Socket, Duration) → {Net} Result Net.Received Net.Error -- what has arrived, waiting at most that long for the first of it, and not at all for a limit of zero; after an error the socket is only good for `close`
-  send: (Socket, List Bytes, Duration) → {Net} Result () Net.Error -- sends every piece, in order, within that long; after an error the socket is only good for `close`
+  send: (Socket, List Bytes, Duration) → {Net} Result () Net.Error -- sends every piece, in order, within that long, and once the program is asked to stop no later than [`Net.stopCleanly`] allows; after an error the socket is only good for `close`
   finishSending: Socket → {Net} () -- says we will send no more, so the caller sees the end of the answer, while it can still be received from; a `send` afterwards is `PeerGone`; on a stale socket, or a second time, nothing
   close: Socket → {Net} () -- hangs up, at once; on a socket already closed, nothing
   askedToStop: () → {Net} Bool -- whether the program has been asked to stop ([`Net.stopCleanly`]): what `accept` says with `Stopping`, for a program in the middle of a conversation; it doesn't wait
@@ -290,12 +290,17 @@ def Net.listenOnly (prog: () → {Net, IO | e} a): {IO | e} a :=
 --| waiting, and a `Clock.pause` ends early. A serving loop that leaves on
 --| `Stopping` so finishes the caller it has, takes no other, and returns;
 --| `main` returns, what was printed is written out, and the program's
---| status is its own (0). `receive` and `send` aren't interrupted: their
---| time limits are theirs. A loop that would wait long in one asks
---| [`Net.askedToStop`] between shorter waits.
+--| status is its own (0). `receive` and `connect` aren't interrupted: their
+--| time limits are theirs. A loop that would wait long in a `receive` asks
+--| [`Net.askedToStop`] between shorter ones. A `send` isn't interrupted
+--| either, but none outlasts `within`: one under way at the signal, or begun
+--| after it, goes on until its own limit or `within` after the signal,
+--| whichever is sooner. It is `Ok` if the caller has taken every byte by
+--| then, and `TooSlow` if not; then there is only time to close the socket
+--| and return.
 --|
---| The program has `within` to do that, at most a day, and a quarter of
---| a second more for `main` to return in. If it is still
+--| The program has `within` to do that, at most a day, and a second more
+--| for `main` to return in. If it is still
 --| running then, or a second signal comes, it is ended as a signal always
 --| ended it (a shell sees 143 for SIGTERM). "Still running" is the whole
 --| program: one that goes on to other work after its serving loop returns
@@ -645,7 +650,8 @@ def Net.scriptedWith (faults: Net.Faults) (callers: List (List Net.Step)) (prog:
 --| otherwise. Under [`Clock.fixed`] or [`Clock.ticking`] no real time
 --| passes, `elapsed` moves on, and so a caller who is silent, or who says a
 --| little every so often, runs the loop to its limit. A `send` that
---| `faults` makes `TooSlow` takes its whole limit too. With
+--| `faults` makes `TooSlow` takes its whole limit too, asked to stop or
+--| not: the script isn't told how long [`Net.stopCleanly`] allows. With
 --| `faults.stopAt` the program is asked to stop once `Clock.elapsed`
 --| reaches it: in the middle of a request, if that is where the clock is.
 def Net.scriptedTimed (faults: Net.Faults) (callers: List (List Net.Step)) (prog: () → {Net, Clock | e} a):

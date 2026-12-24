@@ -821,6 +821,83 @@ fn a_service_stops_cleanly_in_native_code() {
     stopping("run --native", &|mode: &str| run(&dir, &["--native"], mode));
 }
 
+/// The `stopTime` of `stop.sw`, and what it gives `Net.stopCleanly`.
+const SHORT_STOP: Duration = Duration::from_secs(3);
+
+/// A fresh folder holding `stop.sw` as the program.
+fn stop_sources(name: &str) -> std::path::PathBuf {
+    let dir = work_dir(name);
+    std::fs::write(dir.join("serve.sw"), include_str!("net/stop.sw")).expect("write the source");
+    dir
+}
+
+/// A send already under way when the stop is asked for (docs/proposals/net.md
+/// §3): to a caller who takes none of it, it ends when the stop is due, not
+/// after its own 10 seconds, so the service ends well; to one who starts to
+/// read a second after the signal, it is finished.
+fn sending_at_a_stop(how: &str, start: Start) {
+    let begin = || {
+        let server = Server::start_saying(how, start("routes"), "listening on 127.0.0.1:");
+        let mut caller = server.call();
+        caller.write_all(BIG.as_bytes()).expect("write");
+        // The answer has begun, and is more than a connection holds.
+        let mut first = [0];
+        caller.read_exact(&mut first).expect("the first byte");
+        (server, caller)
+    };
+    let (deaf, unread) = begin();
+    let (slow, mut late) = begin();
+    std::thread::sleep(Duration::from_millis(200));
+    let since = std::time::Instant::now();
+    deaf.ask_to_stop();
+    slow.ask_to_stop();
+
+    std::thread::sleep(Duration::from_secs(1));
+    let mut rest = Vec::new();
+    late.read_to_end(&mut rest).expect("read the answer");
+    // Hung up, so that the service has nothing more to wait for.
+    drop(late);
+    // A JSON text of 8,000,000 letters, whole to its closing quote.
+    let xs = rest.iter().filter(|byte| **byte == b'x').count();
+    assert!(
+        xs == 8_000_000 && rest.ends_with(b"x\""),
+        "{how}: {xs} of the answer read late"
+    );
+    slow.stopped(how);
+
+    deaf.stopped(how);
+    let took = since.elapsed();
+    assert!(took >= SHORT_STOP, "{how}: given up on early, {took:?}");
+    assert!(took < Duration::from_secs(9), "{how}: {took:?}");
+    drop(unread);
+}
+
+#[test]
+fn a_send_under_way_at_a_stop_ends_with_it_on_the_machine() {
+    let dir = stop_sources("net-stop-sending");
+    sending_at_a_stop("run", &|mode: &str| run(&dir, &[], mode));
+}
+
+#[test]
+fn a_send_under_way_at_a_stop_ends_with_it_as_a_built_executable() {
+    if !have_cc() {
+        return;
+    }
+    let dir = stop_sources("net-stop-sending-build");
+    build(&dir, &[]);
+    sending_at_a_stop("build", &|mode: &str| built(&dir, mode));
+}
+
+#[cfg(feature = "native")]
+#[test]
+fn a_send_under_way_at_a_stop_ends_with_it_in_native_code() {
+    if !have_cc() {
+        return;
+    }
+    let dir = stop_sources("net-stop-sending-native");
+    sending_at_a_stop("run --native", &|mode: &str| run(&dir, &["--native"], mode));
+}
+
 #[cfg(feature = "native")]
 #[test]
 fn sockets_in_optimized_native_code() {
