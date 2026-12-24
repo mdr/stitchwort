@@ -49,9 +49,10 @@ pub enum Kind {
     /// a finished definition can be mentioned. The first label is that
     /// `match` (SW-8102).
     MatchUnfinished,
-    /// An item of a list, an `if` or a `match` needs a type with more
-    /// abilities than the items before it gave: the literal, which is
-    /// checked again with one, takes this, so it is never shown (SW-8109).
+    /// An item of a list, an `if` or a `match`, or a field of a record,
+    /// needs a type with more abilities than those before it gave: the
+    /// literal, which is checked again with one, takes this, so it is never
+    /// shown (SW-8109, SW-7737).
     ItemsJoin,
     /// `auto` could neither prove nor refute what it was asked.
     StuckGoal,

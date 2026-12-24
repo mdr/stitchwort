@@ -196,9 +196,82 @@ impl Row {
         }
     }
 
+    /// Whether it holds a partial group's own requests ([`REC`]).
+    pub(crate) fn has_recursion(&self) -> bool {
+        self.position(REC).is_some()
+    }
+
+    /// The abilities it has and `other` doesn't, and its tail if `other`
+    /// has none.
+    pub(crate) fn besides(&self, other: &Row) -> Row {
+        Row {
+            labels: (self.labels.iter())
+                .filter(|label| other.position(label.ability).is_none())
+                .cloned()
+                .collect(),
+            tail: self.tail.clone().filter(|_| other.tail.is_none()),
+            partial: false,
+            div: None,
+        }
+    }
+
     fn position(&self, ability: usize) -> Option<usize> {
         self.labels.iter().position(|l| l.ability == ability)
     }
+}
+
+/// `row` with `abilities` too, their arguments unknown.
+pub(crate) fn with_abilities(cx: &Ctx, row: &Row, abilities: &[usize]) -> Result<Row> {
+    let mut row = row.clone();
+    for &ability in abilities {
+        let data = cx.e.tables.abilities[ability].op_data;
+        row.labels.push(Label {
+            ability,
+            args: crate::check::fresh_telescope(cx, cx.g().data(data).params())?,
+        });
+    }
+    sort_labels(cx, &mut row);
+    Ok(row)
+}
+
+/// `row` with the abilities and the tail of `more`, which has none of its.
+pub(crate) fn with_row(cx: &Ctx, row: &Row, more: &Row) -> Row {
+    let mut row = row.clone();
+    row.labels.extend(more.labels.iter().cloned());
+    row.tail = row.tail.or_else(|| more.tail.clone());
+    sort_labels(cx, &mut row);
+    row
+}
+
+/// Puts the abilities of `row` in a written row's order.
+fn sort_labels(cx: &Ctx, row: &mut Row) {
+    row.labels.sort_by(|x, y| {
+        cx.e.tables.abilities[x.ability]
+            .order
+            .cmp(&cx.e.tables.abilities[y.ability].order)
+    });
+}
+
+/// Whether every ability of `a`, at the same arguments, and its tail are in
+/// `b`, two rows of types with `level` variables in scope.
+pub(crate) fn row_within(cx: &Ctx, level: usize, a: &Row, b: &Row) -> Result<bool> {
+    let g = cx.g();
+    let same = |a: &Value, b: &Value| stitchwort_core::value::conv(&g, level, a, b);
+    for label in &a.labels {
+        let Some(at) = b.position(label.ability) else {
+            return Ok(false);
+        };
+        for (x, y) in label.args.iter().zip(&b.labels[at].args) {
+            if !same(x, y)? {
+                return Ok(false);
+            }
+        }
+    }
+    Ok(match (&a.tail, &b.tail) {
+        (None, _) => true,
+        (Some(x), Some(y)) => same(x, y)?,
+        (Some(_), None) => false,
+    })
 }
 
 /// The row with the abilities of `a` and `b`, in a written row's order, in
@@ -238,11 +311,7 @@ pub(crate) fn row_of_both(cx: &Ctx, level: usize, a: &Row, b: &Row) -> Result<Op
     {
         return Ok(None);
     }
-    row.labels.sort_by(|x, y| {
-        cx.e.tables.abilities[x.ability]
-            .order
-            .cmp(&cx.e.tables.abilities[y.ability].order)
-    });
+    sort_labels(cx, &mut row);
     Ok(Some(row))
 }
 
@@ -439,7 +508,7 @@ fn unknown_div(cx: &Ctx, row: &Row) -> Result<bool> {
 
 /// The row an `Effects` value stands for: the empty row, a row of
 /// abilities, or a row variable.
-fn decode_row_value(cx: &Ctx, rv: &Value) -> Result<Option<Row>> {
+pub(crate) fn decode_row_value(cx: &Ctx, rv: &Value) -> Result<Option<Row>> {
     let g = cx.g();
     let (Some(empty), Some(ops_ctor)) = (
         g.env.registry().ctor(Builtin::RowEmpty),
@@ -507,7 +576,7 @@ fn refined_row(cx: &Ctx, op: &Value, res: &Value) -> Result<Option<Value>> {
 /// row, the row variable itself for a bare `{e}`, and `Ops (ops row) (res
 /// row)` only for a row with at least one ability. So the elaborator never
 /// makes `Ops NoOp NoRes` (docs/proposals/effect-polymorphism.md §5.C.2).
-fn row_value(cx: &Ctx, row: &Row) -> Result<Value> {
+pub(crate) fn row_value(cx: &Ctx, row: &Row) -> Result<Value> {
     if row.partial {
         return Err(cx
             .error(
@@ -1504,7 +1573,7 @@ fn list_traverse_as_map(
 
 /// A row as written: `{A, B}`, `{A | e}`, `{e}`, `{}`, with each ability's
 /// arguments: `{Parse Char, Console}`.
-fn show_row(cx: &Ctx, row: &Row) -> String {
+pub(crate) fn show_row(cx: &Ctx, row: &Row) -> String {
     let parts: Vec<String> = row.labels.iter().map(|l| label_shown(cx, l)).collect();
     match &row.tail {
         Some(tail) if parts.is_empty() => format!("{{{}}}", cx.show(tail)),
@@ -1800,6 +1869,7 @@ fn note_lacking(cx: &Ctx, from: &Row, to: &Row) -> Result<()> {
     // As the row now stands: its tail may have taken an ability since it was
     // read.
     let to = refresh(cx, to)?;
+    let row = to.clone();
     let labels = (from.labels.iter())
         .filter(|l| to.position(l.ability).is_none())
         .cloned()
@@ -1810,7 +1880,7 @@ fn note_lacking(cx: &Ctx, from: &Row, to: &Row) -> Result<()> {
         tail: to.tail,
         at: cx.span,
     });
-    Ok(())
+    crate::row_joins::note_row(cx, from, &row)
 }
 
 /// What a lambda's row must hold besides what its body adds to an unknown
@@ -8442,7 +8512,7 @@ pub fn coerce(cx: &mut Ctx, term: &Term, found: &Value, expected: &Value) -> Res
         if !cx.unify(&tf, &te)? {
             return Ok(None);
         }
-        match lift(cx, applied, rf, &re, &tf) {
+        match crate::row_joins::converting(cx, |cx| lift(cx, applied, rf, &re, &tf)) {
             Ok(term) => Ok(Some(term)),
             // Running out of resources isn't "doesn't fit".
             Err(e) if crate::undo::fatal(&e) => Err(e),

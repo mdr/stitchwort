@@ -523,14 +523,15 @@ pub(crate) fn construct(
         }
     }
     let mark = cx.mark();
-    let mut env = params.to_vec();
-    // Each field's term, with the level it was made at.
-    let mut terms: Vec<(Term, usize)> = Vec::new();
-    // Each `let`: name, type and value, made at the level before it.
-    let mut lets: Vec<(Name, Term, Term)> = Vec::new();
-    let mut defaulted: Vec<usize> = Vec::new();
-    let result = (|| -> Result<()> {
+    let result = crate::row_joins::check_fields(cx, (d, c), params, |cx, at| {
+        let mut env = params.to_vec();
+        // Each field's term, with the level it was made at.
+        let mut terms: Vec<(Term, usize)> = Vec::new();
+        // Each `let`: name, type and value, made at the level before it.
+        let mut lets: Vec<(Name, Term, Term)> = Vec::new();
+        let mut defaulted: Vec<usize> = Vec::new();
         for (i, (field, field_ty)) in ctor.fields.iter().enumerate() {
+            at.field(cx, i);
             let ty = eval(&g, &env, field_ty)?;
             let mut term = match given(i) {
                 Some((_, expr)) => crate::queue::framed(
@@ -579,11 +580,11 @@ pub(crate) fn construct(
                 },
             );
         }
-        Ok(())
-    })();
+        Ok((env, terms, lets))
+    });
     let level = cx.level();
     cx.reset(mark);
-    result?;
+    let (env, terms, lets) = result?;
     let fields = terms
         .iter()
         .map(|(t, at)| Ok(t.shift(&g, level - at, 0)?))

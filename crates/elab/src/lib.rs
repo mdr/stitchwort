@@ -4629,12 +4629,12 @@ impl Elaborator {
     }
 
     /// Runs `attempt`; if it fails and a list, an `if` or a `match` in the
-    /// body had items that are functions with different abilities, once
-    /// more, with such a literal's type made one that has them all
-    /// (`row_joins`, SW-8109). Outside the body's other retries, so a body
-    /// one of them saves is as it was, and once for the whole body, however
-    /// the literals nest. The second attempt is the answer, its terms or
-    /// its error.
+    /// body had items, or a record or constructor had fields, that are
+    /// functions with different abilities, once more, with such a literal's
+    /// type made one that has them all (`row_joins`, SW-8109, SW-7737).
+    /// Outside the body's other retries, so a body one of them saves is as
+    /// it was, and once for the whole body, however the literals nest. The
+    /// second attempt is the answer, its terms or its error.
     fn rows_joined<T>(&mut self, mut attempt: impl FnMut(&mut Self) -> Result<T>) -> Result<T> {
         let outer = std::mem::take(&mut *self.decl.row_joins.borrow_mut());
         let warnings = self.unit.warnings.len();
