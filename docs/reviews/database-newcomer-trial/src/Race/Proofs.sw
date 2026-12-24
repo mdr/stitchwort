@@ -1,7 +1,7 @@
 -- A rule about every request, proved about the whole service.
 namespace Race.Proofs
 import Race (..)
-import Std (Bool, DecEq, Fail, Http, List, Nat, Option, Result, Sql, Text, Throw, Void, byDecision)
+import Std (Bool, Clock, DecEq, Fail, Http, Instant, List, Nat, Option, Result, Sql, Text, Throw, Void, byDecision)
 import Std.Http (ApiError, Request, Response)
 import Std.Sql.Clash (CantHold, IsMade, Missing, NoSuchRow, NotMade, StillUsed, Taken)
 
@@ -22,13 +22,13 @@ theorem enterFair ∀ (event after: Event) (bib: Nat) (name: Text) (club: Option
     (f member => match before f member with | (r, entered, fits) => (r, Inr entered, fits))
 
 --| The runner recorded is the one that was read, who hadn't withdrawn.
-theorem recordFair ∀ (event after: Event) (id seconds: Nat) (runner: Runner) (before: event.Fair)
+theorem recordFair ∀ (event after: Event) (id seconds: Nat) (crossed: Instant) (runner: Runner) (before: event.Fair)
     (read: runner ∈ (runnerById id).rows event)
     (running: runner.withdrawn = False)
-    (done: (record id seconds).apply event = Ok after):
+    (done: (record id seconds crossed).apply event = Ok after):
     after.Fair :=
   let (entered, isIt) := Race.Runners.table.all.whereSound ((Sql.is id).on (.id)) event runner read
-  rewrite (record id seconds).savedIs event after done then
+  rewrite (record id seconds crossed).savedIs event after done then
     (f member =>
       match member with
         | Inl new => (runner, entered, rewrite <- new then Sql.isSound (.id) id runner isIt, running)
@@ -78,17 +78,18 @@ theorem removeFair ∀ (event after: Event) (id: Nat) (before: event.Fair)
               rewrite Sql.isHoldsNat (.id) id other, itsId then byDecision
             Void.impossible (Bool.falseNotTrue (rewrite passes at notIt then notIt)))
 
---| Whatever is asked of the service, everyone in the results is still
---| entered and has not withdrawn. Proof idea: one proof for each route;
+--| Whatever is asked of the service, and whenever, everyone in the results is
+--| still entered and has not withdrawn. Proof idea: one proof for each route;
 --| the routes that only read leave the race as it was, and each of the
 --| four that write leans on its lemma above, with what the handler read
 --| before it wrote.
-theorem everyRequestKeepsFair ∀ (event: Event) (way: Sql.Way) (request: Request) (before: event.Fair):
-    Sql.keeps Event.Fair event way (() => Fail.toResult (() => Throw.toResult (() => respond request))) :=
+theorem everyRequestKeepsFair ∀ (event: Event) (way: Sql.Way) (now: Instant) (request: Request) (before: event.Fair):
+    Sql.keeps Event.Fair event way (() =>
+      Clock.fixed now (() => Fail.toResult (() => Throw.toResult (() => respond request)))) :=
   Http.Routes.everyRespond _ request
     (answer =>
-      let service: () → {Throw ApiError, Fail, Sql Event} Response := () => answer ()
-      Sql.keeps Event.Fair event way (() => Fail.toResult (() => Throw.toResult service)))
+      let service: () → {Throw ApiError, Fail, Clock, Sql Event} Response := () => answer ()
+      Sql.keeps Event.Fair event way (() => Clock.fixed now (() => Fail.toResult (() => Throw.toResult service))))
     before
     (allowed => before)
     (
@@ -136,9 +137,9 @@ theorem everyRequestKeepsFair ∀ (event: Event) (way: Sql.Way) (request: Reques
                     match out: runner.withdrawn with
                       | True => before
                       | False =>
-                        match saved: (record id arrival.seconds.toNat).apply event with
+                        match saved: (record id arrival.seconds.toNat now).apply event with
                           | Ok after =>
-                            recordFair event after id arrival.seconds.toNat runner before
+                            recordFair event after id arrival.seconds.toNat now runner before
                               (Sql.Query.firstFrom (runnerById id) way event runner read)
                               out
                               saved
@@ -167,9 +168,14 @@ theorem everyRequestKeepsFair ∀ (event: Event) (way: Sql.Way) (request: Reques
       ()
     )
 
---| However many requests come, and however the things they do to the
+--| However many requests come, each at whatever time, and however the things they do to the
 --| database fall between one another, everyone in the results is entered
 --| and has not withdrawn.
-theorem everyMixtureKeepsFair ∀ (event: Event) (turns: List (Sql.Turn Request)) (before: event.Fair):
-    (Sql.mixed (request => () => Fail.toResult (() => Throw.toResult (() => respond request))) event turns).now.Fair :=
-  Sql.everyMixtureKeeps Event.Fair _ event turns (request way now => everyRequestKeepsFair now way request) before
+theorem everyMixtureKeepsFair ∀ (event: Event) (turns: List (Sql.Turn (Instant, Request))) (before: event.Fair):
+    (Sql.mixed
+      ((now, request) => () => Clock.fixed now (() => Fail.toResult (() => Throw.toResult (() => respond request))))
+      event
+      turns).now.Fair :=
+  Sql.everyMixtureKeeps Event.Fair _ event turns
+    ((now, request) way found => everyRequestKeepsFair found way now request)
+    before

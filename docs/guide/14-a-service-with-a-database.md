@@ -526,7 +526,7 @@ Stop the database under the service and the next request is a 500, with the reas
 
 ## A second migration
 
-The workshop takes on mechanics, and wants to know who has which job. That is a new table, and a new column on an old one, so it is a second file beside the first, [0002_mechanics.sql](examples/workshop-mechanics/migrations/0002_mechanics.sql):
+The workshop takes on mechanics, and wants to know who has which job, and since when. That is a new table, and two new columns on an old one, so it is a second file beside the first, [0002_mechanics.sql](examples/workshop-mechanics/migrations/0002_mechanics.sql):
 
 ```sql
 create table mechanics (
@@ -535,6 +535,7 @@ create table mechanics (
 );
 
 alter table jobs add column mechanic bigint references mechanics (id);
+alter table jobs add column taken timestamptz;
 ```
 
 The first file has run, so it is never edited again. What to do now, in order:
@@ -547,7 +548,7 @@ The first file has run, so it is never edited again. What to do now, in order:
    ```
 
    It names no database because it makes an empty one, runs every file on it, reads the tables back and drops it. So the user must be allowed to create databases, and the workshop's own data isn't touched. In a project, add the file's namespace as a last argument: `… src/Workshop/Schema.sw Workshop.Schema`.
-2. Check the program, and fix what no longer fits. `jobsFit` fails and names the column `jobs.mechanic`; once `Job` has the field, so does each place that builds a `Job`. A new table needs its own `faults` theorem and a place in `Tables.all`. Nothing asks for them when the program is checked; the service's notes at the start name a table of the schema that isn't in the list.
+2. Check the program, and fix what no longer fits. `jobsFit` fails and names the columns `jobs.mechanic` and `jobs.taken`; once `Job` has the fields, so does each place that builds a `Job`. A new table needs its own `faults` theorem and a place in `Tables.all`. Nothing asks for them when the program is checked; the service's notes at the start name a table of the schema that isn't in the list.
 3. Run the tests: they need no database.
 4. Stop the old service and run the new file on the real database. `apply` skips the first file, which it has recorded:
 
@@ -571,13 +572,15 @@ The new parts are in a second program, [examples/workshop-mechanics.sw](examples
 --| Someone who mends bicycles. No two have the same name.
 type Mechanic = { id: Nat, name: Text }
 
---| A bicycle left for repair. `mechanic` is `None` until somebody takes it on.
+--| A bicycle left for repair. `mechanic`, and when the job was `taken` on,
+--| are `None` until somebody takes it on.
 type Job = {
   id: Nat,
   bike: Text,
   owner: Text,
   done: Bool,
-  mechanic: Option Nat
+  mechanic: Option Nat,
+  taken: Option Instant
 }
 
 --| What a finished job cost, in pence.
@@ -586,12 +589,10 @@ type Charge = { job: Nat, pence: Nat }
 type Shop = { mechanics: List Mechanic, jobs: List Job, charges: List Charge }
 ```
 
-A column that may be null is an `Option`: `mechanic: Option Nat` is `None` until somebody takes the job on. A column that is `not null` is the plain type. If the two sides disagree, the `faults` theorem says so.
+A column that may be null is an `Option`: `mechanic: Option Nat` is `None` until somebody takes the job on. A column that is `not null` is the plain type. If the two sides disagree, the `faults` theorem says so. `taken` is a moment, an `Instant` ([std](../../crates/elab/src/std/Instant/Instant.sw)), in a `timestamptz` column: always UTC, to the microsecond. A day with no time is a `Date`, in a `date` column.
 
 <!-- snippet: workshop-mechanics.sw#tables -->
 ```stitchwort
-def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link "charges" (.charges) (.job) "jobs" (.jobs) (.id)
-
 --| A job may have a mechanic: `jobs.mechanic` refers to `mechanics.id`.
 def Shop.mechanicOf: Sql.Link Shop Job Mechanic := Sql.link "jobs" (.jobs) (.mechanic) "mechanics" (.mechanics) (.id)
 
@@ -608,12 +609,13 @@ def Mechanics.table: Sql.Table Shop Mechanic :=
 def Jobs.table: Sql.Table Shop Job :=
   Sql.table "jobs"
     (.jobs)
-    (Sql.Shape.of (id bike owner done mechanic => { id, bike, owner, done, mechanic })
+    (Sql.Shape.of (id bike owner done mechanic taken => { id, bike, owner, done, mechanic, taken })
       |> .with (.id)
       |> .with (.bike)
       |> .with (.owner)
       |> .with (.done)
-      |> .with (.mechanic))
+      |> .with (.mechanic)
+      |> .with (.taken))
     (whole := job => byComputing)
     (key := (.id))
     |> .withMade (.id)
@@ -629,10 +631,15 @@ def Jobs.table: Sql.Table Shop Job :=
 def waiting: Sql.Ordered Shop Job Job :=
   Jobs.table.all |> .whereIs (.done) False |> .where (.mechanic) Sql.isNull |> .orderBy (.id)
 
-def jobsFor (mechanic: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs (.mechanic) (Some mechanic)
+--| How many jobs were taken on each day. A day is UTC's.
+def takenPerDay: Sql.Ordered Shop (Sql.Group (Option Date) Nat) (Sql.Group (Option Date) Nat) :=
+  Jobs.table.all
+    |> .where (.taken) Sql.notNull
+    |> .groupBy (Sql.dayOf (.taken)) Sql.count
+    |> .ordered Sql.byKey.ascending
 ```
 
-`Sql.isNull` finds the nulls. To compare with a value, give an `Option`: `Some mechanic`.
+`Sql.isNull` finds the nulls. To compare with a value, give an `Option`: `.whereIs (.mechanic) (Some 2)`. `Sql.dayOf` is the day a moment is on, by UTC's midnights and not the database's time zone.
 
 A unique column is there for its clash:
 
@@ -648,9 +655,10 @@ def hired (hire: Hire): {Sql Shop, Fail, Throw ApiError} Response :=
     | Err (Taken _) => Http.refuse Status.conflict "name_taken" "there is a mechanic of that name"
     | Err _ => Http.refuse Status.conflict "not_hired" "the mechanic could not be added"
 
---| Gives a job to a mechanic: 404 for no such job, 409 for no such mechanic.
-def given (job mechanic: Nat): {Sql Shop, Fail, Throw ApiError} Response :=
-  match (Jobs.table.setExisting [Sql.to (.mechanic) (Some mechanic)] (.id) (Sql.is job)).save with
+--| Gives a job to a mechanic, now: 404 for no such job, 409 for no such mechanic.
+def given (job mechanic: Nat): {Clock, Sql Shop, Fail, Throw ApiError} Response :=
+  let take := [Sql.to (.mechanic) (Some mechanic), Sql.to (.taken) (Some (Clock.now ()))]
+  match (Jobs.table.setExisting take (.id) (Sql.is job)).save with
     | Ok _ => Http.noContent
     | Err (NoSuchRow _) => Http.refuse Status.notFound "no_such_job" "no job has that number"
     | Err _ => Http.refuse Status.conflict "no_such_mechanic" "no mechanic has that number"
@@ -659,6 +667,8 @@ def given (job mechanic: Nat): {Sql Shop, Fail, Throw ApiError} Response :=
 A name that somebody has is `Taken "mechanics"`, and `hired` answers it with a 409. There is no need to look for the name first. The database decides, so two requests with one name can't both be saved. `Taken` also stands for a primary key that is taken; it names the table and not the column.
 
 `given` doesn't read first either. With a plain `set` it would have to: an update or a delete that matches no row answers `Ok`, so a job that isn't there would be a 204. `setExisting` is the same statement, refused with the clash `NoSuchRow` when the database says it changed no row, and that is the 404. `deleteExisting` and `changeExisting` are `delete` and `change` in the same way. In a write of several steps the refusal is the whole write's: nothing of it is saved. The laws are those of the plain writes: `Jobs.table.setExistingSaved` says that one that was saved is a `set` that was saved, and that there was a row, and `setExistingRefused` that `NoSuchRow` is answered only when there was none. `Http.noContent` is a 204, an answer with no body.
+
+The time is the service's `Clock.now ()` and not SQL's `now()`, so a test sets it, with `Clock.fixed`. `Http.noContent` is a 204, an answer with no body.
 
 The test runs the service on the model, as before (`statuses` is `served` with only the status codes kept):
 
@@ -675,14 +685,18 @@ Who has which bicycle is in two tables:
 
 <!-- snippet: workshop-mechanics.sw#joins -->
 ```stitchwort
-type Assigned = { bike: Text, mechanic: Text }
+@[json]
+type Assigned = { bike: Text, mechanic: Text, taken: Option Instant }
 
---| Each job somebody has taken on, with the mechanic's name.
+--| Each job somebody has taken on, with the mechanic's name and when.
 def assigned: Sql.Ordered Shop (Sql.Joined Job Mechanic) Assigned :=
   Jobs.table.all.join Mechanics.table.all Shop.mechanicOf.toTarget
     |> .ordered (Sql.ofLeft (.id)).ascending
     |> .select
-      (Sql.Choice.of (bike mechanic => { bike, mechanic }) |> .with (Sql.ofLeft (.bike)) |> .with (Sql.ofRight (.name)))
+      (Sql.Choice.of (bike mechanic taken => { bike, mechanic, taken })
+        |> .with (Sql.ofLeft (.bike))
+        |> .with (Sql.ofRight (.name))
+        |> .with (Sql.ofLeft (.taken)))
 ```
 
 `a.join b on` is each row of `a` with each row of `b` that goes with it. The condition is not written again: it is the link's. `Shop.mechanicOf.toTarget` goes from the job to the mechanic it refers to, and `.fromTarget` goes the other way. To narrow either side, put its `.whereIs` on that side's query before joining.
@@ -701,31 +715,34 @@ def spent: Sql.Ordered Shop (Sql.Group Text Int) (Sql.Group Text Int) :=
     |> .thenBy Sql.byKey.byCodePoint.ascending
 ```
 
-`groupBy` takes the column to group by and the total to take of each group. The total can be `Sql.count` or a column's `.sum`, `.sumOrZero`, `.least` or `.greatest`. A row of the answer is a `Sql.Group`, with a `key` and a `total`, and `Sql.byKey` and `Sql.byTotal` put the groups in order. Text has to say which order it means: `byCodePoint` is the only one there is, and it puts capitals before small letters. On one table there are no sides, and the column is `Sql.the (.pence)`, as in `takings`.
+`groupBy` takes the column to group by and the total to take of each group. The total can be `Sql.count` or a column's `.sum`, `.sumOrZero`, `.least` or `.greatest` (of moments, the earliest and the latest). A row of the answer is a `Sql.Group`, with a `key` and a `total`, and `Sql.byKey` and `Sql.byTotal` put the groups in order. Text has to say which order it means: `byCodePoint` is the only one there is, and it puts capitals before small letters. On one table there are no sides, and the column is `Sql.the (.pence)`, as in `takings`.
 
 Both queries run on the model like any other:
 
 <!-- snippet: workshop-mechanics.sw#tests -->
 ```stitchwort
+def morning: Instant := Instant.at (Date.of 2026 12 23) 9 30 0
+def lateThatDay: Instant := Instant.at (Date.of 2026 12 23) 23 59 59
+def nextMorning: Instant := Instant.at (Date.of 2026 12 24) 8 0 0
+
 def shop: Shop := {
   mechanics = [{ id = 1, name = "mo" }, { id = 2, name = "sam" }],
   jobs = [
-    { id = 1, bike = "red tourer", owner = "ada", done = True, mechanic = Some 2 },
-    { id = 2, bike = "tandem", owner = "ada", done = True, mechanic = Some 1 },
-    { id = 3, bike = "blue folder", owner = "bob", done = True, mechanic = Some 2 },
-    { id = 4, bike = "trike", owner = "cy", done = False, mechanic = None }
+    { id = 1, bike = "red tourer", owner = "ada", done = True, mechanic = Some 2, taken = Some morning },
+    { id = 2, bike = "tandem", owner = "ada", done = True, mechanic = Some 1, taken = Some lateThatDay },
+    { id = 3, bike = "blue folder", owner = "bob", done = True, mechanic = Some 2, taken = Some nextMorning },
+    { id = 4, bike = "trike", owner = "cy", done = False, mechanic = None, taken = None }
   ],
   charges = [{ job = 1, pence = 2500 }, { job = 2, pence = 4000 }, { job = 3, pence = 900 }]
 }
 
 test "a job nobody has taken on is waiting, and in no line of the join" :=
   waiting.run shop |> .map .bike == ["trike"]
-    ∧ assigned.run shop
-      == [
-        { bike = "red tourer", mechanic = "sam" },
-        { bike = "tandem", mechanic = "mo" },
-        { bike = "blue folder", mechanic = "sam" }
-      ]
+    ∧ assigned.run shop |> .map .bike == ["red tourer", "tandem", "blue folder"]
+
+test "jobs taken on each day, a second before midnight being the day before" :=
+  takenPerDay.run shop
+    == [{ key = Some (Date.of 2026 12 23), total = 2 }, { key = Some (Date.of 2026 12 24), total = 1 }]
 
 test "each owner's total; cy, with no charge, has no group" :=
   spent.run shop == [{ key = "ada", total = 6500 }, { key = "bob", total = 900 }]
@@ -742,7 +759,7 @@ $ curl localhost:8080/mechanics -d '{"name":"mo"}'
 {"code":"name_taken","message":"there is a mechanic of that name"}
 $ curl -X POST localhost:8080/jobs/1/mechanic/1
 $ curl localhost:8080/jobs/assigned
-["tandem: mo"]
+[{"bike":"tandem","mechanic":"mo","taken":"2026-12-24T09:30:12.481207Z"}]
 $ curl localhost:8080/owners/spent
 ["ada: 4000"]
 ```

@@ -2,7 +2,7 @@
 -- which database: a test answers them with the model, `main` with
 -- PostgreSQL.
 namespace Race
-import Std (Fail, Http, Json, Nat, Option, Result, SafeNat, Sql, Text, Throw)
+import Std (Clock, Fail, Http, Json, Nat, Option, Result, SafeNat, Sql, Text, Throw)
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
 import Std.Http.Method (Delete, Get, Post)
 import Std.Sql.Clash (Missing, Taken)
@@ -56,16 +56,19 @@ def listed (club: Option Nat): {Sql Event, Fail} Response :=
 def noSuchRunner: {Throw ApiError} a := Http.refuse Status.notFound "no_such_runner" "no runner has that number"
 
 --| Reads the runner, decides, and records the finish, as one transaction:
---| a runner who has withdrawn can't finish.
-def finished (id: Nat) (arrival: Arrival): {Sql Event, Fail, Throw ApiError} Response := Sql.transaction (() =>
-  match (runnerById id).first.fetch with
-    | None => noSuchRunner
-    | Some runner =>
-      if runner.withdrawn then Http.refuse Status.conflict "withdrawn" "that runner has withdrawn"
-      else
-        match (record id arrival.seconds.toNat).save with
-          | Ok _ => Http.noContent
-          | Err _ => Http.refuse Status.conflict "already_finished" "that runner has finished already")
+--| a runner who has withdrawn can't finish. They crossed the line when the
+--| request came, also if the transaction has to run again.
+def finished (id: Nat) (arrival: Arrival): {Clock, Sql Event, Fail, Throw ApiError} Response :=
+  let now := Clock.now ()
+  Sql.transaction (() =>
+    match (runnerById id).first.fetch with
+      | None => noSuchRunner
+      | Some runner =>
+        if runner.withdrawn then Http.refuse Status.conflict "withdrawn" "that runner has withdrawn"
+        else
+          match (record id arrival.seconds.toNat now).save with
+            | Ok _ => Http.noContent
+            | Err _ => Http.refuse Status.conflict "already_finished" "that runner has finished already")
 
 --| A runner who has finished can't withdraw.
 def withdrawn (id: Nat): {Sql Event, Fail, Throw ApiError} Response := Sql.transaction (() =>
@@ -91,7 +94,7 @@ def clubTotals: {Sql Event, Fail} Response :=
 
 def Paths.runner: Path Nat := Path.from "runners" |> .hole (Hole.nat "id")
 
-def respond (request: Request): {Throw ApiError, Fail, Sql Event} Response :=
+def respond (request: Request): {Throw ApiError, Fail, Clock, Sql Event} Response :=
   Http.Routes.respond
     [
       Route.on Post (Path.from "clubs" |> .body NewClub) clubAdded,
