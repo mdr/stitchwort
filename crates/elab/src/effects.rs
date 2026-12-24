@@ -1596,6 +1596,7 @@ pub(crate) struct LambdaRows {
 #[derive(Clone)]
 pub(crate) enum Lacking {
     Partial,
+    Ability(Label),
 }
 
 /// Notes that `row` lacked `what`, which the code at the current position
@@ -1611,11 +1612,17 @@ fn note_lacking(cx: &Ctx, row: &Row, what: Lacking) -> Result<()> {
 /// What a lambda's row must hold besides what its body adds to an unknown
 /// one: found by checking the body and failing.
 ///
-/// A row is total until it's known to be partial.
+/// A row is worked out from what the body runs, in order, and one of those
+/// can fix it too early. A computation in a row variable `e` makes the row
+/// exactly `{e}`, and an ability performed after it has nowhere to go,
+/// though the row is `{Ask | e}` (performed first, it leaves the rest of the
+/// row unknown, for `e` to fill). And a row is total until it's known to be
+/// partial.
 #[derive(Default)]
 pub(crate) struct RowNeeds {
     /// What in the body is partial, if the row must be.
     partial: Option<Span>,
+    labels: Vec<Label>,
 }
 
 impl RowNeeds {
@@ -1639,7 +1646,50 @@ impl RowNeeds {
         }
         Ok(match what {
             Lacking::Partial => self.partial.replace(at).is_none(),
+            Lacking::Ability(label) => {
+                let new = self.labels.iter().all(|l| l.ability != label.ability);
+                if new {
+                    self.labels.push(label);
+                }
+                new
+            }
         })
+    }
+
+    /// The abilities needed, then `tail`; `None` if there are none. An
+    /// ability's arguments are unknowns: those it was performed with may
+    /// mention unknowns of the check that failed, undone since.
+    pub(crate) fn row(&self, cx: &Ctx, tail: Value) -> Result<Option<Value>> {
+        if self.labels.is_empty() {
+            return Ok(None);
+        }
+        let mut labels = Vec::new();
+        for label in &self.labels {
+            let args = if label.ability == REC {
+                // The group's own request type, which has no unknowns.
+                label.args.clone()
+            } else {
+                let data = cx.e.tables.abilities[label.ability].op_data;
+                crate::check::fresh_telescope(cx, cx.g().data(data).params())?
+            };
+            labels.push(Label {
+                ability: label.ability,
+                args,
+            });
+        }
+        labels.sort_by_key(|label| {
+            (label.ability != REC).then(|| cx.e.tables.abilities[label.ability].order.clone())
+        });
+        row_value(
+            cx,
+            &Row {
+                labels,
+                tail: Some(tail),
+                partial: false,
+                div: None,
+            },
+        )
+        .map(Some)
     }
 }
 
@@ -1740,7 +1790,10 @@ fn align(cx: &mut Ctx, from: &Row, to: &Row) -> Result<(Row, Row)> {
             }
             match extend(cx, &to, missing.clone())? {
                 Some(wider) => to = wider,
-                None => return Err(not_allowed(cx, first)),
+                None => {
+                    note_lacking(cx, &to, Lacking::Ability(first.clone()))?;
+                    return Err(not_allowed(cx, first));
+                }
             }
         }
     }
@@ -6475,7 +6528,10 @@ fn op_call(
                     row = wider;
                     row.position(a).expect("just added")
                 }
-                None => return Err(not_allowed(cx, &label)),
+                None => {
+                    note_lacking(cx, &row, Lacking::Ability(label.clone()))?;
+                    return Err(not_allowed(cx, &label));
+                }
             }
         }
     };

@@ -1464,6 +1464,9 @@ pub(super) fn inferred_row(cx: &Ctx) -> Result<InferredRow> {
 /// [`inferred_row`], holding what `needs` says from the start.
 fn inferred_row_with(cx: &Ctx, needs: &effects::RowNeeds) -> Result<InferredRow> {
     let mut inferred = inferred_row(cx)?;
+    if let Some(row) = needs.row(cx, inferred.row.1.clone())? {
+        inferred.row = (cx.quote_folded(&row)?, row);
+    }
     if needs.partial() {
         let may = effects::div_ctor(cx, Builtin::DivMay)?;
         inferred.divergence = Some((cx.quote_folded(&may)?, may));
@@ -1473,8 +1476,11 @@ fn inferred_row_with(cx: &Ctx, needs: &effects::RowNeeds) -> Result<InferredRow>
 
 /// Runs `check`, which checks the body of the lambda at `at` in the row it's
 /// given and works the row out. If the body needs something that row turned
-/// out to have no room for (to be partial), it's checked again in a row that
-/// has it. Only a body that failed is checked again.
+/// out to have no room for, an ability after a row variable (`say "a"`, then
+/// `Ask.ask ()`) or to be partial, it's checked again in a row that has it,
+/// so the row doesn't depend on the order things are run in. Only a body that
+/// failed is checked again, once for each thing it needs: each ability it
+/// performs and `Partial` at most.
 fn with_own_row<T>(
     cx: &mut Ctx,
     at: Span,

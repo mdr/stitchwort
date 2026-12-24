@@ -308,9 +308,11 @@ then the narrower one" that tests (D1183) and `main` (stage 2) already use.
 >
 > Where no index is in scope (a definition that says `Partial` itself), the
 > lambda's row starts total. If its body turns out to run something partial,
-> the body is checked again in a partial row (SW-7886).
-> Only a body that failed is checked
-> again (`check::infer::with_own_row`).
+> the body is checked again in a partial row (SW-7886). In the same way a body
+> that calls something in `e` first, which makes its row exactly `{e}`, and
+> then performs `Ask`, is checked again in `{Ask | ?r}`, so that the row is
+> `{Ask | e}` in either order (SW-7883). Only a body that failed is checked
+> again, once for each thing its row lacked (`check::infer::with_own_row`).
 
 The alternative is to make it an error and add syntax to say "`e` is total".
 Every option for that syntax is a new word in rows, and no program needs it.
