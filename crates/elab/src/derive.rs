@@ -485,7 +485,15 @@ impl Elaborator {
             for c in 0..ctors {
                 for (k, field) in plan.fields[ri][c].iter().enumerate() {
                     match field {
-                        Field::Proof => self.derive_proof_type(r, c, k)?,
+                        // Made already for `T.ext`, where `r` isn't the
+                        // group's last: `==` waits for that one.
+                        Field::Proof => {
+                            let ctor = &self.kernel.data(r).ctors()[c].name;
+                            let member = format!("%{ctor}%P%{k}");
+                            if !self.has_member(r, &member) {
+                                self.derive_proof_type(r, c, k)?;
+                            }
+                        }
                         _ => self.derive_field(r, c, k)?,
                     }
                 }
