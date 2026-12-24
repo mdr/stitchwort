@@ -1,0 +1,28 @@
+isolation, lone: serializable
+isolation, in a transaction: serializable
+setup: made
+savepoints: D refused Taken "t"; inside: A;C;F; isolation serializable
+after savepoints: A;C;F
+error in nested: HANDLER FAILED: the database failed inside a transaction, and nothing of it was saved: error 23514 (c_n_check)
+after error in nested: A;C;F
+deferred at COMMIT: HANDLER FAILED: the database failed inside a transaction, and nothing of it was saved: error 23505 (d_x_key)
+after deferred: 0
+lone write refused at its end: HANDLER FAILED: the database refused a statement: error 23505 (d_x_key)
+after lone: 0
+killed in a transaction: HANDLER FAILED: the database failed inside a transaction, and nothing of it was saved: the connection was lost: the server hung up
+after killed: A;C;F
+killed, lone: HANDLER FAILED: the connection was lost under a statement, and if it was a write nobody knows whether it was saved: the server hung up
+raced: committed, saved; seats now: ada1;rival
+raced, done outside: run saw [] | rival saw 0 | run saw [rival] | no rival
+misfits: empty: Ok, 0 rows
+  null id: Fail: the database's answer doesn't read: couriers.id: a null, and the type here is not an Option
+  negative id: Fail: the database's answer doesn't read: couriers.id: a negative number, and the type here is Nat
+  null name: Fail: the database's answer doesn't read: couriers.name: a null, and the type here is not an Option
+  numeric id: Fail: the database's answer doesn't read: couriers.id: expected bigint, and the column's type number is 1700
+  extra column: Fail: the database's answer doesn't read: couriers.id: expected bigint, and the column's type number is 1700
+misfit: text id: text id: Fail: the database's answer doesn't read: couriers.id: expected bigint, and the column's type number is 25
+misfit: bool as text: t: Fail: the database's answer doesn't read: couriers.id: expected bigint, and the column's type number is 16
+misfit: columns swapped: swapped: Ok, 1 rows
+misfit: missing column: HANDLER FAILED: the database refused a statement: error 42703
+misfit: no table: HANDLER FAILED: the database refused a statement: error 42P01
+DONE exit 0 peak 226 MB after 3s

@@ -7,6 +7,9 @@ import Std.Sql.Answer (Cells)
 import Std.Postgres.Status (Idle)
 import Std.Postgres.Ended (Saved)
 
+theorem kept ∀ (state after: ()) (saved: Ok state = (Ok after: Result () Sql.Clash)): after = state :=
+  match state, after with | (), () => byComputing
+
 def plain (text: Text): Sql.Statement := { text, values = [] }
 
 def lastSeat (): {Sql (), Fail, Throw Text} Nat :=
@@ -14,7 +17,12 @@ def lastSeat (): {Sql (), Fail, Throw Text} Nat :=
     | Cells _ rows => rows.length
     | _ => 0
   if 1 ≤ taken then Throw.throw "no seats left"
-  let insert: Sql.Write () := { steps = [{ statement = plain "insert into seats values ('ada')" }], apply = Ok }
+  let insert: Sql.Write () := {
+    steps = [{ statement = plain "insert into seats values ('ada')" }],
+    apply = Ok,
+    does = state => state,
+    saves = kept
+  }
   let _ := insert.save
   taken + 1
 

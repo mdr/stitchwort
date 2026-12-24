@@ -212,7 +212,7 @@ def Booking.parcel (booking: Booking): Parcel := {
 def Paths.parcel: Path Nat := Path.from "parcels" |> .hole (Hole.nat "id")
 
 --| One statement, outside any transaction: the clash is the database's answer.
-def book (booking: Booking): {Sql Depot, Throw ApiError} Response :=
+def book (booking: Booking): {Sql Depot, Fail, Throw ApiError} Response :=
   match (Parcels.table.insert booking.parcel).save with
     | Ok _ => Http.created booking.tracking
     | Err _ => Http.refuse Status.conflict "taken" "a parcel has that number or that tracking code"
@@ -344,17 +344,21 @@ def afterDelivery (depot: Depot) (way: Sql.Way) (id: Nat): Depot :=
   (Sql.onModel depot way (() => Fail.toResult (() => Throw.toResult (() => delivered id)))).fst
 
 --| The whole handler keeps it, with its refusals: answered 200, 404 or
---| 409, every delivered parcel still has its event. Proof idea: split on
---| what the read found and on whether the write was saved; a refusal
---| leaves the depot it began with.
+--| 409, every delivered parcel still has its event. Proof idea: open the
+--| transaction with the library's lemma (`Sql.Closed.aroundIs`), then
+--| split on what the read found and on whether the write was saved; a
+--| refusal leaves the depot it began with.
 theorem deliveredKeepsRecorded ∀ (depot: Depot) (way: Sql.Way) (id: Nat) (before: depot.Recorded):
     (afterDelivery depot way id).Recorded :=
-  match found: way.arrange ((parcelById id).rows depot) with
-    | [] => before
-    | [parcel, ..rest] =>
-      match saved: (deliver id).apply depot with
-        | Ok after => deliverRecorded depot after id before saved
-        | Err clash => before
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match found: way.arrange ((parcelById id).rows depot) with
+          | [] => before
+          | [parcel, ..rest] =>
+            match saved: (deliver id).apply depot with
+              | Ok after => deliverRecorded depot after id before saved
+              | Err clash => before
 
 -- ── The whole service ────────────────────────────────────────────────────
 
@@ -408,12 +412,15 @@ theorem everyRequestKeepsRecorded ∀ (depot: Depot) (way: Sql.Way) (request: Re
         (error refused => before),
       Http.Route.onKeeps _ _ _ _ _
         (id =>
-          match found: way.arrange ((parcelById id).rows depot) with
-            | [] => before
-            | [parcel, ..rest] =>
-              match saved: (deliver id).apply depot with
-                | Ok after => deliverRecorded depot after id before saved
-                | Err clash => before)
+          match Sql.Closed.aroundIs with
+            | Witness closed same =>
+              rewrite same then
+                match found: way.arrange ((parcelById id).rows depot) with
+                  | [] => before
+                  | [parcel, ..rest] =>
+                    match saved: (deliver id).apply depot with
+                      | Ok after => deliverRecorded depot after id before saved
+                      | Err clash => before)
         (error refused => before),
       Http.Route.onKeeps _ _ _ _ _ (owner => before) (error refused => before),
       Http.Route.onKeeps _ _ _ _ _ (id => before) (error refused => before),
@@ -489,13 +496,20 @@ def onServer (port: Nat): {Net, Clock, IO} () :=
           answers.forEach (answer => IO.print "${answer.fst} ${answer.snd}")
           IO.print "the model's answers are the same: ${answers == (served Kept trial).snd}"
 
+--| What the check of the database noted when the service connected,
+--| printed before the first request is taken.
+def noted (notes: List Text): {IO} () := notes.forEach (note => IO.print "the database: ${note}")
+
 --| The service itself: the real network, one connection to the database
 --| for the service's life, and every request answered through it. The
 --| handler connects, so it stands round the serving: plain `Http.serve`
---| brings a network that only listens.
+--| brings a network that only listens. Every connection is compared with
+--| `Schema.current` first; a database that differs stops the service at
+--| the start, and fails a request when it is found on connecting again.
 def serve (settings: Postgres.Settings) (port: Nat): {IO, Fail, Partial} () := Net.real (() =>
   Clock.real (() =>
-    Sql.overPostgres settings Schema.current (() => Http.serveWith (port := port) (request => respond request))))
+    Sql.overPostgres settings Schema.current (notes := noted) (() =>
+      Http.serveWith (port := port) (request => respond request))))
 
 def main (): {IO, Fail, Partial} () := match IO.args () with
   | ["serve", database, port] =>
