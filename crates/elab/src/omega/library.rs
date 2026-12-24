@@ -22,6 +22,12 @@ pub(super) struct Lib {
     /// is the same term at the same cost; `cases` and `auto`, which try
     /// `arithmetic` on goals they expect to fail, leave it off.
     pub(super) record_fields: std::cell::Cell<bool>,
+    /// Whether searches take chains of case splits as free
+    /// ([`search::Limits::chains`]): the second try of `arithmetic` as
+    /// written, after one whose search ran out of depth.
+    pub(super) chains: std::cell::Cell<bool>,
+    /// Set when a search runs out of depth for its case splits.
+    pub(super) too_deep: std::cell::Cell<bool>,
     pub(super) prove: DefId,
     pub(super) prove_eq: DefId,
     pub(super) prove_int_eq: DefId,
@@ -472,6 +478,8 @@ impl Lib {
         };
         Ok(Lib {
             record_fields: std::cell::Cell::new(false),
+            chains: std::cell::Cell::new(false),
+            too_deep: std::cell::Cell::new(false),
             prove: def("Std.Omega.prove")?,
             prove_eq: def("Std.Omega.proveEq")?,
             prove_int_eq: def("Std.Omega.proveIntEq")?,
