@@ -952,7 +952,12 @@ fn fits_in(next: &[Cmd<'_>], rest: &[Cmd<'_>], left: usize, at: &Measure<'_>) ->
                     stack.push((indent, mode, option));
                 }
             }
-            Doc::TextBlock { text, .. } => {
+            Doc::TextBlock {
+                text,
+                src_indent,
+                least,
+                hole,
+            } => {
                 if suffix && flat_break {
                     return false;
                 }
@@ -961,16 +966,22 @@ fn fits_in(next: &[Cmd<'_>], rest: &[Cmd<'_>], left: usize, at: &Measure<'_>) ->
                     line_indent = indent.max(line_indent + 2);
                     left = at.width as isize - line_indent as isize;
                 }
-                let (first, last) = match (text.split_once('\n'), text.rsplit_once('\n')) {
-                    (Some((first, _)), Some((_, last))) => (first, last),
-                    _ => (text.as_str(), ""),
-                };
+                let first = text
+                    .split_once('\n')
+                    .map_or(text.as_str(), |(first, _)| first);
                 left -= first.chars().count() as isize;
                 if text.contains('\n') {
                     if left < 0 {
                         return false;
                     }
+                    // The last line as [`Printer::verbatim`] will write it,
+                    // not as the source has it: they differ by the move to
+                    // this line, and the next run reads what was written.
+                    let shift = line_indent as i64 - *src_indent as i64;
+                    let shifted = shift_lines(text, shift, *least, *hole);
+                    let last = shifted.rsplit('\n').next().unwrap_or_default();
                     left = width as isize - last.chars().count() as isize;
+                    line_indent = last.len() - last.trim_start_matches(' ').len();
                 }
             }
         }
