@@ -1,0 +1,53 @@
+# L-SPLIT-TRANSACTION: A write that rests on a read, with a gap between them
+
+A warning: the definition reads something others use too (a database, say), and then writes it because of what it read, and nothing makes the two one step. Another request may come in between. Two that both read "the room is free" then both book it, each answered as if all were well. No test on a model shows this, since there one request has the database to itself. Put the read and the write in one transaction, `Sql.transaction (() => …)`.
+
+It looks through the functions the definition calls, in any namespace. A write rests on a read when it is given something worked out from it, when the read chose the branch it is in, or when it comes after a check that may have stopped (`Throw`, `Fail`) because of what it read.
+
+Left alone: one write, or reads only; a write that does the same whatever was read; a transaction that reads for itself, whatever was read before it; and a helper that its own namespace uses only inside a transaction. A helper that only other namespaces use is reported, though they may all have a transaction: give it one too, as a transaction inside another joins it.
+
+Some such writes are right: a constraint in the database refuses the bad ones, or the rule holds in whatever state the write finds. Then `@[allow "split-transaction"] -- why` silences the warning. `Sql.keeps` states such a rule, and a proof of it shows that the write is safe (`examples/accept/sql-keeps.sw`).
+
+Not seen: what an earlier round of a loop read; a function kept in a record or a list and called from there; an interface's method; a write that rests on whether an earlier write was saved; two reads that should agree; a transaction that writes because of an earlier read and also reads something else. So silence is no proof.
+
+A library says what is shared: `@[shared.read "the database"]` on the function its reads go through, `@[shared.write "the database"]` on those its writes do, and `@[shared.whole "the database"]` on the one that makes a computation one step.
+
+```sw broken
+import Std (Fail, List, Nat, Sql, Throw, Text)
+
+type Booking = { room: Nat, guest: Text }
+type Inn = { bookings: List Booking }
+
+def Bookings.table: Sql.Table Inn Booking :=
+  Sql.table "bookings"
+    (.bookings)
+    (Sql.Shape.of ((room: Nat) (guest: Text) => { room, guest }) |> .with (.room) |> .with (.guest))
+    (key := (.guest))
+
+def book (room: Nat) (guest: Text): {Sql Inn, Fail, Throw Text} () :=
+  if (Bookings.table.all |> .whereIs (.room) room).any.fetch then Throw.throw "the room is taken"
+  else
+    match (Bookings.table.insert { room, guest }).save with
+      | Ok _ => ()
+      | Err _ => Throw.throw "that guest has a room"
+```
+
+```sw fixed
+import Std (Fail, List, Nat, Sql, Throw, Text)
+
+type Booking = { room: Nat, guest: Text }
+type Inn = { bookings: List Booking }
+
+def Bookings.table: Sql.Table Inn Booking :=
+  Sql.table "bookings"
+    (.bookings)
+    (Sql.Shape.of ((room: Nat) (guest: Text) => { room, guest }) |> .with (.room) |> .with (.guest))
+    (key := (.guest))
+
+def book (room: Nat) (guest: Text): {Sql Inn, Fail, Throw Text} () := Sql.transaction (() =>
+  if (Bookings.table.all |> .whereIs (.room) room).any.fetch then Throw.throw "the room is taken"
+  else
+    match (Bookings.table.insert { room, guest }).save with
+      | Ok _ => ()
+      | Err _ => Throw.throw "that guest has a room")
+```

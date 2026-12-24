@@ -2,6 +2,7 @@ import Sql.Answer (Known)
 import Sql.Mark (Begin)
 import Sql.Pieces (Last, Then)
 import Sql.Turn (Arrives, GoesOn, Stops)
+import Sql.Way (Kept)
 
 --| What it means that a handler keeps a rule while other requests use the
 --| same database.
@@ -241,3 +242,56 @@ def Sql.Mixture.turn (mixture: Sql.Mixture request db a) (serve: request → () 
 def Sql.mixed (serve: request → () → {Sql db} a) (start: db) (turns: List (Sql.Turn request)):
     Sql.Mixture request db a :=
   turns.foldLeft { now = start, open = [], answered = [] } (mixture turn => mixture.turn serve turn)
+
+--| How the mixture can end, one piece of one open request at a time, whichever
+--| is next: a mixture for each order of the pieces. After `pieces` pieces it
+--| stops, and what isn't finished is still among `open`.
+def Sql.Mixture.ends (mixture: Sql.Mixture request db a) (serve: request → () → {Sql db} a):
+    (pieces: Nat) → List (Sql.Mixture request db a)
+  | Zero => [mixture]
+  | Succ rest =>
+    if mixture.open.isEmpty then [mixture]
+    else (List.range 0 mixture.open.length).flatMap (place => (mixture.turn serve (GoesOn place)).ends serve rest)
+
+--| What can come of these requests when they arrive at once, on the model: a
+--| mixture for every order in which their pieces can fall between one
+--| another. A piece is one operation or one whole [`Sql.transaction`]. So a
+--| test, with no proof, can find a write that rests on what is no longer so:
+--|
+--|   import Std (Bool, Fail, List, Nat, Sql, Text, Throw)
+--|
+--|   type Seat = { row: Nat, guest: Text }
+--|   type Hall = { seats: List Seat }
+--|
+--|   def Seats.table: Sql.Table Hall Seat :=
+--|     Sql.table "seats"
+--|       (.seats)
+--|       (Sql.Shape.of ((row: Nat) (guest: Text) => { row, guest }) |> .with (.row) |> .with (.guest))
+--|       (key := (.guest))
+--|
+--|   --| Seats a guest in a row that has one seat.
+--|   def seat (row: Nat) (guest: Text): {Sql Hall, Fail, Throw Text} () := Sql.transaction (() =>
+--|     if (Seats.table.all |> .whereIs (.row) row).any.fetch then Throw.throw "taken"
+--|     else
+--|       match (Seats.table.insert { row, guest }).save with
+--|         | Ok _ => ()
+--|         | Err _ => Throw.throw "seated")
+--|
+--|   def asked (guest: Text): () → {Sql Hall} Bool :=
+--|     () => (Fail.toResult (() => Throw.toResult (() => seat 1 guest))) == Ok (Ok ())
+--|
+--|   test "two guests at once: one has the seat, whatever the order" :=
+--|     (Sql.everyOrder asked { seats = [] } ["Ada", "Bob"]).all (after => after.now.seats.length == 1)
+--|
+--| Without the `Sql.transaction` that test fails. `serve` is what the service
+--| does for a request, as for [`Sql.mixed`]; `answered` has each request with
+--| its answer, the latest first.
+--|
+--| The orders are many: two requests of 3 pieces have 20, two of 5 have 252,
+--| three of 3 have 1680. Keep to two or three short requests. No more than
+--| `pieces` pieces are done in all; a mixture with requests still `open`
+--| needed more.
+def Sql.everyOrder (serve: request → () → {Sql db} a) (start: db) (requests: List request)
+    (way: Sql.Way := Kept) (pieces: Nat := 12):
+    List (Sql.Mixture request db a) :=
+  (Sql.mixed serve start (requests.map (asked => Arrives asked way))).ends serve pieces
