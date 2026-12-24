@@ -3,6 +3,80 @@ import Sql.Kind (TextKind, IntegerKind, BooleanKind)
 import Sql.Piece (Raw, Hole)
 import Sql.Clash (Taken, Missing, StillUsed)
 
+--| `Sql`: a database's tables, queries and writes as values. Each query
+--| and write holds two things: the statement that would be sent (names
+--| quoted, values as numbered placeholders, never in the text) and what it
+--| means, a pure function on a model of the database, so a test needs no
+--| database and a theorem can say what a query answers or what a write
+--| keeps true. Nothing here talks to a database: sending a statement is a
+--| later step, and that a database agrees with the model is tested, not
+--| proved.
+--|
+--|   import Std (Sql)
+--|
+--|   type Courier = { id: Nat, name: Text }
+--|   type Depot = { couriers: List Courier }
+--|
+--|   def Couriers.id: Sql.Column Courier Nat := { name = "id", get = .id, put = r x => { r | id = x } }
+--|   def Couriers.name: Sql.Column Courier Text := { name = "name", get = .name, put = r x => { r | name = x } }
+--|
+--|   def Couriers.table: Sql.Table Depot Courier := {
+--|     name = "couriers",
+--|     columns = [Couriers.id.field, Couriers.name.field],
+--|     key = Couriers.id.unique,
+--|     rows = .couriers,
+--|     put = depot rows => { depot | couriers = rows },
+--|     stored = depot rows => byComputing
+--|   }
+--|
+--|   def named (name: Text): Sql.Ordered Depot Courier :=
+--|     Couriers.table.all |> .where (Couriers.name.is name) |> .orderBy Couriers.id
+--|
+--|   def depot: Depot := { couriers = [{ id = 8, name = "Hare" }, { id = 7, name = "Swift" }] }
+--|
+--|   test "what is sent, and what it means" :=
+--|     (named "Swift").statement.text == "select \"id\", \"name\" from \"couriers\" where \"name\" = $1 order by \"id\""
+--|       ∧ ((named "Swift").run depot).map .id == [7]
+--|
+--|   test "a key already there is a value, and nothing is saved" :=
+--|     (Couriers.table.insert { id = 7, name = "Tortoise" }).leaves depot == depot
+--|
+--| **Writing a table.** A [`Sql.Column`] is a column's name with how to
+--| read and replace it in a row; a [`Sql.Table`] lists its columns, key,
+--| unique constraints and references, and says where its rows are in the
+--| model. Build a query from `table.all` with `where`, `orderBy`, `thenBy`
+--| and `limit`, a condition from a column (`is`, `atLeast`, `atMost`,
+--| `isNull`, `notNull`) with `not`, `and` and `or`, and a write with
+--| `insert`, `change`, `set` and `delete`, joined by `then`.
+--| [`Sql.Table.faults`] compares a table with the database's schema.
+--|
+--| **What the model is honest about.**
+--|
+--| - *Order.* The model's rows are a list, but a query's meaning is not
+--|   that list: it is [`Sql.Query.Allows`], every answer a database may
+--|   give, which without `orderBy` is the rows in any order. A theorem
+--|   about a query is stated for every allowed answer. `run` gives one of
+--|   them, for tests.
+--| - *Ties.* With `orderBy`, rows equal in every ordering column may come
+--|   either way round ([`Sql.Ordered.Allows`]), so a `limit` may cut
+--|   either of them.
+--| - *Nulls.* A column that may be null is an `Option`. A comparison with
+--|   a null is unknown, and `where` keeps only rows whose condition is
+--|   true, so a null row passes neither a condition nor its `not`.
+--| - *Keys.* Rows clash on a key only when their values are equal and not
+--|   null: any number of rows may hold a null in a unique column.
+--| - *Constraints.* A write is judged on the state it would leave, as a
+--|   database judges at a statement's end; a refusal is a value,
+--|   [`Sql.Clash`], and a refused `then` saves nothing.
+--|
+--| The theorems to lean on by name are in `Sql/Laws.sw`:
+--| [`Sql.Query.whereSound`], [`Sql.Query.whereMeans`],
+--| [`Sql.Ordered.allowedFrom`], [`Sql.Table.insertSaved`],
+--| [`Sql.Table.insertTaken`], [`Sql.Write.thenSaved`],
+--| [`Sql.Write.refusedLeaves`] and [`Sql.Unique.keptApart`].
+-- docs/proposals/sql-library.md is the design; database-approaches.md
+-- (approach 3) the evidence. D4201-D4203.
+
 --| A value as a database is sent it: null, text, a whole number or a
 --| truth value. Values travel beside a statement's text, never inside it.
 type Sql.Value =
@@ -226,12 +300,15 @@ def Sql.Unique.kept (unique: Sql.Unique row): (rows: List row) → Bool
   | [] => True
   | [first, ..rest] => !(rest.any (unique.clash first)) && unique.kept rest
 
---| Why a write was refused: a key or unique constraint's columns already
---| hold those values; a reference's column points at no row of its
---| target; or a row to be removed or changed is still pointed at by the
---| column of the table `by`.
+--| Why a write was refused: a row of the table already has the key, or
+--| a unique column's value, that the write would give another; a
+--| reference's column points at no row of its target; or a row to be
+--| removed or changed is still pointed at by the column of the table
+--| `by`. `Taken` doesn't say which key: an insert asks the database to
+--| add the row unless one clashes, and the answer is only whether it did.
+--| [`Sql.Table.clashing`] is the query that finds the rows in the way.
 type Sql.Clash =
-  | Taken (table: Text) (columns: List Text)
+  | Taken (table: Text)
   | Missing (table: Text) (column: Text) (target: Text)
   | StillUsed (table: Text) (by: Text) (column: Text)
 
@@ -283,9 +360,9 @@ type Sql.Table (db: Type) (row: Type) = {
   name: Text,
   columns: List (Sql.Field row),
   key: Sql.Unique row,
-  unique: List (Sql.Unique row),
-  references: List (Sql.Reference db row),
-  referredBy: List (Sql.Referrer db),
+  unique: List (Sql.Unique row) := [],
+  references: List (Sql.Reference db row) := [],
+  referredBy: List (Sql.Referrer db) := [],
   rows: db → List row,
   put: db → List row → db,
   stored: ∀ (state: db) (new: List row) => rows (put state new) = new
@@ -306,7 +383,7 @@ def Sql.Table.sound (table: Sql.Table db row) (state: db): Bool := table.uniques
 --| database's choice.
 def Sql.Table.settle (table: Sql.Table db row) (state: db) (new: List row): Result db Sql.Clash :=
   match table.uniques.find (unique => !(unique.kept new)) with
-    | Some unique => Err (Taken table.name unique.columns)
+    | Some _ => Err (Taken table.name)
     | None =>
       let after := table.put state new
       match table.references.find (reference => !(new.all (reference.present after))) with
@@ -415,11 +492,26 @@ def Sql.Ordered.statement (ordered: Sql.Ordered db row): Sql.Statement :=
     | Some count => [Raw " limit ", Hole (Whole count.toInt)]
   Sql.Statement.of (ordered.query.pieces ++ order ++ limit)
 
---| One or more writes that are saved together or not at all: the
---| statements sent in one transaction, and what they do to the model,
---| which is the new state or the constraint that refused them.
+--| A statement of a write, and how its refusal shows. With `noRow`, the
+--| statement returns a row when it did its work, and no row means the
+--| write is refused with that clash: the clash is asked for, not caught
+--| as an error. Inside a serializable transaction a caught unique
+--| violation can name a row the transaction can't see, an answer that
+--| fits no order of the transactions (docs/reviews/serializable-rerun.md,
+--| rule 8). Any other refusal arrives as the database's error.
+type Sql.Step = { statement: Sql.Statement, noRow: Option Sql.Clash }
+
+--| The step of some pieces, refused only by an error.
+def Sql.Step.of (pieces: List Sql.Piece): Sql.Step := { statement = Sql.Statement.of pieces, noRow = None }
+
+--| One or more writes that are saved together or not at all: the steps
+--| sent in one transaction, and what they do to the model, which is the
+--| new state or the constraint that refused them. Whoever runs the steps
+--| owes the model this: when a step is refused, by an error or by
+--| returning no row, the transaction is rolled back, so the steps before
+--| it are not saved either, and the steps after it are not sent.
 type Sql.Write (db: Type) = {
-  statements: List Sql.Statement,
+  steps: List Sql.Step,
   apply: db → Result db Sql.Clash
 }
 
@@ -429,23 +521,52 @@ def Sql.Write.leaves (write: Sql.Write db) (state: db): db := match write.apply 
   | Ok after => after
   | Err _ => state
 
---| Both writes in one transaction: if either is refused, neither is saved.
+--| Both writes in one transaction: if either is refused, neither is
+--| saved. A second write refused by returning no row (an insert that
+--| clashed) raises no error in the database, so the first is undone only
+--| because the runner rolls the transaction back, as [`Sql.Write`] says.
 def Sql.Write.then (first second: Sql.Write db): Sql.Write db :=
-  { statements = first.statements ++ second.statements, apply = state => (first.apply state).flatMap second.apply }
+  { steps = first.steps ++ second.steps, apply = state => (first.apply state).flatMap second.apply }
 
---| Add a row.
+--| Add a row, unless it clashes with one that is there. What is sent is
+--| `insert … on conflict do nothing returning` the key: a row back means
+--| added, and no row means `Taken`, with the table as it was.
 def Sql.Table.insert (table: Sql.Table db row) (new: row): Sql.Write db := {
-  statements = [
-    Sql.Statement.of
-      ([
-        Raw
-          "insert into ${Sql.name table.name} (${(table.columns.map (field => Sql.name field.name)).joinWith ", "}) values ("
-      ]
-        ++ Sql.Piece.join (table.columns.map (field => [Hole (field.write new)])) ", "
-        ++ [Raw ")"])
+  steps = [
+    {
+      statement = Sql.Statement.of
+        ([
+          Raw
+            "insert into ${Sql.name table.name} (${(table.columns.map (field => Sql.name field.name)).joinWith ", "}) values ("
+        ]
+          ++ Sql.Piece.join (table.columns.map (field => [Hole (field.write new)])) ", "
+          ++ [Raw ") on conflict do nothing returning ${(table.key.columns.map Sql.name).joinWith ", "}"]),
+      noRow = Some (Taken table.name)
+    }
   ],
   apply = state => table.settle state [new, ..table.rows state]
 }
+
+--| Whether a row shares the key with `new`, as a condition: each of the
+--| key's columns equals `new`'s value. Unknown when a value is null, so a
+--| null clashes with nothing.
+def Sql.Unique.shares (unique: Sql.Unique row) (new: row): Sql.Condition row := {
+  pieces = Sql.Piece.join
+    (unique.fields.map (field => [Raw (Sql.name field.name ++ " = "), Hole (field.write new)]))
+    " and ",
+  truth = r =>
+    unique.fields.foldLeft (Some True) (soFar field =>
+      Sql.and3 soFar
+        (if (field.write r).isNull || (field.write new).isNull then None else Some (field.write r == field.write new)))
+}
+
+--| The rows in the way of inserting `new`: those that share its key or
+--| one of its unique columns' values. After a `Taken`, run in the same
+--| transaction, it says which rows clashed, and so on which columns;
+--| there may be several, one for each constraint.
+def Sql.Table.clashing (table: Sql.Table db row) (new: row): Sql.Query db row :=
+  let shares := table.unique.foldLeft (table.key.shares new) (soFar unique => soFar.or (unique.shares new))
+  table.all.where shares
 
 --| A column given a new value: written `column.to x`.
 type Sql.Change (row: Type) = { name: Text, value: Sql.Value, apply: row → row }
@@ -458,12 +579,16 @@ def Sql.Column.to [auto stored: Sql.Stored a] (column: Sql.Column row a) (x: a):
 def Sql.Change.all (changes: List (Sql.Change row)) (r: row): row :=
   changes.foldLeft r (soFar change => change.apply soFar)
 
---| Make the changes to every row the condition is true of.
+--| Make the changes to every row the condition is true of. The model
+--| judges keys on the rows as the statement leaves them. PostgreSQL
+--| checks a key that is not deferrable row by row, so a `set` that moves
+--| several rows' key values past each other can be refused there and
+--| saved here; declare such a key `deferrable initially immediate`.
 def Sql.Table.set (table: Sql.Table db row) (changes: List (Sql.Change row)) (condition: Sql.Condition row):
     Sql.Write db :=
   {
-    statements = [
-      Sql.Statement.of
+    steps = [
+      Sql.Step.of
         ([Raw "update ${Sql.name table.name} set "]
           ++ Sql.Piece.join (changes.map (change => [Raw (Sql.name change.name ++ " = "), Hole change.value])) ", "
           ++ [Raw " where ", ..condition.pieces])
@@ -475,8 +600,8 @@ def Sql.Table.set (table: Sql.Table db row) (changes: List (Sql.Change row)) (co
 --| Replace the row that has `new`'s key by `new`. With no such row,
 --| nothing changes.
 def Sql.Table.change (table: Sql.Table db row) (new: row): Sql.Write db := {
-  statements = [
-    Sql.Statement.of
+  steps = [
+    Sql.Step.of
       ([Raw "update ${Sql.name table.name} set "]
         ++ Sql.Piece.join
           (table.columns.map (field => [Raw (Sql.name field.name ++ " = "), Hole (field.write new)]))
@@ -492,6 +617,99 @@ def Sql.Table.change (table: Sql.Table db row) (new: row): Sql.Write db := {
 --| Remove every row the condition is true of. Refused, with `StillUsed`,
 --| while another table's row points at one of them.
 def Sql.Table.delete (table: Sql.Table db row) (condition: Sql.Condition row): Sql.Write db := {
-  statements = [Sql.Statement.of [Raw "delete from ${Sql.name table.name} where ", ..condition.pieces]],
+  steps = [Sql.Step.of [Raw "delete from ${Sql.name table.name} where ", ..condition.pieces]],
   apply = state => table.settle state ((table.rows state).filter (r => !(condition.holds r)))
 }
+
+--| The key column of [`Sql.Example.table`]: a pair's first part.
+def Sql.Example.a: Sql.Column (Nat, Option Nat) Nat := { name = "a", get = .fst, put = r x => (x, r.snd) }
+
+--| The unique, nullable column of [`Sql.Example.table`]: a pair's second
+--| part.
+def Sql.Example.b: Sql.Column (Nat, Option Nat) (Option Nat) := { name = "b", get = .snd, put = r x => (r.fst, x) }
+
+--| A small table for this library's own tests and examples: rows are
+--| pairs, column `a` is the key and `b` is unique and may be null, and the
+--| database modelled is just the list of rows.
+def Sql.Example.table: Sql.Table (List (Nat, Option Nat)) (Nat, Option Nat) := {
+  name = "pairs",
+  columns = [Sql.Example.a.field, Sql.Example.b.field],
+  key = Sql.Example.a.unique,
+  unique = [Sql.Example.b.unique],
+  rows = rows => rows,
+  put = state new => new,
+  stored = state new => byComputing
+}
+
+test "Sql: a name is quoted, and a quote in it doubled" :=
+  Sql.name "owner" == "\"owner\"" ∧ Sql.name "a\"; drop table x; --" == "\"a\"\"; drop table x; --\""
+
+test "Sql: values are numbered placeholders, never text" :=
+  (Sql.Example.table.all |> .where (Sql.Example.a.atLeast 2) |> .where (Sql.Example.b.is (Some 5))).statement
+    == { text = "select \"a\", \"b\" from \"pairs\" where (\"a\" >= $1) and (\"b\" = $2)", values = [Whole 2, Whole 5] }
+
+test "Sql: a comparison with a null is unknown, and stays unknown under not" :=
+  let is5 := Sql.Example.b.is (Some 5)
+  is5.truth (1, None) == None
+    ∧ is5.not.truth (1, None) == None
+    ∧ !(is5.holds (1, None))
+    ∧ !(is5.not.holds (1, None))
+    ∧ (Sql.Example.b.is None).truth (1, None) == None
+    ∧ Sql.Example.b.isNull.holds (1, None)
+
+test "Sql: and, or with unknown" :=
+  let unknown := Sql.Example.b.is (Some 5)
+  let yes := Sql.Example.a.is 1
+  let no := Sql.Example.a.is 2
+  (unknown.and no).truth (1, None) == Some False
+    ∧ (unknown.and yes).truth (1, None) == None
+    ∧ (unknown.or yes).truth (1, None) == Some True
+    ∧ (unknown.or no).truth (1, None) == None
+
+test "Sql: nulls are distinct in a unique column, values are not" :=
+  Sql.Example.table.sound [(1, None), (2, None), (3, Some 5)] ∧ !(Sql.Example.table.sound [(1, Some 5), (2, Some 5)])
+
+test "Sql: order is ascending with nulls last, and a limit takes the first" :=
+  let ordered := Sql.Example.table.all |> .orderBy Sql.Example.b |> .thenBy Sql.Example.a
+  ordered.run [(1, None), (2, Some 9), (3, Some 4)] == [(3, Some 4), (2, Some 9), (1, None)]
+    ∧ (ordered.limit 1).run [(1, None), (2, Some 9), (3, Some 4)] == [(3, Some 4)]
+    ∧ (ordered.limit 1).statement
+      == { text = "select \"a\", \"b\" from \"pairs\" order by \"b\", \"a\" limit $1", values = [Whole 1] }
+
+test "Sql: an insert is saved or refused with its cause" :=
+  (Sql.Example.table.insert (2, Some 5)).apply [(1, Some 4)] == Ok [(2, Some 5), (1, Some 4)]
+    ∧ (Sql.Example.table.insert (1, None)).apply [(1, Some 4)] == Err (Taken "pairs")
+    ∧ (Sql.Example.table.insert (2, Some 4)).apply [(1, Some 4)] == Err (Taken "pairs")
+    ∧ (Sql.Example.table.insert (2, None)).apply [(1, None)] == Ok [(2, None), (1, None)]
+
+test "Sql: change by key, set on a condition, delete" :=
+  (Sql.Example.table.change (1, Some 7)).apply [(1, Some 4), (2, None)] == Ok [(1, Some 7), (2, None)]
+    ∧ (Sql.Example.table.set [Sql.Example.b.to None] (Sql.Example.a.atLeast 1)).apply [(1, Some 4), (2, Some 5)]
+      == Ok [(1, None), (2, None)]
+    ∧ (Sql.Example.table.set [Sql.Example.b.to (Some 5)] (Sql.Example.a.atLeast 1)).apply [(1, Some 4), (2, None)]
+      == Err (Taken "pairs")
+    ∧ (Sql.Example.table.delete (Sql.Example.b.is (Some 4))).apply [(1, Some 4), (2, None)] == Ok [(2, None)]
+    ∧ (Sql.Example.table.change (1, Some 7)).steps.map .statement
+      == [
+        { text = "update \"pairs\" set \"a\" = $1, \"b\" = $2 where \"a\" = $3", values = [Whole 1, Whole 7, Whole 1] }
+      ]
+
+test "Sql: two writes together are both saved or neither" :=
+  let both := (Sql.Example.table.insert (2, None)).then (Sql.Example.table.insert (1, None))
+  both.leaves [(1, Some 4)] == [(1, Some 4)] ∧ both.leaves [(3, Some 4)] == [(1, None), (2, None), (3, Some 4)]
+
+test "Sql: an insert asks for its clash, and a query finds the rows in the way" :=
+  (Sql.Example.table.insert (2, Some 5)).steps
+    == [
+      {
+        statement = {
+          text = "insert into \"pairs\" (\"a\", \"b\") values ($1, $2) on conflict do nothing returning \"a\"",
+          values = [Whole 2, Whole 5]
+        },
+        noRow = Some (Taken "pairs")
+      }
+    ]
+    ∧ (Sql.Example.table.clashing (2, Some 5)).run [(1, Some 5), (2, None), (3, Some 4)] == [(1, Some 5), (2, None)]
+    ∧ (Sql.Example.table.clashing (2, None)).run [(1, None), (3, Some 4)] == []
+    ∧ (Sql.Example.table.clashing (2, Some 5)).statement
+      == { text = "select \"a\", \"b\" from \"pairs\" where (\"a\" = $1) or (\"b\" = $2)", values = [Whole 2, Whole 5] }

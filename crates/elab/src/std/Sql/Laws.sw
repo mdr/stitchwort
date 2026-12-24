@@ -207,17 +207,16 @@ theorem Sql.Table.deleteSaved ∀ (table: Sql.Table db row) (state after: db) (c
   table.settleSaved state after _ saved
 
 --| `Taken` is said only when it is so: the rows as the write would leave
---| them have two that share the named key or unique constraint. Every
+--| them have two that share the key or a unique constraint. Every
 --| write on one table is a `settle` of its new rows, so this reads any
 --| of them.
-theorem Sql.Table.settleTaken ∀ (table: Sql.Table db row) (state: db) (new: List row) (name: Text) (columns: List Text)
-    (refused: table.settle state new = Err (Taken name columns)):
-    ∃ (unique ∈ table.uniques) => unique.columns = columns ∧ unique.kept new = False :=
+theorem Sql.Table.settleTaken ∀ (table: Sql.Table db row) (state: db) (new: List row) (name: Text)
+    (refused: table.settle state new = Err (Taken name)):
+    ∃ (unique ∈ table.uniques) => unique.kept new = False :=
   match taken: table.uniques.find (unique => !(unique.kept new)) with
     | Some unique =>
       let found := List.findSome table.uniques (unique => !(unique.kept new)) unique taken
-      let sameColumns: unique.columns = columns := cases
-      (unique, found.right, Both sameColumns (Bool.notTrue (unique.kept new) found.left))
+      (unique, found.right, Bool.notTrue (unique.kept new) found.left)
     | None =>
       match missing: table.references.find (reference => !(new.all (reference.present (table.put state new)))) with
         | None =>
@@ -279,17 +278,18 @@ theorem Sql.Table.settleUsed ∀ (table: Sql.Table db row) (state: db) (new: Lis
 
 --| An insert into a table whose keys were distinct is refused as `Taken`
 --| only for its stated cause: a row already there shares the new row's
---| value of the named key or unique constraint.
-theorem Sql.Table.insertTaken ∀ (table: Sql.Table db row) (state: db) (new: row) (name: Text) (columns: List Text)
+--| value of the key or of a unique constraint. Which rows they are is
+--| [`Sql.Table.clashing`]'s to find.
+theorem Sql.Table.insertTaken ∀ (table: Sql.Table db row) (state: db) (new: row) (name: Text)
     (sound: table.sound state = True)
-    (refused: (table.insert new).apply state = Err (Taken name columns)):
-    ∃ (unique ∈ table.uniques) => unique.columns = columns ∧ (table.rows state).any (unique.clash new) = True :=
-  match table.settleTaken state [new, ..table.rows state] name columns refused with
-    | (unique, member, Both sameColumns broken) =>
+    (refused: (table.insert new).apply state = Err (Taken name)):
+    ∃ (unique ∈ table.uniques) => (table.rows state).any (unique.clash new) = True :=
+  match table.settleTaken state [new, ..table.rows state] name refused with
+    | (unique, member, broken) =>
       let wasKept: unique.kept (table.rows state) = True :=
         List.allMember (.kept (table.rows state)) table.uniques sound unique member
       let clashes: (table.rows state).any (unique.clash new) = True := cases
-      (unique, member, Both sameColumns clashes)
+      (unique, member, clashes)
 
 --| What `kept` says, pair by pair: of any two of the rows, the earlier
 --| and the later don't share the key.
