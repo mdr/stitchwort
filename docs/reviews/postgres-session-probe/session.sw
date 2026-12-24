@@ -4,12 +4,14 @@
 --
 --   $ stitchwort test session.sw
 --
+--   $ stitchwort run session.sw      (against a real server, with relay.py: part 8)
+--
 -- Part 1 is the wire: bytes to messages and back. Part 2 is one exchange, a
 -- state machine over messages. Part 3 keeps a connection and its transactions
 -- over a network. Part 4 is the typed layer, cut down from desk.sw as its
 -- patch leaves it. Parts 1 to 4 would be std. Part 5 is a pretend server that
--- speaks the protocol; part 6 the desk; part 7 the tests. No byte here has met
--- a real server, and sign-in is trust or a plain password.
+-- speaks the protocol; part 6 the desk; part 7 the tests; part 8 the
+-- same program and a real server. Sign-in is trust or a plain password.
 import Std (
   Bool,
   Byte,
@@ -21,6 +23,7 @@ import Std (
   Eq,
   Fail,
   Http,
+  IO,
   Instant,
   Int,
   Json,
@@ -163,6 +166,7 @@ def Backend.decode (tag: Nat) (body: Bytes): Option Backend := match tag with
   | 84 => (columnFacts (toNumber (body.take 2)) (body.drop 2)).map Columns
   | 68 => (dataValues (toNumber (body.take 2)) (body.drop 2)).map DataRow
   | 67 => (cutString body).map (.fst >> Complete)
+  | 73 => Some (Complete "") -- an empty statement ends so
   | 69 => (Sql.Error.ofFields body).map Refused
   | 78 => (Sql.Error.ofFields body).map Notice
   | 90 =>
@@ -184,7 +188,7 @@ type Cut =
 def cutMessage (bytes: Bytes): Cut := match bytes.uncons with
   | None => Short
   | Some (tag, after) =>
-    if ¬[82, 49, 50, 110, 83, 75, 65, 84, 68, 67, 69, 78, 90].contains tag.value then
+    if ¬[82, 49, 50, 110, 83, 75, 65, 84, 68, 67, 73, 69, 78, 90].contains tag.value then
       Broken "a message of type ${tag.value}"
     else if after.length < 4 then Short
     else
@@ -454,7 +458,7 @@ def Conn.perform (conn: Conn) (request: Sql.Request):
         if begun then Err ({ why = "the connection was lost inside a transaction", gone = False, error = None }: Lost)
         else Link.open conn.settings
     match ready with
-      | Err lost => (Err (lost.toError (if begun then "25P02" else "08001")), { conn | link = None })
+      | Err lost => (Err (lost.toError (if begun then "08006" else "08001")), { conn | link = None })
       | Ok link =>
         let guarded := ¬conn.scopes.isEmpty ∧ request.canClash
         let before :=
@@ -498,7 +502,9 @@ def Conn.commit (conn: Conn) (depth: Nat): {Net, Clock} (Result () Sql.Error, Co
       if ¬scope.sent then (Ok (), ended)
       else
         match conn.link with
-          | None => (failed "the connection was lost, so the transaction was rolled back", ended)
+          | None =>
+            let lost: Sql.Error := { code = "08006", constraint = "", message = "the connection was lost" }
+            (Err lost, ended)
           | Some link =>
             if link.status != InBlock then
               (failed "a statement in the transaction failed, so it was rolled back", conn.settle depth)
@@ -1554,6 +1560,12 @@ test "a sum of a bigint column is numeric, which no cell holds" :=
   Cell.ofColumn "total" 1700 (Some "7".utf8)
     == Err { code = "row", constraint = "", message = "column total has type number 1700, which has no cell" }
 
+test "an empty statement ends in EmptyQueryResponse, and gives no rows" :=
+  let empty := framed "I" []
+  (match cutMessage empty with
+    | Message (Complete tag) rest => tag == "" ∧ rest.isEmpty
+    | _ => False)
+
 test "an error ends one exchange, and the connection is used again" :=
   let (after, outcome, _) := Server.stocked.run (() =>
     let wrong := Sql.ask (Written "selct" [])
@@ -1640,7 +1652,7 @@ test "a connection lost inside a transaction, the error swallowed: what follows 
       let _ := Sql.ask (Select "tools" [])
       let _ := Sql.ask (Insert "tools" [("name", Words "axe"), ("owned", Whole 1), ("lent", Whole 0)])
       (Sql.ask (Insert "tools" [("name", Words "vice"), ("owned", Whole 1), ("lent", Whole 0)])).isOk))
-  outcome == Err "the transaction wasn't saved: error 25P02"
+  outcome == Err "the transaction wasn't saved: the connection was lost (08006)"
     ∧ { after | troubles = [] }.gives (() => (Tools.table.where []).length) == Ok 1
 
 test "a password, right and wrong" :=
@@ -1726,3 +1738,184 @@ test "over HTTP: lent twice across a restart of the database, none left, no such
       ["listening on 127.0.0.1:8099", "postgres said: 01000, 01000, 01000, 01000, 01000",
         "500 POST /tools/99999999999999999999/loans: error 22003", "stopped"]
     )
+
+-- Part 8: the same program against a real server
+--
+-- `Net` can't open a connection, so `main` listens on 127.0.0.1:55431 and
+-- relay.py joins each connection to a server. real.txt is what it printed, and
+-- real-messages.txt the messages.
+
+--| Each connection is the next one the relay makes.
+def Dial.relayed (listener: Listener) (prog: () → {Dial, Net | e} a): {Net | e} a :=
+  handle prog() with
+    | return result => result
+    | Dial.connect _, resume => resume (Net.accept listener)
+
+def realSettings: Settings := { settings | within = Duration.ofSeconds 30 }
+
+def schemaSql: List Text := ["drop table if exists loans, tools, later",
+  "create table later (n bigint unique deferrable initially deferred)",
+  "create table tools (id bigint generated always as identity primary key, name text not null unique, owned bigint not null, lent bigint not null, check (lent <= owned))",
+  "create table loans (id bigint generated always as identity primary key, tool bigint not null references tools, member text not null, days integer not null, back boolean not null, note text)",
+  "create or replace function chatty(n bigint) returns bigint language plpgsql as $$ begin raise notice 'row %', n; return n; end $$"]
+
+def raw (sql: Text) (values: List Cell): {Sql} Text := match Sql.ask (Written sql values) with
+  | Ok rows => "${rows.length} rows"
+  | Err error => "${error.code} [${error.constraint}] ${error.message}"
+
+--| A clash handled inside a transaction, an error outside one, and a read:
+--| what `realBytes` holds.
+def recorded(): {Sql, Fail} Text :=
+  let saw' := addTool "saw" 2
+  let (again, axe) := Sql.transaction (() => (addTool "saw" 1, addTool "axe" 1))
+  let wrong := raw "select $1::bigint / 0" [Whole 1]
+  let names := (Tools.table.where []).map (.snd.name)
+  let taken := match again with
+    | Err (Taken column) => column
+    | _ => "?"
+  "${saw'.map (.value)} ${taken} ${axe.map (.value)} ${names} ${wrong}"
+
+--| One scenario on a connection of its own, or as many as it needs.
+def onReal (listener: Listener) (name: Text) (prog: () → {Sql, Fail, Clock} Text): {IO, Net, Clock} () :=
+  let outcome := Dial.relayed listener (() => Sql.overNet realSettings (_ => ()) (() => Fail.toResult prog))
+  let told := match outcome with
+    | Ok text => text
+    | Err why => "failed: ${why}"
+  IO.print "${name}: ${told}"
+
+def counts(): {Sql, Fail} Text := "${((findTool saw).map (.lent)).getOr 0} out, ${(Loans.table.where []).length} loans"
+
+def scenarios (listener: Listener): {IO, Net, Clock} () :=
+  let real := onReal listener
+  real "a plain select" (() => raw "select 1::bigint as one, null::text as nothing" [])
+  real "the tables" (() => Text.joinWith (schemaSql.map (sql => raw sql [])) "; ")
+  real "the recorded run" recorded
+  real "the tables, again" (() => Text.joinWith (schemaSql.map (sql => raw sql [])) "; ")
+  real "the five tasks" (() =>
+    let made := addTool "saw" 2
+    let again := addTool "saw" 5
+    let drill := addTool "drill" 1
+    let first := Throw.toResult (() => lend saw "ada" week)
+    let clashed := Sql.transaction (() => (addTool "saw" 1, addTool "axe" 1))
+    let none := Throw.toResult (() => lend (ToolId.of 9) "grace" week)
+    let taken := match again with
+      | Err (Taken column) => column
+      | _ => "?"
+    "${made.isOk} ${taken} ${drill.map (.value)} ${first.map (.value)} ${clashed.fst.isErr} ${clashed.snd.map (.value)} ${none.isErr}, ${onLoan.map (.toolName)}, ${counts ()}")
+  real "a missing reference" (() =>
+    match Loans.table.insert { tool = ToolId.of 99, member = "ada", days = week, back = False, note = None } with
+      | Err (Missing column) => column
+      | _ => "?")
+  real "a refusal inside a transaction" (() => (let r := lendThenRefuse (); "${r.isErr}, ${counts ()}"))
+  real "a scope dropped inside another" (() =>
+    let kept := Sql.transaction (() => (let _ := lendThenRefuse (); (addTool "vice" 1).isOk))
+    "${kept}, ${counts ()}")
+  real "errors outside a transaction" (() =>
+    Text.joinWith
+      [
+        raw "selct" [],
+        raw "select * from nowhere" [],
+        raw "select $1::bigint / 0" [Whole 1],
+        raw "insert into tools (name, owned, lent) values ($1, $2, $3)" [Null, Whole 1, Whole 0],
+        raw "insert into tools (name, owned, lent) values ($1, $2, $3)" [Words "bad", Whole 1, Whole 2],
+        raw "insert into tools (name, owned, lent) values ($1, $2, $3)" [Words "saw", Whole 1, Whole 0],
+        raw "insert into loans (tool, member, days, back) values (99, 'ada', 7, false)" [],
+        raw "select * from tools where id = $1" [Whole 99999999999999999999],
+        raw "select * from tools where id = $1" [Words "one"],
+        raw "insert into loans (tool, member, days, back) values (1, 'ada', $1, false)" [Whole 3000000000],
+        raw "select * from tools where name = $1" [Words "a\u{0}b"],
+        raw "select 1; select 2" [],
+        raw "select sum(owned) as total from tools" [],
+        raw "select count(*) as total, now() as at from tools" [],
+        raw "" [],
+        counts ()
+      ]
+      "\n    ")
+  real "an error inside a transaction, swallowed" (() =>
+    Sql.transaction (() =>
+      let _ := lendSaw ()
+      let wrong := raw "select * from nowhere" []
+      let after := raw "select 1::bigint as one" []
+      "${wrong}; ${after}"))
+  real "after it" counts
+  real "COMMIT in a failed block" (() =>
+    Text.joinWith [raw "BEGIN" [], raw "selct" [], raw "COMMIT" [], raw "select 1::bigint as one" []] "; ")
+  real "a constraint checked at the end" (() =>
+    let once := raw "insert into later values (1)" []
+    let twice := raw "insert into later values (1)" []
+    let inside := Fail.toResult (() => Sql.transaction (() => raw "insert into later values (1)" []))
+    "${once}; ${twice}; ${inside}; ${raw "select n from later" []}")
+  real "null filters" (() =>
+    "${raw "select * from loans where note = $1" [Null]}, ${raw "select * from loans where note is null" []}, ${(Loans.table.where [Loans.table.on "note" (Is Null)]).length}")
+  real "a notice between rows" (() => raw "select chatty(id) as id from tools" [])
+  real "stopped (fast) in a transaction" (() =>
+    Sql.transaction (() =>
+      let _ := lendSaw ()
+      let _ := raw "select 'stop the server (fast)'" []
+      Clock.pause (Duration.ofSeconds 8)
+      raw "select 1::bigint as one" []))
+  real "after it" counts
+  real "stopped (immediate) in a transaction" (() =>
+    Sql.transaction (() =>
+      let _ := lendSaw ()
+      let _ := raw "select 'stop the server (immediate)'" []
+      Clock.pause (Duration.ofSeconds 8)
+      raw "select 1::bigint as one" []))
+  real "after it" counts
+
+--| The bytes of `recorded` against PostgreSQL 18.7, 24 December 2026: each
+--| write, and all the server answered to it, in hexadecimal.
+def realBytes: List (Text, Text) := [
+  (
+    "000000510003000075736572006465736b006461746162617365006465736b00636c69656e745f656e636f64696e67005554463800446174655374796c650049534f0054696d655a6f6e65005554430000",
+    "5200000008000000005300000017696e5f686f745f7374616e646279006f6666005300000019696e74656765725f6461746574696d6573006f6e00530000001154696d655a6f6e650055544300530000001b496e74657276616c5374796c6500706f7374677265730053000000207365617263685f7061746800222475736572222c207075626c696300530000001569735f737570657275736572006f66660053000000166170706c69636174696f6e5f6e616d650000530000002664656661756c745f7472616e73616374696f6e5f726561645f6f6e6c79006f666600530000001a736372616d5f697465726174696f6e730034303936005300000017446174655374796c650049534f2c204d44590053000000237374616e646172645f636f6e666f726d696e675f737472696e6773006f6e00530000001f73657373696f6e5f617574686f72697a6174696f6e006465736b005300000019636c69656e745f656e636f64696e6700555446380053000000187365727665725f76657273696f6e0031382e370053000000197365727665725f656e636f64696e670055544638004b0000000c000046b51e07db055a0000000549"
+  ),
+  (
+    "500000005600696e7365727420696e746f2022746f6f6c73222028226e616d65222c20226f776e6564222c20226c656e7422292076616c756573202824312c2024322c202433292072657475726e696e67206964000000420000001d0000000000030000000373617700000001320000000130000044000000065000450000000900000000005300000004",
+    "31000000043200000004540000001b00016964000000402b0001000000140008ffffffff0000440000000b00010000000131430000000f494e5345525420302031005a0000000549"
+  ),
+  (
+    "500000000d00424547494e000000420000000c0000000000000000440000000650004500000009000000000050000000170053415645504f494e5420636c617368000000420000000c00000000000000004400000006500045000000090000000000500000005600696e7365727420696e746f2022746f6f6c73222028226e616d65222c20226f776e6564222c20226c656e7422292076616c756573202824312c2024322c202433292072657475726e696e67206964000000420000001d000000000003000000037361770000000131000000013000004400000006500045000000090000000000500000001f0052454c454153452053415645504f494e5420636c617368000000420000000c000000000000000044000000065000450000000900000000005300000004",
+    "310000000432000000046e00000004430000000a424547494e00310000000432000000046e00000004430000000e53415645504f494e540031000000043200000004540000001b00016964000000402b0001000000140008ffffffff000045000000c0534552524f5200564552524f5200433233353035004d6475706c6963617465206b65792076616c75652076696f6c6174657320756e6971756520636f6e73747261696e742022746f6f6c735f6e616d655f6b65792200444b657920286e616d65293d287361772920616c7265616479206578697374732e00737075626c69630074746f6f6c73006e746f6f6c735f6e616d655f6b657900466e6274696e736572742e63004c36373300525f62745f636865636b5f756e6971756500005a0000000545"
+  ),
+  (
+    "500000002300524f4c4c4241434b20544f2053415645504f494e5420636c617368000000420000000c00000000000000004400000006500045000000090000000000500000001f0052454c454153452053415645504f494e5420636c617368000000420000000c000000000000000044000000065000450000000900000000005300000004",
+    "310000000432000000046e00000004430000000d524f4c4c4241434b00310000000432000000046e00000004430000000c52454c45415345005a0000000554"
+  ),
+  (
+    "50000000170053415645504f494e5420636c617368000000420000000c00000000000000004400000006500045000000090000000000500000005600696e7365727420696e746f2022746f6f6c73222028226e616d65222c20226f776e6564222c20226c656e7422292076616c756573202824312c2024322c202433292072657475726e696e67206964000000420000001d000000000003000000036178650000000131000000013000004400000006500045000000090000000000500000001f0052454c454153452053415645504f494e5420636c617368000000420000000c000000000000000044000000065000450000000900000000005300000004",
+    "310000000432000000046e00000004430000000e53415645504f494e540031000000043200000004540000001b00016964000000402b0001000000140008ffffffff0000440000000b00010000000133430000000f494e534552542030203100310000000432000000046e00000004430000000c52454c45415345005a0000000554"
+  ),
+  (
+    "500000000e00434f4d4d4954000000420000000c000000000000000044000000065000450000000900000000005300000004",
+    "310000000432000000046e00000004430000000b434f4d4d4954005a0000000549"
+  ),
+  (
+    "500000001d0073656c6563742024313a3a626967696e74202f203000000042000000110000000000010000000131000044000000065000450000000900000000005300000004",
+    "31000000044500000043534552524f5200564552524f5200433232303132004d6469766973696f6e206279207a65726f0046696e74382e63004c3937320052696e74383464697600005a0000000549"
+  ),
+  (
+    "50000000290073656c656374202a2066726f6d2022746f6f6c7322206f72646572206279206964000000420000000c000000000000000044000000065000450000000900000000005300000004",
+    "31000000043200000004540000006100046964000000402b0001000000140008ffffffff00006e616d65000000402b000200000019ffffffffffff00006f776e6564000000402b0003000000140008ffffffff00006c656e74000000402b0004000000140008ffffffff0000440000001c000400000001310000000373617700000001320000000130440000001c000400000001330000000361786500000001310000000130430000000d53454c4543542032005a0000000549"
+  ),
+  ("5800000004", "")
+]
+
+def fromHex (hex: Text): Bytes :=
+  Bytes.fromNats ((hex.chunksOf 2).map (pair => (pair.utf8.toNatHex (maxDigits := 2)).getOr 0))
+
+test "a real server's bytes, played back in pieces: the same answers, to the same bytes as were sent" :=
+  [3, 65536].all (size =>
+    let steps := realBytes.flatMap ((_, answered) =>
+      [Net.Step.Waits (Duration.ofMillis 1)] ++ Net.Step.inPieces size (fromHex answered))
+    let (gave, peers) := Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.scriptedTimed Net.Faults.none [steps] (() =>
+        Dial.scripted (() => Sql.overNet settings (_ => ()) (() => Fail.toResult recorded))))
+    gave == Ok "Ok 1 name Ok 3 [\"saw\", \"axe\"] 22012 [] division by zero"
+      ∧ (peers.map (peer => Bytes.concat peer.got)) == [Bytes.concat (realBytes.map (.fst >> fromHex))])
+
+def main(): {IO} () := Net.real (() =>
+  Clock.real (() =>
+    match Net.listen (Net.Interface.Loopback, 55431) with
+      | Err error => IO.print (Http.Serve.why error)
+      | Ok listening => scenarios listening.listener))

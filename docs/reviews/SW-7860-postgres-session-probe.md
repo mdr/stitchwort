@@ -4,14 +4,15 @@
 pretend network, with [typed-database.md](../proposals/typed-database.md)'s
 layer and the lending desk of [SW-7851](SW-7851-typed-database-probe.md) on
 top. In [postgres-session-probe/](postgres-session-probe/): `stitchwort test
-session.sw` (19 tests, 2 theorems), and `local-helper-row.sw.txt`, a program
+session.sw` (21 tests, 2 theorems), and `local-helper-row.sw.txt`, a program
 the compiler refuses and shouldn't.
 
-**No byte has met a real Postgres.** The server is a pretend one, written
-from the same documentation by the same author, so a misreading would be on
-both sides. Sign-in is trust or a plain password. Protocol facts were read
-today in PostgreSQL 19's documentation; pages are named in brackets and
-listed at the end.
+**First against a pretend server**, written from the same documentation by the
+same author, so that a misreading would be on both sides; **then against
+PostgreSQL 18.7** (SW-7862, "Against a real server" below), which found one.
+Sign-in is trust or a plain password. Protocol facts were read today in
+PostgreSQL 19's documentation; pages are named in brackets and listed at the
+end. The papers have been corrected since (SW-7862).
 
 **In short.** The design holds. The desk's statements run through the bytes,
 cut at every byte or not at all, and the desk serves HTTP with its database
@@ -54,6 +55,38 @@ have been saved: a read by the table functions, or a transaction whose
 connection ends [flow §54.2.9]. **It is not safe** for a write outside a
 transaction, which "might be committed before the disconnection is
 recognized" [same], for `COMMIT`, or for SQL the program wrote itself.
+
+## Against a real server
+
+`main` in `session.sw` listens on this machine, since `Net` can't call out, and
+`relay.py` joins each of its connections to the server, passing the server's
+bytes on in pieces of 1 to 64. `real.txt` is what it printed and
+`real-messages.txt` the messages. The bytes of one run are a test: played back,
+the program gives the same answers and sends the same bytes.
+
+Everything the design relies on is so: `BEGIN` and a statement before one Sync;
+an insert between `SAVEPOINT` and `RELEASE` in one write, refused or not; an
+error leaves `Z` saying `I` outside a transaction and `E` inside, and `ROLLBACK
+TO` brings back `T`; a failed block's `COMMIT` is tagged `ROLLBACK` with no
+error; a constraint checked at the end fails after `INSERT 0 1`; a notice
+between every two rows is passed over; and a server stopped in the middle of a
+transaction, `fast` or `immediate`, leaves nothing of it.
+
+Where the real server differs from the pretend one:
+
+| | Pretend | Real |
+|---|---|---|
+| An empty statement | a syntax error | EmptyQueryResponse, which the client didn't know: it closed the connection and said "nobody knows". **The one mistake in the client**; mended |
+| When an error comes | always at Execute | a bad word or an unknown table at Parse, a bad value at Bind, a constraint at Execute. The client can't tell, and needn't |
+| A key after a refused insert | the next number | one is skipped |
+| Stopped with `immediate` | an error, 57P01 | a *notice* with that code, then closed |
+| An error's fields | three | up to eleven; a clash names its table and constraint, never its column; a refused null names its column |
+| What quotes a value | nothing | the detail of a clash, and the message of 22003 and 22P02 |
+| Settings at the start | one | fifteen |
+| `loans.days` | a bigint | made an `integer`: stored and read alike, refused (22003) for 3000000000 |
+
+Not tried: a password, two connections at once (so no lock was waited for), and
+a real connection found dead while idle.
 
 ## What must change in postgres.md
 
@@ -110,15 +143,16 @@ recognized" [same], for `COMMIT`, or for SQL the program wrote itself.
 
 | Part | Lines | Without comments and blanks |
 |---|---|---|
-| 1. The wire | 149 | 111 |
+| 1. The wire | 150 | 112 |
 | 2. One exchange, with the proofs | 86 | 66 |
-| 3. The connection and its transactions | 270 | 210 |
+| 3. The connection and its transactions | 272 | 212 |
 | 4. The typed layer, statements and cells included | 335 | 227 |
 | 5. The pretend server | 423 | 366 |
 | 6. The desk | 138 | 93 |
-| 7. Tests | 278 | 221 |
+| 7. Tests | 285 | 226 |
+| 8. The real server: scenarios, and one run's bytes | 180 | 157 |
 
-Parts 1 to 3 are 505 lines, against the paper's guess of 650 for protocol and
+Parts 1 to 3 are 508 lines, against the paper's guess of 650 for protocol and
 connection. The probe leaves out SCRAM, cancelling, and wire.sw's round-trip
 proof. Two thirds of part 3 is about scopes and lost connections, which the
 paper's size doesn't mention.
@@ -141,11 +175,8 @@ such as a server (`E-PARTIAL`); the same call from the clause itself, or from
 a top-level definition, is accepted. The message explains the rule but not
 that way out.
 
-**Next, before more design:** part 1 and 2 against a real server, for the one
-thing this can't show. The statements to try first are `BEGIN` with another
-statement before one Sync, and an insert between `SAVEPOINT` and `RELEASE` in
-one write; the documentation allows both, and every transaction here relies
-on them.
+**Next, before more design:** two connections at once against a real server,
+where `for update` makes one wait, and the time limit then ends it.
 
 ## Questions for Matt
 
