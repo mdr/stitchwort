@@ -525,6 +525,9 @@ fn with_trees(
     maps: (&[DataId], DataId),
     replaced: &mut bool,
 ) -> Term {
+    // Depth: a field's type as written, where each arrow and each bracketed
+    // argument is a level of the parser's, so its nesting limit bounds this:
+    // 10,000 arrows are rewritten, 100,000 don't parse (SW-7929).
     let (holders, tree) = maps;
     let mut go = |t: &Term| Rc::new(with_trees(t, group, maps, replaced));
     match term.strip_loc() {
