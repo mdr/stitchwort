@@ -909,7 +909,7 @@ impl Elaborator {
         if let Ok(key) = self.declaration_key(name) {
             self.scope.insert(&key, Global::Def(f), name.span, false);
         }
-        if let Err(d) = self.param_defaults(signature, f) {
+        if let Err(d) = self.param_defaults(signature, f, false) {
             out.push((item, d));
             return out;
         }

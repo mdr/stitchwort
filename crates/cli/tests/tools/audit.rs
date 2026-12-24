@@ -908,6 +908,36 @@ fn json_lists_what_main_trusts() {
     );
 }
 
+/// A file's `main` is found under the file's own namespace, and a file with
+/// none is told which name was looked for, on the error stream: the output
+/// stays the theorems' report.
+#[test]
+fn a_namespaced_main_is_listed_and_a_file_with_no_main_is_told_what_was_looked_for() {
+    let run = |name: &str, source: &str| {
+        let dir = folder(name);
+        std::fs::write(dir.join("a.sw"), source).unwrap();
+        let output = stitchwort(&dir, &["audit", "a.sw", "--no-search"]);
+        let _ = std::fs::remove_dir_all(&dir);
+        (
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    let program = "import Std (IO)\n\ndef main(): {IO} () := IO.print \"hello\"\n";
+    let (bare, _) = run("main-bare", program);
+    assert!(bare.contains("IO.print"), "{bare}");
+    let (named, said) = run("main-named", &format!("namespace Probe\n\n{program}"));
+    assert_eq!(named, bare, "{said}");
+    assert!(!said.contains("Probe.main"), "{said}");
+    let library = "theorem clean (n: Nat): n + 0 = n := arithmetic\n";
+    let (out, said) = run("main-none", library);
+    assert!(!out.contains("main"), "{out}");
+    assert!(said.contains("`main`"), "{said}");
+    let (out, said) = run("main-none-named", &format!("namespace Probe\n\n{library}"));
+    assert!(!out.contains("main"), "{out}");
+    assert!(said.contains("`Probe.main`"), "{said}");
+}
+
 /// The guide's service: what its owner is told it can touch.
 #[test]
 fn the_guide_s_service_can_listen_print_and_read_its_port_and_nothing_else() {
@@ -937,7 +967,9 @@ fn the_guide_s_service_can_listen_print_and_read_its_port_and_nothing_else() {
     ] {
         assert!(line.contains(name), "{line}");
     }
-    for name in ["file.", "IO.readLine", "IO.args"] {
+    // Nor connect: `Http.serve` runs on `Net.listenOnly`, so a service
+    // that only answers isn't said to be able to call out.
+    for name in ["file.", "IO.readLine", "IO.args", "net.connect"] {
         assert!(!line.contains(name), "{line}");
     }
 }

@@ -515,6 +515,236 @@ fn report_retried(span: Span) {
 /// attached to the error as a note when it fails: the failed attempt's
 /// warnings are dropped, and the unchecked copy may be why it failed.
 fn rewrite_goal_once(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+    as_written_first(cx, expr, |cx| rewrite_goal_noted(cx, expr, expected))
+}
+
+/// What the `rewrite`s being checked noted of the places their rules took
+/// ([`as_written_first`]), each by its rule's span.
+#[derive(Default)]
+pub(crate) struct Places {
+    /// The rules of the `rewrite`s that are listening: only theirs are noted.
+    watched: Vec<Span>,
+    /// The rules being tried again, which take a place that fits as written
+    /// before one that fits only by computing.
+    as_written: Vec<Span>,
+    /// The rules whose unknowns a place that fits only by computing solved,
+    /// while another place fits as written.
+    alternatives: Vec<Span>,
+    /// The rules whose unknowns were solved with a value the goal doesn't
+    /// write, with that place and the left side it was taken as, shown.
+    invented: Vec<(Span, String, String)>,
+    /// How many `rewrite`s inside one another are listening.
+    depth: usize,
+    /// How many second tries the outermost of them and those inside it have
+    /// made.
+    tries: usize,
+    /// Whether a second try is running.
+    trying: bool,
+    /// Whether one of them has said of its failure what a rule took a place
+    /// as: said once, by the innermost.
+    said: bool,
+}
+
+impl Places {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.watched.is_empty()
+            && self.as_written.is_empty()
+            && self.alternatives.is_empty()
+            && self.invented.is_empty()
+            && self.depth == 0
+            && self.tries == 0
+            && !self.trying
+            && !self.said
+    }
+}
+
+/// The steps a second try gets beyond what the first took: enough to find
+/// the other place where the first failed early.
+const SECOND_TRY_STEPS: u64 = UNCONFIRMED_BUDGET;
+
+/// The second tries one `rewrite` and those in the proof after its `then`
+/// get between them. With none made inside another, a failing chain of
+/// `rewrite`s costs at most this many times more than it did, however long.
+const SECOND_TRIES: usize = 3;
+
+/// `run`, a goal `rewrite` (`expr`), and where it fails after a rule with
+/// unknowns took a place that fits only by computing while another fits as
+/// written, once more with such rules taking the place as written first:
+/// `rewrite List.sumCons, List.sumCons` on `x + xs.sum + 1 = [1, ..xs].sum +
+/// x` has `xs.sum` computing to the same as `[0, ..xs].sum`, before the
+/// place that was meant. Only then, and kept only if it checks: a `rewrite`
+/// that checks as it always has is unchanged, and one that fails either way
+/// fails with the first try's error, with nothing run a third time. A
+/// failure after a rule made up a value the goal doesn't write says so.
+///
+/// A `rewrite` checked inside a second try gets none of its own, and the
+/// outermost one and those after its `then` share [`SECOND_TRIES`], so a
+/// failing chain costs a constant times what it did, not a power of its
+/// length.
+fn as_written_first(
+    cx: &mut Ctx,
+    expr: &Expr,
+    run: impl Fn(&mut Ctx) -> Result<Term>,
+) -> Result<Term> {
+    let Expr::Rewrite {
+        rules,
+        repeatedly: None,
+        ..
+    } = expr
+    else {
+        return run(cx);
+    };
+    let mine = |span: &Span| rules.iter().any(|rule| rule.span == *span);
+    let forget = |cx: &Ctx, watched: bool| {
+        let mut places = cx.e.decl.rewrite_places.borrow_mut();
+        places.alternatives.retain(|span| !mine(span));
+        places.invented.retain(|(span, ..)| !mine(span));
+        places.as_written.retain(|span| !mine(span));
+        if !watched {
+            places.watched.retain(|span| !mine(span));
+        }
+    };
+    // Checked again inside its own check (a retry further out is not: it
+    // has returned): left as it is.
+    if cx.e.decl.rewrite_places.borrow().watched.iter().any(mine) {
+        return run(cx);
+    }
+    {
+        let mut places = cx.e.decl.rewrite_places.borrow_mut();
+        places.watched.extend(rules.iter().map(|rule| rule.span));
+        places.depth += 1;
+    }
+    let forget = |cx: &Ctx, watched: bool| {
+        forget(cx, watched);
+        if !watched {
+            let mut places = cx.e.decl.rewrite_places.borrow_mut();
+            places.depth -= 1;
+            if places.depth == 0 {
+                places.tries = 0;
+                places.said = false;
+            }
+        }
+    };
+    let before = Snapshot::take(cx);
+    let work = cx.g().machine.budget.total_work();
+    let first = run(cx);
+    let error = match first {
+        Err(error) if !fatal(&error) => error,
+        done => {
+            forget(cx, false);
+            return done;
+        }
+    };
+    let (alternative, invented) = {
+        let places = cx.e.decl.rewrite_places.borrow();
+        (
+            places.alternatives.iter().any(mine),
+            (places.invented.iter().find(|(span, ..)| mine(span))).cloned(),
+        )
+    };
+    let noted = |cx: &Ctx, error: Diagnostic| match &invented {
+        Some((span, place, taken))
+            if !std::mem::replace(&mut cx.e.decl.rewrite_places.borrow_mut().said, true) =>
+        {
+            error
+                .with_label(
+                    *span,
+                    format!("this took `{place}` as `{taken}`, which it is only by computing"),
+                )
+                .with_note(
+                    "a rule with nothing after its name takes the first place that fits, \
+                     computing if it must; to rewrite another place, give the rule its arguments",
+                )
+        }
+        _ => error,
+    };
+    let allowed = {
+        let places = cx.e.decl.rewrite_places.borrow();
+        !places.trying && places.tries < SECOND_TRIES
+    };
+    if !alternative || !allowed {
+        let error = noted(cx, error);
+        forget(cx, false);
+        return Err(error);
+    }
+    crate::metrics::emit(
+        "STITCHWORT_REWRITE_METRICS",
+        "rewrite-as-written-first: tried",
+        format_args!("{}..{}", expr.span().start, expr.span().end),
+    );
+    before.restore(cx);
+    let before = Snapshot::take(cx);
+    forget(cx, true);
+    {
+        let mut places = cx.e.decl.rewrite_places.borrow_mut();
+        places.as_written.extend(rules.iter().map(|rule| rule.span));
+        places.tries += 1;
+        places.trying = true;
+    }
+    let spent = cx.g().machine.budget.total_work().saturating_sub(work);
+    let mut steps = spent.saturating_add(SECOND_TRY_STEPS);
+    let g = cx.g();
+    let second = g.machine.budget.limited(&mut steps, || run(cx));
+    cx.e.decl.rewrite_places.borrow_mut().trying = false;
+    forget(cx, true);
+    match second {
+        Ok(Some(term)) => {
+            forget(cx, false);
+            crate::metrics::emit(
+                "STITCHWORT_REWRITE_METRICS",
+                "rewrite-as-written-first: kept",
+                format_args!("{}..{}", expr.span().start, expr.span().end),
+            );
+            return Ok(term);
+        }
+        Err(e) if fatal(&e) && cx.g().machine.budget.exhausted().is_some() => {
+            forget(cx, false);
+            return Err(e);
+        }
+        Ok(None) | Err(_) => {}
+    }
+    before.restore(cx);
+    let error = noted(cx, error);
+    forget(cx, false);
+    Err(error)
+}
+
+/// Whether `t` fits `pattern`, a rule's left side with unknowns of its own
+/// (those from `rule_metas` on), as both are written: the same heads down
+/// to each unknown, with nothing unfolded or computed. Parts of the pattern
+/// that hold no unknown are not compared: the unifier's to judge.
+fn fits_as_written(pattern: &Term, t: &Term, rule_metas: usize) -> bool {
+    // Depth: the pattern's, a rule's left side as read back.
+    let (pattern, t) = (pattern.strip_loc(), t.strip_loc());
+    let open = |p: &Term| {
+        p.subterms()
+            .any(|(p, _)| matches!(p, Term::Meta(m) if *m >= rule_metas))
+    };
+    if matches!(pattern, Term::Meta(_)) || !open(pattern) {
+        return true;
+    }
+    let Some(head) = key(pattern, 0) else {
+        return true;
+    };
+    if key(t, 0) != Some(head) {
+        return false;
+    }
+    fn parts(t: &Term) -> Vec<&Term> {
+        match t {
+            Term::Ctor(_, _, parts) | Term::Data(_, parts) => {
+                parts.iter().map(|part| &**part).collect()
+            }
+            _ => t.spine().1,
+        }
+    }
+    let (wanted, given) = (parts(pattern), parts(t));
+    wanted.len() == given.len()
+        && (wanted.iter().zip(&given)).all(|(p, t)| fits_as_written(p, t, rule_metas))
+}
+
+/// [`rewrite_goal_inner`], with the `W-REWRITE-UNCONFIRMED` its rules left
+/// attached to the error as a note when it fails.
+fn rewrite_goal_noted(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let result = rewrite_goal_inner(cx, expr, expected);
     let Err(error) = result else {
         return result;
@@ -2459,6 +2689,8 @@ fn replace_occurrences_carrying(
         );
     }
     let open = equation.open(&lhs_term);
+    let watched = open && (cx.e.decl.rewrite_places.borrow().watched).contains(&rule.span);
+    let pattern = watched.then(|| lhs_term.clone());
     let level = cx.level();
     let carried = match carrying {
         Carrying::No => None,
@@ -2650,6 +2882,9 @@ fn replace_occurrences_carrying(
             checked: Cell::new(false),
         });
     }
+    if let (Some(pattern), Some(first)) = (&pattern, &first) {
+        note_place(cx, rule, equation, pattern, first, searched_term)?;
+    }
     Ok(Replaced {
         step: Some(Step {
             motive,
@@ -2671,6 +2906,61 @@ fn replace_occurrences_carrying(
         }),
         stats: found,
     })
+}
+
+/// Notes for [`as_written_first`] what `rule`, whose left side `pattern`
+/// has unknowns, did by taking `first` in `searched`: that the place fits
+/// only by computing while another fits as written, and that an unknown
+/// was solved with a value `searched` doesn't write.
+fn note_place(
+    cx: &Ctx,
+    rule: &RewriteRule,
+    equation: &Equation,
+    pattern: &Term,
+    first: &Term,
+    searched: &Term,
+) -> Result<()> {
+    let metas = equation.rule_metas;
+    if fits_as_written(pattern, first, metas) {
+        return Ok(());
+    }
+    let Some(head) = key(pattern, 0) else {
+        return Ok(());
+    };
+    let alternative = searched.subterms().any(|(t, under)| {
+        key(t, under).as_ref() == Some(&head)
+            && !mentions_bound(t, under)
+            && fits_as_written(pattern, t, metas)
+    });
+    let mut unknowns: Vec<usize> = (pattern.subterms())
+        .filter_map(|(t, _)| match t {
+            Term::Meta(m) if *m >= metas => Some(*m),
+            _ => None,
+        })
+        .collect();
+    unknowns.sort_unstable();
+    unknowns.dedup();
+    let mut invented = false;
+    for m in unknowns {
+        let solution = cx.quote_folded(&cx.eval(&Term::Meta(m))?)?;
+        if matches!(solution.strip_loc(), Term::Meta(_)) {
+            continue;
+        }
+        if !searched.subterms().any(|(t, _)| same(t, &solution)) {
+            invented = true;
+            break;
+        }
+    }
+    let mut places = cx.e.decl.rewrite_places.borrow_mut();
+    if alternative {
+        places.alternatives.push(rule.span);
+    }
+    if invented {
+        let place = written(cx, first);
+        let taken = shown(cx, &crate::interfaces::refresh(cx, &equation.lhs)?);
+        places.invented.push((rule.span, place, taken));
+    }
+    Ok(())
 }
 
 /// [`replace_occurrences`], and if nothing matched, once more after the
@@ -2724,6 +3014,10 @@ struct Search<'a, 'e> {
     /// The left side as a term. Read back again after each match, so the
     /// metavariables it solved show, and later copies match by syntax.
     lhs_term: RefCell<Term>,
+    /// The left side as first read back, its unknowns open, where the rule
+    /// takes a place that fits it as written before any other
+    /// ([`as_written_first`]).
+    as_written: Option<Term>,
     key: Key,
     /// Above 0, only occurrences that mention one of the last `recent`
     /// variables of `cx` are selected.
@@ -2820,6 +3114,9 @@ impl<'a, 'e> Search<'a, 'e> {
                 premise_metas.push(*m);
             }
         }
+        let as_written = (cx.e.decl.rewrite_places.borrow().as_written)
+            .contains(&rule.span)
+            .then(|| lhs_term.clone());
         Ok(Search {
             kcx: RefCell::new(kcx),
             cx: RefCell::new(cx),
@@ -2827,6 +3124,7 @@ impl<'a, 'e> Search<'a, 'e> {
             place,
             carrier: &equation.carrier,
             lhs: &equation.lhs,
+            as_written,
             lhs_term: RefCell::new(lhs_term),
             key,
             recent,
@@ -2972,6 +3270,12 @@ impl Search<'_, '_> {
             return None;
         }
         if self.recent > 0 && !mentions_recent(t, under, self.recent) {
+            return None;
+        }
+        if let Some(pattern) = &self.as_written
+            && self.first.borrow().is_none()
+            && !fits_as_written(pattern, t, self.rule_metas)
+        {
             return None;
         }
         match self.decide(t, under) {

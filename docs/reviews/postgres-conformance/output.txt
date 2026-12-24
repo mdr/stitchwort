@@ -53,3 +53,13 @@ events:
   select "id", "parcel", "kind" from "events"
   values []
   row ["1", "2", "delivered"]
+
+201 "SW4"
+409 {"code":"taken","message":"a parcel has that number or that tracking code"}
+200 "SW2"
+409 {"code":"already_delivered","message":"that parcel was delivered before"}
+404 {"code":"no_such_parcel","message":"no parcel has that number"}
+200 ["SW2","SW1"]
+200 "1700"
+200 ["7: 1700","none: 25"]
+the model's answers are the same: True

@@ -478,6 +478,10 @@ pub(crate) struct Decl {
     /// source wrote `!=` (SW-3125). Unlike [`Self::builds`], a declaration's
     /// type keeps it visible while its body is checked.
     pub(crate) ne_ascii: RefCell<Vec<Span>>,
+    /// What the goal `rewrite`s being checked noted of the places their
+    /// rules took, for the second try at another place and the note on a
+    /// failure (`rewrite.rs`, `as_written_first`): empty outside them.
+    pub(crate) rewrite_places: RefCell<crate::rewrite::Places>,
     /// The failed instance the last instance search reached, if any: a
     /// derive records it so a use waits for it (SW-3078).
     pub(crate) failed_instance: RefCell<Option<DefId>>,
@@ -658,6 +662,7 @@ impl Decl {
             kept_by_a_check,
             builds,
             ne_ascii,
+            rewrite_places,
             failed_instance,
             taken_proofs,
             search_rows,
@@ -752,6 +757,7 @@ impl Decl {
             ("kept_by_a_check", kept_by_a_check.borrow().is_empty()),
             ("builds", builds.borrow().is_empty()),
             ("ne_ascii", ne_ascii.borrow().is_empty()),
+            ("rewrite_places", rewrite_places.borrow().is_empty()),
             ("failed_instance", failed_instance.borrow().is_none()),
             ("taken_proofs", taken_proofs.borrow().is_empty()),
             ("search_rows", search_rows.borrow().is_none()),
