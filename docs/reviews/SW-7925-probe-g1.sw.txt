@@ -1,0 +1,36 @@
+import Std (Nat)
+
+type Span = { low: Nat, high: Nat, ok: low ≤ high }
+
+def Span.read (low high: Nat): Option Span := if ok: low ≤ high then Some { low, high, ok } else None
+
+def nest (low high: Nat): Option Span :=
+  if ok: low ≤ high then (if again: low ≤ high then Some { low, high, ok = again } else None) else None
+
+-- in a hypothesis: no fallback there?
+theorem atHyp ∀ (low high: Nat) (ok: low ≤ high) (none: nest low high = None): Void :=
+  rewrite ok at none then cases
+
+theorem atHyp2 ∀ (low high: Nat) (ok: low ≤ high) (none: nest low high = None): Void :=
+  rewrite ok at none then ?
+
+-- after a match already took it
+theorem afterMatch ∀ (low high: Nat) (ok: low ≤ high): Span.read low high = None := match e: low ≤ high with
+  | True => rewrite ok
+
+-- calc
+theorem inCalc ∀ (low high: Nat) (ok: low ≤ high): nest low high = Some { low, high, ok } :=
+  calc nest low high
+    _ = Some { low, high, ok } := rewrite ok
+
+-- with an unknown
+theorem pair ∀ (low high: Nat) (ok: low ≤ high): (nest low high = Some { low, high, ok }) ∧ 1 = 1 :=
+  (rewrite ok, byComputing)
+
+-- a body that fails for another reason, with a warning inside
+theorem body ∀ (low high: Nat) (ok: low ≤ high) (xs: List Nat): nest low high = Some { low, high, ok } :=
+  rewrite ok then (let unused := 1; (byComputing: xs = xs))
+
+-- single if, body that is wrong: which error?
+theorem single ∀ (low high: Nat) (ok: low ≤ high) (h: 1 = 2): Span.read low high = None :=
+  rewrite ok then h

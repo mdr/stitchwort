@@ -106,6 +106,9 @@ theorem Bool.notOfFalse ∀ (a: Bool) (h: a = False): (¬a) = True := match a wi
 
 theorem Bool.notOfTrue ∀ (a: Bool) (h: a = True): (¬a) = False := match a with | True => byComputing
 
+--| Negating twice gives the value back.
+theorem Bool.notNot ∀ (a: Bool): (¬¬a) = a := cases
+
 --| `Bool.toNat` is 0 or 1, for `arithmetic` (`arithmetic [Bool.toNatLeOne b]`).
 theorem Bool.toNatLeOne ∀ (b: Bool): Bool.toNat b ≤ 1 := match b with | True | False => byComputing
 

@@ -32,6 +32,8 @@
 //! queued (stages 2 and 3 of §8; number literals are stage 4):
 //! - K1, a record literal whose type is unknown (`records.rs`, `Literal`),
 //!   whose default is SW-805's field-name rule;
+//! - a record update whose base's type is unknown (`records.rs`, `Update`),
+//!   with its base elaborated as it would be in place, and no default;
 //! - K2, a `.field` or dot call whose receiver's type view meets an
 //!   unknown (`dot.rs`, `DotCall`), with its receiver kept by §5.5's rule;
 //! - K3, a method section whose argument's type is unknown (`dot.rs`,

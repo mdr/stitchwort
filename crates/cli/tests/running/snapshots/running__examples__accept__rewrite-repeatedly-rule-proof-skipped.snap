@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-REWRITE-UNUSED] Warning: `e …` never applied
+    ╭─[ accept/rewrite-repeatedly-rule-proof-skipped.sw:19:23 ]
+    │
+ 19 │   rewrite repeatedly [e (rewrite ok), g]
+    │                       ──────┬──────  
+    │                             ╰──────── the goal never had a place this rewrites
+    │ 
+    │ Note: take it out of the list: a rule that isn't used hides which ones the proof needs
+────╯

@@ -59,7 +59,7 @@ Nothing is written into the repository. Everything the harness generates
 under $FMT_TWIN_CACHE, default ~/.cache/stitchwort/fmt-twin.
 
 Every stitchwort or executable child the harness starts (and the native build)
-is watched while it runs: one whose resident memory goes over --mem-limit-mb
+is watched while it runs: one whose memory goes over --mem-limit-mb
 megabytes (1500 by default) is killed and reported as "over N MB", the way a
 timeout is, so one runaway file cannot take the machine's memory.
 """
@@ -80,7 +80,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = Path(os.environ.get("FMT_TWIN_CACHE") or Path.home() / ".cache/stitchwort/fmt-twin")
 
-# How big a child may get (resident megabytes) and how often to look at it.
+# How big a child may get (megabytes) and how often to look at it.
 MEM_LIMIT_MB = 1500
 MEM_POLL_SECONDS = 0.2
 
@@ -126,26 +126,39 @@ def sha(data: bytes) -> str:
 
 
 class OverLimit(Exception):
-    """A child was killed for using more resident memory than it may."""
+    """A child was killed for using more memory than it may."""
 
     def __init__(self, limit_mb: float):
         super().__init__(f"over {limit_mb:g} MB")
         self.limit_mb = limit_mb
 
 
-def rss_mb(pid: int) -> float:
-    """The child's resident memory in megabytes, or 0 if it has gone."""
-    done = subprocess.run(["ps", "-o", "rss=", "-p", str(pid)], capture_output=True, text=True)
-    try:
-        return int(done.stdout.strip() or 0) / 1024
-    except ValueError:
-        return 0
+def _memguard():
+    """dev/memguard as a module: it measures a process's memory."""
+    import importlib.machinery
+    import importlib.util
+
+    loader = importlib.machinery.SourceFileLoader("memguard", str(ROOT / "dev" / "memguard"))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("memguard", loader))
+    loader.exec_module(module)
+    return module
+
+
+MEMGUARD = _memguard()
+
+
+def memory_mb(pid: int) -> float:
+    """The child's memory in megabytes, with its descendants', or 0 if it
+    has gone. dev/memguard's measure, which counts compressed and swapped
+    memory: `ps`'s rss doesn't, so a cap on it never fires on a child the
+    system has started to swap (SW-7922)."""
+    return sum(size for _, size, _ in MEMGUARD.tree(pid)) / 1024**2
 
 
 def run_capped(args, *, input=None, timeout=None, cwd=None, env=None, limit_mb=MEM_LIMIT_MB):
     """`subprocess.run(args, ...)`, killing the child if it grows over `limit_mb`.
 
-    The resident memory is read every `MEM_POLL_SECONDS` seconds (`ps -o rss=`);
+    Its memory is read every `MEM_POLL_SECONDS` seconds (`memory_mb`);
     over the limit the child is killed and `OverLimit` is raised. The wait is a
     loop of short `communicate` calls, with no input after the first, so the
     stdout and stderr pipes are drained as the child writes and cannot fill.
@@ -170,7 +183,7 @@ def run_capped(args, *, input=None, timeout=None, cwd=None, env=None, limit_mb=M
                 proc.kill()
                 out, err = proc.communicate()
                 raise subprocess.TimeoutExpired(args, timeout, output=out, stderr=err) from None
-        if limit_mb is not None and rss_mb(proc.pid) > limit_mb:
+        if limit_mb is not None and memory_mb(proc.pid) > limit_mb:
             proc.kill()
             out, err = proc.communicate()
             raise OverLimit(limit_mb)
@@ -823,7 +836,7 @@ def main() -> int:
     ap.add_argument("--jobs", type=int, default=2, help="chunks (batch mode) or processes (--no-batch) run in parallel")
     ap.add_argument("--timeout", type=float, default=30.0, help="seconds the executable may take on one file")
     ap.add_argument("--mem-limit-mb", type=float, default=MEM_LIMIT_MB,
-                    help="megabytes of resident memory a child may use before it is killed")
+                    help="megabytes of memory a child may use before it is killed")
     ap.add_argument("--no-batch", action="store_true", help="one process per file (the old path)")
     ap.add_argument("--self-test", action="store_true", help="run the batch block parser's test and exit")
     args = ap.parse_args()

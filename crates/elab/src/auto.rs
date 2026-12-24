@@ -760,7 +760,7 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             // What the goal computes to, where that isn't how it is shown
             // (`E-REFL`'s "computing gives" note).
             let computed = cx.show_unfolded(&goal);
-            if computed != shown && spliced.is_none() {
+            if computed != shown && computed != "…" && spliced.is_none() {
                 error = error.with_note(format!("computing it gives `{computed}`"));
             }
             if let Some(note) = hidden_name_note(&shown) {
@@ -1060,7 +1060,7 @@ fn false_goal(
         };
         for (side, computed) in sides {
             let as_written = cx.show_as_written(side);
-            if computed != as_written {
+            if computed != as_written && computed != "…" {
                 error = error.with_note(format!(
                     "`{}` is `{}`",
                     crate::shown::cut_to(&as_written, COMPUTED_SHOWN),
@@ -1427,8 +1427,15 @@ fn with_head(term: &Term, head: DefId) -> Term {
 fn computed_side(cx: &Ctx, side: &Value) -> Result<String> {
     /// The most nodes of a normal form that are read back to show it.
     const NODES: u64 = 4000;
-    let normal = stitchwort_core::value::quote_at_most(&cx.g(), cx.level(), side, NODES)?;
-    Ok(match normal {
+    let read = || {
+        Ok(stitchwort_core::value::quote_at_most(
+            &cx.g(),
+            cx.level(),
+            side,
+            NODES,
+        )?)
+    };
+    Ok(match cx.within_note_work(read) {
         Some(normal) => cx.show_term(&normal),
         None => cx.show_unfolded(side),
     })
