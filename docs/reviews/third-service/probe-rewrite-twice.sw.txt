@@ -1,0 +1,8 @@
+import Std (List)
+
+theorem twoConses ∀ (x y: Nat) (xs ys: List Nat): [x, ..xs].sum + y = [y, ..ys].sum + x → xs.sum = ys.sum :=
+  given => rewrite List.sumCons, List.sumCons at given then arithmetic
+theorem twoConsesGoal ∀ (x: Nat) (xs: List Nat) (same: xs.sum = 3): [x, ..xs].sum + 1 = [1, ..xs].sum + x :=
+  rewrite List.sumCons, List.sumCons then arithmetic
+theorem twoConsesNamed ∀ (x: Nat) (xs: List Nat) (same: xs.sum = 3): [x, ..xs].sum + 1 = [1, ..xs].sum + x :=
+  rewrite List.sumCons x xs, List.sumCons 1 xs then arithmetic

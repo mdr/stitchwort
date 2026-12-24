@@ -1,0 +1,18 @@
+import Std (Fail, Http, State, Throw)
+import Std.Http (ApiError, Path, Request, Response, Route)
+import Std.Http.Method (Get, Post)
+
+def respond (request: Request): {Throw ApiError, Fail, State Nat} Response :=
+  Http.Routes.respond
+    [
+      Route.fixed Get (Path.from "count") (() => Http.ok "${State.get ()}"),
+      Route.fixed Post (Path.from "count") (() =>
+        State.modify (n => n + 1)
+        Http.ok "counted")
+    ]
+    request
+
+--| Looking never changes anything: a GET leaves the count as it was.
+theorem getChangesNothing ∀ (count: Nat) (request: Request) (looking: request.method = Get):
+    (State.run count (() => Http.answer respond request)).fst = count :=
+  cases
