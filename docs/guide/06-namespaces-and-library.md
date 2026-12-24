@@ -161,6 +161,7 @@ The rules, in brief (the full set is in [projects.md](../projects.md)):
 - Every file starts with `namespace N`; only comments may come before it.
 - All files of a namespace see each other's declarations, in any order. Imports are per file.
 - A namespace uses another by importing from it or writing a full name. Namespaces can't depend on each other in a cycle; definitions within one namespace can.
+- A type may have the name of its namespace: with `type Shop` in `Shop`, `import Shop.Schema (…)` still finds the namespace `Shop.Schema`. Only if the type holds something called `Schema` itself (`def Shop.Schema.current` beside the type) does the import mean that.
 - `Std`, the library's namespaces (`List`, `Text`, …) and `Main` are reserved as namespace names.
 - There is no `private`: anything can be named from anywhere. What a type can hide is its representation, by being `abstract` (below).
 - A namespace may add functions to another namespace's type: in `Shop.Tests`, `def Order.isLarge (order: Order): Bool := order.quantity > 10` is `Shop.Tests.Order.isLarge`. `order.isLarge` and `Order.isLarge order` find it in `Shop.Tests` and in files that import it, with `import Shop.Tests (..)` or by name, `import Shop.Tests (Order.isLarge)`, and nowhere else. The library's types can't be added to.
