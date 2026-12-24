@@ -591,12 +591,14 @@ Import what you use: std's theorems live in namespaces that need an import
   weight.ok` or `arithmetic [weight.ok]` for it. Pass other facts as
   `arithmetic [lemma a b]`. It knows `-`, `max`, `min`, multiplication by a literal, and `x / k`
   by a literal only by its two bounds (`(x / k) * k ≤ x ≤ (x / k) * k + k -
-  1`); `x * y`, `x % k`, `List.length xs` and calls are atoms it knows
-  nothing about. It reads a hypothesis `x ∈ a ..< b` (or `..=`) as `a ≤ x` and
+  1`), with `x % k` as what is left; so it proves that a multiple of the
+  divisor doesn't matter to a remainder, `(y + 400) % 4 = y % 4` and
+  `(y + j * 4) % 4 = y % 4`, and moves the quotient, `(y + 400) / 4 = y / 4
+  + 100`, on `Nat` and `Int`. `x * y`, `List.length xs` and calls are atoms
+  it knows nothing about. It reads a hypothesis `x ∈ a ..< b` (or `..=`) as `a ≤ x` and
   `x < b`, and proves such a goal from the bounds. A membership in a list
   written out is one case per element, each with the element on the left:
-  `q ∈ [x]` unfolds to `x = q`, not `q = x`. It doesn't know what `% 2` is:
-  pass `Nat.divModEq` and `Nat.modLess` for each (aoc/NOTES-2024.md:7304–7311). Its failure
+  `q ∈ [x]` unfolds to `x = q`, not `q = x`. Its failure
   message's model "may not be a real counterexample". Division is total
   (`x / 0 = 0`, `x % 0 = x`, as in Lean), so `Nat.divModEq` and most
   remainder lemmas (`Nat.modMod`, `Nat.modAddMul`, `Nat.mulModMod`) hold for

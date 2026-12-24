@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `(year + 1) % 4 = year % 4`
+   ╭─[ reject/arithmetic-remainder-shift-false.sw:5:65 ]
+   │
+ 5 │ theorem notACycle ∀ (year: Nat): (year + 401) % 4 = year % 4 := arithmetic
+   │                                                                 ─────┬────  
+   │                                                                      ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           year = 0
+   │         `(year + 401) % 4 = year % 4` is false at those values:
+   │           left:  1
+   │           right: 0
+   │ 
+   │ Note 2: facts: `((year + 1) / 4) * 4 ≤ year + 1` (what `(year + 1) / 4` is), `year ≤ 2 + ((year + 1) / 4) * 4` (what `(year + 1) / 4` is), `(year / 4) * 4 ≤ year` (what `year / 4` is), `year ≤ 3 + (year / 4) * 4` (what `year / 4` is)
+   │ 
+   │ Note 3: atoms: `(year + 1) % 4`, `year`, `(year + 1) / 4`, `year % 4`, `year / 4`
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): (year + 1) % 4 = 1, year = 0, (year + 1) / 4 = 0, year % 4 = 0, year / 4 = 0
+───╯
