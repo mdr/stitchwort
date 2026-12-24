@@ -931,8 +931,10 @@ lanes' friction notes (about 180 entries, over 280 stated minutes).
 14. **A foreground wait stays under 110 s** (the Bash tool moves longer ones to the background): `timeout 105` in the command (about
     110000 ms as the tool's `timeout` parameter).
 15. **Say that `task snap:hashes` builds a release profile** (`cargo nextest
-    run --release`, the `library` test binary), so a first run takes about 2
-    minutes: start it in the background.
+    run --release`, the `library` test binary), so a first run after a
+    compiler change takes the build and up to a few minutes: start it in the
+    background. After that a named example takes seconds
+    (`docs/testing.md`, "A named example's hash").
 16. **A bug fix's test is written and run failing before the fix**, and no
     source is edited while that test builds, or the "before" run includes
     the fix.

@@ -663,7 +663,9 @@ impl Elaborator {
         // pending.
         let early = self.decl.preadmitted.borrow().numbered();
         let mut candidate = Vec::new();
-        let mut pending = Vec::new();
+        // What makes each wait: the first declaration still being checked
+        // that it calls, itself or through a local definition.
+        let mut pending: Vec<Option<String>> = Vec::new();
         let mut refers: Vec<Vec<usize>> = Vec::new();
         let mut in_lets: Vec<Vec<usize>> = Vec::new();
         // The body's own `match`es: not in a local definition, its type
@@ -696,7 +698,7 @@ impl Elaborator {
             if self.wants_facts(d) {
                 ok = false;
             }
-            let mut waits = false;
+            let mut waits = None;
             let mut calls = Vec::new();
             for t in [&d.body, &d.goal] {
                 match self.zonk_keeping(t, n, &frozen) {
@@ -712,7 +714,7 @@ impl Elaborator {
                                         != stitchwort_core::globals::State::Final =>
                                 {
                                     ok = false;
-                                    waits = true;
+                                    waits.get_or_insert_with(|| self.name_waited_for(*id, owner));
                                 }
                                 _ => {}
                             }
@@ -759,14 +761,18 @@ impl Elaborator {
                 if !candidate[i] {
                     continue;
                 }
-                if refers[i].iter().any(|&j| pending[j]) && !pending[i] {
-                    pending[i] = true;
+                if pending[i].is_none()
+                    && let Some(called) = refers[i].iter().find_map(|&j| pending[j].clone())
+                {
+                    pending[i] = Some(called);
                     changed = true;
                 }
                 // A `match` in a `let`'s value that waits for the owner is
                 // never worked out with it; one left unfinished is.
                 let calls_out = refers[i].iter().any(|&j| !candidate[j])
-                    || in_lets[i].iter().any(|&j| !candidate[j] && !pending[j]);
+                    || in_lets[i]
+                        .iter()
+                        .any(|&j| !candidate[j] && pending[j].is_none());
                 // A `match` is numbered under the definition it is in, so it
                 // waits for it. A local definition doesn't: it is lifted with
                 // what it captures as parameters, and a call of the one it is
@@ -815,10 +821,10 @@ impl Elaborator {
         if (0..drafts.len()).all(|i| !candidate[i] || sealed[i]) {
             candidate.fill(false);
         }
-        let waiting: Vec<String> = drafts
+        let waiting: Vec<(String, String)> = drafts
             .iter()
             .zip(&pending)
-            .filter_map(|(d, p)| d.local.as_ref().filter(|_| *p).map(|l| l.name.clone()))
+            .filter_map(|(d, called)| Some((d.local.as_ref()?.name.clone(), called.clone()?)))
             .collect();
         // The body's own `match`es left, numbered after or among the chosen.
         let mut left = MatchesLeft::default();
@@ -843,10 +849,10 @@ impl Elaborator {
             if sealed[i] {
                 continue;
             }
-            if pending[i] || refers[i].iter().any(|&j| pending[j]) {
-                left.call_owner.push(d.span);
-            } else {
-                left.unfinished.push(d.span);
+            let through = || refers[i].iter().find_map(|&j| pending[j].as_ref());
+            match pending[i].as_ref().or_else(through) {
+                Some(called) => left.waiting.push((d.span, called.clone())),
+                None => left.unfinished.push(d.span),
             }
         }
         // Each chosen draft, with whether it is a `match` or a sealed
@@ -949,15 +955,26 @@ impl Elaborator {
             left,
         })
     }
+
+    /// Definition `id`, still being checked with the one whose key is
+    /// `owner`, as this module writes it: for a helper or a local
+    /// definition, the one it is in.
+    fn name_waited_for(&self, id: stitchwort_core::DefId, owner: &str) -> String {
+        let name: &str = self.kernel.def(id).name();
+        let name = name.split_once(".%").map_or(name, |(around, _)| around);
+        let inside = name.starts_with(&format!("{owner}."));
+        self.relative_to_root(if inside { owner } else { name })
+    }
 }
 
 /// What [`Elaborator::preadmit`] did.
 pub(crate) struct Preadmission {
     /// Whether anything was admitted.
     pub admitted: bool,
-    /// The local definitions that weren't because they call the owner (or
-    /// something else not final), by name.
-    pub waiting: Vec<String>,
+    /// The local definitions that weren't because they call something still
+    /// being checked (the owner, or one defined together with it), each
+    /// with the name of what it calls.
+    pub waiting: Vec<(String, String)>,
     pub left: MatchesLeft,
 }
 
@@ -965,9 +982,10 @@ pub(crate) struct Preadmission {
 /// note an error showing one gets ([`crate::lift::draft_note`]).
 #[derive(Default)]
 pub(crate) struct MatchesLeft {
-    /// Those that call the owner (or something else not final), directly or
-    /// through a local definition.
-    pub call_owner: Vec<Span>,
+    /// Those that call something still being checked (the owner, or one
+    /// defined together with it), directly or through a local definition,
+    /// each with the name of what it calls.
+    pub waiting: Vec<(Span, String)>,
     /// Those not finished when the body failed: their type or contents
     /// were still to be worked out.
     pub unfinished: Vec<Span>,
@@ -986,7 +1004,7 @@ pub(crate) fn admission_failed(
     others: &[Diagnostic],
     owner: &stitchwort_syntax::ast::Name,
 ) -> Diagnostic {
-    let unfinished = early.kind == Kind::MatchUnfinished || early.code == crate::goals::UNFINISHED;
+    let unfinished = early.kind.is_unfinished() || early.code == crate::goals::UNFINISHED;
     let at = early.labels.first().filter(|at| {
         let there = |e: &Diagnostic| e.labels.iter().any(|l| l.span == at.span);
         !unfinished && !there(&d) && !others.iter().any(there)
@@ -994,7 +1012,7 @@ pub(crate) fn admission_failed(
     let Some(at) = at else {
         return crate::lift::draft_note(d, MatchesLeft::default(), owner);
     };
-    let waits = d.kind == Kind::MatchUnfinished;
+    let waits = d.kind.is_unfinished();
     let d = d
         .with_label(at.span, format!("this failed too: {}", at.message))
         .with_note(format!(
@@ -1011,11 +1029,11 @@ pub(crate) fn admission_failed(
 }
 
 /// `d`, with a note if it mentions a local definition that isn't final
-/// while its owner `owner` is checked, because it calls the owner: such a
-/// definition doesn't compute there.
+/// while its owner `owner` is checked, because it calls something still
+/// being checked: such a definition doesn't compute there.
 pub(crate) fn unfinished(
     d: Diagnostic,
-    waiting: &[String],
+    waiting: &[(String, String)],
     owner: &stitchwort_syntax::ast::Name,
 ) -> Diagnostic {
     let mentions = |name: &str| {
@@ -1023,14 +1041,31 @@ pub(crate) fn unfinished(
         let has = |s: &str| shown.iter().any(|x| s.contains(x.as_str()));
         has(&d.message) || d.labels.iter().any(|l| has(&l.message))
     };
-    let Some(name) = waiting.iter().find(|n| mentions(n)) else {
-        return d;
+    let Some((name, called)) = waiting.iter().find(|(n, _)| mentions(n)) else {
+        return match d.kind {
+            Kind::LocalUnfinished => d.with_note(
+                "a top-level definition is finished before the one that calls it: write this \
+                 one there, with what it uses of the code around it as parameters",
+            ),
+            _ => d,
+        };
     };
-    let note = format!(
-        "`{name}` calls `{0}`, so it's defined together with `{0}` and doesn't compute while \
-         `{0}` is checked; a fact about it needs `{0}` finished: state it as a top-level \
-         theorem about `{0}.{name}`",
-        owner.text
-    );
-    d.with_note(note)
+    let owner = &owner.text;
+    let calls = calls(called, owner);
+    d.with_note(format!(
+        "`{name}` {calls} and doesn't compute while `{owner}` is checked; a fact about it needs \
+         `{owner}` finished: state it as a top-level theorem about `{owner}.{name}`"
+    ))
+}
+
+/// What follows the name of something in the body of `owner` that calls
+/// `called`, which is `owner` or defined together with it, up to why that
+/// matters: "calls `f`, so it's defined together with `f`".
+pub(crate) fn calls(called: &str, owner: &str) -> String {
+    match called == owner {
+        true => format!("calls `{owner}`, so it's defined together with `{owner}`"),
+        false => {
+            format!("calls `{called}`, which is defined together with `{owner}`, so it is too,")
+        }
+    }
 }

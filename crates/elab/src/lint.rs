@@ -216,6 +216,7 @@ pub const GET_OR: &str = "L-GET-OR";
 pub const LET_ELSE: &str = "L-LET-ELSE";
 pub const MEMO_APPLIED: &str = "L-MEMO-APPLIED";
 pub const LENGTH_IN_LOOP: &str = "L-LENGTH-IN-LOOP";
+pub const SPLIT_TRANSACTION: &str = "L-SPLIT-TRANSACTION";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -923,6 +924,20 @@ pub const LINTS: &[Lint] = &[
               Carry the count down as a parameter. No fix: where the count starts depends on the \
               code. Not a length taken once outside the loop, nor in a theorem or a \
               `Prop`-valued definition",
+    },
+    Lint {
+        name: "split-transaction",
+        code: SPLIT_TRANSACTION,
+        level: Level::Warning,
+        class: FixClass::None,
+        looks: "definitions, through the functions they call",
+        fix: None,
+        doc: "a definition that reads something a library marks as shared (`@[shared.read \
+              \"the database\"]`) and then writes it (`@[shared.write …]`) because of what it \
+              read, the two not inside one call of the library's `@[shared.whole …]` function \
+              (`Sql.transaction`): somebody else may change it in between. Not a write that does \
+              the same whatever was read, nor a helper whose every use in its namespace is \
+              inside a whole. No fix: how much belongs in the transaction is the author's to say",
     },
     Lint {
         name: "decreasing-redundant",
@@ -3977,6 +3992,7 @@ impl Elaborator {
                 // text, after the checker is done, which allows it itself.
                 if lint.code != ALLOW_UNUSED
                     && lint.code != ARBITRARY_FUEL
+                    && lint.code != SPLIT_TRANSACTION
                     && lint.code != REDUNDANT_BRACKETS
                     && lint.code != THEOREM_BINDERS
                     && !fired.contains(&lint.code)

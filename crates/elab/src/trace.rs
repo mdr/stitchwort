@@ -1,9 +1,11 @@
 //! `STITCHWORT_TRACE_UNIFY`, `STITCHWORT_TRACE_ROWS`,
-//! `STITCHWORT_TRACE_MATCH` and `STITCHWORT_TRACE_REWRITE`: a stderr trace of what the unifier compares,
-//! what the effect rows decide and what a proof `match` generalises (the
+//! `STITCHWORT_TRACE_MATCH`, `STITCHWORT_TRACE_REWRITE` and
+//! `STITCHWORT_TRACE_CASES`: a stderr trace of what the unifier compares,
+//! what the effect rows decide, what a proof `match` generalises (the
 //! scrutinees, the proofs taken out, the motive and whether it is
-//! well-formed), for finding out why an inference went the way it did (docs/testing.md, "Debugging
-//! inference").
+//! well-formed) and what each case of a `cases` costs, for finding out why
+//! an inference went the way it did, or where its steps went
+//! (docs/testing.md, "Debugging inference").
 //!
 //! Each variable is `1` (or any other flag value) to trace every
 //! declaration, or a name to trace only while a declaration whose label
@@ -81,10 +83,20 @@ fn rewrite_switch() -> &'static Switch {
     REWRITE.get_or_init(|| Switch::read("STITCHWORT_TRACE_REWRITE"))
 }
 
+static CASES: OnceLock<Switch> = OnceLock::new();
+
+fn cases_switch() -> &'static Switch {
+    CASES.get_or_init(|| Switch::read("STITCHWORT_TRACE_CASES"))
+}
+
 /// Whether any trace is on for some declaration: the elaborator then
 /// keeps the name of the declaration it is checking, for the filters.
 pub fn wanted() -> bool {
-    unify_switch().on || rows_switch().on || match_switch().on || rewrite_switch().on
+    unify_switch().on
+        || rows_switch().on
+        || match_switch().on
+        || rewrite_switch().on
+        || cases_switch().on
 }
 
 /// Whether the `rewrite` trace is on, for the declaration being checked.
@@ -97,6 +109,229 @@ pub(crate) fn rewrite_on() -> bool {
 /// A line of the `rewrite` trace.
 pub(crate) fn rewrite_line(text: &str) {
     eprintln!("[rewrite] {text}");
+}
+
+/// Whether the `cases` trace is on, for the declaration being checked.
+#[inline]
+pub(crate) fn cases_on() -> bool {
+    let s = cases_switch();
+    s.on && s.active()
+}
+
+/// The `cases` trace's current case: what it was reached by, and the
+/// evaluation steps taken since, by phase. A step belongs to the innermost
+/// phase running, so the phases add up to the case's steps.
+struct Case {
+    /// Which case this is, counted over the attempt, 0 before the first.
+    number: usize,
+    path: String,
+    /// The steps the attempt began at, and the case.
+    attempt: u64,
+    began: u64,
+    phase: &'static str,
+    /// The phase entered last, whether or not it is still running.
+    last: &'static str,
+    /// The steps up to which `phases` is counted.
+    counted: u64,
+    /// Each phase met, with its steps and how often it was entered.
+    phases: Vec<(&'static str, u64, u32)>,
+    outcome: Option<String>,
+    size: Option<(u64, u64)>,
+}
+
+/// The phase of a step in none of the named ones.
+const NO_PHASE: &str = "elsewhere";
+
+thread_local! {
+    static CASE: std::cell::RefCell<Case> = const {
+        std::cell::RefCell::new(Case {
+            number: 0,
+            path: String::new(),
+            attempt: 0,
+            began: 0,
+            phase: NO_PHASE,
+            last: NO_PHASE,
+            counted: 0,
+            phases: Vec::new(),
+            outcome: None,
+            size: None,
+        })
+    };
+}
+
+/// The evaluation steps so far, without the recursive passes' visits, which
+/// `Budget::clock` adds. The steps of an attempt with limits of its own
+/// (`arithmetic`, a known value's) are here, but not in `cases`' limit.
+fn steps(g: &Ev) -> u64 {
+    g.machine.budget.clock() - g.machine.budget.total_visits()
+}
+
+impl Case {
+    /// Counts the steps up to `now` for the phase running.
+    fn count(&mut self, now: u64) {
+        let steps = now.saturating_sub(self.counted);
+        self.counted = now;
+        if steps == 0 {
+            return;
+        }
+        let i = self.row(self.phase);
+        self.phases[i].1 += steps;
+    }
+
+    fn row(&mut self, phase: &'static str) -> usize {
+        match self.phases.iter().position(|(p, ..)| *p == phase) {
+            Some(i) => i,
+            None => {
+                self.phases.push((phase, 0, 0));
+                self.phases.len() - 1
+            }
+        }
+    }
+
+    /// Prints the case, if there is one, and forgets what was counted.
+    fn print(&mut self, now: u64) {
+        use stitchwort_core::budget::with_commas;
+        self.count(now);
+        let mut phases = std::mem::take(&mut self.phases);
+        let outcome = self.outcome.take();
+        let size = self.size.take();
+        if self.number == 0 {
+            return;
+        }
+        eprintln!(
+            "[cases] case {} ({}): {} steps from {}; {}",
+            self.number,
+            self.path,
+            with_commas(now - self.began),
+            with_commas(self.began - self.attempt),
+            outcome.as_deref().unwrap_or("not closed"),
+        );
+        if let Some((goal, all)) = size {
+            eprintln!(
+                "[cases]   goal {} nodes, with the hypotheses {}",
+                with_commas(goal),
+                with_commas(all)
+            );
+        }
+        phases.sort_by_key(|&(_, steps, _)| std::cmp::Reverse(steps));
+        for (phase, steps, times) in phases {
+            if steps > 0 {
+                eprintln!("[cases]   {:>12}  {phase} ({times})", with_commas(steps));
+            }
+        }
+    }
+}
+
+/// Runs `f`, one attempt of a `cases` (`name`), whose cases are traced.
+#[inline(always)]
+pub(crate) fn cases_attempt<T>(g: &Ev, name: &str, f: impl FnOnce() -> T) -> T {
+    if !cases_on() {
+        return f();
+    }
+    cases_attempt_edge(g, Some(name));
+    let result = f();
+    cases_attempt_edge(g, None);
+    result
+}
+
+/// The start of the attempt `name`, or the end of the last one started.
+#[cold]
+fn cases_attempt_edge(g: &Ev, name: Option<&str>) {
+    let now = steps(g);
+    CASE.with_borrow_mut(|case| {
+        case.print(now);
+        case.number = 0;
+        case.phase = NO_PHASE;
+        if let Some(name) = name {
+            case.attempt = now;
+            eprintln!("[cases] attempt ({name})");
+        }
+    });
+}
+
+/// A case begins, reached by the splits `path` (computed, and paid for as a
+/// phase of the case, only with the trace on). The one before it ends here:
+/// an arm's goal is worked out as part of the case that was split.
+#[inline]
+pub(crate) fn case_begins(g: &Ev, path: impl FnOnce() -> Vec<String>) {
+    if cases_on() {
+        begin_case(g, path);
+    }
+}
+
+#[cold]
+fn begin_case(g: &Ev, path: impl FnOnce() -> Vec<String>) {
+    let now = steps(g);
+    CASE.with_borrow_mut(|case| {
+        case.print(now);
+        case.number += 1;
+        case.began = now;
+        case.phase = "this trace";
+    });
+    let path = path();
+    let now = steps(g);
+    CASE.with_borrow_mut(|case| {
+        case.path = match path.is_empty() {
+            true => "before any split".to_string(),
+            false => path.join(", "),
+        };
+        case.count(now);
+        case.phase = NO_PHASE;
+    });
+}
+
+/// The current case is split on `what`.
+pub(crate) fn case_splits(what: &str) {
+    if cases_on() {
+        CASE.with_borrow_mut(|case| case.outcome = Some(format!("split on {what}")));
+    }
+}
+
+/// The current case is closed, by the phase entered last, unless it was
+/// split: a split closes once its last arm has, which said so itself.
+pub(crate) fn case_closes() {
+    if cases_on() {
+        CASE.with_borrow_mut(|case| {
+            let by = case.last;
+            case.outcome.get_or_insert_with(|| format!("closed ({by})"));
+        });
+    }
+}
+
+/// The nodes of the current case's goal and, with it, its hypotheses.
+pub(crate) fn case_size(goal: u64, all: u64) {
+    if cases_on() {
+        CASE.with_borrow_mut(|case| case.size = Some((goal, all)));
+    }
+}
+
+/// Runs `f`, whose steps the `cases` trace counts as `phase`, but for those
+/// of a phase inside it.
+#[inline(always)]
+pub(crate) fn case_phase<T>(g: &Ev, phase: &'static str, f: impl FnOnce() -> T) -> T {
+    if !cases_on() {
+        return f();
+    }
+    let outer = change_phase(g, phase, true);
+    let result = f();
+    change_phase(g, outer, false);
+    result
+}
+
+/// Goes on to `phase`, counted as `entered` or gone back to, and says which
+/// one was running.
+#[cold]
+fn change_phase(g: &Ev, phase: &'static str, entered: bool) -> &'static str {
+    let now = steps(g);
+    CASE.with_borrow_mut(|case| {
+        case.count(now);
+        if entered {
+            let i = case.row(phase);
+            case.phases[i].2 += 1;
+            case.last = phase;
+        }
+        std::mem::replace(&mut case.phase, phase)
+    })
 }
 
 /// Whether the proof `match` trace is on, for the declaration being

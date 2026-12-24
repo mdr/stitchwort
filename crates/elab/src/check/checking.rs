@@ -2369,10 +2369,12 @@ pub(super) fn hole_against(cx: &mut Ctx, expected: &Value) -> Result<Term> {
     if let Some(log) = cx.e.decl.hole_log.borrow_mut().as_mut() {
         log.push((hole.clone(), cx.level(), expected.clone()));
     }
-    if crate::patlet::proposition(cx, expected)?
-        && let Term::Meta(m) = hole.spine().0
-    {
-        cx.e.attempt.proof_holes.borrow_mut().insert(*m);
+    let proof = crate::patlet::proposition(cx, expected)?;
+    if let Term::Meta(m) = hole.spine().0 {
+        cx.e.attempt.written_holes.borrow_mut().insert(*m);
+        if proof {
+            cx.e.attempt.proof_holes.borrow_mut().insert(*m);
+        }
     }
     Ok(hole)
 }
@@ -2890,6 +2892,27 @@ pub(super) fn rfl_against_other(cx: &mut Ctx, name: &AstName, expected: &Value) 
             Rc::new(x).into(),
         );
         return compare(cx, Term::Refl, &eq, expected);
+    }
+    // No type to name: say what would give one. The code and kind are a
+    // mismatch's, as in `lambda_type_unknown`.
+    if matches!(expected, Value::Neutral(Head::Meta(_), _)) {
+        // The compiler's own is written where its source is, such as the
+        // `same` of `rewrite same`: the message doesn't name it.
+        let (what, example) = match name.text == BY_COMPUTING {
+            true => ("this", "(…: a = b)"),
+            false => ("`byComputing`", "(byComputing: a = b)"),
+        };
+        return Err(cx
+            .error(
+                "E-TYPE-MISMATCH",
+                format!("what {what} is to prove isn't known here"),
+                "nothing says which equation this proves",
+            )
+            .with_note(format!(
+                "a proof by computing takes its equation from the type expected where it is \
+                 written: write that around it, as in `{example}`, or on the `let` or function \
+                 it is in"
+            )));
     }
     let error = cx.error(
         "E-TYPE-MISMATCH",

@@ -1,0 +1,20 @@
+namespace Village
+
+import Std (Fail, Http, List, Sql, Throw)
+
+--| After a lend's answer on the model, no book is on two open loans (the
+--| trial's first form, by plain `cases`).
+theorem lendKeepsOneLoanEach ∀ (library: Library) (way: Sql.Way) (new: NewLoan) (today: Nat)
+    (request: Http.Request) (before: library.OneLoanEach) (book: Nat):
+    ((Sql.onModel library way (() => Http.answer (_ => lendAnswer new today) request)).fst.openLoans book).length ≤ 1 :=
+  cases
+
+--| A return opens no loan, by induction and `cases` (the trial's first form).
+theorem returningShrinksCases ∀ (loans: List Loan) (loan today book: Nat):
+    ((loans.map (returning loan today)).filter (row => row.book == book && row.isOpen)).length
+      ≤ (loans.filter (row => row.book == book && row.isOpen)).length :=
+  match loans with
+    | [] => byComputing
+    | [head, ..rest] =>
+      let fewer := returningShrinksCases rest loan today book
+      cases
