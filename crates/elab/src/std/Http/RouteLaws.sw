@@ -33,10 +33,13 @@ import Http.Fit (Fits, Refused, NoFit)
 --| abilities kept in different orders, and the thunk is where the one
 --| becomes the other, as it does inside the service.
 --|
---| With it, `_` for the routes finds the list inside the service. That
---| holds where the handlers perform one ability besides `Throw` and
---| `Fail`. With two or more, write the routes as a named list over the
---| operations its handlers use and give the law that list
+--| With it, `_` for the routes finds the list inside the service, in
+--| whatever order its handlers perform their abilities. The exception is a
+--| service one of whose handlers handles an ability the service's own row
+--| holds too (`Fail.toResult (() => …)` in a handler, when the service's
+--| row has `Fail`, as every service's does) and performs two or more
+--| abilities besides `Throw` and `Fail`: there the list is not found, and
+--| a list with a name is given to the law instead
 --| ([`Http.Tests.tallyRoutes`], [`Http.Tests.tallyingGetChangesNothing`]).
 -- A file of its own, so that programs using `Http` don't check these
 -- proofs.
