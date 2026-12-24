@@ -153,3 +153,9 @@ Written by this review's author, so they need another reader. Everything above d
 
 Points worth a second look: the undone elaboration of the head; `plainly_or_run_branches` elaborating branches twice when they run, so nesting
 through `let`s of branches still doubles; and a branch whose call can't run here, which stays unrun under an untyped `let`.
+
+**Left as in the baseline: a computed call bound by a `let` inside a branch of a `let`'s value.**
+`let r := if c == 0 then (let y := (if c == 0 then shout else whisper) "x"; 5) else 3` never runs the call, with no warning (`36`), and with `y + 1` in
+place of `5` it is E-ABILITY for `IO` in a function that has `IO` (`36b`). Named, both run. As a function's last line the same `if` runs
+it. The branches are searched for a computed call at their end only. Running every branch that binds one would hide the value of pure
+ones from later proofs, so it needs its own decision.
