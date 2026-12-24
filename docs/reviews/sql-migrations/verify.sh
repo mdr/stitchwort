@@ -62,6 +62,8 @@ verify
 echo
 echo "== things done to the database by hand that only deserve a line"
 sql -c "alter table couriers add column phone text" \
+  -c "create domain price as numeric default 0" \
+  -c "alter table couriers add column fee price not null" \
   -c "create table audit (id bigint primary key, said text)" \
   -c "create index parcels_sender on parcels (sender)" \
   -c "alter table events add constraint kind_said check (kind <> '')"

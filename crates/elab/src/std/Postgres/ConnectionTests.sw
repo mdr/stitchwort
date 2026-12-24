@@ -163,7 +163,11 @@ test "Postgres.Connection.run: a notice or a changed setting while idle is passe
 
 --| What one statement comes to against a server that takes `seconds`
 --| before each half of its answer, on a clock that the waiting moves.
-def Postgres.Tests.slow (seconds: Nat): Text :=
+def Postgres.Tests.slow (seconds: Nat): Text := Postgres.Tests.slowUnder Postgres.Tests.desk seconds []
+
+--| [`Postgres.Tests.slow`] for a client with these settings, which the
+--| server hears say `meanwhile` while it is at work.
+def Postgres.Tests.slowUnder (settings: Postgres.Settings) (seconds: Nat) (meanwhile: List Net.Exchange): Text :=
   let wait := Net.Step.Waits (Duration.ofSeconds seconds)
   let server := Net.Exchange.peer [
     Postgres.Tests.hello,
@@ -173,11 +177,11 @@ def Postgres.Tests.slow (seconds: Nat): Text :=
       wait,
       Net.Step.Says (Postgres.Tests.ready Idle)
     ],
-    Postgres.Tests.goodbye
+    ..meanwhile ++ [Postgres.Tests.goodbye]
   ]
   (Clock.fixed (Instant.ofSeconds 0) (() =>
     Net.answeringTimed Net.Faults.none [server] (() =>
-      match Entropy.predictable 0 (() => Postgres.connect Postgres.Tests.desk) with
+      match Entropy.predictable 0 (() => Postgres.connect settings) with
         | Err failure => failure.describe
         | Ok connection =>
           let (said, after) := Postgres.Tests.runs [["select 2"]] connection
@@ -187,6 +191,30 @@ def Postgres.Tests.slow (seconds: Nat): Text :=
 test "Postgres.Connection.run: the limit is on the whole answer, however steadily its pieces come" :=
   Postgres.Tests.slow 10 == "[SELECT 0 []]"
     ∧ Postgres.Tests.slow 20 == "[the connection was lost: no whole answer came in time]"
+
+test "Postgres.Connection.run: with `probeEvery` a slow answer is waited for, and the connection tried with a Flush meanwhile" :=
+  let flush: Net.Exchange := { hears = Postgres.Tests.bare 72, does = [] }
+  let patient := { Postgres.Tests.desk | probeEvery = Some (Duration.ofSeconds 30) }
+  Postgres.Tests.slowUnder patient 40 [flush, flush] == "[SELECT 0 []]"
+    ∧ Postgres.Tests.slowUnder { patient | probeEvery = Some (Duration.ofSeconds 0) } 1 [flush] == "[SELECT 0 []]"
+
+test "Postgres.Connection.runPlacing: a refusal says which statement met it, or that it came at the end" :=
+  let placed := (says: List Bytes) =>
+    (Postgres.Tests.talk [Postgres.Tests.hears ["one", "two"] says, Postgres.Tests.goodbye] (connection =>
+      let (answer, after) := connection.runPlacing [Postgres.Query.plain "one", Postgres.Query.plain "two"]
+      match answer with
+        | Ok _ => ("answered", after)
+        | Err { failure, place } => ("${failure.describe} ${place}", after)))
+  placed [Postgres.Tests.erred "42601", Postgres.Tests.ready Idle] == ("error 42601 Some 0", [])
+    ∧ placed [Postgres.Tests.did "INSERT 0 1", Postgres.Tests.erred "23505", Postgres.Tests.ready Idle]
+      == ("error 23505 Some 1", [])
+    ∧ placed [
+      Postgres.Tests.did "INSERT 0 1",
+      Postgres.Tests.did "INSERT 0 1",
+      Postgres.Tests.erred "23503",
+      Postgres.Tests.ready Idle
+    ]
+      == ("error 23503 Some 2", [])
 
 test "Postgres.Connection.run: a statement with a zero byte is not sent, and the connection stays" :=
   Postgres.Tests.talk
