@@ -478,6 +478,15 @@ def Postgres.Failure.isConflict: Postgres.Failure → Bool
   | StatementRefused error => error.isConflict
   | _ => False
 
+--| Whether the failure is the connection itself going: found closed, or
+--| lost under a write. Inside a transaction whose `COMMIT` was not yet
+--| sent the server then rolls it back, so nothing of it was saved and it
+--| may run again on a new connection.
+def Postgres.Failure.isLoss: Postgres.Failure → Bool := matches
+  | Lost _
+  | Gone
+  | Closed
+
 --| What opens a transaction, sent with its first statement: `BEGIN`, and
 --| a savepoint under the body for a refusal to go back to.
 def Postgres.Connection.opening: List Postgres.Query :=

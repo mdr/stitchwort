@@ -812,14 +812,34 @@ and both loops call it: `Postgres.Failure.isConflict`,
 `Again`, `Unsaved why` or `Unanswered why`. `Postgres.Connection.rerunning`
 and the handler differ only in how they run the body again.
 
-**When the database is broken** the handler itself fails with `Fail`, the
-program inside is not resumed, and the connection is closed. A `COMMIT` of
-writes whose answer never came says "nobody knows whether the transaction
-was saved"; a statement outside a transaction that loses the connection says
-the same of itself; every other failure inside a transaction says nothing
-of it was saved. So a service that is to outlive a broken database puts the
-handler inside whatever restarts it; one connection for the service's whole
-life, reconnecting, and a pool are not here.
+**When the database is broken** (SW-8017) the operation that met it fails,
+with `Fail`, where the program asked, so under `Http.serveWith` one request
+is a 500 and the service goes on. For that each operation can answer that
+the database is broken (`Sql.Answer.Broken why`; `write` and `mark` answer
+`Result … Text`), which `fetch`, `save` and `Sql.transaction` turn into the
+`Fail`. `Sql.Write.save` therefore has `Fail` in its row, since on a real
+database it can; on the model it never fails, and `Sql.saveOnModel` says so
+(`Fail.toResult` round a save is `Ok` of what the write answers, in every
+state). A `COMMIT` of writes whose answer never came says "nobody knows
+whether the transaction was saved"; a write outside a transaction that
+loses the connection says the same of itself; every other failure inside a
+transaction says nothing of it was saved. Once a transaction is broken its
+remaining operations are answered broken without being sent, until it ends.
+
+**Connecting again.** The handler replaces a lost connection at the next
+operation: one attempt, no waiting, no loop. With the database down an
+operation fails as soon as the connection is refused; at worst (an address
+that doesn't answer) after `connectWithin` for connecting and again for
+signing in, 5 s each by default, and a statement in flight when the
+database went waits `replyWithin` (30 s) first. It sends again by itself,
+within `tries`, only what can't have been saved: a statement on a
+connection found closed before anything was sent, a read outside a
+transaction, and a transaction whose `COMMIT` was not yet sent (the server
+rolled it back), from `Begin`, as at a conflict. Never a lost `COMMIT`, nor
+a write outside a transaction that may have been received. Only a server
+that can't be reached when the handler starts fails the handler itself.
+`docs/reviews/sql-over-postgres/outage.sh` stops and starts a real server
+under the service: 200, then 500s, then 200 (`outage-output.txt`).
 
 **A program that leaves a transaction another way.** Through
 `Sql.transaction` it can't: the body's row is closed, and the function

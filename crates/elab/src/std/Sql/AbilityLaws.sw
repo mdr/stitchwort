@@ -57,9 +57,11 @@ theorem Sql.fetchOnModel ∀ (reading: Sql.Reading db a) (way: Sql.Way) (state: 
   byComputing
 
 --| A write under the model leaves what the write leaves, and answers
---| whether it was saved.
+--| whether it was saved. It never fails there: the `Fail` in `save` is a
+--| real database's.
 theorem Sql.saveOnModel ∀ (write: Sql.Write db) (way: Sql.Way) (state: db):
-    Sql.onModel state way (() => write.save) = (write.leaves state, (write.apply state).map (_ => ())) :=
+    Sql.onModel state way (() => Fail.toResult (() => write.save))
+      = (write.leaves state, Ok ((write.apply state).map (_ => ()))) :=
   match applied: write.apply state with
     | Ok after => byComputing
     | Err clash => byComputing
@@ -78,7 +80,7 @@ def Sql.Example.saveThenFail (write: Sql.Write db): {Sql db, Fail, Throw Text} (
 
 --| For this library's tests: adds the pair `(a, None)` to
 --| [`Sql.Example.table`].
-def Sql.Example.add (a: Nat): {Sql (List (Nat, Option Nat))} () :=
+def Sql.Example.add (a: Nat): {Sql (List (Nat, Option Nat)), Fail} () :=
   let _ := (Sql.Example.table.insert (a, None)).save
   ()
 
@@ -114,8 +116,8 @@ def Sql.Example.answering (heading: List (Text, Nat)) (rows: List (List (Option 
   handle prog() with
     | return result => result
     | Sql.ask statement, resume => resume (Cells heading rows)
-    | Sql.write write, resume => resume (Ok ())
-    | Sql.mark mark, resume => resume ()
+    | Sql.write write, resume => resume (Ok (Ok ()))
+    | Sql.mark mark, resume => resume (Ok ())
 
 test "Sql: an unordered fetch comes the model's way round, and an ordered one doesn't" :=
   let all := Sql.Example.table.all
@@ -145,8 +147,8 @@ test "Sql: a join, chosen columns, a total and groups are fetched" :=
 
 test "Sql: a saved write changes the model, a refused one doesn't" :=
   Sql.onModel [(1, None)] Kept (() =>
-    ((Sql.Example.table.insert (2, None)).save, (Sql.Example.table.insert (1, Some 4)).save))
-    == ([(2, None), (1, None)], (Ok (), Err (Sql.Clash.Taken "pairs")))
+    Fail.toResult (() => ((Sql.Example.table.insert (2, None)).save, (Sql.Example.table.insert (1, Some 4)).save)))
+    == ([(2, None), (1, None)], Ok (Ok (), Err (Sql.Clash.Taken "pairs")))
 
 test "Sql: a transaction that throws takes back what it saved; one inside another takes back only its own" :=
   Sql.onModel [] Kept (() => Fail.toResult (() => Throw.toResult Sql.Example.nested))

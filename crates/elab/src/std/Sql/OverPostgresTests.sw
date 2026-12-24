@@ -25,6 +25,7 @@ def Sql.Tests.how: (saved: Result () Sql.Clash) → Text
 --| How many rows the statement gave.
 def Sql.Tests.count (text: Text): {Sql (), Fail} Nat := match Sql.ask (Sql.Tests.plain text) with
   | Cells _ rows => rows.length
+  | Sql.Answer.Broken why => Fail.fail why
   | _ => Fail.fail "the model answered"
 
 --| Books the last seat for ada: refuses if one is taken.
@@ -44,11 +45,26 @@ def Sql.Tests.booking (): {Sql (), Fail} Text := match Throw.toResult (() => Sql
 --| script was left (nowhere, if it was kept to and goodbye said).
 def Sql.Tests.talk (tries: Nat) (script: List Net.Exchange) (prog: () → {Sql (), Net, Clock, Fail} Text):
     (Text, List Net.Unexpected) :=
+  Sql.Tests.talks tries [script] prog
+
+--| [`Sql.Tests.talk`] with a script for each connection the handler
+--| makes, in turn; a connection past the last is refused.
+def Sql.Tests.talks (tries: Nat) (scripts: List (List Net.Exchange)) (prog: () → {Sql (), Net, Clock, Fail} Text):
+    (Text, List Net.Unexpected) :=
   Clock.fixed (Instant.ofSeconds 0) (() =>
-    Net.expecting [[Postgres.Tests.hello, ..script]] (() =>
+    Net.expecting (scripts.map (script => [Postgres.Tests.hello, ..script])) (() =>
       match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } (tries := tries) prog) with
         | Ok said => said
         | Err why => "failed: ${why}"))
+
+--| What `prog` gave, or how it failed, in a line: for a program that
+--| goes on after a failure.
+def Sql.Tests.trying (prog: () → {Sql (), Fail} Text): {Sql ()} Text := match Fail.toResult prog with
+  | Ok said => said
+  | Err why => "failed: ${why}"
+
+def Sql.Tests.seats: Net.Exchange :=
+  Postgres.Tests.hears ["select who from seats"] [Postgres.Tests.gave ["ada", "bob"], Postgres.Tests.ready Idle]
 
 def Sql.Tests.committed: Net.Exchange :=
   Postgres.Tests.hears ["COMMIT"] [Postgres.Tests.did "COMMIT", Postgres.Tests.ready Idle]
@@ -117,7 +133,7 @@ test "Sql.overPostgres: a refusal is believed only once committed, and a conflic
     Sql.Tests.booking
     == ("saved: seat 1", [])
 
-test "Sql.overPostgres: a conflict on every try is a Fail that says nothing was saved, and the connection is closed" :=
+test "Sql.overPostgres: a conflict on every try is a Fail where the transaction stands, saying nothing was saved" :=
   Sql.Tests.talk 2
     [
       Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.conflict FailedTransaction),
@@ -128,7 +144,10 @@ test "Sql.overPostgres: a conflict on every try is a Fail that says nothing was 
       Postgres.Tests.goodbye
     ]
     Sql.Tests.booking
-    == ("failed: the transaction met a conflict on each of its 2 tries; nothing of it was saved", [])
+    == (
+      "failed: the transaction was tried 2 times and met a conflict or lost the connection each time; nothing of it was saved",
+      []
+    )
 
 test "Sql.overPostgres: a COMMIT whose answer is lost is a Fail that says nobody knows, and is never run again" :=
   Sql.Tests.talk 3
@@ -236,7 +255,10 @@ test "Sql.overPostgres: a statement outside a transaction that meets a conflict 
         Postgres.Tests.goodbye
       ]
       (() => "${Sql.Tests.count "select who from seats"}")
-      == ("failed: the statement met a conflict on each of its 2 tries, and nothing was saved", [])
+      == (
+        "failed: the statement was tried 2 times and met a conflict or lost the connection each time; nothing of it was saved",
+        []
+      )
 
 --| A write of two steps, the second of which asks for its clash: no row
 --| back means the seat was taken.
@@ -346,7 +368,7 @@ test "Sql.overPostgres: a program that ends inside a transaction it began by han
   Sql.Tests.talk 3
     [Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []), Sql.Tests.rolledBack, Postgres.Tests.goodbye]
     (() =>
-      Sql.mark Begin
+      let _ := Sql.mark Begin
       "${Sql.Tests.count "select who from seats"}")
     == ("failed: the program ended inside a transaction, which was taken back", [])
 
@@ -359,3 +381,96 @@ test "Sql.overPostgres: a server that can't be reached is a Fail, and the progra
     |> .isErr
     ∧ Sql.Tests.talk 3 [Postgres.Tests.goodbye] (() => Fail.fail "the program's own")
       == ("failed: the program's own", [])
+
+-- A broken database fails the operation, and the program goes on (SW-8017)
+
+test "Sql.overPostgres: a transaction the server refuses fails where it stands, and the next operation is answered" :=
+  Sql.Tests.talk 3
+    [
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+      Postgres.Tests.hears Postgres.Tests.insert [Postgres.Tests.erred "23505", Postgres.Tests.ready FailedTransaction],
+      Sql.Tests.rolledBack,
+      Sql.Tests.seats,
+      Postgres.Tests.goodbye
+    ]
+    (() =>
+      let first := Sql.Tests.trying Sql.Tests.booking
+      "${first}; then ${Sql.Tests.count "select who from seats"} seats")
+    == ("failed: the database failed inside a transaction, and nothing of it was saved: error 23505; then 2 seats", [])
+
+test "Sql.overPostgres: a connection lost before COMMIT is sent is made again, and the transaction runs again on it" :=
+  Sql.Tests.talks 3
+    [
+      [
+        Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+        Postgres.Tests.on Postgres.Tests.insert [Net.Step.HangsUp]
+      ],
+      [
+        Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+        Postgres.Tests.hears Postgres.Tests.insert Postgres.Tests.inserted,
+        Sql.Tests.committed,
+        Postgres.Tests.goodbye
+      ]
+    ]
+    Sql.Tests.booking
+    == ("saved: seat 1", [])
+
+test "Sql.overPostgres: a lost COMMIT is never run again; the failure says nobody knows, and the next operation connects again" :=
+  Sql.Tests.talks 3
+    [
+      [
+        Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+        Postgres.Tests.hears Postgres.Tests.insert Postgres.Tests.inserted,
+        Postgres.Tests.on ["COMMIT"] [Net.Step.HangsUp]
+      ],
+      [Sql.Tests.seats, Postgres.Tests.goodbye]
+    ]
+    (() =>
+      let first := Sql.Tests.trying Sql.Tests.booking
+      "${first}; then ${Sql.Tests.count "select who from seats"} seats")
+    == (
+      "failed: the connection was lost while committing, and nobody knows whether the transaction was saved: the server hung up; then 2 seats",
+      []
+    )
+
+test "Sql.overPostgres: outside a transaction a read on a lost connection is sent again on a new one, and a write is not" :=
+  Sql.Tests.talks 3
+    [[Postgres.Tests.on ["select who from seats"] [Net.Step.HangsUp]], [Sql.Tests.seats, Postgres.Tests.goodbye]]
+    (() => "${Sql.Tests.count "select who from seats"} seats")
+    == ("2 seats", [])
+    ∧ Sql.Tests.talks 3
+      [[Postgres.Tests.on Postgres.Tests.insert [Net.Step.HangsUp]], [Sql.Tests.seats, Postgres.Tests.goodbye]]
+      (() =>
+        let first :=
+          Sql.Tests.trying (() => Sql.Tests.how (Sql.Tests.writing ["insert into seats values ('ada')"]).save)
+        "${first}; then ${Sql.Tests.count "select who from seats"} seats")
+      == (
+        "failed: the connection was lost under a write, and nobody knows whether it was saved: the server hung up; then 2 seats",
+        []
+      )
+
+test "Sql.overPostgres: a connection the server closed while idle is found before anything is sent, and made again" :=
+  Sql.Tests.talks 3
+    [
+      [{ hears = Bytes.empty, does = [Net.Step.HangsUp] }],
+      [
+        Postgres.Tests.hears Postgres.Tests.insert [Postgres.Tests.did "INSERT 0 1", Postgres.Tests.ready Idle],
+        Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun ["rival"]),
+        Sql.Tests.declined,
+        Postgres.Tests.goodbye
+      ]
+    ]
+    (() =>
+      let saved := Sql.Tests.how (Sql.Tests.writing ["insert into seats values ('ada')"]).save
+      "${saved}; ${Sql.Tests.booking ()}")
+    == ("saved; declined: no seats left", [])
+
+test "Sql.overPostgres: with the database down each operation makes one attempt to connect and fails, and the program goes on" :=
+  Sql.Tests.talks 3 [[Postgres.Tests.on ["select who from seats"] [Net.Step.HangsUp]]] (() =>
+    let first := Sql.Tests.trying (() => "${Sql.Tests.count "select who from seats"} seats")
+    let second := Sql.Tests.trying Sql.Tests.booking
+    "${first}; ${second}")
+    == (
+      "failed: can't reach the database: can't connect: Refused; failed: can't reach the database: can't connect: Refused",
+      []
+    )

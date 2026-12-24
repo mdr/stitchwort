@@ -1,0 +1,13 @@
+the database up, an owner's parcels: 200 in 0.002323 s
+the database stopped, the same: 500 in 0.005083 s
+stopped, a courier's grams: 500 in 0.004926 s
+stopped, a delivery: 500 in 0.004929 s
+the database started, an owner's parcels: 200 in 0.031319 s
+started, a delivery: 200 in 0.006274 s
+a courier's grams: 200 in 0.003127 s
+the service's own lines:
+  listening on 127.0.0.1:55484
+  500 GET /owners/ada/parcels: can't reach the database: can't connect: Refused
+  500 GET /couriers/7/grams: can't reach the database: can't connect: Refused
+  500 POST /parcels/3/delivery: can't reach the database: can't connect: Refused
+  stopped

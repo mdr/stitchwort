@@ -212,7 +212,7 @@ def Booking.parcel (booking: Booking): Parcel := {
 def Paths.parcel: Path Nat := Path.from "parcels" |> .hole (Hole.nat "id")
 
 --| One statement, outside any transaction: the clash is the database's answer.
-def book (booking: Booking): {Sql Depot, Throw ApiError} Response :=
+def book (booking: Booking): {Sql Depot, Fail, Throw ApiError} Response :=
   match (Parcels.table.insert booking.parcel).save with
     | Ok _ => Http.created booking.tracking
     | Err _ => Http.refuse Status.conflict "taken" "a parcel has that number or that tracking code"

@@ -1,5 +1,5 @@
 import Sql.Way (Kept, Reversed)
-import Sql.Answer (Known, Cells)
+import Sql.Answer (Known, Cells, Broken)
 import Sql.Mark (Begin, Commit, TakeBack)
 import Sql.Wrong (NoColumn)
 
@@ -84,6 +84,7 @@ type Sql.Reading (db: Type) (a: Type) = {
 type Sql.Answer (db: Type) =
   | Known (state: db) (way: Sql.Way)
   | Cells (heading: List (Text, Nat)) (rows: List (List (Option Text)))
+  | Broken (why: Text) -- a real database gave no answer; the model never says this
 
 --| A transaction's edges: its start, its end with everything saved, and
 --| its end with everything it saved taken back.
@@ -95,20 +96,26 @@ type Sql.Mark = | Begin | Commit | TakeBack
 --| answers the constraint that refused it. `mark` is a transaction's
 --| edge; marks nest, an inner `TakeBack` undoing only what was saved
 --| since its own `Begin`.
+--|
+--| Each can also answer that the database is broken (`Broken`, or `Err`
+--| with the reason), which `fetch`, `save` and [`Sql.transaction`] turn
+--| into a `Fail` where the program asked. Only a real database's handler
+--| answers so: [`Sql.onModel`] never does.
 ability Sql (db: Type) where
   ask: Sql.Statement → {Sql db} Sql.Answer db
-  write: Sql.Write db → {Sql db} Result () Sql.Clash
-  mark: Sql.Mark → {Sql db} ()
+  write: Sql.Write db → {Sql db} Result (Result () Sql.Clash) Text
+  mark: Sql.Mark → {Sql db} Result () Text
 
---| The read's answer. Fails only on a real database, when what it sends
---| back doesn't read as the read's rows: the tables have changed under
---| the program.
+--| The read's answer. Fails only on a real database: when it is broken,
+--| or when what it sends back doesn't read as the read's rows (the tables
+--| have changed under the program).
 def Sql.Reading.fetch (reading: Sql.Reading db a): {Sql db, Fail} a := match Sql.ask reading.statement with
   | Known state way => reading.means way state
   | Cells heading rows =>
     match reading.read heading rows with
       | Ok answer => answer
       | Err unread => Fail.fail "the database's answer doesn't read: ${unread.words}"
+  | Broken why => Fail.fail why
 
 --| Reads a database's rows one by one with `read`: the first row that
 --| doesn't fit is the answer, and a row that isn't as long as the heading
@@ -171,7 +178,7 @@ def Sql.Groups.fetch (groups: Sql.Groups db k t): {Sql db, Fail} List (Sql.Group
 --| Saves the write, all of it or none: `Err` is the constraint that
 --| refused it, and then nothing of it was saved. Outside a transaction it
 --| is a transaction of its own.
-def Sql.Write.save (write: Sql.Write db): {Sql db} Result () Sql.Clash := Sql.write write
+def Sql.Write.save (write: Sql.Write db): {Sql db, Fail} Result () Sql.Clash := (Sql.write write).orFail
 
 --| Runs `body` as one transaction: what it saved is kept when it returns,
 --| and taken back when it throws or fails, the refusal or failure then
@@ -184,17 +191,21 @@ def Sql.Write.save (write: Sql.Write db): {Sql db} Result () Sql.Clash := Sql.wr
 --|
 --| A transaction inside another joins it: its refusal takes back only
 --| its own writes.
+--|
+--| On a real database it fails, with `Fail`, when the database breaks
+--| under it: then nothing of it was saved, unless the failure says that
+--| nobody knows (the connection was lost while it was being committed).
 def Sql.transaction (body: () → {Sql db, Fail, Throw r} a): {Sql db, Fail, Throw r} a :=
-  Sql.mark Begin
+  (Sql.mark Begin).orFail
   match Fail.toResult (() => Throw.toResult body) with
     | Ok (Ok value) =>
-      Sql.mark Commit
+      (Sql.mark Commit).orFail
       value
     | Ok (Err refusal) =>
-      Sql.mark TakeBack
+      (Sql.mark TakeBack).orFail
       Throw.throw refusal
     | Err why =>
-      Sql.mark TakeBack
+      let _ := Sql.mark TakeBack
       Fail.fail why
 
 --| The model as [`Sql.onModel`] holds it: the state now, the state to go
@@ -225,9 +236,9 @@ def Sql.onModel (start: db) (way: Sql.Way) (prog: () → {Sql db | e} a): {e} (d
       | Sql.ask statement, resume => world => resume (Known world.now world.way) world
       | Sql.write write, resume => world =>
         match write.apply world.now with
-          | Ok after => resume (Ok ()) { world | now = after }
-          | Err clash => resume (Err clash) world
-      | Sql.mark mark, resume => world => resume () (world.marked mark)
+          | Ok after => resume (Ok (Ok ())) { world | now = after }
+          | Err clash => resume (Ok (Err clash)) world
+      | Sql.mark mark, resume => world => resume (Ok ()) (world.marked mark)
   go { now = start, kept = [], way }
 
 --| What a transaction's edge is listed as by [`Sql.recording`].
