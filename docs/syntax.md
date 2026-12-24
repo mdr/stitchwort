@@ -2612,7 +2612,10 @@ time function against the calls the evaluator counts is
 A function that might not finish says `Partial` in its row, and so does
 everything that runs it (docs/proposals/partial.md, stage 1). It's written
 like an ability, but it has no operations and can't be handled; `Partial`
-is reserved.
+is reserved. It is the language's own and in no namespace, so nothing is
+imported for it: `import Std (Partial)` is `E-IMPORT-UNKNOWN`, which says
+to leave it out (as it does for the other reserved names, `byComputing`,
+`J` and `Quot`; SW-8092).
 
 ```
 def collatzSteps: Nat -> {Partial} Nat
