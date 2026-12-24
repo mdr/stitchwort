@@ -1,0 +1,4 @@
+# expect-error: E-UNKNOWN-NAME
+# Shop.Nothing writes names of other namespaces without importing them. Each
+# error says which namespace declares the name, before the library's names.
+sources: [src]
