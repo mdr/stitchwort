@@ -11,9 +11,9 @@
 --   $ stitchwort run agreement.sw -- PORT DATABASE SEED COUNT
 --
 -- A difference prints the statement, its values and both answers, and the
--- exit status is 1. The differences already known are the cases named
--- `known: …`: they are printed and counted apart, and don't fail the run.
--- agreement.txt is what it printed against PostgreSQL 18.6 at the defaults.
+-- exit status is 1. A difference already reported can be named in `known`:
+-- it is then printed and counted apart, and doesn't fail the run.
+-- agreement.txt is what it printed against PostgreSQL 18.7 at the defaults.
 import Std (
   Bool,
   Clock,
@@ -171,7 +171,8 @@ type Case = {
   name: Text,
   statement: Sql.Statement,
   expected: Text, -- the model's answer, for when the server gives none
-  judge: Postgres.Answer → Option (Text, Text)
+  judge: Postgres.Answer → Option (Text, Text),
+  orError: Option Text := None -- an error's code the server may answer instead, where the library says it may
 }
 
 --| The server's rows, read by a library reader.
@@ -220,7 +221,7 @@ def Case.inOrder [auto eq: DecEq out] [auto show: Show out] (name: Text) (statem
   }
 
 -- The library's kinds of select, each as a case. Every use of the names
--- `Sql.Ordered`, `Sql.Sorted`, `Sql.Rows`, `Sql.From` and `Sql.Groups` by
+-- `Sql.Ordered`, `Sql.Ordered`, `Sql.Rows`, `Sql.From` and `Sql.Groups` by
 -- the comparing is here.
 
 def ofQuery [auto eq: DecEq a] [auto show: Show a] (name: Text) (state: db) (query: Sql.Query db a): Case :=
@@ -237,20 +238,13 @@ def ofGroups [auto eq: DecEq (Sql.Group k t)] [auto show: Show (Sql.Group k t)] 
     Case :=
   ofRows name state groups.listed
 
-def ofSorted [auto eq: DecEq out] [auto show: Show out] (name: Text) (state: db) (sorted: Sql.Sorted db row out):
+def ofOrdered [auto eq: DecEq out] [auto show: Show out] (name: Text) (state: db) (sorted: Sql.Ordered db row out):
     Case :=
   Case.inOrder name sorted.statement sorted.read
     (sorted.whole state)
-    (first second => sorted.rank first == sorted.rank second)
+    (first second => sorted.inOrder first second ∧ sorted.inOrder second first)
     sorted.shown
     sorted.count
-
-def ofOrdered [auto eq: DecEq a] [auto show: Show a] (name: Text) (state: db) (ordered: Sql.Ordered db a): Case :=
-  Case.inOrder name ordered.statement ordered.query.read
-    (ordered.whole state)
-    (first second => ordered.inOrder first second ∧ ordered.inOrder second first)
-    (r => r)
-    ordered.count
 
 -- The fixed list: the statements compared by hand when joins, exists and
 -- totals were written (SW-7974), on its two models.
@@ -281,34 +275,34 @@ def label (id: Nat): Sql.Rows Depot (Text, Text) :=
   parcels.where (Parcels.id.is id)
     |> .join couriers Depot.carriedBy.toTarget
     |> .select
-      (Sql.choose ((tracking courier: Text) => (tracking, courier))
-        |> .of Parcels.tracking.ofLeft
-        |> .of Couriers.name.ofRight)
+      (Sql.Choice.of ((tracking courier: Text) => (tracking, courier))
+        |> .with Parcels.tracking.ofLeft
+        |> .with Couriers.name.ofRight)
 
 def loads (total: Sql.Total (Sql.Joined Courier (Option Parcel)) Nat): Sql.Groups Depot Nat Nat :=
   couriers.leftJoin parcels Depot.carriedBy.fromTarget |> .groupBy Couriers.id.ofLeft total
 
 def carried (grams: Nat) (name: Text):
-    Sql.Sorted Depot (Sql.Joined Parcel (Option Courier)) (Sql.Joined Parcel (Option Courier)) :=
+    Sql.Ordered Depot (Sql.Joined Parcel (Option Courier)) (Sql.Joined Parcel (Option Courier)) :=
   parcels.where (Parcels.grams.atLeast grams)
     |> .leftJoin (couriers.where (Couriers.name.is name)) Depot.carriedBy.toTarget
-    |> .sortBy Parcels.id.ofLeft.ascending
+    |> .orderBy Parcels.id.ofLeft.ascending
 
 def fixedOn (state: Depot): List Case := [
   ofRows "a parcel with its courier's name" state (label 1),
   ofRows "and no row while it has none" state (label 2),
-  ofSorted "every parcel with its courier if any" state
-    (parcels.leftJoin couriers Depot.carriedBy.toTarget |> .sortBy Parcels.id.ofLeft.ascending),
+  ofOrdered "every parcel with its courier if any" state
+    (parcels.leftJoin couriers Depot.carriedBy.toTarget |> .orderBy Parcels.id.ofLeft.ascending),
   ofQuery "parcels with no event" state (parcels.whereNone events Depot.eventOf.fromTarget),
-  ofSorted "an owner's events, newest first" state
-    (events.whereAny (ownedBy "bob") Depot.eventOf.toTarget |> .sortBy Events.id.descending),
-  ofSorted "each courier's load, counted" state (loads Parcels.id.ifAny.counted |> .sortBy Sql.byKey.ascending),
-  ofSorted "each courier's load, count(*)" state (loads Sql.count |> .sortBy Sql.byKey.ascending),
+  ofOrdered "an owner's events, newest first" state
+    (events.whereAny (ownedBy "bob") Depot.eventOf.toTarget |> .orderBy Events.id.descending),
+  ofOrdered "each courier's load, counted" state (loads Parcels.id.ifAny.counted |> .orderBy Sql.byKey.ascending),
+  ofOrdered "each courier's load, count(*)" state (loads Sql.count |> .orderBy Sql.byKey.ascending),
   ofGroups "owners over a weight" state
     (parcels.groupBy Parcels.owner.expr Parcels.grams.expr.sum |> .having (Sql.atLeast 1000)),
-  ofSorted "the three heaviest" state
-    (parcels.sortBy Parcels.grams.descending |> .thenBy Parcels.id.ascending |> .limit 3),
-  ofSorted "the three heaviest, ties left open" state (parcels.sortBy Parcels.grams.descending |> .limit 1),
+  ofOrdered "the three heaviest" state
+    (parcels.orderBy Parcels.grams.descending |> .thenBy Parcels.id.ascending |> .limit 3),
+  ofOrdered "the three heaviest, ties left open" state (parcels.orderBy Parcels.grams.descending |> .limit 1),
   ofRows "an owner still waits" state (ownedBy "ada" |> .where (Parcels.delivered.is False) |> .any),
   ofRows "an owner doesn't" state (ownedBy "bob" |> .where (Parcels.delivered.is False) |> .any),
   ofRows "a sum of no rows" state (ownedBy "zed" |> .total Parcels.grams.expr.sum),
@@ -318,37 +312,41 @@ def fixedOn (state: Depot): List Case := [
   ofRows "the least of no rows" state (ownedBy "zed" |> .total Parcels.grams.expr.least),
   ofRows "the least" state (ownedBy "ada" |> .total Parcels.grams.expr.least),
   ofRows "the greatest" state (ownedBy "ada" |> .total Parcels.grams.expr.greatest),
-  ofSorted "groups by a column with nulls, nulls first" state
-    (parcels.groupBy Parcels.courier.expr Sql.count |> .sortBy Sql.byKey.descending),
-  ofSorted "by a column with nulls, descending" state
-    (parcels.sortBy Parcels.courier.descending
+  ofOrdered "groups by a column with nulls, nulls first" state
+    (parcels.groupBy Parcels.courier.expr Sql.count |> .orderBy Sql.byKey.descending),
+  ofOrdered "by a column with nulls, descending" state
+    (parcels.orderBy Parcels.courier.descending
       |> .thenBy Parcels.id.descending
-      |> .select (Sql.choose ((id: Nat) => id) |> .of Parcels.id.expr)),
-  ofSorted "a left join to a narrowed table" state (carried 10 "Swift"),
-  ofSorted "and with every parcel" state (carried 1 "Swift"),
-  ofSorted "groups with a bound, by total" state
+      |> .select (Sql.Choice.of ((id: Nat) => id) |> .with Parcels.id.expr)),
+  ofOrdered "a left join to a narrowed table" state (carried 10 "Swift"),
+  ofOrdered "and with every parcel" state (carried 1 "Swift"),
+  ofOrdered "groups with a bound, by total" state
     (loads Parcels.id.ifAny.counted
       |> .having (Sql.atMost 1)
-      |> .sortBy Sql.byTotal.descending
+      |> .orderBy Sql.byTotal.descending
       |> .thenBy Sql.byKey.ascending),
   ofQuery "parcels with no courier there" state (parcels.whereNone couriers Depot.carriedBy.toTarget),
-  ofSorted "a table joined to itself" state
+  ofOrdered "a table joined to itself" state
     (parcels.join parcels { left = Parcels.grams.field, right = Parcels.grams.field }
-      |> .sortBy Parcels.id.ofLeft.ascending
+      |> .orderBy Parcels.id.ofLeft.ascending
       |> .thenBy Parcels.id.ofRight.descending),
   ofQuery "exists over the same table" state
     (events.whereAny (events.where (Events.kind.is "delivered")) {
       left = Events.id.field,
       right = Events.parcel.field
     }),
-  ofSorted "a value of the null side, descending, limited" state
+  ofOrdered "a value of the null side, descending, limited" state
     (parcels.leftJoin couriers Depot.carriedBy.toTarget
-      |> .sortBy Couriers.id.ifAny.descending
+      |> .orderBy Couriers.id.ifAny.descending
       |> .thenBy Parcels.id.ofLeft.ascending
       |> .limit 4
-      |> .select (Sql.choose ((courier: Option Nat) => courier) |> .of Couriers.id.ifAny)),
+      |> .select (Sql.Choice.of ((courier: Option Nat) => courier) |> .with Couriers.id.ifAny)),
   ofOrdered "an owner's parcels over a weight, lightest first" state
-    (ownedBy "ada" |> .where (Parcels.grams.atLeast 10) |> .orderBy Parcels.grams |> .thenBy Parcels.id |> .limit 1)
+    (ownedBy "ada"
+      |> .where (Parcels.grams.atLeast 10)
+      |> .orderBy Parcels.grams.ascending
+      |> .thenBy Parcels.id.ascending
+      |> .limit 1)
 ]
 
 def pairs: List (Nat, Option Nat) := [(1, None), (2, Some 1), (3, Some 1), (4, Some 9), (5, None)]
@@ -368,25 +366,28 @@ def fixedPairs: List Case :=
   let up: Sql.On (Nat, Option Nat) (Nat, Option Nat) := { left = b.field, right = a.field }
   let down: Sql.On (Nat, Option Nat) (Nat, Option Nat) := { left = a.field, right = b.field }
   [
-    ofSorted "pairs: joined to itself" pairs (all.join all up |> .sortBy a.ofLeft.ascending),
-    ofSorted "pairs: left-joined to itself, narrowed" pairs
-      (all.leftJoin (all.where (a.atMost 1)) up |> .sortBy a.ofLeft.descending),
-    ofSorted "pairs: exists over itself" pairs (all.whereAny all down |> .sortBy a.ascending),
-    ofSorted "pairs: not exists over itself" pairs (all.whereNone all up |> .sortBy a.ascending),
-    ofSorted "pairs: exists, the table called sub" pairs (sub.whereAny sub down |> .sortBy a.ascending),
-    ofSorted "pairs: not exists of an exists" pairs (sub.whereNone (sub.whereAny sub down) up |> .sortBy a.ascending),
-    ofSorted "pairs: groups by a null key" pairs (all.groupBy b.expr a.expr.sum |> .sortBy Sql.byKey.ascending),
-    ofSorted "pairs: sums of nulls, bounded" pairs
-      (all.groupBy a.expr b.expr.sum |> .having (Sql.atMost 5) |> .sortBy Sql.byKey.descending),
+    ofOrdered "pairs: joined to itself" pairs (all.join all up |> .orderBy a.ofLeft.ascending),
+    ofOrdered "pairs: left-joined to itself, narrowed" pairs
+      (all.leftJoin (all.where (a.atMost 1)) up |> .orderBy a.ofLeft.descending),
+    ofOrdered "pairs: exists over itself" pairs (all.whereAny all down |> .orderBy a.ascending),
+    ofOrdered "pairs: not exists over itself" pairs (all.whereNone all up |> .orderBy a.ascending),
+    ofOrdered "pairs: exists, the table called sub" pairs (sub.whereAny sub down |> .orderBy a.ascending),
+    ofOrdered "pairs: not exists of an exists" pairs (sub.whereNone (sub.whereAny sub down) up |> .orderBy a.ascending),
+    ofOrdered "pairs: groups by a null key" pairs (all.groupBy b.expr a.expr.sum |> .orderBy Sql.byKey.ascending),
+    ofOrdered "pairs: sums of nulls, bounded" pairs
+      (all.groupBy a.expr b.expr.sum |> .having (Sql.atMost 5) |> .orderBy Sql.byKey.descending),
     ofRows "pairs: nulls aren't counted" pairs (all.total b.expr.counted),
     ofRows "pairs: a sum of only nulls" pairs (all.where b.isNull |> .total b.expr.sum),
-    ofSorted "pairs: by a total with nulls, descending, limited" pairs
-      (all.groupBy a.expr b.expr.greatest |> .sortBy Sql.byTotal.descending |> .thenBy Sql.byKey.ascending |> .limit 3),
+    ofOrdered "pairs: by a total with nulls, descending, limited" pairs
+      (all.groupBy a.expr b.expr.greatest
+        |> .orderBy Sql.byTotal.descending
+        |> .thenBy Sql.byKey.ascending
+        |> .limit 3),
     ofRows "pairs: any of none" pairs (all.where (a.atLeast 99) |> .any),
-    ofSorted "pairs: count(*) over a left join" pairs
-      (all.leftJoin all down |> .groupBy a.ofLeft Sql.count |> .sortBy Sql.byKey.ascending),
-    ofSorted "pairs: counted over a left join" pairs
-      (all.leftJoin all down |> .groupBy a.ofLeft a.ifAny.counted |> .sortBy Sql.byKey.ascending)
+    ofOrdered "pairs: count(*) over a left join" pairs
+      (all.leftJoin all down |> .groupBy a.ofLeft Sql.count |> .orderBy Sql.byKey.ascending),
+    ofOrdered "pairs: counted over a left join" pairs
+      (all.leftJoin all down |> .groupBy a.ofLeft a.ifAny.counted |> .orderBy Sql.byKey.ascending)
   ]
 
 -- Generated models, queries and writes
@@ -404,7 +405,8 @@ def texts: List Text := ["ada", "bob", "o'brien", "\"quoted\"", "back\\slash", "
 def largest: Nat := 9223372036854775807
 
 --| Weights with ties and zero, and none so large that a model's weights
---| could sum past bigint: that sum is a known difference, among `edges`.
+--| could sum past bigint: that sum is the database's error, as the library
+--| says, and is compared among `heavyCases`.
 def weights: List Nat := [0, 5, 20, 500, 1200, 1200, 576460752303423488]
 
 def courierIds: List Nat := [7, 8, largest]
@@ -442,16 +444,16 @@ def parcelLeaf (depot: Depot): {State Nat} Sql.Condition Parcel := match Random.
   | 1 => Parcels.id.atLeast (pick someIds 1)
   | 2 => Parcels.id.atMost (pick someIds 1)
   | 3 => Parcels.grams.is (pick weights 0)
-  | 4 => Parcels.grams.atLeast (pick weights 0)
-  | 5 => Parcels.grams.atMost (pick weights 0)
+  | 4 => Parcels.grams.atLeast (pick [largest + 1, ..weights] 0)
+  | 5 => Parcels.grams.atMost (pick [largest + 1, ..weights] 0)
   | 6 => Parcels.courier.is (Some (pick courierIds 7))
   | 7 => Parcels.courier.is None
   | 8 => Parcels.courier.isNull
   | 9 => Parcels.courier.notNull
-  | 10 => Parcels.courier.atLeast (Some (pick courierIds 7))
+  | 10 => Parcels.courier.atLeast (Some (pick [largest + 1, ..courierIds] 7))
   | 11 => Parcels.courier.atMost None
   | 12 => Parcels.delivered.is (Random.drawChance 2)
-  | 13 => Parcels.owner.is (pick texts "")
+  | 13 => Parcels.owner.is (pick ["zero\u{0}byte", ..texts] "")
   | _ => Parcels.tracking.is (pick (depot.parcels.map .tracking) "T1ada")
 
 def parcelCondition (depot: Depot): (depth: Nat) → {State Nat} Sql.Condition Parcel
@@ -489,10 +491,10 @@ def parcelOrder (): {State Nat} Sql.Order Parcel := match Random.drawBelow 8 wit
 
 --| The order, perhaps with more orders after it, perhaps limited: ties
 --| are left open as often as not.
-def finished (sorted: Sql.Sorted Depot Parcel out): {State Nat} Sql.Sorted Depot Parcel out :=
+def finished (sorted: Sql.Ordered Depot Parcel out): {State Nat} Sql.Ordered Depot Parcel out :=
   let second := if Random.drawChance 2 then sorted.thenBy (parcelOrder ()) else sorted
   let keyed := if Random.drawChance 2 then second.thenBy Parcels.id.ascending else second
-  if Random.drawChance 2 then keyed.limit (Random.drawBelow 6) else keyed
+  if Random.drawChance 2 then keyed.limit (pick [0, 1, 2, 3, 5, largest + 1] 1) else keyed
 
 def genQuery (depot: Depot) (number: Nat): {State Nat} Case :=
   let narrowed := parcels.where (parcelCondition depot 2)
@@ -500,11 +502,13 @@ def genQuery (depot: Depot) (number: Nat): {State Nat} Case :=
   match Random.drawBelow 20 with
     | 0 => ofQuery (name "where") depot narrowed
     | 1 => ofQuery (name "where twice") depot (narrowed.where (parcelCondition depot 1))
-    | 2 => ofSorted (name "sorted") depot (finished (narrowed.sortBy (parcelOrder ())))
-    | 3 => ofSorted (name "sorted, every row") depot (finished (parcels.sortBy (parcelOrder ())))
+    | 2 => ofOrdered (name "sorted") depot (finished (narrowed.orderBy (parcelOrder ())))
+    | 3 => ofOrdered (name "sorted, every row") depot (finished (parcels.orderBy (parcelOrder ())))
     | 4 =>
-      let ordered := if Random.drawChance 2 then narrowed.orderBy Parcels.grams else narrowed.orderBy Parcels.courier
-      let keyed := if Random.drawChance 2 then ordered.thenBy Parcels.id else ordered
+      let ordered :=
+        if Random.drawChance 2 then narrowed.orderBy Parcels.grams.ascending
+        else narrowed.orderBy Parcels.courier.ascending
+      let keyed := if Random.drawChance 2 then ordered.thenBy Parcels.id.ascending else ordered
       ofOrdered (name "ordered") depot (if Random.drawChance 2 then keyed.limit (Random.drawBelow 5) else keyed)
     | 5 => ofFrom (name "join") depot (narrowed.join (couriers.where (courierCondition ())) Depot.carriedBy.toTarget)
     | 6 =>
@@ -515,20 +519,20 @@ def genQuery (depot: Depot) (number: Nat): {State Nat} Case :=
     | 7 =>
       let joined := narrowed.leftJoin couriers Depot.carriedBy.toTarget
       let sorted :=
-        if Random.drawChance 2 then joined.sortBy Couriers.id.ifAny.descending
-        else joined.sortBy Couriers.id.ifAny.ascending
+        if Random.drawChance 2 then joined.orderBy Couriers.id.ifAny.descending
+        else joined.orderBy Couriers.id.ifAny.ascending
       let keyed := if Random.drawChance 2 then sorted.thenBy Parcels.id.ofLeft.ascending else sorted
-      ofSorted
+      ofOrdered
         (name "left join, by the null side")
         depot
-        (if Random.drawChance 2 then keyed.limit (Random.drawBelow 6) else keyed)
+        (if Random.drawChance 2 then keyed.limit (pick [0, 1, 2, 3, 5, largest + 1] 1) else keyed)
     | 8 =>
       let joined := couriers.leftJoin narrowed Depot.carriedBy.fromTarget
       if Random.drawChance 2 then
-        ofSorted
+        ofOrdered
           (name "loads, counted")
           depot
-          (joined.groupBy Couriers.id.ofLeft Parcels.id.ifAny.counted |> .sortBy Sql.byKey.ascending)
+          (joined.groupBy Couriers.id.ofLeft Parcels.id.ifAny.counted |> .orderBy Sql.byKey.ascending)
       else
         ofGroups
           (name "loads, count(*), bounded")
@@ -550,10 +554,10 @@ def genQuery (depot: Depot) (number: Nat): {State Nat} Case :=
         depot
         (narrowed.whereNone (couriers.where (courierCondition ())) Depot.carriedBy.toTarget)
     | 12 =>
-      ofSorted
+      ofOrdered
         (name "events of some parcels")
         depot
-        (events.where (eventCondition ()) |> .whereAny narrowed Depot.eventOf.toTarget |> .sortBy Events.id.descending)
+        (events.where (eventCondition ()) |> .whereAny narrowed Depot.eventOf.toTarget |> .orderBy Events.id.descending)
     | 13 =>
       (match Random.drawBelow 6 with
         | 0 => ofRows (name "count") depot (narrowed.total Sql.count)
@@ -575,21 +579,21 @@ def genQuery (depot: Depot) (number: Nat): {State Nat} Case :=
     | 15 =>
       (match Random.drawBelow 3 with
         | 0 =>
-          ofSorted
+          ofOrdered
             (name "by courier, count, nulls first")
             depot
-            (narrowed.groupBy Parcels.courier.expr Sql.count |> .sortBy Sql.byKey.descending)
+            (narrowed.groupBy Parcels.courier.expr Sql.count |> .orderBy Sql.byKey.descending)
         | 1 =>
-          ofSorted
+          ofOrdered
             (name "by delivered, least")
             depot
-            (narrowed.groupBy Parcels.delivered.expr Parcels.grams.expr.least |> .sortBy Sql.byKey.ascending)
+            (narrowed.groupBy Parcels.delivered.expr Parcels.grams.expr.least |> .orderBy Sql.byKey.ascending)
         | _ =>
-          ofSorted
+          ofOrdered
             (name "by courier, by total, limited")
             depot
             (narrowed.groupBy Parcels.courier.expr Sql.count
-              |> .sortBy Sql.byTotal.descending
+              |> .orderBy Sql.byTotal.descending
               |> .thenBy Sql.byKey.ascending
               |> .limit (Random.drawBelow 4)))
     | 16 => ofRows (name "any") depot narrowed.any
@@ -598,35 +602,36 @@ def genQuery (depot: Depot) (number: Nat): {State Nat} Case :=
         (name "two values of each")
         depot
         (narrowed.select
-          (Sql.choose ((owner: Text) (courier: Option Nat) => (owner, courier))
-            |> .of Parcels.owner.expr
-            |> .of Parcels.courier.expr))
+          (Sql.Choice.of ((owner: Text) (courier: Option Nat) => (owner, courier))
+            |> .with Parcels.owner.expr
+            |> .with Parcels.courier.expr))
     | 18 =>
-      ofSorted
+      ofOrdered
         (name "joined to itself on weight")
         depot
         (narrowed.join parcels { left = Parcels.grams.field, right = Parcels.grams.field }
-          |> .sortBy Parcels.id.ofLeft.ascending
+          |> .orderBy Parcels.id.ofLeft.ascending
           |> .thenBy Parcels.id.ofRight.descending)
     | _ =>
-      ofSorted
+      ofOrdered
         (name "one value, sorted by others")
         depot
         (finished
-          (narrowed.sortBy (parcelOrder ()) |> .select (Sql.choose ((grams: Nat) => grams) |> .of Parcels.grams.expr)))
+          (narrowed.orderBy (parcelOrder ())
+            |> .select (Sql.Choice.of ((grams: Nat) => grams) |> .with Parcels.grams.expr)))
 
 def genParcel (depot: Depot): {State Nat} Parcel :=
   newParcel
     (pick [1, 2, 3, 8, 9, largest] 1)
-    (pick (depot.parcels.map .tracking ++ ["new", "new'er"]) "new")
+    (pick (depot.parcels.map .tracking ++ ["new", "new'er", "zero\u{0}byte"]) "new")
     (pick texts "")
-    (pick weights 0)
+    (pick [largest + 1, ..weights] 0)
     (pick [None, Some 7, Some 8, Some 99] None)
     (Random.drawChance 2)
 
 def genChange (depot: Depot): {State Nat} Sql.Change Parcel := match Random.drawBelow 6 with
   | 0 => Parcels.delivered.to (Random.drawChance 2)
-  | 1 => Parcels.grams.to (pick weights 0)
+  | 1 => Parcels.grams.to (pick [largest + 1, ..weights] 0)
   | 2 => Parcels.courier.to (pick [None, Some 7, Some 8, Some 99] None)
   | 3 => Parcels.tracking.to (pick (depot.parcels.map .tracking ++ ["new"]) "new")
   | 4 => Parcels.id.to (pick [1, 2, 9, largest] 9)
@@ -638,20 +643,8 @@ def genSimpleWrite (depot: Depot): {State Nat} (Text, Sql.Write Depot) := match 
   | 2 => ("insert a courier", Couriers.table.insert (newCourier (pick [7, 8, 9, 10] 9) (pick texts "")))
   | 3 => ("insert an event", Events.table.insert (newEvent (pick [1, 2, 50] 50) (pick [1, 2, 3, 99] 1) (pick texts "")))
   | 4 => ("set one column", Parcels.table.set [genChange depot] (parcelCondition depot 1))
-  | 5 =>
-    -- One column set twice is a known difference (among `fixedWrites`), so the two are different columns.
-    let first := genChange depot
-    let second := genChange depot
-    (
-      "set two columns",
-      Parcels.table.set (if first.name == second.name then [first] else [first, second]) (parcelCondition depot 1)
-    )
-  | 6 =>
-    -- A row that isn't there, changed to a tracking that is taken, is a known difference (among `fixedWrites`), so
-    -- one that isn't there gets a tracking of its own.
-    let new := genParcel depot
-    let there := depot.parcels.any (.id == new.id)
-    ("change a parcel", Parcels.table.change (if there then new else { new | tracking = "its own" }))
+  | 5 => ("set two columns", Parcels.table.set [genChange depot, genChange depot] (parcelCondition depot 1))
+  | 6 => ("change a parcel", Parcels.table.change (genParcel depot))
   | 7 => ("delete parcels", Parcels.table.delete (parcelCondition depot 1))
   | 8 => ("delete couriers", Couriers.table.delete (courierCondition ()))
   | _ => ("delete events", Events.table.delete (eventCondition ()))
@@ -667,11 +660,16 @@ def genWrite (depot: Depot) (number: Nat): {State Nat} (Text, Sql.Write Depot) :
 -- clash each way.
 
 def edges (state: Depot): List Case := [
-  ofQuery "known: a zero byte in a condition's text" state (ownedBy "zero\u{0}byte"),
-  ofQuery "known: a number past bigint in a condition" state (parcels.where (Parcels.grams.atLeast (largest + 1))),
-  ofGroups "known: a bound past bigint on a sum" state
+  ofQuery "edge: a zero byte in a condition's text" state (ownedBy "zero\u{0}byte"),
+  ofQuery "edge: a number past bigint in a condition" state (parcels.where (Parcels.grams.atLeast (largest + 1))),
+  ofGroups "edge: a bound past bigint on a sum" state
     (parcels.groupBy Parcels.owner.expr Parcels.grams.expr.sum |> .having (Sql.atLeast (largest.toInt + 1))),
-  ofSorted "known: a limit past bigint" state (parcels.sortBy Parcels.id.ascending |> .limit (largest + 1)),
+  ofQuery "edge: not a zero byte" state (parcels.where (Parcels.owner.is "zero\u{0}byte").not),
+  ofQuery "edge: at most a number past bigint, and not a courier past it" state
+    (parcels.where ((Parcels.grams.atMost (largest + 1)).and (Parcels.courier.atLeast (Some (largest + 1))).not)),
+  ofGroups "edge: a bound past bigint from above" state
+    (parcels.groupBy Parcels.owner.expr Parcels.grams.expr.sum |> .having (Sql.atMost (largest.toInt + 1))),
+  ofOrdered "edge: a limit past bigint" state (parcels.orderBy Parcels.id.ascending |> .limit (largest + 1)),
   ofQuery "edge: text with a quote and a backslash" state (ownedBy "o'brien\\"),
   ofQuery "edge: equal to null is never true" state (parcels.where (Parcels.courier.is None)),
   ofQuery "edge: nor is its opposite" state (parcels.where (Parcels.courier.is None).not),
@@ -717,9 +715,9 @@ def fixedWrites: List (Text, Sql.Write Depot) := [
   ("a parcel changed", Parcels.table.change (newParcel 2 "SW2" "o'brien" 0 (Some 9) False)),
   ("a parcel changed to a tracking that is taken", Parcels.table.change (newParcel 2 "SW1" "ada" 20 None True)),
   ("a parcel that isn't there changed", Parcels.table.change (newParcel 60 "SW60" "ada" 20 None True)),
-  ("known: one column set twice", Parcels.table.set [Parcels.grams.to 1, Parcels.grams.to 2] (Parcels.id.is 1)),
+  ("one column set twice", Parcels.table.set [Parcels.grams.to 1, Parcels.grams.to 2] (Parcels.id.is 1)),
   (
-    "known: a parcel that isn't there changed to a tracking that is taken",
+    "a parcel that isn't there changed to a tracking that is taken",
     Parcels.table.change (newParcel 60 "SW1" "ada" 20 None True)
   )
 ]
@@ -732,11 +730,14 @@ def heavy: Depot := {
 }
 
 def heavyCases: List Case := [
-  ofSorted "bigint's top, read back and sorted" heavy
-    (parcels.sortBy Parcels.grams.descending |> .thenBy Parcels.id.ascending),
+  ofOrdered "bigint's top, read back and sorted" heavy
+    (parcels.orderBy Parcels.grams.descending |> .thenBy Parcels.id.ascending),
   ofRows "the greatest at bigint's top" heavy (parcels.total Parcels.grams.expr.greatest),
-  ofRows "known: a sum past bigint" heavy (parcels.total Parcels.grams.expr.sum),
-  ofGroups "known: a group's sum past bigint" heavy (parcels.groupBy Parcels.owner.expr Parcels.grams.expr.sum)
+  -- A sum is sent cast to bigint, and the library says that one past it is the database's error.
+  { ofRows "a sum past bigint is an error" heavy (parcels.total Parcels.grams.expr.sum) | orError = Some "22003" },
+  { ofGroups "and so is a group's" heavy (parcels.groupBy Parcels.owner.expr Parcels.grams.expr.sum) |
+    orError = Some "22003"
+  }
 ]
 
 -- Running
@@ -744,7 +745,7 @@ def heavyCases: List Case := [
 --| The cases whose difference is known, by the start of their names:
 --| printed and counted apart, and not a failure. One that agrees after all
 --| is a failure, so the list is kept true.
-def known: List Text := ["known: "]
+def known: List Text := []
 
 def isKnown (name: Text): Bool := known.any (start => name.startsWith start)
 
@@ -780,6 +781,7 @@ def Run.read (run: Run) (one: Case): {Net, Clock, IO} Run :=
   let (answer, after) := run.connection.ask (send one.statement)
   let difference := match answer with
     | Ok found => one.judge found
+    | Err (StatementRefused error) if Some error.code == one.orError => None
     | Err failure => Some (one.expected, failure.describe)
   { run | connection = after }.settle one.name [one.statement] difference
 
@@ -833,17 +835,19 @@ def fits (clash: Sql.Clash) (code: Text): Bool := match clash with
   | StillUsed _ _ _ => code == "23503"
   | CantHold _ _ => code.startsWith "22"
 
---| Sends a write as one transaction and compares how it ended, and the
---| tables afterwards, with the model; then puts the tables back.
+--| Sends a write as one transaction, or nothing when the write says it is
+--| refused before sending, and compares how it ended, and the tables
+--| afterwards, with the model; then puts the tables back.
 def Run.write (run: Run) (state: Depot) (name: Text) (write: Sql.Write Depot): {Net, Clock, IO} Run :=
-  let (ended, after) := run.connection.transaction (tries := 3) (() => performSteps write.steps)
+  let (ended, after) := match write.refused with
+    | Some clash => (Declined clash, run.connection)
+    | None => run.connection.transaction (tries := 3) (() => performSteps write.steps)
   let model := write.apply state
   let modelSays := match model with
     | Ok _ => "saved"
     | Err clash => "refused: ${clash}"
   let (agrees, serverSays) := match ended, model with
     | Saved _, Ok _ => (True, "saved")
-    | Saved _, Err (CantHold _ _) => (write.steps.isEmpty, "saved")
     | Saved _, Err _ => (False, "saved")
     | Declined clash, Err expected => (clash == expected, "refused: ${clash}")
     | Declined clash, Ok _ => (False, "refused: ${clash}")

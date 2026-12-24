@@ -63,7 +63,8 @@ def Sql.Expr.sum [auto numeric: Sql.Numeric a] (expr: Sql.Expr row a): Sql.Total
 }
 
 --| The sum of the values that are not null, 0 when there are none: sent
---| as `coalesce(sum(…), 0)`, so the database answers 0 too.
+--| as `coalesce(sum(…), 0)`, so the database answers 0 too. Past
+--| `bigint`'s range it is the database's error, as [`Sql.Expr.sum`] is.
 def Sql.Expr.sumOrZero [auto numeric: Sql.Numeric a] (expr: Sql.Expr row a): Sql.Total row Int := {
   text = "cast(coalesce(sum(${expr.text}), 0) as bigint)",
   of = rows => List.sum (expr.amounts rows),
@@ -179,10 +180,18 @@ def Sql.atLeast (value: Int): Sql.Bound := { sign = ">=", value, passes = total 
 def Sql.atMost (value: Int): Sql.Bound := { sign = "<=", value, passes = total => total ≤ value }
 
 --| Only the groups whose total is within the bound: `having`. A total
---| that is null (a sum of nothing) is within no bound.
+--| that is null (a sum of nothing) is within no bound. A bound outside
+--| `bigint` is not sent, since a database would answer it with an error:
+--| every total that isn't null is within it, or none is, and what is sent
+--| says which.
 def Sql.Groups.having [auto numeric: Sql.Numeric t] (groups: Sql.Groups db k t) (bound: Sql.Bound): Sql.Groups db k t :=
   { groups |
-    bounds = groups.bounds ++ [[Raw "${groups.total} ${bound.sign} ", Hole (Whole bound.value)]],
+    bounds = groups.bounds
+      ++ [
+        if Sql.fitsBigint bound.value then [Raw "${groups.total} ${bound.sign} ", Hole (Whole bound.value)]
+        else if bound.passes 0 then [Raw "${groups.total} is not null"]
+        else [Raw "false"]
+      ],
     rows = state =>
       (groups.rows state).filter (group =>
         match numeric.amount group.total with
@@ -312,3 +321,15 @@ test "Sql: a group is read as its key, then its total" :=
 --| whatever name it gives the column.
 def Sql.Total.cell (total: Sql.Total row a) (name: Text) (x: a): Sql.Cell :=
   { name, number = total.stored.kind.number, text = (total.stored.write x).sent }
+
+test "Sql: a bound past bigint is settled without sending it" :=
+  let groups := Sql.Example.table.all.groupBy Sql.Example.a.expr Sql.Example.b.expr.sum
+  let past := 9223372036854775808
+  (groups.having (Sql.atLeast past)).listed.statement
+    == { text = "select \"a\", cast(sum(\"b\") as bigint) from \"pairs\" group by \"a\" having (false)", values = [] }
+    ∧ (groups.having (Sql.atMost past)).listed.statement
+      == {
+        text = "select \"a\", cast(sum(\"b\") as bigint) from \"pairs\" group by \"a\" having (cast(sum(\"b\") as bigint) is not null)",
+        values = []
+      }
+    ∧ ((groups.having (Sql.atMost past)).listed.run [(1, Some 4), (2, None)]).map .key == [1]

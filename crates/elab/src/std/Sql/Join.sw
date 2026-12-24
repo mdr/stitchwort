@@ -418,11 +418,12 @@ def Sql.Ordered.whole (ordered: Sql.Ordered db row out) (state: db): List row :=
 --| no database promises: order by a key as well to leave none.
 def Sql.Ordered.run (ordered: Sql.Ordered db row out) (state: db): List out := ordered.cut (ordered.whole state)
 
---| What is sent: the select, `order by`, and the limit as a value.
+--| What is sent: the select, `order by`, and the limit as a value. A
+--| limit past `bigint` is past every table's rows and is not sent.
 def Sql.Ordered.statement (ordered: Sql.Ordered db row out): Sql.Statement :=
   let limit := match ordered.count with
     | None => []
-    | Some count => [Raw " limit ", Hole (Whole count.toInt)]
+    | Some count => if Sql.fitsBigint count.toInt then [Raw " limit ", Hole (Whole count.toInt)] else []
   Sql.Statement.of
     (Sql.selectPieces ordered.columns ordered.source ++ [Raw " order by ${ordered.by.joinWith ", "}"] ++ limit)
 
@@ -558,3 +559,7 @@ test "Sql: order is ascending with nulls last, and a limit takes the first" :=
     ∧ (ordered.limit 1).run [(1, None), (2, Some 9), (3, Some 4)] == [(3, Some 4)]
     ∧ (ordered.limit 1).statement
       == { text = "select \"a\", \"b\" from \"pairs\" order by \"b\", \"a\" limit $1", values = [Whole 1] }
+
+test "Sql: a limit past bigint is not sent" :=
+  (Sql.Example.table.all.orderBy Sql.Example.a.ascending |> .limit 9223372036854775808).statement
+    == { text = "select \"a\", \"b\" from \"pairs\" order by \"a\"", values = [] }
