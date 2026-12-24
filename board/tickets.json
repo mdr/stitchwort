@@ -1,5 +1,5 @@
 {
-  "next": 8040,
+  "next": 8043,
   "tickets": [
     {
       "id": 47,
@@ -77852,7 +77852,7 @@
     {
       "id": 8000,
       "title": "Signing in to Postgres with a password (SCRAM-SHA-256), its hashing from trusted Rust libraries tested against a Stitchwort definition",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77860,7 +77860,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/service-crypto.md sections 1.5, 5 and 6. Matt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4207: yes. Trusted code: gets its own review.",
+      "body": "docs/proposals/service-crypto.md sections 1.5, 5 and 6. Matt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4207: yes. Trusted code: gets its own review.\n\nBuilt (848f8ec072): SCRAM-SHA-256 against PostgreSQL 18.7. Trusted: sha2, hmac, subtle behind Stitchwort definitions, and the system's random bytes. Independent review started. Model result: Fable, worked, 84 min (est. 100).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78500,6 +78500,54 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-8011. Route suggested: check --std FILE equivalent on save, std text re-read; the with-tests variant bypasses the check cache, so not per edit. Also probe stitchwort/contextAt on a std file opened from a --std-dir checkout: it seems to check it as a standalone program.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8040,
+      "title": "A bare Secret in a library file is refused as ambiguous (Std.Secret or Secret.Secret), but only when the library's doc examples load it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8000, worked round in Postgres/Scram.sw by writing Std.Secret. Needs the Postgres doc examples plus another example file; Exchange.sw's bare Secret is fine. Recipe: extract the std doc examples into a project with sources: [std], check with STITCHWORT_JOBS=2.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8041,
+      "title": "pinned_hashes takes any 64-digit hex literal in crates/*/src for a pin, so SHA-256 test vectors have to be split with concat!",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-8000.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8042,
+      "title": "doc_examples: a switch that keeps the generated project when it fails, to reproduce from",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-8000: reproducing meant writing the extraction again, 20 min.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
