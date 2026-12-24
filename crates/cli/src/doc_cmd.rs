@@ -388,8 +388,8 @@ fn answer(
                 let bare = (decls.namespace_of(index))
                     .and_then(|ns| entry.path.strip_prefix(ns)?.strip_prefix('.'));
                 let found = session.theorems_about(
-                    &entry.path,
-                    bare,
+                    decls,
+                    (&entry.path, bare),
                     &names,
                     &scope,
                     args.theorems,
