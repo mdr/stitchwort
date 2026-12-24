@@ -695,6 +695,7 @@ pub(super) fn failed(
         }
         Failure::Rational(_) => format!("a rational model of the relaxation satisfies {what}"),
         Failure::Budget => "budget exhausted: the search stopped before finishing".to_string(),
+        Failure::Depth => "limit reached: the search stopped before finishing".to_string(),
     };
     let mut d = Diagnostic::error(
         "E-ARITHMETIC",
@@ -766,6 +767,11 @@ pub(super) fn failed(
             "budget exhausted: the search may make {} rows and {} levels of case splits; nothing is claimed about the goal",
             search::LIMITS.rows,
             search::LIMITS.depth
+        )),
+        Failure::Depth => d.with_note(format!(
+            "limit reached: `arithmetic` splits facts with two cases (`a ≠ b`, a subtraction, `min`, `max`) at most {} levels deep (not counting the first {} splits with a case that is contradicted at once), and these facts need more; nothing is claimed about the goal. Settle some first (`match` on a comparison, or a lemma for part of the goal)",
+            search::LIMITS.depth,
+            search::CHAIN
         )),
     };
     for atom in &quoter.atoms {
