@@ -101,6 +101,24 @@ def main(): {IO} () :=
     assert!(short.2.contains("E-RESOURCE"), "{short:?}");
 }
 
+/// SW-8052: a native given a count past any memory through a function
+/// value ends clang's code out of resources, as it ends Cranelift's, with
+/// the lines before it printed.
+#[test]
+fn optimized_code_ends_a_repeat_past_memory_out_of_resources() {
+    if !have_clang() {
+        return;
+    }
+    let dir = work_dir("optimize-repeat-past-memory");
+    let ran = same_as_cranelift(&dir, "repeats", crate::run::REPEATS_PAST_MEMORY, &[]);
+    assert_eq!((ran.0, &*ran.1), (Some(2), "first line\n2\n"), "{ran:?}");
+    assert!(
+        ran.2
+            .starts_with("[E-RESOURCE] Error: ran out of resources: "),
+        "{ran:?}"
+    );
+}
+
 /// Deep recursion: just inside the frame limit, past it, and failing with
 /// `Fail` from deep inside.
 #[test]

@@ -1540,6 +1540,50 @@ fn a_failing_program_built_native_fails_as_it_does_under_run() {
     assert!(text(&failed.stderr).starts_with("error: "));
 }
 
+/// SW-8052: a native given a count past any memory through a function
+/// value ends a program built with `--native` as it ends one built for the
+/// machine, and as `run --machine` ends: out of resources (the report
+/// without the excerpt of `main`'s source, which an executable doesn't
+/// have), the lines before it printed, the same exit status. (On an arm64
+/// Mac the native program died of `SIGSEGV` with nothing printed.)
+#[cfg(feature = "native")]
+#[test]
+fn a_repeat_past_memory_ends_a_built_native_program_as_it_ends_the_machine() {
+    if !have_cc() {
+        return;
+    }
+    let dir = work_dir("native-repeat-past-memory");
+    std::fs::write(dir.join("repeats.sw"), crate::run::REPEATS_PAST_MEMORY)
+        .expect("write the source");
+    let ran = stitchwort(
+        &dir,
+        &["run", "--machine", "--cache-dir", CACHE, "repeats.sw"],
+        b"3\n",
+    );
+    assert_eq!(ran.status.code(), Some(2), "{}", text(&ran.stderr));
+    assert_eq!(text(&ran.stdout), "first line\n2\n");
+    let [machine, native] = ["--machine", "--native"].map(|how| {
+        let out = format!("repeats{how}");
+        build(&dir, &["repeats.sw", how, "--cache-dir", CACHE, "-o", &out]);
+        let built = run_executable(&dir.join(&out), b"3\n");
+        (
+            built.status.code(),
+            text(&built.stdout),
+            text(&built.stderr),
+        )
+    });
+    assert_eq!(native, machine, "built with --native, and for the machine");
+    assert_eq!(native.0, ran.status.code(), "{native:?}");
+    assert_eq!(native.1, text(&ran.stdout), "{native:?}");
+    let first = native.2.lines().next().unwrap_or_default();
+    assert!(
+        first.starts_with("[E-RESOURCE] Error: ran out of resources: "),
+        "{native:?}"
+    );
+    let message = first.trim_start_matches("[E-RESOURCE] Error: ");
+    assert!(text(&ran.stderr).contains(message), "{}", text(&ran.stderr));
+}
+
 /// Recursion past the frame limit in native code: as under `run` (the
 /// out-of-frames report without the excerpt of `main`'s source, which the
 /// executable doesn't have).
