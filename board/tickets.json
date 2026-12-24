@@ -1,5 +1,5 @@
 {
-  "next": 7978,
+  "next": 7979,
   "tickets": [
     {
       "id": 47,
@@ -71536,7 +71536,9 @@
       "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). ",
       "created": "2026-12-23",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "a5afbcbf1e"
+      ]
     },
     {
       "id": 7612,
@@ -71670,7 +71672,9 @@
       "body": "From SW-7617 (docs/proposals/concurrency.md 8).",
       "created": "2026-12-23",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "a5afbcbf1e"
+      ]
     },
     {
       "id": 7621,
@@ -76837,7 +76841,7 @@
     {
       "id": 7942,
       "title": "L-IF-NAME-UNUSED's advice breaks the proof it speaks of: if n == 0 leaves arithmetic no fact",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76886,7 +76890,7 @@
     {
       "id": 7945,
       "title": "A record update on let-bound State.get () in a lambda gives E-CANNOT-INFER: every route handler is a lambda",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76894,7 +76898,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/third-service.md finding 5; the same cause as SW-3309.",
+      "body": "docs/reviews/third-service.md finding 5; the same cause as SW-3309.\n\nBuilt with SW-7942 and SW-7946 on lane/SW-7945; in review. Model result: Fable, worked, 60 min for four tickets, SW-7943 stopped as the brief asked (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -76902,7 +76906,7 @@
     {
       "id": 7946,
       "title": "Route.on with a path without holes says to use Route.fixed",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77183,7 +77187,9 @@
       "body": "D4201, D4202. From docs/proposals/database-approaches/pipes.sw. A short design note first, then the pure part: no ability, no network. Schema value and its faults.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "2228e943db"
+      ]
     },
     {
       "id": 7964,
@@ -77215,7 +77221,9 @@
       "body": "docs/proposals/postgres.md stage 1, docs/reviews/postgres-session-probe/session.sw parts 1 to 3.\n\nRead through 24 Dec, ready to merge: 27 theorems, tests on captured PostgreSQL 18.7 bytes. Orchestrator's call for the connection lane: a password is never sent in clear unless the caller says the link may carry it. Model result: Fable, worked, 30 min (est. 75).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "62482f8841"
+      ]
     },
     {
       "id": 7966,
@@ -77407,6 +77415,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-7965: Bytes.fromNats [..].append x in a test of Postgres/Tests.sw. See whether check on a program's own file does the same.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7978,
+      "title": "arithmetic and auto can't use ¬(n ≠ 0): a double negation of an equality should read as the equality",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-7942: if h: n != 0 then None else Some { n, ok = arithmetic [h] } says it isn't an arithmetic fact it reads.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
