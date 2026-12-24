@@ -275,10 +275,17 @@ def Sql.Expr.dayOf [auto dated: Sql.Dated a b] (expr: Sql.Expr row a): Sql.Expr 
 --| (`(Sql.dayOf (.placed)).ascending`), to choose, and to ask for
 --| (`.whereThat ((Sql.dayOf (.placed)).passes (Sql.is day))`).
 --|
+--| The database can't be asked for the days of another time zone yet. The
+--| rows of one such day can be: they are those from its first moment up
+--| to the next day's, two moments the program works out
+--| (`Instant.read "2026-12-24T00:00:00+01:00"` is midnight an hour ahead
+--| of UTC). For a total of each such day, fetch the moments and count them
+--| in the program.
+--|
 --| An index on the column doesn't serve a question about its day. The
 --| rows of one day are also those from its first moment up to the next
 --| day's ([`Sql.dayOfIsRange`]), which an index does serve:
---| `.where (.placed) (Sql.atLeast start) |> .where (.placed) (Sql.atLeast next).not`.
+--| `.where (.placed) (Sql.atLeast start) |> .where (.placed) (Sql.lessThan next)`.
 def Sql.dayOf [auto dated: Sql.Dated a b] (of: FieldOf row a): Sql.Expr row b := (Sql.the of).dayOf
 
 --| The condition that the value passes a test, for a value that isn't a
@@ -425,7 +432,8 @@ def Sql.descending [auto ranked: Sql.Ranked a] (of: FieldOf row a): Sql.Order ro
 
 --| A text value of each row, to be ordered and compared by code point:
 --| `(Sql.byCodePoint (.owner)).ascending`, `.descending`, `.atLeast "m"`,
---| `.atMost "m"`, and as totals `.least` and `.greatest`.
+--| `.atMost "m"`, `.lessThan "m"`, `.moreThan "m"`, and as totals `.least`
+--| and `.greatest`.
 --|
 --| This is the only order of text the library gives, and it is not the
 --| dictionary's: every capital comes before every small letter (`Zebra`
@@ -489,15 +497,17 @@ def Sql.ByCodePoint.sendable (text: Text): (Text, Bool) :=
   let kept := text.toList.takeWhile (.toNat != 0)
   (Text.fromList kept, kept.length != text.length)
 
---| The comparison's SQL: `atLeast` says which way.
-def Sql.ByCodePoint.compared (by: Sql.ByCodePoint row a) (atLeast: Bool) (x: a): List Sql.Piece :=
+--| The comparison's SQL, `operator` being SQL's, and `above` whether it
+--| asks for the texts past `x`. No column's text is an `x` with a U+0000,
+--| so there `>=` and `>` ask the same, and so do `<=` and `<`.
+def Sql.ByCodePoint.compared (by: Sql.ByCodePoint row a) (operator: Text) (above: Bool) (x: a): List Sql.Piece :=
   match by.worded.words x with
-    | None => [Raw "${by.text} ${if atLeast then ">=" else "<="} ", Hole Null]
+    | None => [Raw "${by.text} ${operator} ", Hole Null]
     | Some text =>
       match Sql.ByCodePoint.sendable text with
-        | (whole, False) => [Raw "${by.text} ${if atLeast then ">=" else "<="} ", Hole (Words whole)]
+        | (whole, False) => [Raw "${by.text} ${operator} ", Hole (Words whole)]
         | (start, True) =>
-          if atLeast then [Raw "not (${by.text} <= ", Hole (Words start), Raw ")"]
+          if above then [Raw "not (${by.text} <= ", Hole (Words start), Raw ")"]
           else [Raw "${by.text} <= ", Hole (Words start)]
 
 --| The text is `x` or after it by code point. Unknown when either is
@@ -505,7 +515,7 @@ def Sql.ByCodePoint.compared (by: Sql.ByCodePoint row a) (atLeast: Bool) (x: a):
 def Sql.ByCodePoint.atLeast (by: Sql.ByCodePoint row a) (x: a): Sql.Condition row :=
   let ranked := Sql.Worded.ranked [worded := by.worded]
   {
-    pieces = by.compared True x,
+    pieces = by.compared ">=" (above := True) x,
     truth = r =>
       if (by.worded.words (by.expr.column.get r)).isNone || (by.worded.words x).isNone then None
       else Some (ranked.rank x ≤ ranked.rank (by.expr.column.get r))
@@ -516,10 +526,32 @@ def Sql.ByCodePoint.atLeast (by: Sql.ByCodePoint row a) (x: a): Sql.Condition ro
 def Sql.ByCodePoint.atMost (by: Sql.ByCodePoint row a) (x: a): Sql.Condition row :=
   let ranked := Sql.Worded.ranked [worded := by.worded]
   {
-    pieces = by.compared False x,
+    pieces = by.compared "<=" (above := False) x,
     truth = r =>
       if (by.worded.words (by.expr.column.get r)).isNone || (by.worded.words x).isNone then None
       else Some (ranked.rank (by.expr.column.get r) ≤ ranked.rank x)
+  }
+
+--| The text is before `x` by code point, and not `x` itself. Unknown when
+--| either is null.
+def Sql.ByCodePoint.lessThan (by: Sql.ByCodePoint row a) (x: a): Sql.Condition row :=
+  let ranked := Sql.Worded.ranked [worded := by.worded]
+  {
+    pieces = by.compared "<" (above := False) x,
+    truth = r =>
+      if (by.worded.words (by.expr.column.get r)).isNone || (by.worded.words x).isNone then None
+      else Some (ranked.rank (by.expr.column.get r) < ranked.rank x)
+  }
+
+--| The text is after `x` by code point, and not `x` itself. Unknown when
+--| either is null.
+def Sql.ByCodePoint.moreThan (by: Sql.ByCodePoint row a) (x: a): Sql.Condition row :=
+  let ranked := Sql.Worded.ranked [worded := by.worded]
+  {
+    pieces = by.compared ">" (above := True) x,
+    truth = r =>
+      if (by.worded.words (by.expr.column.get r)).isNone || (by.worded.words x).isNone then None
+      else Some (ranked.rank x < ranked.rank (by.expr.column.get r))
   }
 
 --| Rows asked for in an order, perhaps only the first few, and perhaps
@@ -781,6 +813,18 @@ test "Sql: a comparison with a text that has U+0000 is settled by the part befor
     ∧ (word.byCodePoint.atMost "a\u{0}b").pieces == [Raw "\"w\" collate \"C\" <= ", Hole (Words "a")]
     ∧ texts.filter (word.byCodePoint.atLeast "a\u{0}b").holds == ["ab", "b"]
     ∧ texts.filter (word.byCodePoint.atMost "a\u{0}b").holds == ["a", ""]
+    ∧ (word.byCodePoint.moreThan "a\u{0}b").pieces == (word.byCodePoint.atLeast "a\u{0}b").pieces
+    ∧ (word.byCodePoint.lessThan "a\u{0}b").pieces == (word.byCodePoint.atMost "a\u{0}b").pieces
+    ∧ texts.filter (word.byCodePoint.moreThan "a\u{0}b").holds == ["ab", "b"]
+    ∧ texts.filter (word.byCodePoint.lessThan "a\u{0}b").holds == ["a", ""]
+
+test "Sql: texts before one and after one by code point, itself in neither" :=
+  let word: Sql.Expr Text Text := { text = "\"w\"", column = { name = "w", get = text => text, put = old new => new } }
+  let texts := ["apple", "Zebra", "ab", "zoo"]
+  texts.filter (word.byCodePoint.lessThan "apple").holds == ["Zebra", "ab"]
+    ∧ texts.filter (word.byCodePoint.moreThan "apple").holds == ["zoo"]
+    ∧ (word.byCodePoint.lessThan "ab").pieces == [Raw "\"w\" collate \"C\" < ", Hole (Words "ab")]
+    ∧ (word.byCodePoint.moreThan "ab").pieces == [Raw "\"w\" collate \"C\" > ", Hole (Words "ab")]
 
 test "Sql: a text column that may be null: nulls last, and unknown in a comparison" :=
   let word: Sql.Expr (Option Text) (Option Text) :=
@@ -788,3 +832,5 @@ test "Sql: a text column that may be null: nulls last, and unknown in a comparis
   [None, Some "b", Some "a"].sortOn word.byCodePoint.ascending.rank == [Some "a", Some "b", None]
     ∧ [None, Some "b", Some "a"].sortOn word.byCodePoint.descending.rank == [None, Some "b", Some "a"]
     ∧ (word.byCodePoint.atLeast (Some "a")).truth None == None
+    ∧ (word.byCodePoint.lessThan (Some "a")).truth None == None
+    ∧ (word.byCodePoint.moreThan None).truth (Some "a") == None
