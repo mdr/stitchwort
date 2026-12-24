@@ -1552,9 +1552,20 @@ fn find_in_view(
                     && let Some((message, note)) =
                         cx.e.unshared_member(d, &field.text, &shown(recv))
                 {
-                    return Err(Diagnostic::error("E-UNKNOWN-FIELD", message)
+                    let mut error = Diagnostic::error("E-UNKNOWN-FIELD", message)
                         .with_label(field.span, format!("looked in {}", tried_list(cx, &tried)))
-                        .with_note(note));
+                        .with_note(note);
+                    // `tail` is what most languages call the rest of a list;
+                    // here it is only `Cons`'s field, and the function is `drop`.
+                    if field.text == "tail"
+                        && crate::check::builtin_data(cx, Builtin::List).is_ok_and(|l| l == d)
+                    {
+                        error = error.with_note(
+                            "for the list without its first item, write `.drop 1`, which is \
+                             `[]` for an empty list",
+                        );
+                    }
+                    return Err(error);
                 }
                 match h {
                     TyHead::Def(id) => match unfold(&g, id, at)? {
