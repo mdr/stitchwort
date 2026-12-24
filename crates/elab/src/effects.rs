@@ -1232,12 +1232,19 @@ fn lambda_not_allowed(
     let Some(i) = args.iter().position(inside) else {
         return Ok(e);
     };
-    let param_types = call_param_types(cx, head, &args, 0)?.unwrap_or_default();
+    let param_types = call_param_types_at(cx, head, &args, 0)?.unwrap_or_default();
     let Some(Some(param)) = param_types.get(i) else {
         return Ok(e);
     };
-    if !is_plain_function(cx, param)? {
-        return Ok(e);
+    if !is_plain_function(cx, param.level, &param.ty)? {
+        return Ok(match closed_row_shown(cx, param, &name)? {
+            Some(allowed) => e.with_note(format!(
+                "this is inside a lambda passed to a parameter that takes a function in \
+                 `{allowed}`: the lambda may perform those and no others, whatever the \
+                 enclosing function may"
+            )),
+            None => e,
+        });
     }
     let map_works = list_traverse_as_map(cx, head, &args, row, t)?;
     let d = Diagnostic::ability(format!(
@@ -1262,10 +1269,76 @@ fn lambda_not_allowed(
     }))
 }
 
-/// Whether `ty` is a function type none of whose stages is a computation.
-fn is_plain_function(cx: &Ctx, ty: &Value) -> Result<bool> {
+/// If `param` is a function type whose first computation stage has a closed
+/// row without the ability called `name`: that row as its function's type
+/// writes it, the arguments of its abilities in the names of the parameters
+/// before it (`{Db db, Throw r}`).
+fn closed_row_shown(cx: &Ctx, param: &ParamType, name: &str) -> Result<Option<String>> {
     let g = cx.g();
-    let mut level = cx.level();
+    let mut names = cx.shown_names(false);
+    names.extend(param.binders.iter().cloned());
+    let mut level = param.level;
+    let mut ty = force(&g, param.ty.clone())?;
+    if !matches!(ty, Value::Pi(..)) {
+        return Ok(None);
+    }
+    let row = loop {
+        if let Some((row, _)) = comp_parts_at(cx, level, &ty)? {
+            break row;
+        }
+        let Value::Pi(binder, _, dom, cod, _) = ty else {
+            return Ok(None);
+        };
+        ty = force(&g, cod.apply(&g, cx.var_at(level, &dom))?)?;
+        names.push(binder);
+        level += 1;
+    };
+    if row.tail.is_some() || row.labels.iter().any(|l| ability_name(cx, l) == name) {
+        return Ok(None);
+    }
+    let labels: Vec<String> = (row.labels.iter())
+        .map(|label| {
+            let mut shown = ability_name(cx, label);
+            for arg in &label.args {
+                let arg = stitchwort_core::pretty::value_for_message_in(&g, cx.e, &names, arg);
+                if arg.contains(' ') && !bracketed(&arg) {
+                    shown.push_str(&format!(" ({arg})"));
+                } else {
+                    shown.push_str(&format!(" {arg}"));
+                }
+            }
+            shown
+        })
+        .collect();
+    Ok(Some(format!("{{{}}}", labels.join(", "))))
+}
+
+/// Whether `shown` is one bracketed group, `(r, Nat)`: its first bracket
+/// closes at its end.
+fn bracketed(shown: &str) -> bool {
+    if !shown.starts_with('(') {
+        return false;
+    }
+    let mut depth = 0usize;
+    for (i, c) in shown.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return i + 1 == shown.len();
+                }
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+/// Whether `ty`, with `level` variables in scope, is a function type none
+/// of whose stages is a computation.
+fn is_plain_function(cx: &Ctx, mut level: usize, ty: &Value) -> Result<bool> {
+    let g = cx.g();
     let mut ty = force(&g, ty.clone())?;
     if !matches!(ty, Value::Pi(..)) {
         return Ok(false);
@@ -2827,8 +2900,13 @@ struct ParamSlot {
     name: Name,
     explicit: bool,
     /// Its type, with the parameters before it as variables: only its head,
-    /// and the heads of its arguments, are looked at.
+    /// and the heads of its arguments, are looked at, unless it is read
+    /// with `level` in scope.
     ty: Value,
+    /// How many variables are in scope in `ty`: the context's and one for
+    /// each parameter before this one, which the context doesn't have. Read
+    /// back with the context's own count, `ty` has variables out of scope.
+    level: usize,
 }
 
 /// The parameters of a function of type `ty`, up to the first stage (a
@@ -2847,6 +2925,7 @@ fn pi_slots(cx: &Ctx, mut ty: Value) -> Result<Vec<ParamSlot>> {
                     name: name.clone(),
                     explicit: !icit.is_implicit(),
                     ty: (*dom).clone(),
+                    level,
                 });
                 ty = cod.apply(&g, cx.var_at(level, &dom))?;
                 level += 1;
@@ -2879,6 +2958,7 @@ fn ctor_slots(cx: &Ctx, d: DataId, c: usize, params: Option<&[Value]>) -> Result
             name: name.clone(),
             explicit: !ctor.implicit.get(k).copied().unwrap_or(false),
             ty,
+            level: level + data.params().len() + k,
         });
         env.push(Value::var_unmarked(level + data.params().len() + k));
     }
@@ -2894,13 +2974,12 @@ fn param_types<'a>(
     args: &[&Expr],
     extra: usize,
     taken: Option<usize>,
-) -> Vec<Option<&'a Value>> {
+) -> Vec<Option<&'a ParamSlot>> {
     let explicit: Vec<&ParamSlot> = slots.iter().filter(|s| s.explicit).collect();
     let named = |name: &AstName, want_explicit: bool| {
         slots
             .iter()
             .find(|s| s.explicit == want_explicit && *s.name == *name.text)
-            .map(|s| &s.ty)
     };
     let mut filled = vec![false; explicit.len()];
     if let Some(k) = taken
@@ -2920,12 +2999,12 @@ fn param_types<'a>(
         while next < filled.len() && filled[next] {
             next += 1;
         }
-        let ty = explicit.get(next).map(|s| &s.ty);
+        let slot = explicit.get(next).copied();
         next += 1;
-        ty
+        slot
     };
     // The values piped in are the first positional arguments (D304).
-    let piped: Vec<Option<&Value>> = (0..extra).map(|_| positional()).collect();
+    let piped: Vec<Option<&ParamSlot>> = (0..extra).map(|_| positional()).collect();
     let mut out = Vec::with_capacity(args.len() + extra);
     for arg in args {
         out.push(match arg {
@@ -2971,23 +3050,99 @@ fn call_param_types(
     args: &[&Expr],
     extra: usize,
 ) -> Result<Option<Vec<Option<Value>>>> {
-    let (slots, taken) = match head {
-        Expr::Var(name) => match head_type(cx, name) {
-            HeadType::Typed(ty) => (pi_slots(cx, ty)?, None),
-            HeadType::Def(id) => (pi_slots(cx, crate::kernel::def_ty(&cx.g(), id)?)?, None),
-            HeadType::Ctor(d, c) => (ctor_slots(cx, d, c, None)?, None),
-            HeadType::Op | HeadType::Other => return Ok(None),
-        },
-        Expr::Field(recv, field, _) => match crate::dot::target_place(cx, recv, field)? {
-            Some((f, place)) => (pi_slots(cx, crate::kernel::def_ty(&cx.g(), f)?)?, place),
-            None => return Ok(None),
-        },
-        _ => return Ok(None),
+    let Some(call) = call_slots(cx, head)? else {
+        return Ok(None);
     };
     Ok(Some(
-        param_types(&slots, args, extra, taken)
+        param_types(&call.slots, args, extra, call.taken)
             .into_iter()
-            .map(|ty| ty.cloned())
+            .map(|slot| slot.map(|s| s.ty.clone()))
+            .collect(),
+    ))
+}
+
+/// The parameters of a call's head.
+struct CallSlots {
+    slots: Vec<ParamSlot>,
+    /// The explicit parameter a dot call's receiver fills.
+    taken: Option<usize>,
+    /// The names of the variables in scope in the first parameter's type
+    /// that the context doesn't have: a constructor's data type's
+    /// parameters.
+    outer: Vec<Name>,
+}
+
+/// The parameters of `head`, a call's head, or `None` when its type can't
+/// be found without elaborating it.
+fn call_slots(cx: &Ctx, head: &Expr) -> Result<Option<CallSlots>> {
+    let pi = |id: DefId, taken: Option<usize>| -> Result<Option<CallSlots>> {
+        Ok(Some(CallSlots {
+            slots: pi_slots(cx, crate::kernel::def_ty(&cx.g(), id)?)?,
+            taken,
+            outer: Vec::new(),
+        }))
+    };
+    match head {
+        Expr::Var(name) => match head_type(cx, name) {
+            HeadType::Typed(ty) => Ok(Some(CallSlots {
+                slots: pi_slots(cx, ty)?,
+                taken: None,
+                outer: Vec::new(),
+            })),
+            HeadType::Def(id) => pi(id, None),
+            HeadType::Ctor(d, c) => Ok(Some(CallSlots {
+                slots: ctor_slots(cx, d, c, None)?,
+                taken: None,
+                outer: (cx.g().data(d).params().iter())
+                    .map(|(name, _)| name.clone())
+                    .collect(),
+            })),
+            HeadType::Op | HeadType::Other => Ok(None),
+        },
+        Expr::Field(recv, field, _) => match crate::dot::target_place(cx, recv, field)? {
+            Some((f, place)) => pi(f, place),
+            None => Ok(None),
+        },
+        _ => Ok(None),
+    }
+}
+
+/// A parameter's type with the variables in scope in it that the context
+/// doesn't have ([`ParamSlot::level`]): what reading it back, comparing it
+/// or showing it needs.
+struct ParamType {
+    ty: Value,
+    level: usize,
+    /// The names of the variables from the context's level up to `level`:
+    /// the parameters before this one.
+    binders: Vec<Name>,
+}
+
+/// [`call_param_types`], each type with its scope.
+fn call_param_types_at(
+    cx: &Ctx,
+    head: &Expr,
+    args: &[&Expr],
+    extra: usize,
+) -> Result<Option<Vec<Option<ParamType>>>> {
+    let Some(call) = call_slots(cx, head)? else {
+        return Ok(None);
+    };
+    let names: Vec<Name> = (call.outer.iter())
+        .chain(call.slots.iter().map(|s| &s.name))
+        .cloned()
+        .collect();
+    let base = cx.level();
+    Ok(Some(
+        param_types(&call.slots, args, extra, call.taken)
+            .into_iter()
+            .map(|slot| {
+                slot.map(|s| ParamType {
+                    ty: s.ty.clone(),
+                    level: s.level,
+                    binders: names[..s.level - base].to_vec(),
+                })
+            })
             .collect(),
     ))
 }

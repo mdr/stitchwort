@@ -17,3 +17,5 @@ def bad (n: Nat): {State} Nat := get() + n
 ```
 
 In a test there's no type to add the ability to. A test may perform `Fail` and `Abort`: if it fails or gives up, the test fails with the message. Any other ability is handled in the test, and what the handler gives is compared: `test "counts" := State.eval 0 (() => count xs) == 3`, `test "greets" := (IO.simulate ["Ada"] greet).fst == ["Hello, Ada!"]`.
+
+A lambda passed to a parameter whose type has a closed row, `(body: () → {Db db, Throw r} a)`, may perform the abilities of that row and no others, whatever the enclosing function may perform: the error's note names the row, as the parameter's type writes it. Perform the other ability outside the lambda, or handle it inside.
