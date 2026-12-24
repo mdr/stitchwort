@@ -84,8 +84,7 @@ translation of the program.
 
 This takes away the repeats (4 to 16 times less time), **not the doubling**: the fuel is still
 72,552, 109,700, 263,437 and 217,421, and the failures at 8 and 9 are still there (5 and 7
-different mappings). So the condition for building it here, "removes the growth", is not met,
-and it is not built.
+different mappings). It is built on its own (`maps::Mappings`), for the time it saves.
 The lowered code (`STITCHWORT_DUMP_IR='*'`) and the output of twelve programs are the same bytes
 with answers kept and without: `grow.py` at 6 to 9, five of section 2's loops, `service.sw`,
 `askedIn` and `countedIn`.

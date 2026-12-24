@@ -235,6 +235,12 @@ pub fn with_allowance<R>(nodes: usize, f: impl FnOnce() -> R) -> R {
     out
 }
 
+/// How many row mappings this thread has read off their code
+/// ([`maps::Mappings`]): for tests.
+pub fn mappings_read() -> usize {
+    maps::read_count()
+}
+
 /// The name of the marker constant that records the allowance and how
 /// many twins it refused, for [`stats`].
 pub(crate) const BUDGET_NAME: &str = "%directBudget";
@@ -489,6 +495,7 @@ struct Cx<'a> {
     rec: Option<TypeId>,
     /// Calls read as handlers around partial code ([`partial::Reveal`]).
     reveal: partial::Reveal,
+    mappings: maps::Mappings<'a>,
 }
 
 /// What a direct entry is for: a closure of a lambda, or a function used
@@ -794,6 +801,7 @@ pub(super) fn apply(
         as_values,
         rec,
         reveal,
+        mappings: maps::Mappings::new(program, plus),
     };
     // Refusing a twin can leave a loop that called it not worth it either,
     // so the translation is done again until no more are refused.
@@ -2940,7 +2948,7 @@ impl T<'_, '_> {
         if !(self.open() || self.partial()) || !maps::closed(m) {
             return None;
         }
-        let rules = maps::rules(self.cx.program, self.cx.plus, m)?;
+        let rules = self.cx.mappings.rules(m)?;
         let here = &self.twins.views[self.conv];
         let rules = maps::compose(&rules, &here.rules);
         let maps = [&[Rc::new(m.clone())][..], &here.maps[..]].concat();
