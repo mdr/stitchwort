@@ -1,0 +1,23 @@
+-- Probe for docs/proposals/dates-and-times.md (SW-8135): one 400-year period of the calendar
+-- checked by computing: 60,192,524 steps (batch 46).
+namespace Probe3
+
+import Std (Nat, List, byComputing)
+
+def yearOfEra (dayOfEra: Nat): Nat := (dayOfEra - dayOfEra / 1460 + dayOfEra / 36524 - dayOfEra / 146096) / 365
+
+def split (dayOfEra: Nat): (Nat, Nat) :=
+  let yoe := yearOfEra dayOfEra
+  (yoe, dayOfEra - (365 * yoe + yoe / 4 - yoe / 100))
+
+def join (yoe doy: Nat): Nat := yoe * 365 + yoe / 4 - yoe / 100 + doy
+
+def backFrom (count start: Nat): Bool := match count with
+  | Zero => True
+  | Succ rest =>
+    let (yoe, doy) := split start
+    join yoe doy == start && doy < 366 && backFrom rest (start + 1)
+
+theorem thousand: backFrom 1000 0 = True := byComputing
+
+theorem era: backFrom 146097 0 = True := byComputing
