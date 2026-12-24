@@ -2,15 +2,6 @@
 source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
-[L-UNUSED-ABILITY] Hint: `IO` is declared but never performed
-    ╭─[ accept/line-makes-computation.sw:11:34 ]
-    │
- 11 │ def ifHead (box: Box) (n: Nat): {IO} Nat :=
-    │                                  ─┬  
-    │                                   ╰── nothing here performs `IO`
-    │ 
-    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
-────╯
 [W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
     ╭─[ accept/line-makes-computation.sw:12:4 ]
     │
@@ -20,113 +11,23 @@ expression: warnings
     │ 
     │ Note: its value is a computation that is never run: the line only makes it. Call what performs it on this line, or bind it with `let` if it's meant for later
 ────╯
-[L-UNUSED-ABILITY] Hint: `IO` is declared but never performed
-    ╭─[ accept/line-makes-computation.sw:15:41 ]
+[L-UNUSED-ABILITY] Hint: `Fail` is declared but never performed
+    ╭─[ accept/line-makes-computation.sw:15:40 ]
     │
- 15 │ def ifHeadDefault (box: Box) (n: Nat): {IO} Nat :=
-    │                                         ─┬  
-    │                                          ╰── nothing here performs `IO`
+ 15 │ def inAnotherRow (box: Box) (n: Nat): {Fail} Nat :=
+    │                                        ──┬─  
+    │                                          ╰─── nothing here performs `Fail`
     │ 
     │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
 ────╯
 [W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
     ╭─[ accept/line-makes-computation.sw:16:4 ]
     │
- 16 │   (if n == 0 then Box.note else Box.hello) box
-    │    ─────────────────────┬─────────────────────  
-    │                         ╰─────────────────────── performs nothing
-    │ 
-    │ Note: its value is a computation that is never run: the line only makes it. Call what performs it on this line, or bind it with `let` if it's meant for later
-────╯
-[L-UNUSED-ABILITY] Hint: `IO` is declared but never performed
-    ╭─[ accept/line-makes-computation.sw:19:37 ]
-    │
- 19 │ def matchHead (box: Box) (n: Nat): {IO} Nat :=
-    │                                     ─┬  
-    │                                      ╰── nothing here performs `IO`
-    │ 
-    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
-────╯
-[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
-    ╭─[ accept/line-makes-computation.sw:20:4 ]
-    │
- 20 │ ╭─▶   (match n with
+ 16 │ ╭─▶   (match n with
     ┆ ┆   
- 22 │ ├─▶         | _ => Box.hello) box
+ 18 │ ├─▶         | _ => Box.hello) box
     │ │                                   
     │ ╰─────────────────────────────────── performs nothing
     │     
     │     Note: its value is a computation that is never run: the line only makes it. Call what performs it on this line, or bind it with `let` if it's meant for later
-────╯
-[L-UNUSED-ABILITY] Hint: `IO` is declared but never performed
-    ╭─[ accept/line-makes-computation.sw:25:28 ]
-    │
- 25 │ def fieldHead (box: Box): {IO} Nat :=
-    │                            ─┬  
-    │                             ╰── nothing here performs `IO`
-    │ 
-    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
-────╯
-[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
-    ╭─[ accept/line-makes-computation.sw:26:3 ]
-    │
- 26 │   (Box.hello, 1).fst box
-    │   ───────────┬──────────  
-    │              ╰──────────── performs nothing
-    │ 
-    │ Note: its value is a computation that is never run: the line only makes it. Call what performs it on this line, or bind it with `let` if it's meant for later
-────╯
-[L-UNUSED-ABILITY] Hint: `IO` is declared but never performed
-    ╭─[ accept/line-makes-computation.sw:29:33 ]
-    │
- 29 │ def piped (box: Box) (n: Nat): {IO} Nat :=
-    │                                 ─┬  
-    │                                  ╰── nothing here performs `IO`
-    │ 
-    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
-────╯
-[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
-    ╭─[ accept/line-makes-computation.sw:30:3 ]
-    │
- 30 │   box |> (if n == 0 then Box.hello else Box.hello)
-    │   ───────────────────────┬───────────────────────  
-    │                          ╰───────────────────────── performs nothing
-    │ 
-    │ Note: its value is a computation that is never run: the line only makes it. Call what performs it on this line, or bind it with `let` if it's meant for later
-────╯
-[L-UNUSED-ABILITY] Hint: `IO` is declared but never performed
-    ╭─[ accept/line-makes-computation.sw:33:37 ]
-    │
- 33 │ def inHandler (box: Box) (n: Nat): {IO} Nat := Fail.orElse 0 (() =>
-    │                                     ─┬  
-    │                                      ╰── nothing here performs `IO`
-    │ 
-    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
-────╯
-[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
-    ╭─[ accept/line-makes-computation.sw:34:4 ]
-    │
- 34 │   (if n == 0 then Box.hello else Box.hello) box
-    │    ──────────────────────┬─────────────────────  
-    │                          ╰─────────────────────── performs nothing
-    │ 
-    │ Note: its value is a computation that is never run: the line only makes it. Call what performs it on this line, or bind it with `let` if it's meant for later
-────╯
-[L-UNUSED-ABILITY] Hint: `IO` is declared but never performed
-    ╭─[ accept/line-makes-computation.sw:37:38 ]
-    │
- 37 │ def inSequence (box: Box) (n: Nat): {IO} Nat := ((if n == 0 then Box.hello else Box.hello) box; 6)
-    │                                      ─┬  
-    │                                       ╰── nothing here performs `IO`
-    │ 
-    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
-────╯
-[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
-    ╭─[ accept/line-makes-computation.sw:37:51 ]
-    │
- 37 │ def inSequence (box: Box) (n: Nat): {IO} Nat := ((if n == 0 then Box.hello else Box.hello) box; 6)
-    │                                                   ──────────────────────┬─────────────────────  
-    │                                                                         ╰─────────────────────── performs nothing
-    │ 
-    │ Note: its value is a computation that is never run: the line only makes it. Call what performs it on this line, or bind it with `let` if it's meant for later
 ────╯
