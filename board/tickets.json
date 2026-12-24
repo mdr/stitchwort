@@ -1,5 +1,5 @@
 {
-  "next": 7868,
+  "next": 7872,
   "tickets": [
     {
       "id": 47,
@@ -72193,9 +72193,9 @@
       "labels": [
         "kind:improvement"
       ],
-      "body": "Found by SW-7653: a Weight with a proved bound; the model printed is one a Weight can't have.",
+      "body": "Found by SW-7653: a Weight with a proved bound; the model printed is one a Weight can't have.\n\nSW-7655 and SW-7790 finished at d4e2e12287; under review. arithmetic reads records' proof fields only after failing without them; a body with a named proposition over bare literals is elaborated once more. Guide patch for chapter 12: scratchpad lane-7655/guide-12.patch. Model result: Fable then Opus, worked, 71 min for the last leg (34 queueing).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -73411,9 +73411,9 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "Reproducer docs/proposals/proving-through-handlers/stuck/rewritten-hypothesis.sw.",
+      "body": "Reproducer docs/proposals/proving-through-handlers/stuck/rewritten-hypothesis.sw.\n\nSW-7730 and SW-7740 finished at a30ea3fda2; second review under way. Both act only where cases or match would have failed. SW-7775 (its reproducers no longer fail) and SW-7731 not done; saved patch in scratchpad keep-7731. Model result: Fable then Opus, worked, 70 min for the last leg (25 queueing).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": [
         "c770048d70"
       ]
@@ -73429,7 +73429,7 @@
       ],
       "body": "Reproducer docs/proposals/proving-through-handlers/stuck/only-unauthorized.sw.\n\nCause (SW-7730's lane): not the pattern but cases' choice of split. A stuck call of computation type is split as data before anything it is stuck on inside. Design: split it as data only when nothing inside can be split, last-resort splits included; it reorders splits for every cases proof through a handler, so std and AoC need rechecking. The other way, a prefix pattern as one test with a specification, changes text-patterns.md 4.2 and is Matt's.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74061,7 +74061,7 @@
     {
       "id": 7769,
       "title": "Trial: somebody who has only the guide writes a service of their own; what stops them, what misleads them",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74171,7 +74171,7 @@
       "epic": "microservice",
       "body": "Finding 2 of SW-7730's lane; cause in SW-7740.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74208,7 +74208,7 @@
     {
       "id": 7778,
       "title": "A failed test on a response prints its body as thousands of characters of byte records: show Bytes that read as text as text",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74218,13 +74218,13 @@
       "epic": "microservice",
       "body": "docs/reviews/service-newcomer-trial.md, obstacle 6.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
       "id": 7779,
       "title": "Words sent to a client: 1000.5 is refused as 'found 10005e-1', a query as 'round isn't a Nat'",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74234,13 +74234,13 @@
       "epic": "microservice",
       "body": "Obstacle 10 of the newcomer trial.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
       "id": 7780,
       "title": "Guide chapter 12: a query parameter, a refusal with details, a constant of a proved type, and a theorem about a handler that refuses with if (cases)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74250,7 +74250,7 @@
       "epic": "microservice",
       "body": "Obstacles 1, 2, 5, 9 of the newcomer trial.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74863,7 +74863,7 @@
     {
       "id": 7820,
       "title": "Library tests that fail on main: Float loads Text, a list of Decidable names in another order, two local helpers missing from the index, a stale soundness snapshot",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -75187,7 +75187,7 @@
     {
       "id": 7841,
       "title": "Guide: a chapter on a service that remembers: state between requests, a file, settings and a key from the environment",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75345,7 +75345,7 @@
     {
       "id": 7851,
       "title": "Experiment: the typed database paper's design written as a working program over a pretend database, to find what doesn't fit before anything is built",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -75361,7 +75361,7 @@
     {
       "id": 7852,
       "title": "Prove Json.Number.whole right for a number with a fraction: whole exactly when the digits past the point are zeros, and equal to the old power-of-ten formula",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75407,7 +75407,7 @@
     {
       "id": 7855,
       "title": "Experiment: the HTTP client paper's design written as a working program over a pretend network, to find what doesn't fit before anything is built",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -75438,7 +75438,7 @@
     {
       "id": 7857,
       "title": "Correct the typed database and Postgres papers from the experiment: refusals and failures inside a transaction, one Throw to a row, the schema check that names a column",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -75454,7 +75454,7 @@
     {
       "id": 7858,
       "title": "Correct the HTTP client paper from the experiment, and Path.request drops a path's query without a word",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -75525,7 +75525,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-7860.",
+      "body": "From SW-7860.\n\nDone at 815be8cb6a: against PostgreSQL 18.7 every rule the design leans on holds; one mistake in the client found and mended (EmptyQueryResponse). A real run's bytes are a test. Papers corrected (12). Not tried: a password, two connections at once, a connection dead while idle. Model result: Opus, worked, 6 min (est. 40).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75603,6 +75603,67 @@
         "impact:low"
       ],
       "body": "The parts of SW-7853 that don't depend on its closer. Also correct item 2 of docs/reviews/SW-7842-set-then-get.md: noticing contradictory constructors doesn't fix rows 3 and 4 of its table.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7868,
+      "title": "cases on a Text-keyed match fails with a bare E-MATCH-MOTIVE",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "From SW-7730's lane (c.sw in its scratch folder); take with SW-7775, whose own reproducers no longer show the bare mismatch.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7869,
+      "title": "match h: 3 ≤ 5 with | True => uses h at type True = True, and E-AUTO-STUCK's note suggests that very form",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "From SW-7790's lane: tiny 3 h still fails.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7870,
+      "title": "Formatter bug: a match inside a text's ${…} with text arms gives 'formatter bug … doesn't lex' (file left unchanged)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "def t: Text := \"${match 1 with | 1 => \"a\" | _ => \"b\"}\"  From SW-7862; batch 15 and 16 compilers. Check both formatters.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7871,
+      "title": "Database: sum over a bigint column is numeric, so the first typed stage needs a decimal type or a cast; and a real-server run with two connections and for update",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7862. When the database is scheduled.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
