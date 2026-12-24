@@ -3189,6 +3189,54 @@ fn report_found_so_far() {
     }
 }
 
+/// How long a check runs before it says which errors it has found.
+const EARLY_ERRORS_AFTER: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// For `check` only: once it has run for [`EARLY_ERRORS_AFTER`], prints a
+/// line on standard error for each error found so far, and then for each new
+/// one as it is found, until the report (SW-8233). An error in the first
+/// declaration of a long check is otherwise shown only at its end. The
+/// report is as it was, with these errors in full; a check that ends sooner
+/// prints no such line.
+fn print_errors_early() {
+    // Without the thread the errors are in the report alone.
+    let _ = std::thread::Builder::new()
+        .name("early-errors".into())
+        .spawn(|| {
+            std::thread::sleep(EARLY_ERRORS_AFTER);
+            // A parallel check finds an error twice.
+            let mut printed = std::collections::BTreeSet::new();
+            loop {
+                stitchwort_elab::progress::each_lasting_error(|sources, error| {
+                    let line = early_error_line(sources, error);
+                    if !printed.contains(&line) {
+                        eprintln!("{line}");
+                        printed.insert(line);
+                    }
+                });
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+        });
+}
+
+/// The line [`print_errors_early`] prints for `error`: where it is, its code
+/// and the start of its message.
+fn early_error_line(sources: &stitchwort_syntax::RecordedSources, error: &Diagnostic) -> String {
+    const LONGEST: usize = 100;
+    let mut message: String = error.message.lines().next().unwrap_or_default().into();
+    if let Some((cut, _)) = message.char_indices().nth(LONGEST) {
+        message.truncate(cut);
+        message.push('…');
+    }
+    let at = (error.primary_span())
+        .and_then(|span| sources.place(span))
+        .map_or(String::new(), |at| format!(" at {at}"));
+    format!(
+        "note: found an error{at} ({}: {message}); still checking, the full report comes at the end",
+        error.code
+    )
+}
+
 // ---- Goals -------------------------------------------------------------
 
 /// `--strict`: open goals are errors whatever the project says (D3817).
@@ -3834,6 +3882,9 @@ fn check(
     if files > 1 && index.is_some() {
         eprintln!("error: --index takes one file, or namespaces of the project");
         return ExitCode::FAILURE;
+    }
+    if !lint_mode() {
+        print_errors_early();
     }
     if files > 0 {
         let mut ok = true;

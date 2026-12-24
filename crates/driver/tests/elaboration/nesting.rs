@@ -698,6 +698,38 @@ fn obligations_under_a_bool_if_are_searched_once() {
     });
 }
 
+/// A tuple of proofs with a mistake in one part, whose body is elaborated
+/// again other ways: the parts that checked are left out of those ways
+/// (`failed_part.rs`, SW-8233), so each costs what it does in a tuple with
+/// no mistake. Each part here has one automatic argument to search for.
+#[test]
+fn the_parts_beside_a_failed_one_are_elaborated_once() {
+    isolated("the_parts_beside_a_failed_one_are_elaborated_once", || {
+        let searched = |parts: usize, last: &str, error: Option<&str>| {
+            let statement = "0 < 3 ∧ ".repeat(parts);
+            let proofs = "positive 3, ".repeat(parts);
+            let program = format!(
+                "import Std (Bool, Char, Nat)\n\
+                 ability Src (t: Type) where\n  next: () → {{Src t}} t\n\
+                 def Ph (u: Type) (n: Nat): Prop := n = n\n\
+                 theorem ph ∀ (p: () → {{Src t}} a) (n: Nat): Ph t n := byComputing\n\
+                 def natSrc(): {{Src Nat}} Nat := Src.next()\n\
+                 theorem positive ∀ (n: Nat) [auto p: 0 < n]: 0 < n := p\n\
+                 theorem all: {statement}Ph Nat 0 := ({proofs}{last})\n"
+            );
+            let mut session = Session::new();
+            stitchwort_elab::work_counts::reset();
+            assert_eq!(first_error(&mut session, "x.sw", &program), error);
+            stitchwort_elab::work_counts::counts().searched
+        };
+        let of_eight = |last: &str, error| searched(9, last, error) - searched(1, last, error);
+        let right = of_eight("ph natSrc 0", None);
+        let wrong = of_eight("ph natSrc True", Some("E-TYPE-MISMATCH"));
+        println!("{right} searches for eight more parts, {wrong} beside a mistake");
+        assert_eq!(wrong, right);
+    });
+}
+
 /// The effects pre-pass, asked about the rest of a block at each `let`,
 /// reuses what it found for the rest a binding earlier, so its work is
 /// linear in the block's length (SW-7126): blocks of `let`s each reading

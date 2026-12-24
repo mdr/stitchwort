@@ -132,6 +132,7 @@ pub use nav::{NavIndex, NavRef, NavSymbol, NavTarget, ScopeName, std_source};
 mod cases;
 mod cases_failed;
 mod facts;
+mod failed_part;
 pub mod false_part;
 mod numbers;
 mod omega;
@@ -4288,11 +4289,13 @@ impl Elaborator {
         mut attempt: impl FnMut(&mut Self) -> Result<T>,
     ) -> Result<T> {
         let outer = std::mem::take(&mut *self.decl.builds.borrow_mut());
-        self.keep_declared();
-        let result = self.rows_joined(|e| {
-            e.propositions_retried(|e| {
-                e.variables_retried(|e| {
-                    e.settle_retried(|e| e.local_retries(key, owner, &mut attempt))
+        let result = self.trying_failed_part(|e| {
+            e.keep_declared();
+            e.rows_joined(|e| {
+                e.propositions_retried(|e| {
+                    e.variables_retried(|e| {
+                        e.settle_retried(|e| e.local_retries(key, owner, &mut attempt))
+                    })
                 })
             })
         });
@@ -4415,6 +4418,7 @@ impl Elaborator {
                 return first;
             }
         };
+        let outer_part = self.failed_part_retrying(&first_error, branch_errors);
         // Pending since `attempt`'s first `clear_metas`, so all its own.
         self.drop_goals_since(0);
         self.drop_local_types_since(0);
@@ -4435,6 +4439,7 @@ impl Elaborator {
         let fired = retries::fire(retries::Site::VariablesBody, None, &first_error);
         let again = attempt(self);
         fired.outcome(&again);
+        self.failed_part_retried(outer_part);
         self.decl.variable_propagation.set(outer_on);
         self.decl.variable_plans.set(outer_plans);
         again
@@ -4487,6 +4492,7 @@ impl Elaborator {
                 return first;
             }
         };
+        let outer_part = self.failed_part_retrying(&e, branch_errors);
         // Pending since `attempt`'s first `clear_metas`, so all its own.
         self.drop_goals_since(0);
         self.drop_local_types_since(0);
@@ -4510,6 +4516,7 @@ impl Elaborator {
         let fired = retries::fire(retries::Site::SettleBody, None, &e);
         let again = attempt(self);
         fired.outcome(&again);
+        self.failed_part_retried(outer_part);
         self.decl.settling.set(outer_settling);
         match again {
             Err(again) if !undo::fatal(&again) && settled_error_first(&e, &again) => {
@@ -4719,14 +4726,16 @@ impl Elaborator {
             let fired = (previous.take())
                 .map(|first| retries::fire(retries::Site::LocalRetries, None, &first));
             let defs_before = self.kernel.env.def_count();
+            let warnings = self.attempt.lambda_warnings.borrow().len();
             let result = self.rows_in_order(key, others, attempt);
+            let result = self.failed_part_attempted(result, warnings);
             if let Some(fired) = fired {
                 fired.outcome(&result);
             }
             self.decl.owner.borrow_mut().clear();
             let d = match result {
                 Ok(found) => return Ok(found),
-                Err(d) if undo::fatal(&d) => return Err(d),
+                Err(d) if undo::fatal(&d) || self.failed_part_undecided() => return Err(d),
                 Err(d) => d,
             };
             previous = retries::enabled().then(|| d.clone());
