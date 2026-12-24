@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use lsp_server::{Connection, Message, Notification, Request, RequestId};
 use serde_json::{Value, json};
 use stitchwort_cli::lsp::{Disk, Options, serve_from};
+use stitchwort_driver::driver::{FINGERPRINT, Session, TestCacheTurn, with_stack};
 
 const STACK: usize = 64 * 1024 * 1024;
 
@@ -4088,10 +4089,8 @@ fn a_lint_fix_command_on_a_file_on_its_own_is_tried_on_the_file() {
 /// no temporary file in the cache.
 #[test]
 fn shutdown_during_a_cold_library_load_is_prompt() {
-    let dir = fill_project("cold-library-stop", Slowness::Theorems(1));
+    let dir = cold_fill_project("cold-library-stop", Slowness::Theorems(1));
     let check = dir.join(".stitchwort/cache/check");
-    std::fs::remove_dir_all(&check).unwrap();
-    std::fs::create_dir_all(&check).unwrap();
     let client = Client::start_with(Options::new(STACK));
     let base = dir.join("src/Base/Base.sw");
     client.open(&uri(&base), &std::fs::read_to_string(&base).unwrap());
@@ -4116,10 +4115,7 @@ fn shutdown_during_a_cold_library_load_is_prompt() {
 /// the load: the edited file's diagnostics come once it has finished.
 #[test]
 fn an_edit_during_a_cold_library_load_leaves_the_project_working() {
-    let dir = fill_project("cold-library-edit", Slowness::Theorems(1));
-    let check = dir.join(".stitchwort/cache/check");
-    std::fs::remove_dir_all(&check).unwrap();
-    std::fs::create_dir_all(&check).unwrap();
+    let dir = cold_fill_project("cold-library-edit", Slowness::Theorems(1));
     let mut client = Client::start_with(Options::new(STACK));
     let broken = dir.join("src/Broken/Broken.sw");
     let text = std::fs::read_to_string(&broken).unwrap();
@@ -4132,19 +4128,30 @@ fn an_edit_during_a_cold_library_load_leaves_the_project_working() {
         "{diagnostics:?}"
     );
     client.shutdown();
-    copy_library_entries(&check, &fill_library_cache());
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A project of a few namespaces for the start-up fill's tests, in a new
-/// folder, with a check cache that has the shared cache's library entries
-/// and none of the project's: cold for the project, so that the fill has
-/// something to do, without elaborating the library. `Goal` has an open
-/// goal and `Broken` an error, so there is something to report; `Slow`
-/// has a few theorems ([`Slowness::Theorems`], a fraction of a
-/// second each time) or one that takes minutes to check
-/// ([`Slowness::Endless`]), which only a stop ends.
+/// [`cold_fill_project`] with the library's entries in its check cache and
+/// none of the project's, so that the fill has something to do, without
+/// elaborating the library.
 fn fill_project(name: &str, slowness: Slowness) -> PathBuf {
+    let shared = fill_library_cache();
+    let dir = cold_fill_project(name, slowness);
+    let check = dir.join(".stitchwort/cache/check");
+    for entry in library_entries(shared) {
+        std::fs::copy(shared.join(&entry), check.join(&entry)).unwrap();
+    }
+    // The salt the entries are sealed with.
+    std::fs::copy(shared.join("header"), check.join("header")).unwrap();
+    dir
+}
+
+/// A project of a few namespaces for the start-up fill's tests, in a new
+/// folder with an empty check cache. `Goal` has an open goal and `Broken`
+/// an error, so there is something to report; `Slow` has a few theorems
+/// ([`Slowness::Theorems`], a fraction of a second each time) or one that
+/// takes minutes to check ([`Slowness::Endless`]), which only a stop ends.
+fn cold_fill_project(name: &str, slowness: Slowness) -> PathBuf {
     let dir = temp_dir(name);
     let write = |path: &str, text: &str| {
         let file = dir.join(path);
@@ -4191,45 +4198,53 @@ fn fill_project(name: &str, slowness: Slowness) -> PathBuf {
     let check = dir.join(".stitchwort/cache/check");
     std::fs::create_dir_all(&check).unwrap();
     std::fs::write(dir.join(".stitchwort/.gitignore"), "*\n").unwrap();
-    copy_library_entries(&fill_library_cache(), &check);
     dir
 }
 
-/// How long the namespace `Slow` of [`fill_project`] takes to check.
+/// How long the namespace `Slow` of [`cold_fill_project`] takes to check.
 enum Slowness {
     Theorems(usize),
     Endless,
 }
 
-/// Where the start-up fill's tests keep the library's entries between
-/// runs: the first run on a build elaborates the library, the rest replay
-/// it.
-fn fill_library_cache() -> PathBuf {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("lsp-fill-library");
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+/// The folder of the library's entries that the start-up fill's tests copy
+/// into their projects. The first test after a change to the compiler or
+/// the library fills it, checking the library in a session like the
+/// server's, while the others wait ([`TestCacheTurn`]). Each file's entry
+/// is written as soon as it is checked, so a run stopped at nextest's time
+/// limit leaves the next one only the rest to check (SW-8242).
+fn fill_library_cache() -> &'static Path {
+    static CHECK: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    CHECK.get_or_init(|| {
+        // The turn's lock and marker go beside the cache, so in the folder:
+        // deleting it deletes the marker that says it is full.
+        let cache = Path::new(env!("CARGO_TARGET_TMPDIR")).join("lsp-fill-library/library");
+        let turn = TestCacheTurn::take(&cache);
+        if turn.is_filling() {
+            with_stack(STACK, || {
+                let mut session = Session::editor_for_stack(STACK);
+                session.use_library_check_cache(&cache);
+                if let Err(errors) = session.elab.load_all_libraries() {
+                    panic!("the library doesn't check: {errors:#?}");
+                }
+            });
+            turn.finish();
+        }
+        cache.join("check")
+    })
 }
 
-/// Copies the library's entries, and the salt they are keyed with, from
-/// the check cache folder `from` to `to`, keeping what `to` has.
-fn copy_library_entries(from: &Path, to: &Path) {
-    let Ok(entries) = std::fs::read_dir(from) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if (name == "header" || name.contains("-std."))
-            && !name.starts_with('.')
-            && !to.join(&name).exists()
-        {
-            // Renamed into place, so that a test copying from `to` at the
-            // same time never reads half an entry.
-            let partial = to.join(format!(".copy{}-{name}", std::process::id()));
-            if std::fs::copy(entry.path(), &partial).is_ok() {
-                let _ = std::fs::rename(&partial, to.join(&name));
-            }
-        }
-    }
+/// The names of this build's library entries in the check cache folder
+/// `check`, sorted.
+fn library_entries(check: &Path) -> Vec<String> {
+    let ours = format!("{FINGERPRINT}-std.");
+    let mut names: Vec<String> = std::fs::read_dir(check)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|name| name.starts_with(&ours))
+        .collect();
+    names.sort();
+    names
 }
 
 /// The namespaces with entries in the project's check cache.
@@ -4300,7 +4315,14 @@ fn diagnostics_with_fill(
         found.entry(file.to_string()).or_insert(diagnostics);
     }
     client.shutdown();
-    copy_library_entries(&dir.join(".stitchwort/cache/check"), &fill_library_cache());
+    // An entry the server couldn't use it would have written again, under
+    // another key: then `fill_library_cache` no longer checks the library
+    // as the server does, and saves these tests nothing.
+    assert_eq!(
+        library_entries(&dir.join(".stitchwort/cache/check")),
+        library_entries(fill_library_cache()),
+        "the server checked library files that were in its cache"
+    );
     let fills = fills
         .done
         .lock()
@@ -4375,6 +4397,5 @@ fn shutdown_during_a_startup_fill_writes_nothing_partial() {
         "{done:?}"
     );
     drop(done);
-    copy_library_entries(&dir.join(".stitchwort/cache/check"), &fill_library_cache());
     let _ = std::fs::remove_dir_all(&dir);
 }
