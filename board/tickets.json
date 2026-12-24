@@ -76557,7 +76557,7 @@
     {
       "id": 7925,
       "title": "After rewrite, match or cases goes into an if's branch, show the goal and messages in terms the reader wrote",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76572,7 +76572,7 @@
     {
       "id": 7926,
       "title": "rewrite repeatedly [e (rewrite ok)] fails where the same rule works elsewhere",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -76587,7 +76587,7 @@
     {
       "id": 7927,
       "title": "rewrite goes into nested ifs on one condition in one step, as match and cases do",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
