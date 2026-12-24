@@ -3,11 +3,11 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-TYPE-MISMATCH] Error: the type of `x` isn't known here
-    ╭─[ reject/lambda-unknown-type-list-item.sw:10:17 ]
+    ╭─[ reject/lambda-unknown-type-constructor-argument.sw:11:21 ]
     │
- 10 │   let steps := [x => x + 1]
-    │                 ─────┬────  
-    │                      ╰────── write the types of this function's parameters: `(x: …) => …`
+ 11 │   let step := Some (x => x + 1)
+    │                     ─────┬────  
+    │                          ╰────── write the types of this function's parameters: `(x: …) => …`
     │ 
     │ Note: a function's parameters take their types from the type expected where it is written, and nothing has said what that is yet: what comes after it isn't looked at first
 ────╯
