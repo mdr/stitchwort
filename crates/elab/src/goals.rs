@@ -815,6 +815,12 @@ fn display_goal(cx: &Ctx) -> Option<Value> {
     cx.eval(&term).ok()
 }
 
+/// Whether a variable of this name is the fact of an `if`'s test
+/// (`check::TEST_FACT`).
+fn is_test_fact(name: &str) -> bool {
+    name == crate::check::TEST_FACT
+}
+
 /// `?` checked against `expected`: the hole's frozen metavariable, applied
 /// to the variables in scope (those a case split hasn't replaced), as a
 /// term. Notes the goal.
@@ -869,10 +875,12 @@ fn hole_of(cx: &Ctx, expected: &Value, named: Option<Value>, error: bool) -> Ter
             applied.push((
                 level,
                 cx.types[level].clone(),
-                cx.names[level].starts_with('%'),
+                cx.names[level].starts_with('%') && !is_test_fact(&cx.names[level]),
             ));
         }
     }
+    let mut guard_facts = cx.guard_facts.clone();
+    guard_facts.extend((0..cx.level()).filter(|&l| is_test_fact(&cx.names[l])));
     let (mut context, mut hidden) = scope_entries(cx, &shown_names, &cx.env, &cx.types);
     let superseded = drop_superseded(cx, expected, &mut context, &mut hidden);
     drop_split_leftovers(cx, expected, None, &mut context, &mut hidden);
@@ -922,7 +930,7 @@ fn hole_of(cx: &Ctx, expected: &Value, named: Option<Value>, error: bool) -> Ter
         prop,
         owner_def,
         owner_args,
-        guard_facts: cx.guard_facts.clone(),
+        guard_facts,
         guard_written: cx.guard_written.clone(),
         level: cx.level(),
         applied,
@@ -1477,6 +1485,12 @@ impl Elaborator {
     /// attempt noted.
     pub(crate) fn pending_goals(&self) -> usize {
         self.goals.borrow().pending.len()
+    }
+
+    /// Whether a goal noted after the first `len` is a proposition's.
+    pub(crate) fn proof_goal_since(&self, len: usize) -> bool {
+        let goals = self.goals.borrow();
+        (goals.pending.iter().skip(len)).any(|p| !p.error && p.prop == Some(true))
     }
 
     /// Drops the goals noted after the first `len`: their attempt was
