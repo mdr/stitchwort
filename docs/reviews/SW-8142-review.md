@@ -1,7 +1,6 @@
 # SW-8142: review of `Sql.keepsThroughFailures`
 
-Commits 21b79602ca and ee18ed4b5f, attacked on 24 December 2026 with the compiler of batch 47 and
-PostgreSQL 18.6 from nixpkgs. Programs are in [SW-8142/](SW-8142/).
+Commits 21b79602ca and ee18ed4b5f; batch 47's compiler, PostgreSQL 18.6. Programs: [SW-8142/](SW-8142/).
 
 **Verdict: merge after repairs.** The definitions say what their words say in every attempt but one,
 and that one is real: a handler with a proof, run by `Sql.overPostgres` on PostgreSQL, saved a write
