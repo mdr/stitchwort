@@ -71,11 +71,12 @@ def Sql.Tests.talk (tries: Nat) (script: List Net.Exchange) (prog: () → {Sql (
 --| makes, in turn; a connection past the last is refused.
 def Sql.Tests.talks (tries: Nat) (scripts: List (List Net.Exchange)) (prog: () → {Sql (), Net, Clock, Fail} Text):
     (Text, List Net.Unexpected) :=
-  Clock.fixed (Instant.ofSeconds 0) (() =>
-    Net.expecting (scripts.map (script => [Postgres.Tests.hello, ..Sql.Tests.checked] ++ script)) (() =>
-      match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } (tries := tries) prog) with
-        | Ok said => said
-        | Err why => "failed: ${why}"))
+  Entropy.predictable 0 (() =>
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.expecting (scripts.map (script => [Postgres.Tests.hello, ..Sql.Tests.checked] ++ script)) (() =>
+        match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } (tries := tries) prog) with
+          | Ok said => said
+          | Err why => "failed: ${why}")))
 
 --| What `prog` gave, or how it failed, in a line: for a program that
 --| goes on after a failure.
@@ -394,10 +395,11 @@ test "Sql.overPostgres: a transaction inside another joins it as a savepoint, an
     == ("1, Err \"no seats left\"", [])
 
 test "Sql.overPostgres: a server that can't be reached is a Fail, and the program's own Fail closes the connection" :=
-  Clock.fixed (Instant.ofSeconds 0) (() =>
-    Net.expecting [] (() =>
-      Fail.toResult (() =>
-        Sql.overPostgres Postgres.Tests.desk { tables = [] } ((() => "ran"): () → {Sql (), Net, Clock, Fail} Text))))
+  Entropy.predictable 0 (() =>
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.expecting [] (() =>
+        Fail.toResult (() =>
+          Sql.overPostgres Postgres.Tests.desk { tables = [] } ((() => "ran"): () → {Sql (), Net, Clock, Fail} Text)))))
     |> .fst
     |> .isErr
     ∧ Sql.Tests.talk 3 [Postgres.Tests.goodbye] (() => Fail.fail "the program's own")
@@ -628,14 +630,15 @@ def Sql.Tests.behind: Text :=
 --| failed, and where the script was left.
 def Sql.Tests.starting (schema: Sql.Schema) (accepted: List Text) (script: List Net.Exchange):
     ((List Text, Text), List Net.Unexpected) :=
-  Clock.fixed (Instant.ofSeconds 0) (() =>
-    Net.expecting [[Postgres.Tests.hello, ..script]] (() =>
-      State.run ([]: List Text) (() =>
-        match Fail.toResult (() =>
-          Sql.overPostgres Postgres.Tests.desk schema (accepted := accepted) [db := ()] (notes := State.put) (() =>
-            "started")) with
-          | Ok said => said
-          | Err why => "failed: ${why}")))
+  Entropy.predictable 0 (() =>
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.expecting [[Postgres.Tests.hello, ..script]] (() =>
+        State.run ([]: List Text) (() =>
+          match Fail.toResult (() =>
+            Sql.overPostgres Postgres.Tests.desk schema (accepted := accepted) [db := ()] (notes := State.put) (() =>
+              "started")) with
+            | Ok said => said
+            | Err why => "failed: ${why}"))))
 
 test "Sql.overPostgres: a database behind the schema's migrations stops the handler at the start, and the connection is closed" :=
   Sql.Tests.starting Sql.Tests.ahead [] (Sql.Tests.checked ++ [Postgres.Tests.goodbye])

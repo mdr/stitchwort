@@ -13,7 +13,10 @@
 //! - `crypto/slow.sw` is what only library code finishes: PBKDF2's
 //!   80,000-iteration vector and RFC 7677's SCRAM exchange; and
 //!   `crypto/scram.sw` signs in to scripted PostgreSQL servers, honest and
-//!   lying.
+//!   lying; `crypto/forged.sw` is the review's dishonest servers, each
+//!   refused.
+//!
+//! `crypto/entropy.sw` is `Entropy.system` on each runner.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -131,6 +134,60 @@ fn the_machine_s_library_code_does_the_long_vectors() {
 #[test]
 fn native_code_s_library_code_does_the_long_vectors() {
     assert_eq!(printed("--native", "slow.sw", ""), SLOW);
+}
+
+/// The 57 dishonest servers of the review (docs/reviews/SW-8000-scram-review.md)
+/// and two that name too few iterations, with seven honest ones at the
+/// grammar's edges: what the client says to each is `crypto/forged.out`.
+/// Whatever that file comes to say, nothing but the honest seven is signed
+/// in to, no script is left by more than
+/// the one message an early refusal skips, and the password is in nothing.
+#[test]
+fn a_dishonest_server_is_refused_every_way_it_was_tried() {
+    let out = printed("--machine", "forged.sw", "");
+    assert_eq!(out, include_str!("crypto/forged.out"));
+    let honest = [
+        "honest:",
+        "nonce exactly ours (server adds nothing):",
+        "empty salt:",
+        "count 1, where the settings accept it:",
+        "i twice:",
+        "leading zeros:",
+        "m= after i:",
+    ];
+    assert_eq!(out.lines().count(), 66);
+    for line in out.lines() {
+        let signed_in = line.contains(": signed in |");
+        assert_eq!(
+            signed_in,
+            honest.iter().any(|case| line.starts_with(case)),
+            "{line}"
+        );
+        assert!(line.ends_with("| password seen: False"), "{line}");
+        assert!(
+            line.contains("| left script: 0 |") || line.contains("| left script: 1 |"),
+            "{line}"
+        );
+    }
+}
+
+/// `Entropy.system` gives the lengths asked for, or nothing, and the host
+/// operation answers a count that isn't one with nothing, on each runner
+/// (under `--js` a negative count once threw).
+#[test]
+fn entropy_gives_what_was_asked_or_nothing_on_the_machine() {
+    assert_eq!(
+        printed("--machine", "entropy.sw", ""),
+        include_str!("crypto/entropy.out")
+    );
+}
+
+#[test]
+fn entropy_gives_what_was_asked_or_nothing_in_javascript() {
+    assert_eq!(
+        printed("--js", "entropy.sw", ""),
+        include_str!("crypto/entropy.out")
+    );
 }
 
 /// `crypto/scram.sw`'s tests: RFC 7677's exchange and whole sign-ins

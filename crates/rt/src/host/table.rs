@@ -241,7 +241,7 @@ pub const TABLE: &[Operation] = &[
         does: "reads random bytes from the system",
         native: on_unix!(|_, count| entropy(count)),
         js: Some(
-            "(count) => (typeof count === \"bigint\" && count <= 1024n && globalThis.crypto ? globalThis.crypto.getRandomValues(new Uint8Array(Number(count))) : null)",
+            "(count) => (typeof count === \"bigint\" && count >= 0n && count <= 1024n && globalThis.crypto ? globalThis.crypto.getRandomValues(new Uint8Array(Number(count))) : null)",
         ),
         waits: false,
     },

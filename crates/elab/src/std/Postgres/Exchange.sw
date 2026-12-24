@@ -356,7 +356,8 @@ type Postgres.SignIn = {
   password: Option Secret,
   clear: Bool, -- whether the password may be sent as it is
   nonce: Option Postgres.Scram.Nonce, -- for SCRAM, which can't be spoken without one
-  mostRounds: Nat, -- the most iterations a server may ask of SCRAM
+  leastRounds: Nat, -- the fewest iterations a server may name for SCRAM
+  mostRounds: Nat, -- the most
   stage: Postgres.SignIn.Stage,
   replied: Bool,
   accepted: Bool,
@@ -375,6 +376,7 @@ def Postgres.SignIn.start (password: Option Secret): Postgres.SignIn := {
   password,
   clear = True,
   nonce = None,
+  leastRounds = 0,
   mostRounds = 0,
   stage = Unasked,
   replied = False,
@@ -385,15 +387,16 @@ def Postgres.SignIn.start (password: Option Secret): Postgres.SignIn := {
 }
 
 --| Signing in with a password by SCRAM-SHA-256, with `nonce` fresh for
---| this sign-in, refusing a server that asks for more than `mostRounds`
+--| this sign-in, refusing a server that names fewer than `leastRounds` or more than `mostRounds`
 --| iterations. The server must prove it knows the password before it is
 --| believed: one that lets us in without asking is refused. With `clear`,
 --| the password is also sent as it is to a server that asks for that, and
 --| a server that asks for nothing is believed, as
 --| [`Postgres.SignIn.start`] has it.
-def Postgres.SignIn.proving (password: Secret) (clear: Bool) (nonce: Postgres.Scram.Nonce) (mostRounds: Nat):
+def Postgres.SignIn.proving (password: Secret) (clear: Bool)
+    (nonce: Postgres.Scram.Nonce) (leastRounds mostRounds: Nat):
     Postgres.SignIn :=
-  { Postgres.SignIn.start (Some password) | clear, nonce = Some nonce, mostRounds }
+  { Postgres.SignIn.start (Some password) | clear, nonce = Some nonce, leastRounds, mostRounds }
 
 --| Whether the server may now be believed when it says the sign-in is
 --| accepted: it has proved itself by SCRAM, or it was never asked to and
@@ -454,8 +457,9 @@ def Postgres.SignIn.hear (signIn: Postgres.SignIn) (message: Postgres.Backend):
               | SaslContinue data =>
                 match (signIn.stage, signIn.password) with
                   | (Begun started, Some password) =>
-                    let proof := (Postgres.Scram.readServerFirst started signIn.mostRounds data).flatMap (challenge =>
-                      Postgres.Scram.prove challenge password)
+                    let proof :=
+                      (Postgres.Scram.readServerFirst started signIn.leastRounds signIn.mostRounds data).flatMap
+                        (challenge => Postgres.Scram.prove challenge password)
                     match proof with
                       | Err why => signIn.end (Abandoned why)
                       | Ok (final, proved) => (Reply (SaslResponse final), { signIn | stage = Proving proved })

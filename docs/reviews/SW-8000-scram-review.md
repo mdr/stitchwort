@@ -127,11 +127,11 @@ the password, the salted password, the client key nor the stored key is in
 any value `prove` returns, any `Refusal`, or anything shown (checked by
 searching what is shown for the salted password's bytes and the password).
 
-### 9. Note: `Entropy.counting`
+### 9. Note: `Entropy.predictable`
 
 Its doc says "nothing random about them ... Never for a real program", and
 it is the only handler besides `Entropy.system` and `Entropy.none`. Nothing
-stops `Entropy.counting 0 (() => Postgres.connect settings)` in a real
+stops `Entropy.predictable 0 (() => Postgres.connect settings)` in a real
 program: then the client's nonce is the same every time, and a recorded
 exchange can be played back to it by a false server. The name describes
 what it does, not what it risks. See "Decisions for Matt".
@@ -273,7 +273,7 @@ own `Cargo.toml` in the registry: as stated (ctutils and cmov say
    `scramRoundsAtLeast` defaulting to 4,096 (RFC 7677's figure and
    PostgreSQL's default), as a follow-up: the default refuses only servers
    deliberately set lower, and the setting lets a program allow them.
-2. **`Entropy.counting`'s name** (finding 9). Recommendation: rename it so
+2. **`Entropy.predictable`'s name** (finding 9). Recommendation: rename it so
    the call site says the risk, `Entropy.predictable`, in a follow-up; the
    doc is already clear.
 3. **Hide `Proved.expected` from `Show`** (finding 8). Recommendation: yes,

@@ -39,4 +39,5 @@ def main (): {IO} () := Entropy.system (() =>
             attempt "a wrong password" (settings port (Password (Secret.of "not-the-password")))
             attempt "no password" (settings port NoPasswordSent)
             attempt "a limit of 1,000 iterations" { settings port (Password password) | scramRoundsAtMost = 1000 }
+            attempt "at least 5,000 iterations" { settings port (Password password) | scramRoundsAtLeast = 5000 }
           | _ => IO.print "usage: PGPASSWORD_DESK=… stitchwort run scram.sw -- PORT"))))

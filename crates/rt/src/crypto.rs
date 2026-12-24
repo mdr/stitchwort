@@ -95,6 +95,19 @@ pub fn iterations(count: &Value) -> u64 {
     }
 }
 
+/// What a run is charged for a PBKDF2 of `count` iterations, in steps:
+/// [`STEPS_A_ROUND`] each, so that a step limit stops a long one about
+/// when it would stop other work that takes as long.
+pub fn steps(count: &Value) -> u64 {
+    iterations(count).saturating_mul(STEPS_A_ROUND)
+}
+
+/// Steps charged for one PBKDF2 iteration (two SHA-256 blocks, about
+/// 0.7 µs with the processor's SHA instructions): an estimate of the steps
+/// the machine takes in that time, not a measurement, and far fewer than
+/// the definition as written takes.
+pub const STEPS_A_ROUND: u64 = 100;
+
 #[cfg(test)]
 mod tests {
     use super::*;

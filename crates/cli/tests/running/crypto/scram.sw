@@ -2,7 +2,7 @@
 -- code does the hashing: RFC 7677's example exchange, message for message,
 -- and `Postgres.connect` against scripted servers, honest and lying. Run by
 -- `stitchwort test`, as native code and on the machine
--- (crates/cli/tests/running/crypto.rs). `Entropy.counting 0` gives the
+-- (crates/cli/tests/running/crypto.rs). `Entropy.predictable 0` gives the
 -- client the nonce `AAECAwQFBgcICQoLDA0ODxAR`, so every byte it sends is
 -- known.
 namespace CryptoScram
@@ -37,8 +37,12 @@ def script (held offered: Text) (rounds: Nat): List Net.Exchange :=
   let serverFirst := "r=${ours}3rfcNHYJY1ZVvWVs7j,s=${Base64.encode "salt and pepper".utf8},i=${rounds}"
   let proof := (secret: Text) =>
     (Postgres.Scram.Nonce.ofText ours).flatMap (nonce =>
-      (Postgres.Scram.readServerFirst (Postgres.Scram.start nonce).snd 1000000 serverFirst.utf8).flatMap (challenge =>
-        Postgres.Scram.prove challenge (Secret.of secret))
+      (Postgres.Scram.readServerFirst
+        (Postgres.Scram.start nonce).snd
+        (atLeast := 1)
+        (atMost := 1000000)
+        serverFirst.utf8).flatMap
+        (challenge => Postgres.Scram.prove challenge (Secret.of secret))
         |> .toOption)
   match (proof held, proof offered) with
     | (Some (_, serverSide), Some (clientFinal, _)) => [

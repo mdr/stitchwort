@@ -14,8 +14,8 @@ def scram (): Text := match Postgres.Scram.Nonce.ofText "rOprNGfwEbeRWgbNEkqO" w
   | Some nonce =>
     let started := (Postgres.Scram.startAs "user" nonce).snd
     let serverFirst := "r=rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF\$k0,s=W22ZaJ0SNY7soEsUEjb6gQ==,i=4096"
-    match (Postgres.Scram.readServerFirst started 4096 serverFirst.utf8).flatMap (challenge =>
-      Postgres.Scram.prove challenge (Secret.of "pencil")) with
+    match (Postgres.Scram.readServerFirst started (atLeast := 4096) (atMost := 4096) serverFirst.utf8).flatMap
+      (challenge => Postgres.Scram.prove challenge (Secret.of "pencil")) with
       | Err why => why.describe
       | Ok (final, proved) =>
         let server := Postgres.Scram.checkServerFinal proved "v=6rriTRBi23WpRR/wtup+mMhUZUn/dB5nLTJRsjl95G4=".utf8

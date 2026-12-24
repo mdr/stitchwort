@@ -762,7 +762,7 @@ impl State {
                         return Err(e);
                     }
                     if let PrimOp::Bytes(BytesNative::Pbkdf2HmacSha256) = op
-                        && let Err(e) = self.charge(crate::crypto::iterations(&self.regs[at + 2]))
+                        && let Err(e) = self.charge(crate::crypto::steps(&self.regs[at + 2]))
                     {
                         self.regs.truncate(at);
                         return Err(e);
@@ -1484,7 +1484,7 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                     }
                     if let PrimOp::Bytes(BytesNative::Pbkdf2HmacSha256) = op {
                         save!();
-                        st.charge(crate::crypto::iterations(&reg!(o[2])))?;
+                        st.charge(crate::crypto::steps(&reg!(o[2])))?;
                     }
                     if let PrimOp::Text(TextNative::TextRepeat) = op {
                         save!();

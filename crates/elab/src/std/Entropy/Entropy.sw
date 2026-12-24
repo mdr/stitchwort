@@ -12,7 +12,7 @@
 --|
 --| A function that needs them says `{Entropy}` in its row; `main` puts the
 --| system's source on with [`Entropy.system`], and a test puts on bytes it
---| chose, [`Entropy.counting`], so that what it checks is the same each
+--| chose, [`Entropy.predictable`], so that what it checks is the same each
 --| run.
 -- docs/proposals/service-crypto.md §1.4; the host's row is `entropy.bytes`
 -- (crates/rt/src/host/table.rs).
@@ -40,7 +40,7 @@ def Entropy.run (from count: Nat): Bytes := Bytes.fromNats (List.range from (fro
 --| Runs `prog` on bytes that count up from `start`, wrapping at 256, each
 --| call carrying on where the last stopped: nothing random about them, so
 --| a test's run is the same every time. Never for a real program.
-def Entropy.counting (start: Nat) (prog: () → {Entropy | e} a): {e} a :=
+def Entropy.predictable (start: Nat) (prog: () → {Entropy | e} a): {e} a :=
   let run: Nat → {e} a :=
     handle prog() with
       | return result => _ => result
@@ -53,8 +53,8 @@ def Entropy.none (prog: () → {Entropy | e} a): {e} a :=
     | return result => result
     | Entropy.bytes _, resume => resume None
 
-test "Entropy.counting: each call carries on, and wraps" :=
-  Entropy.counting 254 (() => (Entropy.bytes 3, Entropy.bytes 2))
+test "Entropy.predictable: each call carries on, and wraps" :=
+  Entropy.predictable 254 (() => (Entropy.bytes 3, Entropy.bytes 2))
     == (Some (Bytes.fromNats [254, 255, 0]), Some (Bytes.fromNats [1, 2]))
 
 test "Entropy.none and IO.simulate: no bytes" :=

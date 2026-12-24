@@ -40,7 +40,8 @@ Tested, never proved:
   its definition as written, on every length from 0 to 130 bytes and on
   random inputs from a printed seed (`STITCHWORT_CRYPTO_SEED` runs one
   again); and the long vectors (PBKDF2 with 80,000 iterations, RFC 7677's
-  SCRAM exchange).
+  SCRAM exchange); scripted sign-ins, and 59 dishonest servers
+  (`crypto/forged.sw`), each refused.
 - `crates/rt/src/crypto.rs`'s unit tests, and `std/Crypto/Tests.sw`.
 - `pinned_hashes` (`crates/driver/tests/library/pinned_hashes.rs`): each
   native applies to the definition it was written against.
@@ -52,7 +53,8 @@ definition with itself, and only the standards' examples say anything.
 
 ## Proofs
 
-The kernel never runs this code. `stitchwort-core` and the elaborator
+The kernel never runs this code, and nothing that decides whether a proof
+is accepted does. `stitchwort-core` and the elaborator
 don't depend on the runtime crate, and the kernel's own natives
 (`crates/core/src/native.rs`) are arithmetic on `Nat` and `Int` and text,
 none of them these. `byComputing` and `byDecision` unfold `Crypto.sha256`
@@ -60,6 +62,18 @@ as its definition, at about half a minute a block, exactly as before this
 code existed. So no theorem can be made true or false by the library code;
 what the library code can do is make a *running* program differ from what
 was proved about it, as any native can.
+
+One path does run the library code while a file is being checked: the
+search for a counterexample to a statement that failed. The driver hands
+the elaborator a function into the runtime (`counterexample_runner`,
+`crates/driver/src/driver.rs`), and the search runs its candidates there,
+natives included. It decides nothing: its result is a note or a warning
+beside an error that already stands, never an acceptance, and a
+counterexample it finds is run again on the reference evaluator, the
+definitions as written, before it is shown
+(`crates/elab/src/counterexample/mod.rs`, "Confirmed by the reference
+evaluator"). A wrong native could at worst hide a counterexample, or
+produce the note that asks for a report.
 
 ## The standards
 

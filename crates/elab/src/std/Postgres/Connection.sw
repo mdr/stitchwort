@@ -69,6 +69,22 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --| [`Postgres.connect`] says [`Entropy`] in its row. Nothing here is
 --| encrypted: see [`Postgres.Scram`] for what a password does and doesn't
 --| protect.
+--|
+--| **The server names the work.** A SCRAM sign-in hashes the password as
+--| many times over as the server says (PostgreSQL's `scram_iterations`,
+--| 4,096 unless somebody changed it), and that count is also what a guess
+--| at the password costs anyone who recorded the sign-in. The settings
+--| refuse a count under `scramRoundsAtLeast` (4,096: a server that
+--| doesn't know the password could otherwise name 1 and guess cheaply
+--| from our answer; lower it only for a server deliberately set lower) or
+--| over `scramRoundsAtMost` (1,000,000), before any answer is sent. The
+--| upper limit is about a second of work where library code does the
+--| hashing ([`Crypto`]: `run`, built programs). Where the definitions run
+--| as written (`--js`, `--reference`) an iteration costs some 35 to 60
+--| milliseconds, so 4,096 are minutes and the limit would be hours; no
+--| program connects there today (`--js` has no sockets), only tests with
+--| a scripted server, which should name few iterations and set
+--| `scramRoundsAtLeast` to match.
 -- docs/proposals/postgres.md §3 and §5; docs/reviews/SW-7860-postgres-session-probe.md
 -- is the prototype.
 
@@ -88,7 +104,8 @@ type Postgres.Settings = {
   signIn: Postgres.SignInWith := NoPasswordSent,
   connectWithin: Duration := Duration.ofSeconds 5, -- connecting and signing in, each
   replyWithin: Duration := Duration.ofSeconds 30, -- the whole answer to one write
-  scramRoundsAtMost: Nat := 1000000, -- the most iterations a server may ask of a SCRAM sign-in (PostgreSQL's own default is 4,096)
+  scramRoundsAtLeast: Nat := 4096, -- the fewest iterations a server may name for a SCRAM sign-in (PostgreSQL's default, and what RFC 7677 asks of servers)
+  scramRoundsAtMost: Nat := 1000000, -- the most: about a second's work, where the runner has library code for the hashing
   limits: Postgres.Limits := Postgres.Limits.default, -- the most a message may claim to hold
   maxBytes: Nat := 268435456 -- the rows one write's answers may hold in all
 }
@@ -282,11 +299,13 @@ def Postgres.Settings.signInStart (settings: Postgres.Settings): {Entropy} Resul
       else
         match Postgres.Scram.Nonce.fresh () with
           | None => Err (SignInAbandoned NoEntropy)
-          | Some nonce => Ok (Postgres.SignIn.proving secret False nonce settings.scramRoundsAtMost)
+          | Some nonce =>
+            Ok (Postgres.SignIn.proving secret False nonce settings.scramRoundsAtLeast settings.scramRoundsAtMost)
     | PasswordSentInTheClear secret =>
       match Postgres.Scram.Nonce.fresh () with
         | None => Ok (Postgres.SignIn.start (Some secret))
-        | Some nonce => Ok (Postgres.SignIn.proving secret True nonce settings.scramRoundsAtMost)
+        | Some nonce =>
+          Ok (Postgres.SignIn.proving secret True nonce settings.scramRoundsAtLeast settings.scramRoundsAtMost)
 
 --| Connects and signs in. On any failure nothing is left open.
 def Postgres.connect (settings: Postgres.Settings): {Net, Clock, Entropy} Result Postgres.Connection Postgres.Failure :=

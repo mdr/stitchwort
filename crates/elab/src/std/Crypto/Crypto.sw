@@ -231,7 +231,7 @@ def Crypto.Pbkdf2.firstBlock (prf: Bytes → Bytes → Bytes) (password salt: By
 --| its first block, so 32 bytes; RFC 5802's `Hi`. Slow by design: it costs
 --| `iterations` HMACs (each two hashes), so that guessing passwords does
 --| too. A count of 0 is taken as 1. When run with a step limit it is
---| charged a step a round, so an absurd count ends as out of steps.
+--| charged a hundred steps a round, so an absurd count ends as out of steps.
 def Crypto.pbkdf2HmacSha256 (password salt: Bytes) (iterations: Nat): Bytes :=
   Crypto.Pbkdf2.firstBlock Crypto.hmacSha256 password salt iterations
 

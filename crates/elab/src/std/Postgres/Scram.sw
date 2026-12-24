@@ -6,6 +6,7 @@ import Postgres.Scram.Refusal (
   PasswordNotAscii,
   Garbled,
   NonceNotOurs,
+  TooFewRounds,
   TooManyRounds,
   ServerSaid,
   ServerUnproven
@@ -21,7 +22,7 @@ import Postgres.Scram.Refusal (
 --|    [`Postgres.Scram.Nonce`].
 --| 2. [`Postgres.Scram.readServerFirst`] reads the server's salt and
 --|    iteration count, and refuses a nonce that doesn't begin with ours
---|    or a count over the limit.
+--|    or a count outside the settings' limits.
 --| 3. [`Postgres.Scram.prove`] makes the proof that we know the password,
 --|    and works out what a server that knows it too must answer.
 --| 4. [`Postgres.Scram.checkServerFinal`] compares the server's answer
@@ -64,21 +65,46 @@ type Postgres.Scram.Refusal =
   | PasswordNotAscii -- the password has a character outside ASCII, which isn't supported yet
   | Garbled (what: Text) -- a message that isn't the RFC's shape
   | NonceNotOurs -- the server's nonce doesn't begin with the one we sent
+  | TooFewRounds (atLeast: Nat) -- the server names fewer iterations than the settings accept
   | TooManyRounds (atMost: Nat) -- the server names more iterations than the settings allow
   | ServerSaid (error: Text) -- the server ended the exchange with an error of SCRAM's own
   | ServerUnproven -- the server's signature is wrong: it doesn't know the password we do
 
---| The reason in a few words, safe to log.
+--| Text a server chose, made fit for a log: its first `atMost` characters,
+--| with every character that isn't printable ASCII written as its escape
+--| (`\u{a}` for a line feed), and `…` where it was cut.
+def Postgres.Scram.shown (atMost: Nat) (text: Text): Text :=
+  def hex (code: Nat): Text :=
+    let digits := [1048576, 65536, 4096, 256, 16, 1].map (place => code / place % 16)
+    let written := digits.dropWhile (digit => digit == 0) |> .map (digit => ("0123456789abcdef".drop digit).take 1)
+    if written.isEmpty then "0" else Text.joinWith written ""
+  let escaped := (text.take atMost).toList.map (char =>
+    if 32 ≤ char.toNat ∧ char.toNat ≤ 126 then char.toText else "\\u{${hex char.toNat}}")
+  "${Text.joinWith escaped ""}${if atMost < text.length then "…" else ""}"
+
+--| The mechanisms a server offered, for a message: the first eight, each
+--| by [`Postgres.Scram.shown`] and at most 40 characters, and how many
+--| more there were.
+def Postgres.Scram.offered (mechanisms: List Text): Text :=
+  let named := Text.joinWith ((mechanisms.take 8).map (Postgres.Scram.shown 40)) ", "
+  if mechanisms.isEmpty then "no mechanism"
+  else if 8 < mechanisms.length then "${named} and ${mechanisms.length - 8} more"
+  else named
+
+--| The reason in a few words, safe to log: nothing secret is in it, and
+--| what the server chose (its mechanisms' names, its error) is cut short
+--| and escaped ([`Postgres.Scram.shown`]).
 def Postgres.Scram.Refusal.describe: Postgres.Scram.Refusal → Text
-  | NotOffered mechanisms => "the server offers ${Text.joinWith mechanisms ", "}, not SCRAM-SHA-256"
+  | NotOffered mechanisms => "the server offers ${Postgres.Scram.offered mechanisms}, not SCRAM-SHA-256"
   | AskedInClear => "the server asks for the password itself, which the settings don't allow sending"
   | NotAsked => "the server let us in without proving it knows the password"
   | NoEntropy => "the system gave no random bytes"
   | PasswordNotAscii => "the password has a character outside ASCII, which isn't supported yet"
   | Garbled what => "${what} isn't as SCRAM has it"
   | NonceNotOurs => "the server's nonce doesn't begin with ours"
-  | TooManyRounds atMost => "the server names more than ${atMost} iterations"
-  | ServerSaid error => "the server said ${error}"
+  | TooFewRounds atLeast => "the server names fewer than ${atLeast} iterations, the settings' scramRoundsAtLeast"
+  | TooManyRounds atMost => "the server names more than ${atMost} iterations, the settings' scramRoundsAtMost"
+  | ServerSaid error => "the server said ${Postgres.Scram.shown 100 error}"
   | ServerUnproven => "the server didn't prove it knows the password"
 
 --| The client's part of the nonce: text of printable ASCII with no comma,
@@ -131,8 +157,9 @@ type Postgres.Scram.Challenge = {
 --| The value of `part` if it is the attribute `letter`: `r=abc` gives `abc`.
 def Postgres.Scram.attribute (letter part: Text): Option Text := part.stripPrefix "${letter}="
 
---| An iteration count from its digits: from 1 to `atMost`.
-def Postgres.Scram.rounds (atMost: Nat) (digits: Text): Result Nat Postgres.Scram.Refusal :=
+--| An iteration count from its digits: from `atLeast` (and at least 1) to
+--| `atMost`.
+def Postgres.Scram.rounds (atLeast atMost: Nat) (digits: Text): Result Nat Postgres.Scram.Refusal :=
   if digits.isEmpty ∨ ¬digits.all (.isAsciiDigit) then Err (Garbled "the server's iteration count")
   else if 18 < digits.length then Err (TooManyRounds atMost)
   else
@@ -140,6 +167,7 @@ def Postgres.Scram.rounds (atMost: Nat) (digits: Text): Result Nat Postgres.Scra
       | None => Err (Garbled "the server's iteration count")
       | Some rounds =>
         if rounds == 0 then Err (Garbled "the server's iteration count")
+        else if rounds < atLeast then Err (TooFewRounds atLeast)
         else if atMost < rounds then Err (TooManyRounds atMost)
         else Ok rounds
 
@@ -147,9 +175,13 @@ def Postgres.Scram.rounds (atMost: Nat) (digits: Text): Result Nat Postgres.Scra
 --| 5802 §7), in that order, with any extensions after them passed over.
 --| Refused: a message of another shape (one that starts with the reserved
 --| `m=` among them, as §5.1 demands), a nonce that doesn't begin with the
---| one we sent, and a count of 0 or over `atMost`: the count is the work
---| the server asks of us, and a hostile one could ask for hours.
-def Postgres.Scram.readServerFirst (started: Postgres.Scram.Started) (atMost: Nat) (message: Bytes):
+--| one we sent, and a count of 0, under `atLeast` or over `atMost`. The
+--| count is the work the server asks of us, and a hostile one could ask
+--| for hours; and it is the work a guess at the password costs whoever
+--| holds our proof, which a server that doesn't know the password gets by
+--| naming a count and a salt of its own, so a count of 1 makes guessing
+--| cheap. Both are checked here, before any proof is made.
+def Postgres.Scram.readServerFirst (started: Postgres.Scram.Started) (atLeast atMost: Nat) (message: Bytes):
     Result Postgres.Scram.Challenge Postgres.Scram.Refusal :=
   let garbled: Result Postgres.Scram.Challenge Postgres.Scram.Refusal := Err (Garbled "the server's first message")
   match message.toText with
@@ -164,12 +196,18 @@ def Postgres.Scram.readServerFirst (started: Postgres.Scram.Started) (atMost: Na
           ) with
             | (Some nonce, Some salt, Some digits) =>
               if ¬nonce.startsWith started.nonce then Err NonceNotOurs
-              else (Postgres.Scram.rounds atMost digits).map (rounds => { started, serverFirst, nonce, salt, rounds })
+              else
+                (Postgres.Scram.rounds atLeast atMost digits).map (rounds =>
+                  { started, serverFirst, nonce, salt, rounds })
             | _ => garbled
         | _ => garbled
 
---| A sign-in whose proof has been made: what the server must answer.
+--| A sign-in whose proof has been made: what the server must answer. It
+--| shows as `***`: until the server has answered, its signature is what
+--| would let somebody on the path pass for the server.
 type Postgres.Scram.Proved = { expected: Bytes } -- the server's signature, which only a holder of the password's verifier can make
+
+instance Postgres.Scram.Proved.instShow: Show Postgres.Scram.Proved := Show.fromText (_ => "***")
 
 --| Whether every character of the password is ASCII.
 --
@@ -218,7 +256,7 @@ def Postgres.Scram.checkServerFinal (proved: Postgres.Scram.Proved) (message: By
   match message.toText.map (text => (text.splitOn ",").toList) with
     | Some [first, .._] =>
       match Postgres.Scram.attribute "e" first with
-        | Some error => Err (ServerSaid (error.take 100))
+        | Some error => Err (ServerSaid (error.take 1000))
         | None =>
           match (Postgres.Scram.attribute "v" first).flatMap Base64.decode with
             | Some signature => if Crypto.sameBytes signature proved.expected then Ok () else Err ServerUnproven

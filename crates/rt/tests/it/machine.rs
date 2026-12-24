@@ -249,7 +249,7 @@ def main(): {IO} () := IO.print "${Nat.log2 (squared 17 2)}"
     assert_eq!(out, "131072\n");
 }
 
-/// `Crypto.pbkdf2HmacSha256`'s native is charged a step a round before it
+/// `Crypto.pbkdf2HmacSha256`'s native is charged a hundred steps a round before it
 /// runs, so an iteration count no run could finish ends as out of
 /// resources at once, where the library code would otherwise loop for
 /// years; a count within the limit runs.
@@ -271,9 +271,9 @@ fn an_absurd_pbkdf2_count_runs_out_of_steps() {
             },
         )
     };
-    let (out, result) = run("5000");
+    let (out, result) = run("500");
     assert_eq!((out.as_str(), result), ("32\n", Ok(())));
-    for absurd in ["1000000000000000", "100000000000000000000000000"] {
+    for absurd in ["5000", "1000000000000000", "100000000000000000000000000"] {
         let (out, result) = run(absurd);
         assert_eq!(out, "");
         assert!(result.is_err(), "{absurd}: {result:?}");

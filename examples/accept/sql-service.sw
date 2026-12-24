@@ -17,6 +17,7 @@
 import Std (
   Bool,
   Clock,
+  Entropy,
   Exists,
   Fail,
   Http,
@@ -482,7 +483,7 @@ def onDatabase (): {Sql Depot, Net, Clock, Fail} List (Nat, Text) :=
     let response := Http.answer respond request
     (response.status.code, response.body.toText.getOr ""))
 
-def onServer (port: Nat): {Net, Clock, IO} () :=
+def onServer (port: Nat): {Net, Clock, Entropy, IO} () :=
   let settings: Postgres.Settings := { address = { host = "127.0.0.1", port }, user = "desk", database = "desk" }
   match Postgres.connect settings with
     | Err failure => IO.print "can't connect: ${failure.describe}"
@@ -507,16 +508,18 @@ def noted (notes: List Text): {IO} () := notes.forEach (note => IO.print "the da
 --| `Schema.current` first; a database that differs stops the service at
 --| the start, and fails a request when it is found on connecting again.
 def serve (settings: Postgres.Settings) (port: Nat): {IO, Fail, Partial} () := Net.real (() =>
-  Clock.real (() =>
-    Sql.overPostgres settings Schema.current (notes := noted) (() =>
-      Http.serveWith (port := port) (request => respond request))))
+  Entropy.system (() =>
+    Clock.real (() =>
+      Sql.overPostgres settings Schema.current (notes := noted) (() =>
+        Http.serveWith (port := port) (request => respond request)))))
 
 def main (): {IO, Fail, Partial} () := match IO.args () with
   | ["serve", database, port] =>
     serve
       { address = { host = "127.0.0.1", port = database.toNat.getOr 5432 }, user = "desk", database = "desk" }
       (port.toNat.getOr 8080)
-  | [port] if port.toNat.isSome => Net.real (() => Clock.real (() => onServer (port.toNat.getOr 0)))
+  | [port] if port.toNat.isSome =>
+    Net.real (() => Entropy.system (() => Clock.real (() => onServer (port.toNat.getOr 0))))
   | _ =>
     IO.print
         "usage: stitchwort run sql-service.sw -- PORT, for the trial on a PostgreSQL on 127.0.0.1, or -- serve PORT HTTP-PORT"
