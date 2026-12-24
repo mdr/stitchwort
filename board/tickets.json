@@ -1,5 +1,5 @@
 {
-  "next": 7957,
+  "next": 7967,
   "tickets": [
     {
       "id": 47,
@@ -76805,7 +76805,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "What SW-7935 didn't cover: crates/rt/src/direct/handlers.rs, handlers/partial.rs, lower.rs, the optimiser on handlers, effects.rs; Host.Wire and IO.host.",
+      "body": "What SW-7935 didn't cover: crates/rt/src/direct/handlers.rs, handlers/partial.rs, lower.rs, the optimiser on handlers, effects.rs; Host.Wire and IO.host.\n\nNo wrong answer on any of seven runners. Merge after batch 30. Model result: Fable, worked, 31 min (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -76983,7 +76983,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Matt, 24 Dec 2026: 'the next step, which is DB integration. First, we need to do some research on how best to do typesafe DB / micro-ORM patterns in FP ... What are potential approaches in Stitchwort, where we have an empahsis on type safety and provability of correctness.' Research only; nothing about the design is decided. Earlier: docs/proposals/typed-database.md (SW-7770), postgres.md.",
+      "body": "Matt, 24 Dec 2026: 'the next step, which is DB integration. First, we need to do some research on how best to do typesafe DB / micro-ORM patterns in FP ... What are potential approaches in Stitchwort, where we have an empahsis on type safety and provability of correctness.' Research only; nothing about the design is decided. Earlier: docs/proposals/typed-database.md (SW-7770), postgres.md.\n\nPage for Matt: https://claude.ai/artifact/7NrSnTUJL8XcrorA4JyNnU; questions D4201, D4202, D4203. The seven programs were rerun by the orchestrator: all pass. Nothing is built until he chooses.\n\nMatt, 24 Dec 2026, on D4201, D4202 and D4203: 'I agree with your recommendations. Let's start work on some of this.' So: every database operation has a meaning one can prove about; pipes, with checked SQL text for what they can't say; transactions serializable and run again on a conflict.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77060,6 +77060,163 @@
         "impact:low"
       ],
       "body": "Found in SW-7759 part B; on main before it. A type with a refused @[json] is converted: E-INSTANCE-NONE's note names a generated instance and advises marking Keyed, which is marked.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7957,
+      "title": "Reaching a ? gives exit 1 from run and exit 2 from a built executable",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "body": "docs/reviews/handler-runtime-audit.md finding 3 (SW-7940).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7958,
+      "title": "The effect fuzzer also runs with STITCHWORT_DIRECT=0, built executables and --optimize, and State and Throw from std; the audit's programs become tests",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "body": "docs/reviews/handler-runtime-audit.md (SW-7940), gen.py.txt and its table of which test takes which program.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7959,
+      "title": "The machine stops a deep handled recursion at 2 million frames that every other runner finishes; the paper says 16 million",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "body": "docs/reviews/handler-runtime-audit.md finding 1 (SW-7940); docs/proposals/handler-removal.md Q1.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7960,
+      "title": "run --js loses what was printed when it is stopped by SIGTERM",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/handler-runtime-audit.md finding 2 (SW-7940): prints, then loops; the other runners keep the line.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7961,
+      "title": "Std: membership is kept by List.sortWith and sortOn",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "SW-7951: needed to prove a sorted query returns only the owner's rows.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7962,
+      "title": "A type mismatch shows a computed type computed: Option Nat, not CellAt \"courier\" Parcels.schema",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "SW-7951, gap 4.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7963,
+      "title": "Database, step 1: Sql tables, conditions and one-table queries and writes in std, each with its meaning on a model",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "D4201, D4202. From docs/proposals/database-approaches/pipes.sw. A short design note first, then the pure part: no ability, no network. Schema value and its faults.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7964,
+      "title": "Database: Net.connect with a time limit, a scripted peer that answers what it hears, big-endian numbers in Bytes (with SW-7865)",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/postgres.md section 9; docs/reviews/SW-7860-postgres-session-probe.md, 'What is needed first'. The HTTP client needs the first two as well.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7965,
+      "title": "Database: the Postgres wire protocol in std, from the session probe: messages both ways, start-up, one statement, errors and recovery",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/postgres.md stage 1, docs/reviews/postgres-session-probe/session.sw parts 1 to 3.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7966,
+      "title": "Database: try D4203 for real: serializable transactions run again on a conflict, two connections against a real Postgres",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "D4203's untried part, with SW-7871's two connections and for update. An experiment in Stitchwort; decides how Sql.transaction re-runs its body.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
