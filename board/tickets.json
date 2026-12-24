@@ -77748,10 +77748,12 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "The trust list's first line ('each statement means what the model says', docs/proposals/sql-ability.md) tested, not assumed. Its own task: no lane, verifier or tier runs it unasked. Seeds: SW-7974's 41 statements, SW-7979's conformance command.\n\ntask test:postgres: a throwaway PostgreSQL, C and ICU en-US databases, 477 comparisons each at the defaults in 40 to 59 s; larger seeds by hand. Six differences found, kept as known cases: SW-8005. The library has no order on text at all. Model result: Fable, worked, 15 min (est. 60).",
+      "body": "The trust list's first line ('each statement means what the model says', docs/proposals/sql-ability.md) tested, not assumed. Its own task: no lane, verifier or tier runs it unasked. Seeds: SW-7974's 41 statements, SW-7979's conformance command.\n\ntask test:postgres: a throwaway PostgreSQL, C and ICU en-US databases, 477 comparisons each at the defaults in 40 to 59 s; larger seeds by hand. Six differences found, kept as known cases: SW-8005. The library has no order on text at all. Model result: Fable, worked, 15 min (est. 60).\n\nagreement.sw was written before SW-7991's one ordered type, so it doesn't check on main until SW-8005 merges, which adapts it.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "7c600c51b2"
+      ]
     },
     {
       "id": 7996,
@@ -77815,7 +77817,9 @@
       "body": "docs/proposals/sql-ability.md. Matt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4205: a broken database is a Fail. D4208: one ability for reading and writing. D4209: SQL text has no meaning by default; an author may give one, which audit lists.\n\nStage 1 done (21dd8ef5cd): the ability in std, the parcel service as examples/accept/sql-service.sw with its theorems, 9 min. Stages 2 (real handler) and 3 (SQL text) next.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "555246e8f9"
+      ]
     },
     {
       "id": 8000,
@@ -77847,7 +77851,9 @@
       "body": "docs/proposals/typed-database.md section 3. Matt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4206: SQL files.\n\nSql.Migrate: the schema file written from the migrations, renames named at compile time, a live runner with file hashes, an advisory lock and a transaction per file; tried on PostgreSQL 18.7 (docs/reviews/sql-migrations). A second runner stops rather than waits. Model result: Fable, worked, 18 min (est. 75).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "a362714505"
+      ]
     },
     {
       "id": 8002,
@@ -77948,8 +77954,8 @@
     {
       "id": 8008,
       "title": "On connecting, compare the live database with Schema.current, before the service listens",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature",
