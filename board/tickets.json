@@ -1,5 +1,5 @@
 {
-  "next": 8002,
+  "next": 8004,
   "tickets": [
     {
       "id": 47,
@@ -77487,7 +77487,9 @@
       "body": "Joins SW-7964 (Net.connect) and SW-7965 (the protocol), by the rules of docs/reviews/serializable-rerun.md. Failures as values: whether they become a Fail is D4205. No Sql ability yet.\n\nPostgres.connect, statements, transactions that run again on a conflict, the scope that closes. 23 scripted tests; docs/reviews/postgres-conformance/run.sh passes on PostgreSQL 18.7, run and --native. Password in clear only when the settings say so; SCRAM waits for D4207. Model result: Fable, worked, 22 min (est. 90).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "d2a490fad0"
+      ]
     },
     {
       "id": 7980,
@@ -77617,7 +77619,9 @@
       "body": "D4202's way out. From docs/proposals/database-approaches/sql.sw. No new literal form (that is a separate question).\n\nSql.Written and Sql.Checked: with, window functions, distinct on, union, for update skip locked, joins; everything else refused at its place. No writes yet, no meaning yet (D4209). 0.07 s a statement. A text made as the program runs can be checked by the program itself; left open. Model result: Fable, worked, 17 min (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "5961ea8c33"
+      ]
     },
     {
       "id": 7988,
@@ -77670,7 +77674,7 @@
     {
       "id": 7991,
       "title": "Sql: fold Ordered into Sorted, and build Choice and Shape one on the other",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77678,7 +77682,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-7974: two types for one idea, since Sql.sw was another lane's that day. Also Sql.On.Says into Join.sw, and the module doc naming the new files.",
+      "body": "From SW-7974: two types for one idea, since Sql.sw was another lane's that day. Also Sql.On.Says into Join.sw, and the module doc naming the new files.\n\nOne ordered type, a choice is a shape, read-back laws for joins, totals and chosen columns; deliverRecorded 28 lines to 15; no SQL text changed. Model result: Fable, worked, 20 min (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77806,7 +77810,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/sql-ability.md. Matt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4205: a broken database is a Fail. D4208: one ability for reading and writing. D4209: SQL text has no meaning by default; an author may give one, which audit lists.",
+      "body": "docs/proposals/sql-ability.md. Matt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4205: a broken database is a Fail. D4208: one ability for reading and writing. D4209: SQL text has no meaning by default; an author may give one, which audit lists.\n\nStage 1 done (21dd8ef5cd): the ability in std, the parcel service as examples/accept/sql-service.sw with its theorems, 9 min. Stages 2 (real handler) and 3 (SQL text) next.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77839,6 +77843,38 @@
       ],
       "epic": "microservice",
       "body": "docs/proposals/typed-database.md section 3. Matt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4206: SQL files.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8002,
+      "title": "A write left as _ isn't inferred from its saved hypothesis, which has already computed to a hidden match",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-7991: Sql.Write.thenSaved _ _ depot after done, and setKeeps depot middle _ _ … marked, fail with E-TYPE-MISMATCH. Three lines in deliverRecorded, and in every proof about a service's writes.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8003,
+      "title": "A tactic for each table's rows after a saved write, walking then, set and insert by the library's lemmas",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Described in docs/proposals/sql-library.md ('Tidied before the ability is built on it'): deliverRecorded would go from 15 lines to about 5 (estimated). Also setRow/Keeps lemmas for change and delete.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
