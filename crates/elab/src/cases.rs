@@ -33,7 +33,9 @@
 //! A `cases` that fails with a variable in scope whose type is data with
 //! no constructors makes a last try ([`cases_start`]), in which such a
 //! variable closes a case whose goal is a proposition, after the closers
-//! above ([`no_values`], SW-7740).
+//! above ([`no_values`], SW-7740). So does one that took a stuck call of
+//! computation type apart as data (`Done` and `Call`): the last try splits
+//! what the call tests inside first ([`Finder::chain`], SW-7731).
 //!
 //! Between 5 and the splits, an equation 3 added with a variable side, `x =
 //! t`, puts `t` in place of `x` in the goal and the hypotheses, and the node
@@ -278,12 +280,16 @@ pub(crate) struct Run {
     /// what the goal is stuck on ([`or_hypothesis`]).
     or_first: bool,
     /// The last try, made only after the others failed, so that what they
-    /// prove they prove as before: a case with a variable of an empty
-    /// type in scope is closed by it ([`no_values`]).
+    /// prove they prove as before. A case with a variable of an empty
+    /// type in scope is closed by it ([`no_values`], SW-7740); and a stuck
+    /// call of computation type is split as data only when nothing it is
+    /// stuck on inside can be, records and the last resort's splits
+    /// included ([`Finder::chain`], SW-7731).
     last: bool,
-    /// Whether a case had such a variable in scope, in a try that isn't
-    /// the last: the last try is worth making.
-    saw_empty: Cell<bool>,
+    /// Whether a try that isn't the last met either: a case with such a
+    /// variable in scope, or a split of such a call. The last try is worth
+    /// making.
+    wants_last: Cell<bool>,
     /// The names of the `∨` hypotheses split on the way to this case (a
     /// copy keeps the name), never split again.
     split_ors: RefCell<Vec<Name>>,
@@ -491,12 +497,16 @@ fn arm_leave(cx: &mut Ctx, saved: Box<ArmSaved>) {
 
 /// [`cases_goal`] for a `cases` that isn't an alternative of a split: the
 /// tries of [`usual_tries`], and where they all fail and a case had a
-/// variable of an empty type in scope, the last try, which closes such a
-/// case by it (SW-7740). Last, so that what the others prove they prove as
-/// before; a `cases` that fails with such a variable about pays for one
-/// more try, of at most [`CASES`] cases. If it fails too, its error is the
-/// one reported: the usual tries' can be about a case that can't happen, or
-/// about running out of cases by splitting inside one.
+/// variable of an empty type in scope, or one of them took a stuck call of
+/// computation type apart as data, the last try. It closes a case by such a
+/// variable (SW-7740), and goes into such a call before taking it apart
+/// (SW-7731): what a helper threw or returned is decided by what it tests
+/// inside (a header's text, a path), and taken apart from outside it is any
+/// operation of its row. Last, so that what the others prove they prove as
+/// before; a `cases` that fails with either pays for one more try, of at
+/// most [`CASES`] cases. If it fails too, its error is the one reported: the
+/// usual tries' can be about a case that can't happen, or about running out
+/// of cases by splitting inside one.
 ///
 /// Not where the failure tells the caller something, which a proof from an
 /// impossible value would hide:
@@ -521,7 +531,7 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     match usual_tries(cx, expr, expected, &wants_last) {
         Err(e) if wants_last.get() && !crate::undo::fatal(&e) => {
             if let Some(outer) = cx.cases.as_ref().filter(|outer| !outer.last) {
-                outer.saw_empty.set(true);
+                outer.wants_last.set(true);
                 return Err(e);
             }
             if holds_unknown(cx, expected)? {
@@ -662,7 +672,7 @@ fn usual_tries(
 /// ([`Run::or_first`]); `last` for the last ([`Run::last`]). `out_of_cases`
 /// is set when it fails for making more than [`CASES`] cases, `split_or`
 /// when it split an `∨`, `wants_last` when the last try may do better
-/// ([`Run::saw_empty`]).
+/// ([`Run::wants_last`]).
 fn attempt(
     cx: &mut Ctx,
     targets: &[ast::Name],
@@ -701,7 +711,7 @@ fn attempt_once(
         thrifty,
         or_first,
         last,
-        saw_empty: Cell::new(false),
+        wants_last: Cell::new(false),
         split_ors: RefCell::new(Vec::new()),
         body: body.clone(),
         span,
@@ -749,7 +759,7 @@ fn attempt_once(
     };
     cx.cases = saved;
     split_or.set(split_or.get() || run.split_or.get());
-    wants_last.set(wants_last.get() || run.saw_empty.get());
+    wants_last.set(wants_last.get() || run.wants_last.get());
     let error = match result {
         Ok(term) => return Ok(term),
         Err(e) if crate::undo::fatal(&e) => return Err(e),
@@ -971,8 +981,8 @@ fn node_closers(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
             run.closed.borrow_mut().contradiction += 1;
             return Ok(Closers::Closed(term));
         }
-    } else if !run.saw_empty.get() && empty_variable(cx)?.is_some() {
-        run.saw_empty.set(true);
+    } else if !run.wants_last.get() && empty_variable(cx)?.is_some() {
+        run.wants_last.set(true);
     }
     if !run.targets.is_empty() {
         return Ok(Closers::Rest(failed_body));
@@ -2057,20 +2067,22 @@ const FACT: &str = "%fact";
 fn path(cx: &Ctx) -> Vec<String> {
     (0..cx.level())
         .filter(|&l| is_equation(cx, l) && cx.name_of_level(l).is_some())
-        .map(|l| {
-            // A split is shown as the assignment it is, `b = True`, not as
-            // the fact `b` that goals show it as.
-            let shown = match force(&cx.g(), cx.types[l].clone()) {
-                Ok(Value::Eq(_, a, b)) => format!("{} = {}", cx.show_side(&a), cx.show_side(&b)),
-                _ => cx.show(&cx.types[l]),
-            };
-            if is_fallback(cx, l) {
-                format!("{shown} (fallback)")
-            } else {
-                shown
-            }
-        })
+        .map(|l| shown_split(cx, l))
         .collect()
+}
+
+/// The equation of a split, at level `l`, as the assignment it is, `b =
+/// True`, not as the fact `b` that goals show it as.
+fn shown_split(cx: &Ctx, l: usize) -> String {
+    let shown = match force(&cx.g(), cx.types[l].clone()) {
+        Ok(Value::Eq(_, a, b)) => format!("{} = {}", cx.show_side(&a), cx.show_side(&b)),
+        _ => cx.show(&cx.types[l]),
+    };
+    if is_fallback(cx, l) {
+        format!("{shown} (fallback)")
+    } else {
+        shown
+    }
 }
 
 /// The end of the names of the equations of fallback splits.
@@ -4231,6 +4243,12 @@ impl<'a, 'e> Finder<'a, 'e> {
         // splits.
         let mut resort: Option<Atom> = None;
         let mut resplit: Option<Atom> = None;
+        // In the last try ([`Run::last`]): the innermost call of computation
+        // type on the chain, and the innermost value inside it that a
+        // record's or the last resort's split takes apart.
+        let mut deferred: Option<Atom> = None;
+        let mut inside: Option<Atom> = None;
+        let comp = g.env.registry().loaded_data(Builtin::Comp);
         let mut current = stuck.clone();
         let mut last_unsplittable = None;
         let mut first = first;
@@ -4253,7 +4271,7 @@ impl<'a, 'e> Finder<'a, 'e> {
             // for, and so on inwards.
             let (raw, d, numbers, is_first) = match first.take() {
                 Some((raw, d)) => (raw, d, None, true),
-                None => match blocker(self.cx, &current, self.run.thrifty)? {
+                None => match blocker(self.cx, &current, self.run.thrifty || deferred.is_some())? {
                     Some((raw, d, numbers)) => (raw, d, numbers, false),
                     None => break,
                 },
@@ -4275,6 +4293,8 @@ impl<'a, 'e> Finder<'a, 'e> {
                     };
                     if n >= 2 {
                         best = Some(atom);
+                    } else if deferred.is_some() && last_unsplittable.is_none() {
+                        inside = Some(atom);
                     } else if best.as_ref().is_some_and(|b| b.side)
                         && last_unsplittable.is_none()
                         && self.under_stuck == 0
@@ -4323,10 +4343,21 @@ impl<'a, 'e> Finder<'a, 'e> {
                     // can't be split (a part of an earlier split) leaves
                     // nothing, not the stuck call around it, whose split
                     // would forget what it is (`tail ++ []`).
-                    if !is_first && (numbers.is_some() || recursive(self.cx, d)) {
-                        resort = self.last_resort_atom(&raw, d, numbers)?;
+                    if self.run.last && Some(d) == comp && is_call(&force(&g, raw.clone())?) {
+                        deferred = self.last_resort_atom(&raw, d, None, false)?;
+                        inside = None;
+                    } else {
+                        if deferred.is_some() {
+                            // A list is followed down: a text pattern tests
+                            // one character after another.
+                            if let Some(atom) = self.last_resort_atom(&raw, d, numbers, true)? {
+                                inside = Some(atom);
+                            }
+                        } else if !is_first && (numbers.is_some() || recursive(self.cx, d)) {
+                            resort = self.last_resort_atom(&raw, d, numbers, false)?;
+                        }
+                        last_unsplittable = Some((raw.clone(), d));
                     }
-                    last_unsplittable = Some((raw.clone(), d));
                 }
             }
             if is_first {
@@ -4361,6 +4392,9 @@ impl<'a, 'e> Finder<'a, 'e> {
                 again: recursive(self.cx, d),
             });
         }
+        if let Some(call) = deferred {
+            resort = inside.or(Some(call));
+        }
         if self.resort_only {
             if self.last_resort.is_none() {
                 self.last_resort = resort;
@@ -4377,12 +4411,14 @@ impl<'a, 'e> Finder<'a, 'e> {
     /// one: a number that a definition compares with `numbers`, split into
     /// each of them and the rest; or a value of a recursive type other than
     /// `Nat`, split into its constructors, once (not a field of an earlier
-    /// split of its type, so never induction).
+    /// split of its type, so never induction; with `again`, such a field
+    /// too).
     fn last_resort_atom(
         &self,
         raw: &Value,
         d: DataId,
         numbers: Option<Vec<BigUint>>,
+        again: bool,
     ) -> Result<Option<Atom>> {
         let cx = self.cx;
         let g = cx.g();
@@ -4408,7 +4444,7 @@ impl<'a, 'e> Finder<'a, 'e> {
         let Some(term) = read_back(&g, cx.level(), raw)? else {
             return Ok(None);
         };
-        if self.split_field(&term, d)? {
+        if !again && self.split_field(&term, d)? {
             return Ok(None);
         }
         Ok(Some(Atom {
@@ -4700,6 +4736,11 @@ fn stuck_sides(cx: &Ctx, parts: Option<bool>) -> Result<Vec<(Value, Value)>> {
     Ok(sides)
 }
 
+/// Whether `value` (forced) is a call of a definition, stuck.
+fn is_call(value: &Value) -> bool {
+    matches!(value, Value::Neutral(Head::Def(_), _) | Value::Call(..))
+}
+
 /// The constructor count of `d` if a value of it can be split: data that
 /// isn't a proposition, an indexed family or recursive.
 fn splittable(cx: &Ctx, d: DataId) -> Option<usize> {
@@ -4750,8 +4791,8 @@ fn is_recursive(data: &stitchwort_core::globals::Data) -> bool {
 /// folded call is kept as the call, for display), with its type, and for a
 /// number compared with numbers (a `NumCase`), those numbers. With
 /// `numbers_known`, for the second try, a `NumCase` on a known number goes
-/// on into its arm; the first try stops there, as it always has, so its
-/// proofs keep their terms.
+/// on into its arm (so does the last try, inside a computation's call); the
+/// first try stops there, as it always has, so its proofs keep their terms.
 fn blocker(cx: &Ctx, value: &Value, numbers_known: bool) -> Result<Option<Blocker>> {
     let g = cx.g();
     let Value::Neutral(Head::Def(id), spine) = value else {
@@ -4924,7 +4965,11 @@ fn split_match(
             Value::Neutral(Head::Def(id), _) | Value::Call(id, ..) => Some(*id),
             _ => None,
         };
-        if g.env.registry().loaded_data(Builtin::Comp) == Some(atom.d)
+        let computation = g.env.registry().loaded_data(Builtin::Comp) == Some(atom.d);
+        if computation && called.is_some() {
+            run.wants_last.set(true);
+        }
+        if computation
             && called.is_some_and(|id| !cx.e.kernel.def(id).name().contains('%'))
             && run.split_call.borrow().is_none()
         {
