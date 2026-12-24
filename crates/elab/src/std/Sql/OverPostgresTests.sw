@@ -232,6 +232,62 @@ test "Sql.overPostgres: a Fail in the body takes the transaction back, and then 
         | Err why => why)
     == ("failed: 1 taken, and something else went wrong", [])
 
+--| A read whose answer never reads, as when a column holds what the
+--| program's type can't.
+def Sql.Tests.unreadable: Sql.Reading () Nat :=
+  { statement = Sql.Tests.plain "select id from parcels", means = _ _ => 0, read = _ _ => Err Sql.Tests.unread }
+
+--| Saves, reads what doesn't read, catches that, and then does `next`.
+def Sql.Tests.catching (next: () → {Sql (), Fail, Throw Text} Nat) (): {Sql (), Fail} Text :=
+  match Throw.toResult (() =>
+    Sql.transaction (() =>
+      let _ := (Sql.Tests.writing Postgres.Tests.insert).save
+      match Fail.toResult (() => Sql.Tests.unreadable.fetch) with
+        | Ok found => found
+        | Err _ => next ())) with
+    | Ok seat => "saved: seat ${seat}"
+    | Err why => "declined: ${why}"
+
+--| How a transaction with a read that didn't read in it ends.
+def Sql.Tests.spoiled: Text :=
+  "failed: nothing of the transaction was saved: the database's answer doesn't read: ${Sql.Tests.unread.words}"
+
+test "Sql.overPostgres: a read whose answer doesn't read breaks its transaction, whatever the body does after catching it" :=
+  let script := [
+    Postgres.Tests.hears (Sql.Tests.opened ++ Postgres.Tests.insert) (Sql.Tests.openedSaid ++ Postgres.Tests.inserted),
+    Postgres.Tests.hears ["select id from parcels"] [Postgres.Tests.gave ["-5"], Postgres.Tests.ready InTransaction],
+    Sql.Tests.rolledBack,
+    Postgres.Tests.goodbye
+  ]
+  -- It returns, refuses, saves once more, or opens a transaction of its own: nothing more is sent.
+  Sql.Tests.talk 3 script (Sql.Tests.catching (() => 1)) == (Sql.Tests.spoiled, [])
+    ∧ Sql.Tests.talk 3 script (Sql.Tests.catching (() => Throw.throw "seen")) == (Sql.Tests.spoiled, [])
+    ∧ Sql.Tests.talk 3 script
+      (Sql.Tests.catching (() =>
+        let _ := Fail.toResult (() => (Sql.Tests.writing Postgres.Tests.insert).save)
+        1))
+      == (Sql.Tests.spoiled, [])
+    ∧ Sql.Tests.talk 3 script
+      (Sql.Tests.catching (() =>
+        let _ := Fail.toResult (() => Sql.transaction Sql.Tests.lastSeat)
+        1))
+      == (Sql.Tests.spoiled, [])
+
+test "Sql.overPostgres: a read whose answer doesn't read, outside a transaction, breaks nothing after it" :=
+  Sql.Tests.talk 3
+    [
+      Postgres.Tests.hears ["select id from parcels"] [Postgres.Tests.gave ["-5"], Postgres.Tests.ready Idle],
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+      Postgres.Tests.hears Postgres.Tests.insert Postgres.Tests.inserted,
+      Sql.Tests.committed,
+      Postgres.Tests.goodbye
+    ]
+    (() =>
+      match Fail.toResult (() => Sql.Tests.unreadable.fetch) with
+        | Ok _ => "it read"
+        | Err why => "${why}; ${Sql.Tests.booking ()}")
+    == ("the database's answer doesn't read: ${Sql.Tests.unread.words}; saved: seat 1", [])
+
 test "Sql.overPostgres: a transaction that asks nothing sends nothing" :=
   Sql.Tests.talk 3 [Postgres.Tests.goodbye] (() =>
     match Throw.toResult (() => Sql.transaction ((() => 4): () → {Sql (), Fail, Throw Text} Nat)) with

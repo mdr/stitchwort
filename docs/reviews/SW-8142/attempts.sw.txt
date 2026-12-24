@@ -1,0 +1,39 @@
+-- Attempts on Sql.keepsThroughFailures (SW-8142 review). Every theorem here
+-- checks; which of them should not is said at each.
+import Std (Bool, Fail, List, Nat, Option, Result, Sql, Text, Throw)
+
+type Job = { id: Nat, pence: Nat }
+type Shop = { jobs: List Job }
+
+def Jobs.table: Sql.Table Shop Job :=
+  Sql.table "jobs"
+    (.jobs)
+    (Sql.Shape.of (id pence => { id, pence }) |> .with (.id) |> .with (.pence))
+    (whole := job => byComputing)
+    (key := (.id))
+
+def blot: Sql.Write Shop := Jobs.table.insert { id = 99, pence = 0 }
+
+--| WRONG (finding 1; unread.sw has it on PostgreSQL): commits the blot when the read in the transaction fails.
+def sly: {Sql Shop, Fail, Throw Text} Text := Sql.transaction (() =>
+  let _ := blot.save
+  match Fail.toResult (() => Jobs.table.all.fetch) with
+    | Ok _ => Throw.throw "nothing done"
+    | Err _ => "kept the write")
+
+--| The same hole in the sibling, which is older.
+theorem slyKeepsPlain ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (before: rule shop):
+    Sql.keeps rule shop way (() => Fail.toResult (() => Throw.toResult (() => sly))) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        (match saved: blot.apply shop with
+          | Ok after => before
+          | Err clash => before)
+
+--| RIGHT to check: a transaction that only reads, and nothing after.
+def looks: {Sql Shop, Fail, Throw Text} Nat := Sql.transaction (() => Jobs.table.all.fetch.length)
+
+theorem looksKeeps ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (why: Text) (before: rule shop):
+    Sql.keepsThroughFailures rule shop way why (() => Fail.toResult (() => Throw.toResult (() => looks))) :=
+  match Sql.Closed.aroundIs with | Witness closed same => rewrite same then before

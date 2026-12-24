@@ -1,6 +1,6 @@
 import Sql.Answer (Cells)
-import Sql.Mark (Begin, Commit, TakeBack)
 import Sql.Value (Flag)
+import Sql.Mark (Begin, Commit, TakeBack, Spoil)
 import Postgres.Status (InTransaction)
 import Postgres.Failure (Lost, OutOfTurn)
 import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
@@ -41,7 +41,10 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --| [`Sql.transaction`] each can. So a request of a service fails (under
 --| [`Http.serveWith`], a 500) and the service goes on. That is a server
 --| that can't be reached, hangs up or breaks the protocol, a statement it
---| refuses for any reason but a conflict, and tries that ran out. The
+--| refuses for any reason but a conflict, and tries that ran out. A read
+--| whose answer the program can't read is one more ([`Sql.unreadable`]).
+--| In a transaction, whichever it was, nothing more is sent and the whole
+--| of it fails, even if the body catches the failure and goes on. The
 --| failure of a transaction says nothing of it was saved, with one
 --| exception: when the connection is lost after `COMMIT` was sent and
 --| before its answer, it says that nobody knows, and so does a write
@@ -242,6 +245,10 @@ def Sql.Live.unsaved: (failure: Postgres.Failure) → Text
   -- Such a statement may have been a `COMMIT` of the author's own writing.
   | OutOfTurn what if what == Sql.Live.endedItself => "${what}; what of it was saved is not known"
   | failure => "the database failed inside a transaction, and nothing of it was saved: ${failure.describe}"
+
+--| What the rest of a transaction is answered after a read in it whose
+--| answer the program couldn't read.
+def Sql.Live.spoiled (why: Text): Text := "nothing of the transaction was saved: ${why}"
 
 --| What a `COMMIT` with no answer says.
 def Sql.Live.nobodyKnows (why: Postgres.Lost): Text :=
@@ -537,6 +544,10 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
                     | (Err why, after) => resume (Err why) (Sql.Live.idle after))
           | Sql.mark mark, resume => live =>
             match mark, live.broken with
+              | Spoil _, Some _ => resume (Ok ()) live
+              | Spoil why, None =>
+                if live.depth == 0 then resume (Ok ()) live
+                else resume (Ok ()) (live.breaking live.connection.rolledBack (Sql.Live.spoiled why))
               | Begin _, None =>
                 if live.depth == 0 then
                   (match Sql.Live.ready door live.connection with

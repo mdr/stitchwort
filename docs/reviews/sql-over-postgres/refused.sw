@@ -6,8 +6,12 @@
 -- constraints at once. The same lines are asked of `Sql.onModel`, both
 -- ways. refused.sh runs it, with the tables' foreign keys named by hand,
 -- not as PostgreSQL would name them.
+--
+-- `-- PORT unread` is another trial (SW-8181), with a loan in the table whose
+-- number the program's type can't hold: a transaction with a read of it in
+-- it fails and saves nothing, even if its body catches the read's failure.
 
-import Std (Bool, Clock, Entropy, Fail, IO, List, Nat, Net, Option, Postgres, Result, Sql, Text, Throw)
+import Std (Bool, Clock, Entropy, Fail, IO, List, Nat, Net, Option, Postgres, Result, Sql, Text, Throw, byDecision)
 import Std.Sql.Way (Kept, Reversed)
 
 type Book = { id: Nat }
@@ -152,6 +156,38 @@ def trial (): {Sql Library, Fail} List Text :=
     "slips afterwards, by book: ${(slips.map (slip => slip.book.toText)).sort.joinWith ", "}"
   ]
 
+--| The loans' numbers again, as SQL text.
+def loanNumbers: Sql.Checked schema Nat Nat := {
+  written = Sql.written "select id from loans where id < $1" (Sql.Shape.of (id => id) |> .column "id" (id => id)),
+  fits = byDecision
+}
+
+--| Lends book 2, reads, and catches the read's failure: then `next`.
+def lending (id: Nat) (read: () → {Sql Library, Fail} Nat) (next: () → {Sql Library, Fail, Throw Text} Text):
+    {Sql Library, Fail, Throw Text} Text :=
+  Sql.transaction (() =>
+    let _ := (Loans.table.insert { id, book = 2 }).save
+    match Fail.toResult read with
+      | Ok loans => "read ${loans}"
+      | Err _ => next ())
+
+def ended (prog: () → {Sql Library, Fail, Throw Text} Text): {Sql Library} Text :=
+  match Fail.toResult (() => Throw.toResult prog) with
+    | Ok (Ok said) => "answered ${said}"
+    | Ok (Err why) => "refused: ${why}"
+    | Err why => "failed: ${why}"
+
+def unread (): {Sql Library} List Text := [
+  "read with pipes, then returned: "
+    ++ ended (() => lending 90 (() => Loans.table.all.fetch.length) (() => "kept the loan")),
+  "read as SQL text, then returned: "
+    ++ ended (() => lending 91 (() => (loanNumbers.fetch 1000).length) (() => "kept the loan")),
+  "read with pipes, then refused: "
+    ++ ended (() => lending 92 (() => Loans.table.all.fetch.length) (() => Throw.throw "seen")),
+  "read outside a transaction: " ++ ended (() => "${Loans.table.all.fetch.length}"),
+  "a loan after them all: " ++ ended (() => how (Loans.table.insert { id = 93, book = 2 }).save)
+]
+
 def onModel (way: Sql.Way): Result (List Text) Text := (Sql.onModel start way (() => Fail.toResult trial)).snd
 
 def run (settings: Postgres.Settings): {Net, Clock, Entropy, IO} () :=
@@ -162,9 +198,16 @@ def run (settings: Postgres.Settings): {Net, Clock, Entropy, IO} () :=
       IO.print "the model says the same lines, rows kept in order: ${onModel Kept == Ok lines}"
       IO.print "the model says the same lines, rows reversed: ${onModel Reversed == Ok lines}"
 
+def runUnread (settings: Postgres.Settings): {Net, Clock, Entropy, IO} () :=
+  match Fail.toResult (() => Sql.overPostgres settings schema unread) with
+    | Err why => IO.print "failed: ${why}"
+    | Ok lines => lines.forEach IO.print
+
+def desk (port: Nat): Postgres.Settings := { address = { host = "127.0.0.1", port }, user = "desk", database = "desk" }
+
 def main (): {IO, Fail, Partial} () := match IO.args () with
-  | [port] if port.toNat.isSome => Net.real (() =>
-    Entropy.system (() =>
-      Clock.real (() =>
-        run { address = { host = "127.0.0.1", port = port.toNat.getOr 0 }, user = "desk", database = "desk" })))
-  | _ => IO.print "usage: PORT"
+  | [port] if port.toNat.isSome =>
+    Net.real (() => Entropy.system (() => Clock.real (() => run (desk (port.toNat.getOr 0)))))
+  | [port, "unread"] if port.toNat.isSome =>
+    Net.real (() => Entropy.system (() => Clock.real (() => runUnread (desk (port.toNat.getOr 0)))))
+  | _ => IO.print "usage: PORT [unread]"
