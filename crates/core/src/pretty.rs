@@ -2220,6 +2220,7 @@ impl<'g> Printer<'g> {
                 Prec::Atom,
             ),
             Term::App(..) if let Some(shown) = self.label(names, term) => shown,
+            Term::App(..) if self.is_made_proof(term) => ("…".into(), Prec::Atom),
             // An unknown applied to the variables it may depend on, as
             // its name: those variables are not what the reader cares about.
             Term::App(..)
@@ -4488,6 +4489,32 @@ impl<'g> Printer<'g> {
         else {
             return None;
         };
+        // A test already `True` or `False` (a `rewrite` or a `match` put it
+        // there) leaves one branch, which is what the call computes to. The
+        // proof it is given is one the compiler made from the decision's,
+        // left out as `…`: every proof of the proposition is equal to it.
+        let decided = match args.get(5) {
+            Some((test, _)) => Some(*test),
+            None => match args[2].0.strip_loc() {
+                Term::Ctor(_, 0, fields) => fields.first().map(|f| &**f),
+                _ => None,
+            },
+        };
+        if let Some(test) = decided {
+            let taken = if self.is_ctor(test, Builtin::True) {
+                Some(yes)
+            } else if self.is_ctor(test, Builtin::False) {
+                Some(no)
+            } else {
+                None
+            };
+            if let Some(body) = taken {
+                names.push("…".into());
+                let shown = self.go(names, body);
+                names.pop();
+                return Some(shown);
+            }
+        }
         let used = yes.mentions(0) || no.mentions(0);
         let name = if yes.mentions(0) || !no.mentions(0) {
             x
@@ -4515,6 +4542,11 @@ impl<'g> Printer<'g> {
             format!("if {binder}{prop} then {yes} else {no}"),
             Prec::Arrow,
         ))
+    }
+
+    /// [`made_decision_proof`], unless every call is shown as it is.
+    fn is_made_proof(&self, term: &Term) -> bool {
+        !self.show_hidden.get() && !self.no_if.get() && made_decision_proof(self.g, term)
     }
 
     /// The body of `t`, if it's a lambda whose body doesn't use its parameter:
@@ -5172,6 +5204,34 @@ fn has_hidden_argument(term: &Term) -> bool {
         head = f.strip_loc();
     }
     false
+}
+
+/// Whether `term` is a proof read off a decision written out as a record,
+/// `{ holds = …, sound = …, complete = … }.sound e`, by the field or by its
+/// accessor. The compiler makes one where a `rewrite`, `match` or `cases`
+/// replaces an `if`'s test; a program can write one too, and it is treated
+/// alike. The printer shows it as `…` where it prints what a term computes
+/// to, as a proof left out elsewhere is: which proof it is changes nothing
+/// (docs/core.md, "Proof irrelevance").
+pub fn made_decision_proof(g: &Ev, term: &Term) -> bool {
+    let decidable = g.env.registry().data(Builtin::Decidable);
+    let written_out =
+        |t: &Term| matches!(t.strip_loc(), Term::Ctor(d, ..) if Some(*d) == decidable);
+    let (head, args) = explicit_spine(term);
+    match head {
+        Term::Proj(d, 1 | 2, record) => {
+            !args.is_empty() && Some(*d) == decidable && written_out(record)
+        }
+        Term::Def(id) => {
+            args.len() >= 2
+                && written_out(args[0])
+                && matches!(
+                    &*g.def(*id).path,
+                    "Std.Decidable.sound" | "Std.Decidable.complete"
+                )
+        }
+        _ => false,
+    }
 }
 
 /// A call's head and all its arguments, each with how it's applied.

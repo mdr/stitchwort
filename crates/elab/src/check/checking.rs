@@ -4169,13 +4169,19 @@ pub(super) fn check_if_in(
     }
 }
 
-/// Whether `e` is an error `auto` gives where a fact of the plain `if`'s
-/// test would have helped: a proof field or an `[auto]` argument, or the
-/// `auto` term, that found nothing.
+/// Whether `e` is an error a proof search gives where a fact of the plain
+/// `if`'s test would have helped: a proof field or an `[auto]` argument, or
+/// the `auto` term, that found nothing, or an `arithmetic` that couldn't
+/// prove its goal from the facts in scope.
 pub(super) fn wants_test_fact(e: &Diagnostic) -> bool {
     matches!(
         e.code,
-        "E-RECORD-FIELD" | "E-AUTO-STUCK" | "E-AUTO-NONE" | "E-AUTO-FALSE" | "E-AUTO"
+        "E-RECORD-FIELD"
+            | "E-AUTO-STUCK"
+            | "E-AUTO-NONE"
+            | "E-AUTO-FALSE"
+            | "E-AUTO"
+            | "E-ARITHMETIC"
     )
 }
 

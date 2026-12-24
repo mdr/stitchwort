@@ -2,7 +2,7 @@
 source: crates/cli/tests/server/goal_index.rs
 expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
 ---
-272 lemmas, 55 goals without one
+275 lemmas, 58 goals without one
 
 arm-as-written-computes goal 1: no lemma
 arm-as-written-computes goal 2: theorem stepsGoal2: f "" ≠ 0 ∨ "" = "" := ?
@@ -279,6 +279,12 @@ record-update goal 3: theorem paidGoal1 (player: Player) (amount: Nat) (same: ({
 reify-return goal 1: theorem toResultThenGoal1 (a: Type) (b: Type) (t: () → {Fail} a) (k: a → {Fail} b) (y: a): Fail.toResult (_ => k y) = (Fail.toResult (_ => y)).flatMap (x => Fail.toResult (_ => k x)) := ?
 reify-return goal 2: theorem toResultThenGoal2 (a: Type) (b: Type) (t: () → {Fail} a) (k: a → {Fail} b) (msg: Text): (Err msg: Result b Text) = Err msg := ?
 reify-return goal 3: theorem toResultMapGoal1 (a: Type) (b: Type) (f: a → {Fail} b) (x: a) (xs: List a) (y: b): Fail.toResult (_ => let x1 := xs.map f; [y, ..x1]) = (Fail.toResult (_ => y)).flatMap (y => (Result.traverse xs (z => Fail.toResult (_ => f z))).map (tail => [y, ..tail])) := ?
+rewrite-if-branch goal 1: theorem plainGoal1 (low: Nat) (high: Nat) (ok: low ≤ high): 1 = 3 := ?
+rewrite-if-branch goal 2: no lemma
+rewrite-if-branch goal 3: theorem otherGoal1 (low: Nat) (high: Nat) (over: (low ≤ high) = False): None = Some { low = 0, high = 0, ok = byComputing } := ?
+rewrite-if-branch goal 4: no lemma
+rewrite-if-branch goal 5: theorem splitGoal2 (low: Nat) (high: Nat) (e: (low ≤ high) = False): (None: Option Span) = None := ?
+rewrite-if-branch goal 6: no lemma
 rewrite-keeps-calls goal 1: theorem onTheGoalGoal1 (x: Nat) (k: Nat) (b: Nat) (same: b = k): depthAt k (grow 2 (Leaf x)) = k := ?
 rewrite-partial-unfold goal 1: theorem followsLineGoal1 (items: List Nat) (others: List Nat) (same: size items = size others): ∀ (state other: Parse.State Nat) (value: Nat) (after: Parse.Mark Nat) => Parse.Mark.Alike SameNat state.at other.at → Parse.runFrom state (_ => let x := here () + size others; let y := Parse.mark (); (x, y)) = Ok (value, after) → ∃ (twin: Nat) => ∃ (afterTwin: Parse.Mark Nat) => Parse.runFrom other (_ => let x := line others; let y := Parse.mark (); (x, y)) = Ok (twin, afterTwin) ∧ Parse.Mark.Alike SameNat after afterTwin ∧ SameNat value twin := ?
 rewrite-repeated-near-miss goal 1: theorem confirmedGoal1 (xs: List Nat) (j: Nat) (b: Nat) (r: Nat) (picked: (xs.map double).getOr j 0 = b): b + copies xs j = r := ?

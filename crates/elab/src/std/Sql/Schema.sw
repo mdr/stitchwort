@@ -1,0 +1,96 @@
+--| A column as the database has it.
+type Sql.Schema.Column = { name: Text, kind: Sql.Kind, nullable: Bool }
+
+--| A foreign key as the database has it: `column` holds a value of the
+--| table `target`'s column `key`.
+type Sql.Schema.Reference = { column: Text, target: Text, key: Text }
+
+--| A table as the database has it: its columns, its primary key's
+--| columns, the columns of each unique constraint, its foreign keys, and
+--| the text of each check, as the database shows it (`CHECK ((grams >
+--| 0))`). The checks are for a reader: nothing compares them.
+type Sql.Schema.Table = {
+  name: Text,
+  columns: List Sql.Schema.Column,
+  key: List Text,
+  unique: List (List Text),
+  references: List Sql.Schema.Reference,
+  checks: List Text := []
+}
+
+--| A database's tables, as data. A program's table values are compared
+--| with it by [`Sql.Table.faults`]; where a schema comes from (written by
+--| hand, or by a tool from the migrations) is not this library's to say.
+type Sql.Schema = { tables: List Sql.Schema.Table }
+
+--| How one column of a table value differs from the schema's table.
+def Sql.Schema.Table.fieldFaults (shape: Sql.Schema.Table) (field: Sql.Field row): List Text :=
+  match shape.columns.find (.name == field.name) with
+    | None => ["${shape.name} has no column ${field.name} in the schema"]
+    | Some column => [
+      if column.kind
+        != field.kind => "${shape.name}.${field.name} is ${column.kind.name} in the schema and ${field.kind.name} here",
+      if column.nullable
+        && !field.nullable => "${shape.name}.${field.name} may be null in the schema, so its type here must be an Option",
+      if !column.nullable
+        && field.nullable => "${shape.name}.${field.name} is never null in the schema and an Option here"
+    ]
+
+--| A constraint's columns, for a message.
+def Sql.Schema.listed (columns: List Text): Text := "(${columns.joinWith ", "})"
+
+--| How a table value differs from a schema's table of the same name.
+--| When one column here is not in the schema and one of the schema's, of
+--| the same kind, is not here, they are named together as a likely
+--| rename.
+def Sql.Schema.Table.faults (shape: Sql.Schema.Table) (schema: Sql.Schema) (table: Sql.Table db row): List Text :=
+  let names := table.columns.map .name
+  let pointing :=
+    [ for other in schema.tables,
+          reference in other.references,
+          if reference.target == shape.name =>
+      (other.name, reference.column) ]
+  let listed := table.referredBy.map (referrer => (referrer.table, referrer.column))
+  let mine: List Sql.Schema.Reference :=
+    table.references.map (reference => { column = reference.column, target = reference.target, key = reference.key })
+  let gone := table.columns.filter (field => !(shape.columns.any (.name == field.name)))
+  let unread := shape.columns.filter (column => column.name ∉ names)
+  let differing: List Text := match gone, unread with
+    | [field], [column] =>
+      if field.kind == column.kind then
+        [
+          "${shape.name}.${field.name} is not in the schema, and the schema's ${shape.name}.${column.name} is not among the table's columns: was ${field.name} renamed to ${column.name}?",
+          ..(table.columns.filter (.name != field.name)).flatMap shape.fieldFaults
+        ]
+      else
+        table.columns.flatMap shape.fieldFaults
+          ++ ["the schema's column ${shape.name}.${column.name} is not among the table's columns"]
+    | _, _ =>
+      table.columns.flatMap shape.fieldFaults
+        ++ unread.map (column => "the schema's column ${shape.name}.${column.name} is not among the table's columns")
+  [
+    ..differing,
+    if names.uniqueDecEq != names => "${shape.name} lists a column twice",
+    if table.key.columns
+      != shape.key => "the key of ${shape.name} is ${Sql.Schema.listed shape.key} in the schema and ${Sql.Schema.listed table.key.columns} here",
+    if table.key.fields.any .nullable => "the key of ${shape.name} has a column that may be null here",
+    for columns in table.unique.map .columns, if columns ∉ shape.unique => "${shape.name} ${Sql.Schema.listed columns} is unique here and not in the schema",
+    for columns in shape.unique, if columns ∉ table.unique.map .columns => "${shape.name} ${Sql.Schema.listed columns} is unique in the schema and not here",
+    for reference in mine, if reference ∉ shape.references => "${shape.name}.${reference.column} refers to ${reference.target}.${reference.key} here and not in the schema",
+    for reference in shape.references, if reference ∉ mine => "${shape.name}.${reference.column} refers to ${reference.target}.${reference.key} in the schema and not here",
+    for pair in pointing, if pair ∉ listed => "${pair.fst}.${pair.snd} refers to ${shape.name} in the schema and is not in its referredBy",
+    for pair in listed, if pair ∉ pointing => "the referredBy of ${shape.name} lists ${pair.fst}.${pair.snd}, which the schema doesn't have"
+  ]
+
+--| The ways the table's description and the schema differ, in words:
+--| a missing table or column, a column of another kind, one that may be
+--| null on one side only, a key, unique constraint or reference that only
+--| one side has, and a reference to this table that its `referredBy`
+--| leaves out (which would let the model delete a row a database
+--| wouldn't). Empty when they agree, so a theorem that
+--| `table.faults schema = []`, proved by `byDecision`, stops the build
+--| when a description falls behind, and the error shows the list.
+def Sql.Table.faults (table: Sql.Table db row) (schema: Sql.Schema): List Text :=
+  match schema.tables.find (.name == table.name) with
+    | None => ["the schema has no table ${table.name}"]
+    | Some shape => shape.faults schema table

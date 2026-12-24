@@ -10,5 +10,5 @@ expression: output
    │               ──┬─  
    │                 ╰─── not in scope
    │ 
-   │ Note: the library has `Std.Effect.Comp.Done` or `Std.Stream.Cells.Done`: write it in full, or `import Std.Effect.Comp (Done)`
+   │ Note: the library has `Std.Effect.Comp.Done`, `Std.Postgres.Exchange.Phase.Done` or `Std.Stream.Cells.Done`: write it in full, or `import Std.Effect.Comp (Done)`
 ───╯
