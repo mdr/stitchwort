@@ -274,7 +274,7 @@ instance Sql.Plain.ofInstant: Sql.Plain Instant := {
     match Sql.Times.readMoment text with
       | Some instant => Ok instant
       | None => Err (OutOfReach InstantKind),
-  fits = .inTextRange,
+  fits = Sql.Times.momentFits,
   sentAs = instant => byComputing,
   back = instant => rewrite Sql.Times.readMomentBack instant
 }
