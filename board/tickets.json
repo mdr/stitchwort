@@ -15506,7 +15506,7 @@
     {
       "id": 3255,
       "title": "[Sonnet] docs/guide/08-abilities.md is stale: says a handler can't go around partial code, but Fail.toResult round a {IO, Fail, Partial} loop recovers the failure (SW-3234 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -15514,7 +15514,7 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: still stale at docs/guide/08-abilities.md:363 (\"A handler still can't go around partial code\").\n\nTriage (D3799, 2026-11-29): Stale claim; fix text. Size S. Evidence: docs/guide/08-abilities.md:377 still says 'A handler still can't go around partial code'",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: still stale at docs/guide/08-abilities.md:363 (\"A handler still can't go around partial code\").\n\nTriage (D3799, 2026-11-29): Stale claim; fix text. Size S. Evidence: docs/guide/08-abilities.md:377 still says 'A handler still can't go around partial code'\n\nFixed by SW-7863 (d851084c1f): chapter 8 now says a handler can go round partial code and its result is then partial; syntax.md and core.md agree.",
       "created": "2026-11-14",
       "updated": "2026-12-24",
       "commits": []
@@ -73899,7 +73899,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "After SW-7747's cut. Pieces and sizes: a placeholder item per marked type, a hook in check_component, a generator fed from the checked type, groups of marked types, generated names out of the index, the check cache's reliance. About 4 h.\n\nStage 1 finished at 39597a8943, under review: the parser leaves one placeholder for a marked type and the instance is written from the checked type; nothing marked today is newly refused, no hash moves. Four faults of the first version fixed. Model result: Fable then Opus, worked, 99 min for the last leg (38 queueing).\n\nReview: fix first. A field with a default that holds its own type (List Folder := []) was refused; three small ones. Then B: an instance of another interface that converts a marked type. Back with the author.",
+      "body": "After SW-7747's cut. Pieces and sizes: a placeholder item per marked type, a hook in check_component, a generator fed from the checked type, groups of marked types, generated names out of the index, the check cache's reliance. About 4 h.\n\nStage 1 finished at 39597a8943, under review: the parser leaves one placeholder for a marked type and the instance is written from the checked type; nothing marked today is newly refused, no hash moves. Four faults of the first version fixed. Model result: Fable then Opus, worked, 99 min for the last leg (38 queueing).\n\nReview: fix first. A field with a default that holds its own type (List Folder := []) was refused; three small ones. Then B: an instance of another interface that converts a marked type. Back with the author.\n\nStage 1's review fixes at 01deb74807, read and merged for batch 20: the generated parts are ordered by what they use, defaults on fields of the type itself work, errors name the mark. Part B (an instance of another interface that converts a marked type) on lane/SW-7759b. Model result: Opus, needed one fix, then worked.",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -75838,7 +75838,7 @@
     {
       "id": 7883,
       "title": "A handler's local helper that both performs an ability and calls something in e is refused (E-ABILITY): say \"a\" then Ask.ask ()",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -75885,7 +75885,7 @@
     {
       "id": 7886,
       "title": "A local helper with no written type is refused in a definition that says Partial itself ({Partial | e} or {Partial}); E-PARTIAL's own note leads people there",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
