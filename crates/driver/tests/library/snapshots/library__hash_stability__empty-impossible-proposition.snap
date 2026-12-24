@@ -1,0 +1,7 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.neverReturned 49cf6bcfcddc1a6b9265d2de6e3f244ab9f5fe62dbef68e8e3823aa0181176df
+Main.neverReturnedByName 49cf6bcfcddc1a6b9265d2de6e3f244ab9f5fe62dbef68e8e3823aa0181176df
+Main.anyNumber 4dba9f541f2bcf0368dd0392cbc05396693c825f83420cde4c96ade6239b5003

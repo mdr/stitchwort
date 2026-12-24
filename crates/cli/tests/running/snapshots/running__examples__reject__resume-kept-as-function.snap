@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/resume-kept-as-function.sw:17:52 ]
+    │
+ 17 │     | Courier.quote grams, resume => Waiting grams resume
+    │                                                    ───┬──  
+    │                                                       ╰──── expected `Nat → Parked a`, but `resume` returns a computation still to be run, not its result
+    │ 
+    │ Note: a computation that performs no abilities is run for its result where a value is expected, but a function that returns one isn't taken as a function that returns the value. Write a function that calls it: `answer => resume answer`
+────╯

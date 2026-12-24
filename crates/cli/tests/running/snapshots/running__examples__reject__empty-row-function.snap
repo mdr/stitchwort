@@ -7,5 +7,7 @@ expression: output
    │
  9 │ def bad: Nat := apply next 1
    │                       ──┬─  
-   │                         ╰─── expected `Nat → Nat`, but this has type `Nat → Comp NoOp NoRes Nat`
+   │                         ╰─── expected `Nat → Nat`, but `next` returns a computation still to be run, not its result
+   │ 
+   │ Note: a computation that performs no abilities is run for its result where a value is expected, but a function that returns one isn't taken as a function that returns the value. Write a function that calls it: `n => next n`
 ───╯

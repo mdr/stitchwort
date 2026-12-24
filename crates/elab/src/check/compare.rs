@@ -57,82 +57,110 @@ pub(super) fn fallback_named(
     })
 }
 
-/// `E-UNIVERSE` for `Void.absurd v` (or `v.absurd`) where a proposition is
-/// expected, with a note that names `Void.impossible`, the same eliminator
-/// for propositions. `absurd`'s result type is a `Type`, and without
-/// universe polymorphism a proposition can't be one. Unification solves the
-/// result's unknown with the proposition without checking its sort, so the
-/// kernel would refuse it later, with only a note about `Type: Type`.
+/// `E-UNIVERSE` for `Void.absurd v` or `Empty.absurd v` (or `v.absurd`)
+/// where a proposition is expected, with a note that names `Void.impossible`
+/// or `Empty.impossible`, the same eliminator for propositions. `absurd`'s
+/// result type is a `Type`, and without universe polymorphism a proposition
+/// can't be one. Unification solves the result's unknown with the
+/// proposition without checking its sort, so the kernel would refuse it
+/// later, with only a note about `Type: Type`.
 #[inline(never)]
 pub(super) fn absurd_for_proposition(
     cx: &Ctx,
     expr: &Expr,
     expected: &Value,
 ) -> Result<Option<Diagnostic>> {
-    let void = match expr {
+    let (owner, nothing) = match expr {
         Expr::App(head, arg) => match &**head {
-            Expr::Var(n) if n.text.ends_with("absurd") && names_void_absurd(cx, &n.text) => &**arg,
+            Expr::Var(n)
+                if n.text.ends_with("absurd")
+                    && let Some(owner) = names_absurd(cx, &n.text) =>
+            {
+                (owner, &**arg)
+            }
             _ => return Ok(None),
         },
         Expr::Var(n)
             if let Some(("absurd", local)) = n.text.rsplit_once('.').map(|(l, f)| (f, l))
-                && local_of_void(cx, local)? =>
+                && let Some(owner) = local_of_no_values(cx, local)? =>
         {
-            expr
+            (owner, expr)
         }
         Expr::Field(recv, f, _)
             if f.text == "absurd"
-                && matches!(&**recv, Expr::Var(n) if local_of_void(cx, &n.text)?) =>
+                && let Expr::Var(n) = &**recv
+                && let Some(owner) = local_of_no_values(cx, &n.text)? =>
         {
-            &**recv
+            (owner, &**recv)
         }
         _ => return Ok(None),
     };
     if !crate::patlet::proposition(cx, expected)? {
         return Ok(None);
     }
-    let fix = match void {
+    let fix = match nothing {
         Expr::Var(n) if !n.text.starts_with('%') => {
             let local = n.text.strip_suffix(".absurd").unwrap_or(&n.text);
             format!("`{local}.impossible`")
         }
-        _ => "`Void.impossible v`".to_string(),
+        _ => format!("`{owner}.impossible v`"),
     };
     Ok(Some(
         cx.error(
             "E-UNIVERSE",
             "universe mismatch",
             format!(
-                "`Void.absurd` gives a value of a type of data, but `{}` is a proposition",
+                "`{owner}.absurd` gives a value of a type of data, but `{}` is a proposition",
                 cx.show(expected)
             ),
         )
         .with_note(format!(
-            "for a proposition, write {fix} (`Void.impossible`)"
+            "for a proposition, write {fix} (`{owner}.impossible`)"
         )),
     ))
 }
 
-/// Whether `written` names the library's `Void.absurd` here.
-pub(super) fn names_void_absurd(cx: &Ctx, written: &str) -> bool {
-    cx.lookup(written).is_none()
-        && matches!(
-            cx.e.resolve(written),
-            scope::Resolved::Found { global: Global::Def(id), .. }
-                if cx.g().env.registry().def(Builtin::VoidAbsurd) == Some(id)
-        )
+/// `Std.Empty`, the type of an operation that never returns. It is defined
+/// with `Abort`, outside std core, so it has no [`Builtin`]; its full name
+/// is its identity.
+const EMPTY: &str = "Std.Empty";
+
+/// The type (`Void` or `Empty`) whose library `absurd` `written` names
+/// here, if it names one.
+pub(super) fn names_absurd(cx: &Ctx, written: &str) -> Option<&'static str> {
+    if cx.lookup(written).is_some() {
+        return None;
+    }
+    match cx.e.resolve(written) {
+        scope::Resolved::Found {
+            global: Global::Def(id),
+            key,
+            rest,
+            ..
+        } => {
+            if cx.g().env.registry().def(Builtin::VoidAbsurd) == Some(id) {
+                Some("Void")
+            } else if rest.is_empty() && key.strip_suffix(".absurd") == Some(EMPTY) {
+                Some("Empty")
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
 }
 
-/// Whether `name` is a local variable of type `Void`.
-pub(super) fn local_of_void(cx: &Ctx, name: &str) -> Result<bool> {
+/// `Void` or `Empty`, if `name` is a local variable of that type.
+pub(super) fn local_of_no_values(cx: &Ctx, name: &str) -> Result<Option<&'static str>> {
     let Some(level) = cx.lookup(name) else {
-        return Ok(false);
+        return Ok(None);
     };
     let g = cx.g();
-    Ok(matches!(
-        force(&g, cx.types[level].clone())?,
-        Value::Data(d, _) if g.env.registry().data(Builtin::Void) == Some(d)
-    ))
+    Ok(match force(&g, cx.types[level].clone())? {
+        Value::Data(d, _) if g.env.registry().data(Builtin::Void) == Some(d) => Some("Void"),
+        Value::Data(d, _) if &**g.data(d).path() == EMPTY => Some("Empty"),
+        _ => None,
+    })
 }
 
 /// The key [`holes_by_arguments`] would elaborate `expr` again under (the
