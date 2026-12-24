@@ -1074,6 +1074,38 @@ for in a proof.
 Each of these cost a lane time more than once (SW-4198; all checked on a
 scratch file on 19 Nov 2026).
 
+- **A `match` with a proof in an arm takes every variable in scope**
+  (SW-7794). A proof written in a computing definition's body, most often
+  one `auto` finds (`Http.Wire.no 400 "…"`'s `200 ≤ code ∧ code ≤ 599`,
+  an index's bound), becomes a theorem of its own that takes every
+  variable in scope, used or not, so that rewriting the proof doesn't
+  change the definition's hash (docs/proposals/importer-needs.md §3.2).
+  The `match` whose arm holds it has to pass them, so it takes them too.
+  Two calls of that `match` that differ only in a variable its arms never
+  use then don't compute equal while its test is unknown, and the error
+  shows two sides that print the same (`(match xs.get (b - b) with …)` and
+  `(match xs.get (b - b) with …)` aren't equal). Split the test first; each
+  arm then computes:
+
+  ```
+  def code (n: Nat) [auto final: 200 ≤ n]: Nat := n
+
+  def look (searched: Nat) (xs: List Nat): Nat :=
+    match xs.get (searched - searched) with
+      | None => code 400
+      | Some blank => blank
+
+  theorem lookSame (xs: List Nat) (a b: Nat) (h: a - a = b - b): look a xs = look b xs :=
+    rewrite h then
+      match found: xs.get (b - b) with
+        | None => byComputing
+        | Some blank => byComputing
+  ```
+
+  `rewrite h` alone proves it when the arm is `400` and not `code 400`. It
+  is rare: 11 of std's 2,784 lifted matches, 8 of them in `Http/Wire.sw`
+  (23 Dec 2026).
+
 - **A lemma's proof is sealed** (D3722). No declaration sees how a theorem
   was proved, only its statement: `byComputing`, `rewrite` and unification
   never compute through a lemma's proof, and `unfolding` can't name a
