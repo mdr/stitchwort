@@ -1130,20 +1130,25 @@ fn record_type(cx: &Ctx, ty: &Value, what: &str) -> Result<(DataId, Vec<Value>)>
                 None => Ok((d, params.into_vec())),
             }
         }
-        Value::Neutral(stitchwort_core::value::Head::Meta(_), _) => Err(cx
-            .error(
-                "E-CANNOT-INFER",
-                format!("can't tell which record type {what} is"),
-                "its type isn't known here",
-            )
-            .with_kind(Kind::CannotInfer)
-            .with_note("add a type annotation, as in `(p: Person)`")),
+        Value::Neutral(stitchwort_core::value::Head::Meta(_), _) => Err(type_unknown(cx, what)),
         other => Err(cx.error(
             "E-NOT-A-RECORD",
             format!("{what} needs a record"),
             format!("this has type `{}`, which isn't a record", cx.show(&other)),
         )),
     }
+}
+
+/// The error for using `what` (a literal, an update, or `.field`) on a value
+/// whose type is still an unknown.
+fn type_unknown(cx: &Ctx, what: &str) -> Diagnostic {
+    cx.error(
+        "E-CANNOT-INFER",
+        format!("can't tell which record type {what} is"),
+        "its type isn't known here",
+    )
+    .with_kind(Kind::CannotInfer)
+    .with_note("add a type annotation, as in `(p: Person)`")
 }
 
 /// Whether `ty` is a data type that isn't a record, whose values an update
@@ -1436,14 +1441,79 @@ pub(crate) fn check_record(
             if let Some(term) = changing_update(cx, base, fields, expected)? {
                 return Ok(term);
             }
+            let written = base;
             let base = check(cx, base, expected)?;
             // The base may have told what `expected` is.
             if variant(cx, expected)? {
                 return crate::shared::variant_update(cx, base, expected, fields);
             }
+            if type_waits(cx, expected)? {
+                return queue_update(cx, written, base, fields, expected);
+            }
             update(cx, base, expected, None, fields)
         }
     }
+}
+
+/// Whether `ty` is still an unknown that the rest of the declaration may
+/// solve, so that an update of a value of that type can wait for it.
+fn type_waits(cx: &Ctx, ty: &Value) -> Result<bool> {
+    Ok(matches!(
+        force(&cx.g(), ty.clone())?,
+        Value::Neutral(stitchwort_core::value::Head::Meta(_), _)
+    ))
+}
+
+/// A record update whose base has a type not known yet: `{ book | … }`
+/// where `book` is what `State.get ()` gave inside a lambda, whose row is
+/// compared with the function's only after the call the lambda is passed to.
+/// It waits with its base elaborated and its fields as written, and is the
+/// update at the base's type once that is known; the type it makes is the
+/// base's, so a waiting update never changes a parameter.
+struct Update {
+    written: Expr,
+    base: Term,
+    fields: Vec<(ast::Name, Expr)>,
+    ty: Value,
+}
+
+impl crate::queue::Check for Update {
+    fn display(&self, cx: &Ctx) -> Option<String> {
+        Some(crate::queue::syntax(&Expr::Record {
+            base: Some(Box::new(self.written.clone())),
+            fields: self.fields.clone(),
+            span: cx.span,
+        }))
+    }
+
+    fn resume(&self, cx: &mut Ctx) -> Result<crate::queue::Resumed> {
+        let term = if variant(cx, &self.ty)? {
+            crate::shared::variant_update(cx, self.base.clone(), &self.ty, &self.fields)?
+        } else {
+            update(cx, self.base.clone(), &self.ty, None, &self.fields)?
+        };
+        Ok(crate::queue::Resumed::Done(term))
+    }
+}
+
+/// Queues the update of `base`, whose type `ty` has an unknown at its head:
+/// the placeholder standing for it. Still waiting at the end, it is the
+/// error it would have been in place.
+fn queue_update(
+    cx: &mut Ctx,
+    written: &Expr,
+    base: Term,
+    fields: &[(ast::Name, Expr)],
+    ty: &Value,
+) -> Result<Term> {
+    let update = Update {
+        written: written.clone(),
+        base,
+        fields: fields.to_vec(),
+        ty: ty.clone(),
+    };
+    let error = type_unknown(cx, "this update");
+    crate::queue::queue(cx, Rc::new(update), ty.clone(), ty.clone(), error)
 }
 
 /// A record update, inferring its type from its base.
@@ -1452,10 +1522,14 @@ pub(crate) fn infer_update(
     base: &Expr,
     fields: &[(ast::Name, Expr)],
 ) -> Result<(Term, Value)> {
+    let written = base;
     let (base, ty) = infer(cx, base)?;
     let (base, ty) = insert(cx, base, ty)?;
     if variant(cx, &ty)? {
         return Ok((crate::shared::variant_update(cx, base, &ty, fields)?, ty));
+    }
+    if type_waits(cx, &ty)? {
+        return Ok((queue_update(cx, written, base, fields, &ty)?, ty));
     }
     let Ok((d, params)) = record_type(cx, &ty, "this update") else {
         return Ok((update(cx, base, &ty, None, fields)?, ty));
