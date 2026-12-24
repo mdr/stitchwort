@@ -1,5 +1,5 @@
 {
-  "next": 8124,
+  "next": 8129,
   "tickets": [
     {
       "id": 47,
@@ -72696,14 +72696,14 @@
     {
       "id": 7687,
       "title": "Messages: a mismatch leaves _h 'not worked out' though the surrounding list fixes it; a type computed from text prints unreduced; an ability named like a namespace hides it on import",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
         "kind:improvement"
       ],
       "epic": "microservice",
-      "body": "Findings 2, 3 and 5 of docs/proposals/routing.md section 8; routing/mistakes has reproducers.",
+      "body": "Findings 2, 3 and 5 of docs/proposals/routing.md section 8; routing/mistakes has reproducers.\n\nIn batch 46 (lane/SW-7687, a1a2411164). Model result: Opus, worked, 31 min for the four (est. 45). Its host:: tests had been failing on main since SW-7964 this morning: batches that touch host operations run host::.",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -73650,7 +73650,7 @@
     {
       "id": 7744,
       "title": "E-MARK-FIELD takes the missing type's name from the text of E-INSTANCE-NONE; and a generated group that fails repeats one summary line",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -73774,15 +73774,15 @@
     {
       "id": 7751,
       "title": "Two decisions in one match: match on Weight.parse and Zone.of together fails in a proof about a handler, because the second only appears once the first is decided",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "SW-7745's report, item 7; quoteNeverOver in docs/guide/examples/quotes.sw.\n\nImproved the message and docs (lane/SW-7751, fd19f47943); no one-match form, since every fix changes how existing programs elaborate. Design note: SW-7835. Model result: Fable, worked, 50 min (est. 60).",
+      "body": "SW-7745's report, item 7; quoteNeverOver in docs/guide/examples/quotes.sw.\n\nImproved the message and docs (lane/SW-7751, fd19f47943); no one-match form, since every fix changes how existing programs elaborate. Design note: SW-7835. Model result: Fable, worked, 50 min (est. 60).\n\ncases does it (examples/accept/cases-decisions-in-turn.sw, coming on lane/SW-7751-refine); match stays as it is (docs/proposals/deferred-scrutinees.md).",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -74629,8 +74629,8 @@
     {
       "id": 7803,
       "title": "A send already under way when the service is asked to stop keeps its whole limit (10 s, longer than stopTime)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -74639,14 +74639,14 @@
       "epic": "microservice",
       "body": "SW-7757's lane. Std can't shorten it: net.send would have to watch the stop pipe with a second limit, which changes Net.send's documented rule; a line in docs/proposals/net.md first.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
       "id": 7804,
       "title": "Http: a real test of the line that names a handler running past stopTime; Http.serveWith can't name its request",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -74655,13 +74655,13 @@
       "epic": "microservice",
       "body": "SW-7757's lane. The test needs a handler that computes past the limit and the error stream captured in the test's Server.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
       "id": 7805,
       "title": "On a value typed Http.Routes e, .find means Http.Routes.find and not List.find, with a confusing type error",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -77603,8 +77603,8 @@
     {
       "id": 7985,
       "title": "Small findings of Net.connect: Socket has no ==; no test of a stop signal during a connect that hangs; asking a program to stop doesn't end a connect early",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -78520,7 +78520,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "docs/proposals/computing-through-abstract.md, finding 1: if a home theorem's statement shows the constructor, def grab [pass: Pass] (same: Pass.use pass 0 = Pass.use pass 0): Pass := pass, then grab Pass.shown checks outside the home. Fix sketched there; must not refuse ordinary programs (a Bag solved from a lemma's statement), nor proofs.\n\nFirst round: every route that built a hidden value is refused, 0 firings in std, 62 examples and six AoC days. Being narrowed: a field read of a home's own value must stay allowed. Then a review here.\n\nSecond round read the callee's body to decide, so a body's change could refuse callers elsewhere: turned back (orchestrator's call). Rule: by the parameter's type and marks alone; a program's own function over an index the home states with a hidden constructor is refused, with a remedy in the message. If it isn't simple to explain, a paper first.\n\nPaper first: judging by types needs to know which functions a type's declaration made, and a check on the kernel's marked body; neither exists. docs/proposals/abstract-values-worked-out.md being written on Overmind, asking first why the hidden constructor is seen outside at all. a494b1631f not to be merged. Model result so far: Fable, three rounds, the rule changed twice by the orchestrator.\n\nPaper: docs/proposals/abstract-values-worked-out.md. Refuse at the source: outside the home the representation appears in no term (A: a declaration whose statement shows it can't be named outside; C: the unifier won't write it). D4212 asks Matt whether proofs outside lose such lemmas; A is built and counted on lane/SW-8038-source, unmerged until he answers. Covers SW-8071.\n\nRule A at its counting build: lane/SW-8038-source 8a4eb67158 (WIP, not for merging). Handover: docs/reviews/SW-8038-rule-a-handover.md on the branch. It closes all ten routes, the record and the field read in the probes; the count over the repo, the final build, docs and tests remain. For a new Opus agent once D4212 is answered or Overmind is switched. Model result: Fable, stopped as told, 24 min.",
+      "body": "docs/proposals/computing-through-abstract.md, finding 1: if a home theorem's statement shows the constructor, def grab [pass: Pass] (same: Pass.use pass 0 = Pass.use pass 0): Pass := pass, then grab Pass.shown checks outside the home. Fix sketched there; must not refuse ordinary programs (a Bag solved from a lemma's statement), nor proofs.\n\nFirst round: every route that built a hidden value is refused, 0 firings in std, 62 examples and six AoC days. Being narrowed: a field read of a home's own value must stay allowed. Then a review here.\n\nSecond round read the callee's body to decide, so a body's change could refuse callers elsewhere: turned back (orchestrator's call). Rule: by the parameter's type and marks alone; a program's own function over an index the home states with a hidden constructor is refused, with a remedy in the message. If it isn't simple to explain, a paper first.\n\nPaper first: judging by types needs to know which functions a type's declaration made, and a check on the kernel's marked body; neither exists. docs/proposals/abstract-values-worked-out.md being written on Overmind, asking first why the hidden constructor is seen outside at all. a494b1631f not to be merged. Model result so far: Fable, three rounds, the rule changed twice by the orchestrator.\n\nPaper: docs/proposals/abstract-values-worked-out.md. Refuse at the source: outside the home the representation appears in no term (A: a declaration whose statement shows it can't be named outside; C: the unifier won't write it). D4212 asks Matt whether proofs outside lose such lemmas; A is built and counted on lane/SW-8038-source, unmerged until he answers. Covers SW-8071.\n\nRule A at its counting build: lane/SW-8038-source 8a4eb67158 (WIP, not for merging). Handover: docs/reviews/SW-8038-rule-a-handover.md on the branch. It closes all ten routes, the record and the field read in the probes; the count over the repo, the final build, docs and tests remain. For a new Opus agent once D4212 is answered or Overmind is switched. Model result: Fable, stopped as told, 24 min.\n\nRule A's count so far: 0 uses in games/rogue and tools/fmt; aoc running.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78710,7 +78710,7 @@
     {
       "id": 8050,
       "title": "cases on a handler keeps a case holding x = Some v and x.isNone = True together, and runs out of steps",
-      "status": "review",
+      "status": "doing",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78718,7 +78718,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "SW-8030 finding 7.\n\nCounted: dead cases are not why handler proofs run out (0 of 4 cases); each split's cost is (SW-8091). A closer for contradicting facts makes returningShrinks check for +0.89% steps over 123 examples: being finished, then reviewed.\n\nThe closer is on lane/SW-8050 74bc09bbe9 (generates proof terms, checked by the kernel): cases closes a case whose fact contradicts a known constructor. Opus review running. Handover for SW-8091 on lane/SW-8091. Model result: Fable, worked, 55 min (est. 25).",
+      "body": "SW-8030 finding 7.\n\nCounted: dead cases are not why handler proofs run out (0 of 4 cases); each split's cost is (SW-8091). A closer for contradicting facts makes returningShrinks check for +0.89% steps over 123 examples: being finished, then reviewed.\n\nThe closer is on lane/SW-8050 74bc09bbe9 (generates proof terms, checked by the kernel): cases closes a case whose fact contradicts a known constructor. Opus review running. Handover for SW-8091 on lane/SW-8091. Model result: Fable, worked, 55 min (est. 25).\n\nOpus review (review/SW-8050 2a2c56f8a6): merge after fixes. The step computed every fact before trying hypotheses or then t, so a costly fact or an unknown left for then now refuses what checked. The reviewer is building the fix on lane/SW-8050-fixes.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78807,7 +78807,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-7986: Fail.toResult (() => …) inside a function in {Env, Fail} solves e to Env, Fail. Is it intended, what does the handler do with the repeated ability, and fixing it would remove nine fall-backs of the row-order second check.\n\nA handler called inside a row that already has its ability gets the rest of the row without it, so laws over _ reach services whose handlers catch failures. 12 call sites move, about 39 names. Separate review running. Model result: Fable, worked, 79 min (est. 60).\n\nReviewed (docs/reviews/SW-8055-handler-row-review.md on the lane): rule right, no output changed; not merged yet. (1) [k, other], k a function a handler returned, is newly refused, because a list or if takes its type from its first item: being removed, else Matt's call. (2) The rule isn't applied when the handler is called inside a lambda given to a helper. Needed fixes.\n\nD4213 asks Matt whether [k, other] may be refused (k a function a handler returned). The lane finishes the other fixes meanwhile; not merged before the answer.",
+      "body": "Found by SW-7986: Fail.toResult (() => …) inside a function in {Env, Fail} solves e to Env, Fail. Is it intended, what does the handler do with the repeated ability, and fixing it would remove nine fall-backs of the row-order second check.\n\nA handler called inside a row that already has its ability gets the rest of the row without it, so laws over _ reach services whose handlers catch failures. 12 call sites move, about 39 names. Separate review running. Model result: Fable, worked, 79 min (est. 60).\n\nReviewed (docs/reviews/SW-8055-handler-row-review.md on the lane): rule right, no output changed; not merged yet. (1) [k, other], k a function a handler returned, is newly refused, because a list or if takes its type from its first item: being removed, else Matt's call. (2) The rule isn't applied when the handler is called inside a lambda given to a helper. Needed fixes.\n\nD4213 asks Matt whether [k, other] may be refused (k a function a handler returned). The lane finishes the other fixes meanwhile; not merged before the answer.\n\nBoth fixes in (6007c25a56): laws reach a handler called inside a lambda given to a helper. The refusal waits for D4213; all four ways round it check. An Opus review of the unifier part is running. Model result: Fable, worked, needed a round after review, 79 + 47 min (est. 60 + 60).\n\nSecond review (Opus, 9e2c74d390): d43229596f refuses ordinary programs (a handler given a named list of functions, u-fallbacks.sw.txt), so it is taken out; c44c11768a is right but for one missing undo (undo_since in unify/structure.rs). The reviewer is making both changes. D4213 stays as asked: that refusal is from the main change.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -79530,7 +79530,7 @@
     {
       "id": 8099,
       "title": "An empty database stops a service with three messages for one cause",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -79562,7 +79562,7 @@
     {
       "id": 8101,
       "title": "sql-service.sw writes its route list three times in everyRequestKeepsRecorded; the _ form needs it once",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -79738,7 +79738,7 @@
     {
       "id": 8112,
       "title": "A forgotten column in Sql.table is reported at the key, not at the shape: a call's arguments are read before its declared result type is used",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -79746,7 +79746,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Regression from SW-8096. Before: 'expected Sql.Shape Job Job, but this has type Sql.Shape Job ((done: Bool) -> _)' at the shape. Now: '.id can't be a field here: a field of (done: Bool) -> _ is expected' at the key. Any builder that takes field sections is affected.",
+      "body": "Regression from SW-8096. Before: 'expected Sql.Shape Job Job, but this has type Sql.Shape Job ((done: Bool) -> _)' at the shape. Now: '.id can't be a field here: a field of (done: Bool) -> _ is expected' at the key. Any builder that takes field sections is affected.\n\nIn batch 46 (lane/SW-8112, bd9074bc60). An error's wording only. Model result: Opus, worked, 31 min for the three (est. 55).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -79818,7 +79818,7 @@
     {
       "id": 8117,
       "title": "docs/testing.md's table of switches misses five (env_switches::every_switch_is_listed fails): CRYPTO_SEED, HOST_TEST, HOST_TEST_BAD, HOST_TEST_NOT_SET, NO_SUCH_VARIABLE_7670",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -79923,6 +79923,86 @@
       ],
       "epic": "effects-native",
       "body": "Finding 4 of docs/reviews/SW-8056-computed-calls-review.md (probe 31).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8124,
+      "title": "A type mismatch in a list, an if or a match should say that the first item set the type",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8055: 'expected Bool -> {Zed} Nat, but this has type Bool -> {Amb, Zed} Nat' at the second item. SW-8075 did it for match arms with no expected type; the same for infer_list and infer_if, with the advice to write the type or put the wider one first.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8125,
+      "title": "check --timings: names with spaces shift its columns; give a machine-readable form",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-8050's review.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8126,
+      "title": "Sql.link accepts two columns of different types, Nat to Text",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-8112's lane: `Sql.link \"charges\" (.charges) (.job) \"jobs\" (.jobs) (.bike)` is accepted. The two types are separate, perhaps so that a column that may be null can refer to one that can't. A condition on their kinds would refuse programs: Matt's call before building. Check first whether Sql.verify or the migrations catch it.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8127,
+      "title": "Two columns swapped in a table's shape: the error at whole should say they are out of order",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8112's lane: the message shows the two records and doesn't say why they differ.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8128,
+      "title": "A handler's bare row argument, {?e} beside a row holding what e lacks: move the call without refusing a named list of functions",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "From SW-8055. row_rule can't answer 'different' here (it is the final word for a list's element type: docs/reviews/SW-8055-unifier-review.md, finding 1). The reviewer suggests deciding it in effects.rs, where the call is moved. Reproducers: q3's bare, u-fallbacks.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
