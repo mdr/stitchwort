@@ -1,5 +1,5 @@
 {
-  "next": 7857,
+  "next": 7860,
   "tickets": [
     {
       "id": 47,
@@ -71473,7 +71473,7 @@
       "labels": [
         "kind:improvement"
       ],
-      "body": "From SW-7605: operations answer 'not supported on this platform' mid-run.",
+      "body": "From SW-7605: operations answer 'not supported on this platform' mid-run.\n\nOrchestrator's call: nothing is refused up front. The refusal as built also stopped programs that mention net.listen in a branch they never take. Kept: every build knows every host operation, and a clear message when one it lacks is reached.",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -73435,7 +73435,7 @@
     {
       "id": 7732,
       "title": "Audit the elaborator's unmarked Value::var sites for proofs wrongly taken as different",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74069,9 +74069,9 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Fresh agent, two services, no reading of std's source first. Output docs/reviews/service-newcomer-trial.md.",
+      "body": "Fresh agent, two services, no reading of std's source first. Output docs/reviews/service-newcomer-trial.md.\n\nLast leg done at ead330aa4b: main merged, three sentences for chapter 12, clippy clean; read and accepted for the next batch (conflicts in chapter 12 and syntax.md to settle). Model result: Fable then Sonnet, worked.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74131,7 +74131,7 @@
     {
       "id": 7773,
       "title": "An unannotated lambda parameter whose type is solved later to a proposition isn't seen as a proof: a program is refused until the binder is written (h: p)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74140,13 +74140,13 @@
       ],
       "body": "docs/reviews/SW-7732-proof-marks.md, bug 1 (late.sw, late2.sw).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
       "id": 7774,
       "title": "A cost statement over a function with [auto pos: 0 < n] ends in E-MALFORMED, a bug in the compiler (cost.rs:149)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74155,7 +74155,7 @@
       ],
       "body": "docs/reviews/SW-7732-proof-marks.md, bug 2 (cost2.sw).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74256,7 +74256,7 @@
     {
       "id": 7781,
       "title": "Say what to write for a proof field filled from literals (leave it out, or byDecision); .tail should suggest .drop 1; an unknown name printed twice and others held back to the next run",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74312,9 +74312,9 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Obstacles 4 and 9, mistake 5 of the newcomer trial. The mismatch between rows goes to SW-7768's lane; goals are left.",
+      "body": "Obstacles 4 and 9, mistake 5 of the newcomer trial. The mismatch between rows goes to SW-7768's lane; goals are left.\n\nOne lemma check still fails (toResultMapGoal1); Sonnet stopped with two ways on, now with Opus.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74986,7 +74986,7 @@
     {
       "id": 7828,
       "title": "Read a bare JSON number's digits with Text.toNat, which the runtime does fast, and take the 1,000-digit limit out",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -75002,7 +75002,7 @@
     {
       "id": 7829,
       "title": "OpenAPI document: two types with one name share an entry under components (the first wins, silently), and routes differing only in a hole's name become two paths",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -75018,7 +75018,7 @@
     {
       "id": 7830,
       "title": "A second service written by a newcomer: one that keeps data between requests, reads settings and a secret, and saves to a file",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -75081,7 +75081,7 @@
     {
       "id": 7834,
       "title": "Review of host code merged on 23 Dec without one: files under --js, and the clean stop",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -75195,7 +75195,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Chapter 12 says a handler can compute and that is all; five lines of main do all of this today. From SW-7830 (docs/reviews/second-service.md).",
+      "body": "Chapter 12 says a handler can compute and that is all; five lines of main do all of this today. From SW-7830 (docs/reviews/second-service.md).\n\nDone at dac593ad66: docs/guide/13-a-service-that-remembers.md (237 lines, 150 of them quoted code) and examples/desk.sw; guide test, 4 tests, a live run with a restart. Read and accepted; next batch. Model result: Fable then Sonnet, worked, 25 min.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75203,7 +75203,7 @@
     {
       "id": 7842,
       "title": "A loan given back can't be given back again: a true fact about a list after a set that cases and match can't prove in reasonable time",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75219,7 +75219,7 @@
     {
       "id": 7843,
       "title": "Maps keyed by numbers in JSON (Json.Key for SafeNat, Nat and Int), Http.Test for DELETE and PUT, and a Hole for true or false",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75307,7 +75307,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "Findings 2, 3, 4 of docs/reviews/SW-7834-host-code.md. Finding 1: SIGQUIT and SIGHUP stay a clean stop, documented (orchestrator's call).",
+      "body": "Findings 2, 3, 4 of docs/reviews/SW-7834-host-code.md. Finding 1: SIGQUIT and SIGHUP stay a clean stop, documented (orchestrator's call).\n\nThree fixes at 4eb1445af8, each shown failing without it; read line by line. Before merging: a time limit on a signal's clean-up, so that a hung disk can't hold up Ctrl-C. Model result: Opus, worked, 36 min (est. 40).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75353,7 +75353,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Planning for the later stage (D4188). Library-only probe of docs/proposals/typed-database.md; not for the library.",
+      "body": "Planning for the later stage (D4188). Library-only probe of docs/proposals/typed-database.md; not for the library.\n\nDone at ad20571891: design B works (292 lines of layer, 12 tests, 12 refused mistakes), but transactions as designed don't: a returned refusal commits, a Fail leaves one open, one Throw to a row. A small change to the design fixes these and was tried. Model result: Opus, worked, 10 min (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75415,7 +75415,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Planning for the later stage (D4188), like SW-7851. Not for the library.",
+      "body": "Planning for the later stage (D4188), like SW-7851. Not for the library.\n\nDone at 7baa68126a: the design works as a program (10 tests, a theorem, 9 refused mistakes). To change: never throw the library's own error type, read a refusal's code and not any 404 as no, and an outage answered with 503 leaves nothing in the log. Net twice in a row: solved as SW-7768 does. Model result: Opus, worked, 10 min (est. 40).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75431,6 +75431,54 @@
         "impact:low"
       ],
       "body": "From SW-6716.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7857,
+      "title": "Correct the typed database and Postgres papers from the experiment: refusals and failures inside a transaction, one Throw to a row, the schema check that names a column",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7851.\n\nDone at 6950d02dc9 and d2171e8a88 on lane/SW-7851: transactions, savepoints and the schema check corrected where the design is described; two further points tried in the probe. For Matt when scheduled: may a failed database be a Fail? [rec yes]. Model result: Opus, worked, 13 min (est. 20).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7858,
+      "title": "Correct the HTTP client paper from the experiment, and Path.request drops a path's query without a word",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7855 (docs/reviews/SW-7855-http-client-probe.md on lane/SW-7855).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7859,
+      "title": "E-DUPLICATE for two Throws in one row: say the way out, return the error as a Result or take it as a parameter",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Met by both experiments, SW-7851 and SW-7855. After SW-7768, which rewrites the message for IO.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
