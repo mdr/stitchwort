@@ -361,7 +361,9 @@ fn partial_tests_pass_or_fail_on_both_runners_and_are_cached() {
     let expected = "  ✓ 27 takes 111 steps        ran
   ✓ through a partial helper  ran
   ✓ a block                   ran
-  ✗ a wrong claim fails       ran  (evaluated to False)
+  ✗ a wrong claim fails       ran  (`==` is False)
+      left:  111
+      right: 110
   ✓ a total test beside them  ran
 5 test(s): 4 passed, 1 failed (0 from the cache)
 ";
@@ -369,6 +371,58 @@ fn partial_tests_pass_or_fail_on_both_runners_and_are_cached() {
     assert_eq!(reference, expected);
     let again = run(&dir, &[]);
     assert!(again.contains("(5 from the cache)"), "{again}");
+}
+
+/// SW-7866: a partial test says what a total one does. The operand after a
+/// false one isn't computed, so the loop there is never run.
+const PARTIAL_PARTS: &str = r#"import Std (Fail, List)
+
+def steps: Nat -> {Partial} Nat
+  | 0 => 0
+  | n => 1 + steps (n - 1)
+
+def loop (n: Nat): {Partial} Nat := loop (n + 1)
+
+def digit (c: Text): {Fail} Nat := c.toNatOrFail
+
+test "sides" := steps 3 == 4
+test "list" := [steps 1, steps 2] == [1, 3]
+test "and, second" := steps 1 == 1 && steps 2 == 3
+test "and, first, a loop after" := steps 1 == 2 && loop 0 == 3
+test "let" :=
+  let a := steps 2
+  a == 2 && a < 1
+test "throws" := steps (digit "x") == 3
+test "may fail, but is wrong" := steps (digit "3") == 4
+"#;
+
+#[test]
+fn a_failed_partial_test_shows_its_sides() {
+    let dir = folder_with("partial-parts", PARTIAL_PARTS);
+    let fast = run(&dir, &["--no-cache"]);
+    insta::assert_snapshot!("failed_partial_parts", fast);
+    assert_eq!(fast, run(&dir, &["--reference", "--no-cache"]));
+}
+
+/// Computing a side of a partial test apart, for its failure, leaves the
+/// test's `?` as the test itself reads it.
+#[test]
+fn a_goal_in_a_partial_test_keeps_its_type() {
+    let source = "def steps: Nat -> {Partial} Nat\n  | 0 => 0\n  | n => 1 + steps (n - 1)\n\n\
+                  test \"hole\" := steps 3 == ?\n";
+    let dir = folder_with("partial-goal", source);
+    let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["test", "t.sw", "--no-cache"])
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let shown = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(shown.contains("⊢ Nat"), "{shown}");
 }
 
 /// Tests that call code that may fail or give up (D4044, D4045), with no

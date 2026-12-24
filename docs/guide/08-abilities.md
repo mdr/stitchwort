@@ -645,7 +645,7 @@ total so far 3
 error: expected a whole number, got 'x'
 ```
 
-A handler still can't go around partial code, so `Fail.toResult` can't catch a failure from inside `sumLines`: only `main` can leave it unhandled.
+A handler can go round partial code, and its result is then partial too: `Fail.toResult (() => sumLines 0)` catches the failure, and its type is `{IO, Partial} Result Nat Text`, because the handler finishes only if the loop does. So a handler can't make a loop count as finishing: a function whose type doesn't say `Partial`, or a theorem, still can't use the result (`E-PARTIAL`). The same goes for a handler of your own, written once for every row as `prog: () → {Ask | e} a` with the result `{e} a`: it's partial exactly when `e` is, and so are the local helpers in it that call something in `e`.
 
 To test code that performs `IO`, handle it: `IO.simulate` runs a computation against a list of input lines and returns what it printed ([chapter 9](09-testing.md)).
 
@@ -722,6 +722,8 @@ def main(): {IO} () := Net.real (() =>
       serve listening.listener 3
     | Err _ => IO.print "can't listen")
 ```
+
+To test a client, whose peer must hear before it answers, `Net.expecting` takes what each connection should hear and what to say to it, as `[[Net.Exchange.text "PING\n" "PONG\n"]]`, however the program's writes are cut, and gives back where the program said something else, to compare with `[]`. A peer that decides for itself is a function from the bytes heard so far to its steps, given to `Net.answering`.
 
 `Net.scriptedWith` does the same with failures: a `listen` or `send` that answers an error, or `accept`s that fail before a caller gets through, or (`stopAfter`) the program asked to stop while it serves a caller. No time passes in either, so a silent caller times out at every `receive`. A loop that keeps a limit on a whole request, by reading `Clock.elapsed`, is tested with `Net.scriptedTimed` inside `Clock.fixed`: there each `receive` moves the clock on by as long as it waited, and a caller's `Waits length` step is a silence of that length, so a caller who says a byte every two seconds runs into a three-second limit.
 

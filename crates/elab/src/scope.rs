@@ -3072,7 +3072,10 @@ impl Elaborator {
     /// The type and constructor among `keys`, if exactly two candidates are
     /// a type and one of its constructors with the same name: `type YUp =
     /// | YUp`. The type first.
-    fn type_and_constructor<'a>(&self, keys: &'a [String]) -> Option<(&'a str, &'a str)> {
+    pub(crate) fn type_and_constructor<'a>(
+        &self,
+        keys: &'a [String],
+    ) -> Option<(&'a str, &'a str)> {
         let [a, b] = keys else {
             return None;
         };

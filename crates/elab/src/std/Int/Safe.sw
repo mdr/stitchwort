@@ -112,7 +112,7 @@ def SafeNat.mul (a b: SafeNat): Option SafeNat := SafeNat.ofNat (a.value * b.val
 --| `Some` of `a` less `b`, or `None` if `b` is the larger: where `Nat`'s `-`
 --| would stop at 0, this says there is no answer.
 def SafeNat.sub (a b: SafeNat): Option SafeNat :=
-  if b.value ≤ a.value then Some { value = a.value - b.value, fits = arithmetic [a.fits] } else None
+  if b.value ≤ a.value then Some { value = a.value - b.value, fits = arithmetic } else None
 
 --| `Some` of the numbers' total, or `None` if it is over 2^53 - 1; the total
 --| of none is 0. Only the total is checked, so the order doesn't matter.

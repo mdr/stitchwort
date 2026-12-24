@@ -581,7 +581,8 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                     // didn't compute (games/rogue/NOTES.md §2).
                     "it involves values that aren't known here, and computing it doesn't settle it",
                 ),
-            };
+            }
+            .with_kind(Kind::StuckGoal);
             let mut error = match how {
                 Some((_, note)) => error.with_note(note),
                 None => error.with_generic_note(if spliced.is_some() {
@@ -877,11 +878,13 @@ fn false_goal(
         Some(Wanted::Field(field)) => format!("{message}, so `{field}` can't be filled"),
         None => message,
     };
-    let mut error = cx.error(
-        "E-AUTO-FALSE",
-        message,
-        "this needs a proof that can't exist",
-    );
+    let mut error = cx
+        .error(
+            "E-AUTO-FALSE",
+            message,
+            "this needs a proof that can't exist",
+        )
+        .with_kind(Kind::FalseGoal);
     // What each side of an equation computed to, where that isn't what is
     // written: `problem "2026-13-01"` is `Some "the month is 01 to 12"`.
     // Not for a `Bool` test, `(1 <= xs.length) = True`: "is false" says it.

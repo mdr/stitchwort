@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `1 ≤ n`
+   ╭─[ abstract-type-arithmetic/src/use.sw:6:47 ]
+   │
+ 6 │ theorem leak ∀ (n: Nat) (d: Dial n): 0 < n := arithmetic
+   │                                               ─────┬────  
+   │                                                    ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: facts: none in scope
+   │ 
+   │ Note 2: atoms: `n`
+   │ 
+   │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 0
+───╯

@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-FALSE] Error: `300000 ≤ 100000` is false, so `within` can't be called
+   ╭─[ reject/named-if-literals-false.sw:8:45 ]
+   │
+ 8 │ def tooFar: Nat := if h: 1200 ≤ 300000 then within 1200 h else 0
+   │                                             ──────┬──────  
+   │                                                   ╰──────── this needs a proof that can't exist
+───╯
