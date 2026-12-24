@@ -1,0 +1,8 @@
+namespace B11
+
+import Std (FieldOf)
+
+type W = { grams: Nat }
+def W.double (w: W): Nat := w.grams * 2
+type Parcel = { owner: Text, w: W, ok: 1 < 2 }
+def a: FieldOf Parcel Nat := .w.double

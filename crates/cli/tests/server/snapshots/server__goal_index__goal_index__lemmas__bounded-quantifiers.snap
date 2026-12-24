@@ -1,0 +1,18 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+12 lemmas, 0 goals without one
+
+bounded-quantifiers goal 1: theorem listBoundedGoal1 (xs: List Nat): ∀ (x ∈ xs) => x ≤ x := ?
+bounded-quantifiers goal 2: theorem listLongGoal1 (xs: List Nat): ∀ (x ∈ xs) => x ≤ x := ?
+bounded-quantifiers goal 3: theorem setBoundedGoal1 (s: Set Nat): ∀ (x ∈ s) => x ≤ x := ?
+bounded-quantifiers goal 4: theorem setLongGoal1 (s: Set Nat): ∀ (x ∈ s) => x ≤ x := ?
+bounded-quantifiers goal 5: theorem mapBoundedGoal1 (m: Map Nat Text): ∀ (k ∈ m) => k ≤ k := ?
+bounded-quantifiers goal 6: theorem mapLongGoal1 (m: Map Nat Text): ∀ (k ∈ m) => k ≤ k := ?
+bounded-quantifiers goal 7: theorem existsBoundedGoal1 (xs: List Nat): ∃ (x ∈ xs) => x ≤ x := ?
+bounded-quantifiers goal 8: theorem existsLongGoal1 (xs: List Nat): ∃ (x ∈ xs) => x ≤ x := ?
+bounded-quantifiers goal 9: theorem nestedGoal1 (grid: List (List Nat)): ∀ (row ∈ grid) (cell ∈ row) => cell ≤ cell := ?
+bounded-quantifiers goal 10: theorem groupedGoal1 (xs: List Nat): ∀ (a b ∈ xs) => a ≤ b ∨ b ≤ a := ?
+bounded-quantifiers goal 11: theorem mixedGoal1 (xs: List Nat): ∀ (n: Nat) (x ∈ xs) => n ≤ x + n := ?
+bounded-quantifiers goal 12: theorem namedGoal1 (xs: List Nat): ∀ (x: Nat) (h: x ∈ xs) => h = h := ?

@@ -1,0 +1,11 @@
+namespace Outside
+
+import Std (FieldOf, Secret, BiMap, Map)
+import Sealed (T)
+
+def open: FieldOf T Nat := .n
+def leaked: FieldOf T Nat := T.inside
+def broken: T := T.inside.put (T.make 1) 3
+def sec: FieldOf Secret Text := .text
+def sec2: FieldOf Secret Text := .value
+def bm: FieldOf (BiMap Nat Text) (Map Nat Text) := .forward

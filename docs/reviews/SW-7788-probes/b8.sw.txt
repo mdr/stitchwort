@@ -1,0 +1,6 @@
+namespace B8
+
+import Std (FieldOf, Fin)
+
+type Sig = { tag: Text, n: Nat, v: Fin (n + 1) }
+def nn: FieldOf Sig Nat := .n

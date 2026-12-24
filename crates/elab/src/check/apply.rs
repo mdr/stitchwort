@@ -1593,7 +1593,7 @@ pub(super) fn proof_search(cx: &Ctx, value: &Expr) -> bool {
         | Expr::Facts(..)
         | Expr::Ring { .. }
         | Expr::Rewrite { .. } => true,
-        Expr::Var(name) => name.text == "byComputing" && cx.lookup("byComputing").is_none(),
+        Expr::Var(name) => super::checking::by_computing(cx, name),
         Expr::Bracketed(inner, _) => proof_search(cx, inner),
         _ => false,
     }

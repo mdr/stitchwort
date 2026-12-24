@@ -2,7 +2,7 @@ import Sql.Value (Null, Words, Whole, Flag)
 import Sql.Kind (TextKind, IntegerKind, BooleanKind)
 import Sql.Piece (Raw, Hole)
 import Sql.Clash (Taken, Missing, StillUsed, CantHold, IsMade)
-import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra)
+import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra, NotOne)
 
 --| `Sql`: a database's tables, queries and writes as values. Each query
 --| and write holds two things: the statement that would be sent (names
@@ -127,6 +127,7 @@ type Sql.Wrong =
   | Negative
   | Unreadable
   | Extra
+  | NotOne (rows: Nat)
 
 --| The type number a database gives a column of this kind when the
 --| library made it: `text` 25, `bigint` 20, `boolean` 16.
@@ -407,6 +408,7 @@ def Sql.Unread.words (unread: Sql.Unread): Text :=
     | Negative => "${place}: a negative number, and the type here is Nat"
     | Unreadable => "${place}: the value is not of the column's kind"
     | Extra => "${place}: a column the table doesn't have"
+    | NotOne rows => "${place}: ${rows} rows where exactly one was expected"
 
 --| Read the next cell as the column: it must have the column's name and a
 --| type number of its kind, and a value the type reads.
@@ -650,7 +652,12 @@ type Sql.Reference (db: Type) (row: Type) = {
 }
 
 --| A reference as the table pointed at sees it.
-type Sql.Referrer (db: Type) = { table: Text, column: Text, intact: db → Bool }
+type Sql.Referrer (db: Type) = {
+  table: Text,
+  column: Text,
+  key: Text,
+  intact: db → Bool
+}
 
 --| Whether the row a row points at is there: its column is null, or some
 --| row of the target has that value as its key.
@@ -662,8 +669,12 @@ def Sql.Link.out (link: Sql.Link db from to): Sql.Reference db from :=
   { column = link.column.name, target = link.target, key = link.key.name, present = link.present }
 
 --| The link, for the `referredBy` of the table pointed at.
-def Sql.Link.back (link: Sql.Link db from to): Sql.Referrer db :=
-  { table = link.table, column = link.column.name, intact = state => (link.rows state).all (link.present state) }
+def Sql.Link.back (link: Sql.Link db from to): Sql.Referrer db := {
+  table = link.table,
+  column = link.column.name,
+  key = link.key.name,
+  intact = state => (link.rows state).all (link.present state)
+}
 
 --| A table of a database modelled as `db`: its name and columns, its key,
 --| its other unique constraints, the references it holds and those that
@@ -716,8 +727,9 @@ def Sql.Table.sound (table: Sql.Table db row) (state: db): Bool := table.uniques
 --| would leave, as PostgreSQL judges at a statement's end: no two rows
 --| share a key, each of the table's rows points at rows that are there,
 --| and no reference to the table is left pointing at nothing. When
---| several fail, which one is reported is not promised to be the
---| database's choice.
+--| several fail, the one reported is `Taken`, then the first reference
+--| that is `Missing`, then the first that is `StillUsed`; the library's
+--| writes ask a database in the same order, so both answer the same.
 def Sql.Table.settle (table: Sql.Table db row) (state: db) (new: List row): Result db Sql.Clash :=
   match table.uniques.find (unique => !(unique.kept new)) with
     | Some _ => Err (Taken table.name)
@@ -803,8 +815,10 @@ def Sql.Query.statement (query: Sql.Query db row): Sql.Statement := Sql.Statemen
 --| fits no order of the transactions (docs/reviews/serializable-rerun.md,
 --| rule 8). With `atRows`, the statement is a read sent before a write,
 --| and that many rows back or more mean the write is refused with that
---| clash and is not sent. Any other refusal arrives as the database's
---| error.
+--| clash and is not sent. A read may have `noRow` too: no row back is
+--| its clash ([`Sql.Table.pointing`]). Every refusal the model answers is
+--| asked for in one of these ways; anything else the database refuses (a
+--| constraint the table value doesn't declare) arrives as its error.
 type Sql.Step = {
   statement: Sql.Statement,
   noRow: Option Sql.Clash := None,
@@ -949,26 +963,115 @@ def Sql.Table.changeRefusal (table: Sql.Table db row) (new: row): Option Sql.Cla
     if table.key.columns.contains column.name then table.unfit new else Some (IsMade table.name column.name)
   | None => table.unfit new
 
+--| The reads sent before a write that gives the table's reference
+--| columns `values` (each column's name and its new value), so that
+--| `Missing` is asked for and not caught: for each reference whose column
+--| gets a value that isn't null, whether the target has a row with it.
+--| `touched` is a select that gives a row when the write changes
+--| anything; with none, nothing can be missing. A foreign key's error
+--| caught from the write itself would end the transaction, and could
+--| name a row the transaction can't see (rule 8, as for [`Sql.Step`]).
+--|
+--| A row that points at itself (a table that refers to itself, the new
+--| value being the row's own new key) is left to the database, which
+--| allows it as the model does.
+def Sql.Table.pointing (table: Sql.Table db row) (values: List (Text, Sql.Value)) (touched: List Sql.Piece):
+    List Sql.Step :=
+  let valueOf := (name: Text) => (values.find (.fst == name)).map (.snd)
+  table.references.filterMap (reference =>
+    match valueOf reference.column with
+      | Some value if !value.isNull && !(reference.target == table.name && valueOf reference.key == Some value) =>
+        Some {
+          statement = Sql.Statement.of
+            ([Raw "select 1 where (not exists (", ..touched]
+              ++ [
+                Raw ")) or exists (select 1 from ${Sql.name reference.target} where ${Sql.name reference.key} = ",
+                Hole value,
+                Raw ")"
+              ]),
+          noRow = Some (Missing table.name reference.column reference.target)
+        }
+      | _ => None)
+
+--| The reads sent before a write that removes the rows `condition` is
+--| true of (`values` empty), or gives them `values`, so that `StillUsed`
+--| is asked for and not caught: for each reference to the table, whether
+--| a row of the other table points at one of those rows by a key value
+--| the row would no longer have. A reference from the table to itself is
+--| left to the database's error, since the rows that point may be among
+--| those removed.
+def Sql.Table.pointedAt (table: Sql.Table db row) (removed: Bool)
+    (values: List (Text, Sql.Value)) (condition: List Sql.Piece):
+    List Sql.Step :=
+  let from := Sql.name table.name
+  table.referredBy.filterMap (referrer =>
+    let key := Sql.name referrer.key
+    let head := [
+      Raw
+        "select 1 from ${Sql.name referrer.table} where ${Sql.name referrer.column} in (select ${key} from ${from} where (",
+      ..condition
+    ]
+    let clash := StillUsed table.name referrer.table referrer.column
+    if referrer.table == table.name then None
+    else if removed then
+      Some { statement = Sql.Statement.of (head ++ [Raw ")) limit ", Hole (Whole 1)]), atRows = Some (1, clash) }
+    else
+      (values.find (.fst == referrer.key)).map (moved =>
+        {
+          statement = Sql.Statement.of
+            (head ++ [Raw ") and ${key} is distinct from ", Hole moved.snd, Raw ") limit ", Hole (Whole 1)]),
+          atRows = Some (1, clash)
+        }))
+
+--| Each column's name with the value a row has in it.
+def Sql.Table.valuesOf (table: Sql.Table db row) (r: row): List (Text, Sql.Value) :=
+  table.columns.map (field => (field.name, field.write r))
+
+--| The reads sent before an insert into a table that holds references:
+--| first whether a row shares the new row's key or a unique value, so
+--| that a row both taken and pointing at nothing is `Taken`, as the model
+--| says; then [`Sql.Table.pointing`] of `values`, the new row's columns
+--| that are given. None for a table with no references: its insert asks
+--| for `Taken` by itself.
+def Sql.Table.insertGuards (table: Sql.Table db row) (uniques: List (Sql.Unique row))
+    (new: row) (values: List (Text, Sql.Value)):
+    List Sql.Step :=
+  let missing := table.pointing values [Raw "select 1"]
+  if missing.isEmpty then []
+  else
+    [
+      if !uniques.isEmpty => {
+        statement = Sql.Statement.of
+          ([Raw "select 1 from ${Sql.name table.name} where ", ..(Sql.Unique.anyShares uniques new).pieces]
+            ++ [Raw " limit ", Hole (Whole 1)]),
+        atRows = Some (1, Taken table.name)
+      },
+      ..missing
+    ]
+
 --| Add a row, unless it clashes with one that is there. What is sent is
 --| `insert … on conflict do nothing returning` the key: a row back means
---| added, and no row means `Taken`, with the table as it was. A row with
---| a value a database can't hold is refused with `CantHold` and nothing
---| is sent.
+--| added, and no row means `Taken`, with the table as it was. A row that
+--| points at a row that isn't there is `Missing`: that is asked first
+--| ([`Sql.Table.insertGuards`]). A row with a value a database can't hold
+--| is refused with `CantHold` and nothing is sent.
 def Sql.Table.insert (table: Sql.Table db row) (new: row): Sql.Write db := {
   steps = match table.insertRefusal new with
     | Some _ => []
-    | None => [
-      {
-        statement = Sql.Statement.of
-          ([
-            Raw
-              "insert into ${Sql.name table.name} (${(table.columns.map (field => Sql.name field.name)).joinWith ", "}) values ("
-          ]
-            ++ Sql.Piece.join (table.columns.map (field => [Hole (field.write new)])) ", "
-            ++ [Raw ") on conflict do nothing returning ${(table.key.columns.map Sql.name).joinWith ", "}"]),
-        noRow = Some (Taken table.name)
-      }
-    ],
+    | None =>
+      table.insertGuards table.uniques new (table.valuesOf new)
+        ++ [
+          {
+            statement = Sql.Statement.of
+              ([
+                Raw
+                  "insert into ${Sql.name table.name} (${(table.columns.map (field => Sql.name field.name)).joinWith ", "}) values ("
+              ]
+                ++ Sql.Piece.join (table.columns.map (field => [Hole (field.write new)])) ", "
+                ++ [Raw ") on conflict do nothing returning ${(table.key.columns.map Sql.name).joinWith ", "}"]),
+            noRow = Some (Taken table.name)
+          }
+        ],
   apply = state =>
     match table.insertRefusal new with
       | Some clash => Err clash
@@ -1071,6 +1174,13 @@ def Sql.Table.set (table: Sql.Table db row) (changes: List (Sql.Change row)) (co
       | Some _ => []
       | None =>
         table.setGuards changes condition
+          ++ table.pointing ((Sql.Change.last changes).map (change => (change.name, change.value))) [
+            Raw "select 1 from ${Sql.name table.name} where ",
+            ..condition.pieces
+          ]
+          ++ table.pointedAt False
+            ((Sql.Change.last changes).map (change => (change.name, change.value)))
+            condition.pieces
           ++ [
             Sql.Step.of
               ([Raw "update ${Sql.name table.name} set "]
@@ -1117,6 +1227,13 @@ def Sql.Table.change (table: Sql.Table db row) (new: row): Sql.Write db := {
     | Some _ => []
     | None => [
       if !table.unique.isEmpty => { statement = table.blockingSent new, atRows = Some (1, Taken table.name) },
+      ..table.pointing (table.valuesOf new) [
+        Raw "select 1 from ${Sql.name table.name} where ",
+        ..(table.key.shares new).pieces
+      ],
+      ..table.pointedAt False
+        ((table.valuesOf new).filter (value => value.fst ∉ table.key.columns))
+        (table.key.shares new).pieces,
       Sql.Step.of
         ([Raw "update ${Sql.name table.name} set "]
           ++ Sql.Piece.join
@@ -1141,9 +1258,11 @@ def Sql.Table.change (table: Sql.Table db row) (new: row): Sql.Write db := {
 }
 
 --| Remove every row the condition is true of. Refused, with `StillUsed`,
---| while another table's row points at one of them.
+--| while another table's row points at one of them: that is asked before
+--| the delete ([`Sql.Table.pointedAt`]), not caught from it.
 def Sql.Table.delete (table: Sql.Table db row) (condition: Sql.Condition row): Sql.Write db := {
-  steps = [Sql.Step.of [Raw "delete from ${Sql.name table.name} where ", ..condition.pieces]],
+  steps = table.pointedAt True [] condition.pieces
+    ++ [Sql.Step.of [Raw "delete from ${Sql.name table.name} where ", ..condition.pieces]],
   apply = state => table.settle state ((table.rows state).filter (r => !(condition.holds r))),
   does = state => table.put state ((table.rows state).filter (r => !(condition.holds r))),
   saves = state after saved => table.settleIs state after _ saved

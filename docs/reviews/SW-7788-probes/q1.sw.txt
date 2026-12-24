@@ -1,0 +1,6 @@
+namespace Q1
+
+type W = { grams: Nat }
+type Parcel = { owner: Text, w: W }
+def heading (field: Std.FieldOf Parcel a): Text := field.at
+test "no import of FieldOf" := heading (.owner) == "owner" ∧ heading (.w.grams) == "w.grams"

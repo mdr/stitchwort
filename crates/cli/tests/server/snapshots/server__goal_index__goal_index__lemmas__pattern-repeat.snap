@@ -1,0 +1,10 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+2 lemmas, 2 goals without one
+
+pattern-repeat goal 1: theorem pairsGoal1 (p: Nat → Nat → Prop) (a: Nat) (y: Nat) (h: a = y): p a y := ?
+pattern-repeat goal 2: theorem pairsGoal2 (p: Nat → Nat → Prop) (a: Nat) (b: Nat) (h: a ≠ b): p a b := ?
+pattern-repeat goal 3: no lemma
+pattern-repeat goal 4: no lemma

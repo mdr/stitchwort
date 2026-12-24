@@ -1,0 +1,6 @@
+namespace Lens.Types
+
+abstract type Lens (r: Type) (a: Type) = { name: Text, get: r → a }
+
+def Lens.make (name: Text) (get: r → a): Lens r a := { name, get }
+def Lens.read (lens: Lens r a) (record: r): a := lens.get record

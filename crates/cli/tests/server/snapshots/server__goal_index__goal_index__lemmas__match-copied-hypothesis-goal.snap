@@ -1,0 +1,8 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+2 lemmas, 0 goals without one
+
+match-copied-hypothesis-goal goal 1: theorem copiedGoal1 (n: Nat) (h: True = True): h = h := ?
+match-copied-hypothesis-goal goal 2: theorem copiedGoal2 (n: Nat) (h: False = True): h = h := ?

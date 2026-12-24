@@ -1,0 +1,7 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+1 lemmas, 0 goals without one
+
+let-arrow-goal goal 1: theorem bothFindsFirstGoal1 (m: List (Nat, Nat)) (a: Nat) (b: Nat) (v: Nat) (h: both m a b = Some v) (u: Nat) (found: m.lookup a = Some u) (rest: (m.lookup b).map (y => u + y) = Some v): m.lookup a ≠ None := ?

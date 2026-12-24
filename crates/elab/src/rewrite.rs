@@ -981,7 +981,7 @@ fn close_rewrite(
         },
         None => {
             let rfl = Expr::Var(AstName {
-                text: "byComputing".into(),
+                text: crate::check::BY_COMPUTING.into(),
                 span: rules.last().expect("a rule").span,
             });
             // The `byComputing` is the compiler's, at the last rule's span: noting it

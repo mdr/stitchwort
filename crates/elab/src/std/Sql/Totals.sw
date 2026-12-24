@@ -112,14 +112,14 @@ def Sql.Total.only (total: Sql.Total row a) (table: Text): (cells: List Sql.Cell
 
 --| The total over all the rows: one answer, always, also when there are
 --| no rows.
-def Sql.From.total (from: Sql.From db row) (total: Sql.Total row a): Sql.Rows db a := {
+def Sql.From.total (from: Sql.From db row) (total: Sql.Total row a): Sql.One db a := {
   pieces = Sql.selectPieces [total.text] from.source,
-  rows = state => [total.of (from.rows state)],
+  value = total.of ∘ from.rows,
   read = Sql.Total.only total from.name
 }
 
 --| The total over all the query's rows.
-def Sql.Query.total (query: Sql.Query db row) (total: Sql.Total row a): Sql.Rows db a := query.asFrom.total total
+def Sql.Query.total (query: Sql.Query db row) (total: Sql.Total row a): Sql.One db a := query.asFrom.total total
 
 --| A key with the total of the rows that have it.
 type Sql.Group (k: Type) (t: Type) = { key: k, total: t }
@@ -261,21 +261,21 @@ def Sql.Groups.orderBy (groups: Sql.Groups db k t) (order: Sql.Order (Sql.Group 
 
 test "Sql: a count of no rows is 0, a sum of none is null, and sumOrZero says 0" :=
   let none := Sql.Example.table.all.where (Sql.Example.a.atLeast 99)
-  (none.total Sql.count).run Sql.Example.rows == [0]
-    ∧ (none.total Sql.Example.a.expr.sum).run Sql.Example.rows == [None]
-    ∧ (none.total Sql.Example.a.expr.sumOrZero).run Sql.Example.rows == [0]
-    ∧ (none.total Sql.Example.a.expr.least).run Sql.Example.rows == [None]
+  (none.total Sql.count).run Sql.Example.rows == 0
+    ∧ (none.total Sql.Example.a.expr.sum).run Sql.Example.rows == None
+    ∧ (none.total Sql.Example.a.expr.sumOrZero).run Sql.Example.rows == 0
+    ∧ (none.total Sql.Example.a.expr.least).run Sql.Example.rows == None
     ∧ (none.total Sql.Example.a.expr.sum).statement
       == { text = "select cast(sum(\"a\") as bigint) from \"pairs\" where \"a\" >= $1", values = [Whole 99] }
 
 test "Sql: totals pass over nulls" :=
   let all := Sql.Example.table.all
-  (all.total Sql.count).run Sql.Example.rows == [5]
-    ∧ (all.total Sql.Example.b.expr.counted).run Sql.Example.rows == [3]
-    ∧ (all.total Sql.Example.b.expr.sum).run Sql.Example.rows == [Some 11]
-    ∧ (all.total Sql.Example.b.expr.least).run Sql.Example.rows == [Some 1]
-    ∧ (all.total Sql.Example.b.expr.greatest).run Sql.Example.rows == [Some 9]
-    ∧ (all.where Sql.Example.b.isNull |> .total Sql.Example.b.expr.sum).run Sql.Example.rows == [None]
+  (all.total Sql.count).run Sql.Example.rows == 5
+    ∧ (all.total Sql.Example.b.expr.counted).run Sql.Example.rows == 3
+    ∧ (all.total Sql.Example.b.expr.sum).run Sql.Example.rows == Some 11
+    ∧ (all.total Sql.Example.b.expr.least).run Sql.Example.rows == Some 1
+    ∧ (all.total Sql.Example.b.expr.greatest).run Sql.Example.rows == Some 9
+    ∧ (all.where Sql.Example.b.isNull |> .total Sql.Example.b.expr.sum).run Sql.Example.rows == None
 
 test "Sql: rows with a null key are one group" :=
   let groups := Sql.Example.table.all.groupBy Sql.Example.b.expr Sql.Example.a.expr.sum |> .orderBy Sql.byKey.ascending
@@ -360,4 +360,4 @@ test "Sql: groups in their text keys' order by code point, and a text total" :=
       == ["Zebra", "apple"]
     ∧ (Sql.Example.table.all.total word.byCodePoint.least).statement.text
       == "select min(\"w\" collate \"C\") from \"pairs\""
-    ∧ (Sql.Example.table.all.total word.byCodePoint.greatest).run [(1, None), (2, None)] == [Some "apple"]
+    ∧ (Sql.Example.table.all.total word.byCodePoint.greatest).run [(1, None), (2, None)] == Some "apple"

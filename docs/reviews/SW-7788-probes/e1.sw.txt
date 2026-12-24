@@ -1,0 +1,14 @@
+namespace E1
+
+import Std (FieldOf)
+
+type Box (a: Type) = { item: a, count: Nat }
+type Pair2 (a: Type) (b: Type) = { left: a, right: b, both: List (a, b) }
+def setTo (f: FieldOf (Box a) a) (x: a) (b: Box a): Box a := f.put b x
+def setLate (f: FieldOf (Box a) b) (bx: Box a) (x: b): Box a := f.put bx x
+def nm (f: FieldOf (Pair2 a b) c) (witness: List (a, b)): Text := f.at
+test "param known later" := (setTo (.item) 3 { item = 1, count = 0 }).item == 3
+  ∧ (setLate (.count) { item = "x", count = 0 } 5).count == 5
+  ∧ (setLate (.item) { item = "x", count = 0 } "y").item == "y"
+  ∧ nm (.right) [(1, "a")] == "right" ∧ nm (.both) [(1, "a")] == "both"
+def changeType: FieldOf (Box Nat) Text := .item

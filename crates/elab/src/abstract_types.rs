@@ -519,10 +519,21 @@ impl Elaborator {
                  but not what is inside it"
             ));
         }
-        error.with_note(listed).with_note(format!(
-            "if none of them does what you need, a function is missing from `{short}`'s \
+        // The standard library's own type, used from a program: its home
+        // isn't the program's to add to.
+        let library = |namespace: &str| namespace == "Std" || namespace.starts_with("Std.");
+        let theirs = library(&home) && !library(self.root().trim_end_matches('.'));
+        error.with_note(listed).with_note(if theirs {
+            format!(
+                "`{short}` is the standard library's, and what a program may do with one is \
+                 what its functions do: its documentation says what it is for"
+            )
+        } else {
+            format!(
+                "if none of them does what you need, a function is missing from `{short}`'s \
                  library: add it in `{home}`, stated with `{short}`'s functions only"
-        ))
+            )
+        })
     }
 
     /// For abstract type `d`, just declared: no instance is derived (`==`,

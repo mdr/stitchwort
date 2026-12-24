@@ -1,5 +1,6 @@
 import Sql.Answer (Cells)
-import Sql.Clash (Taken, CantHold, NotMade)
+import Sql.Clash (Taken, CantHold, NotMade, Missing, StillUsed)
+import Sql.Way (Kept)
 import Sql.Wrong (Unreadable)
 import Postgres.Status (Idle, InTransaction, FailedTransaction)
 
@@ -671,3 +672,188 @@ test "Sql.overPostgres: no tries is read as one" :=
     ]
     Sql.Tests.booking
     == ("saved: seat 1", [])
+
+test "Sql.overPostgres: a notes function that fails stops the handler with its reason, and the connection is closed" :=
+  Clock.fixed (Instant.ofSeconds 0) (() =>
+    Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ [Postgres.Tests.goodbye]] (() =>
+      Fail.toResult (() =>
+        Sql.overPostgres Postgres.Tests.desk
+          { tables = [] }
+          [db := ()]
+          (notes := lines => Fail.fail "no log to write to")
+          (() => "started"))))
+    == (Err "no log to write to", [])
+
+-- ── Refusals the model answers: a row pointed at that isn't there, or still pointed at ──
+
+--| Books by number, and loans of them: a loan is its number and its
+--| book's. The library's own writes, so that what is sent is what a
+--| program's writes send.
+type Sql.Tests.Shelf = { books: List Nat, loans: List (Nat, Nat) }
+
+def Sql.Tests.bookId: Sql.Column Nat Nat := { name = "id", get = book => book, put = _ x => x }
+
+def Sql.Tests.loanId: Sql.Column (Nat, Nat) Nat := { name = "id", get = .fst, put = r x => (x, r.snd) }
+
+def Sql.Tests.loanBook: Sql.Column (Nat, Nat) Nat := { name = "book", get = .snd, put = r x => (r.fst, x) }
+
+def Sql.Tests.loanOf: Sql.Link Sql.Tests.Shelf (Nat, Nat) Nat := {
+  table = "loans",
+  column = Sql.Tests.loanBook.field,
+  rows = .loans,
+  target = "books",
+  key = Sql.Tests.bookId.field,
+  targetRows = .books
+}
+
+def Sql.Tests.books: Sql.Table Sql.Tests.Shelf Nat := {
+  name = "books",
+  shape = Sql.Shape.of ((id: Nat) => id) |> .with Sql.Tests.bookId,
+  whole = r => byComputing,
+  key = Sql.Tests.bookId.unique,
+  referredBy = [Sql.Tests.loanOf.back],
+  rows = .books,
+  put = shelf rows => { shelf | books = rows },
+  stored = shelf rows => byComputing
+}
+
+def Sql.Tests.loans: Sql.Table Sql.Tests.Shelf (Nat, Nat) := {
+  name = "loans",
+  shape = Sql.Shape.of ((id book: Nat) => (id, book)) |> .with Sql.Tests.loanId |> .with Sql.Tests.loanBook,
+  whole = r => byComputing,
+  key = Sql.Tests.loanId.unique,
+  references = [Sql.Tests.loanOf.out],
+  rows = .loans,
+  put = shelf rows => { shelf | loans = rows },
+  stored = shelf rows => byComputing
+}
+
+--| The server hears `before` and then these steps' statements, with
+--| their values, in one write, and says `says`.
+def Sql.Tests.asked (before: List Text) (steps: List Sql.Step) (says: List Bytes): Net.Exchange := {
+  hears = (Postgres.Exchange.write
+        (before.map (text => (text, []))
+          ++ steps.map (step => (step.statement.query.text, step.statement.query.values)))).getOr Bytes.empty,
+  does = [Net.Step.Says (Bytes.concat says)]
+}
+
+--| [`Sql.Tests.talk`] for a program on the shelf.
+def Sql.Tests.lending (script: List Net.Exchange) (prog: () → {Sql Sql.Tests.Shelf, Net, Clock, Fail} Text):
+    (Text, List Net.Unexpected) :=
+  Clock.fixed (Instant.ofSeconds 0) (() =>
+    Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ script] (() =>
+      match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } prog) with
+        | Ok said => said
+        | Err why => "failed: ${why}"))
+
+def Sql.Tests.opened: List Text := ["BEGIN ISOLATION LEVEL SERIALIZABLE", "SAVEPOINT body"]
+
+def Sql.Tests.openedSaid: List Bytes := [Postgres.Tests.did "BEGIN", Postgres.Tests.did "SAVEPOINT"]
+
+--| A loan of book 9, which the shelf of these tests hasn't.
+def Sql.Tests.stray: Sql.Write Sql.Tests.Shelf := Sql.Tests.loans.insert (77, 9)
+
+test "Sql: a loan's insert asks first whether the number is taken, then whether the book is there" :=
+  Sql.Tests.stray.steps.map (step => (step.statement.text, step.noRow, step.atRows))
+    == [
+      ("select 1 from \"loans\" where \"id\" = $1 limit $2", None, Some (1, Taken "loans")),
+      (
+        "select 1 where (not exists (select 1)) or exists (select 1 from \"books\" where \"id\" = $1)",
+        Some (Missing "loans" "book" "books"),
+        None
+      ),
+      (
+        "insert into \"loans\" (\"id\", \"book\") values ($1, $2) on conflict do nothing returning \"id\"",
+        Some (Taken "loans"),
+        None
+      )
+    ]
+
+test "Sql: a delete of books asks first whether a loan points at one of them" :=
+  (Sql.Tests.books.delete (Sql.Tests.bookId.is 9)).steps.map (step => (step.statement.text, step.atRows))
+    == [
+      (
+        "select 1 from \"loans\" where \"book\" in (select \"id\" from \"books\" where (\"id\" = $1)) limit $2",
+        Some (1, StillUsed "books" "loans" "book")
+      ),
+      ("delete from \"books\" where \"id\" = $1", None)
+    ]
+
+test "Sql.overPostgres: a row that points at nothing is Missing, as on the model: asked, never the server's error" :=
+  let steps := Sql.Tests.stray.steps
+  Sql.Tests.lending
+    [
+      Sql.Tests.asked Sql.Tests.opened
+        (steps.take 1)
+        (Sql.Tests.openedSaid ++ [Postgres.Tests.gave [], Postgres.Tests.ready InTransaction]),
+      Sql.Tests.asked [] (steps.drop 1 |> .take 1) [Postgres.Tests.gave [], Postgres.Tests.ready InTransaction],
+      Sql.Tests.declined,
+      Postgres.Tests.goodbye
+    ]
+    (() => Sql.Tests.how Sql.Tests.stray.save)
+    == ("refused: Missing \"loans\" \"book\" \"books\"", [])
+    ∧ (Sql.onModel ({ books = [1], loans = [] }: Sql.Tests.Shelf) Kept (() =>
+      Fail.toResult (() => Sql.Tests.stray.save))).snd
+      == Ok (Err (Missing "loans" "book" "books"))
+
+test "Sql.overPostgres: a row taken and pointing at nothing is Taken on both, the first asked" :=
+  Sql.Tests.lending
+    [
+      Sql.Tests.asked Sql.Tests.opened
+        (Sql.Tests.stray.steps.take 1)
+        (Sql.Tests.openedSaid ++ [Postgres.Tests.gave ["1"], Postgres.Tests.ready InTransaction]),
+      Sql.Tests.declined,
+      Postgres.Tests.goodbye
+    ]
+    (() => Sql.Tests.how Sql.Tests.stray.save)
+    == ("refused: Taken \"loans\"", [])
+    ∧ (Sql.onModel ({ books = [1], loans = [(77, 1)] }: Sql.Tests.Shelf) Kept (() =>
+      Fail.toResult (() => Sql.Tests.stray.save))).snd
+      == Ok (Err (Taken "loans"))
+
+test "Sql.overPostgres: a row still pointed at is StillUsed, as on the model, and the delete is not sent" :=
+  let gone := Sql.Tests.books.delete (Sql.Tests.bookId.is 1)
+  Sql.Tests.lending
+    [
+      Sql.Tests.asked Sql.Tests.opened
+        (gone.steps.take 1)
+        (Sql.Tests.openedSaid ++ [Postgres.Tests.gave ["1"], Postgres.Tests.ready InTransaction]),
+      Sql.Tests.declined,
+      Postgres.Tests.goodbye
+    ]
+    (() => Sql.Tests.how gone.save)
+    == ("refused: StillUsed \"books\" \"loans\" \"book\"", [])
+    ∧ (Sql.onModel ({ books = [1], loans = [(77, 1)] }: Sql.Tests.Shelf) Kept (() =>
+      Fail.toResult (() => gone.save))).snd
+      == Ok (Err (StillUsed "books" "loans" "book"))
+
+test "Sql.overPostgres: inside a transaction a Missing takes back to the write's savepoint, and the transaction goes on" :=
+  let steps := Sql.Tests.stray.steps
+  Sql.Tests.lending
+    [
+      Sql.Tests.asked
+        (Sql.Tests.opened ++ ["SAVEPOINT write"])
+        (steps.take 1)
+        (Sql.Tests.openedSaid
+          ++ [Postgres.Tests.did "SAVEPOINT", Postgres.Tests.gave [], Postgres.Tests.ready InTransaction]),
+      Sql.Tests.asked [] (steps.drop 1 |> .take 1) [Postgres.Tests.gave [], Postgres.Tests.ready InTransaction],
+      Sql.Tests.asked ["ROLLBACK TO SAVEPOINT write", "RELEASE SAVEPOINT write"] (Sql.Tests.books.insert 9).steps [
+        Postgres.Tests.did "ROLLBACK",
+        Postgres.Tests.did "RELEASE",
+        Postgres.Tests.gave ["9"],
+        Postgres.Tests.ready InTransaction
+      ],
+      Sql.Tests.committed,
+      Postgres.Tests.goodbye
+    ]
+    (() =>
+      match Throw.toResult (() =>
+        Sql.transaction
+          ((() =>
+            let loan := Sql.Tests.stray.save
+            let book := (Sql.Tests.books.insert 9).save
+            "${Sql.Tests.how loan}, then ${Sql.Tests.how book}"): ()
+            → {Sql Sql.Tests.Shelf, Fail, Throw Text} Text)) with
+        | Ok said => said
+        | Err why => why)
+    == ("refused: Missing \"loans\" \"book\" \"books\", then saved", [])

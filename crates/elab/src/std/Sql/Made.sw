@@ -168,23 +168,30 @@ theorem Sql.Made.insertedIs ∀ (made: Sql.Made db row) (make: Nat → row) (key
 --| is sent is `insert` of the other columns, `on conflict do nothing
 --| returning` the made column: a row back is the new number, and no row
 --| means `Taken` (another unique column's value is in use), with the
---| table as it was.
+--| table as it was. In a table that holds references, `Taken` and then
+--| `Missing` are asked first ([`Sql.Table.insertGuards`]), so `steps`
+--| ends with the insert.
 def Sql.Made.insert (made: Sql.Made db row) (make: Nat → row): Sql.Add db := {
   refused = made.refusal (make 0),
   steps = match made.refusal (make 0) with
     | Some _ => []
-    | None => [
-      {
-        statement = Sql.Statement.of
-          ([
-            Raw
-              "insert into ${Sql.name made.table.name} (${(made.given.map (field => Sql.name field.name)).joinWith ", "}) values ("
-          ]
-            ++ Sql.Piece.join (made.given.map (field => [Hole (field.write (make 0))])) ", "
-            ++ [Raw ") on conflict do nothing returning ${Sql.name made.column.name}"]),
-        noRow = Some (Taken made.table.name)
-      }
-    ],
+    | None =>
+      -- The made column has no value yet, so it is no part of what is asked before the insert.
+      made.table.insertGuards made.table.unique
+        (make 0)
+        ((made.table.valuesOf (make 0)).filter (.fst != made.column.name))
+        ++ [
+          {
+            statement = Sql.Statement.of
+              ([
+                Raw
+                  "insert into ${Sql.name made.table.name} (${(made.given.map (field => Sql.name field.name)).joinWith ", "}) values ("
+              ]
+                ++ Sql.Piece.join (made.given.map (field => [Hole (field.write (make 0))])) ", "
+                ++ [Raw ") on conflict do nothing returning ${Sql.name made.column.name}"]),
+            noRow = Some (Taken made.table.name)
+          }
+        ],
   read = Sql.Stored.only made.table.name made.column.name,
   rest = key => [],
   fresh = made.fresh,

@@ -1,0 +1,10 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+4 lemmas, 0 goals without one
+
+bool-constant-branches goal 1: theorem orFalseGoal1 (b: Bool): b = (if b then True else False) := ?
+bool-constant-branches goal 2: theorem allTwoGoal1 (b: Bool) (c: Bool): [b, c].all (x => x) = b := ?
+bool-constant-branches goal 3: theorem anyTwoGoal1 (b: Bool) (c: Bool): [b, c].any (x => x) = b := ?
+bool-constant-branches goal 4: theorem besideBoolGoal1 (k: Nat) (b: Bool): (k <= 2) = (k <= 2 && b) := ?

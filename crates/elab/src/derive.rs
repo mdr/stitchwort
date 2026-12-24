@@ -2308,7 +2308,7 @@ impl Elaborator {
                     vec![
                         s.var("%s"),
                         call(&tag, vec![s.var("%s")]),
-                        s.var("byComputing"),
+                        s.var(crate::check::BY_COMPUTING),
                     ],
                 ),
                 s.var("%s"),
@@ -2325,7 +2325,7 @@ impl Elaborator {
                     field_patterns(ctor, s.span, &|k| format!("%a{k}")),
                     s.span,
                 );
-                s.equation(&eta, vec![pattern], s.var("byComputing"))
+                s.equation(&eta, vec![pattern], s.var(crate::check::BY_COMPUTING))
             })
             .collect();
         let tag_is = s.eq(call(&tag, vec![s.var("%s")]), s.var("%t"));
@@ -3247,7 +3247,7 @@ pub(crate) fn fields_equal(
     };
     // `C %a… = C %a…[%z…]` holds by conversion: the two sides differ only in
     // proofs of the same propositions.
-    let mut proof = var("byComputing");
+    let mut proof = var(crate::check::BY_COMPUTING);
     if !proofs.is_empty() {
         let names: Vec<String> = proofs.iter().map(|p| z(*p)).collect();
         let names: Vec<&str> = names.iter().map(String::as_str).collect();

@@ -1,6 +1,6 @@
 # A field as a value
 
-SW-7788. A paper: nothing here is built. Each claim is marked **[run]**
+SW-7788. A paper; stages 1 and 2 were built after it (§8). Each claim is marked **[run]**
 (tried on 24 Dec 2026 with the batch 12 compiler and its own std; the
 files are in [`field-values/`](field-values/)), **[read]** or **[guess]**.
 
@@ -138,3 +138,86 @@ all of this until then.
   **[guess: no such attribute exists; not searched]**.
 - `def x := e` without a type is a parse error **[run]**, so each field
   value in A states its type twice.
+
+## 8. As built (24 Dec 2026, D4204 provisional)
+
+Stages 1 and 2 are built; this section says where they differ from the
+sketch above. All **[run]** with the lane's compiler.
+
+- **The name is `FieldOf`.** `Field` is taken in std by the algebra's
+  interface (`Ring/Field.sw`). `FieldOf Parcel Text` reads as "a field of
+  `Parcel` holding `Text`".
+- **A field carries its setter and three proofs**, not only a getter:
+  `{ steps, get, put, putGet, getPut, putPut }`. `Sql.Column` already
+  needs `put` (`set`, `change`), and the proofs are the evidence the
+  kernel can check: `get` and `put` are of one field. Each is
+  `byComputing` (a record that holds its own type has no eta, so its
+  `getPut` matches the record first). What the kernel can't check is that
+  the *name* is that field's: it is text the compiler writes from the
+  declaration it has just resolved the getter in, as a derived
+  description's names are.
+- **`place` counts the fields that hold data**, so it is the place in a
+  description, which leaves proof fields out. `field.namesIn (Json.shapeOf
+  Parcel)` gives `["weight_g", "grams"]` for `.weight.grams`.
+- **The rule** is in `crates/elab/src/field_value.rs`: a section of field
+  reads whose expected type is `Std.FieldOf r a` is elaborated as the
+  record literal a user could write (one step), or `FieldOf.then` of the
+  steps. No kernel term is built by hand. Where the type is `FieldOf` but
+  `r` isn't known yet the section waits, as a section waits for its
+  argument's type. Where the expected type is a function type or unknown,
+  nothing changes. `Field.of` was not built: nothing needs it.
+- **Refused**: a name that isn't a field (at any step, with "did you
+  mean"), a function called with a dot, a section with arguments, a proof
+  field, a `new` type's `.value`, a type that isn't a record (shared
+  fields of a union included), all `E-NOT-A-FIELD`; a field of
+  the wrong type, `E-TYPE-MISMATCH`; a field a later field's type
+  mentions, `E-RECORD-UPDATE`. A library that wants only a record's own
+  field asks `[auto plain: field.steps.length = 1]` (`E-AUTO-FALSE`).
+
+**The Sql library with columns as fields** ([`sql-columns.sw`](field-values/sql-columns.sw),
+a cut-down copy of the types; `Std.Sql` is unchanged):
+
+```
+-- before: one per column, eleven in the parcel service
+def Parcels.owner: Sql.Column Parcel Text := { name = "owner", get = .owner, put = r x => { r | owner = x } }
+… |> .where (Parcels.owner.is owner) |> .orderBy Parcels.id
+
+-- after: none
+Parcels.table.all |> .where (.owner) (Test.is owner) |> .orderBy (.id)
+Parcels.table.all |> .whereIs (.owner) owner |> .orderBy (.id)
+Parcels.table.all |> .where (Sql.is (.owner) owner)          -- conditions.sw.txt
+```
+
+`.where (.owner.is owner)` can't be typed: the section's expected type is
+a condition, not a field, so there is nothing to say `.owner` is the field
+and `.is` a call on it ([`conditions.sw.txt`](field-values/conditions.sw.txt)).
+What the library would change: every `column: Sql.Column row a` parameter
+becomes `field: FieldOf row a` (with the `plain` condition), and
+`Sql.Column` goes; a column's name is the field's unless the table lists
+another for it (`renamed = [(3, "weight_g")]` in the probe, by place; a
+mark `@[sql.name "weight_g"]` on the field would be the same list written
+at the declaration, once declared marks exist); `Sql.Shape.with` takes the
+field (`.with (.id)`); and `Sql.Table.whole`, which exists to catch a
+column reading the wrong field, has less to catch, since a field's getter
+and name can't disagree (below).
+
+**A field can't be built by hand (the review's finding 3, SW-8022).**
+`FieldOf` was first a plain record, so `{ honest | steps = [{ place = 1,
+name = "sender" }] }` checked. Making it `abstract` would stop that at a
+cost that isn't paid ([`abstract-cost/`](field-values/abstract-cost/), a
+two-namespace project, **[run]** on batch 34's compiler): every function
+of an abstract type's home is sealed, so `owner.read p = p.owner` for a
+variable `p` is `E-REFL`, and the home can't state the lemma, one per
+field of every record. What is built is the stamp of
+[computing-through-abstract.md](computing-through-abstract.md) (SW-8036,
+option 0): `FieldOf` stays an ordinary record with one more field,
+`genuine: FieldOf.Genuine r a steps get put`, of an abstract type with one
+constructor. The compiler's rule writes the stamp for a section;
+`FieldOf.then` gets its own from `FieldOf.Genuine.then`, the home's one
+function. **[run]**: reads, puts and names compute by `byComputing` on a
+variable record (`examples/accept/field-value.sw`), and five forgeries are
+refused (`examples/reject/field-value-forged-*.sw`): an update of `steps`
+and a field value of `.steps` (`E-RECORD-UPDATE`), another field's stamp
+(`E-TYPE-MISMATCH`), the constructor by hand and a `match` on a stamp
+(`E-ABSTRACT`). No theorem of the library shows the stamp's constructor,
+so the unifier has nothing to fill one in from (that note's finding 1).
