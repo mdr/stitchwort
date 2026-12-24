@@ -774,9 +774,9 @@ On a database the text is what runs. The model can't run SQL, so `meaning` gives
 <!-- output: audit workshop.sw --no-search -->
 ```
 ✓ everyRequestKeepsCharged
-    rests on the meaning `latest` (workshop.sw:201) gives to the text `latestText`, which nothing checks against the text
+    rests on the meaning `latest` (workshop.sw:199) gives to the text `latestText`, which nothing checks against the text
 ✓ everyMixtureKeepsCharged
-    rests on the meaning `latest` (workshop.sw:201) gives to the text `latestText`, which nothing checks against the text
+    rests on the meaning `latest` (workshop.sw:199) gives to the text `latestText`, which nothing checks against the text
 What `main` trusts beyond the kernel (each explained by `--trust`):
   outside itself, it can do 17 things:
     IO.print, clock.now, clock.elapsed, clock.pause, env.get, entropy.bytes, net.listen, net.accept,
