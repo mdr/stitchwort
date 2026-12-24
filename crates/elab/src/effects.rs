@@ -3864,7 +3864,7 @@ pub(crate) type PerformsKey = (DefId, usize, usize, bool, bool);
 /// asked for every call each time an expression around it is checked. What
 /// else the answer reads (the abilities declared so far, and whether a
 /// description's recursion is in scope, [`decode`]) is part of the key.
-fn def_performs_after(cx: &Ctx, id: DefId, explicit: usize) -> Result<bool> {
+pub(crate) fn def_performs_after(cx: &Ctx, id: DefId, explicit: usize) -> Result<bool> {
     let g = cx.g();
     let key = (
         id,

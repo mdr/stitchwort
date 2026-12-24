@@ -11,5 +11,5 @@ expression: output
    │ 
    │ Note 1: the part of it that is false is `name.all (char => Http.Header.tokenChar char.toNat)`, in `Http.Header.fine`
    │ 
-   │ Note 2: the first item it is false for is `'C'`
+   │ Note 2: the first item it is false for is `'C'`, a capital letter
 ───╯

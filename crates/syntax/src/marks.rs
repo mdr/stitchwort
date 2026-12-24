@@ -171,11 +171,19 @@ pub struct Generated {
     pub instance: Vec<Decl>,
 }
 
-/// The source of the instance `marked` asks for. `proof(c, k)` says whether
-/// field `k` of constructor `c` is a proof, which only the checked type
-/// tells.
-pub fn generate(marked: &Marked, proof: &dyn Fn(usize, usize) -> bool) -> Res<Generated> {
-    let mut definitions = Gen::new(marked, proof)?.declarations()?;
+/// What a field is, which only the checked type tells.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum FieldKind {
+    Proof,
+    /// Data, with the marked type itself somewhere in its type.
+    HoldsItself,
+    Data,
+}
+
+/// The source of the instance `marked` asks for. `kind(c, k)` says what
+/// field `k` of constructor `c` is.
+pub fn generate(marked: &Marked, kind: &dyn Fn(usize, usize) -> FieldKind) -> Res<Generated> {
+    let mut definitions = Gen::new(marked, kind)?.declarations()?;
     let (.., instance) = definitions.pop().expect("the instance is generated last");
     let mut parts: BTreeMap<Part, Vec<(Decl, Vec<Decl>)>> = BTreeMap::new();
     for (part, signature, equations) in definitions {
@@ -224,7 +232,7 @@ pub fn expand(module: &mut Module, text: &str) -> Vec<Diagnostic> {
                             .to_string(),
                         base: from,
                     };
-                    match Gen::new(&marked, &|_, _| false) {
+                    match Gen::new(&marked, &|_, _| FieldKind::Data) {
                         Ok(mut generator) => {
                             placeholder = Some(generator.instance_signature());
                             module.marked.push(marked);
@@ -349,8 +357,8 @@ struct Gen<'a> {
     attrs: &'a [Attribute],
     /// Where `text` starts in the file.
     base: u32,
-    /// Whether field `k` of constructor `c` is a proof.
-    proof: &'a dyn Fn(usize, usize) -> bool,
+    /// What field `k` of constructor `c` is.
+    field_kind: &'a dyn Fn(usize, usize) -> FieldKind,
     /// The definitions made so far.
     definitions: Vec<Definition>,
     /// How many pairs of list and option functions there are.
@@ -358,7 +366,7 @@ struct Gen<'a> {
 }
 
 impl<'a> Gen<'a> {
-    fn new(marked: &'a Marked, proof: &'a dyn Fn(usize, usize) -> bool) -> Res<Gen<'a>> {
+    fn new(marked: &'a Marked, field_kind: &'a dyn Fn(usize, usize) -> FieldKind) -> Res<Gen<'a>> {
         let (mark, decl, span, text) = (marked.mark, &marked.decl, marked.at, &marked.text);
         let Decl::Data {
             name,
@@ -423,7 +431,7 @@ impl<'a> Gen<'a> {
             new_type: new_type.is_some(),
             attrs,
             base: marked.base,
-            proof,
+            field_kind,
             definitions: Vec::new(),
             helpers: 0,
         })
@@ -813,7 +821,8 @@ impl<'a> Gen<'a> {
     fn kind(&mut self, c: usize, ctor: &CtorDecl, k: usize) -> Res<Kind> {
         let field = &ctor.fields[k];
         let ty_span = field.ty.span();
-        if (self.proof)(c, k) {
+        let field_kind = (self.field_kind)(c, k);
+        if field_kind == FieldKind::Proof {
             if let Some(a) = field
                 .attrs
                 .iter()
@@ -834,11 +843,12 @@ impl<'a> Gen<'a> {
             }
             return Ok(Kind::Proof(self.written(ty_span).to_string()));
         }
-        if let Some(holds) = self.holds(&field.ty) {
+        let holds_itself = field_kind == FieldKind::HoldsItself;
+        if holds_itself && let Some(holds) = self.holds(&field.ty) {
             let (to, from, shape) = self.recursive(&holds, &field.ty);
             return Ok(Kind::Recursive(Box::new(Recursive { to, from, shape })));
         }
-        if self.mentions(ty_span, &self.name.text) {
+        if holds_itself {
             return Err(Box::new(
                 Diagnostic::error(
                     "E-MARK-FIELD",

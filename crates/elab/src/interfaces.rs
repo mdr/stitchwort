@@ -2182,6 +2182,20 @@ fn none(cx: &Ctx, interface: DataId, goal: &Value, head: Option<DataId>) -> Diag
     }
     // Instances of this module that aren't checked where this is.
     for name in e.unchecked_instances(interface) {
+        let marked = stitchwort_syntax::marks::Mark::of_instance(&name)
+            .and_then(|mark| Some((mark, name.strip_suffix(&mark.instance_name(""))?)));
+        if let Some((mark, ty)) = marked {
+            // Every such instance is listed, and a mark's is for one type.
+            if head.is_none_or(|h| **g.data(h).name() != *ty) {
+                continue;
+            }
+            d = d.with_note(format!(
+                "`{ty}` is marked `@[{}]`, but its instance is checked after this, since it \
+                 depends on it: move what it needs out of this declaration",
+                mark.name
+            ));
+            continue;
+        }
         d = d.with_note(format!(
             "`{name}` is an instance in this module, but it's checked after this, since it \
              depends on it: move what it needs out of this declaration, or pass it by name"

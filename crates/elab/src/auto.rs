@@ -1147,6 +1147,35 @@ fn own_allowance(e: &Diagnostic) -> bool {
     )
 }
 
+/// What sort of character `item` is, where that says more than the
+/// character as written does: a rule about characters is usually about a
+/// class of them.
+fn character_kind(cx: &Ctx, item: &Value) -> Result<Option<&'static str>> {
+    let g = cx.g();
+    let Some(text) = g.env.builtins().text.as_ref() else {
+        return Ok(None);
+    };
+    let Value::Ctor(d, _, fields) = force(&g, item.clone())? else {
+        return Ok(None);
+    };
+    let (true, Some(code)) = (d == text.char, fields.first()) else {
+        return Ok(None);
+    };
+    let Value::Nat(code) = force(&g, code.clone())? else {
+        return Ok(None);
+    };
+    let Some(c) = u32::try_from(&*code).ok().and_then(char::from_u32) else {
+        return Ok(None);
+    };
+    Ok(match c {
+        c if c.is_control() => Some("a control character"),
+        c if c.is_uppercase() => Some("a capital letter"),
+        ' ' => Some("a space"),
+        c if !c.is_ascii() => Some("not ASCII"),
+        _ => None,
+    })
+}
+
 /// [`false_part`]'s notes, or the error that stopped it.
 fn false_part_notes(cx: &mut Ctx, test: &Value) -> Result<Vec<String>> {
     /// The most steps followed: operands taken, definitions unfolded.
@@ -1293,9 +1322,11 @@ fn false_part_notes(cx: &mut Ctx, test: &Value) -> Result<Vec<String>> {
                 break;
             };
             notes.extend(part.take());
+            let kind = character_kind(cx, &item)?;
             notes.push(format!(
-                "the first item it is false for is `{}`",
-                crate::shown::cut_to(&cx.show_as_written(&item), COMPUTED_SHOWN)
+                "the first item it is false for is `{}`{}",
+                crate::shown::cut_to(&cx.show_as_written(&item), COMPUTED_SHOWN),
+                kind.map(|kind| format!(", {kind}")).unwrap_or_default()
             ));
             let Some((name, body)) = lambda(p) else {
                 break;
