@@ -1,6 +1,6 @@
 use super::*;
 use stitchwort_core::budget::read_words;
-use stitchwort_core::value::{quote_as_written, quote_as_written_or};
+use stitchwort_core::value::{quote_as_written, quote_as_written_or, quote_shown_within_words};
 
 impl<'e> Ctx<'e> {
     pub fn error(
@@ -574,6 +574,10 @@ impl<'e> Ctx<'e> {
             Ok(Some(note)) => d.with_note(note),
             _ => d,
         };
+        let d = match self.half_proved_note(expected, found) {
+            Some(note) => d.with_note(note),
+            None => d,
+        };
         // What an alias stands for helps against an expected type shown
         // unfolded, not against the statement as written.
         let mut notes = Vec::new();
@@ -1108,6 +1112,77 @@ impl<'e> Ctx<'e> {
                 }
             }
         }
+    }
+
+    /// Where `expected` is, or computes to, `P ∧ Q`, and `found` is one of
+    /// the two: the note naming the other, which is what is left to prove.
+    /// A definition's name alone (`Sql.keepsThroughFailures …`) doesn't say
+    /// that it asks for two things, nor that one of them is there. Computed
+    /// aside, so a statement too big to compare only means no note.
+    fn half_proved_note(&self, expected: &Value, found: &Value) -> Option<String> {
+        let g = self.g();
+        let conv = stitchwort_core::value::conv;
+        let budget = &g.machine.budget;
+        let (first, proved, left) = budget.aside(crate::assume::side_limits(), || {
+            let Ok(Value::Data(d, parts)) = force(&g, expected.clone()) else {
+                return None;
+            };
+            let [p, q] = &parts[..] else {
+                return None;
+            };
+            if !g.env.registry().is_data(Builtin::And, d) {
+                return None;
+            }
+            match conv(&g, self.level(), p, found) {
+                Ok(true) => Some((true, p.clone(), q.clone())),
+                Ok(false) if conv(&g, self.level(), q, found) == Ok(true) => {
+                    Some((false, q.clone(), p.clone()))
+                }
+                _ => None,
+            }
+        })?;
+        let (proved, left) = (self.show(&proved), self.show_left(&left));
+        let (which, pair) = match first {
+            true => ("first", "(…, ?)"),
+            false => ("second", "(?, …)"),
+        };
+        Some(format!(
+            "two things are to be shown here, and this is a proof of the {which} only, \
+             `{proved}`; left to show is `{left}`: write the two as a pair, `{pair}`, and \
+             the goal of `?` is what is left"
+        ))
+    }
+
+    /// `left`, a statement a definition computed to, as [`Self::show`] shows
+    /// it, but with `…` for its conclusion where that computed to the inside
+    /// of a definition (a call of a lifted `match`): what is for all and what
+    /// is given are the author's own, and the rest isn't.
+    fn show_left(&self, left: &Value) -> String {
+        let g = self.g();
+        let Some(mut rest) = quote_shown_within_words(&g, self.level(), left) else {
+            return self.show(left);
+        };
+        let mut binders = Vec::new();
+        while let Term::Pi(name, icit, dom, cod, mark) = rest.strip_loc() {
+            binders.push((name.clone(), *icit, dom.clone(), *mark));
+            let cod = (**cod).clone();
+            rest = cod;
+        }
+        let inside = |(t, _): (&Term, usize)| match t {
+            Term::Def(id) => self.e.tables.match_columns.contains_key(id),
+            _ => false,
+        };
+        if binders.is_empty() || !rest.subterms().any(inside) {
+            return self.show(left);
+        }
+        // A variable outside all those in scope stands for the conclusion.
+        let mut names: Vec<Name> = vec!["…".into()];
+        names.extend(self.shown_names(false));
+        let conclusion = Term::Var(names.len() - 1 + binders.len());
+        let shown = (binders.into_iter().rev()).fold(conclusion, |cod, (name, icit, dom, mark)| {
+            Term::Pi(name, icit, dom, cod.into(), mark)
+        });
+        pretty::term_for_message_in(&g, self.e, &names, &shown)
     }
 
     /// A type computed from values (`CellAt "courier" schema`) is what a

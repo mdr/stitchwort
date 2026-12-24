@@ -8,4 +8,6 @@ expression: output
  15 │     | Both first second => first
     │                            ──┬──  
     │                              ╰──── expected `(sortedKeys xs).length = xs.length ∧ xs ≠ []`, but this has type `xs ≠ []`
+    │ 
+    │ Note: two things are to be shown here, and this is a proof of the second only, `xs ≠ []`; left to show is `(sortedKeys xs).length = xs.length`: write the two as a pair, `(?, …)`, and the goal of `?` is what is left
 ────╯

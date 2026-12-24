@@ -9,6 +9,8 @@ expression: output
     │   ───┬──  
     │      ╰──── this has the `found` type below
     │ 
-    │ Note: expected: Sql.keepsThroughFailures Shop.Charged shop way why (_ => Fail.toResult (_ => careless id))
-    │          found: shop.Charged
+    │ Note 1: expected: Sql.keepsThroughFailures Shop.Charged shop way why (_ => Fail.toResult (_ => careless id))
+    │            found: shop.Charged
+    │ 
+    │ Note 2: two things are to be shown here, and this is a proof of the first only, `shop.Charged`; left to show is `(now: Shop) → Text → now.Charged → …`: write the two as a pair, `(…, ?)`, and the goal of `?` is what is left
 ────╯
