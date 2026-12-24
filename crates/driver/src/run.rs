@@ -191,18 +191,18 @@ impl Session {
             .elab
             .current_namespace()
             .map_or("main".to_string(), |n| format!("{n}.main"));
-        self.main_named(&main_name, "main")
+        self.main_called(&main_name, "main")
     }
 
     /// [`Session::main`] for a program whose namespace has been left: its
     /// `main` is found, and called, by its full name `full`.
     pub fn main_by_full_name(&mut self, full: &str) -> Result<Main, Diagnostic> {
-        self.main_named(full, full)
+        self.main_called(full, full)
     }
 
     /// The definition named `main_name` in full as the program's `main`,
     /// called as `call` (how the current scope names it).
-    fn main_named(&mut self, main_name: &str, call: &str) -> Result<Main, Diagnostic> {
+    fn main_called(&mut self, main_name: &str, call: &str) -> Result<Main, Diagnostic> {
         let g = &self.elab.ev();
         let Some(index) = g.env.defs().iter().rposition(|d| **d.name() == *main_name) else {
             return Err(
