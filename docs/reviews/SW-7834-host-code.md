@@ -184,8 +184,11 @@ to the pipe are ordinary code); a signal between a check and a wait can't
 be lost, since it is a byte in a pipe that every wait polls and nobody
 reads; `ask` takes the registration, so the second signal finds none and
 ends the run; a program whose reader has gone gets `EPIPE`, not SIGPIPE
-(ignored), and is ended at once. Rust's `Command` clears the signal mask
-in a child, so the blocked signals aren't inherited by Node. A shell's
+(ignored), and is ended at once. Whether Node, as the runner's child,
+inherits the blocked signals I did not establish: I believe Rust's
+`Command` clears the mask in a child but did not check its source, and
+the one run (SIGTERM to the runner ended Node too) doesn't tell the two
+apart. A shell's
 background job has SIGINT and SIGQUIT ignored, which the runner respects
 (`heeded_signals` leaves them out): my first SIGINT probes did nothing
 for that reason, and `SW-7834-dfl.py.txt` puts the defaults back as a
