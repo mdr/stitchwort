@@ -1082,7 +1082,7 @@ through its statement or its proof, is printed with a line for each, as
 
 ```
 ✓ topIsHeaviest
-    rests on the meaning `heaviest` (sql-service.sw:220) gives to the text `heaviestText`, which nothing checks against the text
+    rests on the meaning `heaviest` (sql-service.sw:213) gives to the text `heaviestText`, which nothing checks against the text
 ```
 
 It is found by the walk that finds a theorem's axioms, so it follows
@@ -1170,11 +1170,15 @@ rules out.
 keys still distinct), and in the shapes a proof wants, `insertRows`,
 `insertKeeps`, `insertNew`, `freshMeans`; `Add.thenSaved` and
 `thenRefused` (an add with more writes is saved, or refused, only as
-its parts were, with the same number). On the example
-(`examples/accept/sql-made-keys.sw`): `bookedIsNew` (the number
-answered is no earlier parcel's) and `bookRecorded` (the rule "every
-delivered parcel has a status" survives booking, whichever number is
-made: 14 lines).
+its parts were, with the same number). On the example (the claims of
+`examples/accept/sql-parcels.sw`, "A key the database makes"; it was a
+file of its own, `sql-made-keys.sw`, about parcels and their statuses,
+until SW-8025): `openedIsNew` (the number answered is no earlier
+claim's) and `openStaged` (the rule "every settled claim has a stage"
+survives opening one, whichever number is made: 14 lines). The parcel
+service, `sql-service.sw`, numbers its parcels this way too, and its
+`bookRecorded` and `everyRequestKeepsRecorded` hold for every number a
+booking may be given.
 
 **Tried on PostgreSQL 18.7** (a scratch server, the statements as the
 library sends them, prepared and executed):
@@ -1312,7 +1316,8 @@ b)`.
 ## What a saved write leaves (SW-8003)
 
 The proofs that a write keeps a rule (`deliverRecorded` in the two
-parcel examples, `bookRecorded` in `sql-made-keys.sw`) all began the
+parcel examples, `bookRecorded` in `sql-made-keys.sw`, which is
+`openStaged` in `sql-parcels.sw` since SW-8025) all began the
 same way: take `then` apart with `Sql.Write.thenSaved`, name the state
 in the middle, and for each write on the way call one law for the
 table it changed (`setRow`, `insertRows`) and one for each table it

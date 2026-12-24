@@ -2612,7 +2612,10 @@ time function against the calls the evaluator counts is
 A function that might not finish says `Partial` in its row, and so does
 everything that runs it (docs/proposals/partial.md, stage 1). It's written
 like an ability, but it has no operations and can't be handled; `Partial`
-is reserved.
+is reserved. It is the language's own and in no namespace, so nothing is
+imported for it: `import Std (Partial)` is `E-IMPORT-UNKNOWN`, which says
+to leave it out (as it does for the other reserved names, `byComputing`,
+`J` and `Quot`; SW-8092).
 
 ```
 def collatzSteps: Nat -> {Partial} Nat
@@ -2989,7 +2992,7 @@ The first list is everything the program can do outside itself: `IO`'s operation
 
 ```
 ✓ topIsHeaviest
-    rests on the meaning `heaviest` (sql-service.sw:220) gives to the text `heaviestText`, which nothing checks against the text
+    rests on the meaning `heaviest` (sql-service.sw:213) gives to the text `heaviestText`, which nothing checks against the text
 ```
 
 It is a note and never a failure. `--json` has `meanings` (each `name`, `at`, `text`) on the theorem, when there are any, and in `trust`.
