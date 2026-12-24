@@ -76534,10 +76534,12 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Found by the review of SW-7900; the same on main. evens/odds, each (n: Nat) (f: () → {Fail | e} Nat): {e} Nat, where one runs f under Fail.orElse through a marked record (runJob (MkJob f)), is refused with a message that contradicts itself: this isn't a function ... its type is Nat → (() → {Fail | e} Nat) → {e} Nat. The same function alone (alone in the file) is accepted. Cause not found. Program: /private/tmp/claude-550/s/318779087158/scratchpad/keep-7923/A.sw (project namespace P.A).",
+      "body": "Found by the review of SW-7900; the same on main. evens/odds, each (n: Nat) (f: () → {Fail | e} Nat): {e} Nat, where one runs f under Fail.orElse through a marked record (runJob (MkJob f)), is refused with a message that contradicts itself: this isn't a function ... its type is Nat → (() → {Fail | e} Nat) → {e} Nat. The same function alone (alone in the file) is accepted. Cause not found. Program: /private/tmp/claude-550/s/318779087158/scratchpad/keep-7923/A.sw (project namespace P.A).\n\nReviewed on Overmind: merge, no must-fix. Follow-ups SW-7969, SW-7970.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "2191ddd13d"
+      ]
     },
     {
       "id": 7924,
@@ -76825,10 +76827,12 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/third-service.md finding 1: 'a GET changes nothing' over Http.answer respond request is E-CASES-BUDGET in Http.Routes.respond, for two routes. Near: SW-7802.",
+      "body": "docs/reviews/third-service.md finding 1: 'a GET changes nothing' over Http.answer respond request is E-CASES-BUDGET in Http.Routes.respond, for two routes. Near: SW-7802.\n\nThe laws are in and used on quotes.sw; services whose handlers keep state can't use them yet: SW-7967. Model result: Fable, partly (measure not met), 50 min with SW-7944 (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "01fd35e861"
+      ]
     },
     {
       "id": 7942,
@@ -76875,7 +76879,9 @@
       "body": "docs/reviews/third-service.md finding 4; the trial's own sumSet is in docs/reviews/third-service/ledger.sw.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "01fd35e861"
+      ]
     },
     {
       "id": 7945,
@@ -77214,7 +77220,7 @@
     {
       "id": 7966,
       "title": "Database: try D4203 for real: serializable transactions run again on a conflict, two connections against a real Postgres",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77222,16 +77228,18 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "D4203's untried part, with SW-7871's two connections and for update. An experiment in Stitchwort; decides how Sql.transaction re-runs its body.",
+      "body": "D4203's untried part, with SW-7871's two connections and for update. An experiment in Stitchwort; decides how Sql.transaction re-runs its body.\n\ndocs/reviews/serializable-rerun.md has eleven rules for Sql.transaction. Orchestrator's calls, both reversible: the body's row stays closed in the first version (database, Fail, its own Throw), so no logging or clock inside a transaction yet; an insert that may clash is 'on conflict do nothing', never a caught 23505. Model result: Fable, worked, 17 min (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "9e588d45b8"
+      ]
     },
     {
       "id": 7967,
       "title": "Facts about every answer of a service whose handlers keep state: a theorem can't reach its routes",
       "status": "doing",
-      "agent": "",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:proof",
@@ -77246,8 +77254,8 @@
     {
       "id": 7968,
       "title": "Http.Route.Keeps: a path refuses only with 400, a path of segments and holes never refuses, and Keeps through under and spreads",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:proof",
