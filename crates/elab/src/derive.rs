@@ -2373,8 +2373,15 @@ impl Elaborator {
     }
 
     /// Declares `T.%C%P%k : (params) -> (fields before k) -> Prop`, the type
-    /// of proof field `k` of `C`, all its arguments explicit.
+    /// of proof field `k` of `C`, all its arguments explicit. Does nothing
+    /// if it's declared: `==`, `<` and `T.ext` each ask for it, in an order
+    /// that depends on the type (a record of a group gets its `ext` before
+    /// the group's `==`).
     pub(crate) fn derive_proof_type(&mut self, d: DataId, c: usize, k: usize) -> Result<()> {
+        let member = format!("%{}%P%{k}", self.kernel.data(d).ctors()[c].name);
+        if self.has_member(d, &member) {
+            return Ok(());
+        }
         let data = self.kernel.data(d);
         let ctor = &data.ctors()[c];
         let binders: Vec<(Name, Term)> = data
@@ -2395,7 +2402,6 @@ impl Elaborator {
             );
             body = Term::Lam(x.clone(), Icit::Explicit, Rc::new(body), ProofMark::Unknown);
         }
-        let member = format!("%{}%P%{k}", ctor.name);
         let name: Name = format!("{}.{member}", data.name()).into();
         let span = data.span();
         let id = kernel::declare_def(
