@@ -1,0 +1,41 @@
+-- Not a finding of SW-8142 itself: the model makes an add's number one of
+-- two (the sum of the rows' numbers + 1, or + 2), so on the model, whatever
+-- the shop, the second of two adds in one transaction is numbered twice the
+-- first. PostgreSQL numbers it one more. A handler that takes its writes
+-- back when `second == first + first` and keeps them otherwise does
+-- different things on the two, and a theorem "for every `way`" sees only the
+-- model's. Tried here as tests on four shops, both ways; the proof for every
+-- shop was not attempted.
+import Std (Bool, Fail, List, Nat, Option, Result, Sql, Text, Throw)
+import Std.Sql.Way (Kept, Reversed)
+
+type Job = { id: Nat, pence: Nat }
+type Shop = { jobs: List Job }
+
+def Jobs.table: Sql.Table Shop Job :=
+  Sql.table "jobs"
+    (.jobs)
+    (Sql.Shape.of (id pence => { id, pence }) |> .with (.id) |> .with (.pence))
+    (whole := job => byComputing)
+    (key := (.id))
+    |> .withMade (.id)
+
+--| WRONG on a database: keeps two jobs nobody asked for, unless the numbers
+--| are the model's.
+def watcher: {Sql Shop, Fail, Throw Text} Text := Sql.transaction (() =>
+  match (Jobs.table.add (id => { id, pence = 0 })).save, (Jobs.table.add (id => { id, pence = 0 })).save with
+    | Ok first, Ok second => if second == first + first then Throw.throw "taken back" else "kept"
+    | _, _ => Throw.throw "an add was refused")
+
+def shops: List Shop := [
+  { jobs = [] },
+  { jobs = [{ id = 1, pence = 3 }] },
+  { jobs = [{ id = 4, pence = 3 }, { id = 9, pence = 1 }] },
+  { jobs = [{ id = 2, pence = 3 }, { id = 3, pence = 1 }, { id = 50, pence = 1 }] }
+]
+
+test "on the model it always takes them back, both ways" :=
+  shops.all (shop =>
+    [Kept, Reversed].all (way =>
+      Sql.onModel shop way (() => Fail.toResult (() => Throw.toResult (() => watcher)))
+        == (shop, Ok (Err "taken back"))))
