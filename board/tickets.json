@@ -1,5 +1,5 @@
 {
-  "next": 7967,
+  "next": 7973,
   "tickets": [
     {
       "id": 47,
@@ -76557,14 +76557,14 @@
     {
       "id": 7925,
       "title": "After rewrite, match or cases goes into an if's branch, show the goal and messages in terms the reader wrote",
-      "status": "review",
+      "status": "doing",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:high"
       ],
-      "body": "From SW-7887's review (probes in /private/tmp/claude-550/s/318779087158/scratchpad/keep-7887). 1: rewrite ok then ? still shows the whole if, as do match's arms and rewrite at h; a plain if shows if True = True (s01.sw). 2: messages after it show { holds = True, sound = ... transported along ... }.sound, and a note advises the rewrite just done (f02.sw swapped; check/ctx.rs about line 1527); rewrite ok, ok on one if gives E-REWRITE-MOTIVE mentioning x' (j01.sw). The lane's snapshot rewrite-if-branch-false records both.",
+      "body": "From SW-7887's review (probes in /private/tmp/claude-550/s/318779087158/scratchpad/keep-7887). 1: rewrite ok then ? still shows the whole if, as do match's arms and rewrite at h; a plain if shows if True = True (s01.sw). 2: messages after it show { holds = True, sound = ... transported along ... }.sound, and a note advises the rewrite just done (f02.sw swapped; check/ctx.rs about line 1527); rewrite ok, ok on one if gives E-REWRITE-MOTIVE mentioning x' (j01.sw). The lane's snapshot rewrite-if-branch-false records both.\n\nReviewed 24 Dec: nothing false or misleading; merge after fixes. One program accepted before (rewrite repeatedly [e (rewrite ok), g], with an unused-rule warning) was refused: sent back so that the new step is a fallback and nothing accepted is refused; also the failure path that doubled per nested if (26.7 s at nine).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77223,6 +77223,102 @@
       ],
       "epic": "microservice",
       "body": "D4203's untried part, with SW-7871's two connections and for update. An experiment in Stitchwort; decides how Sql.transaction re-runs its body.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7967,
+      "title": "Facts about every answer of a service whose handlers keep state: a theorem can't reach its routes",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "SW-7941's laws hold for any row but can't be used on ledger.sw or desk.sw: the unifier computes both sides of respond request = respondUnchecked ?routes request before comparing them, and row order puts a conversion between equal lists. docs/proposals/proving-a-service.md. Rows as a type's argument are ruled out (D4186, D1160).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7968,
+      "title": "Http.Route.Keeps: a path refuses only with 400, a path of segments and holes never refuses, and Keeps through under and spreads",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7941: needed for '201 only from this route' on a route with a query or body.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7969,
+      "title": "A default parameter is lost when its function is given a total row: 'still waiting for start' at every call that omits it",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by the review of SW-7923; older than it for a lone function. docs/reviews/SW-7923-probes/reject/a5-default-alone.sw, a6-default-first-member.sw, a2-defaults.sw.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7970,
+      "title": "A group of functions checked again restarts once for each retyped member (24 s for a ring of 256), and the retry metrics don't count restarts",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Review of SW-7923, follow-ups 2 and 3.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7971,
+      "title": "A missing case for a record pattern names Header.%mk and suggests an arm that doesn't parse",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Review of SW-7716, follow-up 3; the byte case is being fixed on lane/SW-7716.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7972,
+      "title": "Small language gaps met proving facts about services: holds run and holds (() => run ()) differ; no arm equations for functions with abilities; e in a row tail isn't bound by itself in a statement",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "SW-7941's findings 4 to 6.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
