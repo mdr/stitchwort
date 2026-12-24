@@ -844,9 +844,9 @@ impl Elaborator {
                 continue;
             }
             if pending[i] || refers[i].iter().any(|&j| pending[j]) {
-                left.call_owner = true;
+                left.call_owner.push(d.span);
             } else {
-                left.unfinished = true;
+                left.unfinished.push(d.span);
             }
         }
         // Each chosen draft, with whether it is a `match` or a sealed
@@ -963,14 +963,14 @@ pub(crate) struct Preadmission {
 
 /// Why the body's own `match`es that weren't admitted early weren't: the
 /// note an error showing one gets ([`crate::lift::draft_note`]).
-#[derive(Default, Clone, Copy)]
+#[derive(Default)]
 pub(crate) struct MatchesLeft {
-    /// Some call the owner (or something else not final), directly or
+    /// Those that call the owner (or something else not final), directly or
     /// through a local definition.
-    pub call_owner: bool,
-    /// Some weren't finished when the body failed: their type or contents
+    pub call_owner: Vec<Span>,
+    /// Those not finished when the body failed: their type or contents
     /// were still to be worked out.
-    pub unfinished: bool,
+    pub unfinished: Vec<Span>,
 }
 
 /// `d`, with a note if it mentions a local definition that isn't final

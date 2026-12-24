@@ -38,7 +38,7 @@ use stitchwort_core::globals::{State, UpdateShown};
 use stitchwort_core::term::{Branch, NumArm};
 use stitchwort_core::value::{ELIDED, Head, eval, force};
 use stitchwort_core::{DefId, Ev, Icit, Name, Sort, Term, Value};
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::Elaborator;
 use crate::check::{Ctx, LetDef, Result};
@@ -1005,6 +1005,9 @@ pub(crate) fn draft_note(
     left: crate::local::MatchesLeft,
     owner: &stitchwort_syntax::ast::Name,
 ) -> Diagnostic {
+    if d.kind == Kind::MatchUnfinished {
+        return unfinished_note(d, &left, &owner.text);
+    }
     let shows = d.message.contains(DRAFT_SHOWN)
         || d.labels.iter().any(|l| l.message.contains(DRAFT_SHOWN))
         || d.notes.iter().any(|n| n.contains(DRAFT_SHOWN));
@@ -1019,7 +1022,7 @@ pub(crate) fn draft_note(
     let unfinished = "it wasn't finished when the body failed (its type, or something in it, \
                       was still to be worked out): writing its type, as in \
                       `let f: Nat → Nat := match …`, may help";
-    let why = match (left.call_owner, left.unfinished) {
+    let why = match (!left.call_owner.is_empty(), !left.unfinished.is_empty()) {
         (true, false) => calls,
         (false, true) => unfinished.to_string(),
         (true, true) => format!("either {calls}; or {unfinished}"),
@@ -1031,6 +1034,65 @@ pub(crate) fn draft_note(
     d.with_note(format!(
         "`(match …)` is a `match` in this declaration's body; {why}"
     ))
+}
+
+/// What to write where a `match` was needed before it was finished, when
+/// nothing more particular is known.
+const FINISHED_FIRST: &str = "a top-level helper with a written signature is finished before the \
+                              declaration that calls it: write this `match` as one and call it here";
+
+/// The error for the `match` at `span` of a definition, met before it was
+/// lifted ([`Kind::MatchUnfinished`]). In a definition's type (`in_type`)
+/// nothing is tried again, so it says what to write; in a body
+/// [`draft_note`] does, once it's known why the `match` wasn't finished.
+pub(crate) fn unfinished_match(span: Span, in_type: bool) -> Diagnostic {
+    let error = Diagnostic::error(
+        "E-MATCH-MOTIVE",
+        "a `match` is needed before it is finished",
+    )
+    .with_kind(Kind::MatchUnfinished)
+    .with_label(span, "this `match`")
+    .with_note(
+        "a `match` inside an expression is made into a definition of its own, and a \
+         definition's type can only mention finished ones",
+    );
+    match in_type {
+        true => error.with_note(FINISHED_FIRST),
+        false => error,
+    }
+}
+
+/// `error`, met while building the type of the `match` at `span`: if it is
+/// that another `match` isn't finished, with where that one was needed.
+pub(crate) fn needed_by(error: Diagnostic, span: Span) -> Diagnostic {
+    let own = error.labels.first().is_some_and(|l| l.span == span);
+    if error.kind != Kind::MatchUnfinished || own {
+        return error;
+    }
+    error.with_label(
+        span,
+        "needed by this `match`, whose own type or expression mentions it",
+    )
+}
+
+/// `d`, that a `match` in the body of `owner` was needed before it was
+/// finished, with why it wasn't and what to write.
+fn unfinished_note(d: Diagnostic, left: &crate::local::MatchesLeft, owner: &str) -> Diagnostic {
+    let is_in = |spans: &[Span]| d.labels.first().is_some_and(|l| spans.contains(&l.span));
+    if is_in(&left.call_owner) {
+        return d.with_note(format!(
+            "it calls `{owner}`, so it's defined together with `{owner}` and isn't finished \
+             until `{owner}` is: write what needs it as a top-level helper that takes what it \
+             uses of `{owner}` as a parameter, and call the helper from `{owner}`"
+        ));
+    }
+    if is_in(&left.unfinished) {
+        return d.with_note(
+            "its type, or something in it, was still to be worked out: writing its type, as in \
+             `let f: Nat → Nat := match …`, may help",
+        );
+    }
+    d.with_note(FINISHED_FIRST)
 }
 
 /// The draft whose body `span` is in, if any: the smallest whose source (a
