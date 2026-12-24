@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/test_failures.rs
+source: crates/cli/tests/tools/test_failures.rs
 expression: "run(&dir, &[\"--no-cache\"])"
 ---
   ✗ let block                             ran  (`==` is False)
@@ -26,8 +26,11 @@ expression: "run(&dir, &[\"--no-cache\"])"
       left:  2
       right: 1
       in: a < 1  (t.sw:22:13)
-  ✗ and, not a comparison                 ran  (evaluated to False)
-      in: List.all [1, 2] (n => n < 2)  (t.sw:23:49)
+  ✗ and, not a comparison                 ran  (`<` is False)
+      left:  2
+      right: 2
+      in: n < 2  (t.sw:23:71)
+      note: the first item it is false for is `2`, at [1]
   ✗ list                                  ran  (`==` is False)
       left:  [1, 2, 4]
       right: [1, 2, 3]

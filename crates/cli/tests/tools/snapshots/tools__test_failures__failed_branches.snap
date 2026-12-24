@@ -1,0 +1,61 @@
+---
+source: crates/cli/tests/tools/test_failures.rs
+expression: shown
+---
+  ✗ not                            ran  (evaluated to False)
+      note: what is under the `!` is true: `[1, 2].all (n => n < 3)`
+  ✗ not, a comparison              ran  (evaluated to False)
+      note: what is under the `!` is true: `1 + 1 == 2` (`2` and `2`)
+  ✗ or                             ran  (evaluated to False)
+      note: no side of the `||` is true: `1 == 2`, `2 == 3`
+  ✗ or, propositions               ran  (evaluated to False)
+      note: no side of the `||` is true: `1 == 2`, `2 == 3`
+  ✗ or, in a helper                ran  (evaluated to False)
+      note: no side of the `||`, in `isClosed`, is true: `status == 404` (`200` and `404`), `status == 410` (`200` and `410`), `499 < status` (`499` and `200`)
+  ✗ if                             ran  (`==` is False)
+      left:  3
+      right: 4
+      in: 3 == 4  (t.sw:17:29)
+  ✗ if, a constant                 ran  (`==` is False)
+      left:  409
+      right: 200
+      in: status == 200  (t.sw:6:51)
+  ✗ if, a comparison               ran  (`==` is False)
+      left:  "taken"
+      right: "free"
+      first difference at [0]: 't' vs 'f'
+      in: body == "free"  (t.sw:6:70)
+  ✗ match, a comparison            ran  (`==` is False)
+      left:  404
+      right: 200
+      in: status == 200  (t.sw:8:18)
+  ✗ match, a constant              ran  (evaluated to False)
+      note: the `match` on `Err "gone"`, in `succeeded`, takes an arm that is `False`
+  ✗ match on a number              ran  (`<` is False)
+      left:  13
+      right: 10
+      in: n < 10  (t.sw:5:10)
+  ✗ match on a number, a constant  ran  (evaluated to False)
+      note: the `match` on `0`, in `parity`, takes an arm that is `False`
+  ✗ and, then a match              ran  (evaluated to False)
+      in: parity 4  (t.sw:24:41)
+      note: the `match` on `0`, in `parity`, takes an arm that is `False`
+  ✗ a set                          ran  (`==` is False)
+      left:  2
+      right: 1
+      in: n == 1  (t.sw:25:40)
+      note: the first item it is false for is `2`
+  ✗ a set, any                     ran  (evaluated to False)
+      note: it is false for each of the 2 items of `[1, 2]`
+  ✗ a map                          ran  (`<` is False)
+      left:  4
+      right: 4
+      in: value < 4  (t.sw:27:58)
+      note: the first item it is false for is `(3, 4)`
+  ✗ a map, any                     ran  (evaluated to False)
+      note: it is false for each of the 2 items of `Map.fromList [(1, 2), (3, 4)]`
+  ✗ an option                      ran  (`<` is False)
+      left:  3
+      right: 3
+      in: n < 3  (t.sw:29:40)
+18 test(s): 0 passed, 18 failed (0 from the cache)

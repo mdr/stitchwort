@@ -247,7 +247,7 @@ def column (field: FieldOf Pet a): Text := field.at
 
 def renamed (pet: Pet): Pet := (.name: FieldOf Pet Text).put pet "Rex"
 
-test "a section is the field where one is expected" := column (.name) == "name" ∧ column (.legs) == "legs"
+test "a section is the field where one is expected" := column .name == "name" ∧ column .legs == "legs"
 test "a field can replace what it names" := (renamed { name = "Fido", legs = 4 }).name == "Rex"
 ```
 
@@ -275,7 +275,7 @@ A local definition whose name has a type in front, `def Nat.isBig`, is a *local 
 ```stitchwort
 def above (limit: Nat) (xs: List Nat): List Nat :=
   def Nat.isBig (n: Nat): Bool := limit < n
-  xs.filter (.isBig)
+  xs.filter .isBig
 
 test "a local method" := above 2 [1, 3, 5] == [3, 5]
 test "a local method named from outside" := above.Nat.isBig 2 3

@@ -2148,23 +2148,30 @@ fn none(
             };
             // A format's interface: the type is marked, not given an
             // instance (`marks.rs`).
-            let mark = crate::marks::MARKS.iter().find(|mark| {
+            e.declare_marks();
+            let mark = crate::marks::all().find(|mark| {
                 e.scope
                     .get(mark.interface)
                     .is_some_and(|(global, _)| global == Global::Data(interface))
             });
             if let Some(mark) = mark.filter(|_| user && ho != "Std") {
+                let why = match mark.made {
+                    crate::marks::Made::Described => "only marked types convert: ",
+                    crate::marks::Made::Folded => "",
+                };
                 d = d.with_note(format!(
-                    "only marked types convert: mark `{}` with `@[{}]` where it is declared, \
+                    "{why}mark `{}` with `@[{}]` where it is declared, \
                      or declare an instance of `{iface_name}` for it by hand {where_}",
                     g.data(h).name(),
                     mark.name
                 ));
             } else if !(user && io == "Std" && ho == "Std") {
-                d = d.with_note(format!(
+                let note = format!(
                     "an instance of `{iface_name}` for `{}` can be declared {where_}",
                     g.data(h).name()
-                ));
+                );
+                d.detail_mut().declare_note = Some(note.clone());
+                d = d.with_note(note);
             }
         }
         // The obligation's own note names the right `[auto …]` to add, and

@@ -1,0 +1,18 @@
+theorem shownPlain ∀ (p: Nat → Bool) (q: Nat → Prop) (n: Nat) (lemma: ∀ (m: Nat) => p m = False → q m)
+    (always: ∀ (m: Nat) => p m = True → q m): (if p n then q n else q n) :=
+  cases then ?
+
+theorem autoPlain ∀ (p: Nat → Bool) (q: Nat → Prop) (n: Nat) (lemma: ∀ (m: Nat) => p m = False → q m)
+    (always: ∀ (m: Nat) => p m = True → q m): (if p n then q n else q n) :=
+  cases then lemma n auto
+
+theorem arithPlain ∀ (f: Nat → Bool) (n k: Nat) (low: n < k) : (if n < 5 then n else 4) ≤ 4 :=
+  cases then arithmetic
+
+theorem halfFacts ∀ (p: Nat → Bool) (q: Nat → Prop) (n: Nat) (lemma: ∀ (m: Nat) => p m = False → q m)
+    (always: ∀ (m: Nat) => p m = True → q m): q n :=
+  if h: p n then byFacts else byFacts
+
+theorem halfAnon ∀ (p: Nat → Bool) (q: Nat → Prop) (n: Nat) (lemma: ∀ (m: Nat) => p m = False → q m)
+    (always: ∀ (m: Nat) => p m = True → q m): q n :=
+  if p n then byFacts else byFacts

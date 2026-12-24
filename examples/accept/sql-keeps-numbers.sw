@@ -3,15 +3,15 @@
 -- keeps its rule whichever they are, and one that keeps it only for some
 -- numbers is shown to break it. Before SW-8182 the model made the second
 -- number twice the first, always, and `watcher` was proved to keep the rule.
-import Std (Bool, Fail, List, Nat, Option, Result, Sql, Text, Throw)
+import Std (Bool, Fail, List, Nat, Result, Sql, Text, Throw)
 import Std.Sql.Way (Kept, Reversed)
 
+@[sql]
 type Job = { id: Nat, pence: Nat }
+
 type Shop = { jobs: List Job }
 
-def Jobs.table: Sql.Table Shop Job :=
-  Sql.table "jobs" (.jobs) (Sql.Shape.of (id pence => { id, pence }) |> .with (.id) |> .with (.pence)) (key := (.id))
-    |> .withMade (.id)
+def Jobs.table: Sql.Table Shop Job := Sql.table .jobs (key := .id) |> .withMade .id
 
 def job (pence: Nat): Sql.Add Shop := Jobs.table.add (id => { id, pence })
 

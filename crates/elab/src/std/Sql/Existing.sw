@@ -52,14 +52,12 @@ def Sql.Table.setExistingThat (table: Sql.Table db row) (changes: List (Sql.Chan
 --|   import Std (Fail, Result, Sql)
 --|   import Std.Sql.Clash (NoSuchRow)
 --|
+--|   @[sql]
 --|   type Runner = { id: Nat, name: Text }
+--|
 --|   type Race = { runners: List Runner }
 --|
---|   def Runners.table: Sql.Table Race Runner :=
---|     Sql.table "runners"
---|       (.runners)
---|       (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
---|       (key := (.id))
+--|   def Runners.table: Sql.Table Race Runner := Sql.table .runners (key := .id)
 --|
 --|   def removed (id: Nat): {Sql Race, Fail} Nat :=
 --|     match (Runners.table.deleteExisting (.id) (Sql.is id)).save with

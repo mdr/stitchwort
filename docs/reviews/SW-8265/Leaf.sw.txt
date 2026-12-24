@@ -1,0 +1,205 @@
+namespace Village
+
+import Std (Bool, Fail, Http, List, Sql, Throw)
+
+theorem leafFacts ∀ (library: Library) (way: Sql.Way) (new: NewLoan) (today: Nat)
+    (request: Http.Request) (before: library.OneLoanEach) (book: Nat):
+    ((Sql.onModel library way (() => Http.answer (_ => lendAnswer new today) request)).fst.openLoans book).length ≤ 1 :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match (Books.table.all |> .whereIs (.id) new.book.toNat).any.value library with
+          | False => before book
+          | True =>
+            match (Readers.table.all |> .whereIs (.id) new.reader.toNat).any.value library with
+              | False => before book
+              | True =>
+                match out: (openOf new.book.toNat).any.value library with
+                  | True => before book
+                  | False => 
+                    let lent: Loan := {
+                      id = nextNumber ((Loans.table.all |> .total (Sql.the (.id)).greatest).value library),
+                      book = new.book.toNat,
+                      reader = new.reader.toNat,
+                      lent = today,
+                      due = today + loanDays,
+                      returned = None
+                    }
+                    match saved: (Loans.table.insert lent).apply library with
+                      | Err clash => before book
+                      | Ok after =>
+                        rewrite (Sql.Table.insertSaved Loans.table library after lent saved).left then
+                          byFacts [oneMoreLoan, noOpenLoans, Bool.notFalse]
+
+theorem leafFactsFree ∀ (library: Library) (way: Sql.Way) (new: NewLoan) (today: Nat)
+    (request: Http.Request) (before: library.OneLoanEach) (book: Nat):
+    ((Sql.onModel library way (() => Http.answer (_ => lendAnswer new today) request)).fst.openLoans book).length ≤ 1 :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match (Books.table.all |> .whereIs (.id) new.book.toNat).any.value library with
+          | False => before book
+          | True =>
+            match (Readers.table.all |> .whereIs (.id) new.reader.toNat).any.value library with
+              | False => before book
+              | True =>
+                match out: (openOf new.book.toNat).any.value library with
+                  | True => before book
+                  | False => 
+                    let lent: Loan := {
+                      id = nextNumber ((Loans.table.all |> .total (Sql.the (.id)).greatest).value library),
+                      book = new.book.toNat,
+                      reader = new.reader.toNat,
+                      lent = today,
+                      due = today + loanDays,
+                      returned = None
+                    }
+                    match saved: (Loans.table.insert lent).apply library with
+                      | Err clash => before book
+                      | Ok after =>
+                        rewrite (Sql.Table.insertSaved Loans.table library after lent saved).left then
+                          let free := noOpenLoans library new.book.toNat (Bool.notFalse _ out)
+                          byFacts [oneMoreLoan]
+
+theorem leafCases ∀ (library: Library) (way: Sql.Way) (new: NewLoan) (today: Nat)
+    (request: Http.Request) (before: library.OneLoanEach) (book: Nat):
+    ((Sql.onModel library way (() => Http.answer (_ => lendAnswer new today) request)).fst.openLoans book).length ≤ 1 :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match (Books.table.all |> .whereIs (.id) new.book.toNat).any.value library with
+          | False => before book
+          | True =>
+            match (Readers.table.all |> .whereIs (.id) new.reader.toNat).any.value library with
+              | False => before book
+              | True =>
+                match out: (openOf new.book.toNat).any.value library with
+                  | True => before book
+                  | False => 
+                    let lent: Loan := {
+                      id = nextNumber ((Loans.table.all |> .total (Sql.the (.id)).greatest).value library),
+                      book = new.book.toNat,
+                      reader = new.reader.toNat,
+                      lent = today,
+                      due = today + loanDays,
+                      returned = None
+                    }
+                    match saved: (Loans.table.insert lent).apply library with
+                      | Err clash => before book
+                      | Ok after =>
+                        rewrite (Sql.Table.insertSaved Loans.table library after lent saved).left then
+                          let free := noOpenLoans library new.book.toNat (Bool.notFalse _ out)
+                          cases then before book
+
+theorem threeCases ∀ (library: Library) (way: Sql.Way) (new: NewLoan) (today: Nat)
+    (request: Http.Request) (before: library.OneLoanEach) (book: Nat):
+    ((Sql.onModel library way (() => Http.answer (_ => lendAnswer new today) request)).fst.openLoans book).length ≤ 1 :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match (Books.table.all |> .whereIs (.id) new.book.toNat).any.value library with
+          | False => before book
+          | True =>
+            match (Readers.table.all |> .whereIs (.id) new.reader.toNat).any.value library with
+              | False => before book
+              | True =>
+                match out: (openOf new.book.toNat).any.value library with
+                  | True => before book
+                  | False => cases
+
+theorem threeBefore ∀ (library: Library) (way: Sql.Way) (new: NewLoan) (today: Nat)
+    (request: Http.Request) (before: library.OneLoanEach) (book: Nat):
+    ((Sql.onModel library way (() => Http.answer (_ => lendAnswer new today) request)).fst.openLoans book).length ≤ 1 :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match (Books.table.all |> .whereIs (.id) new.book.toNat).any.value library with
+          | False => before book
+          | True =>
+            match (Readers.table.all |> .whereIs (.id) new.reader.toNat).any.value library with
+              | False => before book
+              | True =>
+                match out: (openOf new.book.toNat).any.value library with
+                  | True => before book
+                  | False => cases then before book
+
+theorem threeFacts ∀ (library: Library) (way: Sql.Way) (new: NewLoan) (today: Nat)
+    (request: Http.Request) (before: library.OneLoanEach) (book: Nat):
+    ((Sql.onModel library way (() => Http.answer (_ => lendAnswer new today) request)).fst.openLoans book).length ≤ 1 :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match (Books.table.all |> .whereIs (.id) new.book.toNat).any.value library with
+          | False => before book
+          | True =>
+            match (Readers.table.all |> .whereIs (.id) new.reader.toNat).any.value library with
+              | False => before book
+              | True =>
+                match out: (openOf new.book.toNat).any.value library with
+                  | True => before book
+                  | False => cases then byFacts
+
+theorem threeLemma ∀ (library: Library) (way: Sql.Way) (new: NewLoan) (today: Nat)
+    (request: Http.Request) (before: library.OneLoanEach) (book: Nat):
+    ((Sql.onModel library way (() => Http.answer (_ => lendAnswer new today) request)).fst.openLoans book).length ≤ 1 :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match (Books.table.all |> .whereIs (.id) new.book.toNat).any.value library with
+          | False => before book
+          | True =>
+            match (Readers.table.all |> .whereIs (.id) new.reader.toNat).any.value library with
+              | False => before book
+              | True =>
+                match out: (openOf new.book.toNat).any.value library with
+                  | True => before book
+                  | False => 
+                    let free := noOpenLoans library new.book.toNat (Bool.notFalse _ out)
+                    cases then byFacts [oneMoreLoan]
+
+theorem threeOne ∀ (library: Library) (way: Sql.Way) (new: NewLoan) (today: Nat)
+    (request: Http.Request) (before: library.OneLoanEach) (book: Nat):
+    ((Sql.onModel library way (() => Http.answer (_ => lendAnswer new today) request)).fst.openLoans book).length ≤ 1 :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match (Books.table.all |> .whereIs (.id) new.book.toNat).any.value library with
+          | False => before book
+          | True =>
+            match (Readers.table.all |> .whereIs (.id) new.reader.toNat).any.value library with
+              | False => before book
+              | True =>
+                match out: (openOf new.book.toNat).any.value library with
+                  | True => before book
+                  | False => 
+                    let free := noOpenLoans library new.book.toNat (Bool.notFalse _ out)
+                    cases then oneMoreLoan library _ book before free
+
+theorem threeEither ∀ (library: Library) (way: Sql.Way) (new: NewLoan) (today: Nat)
+    (request: Http.Request) (before: library.OneLoanEach) (book: Nat):
+    ((Sql.onModel library way (() => Http.answer (_ => lendAnswer new today) request)).fst.openLoans book).length ≤ 1 :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match (Books.table.all |> .whereIs (.id) new.book.toNat).any.value library with
+          | False => before book
+          | True =>
+            match (Readers.table.all |> .whereIs (.id) new.reader.toNat).any.value library with
+              | False => before book
+              | True =>
+                match out: (openOf new.book.toNat).any.value library with
+                  | True => before book
+                  | False => 
+                    let free := noOpenLoans library new.book.toNat (Bool.notFalse _ out)
+                    let one := new => oneMoreLoan library new book before
+                    let here := before book
+                    cases then byFacts
+
+theorem wholeLemmas ∀ (library: Library) (way: Sql.Way) (new: NewLoan) (today: Nat)
+    (request: Http.Request) (before: library.OneLoanEach) (book: Nat):
+    ((Sql.onModel library way (() => Http.answer (_ => lendAnswer new today) request)).fst.openLoans book).length ≤ 1 :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        cases then byFacts [oneMoreLoan, noOpenLoans, Bool.notFalse]
+

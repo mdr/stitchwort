@@ -740,6 +740,7 @@ pub(super) fn failed(
     shown: &str,
     what: &str,
     quoted: &[Quoted],
+    left_out: &[Quoted],
     quoter: &Quoter,
     skipped: &[String],
     waiting: &[String],
@@ -787,7 +788,27 @@ pub(super) fn failed(
         parts.extend(atoms_left.tail("value", "values", "of atoms that no fact joins to the goal"));
         parts.join(", ")
     };
+    // What the arms above a catch-all say was more than the search could use
+    // ([`super::linear`]), and the model found without it is of a value they
+    // rule out: it says nothing about the goal here.
+    let ruled_out = match failure {
+        Failure::Integer(values) | Failure::Rational(values) => {
+            left_out.iter().any(|q| match &q.sides {
+                Sides::Nat(NTerm(atom), NTerm(literal)) => match (&atom[..], &literal[..]) {
+                    ([Part::V(i)], [Part::Lit(k)]) => (values.get(*i)).is_some_and(|v| {
+                        v.is_int() && u128::try_from(v.n).is_ok_and(|n| BigUint::from(n) == *k)
+                    }),
+                    _ => false,
+                },
+                Sides::Int(..) => false,
+            })
+        }
+        Failure::Budget | Failure::Depth => false,
+    };
     let label = match failure {
+        _ if ruled_out => {
+            "the search stopped before using what the arms above rule out".to_string()
+        }
         Failure::Integer(_) => {
             format!("an integer model of the arithmetic abstraction satisfies {what}")
         }
@@ -852,6 +873,14 @@ pub(super) fn failed(
         d = d.with_note(note.clone());
     }
     d = match failure {
+        _ if ruled_out => d.with_note(format!(
+            "limit reached: the arms above rule out {} values (such as `{}`), too many for \
+             `arithmetic` to use, and without them it finds no proof; nothing is claimed about \
+             the goal. Settle some first (`match` on a comparison, or a lemma for part of the \
+             goal)",
+            left_out.len(),
+            show_fact(cx, quoter, &left_out[0])
+        )),
         Failure::Integer(values) if !values.is_empty() => d.with_note(format!(
             "an integer model of the arithmetic abstraction (it may not be a real counterexample): {}",
             model(values)

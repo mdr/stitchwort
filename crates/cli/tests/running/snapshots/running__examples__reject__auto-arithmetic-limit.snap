@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `a.max b + c.max d + e.max f ≤ a + b + c + d + e + f` here
+   ╭─[ reject/auto-arithmetic-limit.sw:8:103 ]
+   │
+ 8 │ theorem left ∀ (a b c d e f: Nat): Nat.max a b + Nat.max c d + Nat.max e f ≤ a + b + c + d + e + f := auto
+   │                                                                                                       ──┬─  
+   │                                                                                                         ╰─── it involves values that aren't known here, and computing it doesn't settle it
+   │ 
+   │ Note 1: `arithmetic` proves it: `auto` stops at a smaller limit. Prove it first, `let ok: a.max b + c.max d + e.max f ≤ a + b + c + d + e + f := arithmetic`
+   │ 
+   │ Note 2: computing it gives `(if a <= b then b else a) + (if c <= d then d else c) + (if e <= f then f else e) ≤ a + b + c + d + e + f`
+───╯

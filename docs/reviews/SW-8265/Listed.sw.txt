@@ -1,0 +1,108 @@
+namespace Village
+
+import Std (Bool, Fail, Http, List, Sql, Throw)
+
+--| The rule after a saved loan, the save asked first.
+theorem savedFirst ∀ (library after: Library) (new: Loan) (before: library.OneLoanEach)
+    (saved: (Loans.table.insert new).apply library = Ok after)
+    (out: (openOf new.book).any.value library = False):
+    after.OneLoanEach :=
+  book => savedLoanKeeps library after new book before out saved
+
+--| The save asked last.
+theorem savedLast ∀ (library after: Library) (new: Loan) (before: library.OneLoanEach)
+    (out: (openOf new.book).any.value library = False)
+    (saved: (Loans.table.insert new).apply library = Ok after):
+    after.OneLoanEach :=
+  book => savedLoanKeeps library after new book before out saved
+
+theorem listedFirst ∀ (library: Library) (way: Sql.Way) (book reader today: Nat) (before: library.OneLoanEach):
+    (Sql.onModel library way (() => Fail.toResult (() => Throw.toResult (() => lend book reader today)))).fst.OneLoanEach :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        let known := (Books.table.all |> .whereIs (.id) book).any.value library
+        let member := (Readers.table.all |> .whereIs (.id) reader).any.value library
+        let out := (openOf book).any.value library
+        let lent: Loan := {
+          id = nextNumber ((Loans.table.all |> .total (Sql.the (.id)).greatest).value library),
+          book,
+          reader,
+          lent = today,
+          due = today + loanDays,
+          returned = None
+        }
+        let saving := (Loans.table.insert lent).apply library
+        cases known, member, out, saving then byFacts [savedFirst]
+
+theorem listedLast ∀ (library: Library) (way: Sql.Way) (book reader today: Nat) (before: library.OneLoanEach):
+    (Sql.onModel library way (() => Fail.toResult (() => Throw.toResult (() => lend book reader today)))).fst.OneLoanEach :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        let known := (Books.table.all |> .whereIs (.id) book).any.value library
+        let member := (Readers.table.all |> .whereIs (.id) reader).any.value library
+        let out := (openOf book).any.value library
+        let lent: Loan := {
+          id = nextNumber ((Loans.table.all |> .total (Sql.the (.id)).greatest).value library),
+          book,
+          reader,
+          lent = today,
+          due = today + loanDays,
+          returned = None
+        }
+        let saving := (Loans.table.insert lent).apply library
+        cases known, member, out, saving then byFacts [savedLast]
+
+theorem listedPartly ∀ (library: Library) (way: Sql.Way) (book reader today: Nat) (before: library.OneLoanEach):
+    (Sql.onModel library way (() => Fail.toResult (() => Throw.toResult (() => lend book reader today)))).fst.OneLoanEach :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        let known := (Books.table.all |> .whereIs (.id) book).any.value library
+        let member := (Readers.table.all |> .whereIs (.id) reader).any.value library
+        let out := (openOf book).any.value library
+        let lent: Loan := {
+          id = nextNumber ((Loans.table.all |> .total (Sql.the (.id)).greatest).value library),
+          book,
+          reader,
+          lent = today,
+          due = today + loanDays,
+          returned = None
+        }
+        let saving := (Loans.table.insert lent).apply library
+        cases known, member, out, saving then byFacts [savedLast library _ lent]
+
+theorem onlySaving ∀ (library: Library) (way: Sql.Way) (book reader today: Nat) (before: library.OneLoanEach):
+    (Sql.onModel library way (() => Fail.toResult (() => Throw.toResult (() => lend book reader today)))).fst.OneLoanEach :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        let known := (Books.table.all |> .whereIs (.id) book).any.value library
+        let member := (Readers.table.all |> .whereIs (.id) reader).any.value library
+        let out := (openOf book).any.value library
+        let lent: Loan := {
+          id = nextNumber ((Loans.table.all |> .total (Sql.the (.id)).greatest).value library),
+          book,
+          reader,
+          lent = today,
+          due = today + loanDays,
+          returned = None
+        }
+        let saving := (Loans.table.insert lent).apply library
+        cases saving then byFacts [savedLast library _ lent]
+
+theorem wholePlain ∀ (library: Library) (way: Sql.Way) (book reader today: Nat) (before: library.OneLoanEach):
+    (Sql.onModel library way (() => Fail.toResult (() => Throw.toResult (() => lend book reader today)))).fst.OneLoanEach :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        cases
+
+theorem wholePlainListed ∀ (library: Library) (way: Sql.Way) (book reader today: Nat) (before: library.OneLoanEach):
+    (Sql.onModel library way (() => Fail.toResult (() => Throw.toResult (() => lend book reader today)))).fst.OneLoanEach :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        cases then byFacts [savedFirst]
+

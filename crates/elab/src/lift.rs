@@ -4099,6 +4099,11 @@ impl Elaborator {
             .collect();
         lifted.sort_by_key(|(name, _, _)| std::cmp::Reverse(name.len()));
         let mut owners: Vec<String> = Vec::new();
+        // Those of them that the library defines.
+        let mut library: Vec<String> = Vec::new();
+        let in_library = |id: DefId| {
+            !self.unit.loading_prelude && self.kernel.def(id).path().starts_with("Std.")
+        };
         let mut marked: Vec<Span> = match d.kind {
             Kind::MatchUnfinished => d.labels.first().map(|l| l.span).into_iter().collect(),
             _ => Vec::new(),
@@ -4128,6 +4133,9 @@ impl Elaborator {
                     && !owners.iter().any(|o| o == owner)
                 {
                     owners.push(owner.to_string());
+                    if in_library(id) {
+                        library.push(owner.to_string());
+                    }
                 }
                 d = mark_match(d, span, &mut marked);
                 continue;
@@ -4151,6 +4159,9 @@ impl Elaborator {
                 && !owners.iter().any(|o| o == owner)
             {
                 owners.push(owner.to_string());
+                if in_library(id) {
+                    library.push(owner.to_string());
+                }
             }
             let reword = |s: &str| {
                 s.replace(&quoted, "this `match`")
@@ -4180,7 +4191,27 @@ impl Elaborator {
         }
         // D229: say where the `match` is and how to name it. The source
         // position is the label, which the renderer shows with its file and
-        // line.
+        // line. A library definition's `match` can't be given a name by who
+        // reads this, unless it is the library that is being checked.
+        library.retain(|owner| owners.contains(owner));
+        owners.retain(|owner| !library.contains(owner));
+        if !library.is_empty() {
+            let inside = library
+                .iter()
+                .map(|o| format!("`{o}`"))
+                .collect::<Vec<_>>()
+                .join(" and ");
+            let (what, them) = match &library[..] {
+                [_] => ("a library definition", "it"),
+                _ => ("library definitions", "them"),
+            };
+            d = d.with_note(format!(
+                "`(match …)` is the `match` marked \"this `match`\" above, inside {inside}, {what}: \
+                 source has no name for it. Prove this from the library's theorems about {them} \
+                 (`stitchwort search {}` finds some), rather than by computing into the definition",
+                library[0]
+            ));
+        }
         if !owners.is_empty() {
             let inside = owners
                 .iter()

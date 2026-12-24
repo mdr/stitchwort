@@ -11,18 +11,12 @@ import Sql.Wrong (NoColumn, NotOne)
 --|   import Std (Fail, Sql, Throw)
 --|   import Std.Sql.Way (Kept)
 --|
+--|   @[sql]
 --|   type Courier = { id: Nat, name: Text }
+--|
 --|   type Depot = { couriers: List Courier }
 --|
---|
---|   def Couriers.table: Sql.Table Depot Courier := {
---|     name = "couriers",
---|     shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name),
---|     key = Sql.unique (.id),
---|     rows = .couriers,
---|     put = depot rows => { depot | couriers = rows },
---|     stored = depot rows => byComputing
---|   }
+--|   def Couriers.table: Sql.Table Depot Courier := Sql.table .couriers (key := .id)
 --|
 --|   --| Hires a courier, unless one has the number: the names afterwards.
 --|   def hire (courier: Courier): {Sql Depot, Fail, Throw Text} List Text := Sql.transaction (() =>

@@ -20,14 +20,12 @@ import Sql.Mark (Begin, Unmeant)
 --|
 --|   import Std (Fail, Result, Sql, Text)
 --|
+--|   @[sql]
 --|   type Courier = { id: Nat, name: Text }
+--|
 --|   type Depot = { couriers: List Courier }
 --|
---|   def Couriers.table: Sql.Table Depot Courier :=
---|     Sql.table "couriers"
---|       (.couriers)
---|       (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
---|       (key := (.id))
+--|   def Couriers.table: Sql.Table Depot Courier := Sql.table .couriers (key := .id)
 --|
 --|   def names: {Sql Depot, Fail} List Text := Couriers.table.all.fetch.map .name
 --|
@@ -119,6 +117,39 @@ def Sql.Attempts.World.attempt (inside: Sql.Attempts.World db)
       let begun := { inside | world = { inside.world | now }, why }
       (well begun).orFails (failed why begun.failed))
 
+--| The pieces of `prog` from the middle of one, as [`Sql.piecesFrom`] has
+--| them, each of which may fail. [`Sql.attempts`] begins here with a piece
+--| that has done nothing.
+def Sql.attemptsFrom (prog: () → {Sql db} a): Sql.Attempts.World db → Sql.Attempts db a :=
+  handle prog() with
+    | return answer => inside => Last inside.world.now answer
+    | Sql.ask statement, resume =>
+      .attempt (inside => resume (Known inside.world.now inside.world.way) inside) (why inside =>
+        resume (Broken why) inside)
+    | Sql.write write, resume =>
+      .attempt
+        (inside =>
+          match write.apply inside.world.now with
+            | Ok after => resume (Ok (Ok ())) { inside | world = { inside.world | now = after } }
+            | Err clash => resume (Ok (Err clash)) inside)
+        (why inside => resume (Err why) inside)
+    | Sql.add add, resume =>
+      .attempt
+        (inside =>
+          match add.onModel inside.world.way inside.world.now with
+            | Ok saved => resume (Ok (Ok saved.fst)) { inside |
+              world = { inside.world | now = saved.snd, way = inside.world.way.next }
+            }
+            | Err clash => resume (Ok (Err clash)) { inside | world = { inside.world | way = inside.world.way.next } })
+        (why inside => resume (Err why) inside)
+    | Sql.mark mark, resume => before =>
+      match mark with
+        | Begin _ =>
+          before.attempt (inside => resume (Ok ()) { inside | world = inside.world.marked mark }) (why inside =>
+            resume (Err why) inside)
+        | Unmeant text => Stuck text
+        | _ => resume (Ok ()) { before | world = before.world.marked mark }
+
 --| `prog` cut into pieces that may each fail: its first piece, from the
 --| state given, and told the reason given if it fails.
 --|
@@ -127,38 +158,8 @@ def Sql.Attempts.World.attempt (inside: Sql.Attempts.World db)
 --| [`Sql.transaction`] ends by failing, even if its body caught the
 --| failure; and its body performs nothing but `Sql`, `Fail` and `Throw`,
 --| so the program sees no more of it than that.
-def Sql.attempts (way: Sql.Way) (prog: () → {Sql db} a): db → Text → Sql.Attempts db a :=
-  let go: Sql.Attempts.World db → Sql.Attempts db a :=
-    handle prog() with
-      | return answer => inside => Last inside.world.now answer
-      | Sql.ask statement, resume =>
-        .attempt (inside => resume (Known inside.world.now inside.world.way) inside) (why inside =>
-          resume (Broken why) inside)
-      | Sql.write write, resume =>
-        .attempt
-          (inside =>
-            match write.apply inside.world.now with
-              | Ok after => resume (Ok (Ok ())) { inside | world = { inside.world | now = after } }
-              | Err clash => resume (Ok (Err clash)) inside)
-          (why inside => resume (Err why) inside)
-      | Sql.add add, resume =>
-        .attempt
-          (inside =>
-            match add.onModel inside.world.way inside.world.now with
-              | Ok saved => resume (Ok (Ok saved.fst)) { inside |
-                world = { inside.world | now = saved.snd, way = inside.world.way.next }
-              }
-              | Err clash =>
-                resume (Ok (Err clash)) { inside | world = { inside.world | way = inside.world.way.next } })
-          (why inside => resume (Err why) inside)
-      | Sql.mark mark, resume => before =>
-        match mark with
-          | Begin _ =>
-            before.attempt (inside => resume (Ok ()) { inside | world = inside.world.marked mark }) (why inside =>
-              resume (Err why) inside)
-          | Unmeant text => Stuck text
-          | _ => resume (Ok ()) { before | world = before.world.marked mark }
-  start why => go { world = { now = start, kept = [], way }, used = False, why }
+def Sql.attempts (way: Sql.Way) (prog: () → {Sql db} a): db → Text → Sql.Attempts db a := start why =>
+  Sql.attemptsFrom prog { world = { now = start, kept = [], way }, used = False, why }
 
 --| `rule` holds at every gap and, by `ends`, at the end, as for
 --| [`Sql.Pieces.Keeps`]. If a failure is caught and the program goes on,
@@ -209,6 +210,10 @@ def Sql.Attempts.Keeps (attempts: Sql.Attempts db a) (rule: db → Prop)
 --| any other, [`Sql.keeps`] is simpler and its proof is the same. What
 --| both leave to trust is listed at [`Sql.mixedWithFailures`]. For both an
 --| SQL text needs a meaning ([`Sql.NeedsMeaning`]).
+--|
+--| **A loop** over the database, some of whose turns may fail, is proved with
+--| [`Sql.StepsThroughFailures.keeps`], if every operation keeps the rule by
+--| itself.
 --|
 --| As for `Sql.keeps`, `prog` performs [`Sql`] only, and what is said of
 --| another ability is said of the stand-in that handles it.

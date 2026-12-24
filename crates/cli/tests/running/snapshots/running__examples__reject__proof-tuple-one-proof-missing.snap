@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TUPLE-PARTS] Error: this gives 3 proofs, but the goal takes 4
+   ╭─[ reject/proof-tuple-one-proof-missing.sw:9:60 ]
+   │
+ 9 │ theorem allSmall: List.All (limit => limit < 20) limits := (byDecision, byDecision, byDecision, ())
+   │                                                            ────────────────────┬───────────────────  
+   │                                                                                ╰───────────────────── 1 proof missing
+   │ 
+   │ Note: the goal is a list of statements, and the tuple gives a proof of each, in the same order, then `()`. The statements:
+   │         1. `3 < 20`
+   │         2. `5 < 20`
+   │         3. `8 < 20`
+   │         4. `13 < 20`
+───╯

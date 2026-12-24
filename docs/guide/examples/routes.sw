@@ -6,7 +6,7 @@ import Std.Http.Method (Get, Post)
 -- begin routes
 type Shelf = new Nat
 
-def Shelf.hole: Hole Shelf := (Hole.nat "shelf").as "Shelf" Shelf (.value)
+def Shelf.hole: Hole Shelf := (Hole.nat "shelf").as "Shelf" Shelf .value
 
 def Paths.book: Path (Shelf, Nat) := Path.from "shelves" |> .hole Shelf.hole |> .at "books" |> .hole (Hole.nat "place")
 

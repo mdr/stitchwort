@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `Parcel` is marked `@[sql]`, and its field `weight` doesn't fit: no `Sql.Stored` instance for `Weight`
+    ╭─[ reject/sql-mark-record-field.sw:11:34 ]
+    │
+ 10 │ @[sql]
+    │   ─┬─  
+    │    ╰─── marked here
+ 11 │ type Parcel = { id: Nat, weight: Weight }
+    │                                  ───┬──  
+    │                                     ╰──── this needs `Sql.Stored Weight`
+    │ 
+    │ Note: a column holds one value: a text, a whole number, a truth value, a moment, a day, or an `Option` of one where it may be null, or a type of your own with a `Sql.Stored` (`Sql.Stored.through` makes one from another type's). Give a list a table of its own that refers to this one, and put a record's fields in this record
+────╯

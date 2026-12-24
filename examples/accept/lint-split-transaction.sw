@@ -4,21 +4,17 @@
 -- reported, those in the second are not. The guide's chapter 14, "Handlers".
 import Std (Bool, Fail, List, Nat, Sql, Text, Throw)
 
+@[sql]
 type Room = { id: Nat, free: Bool }
+
+@[sql]
 type Booking = { room: Nat, guest: Text }
+
 type Inn = { rooms: List Room, bookings: List Booking }
 
-def Rooms.table: Sql.Table Inn Room :=
-  Sql.table "rooms"
-    (.rooms)
-    (Sql.Shape.of ((id: Nat) (free: Bool) => { id, free }) |> .with (.id) |> .with (.free))
-    (key := (.id))
+def Rooms.table: Sql.Table Inn Room := Sql.table .rooms (key := .id)
 
-def Bookings.table: Sql.Table Inn Booking :=
-  Sql.table "bookings"
-    (.bookings)
-    (Sql.Shape.of ((room: Nat) (guest: Text) => { room, guest }) |> .with (.room) |> .with (.guest))
-    (key := (.room))
+def Bookings.table: Sql.Table Inn Booking := Sql.table .bookings (key := .room)
 
 def roomById (id: Nat): Sql.Query Inn Room := Rooms.table.all |> .whereIs (.id) id
 def book (room: Nat) (guest: Text): Sql.Write Inn := Bookings.table.insert { room, guest }

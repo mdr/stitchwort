@@ -865,6 +865,13 @@ pub fn term_for_message_full_bool_in(
     })
 }
 
+/// The operator (`==`, `!=`, `<` or `<=`) and the sides of `term`, if it is
+/// a `Bool` comparison as one elaborates.
+pub fn bool_comparison<'t>(g: &Ev, term: &'t Term) -> Option<(&'static str, &'t Term, &'t Term)> {
+    let (op, _, left, right) = Printer::new(g, None).operation(term)?;
+    matches!(op, "==" | "!=" | "<" | "<=").then_some((op, left, right))
+}
+
 /// The longest a term may be in a goal (docs/proposals/lsp-goal-holes.md
 /// §3.3): a goal is the one place the whole term matters.
 const GOAL_LIMIT: usize = 4000;
@@ -1795,10 +1802,10 @@ impl<'g> Printer<'g> {
                 );
                 (name, Prec::Atom)
             }
-            // A constant parameter default's helper, outside the call it
-            // fills, is shown as its value: `Vec Nat 3`.
+            // A constant default's helper, outside the call it fills, is
+            // shown as its value: `Vec Nat 3`.
             Term::Def(id)
-                if self.g.def(*id).param_default
+                if is_default_helper(self.g, *id)
                     && self.g.def(*id).arity == 0
                     && let Some(body) = self.g.def(*id).body() =>
             {
@@ -2462,6 +2469,9 @@ impl<'g> Printer<'g> {
                 self.applied(names, name, args.into_iter().skip(skip))
             }
             Term::App(..) if let Some(shown) = self.update(names, term) => (shown, Prec::Atom),
+            Term::App(..) if let Some(default) = self.default_shown(names, term) => {
+                self.go(names, &default)
+            }
             Term::App(..)
                 if !self.show_hidden.get()
                     && let Some(shown) = self.transported_argument(names, term) =>
@@ -4190,6 +4200,46 @@ impl<'g> Printer<'g> {
         Some(self.applied(names, name, rest.into_iter()))
     }
 
+    /// What to show for `term`, a call of a default's helper outside the
+    /// call it fills: `k` in `def f (n: Nat) (k: Nat := n + 1)` is the
+    /// helper `f.k%default` applied to `n`, a name no source has. Where it
+    /// computes to a plain value ([`plain_value`]), that value; otherwise
+    /// the default as it is declared, with the call's arguments put in
+    /// (`m + 1` for the call `f m`). `None` for any other term.
+    #[inline(never)]
+    fn default_shown(&self, names: &[Name], term: &Term) -> Option<Term> {
+        /// The most nodes of a value that is shown in place of the default.
+        const PLAIN_NODES: u64 = 64;
+        let (head, args) = full_spine(term);
+        let Term::Def(id) = head else {
+            return None;
+        };
+        if !is_default_helper(self.g, *id) {
+            return None;
+        }
+        let body = self.g.def(*id).body()?;
+        let g = self.g;
+        // An argument cut from the term being shown has nothing to compute.
+        let whole = !(term.subterms()).any(|(t, _)| matches!(t, Term::Meta(crate::value::ELIDED)));
+        let computed = within_shown_work(g, || {
+            if !whole {
+                return Ok(None);
+            }
+            let env: Vec<Value> = (0..names.len()).map(Value::var_unmarked).collect();
+            let value = crate::value::eval(g, &env, term)?;
+            crate::value::quote_at_most(g, names.len(), &value, PLAIN_NODES)
+        });
+        if let Ok(Some(Some(value))) = computed
+            && plain_value(g, &value)
+        {
+            return Some(value);
+        }
+        let applied = args.iter().fold((**body).clone(), |f, (arg, icit)| {
+            Term::App(Rc::new(f), Rc::new((*arg).clone()), *icit)
+        });
+        applied.beta_normal(g).ok()
+    }
+
     /// A call of a definition with parameter defaults, as written
     /// ([`Printer::defaulted`]).
     fn call_with_defaults(&self, names: &mut Vec<Name>, term: &Term) -> Option<(String, Prec)> {
@@ -5624,6 +5674,27 @@ fn char_literal(g: &Ev, term: &Term) -> Option<char> {
             char::from_u32(code)
         }
         _ => None,
+    }
+}
+
+/// Whether definition `id` is the helper that holds a default: a
+/// parameter's, or a record field's.
+fn is_default_helper(g: &Ev, id: DefId) -> bool {
+    let def = g.def(id);
+    def.param_default || def.name.ends_with("%default")
+}
+
+/// Whether `term` is a value a reader takes in as it stands: numbers, texts,
+/// constructors of such, and fields given as `.field`.
+///
+/// Depth: that of `term`, which its caller bounds.
+fn plain_value(g: &Ev, term: &Term) -> bool {
+    match term.strip_loc() {
+        Term::Nat(_) | Term::Chars(_) | Term::Refl => true,
+        Term::Ctor(_, _, args) => {
+            field_section(g, term).is_some() || args.iter().all(|arg| plain_value(g, arg))
+        }
+        _ => false,
     }
 }
 

@@ -308,9 +308,9 @@ fn theorems_are_ranked_for_filter_map_map_and_add() {
     assert_eq!(order, sorted);
 
     // `List.map`: 66 of its theorems are named after it, so the cap matters.
-    let (_, report) = json(&["List.map", "--theorems", "12"]);
+    let (_, report) = json(&["List.map", "--theorems", "14"]);
     let theorems = shown(&report);
-    assert!(theorems.len() == 12 && report["theorems"]["total"].as_u64().unwrap() > 100);
+    assert!(theorems.len() == 14 && report["theorems"]["total"].as_u64().unwrap() > 100);
     assert!(theorems.iter().all(|(_, g)| *g == "rewrite"));
     let names: Vec<&str> = theorems.iter().map(|(n, _)| *n).collect();
     assert_eq!(
@@ -318,7 +318,7 @@ fn theorems_are_ranked_for_filter_map_map_and_add() {
         [
             "Std.List.mapId",
             "Std.List.mapGetOr",
-            "Std.List.mapIsFlatMap"
+            "Std.List.mapReplicate"
         ]
     );
     assert!(names.contains(&"Std.List.mapMap"), "{names:?}");

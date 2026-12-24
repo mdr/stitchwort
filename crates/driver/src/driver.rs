@@ -7,7 +7,7 @@ use std::sync::Arc;
 use stitchwort_core::collections::HashMap;
 use stitchwort_core::hash::ContentHash;
 use stitchwort_core::value::{eval, force};
-use stitchwort_core::{Limits, ResourceError, Term, Value};
+use stitchwort_core::{Ev, Limits, ResourceError, Term, Value};
 use stitchwort_elab::project::{FileModeContext, SourceUnit};
 use stitchwort_elab::shown::{
     SHOWN_SIDE, SHOWN_SIDE_NODES, ShownParts, cut_to, first_difference_shown, text_lines,
@@ -2612,6 +2612,66 @@ const SHOWN_PART: usize = 100;
 /// so this only bounds how long explaining can take.
 const PROBE_TICKS: usize = 1_000_000;
 
+/// The most evaluation steps spent following why a test is false
+/// ([`Session::false_part`]): a few seconds.
+const EXPLAIN_WORK: u64 = 100_000_000;
+
+/// The most characters of an item of a list shown in a note.
+const SHOWN_ITEM: usize = 300;
+
+/// The comparison `op` of `left` and `right`, as elaborated, as its source
+/// `text` writes it: `a > b` is elaborated as `b < a`, `n < 3` on `Nat` as
+/// `n <= 2`, `10 <= n` as `9 < n`, and a decided `a = b` as `a == b`. `numeral` says which of the
+/// two is a numeral in the elaborated comparison. Unchanged where `text`
+/// isn't a comparison that fits.
+fn as_written(
+    text: &str,
+    op: &'static str,
+    (left, right): (Term, Term),
+    numeral: (bool, bool),
+    stack: usize,
+) -> (&'static str, Term, Term) {
+    use stitchwort_syntax::ast::BinOp;
+    // Text cut short doesn't parse, or says something else.
+    let parsed = match text.ends_with('…') {
+        true => None,
+        false => parse_expression_within(FileId::SCRATCH, text, stack).ok(),
+    };
+    let Some(Expr::Binary(operator, x, y, _)) = &parsed else {
+        return (op, left, right);
+    };
+    let flipped = x.span().start > y.span().start;
+    let written = match (operator, flipped) {
+        (BinOp::Eq, _) => "=",
+        (BinOp::Lt, false) => "<",
+        (BinOp::Lt, true) => ">",
+        (BinOp::Le, false) => "<=",
+        (BinOp::Le, true) => ">=",
+        _ => return (op, left, right),
+    };
+    let moved = |t: &Term, by: i8| match t.strip_loc() {
+        Term::Nat(n) if by > 0 => Some(Term::Nat(std::rc::Rc::new(&**n + 1u8))),
+        Term::Nat(n) if n.bits() > 0 => Some(Term::Nat(std::rc::Rc::new(&**n - 1u8))),
+        _ => None,
+    };
+    // The sides of `a <= b` as those of the `a < b` it was written as.
+    let strict = match numeral {
+        (false, true) => moved(&right, 1).map(|right| (left.clone(), right)),
+        (true, false) => moved(&left, -1).map(|left| (left, right.clone())),
+        _ => None,
+    };
+    match (written, op, strict) {
+        ("=", "==", _) => ("=", left, right),
+        (">", "<", _) => (">", right, left),
+        (">=", "<=", _) => (">=", right, left),
+        ("<=", "<", _) if let Some(left) = moved(&left, 1) => ("<=", left, right),
+        (">=", "<", _) if let Some(left) = moved(&left, 1) => (">=", right, left),
+        ("<", "<=", Some((left, right))) => ("<", left, right),
+        (">", "<=", Some((left, right))) => (">", right, left),
+        _ => (op, left, right),
+    }
+}
+
 /// What a test's probe terms compute.
 #[derive(Clone, Copy, Default)]
 struct Parts {
@@ -2641,7 +2701,8 @@ impl Session {
         let partial = self.elab.is_partial(test.def).ok()?;
         let outcomes = partial || self.elab.test_may_fail(test.def).unwrap_or(false);
         let parts = Parts { partial, outcomes };
-        let mut probe = test.probe.as_ref()?;
+        let whole = test.probe.as_ref()?;
+        let mut probe = whole;
         while let ProbeKind::And(a, b) = &probe.kind {
             // `a && b` is false when `a` is, and otherwise when `b` is.
             match self.holds(a, parts) {
@@ -2668,14 +2729,173 @@ impl Session {
             ProbeKind::Compare { op, left, right } => Some(self.compare(op, left, right, parts)),
             _ => None,
         };
-        if part.is_none() && comparison.is_none() {
+        // Not a comparison: the test is followed through what it calls. The
+        // whole of a test that may fail has no term of its own but the
+        // test's.
+        let mut notes = Vec::new();
+        let body = || {
+            let whole = std::ptr::eq(probe, whole);
+            (whole.then(|| self.elab.ev().def(test.def).computing_body().cloned())).flatten()
+        };
+        let truth = (probe.truth.clone()).or_else(|| Some((*body()?).clone()));
+        let (part, comparison) = match &truth {
+            Some(truth) if comparison.is_none() => {
+                let (inner, comparison, found) = self.false_part(truth, &test.namespace);
+                notes = found;
+                (inner.or(part), comparison)
+            }
+            _ => (part, comparison),
+        };
+        if part.is_none() && comparison.is_none() && notes.is_empty() {
             return None;
         }
+        notes.extend(test.hidden_imports.iter().cloned());
         Some(Failure {
             part,
             comparison,
-            notes: test.hidden_imports.clone(),
+            notes,
         })
+    }
+
+    /// What `truth`, a part of a test that is false and isn't written as a
+    /// comparison, comes down to: the comparison it ends at, if it does, with
+    /// where that is written, and notes naming the items and the parts on the
+    /// way there. The test is one of `namespace`.
+    fn false_part(
+        &self,
+        truth: &Term,
+        namespace: &str,
+    ) -> (Option<Part>, Option<Comparison>, Vec<String>) {
+        use stitchwort_elab::false_part::Step;
+        let g = &self.elab.ev();
+        // The test is computed again on the reference evaluator, which is
+        // slower than the runner that found it false.
+        let limits = Limits {
+            work: self.elab.options.limits.work.min(EXPLAIN_WORK),
+            ..self.elab.options.limits
+        };
+        let _op = g.machine.budget.operation(limits);
+        let _erasing = g.machine.erasure.running();
+        let Some(why) = self.elab.false_part(truth) else {
+            return (None, None, Vec::new());
+        };
+        let shown = |v: &Value| cut_to(&self.show_value(g, v).0, SHOWN_ITEM);
+        // A part as the source has it, where that is one of the files run,
+        // and the definition it is in as its own namespace calls it.
+        let text = |part: &stitchwort_elab::false_part::Part| {
+            let written = part.at.and_then(|at| self.part(at)).map(|p| p.text);
+            written.unwrap_or_else(|| part.shown.clone())
+        };
+        let within = |inside: &Option<String>| {
+            let own = match namespace {
+                "" => "Main",
+                namespace => namespace,
+            };
+            let inside = inside.as_ref().map(|name| {
+                let bare = name.strip_prefix(own).and_then(|n| n.strip_prefix('.'));
+                format!(", in `{}`", bare.unwrap_or(name))
+            });
+            inside.unwrap_or_default()
+        };
+        // The same between two parts of a sentence.
+        let aside = |inside: &Option<String>| match &within(inside)[..] {
+            "" => String::new(),
+            within => format!("{within},"),
+        };
+        let part_note = |part: &stitchwort_elab::false_part::Part| {
+            format!(
+                "the part of it that is false is `{}`{}",
+                text(part),
+                within(&part.inside)
+            )
+        };
+        // An operand, with the values of its sides if it is a comparison.
+        let operand = |operand: &stitchwort_elab::false_part::Operand| {
+            let computed = (operand.comparison.as_ref()).filter(|c| c.numerals() != (true, true));
+            let sides = computed.and_then(|c| c.sides(g));
+            let sides =
+                sides.map(|(left, right)| format!(" (`{}` and `{}`)", shown(&left), shown(&right)));
+            format!("`{}`{}", text(&operand.part), sides.unwrap_or_default())
+        };
+        let mut steps = why.steps;
+        let compared = why.comparison.and_then(|compared| {
+            let (left, right) = compared.sides(g)?;
+            // Too large to read back: no side, and the caller goes without.
+            #[allow(clippy::disallowed_methods)]
+            let side = |v: &Value| stitchwort_core::value::quote(g, 0, v).ok();
+            let (left, right) = (side(&left)?, side(&right)?);
+            let written = compared.part.at.and_then(|at| self.part(at));
+            let (op, left, right) = match &written {
+                Some(written) => as_written(
+                    &written.text,
+                    compared.op,
+                    (left, right),
+                    compared.numerals(),
+                    limits.stack,
+                ),
+                None => (compared.op, left, right),
+            };
+            let comparison = self.compare(op, &left, &right, Parts::default());
+            Some((compared.part, written, comparison))
+        });
+        // The comparison is itself the last part found, or inside it.
+        if compared.is_some() && matches!(steps.last(), Some(Step::Part(_))) {
+            steps.pop();
+        }
+        let mut notes: Vec<String> = steps
+            .iter()
+            .map(|step| match step {
+                Step::Part(part) => part_note(part),
+                Step::Item { item, index } => format!(
+                    "the first item it is false for is `{}`{}",
+                    shown(item),
+                    index.map(|i| format!(", at [{i}]")).unwrap_or_default()
+                ),
+                Step::NoItem { count: 0, .. } => {
+                    "there are no items for it to be true for".to_string()
+                }
+                Step::NoItem { list, count: 1 } => {
+                    format!("it is false for the only item of `{}`", shown(list))
+                }
+                Step::NoItem { list, count } => format!(
+                    "it is false for each of the {count} items of `{}`",
+                    shown(list)
+                ),
+                Step::Threw(thrown) => format!("the check stops with {}", shown(thrown)),
+                Step::Neither(operands) => format!(
+                    "no side of the `||`{} is true: {}",
+                    aside(&operands.first().and_then(|o| o.part.inside.clone())),
+                    operands.iter().map(operand).collect::<Vec<_>>().join(", ")
+                ),
+                Step::Denied(denied) => format!(
+                    "what is under the `!`{} is true: {}",
+                    aside(&denied.part.inside),
+                    operand(denied)
+                ),
+                Step::If { cond, holds } => format!(
+                    "the `if` on `{}`{} takes its `{}`, which is `False`",
+                    text(cond),
+                    aside(&cond.inside),
+                    if *holds { "then" } else { "else" }
+                ),
+                Step::Match { values, inside } => format!(
+                    "the `match` on {}{} takes an arm that is `False`",
+                    (values.iter())
+                        .map(|value| format!("`{}`", shown(value)))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    aside(inside)
+                ),
+            })
+            .collect();
+        match compared {
+            Some((_, Some(written), comparison)) => (Some(written), Some(comparison), notes),
+            Some((part, None, comparison)) => {
+                notes.push(part_note(&part));
+                (None, Some(comparison), notes)
+            }
+            None => (None, None, notes),
+        }
     }
 
     /// The comparison of the arm of a `match` that ran (SW-3736): `term` is
@@ -2873,6 +3093,25 @@ impl Session {
         })
     }
 
+    /// `v` as a failure shows it, and the term it was read back as (boxed, so
+    /// that the parts shown by their own `Show`, which are found by where
+    /// they are in it, stay put), unless it is too large to read back.
+    fn show_value(&self, g: &Ev, v: &Value) -> (String, Option<(Box<Term>, ShownParts)>) {
+        // Too large to read back: shown as `…`, below.
+        #[allow(clippy::disallowed_methods)]
+        let read = stitchwort_core::value::quote(g, 0, v);
+        match read {
+            Ok(t) => {
+                let t = Box::new(t);
+                let parts = self.elab.shown_parts(g, &t);
+                let shown =
+                    stitchwort_core::pretty::term_shown(g, &[], &t, &|part| parts.get(part));
+                (cut_to(&shown, SHOWN_SIDE), Some((t, parts)))
+            }
+            Err(_) => ("… (too large to show)".to_string(), None),
+        }
+    }
+
     /// The comparison's sides, shown. Where `parts` says each is a `Result`
     /// of the side (D4044), an `Ok` is shown as its value, an `Err` as
     /// `failed: ` and its message.
@@ -2886,8 +3125,6 @@ impl Session {
             size: SHOWN_SIDE_NODES,
             ..self.elab.options.limits
         };
-        // The value read back is boxed, so that the parts shown by their own
-        // `Show`, which are found by where they are in it, stay put.
         let show = |term: &Term| -> (String, Option<(Box<Term>, ShownParts)>) {
             // A partial side is stepped under the usual limits, before the
             // smaller one for showing it.
@@ -2910,19 +3147,7 @@ impl Session {
                     _ => return ("…".to_string(), None),
                 }
             }
-            // Too large to read back: shown as `…`, below.
-            #[allow(clippy::disallowed_methods)]
-            let read = stitchwort_core::value::quote(g, 0, &v);
-            match read {
-                Ok(t) => {
-                    let t = Box::new(t);
-                    let parts = self.elab.shown_parts(g, &t);
-                    let shown =
-                        stitchwort_core::pretty::term_shown(g, &[], &t, &|part| parts.get(part));
-                    (cut_to(&shown, SHOWN_SIDE), Some((t, parts)))
-                }
-                Err(_) => ("… (too large to show)".to_string(), None),
-            }
+            self.show_value(g, &v)
         };
         let (left, left_term) = show(left);
         let (right, right_term) = show(right);

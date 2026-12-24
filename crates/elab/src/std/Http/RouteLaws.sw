@@ -30,7 +30,8 @@ import Http.Fit (Fits, Refused, NoFit)
 --| then the fact about that thunk
 --| ([`Http.Tests.countingGetChangesNothing`] has one). The type on the
 --| `let` is needed: it is what says the routes perform the service's
---| abilities.
+--| abilities. For a service on a database [`Sql.outcome`] says it instead:
+--| `(answer => Sql.keeps rule start way (Sql.outcome (() => answer ())))`.
 --|
 --| **Each route's goal** is about its handler as the service answers it,
 --| so a lemma about a handler stated apart (`… Http.answer (_ => add by)

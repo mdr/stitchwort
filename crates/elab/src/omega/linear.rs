@@ -407,6 +407,12 @@ pub(super) fn linear_once(
         if matches!(refuted, Err(search::Failure::Depth)) {
             lib.too_deep.set(true);
         }
+        if matches!(
+            refuted,
+            Err(search::Failure::Depth | search::Failure::Budget)
+        ) {
+            lib.cut_short.set(true);
+        }
         // The rows cost no evaluation steps, and each case split searches
         // again: with the records' facts, they count towards the limit that
         // try has ([`super::with_records`]).
@@ -426,6 +432,7 @@ pub(super) fn linear_once(
             search::refute_counted(problem, limits.settling(), &std::cell::Cell::new(0))
         };
         let mut refuted = refuted;
+        let mut left_out = Vec::new();
         if rational && !quoter.divisions.is_empty() {
             refuted = again(&problem).or(refuted);
         }
@@ -456,7 +463,8 @@ pub(super) fn linear_once(
             if quoted.len() > stated {
                 match again(&problem) {
                     Err(search::Failure::Budget | search::Failure::Depth) => {
-                        quoted.truncate(stated);
+                        lib.cut_short.set(true);
+                        left_out = quoted.split_off(stated);
                     }
                     // Proved, or a model that agrees with the arms' facts.
                     better => refuted = better,
@@ -487,6 +495,7 @@ pub(super) fn linear_once(
                     &shown,
                     what,
                     &quoted,
+                    &left_out,
                     &quoter,
                     &reader.skipped,
                     &reader.waiting,

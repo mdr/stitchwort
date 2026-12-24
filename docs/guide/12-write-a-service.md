@@ -494,7 +494,7 @@ def counted (item: Text): {Net} Result Nat Net.Error := match Net.connect (wareh
     let _ := Net.send (socket, ["COUNT ${item}\n".utf8], limit)
     let answer := line socket Bytes.empty 10
     Net.close socket
-    match answer.flatMap (.toNat) with
+    match answer.flatMap .toNat with
       | Some count => Ok count
       | None => Err (Net.Error.Other "the warehouse didn't answer with a number")
 
@@ -560,7 +560,7 @@ def served (faults: Net.Faults) (peers: List (List Net.Step)): {Partial} Ran :=
   {
     answered = ran.statuses,
     asked = ran.called.map .heard,
-    called = ran.called.filterMap (.connectedTo.map (.host)),
+    called = ran.called.filterMap (.connectedTo.map .host),
     seconds = ran.elapsed.toMillis / 1000
   }
 

@@ -11,63 +11,31 @@
 -- number the program's type can't hold: a transaction with a read of it in
 -- it fails and saves nothing, even if its body catches the read's failure.
 
-import Std (Bool, Clock, Entropy, Fail, IO, List, Nat, Net, Option, Postgres, Result, Sql, Text, Throw, byDecision)
+import Std (Bool, Clock, Entropy, Fail, IO, List, Nat, Net, Postgres, Result, Sql, Text, Throw, byDecision)
 import Std.Sql.Way (Kept, Reversed)
 
+@[sql]
 type Book = { id: Nat }
+
+@[sql]
 type Loan = { id: Nat, book: Nat }
+
+@[sql]
 type Slip = { id: Nat, book: Nat }
+
 type Library = { books: List Book, loans: List Loan, slips: List Slip }
 
-def Library.loanOf: Sql.Link Library Loan Book := {
-  table = "loans",
-  column = Sql.field (.book),
-  rows = .loans,
-  target = "books",
-  key = Sql.field (.id),
-  targetRows = .books
-}
+def Library.loanOf: Sql.Link Library Loan Book := Sql.link .loans .book (to := .books) (key := .id)
 
-def Library.slipOf: Sql.Link Library Slip Book := {
-  table = "slips",
-  column = Sql.field (.book),
-  rows = .slips,
-  target = "books",
-  key = Sql.field (.id),
-  targetRows = .books
-}
+def Library.slipOf: Sql.Link Library Slip Book := Sql.link .slips .book (to := .books) (key := .id)
 
-def Books.table: Sql.Table Library Book := {
-  name = "books",
-  shape = Sql.Shape.of ((id: Nat) => { id }) |> .with (.id),
-  key = Sql.unique (.id),
-  referredBy = [Library.loanOf.back, Library.slipOf.back],
-  rows = .books,
-  put = library rows => { library | books = rows },
-  stored = library rows => byComputing
-}
+def Books.table: Sql.Table Library Book :=
+  Sql.table .books (key := .id) |> .referredToBy Library.loanOf |> .referredToBy Library.slipOf
 
-def Loans.table: Sql.Table Library Loan := {
-  name = "loans",
-  shape = Sql.Shape.of ((id book: Nat) => { id, book }) |> .with (.id) |> .with (.book),
-  key = Sql.unique (.id),
-  references = [Library.loanOf.out],
-  rows = .loans,
-  put = library rows => { library | loans = rows },
-  stored = library rows => byComputing
-}
+def Loans.table: Sql.Table Library Loan := Sql.table .loans (key := .id) |> .refersBy Library.loanOf
 
 --| Slips are numbered by the database.
-def Slips.table: Sql.Table Library Slip := {
-  name = "slips",
-  shape = Sql.Shape.of ((id book: Nat) => { id, book }) |> .with (.id) |> .with (.book),
-  key = Sql.unique (.id),
-  references = [Library.slipOf.out],
-  made = Some (Sql.column (.id)),
-  rows = .slips,
-  put = library rows => { library | slips = rows },
-  stored = library rows => byComputing
-}
+def Slips.table: Sql.Table Library Slip := Sql.table .slips (key := .id) |> .withMade .id |> .refersBy Library.slipOf
 
 --| The tables as refused.sh makes them.
 def schema: Sql.Schema := {

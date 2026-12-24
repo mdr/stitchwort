@@ -41,7 +41,7 @@ Before anything else, read `CLAUDE.md` at the repo root and follow it: the
   `run_in_background`, output to a log in your scratch folder, and carry
   on; its completion notice arrives after your next tool call. With nothing
   else to do, wait in foreground calls of at most 110 s (the tool moves longer ones to the background), such as `timeout
-  105 zsh -c 'until grep -q DONE LOG; do /bin/sleep 5; done'`, repeated.
+  105 zsh -c 'until grep -q DONE LOG; do sleep 5; done'`, repeated.
   Never `&` inside a call, never a second Monitor or waiter on the same
   job, never wait on `pgrep` of a name, and don't end your turn to wait:
   that ends the lane (D3740).

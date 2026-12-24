@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITY] Error: `RecordAsRule.Fair` needs 1 argument(s)
+    ╭─[ reject/record-as-rule.sw:19:25 ]
+    │
+ 19 │ def one: Prop := Always Fair
+    │                         ──┬─  
+    │                           ╰─── a function is expected here
+    │ 
+    │ Note: a type's name on its own isn't a function: write `(desk => Fair desk)`
+────╯
+[E-ARITY] Error: `RecordAsRule.Between` needs 2 argument(s)
+    ╭─[ reject/record-as-rule.sw:21:30 ]
+    │
+ 21 │ def two: Nat → Nat → Prop := Between
+    │                              ───┬───  
+    │                                 ╰───── a function is expected here
+    │ 
+    │ Note: a type's name on its own isn't a function: write `(low high => Between low high)`
+────╯

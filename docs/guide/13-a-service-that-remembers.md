@@ -193,7 +193,7 @@ def borrowSaw: Request := keyed (Http.Test.request Post "/tools/1/loans" "".utf8
 ```stitchwort
 test "a restart finds what was saved" :=
   let before := served Disk.empty [addSaw, borrowSaw]
-  (served before.fst [Http.Test.get "/tools/1"]).snd.map (.map (.body.toText))
+  (served before.fst [Http.Test.get "/tools/1"]).snd.map (.map .body.toText)
     == Ok [Some "{\"name\":\"saw\",\"owned\":1,\"lent\":1}"]
 
 test "a damaged file stops the service, and is left as it was" :=

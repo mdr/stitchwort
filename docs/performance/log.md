@@ -181,6 +181,30 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 24 Dec 2026
 
+### SW-8091, SW-8215: `cases` reads a large goal far less often to choose a split (24 Dec 2026)
+
+Checking, not running: evaluation steps of one split, from
+`STITCHWORT_TRACE_CASES`, each before and after on one library. The probes and
+all figures are in
+[SW-8091-handover/measurements.md](../reviews/SW-8091-handover/measurements.md).
+
+- **First split of the opened lend proof: 16,081,899 steps to 9,272,569
+  (SW-8091), then 9,273,004 to 1,419,804 (SW-8215, on a later library).** *Why
+  it was slow.* The goal is a chain of about 18 stuck calls, each waiting for the
+  next and each nearly as large as the goal, and the search for a split read
+  every one of them back, more than once.
+- **SW-8091.** What the last resort would split was worked out at every call of a
+  chain, and only the last call's answer kept. It is now worked out once.
+- **SW-8215.** The survey for chains that meet read every chain, and again from
+  each call inside it. It now follows chains without reading them and reads only
+  those that end at a value another chain ends at.
+- **Rejected on the way (SW-8215).** Telling chains apart by reading their last
+  values, with the same chain told only by the address of its arguments: 7,430,275
+  steps of reading in place of 5,462,882 on `lendKeepsOneLoanEach`, whose values
+  are made afresh each time. Comparing the values themselves (`alike_values`)
+  leaves 3,305,629.
+- **Not done.** The proof still runs out of steps: a split costs about 1.5 million
+  outside the survey.
 ### SW-8257: handler removal reads each row mapping once (24 Dec 2026)
 
 Compiling, not running: the time of `direct::handlers::apply` on
