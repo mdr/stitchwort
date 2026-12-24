@@ -1,0 +1,14 @@
+namespace Probe
+
+import Std (State)
+
+def nonTail: Nat → {State Nat} Nat
+  | 0 => State.get ()
+  | Succ n =>
+    State.modify (s => s + 1)
+    let r := nonTail n
+    r + State.get () % 7
+
+def main(): {IO} () :=
+  IO.print "deep ${State.run 0 (() => nonTail 300000)}"
+  IO.print "deeper ${(State.run 0 (() => nonTail 3000000)).snd % 1000}"

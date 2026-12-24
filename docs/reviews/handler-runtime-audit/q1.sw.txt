@@ -1,0 +1,32 @@
+namespace Probe
+
+import Std (Array, Fail, List, State, Throw, Abort, Option, Result)
+
+ability Tell where
+  tell: Nat → {Tell} ()
+
+def spin (n: Nat): {Partial} Nat := if n == 0 then spin 0 else n
+
+def toIO (prog: () → {Tell | e} a): {IO | e} a :=
+  handle prog() with
+    | return x => x
+    | Tell.tell n, k =>
+      IO.print "told ${n}"
+      k ()
+
+def counting (prog: () → {Tell | e} a): {IO | e} (Nat → {IO | e} (a, Nat)) :=
+  handle prog() with
+    | return x => st => (x, st)
+    | Tell.tell n, k =>
+      IO.print "clause ${n}"
+      st =>
+        IO.print "state ${st}"
+        k () (st * 10 + n)
+
+def main(): {IO} () :=
+  let run := counting (() => (Tell.tell 1; Tell.tell 2; 7))
+  IO.print "made"
+  IO.print "${run 0}"
+  IO.print "${run 5}"
+  let unusedRun := counting (() => (Tell.tell 3; 8))
+  IO.print "end"
