@@ -17,7 +17,6 @@ import Std (
   Postgres,
   Result,
   SafeNat,
-  Secret,
   Sql,
   Text,
   Throw,
@@ -26,7 +25,6 @@ import Std (
 )
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
 import Std.Http.Method (Get, Post)
-import Std.Postgres.SignInWith (NoPasswordSent, Password)
 import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)
 import Std.Sql.Way (Kept, Reversed)
 
@@ -345,22 +343,15 @@ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Reque
 -- begin settings
 type Settings = { database: Postgres.Settings, port: Nat }
 
---| A port number from the environment, or the reason it isn't one.
-def Settings.portFrom (name fallback: Text): {Env, Fail} Nat :=
-  let written := Env.getOr name fallback
-  (written.toNat.filter (n => n ≤ 65535)).orFail "${name}: expected a number up to 65535, got '${written}'"
-
-def Settings.read (): {Env, Fail} Settings := {
-  database = {
-    address = { host = Env.getOr "WORKSHOP_DB_HOST" "127.0.0.1", port = Settings.portFrom "WORKSHOP_DB_PORT" "5432" },
-    user = Env.getOr "WORKSHOP_DB_USER" "workshop",
-    database = Env.getOr "WORKSHOP_DB_NAME" "workshop",
-    signIn = match Secret.fromEnv "WORKSHOP_DB_PASSWORD" with
-      | Some password => Password password
-      | None => NoPasswordSent
-  },
-  port = Settings.portFrom "WORKSHOP_PORT" "8080"
-}
+--| The database from `WORKSHOP_DB_HOST`, `_PORT`, `_USER`, `_NAME` and
+--| `_PASSWORD`, and the port to listen on from `WORKSHOP_PORT`.
+def Settings.read (): {Env, Fail} Settings :=
+  let written := Env.getOr "WORKSHOP_PORT" "8080"
+  {
+    database = Postgres.Settings.fromEnv "WORKSHOP_DB",
+    port = (written.toNat.filter (n => n ≤ 65535)).orFail
+      "WORKSHOP_PORT: expected a number up to 65535, got '${written}'"
+  }
 -- end settings
 
 -- begin main
