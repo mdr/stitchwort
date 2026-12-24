@@ -128,8 +128,9 @@ with the unknowns on every undo.
 
 **Reading them** (`rows_out_of_order`). When a body's attempt ends,
 each noted row is read as it now stands. One whose abilities aren't in
-a written row's order gives a seed: the place, which of the rows made
-at that place it was, and the abilities sorted by the same key a
+a written row's order gives a seed: the place, whether it is a lambda's
+own row or a call's row argument, which of those made at that place it
+was, and the abilities sorted by the same key a
 written row is sorted by (`AbilityInfo::order`). A row holding a
 partial group's recursion signature is skipped.
 
@@ -187,13 +188,41 @@ already out of order, with no unknown of its own noted. None was found.
   fails, or whose second check fails, three times. Local functions
   nested 3, 6 and 9 deep, each with a row out of order, get one second
   check (`crates/driver/tests/elaboration/row_order.rs` counts them).
-- *The eight that kept the first check.* The one looked at (`served`
-  in the guide's desk) failed its second check with `E-DUPLICATE`: a
-  seed reached a row made at the same place by an attempt the first
-  check had thrown away, and gave it an ability its type already
-  names. Telling a lambda's row from a call's row argument in the
-  seed's key would likely avoid it; until then such a body costs three
-  checks and keeps the terms it had.
+- *Those that kept the first check* (8 then; 9 of 74 on the same files
+  after main's merge). All end their second check with `E-DUPLICATE`,
+  and the three traced (`widened` in `examples/extract/effect-handlers.sw`,
+  `served` in the guide's desk and in `docs/reviews/second-service/tools.sw`)
+  have the same cause. In the first check a call's row argument can end
+  up holding an ability the call's own type already names:
+  `Fail.toResult (() => …)` takes `() → {Fail | e} a`, and inside a
+  function in `{Env, Fail}` its `e` is solved to `Env, Fail`, the tail
+  taking what is left of the row around it. Nothing looks at that row
+  whole in the first check. Born with `Fail` in it, as the seed has it,
+  the row `{Fail | e}` names `Fail` twice and is refused. So these keep
+  the first check's terms and cost three checks. The seed's key was not
+  the cause: it now tells a lambda's row from a call's row argument,
+  and the count didn't change.
+- *A seed on the wrong row can't pass unseen.* After a second check
+  that succeeds, every seeded row is read again and must hold exactly
+  its seed's abilities (`seeded_rows_hold_their_seeds`); otherwise the
+  second check is thrown away like a failed one. It didn't fire on any
+  of the files counted.
+- *The names that moved*, read from the hash snapshots after main's
+  were taken (`44df82203a`) and recorded again. In the library, outside
+  `Http`'s tests: `Postgres.Connection.attempt`, `.rerunning` and
+  `.transaction` (with their `match` helpers), `Postgres.Tests.booking`,
+  `Sql.Migrate.command` (with five `match` helpers), `Sql.Migrate.written`
+  and `Sql.Tests.noted`. Outside the library: in
+  `examples/accept/sql-service.sw`, `onServer`, `serve` and `main`; in
+  `effect-polymorphic-chains.sw`, `firstLongBookLogged` and two tests;
+  in `extract/effect-handlers.sw`, `nested` and `stateThroughFail`; in
+  `extract/effect-runtime.sw`, `askedChecked`, `askedIn`, `emittedIn`,
+  `countedIn` and `countedChecked`; in `lambda-inferred-effects.sw`,
+  `drawAndAsk`, `logThenDraw`, `typedParameter`, `failOrAsk` and their
+  four tests. No project snapshot moved. Only those examples'
+  snapshots were recorded again, not all of them.
+- `STITCHWORT_RETRY_METRICS=trace` prints each seed: the place, whether
+  it is a lambda's own row or a call's row argument, and the abilities.
 
 ## Decisions
 

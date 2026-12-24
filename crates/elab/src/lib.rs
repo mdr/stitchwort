@@ -4463,6 +4463,11 @@ impl Elaborator {
     /// that no other way avoids, or one that only says the body isn't
     /// finished.
     ///
+    /// The second attempt also counts as failed if a row it seeded ended
+    /// with other abilities than its seed
+    /// ([`effects::seeded_rows_hold_their_seeds`]): the seed reached a row
+    /// it wasn't taken from.
+    ///
     /// If the second attempt fails, the first is run again as it was and is
     /// the answer, its terms or its error, so nothing that checks is
     /// refused and no message changes. Each further attempt has the
@@ -4519,9 +4524,21 @@ impl Elaborator {
             let _ = e.kernel.machine.budget.restore_attempt(saved);
             result
         };
-        *self.decl.row_seeds.borrow_mut() = seeds;
         let fired = retries::fire_unfailed(retries::Site::RowOrder, at);
-        let second = again(self);
+        effects::trace_seeds(self, &seeds);
+        *self.decl.row_seeds.borrow_mut() = seeds;
+        // A seed that reached a row it wasn't taken from leaves that row
+        // wider than the body makes it: such a check isn't kept.
+        let second = again(self).and_then(|second| {
+            if effects::seeded_rows_hold_their_seeds(self) {
+                Ok(second)
+            } else {
+                Err(Diagnostic::error(
+                    "E-INTERNAL",
+                    "a row was given abilities its body doesn't perform",
+                ))
+            }
+        });
         fired.outcome(&second);
         self.decl.row_seeds.borrow_mut().clear();
         match second {

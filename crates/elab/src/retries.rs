@@ -132,7 +132,7 @@ fn printing() -> bool {
     *ON.get_or_init(|| stitchwort_core::env_flag::env_flag(VAR))
 }
 
-fn tracing() -> bool {
+pub(crate) fn tracing() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| std::env::var(VAR).is_ok_and(|v| v == "trace"))
 }
@@ -243,7 +243,7 @@ impl Drop for Fired {
 }
 
 /// `file:line:col` of `span`, or a stand-in.
-fn place(span: Option<Span>) -> String {
+pub(crate) fn place(span: Option<Span>) -> String {
     span.and_then(stitchwort_syntax::describe_span).map_or(
         "an unplaced position".to_string(),
         |s| {

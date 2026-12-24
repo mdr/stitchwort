@@ -1784,7 +1784,8 @@ impl RowNeeds {
     /// row also starts with the abilities the row made here ended with the
     /// first time ([`RowSeed`]). Either way the row is noted ([`RowBirth`]).
     pub(crate) fn row(&self, cx: &Ctx, tail: Value) -> Result<Option<Value>> {
-        let mut seeded = seeded_abilities(cx);
+        let seed = seeded_abilities(cx, true);
+        let mut seeded = seed.clone();
         seeded.retain(|a| self.labels.iter().all(|l| l.ability != *a));
         let unknown = unknown_id(cx, &tail)?;
         let row = self.row_with(cx, &seeded, tail.clone())?;
@@ -1792,7 +1793,9 @@ impl RowNeeds {
             cx.e.attempt.row_births.borrow_mut().push(RowBirth {
                 unknown,
                 span: cx.span,
+                own: true,
                 row: row.clone().unwrap_or(tail),
+                seeded: (!seed.is_empty()).then_some(seed),
             });
         }
         Ok(row)
@@ -1849,7 +1852,11 @@ pub(crate) struct RowBirth {
     /// row with it.
     pub(crate) unknown: usize,
     span: Span,
+    /// Whether it is a lambda's own row, not a call's row argument.
+    own: bool,
     row: Value,
+    /// What it was seeded with ([`RowSeed`]), if it was.
+    seeded: Option<Vec<usize>>,
 }
 
 /// What a row starts with when its body is checked a second time: the
@@ -1858,6 +1865,8 @@ pub(crate) struct RowBirth {
 /// not undone, since the second check numbers its unknowns afresh.
 pub(crate) struct RowSeed {
     pub(crate) span: Span,
+    /// Whether the row is a lambda's own, not a call's row argument.
+    own: bool,
     nth: usize,
     abilities: Vec<usize>,
 }
@@ -1872,17 +1881,61 @@ fn unknown_id(cx: &Ctx, value: &Value) -> Result<Option<usize>> {
 
 /// The abilities the row about to be made here starts with ([`RowSeed`]):
 /// none, but while a body is checked again to put its rows in order.
-fn seeded_abilities(cx: &Ctx) -> Vec<usize> {
+fn seeded_abilities(cx: &Ctx, own: bool) -> Vec<usize> {
     let seeds = cx.e.decl.row_seeds.borrow();
-    if seeds.iter().all(|seed| seed.span != cx.span) {
+    let here = |span: Span, its_own: bool| span == cx.span && its_own == own;
+    if !seeds.iter().any(|seed| here(seed.span, seed.own)) {
         return Vec::new();
     }
     let births = cx.e.attempt.row_births.borrow();
-    let nth = births.iter().filter(|b| b.span == cx.span).count();
+    let nth = births.iter().filter(|b| here(b.span, b.own)).count();
     (seeds.iter())
-        .find(|seed| seed.span == cx.span && seed.nth == nth)
+        .find(|seed| here(seed.span, seed.own) && seed.nth == nth)
         .map(|seed| seed.abilities.clone())
         .unwrap_or_default()
+}
+
+/// For `STITCHWORT_RETRY_METRICS=trace`: a line for each seed, saying which
+/// row it is for and what the row is to start with.
+pub(crate) fn trace_seeds(e: &crate::Elaborator, seeds: &[RowSeed]) {
+    if !crate::retries::tracing() {
+        return;
+    }
+    for seed in seeds {
+        let names: Vec<&str> = (seed.abilities.iter())
+            .map(|&a| e.tables.abilities[a].name.as_str())
+            .collect();
+        eprintln!(
+            "  row_order seed: {} {} at {}: {}",
+            if seed.own { "own row" } else { "row argument" },
+            seed.nth,
+            crate::retries::place(Some(seed.span)),
+            names.join(", "),
+        );
+    }
+}
+
+/// After a body was checked again with seeds: whether every row that was
+/// given a seed ended holding exactly the seed's abilities. A seed is found
+/// by where its row was made, which can be where another row is made in
+/// the second check; a row that got one it wasn't taken from, and so holds
+/// an ability it never performs, fails this, and the second check is
+/// thrown away.
+pub(crate) fn seeded_rows_hold_their_seeds(e: &crate::Elaborator) -> bool {
+    let births = e.attempt.row_births.borrow();
+    let Some(first) = births.first() else {
+        return true;
+    };
+    let cx = Ctx::new(e, first.span);
+    births.iter().all(|birth| {
+        let Some(seeded) = &birth.seeded else {
+            return true;
+        };
+        let Ok(Some(row)) = decode_row_value(&cx, &birth.row) else {
+            return false;
+        };
+        row.labels.len() == seeded.len() && row.labels.iter().all(|l| seeded.contains(&l.ability))
+    })
 }
 
 /// Notes `unknown`, just made for the row argument of a call
@@ -1894,7 +1947,7 @@ pub(crate) fn parameter_row_born(cx: &Ctx, unknown: &Term) -> Result<()> {
     let Some(id) = unknown_id(cx, &value)? else {
         return Ok(());
     };
-    let seeded = seeded_abilities(cx);
+    let seeded = seeded_abilities(cx, false);
     if !seeded.is_empty() {
         let rest = cx.eval(&crate::rows::fresh_row(cx))?;
         if let Some(row) = RowNeeds::default().row_with(cx, &seeded, rest)? {
@@ -1904,7 +1957,9 @@ pub(crate) fn parameter_row_born(cx: &Ctx, unknown: &Term) -> Result<()> {
     cx.e.attempt.row_births.borrow_mut().push(RowBirth {
         unknown: id,
         span: cx.span,
+        own: false,
         row: value,
+        seeded: (!seeded.is_empty()).then_some(seeded),
     });
     Ok(())
 }
@@ -1925,10 +1980,10 @@ pub(crate) fn rows_out_of_order(e: &crate::Elaborator) -> Vec<RowSeed> {
     };
     let cx = Ctx::new(e, first.span);
     let mut seeds: Vec<RowSeed> = Vec::new();
-    let mut made: stitchwort_core::collections::HashMap<Span, usize> = Default::default();
+    let mut made: stitchwort_core::collections::HashMap<(Span, bool), usize> = Default::default();
     for birth in births.iter() {
         let nth = {
-            let made = made.entry(birth.span).or_default();
+            let made = made.entry((birth.span, birth.own)).or_default();
             *made += 1;
             *made - 1
         };
@@ -1947,6 +2002,7 @@ pub(crate) fn rows_out_of_order(e: &crate::Elaborator) -> Vec<RowSeed> {
         }
         seeds.push(RowSeed {
             span: birth.span,
+            own: birth.own,
             nth,
             abilities: sorted,
         });
