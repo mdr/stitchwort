@@ -1261,7 +1261,17 @@ impl<'a> Gen<'a> {
                     (self.n("shape"), shape_of(kind)),
                 ];
                 if let Some(Some(default)) = self.ctors[c].defaults.get(k) {
-                    let data = self.field_to_data(kind, default.clone());
+                    let default = match kind {
+                        // At its type: `[]` says nothing of the parameters,
+                        // which the group's functions take from the value.
+                        Kind::Recursive(field) if !self.params.is_empty() => Expr::Ann(
+                            Box::new(default.clone()),
+                            Box::new(self.held_ty(&field.held)),
+                            default.span(),
+                        ),
+                        _ => default.clone(),
+                    };
+                    let data = self.field_to_data(kind, default);
                     entries.push((self.n("default"), self.call("Std.Option.Some", vec![data])));
                 }
                 fields.push(Expr::Record {
