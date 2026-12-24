@@ -1,0 +1,31 @@
+-- Doesn't check (stopped after 110 s; with the first handler's two lines
+-- in the other order it checks in half a second).
+-- Two abilities of the service's own, the list inside it. The handlers use
+-- `State` before `Emit`, so the list's row ends `State Nat, Emit Text`; the
+-- theorem's `service` gives the law's row its tail sorted, `Emit Text,
+-- State Nat`, and the list isn't found (E-REWRITE-NOTHING at the first
+-- `skips`, its route unknown).
+import Std (Emit, Fail, Http, State, Throw, List)
+import Std.Http (ApiError, Path, Request, Response, Route)
+import Std.Http.Method (Get, Post)
+
+def respond (request: Request): {Throw ApiError, Fail, State Nat, Emit Text} Response :=
+  Http.Routes.respond
+    [
+      Route.fixed Post (Path.from "count") (() =>
+        State.put ((State.get (): Nat) + 1)
+        Emit.emit "counted"
+        Http.ok "done"),
+      Route.fixed Get (Path.from "count") (() => Http.ok "${(State.get (): Nat)}")
+    ]
+    request
+
+theorem getChangesNothing ∀ (request: Request) (count: Nat) (looking: request.method = Get):
+    (Emit.toListIn (() => State.run count (() => Http.answer respond request))).snd.fst = count :=
+  Http.Routes.everyRespond _ request
+    (answer =>
+      let service: () → {Throw ApiError, Fail, State Nat, Emit Text} Response := () => answer ()
+      (Emit.toListIn (() => State.run count (() => Http.answer (_ => service ()) request))).snd.fst = count)
+    byComputing
+    (allowed => byComputing)
+    (Http.Route.skips _ _ _ (rewrite looking), Http.Route.fixedKeeps _ _ _ _ _ byComputing, ())

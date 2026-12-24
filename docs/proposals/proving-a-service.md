@@ -136,19 +136,16 @@ the route has its proof, which is bug class 2 of the table above for the
 real library. What is still out of reach, and why:
 
 - **A service whose handlers perform abilities** (a count in `State`, the
-  lending desk of chapter 13). The laws are stated for any row
-  (`Http.Routes.everyRespond`, over `{Throw ApiError, Fail | e}`) and
-  proved, but a theorem has no way to reach such a service's routes.
-  They can't be a named list, because a row can't be a type's argument
-  (SW-7733), so they sit inside `respond`; the compiler doesn't work out
-  the list from `respond` (it computes both sides of
-  `respond request ≟ respondUnchecked ?routes request` before comparing
-  them, and gives up at the unknown); written again in the theorem, the
-  list's row isn't worked out (`E-UNSOLVED`) and can't be written; and
-  where the two meet, the service's row `{Fail, State Nat, Throw}` and
-  the library's `{Fail, Throw | e}` differ in order, so a conversion is
-  put between them that doesn't compute on a call that is stuck. Any one
-  of the first three would open the door; the last then has to be met.
+  lending desk of chapter 13) was out of reach when this was written, and
+  isn't now (SW-7967, [stateful-service-laws.md](stateful-service-laws.md)).
+  `Http.Routes.everyRespond` proves a fact of such a service when its
+  property is written over a thunk of the service's own type, holding the
+  service's body with `answer ()` where its routes were. `ledger.sw` has
+  `getChangesNothing` (a `GET` leaves the ledger as it was) with its
+  routes still inside `respond`, and chapter 13's desk has
+  `lookingWritesNothing` with its routes named, over the operations their
+  handlers use. What is left is the order of a row's tail: with two
+  abilities of its own, a service's routes can't be found inside it.
 - **A property that depends on a refusal's status** where a route has a
   query or a body ("this service never answers 201 but from that
   route"): `onKeeps` asks it of every refusal the path gives for the

@@ -124,30 +124,33 @@ def Settings.guard (settings: Settings) (request: Request): {Throw ApiError} () 
 
 def Paths.tool: Path Nat := Path.from "tools" |> .hole (Hole.nat "id")
 
+--| The routes, over whatever holds the desk: `desk ()` is what the service
+--| knows now, and `save` makes another desk what it knows.
+def routes (desk: () → {e} Desk) (save: Desk → {Fail | e} ()): Http.Routes e := [
+  Route.on Post (Path.from "tools" |> .body NewTool) (new =>
+    let tools := (desk ()).tools ++ [Tool.new new.name new.count.toNat]
+    save { tools }
+    Http.created (Paths.tool.link tools.length)),
+  Route.on Get Paths.tool (id =>
+    let Some tool := (desk ()).tool id else Http.refuse Status.notFound "no_such_tool" "no tool has that number"
+    Http.ok tool),
+  Route.on Post (Paths.tool |> .at "loans") (id =>
+    match (desk ()).lend id with
+      | Err NoSuchTool => Http.refuse Status.notFound "no_such_tool" "no tool has that number"
+      | Err NoneLeft => Http.refuse Status.conflict "none_left" "every one of those is out"
+      | Ok lent =>
+        save lent
+        Http.created (lent.tool id))
+]
+
 def respond (settings: Settings) (request: Request): {Throw ApiError, Fail, State Desk, Files} Response :=
   settings.guard request
-  Http.Routes.respond
-    [
-      Route.on Post (Path.from "tools" |> .body NewTool) (new =>
-        let tools := (State.get ()).tools ++ [Tool.new new.name new.count.toNat]
-        ({ tools }: Desk).save settings
-        Http.created (Paths.tool.link tools.length)),
-      Route.on Get Paths.tool (id =>
-        let Some tool := (State.get ()).tool id
-          else Http.refuse Status.notFound "no_such_tool" "no tool has that number"
-        Http.ok tool),
-      Route.on Post (Paths.tool |> .at "loans") (id =>
-        match (State.get ()).lend id with
-          | Err NoSuchTool => Http.refuse Status.notFound "no_such_tool" "no tool has that number"
-          | Err NoneLeft => Http.refuse Status.conflict "none_left" "every one of those is out"
-          | Ok desk =>
-            desk.save settings
-            Http.created (desk.tool id))
-    ]
-    request
+  (routes (() => State.get ()) (.save settings)).respond request
 ```
 
-`respond` is a function from a request to a response, as chapter 12's logging service was, with two more abilities on its arrow: `State Desk` for what it knows and `Files` for saving it. A handler reads the desk with `State.get ()`, asks the rules what follows, and saves the result or refuses. A refusal leaves before `save`, so a refused request changes nothing.
+`respond` is a function from a request to a response, as chapter 12's logging service was, with two more abilities on its arrow: `State Desk` for what it knows and `Files` for saving it.
+
+The routes are a named list, as chapter 12's were, and don't say where the desk is kept. They take the two things their handlers do with it as functions: `desk ()` is the desk now, and `save` makes another desk the one the service knows. `e` stands for whatever those two perform, so the list has a type that names no ability, and `respond` says what they are here: `State.get`, and `Desk.save` with the settings. A handler reads the desk, asks the rules what follows, and saves the result or refuses. A refusal leaves before `save`, so a refused request changes nothing. The list has a name so that a theorem can be about every route in it ([below](#a-fact-about-every-request)).
 
 `Settings.guard` runs before the routes. A request that isn't a `GET` or a `HEAD` must carry the key in the header `x-desk-key`. Without it the answer is a 401, whatever the address. `request.headers.get` finds a header whatever case its name was sent in.
 
@@ -214,6 +217,47 @@ theorem Desk.fileReadBack ∀ (desk: Desk): Json.decodeText (Json.encodeText des
 ```
 
 `Desk.faithful`, just above it in the file, is about a dozen lines: a tool is read back from its JSON (reading checks `lent ≤ owned` again, and it still holds), so a list of tools is, so a desk is. `Json.Faithful.textReadBack` then does the text, and asks three things of the *type*, each `byComputing`: that it holds no map, that no object is written with a key twice, and that nothing nests deeper than the reader takes. A type that holds a map proves `Json.FaithfulAsText` instead, which adds that a map's keys are written as different texts. A type that holds itself fails the third, and has `Json.FaithfulAsText.textReadBackShallow`, with a condition on the value.
+
+## A fact about every request
+
+The test of a request without the key tries one request. Chapter 12 proved a fact about every answer of a service whose routes perform nothing; this service's answer depends on what it knows, and may change the disk. So its fact is stated round the same pretend handlers `served` uses, for any desk and any disk:
+
+<!-- snippet: desk.sw#looking -->
+```stitchwort
+--| Looking writes nothing: whatever `GET` is asked of the service, at any
+--| address and whatever it knows, the disk is afterwards as it was. Proof
+--| idea: `Http.Routes.everyRespond` over `routes`, the property being what
+--| `respond` does with the routes' answer (`service` is its body with
+--| `answer ()` where the routes were); the two `Post` routes don't take a
+--| `GET`, and the other only reads.
+theorem lookingWritesNothing ∀ (settings: Settings) (request: Request) (desk: Desk) (disk: Disk)
+    (looking: request.method = Get):
+    (Files.simulate disk (() => State.run desk (() => Http.answer (respond settings) request))).fst = disk :=
+  Http.Routes.everyRespond
+    (routes (() => State.get ()) (.save settings))
+    request
+    (answer =>
+      let service: () → {Throw ApiError, Fail, State Desk, Files} Response := () =>
+        settings.guard request
+        answer ()
+      (Files.simulate disk (() => State.run desk (() => Http.answer (_ => service ()) request))).fst = disk)
+    (rewrite looking)
+    (allowed => rewrite looking)
+    (
+      Http.Route.skips _ _ _ (rewrite looking),
+      Http.Route.onKeeps _ _ _ _ _ (id => rewrite looking then cases) (error refused => rewrite looking),
+      Http.Route.skips _ _ _ (rewrite looking),
+      ()
+    )
+```
+
+The statement runs one request, `Http.answer (respond settings) request`, from a service that knows `desk`, on `disk`, and says the disk afterwards (`.fst` of what `Files.simulate` gives) is `disk`. Nothing is said of the address: it holds of `GET /tools/1`, of a tool that isn't there, and of an address the service doesn't have.
+
+`Http.Routes.everyRespond` is the law under chapter 12's `everyAnswer`. It is about what the routes do with a request, before `Http.answer` has made a response of a refusal, so its property is about `answer`, a thunk that still performs the routes' abilities. The property says what the service does with that answer. `service` is `respond`'s body again, with `answer ()` where the routes were, and the line after it is the theorem's statement with `service` in the place of `respond`. The type on `service` has to be written: it is `respond`'s, and it is how the compiler knows that the routes' answer is used here as `respond` uses it.
+
+Then the proofs, as in chapter 12: the 404, the 405, and one for each route. Every one starts from `looking`. Rewriting with it tells the guard that the request is a `GET`, so the guard passes, and what is left computes. The two `Post` routes don't take a `GET`, which is `Http.Route.skips`. The one `Get` route reads the desk and either finds the tool or refuses, and `cases` tries both. Add a route that writes the file on a `GET`, and this theorem stops compiling.
+
+A service whose handlers perform one ability of their own, a count in `State` say, can keep its list inside `respond` and give the law `_` for the routes: the compiler finds them there. With two, as here, it needs the named list.
 
 ## Running it
 

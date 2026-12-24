@@ -279,3 +279,29 @@ theorem Ledger.moveAddsWhatIsPaidIn ∀ (ledger: Ledger) (limit: Nat) (movement:
                 | Ok between =>
                   rewrite <- Result.okInjective done then
                     Ledger.transferKeepsTotal ledger from.toNat to.toNat pence.toNat between made
+
+--| Looking changes nothing: whatever `GET` is asked of the service, at any
+--| address and whatever the ledger holds, the ledger is afterwards as it was.
+--| Proof idea: `Http.Routes.everyRespond` over the routes inside `respond`,
+--| the property being what `respond` does with the routes' answer (`service`
+--| is its body with `answer ()` where the routes were); the two `Post`
+--| routes don't take a `GET`, and the others only read.
+theorem getChangesNothing ∀ (settings: Settings) (request: Request) (ledger: Ledger)
+    (looking: request.method = Get):
+    (State.run ledger (() => Http.answer (respond settings) request)).fst = ledger :=
+  Http.Routes.everyRespond _ request
+    (answer =>
+      let service: () → {Throw ApiError, Fail, State Ledger} Response := () =>
+        settings.guard request
+        answer ()
+      (State.run ledger (() => Http.answer (_ => service ()) request)).fst = ledger)
+    (rewrite looking)
+    (allowed => rewrite looking)
+    (
+      Http.Route.skips _ _ _ (rewrite looking),
+      Http.Route.onKeeps _ _ _ _ _ (id => rewrite looking then cases) (error refused => rewrite looking),
+      Http.Route.skips _ _ _ (rewrite looking),
+      Http.Route.onKeeps _ _ _ _ _ (last => rewrite looking) (error refused => rewrite looking),
+      Http.Route.fixedKeeps _ _ _ _ _ (rewrite looking),
+      ()
+    )

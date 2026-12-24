@@ -94,27 +94,28 @@ def Settings.guard (settings: Settings) (request: Request): {Throw ApiError} () 
 
 def Paths.tool: Path Nat := Path.from "tools" |> .hole (Hole.nat "id")
 
+--| The routes, over whatever holds the desk: `desk ()` is what the service
+--| knows now, and `save` makes another desk what it knows.
+def routes (desk: () → {e} Desk) (save: Desk → {Fail | e} ()): Http.Routes e := [
+  Route.on Post (Path.from "tools" |> .body NewTool) (new =>
+    let tools := (desk ()).tools ++ [Tool.new new.name new.count.toNat]
+    save { tools }
+    Http.created (Paths.tool.link tools.length)),
+  Route.on Get Paths.tool (id =>
+    let Some tool := (desk ()).tool id else Http.refuse Status.notFound "no_such_tool" "no tool has that number"
+    Http.ok tool),
+  Route.on Post (Paths.tool |> .at "loans") (id =>
+    match (desk ()).lend id with
+      | Err NoSuchTool => Http.refuse Status.notFound "no_such_tool" "no tool has that number"
+      | Err NoneLeft => Http.refuse Status.conflict "none_left" "every one of those is out"
+      | Ok lent =>
+        save lent
+        Http.created (lent.tool id))
+]
+
 def respond (settings: Settings) (request: Request): {Throw ApiError, Fail, State Desk, Files} Response :=
   settings.guard request
-  Http.Routes.respond
-    [
-      Route.on Post (Path.from "tools" |> .body NewTool) (new =>
-        let tools := (State.get ()).tools ++ [Tool.new new.name new.count.toNat]
-        ({ tools }: Desk).save settings
-        Http.created (Paths.tool.link tools.length)),
-      Route.on Get Paths.tool (id =>
-        let Some tool := (State.get ()).tool id
-          else Http.refuse Status.notFound "no_such_tool" "no tool has that number"
-        Http.ok tool),
-      Route.on Post (Paths.tool |> .at "loans") (id =>
-        match (State.get ()).lend id with
-          | Err NoSuchTool => Http.refuse Status.notFound "no_such_tool" "no tool has that number"
-          | Err NoneLeft => Http.refuse Status.conflict "none_left" "every one of those is out"
-          | Ok desk =>
-            desk.save settings
-            Http.created (desk.tool id))
-    ]
-    request
+  (routes (() => State.get ()) (.save settings)).respond request
 -- end service
 
 -- begin main
@@ -183,3 +184,31 @@ theorem Desk.faithful: Json.IsFaithful Desk :=
 theorem Desk.fileReadBack ∀ (desk: Desk): Json.decodeText (Json.encodeText desk) = Ok desk :=
   Desk.faithful.textReadBack desk byComputing byComputing byComputing
 -- end read-back
+
+-- begin looking
+--| Looking writes nothing: whatever `GET` is asked of the service, at any
+--| address and whatever it knows, the disk is afterwards as it was. Proof
+--| idea: `Http.Routes.everyRespond` over `routes`, the property being what
+--| `respond` does with the routes' answer (`service` is its body with
+--| `answer ()` where the routes were); the two `Post` routes don't take a
+--| `GET`, and the other only reads.
+theorem lookingWritesNothing ∀ (settings: Settings) (request: Request) (desk: Desk) (disk: Disk)
+    (looking: request.method = Get):
+    (Files.simulate disk (() => State.run desk (() => Http.answer (respond settings) request))).fst = disk :=
+  Http.Routes.everyRespond
+    (routes (() => State.get ()) (.save settings))
+    request
+    (answer =>
+      let service: () → {Throw ApiError, Fail, State Desk, Files} Response := () =>
+        settings.guard request
+        answer ()
+      (Files.simulate disk (() => State.run desk (() => Http.answer (_ => service ()) request))).fst = disk)
+    (rewrite looking)
+    (allowed => rewrite looking)
+    (
+      Http.Route.skips _ _ _ (rewrite looking),
+      Http.Route.onKeeps _ _ _ _ _ (id => rewrite looking then cases) (error refused => rewrite looking),
+      Http.Route.skips _ _ _ (rewrite looking),
+      ()
+    )
+-- end looking

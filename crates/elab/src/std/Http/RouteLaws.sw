@@ -17,6 +17,24 @@ import Http.Fit (Fits, Refused, NoFit)
 --| [`Http.Route.skips`] for a route whose method can't be the request's.
 --| The goal of each is about that route's handler alone, run as the
 --| service runs it.
+--|
+--| **A service whose handlers perform abilities of its own** (a count in
+--| `State`) is a function from the request, and its fact is stated round
+--| the handlers that run it. The law for it is
+--| [`Http.Routes.everyRespond`]. Its property says what the service does
+--| with the routes' answer: a `let` of a thunk with the service's own type,
+--| holding the service's body with `answer ()` where the routes were, and
+--| then the fact about that thunk
+--| ([`Http.Tests.countingGetChangesNothing`] has one). The type on the
+--| `let` is needed: the service's row and the routes' are the same
+--| abilities kept in different orders, and the thunk is where the one
+--| becomes the other, as it does inside the service.
+--|
+--| With it, `_` for the routes finds the list inside the service. That
+--| holds where the handlers perform one ability besides `Throw` and
+--| `Fail`. With two or more, write the routes as a named list over the
+--| operations its handlers use and give the law that list
+--| ([`Http.Tests.tallyRoutes`], [`Http.Tests.tallyingGetChangesNothing`]).
 -- A file of its own, so that programs using `Http` don't check these
 -- proofs.
 
@@ -206,3 +224,70 @@ theorem Http.Routes.everyAnswerHandlerExample ∀ (request: Http.Request):
     byComputing
     (allowed => byComputing)
     (Http.Route.onKeeps _ _ _ _ _ (wanted => byComputing) (error refused => byComputing), ())
+
+--| A service that counts in `State`, its routes inside it, behind a guard
+--| that refuses a `DELETE`: what [`Http.Tests.countingGetChangesNothing`]
+--| is about.
+def Http.Tests.counting (request: Http.Request): {Throw Http.ApiError, Fail, State Nat} Http.Response :=
+  if request.method.name == "DELETE" then Http.refuse Http.Status.methodNotAllowed "no_delete" "nothing is deleted"
+  else ()
+  Http.Routes.respond
+    [
+      Http.Route.fixed Http.Method.Get (Http.Path.from "count") (() => Http.ok "${(State.get (): Nat)}"),
+      Http.Route.on Http.Method.Post (Http.Path.from "count" |> .hole (Http.Hole.nat "by")) (by =>
+        State.put ((State.get (): Nat) + by)
+        Http.ok "counted")
+    ]
+    request
+
+--| A `GET` leaves the count as it was, whatever its address: a fact about
+--| every route of a service that keeps state, the routes found inside
+--| `Http.Tests.counting` (`_`). The property is the service's body with
+--| `answer ()` where its routes were.
+theorem Http.Tests.countingGetChangesNothing ∀ (request: Http.Request) (count: Nat)
+    (looking: request.method = Http.Method.Get):
+    (State.run count (() => Http.answer Http.Tests.counting request)).fst = count :=
+  Http.Routes.everyRespond _ request
+    (answer =>
+      let service: () → {Throw Http.ApiError, Fail, State Nat} Http.Response := () =>
+        if request.method.name == "DELETE" then
+          Http.refuse Http.Status.methodNotAllowed "no_delete" "nothing is deleted"
+        else ()
+        answer ()
+      (State.run count (() => Http.answer (_ => service ()) request)).fst = count)
+    (rewrite looking)
+    (allowed => rewrite looking)
+    (Http.Route.fixedKeeps _ _ _ _ _ (rewrite looking), Http.Route.skips _ _ _ (rewrite looking), ())
+
+--| Routes over the operations their handlers use: `count ()` reads a
+--| number and `keep` replaces it, wherever it is kept.
+def Http.Tests.tallyRoutes (count: () → {e} Nat) (keep: Nat → {e} ()): Http.Routes e := [
+  Http.Route.fixed Http.Method.Get (Http.Path.from "count") (() => Http.ok "${count ()}"),
+  Http.Route.fixed Http.Method.Post (Http.Path.from "count") (() =>
+    keep (count () + 1)
+    Http.ok "counted")
+]
+
+--| [`Http.Tests.tallyRoutes`] with the number in `State` and a note of
+--| every change in `Emit`: two abilities of the service's own.
+def Http.Tests.tallying (request: Http.Request): {Throw Http.ApiError, Fail, State Nat, Emit Text} Http.Response :=
+  (Http.Tests.tallyRoutes (() => State.get ()) (next =>
+        Emit.emit "now ${next}"
+        State.put next)).respond request
+
+--| A `GET` leaves the tally as it was: the same fact for a service with
+--| two abilities of its own, by its named routes.
+theorem Http.Tests.tallyingGetChangesNothing ∀ (request: Http.Request) (count: Nat)
+    (looking: request.method = Http.Method.Get):
+    (Emit.toListIn (() => State.run count (() => Http.answer Http.Tests.tallying request))).snd.fst = count :=
+  Http.Routes.everyRespond
+    (Http.Tests.tallyRoutes (() => State.get ()) (next =>
+      Emit.emit "now ${next}"
+      State.put next))
+    request
+    (answer =>
+      let service: () → {Throw Http.ApiError, Fail, State Nat, Emit Text} Http.Response := () => answer ()
+      (Emit.toListIn (() => State.run count (() => Http.answer (_ => service ()) request))).snd.fst = count)
+    byComputing
+    (allowed => byComputing)
+    (Http.Route.fixedKeeps _ _ _ _ _ byComputing, Http.Route.skips _ _ _ (rewrite looking), ())
