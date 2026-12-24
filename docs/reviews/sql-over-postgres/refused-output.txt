@@ -1,0 +1,24 @@
+PostgreSQL 18.7 on aarch64-apple-darwin25.6.0, compiled by clang version 21.1.8, 64-bit
+a loan of a book that isn't there: refused: Missing "loans" "book" "books"
+a book removed while a loan points at it: refused: StillUsed "books" "loans" "book"
+a loan whose number is taken and whose book isn't there: refused: Taken "loans"
+a book, then a loan of a book that isn't there, as one write: refused: Missing "loans" "book" "books"
+in a transaction, a stray loan and then a good one: refused: Missing "loans" "book" "books", then saved
+a slip, numbered by the database, for a book that isn't there: refused: Missing "slips" "book" "books"
+a slip for a book that is: saved, and a number made
+a loan moved to a book that isn't there, by set: refused: Missing "loans" "book" "books"
+the same by replacing the row: refused: Missing "loans" "book" "books"
+a book renumbered while a loan points at it: refused: StillUsed "books" "loans" "book"
+a book nobody points at, removed (there was none): saved
+books afterwards: 1, 2
+loans afterwards: 1 of book 1, 6 of book 2
+slips afterwards, by book: 2
+the model says the same lines, rows kept in order: True
+the model says the same lines, rows reversed: True
+the tables as psql reads them (books; loans id|book; slips id|book):
+  1
+  2
+  1|1
+  6|2
+  1|2
+foreign key errors in the server's log: 0

@@ -921,6 +921,53 @@ schema doesn't know, a dropped column) fails the operation that met it
 and the connection is kept (SW-8017). A statement outside a transaction on
 a connection found closed before sending is sent again on a new one.
 
+**Every refusal the model answers, the database answers too** (SW-8044).
+A newcomer's service saved a loan of a book that wasn't there: the model
+answered `Missing "loans" "book" "books"`, and PostgreSQL error 23503, which
+failed the request; a 404 was tested and proved on an arm that never ran.
+Only `Taken` was asked for; `Missing` and `StillUsed` were left to the
+foreign key's error. Now the library's writes ask for all three before
+they write, in the model's order (`Sql.Table.settle`: `Taken`, then the
+first reference `Missing`, then the first `StillUsed`):
+
+| Write | Asked first |
+|---|---|
+| `insert`, and an `add`, into a table that holds references | is the key or a unique value taken (so a row both taken and pointing at nothing is `Taken` on both sides); then, for each reference with a value, is the target's row there |
+| `change`, `set` | the unique guards as before; for each reference column given a value, is the target's row there, unless the write touches no row; for each reference to a key column being given a value, does a row of the other table point at the old one |
+| `delete` | for each reference to the table, does a row of the other table point at a row to be removed |
+
+They are asked, not caught, for rule 8's reason: a caught constraint error
+ends the transaction and can name a row the transaction can't see
+(scenario 10 of `docs/reviews/serializable-rerun.md` showed it for 23505).
+The reads are ordinary reads of a serializable transaction, so a rival's
+change between the asking and the write is a 40001 and a run again. So the
+constraint's name in the database plays no part, and a migration that
+names a foreign key by hand changes nothing: `refused.sh` names them so. A
+write into a table with references is now two or three statements, so
+outside a transaction it is a transaction of its own; a table with none
+sends what it did.
+
+Run on PostgreSQL 18.7 through `Sql.overPostgres`
+(`docs/reviews/sql-over-postgres/refused.sh`, `refused-output.txt`): each
+kind alone, as a step of a longer write, inside a transaction that goes
+on, in an add, by `set` and by `change`, and a row that breaks two
+constraints at once. The model gives the same lines both ways round, and
+the server's log has no foreign key error.
+
+Why the agreement run (`agree.sh`) missed it: it ran a write's steps with
+a runner of its own, not the handler, and counted a 23503 as agreeing with
+the model's `Missing` or `StillUsed` (`fits`). It no longer does: for
+those two an error is a difference.
+
+Still the database's error, a `Fail` for the request: a constraint the
+table value doesn't declare (`Sql.verify` stops on a foreign key the
+schema lacks, and `table.faults` on one the table value lacks); a unique
+constraint over several columns in a `set`, and keys moved past each
+other, as before; and a table that refers to itself, where a `delete` or
+a change of key is not asked about (the rows that point may be among those
+changed), and a row pointing at itself is left to the database, which
+allows it as the model does.
+
 **Only `Sql.transaction` begins a transaction** (SW-8020's finding 1). The
 review ran a program that performed `Sql.mark Begin` itself, acted outside
 the database between the marks, and was run again at a real 40001 with
