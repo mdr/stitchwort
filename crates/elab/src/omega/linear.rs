@@ -429,14 +429,18 @@ pub(super) fn linear_once(
         if rational && !quoter.divisions.is_empty() {
             refuted = again(&problem).or(refuted);
         }
-        if gave_up && refuted.is_err() {
+        if gave_up && refuted.is_err() && lib.arms {
             if quoted.len() == stated {
                 let facts = arm_facts(cx, lib, &quoter)?;
-                let left_to_auto = match &lib.auto_goal {
-                    Some(goal) if !facts.is_empty() => crate::literal_facts::proves(cx, goal)?,
-                    _ => false,
-                };
-                if !left_to_auto {
+                // In the `t` of a `cases`, a failure tells it to go on
+                // splitting, so these wait for its last tries.
+                let left = !facts.is_empty()
+                    && (crate::cases::left_to_last_try(cx)
+                        || match &lib.auto_goal {
+                            Some(goal) => crate::literal_facts::proves(cx, goal)?,
+                            None => false,
+                        });
+                if !left {
                     quoted.extend(facts);
                 }
             }

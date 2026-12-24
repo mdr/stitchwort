@@ -32,6 +32,9 @@ pub(super) struct Lib {
     /// prove by themselves is left unproved, for `auto`'s own step to give
     /// its much shorter proof (`literal_facts.rs`).
     pub(super) auto_goal: Option<Value>,
+    /// Whether what the arms above a catch-all say may be used
+    /// (`linear::arm_facts`).
+    pub(super) arms: bool,
     pub(super) prove: DefId,
     pub(super) prove_eq: DefId,
     pub(super) prove_int_eq: DefId,
@@ -488,6 +491,7 @@ impl Lib {
             chains: std::cell::Cell::new(false),
             too_deep: std::cell::Cell::new(false),
             auto_goal: None,
+            arms: true,
             prove: def("Std.Omega.prove")?,
             prove_eq: def("Std.Omega.proveEq")?,
             prove_int_eq: def("Std.Omega.proveIntEq")?,
