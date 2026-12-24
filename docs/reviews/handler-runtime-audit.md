@@ -21,8 +21,8 @@ normally: a deep handled recursion that the machine refuses and the others
 finish, output not yet written when `run --js` is stopped by a signal, and an
 exit code. None changes an answer. They are below.
 
-This is evidence, not proof. About 45 minutes: some 150 hand-written cases in
-19 files, 590 generated programs, and a reading of the conditions the
+This is evidence, not proof. About 35 minutes: about 85 printed lines of hand-written cases in
+20 files, 590 generated programs, and a reading of the conditions the
 shortcuts rest on by a second agent, which I spot-checked at five places but
 did not repeat. Two conditions rest on "generated code is pure and total"
 with no check behind them (C3 and C8 below); the programs aimed at them
