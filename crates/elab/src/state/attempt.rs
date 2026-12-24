@@ -118,6 +118,10 @@ pub(crate) struct Attempt {
     /// `E-UNSOLVED` suggests `?` for them (D641). Cleared with the
     /// metavariables.
     pub(crate) proof_holes: RefCell<stitchwort_core::collections::HashSet<usize>>,
+    /// Those standing for a `_` written where any type is expected, whether
+    /// or not that is evidently a proposition: only for `E-UNSOLVED`'s note
+    /// about `?`. [`Self::proof_holes`] also decides when one is reported.
+    pub(crate) written_holes: RefCell<stitchwort_core::collections::HashSet<usize>>,
     /// The metavariables standing for the types of an unannotated lambda's
     /// parameters, with the parameters' names, for messages. Cleared with
     /// the metavariables.
@@ -304,6 +308,7 @@ impl Attempt {
             local_dictionaries: _,
             local_defaults: _,
             proof_holes: _,
+            written_holes: _,
             parameter_metas: _,
             bounded_binders: _,
             // Cut at the trail's mark.
@@ -373,6 +378,7 @@ impl Attempt {
             local_dictionaries,
             local_defaults,
             proof_holes,
+            written_holes,
             parameter_metas,
             bounded_binders: _,
             lossy,
@@ -405,6 +411,7 @@ impl Attempt {
         local_dictionaries.borrow_mut().retain(|_, at| *at < trail);
         local_defaults.borrow_mut().retain(|h, _| h.before(metas));
         proof_holes.borrow_mut().retain(|m| *m < metas);
+        written_holes.borrow_mut().retain(|m| *m < metas);
         parameter_metas.borrow_mut().retain(|m, _| *m < metas);
         obligations.borrow_mut().truncate(mark.obligations);
         row_metas.borrow_mut().truncate(mark.row_metas);
@@ -450,6 +457,7 @@ impl Attempt {
             local_dictionaries,
             local_defaults,
             proof_holes,
+            written_holes,
             parameter_metas,
             bounded_binders,
             lossy,
@@ -480,6 +488,7 @@ impl Attempt {
         } = self;
         store.clear_metas();
         proof_holes.borrow_mut().clear();
+        written_holes.borrow_mut().clear();
         parameter_metas.borrow_mut().clear();
         bounded_binders.borrow_mut().clear();
         drafts.borrow_mut().clear();
@@ -525,6 +534,7 @@ impl Attempt {
             local_dictionaries,
             local_defaults,
             proof_holes,
+            written_holes,
             parameter_metas,
             bounded_binders,
             instance_steps,
@@ -571,6 +581,7 @@ impl Attempt {
         local_dictionaries.get_mut().clear();
         local_defaults.get_mut().clear();
         proof_holes.get_mut().clear();
+        written_holes.get_mut().clear();
         parameter_metas.get_mut().clear();
         bounded_binders.get_mut().clear();
         instance_steps.get_mut().clear();

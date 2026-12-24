@@ -21,7 +21,9 @@ use stitchwort_driver::check_cache::{
     BundleRecorder, BundleStore, CheckCache, EntrySink, LayeredStore, LibraryBundle, MemoryStore,
     StoreLog, with_time_functions_apart,
 };
-use stitchwort_driver::driver::{Session, all_tier, par_map, tier_sample_by, with_stack};
+use stitchwort_driver::driver::{
+    FINGERPRINT, Session, TestCacheTurn, all_tier, par_map, tier_sample_by, with_stack,
+};
 use stitchwort_driver::project::{DiskFiles, Target};
 use stitchwort_driver::render::render;
 use stitchwort_elab::JournalStats;
@@ -65,77 +67,42 @@ fn temp_dir(name: &str) -> PathBuf {
 /// copies from, so a test's
 /// caches and baselines don't each elaborate the library from source
 /// (SW-6352: that was most of these tests' time). The folder is named for
-/// the binary and the newest library file, so a rebuild or a std edit
-/// makes a new one; a file the seed lacks is simply checked cold.
+/// the build's fingerprint, and one process fills it at a time
+/// ([`TestCacheTurn`], whose marker also holds a hash of the library's
+/// text): after a std edit only the files it reaches are checked again, and
+/// a fill that nextest stopped at its time limit goes on from the entries it
+/// wrote (SW-8201).
 fn std_seed() -> &'static Path {
     static SEED: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
     SEED.get_or_init(|| {
-        fn stamp(path: &Path) -> u128 {
-            std::fs::metadata(path)
-                .and_then(|m| m.modified())
-                .ok()
-                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                .map_or(0, |d| d.as_nanos())
-        }
-        fn newest_under(dir: &Path) -> u128 {
-            let mut newest = 0;
-            for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-                let path = entry.path();
-                let at = if path.is_dir() {
-                    newest_under(&path)
-                } else {
-                    stamp(&path)
-                };
-                newest = newest.max(at);
-            }
-            newest
-        }
-        let exe = std::env::current_exe().unwrap();
-        let library = Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std");
-        let name = format!(
-            "stitchwort-check-cache-std-seed-{}-{}-{}",
-            stamp(&exe),
-            std::fs::metadata(&exe).map_or(0, |m| m.len()),
-            newest_under(&library)
-        );
-        let seed = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-        if seed.join("complete").exists() {
+        const PREFIX: &str = "stitchwort-check-cache-std-seed-";
+        let folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
+        let seed = folder.join(format!("{PREFIX}{FINGERPRINT}"));
+        let turn = TestCacheTurn::take(&seed);
+        if !turn.is_filling() {
             return seed;
         }
-        // One process builds it; the others wait for it (a lock left by a
-        // killed run is waited out, then ignored).
-        let lock = seed.with_extension("lock");
-        std::fs::create_dir_all(seed.parent().unwrap()).unwrap();
-        if std::fs::create_dir(&lock).is_err() {
-            let start = std::time::Instant::now();
-            while !seed.join("complete").exists() && start.elapsed().as_secs() < 300 {
-                std::thread::sleep(std::time::Duration::from_millis(500));
-            }
-            if seed.join("complete").exists() {
-                return seed;
-            }
+        // Seeds of earlier builds are of no use: each one's marker first, so
+        // that none says a folder is full when it's gone.
+        let mut old: Vec<PathBuf> = std::fs::read_dir(folder)
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| {
+                let name = path.file_name().unwrap().to_string_lossy();
+                name.starts_with(PREFIX) && !name.contains(FINGERPRINT)
+            })
+            .collect();
+        old.sort_by_key(|path| path.is_dir());
+        for path in old {
+            let _ = std::fs::remove_file(&path).or_else(|_| std::fs::remove_dir_all(&path));
         }
-        let building = seed.with_extension(format!("building-{}", std::process::id()));
-        std::fs::create_dir_all(&building).unwrap();
-        for nav in [false, true] {
-            run(&Source::Library, nav, Some(&building));
-        }
-        std::fs::write(building.join("complete"), "").unwrap();
-        if std::fs::rename(&building, &seed).is_err() {
-            let _ = std::fs::remove_dir_all(&building);
-        }
-        let _ = std::fs::remove_dir(&lock);
-        // Seeds of earlier builds of the binary are of no use.
-        for entry in std::fs::read_dir(seed.parent().unwrap()).unwrap().flatten() {
-            let path = entry.path();
-            let old = path.file_name().is_some_and(|n| {
-                n.to_string_lossy()
-                    .starts_with("stitchwort-check-cache-std-seed-")
-            });
-            if old && path != seed && path.extension().is_none() {
-                let _ = std::fs::remove_dir_all(&path);
-            }
-        }
+        // Makes the header, whose salt both fills must share.
+        drop(CheckCache::at(&seed));
+        par_map(STACK, &[false, true], |&nav| {
+            run(&Source::Library, nav, Some(&seed));
+        });
+        turn.finish();
         seed
     })
 }

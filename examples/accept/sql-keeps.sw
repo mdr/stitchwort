@@ -47,6 +47,7 @@ theorem finishCharged ∀ (shop after: Shop) (id pence: Nat) (before: shop.Charg
             | (c, cMember, cIsIts) => (c, Inr cMember, rewrite same then cIsIts)))
 
 --| Reads, then writes, with a gap between.
+@[allow "split-transaction"] -- `finish` keeps the rule in whatever shop it finds: `finishedKeeps`
 def finished (id pence: Nat): {Sql Shop, Fail, Throw Text} Text := match (jobById id).first.fetch with
   | None => Throw.throw "no job has that number"
   | Some job =>

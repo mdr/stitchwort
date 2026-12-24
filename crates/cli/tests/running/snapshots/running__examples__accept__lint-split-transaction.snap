@@ -1,0 +1,74 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-SPLIT-TRANSACTION] Warning: `branch` changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ accept/lint-split-transaction.sw:32:5 ]
+    │
+ 32 │ ╭─▶     match (book room guest).save with
+    ┆ ┆   
+ 34 │ ├─▶       | Err _ => Throw.throw "taken"
+    │ │                                          
+    │ ╰────────────────────────────────────────── written here (`Sql.Write.save`): what `Sql.One.fetch` found may no longer be so
+    │     
+    │     Note 1: put the read and the write in one `Sql.transaction (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │     
+    │     Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯
+[L-SPLIT-TRANSACTION] Warning: `afterCheck` changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ accept/lint-split-transaction.sw:43:5 ]
+    │
+ 43 │ def afterCheck (room: Nat) (guest: Text): {Sql Inn, Fail, Throw Text} Bool :=
+    │     ─────┬────  
+    │          ╰────── `mustBeFree` reads, and then `saved` writes
+    │ 
+    │ Note 1: put the read and the write in one `Sql.transaction (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │ 
+    │ Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯
+[L-SPLIT-TRANSACTION] Warning: `firstRoom` changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ accept/lint-split-transaction.sw:48:94 ]
+    │
+ 48 │ def firstRoom (guest: Text): {Sql Inn, Fail} List Bool := Rooms.table.all.fetch.map (room => saved room.id guest)
+    │                                                                                              ─────────┬─────────  
+    │                                                                                                       ╰─────────── written here (`saved`): what `Sql.Query.fetch` found may no longer be so
+    │ 
+    │ Note 1: put the read and the write in one `Sql.transaction (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │ 
+    │ Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯
+[L-SPLIT-TRANSACTION] Warning: `handedOn` changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ accept/lint-split-transaction.sw:56:96 ]
+    │
+ 56 │ def handedOn (id: Nat) (guest: Text): {Sql Inn, Fail, Throw Text} Bool := withRoom id (room => saved room.id guest)
+    │                                                                                                ─────────┬─────────  
+    │                                                                                                         ╰─────────── written here (`saved`): what `withRoom` found may no longer be so
+    │ 
+    │ Note 1: put the read and the write in one `Sql.transaction (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │ 
+    │ Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯
+[L-SPLIT-TRANSACTION] Warning: `writeAfter` changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ accept/lint-split-transaction.sw:62:17 ]
+    │
+ 60 │   let found := Sql.transaction (() => (roomById room).first.fetch)
+    │                                        ─────────────┬────────────  
+    │                                                     ╰────────────── read here
+    │ 
+ 62 │     | Some _ => saved room guest
+    │                 ────────┬───────  
+    │                         ╰───────── written here (`saved`): what `Sql.Reading.fetch` found may no longer be so
+    │ 
+    │ Note 1: put the read and the write in one `Sql.transaction (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │ 
+    │ Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯
+[L-ALLOW-UNUSED] Hint: `split-transaction` doesn't fire here, so this allows nothing
+     ╭─[ accept/lint-split-transaction.sw:118:3 ]
+     │
+ 118 │ @[allow "split-transaction"]
+     │   ────────────┬────────────  
+     │               ╰────────────── `split-transaction` finds nothing in this declaration
+     │ 
+     │ Note: remove the attribute
+─────╯

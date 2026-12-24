@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.stopsAtHypothesis 821401c4d44f512e06465d1fc289f2d11aa793e3a38a187e2b21b7b1a9d37c3b
+Main.stopsAtHypothesis.%match1 0e0f82efd9813b799834c98b8be36db9c853a2e4e48a32f7215b95e931b24b74
