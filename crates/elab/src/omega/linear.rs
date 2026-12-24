@@ -311,7 +311,7 @@ pub(super) fn linear_once(
         };
         quoted.push(Quoted {
             fact,
-            t: Some(NTerm::V(op.t)),
+            t: Some(NTerm::var(op.t)),
             sides: Sides::Nat(op.a, op.b),
         });
     }
@@ -342,9 +342,9 @@ pub(super) fn linear_once(
                 origin: format!("`{name} {} {}`", cx.show(x), cx.show(y)),
             };
             let sides = if *int {
-                Sides::Int(ITerm::V(*i), ITerm::V(*j))
+                Sides::Int(ITerm::var(*i), ITerm::var(*j))
             } else {
-                Sides::Nat(NTerm::V(*i), NTerm::V(*j))
+                Sides::Nat(NTerm::var(*i), NTerm::var(*j))
             };
             quoted.push(Quoted {
                 fact,

@@ -1,13 +1,20 @@
 import Sql.Answer (Known, Cells, Broken)
+import Sql.Mark (Unmeant)
 import Sql.Way (Kept, Reversed)
 
 --| Runs the written statement through the [`Sql`] ability and reads its
 --| rows. A database answers it. The model can't: a text says nothing of
 --| what it means there, so on the model this is a `Fail` that says so,
 --| never an empty answer. To run it on the model too, give it a meaning
---| ([`Sql.Checked.meaning`]). Do so if you prove anything about the
---| program: a theorem such as [`Sql.keeps`] never sees the rows, so it
---| says nothing of what the program does once it has them.
+--| ([`Sql.Checked.meaning`]).
+--|
+--| Nothing can be proved with [`Sql.keeps`], or its likes, of a program
+--| that gets here on the model: a database would answer, and what the
+--| program does with the rows no proof has looked at. The goal is then
+--| [`Sql.NeedsMeaning`] of the text, which nothing proves, and a meaning
+--| is what takes it away. A theorem stated on [`Sql.onModel`] itself is
+--| not refused, and says nothing of what the program does on a database
+--| once the rows are there: state it with [`Sql.keeps`].
 --|
 --|   import Std (Fail, Sql, byDecision)
 --|   import Std.Sql.Kind (TextKind)
@@ -36,7 +43,9 @@ def Sql.Checked.fetch [schema: Sql.Schema]
     (checked: Sql.Checked schema input row) (values: input):
     {Sql db, Fail} List row :=
   match Sql.ask (checked.statement values) with
-    | Known _ _ => Fail.fail (Sql.Checked.unmeant checked.written.text)
+    | Known _ _ =>
+      let _ := Sql.mark (Unmeant checked.written.text)
+      Fail.fail (Sql.Checked.unmeant checked.written.text)
     | Cells heading rows =>
       match checked.answer heading rows with
         | Ok answer => answer

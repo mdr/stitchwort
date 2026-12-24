@@ -2111,31 +2111,35 @@ pub(super) fn ctor_app(
         // A mismatch is reported by the pass below.
         cx.unify(&found, &ty)?;
     }
-    let mut env = params.clone();
-    let mut terms = Vec::new();
-    for (i, (_, field_ty)) in ctor.fields.iter().enumerate() {
-        let ty = eval(&g, &env, field_ty)?;
-        let term = if let Some(level) = missing_level[i] {
-            let found = cx.types[level].clone();
-            if !cx.unify(&found, &ty)? {
-                // Both types may mention the parameters bound above `mark`,
-                // so the message is made before they are unbound.
-                let error = cx.mismatch(&ty, &found);
-                cx.reset(mark);
-                return Err(error);
-            }
-            Term::Var(cx.level() - 1 - level)
-        } else {
-            match given[i] {
-                Some(e) => check(cx, e, &ty)?,
-                None => implicit_arg(cx, Icit::Implicit, &ty),
-            }
-        };
-        let needed = kernel::later_types_mention(&ctor.fields, i)
-            || ctor.result.iter().any(|r| r.mentions(k - 1 - i));
-        env.push(if needed { cx.eval(&term)? } else { unused() });
-        terms.push(term);
+    let checked = crate::row_joins::check_fields(cx, (d, c), &params, |cx, at| {
+        let mut env = params.clone();
+        let mut terms = Vec::new();
+        for (i, (_, field_ty)) in ctor.fields.iter().enumerate() {
+            at.field(cx, i);
+            let ty = eval(&g, &env, field_ty)?;
+            let term = if let Some(level) = missing_level[i] {
+                let found = cx.types[level].clone();
+                if !cx.unify(&found, &ty)? {
+                    return Err(cx.mismatch(&ty, &found));
+                }
+                Term::Var(cx.level() - 1 - level)
+            } else {
+                match given[i] {
+                    Some(e) => check(cx, e, &ty)?,
+                    None => implicit_arg(cx, Icit::Implicit, &ty),
+                }
+            };
+            let needed = kernel::later_types_mention(&ctor.fields, i)
+                || ctor.result.iter().any(|r| r.mentions(k - 1 - i));
+            env.push(if needed { cx.eval(&term)? } else { unused() });
+            terms.push(term);
+        }
+        Ok((env, terms))
+    });
+    if checked.is_err() {
+        cx.reset(mark);
     }
+    let (env, terms) = checked?;
     let indices = (ctor.result.iter())
         .map(|r| eval(&g, &env, r))
         .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -2401,8 +2405,8 @@ pub(crate) fn check_type_defaulting(
         }
         other => match bool_as_prop(cx, expr, &term, &other)? {
             Some(prop) => {
-                if states.is_some() {
-                    cx.e.decl.bool_statement.set(states);
+                if let Some(name) = states {
+                    cx.e.decl.bool_statement.set(Some((name, span)));
                 }
                 Ok((prop, Sort::Prop))
             }

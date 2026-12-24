@@ -68,7 +68,8 @@
       let fd = null;
       try {
         // Not blocking: opening a pipe would wait for somebody to write.
-        fd = __fs.openSync(place(argument), C.O_RDONLY | (C.O_NONBLOCK ?? 0));
+        // And a terminal opened never becomes this process's own.
+        fd = __fs.openSync(place(argument), C.O_RDONLY | (C.O_NONBLOCK ?? 0) | (C.O_NOCTTY ?? 0));
         // Asked of what was opened, not of the path.
         const stats = __fs.fstatSync(fd, { bigint: true });
         if (stats.isDirectory()) return [NOT_A_FILE];

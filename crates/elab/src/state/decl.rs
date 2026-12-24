@@ -91,8 +91,9 @@ pub(crate) struct Decl {
     /// Set when the declaration's own type has a `match` or an `if` that
     /// was read as a `Bool`, and so as the proposition that it is `True`,
     /// though an arm of it states an equation (`logic::branching_statement`):
-    /// a failed proof of it says how to state the equations.
-    pub(crate) bool_statement: Cell<Option<&'static str>>,
+    /// a failed proof of it says how to state the equations. Which of the
+    /// two it is, and where.
+    pub(crate) bool_statement: Cell<Option<(&'static str, Span)>>,
     /// For a `let` of a `match` used where a `Bool` test is expected, the
     /// annotation a message suggested at each span, once one was worked out
     /// without unknowns: another attempt at the same body may have the

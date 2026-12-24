@@ -512,6 +512,14 @@ slow-timeout = { period = "120s", terminate-after = 30 }
 filter = "package(stitchwort-driver) & binary(library) & test(=search_at_bench::stage_two_on_any_std_statement)"
 slow-timeout = { period = "120s", terminate-after = 30 }
 
+# The library's own tests on the lowered code: 1,256 s and 1,319 s on
+# 24 Dec 2026 at a load of 11 to 19 (SW-8188), past the 20-minute cap. Of
+# 885 s of CPU, the reference evaluator running the tests was 546 s and
+# checking the library with its tests, from source, 311 s; both grow with it.
+[[profile.default.overrides]]
+filter = "package(stitchwort-rt) & binary(it) & test(/^lower::the_library_(lowers_and_its_tests_agree|rebuilds_its_determined_fields)$/)"
+slow-timeout = { period = "120s", terminate-after = 20 }
+
 # The fuzzers run as single long tests sized by their task's counts
 # (`task fuzz:*`), so the ten-minute hang cap would stop a big run; they get
 # four hours, enough for any overnight seed while still ending a real hang.

@@ -619,168 +619,193 @@ impl Reader<'_> {
     }
 }
 
-/// A quoted `Nat` term over numbered atoms (`Std.Omega.NTerm`).
+/// One part of a quoted term, an operand or an operation: the constructors
+/// of `Std.Omega.NTerm`, then those of `Std.Omega.ITerm`.
 #[derive(Clone, Debug)]
-pub(super) enum NTerm {
+pub(super) enum Part {
     V(usize),
     Lit(BigUint),
-    Add(Box<NTerm>, Box<NTerm>),
-    Succ(Box<NTerm>),
-    MulLeft(BigUint, Box<NTerm>),
-    MulRight(Box<NTerm>, BigUint),
+    Add,
+    Succ,
+    MulLeft(BigUint),
+    MulRight(BigUint),
+    IntV(usize),
+    OfNat,
+    NegSucc,
+    IntAdd,
+    Neg,
+    IntMulLeft(i128),
+    IntMulRight(i128),
+    /// `Int.subNatNat a b`
+    SubNat,
+}
+
+/// A quoted `Nat` term over numbered atoms (`Std.Omega.NTerm`): its parts in
+/// postfix order, each operation after its operands. A value that computes to
+/// a sum can be a chain of thousands of links (`sumTo 5000`), so the term is
+/// kept flat: as a tree, each walk over it and freeing it would take stack
+/// for every link.
+#[derive(Clone, Debug)]
+pub(super) struct NTerm(pub(super) Vec<Part>);
+
+/// A quoted `Int` term over numbered atoms (`Std.Omega.ITerm`), as
+/// [`NTerm`]: an atom is an `Int` atom, and the `Nat` terms inside are over
+/// `Nat` atoms.
+#[derive(Clone, Debug)]
+pub(super) struct ITerm(pub(super) Vec<Part>);
+
+const OPERAND: &str = "an operation comes after its operands";
+const ONE: &str = "a quoted term is one expression";
+
+fn atoms_of(parts: &[Part], out: &mut BTreeSet<usize>) {
+    out.extend(parts.iter().filter_map(|part| match part {
+        Part::V(i) | Part::IntV(i) => Some(*i),
+        _ => None,
+    }));
+}
+
+fn renumbered(parts: &[Part], map: &[Option<usize>]) -> Vec<Part> {
+    let to = |i: usize| map[i].expect("a used atom");
+    (parts.iter())
+        .map(|part| match part {
+            Part::V(i) => Part::V(to(*i)),
+            Part::IntV(i) => Part::IntV(to(*i)),
+            other => other.clone(),
+        })
+        .collect()
+}
+
+/// The linear form: `Std.Omega.NTerm.lin` and `Std.Omega.ITerm.lin`.
+fn lin_of(parts: &[Part], n: usize) -> Option<Row> {
+    let constant = |c: i128| Row { c, a: vec![0; n] };
+    let mut done: Vec<Row> = Vec::new();
+    for part in parts {
+        let row = match part {
+            Part::V(i) | Part::IntV(i) => {
+                let mut row = Row::zero(n);
+                row.a[*i] = 1;
+                row
+            }
+            Part::Lit(k) => constant(i128::try_from(k).ok()?),
+            Part::OfNat => continue,
+            Part::Add | Part::IntAdd | Part::SubNat => {
+                let b = done.pop().expect(OPERAND);
+                let a = done.pop().expect(OPERAND);
+                add(&a, &b, if matches!(part, Part::SubNat) { -1 } else { 1 })?
+            }
+            Part::Succ => {
+                let mut row = done.pop().expect(OPERAND);
+                row.c = row.c.checked_add(1)?;
+                row
+            }
+            Part::NegSucc => add(&constant(-1), &done.pop().expect(OPERAND), -1)?,
+            Part::Neg => scale(&done.pop().expect(OPERAND), -1)?,
+            Part::MulLeft(k) | Part::MulRight(k) => {
+                scale(&done.pop().expect(OPERAND), i128::try_from(k).ok()?)?
+            }
+            Part::IntMulLeft(k) | Part::IntMulRight(k) => scale(&done.pop().expect(OPERAND), *k)?,
+        };
+        done.push(row);
+    }
+    Some(done.pop().expect(ONE))
+}
+
+fn term_of(parts: &[Part], lib: &Lib) -> Term {
+    let mut done: Vec<Term> = Vec::new();
+    for part in parts {
+        // The literal argument's place is before the operand or after it.
+        let (ctor, operands, before, after) = match part {
+            Part::V(i) => (lib.nv, 0, Some(nat_term(*i as u64)), None),
+            Part::Lit(k) => (lib.nlit, 0, Some(nat_term(k.clone())), None),
+            Part::Add => (lib.nadd, 2, None, None),
+            Part::Succ => (lib.nsucc, 1, None, None),
+            Part::MulLeft(k) => (lib.mul_left, 1, Some(nat_term(k.clone())), None),
+            Part::MulRight(k) => (lib.mul_right, 1, None, Some(nat_term(k.clone()))),
+            Part::IntV(i) => (lib.iv, 0, Some(nat_term(*i as u64)), None),
+            Part::OfNat => (lib.iof_nat, 1, None, None),
+            Part::NegSucc => (lib.ineg_succ, 1, None, None),
+            Part::IntAdd => (lib.iadd, 2, None, None),
+            Part::Neg => (lib.ineg, 1, None, None),
+            Part::IntMulLeft(k) => (lib.imul_left, 1, Some(lib.int(*k)), None),
+            Part::IntMulRight(k) => (lib.imul_right, 1, None, Some(lib.int(*k))),
+            Part::SubNat => (lib.isub_nat, 2, None, None),
+        };
+        let taken = done.split_off(done.len() - operands);
+        let fields = before.into_iter().chain(taken).chain(after).collect();
+        done.push(lib.ctor(ctor, fields));
+    }
+    done.pop().expect(ONE)
 }
 
 impl NTerm {
+    pub(super) fn var(i: usize) -> NTerm {
+        NTerm(vec![Part::V(i)])
+    }
+
+    pub(super) fn lit(k: BigUint) -> NTerm {
+        NTerm(vec![Part::Lit(k)])
+    }
+
+    /// `self + other`.
+    pub(super) fn plus(&self, other: &NTerm) -> NTerm {
+        let mut parts = self.0.clone();
+        parts.extend_from_slice(&other.0);
+        parts.push(Part::Add);
+        NTerm(parts)
+    }
+
+    /// `Succ self`.
+    pub(super) fn succ(&self) -> NTerm {
+        let mut parts = self.0.clone();
+        parts.push(Part::Succ);
+        NTerm(parts)
+    }
+
     pub(super) fn atoms(&self, out: &mut BTreeSet<usize>) {
-        match self {
-            NTerm::V(i) => {
-                out.insert(*i);
-            }
-            NTerm::Lit(_) => {}
-            NTerm::Add(a, b) => {
-                a.atoms(out);
-                b.atoms(out);
-            }
-            NTerm::Succ(a) | NTerm::MulLeft(_, a) | NTerm::MulRight(a, _) => a.atoms(out),
-        }
+        atoms_of(&self.0, out);
     }
 
     pub(super) fn renumber(&self, map: &[Option<usize>]) -> NTerm {
-        match self {
-            NTerm::V(i) => NTerm::V(map[*i].expect("a used atom")),
-            NTerm::Lit(n) => NTerm::Lit(n.clone()),
-            NTerm::Add(a, b) => NTerm::Add(Box::new(a.renumber(map)), Box::new(b.renumber(map))),
-            NTerm::Succ(a) => NTerm::Succ(Box::new(a.renumber(map))),
-            NTerm::MulLeft(k, a) => NTerm::MulLeft(k.clone(), Box::new(a.renumber(map))),
-            NTerm::MulRight(a, k) => NTerm::MulRight(Box::new(a.renumber(map)), k.clone()),
-        }
+        NTerm(renumbered(&self.0, map))
     }
 
     /// Its linear form: `Std.Omega.NTerm.lin`.
     pub(super) fn lin(&self, n: usize) -> Option<Row> {
-        Some(match self {
-            NTerm::V(i) => {
-                let mut row = Row::zero(n);
-                row.a[*i] = 1;
-                row
-            }
-            NTerm::Lit(k) => Row {
-                c: i128::try_from(k).ok()?,
-                a: vec![0; n],
-            },
-            NTerm::Add(a, b) => add(&a.lin(n)?, &b.lin(n)?, 1)?,
-            NTerm::Succ(a) => {
-                let mut row = a.lin(n)?;
-                row.c = row.c.checked_add(1)?;
-                row
-            }
-            NTerm::MulLeft(k, a) | NTerm::MulRight(a, k) => {
-                scale(&a.lin(n)?, i128::try_from(k).ok()?)?
-            }
-        })
+        lin_of(&self.0, n)
     }
 
     pub(super) fn term(&self, lib: &Lib) -> Term {
-        match self {
-            NTerm::V(i) => lib.ctor(lib.nv, vec![nat_term(*i as u64)]),
-            NTerm::Lit(k) => lib.ctor(lib.nlit, vec![nat_term(k.clone())]),
-            NTerm::Add(a, b) => lib.ctor(lib.nadd, vec![a.term(lib), b.term(lib)]),
-            NTerm::Succ(a) => lib.ctor(lib.nsucc, vec![a.term(lib)]),
-            NTerm::MulLeft(k, a) => lib.ctor(lib.mul_left, vec![nat_term(k.clone()), a.term(lib)]),
-            NTerm::MulRight(a, k) => {
-                lib.ctor(lib.mul_right, vec![a.term(lib), nat_term(k.clone())])
-            }
-        }
+        term_of(&self.0, lib)
     }
-}
-
-/// A quoted `Int` term over numbered atoms (`Std.Omega.ITerm`): an atom is
-/// an `Int` atom, and the `Nat` terms inside are over `Nat` atoms.
-#[derive(Clone, Debug)]
-pub(super) enum ITerm {
-    V(usize),
-    OfNat(NTerm),
-    NegSucc(NTerm),
-    Add(Box<ITerm>, Box<ITerm>),
-    Neg(Box<ITerm>),
-    MulLeft(i128, Box<ITerm>),
-    MulRight(Box<ITerm>, i128),
-    /// `Int.subNatNat a b`
-    SubNat(NTerm, NTerm),
 }
 
 impl ITerm {
+    pub(super) fn var(i: usize) -> ITerm {
+        ITerm(vec![Part::IntV(i)])
+    }
+
     /// `a + 1` (`Std.Omega.ITerm.succ`).
     pub(super) fn succ(&self) -> ITerm {
-        let one = ITerm::OfNat(NTerm::Lit(BigUint::from(1u32)));
-        ITerm::Add(Box::new(self.clone()), Box::new(one))
+        let mut parts = self.0.clone();
+        parts.extend([Part::Lit(BigUint::from(1u32)), Part::OfNat, Part::IntAdd]);
+        ITerm(parts)
     }
 
     pub(super) fn atoms(&self, out: &mut BTreeSet<usize>) {
-        match self {
-            ITerm::V(i) => {
-                out.insert(*i);
-            }
-            ITerm::OfNat(t) | ITerm::NegSucc(t) => t.atoms(out),
-            ITerm::Add(a, b) => {
-                a.atoms(out);
-                b.atoms(out);
-            }
-            ITerm::Neg(a) | ITerm::MulLeft(_, a) | ITerm::MulRight(a, _) => a.atoms(out),
-            ITerm::SubNat(a, b) => {
-                a.atoms(out);
-                b.atoms(out);
-            }
-        }
+        atoms_of(&self.0, out);
     }
 
     pub(super) fn renumber(&self, map: &[Option<usize>]) -> ITerm {
-        match self {
-            ITerm::V(i) => ITerm::V(map[*i].expect("a used atom")),
-            ITerm::OfNat(t) => ITerm::OfNat(t.renumber(map)),
-            ITerm::NegSucc(t) => ITerm::NegSucc(t.renumber(map)),
-            ITerm::Add(a, b) => ITerm::Add(Box::new(a.renumber(map)), Box::new(b.renumber(map))),
-            ITerm::Neg(a) => ITerm::Neg(Box::new(a.renumber(map))),
-            ITerm::MulLeft(k, a) => ITerm::MulLeft(*k, Box::new(a.renumber(map))),
-            ITerm::MulRight(a, k) => ITerm::MulRight(Box::new(a.renumber(map)), *k),
-            ITerm::SubNat(a, b) => ITerm::SubNat(a.renumber(map), b.renumber(map)),
-        }
+        ITerm(renumbered(&self.0, map))
     }
 
     /// Its linear form: `Std.Omega.ITerm.lin`.
     pub(super) fn lin(&self, n: usize) -> Option<Row> {
-        Some(match self {
-            ITerm::V(i) => {
-                let mut row = Row::zero(n);
-                row.a[*i] = 1;
-                row
-            }
-            ITerm::OfNat(t) => t.lin(n)?,
-            ITerm::NegSucc(t) => {
-                let minus_one = Row {
-                    c: -1,
-                    a: vec![0; n],
-                };
-                add(&minus_one, &t.lin(n)?, -1)?
-            }
-            ITerm::Add(a, b) => add(&a.lin(n)?, &b.lin(n)?, 1)?,
-            ITerm::Neg(a) => scale(&a.lin(n)?, -1)?,
-            ITerm::MulLeft(k, a) | ITerm::MulRight(a, k) => scale(&a.lin(n)?, *k)?,
-            ITerm::SubNat(a, b) => add(&a.lin(n)?, &b.lin(n)?, -1)?,
-        })
+        lin_of(&self.0, n)
     }
 
     pub(super) fn term(&self, lib: &Lib) -> Term {
-        match self {
-            ITerm::V(i) => lib.ctor(lib.iv, vec![nat_term(*i as u64)]),
-            ITerm::OfNat(t) => lib.ctor(lib.iof_nat, vec![t.term(lib)]),
-            ITerm::NegSucc(t) => lib.ctor(lib.ineg_succ, vec![t.term(lib)]),
-            ITerm::Add(a, b) => lib.ctor(lib.iadd, vec![a.term(lib), b.term(lib)]),
-            ITerm::Neg(a) => lib.ctor(lib.ineg, vec![a.term(lib)]),
-            ITerm::MulLeft(k, a) => lib.ctor(lib.imul_left, vec![lib.int(*k), a.term(lib)]),
-            ITerm::MulRight(a, k) => lib.ctor(lib.imul_right, vec![a.term(lib), lib.int(*k)]),
-            ITerm::SubNat(a, b) => lib.ctor(lib.isub_nat, vec![a.term(lib), b.term(lib)]),
-        }
+        term_of(&self.0, lib)
     }
 }
 
@@ -844,7 +869,7 @@ pub(super) fn form_rows(forms: &[Form], n: usize) -> Option<Vec<Row>> {
     for f in forms {
         match f {
             Form::Le(a, b) => rows.push(le_row(a, b, n)?),
-            Form::Lt(a, b) => rows.push(le_row(&NTerm::Succ(Box::new((*a).clone())), b, n)?),
+            Form::Lt(a, b) => rows.push(le_row(&a.succ(), b, n)?),
             Form::Eq(a, b) => {
                 rows.push(le_row(a, b, n)?);
                 rows.push(le_row(b, a, n)?);
@@ -954,17 +979,34 @@ pub(super) enum Around {
 }
 
 impl Around {
-    pub(super) fn apply(self, t: NTerm) -> NTerm {
+    /// Puts what comes before the term it goes around in `parts`, and the
+    /// operations that come after it in `after`, the last one first.
+    pub(super) fn open(self, parts: &mut Vec<Part>, after: &mut Vec<Part>) {
         match self {
-            Around::Nothing => t,
-            Around::Plus(k) if k == BigUint::from(1u32) => NTerm::Succ(Box::new(t)),
-            Around::Plus(k) => NTerm::Add(Box::new(NTerm::Lit(k)), Box::new(t)),
-            Around::MulLeft(k) => NTerm::MulLeft(k, Box::new(t)),
-            Around::MulRight(k) => NTerm::MulRight(Box::new(t), k),
-            Around::AddTo(a) => NTerm::Add(Box::new(a), Box::new(t)),
+            Around::Nothing => {}
+            Around::Plus(k) if k == BigUint::from(1u32) => after.push(Part::Succ),
+            Around::Plus(k) => {
+                parts.push(Part::Lit(k));
+                after.push(Part::Add);
+            }
+            Around::MulLeft(k) => after.push(Part::MulLeft(k)),
+            Around::MulRight(k) => after.push(Part::MulRight(k)),
+            Around::AddTo(a) => {
+                parts.extend(a.0);
+                after.push(Part::Add);
+            }
             Around::Copies(n, a) => {
-                (0..n).fold(t, |t, _| NTerm::Add(Box::new(a.clone()), Box::new(t)))
+                for _ in 0..n {
+                    parts.extend_from_slice(&a.0);
+                }
+                after.extend(std::iter::repeat_n(Part::Add, n));
             }
         }
     }
+}
+
+/// What quoting an `Int` value still has to do, the next thing last.
+pub(super) enum IntStep {
+    Quote(Value),
+    Put(Part),
 }

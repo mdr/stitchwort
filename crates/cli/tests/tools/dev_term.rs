@@ -61,6 +61,20 @@ fn finds_a_library_name_as_it_is_printed() {
     }
 }
 
+/// With no project, an unknown name is what's wrong, not the missing
+/// `stitchwort.yaml`; the names the library has still print.
+#[test]
+fn an_unknown_name_outside_a_project_is_said_to_be_unknown() {
+    let out = run(&std::env::temp_dir(), &["Bool.nope", "Bool.orOfNotTrue"]);
+    let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        stderr.starts_with("error: the library has no declaration `Bool.nope`\n"),
+        "{stderr}"
+    );
+    assert!(stdout.contains("== Bool.orOfNotTrue\nvalue: "), "{stdout}");
+}
+
 #[test]
 fn prints_a_project_definition() {
     let out = run(&project(), &["Demo.double"]);

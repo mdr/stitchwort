@@ -1,3 +1,5 @@
+-- Since SW-8182 the model makes any number no row has, given as
+-- `{ reversed = False, numbers = [3, 4] }`: see examples/accept/sql-keeps-numbers.sw.
 -- Not a finding of SW-8142 itself: the model makes an add's number one of
 -- two (the sum of the rows' numbers + 1, or + 2), so on the model, whatever
 -- the shop, the second of two adds in one transaction is numbered twice the

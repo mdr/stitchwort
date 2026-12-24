@@ -1774,37 +1774,41 @@ fn literal(
         };
         return Ok(crate::defaults::construct(cx, d, 0, params, fields, &mut proof)?.0);
     }
-    let mut env = params.to_vec();
-    let mut terms = Vec::new();
-    for (i, (field, field_ty)) in ctor.fields.iter().enumerate() {
-        let ty = eval(&g, &env, field_ty)?;
-        let term = match fields.iter().find(|(n, _)| *n.text == **field) {
-            Some((_, expr)) => {
-                cx.by_computing_field =
-                    crate::check::bare_by_computing(expr).then(|| field.to_string());
-                let checked = check(cx, expr, &ty);
-                cx.by_computing_field = None;
-                checked?
-            }
-            None if !supers.contains(&i) => {
-                find_left_out_proof(cx, g.data(d).name().as_ref(), field, &ty)?
-            }
-            None => {
-                // An omitted superclass: a typed unknown, with an obligation
-                // to find it, before the later fields are checked; solved now
-                // if it can be, otherwise with the declaration's others.
-                let meta = crate::check::implicit_arg(cx, Icit::Auto, &ty);
-                cx.e.solve_now(&meta)?;
-                meta
-            }
-        };
-        env.push(if kernel::later_types_mention(&ctor.fields, i) {
-            cx.eval(&term)?
-        } else {
-            unused()
-        });
-        terms.push(term);
-    }
+    let terms = crate::row_joins::check_fields(cx, (d, 0), params, |cx, at| {
+        let mut env = params.to_vec();
+        let mut terms = Vec::new();
+        for (i, (field, field_ty)) in ctor.fields.iter().enumerate() {
+            at.field(cx, i);
+            let ty = eval(&g, &env, field_ty)?;
+            let term = match fields.iter().find(|(n, _)| *n.text == **field) {
+                Some((_, expr)) => {
+                    cx.by_computing_field =
+                        crate::check::bare_by_computing(expr).then(|| field.to_string());
+                    let checked = check(cx, expr, &ty);
+                    cx.by_computing_field = None;
+                    checked?
+                }
+                None if !supers.contains(&i) => {
+                    find_left_out_proof(cx, g.data(d).name().as_ref(), field, &ty)?
+                }
+                None => {
+                    // An omitted superclass: a typed unknown, with an obligation
+                    // to find it, before the later fields are checked; solved now
+                    // if it can be, otherwise with the declaration's others.
+                    let meta = crate::check::implicit_arg(cx, Icit::Auto, &ty);
+                    cx.e.solve_now(&meta)?;
+                    meta
+                }
+            };
+            env.push(if kernel::later_types_mention(&ctor.fields, i) {
+                cx.eval(&term)?
+            } else {
+                unused()
+            });
+            terms.push(term);
+        }
+        Ok(terms)
+    })?;
     Ok(Term::ctor(d, 0, terms))
 }
 
@@ -1861,6 +1865,17 @@ pub(crate) fn find_left_out_proof(
         let mut failure = failure;
         failure.message = format!("{}, so `{field}` can't be filled", failure.message);
         return Err(failure);
+    }
+    // A table's columns that don't make its row again: what differs is the
+    // error, not that the field was left out.
+    if failure.kind == Kind::NoInstance {
+        let goal = force(&cx.g(), ty.clone())?;
+        let call = cx.auto_call.replace(auto::Wanted::Field(field.into()));
+        let differs = auto::record_made_again(cx, &goal, &failure);
+        cx.auto_call = call;
+        if let Some(differs) = differs? {
+            return Err(differs.with_kind(Kind::Other));
+        }
     }
     let shown = cx.show(ty);
     let mut error = cx

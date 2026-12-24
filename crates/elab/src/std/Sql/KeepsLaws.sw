@@ -1,4 +1,4 @@
-import Sql.Pieces (Last, Then)
+import Sql.Pieces (Last, Then, Stuck)
 import Sql.Turn (Arrives, GoesOn, Stops)
 import Sql.Way (Kept, Reversed)
 
@@ -103,8 +103,8 @@ theorem Sql.Mixture.turnsSound ∀ (turns: List (Sql.Turn request)) (mixture: Sq
 --| **If each request keeps the rule, every mixture of requests does.**
 --|
 --| `serve` is what the service does for a request, and `each` is the
---| theorem about one request: from any state that keeps the rule, either
---| way round, [`Sql.keeps`]. Then after any list of turns ([`Sql.mixed`])
+--| theorem about one request: from any state that keeps the rule, any
+--| `way`, [`Sql.keeps`]. Then after any list of turns ([`Sql.mixed`])
 --| the rule holds: any number of requests, their pieces in any order, any
 --| of them stopped at any gap and never finished. Since it holds for every
 --| list of turns, it holds at every moment on the way too.
@@ -149,10 +149,21 @@ theorem Sql.everyMixtureAnswers ∀ (rule: db → Prop) (holds: request → db �
       (before, (one none => Void.impossible none), (one none => Void.impossible none))
   (ruled, (one member => (answered one member).right))
 
+--| No rule is kept, as far as [`Sql.keeps`] can say, by a program that
+--| fetches an SQL text with no meaning: not even the rule that asks
+--| nothing.
+theorem Sql.Checked.fetchKeepsNothing ∀ [schema: Sql.Schema]
+    (checked: Sql.Checked schema input row)
+    (values: input) (rule: db → Prop) (start: db) (way: Sql.Way):
+    ¬(Sql.keeps rule start way (() => Fail.toResult (() => checked.fetch values))) :=
+  (left: Sql.NeedsMeaning checked.written.text) => match left with | ()
+
 --| For this library's tests: the states a program leaves at its gaps and
---| at its end, and its answer, when nobody else uses the database.
-def Sql.Pieces.alone (pieces: Sql.Pieces db a): (List db, a) := match pieces with
-  | Last left answer => ([left], answer)
+--| at its end, and its answer, when nobody else uses the database. `None`
+--| if it asks for an SQL text with no meaning.
+def Sql.Pieces.alone (pieces: Sql.Pieces db a): (List db, Option a) := match pieces with
+  | Last left answer => ([left], Some answer)
+  | Stuck _ => ([], None)
   | Then left rest =>
     let (lefts, answer) := (rest left).alone
     ([left, ..lefts], answer)
@@ -168,14 +179,15 @@ def Sql.Example.countTwice (): {Sql (List Sql.Example.Pair), Fail} (Nat, Nat) :=
   ((Sql.Example.table.all.total Sql.count).fetch, (Sql.Example.table.all.total Sql.count).fetch)
 
 test "Sql.pieces: one operation is one piece, and so is one transaction, with others inside it or refused" :=
-  ((Sql.pieces Kept (() => Fail.toResult (() => Sql.Example.add 1))) []).alone == ([[{ a = 1, b = None }]], Ok ())
+  ((Sql.pieces Kept (() => Fail.toResult (() => Sql.Example.add 1))) []).alone
+    == ([[{ a = 1, b = None }]], Some (Ok ()))
     ∧ ((Sql.pieces Kept (() => Fail.toResult (() => Throw.toResult Sql.Example.nested))) []).alone
-      == ([[{ a = 3, b = None }, { a = 1, b = None }]], Ok (Ok (Err "no")))
+      == ([[{ a = 3, b = None }, { a = 1, b = None }]], Some (Ok (Ok (Err "no"))))
     ∧ ((Sql.pieces Kept (() =>
           Fail.toResult (() =>
             Throw.toResult (() => Sql.Example.saveThenRefuse (Sql.Example.table.insert { a = 1, b = None })))))
         []).alone
-      == ([[]], Ok (Err "no"))
+      == ([[]], Some (Ok (Err "no")))
 
 test "Sql.pieces: two operations are two pieces, and so are an operation and a transaction" :=
   ((Sql.pieces Kept (() => Fail.toResult Sql.Example.addTwo)) []).alone.fst.map .length == [1, 2]
@@ -189,7 +201,7 @@ test "Sql.pieces: with nobody else about, a program comes to what it does on the
   let same: Sql.Way → (() → {Sql (List Sql.Example.Pair)} Result () Text) → Bool := way prog =>
     let (lefts, answer) := (Sql.pieces way prog []).alone
     let (left, onModel) := Sql.onModel [] way prog
-    lefts.last == Some left ∧ answer == onModel
+    lefts.last == Some left ∧ answer == Some onModel
   same Kept (() => Fail.toResult Sql.Example.addTwo)
     ∧ same Reversed (() => Fail.toResult Sql.Example.addTwo)
     ∧ same Kept (() => Ok ())
