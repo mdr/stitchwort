@@ -1,5 +1,5 @@
 {
-  "next": 8159,
+  "next": 8163,
   "tickets": [
     {
       "id": 47,
@@ -78731,7 +78731,7 @@
     {
       "id": 8050,
       "title": "cases on a handler keeps a case holding x = Some v and x.isNone = True together, and runs out of steps",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78739,7 +78739,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "SW-8030 finding 7.\n\nCounted: dead cases are not why handler proofs run out (0 of 4 cases); each split's cost is (SW-8091). A closer for contradicting facts makes returningShrinks check for +0.89% steps over 123 examples: being finished, then reviewed.\n\nThe closer is on lane/SW-8050 74bc09bbe9 (generates proof terms, checked by the kernel): cases closes a case whose fact contradicts a known constructor. Opus review running. Handover for SW-8091 on lane/SW-8091. Model result: Fable, worked, 55 min (est. 25).\n\nOpus review (review/SW-8050 2a2c56f8a6): merge after fixes. The step computed every fact before trying hypotheses or then t, so a costly fact or an unknown left for then now refuses what checked. The reviewer is building the fix on lane/SW-8050-fixes.",
+      "body": "SW-8030 finding 7.\n\nCounted: dead cases are not why handler proofs run out (0 of 4 cases); each split's cost is (SW-8091). A closer for contradicting facts makes returningShrinks check for +0.89% steps over 123 examples: being finished, then reviewed.\n\nThe closer is on lane/SW-8050 74bc09bbe9 (generates proof terms, checked by the kernel): cases closes a case whose fact contradicts a known constructor. Opus review running. Handover for SW-8091 on lane/SW-8091. Model result: Fable, worked, 55 min (est. 25).\n\nOpus review (review/SW-8050 2a2c56f8a6): merge after fixes. The step computed every fact before trying hypotheses or then t, so a costly fact or an unknown left for then now refuses what checked. The reviewer is building the fix on lane/SW-8050-fixes.\n\nIn batch 47 (lane/SW-8050-fixes, 4e5d03548f), read by the orchestrator. Steps +3.1% on the cases-* examples, +1.0% on library-loans. Model result: author's version refused programs that checked; Opus review 19 min, fixes 49 min (est. 40 + 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78836,7 +78836,7 @@
     {
       "id": 8056,
       "title": "A line calling a function an if, a match or a field computes is made and never run: (if c then f else g) x prints nothing",
-      "status": "review",
+      "status": "doing",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78844,7 +78844,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-7969's warnings lane, which makes it warn (W-NO-EFFECT). call_performs judges a computed head by whether the head expression performs. Moves terms. Check the same call as a let's value and as an argument, in test bodies, proof blocks, interface methods and local methods.\n\nWider than a dropped line: let chosen := (if c then loud else quiet) 2 ran nothing at the let and then ran at each use, twice in one string; a named call runs once, at the let. Orchestrator's call: the fix makes both the same, as docs/syntax.md says. Being finished on Overmind; then a separate review.\n\nlane/SW-8056 8d5e9b9999: a computed call runs where it is written (line, let, typed let, last line, handled value, resume). Arguments and operands unchanged. 0 programs moved in games/rogue and tools/fmt; aoc being counted, std to count here. Opus review running. Model result: Fable, worked with gaps, 71 + 60 min (est. 50 + 45).\n\nOvermind's uncached count: 0 programs change in games/rogue, tools/fmt and aoc (369 namespaces). It can't see computed calls inside lambda bodies.\n\nOpus review (review/SW-8056 74dc503883): merge after fixes. Missed: the last line of a callback whose result type isn't known yet, and if arms; being fixed by the reviewer on lane/SW-8056-fixes, then a second review. D4214 asks Matt about a let whose call can't run in its function.\n\nFixes on lane/SW-8056-fixes (c75b65317c): decided from the types beforehand, so nested callbacks cost 0.11 s, not 1.42; branches run too. No library term moved. A second review and Overmind's recount of aoc, rogue and tools/fmt are running. Model result: Opus review and fixes, worked, 14 + 47 min (est. 45 + 60).",
+      "body": "Found by SW-7969's warnings lane, which makes it warn (W-NO-EFFECT). call_performs judges a computed head by whether the head expression performs. Moves terms. Check the same call as a let's value and as an argument, in test bodies, proof blocks, interface methods and local methods.\n\nWider than a dropped line: let chosen := (if c then loud else quiet) 2 ran nothing at the let and then ran at each use, twice in one string; a named call runs once, at the let. Orchestrator's call: the fix makes both the same, as docs/syntax.md says. Being finished on Overmind; then a separate review.\n\nlane/SW-8056 8d5e9b9999: a computed call runs where it is written (line, let, typed let, last line, handled value, resume). Arguments and operands unchanged. 0 programs moved in games/rogue and tools/fmt; aoc being counted, std to count here. Opus review running. Model result: Fable, worked with gaps, 71 + 60 min (est. 50 + 45).\n\nOvermind's uncached count: 0 programs change in games/rogue, tools/fmt and aoc (369 namespaces). It can't see computed calls inside lambda bodies.\n\nOpus review (review/SW-8056 74dc503883): merge after fixes. Missed: the last line of a callback whose result type isn't known yet, and if arms; being fixed by the reviewer on lane/SW-8056-fixes, then a second review. D4214 asks Matt about a let whose call can't run in its function.\n\nFixes on lane/SW-8056-fixes (c75b65317c): decided from the types beforehand, so nested callbacks cost 0.11 s, not 1.42; branches run too. No library term moved. A second review and Overmind's recount of aoc, rogue and tools/fmt are running. Model result: Opus review and fixes, worked, 14 + 47 min (est. 45 + 60).\n\nSecond review (Opus, 09d4ae2b2b): merge after two fixes: a branch whose call can't run had become silent where main warns; a function returned by a method (table.getOr whisper x) was dropped. The reviewer is making them. Evidence for D4214: adding Partial to a function's type silently stops its IO callers from running it.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -80177,8 +80177,8 @@
     {
       "id": 8137,
       "title": "cases goes on past 500 million steps after E-CASES-BUDGET, and stopping it loses the other errors",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "kind:bug",
@@ -80273,7 +80273,7 @@
     {
       "id": 8143,
       "title": "Date in std: the type, its calendar with the proof that it undoes itself, text and reading; Http's header uses it",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -80281,7 +80281,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Step 1. docs/proposals/dates-and-times.md, section 7. From SW-8135.",
+      "body": "Step 1. docs/proposals/dates-and-times.md, section 7. From SW-8135.\n\nIn batch 47 (173299b334), statements read by the orchestrator. Calendar proof 7.0 M steps (the paper's way: 60.2 M). Model result: Opus, worked, 18 min (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -80289,8 +80289,8 @@
     {
       "id": 8144,
       "title": "Instant: before 1970 too, its day and time of day, RFC 3339 text and strict reading with the law",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "kind:feature",
@@ -80305,8 +80305,8 @@
     {
       "id": 8145,
       "title": "Instant and Date in JSON and OpenAPI",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "kind:feature",
@@ -80522,6 +80522,70 @@
       ],
       "epic": "test-infra",
       "body": "Since da02fdd533 (SW-7669, 23 Dec): crates/rt/tests/it/interp/mod.rs:875. the_library_lowers_and_its_tests_agree and the_library_rebuilds_its_determined_fields fail, every_example_lowers stops. Teach it Bytes; the rest of the library and the examples haven't been compared on it since. Split every_example_lowers too: over 600 s on a loaded machine.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8159,
+      "title": "Checking time grows fast when branches hold nested callbacks: depth 12 with an error 14.9 s against 2.4 s, and E-INSTANCE-BUDGET hides the real error from depth 10",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "docs/reviews/SW-8056-fixes-review.md, finding 4. After SW-8056 is merged.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8160,
+      "title": "The named-arguments hint fires on Date.of 2026 12 24, whose three numbers read as a date",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "L-NAMED-ARGUMENTS exempts coordinate-like helpers; Date.of belongs with them (lint.rs), by a general rule and not by its name. From SW-8143.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8161,
+      "title": "arithmetic may not use what a match's last arm knows from the arms above (month is not 10)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Seen in Date/Laws.sw (SW-8143), worked round with an explicit 10-or-11 split. Not reproduced on its own yet: start with that.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8162,
+      "title": "Prove that a text Date.read accepts is that date's own text",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "The converse of Date.readText; today tested on 14 refused texts. JSON and Sql columns may want it. From SW-8143.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
