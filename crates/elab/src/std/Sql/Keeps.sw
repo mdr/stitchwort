@@ -185,6 +185,31 @@ def Sql.keepsAnswering (rule: db → Prop) (holds: db → a → Prop) (start: db
     Prop :=
   (Sql.pieces way prog start).Keeps rule (left answer => rule left ∧ holds left answer)
 
+--| What came of a handler, for a statement about it: `Ok (Ok answer)` if it
+--| answered, `Ok (Err refusal)` if it threw, `Err why` if it failed. It is
+--| `Fail.toResult (() => Throw.toResult service)` and no more, so what a
+--| statement says of the one it says of the other.
+--|
+--|     Sql.keeps Shop.Charged shop way (Sql.outcome (() => booked booking))
+--|
+--| [`Sql.keeps`], [`Sql.keepsAnswering`], [`Sql.onModel`] and their likes take
+--| a program that performs [`Sql`] only, and a route's handler may refuse and
+--| fail as well. `service` has the row of such a handler, whichever of the
+--| three it performs, so a theorem about one handler is the proof of its
+--| route ([`Http.Routes.everyRespond`]). For one that reads the clock there
+--| is [`Sql.outcomeAt`].
+-- Its row is written out, with no `| e` for others: a handler that performs
+-- less is then fitted to it as to a type written on a `let`. Fitted to a row
+-- not known yet, it would be another program to `byComputing`.
+def Sql.outcome (service: () → {Throw r, Fail, Sql db} a) (): {Sql db} Result (Result a r) Text :=
+  Fail.toResult (() => Throw.toResult service)
+
+--| [`Sql.outcome`] of a handler that reads the clock as well, on a clock that
+--| has stopped at `at` ([`Clock.fixed`]).
+def Sql.outcomeAt (at: Instant) (service: () → {Throw r, Fail, Clock, Sql db} a) ():
+    {Sql db} Result (Result a r) Text :=
+  Clock.fixed at (() => Fail.toResult (() => Throw.toResult service))
+
 --| What happens next in a mixture of requests ([`Sql.mixed`]).
 --| `Arrives asked way`: a request comes in, and has done nothing yet; the
 --| model will answer it `way` round. `GoesOn place`: the request at
@@ -282,10 +307,48 @@ def Sql.Mixture.ends (mixture: Sql.Mixture request db a) (serve: request → () 
     if mixture.open.isEmpty then [mixture]
     else (List.range 0 mixture.open.length).flatMap (place => (mixture.turn serve (GoesOn place)).ends serve rest)
 
+--| Of the piece that made `after` of `mixture`: whether it ended its
+--| request, if it left the database as it was, and `None` if not.
+def Sql.Mixture.quiet [auto same: DecEq db] (mixture after: Sql.Mixture request db a): Option Bool :=
+  if after.now == mixture.now then Some (after.open.length < mixture.open.length) else None
+
+--| Whether the piece at `place` only repeats an order played elsewhere, as
+--| [`Sql.Mixture.apart`] says: `before` is the piece before it and `quiet`
+--| is of this one, `None` if it changed the database and else whether it
+--| ended its request.
+def Sql.Mixture.repeats: (before: Option (Nat, Bool)) → (place: Nat) → (quiet: Option Bool) → Bool
+  | Some (earlier, ended), place, Some ends => place < earlier && !(ended && ends)
+  | _, _, _ => False
+
+--| [`Sql.Mixture.ends`] with the repeats left out. Two pieces next to one
+--| another, of different requests, that both leave the database as they find
+--| it (two reads, say) come to the very same mixture in either order, so
+--| only one order is played: a piece that leaves it so isn't followed by
+--| one of an older request that does too. Where both end their request both
+--| orders are played, since `answered` tells them apart. A piece that
+--| changes anything has every other piece before it and after it.
+--|
+--| `before` is the piece just done, if it left the database as it was: its
+--| place then, and whether it ended its request. That nothing is lost is
+--| proved: [`Sql.Mixture.memApart`].
+def Sql.Mixture.apart [auto same: DecEq db] (mixture: Sql.Mixture request db a)
+    (serve: request → () → {Sql db} a) (before: Option (Nat, Bool)):
+    (pieces: Nat) → List (Sql.Mixture request db a)
+  | Zero => [mixture]
+  | Succ rest =>
+    if mixture.open.isEmpty then [mixture]
+    else
+      (List.range 0 mixture.open.length).flatMap (place =>
+        let after := mixture.turn serve (GoesOn place)
+        let quiet := mixture.quiet after
+        if Sql.Mixture.repeats before place quiet then []
+        else after.apart serve (quiet.map (ends => (place, ends))) rest)
+
 --| What can come of these requests when they arrive at once, on the model: a
---| mixture for every order in which their pieces can fall between one
---| another. A piece is one operation or one whole [`Sql.transaction`]. So a
---| test, with no proof, can find a write that rests on what is no longer so:
+--| mixture for everything that the orders in which their pieces can fall
+--| between one another can come to. A piece is one operation or one whole
+--| [`Sql.transaction`]. So a test, with no proof, can find a write that
+--| rests on what is no longer so:
 --|
 --|   import Std (Bool, Fail, List, Nat, Sql, Text, Throw)
 --|
@@ -314,11 +377,25 @@ def Sql.Mixture.ends (mixture: Sql.Mixture request db a) (serve: request → () 
 --| does for a request, as for [`Sql.mixed`]; `answered` has each request with
 --| its answer, the latest first.
 --|
---| The orders are many: two requests of 3 pieces have 20, two of 5 have 252,
---| three of 3 have 1680. Keep to two or three short requests. No more than
+--| **Nothing that can happen is left out** ([`Sql.memEveryOrder`]), though
+--| not every order is played. Where two requests' pieces come next to one
+--| another and both leave the database as they find it (two reads, or a
+--| write that is refused), either may be first: each finds the same
+--| database, so each request goes on in the same way. One order is played,
+--| not both. Whether a piece leaves the database as it was is seen by
+--| comparing the two, so a piece that changes anything, or the last pieces
+--| of two requests, whose order `answered` shows, are played in every order.
+--|
+--| Still, the orders can be many: two requests of 3 pieces have up to 20,
+--| two of 5 up to 252, three of 3 up to 1680, all of them where every piece
+--| is a write. Where each reads twice and then writes, two requests have 6
+--| and three have 108. Keep to two or three short requests. No more than
 --| `pieces` pieces are done in all; a mixture with requests still `open`
 --| needed more.
-def Sql.everyOrder (serve: request → () → {Sql db} a) (start: db) (requests: List request)
+--|
+--| A model's type has the `DecEq` this asks for unless a field of it holds
+--| functions; [`Sql.Mixture.ends`], which plays every order, asks for none.
+def Sql.everyOrder [auto same: DecEq db] (serve: request → () → {Sql db} a) (start: db) (requests: List request)
     (way: Sql.Way := Kept) (pieces: Nat := 12):
     List (Sql.Mixture request db a) :=
-  (Sql.mixed serve start (requests.map (asked => Arrives asked way))).ends serve pieces
+  (Sql.mixed serve start (requests.map (asked => Arrives asked way))).apart serve None pieces

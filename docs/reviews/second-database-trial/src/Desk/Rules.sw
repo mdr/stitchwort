@@ -209,8 +209,7 @@ theorem personKept ∀ (building after: Building) (email: Text) (id: Nat)
 --| Booking a room keeps the promise, whatever other requests do meanwhile.
 theorem bookedKeeps ∀ (building: Building) (way: Sql.Way) (now: Instant) (room: Nat) (ask: Ask)
     (before: Promise building):
-    Sql.keeps (now => Promise now) building way (() =>
-      Clock.fixed now (() => Fail.toResult (() => Throw.toResult (() => booked room ask)))) :=
+    Sql.keeps (now => Promise now) building way (Sql.outcomeAt now (() => booked room ask)) :=
   match ordered: ask.starts < ask.ends with
     | False => before
     | True =>
@@ -235,9 +234,7 @@ theorem bookedKeeps ∀ (building: Building) (way: Sql.Way) (now: Instant) (room
 --| And so does moving a booking.
 theorem movedKeeps ∀ (building: Building) (way: Sql.Way) (now: Instant) (id: Nat) (times: Times)
     (before: Promise building):
-    let service: () → {Throw ApiError, Fail, Clock, Sql Building} Response := () => moved id times
-    Sql.keeps (now => Promise now) building way (() =>
-      Clock.fixed now (() => Fail.toResult (() => Throw.toResult service))) :=
+    Sql.keeps (now => Promise now) building way (Sql.outcomeAt now (() => moved id times)) :=
   match ordered: times.starts < times.ends with
     | False => before
     | True =>
@@ -264,13 +261,9 @@ theorem movedKeeps ∀ (building: Building) (way: Sql.Way) (now: Instant) (id: N
 --| using the database too.
 theorem everyRequestKeeps ∀ (building: Building) (way: Sql.Way) (now: Instant) (request: Request)
     (before: Promise building):
-    Sql.keeps (now => Promise now) building way (() =>
-      Clock.fixed now (() => Fail.toResult (() => Throw.toResult (() => respond request)))) :=
+    Sql.keeps (now => Promise now) building way (Sql.outcomeAt now (() => respond request)) :=
   Http.Routes.everyRespond _ request
-    (answer =>
-      let service: () → {Throw ApiError, Fail, Clock, Sql Building} Response := () => answer ()
-      Sql.keeps (now => Promise now) building way (() =>
-        Clock.fixed now (() => Fail.toResult (() => Throw.toResult service))))
+    (answer => Sql.keeps (now => Promise now) building way (Sql.outcomeAt now (() => answer ())))
     before
     (allowed => before)
     (
@@ -331,11 +324,7 @@ theorem everyRequestKeeps ∀ (building: Building) (way: Sql.Way) (now: Instant)
 --| after it starts and no two of one room overlap.
 theorem everyMixtureKeeps ∀ (building: Building) (turns: List (Sql.Turn (Instant, Request)))
     (before: Promise building):
-    Promise
-      (Sql.mixed
-        ((now, request) => () => Clock.fixed now (() => Fail.toResult (() => Throw.toResult (() => respond request))))
-        building
-        turns).now :=
+    Promise (Sql.mixed ((now, request) => Sql.outcomeAt now (() => respond request)) building turns).now :=
   Sql.everyMixtureKeeps
     (now => Promise now) _
     building

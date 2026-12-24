@@ -195,6 +195,10 @@ pub struct Detail {
     /// shows the sides too, and these are then dropped, so the list is
     /// shown once.
     pub listed_sides: Vec<String>,
+    /// For a missing instance: the one of its notes that says where an
+    /// instance can be declared, which a caller with better advice leaves
+    /// out.
+    pub declare_note: Option<String>,
     /// For `E-NONEXHAUSTIVE` on a constructor case: every case no arm
     /// matches, as patterns, for the index.
     pub missing: Option<MissingCases>,

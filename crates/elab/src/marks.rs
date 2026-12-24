@@ -309,8 +309,10 @@ impl Marked {
     }
 
     /// The error for a field whose type the library's `field` can't take: `e`
-    /// says which instance is missing, at the field's type. Any other error
-    /// is as it was.
+    /// says which instance is missing, at the field's type. Where the mark
+    /// has help of its own, that says what to do about it, an instance
+    /// included, so the note that one can be declared is left out. Any other
+    /// error is as it was.
     pub fn field_error(&self, e: Diagnostic) -> Diagnostic {
         let Decl::Data { ctors, .. } = &self.decl else {
             return e;
@@ -336,8 +338,11 @@ impl Marked {
         if !self.mark.help.is_empty() {
             out = out.with_note(self.mark.help);
         }
+        let general = e.detail.as_ref().and_then(|d| d.declare_note.as_ref());
         for note in &e.notes {
-            out = out.with_note(note.clone());
+            if self.mark.help.is_empty() || Some(note) != general {
+                out = out.with_note(note.clone());
+            }
         }
         out
     }

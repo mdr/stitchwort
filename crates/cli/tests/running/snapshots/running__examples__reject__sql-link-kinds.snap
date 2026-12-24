@@ -2,12 +2,12 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-AUTO-FALSE] Error: `Sql.linkFaults (Sql.link.name%default (.charges)) (Sql.field (.job)) (Sql.link.toName%default (.jobs)) (Sql.field (.bike)) = []` is false
+[E-AUTO-FALSE] Error: `Sql.linkFaults "charges" (Sql.field (.job)) "jobs" (Sql.field (.bike)) = []` is false, so `Sql.link` can't be called
     ╭─[ reject/sql-link-kinds.sw:12:48 ]
     │
  12 │ def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link .charges .job (to := .jobs) (key := .bike)
     │                                                ─────────────────────────┬─────────────────────────  
     │                                                                         ╰─────────────────────────── this needs a proof that can't exist
     │ 
-    │ Note: `Sql.linkFaults (Sql.link.name%default (.charges)) (Sql.field (.job)) (Sql.link.toName%default (.jobs)) (Sql.field (.bike…` is `["charges.job is bigint and jobs.bike is text: a column can only refer to one of its own kind"]`
+    │ Note: `Sql.linkFaults "charges" (Sql.field (.job)) "jobs" (Sql.field (.bike))` is `["charges.job is bigint and jobs.bike is text: a column can only refer to one of its own kind"]`
 ────╯
