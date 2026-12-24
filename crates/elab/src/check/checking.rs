@@ -1703,7 +1703,7 @@ pub(super) fn lambda_not_function(
             cx.show(expected)
         ),
     );
-    let error = if names.len() == 1 && names[0].text == SECTION {
+    let error = if names.len() == 1 && names[0].text == SECTION && cx.lookup(SECTION).is_some() {
         // A section inside the body of another section.
         error.with_note(
             "a section's argument is used once, at the start of the expression: to \
@@ -1711,6 +1711,10 @@ pub(super) fn lambda_not_function(
         )
     } else {
         error
+    };
+    let error = match crate::field_value::not_function_note(cx, expr, expected)? {
+        Some(note) => error.with_note(note),
+        None => error,
     };
     let error = shadow_note(error, shadowed.as_ref());
     if expr.section_name().is_some() {

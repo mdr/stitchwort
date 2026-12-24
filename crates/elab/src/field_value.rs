@@ -23,10 +23,11 @@
 //! .weight.grams  Std.FieldOf.then (.weight) (.grams)
 //! ```
 //!
-//! The one value made by hand is the function type `r → a`, which the
-//! section is checked against a second time so that the editor finds the
-//! field under `.owner`; the term of that check is dropped, and no part of
-//! it or of that type reaches the field's term.
+//! The one value made by hand is the function type `r → a` of each step,
+//! which the step is checked against first, as the getter it also is: to
+//! learn what the step holds (the record the next step starts at) and so
+//! that the editor finds the field under `.owner`. The terms of those
+//! checks are dropped, and no part of them reaches the field's term.
 //!
 //! So the kernel checks that `get` and `put` are a field's (the three
 //! laws), and the update's own rules refuse a field that a later field's
@@ -40,7 +41,7 @@ use std::rc::Rc;
 use stitchwort_core::value::{Closure, Head, force};
 use stitchwort_core::{Icit, ProofMark, Term, Value};
 use stitchwort_syntax::ast::{Alt, Expr, MatchKind, Name, NodeId, Pattern, SECTION, Scrutinee};
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::check::{Ctx, Result, check};
 use crate::{Elaborator, Global};
@@ -76,50 +77,163 @@ pub(crate) fn section(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Opt
     };
     // Which record isn't known yet: the section waits for it, as one
     // checked against a function from an unknown type does.
-    if let Some(term) = crate::dot::queue_section(cx, expr, &record, expected)? {
+    if let Some(term) = crate::dot::queue_section_with(cx, expr, &record, expected, |_, _| {
+        record_unknown(&steps, span)
+    })? {
         return Ok(Some(term));
     }
     let build = Build {
         span,
         param: &params[0],
     };
-    let term = if let [first @ .., last] = &steps[..]
-        && !first.is_empty()
+    // Each step in turn, before anything is generated: that the record it
+    // starts at has the field ([`find`], whose errors are about fields),
+    // and, by checking the step as the getter it also is, what it holds,
+    // which is the record the next step starts at. These checks are of
+    // what the user wrote, so they are what navigation notes: hovering
+    // `.owner` and going to its definition find the field, as in any
+    // section. Their terms are dropped.
+    let mut of = record;
+    let mut found = None;
+    for (i, name) in steps.iter().enumerate() {
+        found = Some(find(cx, &of, name)?);
+        let to = if i + 1 == steps.len() {
+            holds.clone()
+        } else {
+            cx.eval(&cx.fresh_meta())?
+        };
+        let getter = Value::Pi(
+            "record".into(),
+            Icit::Explicit,
+            Rc::new(of).into(),
+            Closure {
+                env: cx.env.as_slice().into(),
+                body: Rc::new(cx.quote_folded(&to)?.shift(&cx.g(), 1, 0)?),
+            },
+            ProofMark::Unknown,
+        );
+        check(cx, &build.getter(name), &getter)
+            .map_err(|error| error.with_note(as_field_note(name)))?;
+        of = to;
+    }
+    // What is checked from here on is written nowhere, so nothing in it is
+    // noted for navigation.
+    let term = if let [first, rest @ ..] = &steps[..]
+        && !rest.is_empty()
     {
-        // `.a.b.c` is `then (then (.a) (.b)) (.c)`: each step is checked
-        // as a field of its own, once the step before has said what it
-        // is a field of.
-        let outer = first[1..]
-            .iter()
-            .fold(build.getter(first[0]), |outer, step| {
-                build.then(outer, build.getter(step))
-            });
-        let joined = build.then(outer, build.getter(last));
+        // `.a.b.c` is `then (then (.a) (.b)) (.c)`: each step is a field
+        // of its own, which comes back through this function.
+        let joined = rest.iter().fold(build.getter(first), |outer, step| {
+            build.then(outer, build.getter(step))
+        });
         Elaborator::unnoted_in(cx, |cx| check(cx, &joined, expected))?
     } else {
         let name = steps[0];
-        let found = find(cx, &record, name)?;
+        let found = found.expect("a section has a step");
         let literal = build.literal(name, &found);
         Elaborator::unnoted_in(cx, |cx| check(cx, &literal, expected))
             .map_err(|error| error.with_note(as_field_note(name)))?
     };
-    // What was checked is written nowhere, so nothing in it is noted for
-    // navigation. The section as written is checked once more, as the
-    // getter it also is, only for what that notes: hovering `.owner` and
-    // going to its definition find the field, as in any section. The term
-    // is dropped.
-    let getter = Value::Pi(
-        "record".into(),
-        Icit::Explicit,
-        Rc::new(record).into(),
-        Closure {
-            env: cx.env.as_slice().into(),
-            body: Rc::new(cx.quote_folded(&holds)?.shift(&cx.g(), 1, 0)?),
-        },
-        ProofMark::Unknown,
-    );
-    check(cx, expr, &getter)?;
     Ok(Some(term))
+}
+
+/// A field section whose record nothing ever says.
+fn record_unknown(steps: &[&Name], span: Span) -> Diagnostic {
+    let written: Vec<&str> = steps.iter().map(|n| n.text.as_str()).collect();
+    let written = written.join(".");
+    Diagnostic::error(
+        "E-CANNOT-INFER",
+        format!("can't tell which record `.{written}` is a field of"),
+    )
+    .with_label(span, "the record this field belongs to isn't known here")
+    .with_kind(Kind::CannotInfer)
+    .with_note(format!(
+        "say which record it is a field of with an annotation, as in `(.{written}: FieldOf \
+         Parcel Text)`, or pass it where the record is known"
+    ))
+}
+
+/// The note for a function written where `expected` isn't a function
+/// type, when a field value is what the code is reaching for; `None`
+/// where fields have nothing to do with it (the library's `FieldOf` isn't
+/// loaded, or neither the type nor the code is about one).
+pub(crate) fn not_function_note(cx: &Ctx, expr: &Expr, expected: &Value) -> Result<Option<String>> {
+    let Some((Global::Data(field_of), _)) = cx.e.scope.get("Std.FieldOf") else {
+        return Ok(None);
+    };
+    let Expr::Lam(params, body, _) = expr else {
+        return Ok(None);
+    };
+    let wants_field =
+        matches!(force(&cx.g(), expected.clone())?, Value::Data(d, _) if d == field_of);
+    let section = params.len() == 1 && params[0].text == SECTION;
+    Ok(match (wants_field, section) {
+        (true, true) => Some(
+            "a field is expected here, written as the fields to read and nothing else, \
+             `.owner` or `.weight.grams`: no operators or arguments"
+                .to_string(),
+        ),
+        (true, false) => {
+            let read = (params.len() == 1)
+                .then(|| reads_of(body, &params[0].text))
+                .flatten();
+            Some(match read {
+                Some(names) => format!(
+                    "a field is expected here, and it is written as a section: `.{}`",
+                    names.join(".")
+                ),
+                None => "a field is expected here, and it is written as a section of the \
+                         fields to read, `.owner` or `.weight.grams`, not as a function"
+                    .to_string(),
+            })
+        }
+        // `.owner.is x` where no field is expected: the section is a
+        // function of a record, so `.owner` isn't the field there.
+        (false, true) => call_on_read(body).map(|(read, call)| {
+            format!(
+                "if `.{read}` is meant as the field itself: a field stands alone, where a \
+                 `FieldOf` is expected, and what is done with it is written beside it, as in \
+                 `{call} (.{read}) …`, not after it"
+            )
+        }),
+        (false, false) => None,
+    })
+}
+
+/// The fields `param.a.b` reads, if `body` is only that.
+fn reads_of<'a>(body: &'a Expr, param: &str) -> Option<Vec<&'a str>> {
+    let mut names = Vec::new();
+    let mut e = body;
+    loop {
+        match e {
+            Expr::Field(of, name, _) => {
+                names.push(name.text.as_str());
+                e = of;
+            }
+            Expr::Var(v) if v.text == param && !names.is_empty() => {
+                names.reverse();
+                return Some(names);
+            }
+            _ => return None,
+        }
+    }
+}
+
+/// For a section's body `.a.b.call args`, the fields read (`a.b`) and the
+/// name called on them.
+fn call_on_read(body: &Expr) -> Option<(String, &str)> {
+    let mut e = body;
+    while let Expr::App(f, _) = e {
+        e = f;
+    }
+    if std::ptr::eq(e, body) {
+        return None;
+    }
+    let Expr::Field(of, call, _) = e else {
+        return None;
+    };
+    let read = reads_of(of, SECTION)?;
+    Some((read.join("."), call.text.as_str()))
 }
 
 /// The names of a section's body that only reads fields, `.a.b`, outermost
@@ -156,24 +270,40 @@ struct Found {
 fn find(cx: &Ctx, record: &Value, name: &Name) -> Result<Found> {
     let g = cx.g();
     let forced = force(&g, record.clone())?;
+    let shown = cx.show(record);
+    let refused = |message: String, label: String| {
+        Diagnostic::error("E-NOT-A-FIELD", message).with_label(name.span, label)
+    };
     let d = match &forced {
+        Value::Data(d, _) if g.data(*d).new_type() => {
+            return Err(refused(
+                format!("`.{}` can't be a field value", name.text),
+                format!("`{shown}` is a `new` type, which wraps one value and has no fields"),
+            )
+            .with_note(
+                "only a record's own field is a field value: a type declared with braces, \
+                 `type Parcel = { owner: Text }`",
+            ));
+        }
         Value::Data(d, _) if g.data(*d).record() => *d,
         _ => {
+            if let Value::Data(d, _) = &forced
+                && cx
+                    .e
+                    .scope
+                    .get(&format!("{}.{}", cx.e.data_key(*d), name.text))
+                    .is_some()
+            {
+                return Err(function_not_field(name, &shown));
+            }
             let what = match &forced {
                 Value::Neutral(Head::Var(..), _) => "a type variable",
                 Value::Data(..) => "a type with constructors",
                 _ => "not a record",
             };
-            return Err(Diagnostic::error(
-                "E-NOT-A-FIELD",
+            return Err(refused(
                 format!("`.{}` can't be a field here", name.text),
-            )
-            .with_label(
-                name.span,
-                format!(
-                    "a field of `{}` is expected, which is {what}",
-                    cx.show(record)
-                ),
+                format!("a field of `{shown}` is expected, which is {what}"),
             )
             .with_note(
                 "only a record's own field is a field value: a type declared with braces, \
@@ -189,36 +319,25 @@ fn find(cx: &Ctx, record: &Value, name: &Name) -> Result<Found> {
     let position = ctor.fields.iter().position(|(f, _)| **f == *name.text);
     let Some(position) = position else {
         let key = format!("{}.{}", cx.e.data_key(d), name.text);
-        let shown = cx.show(record);
-        let fields: Vec<String> = (ctor.fields.iter().zip(&ctor.field_erased))
-            .filter(|(_, erased)| !**erased)
-            .map(|((f, _), _)| format!("`{f}`"))
-            .collect();
-        let error = if cx.e.scope.get(&key).is_some() {
-            Diagnostic::error(
-                "E-NOT-A-FIELD",
-                format!("`{}` is a function of `{shown}`, not a field", name.text),
-            )
-            .with_label(name.span, "a field is expected here")
-            .with_note(format!(
-                "a field value names something the record stores; `.{}` computes its answer",
-                name.text
-            ))
-        } else {
-            Diagnostic::error(
-                "E-NOT-A-FIELD",
-                format!("`{shown}` has no field `{}`", name.text),
-            )
-            .with_label(name.span, "a field is expected here")
-        };
-        return Err(error.with_note(format!(
-            "the fields of `{shown}`: {}",
-            if fields.is_empty() {
-                "none".to_string()
-            } else {
-                fields.join(", ")
-            }
-        )));
+        if cx.e.scope.get(&key).is_some() {
+            return Err(function_not_field(name, &shown).with_note(fields_note(ctor, &shown)));
+        }
+        let mut error = refused(
+            format!("`{shown}` has no field `{}`", name.text),
+            "a field is expected here".to_string(),
+        );
+        let near = (0..ctor.fields.len())
+            .filter(|k| crate::records::described_field(ctor, *k))
+            .map(|k| &*ctor.fields[k].0)
+            .map(|f| (crate::scope::edit_distance(f, &name.text), f))
+            .filter(|(distance, f)| *distance <= 2 && *distance < f.len())
+            .min_by_key(|(distance, _)| *distance);
+        if let Some((_, best)) = near {
+            error = error
+                .with_note(format!("did you mean `{best}`?"))
+                .with_replacement(best);
+        }
+        return Err(error.with_note(fields_note(ctor, &shown)));
     };
     if ctor.field_erased[position] {
         return Err(Diagnostic::error(
@@ -231,14 +350,43 @@ fn find(cx: &Ctx, record: &Value, name: &Name) -> Result<Found> {
         )
         .with_note("a field value reads and replaces data that is there when the program runs"));
     }
-    let place = ctor.field_erased[..position]
-        .iter()
-        .filter(|erased| !**erased)
+    let place = (0..position)
+        .filter(|k| crate::records::described_field(ctor, *k))
         .count();
     Ok(Found {
         place,
         eta: data.eta(),
     })
+}
+
+/// `name` is a function in the namespace of the type shown as `shown`.
+fn function_not_field(name: &Name, shown: &str) -> Diagnostic {
+    Diagnostic::error(
+        "E-NOT-A-FIELD",
+        format!("`{}` is a function of `{shown}`, not a field", name.text),
+    )
+    .with_label(name.span, "a field is expected here")
+    .with_note(format!(
+        "a field value names something the record stores; `.{}` computes its answer",
+        name.text
+    ))
+}
+
+/// The note listing the fields of the record shown as `shown` that can be
+/// field values.
+fn fields_note(ctor: &stitchwort_core::globals::Ctor, shown: &str) -> String {
+    let fields: Vec<String> = (0..ctor.fields.len())
+        .filter(|k| crate::records::described_field(ctor, *k))
+        .map(|k| format!("`{}`", ctor.fields[k].0))
+        .collect();
+    format!(
+        "the fields of `{shown}`: {}",
+        if fields.is_empty() {
+            "none".to_string()
+        } else {
+            fields.join(", ")
+        }
+    )
 }
 
 /// The note on an error from checking the generated field, which the user
