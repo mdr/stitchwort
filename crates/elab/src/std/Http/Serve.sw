@@ -41,9 +41,10 @@ import Http.Reading (More, Complete, Refused)
 --| is written. From when the stop is seen the conversation has half of
 --| `stopTime` in all: the answer is written within what is left of that,
 --| not `sendTime`, and the drain ends there too, so a client who won't
---| take the answer is left. What can still run past the limit is a
---| handler, and a write that had already begun when the signal came
---| (`sendTime` is longer than `stopTime`). When a handler does,
+--| take the answer is left. A write that had already begun when the signal
+--| came goes on, and has until `stopTime` is up ([`Net.send`]'s own rule),
+--| so an answer the client can still take by then is finished. What can
+--| still run past the limit is a handler. When one does,
 --| the program says which route it was still answering as it is ended:
 --| `asked to stop 8s ago, and still answering GET /zones/{id: Nat}: ended`
 --| on the error stream.
@@ -127,6 +128,13 @@ def Http.Serve.address: (reach: Net.Interface) → Text
   | Net.Interface.Loopback => "127.0.0.1"
   | Net.Interface.Everywhere => "0.0.0.0"
 
+--| A request's method and path, for a line of the service's own:
+--| `GET /zones/3`. The path is percent-encoded again, so nothing a client
+--| puts in an address can look like the rest of the line. The query and the
+--| headers, where tokens travel, are left out.
+def Http.Serve.requestLine (request: Http.Request): Text :=
+  "${request.method.name} ${Http.Link.text { segments = request.path, query = [] }}"
+
 --| Receives and drops what the caller still sends, until it hangs up or
 --| is gone, the time by `host.elapsed` reaches `deadline` (in microseconds),
 --| or `left` bytes have come.
@@ -158,7 +166,12 @@ def Http.Serve.stopEnd (host: Http.Serve.Host r) (settings: Http.Serve.Settings)
 --|
 --| Once the program has been asked to stop ([`Http.Serve.stopEnd`] of
 --| `stopBy`), the write has only until that end, if `settings.sendTime`
---| would be longer, and the drain stops there.
+--| would be longer, and the drain stops there. Asked during the write, the
+--| write itself ends in time for the stop ([`Net.send`]), and the drain
+--| ends `settings.stopTime` after the write began, which is no later than
+--| the stop's own limit. Either way a caller who didn't take the answer
+--| isn't drained once the program is stopping: a failed `send` leaves
+--| nothing to wait for.
 def Http.Serve.write (host: Http.Serve.Host r) (settings: Http.Serve.Settings) (socket: Socket) (stopBy: Option Nat)
     (method: Http.Method) (response: Http.Response):
     {Net, Partial | r} () :=
@@ -168,10 +181,15 @@ def Http.Serve.write (host: Http.Serve.Host r) (settings: Http.Serve.Settings) (
   let sendTime := match end with
     | Some end => Duration.ofMicros (Nat.min settings.sendTime.toMicros (end - now))
     | None => settings.sendTime
-  let _ := Net.send (socket, [dated.toBytes (method := method) (close := True)], sendTime)
+  let sent := Net.send (socket, [dated.toBytes (method := method) (close := True)], sendTime)
   Net.finishSending socket
-  let drainEnd := (host.elapsed ()).toMicros + settings.drainTime.toMicros
-  Http.Serve.drain host socket ((end.map (Nat.min drainEnd)).getOrElse drainEnd) settings.drainBytes
+  let over := match end with
+    | Some end => Some end
+    | None => if Net.askedToStop () then Some (now + settings.stopTime.toMicros) else None
+  if over.isSome ∧ sent.isErr then ()
+  else
+    let drainEnd := (host.elapsed ()).toMicros + settings.drainTime.toMicros
+    Http.Serve.drain host socket ((over.map (Nat.min drainEnd)).getOrElse drainEnd) settings.drainBytes
 
 --| One request read from `socket` and answered, or given up on. `reader`
 --| holds what has arrived; `deadline` is when, by `host.elapsed` in
@@ -202,8 +220,7 @@ def Http.Serve.converse (host: Http.Serve.Host r) (settings: Http.Serve.Settings
       match outcome.failure with
         | Some why =>
           -- The reason is the service's own words, which may quote the caller's.
-          host.say
-            "500 ${request.method.name} ${Http.Link.text { segments = request.path, query = [] }}: ${why}".showingDirection
+          host.say "500 ${Http.Serve.requestLine request}: ${why}".showingDirection
         | None => ()
       Http.Serve.write host settings socket stopBy request.method outcome.response
     | Refused refusal => Http.Serve.write host settings socket stopBy Http.Method.Get refusal.toResponse
@@ -294,11 +311,14 @@ def Http.serveOver (host: Http.Serve.Host r) (reach: Net.Interface) (port: Nat)
 --| It returns when the program is asked to stop (SIGTERM, SIGINT, SIGHUP
 --| or SIGQUIT), once the request in hand is answered: it asks for a clean
 --| stop ([`Net.stopCleanly`]) within `settings.stopTime`, and a request still
---| arriving then is given a quarter of that to finish before its 408.
+--| arriving then is given a quarter of that to finish before its 408. If a
+--| handler is still running when `stopTime` is up, the line that says so
+--| names its request by method and path ([`Http.Serve.requestLine`]), since
+--| a function has no routes to name it by.
 def Http.serveWith (port: Nat := 8080) (respond: Http.Request → {Throw Http.ApiError, Fail, IO | e} Http.Response)
     (reach: Net.Interface := Net.Interface.Loopback) (settings: Http.Serve.Settings := {}):
     {IO, Fail, Partial | e} () :=
-  Http.serveNaming (_ => "a request") port respond reach settings
+  Http.serveNaming Http.Serve.requestLine port respond reach settings
 
 --| What a scripted run of a service left behind ([`Http.Test.scripted`]):
 --| the lines the server said, how it ended (`Ok` once the callers ran
@@ -375,8 +395,9 @@ def Http.Serve.doing (name: Text): Host.Wire := Host.Wire.Words name.showingDire
 --| program says it was still answering if a handler runs past
 --| `settings.stopTime` after a signal and the program is ended
 --| (`asked to stop 8s ago, and still answering GET /zones/{id: Nat}: ended`,
---| on the error stream). `naming` gives words of the program's own, never
---| the client's text, which could forge a line; a direction mark in the
+--| on the error stream). `naming` gives words of the program's own, or the
+--| client's only as [`Http.Serve.requestLine`] encodes them: a client's text
+--| as it came could forge a line. A direction mark in the
 --| name is written out all the same ([`Http.Serve.doing`]). The host keeps
 --| the name while the handler runs.
 def Http.serveNaming (naming: Http.Request → Text) (port: Nat)
@@ -641,6 +662,14 @@ test "Http.serve: a failing handler is a 500 without the reason, which is printe
 test "Http.serve: a direction mark in the name of the request in hand is written out for the host" :=
   (Http.Serve.doing "GET /users/ada\u{202e}nimda \u{200f}").asText == Some "GET /users/ada\\u{202e}nimda \\u{200f}"
     ∧ (Http.Serve.doing "GET /zones/{id: Nat}").asText == Some "GET /zones/{id: Nat}"
+test "Http.serveWith names the request in hand by method and path: encoded, on one line, without the query" :=
+  let named := (address: Text) =>
+    match (Http.Reader.start.feed "GET ${address} HTTP/1.1\r\nHost: a\r\n\r\n".utf8).next.fst with
+      | Complete request _ => Http.Serve.requestLine request
+      | _ => "not read"
+  named "/zones/3?token=abc" == "GET /zones/3"
+    ∧ named "/a:%20ended/b%E2%80%AE" == "GET /a:%20ended/b%E2%80%AE"
+    ∧ Http.Serve.requestLine { Http.Test.get "/a" | path = ["a\nb"] } == "GET /a%0Ab"
 test "Http.serve: a direction mark from the caller is written out in the printed reason" :=
   (Http.Tests.Serve.run [[Net.Step.Says "GET /quoting/ada%E2%80%AEnimda HTTP/1.1\r\nHost: a\r\n\r\n".utf8]]).lines
     == ["listening on 127.0.0.1:8080", "500 GET /quoting/ada%E2%80%AEnimda: no such user ada\\u{202e}nimda", "stopped"]
@@ -742,6 +771,14 @@ test "Http.serve: once stopping, a caller who won't take the answer has what is 
       (stopAfter := Some 1)
   -- Unasked: the send's 10 s and the drain's second. Asked: 4 s for both.
   (unasked.ended, unasked.millis) == (Ok (), 11000) ∧ (asked.ended, asked.open, asked.millis) == (Ok (), [False], 4000)
+test "Http.serve: asked to stop while a caller won't take the answer, it isn't drained once the send has failed" :=
+  -- The scripted send takes its whole 10 s; unasked, the drain's second follows it.
+  let run :=
+    Http.Tests.Serve.run
+      [[Net.Step.Says Http.Tests.Serve.hello.utf8]]
+      (send := Some Net.Error.TooSlow)
+      (stopAt := Some (Duration.ofSeconds 3))
+  (run.ended, run.open, run.millis, run.lines) == (Ok (), [False], 10000, ["listening on 127.0.0.1:8080", "stopped"])
 test "Http.serve: a caller who says nothing is closed after 5 seconds with no answer; one who has begun keeps the 30" :=
   let silent := Http.Tests.Serve.run [[], [Net.Step.Says Http.Tests.Serve.hello.utf8]]
   let begun := Http.Tests.Serve.run [[Net.Step.Says "G".utf8]]

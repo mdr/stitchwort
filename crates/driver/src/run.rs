@@ -30,6 +30,7 @@ use stitchwort_core::value::{eval, expand_step, force};
 use stitchwort_core::{DataId, ResourceError, Term, Value, native};
 use stitchwort_rt::MainRow;
 use stitchwort_rt::host::table::{self, HostState, Wire};
+use stitchwort_rt::host::trace as host_trace;
 pub use stitchwort_rt::host::{ConsoleInfo, NoTerminal, Terminal};
 use stitchwort_rt::host::{
     args, print_error, random_seed, read_all, read_bytes, read_line, write_text,
@@ -840,6 +841,27 @@ impl Session {
             }
             o = inner;
         };
+        let traced = host_trace::on();
+        if traced
+            && let Value::Ctor(d, c, _) = &op
+            && *d == s.io
+        {
+            for (read, name) in [
+                (s.read_line, "readLine"),
+                (s.read_all, "readAll"),
+                (s.read_bytes, "readBytes"),
+            ] {
+                if *c == read {
+                    host_trace::started(name, "");
+                }
+            }
+        }
+        let trace = &mut |event: Event| {
+            if traced {
+                trace_host(&event);
+            }
+            trace(event);
+        };
         Ok(match op {
             Value::Ctor(d, _, payload) if Some(d) == s.fail => {
                 return Err(RunError::Failed(s.text_to_string(self, &payload[0])?));
@@ -1028,6 +1050,38 @@ impl Session {
             Wire::Absent
         }))
     }
+}
+
+/// The trace's line for one of `IO`'s own operations that has answered, in
+/// the words the machine uses (`stitchwort_rt::run`). `host`'s operations are
+/// traced where they are performed ([`table::perform`]).
+fn trace_host(event: &Event) {
+    use host_trace::{characters, count};
+    let nothing = || "nothing".to_string();
+    let (name, asked, answer) = match event {
+        Event::Print(text) => ("print", characters(text), nothing()),
+        Event::Write(text) => ("write", characters(text), nothing()),
+        Event::PrintError(text) => ("printError", characters(text), nothing()),
+        Event::KeysMode(_) => ("keysMode", "a flag".into(), nothing()),
+        Event::Read(line) => (
+            "readLine",
+            String::new(),
+            line.as_deref().map_or_else(nothing, characters),
+        ),
+        Event::ReadAll(text) => ("readAll", String::new(), characters(text)),
+        Event::ReadBytes(bytes) => (
+            "readBytes",
+            String::new(),
+            bytes
+                .as_ref()
+                .map_or_else(nothing, |bytes| count(bytes.len(), "byte")),
+        ),
+        Event::Console(_) => ("console", String::new(), "a record".into()),
+        Event::RandomSeed(_) => ("randomSeed", String::new(), "a number".into()),
+        Event::Args(args) => ("args", String::new(), count(args.len(), "item")),
+        Event::Host(_) | Event::Tick => return,
+    };
+    host_trace::done(name, &asked, &answer);
 }
 
 /// The tick limit for [`Session::simulate`] of a partial `main`.

@@ -16,7 +16,9 @@
 //! **Waiting.** Every socket is non-blocking, and all waiting is `poll`
 //! with the time left: `receive` and `send` have a time limit, and `accept`
 //! waits on the listener and the stop pipe together, so that asking the
-//! program to stop wakes it. An interrupted wait starts again with the time
+//! program to stop wakes it. `send` waits on its socket and that pipe: a
+//! stop doesn't end it, but it then has no longer than the stop allows
+//! ([`super::stop::due`]). An interrupted wait starts again with the time
 //! left.
 //!
 //! **Connecting.** `connect` has one time limit for all of it. The system's
@@ -28,7 +30,8 @@
 //! library's `connect_timeout`, which owns the socket until it is
 //! connected and closes it on any failure: no descriptor exists here that
 //! isn't either in the table or already closed. A request to stop doesn't
-//! end a connect early, as it doesn't a `receive` or a `send`.
+//! end a connect early or shorten its limit, as it doesn't a `receive`'s:
+//! neither the lookup nor `connect_timeout` can watch the stop pipe.
 //!
 //! **The end of the program.** [`Net`] is dropped with the program's
 //! [`super::table::HostState`], however the run ends, and closes every
@@ -597,6 +600,11 @@ impl Net {
     /// which is what a host that does nothing answers); or `TooSlow` if
     /// the caller hasn't taken them all in `millis` milliseconds, when some
     /// may have gone.
+    ///
+    /// A program that asked for a clean stop and is asked to stop has only
+    /// until [`super::stop::due`], if that is sooner, whether the send was
+    /// under way or is begun afterwards: `TooSlow` then too. Being asked
+    /// ends nothing by itself.
     pub fn send(&mut self, argument: Wire) -> Wire {
         let Wire::Items(items) = argument else {
             return wrong_shape("net.send");
@@ -608,9 +616,13 @@ impl Net {
         if !pieces.iter().all(|piece| matches!(piece, Wire::Bytes(_))) {
             return wrong_shape("net.send");
         }
-        let Some(until) = deadline(millis) else {
+        let Some(mut until) = deadline(millis) else {
             return wrong_shape("net.send");
         };
+        // Watched until it is written to, which is for good: only a program
+        // that heeds has anyone to write to it. A negative descriptor is
+        // one `poll` skips.
+        let mut stop = self.stop_fd().filter(|_| self.heeds).unwrap_or(-1);
         let Some(Open::Socket(stream)) = self.find(handle) else {
             return stale();
         };
@@ -640,8 +652,20 @@ impl Net {
                     if woken && Instant::now() >= until {
                         return failure("TooSlow", "the caller didn't take the bytes in time");
                     }
-                    match wait(&mut [watch(stream.as_raw_fd(), libc::POLLOUT)], Some(until)) {
-                        Ok(true) => woken = true,
+                    let mut fds = [
+                        watch(stream.as_raw_fd(), libc::POLLOUT),
+                        watch(stop, libc::POLLIN),
+                    ];
+                    match wait(&mut fds, Some(until)) {
+                        Ok(true) => {
+                            if fds[1].revents != 0 {
+                                stop = -1;
+                                until = super::stop::due().map_or(until, |due| due.min(until));
+                            }
+                            // Woken by the stop alone, the write is tried
+                            // again all the same, and then the limit looked at.
+                            woken = true;
+                        }
                         Ok(false) => {
                             return failure("TooSlow", "the caller didn't take the bytes in time");
                         }
@@ -1286,6 +1310,87 @@ mod tests {
         // More than the two socket buffers hold, whatever their size.
         let pieces: Vec<&[u8]> = (0..64).map(|_| megabyte.as_slice()).collect();
         assert_eq!(code(&send(&mut net, &socket, &pieces, 50)), "TooSlow");
+    }
+
+    /// A program that heeds, with `limit` to stop in, a caller connected to
+    /// it, and more than the two socket buffers hold to send it.
+    fn heeding(limit: Duration) -> (Net, Wire, TcpStream, Vec<u8>) {
+        let mut net = Net::default();
+        let (listener, port) = listen(&mut net);
+        let caller = call(port);
+        let socket = net.accept(listener);
+        net.heed(number(limit.as_millis() as u64));
+        (net, socket, caller, vec![7u8; 64 << 20])
+    }
+
+    /// Asked to stop 200 ms into a send of a minute, to a caller who never
+    /// reads: the send ends when the stop is due. One begun after that
+    /// waits no more, and what the system takes at once still goes.
+    #[test]
+    fn a_send_under_way_ends_when_the_stop_is_due_and_not_when_it_is_asked_for() {
+        let _one = super::super::stop::one_at_a_time();
+        let limit = Duration::from_millis(1500);
+        let (mut net, socket, caller, much) = heeding(limit);
+        let asker = std::thread::spawn(|| {
+            std::thread::sleep(Duration::from_millis(200));
+            let asked = Instant::now();
+            assert!(super::super::stop::ask().is_some());
+            asked
+        });
+        let answer = send(&mut net, &socket, &[&much], 60_000);
+        let ended = Instant::now();
+        assert_eq!(code(&answer), "TooSlow");
+        let took = ended - asker.join().expect("the asker");
+        assert!(took >= limit, "{took:?}");
+        assert!(took < Duration::from_secs(20), "{took:?}");
+
+        let started = Instant::now();
+        assert_eq!(code(&send(&mut net, &socket, &[&much], 60_000)), "TooSlow");
+        assert!(started.elapsed() < Duration::from_secs(20));
+        drop(caller);
+        let (listener, port) = listen(&mut net);
+        // Past `accept`, which only says `Stopping` now.
+        let next = call(port);
+        let Some(Open::Listener(listening)) = net.find(&listener) else {
+            panic!("not listening")
+        };
+        let (theirs, _) = listening.accept().expect("the caller");
+        theirs.set_nonblocking(true).expect("no blocking");
+        let next_socket = net.insert(Open::Socket(theirs));
+        assert_eq!(send(&mut net, &next_socket, &[b"bye"], 60_000), number(0));
+        drop(next);
+    }
+
+    /// The same, but the caller starts to read after the stop is asked for:
+    /// it gets every byte.
+    #[test]
+    fn a_send_under_way_at_a_stop_is_finished_if_the_caller_takes_it_in_time() {
+        let _one = super::super::stop::one_at_a_time();
+        let (mut net, socket, mut caller, much) = heeding(Duration::from_secs(60));
+        let size = much.len();
+        let reader = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(200));
+            assert!(super::super::stop::ask().is_some());
+            std::thread::sleep(Duration::from_millis(300));
+            let mut got = vec![0; size];
+            caller.read_exact(&mut got).expect("every byte");
+            got
+        });
+        assert_eq!(send(&mut net, &socket, &[&much], 60_000), number(0));
+        assert!(reader.join().expect("the reader") == much);
+    }
+
+    /// The send's own limit stands when it is sooner than the stop's.
+    #[test]
+    fn a_send_s_own_limit_stands_when_the_stop_s_is_later() {
+        let _one = super::super::stop::one_at_a_time();
+        let (mut net, socket, _caller, much) = heeding(Duration::from_secs(60));
+        assert!(super::super::stop::ask().is_some());
+        let started = Instant::now();
+        assert_eq!(code(&send(&mut net, &socket, &[&much], 300)), "TooSlow");
+        let waited = started.elapsed();
+        assert!(waited >= Duration::from_millis(300), "{waited:?}");
+        assert!(waited < Duration::from_secs(20), "{waited:?}");
     }
 
     /// A connection whose caller has reset it: closing a socket with bytes

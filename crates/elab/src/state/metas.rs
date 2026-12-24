@@ -50,6 +50,8 @@ pub struct Meta {
     /// The name of the parameter it stands for, which a message prints it
     /// by (`_n`): set with [`Meta::origin`].
     pub param: Option<Rc<str>>,
+    /// The function whose implicit parameter [`Meta::param`] it stands for.
+    pub callee: Option<stitchwort_core::DefId>,
     /// How many leading arguments of its spine are the variables in scope
     /// where it was made: set with [`Meta::origin`]. A message leaves those
     /// out and shows any further argument.
@@ -218,6 +220,7 @@ impl MetaStore {
             origin: None,
             scope: None,
             param: None,
+            callee: None,
             context: None,
             instance: None,
             mark: std::cell::Cell::new(None),
@@ -233,6 +236,11 @@ impl MetaStore {
         metas[m].context = Some(context);
         metas[m].origin = Some(origin);
         metas[m].param = Some(param);
+    }
+
+    /// Records `callee` as `m`'s [`Meta::callee`].
+    pub fn set_meta_callee(&self, m: usize, callee: stitchwort_core::DefId) {
+        self.metas.borrow_mut()[m].callee = Some(callee);
     }
 
     /// Records that unknown `m` is an instance of `ty`.

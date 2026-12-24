@@ -86,7 +86,7 @@ impl Span {
 }
 
 /// Whether `STITCHWORT_BIG_READBACK` is set, read once: then each
-/// [`SourceMap::add`] also copies the file into a process-wide table, so that
+/// [`SourceMap::add`] also copies the file into a table of the thread's, so that
 /// [`describe_span`] can say where a span is without the source map (the
 /// elaborator doesn't have it). Unset, `add` pays one cached read.
 fn describing() -> bool {
@@ -104,24 +104,50 @@ static RECORDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 /// Makes every [`SourceMap::add`] from now on record its file for
 /// [`describe_span`], as `STITCHWORT_BIG_READBACK` does. For a host that
 /// prints "still checking" notes, which name where a retried error was.
-/// Spans carry only an index, so with several source maps (the library's and
-/// the project's) a span may be described in the wrong file; the text shown
-/// beside the position is then the tell.
+/// Spans carry only an index, so where a thread has several source maps a
+/// span may be described in the wrong file; the text shown beside the
+/// position is then the tell. Each thread has its own table, since each
+/// worker of a parallel check has its own source map.
 pub fn record_sources() {
     RECORDING.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Name and text of each file added since `STITCHWORT_BIG_READBACK` was set,
-/// by [`FileId`] index. With several source maps in one process (the library's
-/// and the project's) the latest file added at an index wins; only the debugging report reads it.
-static DESCRIBED: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+thread_local! {
+    /// Each file this thread added since recording began, by [`FileId`]
+    /// index: the latest added at an index. Only messages read it.
+    static DESCRIBED: std::cell::RefCell<Vec<std::sync::Arc<SourceFile>>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The files this thread has recorded ([`record_sources`]), for a report
+/// made on another thread: cheap to keep, as the files are shared.
+#[derive(Clone, Debug, Default)]
+pub struct RecordedSources(Vec<std::sync::Arc<SourceFile>>);
+
+/// What this thread has recorded so far.
+pub fn recorded_sources() -> RecordedSources {
+    RecordedSources(DESCRIBED.with_borrow(Clone::clone))
+}
+
+impl RecordedSources {
+    /// The source map the files came from, for showing diagnostics.
+    pub fn to_source_map(&self) -> SourceMap {
+        let files = (self.0.iter())
+            .map(|file| SourceFile {
+                name: file.name.clone(),
+                text: file.text.clone(),
+            })
+            .collect();
+        SourceMap { files }
+    }
+}
 
 /// `file:line:col` and the first line of the span's text (cut to 60
 /// characters), for `STITCHWORT_BIG_READBACK`'s report. `None` when the
 /// variable was unset or the file is unknown.
 pub fn describe_span(span: Span) -> Option<String> {
-    let registry = DESCRIBED.lock().unwrap_or_else(|e| e.into_inner());
-    let (name, text) = registry.get(span.file.index())?;
+    let file = DESCRIBED.with_borrow(|files| files.get(span.file.index()).cloned())?;
+    let SourceFile { name, text } = &*file;
     let start = (span.start as usize).min(text.len());
     let before = text.get(..start)?;
     let line = before.matches('\n').count() + 1;
@@ -140,7 +166,7 @@ pub fn describe_span(span: Span) -> Option<String> {
     Some(format!("{name}:{line}:{col}  {shown}"))
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct SourceFile {
     /// Display name used in diagnostics, e.g. a path relative to the project.
     pub name: String,
@@ -167,12 +193,16 @@ impl SourceMap {
         let id = FileId(u32::try_from(self.files.len()).expect("too many source files"));
         let (name, text) = (name.into(), text.into());
         if describing() {
-            let mut registry = DESCRIBED.lock().unwrap_or_else(|e| e.into_inner());
             let index = self.files.len();
-            if registry.len() <= index {
-                registry.resize(index + 1, (String::new(), String::new()));
-            }
-            registry[index] = (name.clone(), text.clone());
+            DESCRIBED.with_borrow_mut(|files| {
+                if files.len() <= index {
+                    files.resize_with(index + 1, Default::default);
+                }
+                files[index] = std::sync::Arc::new(SourceFile {
+                    name: name.clone(),
+                    text: text.clone(),
+                });
+            });
         }
         self.files.push(SourceFile { name, text });
         id

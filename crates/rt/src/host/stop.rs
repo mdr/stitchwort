@@ -12,7 +12,7 @@
 
 use std::io::{PipeWriter, Write};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The program that heeds, if one does: where to write, and how long it
 /// then has.
@@ -20,6 +20,23 @@ static HEEDED: Mutex<Option<(PipeWriter, Duration)>> = Mutex::new(None);
 
 fn heeded() -> MutexGuard<'static, Option<(PipeWriter, Duration)>> {
     HEEDED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// When the program that has been asked to stop must be done: the limit it
+/// asked for, measured from when the signal came.
+static DUE: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// When the program must be done, if it has been asked to stop: the limit
+/// it gave [`heed`], from the moment of [`ask`]. The catcher ends it a
+/// [`MARGIN`] later. A program that finds its stop pipe written to finds
+/// this set. `None` before that; and for a limit past what the clock can
+/// count, which no wait needs cutting for.
+pub fn due() -> Option<Instant> {
+    *DUE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn set_due(due: Option<Instant>) {
+    *DUE.lock().unwrap_or_else(PoisonError::into_inner) = due;
 }
 
 /// What the program says it is in the middle of (`stop.doing`), for the
@@ -49,11 +66,14 @@ pub fn still_doing() -> Option<String> {
 
 /// How long after the limit a program asked for it is ended. The library
 /// plans its stop to the limit itself (`Http.Serve.stopEnd`): a request
-/// answered at the last moment is followed by the service's last line and
-/// `main` returning, which take a moment more. Without this the catcher
-/// and the program race there, and a stop that was clean can end with the
-/// signal's status in place of the program's own.
-pub const MARGIN: Duration = Duration::from_millis(250);
+/// answered at the last moment, or a `net.send` given up on at the limit,
+/// is followed by the service's last line, `main` returning and the
+/// process freeing what it holds. Without this the catcher and the program
+/// race there, and a stop that was clean can end with the signal's status
+/// in place of the program's own. That end takes 0.2 to 0.45 s under
+/// `stitchwort run` on a machine with twice as much to do as it has cores;
+/// and the usual 8 seconds and this are under the 10 of `docker stop`.
+pub const MARGIN: Duration = Duration::from_secs(1);
 
 /// When to end a program that was asked to stop and given `limit`: that
 /// long from the asking, and [`MARGIN`] more.
@@ -74,6 +94,7 @@ pub fn heed(wake: PipeWriter, limit: Duration) {
 /// ended at once by a signal.
 pub fn forget() {
     *heeded() = None;
+    set_due(None);
     doing(None);
 }
 
@@ -84,10 +105,19 @@ pub fn forget() {
 /// takes a lock.
 pub fn ask() -> Option<Duration> {
     let (mut wake, limit) = heeded().take()?;
+    // Before the byte: whoever the byte wakes reads this.
+    set_due(Instant::now().checked_add(limit));
     // A program that has just ended has closed the other end: then there
     // is nobody to wait for.
     wake.write_all(&[1]).ok()?;
     Some(limit)
+}
+
+/// Held by each test that heeds or asks: the registration is the process's.
+#[cfg(test)]
+pub(super) fn one_at_a_time() -> MutexGuard<'static, ()> {
+    static ONE: Mutex<()> = Mutex::new(());
+    ONE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 #[cfg(test)]
@@ -111,10 +141,17 @@ mod tests {
     /// One test, since the registration is the process's.
     #[test]
     fn the_first_signal_asks_and_the_second_ends() {
-        assert_eq!(ask(), None);
+        let _one = one_at_a_time();
+        assert_eq!((ask(), due()), (None, None));
         let (mut read, write) = std::io::pipe().expect("a pipe");
         heed(write, Duration::from_secs(8));
+        // The limit runs from the asking, not from when it was given.
+        assert_eq!(due(), None);
+        let asking = Instant::now();
         assert_eq!(ask(), Some(Duration::from_secs(8)));
+        let when = due().expect("a moment to be done by");
+        assert!(when >= asking + Duration::from_secs(8));
+        assert!(when <= Instant::now() + Duration::from_secs(8));
         let mut byte = [0];
         read.read_exact(&mut byte).expect("the byte");
         assert_eq!(ask(), None);
@@ -123,7 +160,7 @@ mod tests {
         let (read, write) = std::io::pipe().expect("a pipe");
         heed(write, Duration::from_secs(8));
         forget();
-        assert_eq!(ask(), None);
+        assert_eq!((ask(), due()), (None, None));
         let write = {
             let (_, write) = std::io::pipe().expect("a pipe");
             write

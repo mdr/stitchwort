@@ -1,6 +1,6 @@
 -- What the service asks of its database, and what it changes.
 namespace Race
-import Std (Bool, Nat, Option, Sql, Text)
+import Std (Bool, Instant, Nat, Option, Sql, Text)
 
 def runnerById (id: Nat): Sql.Query Event Runner := Runners.table.all |> .whereIs (.id) id
 
@@ -19,7 +19,8 @@ def finishOf (runner: Nat): Sql.Query Event Finish := Finishes.table.all |> .whe
 type Placed = {
   @[json.digits] bib: Nat,
   name: Text,
-  @[json.digits] seconds: Nat
+  @[json.digits] seconds: Nat,
+  crossed: Instant
 }
 
 --| Everyone who finished, the fastest first.
@@ -28,10 +29,11 @@ def results: Sql.Ordered Event (Sql.Joined Finish Runner) Placed :=
     |> .ordered (Sql.ofLeft (.seconds)).ascending
     |> .thenBy (Sql.ofRight (.bib)).ascending
     |> .select
-      (Sql.Choice.of (bib name seconds => { bib, name, seconds })
+      (Sql.Choice.of (bib name seconds crossed => { bib, name, seconds, crossed })
         |> .with (Sql.ofRight (.bib))
         |> .with (Sql.ofRight (.name))
-        |> .with (Sql.ofLeft (.seconds)))
+        |> .with (Sql.ofLeft (.seconds))
+        |> .with (Sql.ofLeft (.crossed)))
 
 --| How many runners each club entered, by the club's number; `None`, which
 --| comes last, is those of no club.
@@ -43,7 +45,8 @@ def enter (bib: Nat) (name: Text) (club: Option Nat) (category: Text): Sql.Add E
 
 def found (name: Text): Sql.Add Event := Clubs.table.add (id => { id, name })
 
-def record (runner seconds: Nat): Sql.Write Event := Finishes.table.insert { runner, seconds }
+def record (runner seconds: Nat) (crossed: Instant): Sql.Write Event :=
+  Finishes.table.insert { runner, seconds, crossed }
 
 def withdraw (runner: Nat): Sql.Write Event := Runners.table.set [Sql.to (.withdrawn) True] (.id) (Sql.is runner)
 

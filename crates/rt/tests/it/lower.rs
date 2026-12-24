@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use stitchwort_core::{DataId, DefId, Term};
-use stitchwort_driver::driver::{Cache, Outcome, Session, par_map, with_stack};
+use stitchwort_driver::driver::{
+    Cache, Outcome, Session, par_map, par_map_labelled_caught, raise_all, with_stack,
+};
 use stitchwort_driver::project::{DiskFiles, Target};
 use stitchwort_rt::{Program, lower_definitions, lower_main};
 
@@ -80,30 +82,50 @@ fn run_tests(
         .filter(|t| t.library == library && (library || keep(t)));
     let interp = interp::Interp::new(program);
     let mut ran = 0;
+    let skipped = |name: &str, why: &str| eprintln!("{what}: not compared: {name:?}: {why}");
+    // Every test that disagrees, so that one doesn't hide the next.
+    let mut failures = Vec::new();
     for (decl, result) in decls.zip(results) {
         assert_eq!(decl.name, result.name);
         let expected = match result.outcome {
             Outcome::Passed => true,
             Outcome::Failed => false,
-            Outcome::OutOfResources(_) => continue,
+            Outcome::OutOfResources(_) => {
+                skipped(&decl.name, "out of resources with `stitchwort test`");
+                continue;
+            }
         };
         let Some(g) = program.globals.iter().position(|g| g.def == decl.def) else {
-            panic!("{what}: test {:?} wasn't lowered", decl.name);
+            failures.push(format!("test {:?} wasn't lowered", decl.name));
+            continue;
         };
         let g = stitchwort_rt::ir::GlobalId(u32::try_from(g).unwrap());
         match interp.global(g) {
-            Ok(interp::V::Ctor(c, fields)) => assert_eq!(
-                test_passed(c, &fields),
-                expected,
-                "{what}: test {:?} on the IR disagrees with `stitchwort test`",
-                decl.name
-            ),
-            Ok(other) => panic!("{what}: test {:?} gave {other:?}", decl.name),
-            Err(e) if e.starts_with("unsupported") => continue,
-            Err(e) => panic!("{what}: test {:?} failed on the IR: {e}", decl.name),
+            Ok(interp::V::Ctor(c, fields)) => {
+                let passed = test_passed(c, &fields);
+                if passed != expected {
+                    failures.push(format!(
+                        "test {:?}: passed is {passed} on the IR, {expected} with \
+                         `stitchwort test`",
+                        decl.name
+                    ));
+                }
+            }
+            Ok(other) => failures.push(format!("test {:?} gave {other:?}", decl.name)),
+            Err(e) if e.starts_with("unsupported") => {
+                skipped(&decl.name, &e);
+                continue;
+            }
+            Err(e) => failures.push(format!("test {:?} failed on the IR: {e}", decl.name)),
         }
         ran += 1;
     }
+    assert!(
+        failures.is_empty(),
+        "{what}: {} tests disagree:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
     ran
 }
 
@@ -133,6 +155,12 @@ fn is_main(name: &str) -> bool {
     name == "main" || name.ends_with(".main")
 }
 
+/// Whether an example has a runnable `main`, as `run_js.rs` finds them (some
+/// examples have a `main` that's a value).
+fn has_main(text: &str) -> bool {
+    text.contains("def main()") || text.contains("def main ()")
+}
+
 /// One example file: lowers its `main` and every definition, and runs its
 /// tests on the IR. Whether it has a `main`, and how many tests ran.
 fn lower_example(path: &Path) -> (usize, usize) {
@@ -150,9 +178,7 @@ fn lower_example(path: &Path) -> (usize, usize) {
         .load(&name, &text)
         .unwrap_or_else(|e| panic!("{what} doesn't check: {e:?}"));
     let tests = lower_everything(&session, &what);
-    // A runnable `main`, as `run_js.rs` finds them (some
-    // examples have a `main` that's a value).
-    if text.contains("def main()") || text.contains("def main ()") {
+    if has_main(&text) {
         let main = session
             .main()
             .unwrap_or_else(|e| panic!("{what}: main: {e:?}"));
@@ -165,19 +191,111 @@ fn lower_example(path: &Path) -> (usize, usize) {
     (0, tests)
 }
 
-/// Each example file on its own: its `main`, if it has one, and every
-/// definition.
-#[test]
-fn every_example_lowers() {
+/// Every example file of the sweep, in order of folder and name.
+fn all_examples() -> Vec<PathBuf> {
     let mut paths = sw_files(&root().join("examples/accept"));
     paths.extend(sw_files(&root().join("examples/extract")));
+    paths
+}
+
+/// How many tests the sweep over the examples is split into. One test for
+/// all of them ran past nextest's ten minutes on a loaded machine, and so did
+/// an eighth of them (165 files, two threads; SW-8158).
+const PARTS: usize = 32;
+
+/// The files of part `part` (from 0) of `all`: every [`PARTS`]th, so the
+/// parts stay the same size as examples are added.
+fn part_of(all: &[PathBuf], part: usize) -> Vec<PathBuf> {
+    assert!(part < PARTS);
+    all.iter().skip(part).step_by(PARTS).cloned().collect()
+}
+
+/// Each example file of the part on its own: its `main`, if it has one, and
+/// every definition. Every file that fails is reported.
+fn examples_lower(part: usize) {
+    let paths = part_of(&all_examples(), part);
     // Each file on the thread pool: (whether it has a `main`, its tests run).
-    let per_file = par_map(STACK, &paths, |path| lower_example(path));
+    let per_file = raise_all(
+        "examples",
+        par_map_labelled_caught(
+            STACK,
+            &paths,
+            |path| path.display().to_string(),
+            |path| lower_example(path),
+        ),
+    );
     let files = per_file.len();
     let mains: usize = per_file.iter().map(|(m, _)| m).sum();
     let tests: usize = per_file.iter().map(|(_, t)| t).sum();
     eprintln!("lowered {mains} mains and everything in {files} files; ran {tests} tests on the IR");
-    assert!(files > 100, "{files}");
+}
+
+/// One test for each part: `$name` is [`examples_lower`] on part `$part`.
+macro_rules! examples_in_parts {
+    ($($part:literal: $name:ident;)*) => {
+        $(
+            #[test]
+            fn $name() {
+                examples_lower($part);
+            }
+        )*
+
+        /// The parts that have a test.
+        const WRITTEN_PARTS: &[usize] = &[$($part),*];
+    };
+}
+
+examples_in_parts! {
+    0: every_example_lowers_part_1_of_32;
+    1: every_example_lowers_part_2_of_32;
+    2: every_example_lowers_part_3_of_32;
+    3: every_example_lowers_part_4_of_32;
+    4: every_example_lowers_part_5_of_32;
+    5: every_example_lowers_part_6_of_32;
+    6: every_example_lowers_part_7_of_32;
+    7: every_example_lowers_part_8_of_32;
+    8: every_example_lowers_part_9_of_32;
+    9: every_example_lowers_part_10_of_32;
+    10: every_example_lowers_part_11_of_32;
+    11: every_example_lowers_part_12_of_32;
+    12: every_example_lowers_part_13_of_32;
+    13: every_example_lowers_part_14_of_32;
+    14: every_example_lowers_part_15_of_32;
+    15: every_example_lowers_part_16_of_32;
+    16: every_example_lowers_part_17_of_32;
+    17: every_example_lowers_part_18_of_32;
+    18: every_example_lowers_part_19_of_32;
+    19: every_example_lowers_part_20_of_32;
+    20: every_example_lowers_part_21_of_32;
+    21: every_example_lowers_part_22_of_32;
+    22: every_example_lowers_part_23_of_32;
+    23: every_example_lowers_part_24_of_32;
+    24: every_example_lowers_part_25_of_32;
+    25: every_example_lowers_part_26_of_32;
+    26: every_example_lowers_part_27_of_32;
+    27: every_example_lowers_part_28_of_32;
+    28: every_example_lowers_part_29_of_32;
+    29: every_example_lowers_part_30_of_32;
+    30: every_example_lowers_part_31_of_32;
+    31: every_example_lowers_part_32_of_32;
+}
+
+/// Each part has its test, and the parts together are every example, each
+/// in exactly one.
+#[test]
+fn the_parts_cover_every_example_exactly_once() {
+    assert_eq!(WRITTEN_PARTS, (0..PARTS).collect::<Vec<_>>());
+    let mut all = all_examples();
+    let mut covered: Vec<PathBuf> = (0..PARTS).flat_map(|part| part_of(&all, part)).collect();
+    all.sort();
+    covered.sort();
+    assert_eq!(covered, all);
+    eprintln!("{} examples in {PARTS} parts", all.len());
+    assert!(all.len() > 100, "{}", all.len());
+    let mains = all
+        .iter()
+        .filter(|path| has_main(&std::fs::read_to_string(path).expect("read example")))
+        .count();
     assert!(mains >= 9, "{mains}");
 }
 

@@ -1875,6 +1875,15 @@ impl Elaborator {
             stuck = e.solve_obligations_until_stuck()?;
             Ok(())
         })?;
+        // No default is left to say the type of a variable a proof waits
+        // for; the proof that takes it may let what waits go on.
+        if stuck.is_some() {
+            stuck = self.solve_obligations_to_the_end()?;
+            self.defaults_from(0, |e| {
+                stuck = e.solve_obligations_to_the_end()?;
+                Ok(())
+            })?;
+        }
         match self.stuck_report()? {
             Some(error) => Err(error),
             None => Ok(stuck),

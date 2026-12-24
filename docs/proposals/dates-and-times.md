@@ -261,6 +261,32 @@ database fills (`default now()`) is like a key it numbers, which the library has
 the insert); its meaning would be "some moment the model doesn't choose". Later; until then a table that declares such
 a column must write it.
 
+**As built** (SW-8146, on a provisional yes to D4216): the values are `Moment` and `Day`, and the text and its law are in
+`std/Sql/Times.sw`. `Sql.Plain`'s `back` is about every value, and the text of a year outside 1 to 9999 isn't read, so
+such a value is written `outside 1-9999` and its number. A query or a write of the library's never sends that, since the
+value doesn't fit; a statement written by hand (`Sql.Written`) isn't asked whether its values fit, and there PostgreSQL
+refuses the text. No statement needed a cast: every value stands beside its column. The settings are asked for
+on every connection (`show timezone`, `show datestyle`), beside `transaction_isolation`, not taken from what the server
+reported at sign-in. A `date` that refers to a `timestamptz`, which PostgreSQL allows, is refused by `Sql.link`: no value
+of the one kind equals one of the other in the model. A schema file imports only the kinds it uses.
+
+**As built** (SW-8147): the generator found no difference (seeds 1, 2 and 77). Its first form also found none when the
+model was made, on purpose, to order moments by the millisecond, so it now asks about the microsecond, and the day,
+either side of what is stored; the same fault then gave 102 differences in each database.
+
+**As built** (SW-8148): `Sql.dayOf (.crossed)` is a `Sql.Expr`, so it goes where a column's does: `groupBy`, an order, a
+choice, a total. For a condition it is `(Sql.dayOf (.crossed)).passes (Sql.is day)`, given to `whereThat`, since `where`
+takes a field; `Sql.dayOfIsRange` proves that this is the range of moments from midnight to midnight, which an index on
+the column serves. In an answer the day is called `day in UTC`: under the moment's own name, `order by` the moment would
+have meant the day. `least`, `greatest` and `having` work on whatever has a `Sql.Extremal`, which says the type they answer
+in, so a number's are still an `Int` and moments have no sum. The generator found no difference (seeds 1, 2 and 77); a model that
+gave the last microsecond of a day to the next one was noticed, and so was SQL that took the session's day, but the second
+only by the cases that run in another time zone.
+
+**As built** (SW-8149): in the guide it is the workshop's second migration that has a time, when a job was `taken` on,
+since the first service's `respond` is what the chapter's theorems are about. The race service records `crossed` from
+`Clock`, and its theorems are for every time, a mixture's requests each coming with its own.
+
 ## 5. JSON and text
 
 **Written.** An `Instant`: `2026-12-24T14:08:01Z`, always `Z`, with a fraction of three or six digits only when needed

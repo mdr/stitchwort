@@ -549,7 +549,8 @@ enum DevCommand {
     /// several names each is printed under its own `== NAME` heading. A
     /// project's namespace is loaded, or the file given first and then the
     /// names in it (`dev term hello.sw Main.double`, checked as `check FILE`
-    /// is, with no project). Without the check cache. An unknown name is an
+    /// is, with no project). A name that is in neither is looked up in the
+    /// library, with or without its `Std.`. Without the check cache. An unknown name is an
     /// error, exit status 1, after the other names are printed
     Term {
         /// Declarations' full names, or a file (`.sw`, or a path with a
@@ -994,7 +995,9 @@ enum Command {
         #[arg(long)]
         strict: bool,
         /// Compile the program to JavaScript and run it with Node.js (`node`
-        /// on the PATH), which is much faster
+        /// on the PATH), which is much faster. The trace of host calls that
+        /// `STITCHWORT_TRACE_HOST=1` prints on every other runner isn't
+        /// available with it
         #[arg(long)]
         js: bool,
         /// Run on the reference evaluator (the type checker's own, which is
@@ -3071,7 +3074,9 @@ fn report_stopped_early_diagnostic(diagnostic: &Diagnostic) {
 
 /// For `check` only: catch the signal an outer `timeout` sends (and Ctrl-C,
 /// `SIGHUP`, `SIGQUIT`), say on standard error that the check stopped
-/// early, and exit 3 instead of ending with no report (SW-4032).
+/// early, and exit 3 instead of ending with no report (SW-4032). First the
+/// errors found so far, which the check would have printed at its end
+/// ([`report_errors_so_far`]).
 #[cfg(unix)]
 fn catch_check_signals() {
     use nix::sys::signal::{SigSet, Signal};
@@ -3091,6 +3096,7 @@ fn catch_check_signals() {
         .name("check-signals".into())
         .spawn(move || {
             let Ok(signal) = set.wait() else { return };
+            report_errors_so_far();
             report_stopped_early(
                 &format!("stopped by {}", signal.as_str()),
                 stitchwort_elab::progress::current().as_deref(),
@@ -3100,6 +3106,35 @@ fn catch_check_signals() {
     if started.is_err() {
         // Without the thread nothing would see the signals: unblock them.
         let _ = set.thread_unblock();
+    }
+}
+
+/// For a check that is being stopped: prints the errors it has found and
+/// not reported, each once, and the one the declaration it is in the middle
+/// of has met, if any (SW-8137).
+fn report_errors_so_far() {
+    use stitchwort_elab::progress;
+    let color = color_on_stderr();
+    let mut shown = Vec::new();
+    let mut show = |(sources, error): &(stitchwort_syntax::RecordedSources, Diagnostic)| {
+        let text = render(&sources.to_source_map(), error, color);
+        let new = !shown.contains(&text);
+        if new {
+            eprint!("{text}");
+            shown.push(text);
+        }
+        new
+    };
+    let found = progress::errors_so_far();
+    let count = found.iter().filter(|error| show(error)).count();
+    if count > 0 {
+        let s = if count == 1 { "" } else { "s" };
+        eprintln!("{count} error{s} found before the check was stopped");
+    }
+    if let (Some(at), Some(error)) = (progress::current(), progress::current_error())
+        && show(&error)
+    {
+        eprintln!("this error is in {at}, which was being tried another way after it");
     }
 }
 
@@ -3414,10 +3449,12 @@ fn load_project_counting(
                 leave_out_dependency_lints(session, target, reported);
             }
             soften_goals(reported, open_goals);
+            stitchwort_elab::progress::errors_reported();
             report(&session.sources, reported);
             Some((loaded.checked.len(), loaded.theorems))
         }
         Err(diagnostics) => {
+            stitchwort_elab::progress::errors_reported();
             report(&session.sources, &diagnostics);
             reported.extend(diagnostics);
             None
@@ -3553,10 +3590,12 @@ fn load_file_into(
         Ok(_) => {
             reported.extend(std::mem::take(&mut session.warnings));
             soften_goals(reported, open_goals_mode(None));
+            stitchwort_elab::progress::errors_reported();
             report(&session.sources, reported);
             true
         }
         Err(diagnostics) => {
+            stitchwort_elab::progress::errors_reported();
             report(&session.sources, &diagnostics);
             reported.extend(diagnostics);
             false
@@ -7301,6 +7340,7 @@ fn print_audit(
             "theorems": audits,
             "trust": trusts.iter().map(|(file, trust)| serde_json::json!({
                 "file": file,
+                "partial": trust.partial,
                 "operations": trust.operations,
                 "unnamed": trust.unnamed,
                 "natives": trust.natives,
@@ -8868,36 +8908,31 @@ fn term_command(
     let mut full_names: Vec<Option<String>> = Vec::with_capacity(lookups.len());
     if std {
         for name in lookups {
-            // Library declarations are named `Std.List.length`; `List.length`
-            // is the same name.
-            let full = if name.starts_with("Std.") {
-                name.clone()
-            } else {
-                format!("Std.{name}")
-            };
-            // The core is always loaded; for the rest, load the longest prefix
-            // of the name that is a library file or folder.
-            let known = {
-                let g = &session.elab.ev();
-                g.env.defs().iter().any(|d| d.path().to_string() == full)
-            };
-            if !known {
-                let parts: Vec<&str> = full.split('.').collect();
-                for n in (1..=parts.len()).rev() {
-                    let target = parts[..n].join(".");
-                    if session.elab.library_files_named(&target).is_ok() {
-                        if let Err(diagnostics) = session.elab.check_library_targets(&[target]) {
-                            report(&session.sources, &diagnostics);
-                            return ExitCode::FAILURE;
-                        }
-                        break;
-                    }
+            match library_declaration(&mut session, name) {
+                Ok(found) => full_names.push(Some(found.unwrap_or_else(|| name.clone()))),
+                Err(diagnostics) => {
+                    report(&session.sources, &diagnostics);
+                    return ExitCode::FAILURE;
                 }
             }
-            full_names.push(Some(full));
         }
     } else if from_file {
-        full_names.extend(lookups.iter().cloned().map(Some));
+        for name in lookups {
+            let declared = session.elab.ev().env.def_named(name).is_some();
+            let library = match declared {
+                true => None,
+                false => library_declaration(&mut session, name).unwrap_or_default(),
+            };
+            full_names.push(Some(library.unwrap_or_else(|| name.clone())));
+        }
+    } else if project.is_none()
+        && std::env::current_dir().is_ok_and(|cwd| find_project(&cwd).is_none())
+        && let Some(found) = (lookups.iter())
+            .map(|name| library_declaration(&mut session, name).unwrap_or_default())
+            .collect::<Option<Vec<String>>>()
+    {
+        // No project to look in, and none needed: they are the library's.
+        full_names.extend(found.into_iter().map(Some));
     } else {
         let Some(project) =
             locate_project(project, "print a term of", "dev term hello.sw Main.double")
@@ -8922,6 +8957,9 @@ fn term_command(
         // The names' namespaces are loaded together; a name in no namespace is
         // reported, and the rest still print.
         let mut namespaces: Vec<String> = Vec::new();
+        // The names in no namespace, each with the error if the library
+        // hasn't got it either.
+        let mut elsewhere: Vec<(usize, Diagnostic)> = Vec::new();
         for name in lookups {
             match namespace_of(&analysis, name).map(str::to_string) {
                 Some(namespace) => {
@@ -8932,8 +8970,7 @@ fn term_command(
                 }
                 None => {
                     let d = run_unknown_namespace(&project.name, name, &analysis);
-                    report(&session.sources, &[d]);
-                    status = ExitCode::FAILURE;
+                    elsewhere.push((full_names.len(), d));
                     full_names.push(None);
                 }
             }
@@ -8944,6 +8981,13 @@ fn term_command(
         {
             report(&session.sources, &diagnostics);
             return ExitCode::FAILURE;
+        }
+        for (at, d) in elsewhere {
+            full_names[at] = library_declaration(&mut session, &lookups[at]).unwrap_or_default();
+            if full_names[at].is_none() {
+                report(&session.sources, &[d]);
+                status = ExitCode::FAILURE;
+            }
         }
     }
     for (name, full) in lookups.iter().zip(full_names) {
@@ -9005,6 +9049,35 @@ fn term_command(
     }
     discard(session);
     status
+}
+
+/// The full name of the library declaration `name`, with or without its
+/// `Std.` (`List.length` is `Std.List.length`), loading the library files
+/// it may be in; `None` if there is none.
+fn library_declaration(
+    session: &mut Session,
+    name: &str,
+) -> Result<Option<String>, Vec<Diagnostic>> {
+    let full = match name.starts_with("Std.") {
+        true => name.to_string(),
+        false => format!("Std.{name}"),
+    };
+    // `f.time` is made once it is asked for: `f` is what to look for.
+    let declared = full.strip_suffix(".time").unwrap_or(&full).to_string();
+    // The core is always loaded; for the rest, load the longest prefix of
+    // the name that is a library file or folder.
+    if session.elab.ev().env.def_named(&declared).is_none() {
+        let parts: Vec<&str> = declared.split('.').collect();
+        let target = (2..=parts.len())
+            .rev()
+            .map(|n| parts[..n].join("."))
+            .find(|target| session.elab.library_files_named(target).is_ok());
+        if let Some(target) = target {
+            session.elab.check_library_targets(&[target])?;
+        }
+    }
+    let found = session.elab.ev().env.def_named(&declared).is_some();
+    Ok(found.then_some(full))
 }
 
 /// `dev term --helpers`: the declarations lifted out of `owner` (`f.%match1`,

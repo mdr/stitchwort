@@ -1079,6 +1079,86 @@ fn a_note_during_a_retry_names_the_error_being_retried() {
     );
 }
 
+/// A `cases` that can't close is searched once for each question it is
+/// asked, not once for each way the proof around it is tried (SW-8137): a
+/// `match` that failed is elaborated again without the partial unfold, and a
+/// pattern `let` as projections and then as a `match`, so three `let`s asked
+/// this `cases` five times, and a newcomer's seven `match`es seventy times,
+/// at 20 million steps each. `alone` is the search on its own; inside the
+/// `let`s it is another question once, where the innermost is a `match`.
+#[test]
+fn a_cases_that_failed_is_not_searched_again_for_the_same_goal() {
+    let steps = |lets: &str| {
+        let source = format!(
+            "import Std (List, Nat)\n\n\
+             def tally (xs: List Bool): Nat := (xs.filter (x => x)).length\n\n\
+             theorem near ∀ (row: Nat): ∃ (n: Nat) => n = row ∧ n < row + 1 :=\n  \
+             (row, byComputing, arithmetic)\n\n\
+             theorem never ∀ (row: Nat) (a b c d e f g h: Bool):\n    \
+             tally [a, b, c, d, e, f, g, h] = 9 :=\n{lets}  cases\n"
+        );
+        let mut session = Session::new();
+        let before = session.elab.kernel.machine.budget.total_work();
+        assert_eq!(codes(session.load("never.sw", &source)), ["E-CASES-BUDGET"]);
+        session.elab.kernel.machine.budget.total_work() - before
+    };
+    let alone = steps("");
+    let inside = steps(
+        "  let (k, isRow, under) := near row\n  \
+         let (l, isNext, under2) := near (row + k)\n  \
+         let (m, isLast, under3) := near (row + l)\n",
+    );
+    eprintln!("alone {alone}, inside three `let`s {inside}");
+    assert!(
+        inside < 3 * alone && inside < 40_000_000,
+        "{inside} steps inside three `let`s, {alone} alone"
+    );
+}
+
+/// The errors a check has found are there for the host before it ends, to
+/// print if it is stopped (SW-8137): here, at a note that a later
+/// declaration is taking long, the error of the one before it, and the
+/// error the later one is being tried again after. The first sink installed
+/// stays, so like the other tests of notes it needs a process of its own,
+/// which nextest gives it.
+#[test]
+fn the_errors_found_so_far_are_there_while_a_check_runs() {
+    use stitchwort_elab::progress;
+    static SEEN: std::sync::Mutex<Vec<(String, Option<String>)>> =
+        std::sync::Mutex::new(Vec::new());
+    let source = format!(
+        "{REPLICATE}\n\
+         theorem wrong: 1 = 2 := byComputing\n\n\
+         def bad (xs: List Nat): List Nat :=\n  \
+         let p: List.length (replicate 2000 1) = 2000 := byComputing\n  \
+         xs.map (x => True)\n"
+    );
+    let mut session = Session::new();
+    progress::report_to(|_| {
+        for (sources, error) in progress::errors_so_far() {
+            let at = sources
+                .to_source_map()
+                .get(error.labels[0].span.file)
+                .name
+                .clone();
+            let retried = progress::current_error().map(|(_, e)| e.code.to_string());
+            SEEN.lock()
+                .unwrap()
+                .push((format!("{at} {}", error.code), retried));
+        }
+    });
+    session.elab.options.progress_after = Some(20_000);
+    let errors = codes(session.load("sofar.sw", &source));
+    assert_eq!(errors.len(), 2, "{errors:?}");
+    let seen = SEEN.lock().unwrap();
+    assert!(
+        seen.contains(&("sofar.sw E-REFL".into(), Some(errors[1].into()))),
+        "{seen:?}, of {errors:?}"
+    );
+    progress::errors_reported();
+    assert!(progress::errors_so_far().is_empty());
+}
+
 /// The notes of a failed comparison are read within a step limit, and left
 /// out past it (SW-7924). `(count 2^128).length` unfolds `Succ` by `Succ`
 /// without end, a chain of `Succ`s reads back as one node, so a node cap
