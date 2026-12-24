@@ -1071,10 +1071,28 @@ impl<'e> Ctx<'e> {
     /// [`Ctx::quote_unfolded`] for a note in a message, or `None` past
     /// [`UNFOLD_NODES`] nodes: `Parse.exactly 2^128 p` unfolds 2^128 levels
     /// deep, and a note does without a side that big (SW-2580). `None` too
-    /// past `READ_WORDS` words of big-number work.
+    /// past the steps and big-number work of [`Ctx::within_note_work`].
     pub fn quote_for_note(&self, value: &Value) -> Option<Term> {
         let read = || Ok(quote_at_most(&self.g(), self.level(), value, UNFOLD_NODES)?);
-        self.within_words(read).ok().flatten().flatten()
+        self.within_note_work(read)
+    }
+
+    /// What `read` gives for a message's note, or `None` where it fails or
+    /// takes more than [`crate::check::READ_STEPS`] steps or `READ_WORDS`
+    /// words of big-number work: the note is then left out, and the error is
+    /// given without it. A node cap doesn't bound the steps: a chain of
+    /// `Succ`s is read back as one number, so `(count 2^128).length` is one
+    /// node however far it is computed, and each step keeps memory. Reading
+    /// it for the "is opaque" note ran towards the declaration's 10 billion
+    /// steps, 61 GB at 4 billion (SW-7924).
+    pub(crate) fn within_note_work(
+        &self,
+        read: impl FnOnce() -> Result<Option<Term>>,
+    ) -> Option<Term> {
+        crate::check::within_read_work(&self.g(), read)
+            .ok()
+            .flatten()
+            .flatten()
     }
 
     /// `side`'s normal form for a note, read back on first use ([`NoteSide`]).
@@ -1104,7 +1122,7 @@ impl<'e> Ctx<'e> {
                 UNFOLD_NODES,
             )?)
         };
-        self.within_words(read).ok().flatten().flatten()
+        self.within_note_work(read)
     }
 
     /// [`Ctx::quote_unfolded`] with calls written as calls, not their unfoldings
@@ -1421,18 +1439,21 @@ impl<'e> Ctx<'e> {
         // only this many levels are read back (and [`UNFOLD_NODES`] nodes,
         // for a value that is wide rather than deep).
         const UNFOLD_DEPTH: usize = 12;
-        match stitchwort_core::value::quote_unfolded_shown_to_depth(
-            &self.g(),
-            self.level(),
-            value,
-            UNFOLD_NODES,
-            UNFOLD_DEPTH,
-        ) {
-            Ok(Some(term)) => {
+        let read = || {
+            Ok(stitchwort_core::value::quote_unfolded_shown_to_depth(
+                &self.g(),
+                self.level(),
+                value,
+                UNFOLD_NODES,
+                UNFOLD_DEPTH,
+            )?)
+        };
+        match self.within_note_work(read) {
+            Some(term) => {
                 let term = self.with_taken_proofs_term(&term).unwrap_or(term);
                 pretty::term_for_message_in(&self.g(), self.e, &self.shown_names(false), &term)
             }
-            Ok(None) | Err(_) => "…".into(),
+            None => "…".into(),
         }
     }
 
@@ -1644,7 +1665,7 @@ impl<'e> Ctx<'e> {
                     DIFFERENCE_DEPTH,
                 )?)
             };
-            self.within_words(read).ok().flatten().flatten()
+            self.within_note_work(read)
         };
         let (x, y) = (shown(a)?, shown(b)?);
         let found = pretty::first_difference_in(&g, self.e, &self.shown_names(false), &x, &y)?;
