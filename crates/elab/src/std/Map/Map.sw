@@ -2169,6 +2169,90 @@ theorem Map.weightInsertWith ∀ [auto ord: Ord k] (m: Map k Nat) (key: k) (n: N
       = n * f key + List.sumBy (Map.toList m) (entry => entry.snd * f entry.fst) :=
   rewrite Map.toListInsertWith m key n Nat.add then Map.specInsertWithWeight f key n (Map.toList m)
 
+--| A total over a sorted list of entries after `key`'s value changes from
+--| `old` to `new`: `f key old` out, `f key new` in (added to both sides,
+--| so nothing is subtracted). Sortedness is what says `key` is nowhere
+--| later in the list.
+theorem Map.Spec.sumByInsertFound ∀ [auto ord: Ord k] (f: k → v → Nat) (key: k) (old new: v)
+    (lo: Option k) (entries: List (k, v))
+    (asc: Map.Spec.Ascending ord lo entries)
+    (found: Map.Tree.lookupList key entries = Some old):
+    List.sumBy (Map.Spec.insert key new entries) (entry => f entry.fst entry.snd) + f key old
+      = List.sumBy entries (entry => f entry.fst entry.snd) + f key new :=
+  match entries, asc, found with
+    | [(kk, vv), ..rest], Both above later, found =>
+      match e: Ord.compare key kk with
+        | Less =>
+          let gone := Map.Spec.lookupBelow key kk rest later (z => Ordering.lessNotGreater (Eq.trans e.flipped z))
+          (Option.someNotNone old (Eq.trans found.flipped gone)).impossible
+        | Equal =>
+          rewrite ord.equal key kk e, <- Option.someInjective found then
+            arithmetic [
+              List.sumByCons rest (kk, new) (entry => f entry.fst entry.snd),
+              List.sumByCons rest (kk, vv) (entry => f entry.fst entry.snd)
+            ]
+        | Greater =>
+          arithmetic [
+            List.sumByCons (Map.Spec.insert key new rest) (kk, vv) (entry => f entry.fst entry.snd),
+            List.sumByCons rest (kk, vv) (entry => f entry.fst entry.snd),
+            Map.Spec.sumByInsertFound f key old new (Some kk) rest later found
+          ]
+
+--| A total over a list of entries after a new key goes in: `f key value`
+--| more.
+theorem Map.Spec.sumByInsertNew ∀ [auto ord: Ord k] (f: k → v → Nat) (key: k) (value: v) (entries: List (k, v))
+    (absent: Map.Tree.lookupList key entries = None):
+    List.sumBy (Map.Spec.insert key value entries) (entry => f entry.fst entry.snd)
+      = List.sumBy entries (entry => f entry.fst entry.snd) + f key value :=
+  match entries, absent with
+    | [], absent => arithmetic [List.sumByCons [] (key, value) (entry => f entry.fst entry.snd)]
+    | [(kk, vv), ..rest], absent =>
+      match e: Ord.compare key kk with
+        | Less => arithmetic [List.sumByCons [(kk, vv), ..rest] (key, value) (entry => f entry.fst entry.snd)]
+        | Greater =>
+          arithmetic [
+            List.sumByCons (Map.Spec.insert key value rest) (kk, vv) (entry => f entry.fst entry.snd),
+            List.sumByCons rest (kk, vv) (entry => f entry.fst entry.snd),
+            Map.Spec.sumByInsertNew f key value rest absent
+          ]
+
+--| A map's total after the value at `key` changes from `old` to `new`:
+--| `f key old` out and `f key new` in, added to both sides so that nothing
+--| is subtracted. For a ledger kept as a map: a balance replaced changes
+--| the total by the difference.
+theorem Map.sumByInsertFound ∀ [auto ord: Ord k] (m: Map k v) (key: k) (old new: v) (f: k → v → Nat)
+    (found: m.get key = Some old):
+    (m.insert key new).sumBy f + f key old = m.sumBy f + f key new :=
+  rewrite Map.sumByToList (m.insert key new) f, Map.sumByToList m f, Map.toListInsert m key new then
+    Map.Spec.sumByInsertFound f key old new None m.toList
+      (Map.toListSorted m)
+      (Eq.trans (Map.getToList m key).flipped found)
+
+--| A map's total after a new key goes in: `f key value` more.
+theorem Map.sumByInsertNew ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (f: k → v → Nat)
+    (absent: m.get key = None):
+    (m.insert key value).sumBy f = m.sumBy f + f key value :=
+  rewrite Map.sumByToList (m.insert key value) f, Map.sumByToList m f, Map.toListInsert m key value then
+    Map.Spec.sumByInsertNew f key value m.toList (Eq.trans (Map.getToList m key).flipped absent)
+
+--| A map's total after `Map.adjust` changes the value at `key` from `old`
+--| to `change old`: `f key old` out and `f key (change old)` in.
+theorem Map.sumByAdjustFound ∀ [auto ord: Ord k] (m: Map k v) (key: k) (old: v) (change: v → v) (f: k → v → Nat)
+    (found: m.get key = Some old):
+    (m.adjust key change).sumBy f + f key old = m.sumBy f + f key (change old) :=
+  let inList := Eq.trans (Map.getToList m key).flipped found
+  let adjusted: Map.Spec.adjust change key m.toList = Map.Spec.insert key (change old) m.toList := rewrite inList
+  rewrite Map.sumByToList (m.adjust key change) f, Map.sumByToList m f, Map.toListAdjust m key change, adjusted then
+    Map.Spec.sumByInsertFound f key old (change old) None m.toList (Map.toListSorted m) inList
+
+--| `Map.adjust` at a key the map doesn't have changes no total.
+theorem Map.sumByAdjustAbsent ∀ [auto ord: Ord k] (m: Map k v) (key: k) (change: v → v) (f: k → v → Nat)
+    (absent: m.get key = None):
+    (m.adjust key change).sumBy f = m.sumBy f :=
+  let inList := Eq.trans (Map.getToList m key).flipped absent
+  let adjusted: Map.Spec.adjust change key m.toList = m.toList := rewrite inList
+  rewrite Map.sumByToList (m.adjust key change) f, Map.sumByToList m f, Map.toListAdjust m key change, adjusted
+
 --| `groupBy`: the elements whose key is `kk`, in list order, if there are any.
 theorem Map.getGroupBy ∀ [auto ord: Ord k] (key: a → k) (kk: k) (xs: List a):
     Map.get (Map.groupBy xs key) kk = List.nonEmpty (List.filter xs (x => Map.Spec.sameKey kk (key x))) :=
