@@ -2510,11 +2510,22 @@ fn miscounted_proofs(cx: &Ctx, expr: &Expr, expected: &Value) -> Option<Diagnost
     if given == takes {
         return None;
     }
-    let mut list: String = (statements.iter().take(LISTED).enumerate())
-        .map(|(i, statement)| {
-            let shown = crate::shown::cut_to(&cx.show(statement), SHOWN);
-            format!("\n  {}. `{shown}`", i + 1)
-        })
+    let listed = &statements[..takes.min(LISTED)];
+    let mut shown: Vec<String> = listed.iter().map(|s| cx.show(s)).collect();
+    // Statements too long to show whole are often one predicate of several
+    // items, and cut they would read alike: what they share is left out.
+    let mut shared = "";
+    if shown.iter().any(|s| s.chars().count() > SHOWN)
+        && let Some(differing) = g
+            .machine
+            .budget
+            .aside(crate::assume::side_limits(), || differing_parts(cx, listed))
+    {
+        shown = differing;
+        shared = ", with `…` for what they share";
+    }
+    let mut list: String = (shown.iter().enumerate())
+        .map(|(i, shown)| format!("\n  {}. `{}`", i + 1, crate::shown::cut_to(shown, SHOWN)))
         .collect();
     if takes > LISTED {
         list.push_str(&format!("\n  and {} more", takes - LISTED));
@@ -2533,8 +2544,111 @@ fn miscounted_proofs(cx: &Ctx, expr: &Expr, expected: &Value) -> Option<Diagnost
     );
     Some(error.with_note(format!(
         "the goal is a list of statements, and the tuple gives a proof of each, in the same \
-         order, then `()`. The statements:{list}"
+         order, then `()`. The statements{shared}:{list}"
     )))
+}
+
+/// `statements` as shown, where they are calls of one function, with `…` for
+/// each argument that is the same in all of them, and so on into the arguments
+/// that differ. `None` where they share no argument.
+fn differing_parts(cx: &Ctx, statements: &[Value]) -> Option<Vec<String>> {
+    use stitchwort_core::value::same_term;
+    /// `terms`, moved under one more variable, with that variable for what
+    /// they share. Sets `found` where there is something.
+    fn without_shared(g: &Ev, terms: &[&Term], found: &mut bool) -> Option<Vec<Term>> {
+        // A name or a number is as short as what would stand for it.
+        let short = |t: &Term| match t.strip_loc() {
+            Term::Var(_) | Term::Def(_) | Term::Nat(_) => true,
+            Term::Ctor(_, _, args) | Term::Data(_, args) => args.is_empty(),
+            _ => false,
+        };
+        let mut place = |parts: &[&Term]| match !short(parts[0])
+            && parts.iter().all(|t| same_term(t, parts[0]))
+        {
+            true => {
+                *found = true;
+                Some(vec![Term::Var(0); parts.len()])
+            }
+            false => without_shared(g, parts, found),
+        };
+        let moved = |terms: &[&Term]| -> Option<Vec<Term>> {
+            terms.iter().map(|t| t.shift(g, 1, 0).ok()).collect()
+        };
+        // An equation, or a type with parameters.
+        let equations: Option<Vec<_>> = (terms.iter())
+            .map(|t| match t.strip_loc() {
+                Term::Eq(ty, left, right) => Some((ty, &**left, &**right)),
+                _ => None,
+            })
+            .collect();
+        if let Some(equations) = equations {
+            let left = place(&equations.iter().map(|e| e.1).collect::<Vec<_>>())?;
+            let right = place(&equations.iter().map(|e| e.2).collect::<Vec<_>>())?;
+            let types = equations.iter().map(|(ty, ..)| match ty {
+                Some(ty) => ty.shift(g, 1, 0).ok().map(|ty| Some(Rc::new(ty))),
+                None => Some(None),
+            });
+            return (types.zip(left.into_iter().zip(right)))
+                .map(|(ty, (left, right))| Some(Term::Eq(ty?, Rc::new(left), Rc::new(right))))
+                .collect();
+        }
+        if let Term::Data(d, first) = terms[0].strip_loc() {
+            let given: Option<Vec<_>> = (terms.iter())
+                .map(|t| match t.strip_loc() {
+                    Term::Data(other, args) if other == d && args.len() == first.len() => {
+                        Some(args)
+                    }
+                    _ => None,
+                })
+                .collect();
+            let Some(given) = given else {
+                return moved(terms);
+            };
+            let mut made = vec![Vec::with_capacity(first.len()); terms.len()];
+            for i in 0..first.len() {
+                let parts = place(&given.iter().map(|args| &*args[i]).collect::<Vec<_>>())?;
+                for (args, part) in made.iter_mut().zip(parts) {
+                    args.push(part);
+                }
+            }
+            return Some(made.into_iter().map(|args| Term::data(*d, args)).collect());
+        }
+        let calls: Vec<_> = terms.iter().map(|t| t.spine_icit()).collect();
+        let (head, args) = &calls[0];
+        let alike = matches!(head, Term::Def(_))
+            && (calls.iter()).all(|(h, a)| same_term(h, head) && a.len() == args.len());
+        if !alike {
+            return moved(terms);
+        }
+        let mut made: Vec<Term> = vec![(*head).clone(); terms.len()];
+        for (i, (_, icit)) in args.iter().enumerate() {
+            let each: Vec<&Term> = calls.iter().map(|(_, args)| args[i].0).collect();
+            let parts = match icit {
+                Icit::Explicit => place(&each)?,
+                _ => moved(&each)?,
+            };
+            made = (made.into_iter().zip(parts))
+                .map(|(call, part)| Term::app_icit(call, part, *icit))
+                .collect();
+        }
+        Some(made)
+    }
+    if statements.len() < 2 {
+        return None;
+    }
+    let g = cx.g();
+    let terms = (statements.iter())
+        .map(|s| stitchwort_core::value::quote_as_written_shown(&g, cx.level(), s).ok())
+        .collect::<Option<Vec<Term>>>()?;
+    let mut found = false;
+    let made = without_shared(&g, &terms.iter().collect::<Vec<_>>(), &mut found)?;
+    let mut names = cx.shown_names(false);
+    names.push(Name::from("…"));
+    found.then(|| {
+        (made.iter())
+            .map(|term| stitchwort_core::pretty::term_for_message_in(&g, cx.e, &names, term))
+            .collect()
+    })
 }
 
 /// [`proof_tuple`], part by part.
