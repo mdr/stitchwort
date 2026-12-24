@@ -238,28 +238,14 @@ pub fn term_calls(g: &Ev, names: &[Name], term: &Term) -> String {
     })
 }
 
-/// [`term_calls`] without the `if` sugar either, and with case-tree arms:
-/// every call as a call with all its arguments, so that a decided `if`
-/// shows its helper with the test and proof it is passed. For
-/// `STITCHWORT_DUMP_KERNEL_RAW`.
-pub fn term_raw(g: &Ev, names: &[Name], term: &Term) -> String {
-    with_operation(g, || {
-        let mut names = names.to_vec();
-        let printer = Printer::new(g, None);
-        printer.calls.set(true);
-        printer.no_if.set(true);
-        printer.show_cases.set(true);
-        printer.print(&mut names, term, Prec::Arrow)
-    })
-}
-
 /// Prints `term` as the core term it is, with names but no notation: a bind
 /// as the call of `Effect.bind`, a wrapped value with its wrapper, a
 /// performed operation as `Call`, a handler and a lifted `match` as the calls
 /// they are, and case trees with their arms, so that two terms print alike
 /// only if they differ in what is left out. That is source locations, and,
 /// unless `hidden`, implicit arguments, annotations and the types of a `let`
-/// and an equation. For `stitchwort dev term --core`.
+/// and an equation. For `stitchwort dev term --core` and
+/// `STITCHWORT_DUMP_KERNEL_RAW`.
 pub fn term_core(g: &Ev, names: &[Name], term: &Term, hidden: bool) -> String {
     with_operation(g, || {
         let mut names = names.to_vec();
@@ -1259,10 +1245,6 @@ struct Printer<'g> {
     ascii: Cell<bool>,
     /// Write calls as calls: no dot calls, no `++` for the appends.
     calls: Cell<bool>,
-    /// Leave out the `if` sugar too, so that a decided `if` shows as the
-    /// helper call it is, with its test and proof arguments
-    /// ([`term_raw`]).
-    no_if: Cell<bool>,
     /// Write every node as what it is, with no notation ([`term_core`]).
     core: Cell<bool>,
     /// Write a decided equation as the `a == b` that elaborates to it
@@ -1329,7 +1311,6 @@ impl<'g> Printer<'g> {
             show_moves: Cell::new(false),
             ascii: Cell::new(false),
             calls: Cell::new(false),
-            no_if: Cell::new(false),
             core: Cell::new(false),
             equations: Cell::new(false),
             omit_ctor_implicit: Cell::new(false),
@@ -2738,8 +2719,7 @@ impl<'g> Printer<'g> {
             return Some(self.applied(names, format!("({composite})"), rest.iter().copied()));
         }
         // `if c then a else b`.
-        if !self.no_if.get()
-            && self.g.env.registry().is_def(Builtin::IfThenElse, *id)
+        if self.g.env.registry().is_def(Builtin::IfThenElse, *id)
             && let [cond, then, otherwise] = args
             && let Some(then) = self.unused_branch(names, then)
             && let Some(otherwise) = self.unused_branch(names, otherwise)
@@ -4738,9 +4718,6 @@ impl<'g> Printer<'g> {
     /// the call of its helper it computes to (`Decidable.elim.%match1 p r d
     /// (h => a) (h => b) t e`), whose test the decision `d` holds.
     fn decided_if(&self, names: &mut Vec<Name>, term: &Term, id: DefId) -> Option<(String, Prec)> {
-        if self.no_if.get() {
-            return None;
-        }
         let reg = self.g.env.registry();
         let elim = reg.def(Builtin::ElimDec)?;
         let (_, args) = full_spine(term);
@@ -4810,9 +4787,9 @@ impl<'g> Printer<'g> {
         ))
     }
 
-    /// [`made_decision_proof`], unless every call is shown as it is.
+    /// [`made_decision_proof`], unless the hidden arguments are asked for.
     fn is_made_proof(&self, term: &Term) -> bool {
-        !self.show_hidden.get() && !self.no_if.get() && made_decision_proof(self.g, term)
+        !self.show_hidden.get() && made_decision_proof(self.g, term)
     }
 
     /// The body of `t`, if it's a lambda whose body doesn't use its parameter:
