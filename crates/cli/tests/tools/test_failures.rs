@@ -278,6 +278,47 @@ test "a symbol" := "start < finish ∧ finish ≤ 1440 → fine" == "é"
     assert!(!out.contains("\\u{"), "{out}");
 }
 
+/// SW-7783: a value whose type has a `Show` written by hand is printed by
+/// it, in the sides and where they differ, so what the `Show` leaves out
+/// (a secret) isn't printed; two that are shown alike are said to differ
+/// in a part that isn't shown. A type without one keeps its structure.
+#[test]
+fn a_hand_written_show_is_how_a_value_is_printed() {
+    let source = r#"import Std (List, Show, Text)
+
+type Token = { owner: Text, secret: Text }
+
+instance Token.instShow: Show Token := Show.fromText (token => "${token.owner}: ***")
+
+type Plain = { owner: Text, secret: Text }
+
+type Call = { path: Text, token: Token }
+
+test "shown differently" :=
+  ([{ owner = "ada", secret = "s3cret" }]: List Token) == [{ owner = "bob", secret = "hunter2" }]
+test "shown alike" :=
+  ({ path = "/a", token = { owner = "ada", secret = "s3cret" } }: Call)
+    == { path = "/a", token = { owner = "ada", secret = "hunter2" } }
+test "no show" := ({ owner = "ada", secret = "one" }: Plain) == { owner = "ada", secret = "two" }
+"#;
+    let dir = folder_with("shows", source);
+    let out = run(&dir, &["--no-cache"]);
+    for expected in [
+        "left:  [ada: ***]",
+        "right: [bob: ***]",
+        "first difference at [0]: ada: *** vs bob: ***",
+        "left:  { path = \"/a\", token = ada: *** }",
+        "first difference at .token: the two are shown alike, and differ in a part that isn't shown (.secret)",
+        "left:  { owner = \"ada\", secret = \"one\" }",
+        "first difference at .secret[0]: 'o' vs 't'",
+    ] {
+        assert!(out.contains(expected), "no {expected:?} in:\n{out}");
+    }
+    for secret in ["s3cret", "hunter2"] {
+        assert!(!out.contains(secret), "{secret} in:\n{out}");
+    }
+}
+
 #[test]
 fn a_cached_failure_still_names_the_false_part() {
     let dir = folder_with("parts-cached", PARTS);

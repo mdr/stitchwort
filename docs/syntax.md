@@ -267,6 +267,8 @@ When a test fails, `stitchwort test` and the playground's Tests tab say why, as 
 
 A `Bytes` whose bytes are the UTF-8 of a text (no control characters but line ends and tabs) is shown as that text, `"{\"pence\":320}".utf8`, and two of them are compared as texts, so a response's body reads as its JSON; other bytes are shown as `<3 bytes: ff 00 0d>` (the first 16) and compared byte by byte, in hex. A text's symbols (`∧`, `→`) are shown as themselves; only characters that can't be seen (control characters, combining marks alone, spaces other than the plain one) are `\u{…}` escapes. Goals and other messages show such values the same way.
 
+A value whose type has a `Show` written by hand (`instance Token.instShow: Show Token := …`, taking no arguments) is shown by it, in the sides and where they differ, so what the `Show` leaves out (a secret) is not printed; a value of an abstract type is never opened, and is shown by such a `Show` or as `…`. Two such values that are shown alike and differ are reported as `the two are shown alike, and differ in a part that isn't shown (.secret)`, naming the field and nothing in it. Numbers, texts, characters and `Bytes` keep the forms above, and a type whose `Show` takes arguments (`Map`, `Set`, `Fin n`) or is derived keeps its structure.
+
 The comparison can be the last line of a block of `let`s, or an operand of `&&`: the first operand that is false is the one shown, with its text and where it is:
 
 ```

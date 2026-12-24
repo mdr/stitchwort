@@ -1,9 +1,133 @@
 //! Showing values in messages, cut to a readable size: a failing test's
 //! sides (D601) and a counterexample's (`counterexample/`).
 
+use stitchwort_core::collections::HashMap;
 use stitchwort_core::pretty::NameScope;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::{Ev, Term};
+use stitchwort_core::value::{apply, eval, force, quote};
+use stitchwort_core::{DataId, Ev, Term, Value};
+
+/// The parts of a value that a failed comparison shows as a text in place
+/// of their structure, by where they are in the value's term: a value of a
+/// type with a `Show` written by hand as that shows it, and a value of an
+/// abstract type without one as `…` ([`crate::Elaborator::shown_parts`]).
+/// The term they are parts of must outlive it.
+#[derive(Default)]
+pub struct ShownParts(HashMap<*const Term, String>);
+
+impl ShownParts {
+    /// The text for `term`, if it is one of the parts.
+    pub fn get(&self, term: &Term) -> Option<String> {
+        self.0.get(&(term.strip_loc() as *const Term)).cloned()
+    }
+
+    /// With `other`'s parts too.
+    pub fn and(mut self, other: ShownParts) -> ShownParts {
+        self.0.extend(other.0);
+        self
+    }
+}
+
+/// How a failed comparison shows the values of a data type.
+enum Showing {
+    /// As the printer writes its structure, or by the printer's own rule.
+    Structure,
+    /// By the type's own `Show`: its `toSource`.
+    Show(Value),
+    /// As `…`: an abstract type with no `Show` that can be called here.
+    Hidden,
+}
+
+/// Types the printer has its own rule for, which a `Show` doesn't replace:
+/// numbers, texts and characters are written as literals, and `Bytes` as the
+/// text they hold.
+const PRINTED: [&str; 12] = [
+    "Std.Nat",
+    "Std.Int",
+    "Std.Bool",
+    "Std.Char",
+    "Std.Text",
+    "Std.Ordering",
+    "Std.Byte",
+    "Std.Bytes",
+    "Std.Rat",
+    "Std.SafeNat",
+    "Std.SafeInt",
+    "Std.Float",
+];
+
+impl crate::Elaborator {
+    /// How values of `d` are shown: by the instance `T.instShow` when the
+    /// module wrote one that takes no arguments (a derived one is
+    /// `T.%instShow`, and shows the structure anyway; one with arguments,
+    /// such as `Map`'s, can't be called without the value's type).
+    fn showing(&self, g: &Ev, d: DataId) -> Showing {
+        let path = g.data(d).path();
+        if PRINTED.contains(&&**path) {
+            return Showing::Structure;
+        }
+        let hidden = || {
+            if self.is_abstract(d) {
+                Showing::Hidden
+            } else {
+                Showing::Structure
+            }
+        };
+        let Some(instance) = g.env.def_named(&format!("{path}.instShow")) else {
+            return hidden();
+        };
+        if matches!(instance.ty().strip_loc(), Term::Pi(..)) {
+            return hidden();
+        }
+        let to_source = instance.body().and_then(|body| {
+            // `Show` is `{ toText, toSource }`.
+            match force(g, eval(g, &[], body).ok()?).ok()? {
+                Value::Ctor(_, 0, fields) if fields.len() == 2 => Some(fields[1].clone()),
+                _ => None,
+            }
+        });
+        to_source.map_or_else(hidden, Showing::Show)
+    }
+
+    /// The parts of the value `term` (read back from a run) that are shown
+    /// by their own `Show` or hidden. Called inside an operation, since it
+    /// runs each `Show`.
+    pub fn shown_parts(&self, g: &Ev, term: &Term) -> ShownParts {
+        let mut parts = ShownParts::default();
+        let mut showing: HashMap<DataId, Showing> = HashMap::default();
+        let mut todo = vec![term];
+        while let Some(term) = todo.pop() {
+            let term = term.strip_loc();
+            let Term::Ctor(d, _, args) = term else {
+                continue;
+            };
+            let how = showing.entry(*d).or_insert_with(|| self.showing(g, *d));
+            let text = match how {
+                Showing::Structure => None,
+                Showing::Hidden => Some("…".to_string()),
+                Showing::Show(to_source) => {
+                    let shown = eval(g, &[], term)
+                        .and_then(|value| apply(g, to_source.clone(), value))
+                        .and_then(|text| quote(g, 0, &text))
+                        .ok()
+                        .and_then(|text| text_chars(g, &text));
+                    match shown {
+                        Some(chars) => Some(chars.into_iter().collect()),
+                        None if self.is_abstract(*d) => Some("…".to_string()),
+                        None => None,
+                    }
+                }
+            };
+            match text {
+                Some(text) => {
+                    parts.0.insert(term as *const Term, text);
+                }
+                None => todo.extend(args.iter().map(|arg| &**arg)),
+            }
+        }
+        parts
+    }
+}
 
 /// The most characters of a value shown.
 pub const SHOWN: usize = 200;
@@ -188,6 +312,23 @@ pub fn first_difference(g: &Ev, left: &Term, right: &Term) -> Option<String> {
     first_difference_in(g, None, left, right)
 }
 
+/// [`first_difference`] for a failed comparison's sides, whose `parts` are
+/// shown as texts: such a part is compared as its text, and never opened.
+/// Two that are shown alike and differ are said to differ in a part that
+/// isn't shown, with the field it is in.
+pub fn first_difference_shown(
+    g: &Ev,
+    parts: &ShownParts,
+    left: &Term,
+    right: &Term,
+) -> Option<String> {
+    let scope = Scope {
+        names: None,
+        parts: Some(parts),
+    };
+    difference(g, scope, left, right)
+}
+
 /// [`first_difference`], with names as `scope` writes them: a constructor
 /// is qualified where its short name is ambiguous, as in a goal.
 pub fn first_difference_in(
@@ -196,6 +337,14 @@ pub fn first_difference_in(
     left: &Term,
     right: &Term,
 ) -> Option<String> {
+    let scope = Scope {
+        names: scope,
+        parts: None,
+    };
+    difference(g, scope, left, right)
+}
+
+fn difference(g: &Ev, scope: Scope, left: &Term, right: &Term) -> Option<String> {
     let first = walk(g, scope, left, right, &mut String::new(), 0).and_then(|found| found.render());
     match (first, line_diff(g, left, right)) {
         (Some(first), Some(lines)) => Some(format!("{first}\n{lines}")),
@@ -375,21 +524,30 @@ fn is_whole(g: &Ev, d: stitchwort_core::DataId) -> bool {
         })
 }
 
-/// How names are written: as a scope writes them (a constructor
-/// qualified where its short name is ambiguous there), or the plain short
-/// names without one.
-type Scope<'a> = Option<&'a dyn NameScope>;
+/// How values are written where two differ.
+#[derive(Clone, Copy)]
+struct Scope<'a> {
+    /// How names are written: as a scope writes them (a constructor
+    /// qualified where its short name is ambiguous there), or the plain
+    /// short names without one.
+    names: Option<&'a dyn NameScope>,
+    /// The parts shown as texts in place of their structure.
+    parts: Option<&'a ShownParts>,
+}
 
 fn print(g: &Ev, scope: Scope, term: &Term) -> String {
-    match scope {
-        Some(scope) => stitchwort_core::pretty::term_in(g, scope, &[], term),
-        None => stitchwort_core::pretty::term(g, &[], term),
+    match (scope.names, scope.parts) {
+        (Some(names), _) => stitchwort_core::pretty::term_in(g, names, &[], term),
+        (None, Some(parts)) => {
+            stitchwort_core::pretty::term_shown(g, &[], term, &|part| parts.get(part))
+        }
+        (None, None) => stitchwort_core::pretty::term(g, &[], term),
     }
 }
 
 /// The constructor `c` of `d` as `scope` writes it, for a path.
 fn ctor_label(scope: Scope, d: stitchwort_core::DataId, c: usize, short_name: &str) -> String {
-    scope
+    (scope.names)
         .and_then(|scope| scope.ctor_name(d, c))
         .unwrap_or_else(|| short_name.to_string())
 }
@@ -409,6 +567,34 @@ fn walk(
     };
     if depth > WALK_DEPTH {
         return leaf(path);
+    }
+    // A part shown as a text is compared as that text, and not opened.
+    if let Some(parts) = scope.parts
+        && (parts.get(left).is_some() || parts.get(right).is_some())
+    {
+        if let Some(found) = leaf(path) {
+            return Some(found);
+        }
+        // Shown alike: where they differ is named, and not shown.
+        let open = Scope {
+            parts: None,
+            ..scope
+        };
+        let mark = path.len();
+        let inside = walk(g, open, left, right, path, depth + 1)?;
+        // Only the field is named: further in would say where in a value
+        // that isn't shown the difference is.
+        let field = (inside.path.get(mark..))
+            .and_then(|within| within.strip_prefix('.'))
+            .and_then(|within| within.split(['.', '[']).next())
+            .filter(|field| !field.is_empty());
+        let whole = match field {
+            Some(field) => {
+                format!("the two are shown alike, and differ in a part that isn't shown (.{field})")
+            }
+            None => "the two are shown alike, and differ in a part that isn't shown".to_string(),
+        };
+        return Some(Found::ended(path.clone(), whole));
     }
     // A `Rat` is printed as a value, so it is compared as one: walking its
     // fields would name a record the reader never sees.

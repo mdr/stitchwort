@@ -143,6 +143,23 @@ pub fn term(g: &Ev, names: &[Name], term: &Term) -> String {
     })
 }
 
+/// [`term`], with the parts `shown` gives a text for printed as that text
+/// in place of their structure: a value by its own `Show`, or `…` for one
+/// that mustn't be opened (a failed comparison's sides).
+pub fn term_shown(
+    g: &Ev,
+    names: &[Name],
+    term: &Term,
+    shown: &dyn Fn(&Term) -> Option<String>,
+) -> String {
+    with_operation(g, || {
+        let mut names = names.to_vec();
+        let printer = Printer::new(g, None);
+        *printer.shown.borrow_mut() = Some(shown);
+        printer.print(&mut names, term, Prec::Arrow)
+    })
+}
+
 /// [`term`], shortened to the length a message may have, and only as deep
 /// as that: for hovers, whose terms may be as nested as a value is.
 pub fn term_shortened(g: &Ev, names: &[Name], term: &Term) -> String {
@@ -1222,6 +1239,9 @@ struct Printer<'g> {
     /// What decides an equation by `==`, where there is no `scope` to say
     /// ([`term_deciding`]).
     decider: RefCell<Option<&'g dyn NameScope>>,
+    /// Parts printed as a given text in place of their structure
+    /// ([`term_shown`]).
+    shown: RefCell<Option<&'g dyn Fn(&Term) -> Option<String>>>,
     /// By context level, whether the variable's type ends in `Prop`
     /// ([`is_predicate_type`]); empty when the types aren't known.
     predicates: RefCell<Vec<bool>>,
@@ -1267,6 +1287,7 @@ impl<'g> Printer<'g> {
             plain_fallback: Cell::new(false),
             full_bool_equations: Cell::new(false),
             decider: RefCell::new(None),
+            shown: RefCell::new(None),
             predicates: RefCell::new(Vec::new()),
             meant: RefCell::new(HashMap::default()),
         }
@@ -1457,6 +1478,12 @@ impl<'g> Printer<'g> {
     fn go(&self, names: &mut Vec<Name>, term: &Term) -> (String, Prec) {
         if matches!(term, Term::Loc(..) | Term::Ann(..)) {
             return self.go_node(names, term);
+        }
+        if let Some(shown) = *self.shown.borrow()
+            && matches!(term, Term::Ctor(..))
+            && let Some(text) = shown(term)
+        {
+            return (text, Prec::Atom);
         }
         let inside = self.inside.get();
         let here = self.expect.take().unwrap_or(if inside == 0 {
