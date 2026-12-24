@@ -78,10 +78,11 @@
 //! (a proof only: data the search finds, a decision or an `[auto k: Nat]`,
 //! doesn't wait, since which value is found is part of the program):
 //! what the search did is undone, and it is searched for once more, in the
-//! first round in which its proposition mentions none (two searches at
-//! most, however deep the instances nest; a round in between costs one
-//! read of the proposition). If the loop stops with it still waiting, the
-//! error of its first search is reported, as it was before proofs waited.
+//! first round in which its proposition mentions none. That second search
+//! is its last, found or not, so there are two at most, however deep the
+//! instances nest; a round in between costs one read of the proposition.
+//! If the loop stops with it still waiting, the error of its first search
+//! is reported.
 //! A proposition found false is reported at once: no unknown would have
 //! made it true. Waiting ends with the loop that began it, so a default
 //! doesn't settle a waiting proof.
@@ -215,6 +216,45 @@ impl Obligation {
     }
 }
 
+/// What rendering error messages has marked the declaration with
+/// (`Decl::failed_mentioned`, `Decl::stuck_on_goal`). A snapshot doesn't
+/// hold them: an error that is passed on after its attempt is undone keeps
+/// its marks. So a search whose error is set aside takes them off with it,
+/// and sets them where that error is reported.
+struct Marks {
+    failed_mentioned: bool,
+    stuck_on_goal: Vec<DefId>,
+}
+
+impl Marks {
+    /// The marks now.
+    fn of(e: &Elaborator) -> Marks {
+        Marks {
+            failed_mentioned: e.decl.failed_mentioned.get(),
+            stuck_on_goal: e.decl.stuck_on_goal.borrow().clone(),
+        }
+    }
+
+    /// Puts these back, giving those there since.
+    fn put_back(self, e: &Elaborator) -> Marks {
+        Marks {
+            failed_mentioned: e.decl.failed_mentioned.replace(self.failed_mentioned),
+            stuck_on_goal: e.decl.stuck_on_goal.replace(self.stuck_on_goal),
+        }
+    }
+
+    /// Adds these to the declaration's.
+    fn set(self, e: &Elaborator) {
+        if self.failed_mentioned {
+            e.decl.failed_mentioned.set(true);
+        }
+        let mut stuck = e.decl.stuck_on_goal.borrow_mut();
+        stuck.extend(self.stuck_on_goal);
+        stuck.sort_by_key(|id| id.0);
+        stuck.dedup();
+    }
+}
+
 /// The `∧` or `∨` of propositions whose right side asked for an automatic
 /// argument. Its sides are propositions on their own, so the right side is
 /// checked without the left (docs/proposals/named-conditions.md).
@@ -259,8 +299,9 @@ impl Elaborator {
     pub(crate) fn solve_obligations_until_stuck(&self) -> Result<Option<Diagnostic>> {
         let mut waiting: Vec<(Obligation, Diagnostic)> = Vec::new();
         // The proofs that have waited ([`Elaborator::proof_waits`]), by
-        // their unknown, each with the error of its one search so far.
-        let mut searched: BTreeMap<usize, Diagnostic> = BTreeMap::new();
+        // their unknown, each with the error of its one search so far and
+        // what rendering that error marked the declaration with.
+        let mut searched: BTreeMap<usize, (Diagnostic, Marks)> = BTreeMap::new();
         let mut progress = false;
         loop {
             let obligations = std::mem::take(&mut *self.attempt.obligations.borrow_mut());
@@ -280,13 +321,16 @@ impl Elaborator {
                     return Ok(None);
                 }
                 if !progress {
-                    // A proof's error first, and as an error: it was the
-                    // one reported before proofs could wait, when its search
-                    // failed ahead of an instance giving up.
-                    if let Some(at) = waiting.iter().position(|(ob, _)| {
-                        matches!(ob.meta.spine().0, Term::Meta(m) if searched.contains_key(m))
-                    }) {
-                        return Err(waiting.swap_remove(at).1);
+                    // A proof's error first, and as an error: its search
+                    // was the one that failed; the instances beside it only
+                    // wait.
+                    let proof = waiting.iter().find_map(|(ob, _)| match ob.meta.spine().0 {
+                        Term::Meta(m) => searched.remove(m),
+                        _ => None,
+                    });
+                    if let Some((error, marks)) = proof {
+                        marks.set(self);
+                        return Err(error);
                     }
                     let stuck = waiting.swap_remove(0);
                     let mut kept = self.attempt.obligations.borrow_mut();
@@ -337,6 +381,9 @@ impl Elaborator {
                     _ => None,
                 };
                 let mut goal = ob.goal.clone();
+                // Whether this is its second search, which is its last:
+                // a proof waits once, whatever a failed search leaves.
+                let mut again = false;
                 if let Some(m) = own.filter(|m| searched.contains_key(m)) {
                     // Computed again: what was stuck on an unknown solved
                     // since computes now.
@@ -344,14 +391,16 @@ impl Elaborator {
                     let others =
                         (obligations.as_slice().iter()).chain(waiting.iter().map(|w| &w.0));
                     if self.proof_waits(&cx, &goal, own, others)? {
-                        let why = searched[&m].clone();
+                        let why = searched[&m].0.clone();
                         waiting.push((ob, why));
                         continue;
                     }
                     searched.remove(&m);
+                    again = true;
                 }
                 progress = true;
                 let before = crate::undo::Snapshot::take(&cx);
+                let marks = Marks::of(self);
                 let proved = crate::queue::counted_search(
                     &mut cx,
                     &goal,
@@ -377,6 +426,7 @@ impl Elaborator {
                         // construct that asked may find it another way
                         // from this failure (an `if`'s test, checked again).
                         if e.kind == Kind::StuckGoal
+                            && !again
                             && let Some(m) = own
                             && ob.is_proof(&cx)
                         {
@@ -384,7 +434,10 @@ impl Elaborator {
                                 (obligations.as_slice().iter()).chain(waiting.iter().map(|w| &w.0));
                             if self.proof_waits(&cx, &goal, own, others)? {
                                 before.restore(&mut cx);
-                                searched.insert(m, e.clone());
+                                // The message isn't reported yet: what
+                                // rendering it marked goes with it.
+                                let marked = marks.put_back(self);
+                                searched.insert(m, (e.clone(), marked));
                                 waiting.push((ob, e));
                                 continue;
                             }
