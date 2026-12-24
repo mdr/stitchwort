@@ -33,9 +33,10 @@
 //! A `cases` that fails with a variable in scope whose type is data with
 //! no constructors makes a last try ([`cases_start`]), in which such a
 //! variable closes a case whose goal is a proposition, after the closers
-//! above ([`no_values`], SW-7740). So does one that took a stuck call of
-//! computation type apart as data (`Done` and `Call`): the last try splits
-//! what the call tests inside first ([`Finder::chain`], SW-7731).
+//! above ([`no_values`], SW-7740). One that took a stuck call of
+//! computation type apart as data (`Done` and `Call`) then makes another,
+//! which also splits what the call tests inside first ([`Finder::chain`],
+//! SW-7731).
 //!
 //! Between 5 and the splits, an equation 3 added with a variable side, `x =
 //! t`, puts `t` in place of `x` in the goal and the hypotheses, and the node
@@ -223,6 +224,38 @@ const STEPS: u64 = 20_000_000;
 /// program can write.
 const EQUATION: &str = "%case";
 
+/// The last tries of a `cases` ([`cases_start`]), each made only after
+/// those before it failed, so that what they prove they prove as before.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Last {
+    /// One of the usual tries.
+    No,
+    /// A case with a variable of an empty type in scope is closed by it
+    /// ([`no_values`], SW-7740).
+    Closing,
+    /// That, and a stuck call of computation type is split as data only
+    /// when nothing it is stuck on inside can be, records and the last
+    /// resort's splits included ([`Finder::chain`], SW-7731). Not the only
+    /// last try: a long text pattern inside takes more cases than the call.
+    Inside,
+}
+
+/// Which last tries are worth making after a try.
+#[derive(Default)]
+struct Wants {
+    /// [`Last::Closing`]: a case had a variable of an empty type in scope.
+    closing: Cell<bool>,
+    /// [`Last::Inside`]: a stuck call of computation type was split.
+    inside: Cell<bool>,
+}
+
+impl Wants {
+    fn add(&self, other: &Wants) {
+        self.closing.set(self.closing.get() || other.closing.get());
+        self.inside.set(self.inside.get() || other.inside.get());
+    }
+}
+
 /// One `cases`, while its cases are checked.
 pub(crate) struct Run {
     /// `t`, for `cases then t`.
@@ -279,17 +312,10 @@ pub(crate) struct Run {
     /// The first try ([`cases_goal`]): a hypothesis `A ∨ B` is split before
     /// what the goal is stuck on ([`or_hypothesis`]).
     or_first: bool,
-    /// The last try, made only after the others failed, so that what they
-    /// prove they prove as before. A case with a variable of an empty
-    /// type in scope is closed by it ([`no_values`], SW-7740); and a stuck
-    /// call of computation type is split as data only when nothing it is
-    /// stuck on inside can be, records and the last resort's splits
-    /// included ([`Finder::chain`], SW-7731).
-    last: bool,
-    /// Whether a try that isn't the last met either: a case with such a
-    /// variable in scope, or a split of such a call. The last try is worth
-    /// making.
-    wants_last: Cell<bool>,
+    /// Which last try this is, if one.
+    last: Last,
+    /// The last tries that what this one met makes worth making.
+    wants: Wants,
     /// The names of the `∨` hypotheses split on the way to this case (a
     /// copy keeps the name), never split again.
     split_ors: RefCell<Vec<Name>>,
@@ -496,27 +522,28 @@ fn arm_leave(cx: &mut Ctx, saved: Box<ArmSaved>) {
 }
 
 /// [`cases_goal`] for a `cases` that isn't an alternative of a split: the
-/// tries of [`usual_tries`], and where they all fail and a case had a
-/// variable of an empty type in scope, or one of them took a stuck call of
-/// computation type apart as data, the last try. It closes a case by such a
-/// variable (SW-7740), and goes into such a call before taking it apart
-/// (SW-7731): what a helper threw or returned is decided by what it tests
-/// inside (a header's text, a path), and taken apart from outside it is any
-/// operation of its row. Last, so that what the others prove they prove as
-/// before; a `cases` that fails with either pays for one more try, of at
-/// most [`CASES`] cases. If it fails too, its error is the one reported: the
-/// usual tries' can be about a case that can't happen, or about running out
-/// of cases by splitting inside one.
+/// tries of [`usual_tries`], and where they all fail, up to two last tries
+/// ([`Last`]). Where a case had a variable of an empty type in scope, one
+/// closes such a case by it (SW-7740). Where one of the usual tries took a
+/// stuck call of computation type apart as data, the other goes into such a
+/// call before taking it apart (SW-7731): what a helper threw or returned
+/// is decided by what it tests inside (a header's text, a path), and taken
+/// apart from outside it is any operation of its row. Last, so that what
+/// the others prove they prove as before; a `cases` that fails pays for
+/// those it makes, of at most [`CASES`] cases each. If they fail too, the
+/// last one's error is reported: the usual tries' can be about a case that
+/// can't happen, or about running out of cases by splitting inside one.
 ///
 /// Not where the failure tells the caller something, which a proof from an
 /// impossible value would hide:
 /// - The goal holds an unknown. The caller waits for it
 ///   ([`crate::queue::tactic_or_wait`]) or tries another way that settles
-///   it; the last try proves the goal without looking at it, and nothing
+///   it; a last try proves the goal without looking at it, and nothing
 ///   else may work the unknown out.
 /// - It is written inside another `cases`' `t`, which that one tries in each
-///   case and goes on without if it fails. Then the outer one is told that
-///   a last try is worth making, and in its last try this one makes its own.
+///   case and goes on without if it fails. Then the outer one is told which
+///   last tries are worth making, and in each of its own this one goes as
+///   far as that.
 #[inline(never)]
 fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let Expr::Cases {
@@ -527,29 +554,45 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     else {
         unreachable!("only called on `cases`")
     };
-    let wants_last = Cell::new(false);
-    match usual_tries(cx, expr, expected, &wants_last) {
-        Err(e) if wants_last.get() && !crate::undo::fatal(&e) => {
-            if let Some(outer) = cx.cases.as_ref().filter(|outer| !outer.last) {
-                outer.wants_last.set(true);
-                return Err(e);
-            }
-            if holds_unknown(cx, expected)? {
-                return Err(e);
-            }
-            let unused = Cell::new(false);
-            attempt(
-                cx,
-                targets,
-                body,
-                *span,
-                expected,
-                (false, targets.is_empty(), true),
-                (&unused, &unused, &unused),
-            )
-        }
-        result => result,
+    let wants = Wants::default();
+    let mut error = match usual_tries(cx, expr, expected, &wants) {
+        Err(e) if !crate::undo::fatal(&e) => e,
+        result => return result,
+    };
+    // An outer `cases` whose `t` this one is: this one goes as far as that
+    // one does, and tells it what more is worth trying.
+    let furthest = cx.cases.as_ref().map_or(Last::Inside, |outer| outer.last);
+    if let Some(outer) = &cx.cases {
+        outer.wants.add(&wants);
     }
+    let tries = [
+        (wants.closing.get(), Last::Closing),
+        (wants.inside.get(), Last::Inside),
+    ];
+    let tries = tries
+        .into_iter()
+        .filter(|&(wanted, last)| wanted && last <= furthest)
+        .map(|(_, last)| last)
+        .collect::<Vec<_>>();
+    if tries.is_empty() || holds_unknown(cx, expected)? {
+        return Err(error);
+    }
+    for last in tries {
+        let unused = Cell::new(false);
+        match attempt(
+            cx,
+            targets,
+            body,
+            *span,
+            expected,
+            (false, targets.is_empty(), last),
+            (&unused, &unused, &Wants::default()),
+        ) {
+            Err(e) if !crate::undo::fatal(&e) => error = e,
+            result => return result,
+        }
+    }
+    Err(error)
 }
 
 /// Whether `goal` mentions an unknown that elaboration may still solve: not
@@ -563,13 +606,8 @@ fn holds_unknown(cx: &Ctx, goal: &Value) -> Result<bool> {
     }))
 }
 
-/// [`cases_start`]'s tries but the last.
-fn usual_tries(
-    cx: &mut Ctx,
-    expr: &Expr,
-    expected: &Value,
-    wants_last: &Cell<bool>,
-) -> Result<Term> {
+/// [`cases_start`]'s tries but the last ones.
+fn usual_tries(cx: &mut Ctx, expr: &Expr, expected: &Value, wants: &Wants) -> Result<Term> {
     let Expr::Cases {
         targets,
         body,
@@ -591,8 +629,8 @@ fn usual_tries(
             body,
             *span,
             expected,
-            (false, false, false),
-            (&unused, &unused, wants_last),
+            (false, false, Last::No),
+            (&unused, &unused, wants),
         );
     }
     let out_of_cases = Cell::new(false);
@@ -608,8 +646,8 @@ fn usual_tries(
         body,
         *span,
         expected,
-        (false, true, false),
-        (&out_of_cases, &split_or, wants_last),
+        (false, true, Last::No),
+        (&out_of_cases, &split_or, wants),
     );
     let first = match first {
         Err(e) if split_or.get() && !crate::undo::fatal(&e) => {
@@ -620,8 +658,8 @@ fn usual_tries(
                 body,
                 *span,
                 expected,
-                (false, false, false),
-                (&out_of_cases, &split_or, wants_last),
+                (false, false, Last::No),
+                (&out_of_cases, &split_or, wants),
             );
             // Both failed: the `∨` split's error says which side was left
             // open; the retry's can only say it found nothing to split.
@@ -654,8 +692,8 @@ fn usual_tries(
         body,
         *span,
         expected,
-        (true, false, false),
-        (&out_of_cases, &split_or, wants_last),
+        (true, false, Last::No),
+        (&out_of_cases, &split_or, wants),
     ) {
         Ok(term) => Ok(term),
         Err(second) if crate::undo::fatal(&second) => Err(second),
@@ -669,18 +707,17 @@ fn usual_tries(
 
 /// One try of [`cases_goal`]'s `cases`; `thrifty` for the second
 /// ([`Run::thrifty`]); `or_first` for one that splits `∨` hypotheses first
-/// ([`Run::or_first`]); `last` for the last ([`Run::last`]). `out_of_cases`
+/// ([`Run::or_first`]); `last` for the last ones ([`Last`]). `out_of_cases`
 /// is set when it fails for making more than [`CASES`] cases, `split_or`
-/// when it split an `∨`, `wants_last` when the last try may do better
-/// ([`Run::wants_last`]).
+/// when it split an `∨`; `wants` gets the last tries worth making.
 fn attempt(
     cx: &mut Ctx,
     targets: &[ast::Name],
     body: &Option<Box<Expr>>,
     span: Span,
     expected: &Value,
-    (thrifty, or_first, last): (bool, bool, bool),
-    (out_of_cases, split_or, wants_last): (&Cell<bool>, &Cell<bool>, &Cell<bool>),
+    (thrifty, or_first, last): (bool, bool, Last),
+    (out_of_cases, split_or, wants): (&Cell<bool>, &Cell<bool>, &Wants),
 ) -> Result<Term> {
     let snapshot = crate::undo::Snapshot::take(cx);
     let result = attempt_once(
@@ -690,7 +727,7 @@ fn attempt(
         span,
         expected,
         (thrifty, or_first, last),
-        (out_of_cases, split_or, wants_last),
+        (out_of_cases, split_or, wants),
     );
     if result.is_err() {
         snapshot.restore(cx);
@@ -704,14 +741,14 @@ fn attempt_once(
     body: &Option<Box<Expr>>,
     span: Span,
     expected: &Value,
-    (thrifty, or_first, last): (bool, bool, bool),
-    (out_of_cases, split_or, wants_last): (&Cell<bool>, &Cell<bool>, &Cell<bool>),
+    (thrifty, or_first, last): (bool, bool, Last),
+    (out_of_cases, split_or, wants): (&Cell<bool>, &Cell<bool>, &Wants),
 ) -> Result<Term> {
     let run = Rc::new(Run {
         thrifty,
         or_first,
         last,
-        wants_last: Cell::new(false),
+        wants: Wants::default(),
         split_ors: RefCell::new(Vec::new()),
         body: body.clone(),
         span,
@@ -759,7 +796,7 @@ fn attempt_once(
     };
     cx.cases = saved;
     split_or.set(split_or.get() || run.split_or.get());
-    wants_last.set(wants_last.get() || run.wants_last.get());
+    wants.add(&run.wants);
     let error = match result {
         Ok(term) => return Ok(term),
         Err(e) if crate::undo::fatal(&e) => return Err(e),
@@ -974,15 +1011,15 @@ fn node_closers(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
     if let Some(term) = apply_guarded(cx, run, goal)? {
         return Ok(Closers::Closed(term));
     }
-    // Only in the last try, and last of its closers: a case that closes
+    // Only in the last tries, and last of its closers: a case that closes
     // another way keeps that proof.
-    if run.last {
+    if run.last != Last::No {
         if let Some(term) = no_values(cx, goal)? {
             run.closed.borrow_mut().contradiction += 1;
             return Ok(Closers::Closed(term));
         }
-    } else if !run.wants_last.get() && empty_variable(cx)?.is_some() {
-        run.wants_last.set(true);
+    } else if !run.wants.closing.get() && empty_variable(cx)?.is_some() {
+        run.wants.closing.set(true);
     }
     if !run.targets.is_empty() {
         return Ok(Closers::Rest(failed_body));
@@ -4298,7 +4335,7 @@ impl<'a, 'e> Finder<'a, 'e> {
         // splits.
         let mut resort: Option<Atom> = None;
         let mut resplit: Option<Atom> = None;
-        // In the last try ([`Run::last`]): the innermost call of computation
+        // In the last try ([`Last::Inside`]): the innermost call of computation
         // type on the chain, and the innermost value inside it that a
         // record's or the last resort's split takes apart.
         let mut deferred: Option<Atom> = None;
@@ -4398,7 +4435,10 @@ impl<'a, 'e> Finder<'a, 'e> {
                     // can't be split (a part of an earlier split) leaves
                     // nothing, not the stuck call around it, whose split
                     // would forget what it is (`tail ++ []`).
-                    if self.run.last && Some(d) == comp && is_call(&force(&g, raw.clone())?) {
+                    if self.run.last == Last::Inside
+                        && Some(d) == comp
+                        && is_call(&force(&g, raw.clone())?)
+                    {
                         deferred = self.last_resort_atom(&raw, d, None, false)?;
                         inside = None;
                     } else {
@@ -5021,8 +5061,9 @@ fn split_match(
             _ => None,
         };
         let computation = g.env.registry().loaded_data(Builtin::Comp) == Some(atom.d);
-        if computation && called.is_some() {
-            run.wants_last.set(true);
+        // Splits the proof names leave nothing to choose differently.
+        if computation && called.is_some() && run.targets.is_empty() {
+            run.wants.inside.set(true);
         }
         if computation
             && called.is_some_and(|id| !cx.e.kernel.def(id).name().contains('%'))
