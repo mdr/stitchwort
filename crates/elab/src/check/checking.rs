@@ -2434,7 +2434,13 @@ pub(super) fn chain_parts(cx: &mut Ctx, goal: &Value, count: usize) -> Result<Op
                 None => return Ok(None),
             };
         }
-        parts.push(format!("a proof of `{}`", cx.show(&goal)));
+        let ends = matches!(force(&g, goal.clone())?, Value::Data(d, _)
+            if g.env.registry().is_data(Builtin::Unit, d));
+        parts.push(if ends {
+            "`()`, the end".to_string()
+        } else {
+            format!("a proof of `{}`", cx.show(&goal))
+        });
         Ok(Some(parts))
     })();
     cx.reset(mark);
@@ -2450,6 +2456,11 @@ pub(super) fn chain_parts(cx: &mut Ctx, goal: &Value, count: usize) -> Result<Op
 pub(super) fn proof_tuple(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let g = cx.g();
     let total = tuple_parts(expr);
+    if let Some(takes) = closed_chain(cx, expr, expected)
+        && takes != total
+    {
+        return Err(tuple_parts_error(cx, expr, expected, takes)?);
+    }
     // The links walked so far, outermost first: each one's data type and
     // the term of its first part.
     let mut links: Vec<(DataId, Term)> = Vec::new();
@@ -2482,21 +2493,7 @@ pub(super) fn proof_tuple(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result
         && !matches!(&forced, Value::Eq(..)
             if matches!(crate::reading::for_tuple(cx, &forced, expr.span()), Ok(Some(_))))
     {
-        let takes = links.len() + 1;
-        let error = cx.error(
-            "E-TUPLE-PARTS",
-            format!("this gives {total} parts, but the goal takes {takes}"),
-            format!("this proves `{}`", cx.show(expected)),
-        );
-        let Some(parts) = chain_parts(cx, expected, links.len())? else {
-            return Err(error);
-        };
-        let list: String = (parts.iter().enumerate())
-            .map(|(i, part)| format!("\n  {}. {part}", i + 1))
-            .collect();
-        return Err(error.with_note(format!(
-            "a tuple proves a chain of `∃` and `∧` one part at a time, from the outside in:{list}"
-        )));
+        return Err(tuple_parts_error(cx, expr, expected, links.len() + 1)?);
     }
     let last_stands_for_rest = matches!(
         &forced,
@@ -2516,6 +2513,71 @@ pub(super) fn proof_tuple(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result
         term = Term::ctor(d, 0, vec![first, term]);
     }
     Ok(term)
+}
+
+/// How many parts `goal` takes, if the tuple `expr` ends with `()` and
+/// `goal` is a chain of `∧` that ends with `Unit`, as a statement about
+/// each item of a list computes to (`List.All P [a, b]` is
+/// `P a ∧ P b ∧ Unit`). Such a tuple can only check with as many parts as
+/// that: `()` proves no `∧`, and `Unit` has no parts. Counted before any
+/// part is checked, so that a missing proof is reported as that, not at
+/// the parts after it, each of which then proves the wrong item's. `None`
+/// if the chain can't be counted: it has an `∃`, or an unknown. Costs the
+/// declaration no steps.
+#[inline(never)]
+fn closed_chain(cx: &Ctx, expr: &Expr, goal: &Value) -> Option<usize> {
+    let mut last = unbracket(expr);
+    while let Expr::Tuple(_, b, _) = last {
+        last = unbracket(b);
+    }
+    if !matches!(last, Expr::Unit(_)) {
+        return None;
+    }
+    let g = cx.g();
+    let budget = &cx.e.kernel.machine.budget;
+    budget.aside(budget.limits(), || {
+        let mut goal = goal.clone();
+        let mut parts = 1;
+        loop {
+            let Value::Data(d, params) = force(&g, goal).ok()? else {
+                return None;
+            };
+            if g.env.registry().is_data(Builtin::Unit, d) {
+                return Some(parts);
+            }
+            if !matches!(proof_chain(cx, d), Some(Builtin::And)) {
+                return None;
+            }
+            goal = params[1].clone();
+            parts += 1;
+        }
+    })
+}
+
+/// The error for the tuple `expr`, a proof of `expected`, whose goal takes
+/// `takes` parts, not as many as it has.
+#[inline(never)]
+fn tuple_parts_error(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+    takes: usize,
+) -> Result<Diagnostic> {
+    let total = tuple_parts(expr);
+    let error = cx.error(
+        "E-TUPLE-PARTS",
+        format!("this gives {total} parts, but the goal takes {takes}"),
+        format!("this proves `{}`", cx.show(expected)),
+    );
+    let Some(parts) = chain_parts(cx, expected, takes - 1)? else {
+        return Ok(error);
+    };
+    let list: String = (parts.iter().enumerate())
+        .map(|(i, part)| format!("\n  {}. {part}", i + 1))
+        .collect();
+    Ok(error.with_note(format!(
+        "a tuple proves a chain of `∃` and `∧` one part at a time, from the outside in:{list}"
+    )))
 }
 
 /// How many parts the tuple `expr` has, nesting to the right: 3 for
