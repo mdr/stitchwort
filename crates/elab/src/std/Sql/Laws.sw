@@ -568,3 +568,57 @@ theorem Sql.Table.setKeeps ∀ (table: Sql.Table db row) (state after: db) (chan
     (saved: (table.set changes condition).apply state = Ok after):
     other after = other state :=
   rewrite (table.setSaved state after changes condition saved).left then apart _
+
+--| Every row after a saved `change` was a row before: the one with the
+--| new row's key, replaced by it, or another, as it was.
+theorem Sql.Table.changeRow ∀ (table: Sql.Table db row) (state after: db) (new: row)
+    (saved: (table.change new).apply state = Ok after) (r: row)
+    (given: r ∈ table.rows after):
+    ∃ (old ∈ table.rows state) => (table.key.clash old new = True ∧ r = new)
+      ∨ (table.key.clash old new = False ∧ r = old) :=
+  let change := (old: row) => if table.key.clash old new then new else old
+  let isAfter := (table.changeSaved state after new saved).left
+  let inChanged: r ∈ (table.rows state).map change :=
+    rewrite <- table.stored state ((table.rows state).map change) then (rewrite <- isAfter then given)
+  match List.memMapElim change r (table.rows state) inChanged with
+    | Witness old (member, same) =>
+      match held: table.key.clash old new with
+        | True => (old, member, Inl (Both byComputing same.flipped))
+        | False => (old, member, Inr (Both byComputing same.flipped))
+
+--| A saved `change` leaves the rest of the model as it was: `other` is
+--| any part the table's rows aren't in, which `apart` says (`rows =>
+--| byComputing` for another table of a record of tables).
+theorem Sql.Table.changeKeeps ∀ (table: Sql.Table db row) (state after: db) (new: row) (other: db → part)
+    (apart: ∀ (rows: List row) => other (table.put state rows) = other state)
+    (saved: (table.change new).apply state = Ok after):
+    other after = other state :=
+  rewrite (table.changeSaved state after new saved).left then apart _
+
+--| The rows after a saved `delete` are exactly the rows before that the
+--| condition wasn't true of.
+theorem Sql.Table.deleteRow ∀ (table: Sql.Table db row) (state after: db) (condition: Sql.Condition row)
+    (saved: (table.delete condition).apply state = Ok after) (r: row):
+    r ∈ table.rows after ↔ (r ∈ table.rows state) ∧ (condition.holds r = False) :=
+  let keep := (old: row) => !(condition.holds old)
+  let isAfter: table.rows after = (table.rows state).filter keep :=
+    rewrite (table.deleteSaved state after condition saved).left then
+      table.stored state ((table.rows state).filter keep)
+  {
+    forward = given =>
+      match List.memFilter (table.rows state) keep (rewrite <- isAfter then given) with
+        | Both member kept => Both member (Bool.notTrue (condition.holds r) kept),
+    backward = was =>
+      rewrite isAfter then
+        List.memFilterIntro (table.rows state) keep was.left (Bool.notOfFalse (condition.holds r) was.right)
+  }
+
+--| A saved `delete` leaves the rest of the model as it was: `other` is
+--| any part the table's rows aren't in, which `apart` says (`rows =>
+--| byComputing` for another table of a record of tables).
+theorem Sql.Table.deleteKeeps ∀ (table: Sql.Table db row) (state after: db)
+    (condition: Sql.Condition row) (other: db → part)
+    (apart: ∀ (rows: List row) => other (table.put state rows) = other state)
+    (saved: (table.delete condition).apply state = Ok after):
+    other after = other state :=
+  rewrite (table.deleteSaved state after condition saved).left then apart _

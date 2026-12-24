@@ -705,3 +705,136 @@ way the model answers is an answer a database may give).
 
 Not here yet: the handler over a PostgreSQL connection, and SQL text as
 a `Reading`.
+
+## A key the database makes (SW-8004)
+
+**The problem.** Until now the caller gave a new row's number, which no
+real service does: the database numbers the row and says which number.
+
+**As written.**
+
+```
+def Parcels.made: Sql.Made Depot Parcel := Parcels.table.makes Parcels.id
+
+def book (tracking owner: Text): Sql.Add Depot :=
+  Parcels.made.insert (Parcel.booked tracking owner)
+    |> .then (parcel => Statuses.table.insert { parcel, kind = "booked" })
+```
+
+`table.makes column` declares the column as made by the database
+(`bigint generated always as identity`). `made.insert make` gives the
+row for any number (`id => { id, tracking, owner, … }`) and sends
+every column but that one, `returning` it. `.then` joins a write that
+uses the number, in the same transaction. The result is a `Sql.Add`,
+not a `Sql.Write`: it answers a number.
+
+**What PostgreSQL promises of the number, and what it doesn't**
+(manual, version 18):
+
+- Numbers come from a sequence: "An identity column is a special column
+  that is generated automatically from an implicit sequence", and it "is
+  automatically marked as `NOT NULL`"
+  (https://www.postgresql.org/docs/18/ddl-identity-columns.html).
+- Each is distinct: "even if multiple sessions execute `nextval`
+  concurrently, each will safely receive a distinct sequence value"
+  (https://www.postgresql.org/docs/18/functions-sequence.html).
+- There are gaps, and a rolled-back or refused insert uses a number up:
+  "the value obtained by `nextval` is not reclaimed for re-use if the
+  calling transaction later aborts … an `INSERT` with an `ON CONFLICT`
+  clause will compute the to-be-inserted tuple, including doing any
+  required `nextval` calls, before detecting any conflict … Thus,
+  PostgreSQL sequence objects cannot be used to obtain "gapless"
+  sequences" (same page). "`nextval` and `setval` calls are never rolled
+  back" (https://www.postgresql.org/docs/18/sql-createsequence.html).
+- They needn't rise in the order transactions commit. The manual doesn't
+  say this in one sentence; it follows from a number being taken when
+  the insert runs, not when its transaction commits, and it is what the
+  server did (below). With a cache above one, numbers aren't even made
+  in order across sessions: "you should only assume that the `nextval`
+  values are all distinct, not that they are generated purely
+  sequentially" (the create-sequence page). An identity column's
+  sequence had a cache of 1 here (`pg_sequence.seqcache`).
+- The column alone "does not guarantee uniqueness … a sequence could be
+  reset, or values could be inserted manually" (identity-columns page).
+  This library never sends `overriding system value` and never resets a
+  sequence, and the made column is the table's key, so a number that
+  was somehow in use would be refused by the key. **The model assumes
+  nobody else resets the sequence or overrides the column**; if someone
+  did, an add could answer `Taken` where the model says it can't.
+- `generated always` refuses a number that is given: "a user-specified
+  value is only accepted if the `INSERT` statement specifies
+  `OVERRIDING SYSTEM VALUE`" (identity-columns page).
+
+**So the meaning is a relation**, as an order's is. `Sql.Add.Allows
+state outcome`: saved with a number *no row has* and the state the
+write leaves with that number; or refused, for a cause the write has
+with some such number. Nothing says the number is the next, the
+largest, or positive.
+
+**Run on the model**, an add takes a `gap` (`add.run gap state`): the
+number is `gap` above one more than the sum of the rows' numbers.
+`Add.runAllowed` says every gap's outcome is allowed. Two gaps make two
+numbers, so a test that names a number passes with one and fails with
+the other; a test that passes with both leans only on what it should.
+For the ability, the paper's `Way` picks the gap (`Kept` 0, `Reversed`
+1). What two runs don't find out: a test that leans on numbers *rising*
+(both runs rise), which only a theorem about every allowed outcome
+rules out.
+
+**Theorems** (`Sql/MadeLaws.sw`): `Add.runAllowed`; `Made.insertSaved`
+(the number was no row's, the state is the old one with the new row,
+keys still distinct), and in the shapes a proof wants, `insertRows`,
+`insertKeeps`, `insertNew`, `freshMeans`; `Add.thenSaved` and
+`thenRefused` (an add with more writes is saved, or refused, only as
+its parts were, with the same number). On the example
+(`examples/accept/sql-made-keys.sw`): `bookedIsNew` (the number
+answered is no earlier parcel's) and `bookRecorded` (the rule "every
+delivered parcel has a status" survives booking, whichever number is
+made: 14 lines).
+
+**Tried on PostgreSQL 18.7** (a scratch server, the statements as the
+library sends them, prepared and executed):
+
+| Tried | The server | The model |
+|---|---|---|
+| the returned column | `id`, `bigint` | read as a `Nat` by type number |
+| book, then the status with the number | 1, saved | allowed |
+| a code in use (`on conflict do nothing`) | no row, nothing saved | `Taken`, state as it was |
+| the next booking | 3: the refused insert used 2 | allowed: any number no row has |
+| insert, roll back, insert again | 4 then 5 | allowed |
+| an insert held open, a later one committed first | 7 was committed and visible before 6 | allowed: no order promised |
+| a number given for the made column | error: "cannot insert a non-DEFAULT value into column "id"" | not sent by `made.insert`; a plain `table.insert` of such a table would be |
+| a status for a parcel that isn't there | foreign key error | `Missing` |
+| in a transaction, the parcel saved and its status refused, rolled back | the parcel isn't there | nothing saved |
+
+**Left out, and why.**
+
+- **A plain `table.insert` on a table with a made column is not a type
+  error.** The declaration is beside the table (`Sql.Made`), not in it,
+  so as not to change `Sql.Table` under three other lanes. PostgreSQL
+  refuses it with an error. Putting the made column in `Sql.Table` would
+  let `insert` refuse it and `faults` check the schema's column is an
+  identity (`Sql.Schema.Column` has no place for that yet).
+- **Two made keys in one write.** `add.then` takes a write, not another
+  add, so a parcel and an event that both get numbers are two adds in a
+  transaction (the probe below). One `Sql.Add` answering both needs the
+  type to be a chain of adds, each given the numbers before it.
+- **A write before an add** (`write.then add`), and an add that answers
+  the whole new row: the row is `made.row make number`, so the caller
+  has it once it has the number.
+- **A refusal for a number that can't be held.** `Allows` lets a number
+  above `bigint` be chosen, for which the write says `CantHold`; a
+  database never makes one. It makes the relation a little wider than
+  the truth, which is the safe side for "whatever the database answers"
+  theorems.
+- **The sequence running out** is a database's error, as being down is.
+
+**The ability** (`ask`, `write`, `mark`) answers `Result () Sql.Clash`
+for a write, with no room for the number. The smallest change is one
+more operation, `add: Sql.Add db → {Sql db} Result Nat Sql.Clash`, with
+its arm in `Sql.onModel` (`add.run` with the way's gap), its arm in
+`Sql.recording`, `Sql.Add.save` and a law `addOnModel`: about 25 lines.
+It is written out and run in `docs/proposals/sql-ability/made-keys.sw`
+(the ability again as `Db`, the new lines marked), with a parcel and
+its event, both numbered by the database, booked in one transaction and
+tested both ways.
