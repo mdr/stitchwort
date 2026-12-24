@@ -301,11 +301,15 @@ def Sql.Live.triedOut (what: Text) (tries: Nat): Text :=
   "${what} was tried ${tries} times and met a conflict or lost the connection each time; nothing of it was saved"
 
 --| What [`Sql.overPostgres`] connects with: where, what the database
---| must be, and which differences from it the author has accepted.
-type Sql.Door = {
+--| must be, and which differences from it the author has accepted. `tell`
+--| is a function from the notes of a later connection that were not among
+--| `told`, the first one's.
+type Sql.Door (tell: Type) = {
   settings: Postgres.Settings,
   schema: Sql.Schema,
-  accepted: List Text
+  accepted: List Text,
+  told: List Text,
+  tell: tell
 }
 
 --| What a new connection is asked about how it is set.
@@ -337,7 +341,7 @@ def Sql.Door.unlike (answers: List (List (List (Option Text)))): Option Text :=
 --| must be the schema's ([`Sql.verify`]); a stop not in
 --| `accepted` refuses the connection. A refused connection is closed, so
 --| nothing is held, and the next operation looks again.
-def Sql.Door.connect (door: Sql.Door): {Net, Clock, Entropy} Result (Postgres.Connection, List Text) Text :=
+def Sql.Door.connect (door: Sql.Door tell): {Net, Clock, Entropy} Result (Postgres.Connection, List Text) Text :=
   match Postgres.connect door.settings with
     | Err failure => Err "can't reach the database: ${failure.describe}"
     | Ok connection =>
@@ -351,7 +355,7 @@ def Sql.Door.connect (door: Sql.Door): {Net, Clock, Entropy} Result (Postgres.Co
               let _ := asked.close
               Err why
             | None =>
-              match Sql.verify asked door.schema with
+              match Sql.verify asked door.schema (accepted := door.accepted) with
                 | (Err why, after) =>
                   let _ := after.close
                   Err "the database can't be compared with the schema: ${why}"
@@ -362,12 +366,20 @@ def Sql.Door.connect (door: Sql.Door): {Net, Clock, Entropy} Result (Postgres.Co
                     let _ := after.close
                     Err "the database is not what the schema says:\n${judged.describe}"
 
---| [`Sql.Door.connect`] without the notes.
-def Sql.Live.connect (door: Sql.Door): {Net, Clock, Entropy} Result Postgres.Connection Text := door.connect.map (.fst)
+--| [`Sql.Door.connect`] for a connection after the first. Its notes are
+--| told, those that are new.
+def Sql.Live.connect (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e} ())):
+    {Net, Clock, Entropy, Fail | e} Result Postgres.Connection Text :=
+  match door.connect with
+    | Err why => Err why
+    | Ok (connection, notes) =>
+      let fresh := notes.filter (note => note ∉ door.told)
+      if !fresh.isEmpty then door.tell fresh
+      Ok connection
 
 --| The connection if it is open, else a new one.
-def Sql.Live.ready (door: Sql.Door) (connection: Postgres.Connection):
-    {Net, Clock, Entropy} Result Postgres.Connection Text :=
+def Sql.Live.ready (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e} ())) (connection: Postgres.Connection):
+    {Net, Clock, Entropy, Fail | e} Result Postgres.Connection Text :=
   if connection.isOpen then Ok connection else Sql.Live.connect door
 
 --| One statement outside a transaction, with `left` tries left of
@@ -375,8 +387,9 @@ def Sql.Live.ready (door: Sql.Door) (connection: Postgres.Connection):
 --| found closed before anything was sent. A read is also sent again when
 --| the connection is lost under it; a write is not, since nobody knows
 --| whether it was received (`write` says which this is).
-def Sql.Live.lone (door: Sql.Door) (query: Postgres.Query) (write: Bool) (tries: Nat) (connection: Postgres.Connection):
-    (left: Nat) → {Net, Clock, Entropy} (Result Postgres.Answer Text, Postgres.Connection)
+def Sql.Live.lone (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e} ())) (query: Postgres.Query)
+    (write: Bool) (tries: Nat) (connection: Postgres.Connection):
+    (left: Nat) → {Net, Clock, Entropy, Fail | e} (Result Postgres.Answer Text, Postgres.Connection)
   | Zero => (Err (Sql.Live.triedOut "the statement" tries), connection)
   | Succ left =>
     match Sql.Live.ready door connection with
@@ -401,10 +414,10 @@ def Sql.Live.lone (door: Sql.Door) (query: Postgres.Query) (write: Bool) (tries:
 --| read, as a refusal does. It runs
 --| again at a conflict, and when the connection is lost before `COMMIT`
 --| is sent; never when `COMMIT`'s answer is lost.
-def Sql.Live.together (door: Sql.Door)
+def Sql.Live.together (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e} ()))
     (work: Sql.Live () → {Net, Clock, Entropy} (Result (Result v Sql.Clash) Postgres.Failure, Sql.Live ()))
     (tries: Nat) (connection: Postgres.Connection):
-    (left: Nat) → {Net, Clock, Entropy} (Result (Result v Sql.Clash) Text, Postgres.Connection)
+    (left: Nat) → {Net, Clock, Entropy, Fail | e} (Result (Result v Sql.Clash) Text, Postgres.Connection)
   | Zero => (Err (Sql.Live.triedOut "the write" tries), connection)
   | Succ left =>
     match Sql.Live.ready door connection with
@@ -433,8 +446,9 @@ def Sql.Live.together (door: Sql.Door)
 --| about by a second statement ([`Sql.Sharing`]): a row that shares a
 --| declared key by then makes `Taken` true, for the insert would be
 --| refused after it too.
-def Sql.Live.written (door: Sql.Door) (steps: List Sql.Step) (tries: Nat) (connection: Postgres.Connection):
-    {Net, Clock, Entropy} (Result (Result () Sql.Clash) Text, Postgres.Connection) :=
+def Sql.Live.written (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e} ())) (steps: List Sql.Step)
+    (tries: Nat) (connection: Postgres.Connection):
+    {Net, Clock, Entropy, Fail | e} (Result (Result () Sql.Clash) Text, Postgres.Connection) :=
   match steps with
     | [] => (Ok (Ok ()), connection)
     | [step] =>
@@ -461,8 +475,8 @@ def Sql.Live.written (door: Sql.Door) (steps: List Sql.Step) (tries: Nat) (conne
 --| Anything else, or no new connection, breaks the transaction: `broke`
 --| answers the operation that met it, and the rest of the transaction's
 --| operations are answered the same without being sent.
-def Sql.Live.stopped (live: Sql.Live (Postgres.Connection → {Net, Clock, Entropy, Fail | e} a)) (door: Sql.Door)
-    (failure: Postgres.Failure)
+def Sql.Live.stopped (live: Sql.Live (Postgres.Connection → {Net, Clock, Entropy, Fail | e} a))
+    (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e} ())) (failure: Postgres.Failure)
     (broke: Text
       → Sql.Live (Postgres.Connection → {Net, Clock, Entropy, Fail | e} a)
       → {Net, Clock, Entropy, Fail | e} a):
@@ -505,7 +519,13 @@ def Sql.Live.beginning
 --| that the author takes on themselves. `notes` is given the first
 --| connection's notes, before `prog` starts, to print or log; if it
 --| fails, the connection is closed and the handler fails with its reason.
---| A later connection's notes are not passed on.
+--| When a later connection has notes the first didn't, `notes` is given
+--| those, and a failure of it is ignored.
+--|
+--| The database may be ahead of the program, for a rollout in which the
+--| old copy works on beside a newer one: which migrations it goes on
+--| beside, at its start as at a new connection, is the table at the top of
+--| [`Sql.verify`]'s file. Each is a note.
 --|
 --| `tables` are the program's tables, `[Jobs.table.described,
 --| Charges.table.described]`: each is compared with `schema` before the
@@ -529,13 +549,18 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
     (tables: List Sql.Described := []) (notes: List Text → {Net, Clock, Entropy, Fail | e} () := _ => ())
     (prog: () → {Sql db, Net, Clock, Entropy, Fail | e} a):
     {Net, Clock, Entropy, Fail | e} a :=
-  let door: Sql.Door := { settings, schema, accepted }
+  let first: Sql.Door () := { settings, schema, accepted, told = [], tell = () }
   let attempts := tries.max 1
   let own := (schema.compared tables).allowing accepted
   (if own.stops.isEmpty then () else Fail.fail "the program's tables are not what the schema says:\n${own.describe}")
-  match door.connect with
+  match first.connect with
     | Err why => Fail.fail why
     | Ok (connection, noted) =>
+      -- Later, an operation of the program's is waiting for the connection: a `notes` that fails doesn't fail it.
+      let tell: List Text → {Net, Clock, Entropy, Fail | e} () := lines =>
+        let _ := Fail.toResult (() => notes lines)
+        ()
+      let door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e} ()) := { first | told = noted, tell }
       -- A `notes` that fails stops the handler before the program starts: not with a connection held.
       (match Fail.toResult (() => notes (own.notes ++ noted)) with
         | Ok _ => ()

@@ -722,6 +722,43 @@ test "Sql.overPostgres: an accepted stop lets the handler start, and reaches the
   Sql.Tests.starting Sql.Tests.ahead [Sql.Tests.behind] (Sql.Tests.checked ++ [Postgres.Tests.goodbye])
     == ((["accepted: ${Sql.Tests.behind}"], "started"), [])
 
+test "Sql.overPostgres: a new connection to a database that has moved ahead goes on, and tells only the notes that are new" :=
+  let extra: Text → List Net.Exchange := name =>
+    [
+      Sql.Tests.set "serializable" "UTC" "ISO, MDY",
+      Postgres.Tests.hears
+        (Sql.Migrate.catalogueQueries ++ Sql.Verify.queries)
+        ([Sql.Verify.Tests.answer [["toys", "r"], if name != "" => [name, "r"]]]
+          ++ ((Sql.Migrate.catalogueQueries ++ Sql.Verify.queries).drop 1).map (_ => Postgres.Tests.gave [])
+          ++ [Postgres.Tests.ready Idle])
+    ]
+  Entropy.predictable 0 (() =>
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.expecting
+        [
+          [Postgres.Tests.hello, ..extra ""] ++ [Postgres.Tests.on ["select who from seats"] [Net.Step.HangsUp]],
+          [Postgres.Tests.hello, ..extra "boxes"] ++ [Sql.Tests.seats, Postgres.Tests.goodbye]
+        ]
+        (() =>
+          State.run ([]: List Text) (() =>
+            match Fail.toResult (() =>
+              Sql.overPostgres Postgres.Tests.desk
+                { tables = [] }
+                [db := ()]
+                (notes := lines => State.modify (said => said ++ ["told:", ..lines]))
+                (() => "${Sql.Tests.count "select who from seats"} seats")) with
+              | Ok said => said
+              | Err why => "failed: ${why}"))))
+    == (
+      (
+        ["told:", "toys is in the database and not in the schema: the library never touches it",
+          "the schema names no migrations: whether all have run was not checked", "told:",
+          "boxes is in the database and not in the schema: the library never touches it"],
+        "2 seats"
+      ),
+      []
+    )
+
 --| How the handler starts with [`Sql.Tests.shelfSchema`], when the program
 --| gives these tables: the notes, what it gave or how it failed, and
 --| where the scripts were left.
