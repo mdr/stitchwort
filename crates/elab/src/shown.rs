@@ -1,10 +1,11 @@
 //! Showing values in messages, cut to a readable size: a failing test's
 //! sides (D601) and a counterexample's (`counterexample/`).
 
+use crate::check::quote_internal;
 use stitchwort_core::collections::HashMap;
 use stitchwort_core::pretty::NameScope;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::value::{apply, eval, force, quote};
+use stitchwort_core::value::{apply, eval, force};
 use stitchwort_core::{DataId, Ev, Term, Value};
 
 /// The parts of a value that a failed comparison shows as a text in place
@@ -108,7 +109,7 @@ impl crate::Elaborator {
                 Showing::Show(to_source) => {
                     let shown = eval(g, &[], term)
                         .and_then(|value| apply(g, to_source.clone(), value))
-                        .and_then(|text| quote(g, 0, &text))
+                        .and_then(|text| quote_internal(g, 0, &text))
                         .ok()
                         .and_then(|text| text_chars(g, &text));
                     match shown {

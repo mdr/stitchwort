@@ -143,15 +143,13 @@ pub fn term(g: &Ev, names: &[Name], term: &Term) -> String {
     })
 }
 
+/// The text to print in place of a part of a term, if it has one.
+pub type Shown<'a> = dyn Fn(&Term) -> Option<String> + 'a;
+
 /// [`term`], with the parts `shown` gives a text for printed as that text
 /// in place of their structure: a value by its own `Show`, or `…` for one
 /// that mustn't be opened (a failed comparison's sides).
-pub fn term_shown(
-    g: &Ev,
-    names: &[Name],
-    term: &Term,
-    shown: &dyn Fn(&Term) -> Option<String>,
-) -> String {
+pub fn term_shown(g: &Ev, names: &[Name], term: &Term, shown: &Shown<'_>) -> String {
     with_operation(g, || {
         let mut names = names.to_vec();
         let printer = Printer::new(g, None);
@@ -1241,7 +1239,7 @@ struct Printer<'g> {
     decider: RefCell<Option<&'g dyn NameScope>>,
     /// Parts printed as a given text in place of their structure
     /// ([`term_shown`]).
-    shown: RefCell<Option<&'g dyn Fn(&Term) -> Option<String>>>,
+    shown: RefCell<Option<&'g Shown<'g>>>,
     /// By context level, whether the variable's type ends in `Prop`
     /// ([`is_predicate_type`]); empty when the types aren't known.
     predicates: RefCell<Vec<bool>>,
