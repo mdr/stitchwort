@@ -1,6 +1,9 @@
 --| `Nat` arithmetic and its lemmas.
 -- This file was the prelude's arithmetic, division and number-helper blocks
 -- after the core's division primitives.
+-- Proofs here can't use `arithmetic`: the tactic needs `Int/Int.sw`, which
+-- needs this file (E-NAMESPACE-CYCLE). Lemmas that want it go in
+-- `Nat/Scaling.sw` or `Nat/Order.sw`.
 
 --| Arithmetic lemmas (the basic laws of `+` and `*` are in the core, for the
 --| `Add` and `Mul` instances): order and subtraction facts proved by induction,

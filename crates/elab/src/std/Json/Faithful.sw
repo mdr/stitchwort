@@ -76,15 +76,6 @@ theorem Json.fitsItemsMap ∀ (scope: Described.Scope) (shape: Described.Shape) 
     | [] => byComputing
     | [x, ..rest] => rewrite fits x then Json.fitsItemsMap scope shape toData rest fits
 
---| A list's items are read back from their data, from any place on.
-theorem Described.readItemsMap ∀ (toData: a → Described.Data) (fromData: Described.Data → Result a Described.Refusal)
-    (index: Nat) (xs: List a)
-    (back: ∀ (x: a) => fromData (toData x) = Ok x):
-    Described.readItems fromData index (xs.map toData) = Ok xs :=
-  match xs with
-    | [] => byComputing
-    | [x, ..rest] => rewrite back x, Described.readItemsMap toData fromData (index + 1) rest back
-
 --| A list of a faithful codec's values is read back.
 theorem Json.faithfulList ∀ [a: Type] [auto codec: Json.Codec a]
     (item: Json.Faithful a codec):
