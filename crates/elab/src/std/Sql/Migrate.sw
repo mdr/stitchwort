@@ -491,21 +491,13 @@ def Sql.Migrate.ask (connection: Postgres.Connection) (query: Postgres.Query):
     | (Ok answer, after) => (Ok answer, after)
     | (Err failure, after) => (Err failure.describe, after)
 
---| The hash of each migration's text, as the database computes it:
---| SHA-256 of its UTF-8 bytes, in hex.
-def Sql.Migrate.hashed (connection: Postgres.Connection) (migrations: List Sql.Migration):
-    {Net, Clock} (Result (List (Sql.Migration, Text)) Text, Postgres.Connection) :=
-  let queries := migrations.map (migration =>
-    { text = "select encode(sha256(convert_to($1, 'UTF8')), 'hex')", values = [Some migration.text] })
-  match connection.run queries with
-    | (Err failure, after) => (Err failure.describe, after)
-    | (Ok answers, after) =>
-      let hashes := answers.filterMap (answer =>
-        match answer.rows with
-          | [[Some hash]] => Some hash
-          | _ => None)
-      if hashes.length == migrations.length then (Ok (migrations.zip hashes), after)
-      else (Err "the database didn't give a hash for every migration", after)
+--| Each migration with the hash of its text: SHA-256 of its UTF-8 bytes,
+--| in hex ([`Crypto.sha256Hex`]). It is what the database itself gives
+--| for `encode(sha256(convert_to(text, 'UTF8')), 'hex')`, which is how
+--| the hashes were made before this library could hash, so a record
+--| written then still matches.
+def Sql.Migrate.hashed (migrations: List Sql.Migration): List (Sql.Migration, Text) :=
+  migrations.map (migration => (migration, Crypto.sha256Hex migration.text))
 
 --| Run one migration and record it; `Ok` with a line saying what was
 --| done.
@@ -564,16 +556,15 @@ def Sql.Migrate.locked (connection: Postgres.Connection) (migrations: List Sql.M
         | (Ok answer, read) =>
           let recorded := answer.rows.filterMap (match some
             | [Some number, Some file, Some hash] => { number = number.toNat.getOr 0, file, hash })
-          match Sql.Migrate.hashed read migrations with
-            | (Err why, after) => (Err why, after)
-            | (Ok hashed, after) =>
-              let plan :=
-                let pending <- Sql.Migrate.pending hashed recorded
-                let runs <- Result.traverse pending .run
-                Ok (runs.map (run => (run, (hashed.find (.fst.number == run.migration.number)).map .snd |> .getOr "")))
-              match plan with
-                | Err why => (Err why, after)
-                | Ok runs => Sql.Migrate.runAll [] runs after
+          let hashed := Sql.Migrate.hashed migrations
+          let plan :=
+            let pending <- Sql.Migrate.pending hashed recorded
+            Result.traverse
+              (hashed.sortOn .fst.number |> .filter ((migration, _) => pending.any (.number == migration.number)))
+              ((migration, hash) => migration.run.map (run => (run, hash)))
+          match plan with
+            | Err why => (Err why, read)
+            | Ok runs => Sql.Migrate.runAll [] runs read
 
 --| Run on a live database the migrations it hasn't run, in order, each
 --| recorded with its text's hash; the lines say what was done. Nothing
@@ -742,6 +733,14 @@ test "Sql.Migrate: a statement that can't be in a transaction must be alone" :=
     ∧ (run "create table a (id bigint); create unique index concurrently i on a (id);").isErr
     ∧ (run "begin; create table a (id bigint); commit;").isErr
     ∧ (run "-- only a comment").isErr
+
+-- The digest is `sha256sum`'s for a file of this one line, and what
+-- PostgreSQL's `encode(sha256(convert_to(…, 'UTF8')), 'hex')` gave when the
+-- database did the hashing.
+test "Sql.Migrate: a migration's hash is the SHA-256 of its text, in hex" :=
+  let seats: Sql.Migration :=
+    { number = 1, file = "0001_seats.sql", text = "create table seats (who text primary key);\n" }
+  Sql.Migrate.hashed [seats] == [(seats, "0b421deb0ae6cf8bf9219052a5d8f11d0fc53bea0880cc423089ad0897724061")]
 
 test "Sql.Migrate: what is still to run, and what is refused" :=
   let file := (number: Nat) (name: Text) => (({ number, file = name, text = "" }: Sql.Migration), "h${number}")

@@ -1,0 +1,27 @@
+-- expect-error: E-UNKNOWN-NAME
+-- As `arrow-match-rest-unknown-name`, for a function that doesn't exist in
+-- the lines after the `match` (SW-8043).
+import Std (List, Option, Result)
+
+type Fault = { at: Nat, problem: Text }
+
+type Entry = { key: Nat, weight: Option Nat }
+
+def num (tokens: List Nat): Result (Nat, List Nat) Fault :=
+  match tokens with
+    | [n, ..rest] => Ok (n, rest)
+    | [] => Err { at = 0, problem = "a number" }
+
+def entry (tokens: List Nat): Result (Entry, List Nat) Fault :=
+  let (entry, after) <- match tokens with
+    | [0, key, ..rest] =>
+      let (weight, after) <- match rest with
+        | [1, ..more] =>
+          let (weight, after) <- num more
+          Ok (Some weight, after)
+        | _ => Ok (None, rest)
+      Ok (mkEntry key weight, after)
+    | _ =>
+      let (key, after) <- num tokens
+      Ok ({ key, weight = None }, after)
+  Ok (entry, after)

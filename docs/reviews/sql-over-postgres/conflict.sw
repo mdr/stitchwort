@@ -35,24 +35,21 @@ def rival (): {Postgres.Asking, Throw Text} Text :=
   let _ := Postgres.Asking.ask { text = "insert into seats values ('rival')" }
   "the rival saw ${seen} taken"
 
--- The rival draws its own random bytes: a program run by `Sql.overPostgres`
--- can't say `Entropy` in its row, which the handler's own row names.
-def rivalBooks (settings: Postgres.Settings): {Net, Clock, IO} Text :=
-  match Entropy.system (() => Postgres.connect settings) with
-    | Err failure => "the rival can't connect: ${failure.describe}"
-    | Ok connection =>
-      let (ended, after) := connection.transaction (tries := 1) rival
-      let _ := after.close
-      match ended with
-        | Saved said => "${said}, and committed"
-        | Declined why => why
-        | NotSaved why => "the rival was not saved: ${why.describe}"
-        | NobodyKnows _ => "the rival: nobody knows"
+def rivalBooks (settings: Postgres.Settings): {Net, Clock, Entropy} Text := match Postgres.connect settings with
+  | Err failure => "the rival can't connect: ${failure.describe}"
+  | Ok connection =>
+    let (ended, after) := connection.transaction (tries := 1) rival
+    let _ := after.close
+    match ended with
+      | Saved said => "${said}, and committed"
+      | Declined why => why
+      | NotSaved why => "the rival was not saved: ${why.describe}"
+      | NobodyKnows _ => "the rival: nobody knows"
 
 --| Passes every operation on, noting each read, and after the first read
 --| of all lets the rival book.
-def withRival (settings: Postgres.Settings) (prog: () → {Sql (), Net, Clock, IO, State (List Text) | e} a):
-    {Sql (), Net, Clock, IO, State (List Text) | e} a :=
+def withRival (settings: Postgres.Settings) (prog: () → {Sql (), Net, Clock, Entropy, State (List Text) | e} a):
+    {Sql (), Net, Clock, Entropy, State (List Text) | e} a :=
   handle prog () with
     | return value => value
     | Sql.ask statement, resume =>

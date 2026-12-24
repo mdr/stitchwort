@@ -22,44 +22,29 @@ type Depot = {
   events: List Event
 }
 
-def Parcels.id: Sql.Column Parcel Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Parcels.tracking: Sql.Column Parcel Text :=
-  { name = "tracking", get = .tracking, put = r x => { r | tracking = x } }
-def Parcels.sender: Sql.Column Parcel Text := { name = "sender", get = .sender, put = r x => { r | sender = x } }
-def Parcels.grams: Sql.Column Parcel Nat := { name = "grams", get = .grams, put = r x => { r | grams = x } }
-def Parcels.courier: Sql.Column Parcel (Option Nat) :=
-  { name = "courier", get = .courier, put = r x => { r | courier = x } }
-def Parcels.delivered: Sql.Column Parcel Bool :=
-  { name = "delivered", get = .delivered, put = r x => { r | delivered = x } }
-def Couriers.id: Sql.Column Courier Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Couriers.name: Sql.Column Courier Text := { name = "name", get = .name, put = r x => { r | name = x } }
-def Events.id: Sql.Column Event Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Events.parcel: Sql.Column Event Nat := { name = "parcel", get = .parcel, put = r x => { r | parcel = x } }
-def Events.kind: Sql.Column Event Text := { name = "kind", get = .kind, put = r x => { r | kind = x } }
-
 def Depot.carriedBy: Sql.Link Depot Parcel Courier := {
   table = "parcels",
-  column = Parcels.courier.field,
+  column = Sql.field (.courier),
   rows = .parcels,
   target = "couriers",
-  key = Couriers.id.field,
+  key = Sql.field (.id),
   targetRows = .couriers
 }
 
 def Depot.eventOf: Sql.Link Depot Event Parcel := {
   table = "events",
-  column = Events.parcel.field,
+  column = Sql.field (.parcel),
   rows = .events,
   target = "parcels",
-  key = Parcels.id.field,
+  key = Sql.field (.id),
   targetRows = .parcels
 }
 
 def Couriers.table: Sql.Table Depot Courier := {
   name = "couriers",
-  shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with Couriers.id |> .with Couriers.name,
+  shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name),
   whole = courier => byComputing,
-  key = Couriers.id.unique,
+  key = Sql.unique (.id),
   referredBy = [Depot.carriedBy.back],
   rows = .couriers,
   put = depot rows => { depot | couriers = rows },
@@ -70,15 +55,15 @@ def Parcels.table: Sql.Table Depot Parcel := {
   name = "parcels",
   shape = Sql.Shape.of ((id: Nat) (tracking sender: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
     { id, tracking, sender, grams, courier, delivered })
-    |> .with Parcels.id
-    |> .with Parcels.tracking
-    |> .with Parcels.sender
-    |> .with Parcels.grams
-    |> .with Parcels.courier
-    |> .with Parcels.delivered,
+    |> .with (.id)
+    |> .with (.tracking)
+    |> .with (.sender)
+    |> .with (.grams)
+    |> .with (.courier)
+    |> .with (.delivered),
   whole = parcel => byComputing,
-  key = Parcels.id.unique,
-  unique = [Parcels.tracking.unique],
+  key = Sql.unique (.id),
+  unique = [Sql.unique (.tracking)],
   references = [Depot.carriedBy.out],
   referredBy = [Depot.eventOf.back],
   rows = .parcels,
@@ -89,11 +74,11 @@ def Parcels.table: Sql.Table Depot Parcel := {
 def Events.table: Sql.Table Depot Event := {
   name = "events",
   shape = Sql.Shape.of ((id parcel: Nat) (kind: Text) => { id, parcel, kind })
-    |> .with Events.id
-    |> .with Events.parcel
-    |> .with Events.kind,
+    |> .with (.id)
+    |> .with (.parcel)
+    |> .with (.kind),
   whole = event => byComputing,
-  key = Events.id.unique,
+  key = Sql.unique (.id),
   references = [Depot.eventOf.out],
   rows = .events,
   put = depot rows => { depot | events = rows },
@@ -104,4 +89,4 @@ theorem couriersFit: Couriers.table.faults Schema.current = [] := byDecision
 theorem parcelsFit: Parcels.table.faults Schema.current = [] := byDecision
 theorem eventsFit: Events.table.faults Schema.current = [] := byDecision
 
-def parcelsOf (sender: Text): Sql.Query Depot Parcel := Parcels.table.all |> .where (Parcels.sender.is sender)
+def parcelsOf (sender: Text): Sql.Query Depot Parcel := Parcels.table.all |> .whereIs (.sender) sender

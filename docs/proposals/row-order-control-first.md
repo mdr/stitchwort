@@ -73,7 +73,7 @@ expression is read), a row born sorted in the second check
 and read in `cache/rows.rs` (the `Codec`), printed in `cache/dump.rs`,
 and part of the smart cache's answer about an ability in
 `cache/shadow.rs`. Two messages read its name (`Std.Parse`,
-`Std.Files`).
+`Std.Files`, and `Std.Throw` for the note on two `Throw`s in one row).
 
 ## The alternatives
 

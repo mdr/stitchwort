@@ -229,12 +229,14 @@ test "Postgres: a cleartext password is sent once, when asked for, and never pri
 
 test "Postgres: sign-in this client can't do, or isn't given the means to, is a value" :=
   let fresh := Postgres.SignIn.start None
+  let noNonce := Postgres.SignIn.start (Some (Secret.of "hunter2"))
   let sasl := (Bytes.fromNats [82, 0, 0, 0, 23, 0, 0, 0, 10]).append "SCRAM-SHA-256\u{0}\u{0}".utf8
   ((fresh.hear (Authentication Cleartext)).fst |> matches | NoPassword)
     ∧ (match (Postgres.read sasl).fst with
       | Message (Authentication (Sasl ["SCRAM-SHA-256"])) => True
       | _ => False)
-    ∧ (match (fresh.hear (Authentication (Sasl ["SCRAM-SHA-256"]))).fst with
+    ∧ ((fresh.hear (Authentication (Sasl ["SCRAM-SHA-256"]))).fst |> matches | NoPassword)
+    ∧ (match (noNonce.hear (Authentication (Sasl ["SCRAM-SHA-256"]))).fst with
       | UnknownMethod method => method == "SASL (SCRAM-SHA-256)"
       | _ => False)
     ∧ ((fresh.hear (ReadyForQuery Idle)).fst |> matches | Astray _)

@@ -349,9 +349,10 @@ places in `Tables.sw` that said `owner`.)
 **`apply`**, on a live database:
 
 - *What has run* is recorded in `stitchwort_migrations` (number, file,
-  hash, time). The hash is SHA-256 of the file's text, computed by the
-  database (`encode(sha256(convert_to($1, 'UTF8')), 'hex')`): std has no
-  hash function.
+  hash, time). The hash is SHA-256 of the file's text in hex,
+  `Crypto.sha256Hex` (SW-8007). Until std could hash, the database
+  computed it (`encode(sha256(convert_to($1, 'UTF8')), 'hex')`), which
+  gives the same text, so records made then still match.
 - *Refused, with nothing run:* a recorded file whose text has changed, or
   that is gone or renamed; a new file numbered before one that has run;
   two files with one number; a file that opens or ends a transaction
@@ -1070,17 +1071,24 @@ input type). The other two need the compiler:
   `byDecision` at the same place decides it. One call that works for
   some input types and not others would be worse than the line it saves.
 
-**`audit --trust` doesn't list meanings yet.** It lists what `main`
-reaches of two kinds, operations and natives, both found by lowering
-(`stitchwort_rt::lower::reached`, read in `crates/driver/src/trust.rs`). A
-meaning is neither. It needs a third list there: the definitions `main`
-reaches that call `Sql.Checked.meaning` (found as `reached.unnamed` finds
-the callers of `IO.host`), printed as "meanings given to SQL text, which
-nothing checks against the text", each with its file and line. The
-library is ready for it: `Sql.Checked.meaning` is the one function that
-makes a `Sql.Meant` in the examples, though the type is a plain record,
-so the list should also name a definition that builds one by hand. Not
-built in this lane (a compiler change).
+**`audit` lists meanings as trusted** (SW-8064). A definition gives a
+meaning when its body calls `Sql.Checked.meaning` or builds a `Sql.Meant`
+by hand (`crates/driver/src/meanings.rs`). `stitchwort audit FILE` lists
+the givers `main` reaches as a third kind of trust, beside operations and
+natives; `--trust` explains them, each with its place and the name of the
+definition that holds its text. And a theorem that depends on a giver,
+through its statement or its proof, is printed with a line for each, as
+`topIsHeaviest` is:
+
+```
+✓ topIsHeaviest
+    rests on the meaning `heaviest` (sql-service.sw:220) gives to the text `heaviestText`, which nothing checks against the text
+```
+
+It is found by the walk that finds a theorem's axioms, so it follows
+every definition the theorem mentions. A theorem about a meaning that is
+a parameter (the library's own `Sql.Meant.fetchOnModel`) rests on none.
+It is a note, not a failure: there is no allowlist of meanings.
 
 ## A key the database makes (SW-8004)
 

@@ -24,45 +24,31 @@ type Library = { books: List Book, readers: List Reader, loans: List Loan }
 
 def Loan.isOpen (loan: Loan): Bool := loan.returned.isNone
 
-def Books.id: Sql.Column Book Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Books.title: Sql.Column Book Text := { name = "title", get = .title, put = r x => { r | title = x } }
-
-def Readers.id: Sql.Column Reader Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Readers.name: Sql.Column Reader Text := { name = "name", get = .name, put = r x => { r | name = x } }
-
-def Loans.id: Sql.Column Loan Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Loans.book: Sql.Column Loan Nat := { name = "book", get = .book, put = r x => { r | book = x } }
-def Loans.reader: Sql.Column Loan Nat := { name = "reader", get = .reader, put = r x => { r | reader = x } }
-def Loans.lent: Sql.Column Loan Nat := { name = "lent", get = .lent, put = r x => { r | lent = x } }
-def Loans.due: Sql.Column Loan Nat := { name = "due", get = .due, put = r x => { r | due = x } }
-def Loans.returned: Sql.Column Loan (Option Nat) :=
-  { name = "returned", get = .returned, put = r x => { r | returned = x } }
-
 --| loans.book → books.id
 def Library.ofBook: Sql.Link Library Loan Book := {
   table = "loans",
-  column = Loans.book.field,
+  column = Sql.field (.book),
   rows = .loans,
   target = "books",
-  key = Books.id.field,
+  key = Sql.field (.id),
   targetRows = .books
 }
 
 --| loans.reader → readers.id
 def Library.borrower: Sql.Link Library Loan Reader := {
   table = "loans",
-  column = Loans.reader.field,
+  column = Sql.field (.reader),
   rows = .loans,
   target = "readers",
-  key = Readers.id.field,
+  key = Sql.field (.id),
   targetRows = .readers
 }
 
 def Books.table: Sql.Table Library Book := {
   name = "books",
-  shape = Sql.Shape.of ((id: Nat) (title: Text) => { id, title }) |> .with Books.id |> .with Books.title,
+  shape = Sql.Shape.of ((id: Nat) (title: Text) => { id, title }) |> .with (.id) |> .with (.title),
   whole = book => byComputing,
-  key = Books.id.unique,
+  key = Sql.unique (.id),
   referredBy = [Library.ofBook.back],
   rows = .books,
   put = library rows => { library | books = rows },
@@ -71,9 +57,9 @@ def Books.table: Sql.Table Library Book := {
 
 def Readers.table: Sql.Table Library Reader := {
   name = "readers",
-  shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with Readers.id |> .with Readers.name,
+  shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name),
   whole = reader => byComputing,
-  key = Readers.id.unique,
+  key = Sql.unique (.id),
   referredBy = [Library.borrower.back],
   rows = .readers,
   put = library rows => { library | readers = rows },
@@ -84,14 +70,14 @@ def Loans.table: Sql.Table Library Loan := {
   name = "loans",
   shape = Sql.Shape.of ((id book reader lent due: Nat) (returned: Option Nat) =>
     { id, book, reader, lent, due, returned })
-    |> .with Loans.id
-    |> .with Loans.book
-    |> .with Loans.reader
-    |> .with Loans.lent
-    |> .with Loans.due
-    |> .with Loans.returned,
+    |> .with (.id)
+    |> .with (.book)
+    |> .with (.reader)
+    |> .with (.lent)
+    |> .with (.due)
+    |> .with (.returned),
   whole = loan => byComputing,
-  key = Loans.id.unique,
+  key = Sql.unique (.id),
   references = [Library.ofBook.out, Library.borrower.out],
   rows = .loans,
   put = library rows => { library | loans = rows },

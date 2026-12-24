@@ -828,9 +828,15 @@ fn load_project(name: &str, path: &Path, session: &mut Session) -> Result<(), Ve
 /// What's wrong with accepted project `name`: errors, open goals or failed
 /// tests.
 fn accepted_project_failures(name: &str, path: &Path) -> Vec<String> {
-    let mut failures = Vec::new();
     let mut session = untimed(Session::for_stack(STACK));
-    if let Err(diagnostics) = load_project(name, path, &mut session) {
+    project_failures_in(name, path, &mut session)
+}
+
+/// [`accepted_project_failures`] in a session that may hold other things
+/// already: the library, loaded for an earlier project.
+fn project_failures_in(name: &str, path: &Path, session: &mut Session) -> Vec<String> {
+    let mut failures = Vec::new();
+    if let Err(diagnostics) = load_project(name, path, session) {
         failures.push(format!(
             "{name}:\n{}",
             rendered(&session.sources, &diagnostics)
@@ -898,6 +904,93 @@ fn the_trip_journal_checks() {
     .flatten()
     .collect::<Vec<_>>();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// The services and programs kept under `docs/reviews`, which nothing in
+/// `examples/` covers (SW-8060). The loans service is the one whole
+/// service written by somebody who had only the docs; it broke on a
+/// library change and nothing noticed, because only a script somebody had
+/// to run checked it. The programs are run by hand against a real
+/// PostgreSQL, so here they only have to check.
+const REVIEW_PROJECTS: &[(&str, &str)] = &[
+    ("library-loans", "library-loans"),
+    ("parcels", "sql-migrations/parcels"),
+];
+
+const REVIEW_PROGRAMS: &[&str] = &[
+    "sql-over-postgres/added.sw",
+    "sql-over-postgres/conflict.sw",
+    "sql-over-postgres/refused.sw",
+    "sql-over-postgres/steady.sw",
+    "sql-over-postgres/twice.sw",
+    "postgres-conformance/agreement.sw",
+    "postgres-conformance/conformance.sw",
+    "postgres-conformance/parcels.sw",
+    "postgres-conformance/scram.sw",
+    "postgres-session-probe/session.sw",
+    "service-newcomer-trial/rooms.sw",
+    "service-newcomer-trial/split.sw",
+    "second-service/tools.sw",
+    "third-service/invoices.sw",
+    "third-service/ledger.sw",
+];
+
+/// Loaded first so the SQL library is in the session before the mark each
+/// program is rewound to: elaborating it is most of what one of these
+/// costs (about 20 s), and this way it is paid once. Only for speed: if it
+/// stops checking, the test still says what it should, more slowly.
+const REVIEW_WARM_UP: &str = "import Std (Clock, Entropy, Fail, Net, Postgres, Sql)\n\n\
+    def warmUp (settings: Postgres.Settings) (schema: Sql.Schema): {Net, Clock, Entropy, Fail} () :=\n  \
+    Sql.overPostgres [db := ()] settings schema (() => ())\n";
+
+/// The loans service checks, proofs and all, and its tests pass; the other
+/// project and every program under `docs/reviews` still check. One
+/// session for all of them, rewound between.
+#[test]
+fn the_review_services_and_programs_still_check() {
+    let reviews = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/reviews");
+    let failures = par_map_labelled(
+        STACK,
+        &[reviews],
+        |_| "docs/reviews".to_string(),
+        |reviews| {
+            let mut session = untimed(Session::for_stack(STACK));
+            let empty = session.mark();
+            if session.load("warm-up.sw", REVIEW_WARM_UP).is_err() {
+                session.rewind(&empty);
+            }
+            let warm = session.mark();
+            let mut failures = Vec::new();
+            for (name, folder) in REVIEW_PROJECTS {
+                failures.extend(project_failures_in(
+                    name,
+                    &reviews.join(folder),
+                    &mut session,
+                ));
+                session.rewind(&warm);
+            }
+            for file in REVIEW_PROGRAMS {
+                let text = std::fs::read_to_string(reviews.join(file))
+                    .unwrap_or_else(|e| panic!("docs/reviews/{file}: {e}"));
+                if let Err(diagnostics) = session.load(file, &text) {
+                    failures.push(format!(
+                        "docs/reviews/{file}:\n{}",
+                        rendered(&session.sources, &diagnostics)
+                    ));
+                }
+                session.rewind(&warm);
+            }
+            failures
+        },
+    )
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>();
+    assert!(
+        failures.is_empty(),
+        "these are kept under docs/reviews and should check but don't:\n\n{}",
+        failures.join("\n")
+    );
 }
 
 #[test]
