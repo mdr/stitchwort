@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` found nothing to split on, and nothing closes the goal
+   ╭─[ reject/cases-empty-data-goal.sw:6:29 ]
+   │
+ 6 │ def data (e: Empty): Nat := cases
+   │                             ──┬──  
+   │                               ╰──── this `cases`
+   │ 
+   │ Note 1: goal: Nat
+   │ 
+   │ Note 2: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+───╯

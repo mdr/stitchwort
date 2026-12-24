@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `C`
+| C => ?
+    ╭─[ reject/match-carried-inner-missing-arm.sw:20:7 ]
+    │
+ 20 │ ╭─▶       match k with
+    ┆ ┆   
+ 22 │ ├─▶         | B => byComputing
+    │ │                                
+    │ ╰──────────────────────────────── missing case: no alternative of this `match` matches `C`
+────╯
+try: add `| C => ?`

@@ -645,10 +645,116 @@ fn check_match_as_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term>
     // statement has arms checked against it too (`Ctx::statement`).
     let arms = (cx.statement.as_ref()).is_some_and(|s| s.at == expr.span());
     let statement_arms = std::mem::replace(&mut cx.statement_arms, arms);
-    let result = lifted(cx, scrutinees, alts, span, kind, goal, base);
+    let before = crate::undo::Snapshot::take(cx);
+    // Whether an error is about this `match`, not one inside an alternative.
+    let own = |e: &Diagnostic| e.primary_span() == Some(span);
+    let result = match lifted(cx, scrutinees, alts, span, kind, goal, base) {
+        Err(e) if e.kind == Kind::ScrutineesOverlap && own(&e) => {
+            match without_carried(cx, scrutinees, alts) {
+                Some((scrutinees, alts, carried)) => {
+                    before.restore(cx);
+                    cx.reset(mark);
+                    cx.statement_arms = arms;
+                    // The second attempt's own error is the one to read (a
+                    // wrong arm, a missing one), unless it is the same
+                    // refusal of this `match` again.
+                    let fired =
+                        crate::retries::fire(crate::retries::Site::MatchCarried, Some(span), &e);
+                    let second = lifted(cx, &scrutinees, &alts, span, kind, goal, base);
+                    fired.outcome(&second);
+                    match second {
+                        Err(again) if again.kind == Kind::ScrutineesOverlap && own(&again) => {
+                            Err(e)
+                        }
+                        // A missing case is worded by the columns checked:
+                        // say which the source has besides, and offer no
+                        // arm to paste, which would be a column short.
+                        Err(mut again)
+                            if own(&again)
+                                && again.detail.as_ref().is_some_and(|d| d.missing.is_some()) =>
+                        {
+                            again.detail_mut().missing = None;
+                            Err(again.with_note(format!(
+                                "this `match` was checked without {carried}, which it only carries \
+                                 along (generalising the other scrutinees refines it in each \
+                                 alternative already): the alternative to add has `_` there too"
+                            )))
+                        }
+                        second => second,
+                    }
+                }
+                None => Err(e),
+            }
+        }
+        result => result,
+    };
     cx.statement_arms = statement_arms;
     cx.reset(mark);
     result
+}
+
+/// A `match` whose scrutinees overlap, without the ones that are only
+/// carried along: a `let`-bound local (as `rewrite … at h then` rebinds
+/// `h`) whose pattern in every alternative is `_` or its own name. Such a
+/// column tests nothing, and generalising the other scrutinees already
+/// gives the name its refined type in the alternatives, as it does every
+/// hypothesis in scope; as a scrutinee it is the `let`'s value, an
+/// expression whose type mentions the others, which isn't generalised
+/// (SW-7730). With their names, for a note. `None` if no scrutinee is
+/// one, or none would be left.
+fn without_carried(
+    cx: &Ctx,
+    scrutinees: &[Scrutinee],
+    alts: &[Alt],
+) -> Option<(Vec<Scrutinee>, Vec<Alt>, String)> {
+    let carried: Vec<bool> = (scrutinees.iter().enumerate())
+        .map(|(column, s)| {
+            let Expr::Var(x) = &s.expr else {
+                return false;
+            };
+            s.name.is_none()
+                && (cx.lookup(&x.text)).is_some_and(|l| cx.lets[l].is_some())
+                && alts.iter().all(|alt| match alt.patterns.get(column) {
+                    Some(Pattern::Wildcard(_)) => true,
+                    // Its own name, which no other pattern of the
+                    // alternative binds to something else.
+                    Some(Pattern::Var(name)) => {
+                        name.text == x.text
+                            && (alt.patterns.iter().enumerate()).all(|(other, p)| {
+                                let mut bound = Vec::new();
+                                crate::autobind::pattern_vars(p, &mut bound);
+                                other == column || !bound.contains(&x.text.to_string())
+                            })
+                    }
+                    _ => false,
+                })
+        })
+        .collect();
+    if !carried.contains(&true) || !carried.contains(&false) {
+        return None;
+    }
+    let keep = |column: &usize| !carried[*column];
+    let names: Vec<String> = (scrutinees.iter().zip(&carried))
+        .filter(|(_, carried)| **carried)
+        .map(|(s, _)| match &s.expr {
+            Expr::Var(x) => format!("`{}`", x.text),
+            _ => unreachable!("a carried scrutinee is a name"),
+        })
+        .collect();
+    let scrutinees = (scrutinees.iter().enumerate())
+        .filter(|(column, _)| keep(column))
+        .map(|(_, s)| s.clone())
+        .collect();
+    let alts = (alts.iter())
+        .map(|alt| Alt {
+            patterns: (alt.patterns.iter().enumerate())
+                .filter(|(column, _)| keep(column))
+                .map(|(_, p)| p.clone())
+                .collect(),
+            ..alt.clone()
+        })
+        .collect();
+    Some((scrutinees, alts, names.join(", ")))
 }
 
 /// A result the parser wrote into a clause lambda: `Some e` and the last
@@ -2364,6 +2470,7 @@ fn generalised_read(
                     "one scrutinee of this `match` is part of another, which this version \
                      can't generalise",
                 )
+                .with_kind(Kind::ScrutineesOverlap)
                 .with_label(a.span, "this is part of")
                 .with_label(b.span, "this"));
             }
@@ -2373,6 +2480,7 @@ fn generalised_read(
                     "the type of one scrutinee of this `match` mentions another, which this \
                      version can't generalise",
                 )
+                .with_kind(Kind::ScrutineesOverlap)
                 .with_label(b.span, "this one's type mentions")
                 .with_label(a.span, "this one")
                 .with_note(

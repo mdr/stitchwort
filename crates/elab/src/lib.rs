@@ -2656,21 +2656,30 @@ impl Elaborator {
                 // A test that may fail has its sides computed on their own,
                 // since the ones noted while checking it are variables its
                 // computations' results were bound to.
-                if fallible && !partial {
-                    probe::fallible_sides(e, expr, span);
+                if fallible || partial {
+                    // Checking a side again must not note the test's `?`s
+                    // again, at another type.
+                    let goals = e.pending_goals();
+                    probe::fallible_sides(e, expr, span, partial);
+                    e.drop_goals_since(goals);
                 }
                 // Nothing refers to the test, so its helpers are admitted first.
                 e.lift(&label, false)?;
                 let body = e.finish(&term, 0)?;
                 // The probe is only for showing a failure: what can't be
-                // finished is left out. A partial test has none: its parts
-                // can't be computed apart from the run.
-                let probe =
-                    (!partial).then(|| probe::build(e, &e.decl.sides_capture.borrow(), expr));
-                Ok((body, probe, ty))
+                // finished is left out.
+                let probe = probe::build(e, &e.decl.sides_capture.borrow(), expr);
+                Ok((body, Some(probe), ty))
             });
             match result {
-                Err(d) if !partial && d.kind == Kind::Partial => partial = true,
+                Err(d) if !partial && d.kind == Kind::Partial => {
+                    // A failure's explanation computes each side through
+                    // `testOutcome`.
+                    if !self.unit.loading_prelude {
+                        self.load_test_outcome()?;
+                    }
+                    partial = true;
+                }
                 Err(d) if !fallible && d.kind == Kind::Ability => {
                     self.load_test_outcome()?;
                     fallible = true;
@@ -4065,10 +4074,87 @@ impl Elaborator {
         mut attempt: impl FnMut(&mut Self) -> Result<T>,
     ) -> Result<T> {
         let outer = std::mem::take(&mut *self.decl.builds.borrow_mut());
-        let result = self
-            .variables_retried(|e| e.settle_retried(|e| e.local_retries(key, owner, &mut attempt)));
+        let result = self.propositions_retried(|e| {
+            e.variables_retried(|e| e.settle_retried(|e| e.local_retries(key, owner, &mut attempt)))
+        });
         *self.decl.builds.borrow_mut() = outer;
         result
+    }
+
+    /// Runs `attempt`, the elaboration of a body; if it fails and a named
+    /// condition or an annotation in it was a proposition with literals or
+    /// dictionaries still to be settled (`if h: 1200 ≤ 30000 then …`), runs
+    /// it once more with those settled before the proof is used
+    /// ([`Self::settle_proposition`], SW-7790). A body that checks without
+    /// is the same term as before the rule. If both fail, the first error is
+    /// given (unless the second found false what the first couldn't
+    /// decide), with what the first attempt left for the messages; the goals
+    /// and the types noted for the editor are the second's, as in
+    /// [`Self::settle_retried`].
+    fn propositions_retried<T>(
+        &mut self,
+        mut attempt: impl FnMut(&mut Self) -> Result<T>,
+    ) -> Result<T> {
+        let outer_on = self.decl.settle_propositions.replace(false);
+        let outer_waited = self.decl.proposition_waited.replace(false);
+        let warnings = self.unit.warnings.len();
+        let lambda_warnings = self.attempt.lambda_warnings.borrow().len();
+        let branch_errors = self.attempt.branch_errors.borrow().len();
+        let flags = (
+            self.decl.failed_mentioned.get(),
+            self.decl.stuck_on_goal.borrow().clone(),
+        );
+        let first = attempt(self);
+        let waited = self.decl.proposition_waited.replace(outer_waited);
+        let first_error = match first {
+            Err(e) if waited && !undo::fatal(&e) && e.code != goals::UNFINISHED => e,
+            first => {
+                self.decl.settle_propositions.set(outer_on);
+                return first;
+            }
+        };
+        // Pending since `attempt`'s first `clear_metas`, so all its own.
+        self.drop_goals_since(0);
+        self.drop_local_types_since(0);
+        self.drop_steps_since(0);
+        self.drop_probe_pending();
+        let first_warnings = self.unit.warnings.split_off(warnings);
+        let first_lambda_warnings =
+            (self.attempt.lambda_warnings.borrow_mut()).split_off(lambda_warnings);
+        let first_branches = (self.attempt.branch_errors.borrow_mut()).split_off(branch_errors);
+        let first_flags = (
+            self.decl.failed_mentioned.replace(flags.0),
+            self.decl.stuck_on_goal.replace(flags.1),
+        );
+        self.decl.settle_propositions.set(true);
+        let fired = retries::fire(retries::Site::PropositionsBody, None, &first_error);
+        let again = attempt(self);
+        fired.outcome(&again);
+        self.decl.settle_propositions.set(outer_on);
+        self.decl.proposition_waited.set(outer_waited);
+        match again {
+            // Settled, `most ≤ 100000` is `300000 ≤ 100000`: that it is false
+            // says more than that it couldn't be decided.
+            Err(again) if first_error.kind == Kind::StuckGoal && again.kind == Kind::FalseGoal => {
+                Err(again)
+            }
+            Err(again) if !undo::fatal(&again) && again.code != goals::UNFINISHED => {
+                self.unit.warnings.truncate(warnings);
+                self.unit.warnings.extend(first_warnings);
+                let mut lambda = self.attempt.lambda_warnings.borrow_mut();
+                lambda.truncate(lambda_warnings);
+                lambda.extend(first_lambda_warnings);
+                drop(lambda);
+                let mut branches = self.attempt.branch_errors.borrow_mut();
+                branches.truncate(branch_errors);
+                branches.extend(first_branches);
+                drop(branches);
+                self.decl.failed_mentioned.set(first_flags.0);
+                *self.decl.stuck_on_goal.borrow_mut() = first_flags.1;
+                Err(first_error)
+            }
+            again => again,
+        }
     }
 
     /// Runs `attempt`, the elaboration of a body, with variables a call's

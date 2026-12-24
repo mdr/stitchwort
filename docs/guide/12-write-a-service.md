@@ -352,15 +352,13 @@ A test checks the requests you thought of. A theorem covers all of them.
 <!-- snippet: quotes.sw#never-over -->
 ```stitchwort
 --| No quote is over £47.50, whatever is asked for.
-theorem Tariff.neverOver ∀ (zone: Zone) (weight: Weight): Tariff.pence zone weight ≤ 4750 :=
-  let ok := weight.ok
-  match zone with
-    | Mainland => arithmetic
-    | Highlands => arithmetic
-    | Offshore => arithmetic
+theorem Tariff.neverOver ∀ (zone: Zone) (weight: Weight): Tariff.pence zone weight ≤ 4750 := match zone with
+  | Mainland => arithmetic
+  | Highlands => arithmetic
+  | Offshore => arithmetic
 ```
 
-For every zone and every weight that can exist, the price is at most £47.50. `weight.ok` is the weight's own proof that it is at most 30 kg; `arithmetic` does the rest for each zone. Change a rate so that it breaks and the file stops compiling.
+For every zone and every weight that can exist, the price is at most £47.50. A `Weight` in scope brings its own proof that it is at most 30 kg, the `ok` field, and `arithmetic` reads it and does the rest for each zone. Change a rate so that it breaks and the file stops compiling.
 
 That was about the rule. The same can be said of the handler, refusals and all:
 

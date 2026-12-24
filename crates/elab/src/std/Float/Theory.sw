@@ -5918,7 +5918,7 @@ test "Float.roundTenthsOfFloor" :=
 
 -- Negation and subtraction in the total order
 
-theorem Float.Theory.bitsBelow ∀ (x: Float): x.bits < 18446744073709551616 := arithmetic [x.valid]
+theorem Float.Theory.bitsBelow ∀ (x: Float): x.bits < 18446744073709551616 := arithmetic
 
 --| Flipping the sign of a pattern mirrors its key about -½: `key (flip n) = -1 - key n`.
 theorem Float.Theory.keyFlip ∀ (n: Nat)

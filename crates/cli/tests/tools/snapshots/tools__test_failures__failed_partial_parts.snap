@@ -1,0 +1,28 @@
+---
+source: crates/cli/tests/tools/test_failures.rs
+expression: fast
+---
+  ✗ sides                     ran  (`==` is False)
+      left:  3
+      right: 4
+  ✗ list                      ran  (`==` is False)
+      left:  [1, 2]
+      right: [1, 3]
+      first difference at [1]: 2 vs 3
+  ✗ and, second               ran  (`==` is False)
+      left:  2
+      right: 3
+      in: steps 2 == 3  (t.sw:13:39)
+  ✗ and, first, a loop after  ran  (`==` is False)
+      left:  1
+      right: 2
+      in: steps 1 == 2  (t.sw:14:36)
+  ✗ let                       ran  (`<` is False)
+      left:  2
+      right: 1
+      in: a < 1  (t.sw:17:13)
+  ✗ throws                    ran  (failed: expected a whole number, got 'x')
+  ✗ may fail, but is wrong    ran  (`==` is False)
+      left:  3
+      right: 4
+7 test(s): 0 passed, 7 failed (0 from the cache)

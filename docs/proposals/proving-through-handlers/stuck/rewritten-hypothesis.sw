@@ -1,7 +1,8 @@
--- Not accepted: a hypothesis rewritten with `rewrite … at refused then`
--- can't be a scrutinee beside the term it now mentions (E-MATCH-MOTIVE,
--- "one scrutinee of this `match` is part of another"). The same proof by
--- `match reify` is `refusedBookingStoresNothing` in ../handlers-proofs.sw.
+-- Accepted since SW-7730, but for the `?`: a hypothesis rewritten with
+-- `rewrite … at refused then` is carried along by the `match` on the term
+-- it now mentions (it was E-MATCH-MOTIVE). The `?` is left to prove. The
+-- whole proof, by `match reify`, is `refusedBookingStoresNothing` in
+-- ../handlers-proofs.sw.
 -- Appended after it.
 
 theorem refusedBookingByLaws ∀ (world: World) (request: Request)

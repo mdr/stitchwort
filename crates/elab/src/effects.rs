@@ -23,7 +23,9 @@
 //!   computation into it, `delayD` moves it into a partial row and
 //!   `translateD` into another row with the same index ([`lift`]); a handler
 //!   whose output row has one is `foldCompD`. A body that needs `e` total is
-//!   checked again with it (D1215, `Elaborator::retype_total`).
+//!   checked again with it (D1215, `Elaborator::retype_total`). A lambda in
+//!   such a definition whose type isn't written works out an index of its own
+//!   beside its row (`check::infer::inferred_row`).
 //! - Code checked against `Comp` over a row is elaborated in *computation
 //!   mode*: effectful arguments are run first, left to right, with `bind`; an
 //!   operation call becomes a `Call` of the operation injected into the row;
@@ -1402,6 +1404,12 @@ fn partial_in_total(cx: &Ctx, term: &Term) -> Diagnostic {
             "`{}` is `Partial`: it might not finish",
             cx.g().def(*id).name()
         ),
+        // A parameter, or a local helper that runs partial code.
+        (Term::Var(ix), _)
+            if let Some(name) = cx.name_of_level(cx.level().saturating_sub(ix + 1)) =>
+        {
+            format!("`{name}` is `Partial`: it might not finish")
+        }
         _ => "this is `Partial`: it might not finish".to_string(),
     };
     cx.error(
@@ -2089,6 +2097,42 @@ pub fn close_inferred_row(cx: &Ctx, row: &Value) -> Result<()> {
         && is_unknown(cx, tail)?
     {
         cx.unify_settling(tail, &crate::rows::empty_row_in(cx)?)?;
+    }
+    Ok(())
+}
+
+/// The type of divergence indices, if a variable in scope is one: a row
+/// variable of the definition may stand for a partial row (D1214, D1255).
+pub fn divergence_in_scope(cx: &Ctx) -> Result<Option<Value>> {
+    let Some(index) = cx.g().env.registry().data(Builtin::Divergence) else {
+        return Ok(None);
+    };
+    for ty in &cx.types {
+        if let Value::Data(d, _) = force(&cx.g(), ty.clone())?
+            && d == index
+        {
+            return Ok(Some(ty.clone()));
+        }
+    }
+    Ok(None)
+}
+
+/// Settles `divergence`, whether a lambda's body in `row` may be partial,
+/// once the body is checked. If the body ran nothing that may be partial,
+/// the lambda is total. While `row` is unknown too, both are left for the
+/// lambda's uses, or defaulting, as [`close_inferred_row`] leaves the row.
+///
+/// A body that ran a computation in a row variable `e` is partial just when
+/// `e` is. That may be more than the rest of the definition can take (a
+/// data type's field, say, holds only total code), so a failure after this
+/// has the definition checked again with `e` total (D1215).
+pub fn close_inferred_divergence(cx: &Ctx, row: &Value, divergence: &Value) -> Result<()> {
+    match div_state(cx, divergence)? {
+        DivState::Unknown if !is_unknown(cx, row)? => {
+            cx.unify_settling(divergence, &div_ctor(cx, Builtin::DivTotal)?)?;
+        }
+        DivState::Rigid => cx.e.attempt.note_rigid_divergence(),
+        DivState::Unknown | DivState::Total | DivState::MayDiverge => {}
     }
     Ok(())
 }
@@ -3832,7 +3876,7 @@ fn comp_check_in_unhinted(
             let mut written = None;
             let (term, ty, effectful) = match ty {
                 Some(ty) => {
-                    let (ty, _) = check_type(cx, ty)?;
+                    let ty = crate::Elaborator::settled_annotation(cx, ty)?;
                     written = Some(crate::dot::Written::With(
                         Rc::new(ty.clone()),
                         cx.env.clone(),
@@ -3867,8 +3911,7 @@ fn comp_check_in_unhinted(
                     (c, ty, true)
                 }
                 None => {
-                    let (term, ty) = infer(cx, value)?;
-                    let (term, ty) = insert(cx, term, ty)?;
+                    let (term, ty) = crate::Elaborator::settled_let(cx, value)?;
                     let ty = settle_let_lambda(cx, value, ty)?;
                     written = crate::dot::written_of(cx, &term)?;
                     (term, ty, false)
@@ -6490,14 +6533,13 @@ pub fn pure_let(
     // the value's.
     let (term, ty, ty_term, written) = match ann {
         Some(ann) => {
-            let (ty_term, _) = check_type(cx, ann)?;
+            let ty_term = crate::Elaborator::settled_annotation(cx, ann)?;
             let written = crate::dot::Written::With(Rc::new(ty_term.clone()), cx.env.clone());
             let ty = cx.eval(&ty_term)?;
             (check(cx, value, &ty)?, ty, ty_term, Some(written))
         }
         None => {
-            let (term, ty) = infer(cx, value)?;
-            let (term, ty) = insert(cx, term, ty)?;
+            let (term, ty) = crate::Elaborator::settled_let(cx, value)?;
             let ty = settle_let_lambda(cx, value, ty)?;
             let written = crate::dot::written_of(cx, &term)?;
             let ty_term = cx.quote_folded(&ty)?;
