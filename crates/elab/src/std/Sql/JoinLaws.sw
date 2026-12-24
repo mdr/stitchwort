@@ -83,6 +83,19 @@ theorem Sql.Query.whereNoneSound ∀ (query: Sql.Query db a) (others: Sql.Query 
   let none: (others.rows state).any (on.matches l) = False := Bool.notTrue _ both.right
   Both both.left ((List.anyReadsFalse (others.rows state) (on.matches l)).forward none)
 
+--| [`Sql.Query.noneFound`] for a query whose `any` answered no: no row of
+--| the table passes all the tests. `passes` is a proof for each `.where`, in
+--| order, and `()`:
+--|
+--|     (openFor bike).notAny none member (Sql.isFinds .bike job same, Sql.isFinds .done job open, ())
+theorem Sql.Query.notAny ∀ [rows: List row] [state: db] [r: row] (query: Sql.Query db row)
+    (none: query.any.value state = False)
+    (member: r ∈ rows)
+    [auto narrows: Sql.Narrows row (query.rows state) (Sql.passing rows (query.tests state))]
+    (passes: Sql.PassesAll (query.tests state) r):
+    Void :=
+  match found: query.rows state with | [] => query.noneFound found member [narrows := narrows] passes
+
 --| The model's whole order is one a database may give.
 theorem Sql.Ordered.wholeAllowed ∀ (ordered: Sql.Ordered db row out) (state: db):
     ordered.AllowsWhole state (ordered.whole state) :=
