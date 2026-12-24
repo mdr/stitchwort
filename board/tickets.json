@@ -76901,7 +76901,9 @@
       "body": "docs/reviews/third-service.md finding 5; the same cause as SW-3309.\n\nBuilt with SW-7942 and SW-7946 on lane/SW-7945; in review. Model result: Fable, worked, 60 min for four tickets, SW-7943 stopped as the brief asked (est. 60).\n\nReviewed: merge; docs/reviews/SW-7945-waiting-updates.md. Follow-ups: the misleading number note (being fixed), SW-7983, SW-7984.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "3f2e0cd70e"
+      ]
     },
     {
       "id": 7946,
