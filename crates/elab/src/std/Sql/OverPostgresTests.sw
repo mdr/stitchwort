@@ -271,6 +271,11 @@ test "Sql.overPostgres: a write of several steps outside a transaction is one of
     (() => Sql.Tests.how Sql.Tests.twoSteps.save)
     == ("refused: Taken \"seats\"", [])
 
+test "Sql.overPostgres: a write refused before anything is sent sends nothing" :=
+  Sql.Tests.talk 3 [Postgres.Tests.goodbye] (() =>
+    Sql.Tests.how ({ steps = [], refused = Some (Taken "seats"), apply = Ok }: Sql.Write ()).save)
+    == ("refused: Taken \"seats\"", [])
+
 test "Sql.overPostgres: inside a transaction a clash at a later step goes back to a savepoint, and the transaction goes on" :=
   Sql.Tests.talk 3
     [

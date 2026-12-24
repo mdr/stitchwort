@@ -10,6 +10,8 @@
 --
 --   $ stitchwort run sql-service.sw -- PORT
 --
+-- and `-- serve PORT HTTP-PORT` is the service itself, listening.
+--
 -- docs/reviews/postgres-conformance/run.sh starts a throwaway server and
 -- runs it; with no port it only says how it is run.
 import Std (
@@ -508,8 +510,20 @@ def onServer (port: Nat): {Net, Clock, IO} () :=
           answers.forEach (answer => IO.print "${answer.fst} ${answer.snd}")
           IO.print "the model's answers are the same: ${answers == (served Kept trial).snd}"
 
-def main (): {IO} () := Net.real (() =>
+--| The service itself: the real network, one connection to the database
+--| for the service's life, and every request answered through it. The
+--| handler connects, so it stands round the serving: plain `Http.serve`
+--| brings a network that only listens.
+def serve (settings: Postgres.Settings) (port: Nat): {IO, Fail, Partial} () := Net.real (() =>
   Clock.real (() =>
-    match (IO.args ()).map .toNat with
-      | [Some port] => onServer port
-      | _ => IO.print "usage: stitchwort run sql-service.sw -- PORT, with a PostgreSQL on 127.0.0.1"))
+    Sql.overPostgres settings Schema.current (() => Http.serveWith (port := port) (request => respond request))))
+
+def main (): {IO, Fail, Partial} () := match IO.args () with
+  | ["serve", database, port] =>
+    serve
+      { address = { host = "127.0.0.1", port = database.toNat.getOr 5432 }, user = "desk", database = "desk" }
+      (port.toNat.getOr 8080)
+  | [port] if port.toNat.isSome => Net.real (() => Clock.real (() => onServer (port.toNat.getOr 0)))
+  | _ =>
+    IO.print
+        "usage: stitchwort run sql-service.sw -- PORT, for the trial on a PostgreSQL on 127.0.0.1, or -- serve PORT HTTP-PORT"

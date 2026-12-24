@@ -2,7 +2,7 @@ import Sql.Answer (Cells)
 import Sql.Mark (Begin, Commit, TakeBack)
 import Sql.Value (Null, Words, Whole, Flag)
 import Postgres.Status (InTransaction)
-import Postgres.Failure (StatementRefused, Lost, OutOfTurn, Conflicts)
+import Postgres.Failure (Lost, OutOfTurn, Conflicts)
 import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 
 --| [`Sql.overPostgres`]: a program's [`Sql`] operations performed on a
@@ -200,10 +200,6 @@ def Sql.Live.beginning
     again = Some (Sql.Live.beginning resume tries left)
   }
 
---| The write's refusal known before anything is sent, if it has one.
--- SW-8005 gives `Sql.Write` this as a field; until it is merged nothing says so here.
-def Sql.Write.refusedUnsent (write: Sql.Write db): Option Sql.Clash := None
-
 --| Runs `prog` with its [`Sql`] operations performed on the PostgreSQL
 --| server of `settings`, over one connection, closed when `prog` ends,
 --| fails, or the database does. `tries` is how many times in all a
@@ -219,7 +215,8 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema)
   match Postgres.connect settings with
     | Err failure => Fail.fail "can't reach the database: ${failure.describe}"
     | Ok connection =>
-      -- SW-8008: the live database is compared with `schema` here, and a difference is a Fail.
+      -- SW-8008, SW-8012: `Sql.verify connection schema` is called here once it is merged; its stops are
+      -- a Fail before `prog` starts, and its notes go to the program.
       let run: Sql.Live (Postgres.Connection → {Net, Clock, Fail | e} a) → {Net, Clock, Fail | e} a :=
         handle Fail.toResult prog with
           | return outcome => live =>
@@ -227,9 +224,7 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema)
               Sql.Live.fail live.connection "the program ended inside a transaction, which was taken back"
             else
               let _ := live.connection.close
-              match outcome with
-                | Ok value => value
-                | Err why => Fail.fail why
+              outcome.orFail
           | Sql.ask statement, resume => live =>
             if 0 < live.depth then
               (match live.send [statement.query] with
@@ -241,7 +236,7 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema)
                 | (Ok answer, after) => resume (Sql.Answer.ofPostgres answer) (Sql.Live.idle after)
                 | (Err why, after) => Sql.Live.fail after why)
           | Sql.write write, resume => live =>
-            match write.refusedUnsent with
+            match write.refused with
               | Some clash => resume (Err clash) live
               | None =>
                 if 0 < live.depth then
