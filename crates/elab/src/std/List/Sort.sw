@@ -82,7 +82,7 @@ def List.mergeRuns (le: a → a → Bool) (acc: List a): (runs: List (Option (Li
 --| Sorts by `le`, which says whether its first argument may come before its
 --| second (`Nat.leq` for ascending numbers). Stable: equal elements keep their
 --| order, in O(n log n). It is sorted, for a total `le` ([`List.sortWithSorted`]),
---| and a permutation of the list ([`List.sortWithPerm`]).
+--| a permutation of the list ([`List.sortWithPerm`]), and has the same elements ([`List.memSortWith`]).
 def List.sortWith (xs: List a) (le: a → a → Bool): List a := List.mergeRuns le [] (List.buildRuns le [] xs)
 
 --| Sorts by a comparison, such as `Nat.compare` or `Text.compare`: stable, and
@@ -289,7 +289,7 @@ test "List.sortByMap" :=
 --| Sorts by a key, ascending by the key's `Ord`, stable: elements with equal
 --| keys keep their order. `xs |> .sortOn key`. The key's instance is resolved
 --| once, at the call, not on each comparison. A permutation of the list
---| ([`List.sortOnPerm`]).
+--| ([`List.sortOnPerm`]) with the same elements ([`List.memSortOn`]).
 def List.sortOn [auto ord: Ord k] (xs: List a) (key: a → k): List a :=
   List.sortBy xs (x y => Ord.compare (key x) (key y))
 
@@ -298,7 +298,8 @@ def List.sortOn [auto ord: Ord k] (xs: List a) (key: a → k): List a :=
 --| `sortedByDescending`); this is not the reverse of `List.sortOn`, which
 --| would flip ties. `xs |> .sortOnDescending key`, for example the most
 --| frequent first, `ids.toBag.entries |> .sortOnDescending .snd`. A
---| permutation of the list ([`List.sortOnDescendingPerm`]), sorted downwards by
+--| permutation of the list ([`List.sortOnDescendingPerm`]) with the same elements
+--| ([`List.memSortOnDescending`]), sorted downwards by
 --| key ([`List.sortOnDescendingSorted`]).
 def List.sortOnDescending [auto ord: Ord k] (xs: List a) (key: a → k): List a :=
   List.sortBy xs (x y => Ord.compare (key y) (key x))
