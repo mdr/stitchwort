@@ -23,8 +23,8 @@ use stitchwort_core::ProofMark;
 use stitchwort_core::globals::PrintLabel;
 use stitchwort_core::value::force;
 use stitchwort_core::{Icit, Term, Value};
-use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::{Decl, LocalDef};
+use stitchwort_syntax::{Diagnostic, Kind};
 
 use crate::Elaborator;
 use crate::check::{Ctx, Result, check_type};
@@ -844,9 +844,9 @@ impl Elaborator {
                 continue;
             }
             if pending[i] || refers[i].iter().any(|&j| pending[j]) {
-                left.call_owner = true;
+                left.call_owner.push(d.span);
             } else {
-                left.unfinished = true;
+                left.unfinished.push(d.span);
             }
         }
         // Each chosen draft, with whether it is a `match` or a sealed
@@ -963,14 +963,51 @@ pub(crate) struct Preadmission {
 
 /// Why the body's own `match`es that weren't admitted early weren't: the
 /// note an error showing one gets ([`crate::lift::draft_note`]).
-#[derive(Default, Clone, Copy)]
+#[derive(Default)]
 pub(crate) struct MatchesLeft {
-    /// Some call the owner (or something else not final), directly or
+    /// Those that call the owner (or something else not final), directly or
     /// through a local definition.
-    pub call_owner: bool,
-    /// Some weren't finished when the body failed: their type or contents
+    pub call_owner: Vec<Span>,
+    /// Those not finished when the body failed: their type or contents
     /// were still to be worked out.
-    pub unfinished: bool,
+    pub unfinished: Vec<Span>,
+}
+
+/// `d`, the error the body of `owner` is reported with, after admitting
+/// parts of the body early ([`Elaborator::preadmit`]) failed too, with
+/// `early`. That is a note on `d`, not an error in its place: it may be the
+/// mistake that `d` only follows from, a second mistake, or only follow
+/// from the body having stopped at `d`. Left out when it says nothing new:
+/// it is at a place that `d` or one of `others`, the other errors reported
+/// with it, is at; or it is only that something wasn't finished.
+pub(crate) fn admission_failed(
+    d: Diagnostic,
+    early: &Diagnostic,
+    others: &[Diagnostic],
+    owner: &stitchwort_syntax::ast::Name,
+) -> Diagnostic {
+    let unfinished = early.kind == Kind::MatchUnfinished || early.code == crate::goals::UNFINISHED;
+    let at = early.labels.first().filter(|at| {
+        let there = |e: &Diagnostic| e.labels.iter().any(|l| l.span == at.span);
+        !unfinished && !there(&d) && !others.iter().any(there)
+    });
+    let Some(at) = at else {
+        return crate::lift::draft_note(d, MatchesLeft::default(), owner);
+    };
+    let waits = d.kind == Kind::MatchUnfinished;
+    let d = d
+        .with_label(at.span, format!("this failed too: {}", at.message))
+        .with_note(format!(
+            "after this error, the finished parts of `{0}` were checked on their own, so that \
+             the rest of `{0}` could compute with them, and one failed: {1}. It may be the \
+             cause of this error, or another one",
+            owner.text, early.message
+        ));
+    // What the `match` waited for is said, so not what else to write.
+    if waits {
+        return d;
+    }
+    crate::lift::draft_note(d, MatchesLeft::default(), owner)
 }
 
 /// `d`, with a note if it mentions a local definition that isn't final
