@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CANNOT-INFER] Error: can't tell which record type this update is
+   ╭─[ reject/update-type-never-known.sw:8:26 ]
+   │
+ 8 │   let rename := other => { other | title = "x" }
+   │                          ───────────┬───────────  
+   │                                     ╰───────────── its type isn't known here
+   │ 
+   │ Note: add a type annotation, as in `(p: Person)`
+───╯
