@@ -15,7 +15,11 @@ def Parcels.owner: Sql.Column Parcel Text := { name = "owner", get = .owner, put
 
 def Parcels.table: Sql.Table Depot Parcel := {
   name = "parcels",
-  columns = [Parcels.id.field, Parcels.tracking.field, Parcels.owner.field, …],
+  shape = Sql.Shape.of ((id: Nat) (tracking: Text) (owner: Text) … => { id, tracking, owner, … })
+    |> .with Parcels.id
+    |> .with Parcels.tracking
+    |> .with Parcels.owner …,
+  whole = parcel => byComputing,             -- a record made from its own columns is itself
   key = Parcels.id.unique,
   unique = [Parcels.tracking.unique],
   references = [Depot.carriedBy.out],        -- parcels.courier → couriers.id
@@ -50,7 +54,14 @@ theorem parcelsFit: Parcels.table.faults Schema.current = [] := byDecision
 | `Sql.Link db from to` | One foreign key, written once; `.out` goes in the holder's `references`, `.back` in the target's `referredBy`. |
 | `Sql.Query`, `Sql.Ordered` | `table.all`, `.where`; then `.orderBy`, `.thenBy`, `.limit`. Two types, so `where` after `limit` (a subquery in SQL) is a type error. `.statement` is what is sent, `.rows`/`.run` the model's answer, `.Allows state answer` every answer a database may give. |
 | `Sql.Write db` | `table.insert row`, `table.change row` (by key), `table.set [column.to x] condition`, `table.delete condition`, and `first.then second` (one transaction). `.apply: db → Result db Sql.Clash`; `.leaves` is the state afterwards, unchanged if refused. `.steps` is what is sent: each a statement, and for an insert the clash that "no row came back" means. |
-| `Sql.Clash` | `Taken table`, `Missing table column target`, `StillUsed table by column`. |
+| `Sql.Clash` | `Taken table`, `Missing table column target`, `StillUsed table by column`, `CantHold table column`. |
+| `Sql.Plain a`, `Sql.Stored a` | `Plain`: a type of a column that is never null (`Text`, `Nat`, `Int`, `Bool`), with `write`, `read`, `fits` and its two laws. `Stored`: a `Plain` type or an `Option` of one, with the law `read (write x).sent = Ok x`. |
+| `Sql.Shape row f`, `Sql.Shape.of`, `.with` | How a record is made from its columns, with no blank record: a constructor function, then each column in order. |
+| `Sql.Cell`, `Sql.Cell.zip` | One column of a row a database sent: name, type number, text or null. `zip` pairs a heading with a row of optional texts (the wire's rows). |
+| `table.read cells`, `query.answer heading rows` | A row, or a whole answer, into records; or a `Sql.Unread` (`table`, `column`, `wrong`), whose `.words` never holds the value. |
+| `Sql.Wrong` | `NoColumn`, `Named found`, `Typed expected number`, `IsNull`, `Negative`, `Unreadable`, `Extra`. |
+| `Sql.Step` | A statement and how its refusal shows: `noRow` (no row back means the clash) or `atRows` (a read sent first; that many rows back mean the clash). |
+| `table.blocking new`, `table.setGuards` | The reads a `change` and a `set` send before their update. |
 | `table.clashing row` | The query for the rows in the way of an insert: those sharing its key or a unique column's value. |
 | `Sql.Statement` | `text` with `$1`, `$2`, … and `values` apart. Names are double-quoted with quotes doubled; a value is never put in the text. |
 | `Sql.Schema`, `table.faults schema` | The database's tables as data, and the list in words of how a table value differs. |
@@ -63,7 +74,47 @@ The theorems (in `Laws.sw`): `Column.isSound`, `Condition.notSound`,
 still distinct); `Table.settleTaken`, `settleMissing`, `settleUsed`,
 `insertTaken` (a refusal is said only when it is so); `Write.thenSaved`,
 `thenRefused`, `refusedLeaves`, `savedLeaves`; `Unique.keptApart`,
-`clashOfSame`.
+`clashOfSame`. Added with reading and the guards: `Column.readWritten`
+and `Table.readWritten` (reading what is written gives the record back);
+`Table.insertTakenFound` (after `Taken`, `clashing` finds a row),
+`Table.insertSucceeds` (nothing clashing, references present: saved),
+`Table.changeTakenFound` (after `Taken`, `blocking` finds a row), with
+`Unique.sharesOfClash`, `clashOfShares`, `clashFlip`, `clashVia`,
+`brokenBy`, `Table.blockingOfClash`.
+
+## Reading rows
+
+A row arrives as, for each column, its name, its type number and a text
+or null (postgres.md section 4). `table.read` takes the cells in the
+table's column order, which is the order its own `select` lists them, and
+checks each cell's name and type number before reading its text; so a
+renamed, missing, extra or retyped column is said in its own words, with
+the table and column, and the value is never in the message.
+
+How the record is built was the choice. Three ways were weighed:
+
+| | Lines a table costs | Mistakes caught when the file is checked |
+|---|---|---|
+| `Sql.Shape.of make |> .with column …` and `whole` (chosen) | one for the constructor, one a column, one for `whole` | a column missing, twice, out of order or of the wrong type (the constructor's type); a column whose `get` reads another field of the same type (`whole` fails, naming the field) |
+| a `make: List Sql.Value → Option row` on the table | about the same, with positions written as list patterns | none of the above: every one is a test's to find |
+| `Described`, as the JSON mark uses | none, if the mark wrote it | field order and types, by construction; but column names become field names, shapes with no column meaning (lists, unions) need refusing somewhere, and it gives no `get`/`put`, so conditions still need hand-written columns, unchecked against it |
+
+`whole` also closes the gap the first step listed: a column named
+`"tracking"` that reads `.owner` no longer checks. D4204's answer changes
+only how a column is written (`.with .owner`); the shape stays.
+
+`Option (Option a)` has no `Sql.Stored`, since `Some None` and `None`
+would both be a null and the law would be false.
+
+## Values a database can't hold
+
+A `Text` with the character U+0000, and a `Nat` or `Int` outside
+`bigint`, are refused by the library before anything is sent: `insert`,
+`change` and `set` answer `CantHold table column` with no steps. The
+model says the same, so the theorems are unchanged in form
+(`insertSaved` holds as before; `insertSucceeds` asks that the row fits).
+A value in a condition (`column.is x`) is not checked: there the server
+refuses the statement, an error and not a `Sql.Clash`.
 
 ## How the model stays honest
 
@@ -103,24 +154,36 @@ still distinct); `Table.settleTaken`, `settleMissing`, `settleUsed`,
   inserted or modified" (sql-createtable, "Non-Deferred Uniqueness
   Constraints", read 24 Dec 2026), so a `set` that moves several rows'
   key values past each other may be refused there and saved in the
-  model. No theorem here promises that a write succeeds, only what holds
-  if it did; `change` and `set` still learn a clash from the error.
-- **Not modelled, so not offered:** text ordering and comparison,
-  descending order, `on delete cascade`, deferred constraints, defaults
+  model.
+- **A change and a set ask first too.** An update that breaks a key
+  raises an error that ends the transaction, so nothing after it can be
+  trusted. `change` sends `blocking` first (other rows sharing one of the
+  new row's unique values) and a row back means `Taken`;
+  `changeTakenFound` says the model's `Taken` always has such a row.
+  `set` sends two reads when it gives a single-column key a value: two or
+  more rows to change, or a row outside the condition already holding
+  the value. A `set` on part of a several-column key has no guard: its
+  clash is the database's error, and no `Sql.Clash` to rest on. The
+  guards for `set` are tested, not proved.
+- **Not modelled, so not offered:** text ordering and comparison (descending
+  order came with step 2), `on delete cascade`, deferred constraints, defaults
   and generated keys, number ranges (`Nat` is written as `bigint`).
 
 `run` answers in the model's order, so a test that compares an unordered
 `run` with a list leans on an order no database promises; the docs say to
-sort or to order the query. An abstract result type would close that and
-is the next thing to try if tests go wrong this way.
+sort or to order the query. An abstract answer (asked `.are [..]`, not
+compared with `==`) was tried and dropped: a failing test then says only
+"evaluated to False", where a list shows both sides and the first
+difference.
 
 ## Left for later steps, and the room for them
 
-- **Joins and totals.** A query's row type is a parameter, so a join is a
+- **Joins and totals.** Built: "Step 2" below. The plan was: a join is a
   `Sql.Query db (a, b)`; columns then need a side (`column.left`), which
   is where a table qualifier goes. `Allows` already speaks of bags of rows.
-- **The `Sql` ability and reading rows.** `Sql.Stored` gains `read:
-  Sql.Value → Option a`; a statement is already text and values. A
+- **The `Sql` ability.** A statement is already text and values, an
+  answer is read by `query.answer`, and a step says how its refusal
+  shows. A
   serializable transaction run again on conflict (D4203) takes a
   `Sql.Write`, or a function to one.
 - **Checked SQL text** (D4202) would produce the same `Sql.Query` /
@@ -133,10 +196,211 @@ is the next thing to try if tests go wrong this way.
 
 ## What a compiler change would have helped
 
-- A field as a value (D4204): the 11 column lines, and the one mistake
-  the library can't catch (a column named `"tracking"` reading `.owner`
-  of the same type). A wrong getter is caught only when a theorem or test
-  mentions the column.
+- A field as a value (D4204): the 11 column lines. (A column reading
+  the wrong field is now caught by the table's `whole`.)
+- The constructor lambda's parameters need their types written
+  (`(id: Nat) (name: Text) => …`): `Sql.Shape.of`'s argument is checked
+  before the `.with` calls say what it is.
 - A proof field with a default (`stored`), so a table needn't say it.
 - `x ∈ xs` through a permutation needs `DecEq` on the row
   (`List.memPerm`), so `allowedFrom` asks for it.
+
+## Step 2: two tables at once, and totals (SW-7974)
+
+**Status:** 24 December 2026. Built beside `Sql.sw`, which is unchanged
+`Sql/Join.sw`, `Sql/Totals.sw`, `Sql/JoinLaws.sw`; the eight queries, their
+tests and four theorems are in `examples/accept/sql-parcels.sw`. Not
+resting on D4204. The measure taken from Matt ("we don't want to have the
+framework do too much") is that an ordinary service's queries read
+plainly, not that SQL is covered.
+
+### The eight queries, as written
+
+```
+-- 1. a parcel with its courier's name
+parcelById id
+  |> .join Couriers.table.all Depot.carriedBy.toTarget
+  |> .select (Sql.choose ((tracking: Text) (courier: Text) => { tracking, courier })
+    |> .of Parcels.tracking.ofLeft
+    |> .of Couriers.name.ofRight)
+
+-- 2. all parcels, with their courier if any        : (Parcel, Option Courier) as { left, right }
+Parcels.table.all |> .leftJoin Couriers.table.all Depot.carriedBy.toTarget
+
+-- 3. parcels with no event yet
+Parcels.table.all |> .whereNone Events.table.all Depot.eventOf.fromTarget
+
+-- 4. events of an owner's parcels, newest first
+Events.table.all
+  |> .whereAny (Parcels.table.all |> .where (Parcels.owner.is owner)) Depot.eventOf.toTarget
+  |> .sortBy Events.id.descending
+
+-- 5. how many parcels each courier carries, zero included
+Couriers.table.all
+  |> .leftJoin Parcels.table.all Depot.carriedBy.fromTarget
+  |> .groupBy Couriers.id.ofLeft Parcels.id.ifAny.counted
+  |> .sortBy Sql.byKey.ascending
+
+-- 6. total weight per owner, over a limit
+Parcels.table.all |> .groupBy Parcels.owner.expr Parcels.grams.expr.sum |> .having (Sql.atLeast grams)
+
+-- 7. the three heaviest
+Parcels.table.all |> .sortBy Parcels.grams.descending |> .thenBy Parcels.id.ascending |> .limit 3
+
+-- 8. does this owner have any undelivered parcel
+Parcels.table.all |> .where (Parcels.owner.is owner) |> .where (Parcels.delivered.is False) |> .any
+```
+
+### The design, in five choices
+
+1. **A join's sides are whole queries, and conditions stay on their own
+   side.** `left.join right on` is sent as `(left's select) as "l" join
+   (right's select) as "r" on "l"."x" = "r"."y"`. Each side's `where` is
+   inside its own brackets and reads its own columns, so `Sql.Condition`
+   needed no qualifier and `Sql.sw` no change; a name both tables have is
+   told apart by its side; a table joined to itself needs nothing more.
+   PostgreSQL runs such a subquery as part of the outer query (it "pulls
+   up" a plain subquery in `from`), so the brackets cost nothing; that is
+   from its planner's behaviour as I know it, not measured here.
+   **What this can't say:** a condition that compares the two sides
+   (other than the join's own), such as "parcels heavier than their
+   courier's limit". That goes to checked SQL text (D4202) or a later
+   step.
+2. **The condition comes from the link.** `Sql.On left right` is two
+   fields, and `link.toTarget` / `link.fromTarget` give it in each
+   direction, so the reference declared once for the constraints is also
+   the join's condition. Any two fields can be paired by hand:
+   `{ left = Parcels.grams.field, right = Parcels.grams.field }`.
+3. **The answer is `Sql.Joined left right`, a record with `left` and
+   `right`**, and a left join's `right` is an `Option` of the whole row.
+   No numbers, and no pair of pairs: a third table is brought in by
+   `whereAny` / `whereNone` on a side (query 4), which answers only that
+   side's columns. **A join of three tables that answers columns of all
+   three is not built.** The way there is `From.join`, whose left field
+   is picked from a side; it needs sides named by more than `"l"` and
+   `"r"`.
+4. **Values are named by where they are**: `column.expr` on a query of
+   its own table, `column.ofLeft`, `column.ofRight`, and `column.ifAny`
+   for a left join's right side (an `Option`). They are what `select`,
+   `sortBy`, `groupBy` and the totals take. The row type keeps them
+   honest: `ofLeft` fits only a `Sql.Joined`.
+5. **Three result types.** `Sql.From` (a query or a join: may be chosen
+   from, totalled, grouped, sorted), `Sql.Rows` (a finished select with no
+   order), `Sql.Sorted db row out` (ordered, perhaps limited, perhaps
+   only some values: the order is of the whole rows, so `order by` may
+   use a column the answer leaves out). Each has `statement`, `run` and
+   `Allows`, as step 1's have: no order is promised before `sortBy`, and
+   none among ties.
+
+### The names
+
+| Name | Meaning |
+|---|---|
+| `Sql.On`, `on.matches`, `link.toTarget`, `link.fromTarget` | How two rows go together; a null goes with nothing. |
+| `query.join other on`, `query.leftJoin other on` | `Sql.From db (Sql.Joined a b)` and `… (Sql.Joined a (Option b))`. A condition on a left join's right query is part of the match: a right row that fails it is not found, and its left row comes with `None`. |
+| `query.whereAny others on`, `query.whereNone others on` | `where exists` / `where not exists`; still a `Sql.Query`, so everything of step 1 follows. A row whose own column is null goes with nothing, so `whereNone` keeps it. |
+| `Sql.Expr row a`; `column.expr`, `.ofLeft`, `.ofRight`, `.ifAny` | A value of a row with its SQL. |
+| `Sql.choose make \|> .of expr \|> …`, `.select choice` (`Sql.Choice`) | Chosen values, made into the author's own type by `make`. On a query, a join, or a sorted result. |
+| `expr.ascending`, `expr.descending`; `column.ascending`, `column.descending` | One order. Descending is the ascending order turned round, nulls first, PostgreSQL's default for `desc`. |
+| `.sortBy order`, `.thenBy order`, `.limit n` | `Sql.Sorted`. |
+| `.any` | Whether there is a row: `select exists (…)`, one answer. |
+| `Sql.count`, `expr.counted`, `expr.sum`, `expr.sumOrZero`, `expr.least`, `expr.greatest` | `Sql.Total row a`. `Sql.Numeric` is what can be summed: `Nat`, `Int` and an `Option` of one. |
+| `.total total` | The total of all rows: one answer, always. |
+| `.groupBy key total` | `Sql.Groups db k t`, rows `Sql.Group k t = { key, total }`. |
+| `.having (Sql.atLeast n)`, `Sql.atMost n` | A bound on the total. |
+| `Sql.byKey`, `Sql.byTotal` | A group's key and total, to sort groups by (`order by 1`, `order by 2`). |
+
+### SQL's edges, and what the types say
+
+- **A sum of no rows is null**, a count is 0. `expr.sum` is `Option Int`
+  and `None` over no rows or only nulls; `expr.sumOrZero` is `Int` and is
+  sent as `coalesce(sum(…), 0)`, so the database answers 0 as the model
+  does. `least` and `greatest` are `Option Int`. `Sql.count` is `Nat`.
+- **Totals pass over nulls.** `expr.counted` is `count(column)`: the rows
+  whose value is not null.
+- **A left join's empty group.** Over a left join, `Sql.count` counts a
+  left row with no right row as one row, as `count(*)` does; "zero
+  included" is `rightColumn.ifAny.counted`. The model says both, and a
+  test holds them side by side.
+- **A sum over `bigint` is `numeric`** in PostgreSQL (checked: `pg_typeof`
+  says `numeric`). What is sent is `cast(sum(…) as bigint)`, so the answer
+  is a `bigint` again and a sum past its range is the database's error,
+  not a wrong number. The model's numbers have no range, as in step 1.
+- **Groups are never empty** and rows with a null key are one group.
+- **A null total is within no bound**: `having` drops it, as SQL does.
+- **Sums are `Int`**, also of a `Nat` column: one type for every total
+  kept the interface to one method. A `Nat` answer for a `Nat` column
+  would be kinder.
+- **Text** can be a group's key but not an order, as in step 1.
+
+### Theorems (`Sql/JoinLaws.sw`)
+
+`Query.joinSound` (a join's rows come from both sides and go together),
+`joinFinds` (and every such pair is there); `leftJoinKeeps` (no left row
+is lost), `leftJoinSound` (a `None` only when no right row goes with it);
+`whereAnyMeans` (`whereAny` keeps a row exactly when the join has a row
+with it on the left), `whereNoneSound`; `Link.findsOne` (with the
+target's key kept and the reference present and not null, a row goes with
+exactly one target row: a join along a sound reference neither loses nor
+repeats it); `From.countsAddUp` (the groups' counts add up to the count
+of all), `groupMeans`, `Members.keepAll`, `Members.haveKey` (grouping
+puts every row in one group, with rows of its key); `Sorted.runAllowed`,
+`allowedFrom`.
+
+On the parcel service: `historyIsTheirs` (every event an owner is shown,
+in any answer a database may give, is of a parcel of theirs),
+`manifestHasAll`, `carriedOnce`, `countsCoverParcels`.
+
+### Checked against PostgreSQL 18.7
+
+The statements of 41 queries (the eight, and edge cases: no rows, nulls
+as keys, in sums and under `desc`, a left join whose right side is
+narrowed, a table joined to itself and asked `exists` of itself, a table
+called `sub`) were prepared and executed with their values on a server
+from nix, on the same rows as the model. Every answer agreed, unordered
+ones as bags. The probes are not in the repo: they print with `IO`, and
+turning them into a kept differential test wants the client that isn't
+there yet.
+
+### Left out, and why
+
+- A join of three tables answering all three; a condition across the two
+  sides; `distinct`; several totals in one select; grouping by two keys;
+  `offset`; totals of an expression. None was needed by the eight; each
+  has a place (`Sql.From`, `Sql.Total`) to go.
+- `Sql.Ordered` (step 1) and `Sql.Sorted` (here) are two types for one
+  idea, because `Sql.sw` was another lane's to change today. `Sql.Sorted`
+  says everything `Sql.Ordered` does; folding them is a small follow-up.
+- A lambda given to `Sql.choose` needs its parameters' types written
+  (`(tracking: Text) (courier: Text) => …`): the compiler refuses a
+  lambda where the expected type is still unknown.
+- A whole answer read at once (`query.answer heading rows`, step 1b) for
+  the new result types: each has `read` for one row, and a runner maps it.
+- A law that what the model answers is read back, as `Table.readWritten`
+  is for a table: the readers here are tested, not proved.
+
+### Reading the answers (after merging SW-7973)
+
+Every result type has `read: List Sql.Cell → Result row Sql.Unread`, as
+`Sql.Query` now has.
+
+- **A join** reads the left side's cells, then the right's, each by its
+  own query's `read`.
+- **A left join** must tell "no right row" from "a right row of nulls".
+  It looks at the right side's column the join is on: a right row that
+  was found has a value there, since a null goes with nothing, so a null
+  there means no row. No key need be known, and a right table whose
+  every other column is null is read correctly.
+- **Chosen values** are read in order, each cell's name and type number
+  checked as a table's are. `column.ifAny` is for a column that is never
+  null; `column.ifAnyValue` for one that may be, where "no row" and "a
+  null in the row" are one `None`, which is all a database says.
+- **Totals** are read by type number, whatever the column is called
+  (`count`, `sum`, `coalesce`, `min`, `max`, `exists`: asked of the
+  server with `\gdesc`). A sum is cast to `bigint` in what is sent, so its
+  cell is a `bigint`'s and needs no kind of its own; an uncast `numeric`
+  (type 1700) is refused with `Typed`, tested.
+- **Names clashed** with SW-7973's `Sql.Cell` and `Sql.Shape`: this
+  step's are `Sql.Expr` (`column.expr`) and `Sql.Choice` (`Sql.choose`).
+  `Sql.Choice` and `Sql.Shape` are close cousins (values in order, made
+  into a record, read back); one could be built on the other.

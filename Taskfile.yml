@@ -1725,6 +1725,24 @@ tasks:
         git merge-base --is-ancestor "$tip" HEAD || { echo "lane/$name is not in main after the merge" >&2; exit 1; }
         echo "merged $name"
 
+  cap:
+    silent: true
+    desc: 'Run a command under a memory limit and a time limit, for a probe that may run away (usage: task cap -- MB SECONDS COMMAND [ARG...])'
+    summary: |
+      Kills the command's whole process tree once its memory passes MB or
+      its time SECONDS, and says which. The memory is the footprint, which
+      counts what macOS compressed or swapped (ps's rss doesn't: SW-7922).
+      Stopping it stops the command. `dev/cap` itself exits 137 for memory,
+      124 for time, else as the command did (task turns any failure into
+      201), and takes arguments with spaces or quotes, which this doesn't.
+    cmds:
+      - "'{{.ROOT_DIR}}/dev/cap' {{.CLI_ARGS}}"
+
+  test:cap:
+    desc: Test dev/cap and the memory guard's Linux reading (a few seconds, no build)
+    cmds:
+      - python3 dev/cap_test.py
+
   load:
     silent: true
     desc: 'The 5-minute load and whether a new build lane may start (hold while it is above 15: D3554, raised from 12 by Matt, 18 Nov 2026)'

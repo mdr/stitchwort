@@ -64,7 +64,8 @@ def Depot.eventOf: Sql.Link Depot Event Parcel := {
 
 def Couriers.table: Sql.Table Depot Courier := {
   name = "couriers",
-  columns = [Couriers.id.field, Couriers.name.field],
+  shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with Couriers.id |> .with Couriers.name,
+  whole = courier => byComputing,
   key = Couriers.id.unique,
   referredBy = [Depot.carriedBy.back],
   rows = .couriers,
@@ -74,14 +75,15 @@ def Couriers.table: Sql.Table Depot Courier := {
 
 def Parcels.table: Sql.Table Depot Parcel := {
   name = "parcels",
-  columns = [
-    Parcels.id.field,
-    Parcels.tracking.field,
-    Parcels.owner.field,
-    Parcels.grams.field,
-    Parcels.courier.field,
-    Parcels.delivered.field
-  ],
+  shape = Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
+    { id, tracking, owner, grams, courier, delivered })
+    |> .with Parcels.id
+    |> .with Parcels.tracking
+    |> .with Parcels.owner
+    |> .with Parcels.grams
+    |> .with Parcels.courier
+    |> .with Parcels.delivered,
+  whole = parcel => byComputing,
   key = Parcels.id.unique,
   unique = [Parcels.tracking.unique],
   references = [Depot.carriedBy.out],
@@ -93,7 +95,11 @@ def Parcels.table: Sql.Table Depot Parcel := {
 
 def Events.table: Sql.Table Depot Event := {
   name = "events",
-  columns = [Events.id.field, Events.parcel.field, Events.kind.field],
+  shape = Sql.Shape.of ((id parcel: Nat) (kind: Text) => { id, parcel, kind })
+    |> .with Events.id
+    |> .with Events.parcel
+    |> .with Events.kind,
+  whole = event => byComputing,
   key = Events.id.unique,
   references = [Depot.eventOf.out],
   rows = .events,
@@ -128,15 +134,20 @@ def send (statement: Sql.Statement): Postgres.Query := {
 }
 
 --| A write's steps, in order, inside a transaction: a step that asks for
---| its clash and gets no row back refuses with it, which takes the steps
---| before it back, as [`Sql.Write`] requires of whoever runs it.
+--| its clash and gets no row back (or, for a read sent ahead of a write,
+--| too many) refuses with it, which takes the steps before it back, as
+--| [`Sql.Write`] requires of whoever runs it.
 def performSteps: List Sql.Step → {Postgres.Asking, Throw Sql.Clash} ()
   | [] => ()
   | [step, ..rest] =>
     let answer := Postgres.Asking.ask (send step.statement)
-    match step.noRow with
-      | Some clash if answer.rows.isEmpty => Throw.throw clash
-      | _ => performSteps rest
+    let refused := match step.noRow, step.atRows with
+      | Some clash, _ if answer.rows.isEmpty => Some clash
+      | _, Some (count, clash) if count ≤ answer.rows.length => Some clash
+      | _, _ => None
+    match refused with
+      | Some clash => Throw.throw clash
+      | None => performSteps rest
 
 def perform (write: Sql.Write db) (): {Postgres.Asking, Throw Sql.Clash} () := performSteps write.steps
 

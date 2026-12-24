@@ -1,0 +1,19 @@
+-- expect-error: E-ABILITY
+-- A bare operation as the first argument fixes the routes' row as `{State
+-- Nat}` alone, and the second argument, which also performs `Emit`, is
+-- refused. Written `(() => State.get ())` it checks.
+import Std (Emit, Fail, Http, State, Throw)
+import Std.Http (ApiError, Path, Request, Response, Route)
+import Std.Http.Method (Get, Post)
+
+def routes (count: () → {e} Nat) (keep: Nat → {e} ()): Http.Routes e := [
+  Route.fixed Get (Path.from "count") (() => Http.ok "${count ()}"),
+  Route.fixed Post (Path.from "count") (() =>
+    keep (count () + 1)
+    Http.ok "done")
+]
+
+def respond (request: Request): {Throw ApiError, Fail, State Nat, Emit Text} Response :=
+  (routes State.get (next =>
+        Emit.emit "now ${next}"
+        State.put next)).respond request

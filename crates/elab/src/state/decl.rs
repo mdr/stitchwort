@@ -14,7 +14,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use stitchwort_core::collections::HashMap;
+use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::{DefId, Term, Value};
 use stitchwort_syntax::Span;
 use stitchwort_syntax::ast;
@@ -354,6 +354,11 @@ pub(crate) struct Decl {
     /// a missing case can be reported as characters. Cleared with the rest of
     /// the declaration's state ([`Decl::reset`]).
     pub(crate) char_patterns: RefCell<HashMap<Span, char>>,
+    /// The spans of the number patterns on a `Byte`, which became number
+    /// patterns on its value, so a missing case among them is reported as
+    /// bytes and its example is one (at most 255). Cleared per declaration,
+    /// like [`Self::char_patterns`].
+    pub(crate) byte_patterns: RefCell<HashSet<Span>>,
     /// The spans of the patterns a text pattern was expanded to (its list
     /// cells and each of its characters), each to the text pattern's own
     /// span, so that a case left out among them is reported as a text one
@@ -631,6 +636,7 @@ impl Decl {
             computed_matches,
             repeat_arms,
             char_patterns,
+            byte_patterns,
             text_spans,
             text_fallbacks,
             text_fixed_vars,
@@ -721,6 +727,7 @@ impl Decl {
             ("computed_matches", computed_matches.borrow().is_empty()),
             ("repeat_arms", repeat_arms.borrow().is_empty()),
             ("char_patterns", char_patterns.borrow().is_empty()),
+            ("byte_patterns", byte_patterns.borrow().is_empty()),
             ("text_spans", text_spans.borrow().is_empty()),
             ("text_fallbacks", text_fallbacks.borrow().is_empty()),
             ("text_fixed_vars", text_fixed_vars.borrow().is_empty()),

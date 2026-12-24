@@ -397,20 +397,20 @@ theorem everyAnswerIsJson ∀ (request: Http.Request):
           match reify (() => quote ask) with
             | return _ => byComputing
             | Throw.raise refusal, _ => byComputing)
-        (error refused => byComputing),
+        (error bad => byComputing),
       Http.Route.onKeeps _ _ _ _ _
         (found =>
           match reify (() => zoneRate found.fst found.snd) with
             | return _ => byComputing
             | Throw.raise refusal, _ => byComputing)
-        (error refused => byComputing),
+        (error bad => byComputing),
       ()
     )
 ```
 
 `Http.Routes.everyAnswer` walks the list of routes as it is written. It takes the routes, the request, and the property as a function of the answer (a thunk, `answer ()`, because routes may perform abilities). Then come the proofs: that the property holds of the library's 404, of its 405 whatever methods it lists, and one proof for each route in order, with `()` to end them. `Http.Route.onKeeps` is the proof for a route made with `Route.on` (`Http.Route.fixedKeeps` for `Route.fixed`): its first function is given whatever the path's holes held and proves the property of the handler's answer, and its second proves it of the 400 for a query or a body that doesn't read. Inside the first, the goal is about `Http.ok (quote ask)` as the service runs it, and `match reify` says the two things `quote` can do: return, or refuse. Add a route and the theorem stops compiling until the new route has its proof.
 
-Where a theorem is about some requests only, a route whose method can't be the request's is dismissed in a line: with `looking: request.method = Get` in scope, a `Post` route's proof is `Http.Route.skips _ _ _ (rewrite looking)`. Today this works for routes held in a named list, so for handlers that perform no ability of their own; a service whose handlers keep state has its routes inside a function (chapter 13), where a theorem can't yet name them.
+Where a theorem is about some requests only, a route whose method can't be the request's is dismissed in a line: with `looking: request.method = Get` in scope, a `Post` route's proof is `Http.Route.skips _ _ _ (rewrite looking)`. A theorem that depends on what a refusal's status is has it: `bad` says the refusal is a 400, all a path refuses with, and [examples/notes.sw](examples/notes.sw) uses it to prove that nothing but a POST is ever answered 201, in a service with a query parameter, bodies and routes under a prefix. A service whose handlers keep state can have such a fact too, stated round the handlers that run it: chapter 13 says how far that goes today.
 
 ## Describing the service to other tools
 

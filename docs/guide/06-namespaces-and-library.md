@@ -595,7 +595,7 @@ Here the pair is gone once it is matched, so `pop` holds the only reference. (Re
 
 ### Bytes
 
-A `Bytes` is a run of bytes: what a file or a network connection holds before anyone has decided it is text. Reach for it when a program reads a format byte by byte, or builds one to send. A `Byte` is a number from 0 to 255 (`byte.value`), and `import Std (Bytes)` brings both.
+A `Bytes` is a run of bytes: what a file or a network connection holds before anyone has decided it is text. Reach for it when a program reads a format byte by byte, or builds one to send. A `Byte` is a number from 0 to 255 (`byte.value`), and `import Std (Bytes, Byte)` brings both names.
 
 Bytes come from text with `"…".utf8`, which always works, and go back with `bytes.toText`, which is an `Option`: `None` unless the bytes are well-formed UTF-8, so the caller decides what bad input means (`bytes.toTextLossy` never fails, for a log line: each bad part becomes one U+FFFD, the replacement character, as a browser shows it, so a character cut short is one and a stray byte is one). There is no byte literal: write the text and take its `utf8`.
 
@@ -608,6 +608,9 @@ def firstLine (input: Bytes): Option (Bytes, Bytes) := match input.find 0 "\r\n"
 
 def request: Bytes := "GET /parcels HTTP/1.1\r\nHost: example.com\r\n\r\n".utf8
 
+--| Whether the byte is part of a line end: a line feed or a carriage return.
+def isLineEnd: Byte → Bool := matches | 10 | 13
+
 test "a piece of the bytes, as text" :=
   Option.map (firstLine request) (found => found.fst.toText) == Some (Some "GET /parcels HTTP/1.1")
 test "span cuts where a test stops passing" := (request.span (byte => byte.value != 32)).fst == "GET".utf8
@@ -615,11 +618,15 @@ test "text to bytes and back" := "né".utf8.toNats == [110, 195, 169] ∧ "né".
 test "half a character is not text" := ("né".utf8.take 2).toText == None
 test "concat joins the pieces once" :=
   Bytes.concat ["HTTP/1.1 ".utf8, "200".utf8, " OK\r\n".utf8] == "HTTP/1.1 200 OK\r\n".utf8
+test "++ joins two" := "Host: ".utf8 ++ "example.com".utf8 == "Host: example.com".utf8
+test "a number is a pattern for a byte" := (request.span (byte => ¬isLineEnd byte)).fst == "GET /parcels HTTP/1.1".utf8
 test "a length as four bytes, and back" :=
   Bytes.bigEndian (width := 4) 258 == Bytes.fromNats [0, 0, 1, 2] ∧ (Bytes.fromNats [1, 2]).toNatBigEndian == 258
 ```
 
-To a proof a `Bytes` is its list of bytes, `bytes.toList`, and each operation is defined on that list, so the list lemmas apply; `Bytes.utf8RoundTrip` says a text's UTF-8 reads back as the text. When a program runs (native code, `--machine` and the playground) it is a piece of a shared buffer: `length`, `get`, `take`, `drop`, `slice`, `splitAt` and `uncons` take one step, and a piece shares the buffer it was cut from, so cutting a megabyte into lines copies nothing. (A piece keeps its buffer alive, except that one of at most 32 bytes from a buffer of 1,024 or more is copied.) To build a long result, make the list of its pieces and call `Bytes.concat`, which copies each byte once; `Bytes.append` in a loop copies everything so far each time. `++` joins texts and lists only: write `Bytes.append a b`. For reading a text protocol there are `split`, `endsWith`, `contains`, `trimBlanks`, `toAsciiLower`, `equalsIgnoringAsciiCase`, and `toNatDecimal (maxDigits := 19)` and `toNatHex`, which refuse more digits than you allow. For a binary one, `Bytes.bigEndian (width := 4) n` writes a number as that many bytes, most significant first, and `bytes.toNatBigEndian` reads one back; `Bytes.toNatBigEndianBigEndian` says a number that fits the width comes back, and `Bytes.bigEndianToNatBigEndian` that the bytes do. A loop of your own that steps with `uncons` says `decreasing bytes.length` and cites `Bytes.unconsLength` ([chapter 7](07-recursion.md#when-the-argument-isnt-a-part-decreasing)), so it needs no fuel. Under `--js` a `Bytes` is its list, and the operations run as they are defined.
+A number is a pattern for a byte, as in `isLineEnd`: `10` matches the byte whose value is 10, in a `match`'s arms as well (`| 10 => …`, `| _ => …`), so a reader of a format can list the bytes it cares about without going through `byte.value`. A number above 255 can't match a byte and is an error (`E-BYTE-LITERAL`). Only patterns read a number as a byte; in an expression write `Byte.wrap 10`.
+
+To a proof a `Bytes` is its list of bytes, `bytes.toList`, and each operation is defined on that list, so the list lemmas apply; `Bytes.utf8RoundTrip` says a text's UTF-8 reads back as the text. When a program runs (native code, `--machine` and the playground) it is a piece of a shared buffer: `length`, `get`, `take`, `drop`, `slice`, `splitAt` and `uncons` take one step, and a piece shares the buffer it was cut from, so cutting a megabyte into lines copies nothing. (A piece keeps its buffer alive, except that one of at most 32 bytes from a buffer of 1,024 or more is copied.) To build a long result, make the list of its pieces and call `Bytes.concat`, which copies each byte once; `a ++ b` joins two, as it joins texts and lists (it is `Bytes.append a b`), and in a loop it copies everything so far each time. For reading a text protocol there are `split`, `endsWith`, `contains`, `trimBlanks`, `toAsciiLower`, `equalsIgnoringAsciiCase`, and `toNatDecimal (maxDigits := 19)` and `toNatHex`, which refuse more digits than you allow. A loop of your own that steps with `uncons` says `decreasing bytes.length` and cites `Bytes.unconsLength` ([chapter 7](07-recursion.md#when-the-argument-isnt-a-part-decreasing)), so it needs no fuel. Under `--js` a `Bytes` is its list, and the operations run as they are defined. For a binary format, `Bytes.bigEndian (width := 4) n` writes a number as that many bytes, most significant first, and `bytes.toNatBigEndian` reads one back; `Bytes.toNatBigEndianBigEndian` says a number that fits the width comes back, and `Bytes.bigEndianToNatBigEndian` that the bytes do.
 
 ### NonEmptyList
 

@@ -1,0 +1,25 @@
+-- The same with the property over a thunk of the service's own type: it
+-- checks, and `_` finds the routes inside `respond`.
+import Std (Fail, Http, State, Throw, List)
+import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
+import Std.Http.Method (Get, Head, Post)
+
+def respond (request: Request): {Throw ApiError, Fail, State Nat} Response :=
+  Http.Routes.respond
+    [
+      Route.fixed Get (Path.from "count") (() => Http.ok "${(State.get (): Nat)}"),
+      Route.fixed Post (Path.from "count") (() =>
+        State.put ((State.get (): Nat) + 1)
+        Http.ok "done")
+    ]
+    request
+
+theorem getChangesNothing ∀ (request: Request) (count: Nat) (looking: request.method = Get):
+    (State.run count (() => Http.answer respond request)).fst = count :=
+  Http.Routes.everyRespond _ request
+    (answer =>
+      let mine: () → {Throw ApiError, Fail, State Nat} Response := () => answer ()
+      (State.run count (() => Http.answer (_ => mine ()) request)).fst = count)
+    byComputing
+    (allowed => byComputing)
+    (Http.Route.fixedKeeps _ _ _ _ _ byComputing, Http.Route.skips _ _ _ (rewrite looking), ())

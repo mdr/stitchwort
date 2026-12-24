@@ -16,12 +16,12 @@
 //! the parameters' types, is left for when the audit runs over std.
 //! [`audit`] takes any session and pair list.
 
-// The plain evaluator builds a time as `Succ`s and adds by recursing down
-// them, so the nesting of a time function's evaluation is about four per
-// unit of the time: `bagOf.time` of 20 numbers is about 8800, so about 35
-// thousand nested calls (over 60 MiB in a debug build), and `distinct.time`
-// of the same list a few more. The sizes are fixed (`SIZES`), so the depth is
-// bounded; the bigger stack gives it four times its need.
+// The plain evaluator builds a number as `Succ`s and adds by recursing down
+// them, so an evaluation nests about four deep per unit of a number it
+// adds up: a time of 8800 (`bagOf.time` of 20 numbers), computed there, was
+// about 35 thousand nested calls (over 60 MiB in a debug build). The sizes
+// are fixed (`SIZES`), so the depth is bounded; the bigger stack gives that
+// four times its need.
 use crate::common::BIG_STACK as STACK;
 use stitchwort_core::machine::TransparencyGuard;
 use stitchwort_core::reference;
@@ -284,18 +284,26 @@ fn unsealed(g: &stitchwort_core::Ev) -> TransparencyGuard {
     g.machine.transparent.set(opaque.into())
 }
 
-/// A time function's value: a number, read off the plain evaluator's
-/// `Succ`s.
+/// A time function's value. It is computed on the ordinary reference
+/// evaluator, not the plain one the calls are counted on: a time is only a
+/// number, the same on either, and the library's bounds go through
+/// `Nat.log2`, which tests its argument against `2 ^ 64 - 1`: a literal the
+/// plain evaluator builds `Succ` by `Succ` before anything reads it, which
+/// never ends (SW-7897: `Map.insertWith`'s bound was stopped at 8 GB).
 fn time(session: &mut Session, call: &str) -> u64 {
     let term = elaborate(session, call);
     let g = &session.elab.ev();
     let _sealed = unsealed(g);
-    reference::set_plain(true);
     let mut value = reference::eval(g, &[], &term).unwrap();
-    reference::set_plain(false);
+    // A number is compact, or `Succ`s over one.
     let mut n = 0;
     loop {
         match value {
+            Value::Nat(rest) => {
+                let rest =
+                    u64::try_from(&*rest).unwrap_or_else(|_| panic!("`{call}` is too large"));
+                return n + rest;
+            }
             Value::Ctor(_, 0, _) => return n,
             Value::Ctor(_, 1, fields) => {
                 n += 1;
@@ -3589,7 +3597,10 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         ("keepApplied (Array.replicate 50 0)", true),
         ("appliedFresh 50", false),
         ("keepApplyNew (Array.replicate 50 0)", false),
-        ("lastOfShared (Array.replicate 50 0)", true),
+        // The list still holds the array the fold returns, so the time
+        // charges a copy; the optimised program, in which nothing of
+        // `keepLastOf` is left, makes none: an overcharge (SW-7897).
+        ("lastOfShared (Array.replicate 50 0)", false),
         ("keepFirstOf [] (Array.replicate 50 0)", true),
         ("firstOfFresh 50", false),
         ("keepNested (Array.replicate 50 0)", true),
@@ -3634,8 +3645,11 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         ("ignoringFresh 50", false),
         ("duoCaseFresh 50", true),
         // A lambda capturing the record keeps its other field, which holds
-        // the array (SW-7124 review, B1).
-        ("keepsLeftFresh 50", true),
+        // the array (SW-7124 review, B1). So the time charges a copy; the
+        // optimiser inlines the callee and never builds the record, whose
+        // other field nothing reads, so the charge is an overcharge
+        // (SW-7897).
+        ("keepsLeftFresh 50", false),
         // Only a call with all its arguments drops one; the optimiser
         // removes this partial application, so the charge is an
         // overcharge (S1).
@@ -3666,15 +3680,23 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
     ];
     // The same through a recursive callee, which the optimiser doesn't
     // inline, so the call whose parameter it drops is really made (the
-    // callee named must be in the lowered program). It lets go of the
-    // record only if it reads it somewhere: one it never reads, or only
-    // hands on to itself, holds it through the call. The array passed
-    // twice is shared at the call, whatever the callee drops.
+    // callee named must be in the lowered program, as itself or as a copy
+    // specialised to a callback, `resultHands[0]`; of a mutual pair either
+    // may be inlined into the other, which is then the one called, so they
+    // are named `a|b` and one must be there). It lets go of the
+    // record only if it reads it somewhere: one it only hands on to itself
+    // holds it through the call. The array passed twice is shared at the
+    // call, whatever the callee drops.
     let recursive = [
         ("recNamedFresh 50", false, "recDrops"),
         ("recLiteralFresh 50", false, "recDrops"),
-        ("recMutualFresh 50", false, "recPing"),
-        ("recIgnoredFresh 50", true, "recIgnores"),
+        ("recMutualFresh 50", false, "recPing|recPong"),
+        // A callee that never reads the record holds it through the call,
+        // so the time charges a copy. The optimised program makes none:
+        // this call's count is the literal 0 and only `n` of its result is
+        // read, and nothing in the program calls `recIgnores` but itself.
+        // An overcharge, and no longer a test of the call (SW-7897).
+        ("recIgnoredFresh 50", false, "recIgnores"),
         ("recHandedFresh 50", true, "recHandsOn"),
         ("recHandedLiteralFresh 50", true, "recHandsOn"),
         ("recTwiceFresh 50", true, "recTwice"),
@@ -3729,9 +3751,16 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
             )
             .expect("lowers");
             if let Some(callee) = callee {
-                let name = format!("CostAuditLastUse.{callee}");
+                let is_global = |callee: &str| {
+                    let name = format!("CostAuditLastUse.{callee}");
+                    (program.globals.iter()).any(|g| {
+                        g.name
+                            .strip_prefix(&name)
+                            .is_some_and(|variant| variant.is_empty() || variant.starts_with('['))
+                    })
+                };
                 assert!(
-                    program.globals.iter().any(|g| *g.name == *name),
+                    callee.split('|').any(is_global),
                     "`{callee}` isn't a function of the lowered program: it was inlined"
                 );
             }
@@ -4498,10 +4527,18 @@ fn a_bind_with_a_fact_runs_as_bind_on_every_backend() {
         // called nor generated, and the copies lower to their originals'
         // code. In `main`, `addTo` runs only at the empty row, as its variant
         // `addTo[empty]`, so through the specialiser; in `mainPartial` at a
-        // partial row, through the backends' own rewrite.
-        for (main, functions) in [
-            ("main", &["addSmall", "walk", "addTo"][..]),
-            ("mainPartial", &["addTo"][..]),
+        // partial row, through the backends' own rewrite. The optimiser
+        // inlines a small function into its callers, and its code is then
+        // theirs: so `main` is compared too, and a function is in both
+        // programs or in neither. `walk` is recursive, which stays a call:
+        // one comparison is always of a function by itself.
+        for (main, functions, stays) in [
+            (
+                "main",
+                &["main", "addSmall", "walk", "addTo"][..],
+                Some("walk"),
+            ),
+            ("mainPartial", &["mainPartial", "addTo"][..], None),
         ] {
             let [plain_main, fact_main] = [main.to_string(), format!("{main}Fact")].map(|m| {
                 session
@@ -4513,28 +4550,38 @@ fn a_bind_with_a_fact_runs_as_bind_on_every_backend() {
             for (backend, code) in [("machine", &program), ("js", &js)] {
                 assert!(!code.contains("bindAlways"), "{main} on {backend}: {code}");
             }
+            // `None` for a function the program doesn't have: every call of
+            // it was inlined.
             let lowered = |main, f: &str| {
                 let program = session.lower_fast(main).unwrap();
                 let code = program.display_named(&format!("CostAuditFact.{f}*"));
-                assert!(!code.is_empty(), "{f} isn't in the program: {program}");
-                // Lambdas are numbered across the program.
+                if code.is_empty() {
+                    return None;
+                }
+                // Lambdas are numbered across the program, and so are the
+                // constants lifted out of a function (`addTo.%57`).
                 let mut out = String::new();
                 let mut chars = code.chars().peekable();
                 while let Some(c) = chars.next() {
                     out.push(c);
-                    if c == 'λ' {
+                    if c == 'λ' || c == '%' {
                         while chars.peek().is_some_and(char::is_ascii_digit) {
                             chars.next();
                         }
                     }
                 }
-                out.replace("Fact", "")
+                Some(out.replace("Fact", ""))
             };
             for f in functions {
+                let plain = lowered(&plain_main, f);
                 assert_eq!(
-                    lowered(&plain_main, f),
+                    plain,
                     lowered(&fact_main, &format!("{f}Fact")),
                     "{f} in {main}"
+                );
+                assert!(
+                    plain.is_some() || (*f != main && stays != Some(*f)),
+                    "{f} isn't in {main}'s program"
                 );
             }
         }

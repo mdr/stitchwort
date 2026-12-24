@@ -5,7 +5,15 @@
 //! `stitchwort-rt` and as JavaScript under Node, which must print the same
 //! and end the same way. Unless `STITCHWORT_TEST_RUN=machine`, a fourth
 //! backend compiles the program to Cranelift code in process and runs that
-//! too (the rest of the suite's switch, docs/testing.md).
+//! too (the rest of the suite's switch, docs/testing.md). The machine runs
+//! each program a second time with handler removal off (`STITCHWORT_DIRECT=0`),
+//! and one batch in 16 is also built into an executable by `stitchwort
+//! build`, and by `build --optimize` where there is a clang (SW-7958).
+//!
+//! A second, smaller generator (`Stacks`, the handler runtime audit's) makes
+//! what this one doesn't: std's `State` and `Throw`, pair and array states,
+//! effectful functions kept as values and nested catches, on the same
+//! runners (`generated_handler_stacks_agree_on_every_runner`).
 //!
 //! A program is a tree of functions over `Nat` that perform the operations of
 //! four abilities, `Fail` and `IO`, and handle them with handlers of every
@@ -1267,13 +1275,193 @@ enum Ran {
 }
 
 /// The backends a program runs on, in the order of [`Ran::Runs`]: native
-/// code is the last, left out when `STITCHWORT_TEST_RUN=machine`.
+/// code is left out when `STITCHWORT_TEST_RUN=machine`, and the built
+/// executables are run only for a batch that asks for them ([`BUILT`]).
 fn backends() -> Vec<&'static str> {
     let mut names = vec!["reference", "machine", "js"];
     if native_wanted() {
         names.push("native");
     }
+    names.push("machine, STITCHWORT_DIRECT=0");
+    if BUILT.get() {
+        names.push("build");
+        if have_clang() {
+            names.push("build --optimize");
+        }
+    }
     names
+}
+
+thread_local! {
+    /// Whether the batch this thread is on also runs as built executables:
+    /// the same for the batch and for shrinking a program of it.
+    static BUILT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// One batch in this many is also built into executables, which costs a
+/// start of `stitchwort build` and a link each: its seed divides by this.
+const BUILT_EVERY: u64 = 16;
+
+/// Whether there is a C compiler to link an executable with.
+fn have_cc() -> bool {
+    static FOUND: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *FOUND.get_or_init(|| {
+        let cc = std::env::var_os("CC")
+            .filter(|cc| !cc.is_empty())
+            .unwrap_or_else(|| "cc".into());
+        Command::new(&cc)
+            .arg("--version")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok()
+    })
+}
+
+/// Whether there is a clang for `build --optimize`, which is native code's.
+fn have_clang() -> bool {
+    static FOUND: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *FOUND.get_or_init(|| {
+        native_wanted()
+            && cfg!(feature = "native")
+            && Command::new("clang")
+                .arg("--version")
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .is_ok_and(|status| status.success())
+    })
+}
+
+/// The runtime library a built executable links with: `STITCHWORT_RUNTIME`,
+/// or the newest `libstitchwort_standalone*.a` beside this test binary
+/// built from the runtime sources this build has (as the `running` tests'
+/// `build::runtime_library`).
+fn runtime_library() -> &'static PathBuf {
+    static FOUND: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    FOUND.get_or_init(|| {
+        if let Some(path) = std::env::var_os("STITCHWORT_RUNTIME") {
+            return path.into();
+        }
+        let marker = stitchwort_rt::BUILD_MARKER.as_bytes();
+        let exe = std::env::current_exe().expect("the test binary's path");
+        let dir = exe.parent().expect("the test binary's folder");
+        std::fs::read_dir(dir)
+            .expect("read the test binary's folder")
+            .filter_map(Result::ok)
+            .filter(|entry| {
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                name.starts_with("libstitchwort_standalone") && name.ends_with(".a")
+            })
+            .filter(|entry| {
+                std::fs::read(entry.path())
+                    .is_ok_and(|bytes| bytes.windows(marker.len()).any(|w| w == marker))
+            })
+            .max_by_key(|entry| entry.metadata().and_then(|m| m.modified()).ok())
+            .map(|entry| entry.path())
+            .expect("a libstitchwort_standalone*.a beside the test binary")
+    })
+}
+
+/// The check cache the builds share with the `running` tests' builds, so
+/// that the library is replayed, not checked again by each.
+const BUILD_CACHE: &str = concat!(env!("CARGO_TARGET_TMPDIR"), "/build-tests-cache");
+
+/// `source` built into an executable by `stitchwort build FLAGS` and run
+/// with no input: what it printed and how it ended.
+fn run_built(source: &str, flags: &[&str]) -> Run {
+    let dir: PathBuf = std::env::temp_dir().join(format!(
+        "stitchwort-effect-diff-build-{}-{}",
+        std::process::id(),
+        RUNS.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    std::fs::write(dir.join("generated.sw"), source).expect("write the source");
+    let built = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["build", "generated.sw"])
+        .args(flags)
+        .args(["--cache-dir", BUILD_CACHE, "-o", "program"])
+        .current_dir(&dir)
+        .env("STITCHWORT_RUNTIME", runtime_library())
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort build");
+    if !built.status.success() {
+        let _ = std::fs::remove_dir_all(&dir);
+        return Run {
+            stdout: String::new(),
+            end: format!(
+                "error: build {flags:?}: {}",
+                String::from_utf8_lossy(&built.stderr)
+            ),
+        };
+    }
+    let child = Command::new(dir.join("program"))
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("run the executable");
+    let output = output_within(child, JS_TIMEOUT);
+    let _ = std::fs::remove_dir_all(&dir);
+    let Some(output) = output else {
+        return Run {
+            stdout: String::new(),
+            end: "resource".into(),
+        };
+    };
+    let said = String::from_utf8_lossy(&output.stderr);
+    let end = match output.status.code() {
+        Some(0) => "ok".into(),
+        // An unhandled `Fail` is `error: <message>` and status 1.
+        Some(1) if let Some(message) = said.strip_prefix("error: ") => {
+            format!("failed: {}", message.strip_suffix('\n').unwrap_or(message))
+        }
+        Some(2) if said.starts_with("[E-RESOURCE]") => "resource".into(),
+        code => format!("error: exit {code:?}: {said}"),
+    };
+    Run {
+        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+        end,
+    }
+}
+
+/// What `child` printed and how it ended, or `None` if it was still running
+/// after `limit` and was killed: a runaway program isn't waited for.
+fn output_within(mut child: std::process::Child, limit: Duration) -> Option<std::process::Output> {
+    let (mut out_pipe, mut err_pipe) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
+    let (status, stdout, stderr) = std::thread::scope(|scope| {
+        let out = scope.spawn(move || {
+            let mut v = Vec::new();
+            let _ = std::io::Read::read_to_end(&mut out_pipe, &mut v);
+            v
+        });
+        let err = scope.spawn(move || {
+            let mut v = Vec::new();
+            let _ = std::io::Read::read_to_end(&mut err_pipe, &mut v);
+            v
+        });
+        let started = Instant::now();
+        let status = loop {
+            if let Some(status) = child.try_wait().expect("wait for the program") {
+                break Some(status);
+            }
+            if started.elapsed() > limit {
+                let _ = child.kill();
+                let _ = child.wait();
+                break None;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        (status, out.join().unwrap(), err.join().unwrap())
+    });
+    Some(std::process::Output {
+        status: status?,
+        stdout,
+        stderr,
+    })
 }
 
 /// Whether native code is a backend: `STITCHWORT_TEST_RUN` is `native`, or
@@ -1367,7 +1555,7 @@ fn run_js(program: &stitchwort_js::run::Program, input: &str) -> Run {
     let input_file = dir.join("input.txt");
     std::fs::write(&input_file, input).expect("write input");
     let error_file = dir.join("error.txt");
-    let mut child = Command::new("node")
+    let child = Command::new("node")
         .arg(dir.join("run.mjs"))
         .arg(&error_file)
         .stdin(std::fs::File::open(&input_file).expect("open input"))
@@ -1375,45 +1563,12 @@ fn run_js(program: &stitchwort_js::run::Program, input: &str) -> Run {
         .stderr(Stdio::piped())
         .spawn()
         .expect("run node (in the nix dev shell)");
-    // Waits on a timer so that a runaway program is killed, not waited for.
-    let (mut out_pipe, mut err_pipe) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
-    let readers = std::thread::scope(|scope| {
-        let out = scope.spawn(move || {
-            let mut v = Vec::new();
-            let _ = std::io::Read::read_to_end(&mut out_pipe, &mut v);
-            v
-        });
-        let err = scope.spawn(move || {
-            let mut v = Vec::new();
-            let _ = std::io::Read::read_to_end(&mut err_pipe, &mut v);
-            v
-        });
-        let started = Instant::now();
-        let status = loop {
-            if let Some(status) = child.try_wait().expect("wait for node") {
-                break Some(status);
-            }
-            if started.elapsed() > JS_TIMEOUT {
-                let _ = child.kill();
-                let _ = child.wait();
-                break None;
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        };
-        (status, out.join().unwrap(), err.join().unwrap())
-    });
-    let (status, stdout_bytes, stderr_bytes) = readers;
-    let Some(status) = status else {
+    let Some(output) = output_within(child, JS_TIMEOUT) else {
         let _ = std::fs::remove_dir_all(&dir);
         return Run {
             stdout: String::new(),
             end: "resource".into(),
         };
-    };
-    let output = std::process::Output {
-        status,
-        stdout: stdout_bytes,
-        stderr: stderr_bytes,
     };
     let message = std::fs::read_to_string(&error_file).unwrap_or_default();
     let end = match output.status.code() {
@@ -1490,6 +1645,26 @@ fn run_all(source: &str) -> Ran {
     if native_wanted() {
         phase("native");
         runs.push(run_native(&session, &main));
+    }
+    // The machine again with handler removal off (`STITCHWORT_DIRECT=0`):
+    // the general runtime under the same handlers.
+    phase("machine, direct off");
+    let mut general = Vec::new();
+    let general_end = stitchwort_rt::direct::handlers::with_switch(false, || {
+        end_of(session.run_main_fast(&main, &mut &b""[..], &mut general))
+    });
+    runs.push(Run {
+        stdout: String::from_utf8_lossy(&general).into_owned(),
+        end: general_end,
+    });
+    if BUILT.get() {
+        phase("build");
+        let flags: &[&str] = if native_wanted() { &[] } else { &["--machine"] };
+        runs.push(run_built(source, flags));
+        if have_clang() {
+            phase("build --optimize");
+            runs.push(run_built(source, &["--optimize"]));
+        }
     }
     Ran::Runs(runs)
 }
@@ -1824,6 +1999,7 @@ fn batch(seed: u64) -> BatchResult {
 }
 
 fn batch_inner(seed: u64) -> BatchResult {
+    BUILT.set(seed.is_multiple_of(BUILT_EVERY) && have_cc());
     let mut rng = Rng(seed);
     let mut programs = Vec::new();
     let mut features = Vec::new();
@@ -1881,7 +2057,7 @@ fn batch_inner(seed: u64) -> BatchResult {
     let k = (0..PER_BATCH)
         .find(|&k| {
             let lines: Vec<_> = runs.iter().map(|r| lines_of(&r.stdout, k)).collect();
-            lines[0] != lines[1] || lines[1] != lines[2]
+            lines.iter().any(|l| *l != lines[0])
         })
         .unwrap_or(PER_BATCH - 1);
     let first = !SHRINKING.swap(true, Ordering::Relaxed);
@@ -2004,9 +2180,10 @@ fn generated_effect_programs_agree_on_every_backend() {
         failures.extend(r.failure);
     }
     eprintln!(
-        "{ran} generated programs agreed on {} ({batches} batches of {PER_BATCH} from seed {first}) in {:.1} s: {:.1} programs/s; \
+        "{ran} generated programs agreed on {}, and one batch in {BUILT_EVERY} as a built executable \
+         ({batches} batches of {PER_BATCH} from seed {first}) in {:.1} s: {:.1} programs/s; \
          {skipped} skipped for running out of resources",
-        backends().join(", "),
+        backends().join("; "),
         elapsed.as_secs_f64(),
         (ran + skipped) as f64 / elapsed.as_secs_f64()
     );
@@ -2039,6 +2216,406 @@ fn generated_effect_programs_agree_on_every_backend() {
             skipped, 0,
             "programs ran out of resources: the generator's caps are too loose"
         );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Handler stacks: a second, smaller generator, for what the one above
+// doesn't make (the handler runtime audit's, SW-7940,
+// docs/reviews/handler-runtime-audit/gen.py.txt): std's `State` and `Throw`
+// beside three abilities of the program's own, handlers whose state is a
+// pair taken apart or an array, effectful functions kept as values, catches
+// and inner handlers nested three deep, and each program run under six
+// orders of its five handlers.
+
+/// The row every generated function has.
+const STACK_ROW: &str = "{Tell, Ask, Choose, State Nat, Throw Nat}";
+
+const STACK_PRELUDE: &str = "import Std (Array, List, Option, State, Throw)
+
+ability Tell where
+  tell: Nat → {Tell} ()
+
+ability Ask where
+  ask: Nat → {Ask} Nat
+  peek: () → {Ask} Nat
+
+ability Choose where
+  choose: () → {Choose} Bool
+
+def tells (prog: () → {Tell | e} a): {e} (a, List Nat) :=
+  handle prog() with
+    | return x => (x, [])
+    | Tell.tell n, k =>
+      let (x, rest) := k ()
+      (x, [n, ..rest])
+
+def count (prog: () → {Tell | e} a): {e} (a, Nat) :=
+  let run: Nat → {e} (a, Nat) :=
+    handle prog() with
+      | return x => st => (x, st)
+      | Tell.tell n, k => st => k () ((st * 7 + n) % 100003)
+  run 0
+
+def arrTells (prog: () → {Tell | e} a): {e} (a, List Nat) :=
+  let run: (Array Nat, Nat) → {e} (a, List Nat) :=
+    handle prog() with
+      | return x => (arr, i) => (x, arr.toList)
+      | Tell.tell n, k => (arr, i) => k () (arr.set (i % 4) ((arr.get (i % 4)).getOrElse 0 + n + i), i + 1)
+  run (Array.replicate 4 0, 0)
+
+def constAsk (prog: () → {Ask | e} a): {e} a :=
+  handle prog() with
+    | return x => x
+    | Ask.ask n, k => k (n + 1)
+    | Ask.peek u, k => k 5
+
+def pairAsk (prog: () → {Ask | e} a): {e} (a, Nat, Nat) :=
+  let run: (Nat, Nat) → {e} (a, Nat, Nat) :=
+    handle prog() with
+      | return x => (asked, peeked) => (x, asked, peeked)
+      | Ask.ask n, k => (asked, peeked) => k (asked + peeked) ((asked + n) % 1009, peeked)
+      | Ask.peek u, k => (asked, peeked) => k asked (asked, peeked + 1)
+  run (1, 0)
+
+def scaleAsk (prog: () → {Ask | e} a): {Ask | e} a :=
+  handle prog() with
+    | return x => x
+    | Ask.ask n, k => k (Ask.ask (n + 1) * 3 % 1009)
+    | Ask.peek u, k => k (Ask.peek () + Ask.ask 2)
+
+def allResults (prog: () → {Choose | e} a): {e} List a :=
+  handle prog() with
+    | return x => [x]
+    | Choose.choose u, k => List.append (k True) (k False)
+
+def reversed (prog: () → {Choose | e} a): {e} List a :=
+  handle prog() with
+    | return x => [x]
+    | Choose.choose u, k =>
+      let second := k False
+      List.append (k True) second
+
+def always (prog: () → {Choose | e} a): {e} a :=
+  handle prog() with
+    | return x => x
+    | Choose.choose u, k => k True
+
+def flip (prog: () → {Choose | e} a): {e} a :=
+  let run: Bool → {e} a :=
+    handle prog() with
+      | return x => b => x
+      | Choose.choose u, k => b => k b (not b)
+  run False
+
+def double (prog: () → {Tell | e} a): {Tell | e} a :=
+  handle prog() with
+    | return x => x
+    | Tell.tell n, k =>
+      Tell.tell (n + 1)
+      let r := k ()
+      Tell.tell n
+      r
+
+def stateRun (prog: () → {State Nat | e} a): {e} (Nat, a) := State.run 3 prog
+
+def thrown (prog: () → {Throw Nat | e} a): {e} Option a := Throw.toOption prog
+
+";
+
+/// The handlers of each ability of [`STACK_ROW`], in its order.
+const STACK_HANDLERS: [&[&str]; 5] = [
+    &["tells", "count", "arrTells"],
+    &["constAsk", "pairAsk"],
+    &["allResults", "reversed", "always", "flip"],
+    &["stateRun"],
+    &["thrown"],
+];
+
+/// Programs per module of handler stacks. Few, and few batches by default:
+/// a module of four takes the checker about 20 s (measured, SW-7958), far
+/// longer than running it everywhere.
+const STACKS_PER_BATCH: usize = 2;
+/// The fuzzer's batches for each batch of handler stacks: the default run
+/// makes 2 of them, and `STITCHWORT_EFFECT_FUZZ_BATCHES` more in proportion.
+const STACKS_ONE_IN: u64 = 32;
+/// One batch of handler stacks in this many is also built into executables.
+const STACKS_BUILT_EVERY: u64 = 2;
+
+struct Stacks<'r> {
+    rng: &'r mut Rng,
+    /// The variables named so far: `v1`, `v2`, ….
+    named: u32,
+}
+
+impl Stacks<'_> {
+    fn fresh(&mut self) -> String {
+        self.named += 1;
+        format!("v{}", self.named)
+    }
+
+    fn atom(&mut self, vars: &[String]) -> String {
+        if self.rng.chance(7, 10) {
+            vars[self.rng.below(vars.len() as u64) as usize].clone()
+        } else {
+            self.rng.below(10).to_string()
+        }
+    }
+
+    /// An expression of type `Nat` in [`STACK_ROW`], over `vars`, the
+    /// functions `fns` and the function values `closures`; handlers and
+    /// catches nest while `depth` is under 2.
+    fn expr(&mut self, vars: &[String], fns: &[String], closures: &[String], depth: u32) -> String {
+        let (a, b) = (self.atom(vars), self.atom(vars));
+        let nest = depth < 2;
+        match self.rng.below(14) {
+            0 => format!("({a} * 3 + {b}) % 1009"),
+            1 => format!("Ask.ask {a}"),
+            2 => "Ask.peek ()".into(),
+            3 => "State.get ()".into(),
+            4 => format!("(if Choose.choose () then {a} else {b})"),
+            5 if !closures.is_empty() => {
+                let f = &closures[self.rng.below(closures.len() as u64) as usize];
+                format!("{f} {a}")
+            }
+            6 if !fns.is_empty() => {
+                let f = &fns[self.rng.below(fns.len() as u64) as usize];
+                format!("{f} ({a} % 3)")
+            }
+            7 if nest => format!(
+                "Throw.catch (err => (Tell.tell err; err + {b})) (() =>\n{})",
+                self.block(vars, fns, closures, depth + 1, 3)
+            ),
+            8 if nest => {
+                let inner = self.rng.pick(&["double", "scaleAsk", "always", "flip"]);
+                format!(
+                    "{inner} (() =>\n{})",
+                    self.block(vars, fns, closures, depth + 1, 3)
+                )
+            }
+            9 if nest => format!(
+                "(State.run {a} (() =>\n{})).fst",
+                self.block(vars, fns, closures, depth + 1, 3)
+            ),
+            10 => format!("(if {a} % 3 == 0 then Throw.throw {b} else {a})"),
+            11 if nest => format!(
+                "(Throw.toOption [err := Nat] (() =>\n{})).getOrElse {b}",
+                self.block(vars, fns, closures, depth + 1, 3)
+            ),
+            12 if nest => format!(
+                "(tells (() =>\n{})).snd.length",
+                self.block(vars, fns, closures, depth + 1, 3)
+            ),
+            _ => format!("{a} + {b}"),
+        }
+    }
+
+    /// Up to `size` statements and a result, indented for `depth`.
+    fn block(
+        &mut self,
+        vars: &[String],
+        fns: &[String],
+        closures: &[String],
+        depth: u32,
+        size: u64,
+    ) -> String {
+        let indent = "  ".repeat(depth as usize + 2);
+        let (mut vars, mut closures) = (vars.to_vec(), closures.to_vec());
+        let mut out = Vec::new();
+        for _ in 0..1 + self.rng.below(size) {
+            let choice = self.rng.below(10);
+            let a = self.atom(&vars);
+            match choice {
+                0..=3 => {
+                    let v = self.fresh();
+                    let e = self.expr(&vars, fns, &closures, depth);
+                    out.push(format!("{indent}let {v} := {e}"));
+                    vars.push(v);
+                }
+                4 => out.push(format!("{indent}Tell.tell {a}")),
+                5 => out.push(format!("{indent}State.put {a}")),
+                6 => out.push(format!("{indent}State.modify (s => (s * 3 + {a}) % 1009)")),
+                7 => {
+                    let b = self.atom(&vars);
+                    out.push(format!(
+                        "{indent}if {a} % 4 == 1 then Throw.throw {b} else ()"
+                    ));
+                }
+                // An effectful function kept as a value, called later or
+                // never.
+                8 => {
+                    let (f, x) = (self.fresh(), self.fresh());
+                    let mut inner = vars.clone();
+                    inner.push(x.clone());
+                    let body = self.block(&inner, fns, &closures, depth + 1, 2);
+                    out.push(format!(
+                        "{indent}let {f}: Nat → {STACK_ROW} Nat := {x} =>\n{body}"
+                    ));
+                    closures.push(f);
+                }
+                _ => {
+                    let v = self.fresh();
+                    let e = self.expr(&vars, fns, &closures, depth);
+                    out.push(format!("{indent}let {v} := {e}"));
+                    out.push(format!(
+                        "{indent}if {v} % 2 == 0 then Tell.tell {v} else State.put {v}"
+                    ));
+                    vars.push(v);
+                }
+            }
+        }
+        let last = if self.rng.chance(1, 2) {
+            self.expr(&vars, fns, &closures, depth)
+        } else {
+            self.atom(&vars)
+        };
+        out.push(format!("{indent}{last}"));
+        out.join("\n")
+    }
+
+    /// Program `k`: one to three functions, each of which may call the
+    /// earlier ones and itself, and the six lines of `main` that run the
+    /// last under its five handlers in a random order.
+    fn program(rng: &mut Rng, k: usize) -> (String, Vec<String>) {
+        let mut g = Stacks { rng, named: 0 };
+        let mut fns: Vec<String> = Vec::new();
+        let mut defs = String::new();
+        let var = |name: &str| name.to_string();
+        for i in 0..1 + g.rng.below(3) {
+            let name = format!("p{k}f{i}");
+            let recursive = g.rng.chance(6, 10);
+            let first = g.rng.chance(1, 2);
+            let body = if recursive && first {
+                let body = g.block(&[var("n"), var("rec0")], &fns, &[], 0, 5);
+                format!("    let rec0 := {name} n\n{body}")
+            } else {
+                let body = g.block(&[var("n")], &fns, &[], 0, 5);
+                if recursive {
+                    format!("{body} + {name} n")
+                } else {
+                    body
+                }
+            };
+            let zero = g.block(&[var("0")], &fns, &[], 0, 2);
+            writeln!(
+                defs,
+                "def {name}: Nat → {STACK_ROW} Nat\n  | 0 =>\n{zero}\n  | Succ n =>\n{body}\n"
+            )
+            .unwrap();
+            fns.push(name);
+        }
+        let entry = fns.last().expect("a function");
+        let mut lines = Vec::new();
+        for line in 0..6 {
+            let mut order = [0, 1, 2, 3, 4];
+            for i in (1..order.len()).rev() {
+                order.swap(i, g.rng.below(i as u64 + 1) as usize);
+            }
+            let mut e = format!("{entry} {}", g.rng.below(4));
+            if g.rng.chance(3, 10) {
+                e = format!("scaleAsk (() => {e})");
+            }
+            for ability in order {
+                let handler = g.rng.pick(STACK_HANDLERS[ability]);
+                e = format!("{handler} (() => {e})");
+            }
+            lines.push(format!("  IO.print \"p{k} l{line} ${{{e}}}\""));
+        }
+        (defs, lines)
+    }
+}
+
+/// The module of handler stacks for `seed`.
+fn stacks_module(seed: u64) -> String {
+    let mut rng = Rng(seed);
+    let mut source = STACK_PRELUDE.to_string();
+    let mut main = String::from("def main(): {IO} () :=\n");
+    for k in 0..STACKS_PER_BATCH {
+        let (defs, lines) = Stacks::program(&mut rng, k);
+        source.push_str(&defs);
+        for line in lines {
+            main.push_str(&line);
+            main.push('\n');
+        }
+    }
+    source + &main
+}
+
+/// The lines batch `seed` printed, alike on every runner (none if it ran
+/// out of resources), or what went wrong.
+fn stacks_batch(seed: u64) -> Result<usize, String> {
+    BUILT.set(seed.is_multiple_of(STACKS_BUILT_EVERY) && have_cc());
+    let source = stacks_module(seed);
+    if let Ok(dir) = std::env::var("STITCHWORT_EFFECT_FUZZ_DUMP") {
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(PathBuf::from(dir).join(format!("stacks{seed}.sw")), &source);
+    }
+    enter(seed);
+    let ran = run_all(&source);
+    leave();
+    match ran {
+        Ran::Rejected(errors) => Err(format!(
+            "handler stacks, seed {seed}: a generated program doesn't check (a generator \
+             bug):\n{errors}\n--- source ---\n{source}"
+        )),
+        Ran::Exhausted(why) => {
+            eprintln!("handler stacks, seed {seed}: checking ran out of resources:\n{why}");
+            Ok(0)
+        }
+        Ran::Runs(runs) if inconclusive(&runs) => Ok(0),
+        Ran::Runs(runs) if agree(&runs) => Ok(runs[0].stdout.lines().count()),
+        Ran::Runs(runs) => Err(format!(
+            "handler stacks, seed {seed}: the runners disagree (rerun with \
+             STITCHWORT_EFFECT_FUZZ_SEED={seed} STITCHWORT_EFFECT_FUZZ_BATCHES={STACKS_ONE_IN}).\n\
+             --- source ---\n{source}\n{}",
+            show_runs(&runs)
+        )),
+    }
+}
+
+/// Programs over std's `State` and `Throw` and three abilities of their own,
+/// under handlers in every order, print the same on the reference
+/// evaluator, the machine with handler removal on and off, Node and native
+/// code; one batch in [`STACKS_BUILT_EVERY`] also as a built executable (and
+/// `build --optimize` where there is a clang).
+#[test]
+fn generated_handler_stacks_agree_on_every_runner() {
+    let asked = env_u64("STITCHWORT_EFFECT_FUZZ_BATCHES");
+    let batches = (asked.unwrap_or(DEFAULT_BATCHES) / STACKS_ONE_IN).max(1);
+    let first = env_u64("STITCHWORT_EFFECT_FUZZ_SEED").unwrap_or(1);
+    let seeds: Vec<u64> = (first..first + batches).collect();
+    let start = Instant::now();
+    let results = par_map(STACK, &seeds, |&seed| stacks_batch(seed));
+    let expected = STACKS_PER_BATCH * 6;
+    let mut failures = Vec::new();
+    let mut agreed = 0;
+    let mut skipped = 0;
+    for result in results {
+        match result {
+            Ok(0) => skipped += 1,
+            Ok(lines) => {
+                assert_eq!(
+                    lines, expected,
+                    "a batch prints a line for each handler order"
+                );
+                agreed += 1;
+            }
+            Err(failure) => failures.push(failure),
+        }
+    }
+    eprintln!(
+        "{agreed} of {batches} batches of {STACKS_PER_BATCH} handler-stack programs from seed \
+         {first} agreed in {:.1} s; {skipped} skipped for running out of resources",
+        start.elapsed().as_secs_f64()
+    );
+    assert!(
+        failures.is_empty(),
+        "{} of {batches} batches failed:\n\n{}",
+        failures.len(),
+        failures.join("\n\n")
+    );
+    if asked.is_none() {
+        assert_eq!(skipped, 0, "programs ran out of resources");
     }
 }
 

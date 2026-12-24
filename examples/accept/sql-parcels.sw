@@ -5,8 +5,8 @@
 -- their own parcels, no two parcels share a code, and every delivered
 -- parcel has its event. No database is involved: `Depot` is the model.
 
-import Std (Bool, Eq, Exists, List, Nat, Option, Result, Sql, Text, byDecision)
-import Std.Sql.Clash (Taken, Missing, StillUsed)
+import Std (Bool, DecEq, Eq, Exists, Int, List, Nat, Option, Result, Sql, Text, byDecision)
+import Std.Sql.Clash (Taken, Missing, StillUsed, CantHold)
 import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)
 
 type Parcel = {
@@ -60,7 +60,8 @@ def Depot.eventOf: Sql.Link Depot Event Parcel := {
 
 def Couriers.table: Sql.Table Depot Courier := {
   name = "couriers",
-  columns = [Couriers.id.field, Couriers.name.field],
+  shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with Couriers.id |> .with Couriers.name,
+  whole = courier => byComputing,
   key = Couriers.id.unique,
   referredBy = [Depot.carriedBy.back],
   rows = .couriers,
@@ -70,14 +71,15 @@ def Couriers.table: Sql.Table Depot Courier := {
 
 def Parcels.table: Sql.Table Depot Parcel := {
   name = "parcels",
-  columns = [
-    Parcels.id.field,
-    Parcels.tracking.field,
-    Parcels.owner.field,
-    Parcels.grams.field,
-    Parcels.courier.field,
-    Parcels.delivered.field
-  ],
+  shape = Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
+    { id, tracking, owner, grams, courier, delivered })
+    |> .with Parcels.id
+    |> .with Parcels.tracking
+    |> .with Parcels.owner
+    |> .with Parcels.grams
+    |> .with Parcels.courier
+    |> .with Parcels.delivered,
+  whole = parcel => byComputing,
   key = Parcels.id.unique,
   unique = [Parcels.tracking.unique],
   references = [Depot.carriedBy.out],
@@ -89,7 +91,11 @@ def Parcels.table: Sql.Table Depot Parcel := {
 
 def Events.table: Sql.Table Depot Event := {
   name = "events",
-  columns = [Events.id.field, Events.parcel.field, Events.kind.field],
+  shape = Sql.Shape.of ((id parcel: Nat) (kind: Text) => { id, parcel, kind })
+    |> .with Events.id
+    |> .with Events.parcel
+    |> .with Events.kind,
+  whole = event => byComputing,
   key = Events.id.unique,
   references = [Depot.eventOf.out],
   rows = .events,
@@ -219,17 +225,46 @@ test "what an insert sends" :=
   (book (parcel4 "SW4" None)).steps.map .statement.text
     == ["insert into \"parcels\" (\"id\", \"tracking\", \"owner\", \"grams\", \"courier\", \"delivered\") values ($1, $2, $3, $4, $5, $6) on conflict do nothing returning \"id\""]
 
+-- What a database sends for a query: each column's name and type number,
+-- and each row's values as text, or null.
+def heading: List (Text, Nat) :=
+  [("id", 20), ("tracking", 25), ("owner", 25), ("grams", 20), ("courier", 20), ("delivered", 16)]
+
+test "a row from the database becomes a parcel" :=
+  (parcelById 3).answer heading [[Some "3", Some "SW3", Some "bob", Some "500", None, Some "f"]]
+    == Ok [{ id = 3, tracking = "SW3", owner = "bob", grams = 500, courier = None, delivered = False }]
+
+test "a row that doesn't fit says where and what, never the value" :=
+  ((parcelById 3).answer heading [[Some "3", Some "SW3", None, Some "500", None, Some "f"]]).mapError .words
+    == Err "parcels.owner: a null, and the type here is not an Option"
+    ∧ ((parcelById 3).answer heading [[Some "3", Some "SW3", Some "bob", Some "-500", None, Some "f"]]).mapError .words
+      == Err "parcels.grams: a negative number, and the type here is Nat"
+
+test "a tracking code a database can't hold is refused, and nothing is sent" :=
+  (book (parcel4 "SW\u{0}4" None)).apply depot == Err (CantHold "parcels" "tracking")
+    ∧ (book (parcel4 "SW\u{0}4" None)).steps == []
+
+-- Changing a whole parcel can break the tracking code's uniqueness, and
+-- the database's error for that ends the transaction; so the read that
+-- finds a clash is sent first.
+test "a change asks who is in its way before it updates" :=
+  let moved := parcel4 "SW1" None |> (parcel => { parcel | id = 2 })
+  ((Parcels.table.change moved).steps.map .atRows) == [Some (1, Taken "parcels"), None]
+    ∧ ((Parcels.table.blocking moved).run depot).map .id == [1]
+    ∧ (Parcels.table.change moved).apply depot == Err (Taken "parcels")
+
 -- A description gone stale: the tracking column misspelt and no longer
--- unique, the courier never null, and the events' reference forgotten.
+-- unique, and the events' reference forgotten.
 def Parcels.stale: Sql.Table Depot Parcel := { Parcels.table |
-  columns = [
-    Parcels.id.field,
-    { Parcels.tracking.field | name = "traking" },
-    Parcels.owner.field,
-    Parcels.grams.field,
-    { Parcels.courier.field | nullable = False },
-    Parcels.delivered.field
-  ],
+  shape = Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
+    { id, tracking, owner, grams, courier, delivered })
+    |> .with Parcels.id
+    |> .with { Parcels.tracking | name = "traking" }
+    |> .with Parcels.owner
+    |> .with Parcels.grams
+    |> .with Parcels.courier
+    |> .with Parcels.delivered,
+  whole = parcel => byComputing,
   unique = [],
   referredBy = []
 }
@@ -237,7 +272,6 @@ def Parcels.stale: Sql.Table Depot Parcel := { Parcels.table |
 test "a stale description's faults, in words" :=
   Parcels.stale.faults Schema.current
     == ["parcels has no column traking in the schema",
-      "parcels.courier may be null in the schema, so its type here must be an Option",
       "the schema's column parcels.tracking is not among the table's columns",
       "parcels (tracking) is unique in the schema and not here",
       "events.parcel refers to parcels in the schema and is not in its referredBy"]
@@ -284,6 +318,19 @@ theorem bookingKeepsCodes ∀ (depot after: Depot) (parcel: Parcel)
     Parcels.table.sound after = True :=
   (Sql.Table.insertSaved Parcels.table depot after parcel booked).right
 
+--| Whatever parcel is booked, the row a database sends back for it reads
+--| as that parcel: no column is read into the wrong field.
+theorem parcelReadBack ∀ (parcel: Parcel): Parcels.table.read (Parcels.table.columns.map (.cell parcel)) = Ok parcel :=
+  Parcels.table.readWritten parcel
+
+--| A booking refused as taken has a cause one can read: some parcel
+--| there shares the new one's id or tracking code.
+theorem refusedBookingHasACause ∀ (depot: Depot) (parcel: Parcel) (name: Text)
+    (sound: Parcels.table.sound depot = True)
+    (refused: (book parcel).apply depot = Err (Taken name)):
+    ∃ (other ∈ (Parcels.table.clashing parcel).rows depot) => other ∈ depot.parcels :=
+  Parcels.table.insertTakenFound depot parcel name sound refused
+
 --| Every delivered parcel has its event. No constraint in a database can
 --| say this: it is kept only if every write keeps it.
 def Depot.Recorded (depot: Depot): Prop :=
@@ -325,3 +372,146 @@ theorem deliverRecorded ∀ (depot after: Depot) (id event: Nat) (before: depot.
                   let unchanged: old = p := same
                   match before old oldMember (rewrite unchanged then wasDelivered) with
                     | (e, eMember, eIsIts) => (e, Inr eMember, rewrite <- unchanged then eIsIts)))
+
+-- Two tables at once, and totals: eight things the service asks.
+
+type Label = { tracking: Text, courier: Text }
+
+--| A parcel's code with its courier's name; no row while it has none.
+def labelOf (id: Nat): Sql.Rows Depot Label :=
+  parcelById id
+    |> .join Couriers.table.all Depot.carriedBy.toTarget
+    |> .select
+      (Sql.choose ((tracking courier: Text) => { tracking, courier })
+        |> .of Parcels.tracking.ofLeft
+        |> .of Couriers.name.ofRight)
+
+--| Every parcel, with its courier if it has one.
+def manifest: Sql.From Depot (Sql.Joined Parcel (Option Courier)) :=
+  Parcels.table.all |> .leftJoin Couriers.table.all Depot.carriedBy.toTarget
+
+--| The parcels nothing has happened to yet.
+def untouched: Sql.Query Depot Parcel := Parcels.table.all |> .whereNone Events.table.all Depot.eventOf.fromTarget
+
+--| What happened to an owner's parcels, newest first.
+def historyOf (owner: Text): Sql.Sorted Depot Event Event :=
+  Events.table.all
+    |> .whereAny (Parcels.table.all |> .where (Parcels.owner.is owner)) Depot.eventOf.toTarget
+    |> .sortBy Events.id.descending
+
+--| How many parcels each courier carries, a courier with none included.
+def loads: Sql.Sorted Depot (Sql.Group Nat Nat) (Sql.Group Nat Nat) :=
+  Couriers.table.all
+    |> .leftJoin Parcels.table.all Depot.carriedBy.fromTarget
+    |> .groupBy Couriers.id.ofLeft Parcels.id.ifAny.counted
+    |> .sortBy Sql.byKey.ascending
+
+--| The owners whose parcels weigh `grams` or more together.
+def heavyOwners (grams: Int): Sql.Groups Depot Text (Option Int) :=
+  Parcels.table.all |> .groupBy Parcels.owner.expr Parcels.grams.expr.sum |> .having (Sql.atLeast grams)
+
+--| The three heaviest parcels.
+def heaviest: Sql.Sorted Depot Parcel Parcel :=
+  Parcels.table.all |> .sortBy Parcels.grams.descending |> .thenBy Parcels.id.ascending |> .limit 3
+
+--| Whether an owner still waits for a parcel.
+def waits (owner: Text): Sql.Rows Depot Bool :=
+  Parcels.table.all |> .where (Parcels.owner.is owner) |> .where (Parcels.delivered.is False) |> .any
+
+def busy: Depot := {
+  parcels = [
+    { id = 1, tracking = "SW1", owner = "ada", grams = 1200, courier = Some 7, delivered = False },
+    { id = 2, tracking = "SW2", owner = "ada", grams = 20, courier = None, delivered = True },
+    { id = 3, tracking = "SW3", owner = "bob", grams = 500, courier = Some 7, delivered = True },
+    { id = 4, tracking = "SW4", owner = "cy", grams = 5, courier = Some 8, delivered = False },
+    { id = 5, tracking = "SW5", owner = "bob", grams = 1200, courier = None, delivered = True }
+  ],
+  couriers = [{ id = 7, name = "Swift" }, { id = 8, name = "Hare" }, { id = 9, name = "Snail" }],
+  events = [
+    { id = 1, parcel = 2, kind = "delivered" },
+    { id = 2, parcel = 3, kind = "sorted" },
+    { id = 3, parcel = 3, kind = "delivered" },
+    { id = 4, parcel = 5, kind = "delivered" }
+  ]
+}
+
+test "a parcel with its courier's name, or nothing while it has none" :=
+  (labelOf 1).run busy == [{ tracking = "SW1", courier = "Swift" }] ∧ (labelOf 2).run busy == []
+
+test "every parcel, with its courier if any" :=
+  (manifest.run busy).map (row => (row.left.id, row.right.map .name))
+    == [(1, Some "Swift"), (2, None), (3, Some "Swift"), (4, Some "Hare"), (5, None)]
+
+test "parcels with no event yet" := (untouched.run busy).map .id == [1, 4]
+
+test "an owner's history, newest first" := ((historyOf "bob").run busy).map .id == [4, 3, 2]
+
+test "each courier's load, zero included" :=
+  loads.run busy == [{ key = 7, total = 2 }, { key = 8, total = 1 }, { key = 9, total = 0 }]
+
+test "owners over a weight" := (heavyOwners 1500).run busy == [{ key = "bob", total = Some 1700 }]
+
+test "the three heaviest, ties by id" := (heaviest.run busy).map .id == [1, 5, 3]
+
+test "does an owner still wait" := (waits "ada").run busy == [True] ∧ (waits "bob").run busy == [False]
+
+test "what the eight send" :=
+  (labelOf 1).statement.text
+    == "select \"l\".\"tracking\", \"r\".\"name\" from (select \"id\", \"tracking\", \"owner\", \"grams\", \"courier\", \"delivered\" from \"parcels\" where \"id\" = $1) as \"l\" join (select \"id\", \"name\" from \"couriers\") as \"r\" on \"l\".\"courier\" = \"r\".\"id\""
+    ∧ manifest.statement.text
+      == "select \"l\".\"id\", \"l\".\"tracking\", \"l\".\"owner\", \"l\".\"grams\", \"l\".\"courier\", \"l\".\"delivered\", \"r\".\"id\", \"r\".\"name\" from (select \"id\", \"tracking\", \"owner\", \"grams\", \"courier\", \"delivered\" from \"parcels\") as \"l\" left join (select \"id\", \"name\" from \"couriers\") as \"r\" on \"l\".\"courier\" = \"r\".\"id\""
+    ∧ untouched.statement.text
+      == "select \"id\", \"tracking\", \"owner\", \"grams\", \"courier\", \"delivered\" from \"parcels\" where not exists (select 1 from (select \"id\", \"parcel\", \"kind\" from \"events\") as \"sub\" where \"sub\".\"parcel\" = \"parcels\".\"id\")"
+    ∧ (historyOf "bob").statement.text
+      == "select \"id\", \"parcel\", \"kind\" from \"events\" where exists (select 1 from (select \"id\", \"tracking\", \"owner\", \"grams\", \"courier\", \"delivered\" from \"parcels\" where \"owner\" = $1) as \"sub\" where \"sub\".\"id\" = \"events\".\"parcel\") order by \"id\" desc"
+    ∧ loads.statement.text
+      == "select \"l\".\"id\", count(\"r\".\"id\") from (select \"id\", \"name\" from \"couriers\") as \"l\" left join (select \"id\", \"tracking\", \"owner\", \"grams\", \"courier\", \"delivered\" from \"parcels\") as \"r\" on \"l\".\"id\" = \"r\".\"courier\" group by \"l\".\"id\" order by 1"
+    ∧ (heavyOwners 1500).statement.text
+      == "select \"owner\", cast(sum(\"grams\") as bigint) from \"parcels\" group by \"owner\" having (cast(sum(\"grams\") as bigint) >= $1)"
+    ∧ heaviest.statement.text
+      == "select \"id\", \"tracking\", \"owner\", \"grams\", \"courier\", \"delivered\" from \"parcels\" order by \"grams\" desc, \"id\" limit $1"
+    ∧ (waits "ada").statement.text
+      == "select exists (select 1 from \"parcels\" where (\"owner\" = $1) and (\"delivered\" = $2))"
+
+-- What the author is sure of, across tables
+
+--| The history shown to an owner is of their own parcels: whatever a
+--| database answers, each event shown is of a parcel of that owner.
+theorem historyIsTheirs ∀ (owner: Text) (depot: Depot) (answer: List Event)
+    (allowed: (historyOf owner).Allows depot answer) (event: Event)
+    (shown: event ∈ answer):
+    ∃ (parcel ∈ depot.parcels) => parcel.owner = owner ∧ parcel.id = event.parcel :=
+  let theirs := Parcels.table.all |> .where (Parcels.owner.is owner)
+  match Sql.Sorted.allowedFrom (historyOf owner) depot answer allowed event shown with
+    | (row, inRows, same) =>
+      let isRow: row = event := same
+      match (Sql.Query.whereAnyMeans Events.table.all theirs Depot.eventOf.toTarget depot row).forward inRows with
+        | (pair, joined, isLeft) =>
+          let sound := Sql.Query.joinSound Events.table.all theirs Depot.eventOf.toTarget depot pair joined
+          let owned := Sql.Query.whereSound Parcels.table.all (Parcels.owner.is owner) depot pair.right sound.right.left
+          let goes: Depot.eventOf.toTarget.matches event pair.right = True :=
+            rewrite <- isRow, <- isLeft then sound.right.right
+          let sameId: pair.right.id = event.parcel := cases
+          (pair.right, owned.left, Both (Sql.Column.isSound Parcels.owner owner pair.right owned.right) sameId)
+
+--| The manifest leaves no parcel out, carried or not.
+theorem manifestHasAll ∀ (depot: Depot) (parcel: Parcel)
+    (booked: parcel ∈ depot.parcels):
+    ∃ (row ∈ manifest.rows depot) => row.left = parcel :=
+  Sql.Query.leftJoinKeeps Parcels.table.all Couriers.table.all Depot.carriedBy.toTarget depot parcel booked
+
+--| And it lists a carried parcel once: where couriers' ids are distinct,
+--| a parcel whose courier is there goes with exactly one courier.
+theorem carriedOnce ∀ (depot: Depot) (parcel: Parcel) (courier: Nat)
+    (sound: Couriers.table.sound depot = True)
+    (carried: parcel.courier = Some courier)
+    (present: Depot.carriedBy.present depot parcel = True):
+    (depot.couriers.filter (Depot.carriedBy.toTarget.matches parcel)).length = 1 :=
+  let kept := List.allMember (.kept depot.couriers) Couriers.table.uniques sound Couriers.id.unique (Inl byComputing)
+  Sql.Link.findsOne Depot.carriedBy depot parcel kept (rewrite carried) present
+
+--| Counting parcels courier by courier counts each parcel once.
+theorem countsCoverParcels ∀ (depot: Depot):
+    List.sum (((Parcels.table.all.groupBy Parcels.courier.expr Sql.count).rows depot).map (group => group.total))
+      = depot.parcels.length :=
+  Sql.From.countsAddUp Parcels.table.all.asFrom Parcels.courier.expr depot

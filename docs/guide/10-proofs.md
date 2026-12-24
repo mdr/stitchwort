@@ -978,6 +978,8 @@ theorem Span.readBack ∀ (span: Span): Span.read span.low span.high = Some span
 theorem Span.readValid ∀ (low high: Nat) (ok: low ≤ high): Span.read low high = Some { low, high, ok } := rewrite ok
 ```
 
+A goal after that step shows the branch. The proof it holds is one the compiler made from the test's, written `…`; after `rewrite ok then ?` on `Span.read low high = None` the goal is `Some { low = low, high = high, ok = … } = None`.
+
 When the `if` is in the body of a `decreasing` function, `rewrite f.unfold` followed by a `match` on the condition splits it the same way (`examples/accept/match-if-decision-getlt.sw`). `match induct (f args)` often says more. It splits the goal along the function's own cases, one for each way through its `if`s (`eqIfTrue`, `eqIfFalseIfTrue`, …), and each case is given the condition's proof or refutation as a hypothesis, then the induction hypotheses:
 
 <!-- snippet: proofs.sw#induct-if -->

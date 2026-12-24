@@ -3,6 +3,7 @@ import Std (
   Array,
   Bag,
   BiMap,
+  Byte,
   Bytes,
   Each,
   Either,
@@ -262,6 +263,9 @@ def firstLine (input: Bytes): Option (Bytes, Bytes) := match input.find 0 "\r\n"
 
 def request: Bytes := "GET /parcels HTTP/1.1\r\nHost: example.com\r\n\r\n".utf8
 
+--| Whether the byte is part of a line end: a line feed or a carriage return.
+def isLineEnd: Byte → Bool := matches | 10 | 13
+
 test "a piece of the bytes, as text" :=
   Option.map (firstLine request) (found => found.fst.toText) == Some (Some "GET /parcels HTTP/1.1")
 test "span cuts where a test stops passing" := (request.span (byte => byte.value != 32)).fst == "GET".utf8
@@ -269,6 +273,8 @@ test "text to bytes and back" := "né".utf8.toNats == [110, 195, 169] ∧ "né".
 test "half a character is not text" := ("né".utf8.take 2).toText == None
 test "concat joins the pieces once" :=
   Bytes.concat ["HTTP/1.1 ".utf8, "200".utf8, " OK\r\n".utf8] == "HTTP/1.1 200 OK\r\n".utf8
+test "++ joins two" := "Host: ".utf8 ++ "example.com".utf8 == "Host: example.com".utf8
+test "a number is a pattern for a byte" := (request.span (byte => ¬isLineEnd byte)).fst == "GET /parcels HTTP/1.1".utf8
 test "a length as four bytes, and back" :=
   Bytes.bigEndian (width := 4) 258 == Bytes.fromNats [0, 0, 1, 2] ∧ (Bytes.fromNats [1, 2]).toNatBigEndian == 258
 -- end bytes
