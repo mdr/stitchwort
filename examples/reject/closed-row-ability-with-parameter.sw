@@ -21,3 +21,11 @@ def Db.keyed (key: (Nat, db)) (body: () → {Db (List db), Throw (r, Nat)} a): {
 def keyed (id: Nat): {Db (List Nat), IO} Nat := Db.keyed (1, 2) (() =>
   IO.print "delivering ${id}"
   id)
+
+-- A local helper with a row of its own is refused by that row, not the
+-- parameter's, so the advice is the usual one.
+def helper (id: Nat): {Db Nat, Throw Text, IO} Nat := Db.transaction (() =>
+  let say: Nat → {Throw Text} Nat := n =>
+    IO.print "delivering ${n}"
+    n
+  say id)

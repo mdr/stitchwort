@@ -1050,10 +1050,13 @@ pub(crate) fn not_allowed_in_test(mut d: Diagnostic) -> Diagnostic {
 /// [`passed_not_allowed`] can tell which ability it was.
 const NOT_ALLOWED: (&str, &str) = ("this may perform `", "`, which isn't allowed here");
 
-fn not_allowed(cx: &Ctx, label: &Label) -> Diagnostic {
+/// The error for `label`, performed where the row `to` has no room for it.
+fn not_allowed(cx: &Ctx, label: &Label, to: &Row) -> Diagnostic {
     if label.ability == REC {
         return escape(cx);
     }
+    cx.e.attempt.lambda_rows.borrow_mut().refused =
+        Some(to.labels.iter().map(|l| l.ability).collect());
     let name = ability_name(cx, label);
     let error = cx
         .error(
@@ -1092,7 +1095,7 @@ fn label_shown(cx: &Ctx, label: &Label) -> String {
             Ok(Value::Neutral(Head::Meta(_), _)) => "…".to_string(),
             _ => {
                 let shown = cx.show(a);
-                if shown.contains(' ') {
+                if shown.contains(' ') && !bracketed(&shown) {
                     format!("({shown})")
                 } else {
                     shown
@@ -1237,14 +1240,20 @@ fn lambda_not_allowed(
         return Ok(e);
     };
     if !is_plain_function(cx, param.level, &param.ty)? {
-        return Ok(match closed_row_shown(cx, param, &name)? {
-            Some(allowed) => e.with_note(format!(
-                "this is inside a lambda passed to a parameter that takes a function in \
-                 `{allowed}`: the lambda may perform those and no others, whatever the \
-                 enclosing function may"
-            )),
-            None => e,
-        });
+        let refused = cx.e.attempt.lambda_rows.borrow().refused.clone();
+        let Some(allowed) = closed_row_shown(cx, param, refused.as_deref())? else {
+            return Ok(e);
+        };
+        // Adding the ability to the enclosing function's type can't help,
+        // so that advice goes.
+        let mut e = e;
+        e.notes.clear();
+        return Ok(e.with_note(format!(
+            "this is inside a lambda passed to a parameter that takes a function in \
+             `{allowed}`: the lambda may perform those and no others, whatever the enclosing \
+             function may; perform `{name}` before or after the call, or have the lambda \
+             return what to do"
+        )));
     }
     let map_works = list_traverse_as_map(cx, head, &args, row, t)?;
     let d = Diagnostic::ability(format!(
@@ -1270,10 +1279,19 @@ fn lambda_not_allowed(
 }
 
 /// If `param` is a function type whose first computation stage has a closed
-/// row without the ability called `name`: that row as its function's type
-/// writes it, the arguments of its abilities in the names of the parameters
-/// before it (`{Db db, Throw r}`).
-fn closed_row_shown(cx: &Ctx, param: &ParamType, name: &str) -> Result<Option<String>> {
+/// row of the abilities `refused`, those of the row that refused the
+/// ability: that row with its abilities' arguments in the names of the
+/// parameters before it (`{Db db, Throw r}`), as its function's type has
+/// them. The abilities come in the row's own order, not the written one:
+/// the type is read from the function's checked type, not its source.
+fn closed_row_shown(
+    cx: &Ctx,
+    param: &ParamType,
+    refused: Option<&[usize]>,
+) -> Result<Option<String>> {
+    let Some(refused) = refused else {
+        return Ok(None);
+    };
     let g = cx.g();
     let mut names = cx.shown_names(false);
     names.extend(param.binders.iter().cloned());
@@ -1293,7 +1311,9 @@ fn closed_row_shown(cx: &Ctx, param: &ParamType, name: &str) -> Result<Option<St
         names.push(binder);
         level += 1;
     };
-    if row.tail.is_some() || row.labels.iter().any(|l| ability_name(cx, l) == name) {
+    let same = row.labels.len() == refused.len()
+        && row.labels.iter().all(|l| refused.contains(&l.ability));
+    if row.tail.is_some() || !same {
         return Ok(None);
     }
     let labels: Vec<String> = (row.labels.iter())
@@ -1664,6 +1684,10 @@ pub(crate) struct LambdaRows {
     ran_partial: Option<Span>,
     /// The last lambda found partial, and what in its body is.
     partial_lambda: Option<(Span, Span)>,
+    /// The abilities of the row that last refused one ([`not_allowed`]): by
+    /// them [`lambda_not_allowed`] tells a lambda's own row from the row of
+    /// something inside it, a local helper with a type of its own.
+    refused: Option<Vec<usize>>,
 }
 
 /// What a row had no room for.
@@ -1890,13 +1914,13 @@ fn align(cx: &mut Ctx, from: &Row, to: &Row) -> Result<(Row, Row)> {
         let missing = missing_in(&to, &from);
         if let Some(first) = missing.first() {
             if same_tail {
-                return Err(not_allowed(cx, first));
+                return Err(not_allowed(cx, first, &to));
             }
             match extend(cx, &to, missing.clone())? {
                 Some(wider) => to = wider,
                 None => {
                     note_lacking(cx, &from, &to)?;
-                    return Err(not_allowed(cx, first));
+                    return Err(not_allowed(cx, first, &to));
                 }
             }
         }
@@ -1904,7 +1928,7 @@ fn align(cx: &mut Ctx, from: &Row, to: &Row) -> Result<(Row, Row)> {
     for label in &from.labels {
         match to.position(label.ability) {
             Some(p) => agree(cx, label, &to.labels[p])?,
-            None => return Err(not_allowed(cx, label)),
+            None => return Err(not_allowed(cx, label, &to)),
         }
     }
     let (from, to) = (refresh(cx, &from)?, refresh(cx, &to)?);
@@ -6829,7 +6853,7 @@ fn op_call(
                         ..Row::empty()
                     };
                     note_lacking(cx, &performed, &row)?;
-                    return Err(not_allowed(cx, &label));
+                    return Err(not_allowed(cx, &label, &row));
                 }
             }
         }
