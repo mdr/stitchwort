@@ -1,5 +1,5 @@
 {
-  "next": 7937,
+  "next": 7941,
   "tickets": [
     {
       "id": 47,
@@ -76329,17 +76329,19 @@
     {
       "id": 7911,
       "title": "examples/soundness has nothing that uses rewrite or cases: add false statements that each must refuse",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:test",
         "impact:medium"
       ],
-      "body": "From SW-7887's lane: a filter for them there selects nothing and passes. Take the false statements the reviews of SW-7730, SW-7731 and SW-7887 tried.",
+      "body": "From SW-7887's lane: a filter for them there selects nothing and passes. Take the false statements the reviews of SW-7730, SW-7731 and SW-7887 tried.\n\nEleven false statements in examples/soundness; their snapshots were made from the CLI's output and are to be confirmed by the next batch.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "bf7e07e46c"
+      ]
     },
     {
       "id": 7912,
@@ -76708,17 +76710,19 @@
     {
       "id": 7935,
       "title": "Audit of the night of 23 Dec: could any of its checker and generated-code changes let something false through, or refuse what was accepted?",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:docs",
         "impact:high"
       ],
-      "body": "Most of the night's 27 batches were built by Opus and Sonnet and checked lightly. False statements worth keeping go into examples/soundness (SW-7911).",
+      "body": "Most of the night's 27 batches were built by Opus and Sonnet and checked lightly. False statements worth keeping go into examples/soundness (SW-7911).\n\nMerged: docs/reviews/night-of-23-dec-audit.md. Nothing unsound, no new narrowing. Not covered: the handler runtime (second audit started), Host.Wire and IO.host, whole AoC and roguelike uncached. Model result: Fable, worked, 12 min (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "bf7e07e46c"
+      ]
     },
     {
       "id": 7936,
@@ -76732,6 +76736,67 @@
       ],
       "epic": "microservice",
       "body": "The end of SW-7704: main's doc_examples.rs still leaves them out (NOT_YET). A finished-looking but untested change is on origin/lane/SW-7704b at 59d39328e9 (17 lines added, the NOT_YET list removed), based on 6eb426d8fd. For Overmind.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7937,
+      "title": "A goal says which handler a computation is under when two differ: both print (handle c () with …)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "docs/reviews/night-of-23-dec-audit.md, finding 1 (SW-7784). Where both sides are shown a note says where they differ; where one is shown nothing does.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7938,
+      "title": "Small display faults from the audit of 23 Dec: a function passed by name shown as x => c x; Json.Number.plain of 0e5 is 000000 and -0e2 is written back as 0e2",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "body": "docs/reviews/night-of-23-dec-audit.md, findings 4 and 5.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7939,
+      "title": "A costly hypothesis nothing needs makes byFacts fail with E-CASES-BUDGET",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "docs/reviews/night-of-23-dec-audit.md, finding 6; the same on batch 3's compiler.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7940,
+      "title": "Second audit: does the runtime run handler programs as they are proved? Every runner compared",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "What SW-7935 didn't cover: crates/rt/src/direct/handlers.rs, handlers/partial.rs, lower.rs, the optimiser on handlers, effects.rs; Host.Wire and IO.host.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
