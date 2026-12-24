@@ -8,7 +8,8 @@ use std::rc::Rc;
 
 use stitchwort_core::{DataId, DefId, Term};
 use stitchwort_driver::driver::{
-    Cache, Outcome, Session, par_map, par_map_labelled_caught, raise_all, with_stack,
+    Cache, Outcome, Session, daily_seed, par_map, par_map_labelled_caught, par_map_sessions_caught,
+    raise_all, with_stack,
 };
 use stitchwort_driver::project::{DiskFiles, Target};
 use stitchwort_rt::{Program, lower_definitions, lower_main};
@@ -163,11 +164,11 @@ fn has_main(text: &str) -> bool {
 
 /// One example file: lowers its `main` and every definition, and runs its
 /// tests on the IR. Whether it has a `main`, and how many tests ran.
-fn lower_example(path: &Path) -> (usize, usize) {
+/// `session` is new, or as new (`Session::rewind_fresh`).
+fn lower_example(session: &mut Session, path: &Path) -> (usize, usize) {
     let what = path.display().to_string();
     let text = std::fs::read_to_string(path).expect("read example");
     let name = path.file_name().unwrap().to_string_lossy().to_string();
-    let mut session = Session::for_stack(STACK);
     session.include_in_folder(
         Rc::new(DiskFiles {
             root: path.parent().unwrap().to_path_buf(),
@@ -177,7 +178,7 @@ fn lower_example(path: &Path) -> (usize, usize) {
     session
         .load(&name, &text)
         .unwrap_or_else(|e| panic!("{what} doesn't check: {e:?}"));
-    let tests = lower_everything(&session, &what);
+    let tests = lower_everything(session, &what);
     if has_main(&text) {
         let main = session
             .main()
@@ -212,18 +213,37 @@ fn part_of(all: &[PathBuf], part: usize) -> Vec<PathBuf> {
 
 /// Each example file of the part on its own: its `main`, if it has one, and
 /// every definition. Every file that fails is reported.
+///
+/// A thread checks its files in one session, rewound before each, and the
+/// library files they use come from the test std cache, in the all tier too:
+/// checking those files again for every example was most of the sweep's time
+/// (SW-8188), and what this tests is the lowering. One part a day, the day's
+/// number modulo [`PARTS`], instead checks each file in a new session with
+/// the library from source, in case a rewound session or a replayed library
+/// hides something. `EXAMPLES_SEED` pins the day, and is printed:
+/// `EXAMPLES_SEED=N-1` puts part N on new sessions.
 fn examples_lower(part: usize) {
     let paths = part_of(&all_examples(), part);
+    let from_source = daily_seed("EXAMPLES_SEED") % PARTS as u64 == part as u64;
+    let label = |path: &PathBuf| path.display().to_string();
     // Each file on the thread pool: (whether it has a `main`, its tests run).
-    let per_file = raise_all(
-        "examples",
-        par_map_labelled_caught(
-            STACK,
-            &paths,
-            |path| path.display().to_string(),
-            |path| lower_example(path),
-        ),
-    );
+    let per_file = if from_source {
+        eprintln!("each file in a new session, the library from source");
+        par_map_labelled_caught(STACK, &paths, label, |path| {
+            lower_example(&mut Session::for_stack(STACK), path)
+        })
+    } else {
+        eprintln!("one session a thread, the library from the test std cache");
+        let session = |stack| {
+            let mut session = Session::for_stack(stack);
+            session.use_test_std_cache_in_every_tier();
+            session
+        };
+        par_map_sessions_caught(STACK, &paths, label, session, |session, path| {
+            lower_example(session, path)
+        })
+    };
+    let per_file = raise_all("examples", per_file);
     let files = per_file.len();
     let mains: usize = per_file.iter().map(|(m, _)| m).sum();
     let tests: usize = per_file.iter().map(|(_, t)| t).sum();
@@ -304,7 +324,10 @@ fn the_parts_cover_every_example_exactly_once() {
 #[test]
 fn tests_that_may_fail_lower_and_agree() {
     let path = root().join("examples/accept/tests-that-may-fail.sw");
-    let (_, tests) = par_map(STACK, &[path], |p| lower_example(p)).remove(0);
+    let (_, tests) = par_map(STACK, &[path], |p| {
+        lower_example(&mut Session::for_stack(STACK), p)
+    })
+    .remove(0);
     assert!(tests >= 2, "{tests}");
 }
 
@@ -436,6 +459,7 @@ fn the_library_rebuilds_its_determined_fields() {
         let program = lower_definitions(g, session.elab.options.limits, &ids).expect("lowers");
         well_formed(&program, "the library");
         let ran = run_tests(&session, &program, "the library", true, |_| true);
+        eprintln!("ran {ran} library tests on the IR");
         assert!(ran >= 70, "{ran}");
     });
 }

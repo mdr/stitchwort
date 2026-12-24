@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/sql-keeps-no-meaning.sw:49:3 ]
+    │
+ 49 │   before
+    │   ───┬──  
+    │      ╰──── expected `Sql.NeedsMeaning bikes.written.text`, but this has type `rule shop`
+────╯

@@ -707,6 +707,14 @@ pub fn daily_tier_sample_by<T>(
     seed_var: &str,
     key: impl Fn(&T) -> &str,
 ) -> Vec<T> {
+    let seed = daily_seed(seed_var);
+    daily_tier_sample_by_at(items, broad_stride, seed, tier(), key)
+}
+
+/// A number that moves by one each day: the environment variable `seed_var`
+/// if set, otherwise the day (days since 1970, UTC). Prints it.
+#[doc(hidden)]
+pub fn daily_seed(seed_var: &str) -> u64 {
     let seed = std::env::var(seed_var)
         .ok()
         .and_then(|s| s.parse::<u64>().ok())
@@ -715,7 +723,7 @@ pub fn daily_tier_sample_by<T>(
             now.map_or(0, |d| d.as_secs() / 86_400)
         });
     eprintln!("{seed_var}={seed} (set it to take the same sample again)");
-    daily_tier_sample_by_at(items, broad_stride, seed, tier(), key)
+    seed
 }
 
 /// [`daily_tier_sample_by`] with the seed and tier given, rather than read
@@ -1596,9 +1604,18 @@ impl Session {
     /// for the tests of that check.
     #[doc(hidden)]
     pub fn use_test_std_cache(&mut self) {
-        if tier() == Tier::All {
-            return;
+        if tier() != Tier::All {
+            self.use_test_std_cache_in_every_tier();
         }
+    }
+
+    /// [`Session::use_test_std_cache`] in the all tier too. Only for the
+    /// lowering sweep over the examples (`stitchwort-rt`'s
+    /// `lower::every_example_lowers_part_*`), which checks what a program
+    /// lowers to and keeps one part of its own on the library's source
+    /// (docs/testing.md, "The test std cache").
+    #[doc(hidden)]
+    pub fn use_test_std_cache_in_every_tier(&mut self) {
         let dir = test_std_cache_dir(self.elab.options.limits.stack);
         self.elab.set_check_cache(std::rc::Rc::new(
             crate::check_cache::CheckCache::with_grace(&dir, TEST_STD_CACHE_GRACE),

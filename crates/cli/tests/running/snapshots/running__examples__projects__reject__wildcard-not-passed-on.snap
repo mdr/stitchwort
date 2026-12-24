@@ -8,4 +8,7 @@ expression: output
  6 │ def a(): Nat := helper()
    │                 ───┬──  
    │                    ╰──── not in scope
+   │ 
+   │ Note: `Base` declares `helper`: add `import Base (helper)`
 ───╯
+try: add `import Base (helper)`

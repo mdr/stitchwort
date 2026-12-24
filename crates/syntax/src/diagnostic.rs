@@ -49,9 +49,10 @@ pub enum Kind {
     /// a finished definition can be mentioned. The first label is that
     /// `match` (SW-8102).
     MatchUnfinished,
-    /// An item of a list, an `if` or a `match` needs a type with more
-    /// abilities than the items before it gave: the literal, which is
-    /// checked again with one, takes this, so it is never shown (SW-8109).
+    /// An item of a list, an `if` or a `match`, or a field of a record,
+    /// needs a type with more abilities than those before it gave: the
+    /// literal, which is checked again with one, takes this, so it is never
+    /// shown (SW-8109, SW-7737).
     ItemsJoin,
     /// `auto` could neither prove nor refute what it was asked.
     StuckGoal,
@@ -195,6 +196,9 @@ pub struct Detail {
     /// listed may be one they rule out, and adding the cases is not the
     /// fix to offer.
     pub missing_unrefined: bool,
+    /// For a failed proof whose note says that the statement, a `match` or
+    /// an `if`, was read as a `Bool`: where that `match` or `if` is.
+    pub bool_statement: Option<Span>,
     /// For `E-UNKNOWN-NAME` worded `unknown name \`name\``: the name, which
     /// the report's failed-import checks compare (SW-1975).
     pub unknown_name: Option<String>,
@@ -492,6 +496,18 @@ impl Diagnostic {
     /// ([`Detail::missing_unrefined`]).
     pub fn with_missing_unrefined(mut self) -> Self {
         self.detail_mut().missing_unrefined = true;
+        self
+    }
+
+    /// [`Detail::bool_statement`].
+    pub fn bool_statement(&self) -> Option<Span> {
+        self.detail.as_ref()?.bool_statement
+    }
+
+    /// Marks the diagnostic as having the note that the statement at `at`
+    /// was read as a `Bool` ([`Detail::bool_statement`]).
+    pub fn with_bool_statement(mut self, at: Span) -> Self {
+        self.detail_mut().bool_statement = Some(at);
         self
     }
 

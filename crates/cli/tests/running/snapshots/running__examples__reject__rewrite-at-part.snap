@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REWRITE-TARGET] Error: `rewrite … at … then` needs a local name after `at`
+   ╭─[ reject/rewrite-at-part.sw:7:16 ]
+   │
+ 7 │   rewrite e at h.right then (h.right, h.left)
+   │                ───┬───  
+   │                   ╰───── this isn't a local name, so there is nothing to give the new type for the rest of the proof
+   │ 
+   │ Note: only a name can be given a new type for the rest of the proof. Drop `then …` and give the rewritten fact a name on a line above: `let right := rewrite e at h.right`
+───╯

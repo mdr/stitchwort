@@ -14,7 +14,6 @@ def Sql.Times.Races.table: Sql.Table (List Sql.Times.Race) Sql.Times.Race := {
     |> .with (.id)
     |> .with (.began)
     |> .with (.closes),
-  whole = race => byComputing,
   key = Sql.unique (.id),
   rows = state => state,
   put = _ rows => rows,

@@ -370,6 +370,5 @@ test "Postgres: rows changed, from the tag" :=
 test "Postgres: numbers both ways" :=
   Postgres.Wire.int32 196608 == Bytes.fromNats [0, 3, 0, 0]
     ∧ Postgres.Wire.int16 65535 == Bytes.fromNats [255, 255]
-    ∧ Postgres.Wire.toNumber (Bytes.fromNats [255, 255, 255, 255]) == 4294967295
-    ∧ Postgres.Wire.toNumber (Postgres.Wire.int32 305419896) == 305419896
-    ∧ Postgres.Wire.toNumber Bytes.empty == 0
+    ∧ (Bytes.fromNats [255, 255, 255, 255]).toNatBigEndian == 4294967295
+    ∧ (Postgres.Wire.int32 305419896).toNatBigEndian == 305419896

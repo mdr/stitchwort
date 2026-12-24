@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-NONE] Error: a `Job` made again from its own columns isn't the same `Job`: `bike` is given `owner`, and `owner` is given `bike`
+    ╭─[ reject/sql-table-record-swapped.sw:11:39 ]
+    │
+ 11 │ ╭─▶ def Jobs.table: Sql.Table Shop Job := {
+    ┆ ┆   
+ 22 │ ├─▶ }
+    │ │       
+    │ ╰─────── so `whole` can't be filled
+    │     
+    │     Note: the columns are in the wrong order: they are given, with `.with`, in the order of the parameters of the function given to `Sql.Shape.of`
+────╯

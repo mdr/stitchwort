@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/record-of-functions-no-common-row.sw:16:50 ]
+    │
+ 16 │   let host: Host _ := { elapsed = readNat, say = putText }
+    │                                                  ───┬───  
+    │                                                     ╰───── expected `Text → {State Nat} ()`, but this has type `Text → {State Text} ()`
+    │ 
+    │ Note: nothing else says what the abilities `r` of this `Host` are, so its fields do: those before `say` perform `{State Nat}`, and no row holds both those and what `say` performs
+────╯

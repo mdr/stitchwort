@@ -898,6 +898,23 @@ def Sql.Migrate.Read.refusals (read: Sql.Migrate.Read): Option Text := match rea
     Some
       "${columns.joinWith ", "}: must be given, has no default, and has a type the library has no kind for, so every insert the library sends to that table would be refused. Give the column a default, or let it be null${Text.concat needed}"
 
+--| `schema`'s last step: `text`, the schema file, is written to `out`, and
+--| what the schema can't say is printed. With `-` for `out` the text goes
+--| to standard output and everything else to standard error, so standard
+--| output is the file byte for byte.
+def Sql.Migrate.deliver (out text: Text) (read: Sql.Migrate.Read): {Files, IO} Result () Text :=
+  let piped := out == "-"
+  let say: Text → {IO} () := line => if piped then IO.printError line else IO.print line
+  read.unsaid.forEach (note => say "not in the schema file's data: ${note}")
+  match if piped then Ok (IO.write text) else Files.write (out.toPath, text) with
+    | Ok _ =>
+      let tables := "${read.schema.tables.length} ${if read.schema.tables.length == 1 then "table" else "tables"}"
+      say "wrote ${if piped then "to standard output" else out}: ${tables}"
+      (match read.refusals with
+        | None => Ok ()
+        | Some why => Err why)
+    | Err error => Err "${error}"
+
 --| The command a project runs, as a program's `main` gives it its
 --| arguments:
 --|
@@ -905,13 +922,16 @@ def Sql.Migrate.Read.refusals (read: Sql.Migrate.Read): Option Text := match rea
 --|   file `OUT` from the migrations in the folder `MIGRATIONS`, on an
 --|   empty database it makes and drops on the server. It fails, with the
 --|   file written, when the schema leaves out a column that every new row
---|   must give;
+--|   must give. With `-` for `OUT` the file's text is printed, and nothing
+--|   else: the rest of what it says goes to standard error (a file named
+--|   `-` is `./-`);
 --| - `schema --check HOST PORT USER MIGRATIONS OUT [NAMESPACE]` writes
 --|   nothing, and fails when `OUT` is not, byte for byte, what `schema`
 --|   would write: a migration was added or edited and the schema file
 --|   not written again. It is for a build script. A column every new row
 --|   must give is printed again here, and is not a failure: the table may
---|   be one the program only reads;
+--|   be one the program only reads. `-` is refused: it needs a file to
+--|   compare with;
 --| - `apply HOST PORT USER DATABASE MIGRATIONS` runs on `DATABASE` the
 --|   migrations it hasn't run.
 --|
@@ -920,6 +940,8 @@ def Sql.Migrate.Read.refusals (read: Sql.Migrate.Read): Option Text := match rea
 --| number, an empty name) is refused by name before anything is reached,
 --| and a failure tells all the server said ([`Sql.Migrate.inFull`]).
 def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO} Result () Text := match arguments with
+  | ["schema", "--check", _, _, _, _, "-", .._] =>
+    Err "OUT is '-': `--check` compares a file with what the migrations give, so it needs the file's name"
   | ["schema", "--check", host, port, user, folder, out, ..rest] =>
     let (read, text) <- Sql.Migrate.written host port user folder rest
     (match Files.read out.toPath with
@@ -934,15 +956,7 @@ def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO}
             "${out} is not what the migrations in ${folder} give: a migration was added or changed since it was written. Write it again with `schema`")
   | ["schema", host, port, user, folder, out, ..rest] =>
     let (read, text) <- Sql.Migrate.written host port user folder rest
-    read.unsaid.forEach (note => IO.print "not in the schema file's data: ${note}")
-    match Files.write (out.toPath, text) with
-      | Ok _ =>
-        IO.print
-          "wrote ${out}: ${read.schema.tables.length} ${if read.schema.tables.length == 1 then "table" else "tables"}"
-        (match read.refusals with
-          | None => Ok ()
-          | Some why => Err why)
-      | Err error => Err "${error}"
+    Sql.Migrate.deliver out text read
   | ["apply", host, port, user, database, folder] =>
     let settings <- Sql.Migrate.settings host port user database
     let folder <- Sql.Migrate.given "MIGRATIONS" folder
@@ -962,7 +976,7 @@ def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO}
           | Err why => Err why)
   | _ =>
     Err
-        "usage: schema [--check] HOST PORT USER MIGRATIONS OUT [NAMESPACE], or: apply HOST PORT USER DATABASE MIGRATIONS"
+        "usage: schema [--check] HOST PORT USER MIGRATIONS OUT [NAMESPACE] (OUT is a file, or `-` for standard output), or: apply HOST PORT USER DATABASE MIGRATIONS"
 
 test "Sql.Migrate: a file's number is its name's first part" :=
   Sql.Migration.numbered "0002_sender.sql" == Some 2

@@ -52,6 +52,9 @@ def Sql.Made.above (made: Sql.Made db row) (state: db): Nat := (made.table.rows 
 --| with `aboveFresh` its law, for the model to choose from when run.
 --| `does` is the model a saved add leaves, given the number, with
 --| `saves` its law ([`Sql.Add.savedIs`]).
+--|
+--| As for a [`Sql.Write`], nothing checks that `apply` and `fresh` say
+--| what the steps do: of an add made by hand that is the author's word.
 type Sql.Add (db: Type) = {
   refused: Option Sql.Clash,
   before: List Sql.Step := [],
@@ -70,16 +73,24 @@ type Sql.Add (db: Type) = {
 --| What a database may answer an [`Sql.Add`] in `state`: saved, with a
 --| number no row had and the state the write leaves with it; or refused,
 --| for a cause the write has with some number no row had.
+--|
+--| One thing PostgreSQL does is not among these. It counts, and doesn't
+--| look at the rows: if somebody put a row in with a number written by hand
+--| (`overriding system value`), an add that comes to that number is refused
+--| as `Taken`.
 def Sql.Add.Allows (add: Sql.Add db) (state: db): (outcome: Result (Nat, db) Sql.Clash) → Prop
   | Ok saved => add.fresh state saved.fst = True ∧ add.apply saved.fst state = Ok saved.snd
   | Err clash => ∃ (key: Nat) => add.fresh state key = True ∧ add.apply key state = Err clash
 
---| One allowed outcome, for tests and for a model that is run: the
---| number is `gap` more than one above every row's. Run a test with two
---| gaps: one that passes with only one of them leans on a number no
---| database promises.
+--| What the add comes to in `state` if the number made is `key`.
+def Sql.Add.numbered (add: Sql.Add db) (key: Nat) (state: db): Result (Nat, db) Sql.Clash :=
+  (add.apply key state).map (after => (key, after))
+
+--| One allowed outcome, for tests: the number is `gap` more than one above
+--| every row's. Run a test with two gaps: one that passes with only one of
+--| them leans on a number no database promises.
 def Sql.Add.run (add: Sql.Add db) (gap: Nat) (state: db): Result (Nat, db) Sql.Clash :=
-  (add.apply (add.above state + gap) state).map (after => (add.above state + gap, after))
+  add.numbered (add.above state + gap) state
 
 --| The add, then a write that uses the new number, in one transaction:
 --| `Parcels.made.insert draft |> .then (parcel => Statuses.table.insert
