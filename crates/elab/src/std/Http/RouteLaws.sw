@@ -33,6 +33,17 @@ import Http.Fit (Fits, Refused, NoFit)
 --| abilities kept in different orders, and the thunk is where the one
 --| becomes the other, as it does inside the service.
 --|
+--| **Each route's goal** is then about its handler moved between those two
+--| orders as the service moves it. A lemma about a handler, stated apart
+--| (`… Http.answer (_ => add by) request …` for a handler `add` with a
+--| written row), has the handler moved once and the goal has it moved
+--| three times, so where the handler decides something (an `if`, a
+--| `match` on what it read) the lemma doesn't fit, and the mismatch shows
+--| the moves as `(add by as {…})`. Prove the route's goal in place, with a
+--| `match` on each thing the handler decides, or prove one fact about what
+--| any request may do and the rules from that. A handler with no decision
+--| in it computes, and a lemma about it fits.
+--|
 --| With it, `_` for the routes finds the list inside the service. That
 --| holds where the handlers perform one ability besides `Throw` and
 --| `Fail`. With two or more, write the routes as a named list over the
@@ -293,6 +304,16 @@ theorem Http.Route.skips ∀ (route: Http.Route e)
 --| it ([`Http.Route.Keeps`]). `holds` is about a thunk with the routes'
 --| own abilities, so it can say what a handler round it would see: the
 --| state after, the response [`Http.answer`] makes of it.
+--|
+--| For a service `respond` declared with a written row, say
+--| `{Throw Http.ApiError, Fail, State Nat}`, and a theorem about
+--| `State.run count (() => Http.answer respond request)`, `holds` is
+--| `answer =>`, then a `let service` of the type
+--| `() → {Throw Http.ApiError, Fail, State Nat} Http.Response` that is
+--| `() => answer ()`, then the theorem's statement with `(_ => service ())`
+--| where it has `respond`. The type on the `let` is written out: without
+--| it the routes (`_`) aren't found.
+--| [`Http.Tests.countingGetChangesNothing`] is one, checked.
 --|
 --| A `HEAD` answered by a `Get` route is covered by `Keeps`, which asks
 --| about every route that takes the method. Proof idea: `find` picks a

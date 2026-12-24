@@ -217,6 +217,34 @@ theorem Desk.fileReadBack ∀ (desk: Desk): Json.decodeText (Json.encodeText des
 
 Chapter 12 ended with a fact about every answer of a service. A service that keeps state can have one too, stated round the handlers that run it: that a `GET` changes nothing it knows, say. Today that is proved for a service whose handlers perform one ability of their own. [ledger.sw](../reviews/third-service/ledger.sw) keeps its accounts in `State` and ends with `getChangesNothing`, about its own `respond`, with its routes inside it as they are here. It isn't yet for a service with two, as this one has in `State Desk` and `Files`.
 
+The law is `Http.Routes.everyRespond`, and its property has to be written one way. [examples/counting-rule.sw](examples/counting-rule.sw) is a service `respond` in `{Throw ApiError, Fail, State Nat}` whose `POST /count/3` adds to a count, and the rule that no request lowers it:
+
+<!-- snippet: counting-rule.sw#rule -->
+```
+theorem respondGrows ∀ (request: Request) (count: Nat):
+    count ≤ (State.run count (() => Http.answer respond request)).fst :=
+  Http.Routes.everyRespond _ request
+    (answer =>
+      let service: () → {Throw ApiError, Fail, State Nat} Response := () => answer ()
+      count ≤ (State.run count (() => Http.answer (_ => service ()) request)).fst)
+    cases
+    (allowed => cases)
+    (
+      Http.Route.onKeeps _ _ _ _ _
+        (by =>
+          match by == 0 with
+            | True => arithmetic
+            | False => arithmetic)
+        (error bad => cases),
+      Http.Route.fixedKeeps _ _ _ _ _ cases,
+      ()
+    )
+```
+
+The `let`, with the service's own row written out, is what lets `_` find the routes inside `respond`. A written row keeps its abilities sorted (`Fail`, `State`, `Throw`), the routes keep `Throw` and `Fail` first, and the `let` is where an answer goes from one order to the other, as it does inside `respond`. Written without it, as chapter 12's `(answer => … answer () …)`, the theorem is refused.
+
+The same moves are why the first route is proved in place, with a `match` on what its handler decides, and not by a lemma about `bumpAnswer` proved apart. Such a lemma has the handler moved once, the route's goal has it moved three times, and where the handler decides something the two aren't equal by computing: the mismatch prints the handler as `(bumpAnswer by as {…})`, once on one side and three times on the other. For a larger service, prove first what any one request may do to the state, in place over the routes, and then each rule from that: [library-loans](../reviews/library-loans/src/Village/Rules.sw) does.
+
 ## Running it
 
 ```sh
