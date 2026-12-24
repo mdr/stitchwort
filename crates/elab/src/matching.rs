@@ -794,7 +794,15 @@ pub(crate) fn check_clause_result(cx: &Ctx, expr: &Expr, expected: &Value) -> Re
         stitchwort_core::registry::Builtin::Bool
     };
     let right = crate::check::builtin_data(cx, builtin)?;
-    if !(matches!(expected, Value::Data(d, _) if *d != right) || matches!(expected, Value::Pi(..)))
+    let other =
+        |ty: &Value| matches!(ty, Value::Data(d, _) if *d != right) || matches!(ty, Value::Pi(..));
+    if !other(expected) {
+        return Ok(());
+    }
+    // Where an arm performs, what is expected is a computation in the row:
+    // it is what that gives that should be an `Option` or a `Bool`.
+    if let Some((_, given)) = crate::effects::comp_parts(cx, expected)?
+        && !other(&stitchwort_core::value::force(&cx.g(), given)?)
     {
         return Ok(());
     }
