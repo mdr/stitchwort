@@ -1882,7 +1882,7 @@ fn motive_from(
 ) -> Result<Term> {
     let mark = cx.mark();
     let built = (|| -> Result<Term> {
-        let z = cx.fresh_var(&a);
+        let z = cx.fresh_var(a);
         cx.bind_hidden("z".into(), a.clone());
         cx.bind_hidden(
             "q".into(),

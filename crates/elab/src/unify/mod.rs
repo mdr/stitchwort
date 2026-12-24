@@ -156,12 +156,7 @@ fn late_mark(g: &Unifier<'_>, level: usize) -> Result<ProofMark> {
     let Some(ty) = types.get(level) else {
         return Ok(ProofMark::Unknown);
     };
-    Ok(stitchwort_core::value::mark_of_type(
-        g,
-        ty,
-        &|l| types.get(l).cloned(),
-        types.len() + 1_000_000,
-    )?)
+    stitchwort_core::value::mark_of_type(g, ty, &|l| types.get(l).cloned(), types.len() + 1_000_000)
 }
 
 /// Whether unknown `m`, applied to anything, is a proof: whether its type
