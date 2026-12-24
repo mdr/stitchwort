@@ -1,5 +1,5 @@
 {
-  "next": 8055,
+  "next": 8060,
   "tickets": [
     {
       "id": 47,
@@ -77613,7 +77613,7 @@
     {
       "id": 7986,
       "title": "The order of a row inferred from handlers depends on which ability is used first, so equal lists of routes can have different types",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77621,7 +77621,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-7967; probe 4 in docs/proposals/stateful-service-laws/ is the test, and also runs past 110 s instead of failing. Sort an inferred tail when it closes; hashes move, so with its own review. Also: a mismatch between rows that differ only in order prints two identical terms.\n\nBuilt on lane/SW-7986: a body whose rows came out in another order than a written row's is checked once more with them sorted. The desk's theorem over every request checks with the service unchanged; 5 library and 70 example declarations affected, nothing refused. Seed key being tightened, then an independent review. Model result: Fable, worked, 100 min (est. 75).",
+      "body": "From SW-7967; probe 4 in docs/proposals/stateful-service-laws/ is the test, and also runs past 110 s instead of failing. Sort an inferred tail when it closes; hashes move, so with its own review. Also: a mismatch between rows that differ only in order prints two identical terms.\n\nBuilt on lane/SW-7986: a body whose rows came out in another order than a written row's is checked once more with them sorted. The desk's theorem over every request checks with the service unchanged; 5 library and 70 example declarations affected, nothing refused. Seed key being tightened, then an independent review. Model result: Fable, worked, 100 min (est. 75).\n\nSecond round: a seeded row must hold exactly its seed's abilities or the second check is thrown away (never fired in 32 files). Independent review started.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78299,7 +78299,7 @@
     {
       "id": 8027,
       "title": "goal_index::lemmas_check_as_the_same_goal takes over 10 minutes on a loaded machine: docs/testing.md says 10 s",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78307,7 +78307,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Timed out twice at 600 s on Overmind (SW-7971). Give the goal_index sweeps an example filter, or split them.",
+      "body": "Timed out twice at 600 s on Overmind (SW-7971). Give the goal_index sweeps an example filter, or split them.\n\nEvery check loaded the library from source; now a shared cache for it, eight parts, one example by NAME. Over 1,140 s with a timeout to 278 s on Overmind. 275 lemmas before and after. Model result: Fable, worked, 38 min (est. 40).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78571,7 +78571,7 @@
     {
       "id": 8044,
       "title": "A real database ends the request on a missing or still-used reference; the model answers Missing or StillUsed",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78579,7 +78579,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "SW-8030: insert of a loan whose book is not there. Model: Err (Missing …). PostgreSQL: error 23503 (loans_book_fkey), the request fails. Repro docs/reviews/library-loans/probe-missing-reference.sw.txt on lane/SW-8030. The handler must answer as the model does (D4201: every operation has a provable meaning).",
+      "body": "SW-8030: insert of a loan whose book is not there. Model: Err (Missing …). PostgreSQL: error 23503 (loans_book_fkey), the request fails. Repro docs/reviews/library-loans/probe-missing-reference.sw.txt on lane/SW-8030. The handler must answer as the model does (D4201: every operation has a provable meaning).\n\nfd5332d038: asked before the write, in the model's order, so constraint names play no part. 718 comparisons with refused writes of each kind, 0 differences. A write into a table with references is a transaction of two or three statements. Model result: Fable, worked, about 20 min (est. 35).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78740,6 +78740,86 @@
       ],
       "epic": "microservice",
       "body": "Stage 3 of SW-7999; D4202, D4209 (provisional). On lane/SW-7999-text.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8055,
+      "title": "A call's row argument may repeat an ability the call's own type names ({Fail | e} with Fail in e); a written row like that is refused",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-7986: Fail.toResult (() => …) inside a function in {Env, Fail} solves e to Env, Fail. Is it intended, what does the handler do with the repeated ability, and fixing it would remove nine fall-backs of the row-order second check.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8056,
+      "title": "A line calling a function an if, a match or a field computes is made and never run: (if c then f else g) x prints nothing",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-7969's warnings lane, which makes it warn (W-NO-EFFECT). call_performs judges a computed head by whether the head expression performs. Moves terms. Check the same call as a let's value and as an argument, in test bodies, proof blocks, interface methods and local methods.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8057,
+      "title": "Goal index sweeps: 16 parts or a weighted split (one part is still 67 s), and a test that every goal_index snapshot has its example",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-8027. Also: check --index - writes about 17 MB of JSON an example.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8058,
+      "title": "box |> (b => b.note) is E-ABILITY where boxes.map (b => b.note) checks; (box.staged) () is E-DEFAULT-POSITIONAL though its note says to bracket the call",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-7969's warnings lane.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8059,
+      "title": "A check stopped by a limit prints nothing for the namespaces it had finished",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-7969's warnings lane: 15 minutes over tools/fmt and aoc with no output.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
