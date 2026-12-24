@@ -15,6 +15,7 @@ mod facts_expand;
 mod files;
 mod float;
 mod float_paths;
+mod handler_audit;
 mod host;
 #[cfg(unix)]
 mod keys_mode;

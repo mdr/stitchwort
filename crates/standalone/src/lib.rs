@@ -204,7 +204,13 @@ pub fn report(error: &RunError) -> (i32, String) {
     for note in &diagnostic.notes {
         text.push_str(&format!("  note: {note}\n"));
     }
-    (EXIT_ERROR, text)
+    // A `?` the program reached is the program's own gap, as an unhandled
+    // `Fail` is: the status `stitchwort run` gives it (D3777).
+    let status = match error {
+        RunError::Unreachable { .. } => EXIT_FAIL,
+        _ => EXIT_ERROR,
+    };
+    (status, text)
 }
 
 /// The way an executable built without `--native` runs: its encoded
