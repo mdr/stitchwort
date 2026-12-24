@@ -296,6 +296,26 @@ fn the_most_used_theorems_come_first() {
     }
 }
 
+/// SW-8304: a theorem of another namespace that a single file uses comes after
+/// the definition's own, and one that several use keeps its place.
+#[test]
+fn a_little_used_theorem_from_elsewhere_comes_after_the_definitions_own() {
+    let first = |name: &str| -> Vec<String> {
+        let (_, report) = json(&[name]);
+        shown(&report).iter().map(|(n, _)| n.to_string()).collect()
+    };
+    let append = first("Text.append");
+    assert!(
+        append.iter().all(|n| n.starts_with("Std.Text.")),
+        "{append:?}"
+    );
+    let contains = first("Set.contains");
+    assert!(
+        contains.iter().any(|n| n == "Std.Map.containsKeySet"),
+        "{contains:?}"
+    );
+}
+
 /// SW-8276: theorems that nothing in std uses don't push down the ones it
 /// does, however plain and well named they are.
 #[test]
