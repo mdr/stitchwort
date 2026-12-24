@@ -494,7 +494,7 @@ mod tests {
             let ours: Vec<_> = in_hand
                 .extract_if(.., |path| path.starts_with(&dir))
                 .collect();
-            assert_eq!(ours, [temporary.clone()]);
+            assert_eq!(ours, std::slice::from_ref(&temporary));
             remove_each(&ours);
         }
         assert!(!temporary.exists());
