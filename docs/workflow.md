@@ -357,7 +357,8 @@ two-minute check into six or more:
 - Pick test names, not whole binaries or packages beyond core and syntax,
   and look up how long the slow ones took before including them. All of
   `package(stitchwort-web)` pulled in the every-AoC-day test (about 3.5
-  min); `goal_index` and `search` single tests take about 350 s under load;
+  min); `search` single tests take about 350 s under load, and all of
+  `goal_index` 280 to 510 s (its parts 12 to 116 s each, SW-8027);
   the lsp memory tests about 30 s each.
 - `test(=name)` must match the whole name, module path included: the web
   crate's tests are `project::tests::…`, so `test(=every_aoc_day…)` selects
