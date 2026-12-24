@@ -427,6 +427,38 @@ impl Decls {
         });
     }
 
+    /// How many of the library's files use each of `names`, full names, of
+    /// those that any uses: as written, with or without `Std.`, and not
+    /// counting its declaration. Only the library's, so that the answer is
+    /// the same in every project. It scans text that is already in memory.
+    pub fn files_using<'n>(&self, names: impl Iterator<Item = &'n str>) -> BTreeMap<String, usize> {
+        let names: BTreeMap<&str, &str> = names
+            .map(|name| (name.strip_prefix("Std.").unwrap_or(name), name))
+            .collect();
+        let mut uses = BTreeMap::new();
+        for (i, file) in self.files.iter().enumerate() {
+            if file.std.is_none() {
+                continue;
+            }
+            let mut written: BTreeMap<&str, usize> = BTreeMap::new();
+            for name in dotted_names(&self.sources.get(file.id).text) {
+                let name = name.strip_prefix("Std.").unwrap_or(name);
+                if let Some(name) = names.get(name) {
+                    *written.entry(name).or_default() += 1;
+                }
+            }
+            for (name, times) in written {
+                let declared = (self.by_path.get(name).into_iter().flatten())
+                    .filter(|&&e| self.entries[e].file == i)
+                    .count();
+                if times > declared {
+                    *uses.entry(name.to_string()).or_default() += 1;
+                }
+            }
+        }
+        uses
+    }
+
     pub fn entry(&self, i: usize) -> &Entry {
         &self.entries[i]
     }
@@ -977,6 +1009,18 @@ fn header(
     text[tokens[first].span.start as usize..to].to_string()
 }
 
+/// The dotted names (`List.mapMap`, `xs.map`) written in `text`, outside its
+/// comments, in order.
+fn dotted_names(text: &str) -> impl Iterator<Item = &str> {
+    text.lines()
+        .filter_map(|line| line.split("--").next())
+        .flat_map(|line| {
+            line.split(|c: char| !(c.is_alphanumeric() || matches!(c, '.' | '_' | '\'')))
+        })
+        .map(|name| name.trim_matches('.'))
+        .filter(|name| name.contains('.'))
+}
+
 /// The words of a name's last component, lower-cased: `filterMapAppend` is
 /// `filter`, `map`, `append`.
 fn words(name: &str) -> Vec<String> {
@@ -1172,7 +1216,8 @@ pub struct Found {
 pub struct Theorems {
     /// How many mention it.
     pub total: usize,
-    /// The first `--theorems N` of them, by group and then by search's rank.
+    /// The first `--theorems N` of them: those named after it first, and of
+    /// those the ones the library uses most.
     pub shown: Vec<TheoremJson>,
     /// The `search` command that lists all of them.
     pub command: String,
@@ -1274,16 +1319,20 @@ impl Session {
     }
 
     /// The theorems whose statement mentions `path`, a definition (§5.5):
-    /// found by `search`, `…Example` theorems left out, grouped (`rewrite`,
-    /// `named`, `other`) and capped at `cap`. `within` are the namespaces
-    /// looked in (empty: all); `command_extra` is added to the command that
-    /// lists all of them. A file's names are searched as the file writes
-    /// them, so if `path` doesn't elaborate, `bare` (without its namespace)
-    /// is tried.
+    /// found by `search`, `…Example` theorems left out, and capped at `cap`.
+    /// Those named after it (the groups `rewrite` and `named`) come before
+    /// the rest (`other`), and of each the ones that most of the library's
+    /// files use ([`Decls::files_using`]), then those whose statement names
+    /// the fewest definitions, then in search's order: so a lemma that is
+    /// new, and used nowhere yet, comes after the common ones. `within` are
+    /// the namespaces looked in (empty: all); `command_extra` is added to the
+    /// command that lists all of them. A file's names are searched as the file
+    /// writes them, so if `path` doesn't elaborate, `bare` (without its
+    /// namespace) is tried.
     pub fn theorems_about(
         &mut self,
-        path: &str,
-        bare: Option<&str>,
+        decls: &Decls,
+        (path, bare): (&str, Option<&str>),
         within: &[String],
         scope: &Scope,
         cap: usize,
@@ -1312,7 +1361,8 @@ impl Session {
             .map(DataId)
             .find(|d| &**g.data(*d).path() == "Std.Iff");
         let mut seen = BTreeSet::new();
-        let mut groups: [Vec<TheoremJson>; 3] = Default::default();
+        // Each with how many definitions its statement names.
+        let mut found: Vec<(usize, TheoremJson)> = Vec::new();
         for r in &report.results {
             let last = r.name.rsplit('.').next().unwrap_or_default();
             let example = last
@@ -1334,7 +1384,10 @@ impl Session {
                 (Some(ty), Some(id)) => statement(g, &self.elab.eq_decider(g.def(id).span()), ty),
                 _ => r.ty.clone(),
             };
-            groups[group].push(TheoremJson {
+            let names = ty.as_ref().map_or(usize::MAX, |ty| {
+                stitchwort_elab::search::constants(ty).len()
+            });
+            let theorem = TheoremJson {
                 name: r.name.clone(),
                 ty: r.ty.clone(),
                 statement,
@@ -1342,10 +1395,18 @@ impl Session {
                 line: r.line,
                 summary: r.summary.clone(),
                 group: ["rewrite", "named", "other"][group],
-            });
+            };
+            found.push((names, theorem));
         }
-        let total: usize = groups.iter().map(Vec::len).sum();
-        let shown: Vec<TheoremJson> = groups.into_iter().flatten().take(cap).collect();
+        let uses = decls.files_using(found.iter().map(|(_, theorem)| &*theorem.name));
+        found.sort_by_cached_key(|(names, theorem)| {
+            let used = uses.get(&theorem.name).copied().unwrap_or(0);
+            (theorem.group == "other", std::cmp::Reverse(used), *names)
+        });
+        let total = found.len();
+        let shown: Vec<TheoremJson> = (found.into_iter().map(|(_, theorem)| theorem))
+            .take(cap)
+            .collect();
         let name = query.strip_prefix("Std.").unwrap_or(query);
         let command = format!(
             "stitchwort search '{name}' --theorems --limit {}{command_extra}",

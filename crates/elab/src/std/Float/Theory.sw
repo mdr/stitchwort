@@ -1915,7 +1915,7 @@ theorem Float.Theory.finiteOf ∀ (a: Nat)
     (na: Float.Model.isNaN a = False)
     (ia: Float.Model.isInfinite a = False):
     Float.Theory.FiniteBits a :=
-  match Float.Theory.boolCases (Nat.leq 9223372036854775808 a) with
+  match Bool.trueOrFalse (Nat.leq 9223372036854775808 a) with
     | Inl c =>
       arithmetic [
         Float.highBound a v (arithmetic),
@@ -1958,7 +1958,7 @@ theorem Float.Theory.addInfComm ∀ (a b: Nat)
     (ia: Float.Model.isInfinite a = True)
     (ib: Float.Model.isInfinite b = True):
     Float.Theory.addInf a b = Float.Theory.addInf b a :=
-  match Float.Theory.boolCases (Nat.equal a b) with
+  match Bool.trueOrFalse (Nat.equal a b) with
     | Inl e =>
       let ab: a = b := e.read
       rewrite ab
@@ -1969,10 +1969,10 @@ theorem Float.Theory.addInfComm ∀ (a b: Nat)
 
 theorem Float.Theory.addRestComm ∀ (a b: Nat): Float.Theory.addRest a b = Float.Theory.addRest b a :=
   Or.elim
-    (Float.Theory.boolCases (Float.Model.isInfinite a))
+    (Bool.trueOrFalse (Float.Model.isInfinite a))
     (ia =>
       Or.elim
-        (Float.Theory.boolCases (Float.Model.isInfinite b))
+        (Bool.trueOrFalse (Float.Model.isInfinite b))
         (ib =>
           calc Float.Theory.addRest a b
             _ = Float.Theory.addInf a b := Float.Theory.addRestInfA a b ia
@@ -1985,7 +1985,7 @@ theorem Float.Theory.addRestComm ∀ (a b: Nat): Float.Theory.addRest a b = Floa
             _ = Float.Theory.addRest b a := Eq.flipped (Float.Theory.addRestInfB b a ib ia)))
     (ia =>
       Or.elim
-        (Float.Theory.boolCases (Float.Model.isInfinite b))
+        (Bool.trueOrFalse (Float.Model.isInfinite b))
         (ib =>
           calc Float.Theory.addRest a b
             _ = b := Float.Theory.addRestInfB a b ia ib
@@ -1999,7 +1999,7 @@ theorem Float.Theory.addRestComm ∀ (a b: Nat): Float.Theory.addRest a b = Floa
 
 theorem Float.Theory.addBitsComm ∀ (a b: Nat): Float.Model.addBits a b = Float.Model.addBits b a :=
   Or.elim
-    (Float.Theory.boolCases (Float.Model.isNaN a ∨ Float.Model.isNaN b))
+    (Bool.trueOrFalse (Float.Model.isNaN a ∨ Float.Model.isNaN b))
     (n =>
       Eq.trans
         (Float.Theory.addBitsNaN a b n)
@@ -2040,7 +2040,7 @@ theorem Float.Theory.keyLeNaN ∀ (a: Nat)
     (v: Float.isValid a = True):
     Int.leq (Float.Theory.key a) (Float.Theory.key 9221120237041090560) = True :=
   Or.elim
-    (Float.Theory.boolCases (Nat.leq 9223372036854775808 a))
+    (Bool.trueOrFalse (Nat.leq 9223372036854775808 a))
     (c =>
       Int.leqVia
         (Float.Theory.key a)
@@ -2059,7 +2059,7 @@ theorem Float.Theory.keyLeNaN ∀ (a: Nat)
         (Float.Theory.keyClear a c.read)
         byComputing
         (Or.elim
-          (Float.Theory.boolCases (Nat.equal a 9221120237041090560))
+          (Bool.trueOrFalse (Nat.equal a 9221120237041090560))
           (e => (arithmetic: Nat.leq a 9221120237041090560 = True))
           (e => (arithmetic [Float.lowBound a v e c.read]: Nat.leq a 9221120237041090560 = True))))
 
@@ -2068,7 +2068,7 @@ theorem Float.Theory.keyLeInf ∀ (a: Nat)
     (fin: Float.Theory.FiniteBits a):
     Int.leq (Float.Theory.key a) (OfNat 9218868437227405312) = True :=
   Or.elim
-    (Float.Theory.boolCases (Nat.leq 9223372036854775808 a))
+    (Bool.trueOrFalse (Nat.leq 9223372036854775808 a))
     (c =>
       Int.leqVia
         (Float.Theory.key a)
@@ -2106,7 +2106,7 @@ theorem Float.Theory.unitsZeroIsZeroBits ∀ (a: Nat)
       0
       (Int.signedZero (Float.Model.signBit a) (Float.Theory.magUnits (Float.Model.magnitude a)) h)
   Or.elim
-    (Float.Theory.boolCases (Float.Model.signBit a))
+    (Bool.trueOrFalse (Float.Model.signBit a))
     (s =>
       Inr
         (arithmetic [
@@ -2143,7 +2143,7 @@ theorem Float.Theory.addBitsValid ∀ (a b: Nat)
     (vb: Float.isValid b = True):
     Float.isValid (Float.Model.addBits a b) = True :=
   Or.elim
-    (Float.Theory.boolCases (Float.Model.isNaN a ∨ Float.Model.isNaN b))
+    (Bool.trueOrFalse (Float.Model.isNaN a ∨ Float.Model.isNaN b))
     (n =>
       Float.Theory.validTo (Float.Model.addBits a b) 9221120237041090560 (Float.Theory.addBitsNaN a b n) byComputing)
     (n =>
@@ -2152,14 +2152,14 @@ theorem Float.Theory.addBitsValid ∀ (a b: Nat)
         (Float.Theory.addRest a b)
         (Float.Theory.addBitsRest a b n)
         (Or.elim
-          (Float.Theory.boolCases (Float.Model.isInfinite a))
+          (Bool.trueOrFalse (Float.Model.isInfinite a))
           (ia =>
             Float.Theory.validTo
               (Float.Theory.addRest a b)
               (Float.Theory.addInf a b)
               (Float.Theory.addRestInfA a b ia)
               (Or.elim
-                (Float.Theory.boolCases (Float.Model.isInfinite b ∧ ¬(Nat.equal a b)))
+                (Bool.trueOrFalse (Float.Model.isInfinite b ∧ ¬(Nat.equal a b)))
                 (c =>
                   Float.Theory.validTo
                     (Float.Theory.addInf a b)
@@ -2174,7 +2174,7 @@ theorem Float.Theory.addBitsValid ∀ (a b: Nat)
                     va)))
           (ia =>
             Or.elim
-              (Float.Theory.boolCases (Float.Model.isInfinite b))
+              (Bool.trueOrFalse (Float.Model.isInfinite b))
               (ib => Float.Theory.validTo (Float.Theory.addRest a b) b (Float.Theory.addRestInfB a b ia ib) vb)
               (ib =>
                 Float.Theory.validTo
@@ -2291,7 +2291,7 @@ theorem Float.Theory.addBitsMono ∀ (a b: Nat)
     (sb: b < 9223372036854775808):
     Int.leq (Float.Theory.key a) (Float.Theory.key (Float.Model.addBits a b)) = True :=
   Or.elim
-    (Float.Theory.boolCases (Float.Model.isNaN a ∨ Float.Model.isNaN b))
+    (Bool.trueOrFalse (Float.Model.isNaN a ∨ Float.Model.isNaN b))
     (n =>
       Float.Theory.keyTo a
         (Float.Model.addBits a b)
@@ -2304,14 +2304,14 @@ theorem Float.Theory.addBitsMono ∀ (a b: Nat)
         (Float.Theory.addRest a b)
         (Float.Theory.addBitsRest a b n)
         (Or.elim
-          (Float.Theory.boolCases (Float.Model.isInfinite a))
+          (Bool.trueOrFalse (Float.Model.isInfinite a))
           (ia =>
             Float.Theory.keyTo a
               (Float.Theory.addRest a b)
               (Float.Theory.addInf a b)
               (Float.Theory.addRestInfA a b ia)
               (Or.elim
-                (Float.Theory.boolCases (Float.Model.isInfinite b ∧ ¬(Nat.equal a b)))
+                (Bool.trueOrFalse (Float.Model.isInfinite b ∧ ¬(Nat.equal a b)))
                 (c =>
                   Float.Theory.keyTo a
                     (Float.Theory.addInf a b)
@@ -2328,7 +2328,7 @@ theorem Float.Theory.addBitsMono ∀ (a b: Nat)
             let fa: Float.Theory.FiniteBits a :=
               Float.Theory.finiteOf a va (Float.Theory.orLeftFalse (Float.Model.isNaN a) (Float.Model.isNaN b) n) ia
             Or.elim
-              (Float.Theory.boolCases (Float.Model.isInfinite b))
+              (Bool.trueOrFalse (Float.Model.isInfinite b))
               (ib =>
                 let binf: b = 9218868437227405312 :=
                   Nat.equalSound b 9218868437227405312
@@ -2352,14 +2352,14 @@ theorem Float.Theory.addNegZeroBits ∀ (a: Nat)
     (va: Float.isValid a = True):
     Float.Model.addBits a 9223372036854775808 = a :=
   Or.elim
-    (Float.Theory.boolCases (Float.Model.isNaN a))
+    (Bool.trueOrFalse (Float.Model.isNaN a))
     (n => Eq.trans (Float.Theory.addBitsNaN a 9223372036854775808 (rewrite n)) n.read.flipped)
     (n =>
       Eq.trans
         (Float.Theory.addBitsRest a 9223372036854775808
           (Float.Theory.orFalse (Float.Model.isNaN a) False n byComputing))
         (Or.elim
-          (Float.Theory.boolCases (Float.Model.isInfinite a))
+          (Bool.trueOrFalse (Float.Model.isInfinite a))
           (ia => Eq.trans (Float.Theory.addRestInfA a 9223372036854775808 ia) byComputing)
           (ia =>
             calc Float.Theory.addRest a 9223372036854775808
@@ -2388,7 +2388,7 @@ theorem Float.Theory.ofBitsBits ∀ (b: Nat) (v: Float.isValid b = True): (Float
 theorem Float.Theory.signClear ∀ (b: Nat)
     (h: Int.leq (OfNat 0) (Float.Theory.key b) = True):
     Nat.leq 9223372036854775808 b = False :=
-  Or.elim (Float.Theory.boolCases (Nat.leq 9223372036854775808 b)) (c => cases) (c => c)
+  Or.elim (Bool.trueOrFalse (Nat.leq 9223372036854775808 b)) (c => cases) (c => c)
 
 -- Units and rounding, on doubles
 
@@ -2404,7 +2404,7 @@ theorem Float.Theory.finiteNotInfinite ∀ (a: Nat) (fin: Float.Theory.FiniteBit
 
 --| The patterns of a zero.
 theorem Float.Theory.zeroBits ∀ (x: Float) (h: Float.isZero x = True): (x.bits = 0) ∨ (x.bits = 9223372036854775808) :=
-  Or.elim (Float.Theory.boolCases (Nat.equal x.bits 0)) (e => Inl e.read) (e =>
+  Or.elim (Bool.trueOrFalse (Nat.equal x.bits 0)) (e => Inl e.read) (e =>
     Inr (Nat.equalSound x.bits 9223372036854775808 (J (y w => (y ∨ Nat.equal x.bits 9223372036854775808) = True) h e)))
 
 theorem Float.Theory.zeroOfBits ∀ (x: Float)
@@ -2432,7 +2432,7 @@ test "Float.Theory.unitsZeroIsZero" :=
 
 --| A double above `0.0` has positive units.
 theorem Float.Theory.unitsPositive ∀ (x: Float) (h: 0.0 < x): Int.less (OfNat 0) (Float.Theory.units x) = True :=
-  Or.elim (Float.Theory.boolCases (Nat.leq 9223372036854775808 x.bits)) (c => cases) (c =>
+  Or.elim (Bool.trueOrFalse (Nat.leq 9223372036854775808 x.bits)) (c => cases) (c =>
     let pos: Nat.leq 1 x.bits = True := J (y w => Int.less (OfNat 0) (Float.keyOf x.bits y) = True) h c
     let u: Float.Theory.units x = OfNat (Float.Theory.magUnits x.bits) := rewrite c
     Or.elim
@@ -2772,7 +2772,7 @@ theorem Float.Theory.mulOneBits ∀ (a: Nat)
     (va: Float.isValid a = True):
     Float.Model.mulBits a 4607182418800017408 = a :=
   Or.elim
-    (Float.Theory.boolCases (Float.Model.isNaN a))
+    (Bool.trueOrFalse (Float.Model.isNaN a))
     (n =>
       Eq.trans
         (Float.Theory.ifTrue
@@ -2790,7 +2790,7 @@ theorem Float.Theory.mulOneBits ∀ (a: Nat)
         n.read.flipped)
     (n =>
       Or.elim
-        (Float.Theory.boolCases (Float.Model.isInfinite a))
+        (Bool.trueOrFalse (Float.Model.isInfinite a))
         (ia =>
           let mag: Float.Model.magnitude a = 9218868437227405312 :=
             Nat.equalSound (Float.Model.magnitude a) 9218868437227405312 ia
@@ -3185,7 +3185,7 @@ theorem Float.Theory.roundKeyMonoLe ∀ (den: Nat) (scale: Int) (z1 z2: Bool)
     (zs: z1 = False → z2 = False):
     Int.leq (Float.Theory.roundKey num1 den scale z1) (Float.Theory.roundKey num2 den scale z2) = True :=
   Or.elim
-    (Float.Theory.boolCases (Int.less num1 num2))
+    (Bool.trueOrFalse (Int.less num1 num2))
     (lt => Float.Theory.roundKeyMono den scale z1 z2 pd num1 num2 lt)
     (lt =>
       let e: num1 = num2 := arithmetic
@@ -3342,7 +3342,7 @@ theorem Float.Theory.divSpecialBits ∀ (a b: Nat)
         (OfNat 0)
         sign
   Or.elim
-    (Float.Theory.boolCases (Float.Model.isNaN a))
+    (Bool.trueOrFalse (Float.Model.isNaN a))
     (n =>
       Eq.trans
         (Float.Theory.ifTrue
@@ -3522,11 +3522,11 @@ theorem Float.divMonotone ∀ (x y d: Float) (pos: 0.0 < d) (fd: Float.isFinite 
     Float.Theory.roundKey (Float.Model.units x.bits) den (OfNat 0) (Float.Model.signBit x.bits)
   Or.elim
     [goal := x / d <= y / d]
-    (Float.Theory.boolCases (Float.isFinite x))
+    (Bool.trueOrFalse (Float.isFinite x))
     (fx =>
       Or.elim
         [goal := x / d <= y / d]
-        (Float.Theory.boolCases (Float.isFinite y))
+        (Bool.trueOrFalse (Float.isFinite y))
         (fy =>
           Int.leqVia
             (Float.orderKey (x / d))
@@ -3564,7 +3564,7 @@ theorem Float.divMonotone ∀ (x y d: Float) (pos: 0.0 < d) (fd: Float.isFinite 
     (fx =>
       Or.elim
         [goal := x / d <= y / d]
-        (Float.Theory.boolCases (Float.isFinite y))
+        (Bool.trueOrFalse (Float.isFinite y))
         (fy =>
           let below: Int.leq (Float.Theory.key x.bits) (NegSucc 9218868437227405312) = True :=
             Float.Theory.specialBelow x.bits y.bits x.valid
@@ -3837,7 +3837,7 @@ theorem Float.Theory.keyGeVia ∀ (r s a: Nat)
 theorem Float.Theory.floorBitsLe ∀ (a: Nat):
     Int.leq (Float.Theory.key (Float.Model.floorBits a)) (Float.Theory.key a) = True :=
   Or.elim
-    (Float.Theory.boolCases (Float.Model.isSpecial a))
+    (Bool.trueOrFalse (Float.Model.isSpecial a))
     (sp =>
       Float.Theory.keyLeVia a
         (Float.Model.floorBits a)
@@ -3864,7 +3864,7 @@ theorem Float.Theory.floorBitsLe ∀ (a: Nat):
 theorem Float.Theory.ceilBitsGe ∀ (a: Nat):
     Int.leq (Float.Theory.key a) (Float.Theory.key (Float.Model.ceilBits a)) = True :=
   Or.elim
-    (Float.Theory.boolCases (Float.Model.isSpecial a))
+    (Bool.trueOrFalse (Float.Model.isSpecial a))
     (sp =>
       Float.Theory.keyGeVia a
         (Float.Model.ceilBits a)
@@ -3891,7 +3891,7 @@ theorem Float.Theory.floorBitsValid ∀ (a: Nat)
     (v: Float.isValid a = True):
     Float.isValid (Float.Model.floorBits a) = True :=
   Or.elim
-    (Float.Theory.boolCases (Float.Model.isSpecial a))
+    (Bool.trueOrFalse (Float.Model.isSpecial a))
     (sp => Float.Theory.validTo (Float.Model.floorBits a) a (Float.Theory.floorSpecial a sp) v)
     (sp =>
       Float.Theory.validTo
@@ -3910,7 +3910,7 @@ theorem Float.Theory.ceilBitsValid ∀ (a: Nat)
     (v: Float.isValid a = True):
     Float.isValid (Float.Model.ceilBits a) = True :=
   Or.elim
-    (Float.Theory.boolCases (Float.Model.isSpecial a))
+    (Bool.trueOrFalse (Float.Model.isSpecial a))
     (sp => Float.Theory.validTo (Float.Model.ceilBits a) a (Float.Theory.ceilSpecial a sp) v)
     (sp =>
       Float.Theory.validTo
@@ -3983,7 +3983,7 @@ theorem Float.Theory.roundSpecial ∀ (a: Nat) (sp: Float.Model.isSpecial a = Tr
 theorem Float.Theory.roundWholeBits ∀ (a: Nat) (n: Int)
     (whole: Float.Model.units a = Int.mul n (OfNat (Float.Model.pow2 1074))):
     Float.Model.roundBits a = a :=
-  Or.elim (Float.Theory.boolCases (Float.Model.isSpecial a)) (sp => Float.Theory.roundSpecial a sp) (sp =>
+  Or.elim (Bool.trueOrFalse (Float.Model.isSpecial a)) (sp => Float.Theory.roundSpecial a sp) (sp =>
     let s: Bool := Float.Model.signBit a
     let half: Nat := Float.Model.pow2 1073
     let p: Nat := Float.Model.pow2 1074
@@ -4217,7 +4217,7 @@ theorem Float.Theory.magUnitsDoubleHigh ∀ (m: Nat)
 
 theorem Float.Theory.magUnitsDouble ∀ (m: Nat):
     Float.Theory.magUnits (Float.Theory.doubleBits m) = Float.Theory.magUnits m + Float.Theory.magUnits m :=
-  Or.elim (Float.Theory.boolCases (Nat.leq 4503599627370496 m)) (c => Float.Theory.magUnitsDoubleHigh m c) (c =>
+  Or.elim (Bool.trueOrFalse (Nat.leq 4503599627370496 m)) (c => Float.Theory.magUnitsDoubleHigh m c) (c =>
     let d: Float.Theory.doubleBits m = m + m := rewrite c
     let small: Float.Theory.magUnits m = m := Float.Theory.magUnitsSmall m (arithmetic)
     calc Float.Theory.magUnits (Float.Theory.doubleBits m)
@@ -4246,7 +4246,7 @@ theorem Float.Theory.gridUnits ∀ (q e: Nat)
 --| A pattern with fewer units than 2^1024 is finite.
 theorem Float.Theory.finiteOfUnits ∀ (m: Nat) (h: Float.Theory.magUnits m < Nat.pow 2 2098): m < 9218868437227405312 :=
   Or.elim
-    (Float.Theory.boolCases (Nat.leq 9218868437227405312 m))
+    (Bool.trueOrFalse (Nat.leq 9218868437227405312 m))
     (c =>
       let le: Float.Theory.magUnits 9218868437227405312 ≤ Float.Theory.magUnits m :=
         Float.Theory.magUnitsLe 9218868437227405312 m c
@@ -4374,7 +4374,7 @@ theorem Float.Theory.floorDivRange ∀ (s: Bool) (m p: Nat)
       rewrite f then Both (Both (arithmetic) (arithmetic)) (arithmetic [Nat.mul.eq2 q p])
     | True =>
       Or.elim
-        (Float.Theory.boolCases (Nat.equal (q * p) m))
+        (Bool.trueOrFalse (Nat.equal (q * p) m))
         (e =>
           let ex: q * p = m := Nat.equalSound (q * p) m e
           let f: Float.Model.floorDiv True m p = Int.neg (OfNat q) := rewrite e
@@ -4399,7 +4399,7 @@ theorem Float.Theory.absKeyBits ∀ (a: Nat)
   Or.elim
     [goal := Float.keyOf (Float.clearSignBits a) (Nat.leq 9223372036854775808 (Float.clearSignBits a))
       = OfNat (Float.Model.magnitude a)]
-    (Float.Theory.boolCases (Nat.leq 9223372036854775808 a))
+    (Bool.trueOrFalse (Nat.leq 9223372036854775808 a))
     (c =>
       let low: Nat.leq 9223372036854775808 (a - 9223372036854775808) = False := arithmetic [Float.highBound a v c]
       rewrite c, low)
@@ -4429,7 +4429,7 @@ theorem Float.Theory.lessOfUnits ∀ (x y: Float)
     (h: Int.less (Float.Theory.units x) (Float.Theory.units y) = True):
     x < y :=
   Or.elim
-    (Float.Theory.boolCases (Int.leq (Float.Theory.key y.bits) (Float.Theory.key x.bits)))
+    (Bool.trueOrFalse (Int.leq (Float.Theory.key y.bits) (Float.Theory.key x.bits)))
     (c =>
       Void.impossible
         (Int.leqLessAbsurd (Float.Theory.units y) (Float.Theory.units x) (Float.Theory.unitsMonoKey y.bits x.bits c) h))
@@ -4581,7 +4581,7 @@ theorem Float.Theory.magUnitsShape ∀ (m: Nat):
   Or.elim
     [goal := (Float.Theory.magUnits m = Nat.pow 2 (Float.Theory.expOf m) * Float.Theory.sigOf m)
       ∧ (Float.Theory.sigOf m < 9007199254740992)]
-    (Float.Theory.boolCases (Nat.equal e 0))
+    (Bool.trueOrFalse (Nat.equal e 0))
     (z =>
       let e0: e = 0 := Nat.equalSound e 0 z
       let sig: Float.Theory.sigOf m = m := rewrite z
@@ -4646,7 +4646,7 @@ theorem Float.Theory.combinationExact ∀ (ma mb r j k: Nat) (s z: Bool)
   let sa: (Float.Theory.magUnits ma = Nat.pow 2 ea * qa) ∧ (qa < 9007199254740992) := Float.Theory.magUnitsShape ma
   let sb: (Float.Theory.magUnits mb = Nat.pow 2 eb * qb) ∧ (qb < 9007199254740992) := Float.Theory.magUnitsShape mb
   Or.elim
-    (Float.Theory.boolCases (Nat.leq ea eb))
+    (Bool.trueOrFalse (Nat.leq ea eb))
     (c =>
       let p: Nat := Nat.pow 2 ea
       let bs: Float.Theory.magUnits mb = Nat.pow 2 (eb - ea) * qb * p :=
@@ -4812,13 +4812,13 @@ theorem Float.Theory.modelNotZero ∀ (y: Float) (zy: Float.isZero y = False): F
     Float.Theory.orRightFalse (Nat.equal b 0) (Nat.equal b 9223372036854775808) zy
   Or.elim
     [goal := Float.Model.isZero b = False]
-    (Float.Theory.boolCases (Nat.leq 9223372036854775808 b))
+    (Bool.trueOrFalse (Nat.leq 9223372036854775808 b))
     (c => rewrite c then arithmetic)
     (c => rewrite c then n0)
 
 theorem Float.Theory.magLessOfUnits ∀ (m n: Nat) (h: Float.Theory.magUnits m < Float.Theory.magUnits n): m < n :=
   Or.elim
-    (Float.Theory.boolCases (Nat.leq n m))
+    (Bool.trueOrFalse (Nat.leq n m))
     (c =>
       Void.impossible
         (Float.Theory.leLessAbsurd
@@ -4901,7 +4901,7 @@ theorem Float.remAbsLt ∀ (x y: Float)
 theorem Float.Theory.signSetOf ∀ (b: Nat)
     (h: Int.leq (Float.Theory.key b) (NegSucc 0) = True):
     9223372036854775808 ≤ b :=
-  Or.elim (Float.Theory.boolCases (Nat.leq 9223372036854775808 b)) (c => c) (c =>
+  Or.elim (Bool.trueOrFalse (Nat.leq 9223372036854775808 b)) (c => c) (c =>
     Void.impossible
       (Int.leqLessAbsurd (Float.Theory.key b) (NegSucc 0) h (arithmetic [Float.Theory.keyClear b c.read])))
 
@@ -5043,7 +5043,7 @@ theorem Float.Theory.leDouble ∀ (x y: Float)
     Float.Theory.magUnits x.bits ≤ Float.Theory.magUnits y.bits + Float.Theory.magUnits y.bits :=
   let v: Nat := Float.Theory.magUnits y.bits
   Or.elim
-    (Float.Theory.boolCases (Nat.leq (Nat.pow 2 2098) (v + v)))
+    (Bool.trueOrFalse (Nat.leq (Nat.pow 2 2098) (v + v)))
     (c =>
       Float.Theory.lessLe
         (Float.Theory.magUnits x.bits)
@@ -5128,7 +5128,7 @@ theorem Float.Theory.sterbenzUnits ∀ (ma mb: Nat) (z: Bool)
   let u: Nat := Float.Theory.magUnits ma
   let v: Nat := Float.Theory.magUnits mb
   Or.elim
-    (Float.Theory.boolCases (Nat.leq v u))
+    (Bool.trueOrFalse (Nat.leq v u))
     (c =>
       let ex: (Float.Theory.FiniteBits (Float.Model.roundRatio (Int.signed False (u - v)) 1 (-1074) z))
         ∧ (Float.Model.units (Float.Model.roundRatio (Int.signed False (u - v)) 1 (-1074) z)
@@ -5222,7 +5222,7 @@ theorem Float.Theory.magnitudeFinite ∀ (x: Nat)
   let spec: Float.Theory.RoundsTo (Float.Model.scaleUp x (OfNat 0)) (Float.Model.scaleDown 1 (OfNat 0)) r :=
     Float.Theory.roundMagnitudeSpec x 1 (OfNat 0) px byComputing
   Or.elim
-    (Float.Theory.boolCases (Nat.leq 9218868437227405312 r))
+    (Bool.trueOrFalse (Nat.leq 9218868437227405312 r))
     (c =>
       Void.impossible
         (Float.Theory.overflowAbsurd Float.Theory.overflowUnits x
@@ -5609,7 +5609,7 @@ theorem Float.Theory.divOneBits ∀ (a: Nat)
     (va: Float.isValid a = True):
     Float.Model.divBits a 4607182418800017408 = a :=
   Or.elim
-    (Float.Theory.boolCases (Float.Model.isSpecial a))
+    (Bool.trueOrFalse (Float.Model.isSpecial a))
     (sp => Float.Theory.divSpecialBits a 4607182418800017408 va sp byComputing byComputing)
     (sp =>
       let fa: Float.Theory.FiniteBits a := Float.Theory.finiteOfSpecial a sp
@@ -5847,7 +5847,7 @@ theorem Float.Theory.floorDivBelow ∀ (s: Bool) (m p bound: Nat)
       rewrite f then arithmetic
     | True =>
       Or.elim
-        (Float.Theory.boolCases (Nat.equal (q * p) m))
+        (Bool.trueOrFalse (Nat.equal (q * p) m))
         (e =>
           let ex: q * p = m := Nat.equalSound (q * p) m e
           let f: Float.Model.floorDiv True m p = Int.neg (OfNat q) := rewrite e
@@ -6793,7 +6793,7 @@ theorem Float.Theory.sumNear ∀ (g d lo hi: Float) (w m: Nat)
     Or.elim
       [goal := ((Int.leq (OfNat 0) sum = True) ∧ (Int.leq (OfNat 0) s = True))
         ∨ ((Int.less sum (OfNat 0) = True) ∧ (Int.leq s (OfNat 0) = True))]
-      (Float.Theory.boolCases (Int.leq (OfNat 0) sum))
+      (Bool.trueOrFalse (Int.leq (OfNat 0) sum))
       (nonneg =>
         let atLeast: -0.0 <= g + d :=
           Float.Theory.addAtLeast g d

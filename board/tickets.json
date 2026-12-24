@@ -1,5 +1,5 @@
 {
-  "next": 8304,
+  "next": 8308,
   "tickets": [
     {
       "id": 47,
@@ -81867,7 +81867,7 @@
     {
       "id": 8230,
       "title": "An exclusion constraint in a migration stops the service at its start with no reason or cure; a check constraint broken is a 201 on the model and a 500 on PostgreSQL",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -81875,7 +81875,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Start beside an exclusion constraint; a clash of its own for both, which the model can give too. From SW-8210, docs/reviews/second-database-trial.md.\n\nThe orchestrator's provisional call, 24 Dec 2026: a service keeps refusing to start beside an exclusion constraint, now with the reason and the cures: every insert ends 'on conflict do nothing', so a row such a constraint refuses would be answered Taken, and insertTaken and insertSucceeds would be false. Other undeclared unique indexes to be looked at for the same. A clash of its own is a paper first (docs/proposals/database-constraints.md): the choice as data in the model, or the rule stated beside the table and trusted.\n\nFound on PostgreSQL 18.6, 24 Dec 2026: three services start today and are told Taken wrongly: a unique index under another collation, a unique index with 'include' (read as part of the key), and an undeclared unique column where the program gives no tables. The orchestrator's provisional call: an insert that comes back with no row asks whether a row shares a declared key before it says Taken; otherwise a Fail that says why. An exclusion constraint may still be accepted by name.\n\n83b64322ae (Overmind), with SW-8232; read by the orchestrator. Taken is answered only when a row shares a declared key, asked in the insert's own snapshot; an old copy of a service goes on beside a newer database where nothing can refuse what the model saves (table in std/Sql/Verify.sw); paper docs/proposals/database-constraints.md. Before the merge: a new reference to one of its tables is let through with a line (orchestrator's call), the short table form, the 81 std tests and the scripts.",
+      "body": "Start beside an exclusion constraint; a clash of its own for both, which the model can give too. From SW-8210, docs/reviews/second-database-trial.md.\n\nThe orchestrator's provisional call, 24 Dec 2026: a service keeps refusing to start beside an exclusion constraint, now with the reason and the cures: every insert ends 'on conflict do nothing', so a row such a constraint refuses would be answered Taken, and insertTaken and insertSucceeds would be false. Other undeclared unique indexes to be looked at for the same. A clash of its own is a paper first (docs/proposals/database-constraints.md): the choice as data in the model, or the rule stated beside the table and trusted.\n\nFound on PostgreSQL 18.6, 24 Dec 2026: three services start today and are told Taken wrongly: a unique index under another collation, a unique index with 'include' (read as part of the key), and an undeclared unique column where the program gives no tables. The orchestrator's provisional call: an insert that comes back with no row asks whether a row shares a declared key before it says Taken; otherwise a Fail that says why. An exclusion constraint may still be accepted by name.\n\n83b64322ae (Overmind), with SW-8232; read by the orchestrator. Taken is answered only when a row shares a declared key, asked in the insert's own snapshot; an old copy of a service goes on beside a newer database where nothing can refuse what the model saves (table in std/Sql/Verify.sw); paper docs/proposals/database-constraints.md. Before the merge: a new reference to one of its tables is let through with a line (orchestrator's call), the short table form, the 81 std tests and the scripts.\n\nb46dc7ea4a, read by the orchestrator, in batch 56 with SW-8232: an old copy goes on beside later migrations, a new table that refers to one of its own included, with a line that says what a delete does; a child table, a generated column, a domain, and anything that changes its own tables' rules stop it. Run on PostgreSQL with 29 migrations.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -81899,7 +81899,7 @@
     {
       "id": 8232,
       "title": "After a migration that only adds a column with a default, the old copy of a service answers every request with a 500 once it reconnects: copies can't be replaced one after the other",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -81923,7 +81923,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "18 s of CPU when it is right. Four different mistakes did it. Show an error when it is found; say '10 routes, 9 proofs'. From SW-8210, docs/reviews/second-database-trial.md.\n\nCause, 24 Dec 2026: one wrong proof has the whole theorem's body elaborated again, every proof that succeeds included (8 times for a missing route proof: 85 s of CPU for 16), and with two or more jobs the failed namespace is checked once more after the workers.\n\n6130f3068c (Overmind), being merged with batch 55: a missing route proof 149 to 7.7 s wall (two jobs), a nullable column as text 54.6 to 26.9 CPU s; an early line on standard error after 5 s. A retry first tries the failed part with the rest left open. Before the merge: a comparison over std, accept examples, tools/fmt and aoc that no retry which rescues a program is called failed.",
+      "body": "18 s of CPU when it is right. Four different mistakes did it. Show an error when it is found; say '10 routes, 9 proofs'. From SW-8210, docs/reviews/second-database-trial.md.\n\nCause, 24 Dec 2026: one wrong proof has the whole theorem's body elaborated again, every proof that succeeds included (8 times for a missing route proof: 85 s of CPU for 16), and with two or more jobs the failed namespace is checked once more after the workers.\n\n6130f3068c (Overmind), being merged with batch 55: a missing route proof 149 to 7.7 s wall (two jobs), a nullable column as text 54.6 to 26.9 CPU s; an early line on standard error after 5 s. A retry first tries the failed part with the rest left open. Before the merge: a comparison over std, accept examples, tools/fmt and aoc that no retry which rescues a program is called failed.\n\nComparison, first part (Overmind, on da56f60bdc): std, 1,295 accept examples, the rejects left over and tools/fmt: no body the full way accepts was called failed, as written and with failures forced (685 bodies where the shortcut applied, all undecided, then passed). Real rescues it has met: one. The early line no longer announces errors of a dependency with a syntax error. Still to come: aoc, rogue, named tests.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -82642,7 +82642,7 @@
     {
       "id": 8276,
       "title": "doc List.map shows 8 theorems, and neither mapMap (11th) nor mapAppend (13th) is among them: rank by how often a theorem is used, or by the plainness of its statement",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -82650,7 +82650,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Seen on batch 54, 24 Dec 2026: mapId, mapGetOr, mapReplicate, mapIsFlatMap, mapReverse, mapRangeFromShift, mapAttach, sortOnMap come first. Each new lemma pushes the common ones further down, and doc::theorems_are_ranked... goes stale.",
+      "body": "Seen on batch 54, 24 Dec 2026: mapId, mapGetOr, mapReplicate, mapIsFlatMap, mapReverse, mapRangeFromShift, mapAttach, sortOnMap come first. Each new lemma pushes the common ones further down, and doc::theorems_are_ranked... goes stale.\n\n87d7b6ad40: by how many library files use a theorem, then how few definitions it names, then search's order; theorems named after the definition first, rewrites among them (D2141 had rewrites first: the orchestrator's call, one sort key to undo). Model result: Opus, worked, 56 min with SW-8280 and SW-8281 (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -82706,7 +82706,7 @@
     {
       "id": 8280,
       "title": "The list of statements a proof tuple needs shows the same cut-off ending for every route: show what differs",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -82722,7 +82722,7 @@
     {
       "id": 8281,
       "title": "test … := 3 ∈ [1, 2] says only 'evaluated to False': show the list",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -82834,7 +82834,7 @@
     {
       "id": 8288,
       "title": "Sql.byKey and Sql.byTotal can be given to .select or .dayOf, where their SQL is the constant 1 or 2: a wrong answer, if so",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -82842,7 +82842,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From SW-8231 (read, not run; older than that lane). Reproduce against PostgreSQL first.",
+      "body": "From SW-8231 (read, not run; older than that lane). Reproduce against PostgreSQL first.\n\nReproduced: on an ordinary table PostgreSQL refuses each use (42P10, 42883), so it's loud; silently wrong only on a table whose row type is Sql.Group itself. Cure with SW-8306: a type of their own for byKey and byTotal. Its neighbour SW-8306 is the wrong answer.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -82850,7 +82850,7 @@
     {
       "id": 8289,
       "title": "A tuple where a library record is expected is told to write { text = …, column = … }: name .groupByAll, or drop the note where the lengths differ",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -83083,6 +83083,70 @@
       ],
       "epic": "microservice",
       "body": "From SW-8284.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8304,
+      "title": "doc: theorems of the definition's own namespace before another's internal lemma (Http.Reader.foundAppend is among the first 8 for Text.append)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8276.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8305,
+      "title": "A failing test shows a set inside another value as { items = Map.fromList [(1, ()), (2, ())] }",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8281.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8306,
+      "title": "On groups, (.key) and (.total) are sent as columns of the source table: silently wrong where it has a column of that name",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-8288, run on PostgreSQL (Overmind). bills(id, total), bills.groupBy (Sql.the (.total)) Sql.count: .ordered (Sql.ascending (.total)) sends order by \"total\" (model [1, 2], server [2, 1]); .select with (Sql.the (.total)) sends select \"total\" (model [2, 1], server [5, 9]). Half a page before building.\n\nDesign agreed: ordered groups are sent as select … from (select key as \"key\", total as \"total\" … group by …) as \"groups\" order by …; nothing refused, no signature or law's statement changed; byKey and byTotal become the plain fields, which closes SW-8288. Being built by Overmind (est. 35 min).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8307,
+      "title": "On a join, (.right.total) is sent as a column named right.total: refused by the server (42703), and silently wrong where a table has a column named left.x",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-8306 (Overmind). The same cure works, a nested query with columns named as the fields, but it changes every join's SQL and how its cells are read, which two read-back laws speak of.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []

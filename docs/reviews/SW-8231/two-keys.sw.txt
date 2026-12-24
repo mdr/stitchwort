@@ -1,0 +1,174 @@
+-- SW-8231: groups with two and three keys, and the strict comparisons, on
+-- the model and on PostgreSQL. two-keys.sh runs it, and two-keys-output.txt
+-- is what it printed. The only table is Bookings.table, below.
+import Std (Bool, Clock, Date, DecEq, Entropy, Fail, FieldOf, IO, Instant, Int, List, Nat, Net, Option, Postgres, Result, Show, Sql, Text, Throw)
+
+type Booking = { id: Nat, room: Option Nat, who: Option Text, starts: Option Instant, seats: Option Nat }
+
+type Desk = { bookings: List Booking }
+
+def Bookings.table: Sql.Table Desk Booking :=
+  Sql.table "bookings"
+    (.bookings)
+    (Sql.Shape.of (id room who starts seats => { id, room, who, starts, seats })
+      |> .with (.id)
+      |> .with (.room)
+      |> .with (.who)
+      |> .with (.starts)
+      |> .with (.seats))
+    (key := (.id))
+
+def schema: Sql.Schema := {
+  tables = [
+    {
+      name = "bookings",
+      columns = [
+        { name = "id", kind = Sql.Kind.IntegerKind, nullable = False },
+        { name = "room", kind = Sql.Kind.IntegerKind, nullable = True },
+        { name = "who", kind = Sql.Kind.TextKind, nullable = True },
+        { name = "starts", kind = Sql.Kind.InstantKind, nullable = True },
+        { name = "seats", kind = Sql.Kind.IntegerKind, nullable = True }
+      ],
+      key = ["id"],
+      unique = [],
+      references = []
+    }
+  ]
+}
+
+def all: Sql.Query Desk Booking := Bookings.table.all
+
+def eve: Date := Date.of 2026 12 24
+
+--| Nulls in either key and in both, equal days with different times, both
+--| sides of a midnight, and texts that differ only in case.
+def busy: Desk := {
+  bookings = [
+    { id = 1, room = Some 1, who = Some "ada", starts = Some (Instant.at eve 9 0 0), seats = Some 2 },
+    { id = 2, room = Some 1, who = Some "Ada", starts = Some (Instant.at eve 23 59 59 (microsecond := 999999)), seats = None },
+    { id = 3, room = Some 1, who = Some "ada", starts = Some (Instant.at (eve.addDays 1) 0 0 0), seats = Some 4 },
+    { id = 4, room = Some 2, who = Some "Zed", starts = Some (Instant.at eve 0 0 0), seats = None },
+    { id = 5, room = Some 2, who = None, starts = Some (Instant.at (eve.addDays 1) 12 0 0), seats = Some 1 },
+    { id = 6, room = Some 2, who = Some "zed", starts = Some (Instant.at (eve.addDays 1) 12 0 0), seats = Some 1 },
+    { id = 7, room = Some 2, who = Some "École", starts = Some (Instant.at (eve.addDays 1) 13 0 0), seats = Some 9 },
+    { id = 8, room = None, who = Some "ada", starts = Some (Instant.at eve 9 0 0), seats = Some 3 },
+    { id = 9, room = None, who = Some "ada", starts = Some (Instant.at eve 10 0 0), seats = None },
+    { id = 10, room = Some 1, who = None, starts = None, seats = Some 5 },
+    { id = 11, room = None, who = None, starts = None, seats = None },
+    { id = 12, room = None, who = None, starts = None, seats = Some 6 }
+  ]
+}
+
+def oneGroup: Desk := {
+  bookings = [
+    { id = 1, room = Some 7, who = Some "ada", starts = Some (Instant.at eve 1 0 0), seats = Some 1 },
+    { id = 2, room = Some 7, who = Some "ada", starts = Some (Instant.at eve 2 0 0), seats = Some 1 }
+  ]
+}
+
+--| The rows compared in order, the queries here leaving no ties.
+def inOrder [auto eq: DecEq out] (name: Text) (desk: Desk) (query: Sql.Ordered Desk row out): {Sql Desk, Fail, IO} () :=
+  let found := query.fetch
+  let same := found == query.run desk
+  IO.print "${if same then "same     " else "DIFFERENT"} ${name}: ${found.length} rows"
+
+--| The groups compared in any order.
+def anyOrder [auto eq: DecEq (Sql.Group k t)] (name: Text) (desk: Desk) (groups: Sql.Groups Desk k t):
+    {Sql Desk, Fail, IO} () :=
+  let found := groups.fetch
+  let model := groups.run desk
+  let same := found.length == model.length ∧ found.all (group => group ∈ model) ∧ model.all (group => group ∈ found)
+  IO.print "${if same then "same     " else "DIFFERENT"} ${name}: ${found.length} groups"
+
+def kept (name: Text) (desk: Desk) (condition: Sql.Condition Booking): {Sql Desk, Fail, IO} () :=
+  let query := all.whereThat condition |> .orderBy (.id)
+  let found := query.fetch.map .id
+  let same := found == (query.run desk).map .id
+  IO.print "${if same then "same     " else "DIFFERENT"} ${name}: ${found}"
+
+def compare (desk: Desk): {Sql Desk, Fail, IO} () :=
+  let perDay := all.groupByAll (Sql.the (.room), Sql.dayOf (.starts)) Sql.count
+  let perName := all.groupByAll (Sql.the (.who), Sql.the (.room)) (Sql.the (.seats)).sum
+  let nameLast := all.groupByAll (Sql.the (.room), Sql.the (.who)) (Sql.the (.starts)).greatest
+  let three := all.groupByAll (Sql.the (.room), Sql.dayOf (.starts), Sql.the (.who)) Sql.count
+  let _ := IO.print perDay.statement.text
+  let _ := anyOrder "per room per day" desk perDay
+  let _ := inOrder "per room per day, in order" desk
+    (perDay.ordered Sql.byKey.first.ascending |> .thenBy Sql.byKey.second.ascending)
+  let _ := inOrder "the later days first, then the rooms" desk
+    (perDay.ordered Sql.byKey.second.descending |> .thenBy Sql.byKey.first.descending)
+  let _ := inOrder "the busiest first" desk
+    (perDay.ordered Sql.byTotal.descending |> .thenBy Sql.byKey.first.ascending |> .thenBy Sql.byKey.second.ascending)
+  let _ := inOrder "the two busiest" desk
+    (perDay.ordered Sql.byTotal.descending
+      |> .thenBy Sql.byKey.first.ascending
+      |> .thenBy Sql.byKey.second.ascending
+      |> .limit 2)
+  let _ := anyOrder "more than one a day" desk (perDay.having (Sql.moreThan 1))
+  let _ := anyOrder "fewer than two a day" desk (perDay.having (Sql.lessThan 2))
+  let _ := anyOrder "a sum for each name and room" desk perName
+  let _ := inOrder "names first, by code point" desk
+    (perName.ordered Sql.byKey.first.byCodePoint.ascending |> .thenBy Sql.byKey.second.ascending)
+  let _ := inOrder "names first, by code point, backwards" desk
+    (perName.ordered Sql.byKey.first.byCodePoint.descending |> .thenBy Sql.byKey.second.descending)
+  let _ := inOrder "names second, by code point" desk
+    (nameLast.ordered Sql.byKey.second.byCodePoint.ascending |> .thenBy Sql.byKey.first.ascending)
+  let _ := inOrder "names second, by code point, backwards" desk
+    (nameLast.ordered Sql.byKey.second.byCodePoint.descending |> .thenBy Sql.byKey.first.descending)
+  let _ := anyOrder "three keys" desk three
+  let _ := inOrder "three keys, the last first" desk
+    (three.ordered Sql.byKey.second.second.byCodePoint.ascending
+      |> .thenBy Sql.byKey.second.first.descending
+      |> .thenBy Sql.byKey.first.ascending)
+  let _ := IO.print (three.ordered Sql.byKey.second.second.byCodePoint.ascending).statement.text
+  let midnight := Some (Instant.at (eve.addDays 1) 0 0 0)
+  let _ := kept "before midnight" desk ((Sql.lessThan midnight).on (.starts))
+  let _ := kept "not before midnight" desk ((Sql.lessThan midnight).on (.starts)).not
+  let _ := kept "after midnight" desk ((Sql.moreThan midnight).on (.starts))
+  let _ := kept "not after midnight" desk ((Sql.moreThan midnight).on (.starts)).not
+  let _ := kept "before a day" desk ((Sql.dayOf (.starts)).passes (Sql.lessThan (Some (eve.addDays 1))))
+  let _ := kept "after a day" desk ((Sql.dayOf (.starts)).passes (Sql.moreThan (Some eve)))
+  let _ := kept "less than a number" desk ((Sql.lessThan (Some 4)).on (.seats))
+  let _ := kept "more than a number" desk ((Sql.moreThan 4).on (.id))
+  let _ := kept "less than a null" desk ((Sql.lessThan None).on (.seats))
+  let _ := kept "less than a number past bigint" desk ((Sql.lessThan (Some 9223372036854775808)).on (.seats))
+  let _ := kept "more than a number past bigint" desk ((Sql.moreThan (Some 9223372036854775808)).on (.seats))
+  let _ := kept "not more than a number past bigint" desk ((Sql.moreThan (Some 9223372036854775808)).on (.seats)).not
+  let names := Sql.byCodePoint (.who)
+  let _ := kept "a name before ada" desk (names.lessThan (Some "ada"))
+  let _ := kept "not a name before ada" desk (names.lessThan (Some "ada")).not
+  let _ := kept "a name after ada" desk (names.moreThan (Some "ada"))
+  let _ := kept "a name after a null" desk (names.moreThan None)
+  let _ := kept "a name before ada and U+0000" desk (names.lessThan (Some "ada\u{0}"))
+  kept "a name after ada and U+0000" desk (names.moreThan (Some "ada\u{0}"))
+
+def fill (desk: Desk): {Sql Desk, Fail, IO} () :=
+  match (Bookings.table.deleteThat ((Sql.moreThan 0).on (.id))).save with
+    | Err _ => IO.print "DIFFERENT the rows were not deleted"
+    | Ok _ =>
+      let refused := desk.bookings.filter (booking => (Bookings.table.insert booking).save != Ok ())
+      if refused.isEmpty then () else IO.print "DIFFERENT a row was not saved"
+
+def everything: {Sql Desk, Fail, IO} () :=
+  let _ := IO.print "-- twelve bookings"
+  let _ := fill busy
+  let _ := compare busy
+  let _ := IO.print "-- no bookings"
+  let _ := fill { bookings = [] }
+  let _ := compare { bookings = [] }
+  let _ := IO.print "-- one group"
+  let _ := fill oneGroup
+  let _ := compare oneGroup
+  let _ := fill busy
+  ()
+
+def main (): {IO} () := match IO.args () with
+  | [port, database] =>
+    let settings: Postgres.Settings :=
+      { address = { host = "127.0.0.1", port = port.toNat.getOr 0 }, user = "desk", database }
+    match Net.real (() =>
+      Entropy.system (() =>
+        Clock.real (() => Fail.toResult (() => Sql.overPostgres settings schema (() => everything))))) with
+      | Ok _ => IO.print "done"
+      | Err why => IO.print "DIFFERENT failed: ${why}"
+  | _ => IO.print "usage: PORT DATABASE"

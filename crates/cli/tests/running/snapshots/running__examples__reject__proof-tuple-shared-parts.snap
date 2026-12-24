@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TUPLE-PARTS] Error: this gives 2 proofs, but the goal takes 3
+    ╭─[ reject/proof-tuple-shared-parts.sw:20:3 ]
+    │
+ 20 │   (byDecision, byDecision, ())
+    │   ──────────────┬─────────────  
+    │                 ╰─────────────── 1 proof missing
+    │ 
+    │ Note: the goal is a list of statements, and the tuple gives a proof of each, in the same order, then `()`. The statements, with `…` for what they share:
+    │         1. `Hold.takes … { label = "apples", width = 90 }`
+    │         2. `Hold.takes … { label = "pears", width = 120 }`
+    │         3. `Hold.takes … { label = "timber", width = 230 }`
+────╯

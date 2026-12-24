@@ -173,6 +173,135 @@ theorem Sql.From.groupMeans ∀ [auto eq: DecEq k] [auto stored: Sql.Stored k] (
     found with
     | Witness members (Both member same) => (members, member, same.flipped)
 
+--| With several keys too, the counts of the groups add up to the count of
+--| all the rows.
+theorem Sql.From.allCountsAddUp ∀ [auto eq: DecEq (a, k)] [auto stored: Sql.Stored a] [auto rest: Sql.GroupKey g row k]
+    (from: Sql.From db row) (keys: (Sql.Expr row a, g)) (state: db):
+    List.sum (((from.groupByAll keys Sql.count).rows state).map (group => group.total)) = (from.rows state).length :=
+  let of := ((rest.keys keys.snd).after keys.fst).shape.again
+  Eq.trans
+    (List.sumMap ((from.groupByAll keys Sql.count).rows state) (group => group.total))
+    (Eq.trans
+      (List.sumByMap (Sql.Members.of of (from.rows state)) (group => group.total) (group =>
+        { key = group.key, total = group.members.length }))
+      (Sql.Members.keepAll of (from.rows state)))
+
+--| With several keys a group's total is the total of its rows: some group
+--| of the rows put together by all the keys has this key and these rows.
+--| Every one of them has the group's value of each key
+--| ([`Sql.Members.haveKey`]).
+theorem Sql.From.allGroupMeans ∀ [auto eq: DecEq (a, k)] [auto stored: Sql.Stored a] [auto rest: Sql.GroupKey g row k]
+    (from: Sql.From db row) (first: Sql.Expr row a) (others: g) (total: Sql.Total row t)
+    (state: db) (group: Sql.Group (a, k) t)
+    (found: group ∈ (from.groupByAll (first, others) total).rows state):
+    ∃ (members ∈ Sql.Members.of (r => (first.column.get r, (rest.keys others).shape.again r)) (from.rows state)) =>
+      group = { key = members.key, total = total.of members.members } :=
+  match List.memMapElim
+    (members => { key = members.key, total = total.of members.members })
+    group
+    (Sql.Members.of (r => (first.column.get r, (rest.keys others).shape.again r)) (from.rows state))
+    found with
+    | Witness members (Both member same) => (members, member, same.flipped)
+
+--| A second filter that keeps only what the first keeps does the first's
+--| work too.
+theorem Sql.Members.filterWithin ∀ (p q: a → Bool) (xs: List a)
+    (within: ∀ (x: a) => q x = True → p x = True):
+    (xs.filter p).filter q = xs.filter q :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      match asked: q x with
+        | True => rewrite within x asked, asked, Sql.Members.filterWithin p q rest within
+        | False =>
+          match kept: p x with
+            | True => rewrite asked, Sql.Members.filterWithin p q rest within
+            | False => Sql.Members.filterWithin p q rest within
+
+--| The groups split the rows: the first group has some, and has all the
+--| rows with its key, and the other groups split the rest.
+def Sql.Members.Splits [auto eq: DecEq k] (get: row → k): (groups: List (Sql.Members k row)) → (rows: List row) → Prop
+  | [], rows => rows = []
+  | [first, ..rest], rows =>
+    first.members.isEmpty = False
+      ∧ first.members = rows.filter (r => get r == first.key)
+      ∧ Sql.Members.Splits get rest (rows.filter (r => !(get r == first.key)))
+
+theorem Sql.Members.addSplits ∀ [auto eq: DecEq k] (get: row → k) (new: row)
+    (groups: List (Sql.Members k row)) (rows: List row)
+    (before: Sql.Members.Splits get groups rows):
+    Sql.Members.Splits get (Sql.Members.add get new groups) [new, ..rows] :=
+  match groups with
+    | [] =>
+      let none: rows = [] := before
+      let own: (get new == get new) = True := DecEq.refl (get new)
+      rewrite none then (byComputing, (rewrite own), (rewrite own))
+    | [first, ..rest] =>
+      let (some, all, later) := before
+      match same: get new == first.key with
+        | True => (byComputing, (rewrite same, <- all), (rewrite same then later))
+        | False => (
+          some,
+          (rewrite same then all),
+          (rewrite same then Sql.Members.addSplits get new rest (rows.filter (r => !(get r == first.key))) later)
+        )
+
+theorem Sql.Members.ofSplits ∀ [auto eq: DecEq k] (get: row → k) (rows: List row):
+    Sql.Members.Splits get (Sql.Members.of get rows) rows :=
+  match rows with
+    | [] => byComputing
+    | [first, ..rest] => Sql.Members.addSplits get first (Sql.Members.of get rest) rest (Sql.Members.ofSplits get rest)
+
+--| Of groups that split the rows, each has some, and all with its key.
+--| By induction: a later group's rows are those with its key among the
+--| rows the first left. Its key isn't the first's, or it would have none.
+theorem Sql.Members.splitsAll ∀ [auto eq: DecEq k] (get: row → k) (groups: List (Sql.Members k row)) (rows: List row)
+    (splits: Sql.Members.Splits get groups rows) (group: Sql.Members k row)
+    (found: group ∈ groups):
+    group.members.isEmpty = False ∧ group.members = rows.filter (r => get r == group.key) :=
+  match groups with
+    | [first, ..rest] =>
+      let (some, all, later) := splits
+      match found with
+        | Inl isFirst => rewrite <- isFirst then (some, all)
+        | Inr inRest =>
+          let left := rows.filter (r => !(get r == first.key))
+          let (someHere, here) := Sql.Members.splitsAll get rest left later group inRest
+          match same: group.key == first.key with
+            | True =>
+              let key: group.key = first.key := DecEq.sound same
+              let none: left.filter (r => get r == group.key) = [] := List.filterNone _ _ (r inLeft =>
+                rewrite key then Bool.notTrue _ (List.memFilter rows (r => !(get r == first.key)) inLeft).right)
+              let empty: group.members.isEmpty = True := rewrite here, none
+              (Bool.trueNotFalse (Eq.trans empty.flipped someHere)).impossible
+            | False =>
+              (someHere, Eq.trans here (Sql.Members.filterWithin _ _ rows (r isIt => (rewrite DecEq.sound isIt, same))))
+
+--| A group has every row with its key, in the rows' order, and no other.
+theorem Sql.Members.areAll ∀ [auto eq: DecEq k] (get: row → k) (rows: List row) (group: Sql.Members k row)
+    (found: group ∈ Sql.Members.of get rows):
+    group.members = rows.filter (r => get r == group.key) :=
+  (Sql.Members.splitsAll get (Sql.Members.of get rows) rows (Sql.Members.ofSplits get rows) group found).right
+
+--| A group's total is that of all the rows with its key.
+theorem Sql.From.groupIsAll ∀ [auto eq: DecEq k] [auto stored: Sql.Stored k] (from: Sql.From db row)
+    (key: Sql.Expr row k) (total: Sql.Total row t) (state: db) (group: Sql.Group k t)
+    (found: group ∈ (from.groupBy key total).rows state):
+    group.total = total.of ((from.rows state).filter (r => key.column.get r == group.key)) :=
+  match from.groupMeans key total state group found with
+    | (members, member, same) => rewrite same, Sql.Members.areAll key.column.get (from.rows state) members member
+
+--| Bookings per room per day, as an author says it: a group's total is that
+--| of all the rows with its two keys, the first and the second.
+theorem Sql.From.bothGroupIsAll ∀ [auto eq: DecEq (a, b)] [auto storedA: Sql.Stored a] [auto storedB: Sql.Stored b]
+    (from: Sql.From db row) (first: Sql.Expr row a) (second: Sql.Expr row b) (total: Sql.Total row t)
+    (state: db) (group: Sql.Group (a, b) t)
+    (found: group ∈ (from.groupByAll (first, second) total).rows state):
+    group.total = total.of ((from.rows state).filter (r => (first.column.get r, second.column.get r) == group.key)) :=
+  match from.allGroupMeans first second total state group found with
+    | (members, member, same) =>
+      rewrite same, Sql.Members.areAll (r => (first.column.get r, second.column.get r)) (from.rows state) members member
+
 --| What `least` answers is the value of some row, and at most the value
 --| of every row that has one: of moments, the earliest.
 theorem Sql.Expr.leastSound ∀ [auto extremal: Sql.Extremal a b] [auto ordered: Ord b] [auto plain: Sql.Plain b]
@@ -578,3 +707,17 @@ theorem Sql.From.groupReadBack ∀ [auto eq: DecEq k] [auto stored: Sql.Stored k
     (from.groupBy key total).read [key.column.field.cell r, total.cell name x]
       = Ok { key = key.column.get r, total = x } :=
   rewrite key.column.readWritten from.name r [total.cell name x], total.readBack name x
+
+--| With several keys a group's row is read back: the first key's cell, the
+--| total's, then the other keys'.
+theorem Sql.From.allGroupReadBack ∀ [auto eq: DecEq (a, k)] [auto stored: Sql.Stored a]
+    [auto rest: Sql.GroupKey g row k] (from: Sql.From db row) (first: Sql.Expr row a) (others: g)
+    (total: Sql.Total row t) (r: row) (name: Text) (x: t):
+    (from.groupByAll (first, others) total).read [
+      first.column.field.cell r,
+      total.cell name x,
+      ..(rest.keys others).shape.fields.map (.cell r)
+    ]
+      = Ok { key = (first.column.get r, (rest.keys others).shape.again r), total = x } :=
+  let law := ((rest.keys others).after first).shape.law from.name r []
+  rewrite List.appendNil at law then (rewrite law, total.readBack name x)

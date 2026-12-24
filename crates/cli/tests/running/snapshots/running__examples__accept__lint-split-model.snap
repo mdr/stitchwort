@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-SPLIT-TRANSACTION] Warning: `book` changes the database because of what it read there, and somebody else may change it in between
+    ╭─[ accept/lint-split-model.sw:20:31 ]
+    │
+ 20 │   if taken 1 then False else (Bookings.table.insert { room = 1, guest }).save.isOk
+    │                               ──────────────────────────┬─────────────────────────  
+    │                                                         ╰─────────────────────────── written here (`Sql.Write.save`): what `taken` found may no longer be so
+    │ 
+    │ Note 1: put the read and the write in one `Sql.transaction (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │ 
+    │ Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯

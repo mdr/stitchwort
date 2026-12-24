@@ -1,0 +1,260 @@
+-- What the service keeps, whatever is asked of it.
+namespace Lending.Proofs
+import Std (Bool, Date, Fail, Http, List, Nat, Option, Ord, Result, Sql, Text, Throw, Void)
+import Std.Http (ApiError, Request, Response)
+import Std.Sql.Clash (Missing, Taken)
+import Lending (..)
+import Lending (Loans, Members, Tools)
+
+--| No two open loans of one tool share a day.
+def NoOverlap (loans: List Loan): Prop :=
+  ∀ (a b ∈ loans) => a.id ≠ b.id
+    → a.tool = b.tool
+    → a.returned = None
+    → b.returned = None
+    → a.ends < b.starts ∨ b.ends < a.starts
+
+--| Whether a loan is a member's and still open.
+def Loan.openTo (loan: Loan) (member: Nat): Bool := loan.member == member && loan.returned.isNone
+
+--| No member has more than three tools out.
+def AtMostThree (loans: List Loan): Prop := ∀ (member: Nat) => loans.count (.openTo member) ≤ 3
+
+--| What every request keeps. `keyed` is what makes "two loans" two rows.
+type Sound (shed: Shed): Prop = {
+  apart: NoOverlap shed.loans,
+  three: AtMostThree shed.loans,
+  keyed: Loans.table.Keyed shed
+}
+
+theorem onOrBefore ∀ (loan: Loan) (starts ends: Date)
+    (first: loan.starts ≤ ends):
+    ((Sql.atMost ends).on (.starts)).holds loan = True :=
+  match order: Ord.compare loan.starts ends with
+    | Less | Equal => byComputing
+    | Greater => Void.impossible (first order)
+
+theorem onOrAfter ∀ (loan: Loan) (starts ends: Date)
+    (second: starts ≤ loan.ends):
+    ((Sql.atLeast starts).on (.ends)).holds loan = True :=
+  match order: Ord.compare starts loan.ends with
+    | Less | Equal => byComputing
+    | Greater => Void.impossible (second order)
+
+--| A loan the query for clashes doesn't find shares no day with those asked for.
+theorem notFoundApart ∀ (shed: Shed) (tool: Nat) (starts ends: Date) (loan: Loan)
+    (none: (overlapping tool starts ends).any.value shed = False)
+    (member: loan ∈ shed.loans)
+    (same: loan.tool = tool)
+    (open: loan.returned = None):
+    loan.ends < starts ∨ ends < loan.starts :=
+  match Ord.lessOrLe loan.ends starts, Ord.lessOrLe ends loan.starts with
+    | Inl before, _ => Inl before
+    | _, Inl after => Inr after
+    | Inr second, Inr first =>
+      let found: loan ∈ (overlapping tool starts ends).rows shed :=
+        List.memFilterIntro _ _
+          (List.memFilterIntro _ _
+            (List.memFilterIntro _ _
+              (List.memFilterIntro _ _ member (rewrite Sql.isHoldsNat .tool tool loan then arithmetic))
+              (Sql.isNullFinds .returned loan open))
+            (onOrBefore loan starts ends first))
+          (onOrAfter loan starts ends second)
+      match rows: (overlapping tool starts ends).rows shed with
+        | [_, .._] => Void.impossible (Bool.falseNotTrue none.flipped)
+
+--| Two filters one after the other keep as many as one test that says both.
+theorem countBoth ∀ (xs: List a) (p q both: a → Bool)
+    (same: ∀ (x: a) => both x = (p x && q x)):
+    ((xs.filter p).filter q).length = xs.count both :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      rewrite List.countCons rest x both, <- countBoth rest p q both same, same x then
+        match p x with
+          | False => cases
+          | True =>
+            match q x with
+              | True | False => arithmetic
+
+--| What the service counts is what the rule counts.
+theorem outMeans ∀ (shed: Shed) (member: Nat):
+    ((openOf member).total Sql.count).value shed = shed.loans.count (.openTo member) :=
+  countBoth shed.loans _ _ (.openTo member) (loan =>
+    rewrite Sql.isHoldsNat .member member loan, Sql.isNullHolds .returned loan)
+
+--| Lending keeps the rule when no open loan was in the way and the member had under three.
+theorem lendSound ∀ (shed after: Shed) (tool member id: Nat) (starts ends: Date)
+    (before: Sound shed)
+    (free: (overlapping tool starts ends).any.value shed = False)
+    (few: ((openOf member).total Sql.count).value shed < 3)
+    (done: (lend tool member starts ends).Allows shed (Ok (id, after))):
+    Sound after :=
+  {
+    apart = rewrite (lend tool member starts ends).savedIs shed id after done then
+      (a inA b inB differ same openA openB =>
+        match inA, inB with
+          | Inl newA, Inl newB => Void.impossible (differ (rewrite <- newA, <- newB))
+          | Inl newA, Inr oldB =>
+            rewrite <- newA then
+              match notFoundApart shed tool starts ends b free oldB
+                (rewrite <- newA at same then same.flipped)
+                openB with
+                | Inl before => Inr before
+                | Inr after => Inl after
+          | Inr oldA, Inl newB =>
+            rewrite <- newB then
+              notFoundApart shed tool starts ends a free oldA (rewrite <- newB at same then same) openA
+          | Inr oldA, Inr oldB => before.apart a oldA b oldB differ same openA openB),
+    three = rewrite (lend tool member starts ends).savedIs shed id after done then
+      (someone =>
+        rewrite List.countCons shed.loans _ (.openTo someone) then
+          match theirs: member == someone with
+            | False => before.three someone
+            | True =>
+              let under: shed.loans.count (.openTo member) < 3 := rewrite <- outMeans shed member then few
+              rewrite theirs.read at under then arithmetic),
+    keyed = Sql.Table.addKeyed done
+  }
+
+--| A loan marked as given back isn't counted, and no other is counted anew.
+theorem returnedCounts ∀ (loans: List Loan) (id: Nat) (day: Date) (member: Nat):
+    (loans.map (r =>
+      if ((Sql.is id).on (.id)).holds r then Sql.Change.all [Sql.to (.returned) (Some day)] r else r)).count
+      (.openTo member)
+      ≤ loans.count (.openTo member) :=
+  match loans with
+    | [] => byComputing
+    | [loan, ..rest] =>
+      let others := returnedCounts rest id day member
+      match ((Sql.is id).on (.id)).holds loan with
+        | True =>
+          rewrite List.countCons rest loan (.openTo member),
+              List.countCons _ ({ loan | returned = Some day }: Loan) (.openTo member) then
+            match loan.member == member with
+              | True | False => arithmetic
+        | False =>
+          rewrite List.countCons rest loan (.openTo member), List.countCons _ loan (.openTo member) then arithmetic
+
+--| Giving back keeps it: it opens no loan and moves no day.
+theorem giveBackSound ∀ (shed after: Shed) (id: Nat) (day: Date)
+    (before: Sound shed)
+    (done: (giveBack id day).apply shed = Ok after):
+    Sound after :=
+  {
+    apart = rewrite (giveBack id day).savedIs shed after done then
+      (a inA b inB differ same openA openB =>
+        match List.memMapIf _ _ _ a inA, List.memMapIf _ _ _ b inB with
+          | (_, _, Inl (_, changed)), _ => rewrite changed at openA then cases
+          | _, (_, _, Inl (_, changed)) => rewrite changed at openB then cases
+          | (_, wasA, Inr (_, isA)), (_, wasB, Inr (_, isB)) =>
+            before.apart a (rewrite isA then wasA) b (rewrite isB then wasB) differ same openA openB),
+    three = rewrite (giveBack id day).savedIs shed after done then
+      (member => arithmetic [returnedCounts shed.loans id day member, before.three member]),
+    keyed = Sql.Table.setExistingKeyed .id (Sql.is id) done
+  }
+
+--| A new member changes no loan, nor does a new tool.
+theorem enrolSound ∀ (shed after: Shed) (name: Text) (id: Nat)
+    (before: Sound shed) (done: (enrol name).Allows shed (Ok (id, after))):
+    Sound after :=
+  rewrite (enrol name).savedIs shed id after done then
+    { apart = before.apart, three = before.three, keyed = before.keyed }
+
+theorem stockSound ∀ (shed after: Shed) (name: Text) (id: Nat)
+    (before: Sound shed) (done: (stock name).Allows shed (Ok (id, after))):
+    Sound after :=
+  rewrite (stock name).savedIs shed id after done then
+    { apart = before.apart, three = before.three, keyed = before.keyed }
+
+theorem joinedKeeps ∀ (shed: Shed) (way: Sql.Way) (named: Named)
+    (before: Sound shed):
+    Sql.keeps (shed => Sound shed) shed way (Sql.outcome (() => joined named)) :=
+  match ran: (enrol named.name).onModel way shed with
+    | Ok (id, after) => enrolSound shed after named.name id before (Sql.Add.onModelSaved _ way shed after id ran)
+    | Err (Taken _) => before
+    | Err _ => before
+
+theorem stockedKeeps ∀ (shed: Shed) (way: Sql.Way) (named: Named)
+    (before: Sound shed):
+    Sql.keeps (shed => Sound shed) shed way (Sql.outcome (() => stocked named)) :=
+  match ran: (stock named.name).onModel way shed with
+    | Ok (id, after) => stockSound shed after named.name id before (Sql.Add.onModelSaved _ way shed after id ran)
+    | Err (Taken _) => before
+    | Err _ => before
+
+--| Opens a transaction. The guide's `rewrite same then`, written in the handler's own proof, runs out of budget there:
+--| the queries compare dates. Here the body is a variable, so nothing of it is computed.
+theorem inTransaction ∀ [rule: Shed → Prop] [shed: Shed] [way: Sql.Way]
+    (body: () → {Sql Shed, Fail, Throw ApiError} Response)
+    (inside: ∀ (closed: Sql.Closed) => Sql.keeps rule shed way (Sql.outcome (() => Sql.transactionWith closed body))):
+    Sql.keeps rule shed way (Sql.outcome (() => Sql.transaction body)) :=
+  match Sql.Closed.aroundIs with | Witness closed same => rewrite same then inside closed
+
+theorem lentNowKeeps ∀ (shed: Shed) (way: Sql.Way) (tool member: Nat) (starts ends: Date)
+    (before: Sound shed):
+    Sql.keeps (shed => Sound shed) shed way (Sql.outcome (() => lentNow tool member starts ends)) :=
+  inTransaction _ (closed =>
+    match free: (overlapping tool starts ends).any.value shed with
+      | True => before
+      | False =>
+        match many: ((openOf member).total Sql.count).value shed ≥ 3 with
+          | True => before
+          | False =>
+            match ran: (lend tool member starts ends).onModel way shed with
+              | Ok (id, after) =>
+                lendSound shed after tool member id starts ends before free
+                  (arithmetic)
+                  (Sql.Add.onModelSaved _ way shed after id ran)
+              | Err (Missing _ _ _) => before
+              | Err _ => before)
+
+theorem lendingKeeps ∀ (shed: Shed) (way: Sql.Way) (asked: Asked)
+    (before: Sound shed):
+    Sql.keeps (shed => Sound shed) shed way (Sql.outcome (() => lending asked)) :=
+  match asked.ends < asked.starts with
+    | True => before
+    | False => lentNowKeeps shed way asked.tool.toNat asked.member.toNat asked.starts asked.ends before
+
+theorem returningKeeps ∀ (shed: Shed) (way: Sql.Way) (id: Nat) (day: Date)
+    (before: Sound shed):
+    Sql.keeps (shed => Sound shed) shed way (Sql.outcome (() => returning id { day })) :=
+  inTransaction _ (closed =>
+    match (loanById id).first.means way shed with
+      | None => before
+      | Some loan =>
+        match loan.returned.isSome with
+          | True => before
+          | False =>
+            match saved: (giveBack id day).apply shed with
+              | Ok after => giveBackSound shed after id day before saved
+              | Err _ => before)
+
+--| Whatever is asked, no tool is lent twice for a day and nobody has more
+--| than three out, with other requests using the database too.
+theorem everyRequestKeeps ∀ (shed: Shed) (way: Sql.Way) (request: Request)
+    (before: Sound shed):
+    Sql.keeps (shed => Sound shed) shed way (Sql.outcome (() => respond request)) :=
+  Http.Routes.everyRespond _ request
+    (answer => Sql.keeps (shed => Sound shed) shed way (Sql.outcome (() => answer ())))
+    before
+    (allowed => before)
+    (
+      Http.Route.onKeeps _ _ _ _ _ (named => joinedKeeps shed way named before) (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _ (named => stockedKeeps shed way named before) (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _ (asked => lendingKeeps shed way asked before) (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _ ((id, back) => returningKeeps shed way id back.day before) (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _ (day => before) (error refused => before),
+      Http.Route.fixedKeeps _ _ _ _ _ before,
+      Http.Route.fixedKeeps _ _ _ _ _ before,
+      ()
+    )
+
+--| However many requests come, and however what they do falls between one another.
+theorem everyMixtureKeeps ∀ (shed: Shed) (turns: List (Sql.Turn Request))
+    (before: Sound shed):
+    Sound (Sql.mixed (request => Sql.outcome (() => respond request)) shed turns).now :=
+  Sql.everyMixtureKeeps (shed => Sound shed) _ shed turns (request way now => everyRequestKeeps now way request) before
+
+theorem emptySound: Sound ({ members = [], tools = [], loans = [] }: Shed) :=
+  { apart = a none => Void.impossible none, three = member => byComputing, keyed = byComputing }

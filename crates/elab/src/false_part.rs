@@ -39,6 +39,14 @@ pub enum Step {
     /// An `any` with no item it is true for: the list or map, or a set's
     /// items as a list, and how many it has.
     NoItem { list: Value, count: usize },
+    /// An `x ∈ xs` or `xs.contains x`, or an `x ∉ xs`: whether the item is
+    /// there, which is what makes it false.
+    Member {
+        item: Value,
+        within: Value,
+        is_there: bool,
+        inside: Option<String>,
+    },
     /// What a check written with `Throw` threw.
     Threw(Value),
     /// The operands of an `||`, each of them false.
@@ -230,6 +238,45 @@ fn same_result(g: &Ev, term: &Term) -> Option<Rc<Term>> {
     args.last().filter(|_| moves).map(|t| Rc::new((*t).clone()))
 }
 
+/// The item and the collection of `term`, if it is the test whether one is in
+/// the other: `x ∈ xs` as a `Bool`, or a `contains`. The decision of an
+/// `x ∈ [1, 2]` is unfolded to one for each item, so it is read off what is
+/// decided.
+fn membership<'t>(g: &Ev, term: &'t Term) -> Option<(&'t Term, &'t Term)> {
+    let (Term::Def(id), args) = term.spine() else {
+        return None;
+    };
+    if let (
+        "Std.List.contains"
+        | "List.contains"
+        | "Std.NonEmptyList.contains"
+        | "NonEmptyList.contains"
+        | "Std.Set.contains"
+        | "Set.contains"
+        | "Std.Map.contains"
+        | "Map.contains",
+        [.., within, item],
+    ) = (&**g.def(*id).path(), &args[..])
+    {
+        return Some((*item, *within));
+    }
+    if !g.env.registry().is_def(Builtin::Holds, *id) {
+        return None;
+    }
+    let (Term::Def(asked), args) = args.first()?.spine() else {
+        return None;
+    };
+    let is_member = g.env.registry().is_def(Builtin::ListMem, *asked)
+        || matches!(
+            &**g.def(*asked).path(),
+            "Std.NonEmptyList.Mem" | "NonEmptyList.Mem"
+        );
+    match args[..] {
+        [.., item, within] if is_member => Some((item, within)),
+        _ => None,
+    }
+}
+
 /// The computation, and what goes on with its result, of `term`, one that
 /// runs another first; and whether a proof about the result is passed on
 /// after it.
@@ -293,9 +340,10 @@ fn located(term: &Term) -> Option<Span> {
 /// branches its `if`s and `match`es take and the computations it runs first,
 /// for as long as each step is one of: the first false operand of an `&&`
 /// chain, the first item an `all` is false for, and, which end it, an `any`,
-/// an `||`, a `!`, what a check written with `Throw` threw, the constant
-/// `False` and a comparison. `env` and `names` are its variables' values and
-/// names. It stops at a computation that performs something ([`finished`]).
+/// an `∈` or a `contains`, an `||`, a `!`, what a check written with `Throw`
+/// threw, the constant `False` and a comparison. `env` and `names` are its
+/// variables' values and names. It stops at a computation that performs
+/// something ([`finished`]).
 pub(crate) fn follow(
     e: &Elaborator,
     g: &Ev,
@@ -379,9 +427,10 @@ pub(crate) fn follow(
             env: scope.env.clone(),
         })
     };
-    let operand = |scope: &Scope, term: &Term, inside: &Option<String>| {
+    // `term` as written, without the lambda round a comparison or an `∈` whose
+    // decision was found after its sides.
+    let as_written = |scope: &Scope, term: &Term| {
         let mut written = scope.resolve(g, term, true)?;
-        // A comparison whose decision was found after its sides.
         while let Term::App(function, arg, _) = written.strip_loc()
             && let Some((_, body)) = lambda(match function.strip_loc() {
                 Term::Ann(function, _) => function,
@@ -390,9 +439,36 @@ pub(crate) fn follow(
         {
             written = body.instantiate(g, arg)?;
         }
+        Ok::<_, crate::Diagnostic>(written)
+    };
+    let operand = |scope: &Scope, term: &Term, inside: &Option<String>| {
+        let written = as_written(scope, term)?;
         Ok::<_, crate::Diagnostic>(Operand {
             part: part_of(scope, &written, inside, located(term))?,
             comparison: compared(scope, &written, part_of(scope, &written, inside, None)?),
+        })
+    };
+    // A set is shown as the list of its items: `Set.toList` takes what
+    // `Set.contains` does but for the item, in the same order.
+    let member = |scope: &Scope,
+                  (item, within): (&Term, &Term),
+                  test: &Term,
+                  is_there: bool,
+                  inside: &Option<String>| {
+        let (called, args) = test.spine_icit();
+        let of_set = matches!(called, Term::Def(id)
+            if matches!(&**g.def(*id).path(), "Std.Set.contains" | "Set.contains"));
+        let to_list = (library_def(e, "%key:Std.Set.toList"))
+            .filter(|id| of_set && parameters(g, *id).len() + 1 == args.len());
+        let items = match to_list {
+            Some(id) => Some(applied(g, Term::Def(id), &args[..args.len() - 1], 0)?),
+            None => None,
+        };
+        Ok::<_, crate::Diagnostic>(Step::Member {
+            item: eval(g, &scope.env, item)?,
+            within: eval(g, &scope.env, items.as_ref().unwrap_or(within))?,
+            is_there,
+            inside: inside.clone(),
         })
     };
     // The false operand found last, not yet among the steps: a later one
@@ -648,6 +724,16 @@ pub(crate) fn follow(
             break;
         };
         let def = g.def(*id);
+        if let Some((item, within)) = membership(g, &whole) {
+            // Computed again, as a comparison is.
+            if holds(&scope.env, &whole)? != Some(false) {
+                break;
+            }
+            why.steps.extend(part.take().map(Step::Part));
+            why.steps
+                .push(member(&scope, (item, within), &whole, false, &inside)?);
+            break;
+        }
         // `!a`: `a` is true.
         if registry.is_def(Builtin::BoolNot, *id)
             && let [denied] = args[..]
@@ -656,8 +742,11 @@ pub(crate) fn follow(
                 return Ok(FalsePart::default());
             }
             why.steps.extend(part.take().map(Step::Part));
-            why.steps
-                .push(Step::Denied(operand(&scope, denied, &inside)?));
+            let written = as_written(&scope, denied)?;
+            why.steps.push(match membership(g, &written) {
+                Some(sides) => member(&scope, sides, &written, true, &inside)?,
+                None => Step::Denied(operand(&scope, denied, &inside)?),
+            });
             break;
         }
         // What runs a test that may fail: its result is the test's, since it
@@ -870,6 +959,17 @@ fn thrown_handler(e: &Elaborator) -> Option<DefId> {
     library_def(e, "%key:Std.Throw.toResult")
 }
 
+/// The parameters of a definition: their names, and how each is given.
+fn parameters(g: &Ev, id: DefId) -> Vec<(Name, Icit)> {
+    let mut names = Vec::new();
+    let mut body = g.def(id).computing_body().cloned();
+    while let Some(Term::Lam(name, icit, inner, _)) = body.as_deref().map(Term::strip_loc) {
+        names.push((name.clone(), *icit));
+        body = Some(inner.clone());
+    }
+    names
+}
+
 /// `m.toList`, for the arguments `args` of a call of `walk`, which is
 /// `Map.all` or `Map.any`: each argument of `toList` is the one of the same
 /// name. `None` if one has no namesake.
@@ -877,18 +977,9 @@ fn entries(e: &Elaborator, g: &Ev, walk: DefId, args: &[&Term]) -> Result<Option
     let Some(to_list) = library_def(e, "%key:Std.Map.toList") else {
         return Ok(None);
     };
-    let parameters = |id: DefId| {
-        let mut names = Vec::new();
-        let mut body = g.def(id).computing_body().cloned();
-        while let Some(Term::Lam(name, icit, inner, _)) = body.as_deref().map(Term::strip_loc) {
-            names.push((name.clone(), *icit));
-            body = Some(inner.clone());
-        }
-        names
-    };
-    let given = parameters(walk);
+    let given = parameters(g, walk);
     let mut term = Term::Def(to_list);
-    for (name, icit) in parameters(to_list) {
+    for (name, icit) in parameters(g, to_list) {
         let Some(arg) = (given.iter().position(|(n, _)| *n == name)).and_then(|i| args.get(i))
         else {
             return Ok(None);

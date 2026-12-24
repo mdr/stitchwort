@@ -50,7 +50,8 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| column and references. Build a query from `table.all`
 --| with `where`, `whereIs`, `orderBy`, `thenBy` and `limit`. A condition
 --| is a test of one value ([`Sql.Test`]: `Sql.is x`, `Sql.atLeast x`,
---| `Sql.atMost x`, `Sql.isNull`, `Sql.notNull`, and its `not`) put on a
+--| `Sql.atMost x`, `Sql.lessThan x`, `Sql.moreThan x`, `Sql.isNull`,
+--| `Sql.notNull`, and its `not`) put on a
 --| field: `.where (.owner) (Sql.is owner)`, or on its own `(Sql.is
 --| owner).on (.owner)`, joined to others with `not`, `and` and `or`. A
 --| write is built with `insert`, `change`, `set` and `delete` (the last
@@ -87,8 +88,11 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| `Sql/Times.sw`: the text of a moment and of a day.
 --| `Sql/Made.sw`: an insert whose key the database makes (`Sql.Add`).
 --| `Sql/Existing.sw`: a write that must find a row.
---| `Sql/Laws.sw`, `Sql/JoinLaws.sw`, `Sql/MadeLaws.sw` and
---| `Sql/ExistingLaws.sw`: the theorems.
+--| `Sql/Laws.sw`, `Sql/ComparisonLaws.sw`, `Sql/JoinLaws.sw`,
+--| `Sql/MadeLaws.sw` and `Sql/ExistingLaws.sw`: the theorems. What a
+--| comparison keeps is said by a law named for it and the column's type:
+--| `Sql.lessThanHoldsInstant`, and `Sql.notLessThanHoldsInstant` of its
+--| opposite.
 --|
 --| The theorems to lean on by name are in `Sql/Laws.sw`:
 --| [`Sql.Query.whereSound`], [`Sql.Query.whereMeans`],
@@ -698,8 +702,9 @@ def Sql.Value.isNull: (value: Sql.Value) → Bool := matches | Null
 --| values, as SQL's has: `None` is "unknown", which a comparison with a
 --| null gives.
 --|
---| `Sql.is x`, `Sql.atLeast x`, `Sql.atMost x`, `Sql.isNull` and
---| `Sql.notNull` are the tests, with [`Sql.Test.not`]. A query takes one
+--| `Sql.is x`, `Sql.atLeast x`, `Sql.atMost x`, `Sql.lessThan x`,
+--| `Sql.moreThan x`, `Sql.isNull` and `Sql.notNull` are the tests, with
+--| [`Sql.Test.not`]. A query takes one
 --| beside the field it is of, `.where (.owner) (Sql.is owner)`, groups
 --| take one of their total, `.having (Sql.atLeast 5)`, and
 --| [`Sql.Test.on`] makes the condition on its own.
@@ -750,6 +755,12 @@ def Sql.Ranked.above [auto ranked: Sql.Ranked a] (x: a): Bool := match (ranked.r
 --| `x` or more. Unknown when either is null. An `x` outside `bigint` is
 --| not sent: every value tested is more than it, or none is
 --| ([`Sql.Test.settled`]).
+--|
+--| Four tests compare. When `x` itself passes, it is `Sql.atLeast x` or
+--| `Sql.atMost x`; when it doesn't, [`Sql.moreThan`] or [`Sql.lessThan`].
+--| From one midnight up to the next is `Sql.atLeast midnight` with
+--| `Sql.lessThan nextMidnight`. `(Sql.atLeast x).not` keeps the rows that
+--| `Sql.lessThan x` does, a null being in neither, and is sent as `not (… >= …)`.
 def Sql.atLeast [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (x: a): Sql.Test a := {
   pieces = subject =>
     if stored.fits x then [Raw (subject ++ " >= "), Hole (stored.write x)]
@@ -764,6 +775,24 @@ def Sql.atMost [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (x: a): S
     if stored.fits x then [Raw (subject ++ " <= "), Hole (stored.write x)]
     else Sql.Test.settled subject (Sql.Ranked.above x),
   truth = y => if (stored.write y).isNull || (stored.write x).isNull then None else Some (ranked.rank y ≤ ranked.rank x)
+}
+
+--| Less than `x`, `x` itself not included. Unknown when either is null. An
+--| `x` no column can hold is not sent, as for [`Sql.atLeast`].
+def Sql.lessThan [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (x: a): Sql.Test a := {
+  pieces = subject =>
+    if stored.fits x then [Raw (subject ++ " < "), Hole (stored.write x)]
+    else Sql.Test.settled subject (Sql.Ranked.above x),
+  truth = y => if (stored.write y).isNull || (stored.write x).isNull then None else Some (ranked.rank y < ranked.rank x)
+}
+
+--| More than `x`, `x` itself not included. Unknown when either is null. An
+--| `x` no column can hold is not sent, as for [`Sql.atLeast`].
+def Sql.moreThan [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (x: a): Sql.Test a := {
+  pieces = subject =>
+    if stored.fits x then [Raw (subject ++ " > "), Hole (stored.write x)]
+    else Sql.Test.settled subject (!(Sql.Ranked.above x)),
+  truth = y => if (stored.write y).isNull || (stored.write x).isNull then None else Some (ranked.rank x < ranked.rank y)
 }
 
 --| The opposite test. Unknown stays unknown, so a null passes neither a
@@ -1220,6 +1249,14 @@ def Sql.Query.pieces (query: Sql.Query db row): List Sql.Piece :=
 --| What is sent.
 def Sql.Query.statement (query: Sql.Query db row): Sql.Statement := Sql.Statement.of query.pieces
 
+--| What is asked after an insert that gave no row, before it is answered
+--| `Taken`: does a row of `table` share one of the keys the table value
+--| declares with the new one? A row back says so. None means that a rule
+--| of the database's refused the row that the program doesn't know of,
+--| and that is a failure, not a clash: `Taken` would tell a handler, and
+--| every theorem about one, what isn't so.
+type Sql.Sharing = { table: Text, statement: Sql.Statement }
+
 --| A statement of a write, and how its refusal shows. With `noRow`, the
 --| statement returns a row when it did its work, and no row means the
 --| write is refused with that clash: the clash is asked for, not caught
@@ -1234,11 +1271,17 @@ def Sql.Query.statement (query: Sql.Query db row): Sql.Statement := Sql.Statemen
 --| clash when the server says it changed none. Every refusal the model answers is
 --| asked for in one of these ways; anything else the database refuses (a
 --| constraint the table value doesn't declare) arrives as its error.
+--|
+--| But for one: `on conflict do nothing` gives no row for *any* unique or
+--| exclusion constraint of the table, declared or not. `unsure` is the
+--| question that tells them apart ([`Sql.Sharing`]), asked only when no
+--| row came back.
 type Sql.Step = {
   statement: Sql.Statement,
   noRow: Option Sql.Clash := None,
   atRows: Option (Nat, Sql.Clash) := None,
-  noChange: Option Sql.Clash := None
+  noChange: Option Sql.Clash := None,
+  unsure: Option Sql.Sharing := None
 }
 
 --| The step of some pieces, refused only by an error.
@@ -1469,9 +1512,36 @@ def Sql.Table.insertGuards (table: Sql.Table db row) (uniques: List (Sql.Unique 
       ..missing
     ]
 
+--| The question whether a row of the table shares one of its declared
+--| keys with `new` ([`Sql.Sharing`]), as the database compares the
+--| columns: a null shares nothing. `made` is the column whose number the
+--| database has just made, which `new` doesn't know: the number is the
+--| last its sequence gave on this connection.
+def Sql.Table.sharing (table: Sql.Table db row) (new: row) (made: Option Text): Sql.Sharing :=
+  let equal := (field: Sql.Field row) =>
+    if made == Some field.name then
+      [
+        Raw "${Sql.name field.name} = (select currval(pg_get_serial_sequence(",
+        Hole (Words (Sql.name table.name)),
+        Raw ", ",
+        Hole (Words field.name),
+        Raw ")::regclass))"
+      ]
+    else [Raw "${Sql.name field.name} = ", Hole (field.write new)]
+  {
+    table = table.name,
+    statement = Sql.Statement.of
+      ([Raw "select 1 from ${Sql.name table.name} where ("]
+        ++ Sql.Piece.join (table.uniques.map (unique => Sql.Piece.join (unique.fields.map equal) " and ")) ") or ("
+        ++ [Raw ") limit ", Hole (Whole 1)])
+  }
+
 --| Add a row, unless it clashes with one that is there. What is sent is
 --| `insert … on conflict do nothing returning` the key: a row back means
---| added, and no row means `Taken`, with the table as it was. A row that
+--| added, and no row means `Taken`, with the table as it was. On a real
+--| database `Taken` is said only when a row does share a declared key
+--| ([`Sql.Sharing`]); a row that some other rule of the database's
+--| refused is a failure. A row that
 --| points at a row that isn't there is `Missing`: that is asked first
 --| ([`Sql.Table.insertGuards`]). A row with a value a database can't hold
 --| is refused with `CantHold` and nothing is sent.
@@ -1489,7 +1559,8 @@ def Sql.Table.insert (table: Sql.Table db row) (new: row): Sql.Write db := {
               ]
                 ++ Sql.Piece.join (table.columns.map (field => [Hole (field.write new)])) ", "
                 ++ [Raw ") on conflict do nothing returning ${(table.key.columns.map Sql.name).joinWith ", "}"]),
-            noRow = Some (Taken table.name)
+            noRow = Some (Taken table.name),
+            unsure = Some (table.sharing new None)
           }
         ],
   apply = state =>
@@ -1858,7 +1929,14 @@ test "Sql: an insert asks for its clash, and a query finds the rows in the way" 
           text = "insert into \"pairs\" (\"a\", \"b\") values ($1, $2) on conflict do nothing returning \"a\"",
           values = [Whole 2, Whole 5]
         },
-        noRow = Some (Taken "pairs")
+        noRow = Some (Taken "pairs"),
+        unsure = Some {
+          table = "pairs",
+          statement = {
+            text = "select 1 from \"pairs\" where (\"a\" = $1) or (\"b\" = $2) limit $3",
+            values = [Whole 2, Whole 5, Whole 1]
+          }
+        }
       }
     ]
     ∧ (Sql.Example.table.clashing { a = 2, b = Some 5 }).run [
@@ -1908,6 +1986,33 @@ test "Sql: a comparison with a value no column can hold is settled without sendi
       { a = 2, b = None }
     ]
       == []
+
+test "Sql: less than and more than leave the value itself out, and a null is in neither nor in its opposite" :=
+  let all := Sql.Example.table.all
+  let rows := [{ a = 1, b = Some 4 }, { a = 2, b = Some 5 }, { a = 3, b = Some 6 }, { a = 4, b = None }]
+  let kept := (check: Sql.Test (Option Nat)) => ((all.where Sql.Example.b check).run rows).map .a
+  kept (Sql.lessThan (Some 5)) == [1]
+    ∧ kept (Sql.lessThan (Some 5)).not == [2, 3]
+    ∧ kept (Sql.moreThan (Some 5)) == [3]
+    ∧ kept (Sql.moreThan (Some 5)).not == [1, 2]
+    ∧ kept (Sql.lessThan None) == []
+    ∧ kept (Sql.moreThan None).not == []
+    ∧ (all.where Sql.Example.a (Sql.lessThan 5) |> .where Sql.Example.b (Sql.moreThan (Some 6))).statement
+      == {
+        text = "select \"a\", \"b\" from \"pairs\" where (\"a\" < $1) and (\"b\" > $2)",
+        values = [Whole 5, Whole 6]
+      }
+
+test "Sql: less than and more than a value no column can hold are settled without sending it" :=
+  let past := 9223372036854775808
+  ((Sql.lessThan past).on Sql.Example.a).pieces == [Raw "\"a\" = \"a\""]
+    ∧ ((Sql.moreThan past).on Sql.Example.a).pieces == [Raw "\"a\" <> \"a\""]
+    ∧ (Sql.Example.table.all.where Sql.Example.b (Sql.lessThan (Some past))).run [
+      { a = 1, b = Some 4 },
+      { a = 2, b = None }
+    ]
+      == [{ a = 1, b = Some 4 }]
+    ∧ (Sql.Example.table.all.where Sql.Example.a (Sql.moreThan past)).run [{ a = 1, b = Some 4 }] == []
 
 test "Sql: a column set twice is sent once, with the last value" :=
   let write :=

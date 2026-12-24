@@ -1,0 +1,30 @@
+import Std (Bool, Date, Fail, List, Nat, Sql, Text, Throw, Void)
+
+@[sql]
+type Loan = { id: Nat, ends: Date }
+type Shed = { loans: List Loan }
+def Loans.table: Sql.Table Shed Loan := Sql.table .loans (key := .id) |> .withMade .id
+def endingFrom (day: Date): Sql.Query Shed Loan := Loans.table.all |> .where .ends (Sql.atLeast day)
+def lend (day: Date): Sql.Add Shed := Loans.table.add (id => { id, ends = day })
+
+def One (shed: Shed): Prop := shed.loans.length ≤ 1
+
+--| WRONG: no transaction round the read and the write.
+def lending (day: Date): {Sql Shed, Fail, Throw Text} Nat :=
+  if (Loans.table.all.total Sql.count).fetch ≥ 1 then Throw.throw "one is out"
+  if (endingFrom day).any.fetch then Throw.throw "taken"
+  match (lend day).save with
+    | Ok id => id
+    | Err _ => Throw.throw "no"
+
+theorem lendingKeeps ∀ (shed: Shed) (way: Sql.Way) (day: Date) (before: One shed):
+    Sql.keeps One shed way (Sql.outcome (() => lending day)) :=
+  match many: (Loans.table.all.total Sql.count).value shed ≥ 1 with
+    | True => before
+    | False =>
+      match taken: (endingFrom day).any.value shed with
+        | True => before
+        | False =>
+          match ran: (lend day).onModel way shed with
+            | Ok (id, after) => ?
+            | Err _ => before
