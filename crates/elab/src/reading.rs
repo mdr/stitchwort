@@ -429,8 +429,8 @@ impl Elaborator {
         };
         let mut params = 0;
         let mut ty = def.ty_value().clone();
-        while let Value::Pi(_, _, _, cod, _) = force(g, ty.clone())? {
-            ty = cod.apply(g, Value::var(params))?;
+        while let Value::Pi(_, _, _, cod, binder) = force(g, ty.clone())? {
+            ty = cod.open(g, params, binder)?;
             params += 1;
         }
         // The test as the statement writes it: evaluated, a call may already
@@ -1838,8 +1838,8 @@ fn opened(g: &Ev, id: DefId) -> Result<Opened> {
             names: Vec::new(),
             ty: g.def(id).ty_value().clone(),
         };
-        while let Value::Pi(x, _, dom, cod, _) = force(g, opened.ty.clone())? {
-            let var = Value::var(opened.env.len());
+        while let Value::Pi(x, _, dom, cod, binder) = force(g, opened.ty.clone())? {
+            let var = Value::var_marked(opened.env.len(), binder);
             opened.env.push(var.clone());
             opened.types.push((*dom).clone());
             opened.names.push(x);
@@ -1929,13 +1929,13 @@ fn auto_classes(g: &Ev, id: DefId) -> Result<Vec<PropHead>> {
         let mut classes = Vec::new();
         let mut ty = g.def(id).ty_value().clone();
         let mut level = 0;
-        while let Value::Pi(_, icit, dom, cod, _) = force(g, ty)? {
+        while let Value::Pi(_, icit, dom, cod, binder) = force(g, ty)? {
             if icit == Icit::Auto
                 && let Some(head) = prop_head(&force(g, (*dom).clone())?)
             {
                 classes.push(head);
             }
-            ty = cod.apply(g, Value::var(level))?;
+            ty = cod.open(g, level, binder)?;
             level += 1;
         }
         Ok(classes)

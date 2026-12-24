@@ -1,7 +1,7 @@
 -- A container's proof field that is an equation over one of the group's
--- own type parameters: `W (Rose a) a` has `ok: v = v` over `a`, so the
--- derived `==`, `<` and `${…}` need `DecEq a` for it (and leave the proof
--- out), the dictionary being the one the group's parameter is given.
+-- own type parameters: `W (Rose a) a` has `ok: v = v` over `a`. The
+-- derived `==`, `<` and `${…}` leave the proof out and need nothing of `a`
+-- for it; the data field `v: a` is what takes the group's dictionary.
 
 import Std (Nat, Text)
 

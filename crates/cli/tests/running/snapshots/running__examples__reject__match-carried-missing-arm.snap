@@ -1,0 +1,14 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `Ok _`
+| Ok _ => ?
+    ╭─[ reject/match-carried-missing-arm.sw:24:7 ]
+    │
+ 24 │       match Throw.toResult (() => caller token), uncounted with | Err error, _ => byComputing
+    │       ───────────────────────────────────────────┬───────────────────────────────────────────  
+    │                                                  ╰───────────────────────────────────────────── missing case: no alternative of this `match` matches `Ok _`
+    │ 
+    │ Note: this `match` was checked without `uncounted`, which it only carries along (generalising the other scrutinees refines it in each alternative already): the alternative to add has `_` there too
+────╯

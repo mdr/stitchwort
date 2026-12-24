@@ -1,0 +1,244 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "n",
+          "type": "Nat"
+        },
+        {
+          "name": "k",
+          "type": "Nat"
+        },
+        {
+          "name": "halved",
+          "type": "Fail.toResult (_ => half n) = Ok k"
+        }
+      ],
+      "lemma": "theorem halfDoublesGoal1 (n: Nat) (k: Nat) (halved: Fail.toResult (_ => half n) = Ok k): k + k = n := ?",
+      "target": "k + k = n"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "n: Nat\nk: Nat\nhalved: Fail.toResult (_ => half n) = Ok k\n⊢ k + k = n",
+        "range": [
+          22,
+          93,
+          22,
+          94
+        ]
+      }
+    ],
+    "message": "in `halfDoubles`",
+    "notes": [],
+    "range": [
+      22,
+      93,
+      22,
+      94
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "start",
+          "type": "Nat"
+        },
+        {
+          "name": "now",
+          "type": "Nat"
+        },
+        {
+          "name": "k",
+          "type": "Nat"
+        },
+        {
+          "name": "answered",
+          "type": "Fail.toResult (_ => Clock.fixed now (_ => later start)) = Ok k"
+        }
+      ],
+      "lemma": "theorem laterIsHalfGoal1 (start: Nat) (now: Nat) (k: Nat) (answered: Fail.toResult (_ => Clock.fixed now (_ => later start)) = Ok k): k + k = start := ?",
+      "target": "k + k = start"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "start: Nat\nnow: Nat\nk: Nat\nanswered: Fail.toResult (_ => Clock.fixed now (_ => later start)) = Ok k\n⊢ k + k = start",
+        "range": [
+          28,
+          2,
+          28,
+          3
+        ]
+      }
+    ],
+    "message": "in `laterIsHalf`",
+    "notes": [],
+    "range": [
+      28,
+      2,
+      28,
+      3
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "start",
+          "type": "Nat"
+        },
+        {
+          "name": "now",
+          "type": "Nat"
+        },
+        {
+          "name": "k",
+          "type": "Nat"
+        },
+        {
+          "name": "answered",
+          "type": "(handle (handle if start < now then Fail.fail \"already started\" else if True then start / 2 else Fail.fail \"odd\" with …) with …) = Ok k",
+          "typeComputed": "(handle (handle if start < now then Fail.fail \"already started\" else start / 2 with …) with …) = Ok k"
+        },
+        {
+          "name": "even",
+          "type": "start % 2 == 0"
+        }
+      ],
+      "target": "k + k = start"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "start: Nat\nnow: Nat\nk: Nat\nanswered: (handle (handle if start < now then Fail.fail \"already started\" else if True then start / 2 else Fail.fail \"odd\" with …) with …) = Ok k\n  computes to (handle (handle if start < now then Fail.fail \"already started\" else start / 2 with …) with …) = Ok k\neven: start % 2 == 0\n⊢ k + k = start",
+        "range": [
+          36,
+          14,
+          36,
+          15
+        ]
+      }
+    ],
+    "message": "in `laterEven`",
+    "notes": [
+      "1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it",
+      "`(handle c with …)` is a handler that has started on the computation `c`: its clauses aren't shown, and what remains is what `c` does next"
+    ],
+    "range": [
+      36,
+      14,
+      36,
+      15
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "start",
+          "type": "Nat"
+        },
+        {
+          "name": "now",
+          "type": "Nat"
+        },
+        {
+          "name": "k",
+          "type": "Nat"
+        },
+        {
+          "name": "answered",
+          "type": "(handle (handle if start < now then Fail.fail \"already started\" else if False then start / 2 else Fail.fail \"odd\" with …) with …) = Ok k",
+          "typeComputed": "(handle (handle if start < now then Fail.fail \"already started\" else let r := Fail.stop \"odd\"; r.absurd with …) with …) = Ok k"
+        },
+        {
+          "name": "even",
+          "type": "(start % 2 == 0) = False"
+        }
+      ],
+      "target": "k + k = start"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "start: Nat\nnow: Nat\nk: Nat\nanswered: (handle (handle if start < now then Fail.fail \"already started\" else if False then start / 2 else Fail.fail \"odd\" with …) with …) = Ok k\n  computes to (handle (handle if start < now then Fail.fail \"already started\" else let r := Fail.stop \"odd\"; r.absurd with …) with …) = Ok k\neven: (start % 2 == 0) = False\n⊢ k + k = start",
+        "range": [
+          37,
+          15,
+          37,
+          16
+        ]
+      }
+    ],
+    "message": "in `laterEven`",
+    "notes": [
+      "1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it",
+      "`(handle c with …)` is a handler that has started on the computation `c`: its clauses aren't shown, and what remains is what `c` does next"
+    ],
+    "range": [
+      37,
+      15,
+      37,
+      16
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "start",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem countedGoal1 (start: Nat): (State.run start (_ => State.modify (c => c + 1))).fst = start + 1 := ?",
+      "target": "(State.run start (_ => State.modify (c => c + 1))).fst = start + 1"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "start: Nat\n⊢ (State.run start (_ => State.modify (c => c + 1))).fst = start + 1",
+        "range": [
+          40,
+          103,
+          40,
+          104
+        ]
+      }
+    ],
+    "message": "in `counted`",
+    "notes": [],
+    "range": [
+      40,
+      103,
+      40,
+      104
+    ],
+    "severity": "goal"
+  }
+]

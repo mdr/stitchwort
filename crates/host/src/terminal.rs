@@ -329,7 +329,7 @@ fn end_by(caught: signal::Signal) -> ! {
         report();
     }
     // After the report, which may still want a temporary file.
-    let _held = crate::interrupt::clean_up(caught);
+    crate::interrupt::clean_up(caught);
     // Unblocked in this thread only, with its default action, the
     // signal ends the process with the status a shell expects.
     let mut one = SigSet::empty();
@@ -358,7 +358,7 @@ fn wait_for(set: SigSet) -> bool {
                     std::thread::Builder::new()
                         .name("stop-limit".into())
                         .spawn(move || {
-                            std::thread::sleep(limit);
+                            std::thread::sleep(stitchwort_rt::host::stop::end_after(limit));
                             // An ordinary thread, so it may write: which
                             // request outlived the limit, in the
                             // program's own words for it.

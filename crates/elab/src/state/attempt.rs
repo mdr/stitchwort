@@ -155,6 +155,12 @@ pub(crate) struct Attempt {
     /// Cleared at the start of each body (`Elaborator::group`), which is
     /// what keeps it from leaking between declarations.
     pub(crate) rigid_divergence: Cell<bool>,
+    /// What the rows of lambdas whose types aren't written turned out to
+    /// need. Like [`Attempt::rigid_divergence`], a trigger for checking such
+    /// a lambda again (`check::infer::with_own_row`) and for messages, never
+    /// a fact about the elaboration kept: so it isn't restored either. Each
+    /// lambda clears it before its body.
+    pub(crate) lambda_rows: RefCell<crate::effects::LambdaRows>,
     /// While `unify::unify_awaiting_helpers` runs: the frozen metavariables
     /// of the helpers not lifted yet, taken as equal to whatever they meet.
     /// Set by a guard.
@@ -294,6 +300,7 @@ impl Attempt {
             lossy: _,
             // Not restored (see the fields).
             rigid_divergence: _,
+            lambda_rows: _,
             instance_steps: _,
             // Each set and put back by a guard around one call, which an
             // attempt is either inside or outside of whole.
@@ -358,6 +365,7 @@ impl Attempt {
             lossy,
             // As in `mark`.
             rigid_divergence: _,
+            lambda_rows: _,
             instance_steps: _,
             postponed: _,
             awaited_helpers: _,
@@ -436,6 +444,7 @@ impl Attempt {
             branch_errors: _,
             fired_rules,
             rigid_divergence: _,
+            lambda_rows: _,
             // Set only inside a call, by a guard.
             postponed: _,
             awaited_helpers: _,
@@ -503,6 +512,7 @@ impl Attempt {
             // Left as they are: see the fields.
             lossy: _,
             rigid_divergence: _,
+            lambda_rows: _,
             // Set only inside a call, by a guard.
             postponed: _,
             awaited_helpers: _,

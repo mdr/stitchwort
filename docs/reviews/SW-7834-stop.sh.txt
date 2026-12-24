@@ -1,0 +1,29 @@
+# usage: stop.sh FLAG SCENARIO   one clean-stop scenario; prints what happened
+S=/private/tmp/claude-550/s/318779087158/scratchpad
+STD=/Users/agent/repos/mdr/stitchwort/.claude/worktrees/SW-7834/crates/elab/src/std
+SW=$S/ver-batch13/stitchwort
+here=$(cd "$(dirname "$0")" && pwd)
+flag=$1; what=$2; log=$here/stop-$what$flag.log; : > "$log"
+prog=serve.sw; arg=0
+case $what in idle-program) prog=idle.sw;; early) arg=4;; esac
+cd "$here/hx" || exit 1
+if [ "$flag" = built ]; then python3 "$here/dfl.py" "$here/bx/serve" $arg > "$log" 2>&1 & else python3 "$here/dfl.py" "$SW" run $flag --std-dir "$STD" "$here/$prog" -- $arg > "$log" 2>&1 & fi
+pid=$!
+waitfor() { n=0; until grep -q "$1" "$log" || [ $n -gt 300 ]; do sleep 0.1; n=$((n+1)); done; }
+now() { date +%s.%N; }
+case $what in
+  idle) waitfor listening; t=$(now); kill -TERM $pid;;
+  int) waitfor listening; t=$(now); kill -INT $pid;;
+  hup) waitfor listening; t=$(now); kill -HUP $pid;;
+  quit) waitfor listening; t=$(now); kill -QUIT $pid;;
+  early) waitfor starting; sleep 0.5; t=$(now); kill -TERM $pid;;
+  idle-program) waitfor idle; sleep 0.5; t=$(now); kill -INT $pid;;
+  fds) waitfor listening; lsof -a -p $pid 2>/dev/null | awk 'NR>1 {print $4, $5, $9}' | grep -E 'PIPE|IPv|KQUEUE|unix' ; t=$(now); kill -TERM $pid;;
+  slow-done) waitfor listening; (curl -s -m 20 http://127.0.0.1:24117/slow/280 > "$log.curl" 2>&1; echo " curl $?" >> "$log.curl") & sleep 0.3; t=$(now); kill -TERM $pid;;
+  slow-late) waitfor listening; (curl -s -m 20 http://127.0.0.1:24117/slow/900000 > "$log.curl" 2>&1; echo " curl $?" >> "$log.curl") & sleep 0.5; t=$(now); kill -TERM $pid;;
+  twice) waitfor listening; (curl -s -m 20 http://127.0.0.1:24117/slow/900000 > "$log.curl" 2>&1; echo " curl $?" >> "$log.curl") & sleep 0.5; t=$(now); kill -TERM $pid; sleep 0.7; kill -INT $pid;;
+  silent) waitfor listening; (sleep 9 | nc 127.0.0.1 24117 > "$log.curl" 2>&1 &) ; sleep 0.5; t=$(now); kill -TERM $pid;;
+esac
+wait $pid; code=$?
+echo "$what $flag: status $code after $(echo "$(now) - $t" | bc) s"; cat -v "$log" | cut -c1-200
+[ -f "$log.curl" ] && { sleep 0.3; echo "caller: $(cat -v "$log.curl" | tr '\n' ' ' | cut -c1-200)"; rm -f "$log.curl"; }

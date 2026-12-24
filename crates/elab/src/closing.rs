@@ -371,7 +371,7 @@ impl Elaborator {
         let g = &self.unifier();
         let mark = g.store.meta_trail.borrow().len();
         for (i, (_, m)) in vars.iter().enumerate() {
-            g.store.solve_meta(*m, Value::var(i));
+            g.store.solve_meta(*m, Value::var_unmarked(i));
         }
         let names: Vec<Name> = vars.iter().map(|(n, _)| n.clone()).collect();
         let shown =

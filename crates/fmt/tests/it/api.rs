@@ -98,6 +98,10 @@ fn a_space_before_a_parenthesis_does_not_change_the_tree() {
             "def a: Nat -> Nat\n  | Some(x) => x\n  | None => 0",
             "def a: Nat -> Nat\n  | Some (x) => x\n  | None => 0",
         ),
+        (
+            "def a: Nat := f(x)\n\n@[json]\ntype T = {n:SafeNat}",
+            "def a: Nat := f (x)\n\n@[json]\ntype T = { n: SafeNat }",
+        ),
     ] {
         assert_eq!(parse_shape(tight), parse_shape(spaced), "{tight}");
         assert_eq!(format(tight).unwrap(), format!("{spaced}\n"));

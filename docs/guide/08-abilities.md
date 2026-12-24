@@ -125,6 +125,24 @@ def counting (start: Nat) (prog: () → {Counter | e} a): {e} a :=
 test "numbered" := counting 1 (() => label ["tea", "milk"]) == ["1. tea", "2. milk"]
 ```
 
+An operation takes one argument, so one that needs two things takes a tuple or a record. The clause can take it apart where it names it, as a `let` would:
+
+<!-- snippet: abilities.sw#clause-pattern -->
+```stitchwort
+ability Courier where
+  quote: (Text, Nat) → {Courier} Option Nat
+
+def pretendCourier (prog: () → {Courier | e} a): {e} a :=
+  handle prog() with
+    | return result => result
+    | quote (town, weight), resume => resume (if town == "Rockall" then None else Some (weight * 2))
+
+test "a quote" := pretendCourier (() => quote ("Leeds", 21)) == Some 42
+test "no service" := pretendCourier (() => quote ("Rockall", 21)) == None
+```
+
+The pattern has to match every value, since the clause answers every `quote`. To treat some arguments differently, use `if` or `match` inside the clause.
+
 State kept by a handler like this is common enough that std has it ready made: `Std.State` is an ability with `get`, `put` and `modify`, and handlers `State.run`, `State.eval` and `State.exec` that start from a value and give back the final state, the result or both ([syntax.md](../syntax.md#state)). `Counter` stays here because writing a handler is what this chapter teaches; with `State`, the same numbering needs no ability of its own:
 
 <!-- snippet: abilities.sw#std-state -->
@@ -566,7 +584,7 @@ def routes: Http.Routes e := [
 ]
 ```
 
-`Http.Routes e` is a list whose handlers may refuse (`Throw ApiError`) and fail; `e` is whatever else they perform, left open here. `routes.respond` is the function `Http.answer` and a server take, and `routes.answer request` is short for `Http.answer routes.respond request`. Routes are tried in order, and the first whose method and address fit answers. An address no route has is a 404 (`no_such_route`), a segment a hole doesn't read is not that route's address, an address whose routes take other methods is a 405 (`method_not_allowed`, with an `allow` header), and a query or body that doesn't read is a 400 (`bad_query`, `bad_body`). All four are thrown `ApiError`s, so every refusal has the one body. `routes.describe` is the listing, and `path.link` prints an address from the same path that reads it, percent-encoded, so a link can't drift from its route. (A text hole can't hold the empty text, `.` or `..`, which have no address; `path.address` is `path.link` as an `Option`, `None` for those.)
+`Http.Routes e` is a list whose handlers may refuse (`Throw ApiError`) and fail; `e` is whatever else they perform, left open here. `routes.respond` is the function `Http.answer` and a server take, and `routes.answer request` is short for `Http.answer routes.respond request`. Routes are tried in order, and the first whose method and address fit answers. An address no route has is a 404 (`no_such_route`), a segment a hole doesn't read is not that route's address, an address whose routes take other methods is a 405 (`method_not_allowed`, with an `allow` header), and a query or body that doesn't read is a 400 (`bad_query`, `bad_body`). All four are thrown `ApiError`s, so every refusal has the one body. `routes.describe` is the listing, and `path.link` prints an address from the same path that reads it, percent-encoded, so a link can't drift from its route. (A text hole can't hold the empty text, `.` or `..`, which have no address; `path.address` is `path.link` as an `Option`, `None` for those. `Http.Request.to Get Paths.book (shelf, place)` is the whole request a route on the path answers, also an `Option`, with a `.body` hole's value as its JSON body; in a test, `Http.Test.to` is the same and fails the test where there is no address, so a test can ask for an address it worked out.)
 
 <!-- snippet: routes.sw#routes-tests -->
 ```stitchwort
@@ -590,9 +608,12 @@ test "the listing" :=
 test "links come from the same paths" :=
   [Paths.book.link (Shelf 3, 7), Paths.search.link (Some "war & peace")]
     == ["/shelves/3/books/7", "/books?title=war%20%26%20peace"]
+test "and requests, for holes known only when the test runs" :=
+  [3, 4].map (shelf => Http.answer routes.respond (Http.Test.to Get Paths.book (Shelf shelf, 7)))
+    == [Http.ok "book 7 on shelf 3", Http.ok "book 7 on shelf 4"]
 ```
 
-`routes.respond` compiles only if every route can answer: it asks for a proof that `Http.Routes.hidden routes = []`, which the compiler finds by computing. A route is hidden when an earlier one of the same method takes every address it takes, as `/users/me` is after `/users/{user: Text}`; `/shelves/count` after `/shelves/{shelf: Shelf}` would be fine, since `count` isn't a number. The error where the list is served says only that the proof can't exist. Stating it as a theorem gives a message that names the hidden route and the one hiding it:
+`routes.respond` compiles only if every route can answer: it asks for a proof that `Http.Routes.hidden routes = []`, which the compiler finds by computing. A route is hidden when an earlier one of the same method takes every address it takes, as `/users/me` is after `/users/{user: Text}`; `/shelves/count` after `/shelves/{shelf: Shelf}` would be fine, since `count` isn't a number. The error where the list is served says so and names the hidden route and the one hiding it, in a note. Stating it as a theorem checks it where the list is written, before anything serves it:
 
 <!-- snippet: routes.sw#routes-hidden -->
 ```stitchwort
@@ -642,7 +663,7 @@ total so far 3
 error: expected a whole number, got 'x'
 ```
 
-A handler still can't go around partial code, so `Fail.toResult` can't catch a failure from inside `sumLines`: only `main` can leave it unhandled.
+A handler can go round partial code, and its result is then partial too: `Fail.toResult (() => sumLines 0)` catches the failure, and its type is `{IO, Partial} Result Nat Text`, because the handler finishes only if the loop does. So a handler can't make a loop count as finishing: a function whose type doesn't say `Partial`, or a theorem, still can't use the result (`E-PARTIAL`). The same goes for a handler of your own, written once for every row as `prog: () → {Ask | e} a` with the result `{e} a`: it's partial exactly when `e` is, and so are the local helpers in it that call something in `e`.
 
 To test code that performs `IO`, handle it: `IO.simulate` runs a computation against a list of input lines and returns what it printed ([chapter 9](09-testing.md)).
 
@@ -666,7 +687,7 @@ def main(): {IO} () := Clock.real (() => Env.real (() => IO.print (greeting ()))
 
 In the playground there is no environment, so every variable reads as not set.
 
-`Clock.now` is the time of day, which the machine's owner can set, so it may jump either way. To measure how long something took, or whether a time limit has passed, take two readings of `Clock.elapsed ()`, a `Duration` that only goes forward. `Clock.pause (Duration.ofMillis 200)` waits (under `--js`, whole milliseconds, rounded up). Under `Clock.fixed` and `Clock.ticking` a pause returns at once and moves `elapsed` on by its length, so a test of code that waits takes no time. The playground can't wait: there `Clock.pause` stops the run with "this runner can't perform `clock.pause`".
+`Clock.now` is the time of day, which the machine's owner can set, so it may jump either way. To measure how long something took, or whether a time limit has passed, take two readings of `Clock.elapsed ()`, a `Duration` that only goes forward. `Clock.pause (Duration.ofMillis 200)` waits (under `--js`, whole milliseconds, rounded up). Under `Clock.fixed` and `Clock.ticking` a pause returns at once and moves `elapsed` on by its length, so a test of code that waits takes no time. The playground can't wait: there `Clock.pause` stops the run with "this runner can't perform `clock.pause`, which waits for a length of time".
 
 ### The network
 
@@ -719,6 +740,8 @@ def main(): {IO} () := Net.real (() =>
       serve listening.listener 3
     | Err _ => IO.print "can't listen")
 ```
+
+To test a client, whose peer must hear before it answers, `Net.expecting` takes what each connection should hear and what to say to it, as `[[Net.Exchange.text "PING\n" "PONG\n"]]`, however the program's writes are cut, and gives back where the program said something else, to compare with `[]`. A peer that decides for itself is a function from the bytes heard so far to its steps, given to `Net.answering`.
 
 `Net.scriptedWith` does the same with failures: a `listen` or `send` that answers an error, or `accept`s that fail before a caller gets through, or (`stopAfter`) the program asked to stop while it serves a caller. No time passes in either, so a silent caller times out at every `receive`. A loop that keeps a limit on a whole request, by reading `Clock.elapsed`, is tested with `Net.scriptedTimed` inside `Clock.fixed`: there each `receive` moves the clock on by as long as it waited, and a caller's `Waits length` step is a silence of that length, so a caller who says a byte every two seconds runs into a three-second limit.
 

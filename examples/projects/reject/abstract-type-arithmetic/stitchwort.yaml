@@ -1,0 +1,3 @@
+# expect-error: E-ARITHMETIC
+# Outside Dials, `arithmetic` doesn't read the proof fields of a Dial, and
+# the message doesn't name them.

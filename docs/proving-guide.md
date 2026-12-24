@@ -531,9 +531,10 @@ Import what you use: std's theorems live in namespaces that need an import
   (`Fail.isItsResult` likewise) says the same as an equation, so `rewrite
   Throw.isItsResult (() => caller token)` turns the call into its result
   and a `match` on `Throw.toResult (() => caller token)` splits it; use
-  `match reify` when a hypothesis mentions the call too, since a
-  hypothesis rewritten with `rewrite … at h` can't then be matched on
-  beside it (SW-7730). **It splits on the first operation only.** That is
+  `match reify` when a hypothesis mentions the call too, or rewrite the
+  hypothesis as well (`rewrite … at h then`); the `match` on the result
+  then refines `h` in each alternative, named among the scrutinees or
+  not. **It splits on the first operation only.** That is
   everything for a helper that can only stop. A helper that is answered
   and goes on (it reads the state, then decides) needs the handler's
   sequencing law, as `State.runThen` is for `State.run`; and an open row
@@ -584,7 +585,10 @@ Import what you use: std's theorems live in namespaces that need an import
 - **`arithmetic`** proves `<=`, `<`, `=` on `Nat` and `Int` (and contradictions)
   from every arithmetic fact in scope: parameters, pattern variables, a
   plain `if`'s condition and a `match`'s equation in a `decreasing`
-  definition (neither needs a name), and `let`s. Pass other facts as
+  definition (neither needs a name), and `let`s; and, when those aren't
+  enough, from the proof fields of the records in scope (`weight.ok` of a
+  `weight: Weight`, `n.fits` of a `SafeNat`), so don't write `let ok :=
+  weight.ok` or `arithmetic [weight.ok]` for it. Pass other facts as
   `arithmetic [lemma a b]`. It knows `-`, `max`, `min`, multiplication by a literal, and `x / k`
   by a literal only by its two bounds (`(x / k) * k ≤ x ≤ (x / k) * k + k -
   1`); `x * y`, `x % k`, `List.length xs` and calls are atoms it knows
@@ -623,10 +627,11 @@ Import what you use: std's theorems live in namespaces that need an import
   when that is refused (`E-MATCH-MOTIVE`: the decision computes to its
   fields), by a `match` on what its test waits for (`match h: cave.height
   with | Zero | Succ _`; `aoc/src/Aoc/Year2021/Day15/Proofs/Levels.sw`).
-  Inside a `decreasing` function's `if h:`, where `rewrite f.unfold` then
-  `match` on the condition fails (`E-MATCH-MOTIVE`, "type mismatch": a
-  branch's proof depends on the decision), `match induct (f args)` splits
-  along the function's cases instead, `| eqIfTrue … | eqIfFalse …`
+  Where `p` is known, `rewrite` with its proof goes to the `if h: p`'s first
+  branch, and `cases` splits on the test, also where the branch uses `h`
+  (`examples/accept/rewrite-if-branch-uses-proof.sw`).
+  Inside a `decreasing` function's `if h:`, `match induct (f args)` splits
+  along the function's cases, `| eqIfTrue … | eqIfFalse …`
   (`aoc/src/Aoc/Year2026/Day08/Proofs/Correct.sw`, `Seed.letterAtInside`).
 - **Make a lemma's parameter `[auto …]` when every caller has the fact in
   scope.** A lemma used only where a fact is already known (an `if`
@@ -1073,6 +1078,38 @@ for in a proof.
 
 Each of these cost a lane time more than once (SW-4198; all checked on a
 scratch file on 19 Nov 2026).
+
+- **A `match` with a proof in an arm takes every variable in scope**
+  (SW-7794). A proof written in a computing definition's body, most often
+  one `auto` finds (`Http.Wire.no 400 "…"`'s `200 ≤ code ∧ code ≤ 599`,
+  an index's bound), becomes a theorem of its own that takes every
+  variable in scope, used or not, so that rewriting the proof doesn't
+  change the definition's hash (docs/proposals/importer-needs.md §3.2).
+  The `match` whose arm holds it has to pass them, so it takes them too.
+  Two calls of that `match` that differ only in a variable its arms never
+  use then don't compute equal while its test is unknown, and the error
+  shows two sides that print the same (`(match xs.get (b - b) with …)` and
+  `(match xs.get (b - b) with …)` aren't equal). Split the test first; each
+  arm then computes:
+
+  ```
+  def code (n: Nat) [auto final: 200 ≤ n]: Nat := n
+
+  def look (searched: Nat) (xs: List Nat): Nat :=
+    match xs.get (searched - searched) with
+      | None => code 400
+      | Some blank => blank
+
+  theorem lookSame (xs: List Nat) (a b: Nat) (h: a - a = b - b): look a xs = look b xs :=
+    rewrite h then
+      match found: xs.get (b - b) with
+        | None => byComputing
+        | Some blank => byComputing
+  ```
+
+  `rewrite h` alone proves it when the arm is `400` and not `code 400`. It
+  is rare: 11 of std's 2,784 lifted matches, 8 of them in `Http/Wire.sw`
+  (23 Dec 2026).
 
 - **A lemma's proof is sealed** (D3722). No declaration sees how a theorem
   was proved, only its statement: `byComputing`, `rewrite` and unification
@@ -1521,6 +1558,20 @@ Each was run on the example named; the output is quoted, shortened.
     An unnamed `match` is given it too, but only when its arms fail: it
     is often a case split for the arms' own sake (SW-1721,
     `examples/reject/match-not-found-unnamed.sw`).
+    **Decisions that depend on each other are nested, not matched
+    together.** `match e1, e2 with` looks for both expressions before
+    deciding either. A program that tests `e2` only after `e1` came out one
+    way (`let Some x := e1 else …` and then `let Some y := e2 else …`, or a
+    `match` inside an arm) has `e2` inside an arm of its first decision,
+    which the search never reads: a hypothesis about the program shows `e2`
+    only once `e1` is decided. So the one `match` refines for `e1` alone,
+    the impossible cases aren't dropped (`E-NONEXHAUSTIVE` for `Some _,
+    None`), and the warning names `e2` and says to nest: `match e1 with |
+    Some x => match e2 with | Some y => …`, one `match` for each decision,
+    in the program's order (SW-7751,
+    `examples/reject/match-two-decisions-at-once.sw`; `quoteNeverOver` in
+    `docs/guide/examples/quotes.sw`). Expressions the hypotheses show side
+    by side (`f a = Some 1 ∧ g b = Some 2`) can share a `match`.
   - `E-REWRITE-MOTIVE`: replacing the term makes the goal ill-typed, usually
     because an `auto` proof (the `i < xs.length` in `xs.getLt i`) is about
     it. Rewrite a larger term (`xs.getLt i`), or use `calc`

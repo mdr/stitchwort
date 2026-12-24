@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `go`
+    ╭─[ reject/unknown-name-library-local-definition.sw:11:19 ]
+    │
+ 11 │ def count: Nat := go
+    │                   ─┬  
+    │                    ╰── not in scope
+────╯

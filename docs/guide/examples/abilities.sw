@@ -64,6 +64,19 @@ def counting (start: Nat) (prog: () → {Counter | e} a): {e} a :=
 test "numbered" := counting 1 (() => label ["tea", "milk"]) == ["1. tea", "2. milk"]
 -- end state
 
+-- begin clause-pattern
+ability Courier where
+  quote: (Text, Nat) → {Courier} Option Nat
+
+def pretendCourier (prog: () → {Courier | e} a): {e} a :=
+  handle prog() with
+    | return result => result
+    | quote (town, weight), resume => resume (if town == "Rockall" then None else Some (weight * 2))
+
+test "a quote" := pretendCourier (() => quote ("Leeds", 21)) == Some 42
+test "no service" := pretendCourier (() => quote ("Rockall", 21)) == None
+-- end clause-pattern
+
 -- begin std-state
 def labelWithState (names: List Text): {State Nat} List Text :=
   names.map (name => "${State.update (n => (n, n + 1))}. ${name}")

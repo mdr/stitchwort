@@ -1,0 +1,7 @@
+namespace V11
+import Counts (Tally, Voter, Count, Mark)
+import Counts.Mark (Tick as Yes)
+import Std (Nat)
+def f: Mark → Nat
+  | Yes n => n
+  | _ => 0

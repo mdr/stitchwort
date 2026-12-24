@@ -1,0 +1,9 @@
+[E-AUTO-FALSE] Error: `if slow 1500000 then True else False` is false, so `Probe.take` can't be called
+   ╭─[ p6e-one-and.sw:8:17 ]
+   │
+ 8 │ def use: Nat := take 1500000
+   │                 ──────┬─────  
+   │                       ╰─────── this needs a proof that can't exist
+───╯
+1 error: in `Probe.use`
+1 lint hint, not shown: `stitchwort lint` lists them

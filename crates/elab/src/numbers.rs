@@ -2629,7 +2629,7 @@ fn check_leaf(
     {
         let (term, ty) = infer(cx, expr)?;
         let (term, ty) = insert(cx, term, ty)?;
-        if !cx.unify(&ty, t)? {
+        if !unify_leaf(cx, &ty, t)? {
             return Err(mixed(cx, g, i, &ty, t, decider, what));
         }
         return Ok(term);

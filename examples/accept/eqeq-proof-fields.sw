@@ -1,8 +1,8 @@
 -- Derived `==` (`DecEq`) for types with value parameters and with proof
 -- fields that are equations (docs/proposals/interfaces.md §5.11, D179). The
--- proofs aren't compared: any two proofs of an equation in a type with
--- `DecEq` are equal (`DecEq.uniqueEq`, Hedberg's theorem), and the derived
--- proof that equal data gives equal values says so.
+-- proofs aren't compared: any two proofs of one proposition are equal, so
+-- equal data gives equal values. Proofs of other propositions are in
+-- eqeq-checked-field.sw.
 
 import Std (DecEq, List, Nat)
 

@@ -3064,7 +3064,7 @@ impl Elaborator {
     fn bool_equation(&self, p: &Term, depth: usize) -> R<Option<Term>> {
         let g = &self.ev();
         let lib = self.branch_lib()?;
-        let env: Vec<Value> = (0..depth).map(Value::var).collect();
+        let env: Vec<Value> = (0..depth).map(Value::var_unmarked).collect();
         let Value::Eq(ty, l, r) = force(g, eval(g, &env, p)?)? else {
             return Ok(None);
         };
@@ -3365,13 +3365,13 @@ impl Elaborator {
         // with itself when `p` becomes `byComputing` (the kernel skips the proof
         // field); a bare `p`, or one that a call computes on, stays a
         // variable, as the equation would be narrower at `byComputing`.
-        let mut to_refl: Vec<Value> = (0..depth).map(Value::var).collect();
+        let mut to_refl: Vec<Value> = (0..depth).map(Value::var_unmarked).collect();
         let mut any_refl = false;
         for l in 1..depth {
             if !own(l) || !is_computed_bool_eq(g, depth, &cx.types[l])? {
                 continue;
             }
-            let mut one: Vec<Value> = (0..depth).map(Value::var).collect();
+            let mut one: Vec<Value> = (0..depth).map(Value::var_unmarked).collect();
             one[l] = Value::Refl;
             let mut same = true;
             for t in &lhs {
@@ -5167,7 +5167,7 @@ impl Elaborator {
             None => body.clone(),
         };
         let with = |h: usize| -> R<Value> {
-            let mut env: Vec<Value> = (0..depth).map(Value::var).collect();
+            let mut env: Vec<Value> = (0..depth).map(Value::var_unmarked).collect();
             env.push(Value::var_marked(h, stitchwort_core::ProofMark::Proof));
             Ok(eval(g, &env, &body)?)
         };
@@ -5186,7 +5186,7 @@ impl Elaborator {
     /// `Prop.irrel p`, from the core.
     fn uniqueness(&self, lib: &BranchLib, p: &Term, decision: &Term, depth: usize) -> R<Uniq> {
         let g = &self.ev();
-        let env: Vec<Value> = (0..depth).map(Value::var).collect();
+        let env: Vec<Value> = (0..depth).map(Value::var_unmarked).collect();
         if let Value::Eq(ty, l, r) = force(g, eval(g, &env, p)?)?
             && matches!(force(g, (*ty).clone())?, Value::Data(b, _) if b == lib.bool)
         {
@@ -6084,7 +6084,7 @@ fn performs_abilities(
     let mut v = eval(g, &[], ty)?;
     let mut depth = 0;
     for s in special {
-        let Value::Pi(_, _, dom, cod, _) = force(g, v)? else {
+        let Value::Pi(_, _, dom, cod, binder) = force(g, v)? else {
             return Ok(Abilities::Performs);
         };
         if let Some(t) = s {
@@ -6094,7 +6094,7 @@ fn performs_abilities(
         if look(depth, &dom)? {
             return Ok(Abilities::Performs);
         }
-        v = cod.apply(g, Value::var(depth))?;
+        v = cod.open(g, depth, binder)?;
         depth += 1;
     }
     if look(depth, &v)? {
@@ -6301,7 +6301,7 @@ fn pure_at_empty(g: &Ev, t: &Term, depth: usize) -> stitchwort_core::budget::Res
         return Ok(t);
     }
     // One step of its case tree, where its row or divergence is known.
-    let env: Vec<Value> = (0..depth).map(Value::var).collect();
+    let env: Vec<Value> = (0..depth).map(Value::var_unmarked).collect();
     let value = eval(g, &env, &t)?;
     let stepped = force(g, value)?;
     let back = crate::check::quote_folded(g, depth, &stepped)?;

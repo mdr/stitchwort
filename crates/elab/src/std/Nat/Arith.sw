@@ -1,6 +1,9 @@
 --| `Nat` arithmetic and its lemmas.
 -- This file was the prelude's arithmetic, division and number-helper blocks
 -- after the core's division primitives.
+-- Proofs here can't use `arithmetic`: the tactic needs `Int/Int.sw`, which
+-- needs this file (E-NAMESPACE-CYCLE). Lemmas that want it go in
+-- `Nat/Scaling.sw` or `Nat/Order.sw`.
 
 --| Arithmetic lemmas (the basic laws of `+` and `*` are in the core, for the
 --| `Add` and `Mul` instances): order and subtraction facts proved by induction,
@@ -846,6 +849,18 @@ theorem Nat.divMonoLeft ∀ (a b d: Nat) (below: a ≤ b): a / d ≤ b / d := ma
 --| number of a grid stored row by row divides back to its row.
 theorem Nat.mulAddDivSmall ∀ (row width column: Nat) (small: column < width): (row * width + column) / width = row :=
   Nat.divUnique (row * width + column) width row column small byComputing
+
+--| Dividing `remainder + quotient * divisor` by `divisor` gives back both
+--| parts when `remainder < divisor`: [`Nat.divAddMul`] and [`Nat.modAddMul`]
+--| at a small first term, together.
+theorem Nat.divModAddMulSmall ∀ (divisor quotient remainder: Nat)
+    (small: remainder < divisor):
+    (remainder + quotient * divisor) / divisor = quotient ∧ (remainder + quotient * divisor) % divisor = remainder :=
+  let split := Nat.addComm remainder (quotient * divisor)
+  (
+    Nat.divUnique (remainder + quotient * divisor) divisor quotient remainder small split,
+    Nat.modUnique (remainder + quotient * divisor) divisor quotient remainder small split
+  )
 
 --| A cell number below the grid's size has its row below the height: dividing
 --| a number below `w * h` by `w` gives less than `h`.

@@ -51,5 +51,5 @@ try: write a method section
     │ 
     │ Note 1: lemmas whose premises are about each other's functions: name one of the premises in the brackets, or prove this leaf with `then t`
     │ 
-    │ Note 2: the goal there is ∀ (m: Nat) => Parse.Follows SameNat SameNat (arg => g m) (arg => g m)
+    │ Note 2: the goal there is ∀ (m: Nat) => Parse.Follows SameNat SameNat (_ => g m) (_ => g m)
 ────╯

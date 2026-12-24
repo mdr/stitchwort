@@ -177,6 +177,29 @@ impl<'t> Parser<'t> {
         None
     }
 
+    /// The closing brace of the `{` at token `start`, if it reads as a row
+    /// of abilities given to a type, `Routes {State Nat}`: it follows a
+    /// capitalised name on the same line, and holds names, the first of
+    /// them capitalised.
+    fn row_as_argument(&self, start: u32) -> Option<Span> {
+        let start = start as usize;
+        let open = self.tokens.get(start)?;
+        let before = self.tokens.get(start.checked_sub(1)?)?;
+        if open.line_start || !matches!(before.tok, Tok::Upper(_)) {
+            return None;
+        }
+        let close = *self.matching.get(start)?;
+        if close == NO_PARTNER {
+            return None;
+        }
+        let inside = self.tokens.get(start + 1..close as usize)?;
+        let row = matches!(inside.first()?.tok, Tok::Upper(_))
+            && inside
+                .iter()
+                .all(|t| matches!(t.tok, Tok::Upper(_) | Tok::Lower(_) | Tok::Comma));
+        row.then(|| self.tokens[close as usize].span)
+    }
+
     pub(super) fn record_body(&mut self, start: u32) -> Result<()> {
         if self.peek() == Some(&Tok::RBrace) {
             self.bump();
@@ -216,6 +239,21 @@ impl<'t> Parser<'t> {
                     .into());
             }
             if self.peek() != Some(&Tok::Pipe) {
+                if let Some(close) = self.row_as_argument(start) {
+                    return Err(Diagnostic::error(
+                        "E-PARSE",
+                        "a row of abilities can't be a type's argument",
+                    )
+                    .with_label(
+                        self.tokens[start as usize].span.to(close),
+                        "this `{…}` is a row of abilities",
+                    )
+                    .with_note(
+                        "abilities belong to a function's arrow, `A → {…} B`: write the \
+                         function that performs them and give it that type",
+                    )
+                    .into());
+                }
                 let mut diagnostic = self.unexpected("`|` and the fields to update");
                 if block {
                     diagnostic = diagnostic.with_note(

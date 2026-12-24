@@ -48,11 +48,12 @@ use stitchwort_core::budget::NO_ANSWER;
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::globals::State;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::{DataId, DefId};
+use stitchwort_core::{DataId, DefId, Icit, Term};
 use stitchwort_syntax::ast::{self, BinOp, Clause, Decl, Expr, Module, Pattern};
 use stitchwort_syntax::{Diagnostic, FileId, Kind as ErrorKind, Limit, Severity, Span};
 
 use crate::construct_needs::{self, Construct};
+use crate::derive_mark::Placeholder;
 use crate::project::SourceUnit;
 use crate::{BrokenTest, Elaborator, Global, error, goals, interfaces};
 
@@ -291,9 +292,42 @@ pub(crate) struct ModuleState {
     /// was found for it and every answer on it held: its proof record is
     /// filed under it.
     pub shadow_hit: Option<crate::cache::Key>,
+    /// The items that stand for the instances marks ask for (`@[json]`),
+    /// each a placeholder the parser left (`derive_mark.rs`).
+    pub marked: HashMap<usize, MarkedItem>,
+    /// The types whose mark the parser refused, each at its mark.
+    pub refused_marks: Vec<ast::Name>,
+}
+
+/// What an instance may need of its module's other instances
+/// ([`Elaborator::instance_edges`]).
+#[derive(Default)]
+struct MayUse {
+    /// What is named.
+    names: Vec<Global>,
+    /// The interfaces named, and those that what is named finds an instance
+    /// of (`[auto _: Json.Codec a]`).
+    interfaces: Vec<Global>,
+}
+
+/// A placeholder for the instance a mark asks for.
+#[derive(Clone)]
+pub(crate) struct MarkedItem {
+    pub marked: Rc<stitchwort_syntax::marks::Marked>,
+    /// The item that declares the marked type.
+    pub ty: usize,
 }
 
 impl ModuleState {
+    /// The name a message gives item `i`: its own, or for the instance a
+    /// mark asks for, the marked type's, which is what the user wrote.
+    pub fn shown_name(&self, i: usize) -> String {
+        match self.marked.get(&i) {
+            Some(item) => item.marked.name().text.clone(),
+            None => self.items[i].name.clone(),
+        }
+    }
+
     /// Notes that `item` declared definition `id`.
     pub fn note_def(&mut self, id: DefId, item: usize) {
         if let Some(old) = self.def_items.insert(id, item) {
@@ -447,6 +481,16 @@ impl Elaborator {
             (Some(cache_key), Some(ns), Some(closure)) => {
                 e.elaborate_namespace_cached(ns, files, closure, cache_key)
             }
+            // Its components may still read and write records and read lists
+            // (`cache`), which hold what a component wrote as the journal
+            // logged it: so the journal is open here too, whatever else the
+            // session has open.
+            (None, Some(_), Some(_)) if e.options.check_cache.is_some() => {
+                let logged = e.with_journal(|journal, logs| journal.begin(logs));
+                let found = e.elaborate_namespace_untimed(namespace, files, closure);
+                e.with_journal(|journal, logs| journal.commit(logged, logs));
+                (found, false)
+            }
             _ => (
                 e.elaborate_namespace_untimed(namespace, files, closure),
                 false,
@@ -547,6 +591,7 @@ impl Elaborator {
             self.walk_for_navigation(&files.iter().map(|f| f.module).collect::<Vec<_>>());
         }
         let (items, decl_spans) = self.collect(files, &mut diagnostics);
+        self.note_marked(files, &items);
         // Claimed again by now, if this follows a failed replay. Not by a
         // library file the replay loaded (`elaborate_namespace(None, ..)`):
         // the namespace whose replay failed hasn't claimed its names yet.
@@ -1316,6 +1361,7 @@ impl Elaborator {
                 own: true,
                 hidden: false,
                 instance_of: None,
+                shown: None,
             });
             (self.session.broken_tests)
                 .retain(|t| (&t.namespace, &t.name) != (&namespace, &failed.name.text));
@@ -1343,6 +1389,7 @@ impl Elaborator {
                     own: true,
                     hidden: false,
                     instance_of: None,
+                    shown: None,
                 });
                 sources.insert(key, source);
             }
@@ -1576,7 +1623,7 @@ impl Elaborator {
                 .and_then(|i| {
                     let source = module.error_sources.get(&i)?.clone();
                     let waits = module.waits_elsewhere.get(&i).cloned();
-                    Some((module.items[i].name.clone(), source, waits))
+                    Some((module.shown_name(i), source, waits))
                 })
                 // A declaration of this module's that didn't parse.
                 .or_else(|| {
@@ -1611,7 +1658,7 @@ impl Elaborator {
         let source = match &used {
             Some((_, source, _)) => source.clone(),
             None => (
-                module.items[owner].name.clone(),
+                module.shown_name(owner),
                 own_first.map_or(*first, |(_, d)| d).primary_span(),
             ),
         };
@@ -1625,7 +1672,7 @@ impl Elaborator {
                 .find(|(position, d)| *position == items[i].position && self.is_own_error(d));
             let source = match (&used, own_here) {
                 (None, Some((_, d))) if component.len() > 1 => {
-                    (self.unit.module.items[i].name.clone(), d.primary_span())
+                    (self.unit.module.shown_name(i), d.primary_span())
                 }
                 _ => source.clone(),
             };
@@ -1651,6 +1698,8 @@ impl Elaborator {
                     } => signature_head(ty),
                     _ => None,
                 },
+                shown: (self.unit.module.marked.contains_key(&i))
+                    .then(|| self.unit.module.shown_name(i)),
             };
             let log = &mut self.session.failed_decls;
             log.retain(|f| (&f.namespace, &f.name) != (&failed.namespace, &failed.name));
@@ -1823,6 +1872,15 @@ impl Elaborator {
                     && let Err(d) = self.register(index, item.decl)
                 {
                     let (d, fatal) = *d;
+                    // Two marked types of one name: the types' error says so.
+                    if fatal
+                        && files[self.unit.module.items[index].file]
+                            .module
+                            .is_placeholder(item.decl)
+                    {
+                        left_out.insert(index);
+                        continue;
+                    }
                     let duplicate = d.code == DUPLICATE && fatal;
                     let error_at = d.primary_span();
                     diagnostics.push((item.position, d));
@@ -1864,6 +1922,7 @@ impl Elaborator {
                                 own: true,
                                 hidden: false,
                                 instance_of: None,
+                                shown: None,
                             });
                         }
                     } else {
@@ -1932,8 +1991,8 @@ impl Elaborator {
                 self.unit.module.file = Some(self.unit.module.items[index].file);
                 self.unit.module.items[index].interface = self.named(&head.text).map(|(g, _)| *g);
                 self.unit.module.items[index].head = instance_head(ty)
-                    .and_then(|n| self.named(&n.text))
-                    .map(|(g, _)| *g);
+                    .and_then(|n| self.named_type_first(&n.text))
+                    .map(|(g, _)| g);
             }
         }
         self.unit.module.file = None;
@@ -2276,6 +2335,23 @@ impl Elaborator {
                         }
                     }
                     fields = rest;
+                } else if fields.is_empty()
+                    && let crate::scope::Resolved::Ambiguous(keys, _) = self.resolve(&n.text)
+                {
+                    // A type declared further on whose name a constructor
+                    // has too: where a type is written the name means it, so
+                    // it is checked first.
+                    if let Some(key) = self.only_unchecked_type(&keys)
+                        && let Some((Global::Unchecked(j), _)) = self.scope.get(key)
+                        && j != index
+                    {
+                        deps.push(Dep {
+                            item: j,
+                            span: n.span,
+                            in_header,
+                            speculative: None,
+                        });
+                    }
                 }
                 // Dot notation: its target isn't known until the receiver's
                 // type is, so every declaration of this module that it
@@ -2693,11 +2769,41 @@ impl Elaborator {
             }
             if pending(self.unit.module.items[index].head) {
                 self.unit.module.items[index].head = instance_head(ty)
-                    .and_then(|n| self.named(&n.text))
-                    .map(|(g, _)| *g);
+                    .and_then(|n| self.named_type_first(&n.text))
+                    .map(|(g, _)| g);
             }
         }
         self.unit.module.file = None;
+    }
+
+    /// Notes which of `items` are placeholders for the instances marks ask
+    /// for, by the list the parser left with each file.
+    fn note_marked(&mut self, files: &[SourceUnit], items: &[Item]) {
+        if files.iter().all(|f| f.module.marked.is_empty()) {
+            return;
+        }
+        self.unit.module.refused_marks = (files.iter())
+            .flat_map(|f| f.module.refused_marks.iter().cloned())
+            .collect();
+        for (i, item) in items.iter().enumerate() {
+            let Decl::Signature { name, .. } = item.decl else {
+                continue;
+            };
+            let file = self.unit.module.items[i].file;
+            let Some(marked) = (files[file].module.marked.iter())
+                .find(|marked| marked.instance_name() == name.text)
+            else {
+                continue;
+            };
+            let ty = items.iter().enumerate().position(|(j, other)| {
+                self.unit.module.items[j].file == file
+                    && matches!(other.decl, Decl::Data { name, .. } if name.text == marked.name().text)
+            });
+            if let Some(ty) = ty {
+                let marked = Rc::new(marked.clone());
+                (self.unit.module.marked).insert(i, MarkedItem { marked, ty });
+            }
+        }
     }
 
     /// Instances are found by type, so nothing names them where they're
@@ -2799,55 +2905,110 @@ impl Elaborator {
                 }
             }
         }
-        // Everything else that may use one. What a mark generated for a
-        // type is a part of that type's instance. Of the instances of a
-        // mark's interface, generated or written, it waits only for those
-        // of the types it names: waiting for every one above it would put
-        // a marked type's instance before the parts of one it holds that
-        // is declared below it. An instance of any other interface it
-        // waits for as any definition does (a proof field may be decided
-        // by one), and its edges are added first: otherwise a definition
-        // between the marked type and that instance would wait for the
+        // And by what their declarations may need: `{ send = Json.encodeText }`
+        // for a `Crate` needs its `Json.Codec`, though it names neither the
+        // interface nor the instance. Only where the declaration, or a
+        // definition or type of the module it uses, names the type too. After the
+        // edges above, so that these never displace one of them.
+        let mut read = HashMap::default();
+        let may_use: Vec<(usize, MayUse)> = (instances.iter())
+            .map(|&x| (x, self.may_use(x, items, &mut read)))
+            .collect();
+        for &y in &instances {
+            let (Some(wanted), Some(head)) = (
+                self.unit.module.items[y].interface,
+                self.unit.module.items[y].head,
+            ) else {
+                continue;
+            };
+            let reached = self.reachable(y);
+            for (x, may_use) in &may_use {
+                if may_use.interfaces.contains(&wanted) && may_use.names.contains(&head) {
+                    add(self, &reached, *x, y);
+                }
+            }
+        }
+        // The instance a mark asks for is made from the marked type, so
+        // it waits as a definition would whose body is that type's
+        // declaration. Of the instances of its own interface, written or
+        // asked for by a mark, it waits for those of the types its type
+        // names: waiting for every one above it would put it before one
+        // below it that it holds. An instance of any other interface it
+        // waits for whether named or not (a proof field may be decided by
+        // one), unless that instance may need this one: then an edge above
+        // has it wait for this one. These
+        // edges come before the definitions': otherwise a definition
+        // between the marked type and such an instance would wait for the
         // mark's instance, and the edge that matters would close a cycle
         // and be left out.
-        let formats: Vec<Global> = stitchwort_syntax::marks::MARKS
-            .iter()
-            .filter_map(|mark| self.scope.get(mark.interface).map(|(global, _)| global))
+        let mut marked: Vec<(usize, usize)> = (self.unit.module.marked.iter())
+            .map(|(x, item)| (*x, item.ty))
             .collect();
-        let by_mark = |z: usize| {
-            items.get(z).filter(|item| {
-                matches!(
-                    item.decl,
-                    Decl::Signature { name, .. }
-                        if stitchwort_syntax::marks::generated(&name.text)
-                )
-            })
-        };
-        for marks_first in [true, false] {
-            for &y in &instances {
-                let reached = self.reachable(y);
-                for x in 0..self.unit.module.items.len() {
-                    let kind = self.unit.module.items[x].kind;
-                    if self.unit.module.items[x].instance
-                        || !matches!(kind, Kind::Def | Kind::Test)
-                        || by_mark(x).is_some() != marks_first
-                    {
+        marked.sort_unstable();
+        for &y in &instances {
+            let reached = self.reachable(y);
+            for &(x, ty) in &marked {
+                if self.unit.module.items[y].interface == self.unit.module.items[x].interface {
+                    let Some(head) = self.unit.module.items[y].head else {
+                        continue;
+                    };
+                    if !self.mentions_global(ty, &items[ty], head) {
                         continue;
                     }
-                    if let Some(item) = by_mark(x)
-                        && (by_mark(y).is_some()
-                            || self.unit.module.items[y]
-                                .interface
-                                .is_some_and(|interface| formats.contains(&interface)))
-                    {
-                        let Some(head) = self.unit.module.items[y].head else {
-                            continue;
-                        };
-                        if !self.mentions_global(x, item, head) {
-                            continue;
-                        }
-                    }
-                    add(self, &reached, x, y);
+                }
+                add(self, &reached, x, y);
+            }
+        }
+        self.join_marks(items, &marked);
+        // Everything else that may use one.
+        for &y in &instances {
+            let reached = self.reachable(y);
+            for x in 0..self.unit.module.items.len() {
+                let kind = self.unit.module.items[x].kind;
+                if self.unit.module.items[x].instance || !matches!(kind, Kind::Def | Kind::Test) {
+                    continue;
+                }
+                add(self, &reached, x, y);
+            }
+        }
+    }
+
+    /// Puts the placeholders of marked types that hold each other in one
+    /// component, by the edges between them that would each have closed a
+    /// cycle: their instances are made together (`derive_mark.rs`). `marked`
+    /// is the placeholders, each with its type's item. Types name each other
+    /// more often than they hold each other, which only the checked types
+    /// tell, so what is made together there may be less than a component.
+    ///
+    /// A cycle that goes by way of anything but such a placeholder (an
+    /// instance written by hand that uses the mark's) stays broken where it
+    /// was.
+    fn join_marks(&mut self, items: &[Item], marked: &[(usize, usize)]) {
+        for &(x, ty) in marked {
+            for &(y, _) in marked {
+                let to = &self.unit.module.items[y];
+                if x == y
+                    || self.unit.module.items[x].interface != to.interface
+                    || self.unit.module.items[x].deps.iter().any(|d| d.item == y)
+                {
+                    continue;
+                }
+                let (Some(head), span) = (to.head, to.span) else {
+                    continue;
+                };
+                if !self.mentions_global(ty, &items[ty], head) {
+                    continue;
+                }
+                let between = (self.reachable(y).into_iter())
+                    .filter(|&i| self.reachable(i).contains(&x))
+                    .all(|i| marked.iter().any(|(m, _)| *m == i));
+                if between {
+                    self.unit.module.items[x].deps.push(Dep {
+                        item: y,
+                        span,
+                        in_header: false,
+                        speculative: Some("it may use instances".to_string()),
+                    });
                 }
             }
         }
@@ -3000,6 +3161,117 @@ impl Elaborator {
         seen
     }
 
+    /// What instance `from` may need of the module's other instances: what
+    /// its declaration names, and those of the module it uses: a definition,
+    /// whose own needs are met when it is checked, or a type, whose fields it
+    /// may take (`Json.encodeText order.line`). `read` keeps what each
+    /// declaration names.
+    fn may_use(
+        &mut self,
+        from: usize,
+        items: &[Item],
+        read: &mut HashMap<usize, MayUse>,
+    ) -> MayUse {
+        let mut found = MayUse::default();
+        let mut seen = HashSet::default();
+        let mut pending = vec![from];
+        while let Some(i) = pending.pop() {
+            if !seen.insert(i) {
+                continue;
+            }
+            let named = (read.entry(i)).or_insert_with(|| self.instance_needs(i, items));
+            found.names.extend(named.names.iter().copied());
+            found.interfaces.extend(named.interfaces.iter().copied());
+            pending.extend(named.names.iter().filter_map(|global| match global {
+                Global::Unchecked(j) => (!self.unit.module.items[*j].instance).then_some(*j),
+                _ => None,
+            }));
+        }
+        found
+    }
+
+    /// What item `i`'s declaration names, and the interfaces it names or
+    /// that a function it names finds an instance of.
+    fn instance_needs(&mut self, i: usize, items: &[Item]) -> MayUse {
+        let mut found = MayUse::default();
+        for (r, _) in decl_refs(items[i].decl, items[i].equations) {
+            let (Ref::Name(n) | Ref::Dot(n, ..)) = r;
+            self.unit.module.file = Some(self.unit.module.items[i].file);
+            let Some((global, _)) = self.named_type_first(&n.text) else {
+                continue;
+            };
+            found.names.push(global);
+            found.interfaces.push(global);
+            match global {
+                Global::Def(id) => {
+                    let mut ty = self.kernel.def(id).ty().strip_loc();
+                    while let Term::Pi(_, icit, dom, cod, _) = ty {
+                        if *icit == Icit::Auto
+                            && let Term::Data(d, _) = dom.strip_loc()
+                        {
+                            found.interfaces.push(Global::Data(*d));
+                        }
+                        ty = cod.strip_loc();
+                    }
+                }
+                Global::Unchecked(j) => {
+                    let Decl::Signature { ty, .. } = items[j].decl else {
+                        continue;
+                    };
+                    self.unit.module.file = Some(self.unit.module.items[j].file);
+                    let mut ty = ty;
+                    while let Expr::Pi { cod, .. } | Expr::Arrow(_, cod) = ty {
+                        if let Expr::Pi {
+                            auto: true, dom, ..
+                        } = ty
+                            && let Some(interface) = type_head(dom)
+                            && let Some((global, _)) = self.named_type_first(&interface.text)
+                        {
+                            found.interfaces.push(global);
+                        }
+                        ty = cod;
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.unit.module.file = None;
+        found
+    }
+
+    /// What `name` names here, and its key: of a type and constructors of
+    /// the same name (a new type's own, or another type's), the type.
+    fn named_type_first(&self, name: &str) -> Option<(Global, String)> {
+        match self.resolve(name) {
+            crate::scope::Resolved::Found { global, key, .. } => Some((global, key.to_string())),
+            crate::scope::Resolved::Ambiguous(keys, _) => {
+                let key = (self.only_type(&keys)).or_else(|| self.only_unchecked_type(&keys))?;
+                let (global, _) = self.scope.stored(key)?;
+                Some((*global, key.to_string()))
+            }
+            _ => None,
+        }
+    }
+
+    /// The one type of this module among `keys` whose turn hasn't come, if
+    /// every other is a member of a type: [`Self::only_type`] before
+    /// anything is checked, when a type and its constructors are the same
+    /// item.
+    fn only_unchecked_type<'a>(&self, keys: &'a [String]) -> Option<&'a str> {
+        let is_type = |key: &str| {
+            matches!(self.scope.get(key), Some((Global::Unchecked(j), _))
+                if self.unit.module.items[j].kind == Kind::Data
+                    && self.unit.module.item_keys.get(&j).is_some_and(|own| own == key))
+        };
+        let mut types = keys.iter().filter(|k| is_type(k));
+        let (Some(key), None) = (types.next(), types.next()) else {
+            return None;
+        };
+        (keys.iter())
+            .all(|k| k == key || crate::scope::parent(k).is_some())
+            .then_some(key)
+    }
+
     /// Whether `item`'s declaration names `wanted` (or something in its
     /// namespace).
     fn mentions_global(&mut self, index: usize, item: &Item, wanted: Global) -> bool {
@@ -3014,7 +3286,7 @@ impl Elaborator {
             let n = match r {
                 Ref::Name(n) | Ref::Dot(n, _, _) => n,
             };
-            if let crate::scope::Resolved::Found { global, key, .. } = self.resolve(&n.text)
+            if let Some((global, key)) = self.named_type_first(&n.text)
                 && (global == wanted || members.as_ref().is_some_and(|m| key.starts_with(m)))
             {
                 found = true;
@@ -3515,6 +3787,24 @@ impl Elaborator {
             return;
         }
         let all_data = kinds.iter().all(|k| *k == Kind::Data);
+        if (component.iter()).all(|i| self.unit.module.marked.contains_key(i)) {
+            let placeholders: Vec<Placeholder> = (component.iter())
+                .map(|i| Placeholder {
+                    index: *i,
+                    decl: items[*i].decl,
+                    marked: self.unit.module.marked[i].marked.clone(),
+                })
+                .collect();
+            let found = self.marked_instances(&placeholders);
+            diagnostics.extend(found.into_iter().map(|(i, d)| {
+                let d = self.explain_lifted(d);
+                (
+                    items[i].position,
+                    self.name_misplaced_core_item(&items[i], d),
+                )
+            }));
+            return;
+        }
         if component.len() > 1 && kinds.iter().any(|k| *k != Kind::Def) && !all_data {
             diagnostics.push((first.position, self.mixed_cycle(component)));
             return;
@@ -3619,9 +3909,10 @@ impl Elaborator {
                 let mut result = self.test(name, expr, *span);
                 // A `M.cost` in it that needs time functions not made yet:
                 // nothing of the test is kept, so they are made and it is
-                // checked once more (`time.rs`, `make_wanted_cost_times`).
+                // checked once more (`time.rs`,
+                // `make_cost_times_after_failure`).
                 while matches!(&result, Err(d) if !crate::undo::fatal(d))
-                    && self.make_wanted_cost_times()
+                    && self.make_cost_times_after_failure()
                 {
                     result = self.test(name, expr, *span);
                 }
@@ -4066,6 +4357,18 @@ impl Elaborator {
                 )
                 .with_label(name.span, "used here")
                 .with_note("a data type's parameters can only use declarations that are finished"),
+                Phase::Fields if let Some(note) = self.constructor_hides_type_note(&name.text) => {
+                    Diagnostic::error(
+                        "E-MUTUAL-CONSTRUCTOR",
+                        format!(
+                            "`{}` is a constructor here, so it can't be used as a type in \
+                             the constructors of `{owner}`",
+                            name.text
+                        ),
+                    )
+                    .with_label(name.span, "used here")
+                    .with_note(note)
+                }
                 Phase::Fields if item == current => Diagnostic::error(
                     "E-MUTUAL-CONSTRUCTOR",
                     format!(

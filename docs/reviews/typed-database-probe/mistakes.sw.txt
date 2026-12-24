@@ -1,0 +1,104 @@
+-- Twelve mistakes the compiler refuses (SW-7851). Add one to the end of
+-- desk.sw and run `stitchwort check desk.sw`. Under each is its message,
+-- without the picture of the source.
+
+-- 1. a column's name misspelt in a checked condition
+def m1: {Sql, Throw Sql.Error} List (LoanId, Loan) :=
+  Loans.table.where [Loans.table.on "memebr" (Is (Words "ada"))]
+--   [E-AUTO-FALSE] Error: `Table.cant Loans.table "memebr" (Is (Words "ada")) = []` is false, so `Table.on` can't be called
+--   this needs a proof that can't exist
+--   Note: `Table.cant Loans.table "memebr" (Is (Words "ada"))` is `["loans has no column memebr"]`
+
+-- 2. a condition of the wrong type
+def m2: {Sql, Throw Sql.Error} List (LoanId, Loan) := Loans.table.where [Loans.table.on "member" (AtLeast 3)]
+--   [E-AUTO-FALSE] Error: `Table.cant Loans.table "member" (AtLeast 3) = []` is false, so `Table.on` can't be called
+--   this needs a proof that can't exist
+--   Note: `Table.cant Loans.table "member" (AtLeast 3)` is `["column member holds text, and can't be compared with that"]`
+
+-- 3. a column's name misspelt in the type
+@[json]
+type Loan3 = { tool: ToolId, memebr: Text, days: Days, back: Bool, note: Option Text }
+
+theorem m3: ({ Table.of Loan3 "loans" LoanId (.value) | references = [("tool", "tools")] }).faults Schema.current = [] := byDecision
+--   [E-AUTO-FALSE] Error: `{ Table.of Loan3 "loans" (value => LoanId value) LoanId.value | references = [("tool", "tools")] }.faults Schema.current = []` is false, so `byDecision` can't be called
+--   this needs a proof that can't exist
+--   Note 1: this statement is false:
+--   left:  ["no column memebr", "column member has no field"]
+--   right: []
+--   Note 2: `{ Table.of Loan3 "loans" (value => LoanId value) LoanId.value | references = [("tool", "tools")] }.faults Schema.current` is `["no column memebr", "column member has no field"]`
+
+-- 4. a column of another type in the type
+@[json]
+type Tool4 = { name: Text, owned: Text, @[json.digits] lent: Nat }
+
+theorem m4: ({ Table.of Tool4 "tools" ToolId.of (.value) | unique = ["name"] }).faults Schema.current = [] := byDecision
+--   [E-AUTO-FALSE] Error: `{ Table.of Tool4 "tools" ToolId.of ToolId.value | unique = ["name"] }.faults Schema.current = []` is false, so `byDecision` can't be called
+--   this needs a proof that can't exist
+--   Note 1: this statement is false:
+--   left:  ["column owned is a whole number, not text"]
+--   right: []
+--   Note 2: `{ Table.of Tool4 "tools" ToolId.of ToolId.value | unique = ["name"] }.faults Schema.current` is `["column owned is a whole number, not text"]`
+
+-- 5. a column the type leaves out
+@[json]
+type Tool5 = { name: Text, @[json.digits] owned: Nat }
+
+theorem m5: ({ Table.of Tool5 "tools" ToolId.of (.value) | unique = ["name"] }).faults Schema.current = [] := byDecision
+--   [E-AUTO-FALSE] Error: `{ Table.of Tool5 "tools" ToolId.of ToolId.value | unique = ["name"] }.faults Schema.current = []` is false, so `byDecision` can't be called
+--   this needs a proof that can't exist
+--   Note 1: this statement is false:
+--   left:  ["column lent has no field"]
+--   right: []
+--   Note 2: `{ Table.of Tool5 "tools" ToolId.of ToolId.value | unique = ["name"] }.faults Schema.current` is `["column lent has no field"]`
+
+-- 6. a nullable column whose field is not an Option
+@[json]
+type Loan6 = { tool: ToolId, member: Text, days: Days, back: Bool, note: Text }
+
+theorem m6: ({ Table.of Loan6 "loans" LoanId (.value) | references = [("tool", "tools")] }).faults Schema.current = [] := byDecision
+--   [E-AUTO-FALSE] Error: `{ Table.of Loan6 "loans" (value => LoanId value) LoanId.value | references = [("tool", "tools")] }.faults Schema.current = []` is false, so `byDecision` can't be called
+--   this needs a proof that can't exist
+--   Note 1: this statement is false:
+--   left:  ["column note may be null, and its field is not an Option"]
+--   right: []
+--   Note 2: `{ Table.of Loan6 "loans" (value => LoanId value) LoanId.value | references = [("tool", "tools")] }.faults Schema.current` is `["column note may be null, and its field is not an Option"]`
+
+-- 7. a query for another table's row
+def m7 (id: ToolId): {Sql, Throw Sql.Error} Option Loan := Tools.table.find id
+--   [E-TYPE-MISMATCH] Error: type mismatch
+--   expected `Option Loan`, but this has type `Option Tool`
+
+-- 8. another table's key
+def m8: {Sql, Throw Sql.Error} Option Tool := Tools.table.find (LoanId 1)
+--   [E-TYPE-MISMATCH] Error: type mismatch
+--   expected `ToolId`, but this has type `LoanId`
+
+-- 9. a clash ignored
+def m9: {Sql, Throw Sql.Error} Option Tool :=
+  let id := addTool "saw" 1
+  Tools.table.find id
+--   [E-TYPE-MISMATCH] Error: type mismatch
+--   expected `ToolId`, but this has type `Result ToolId Sql.Clash`
+
+-- 10. a type that is no row: a list in a field
+@[json]
+type Box = { name: Text, tools: List Text }
+
+def m10: Table ToolId Box := Table.of Box "boxes" ToolId.of (.value)
+--   [E-AUTO-FALSE] Error: `(ColumnFact.ofShape (Json.shapeOf Box)).isSome` is false, so `Table.of` can't be called
+--   this needs a proof that can't exist
+
+-- 11. a database's errors and the service's refusals in one function
+def m11 (id: ToolId): {Sql, Throw Sql.Error, Throw ApiError} Tool := match Tools.table.find id with
+  | Some tool => tool
+  | None => Http.refuse Status.notFound "no_such_tool" "no tool has that number"
+--   [E-DUPLICATE] Error: `Throw` appears twice in this row
+--   here
+--   Note: a row has each ability at most once
+
+-- 12. a new type over Nat as a key's column
+@[json]
+type ShelfId = new Nat
+--   [E-MARK-FIELD] Error: `ShelfId` is marked `@[json]`, and its field `value` holds a `Nat`, which has no `Json.Codec`
+--   `Nat` doesn't convert
+--   Note: `Nat` can be any size, and most JSON readers keep a number as a float, which is exact only up to 2^53: use `SafeNat`, which stays inside that. A field whose type is `Nat` itself, not one inside another type, can say instead how it is written, with `@[json.text]` or `@[json.digits]`

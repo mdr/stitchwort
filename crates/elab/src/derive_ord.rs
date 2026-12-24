@@ -223,7 +223,14 @@ impl Elaborator {
         };
         // A `new` type's order is stated with its `ext`, which a library
         // file's doesn't have (`derive_ext.rs`): that one gets a record's.
-        if self.kernel.data(d).new_type() && self.has_member(d, "ext") {
+        // So does one that holds itself, whose value's order would need
+        // this one, and one defined together with other types, whose orders
+        // call its `%compare`.
+        let data = self.kernel.data(d);
+        let holds_itself = (data.ctors().iter())
+            .flat_map(|ctor| &ctor.fields)
+            .any(|(_, ty)| crate::derive::mentions_group(ty, &group));
+        if data.new_type() && group.len() == 1 && !holds_itself && self.has_member(d, "ext") {
             return self.derive_new_type_ord(d, &plan);
         }
         // The helpers `DecEq` declares, in case it didn't (its module wrote
@@ -237,9 +244,7 @@ impl Elaborator {
                 for (k, field) in plan.fields[ri][c].iter().enumerate() {
                     let name = format!("%{}%", self.kernel.data(r).ctors()[c].name);
                     if *field == Field::Proof {
-                        if !self.has_member(r, &format!("{name}P%{k}")) {
-                            self.derive_proof_type(r, c, k)?;
-                        }
+                        self.derive_proof_type(r, c, k)?;
                     } else if ctors > 1 && !self.has_member(r, &format!("{name}{k}")) {
                         self.derive_field(r, c, k)?;
                     }

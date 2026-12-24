@@ -977,8 +977,7 @@ within the reference step limit, and its value matched against the pattern
 - anything else (out of steps, a value that isn't a constructor's, a parameter's value that
   isn't data): no answer, counted with the inputs that ran out of steps.
 
-A hypothesis that something decides is a filter as before, so no statement that was searched
-is searched differently. A counterexample is completed again from the inputs made and run on
+A counterexample is completed again from the inputs made and run on
 the reference evaluator before it's shown, as any other; the derived parameters are shown
 with the rest, in the statement's order. Such a search runs on the reference evaluator
 throughout (each input's left side is one evaluation there, so there is no batch to hand the
@@ -987,9 +986,25 @@ fast runtime), within the same inputs and time: on a failing proof at most 2,000
 second a failing theorem that it didn't take before.
 
 Not done: a *conclusion* nothing decides (`strangersChangeNothing`, an equation between
-worlds) is still out of scope, until `==` is derived for a record whose proof field isn't an
-equation; and a decidable hypothesis of the same form is still a filter, though taking the
-parameter from the left side would hit far more often.
+worlds) is out of scope wherever `==` isn't derived for the type.
+
+**Hypotheses that can be decided (SW-7915).** Deriving `==` for a type with any checked field
+(SW-7726) turned the parcel's hypothesis back into a filter, and its counterexample went from
+one parcel to five: a random hit, which shrinking can't take apart, since `world` and `parcel`
+would have to shrink together. So a decided hypothesis gives its parameters too, by either of
+its sides:
+
+- its decision is still run, so any part of the side that isn't a free parameter (a number, a
+  call, a parameter used twice or given by an earlier hypothesis) matches anything
+  (`Pattern::Any`), and at least one parameter must be given;
+- a parameter an earlier such hypothesis computes with is made, not taken, as the left sides
+  are run in the statement's order;
+- the inputs are enumerated by the size of what is made, which leaves out what is taken, so
+  after the first counterexample the ones after it are run while they leave room for a smaller
+  whole (`Elaborator::smallest_whole`): with `b = c`, `a = 1` rather than `b = 1, c = 1`;
+- if any input gets no answer (the side doesn't finish, or isn't data), the search starts
+  again with those parameters made (`Checker::make_all`), so what it found before it still
+  finds. That costs at most the inputs run until then, within the same time limit.
 
 ## Sources
 

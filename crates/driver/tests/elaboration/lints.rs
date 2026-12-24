@@ -863,7 +863,8 @@ fn if_name_unused_stays_quiet_where_the_name_is_needed() {
 /// emptied list becomes plain `arithmetic`), keeps the others, and leaves
 /// the `if h:` whose name `if-name-unused` flags to that lint, but not one in
 /// a `decreasing` definition whose recursive call needs `h`, where that lint
-/// is quiet; what it writes checks with nothing left to report.
+/// is quiet; a record's proof field listed (`weight.ok`) is dropped as a
+/// name is; what it writes checks with nothing left to report.
 #[test]
 fn arithmetic_redundant_fixes_drop_the_items_and_check_again() {
     let name = "lint-arithmetic-redundant.sw";
@@ -876,7 +877,7 @@ fn arithmetic_redundant_fixes_drop_the_items_and_check_again() {
             .filter(|d| d.code == "L-ARITHMETIC-REDUNDANT")
             .count()
     };
-    assert_eq!(redundant(&found), 5, "{found:#?}");
+    assert_eq!(redundant(&found), 6, "{found:#?}");
     let fixed = with_fixes(name, &text, &before);
     for written in [
         "(ordered: a < b): a ≤ b := arithmetic\n",
@@ -885,6 +886,7 @@ fn arithmetic_redundant_fixes_drop_the_items_and_check_again() {
         "let below: a < b + 1 := arithmetic\n",
         "  if h: 0 < n then\n    let below: n - 1 < n := arithmetic\n",
         "  if a < b then\n    let below: a < b + 1 := arithmetic\n",
+        "(weight: Weight): weight.grams ≤ 30000 := arithmetic\n",
     ] {
         assert!(fixed.contains(written), "{written}\n{fixed}");
     }
@@ -908,6 +910,43 @@ fn unused_pattern_stays_quiet_where_the_name_is_used_or_meant_unused() {
     let (path, text) = example("lint-unused-pattern-not-firing.sw");
     let session = checked(&path, &text);
     assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
+}
+
+/// A handler clause's argument taken apart is linted as a `let` pattern is:
+/// a name nothing uses, whose fix writes `_`, and one that hides another.
+/// A plain name for the argument is a parameter, as before.
+#[test]
+fn a_handler_clause_s_pattern_is_linted_as_a_let_s() {
+    let (path, _) = example("handler-clause-patterns.sw");
+    let text = "ability Ask where
+  ask: (Text, Nat) → {Ask} Nat
+  tell: Nat → {Ask} ()
+
+def run (n: Nat) (prog: () → {Ask} Nat): Nat := handle prog() with
+  | return x => x + n
+  | ask (from, n), resume => resume n
+  | tell told, resume => resume ()
+";
+    let before = checked(&path, text);
+    let found: Vec<(&str, &str)> = lints(&before)
+        .iter()
+        .map(|d| {
+            let span = d.labels[0].span;
+            (d.code, &text[span.start as usize..span.end as usize])
+        })
+        .collect();
+    assert_eq!(found, [("L-UNUSED-PATTERN", "from"), ("L-SHADOW", "n")]);
+    // `L-SHADOW` has no fix, so without it.
+    let text = text
+        .replace("(n: Nat) (prog", "(start: Nat) (prog")
+        .replace("x + n", "x + start");
+    let before = checked(&path, &text);
+    let fixed = with_fixes("handler-clause-patterns.sw", &text, &before);
+    assert!(
+        fixed.contains("| ask (_, n), resume => resume n"),
+        "{fixed}"
+    );
+    checked(&path, &fixed);
 }
 
 #[test]
@@ -952,7 +991,8 @@ fn shadow_names_the_binder_it_hides_and_has_no_fix() {
 
 /// A lambda parameter in a theorem's proof restates a program's function or
 /// a statement's variables, named as those are, so it is exempt (D3815); a
-/// `let` in a proof and a lambda in a `def` still fire.
+/// `let` in a proof and a lambda in a `def` still fire, and so does a name
+/// in a `match induct` case that the call isn't passed.
 #[test]
 fn a_lambda_in_a_theorem_proof_is_left_alone() {
     let (path, text) = example("lint-shadow-proof.sw");
@@ -967,7 +1007,11 @@ fn a_lambda_in_a_theorem_proof_is_left_alone() {
         })
         .collect();
     let first = |needle: &str| text.lines().position(|l| l.contains(needle)).unwrap() + 1;
-    let mut want = vec![first("let n := n"), first("def lambdaInDef")];
+    let mut want = vec![
+        first("let n := n"),
+        first("def lambdaInDef"),
+        first("| eq2 d n xs _"),
+    ];
     want.sort_unstable();
     let mut lines = lines;
     lines.sort_unstable();

@@ -1,0 +1,89 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `named`
+   ╭─[ goals/open-proof-in-scrutinee.sw:8:70 ]
+   │
+ 8 │ def named (xs: List Nat) (a: Nat): Nat := match h: xs.getLt a [ok := ?] == 2 with
+   │                                                                      ┬  
+   │                                                                      ╰── xs: List Nat
+   │                                                                          a: Nat
+   │                                                                          ⊢ a < xs.length
+───╯
+[GOAL] Goal: in `withPattern`
+    ╭─[ goals/open-proof-in-scrutinee.sw:12:76 ]
+    │
+ 12 │ def withPattern (xs: List Nat) (a: Nat): Nat := match h: xs.getLt a [ok := ?] with
+    │                                                                            ┬  
+    │                                                                            ╰── xs: List Nat
+    │                                                                                a: Nat
+    │                                                                                ⊢ a < xs.length
+────╯
+[GOAL] Goal: in `insideAnother`
+    ╭─[ goals/open-proof-in-scrutinee.sw:16:93 ]
+    │
+ 16 │ def insideAnother (xs ys: List Nat) (a x: Nat): Nat := match h: ys.getLt (xs.getLt a [ok := ?]) [ok := ?] == x with
+    │                                                                                             ┬  
+    │                                                                                             ╰── xs: List Nat
+    │                                                                                                 ys: List Nat
+    │                                                                                                 a: Nat
+    │                                                                                                 x: Nat
+    │                                                                                                 ⊢ a < xs.length
+────╯
+[GOAL] Goal: in `insideAnother`
+    ╭─[ goals/open-proof-in-scrutinee.sw:16:104 ]
+    │
+ 16 │ def insideAnother (xs ys: List Nat) (a x: Nat): Nat := match h: ys.getLt (xs.getLt a [ok := ?]) [ok := ?] == x with
+    │                                                                                                        ┬  
+    │                                                                                                        ╰── xs: List Nat
+    │                                                                                                            ys: List Nat
+    │                                                                                                            a: Nat
+    │                                                                                                            x: Nat
+    │                                                                                                            ⊢ xs.getLt a < ys.length
+────╯
+[GOAL] Goal: in `insideAnother`
+    ╭─[ goals/open-proof-in-scrutinee.sw:17:28 ]
+    │
+ 17 │   | True => small x [ok := ?]
+    │                            ┬  
+    │                            ╰── xs: List Nat
+    │                                ys: List Nat
+    │                                a: Nat
+    │                                x: Nat
+    │                                h: ys.getLt (xs.getLt a) == x
+    │                                ⊢ x ≤ 5
+────╯
+[GOAL] Goal: in `nested`
+    ╭─[ goals/open-proof-in-scrutinee.sw:20:73 ]
+    │
+ 20 │ def nested (xs: List Nat) (a x: Nat): Nat := match h: xs.getLt a [ok := ?] == x with
+    │                                                                         ┬  
+    │                                                                         ╰── xs: List Nat
+    │                                                                             a: Nat
+    │                                                                             x: Nat
+    │                                                                             ⊢ a < xs.length
+────╯
+[GOAL] Goal: in `nested`
+    ╭─[ goals/open-proof-in-scrutinee.sw:23:32 ]
+    │
+ 23 │     match g: xs.getLt a [ok := ?] == 2 with
+    │                                ┬  
+    │                                ╰── xs: List Nat
+    │                                    a: Nat
+    │                                    x: Nat
+    │                                    h: (xs.getLt a == x) = False
+    │                                    ⊢ a < xs.length
+────╯
+[GOAL] Goal: in `nested`
+    ╭─[ goals/open-proof-in-scrutinee.sw:24:35 ]
+    │
+ 24 │       | True => xs.getLt x [ok := ?]
+    │                                   ┬  
+    │                                   ╰── xs: List Nat
+    │                                       a: Nat
+    │                                       x: Nat
+    │                                       h: (xs.getLt a == x) = False
+    │                                       g: xs.getLt a == 2
+    │                                       ⊢ x < xs.length
+────╯

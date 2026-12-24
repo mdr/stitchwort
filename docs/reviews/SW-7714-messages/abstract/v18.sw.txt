@@ -1,0 +1,5 @@
+namespace V18
+import Counts (Tally, Voter, Count, Mark)
+import Std (Nat)
+def f: Voter → Nat
+  | Counts.Voter n => n

@@ -14,11 +14,11 @@
 //!   those inside an earlier data type without indices (a nested type,
 //!   below), or has a `DecEq` instance, given one for each parameter that's
 //!   a type; or
-//! - a proof of an equation `l = r` in a type with a `DecEq` instance (not
-//!   one that mentions `T`: that evidence would depend on the instance being
-//!   derived), depending on the parameters and earlier data fields only.
-//!   It's left out of the comparison: any two proofs of such an equation
-//!   are equal (`DecEq.uniqueEq`, Hedberg's theorem).
+//! - a proof of any proposition, depending on the parameters and earlier
+//!   data fields only (D4187, reopening D179). It's left out of the
+//!   comparison: conversion treats any two proofs of one proposition as
+//!   equal (docs/core.md, "Proof irrelevance"), so values equal in their
+//!   data are equal.
 //!
 //! Parameters may be values (`type Dial (highest: Nat)`): they're head
 //! variables of the instance. Each parameter that's a type and that fields
@@ -118,8 +118,9 @@
 //!
 //! With proof fields, the proof that equal data gives equal values goes in
 //! two steps. First, for any proofs `z` of the proof fields' types (with
-//! `a`'s data), `C a… = C a…[z]`: the `J`s above, along `DecEq.uniqueEq`'s
-//! equations. Then each data field's `J` carries the claim for all proofs
+//! `a`'s data), `C a… = C a…[z]`, by `byComputing`: the sides differ only
+//! in proofs, which conversion doesn't tell apart. Then each data field's
+//! `J` carries the claim for all proofs
 //! along `h`, its type changing with the field: the motive is
 //! `y q => (z: P … y …) -> C a… = C b0 … y a… z`. At the end it's applied
 //! to the `b`s' proofs.
@@ -182,8 +183,7 @@ pub(crate) enum Field {
     /// Its type has an instance of the interface: `DecEq`, which
     /// `if h : x = y` finds, or `Ord`.
     Decided,
-    /// A proof of an equation in a type with a `DecEq` instance: not
-    /// compared.
+    /// A proof of a proposition: not compared.
     Proof,
 }
 
@@ -560,7 +560,7 @@ impl Elaborator {
             .iter()
             .map(|&r| Member {
                 data: r,
-                args: (0..np).map(Value::var).collect(),
+                args: (0..np).map(Value::var_unmarked).collect(),
                 origin: String::new(),
                 owner: r,
                 prefix: "%".into(),
@@ -677,8 +677,8 @@ impl Elaborator {
 
     /// Whether `==` can be derived for `d`'s group, and how; or why not.
     /// The same for a derived `Ord` (`derive_ord.rs`), with `interface` the
-    /// one whose instances data fields need (proof fields always need
-    /// `DecEq`), and `label` what the notes call it.
+    /// one whose instances data fields need (proof fields need none), and
+    /// `label` what the notes call it.
     pub(crate) fn field_plan(
         &mut self,
         d: DataId,
@@ -739,7 +739,7 @@ impl Elaborator {
         } else {
             vec![Member {
                 data: d,
-                args: (0..np).map(Value::var).collect(),
+                args: (0..np).map(Value::var_unmarked).collect(),
                 origin: String::new(),
                 owner: d,
                 prefix: "%".into(),
@@ -753,8 +753,7 @@ impl Elaborator {
         // checked below.
         let mut deciders = vec![false; np];
         let mut fields: Vec<Vec<Vec<Field>>> = Vec::new();
-        // Each with whether it's a proof field's carrier (needing `DecEq`).
-        let mut to_decide: Vec<(Value, String, bool)> = Vec::new();
+        let mut to_decide: Vec<(Value, String)> = Vec::new();
         for &r in &group {
             let data = g.data(r);
             let mut root_fields = Vec::new();
@@ -779,39 +778,9 @@ impl Elaborator {
                                  {label} isn't derived for yet"
                             )));
                         }
-                        // The field's type with the parameters and the
-                        // fields before it as variables.
-                        let env: Vec<Value> = (0..np + i).map(Value::var).collect();
-                        let value = force(g, eval(g, &env, ty)?)?;
-                        let Value::Eq(carrier, _, _) = value else {
-                            return Ok(Err(format!(
-                                "{what} is a proof of something other than an equation, and \
-                                 its type depends on the data, so comparing the data can't \
-                                 decide `=` on the record; write the instance by hand, as \
-                                 `Bag.decEq` does in std"
-                            )));
-                        };
-                        let carrier_term = quote_internal(g, np + i, &carrier)?;
-                        if let Some(&m) = group
-                            .iter()
-                            .find(|m| mentions_group(&carrier_term, std::slice::from_ref(*m)))
-                        {
-                            let name = g.data(m).name();
-                            return Ok(Err(format!(
-                                "{what} is an equation in a type that mentions `{name}`, and \
-                                 telling its proofs apart would need `==` on `{name}` itself"
-                            )));
-                        }
-                        if (0..i).any(|j| carrier_term.mentions(j)) {
-                            return Ok(Err(format!(
-                                "{what} is an equation in a type that depends on other fields, \
-                                 which {label} isn't derived for yet"
-                            )));
-                        }
-                        for j in mentioned(&carrier_term, i) {
-                            deciders[j] |= param_is_type[j];
-                        }
-                        to_decide.push(((*carrier).clone(), what, true));
+                        // Any proposition: two values equal in their data
+                        // are equal whatever its proofs are, so nothing
+                        // about its type is needed.
                         kinds.push(Field::Proof);
                         continue;
                     }
@@ -824,7 +793,7 @@ impl Elaborator {
                     // The field's type with the parameters as variables
                     // `0..np`.
                     let env: Vec<Value> = (0..np)
-                        .map(Value::var)
+                        .map(Value::var_unmarked)
                         .chain((0..i).map(|_| unused()))
                         .collect();
                     let value = force(g, eval(g, &env, ty)?)?;
@@ -862,7 +831,7 @@ impl Elaborator {
                         for j in mentioned(ty, i) {
                             deciders[j] |= param_is_type[j];
                         }
-                        to_decide.push((value, what, false));
+                        to_decide.push((value, what));
                     }
                 }
                 root_fields.push(kinds);
@@ -889,10 +858,8 @@ impl Elaborator {
                     };
                     let container_name = container.name();
                     if ctor.field_erased[i] {
-                        // As a root's proof field: an equation in a type
-                        // with `DecEq` that doesn't depend on the other
-                        // fields is left out; two values equal in their
-                        // data can't differ there.
+                        // As a root's proof field: left out; two values
+                        // equal in their data can't differ there.
                         let in_container = |why: &str| {
                             Ok(Err(format!(
                                 "{what} has `{}` inside `{container_name}`, whose proof field \
@@ -911,37 +878,6 @@ impl Elaborator {
                                  for yet"
                             ));
                         }
-                        let env: Vec<Value> = member
-                            .args
-                            .iter()
-                            .cloned()
-                            .chain((0..i).map(|j| Value::var(np + j)))
-                            .collect();
-                        let Value::Eq(carrier, _, _) = force(g, eval(g, &env, ty)?)? else {
-                            return in_container(&format!(
-                                "is a proof of something other than an equation, which {label} \
-                                 can't tell apart"
-                            ));
-                        };
-                        let carrier_term = quote_internal(g, np + i, &carrier)?;
-                        if mentions_group(&carrier_term, &group) {
-                            return in_container(&format!(
-                                "is an equation in a type that mentions the group, and \
-                                 {label} isn't derived for that"
-                            ));
-                        }
-                        if (0..i).any(|j| carrier_term.mentions(j)) {
-                            return in_container(&format!(
-                                "is an equation in a type that depends on other fields, which \
-                                 {label} isn't derived for yet"
-                            ));
-                        }
-                        for j in 0..np {
-                            if carrier_term.mentions(np + i - 1 - j) {
-                                deciders[j] |= param_is_type[j];
-                            }
-                        }
-                        to_decide.push(((*carrier).clone(), what.clone(), true));
                         kinds.push(Field::Proof);
                         continue;
                     }
@@ -976,7 +912,7 @@ impl Elaborator {
                         }
                     }
                     kinds.push(Field::Decided);
-                    to_decide.push((value, what.clone(), false));
+                    to_decide.push((value, what.clone()));
                 }
                 member_fields.push(kinds);
             }
@@ -987,11 +923,7 @@ impl Elaborator {
         let Some(dec_eq) = interfaces::dec_eq(self) else {
             return Ok(Err("there's no prelude".into()));
         };
-        let interface_name = |e: &Self, i: DataId| e.kernel.data(i).name().to_string();
-        let names = (
-            interface_name(self, interface),
-            interface_name(self, dec_eq),
-        );
+        let interface_name = self.kernel.data(interface).name().to_string();
         self.clear_metas();
         let span = self.kernel.data(d).span();
         let params: Vec<(Name, Term)> = self.kernel.data(d).params().to_vec();
@@ -1025,16 +957,12 @@ impl Elaborator {
                 if *is_type && !from_ord[j] {
                     cx.bind_hidden(
                         format!("%dict{j}").as_str().into(),
-                        Value::Data(interface, vec![Value::var(j)].into()),
+                        Value::Data(interface, vec![Value::var_unmarked(j)].into()),
                     );
                 }
             }
-            for (ty, what, carrier) in to_decide {
-                let (needed, needed_name) = if carrier {
-                    (dec_eq, &names.1)
-                } else {
-                    (interface, &names.0)
-                };
+            for (ty, what) in to_decide {
+                let (needed, needed_name) = (interface, &interface_name);
                 let goal = Value::Data(needed, vec![ty.clone()].into());
                 if let Some(e) = interfaces::findable(&mut cx, &goal)? {
                     // The field's instance has an error: note it so a use of
@@ -1287,7 +1215,7 @@ impl Elaborator {
         // of the field family's `get`, as `pack` is, made a run of them
         // 1.8 times slower (SW-7299; docs/proposals/derived-linear.md).
         let env: Vec<Value> = (0..np)
-            .map(Value::var)
+            .map(Value::var_unmarked)
             .chain((0..k).map(|_| unused()))
             .collect();
         let field = eval(g, &env, &ctor.fields[k].1)?;
@@ -1478,7 +1406,7 @@ impl Elaborator {
         let mut fields = Vec::with_capacity(n);
         for k in 0..n {
             let env: Vec<Value> = (0..np)
-                .map(Value::var)
+                .map(Value::var_unmarked)
                 .chain((0..k).map(|_| unused()))
                 .collect();
             fields.push(eval(g, &env, &ctor.fields[k].1)?);
@@ -1701,7 +1629,7 @@ impl Elaborator {
             let mut fields = Vec::with_capacity(n);
             for (k, (_, ty)) in ctor.fields.iter().enumerate() {
                 let env: Vec<Value> = (0..np)
-                    .map(Value::var)
+                    .map(Value::var_unmarked)
                     .chain((0..k).map(|_| unused()))
                     .collect();
                 fields.push(eval(g, &env, ty)?);
@@ -1898,7 +1826,7 @@ impl Elaborator {
                 let mut reads = Vec::new();
                 for k in (0..n).filter(|&k| Self::read_by_tag(ctor, k)) {
                     let env: Vec<Value> = (0..np)
-                        .map(Value::var)
+                        .map(Value::var_unmarked)
                         .chain((0..k).map(|_| unused()))
                         .collect();
                     let field = eval(g, &env, &ctor.fields[k].1)?;
@@ -2082,8 +2010,8 @@ impl Elaborator {
         // by the calls: evaluating a call of an `at` that is a cast would
         // unfold it, where one that matches on `s` stays a call.
         let env: Vec<Value> = (0..np)
-            .map(Value::var)
-            .chain((0..k).map(|j| Value::var(np + 2 + j)))
+            .map(Value::var_unmarked)
+            .chain((0..k).map(|j| Value::var_unmarked(np + 2 + j)))
             .collect();
         let mut field_ty = quote_internal(g, np + 2 + k, &eval(g, &env, &ctor.fields[k].1)?)?;
         for (j, &at) in earlier.iter().enumerate().rev() {
@@ -2331,7 +2259,7 @@ impl Elaborator {
         let data = self.kernel.data(member.data);
         if member.is_root() {
             let ty_name = self.relative_to_root(data.name());
-            let this = s.this(&ty_name, data);
+            let this = s.this(&self.exact_type(member.data), data);
             (member.data, ty_name, this)
         } else {
             let np = self.kernel.data(member.owner).params().len();
@@ -2445,8 +2373,15 @@ impl Elaborator {
     }
 
     /// Declares `T.%C%P%k : (params) -> (fields before k) -> Prop`, the type
-    /// of proof field `k` of `C`, all its arguments explicit.
+    /// of proof field `k` of `C`, all its arguments explicit. Does nothing
+    /// if it's declared: `==`, `<` and `T.ext` each ask for it, in an order
+    /// that depends on the type (a record of a group gets its `ext` before
+    /// the group's `==`).
     pub(crate) fn derive_proof_type(&mut self, d: DataId, c: usize, k: usize) -> Result<()> {
+        let member = format!("%{}%P%{k}", self.kernel.data(d).ctors()[c].name);
+        if self.has_member(d, &member) {
+            return Ok(());
+        }
         let data = self.kernel.data(d);
         let ctor = &data.ctors()[c];
         let binders: Vec<(Name, Term)> = data
@@ -2467,7 +2402,6 @@ impl Elaborator {
             );
             body = Term::Lam(x.clone(), Icit::Explicit, Rc::new(body), ProofMark::Unknown);
         }
-        let member = format!("%{}%P%{k}", ctor.name);
         let name: Name = format!("{}.{member}", data.name()).into();
         let span = data.span();
         let id = kernel::declare_def(
@@ -2505,7 +2439,7 @@ impl Elaborator {
                 .args
                 .iter()
                 .cloned()
-                .chain((0..i).map(|j| Value::var(np + j)))
+                .chain((0..i).map(|j| Value::var_unmarked(np + j)))
                 .collect();
             Ok(quote_internal(
                 g,
@@ -3251,8 +3185,10 @@ pub(crate) fn field_patterns(
 /// `ctor_name` (`T.C`), given `h(k): %ak = %bk` for
 /// each data field; `is_proof` says which fields are proofs, and
 /// `{helper}%P%k` (`T.%C%P%k`) must be declared for each. First, for proofs `%z…` of the
-/// proof fields' types: `C %a… = C %a…[%z…]`, along `DecEq.uniqueEq`'s
-/// equations. Then each data field's `J`, the claim for all proofs carried
+/// proof fields' types: `C %a… = C %a…[%z…]`, by `byComputing`, since
+/// conversion treats two proofs of one proposition as equal (docs/core.md,
+/// "Proof irrelevance"). Then each data field's `J`, the claim for all
+/// proofs carried
 /// along: `y q => (%z: P …) -> C %a… = C %b… y %a… %z…`; at the end it's
 /// applied to the `%b`s' proofs. Shared by derived `DecEq` and `Ord`.
 #[allow(clippy::too_many_arguments)]
@@ -3309,23 +3245,9 @@ pub(crate) fn fields_equal(
         args.extend((0..k).map(field));
         apps(var(&helper), args)
     };
+    // `C %a… = C %a…[%z…]` holds by conversion: the two sides differ only in
+    // proofs of the same propositions.
     let mut proof = var("byComputing");
-    for (i, &p) in proofs.iter().enumerate() {
-        let right = built(&|j| {
-            if is_proof[j] {
-                match proofs.iter().position(|q| *q == j) {
-                    Some(at) if at < i => var(&z(j)),
-                    Some(at) if at == i => var("%w"),
-                    _ => var(&a(j)),
-                }
-            } else {
-                var(&a(j))
-            }
-        });
-        let motive = lam(&["%w", "%e"], eq(left.clone(), right));
-        let unique = apps(var("Std.DecEq.uniqueEq"), vec![var(&a(p)), var(&z(p))]);
-        proof = apps(var("J"), vec![motive, proof, unique]);
-    }
     if !proofs.is_empty() {
         let names: Vec<String> = proofs.iter().map(|p| z(*p)).collect();
         let names: Vec<&str> = names.iter().map(String::as_str).collect();

@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `Typ`
+   ╭─[ reject/marked-type-unknown-parameter.sw:7:14 ]
+   │
+ 7 │ type Box (a: Typ) = { it: a }
+   │              ─┬─  
+   │               ╰─── not in scope
+───╯

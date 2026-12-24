@@ -234,21 +234,21 @@ test "Json.Codec: a SafeNat reads any whole number in its bounds, and nothing el
   ["1200", "1200.0", "1.2e3", "-0", "9007199254740991"].map (text => (Json.decodeText text: Result SafeNat Json.Error))
     == [Ok 1200, Ok 1200, Ok 1200, Ok 0, Ok 9007199254740991]
     ∧ ["\"1200\"", "1200.5", "9007199254740993", "1e1000000000", "-1", "null"].map (Json.Tests.problem SafeNat)
-      == ["expected a whole number, found \"1200\"", "expected a whole number, found 12005e-1",
+      == ["expected a whole number, found \"1200\"", "expected a whole number, found 1200.5",
         "expected a whole number from 0 to 9007199254740991, found 9007199254740993",
         "expected a whole number from 0 to 9007199254740991, found 1e1000000000",
         "expected a whole number from 0 to 9007199254740991, found -1", "expected a whole number, found null"]
     ∧ ["-9007199254740992", "0.5"].map (Json.Tests.problem SafeInt)
       == ["expected a whole number from -9007199254740991 to 9007199254740991, found -9007199254740992",
-        "expected a whole number, found 5e-1"]
+        "expected a whole number, found 0.5"]
 
 test "Json.digits: a Nat of any size as a number, read only from digits" :=
   Json.encodeText (1180591620717411303424: Nat) [codec := Json.digits] == "1180591620717411303424"
     ∧ Json.decodeText "1180591620717411303424" [codec := Json.digits] == Ok 1180591620717411303424
     ∧ Json.decodeText "-0" [codec := Json.digits] == Ok 0
     ∧ ["1200.0", "1.2e3", "\"1200\"", "-3"].map (Json.Tests.problem Nat [codec := Json.digits])
-      == ["expected a whole number written out in full, found 12000e-1",
-        "expected a whole number written out in full, found 12e2", "expected a whole number, found \"1200\"",
+      == ["expected a whole number written out in full, found 1200.0",
+        "expected a whole number written out in full, found 1200", "expected a whole number, found \"1200\"",
         "expected a whole number of 0 or more, found -3"]
     ∧ Json.decodeText "-1180591620717411303424" [codec := Json.intDigits] == Ok (-1180591620717411303424)
 
@@ -396,12 +396,11 @@ test "Json.outline: a type's JSON form on one line" :=
       "Dot | Circle {radius: SafeNat} | Polygon {points: [SafeInt], closed: Bool}",
       "Leaf {weight: SafeNat} | Node {label: Text, children: [Tree]}", "{Text: [Json?]}", "\"Nat\""]
 
-test "Json: a number in quotes is read whatever its length, past what the text reader takes of bare digits" :=
-  let long := "9".repeat (Json.maxDigits + 1)
-  Json.toNat Described.Written.Quoted (JText long) == Ok (Described.Data.DNat (Nat.pow 10 (Json.maxDigits + 1) - 1))
+test "Json: a number in quotes is read whatever its length" :=
+  let long := "9".repeat (1001)
+  Json.toNat Described.Written.Quoted (JText long) == Ok (Described.Data.DNat (Nat.pow 10 (1001) - 1))
     ∧ Json.toInt Described.Written.Quoted (JText ("-" ++ long))
-      == Ok (Described.Data.DInt (Nat.pow 10 (Json.maxDigits + 1) - 1).toInt.neg)
-    ∧ (Json.parse long).isErr
+      == Ok (Described.Data.DInt (Nat.pow 10 (1001) - 1).toInt.neg)
 
 test "Json.Error.message: a direction mark in the text that was read is written out" :=
   [(Json.parse "{\"a\u{202e}b\":1,\"a\u{202e}b\":2}").mapError (.message), (Json.parse "\u{202e}").mapError (.message)]

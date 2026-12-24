@@ -206,6 +206,17 @@ test "a room needs a width" := (Room.of (width := 0) (height := 5)).isNone
 
 In `standard`, `101 ≠ 0` and `103 ≠ 0` are checked by computing them; in `Room.of`, the `if` gives the branch both facts. A plain `Bool` test gives its facts too: `if side % 2 == 1 then { side } else …` fills `odd: side % 2 = 1`, and `!=` gives `≠`. A fact from a step that can fail does too: after `Fail.ensure (width != 0) "no width"`, `width ≠ 0` is known on the lines below. When no fact gives the proof, the field is missing, and the message says what it looked for; write it then, `wide = …`, or establish it first. Only proof fields are found: a field that holds data is always given, or has a default.
 
+A proof field takes no part in `==`, `<` or `"${…}"`: two rooms are equal when their data is, whatever the fact says and however each was proved, since two proofs of the same statement are interchangeable ([chapter 10](10-proofs.md)). So a type with a checked field compares like one without, and so does a record that holds one:
+
+<!-- snippet: data.sw#proof-fields-equal -->
+```stitchwort
+test "rooms are compared by their data" := standard == { width = 101, height = 103 }
+
+test "a different room" := standard ≠ { width = 101, height = 7 }
+```
+
+`Room.ext a b widthEq heightEq` is the theorem behind it: two rooms with equal widths and heights are equal.
+
 ### Constructors with named fields
 
 A constructor can be declared with its fields in braces instead of brackets, and then it is built and matched by field name. The fields can have defaults. `Meeting { … }` builds a `Meeting` from named fields, in any order, and the pattern `Meeting { minutes, .. }` reads them:

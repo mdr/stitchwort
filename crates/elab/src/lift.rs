@@ -329,6 +329,10 @@ pub(crate) struct Preadmitted {
     /// What the declaration's attempts learnt about helpers that need a
     /// catch-all arm's marks ([`MarkRetries`]).
     pub marks: MarkRetries,
+    /// Where the kernel's declarations were after the last helper kept for
+    /// the next attempts, or before the first attempt: those since are a
+    /// failed attempt's own (`Elaborator::forget_failed_attempt`).
+    pub kept: Option<stitchwort_core::globals::KernelMark>,
 }
 
 /// Helpers the kernel refused while a variable they capture was marked by
@@ -350,9 +354,9 @@ pub(crate) struct MarkRetries {
     pub proofs_in_place: Vec<Span>,
     /// Refused so far, each with whether it is a lifted proof.
     pub refused: Vec<(Span, bool)>,
-    /// The names of the helpers the attempts given up for these declared:
-    /// the kernel keeps them, so the next attempt numbers its helpers past
-    /// them ([`keys`]) and no name is declared twice.
+    /// The names of the helpers the attempts given up for these declared. The
+    /// helpers themselves are forgotten; the next attempt still numbers its own
+    /// past them ([`keys`]), which leaves gaps and does no harm.
     pub taken: HashSet<String>,
 }
 
@@ -420,6 +424,7 @@ impl Preadmitted {
             && !self.deferred.get()
             && !self.declining
             && self.marks.is_clear()
+            && self.kept.is_none()
     }
 
     pub(crate) fn clear(&mut self) {
@@ -432,6 +437,7 @@ impl Preadmitted {
         self.deferred.set(false);
         self.declining = false;
         self.marks = MarkRetries::default();
+        self.kept = None;
     }
 
     /// Whether the next attempt elaborates the code at `span` again: it
@@ -943,7 +949,7 @@ pub(crate) fn await_helpers(
         return Ok(false);
     }
     let snapshot = crate::undo::Snapshot::take(cx);
-    if crate::unify::unify_awaiting_helpers(&cx.u(), cx.level(), found, expected, drafted)? {
+    if crate::unify::unify_awaiting_helpers(&cx.u_typed(), cx.level(), found, expected, drafted)? {
         cx.e.attempt
             .awaiting_helpers
             .borrow_mut()
@@ -1494,8 +1500,8 @@ fn erased_type(e: &Elaborator, draft: &Draft, ty: &Value) -> Result<bool> {
     let (mut at, mut result) = (draft.env.len(), ty.clone());
     loop {
         match force(g, result)? {
-            Value::Pi(_, _, _, codomain, _) => {
-                result = codomain.apply(g, Value::var(at))?;
+            Value::Pi(_, _, _, codomain, binder) => {
+                result = codomain.open(g, at, binder)?;
                 at += 1;
             }
             Value::Sort(_) | Value::Eq(..) => return Ok(true),
@@ -1761,31 +1767,28 @@ impl Elaborator {
     /// call). Meanwhile each such proof (and each proof it mentions) stands
     /// for itself, as written, and only those solutions are taken back
     /// after. Which proof doesn't matter to a motive or a goal (rule I). A
-    /// proof holding an open goal can't stand for itself yet, and is left as
-    /// it is; one holding a `match` not lifted yet stands with the `match`
-    /// as its draft's call, and if a motive then can't be checked, the
-    /// attempt fails and the next has the `match` admitted early, with the
-    /// proofs in it (`Elaborator::preadmit`).
+    /// proof holding an open goal stands for itself once the goal is assumed,
+    /// so the goals that can be are assumed first, and again after each round
+    /// of proofs, whose standing may let a goal that mentions them be stated
+    /// (`ys.getLt (xs.getLt a [ok := ?]) [ok := ?]`); one holding a goal that
+    /// can't be is left as it is. One holding a `match` not lifted yet stands
+    /// with the `match` as its draft's call, and if a motive then can't be
+    /// checked, the attempt fails and the next has the `match` admitted
+    /// early, with the proofs in it (`Elaborator::preadmit`).
     fn check_motives_and_assume_goals(&mut self) -> Result<()> {
         let mut stood = Vec::new();
         let checked = (|| {
-            let drafts = self.attempt.drafts.borrow();
-            for m in self.mentioned_proofs(&drafts)? {
-                let Some(d) = drafts.iter().find(|d| d.meta == m) else {
-                    continue;
-                };
-                // A `match` in the proof, drafted but not lifted yet, stays
-                // as its frozen metavariable's call; an open goal can't.
-                let keep = |m: usize| self.attempt.store.meta_frozen(m) && !self.is_goal(m);
-                let proof = match self.proof_in_spine(d, &keep) {
-                    Ok(proof) => proof,
-                    Err(e) if crate::undo::fatal(&e) => return Err(e),
-                    Err(_) => continue,
-                };
-                self.metas()
-                    .solve_meta(d.meta, self.spine_lambdas(d, proof)?);
-                stood.push(d.meta);
+            loop {
+                if self.pending_goals() > 0 {
+                    self.assume_goals();
+                }
+                let before = stood.len();
+                self.stand_proofs(&mut stood)?;
+                if stood.len() == before || self.pending_goals() == 0 {
+                    break;
+                }
             }
+            let drafts = self.attempt.drafts.borrow();
             for d in drafts.iter().filter(|d| d.motive_later) {
                 crate::matching::check_motive_when_lifted(self, d)?;
             }
@@ -1800,6 +1803,30 @@ impl Elaborator {
             self.decl.arounds.borrow_mut().clear();
         }
         checked
+    }
+
+    /// One round of [`Self::check_motives_and_assume_goals`]: has each
+    /// lifted proof mentioned that can, and doesn't yet, stand for itself,
+    /// adding its metavariable to `stood`.
+    fn stand_proofs(&self, stood: &mut Vec<usize>) -> Result<()> {
+        let drafts = self.attempt.drafts.borrow();
+        for m in self.mentioned_proofs(&drafts)? {
+            let Some(d) = drafts.iter().find(|d| d.meta == m && !stood.contains(&m)) else {
+                continue;
+            };
+            // A `match` in the proof, drafted but not lifted yet, stays
+            // as its frozen metavariable's call; an open goal can't.
+            let keep = |m: usize| self.attempt.store.meta_frozen(m) && !self.is_goal(m);
+            let proof = match self.proof_in_spine(d, &keep) {
+                Ok(proof) => proof,
+                Err(e) if crate::undo::fatal(&e) => return Err(e),
+                Err(_) => continue,
+            };
+            self.metas()
+                .solve_meta(d.meta, self.spine_lambdas(d, proof)?);
+            stood.push(d.meta);
+        }
+        Ok(())
     }
 
     /// The lifted proofs that the motives checked at lifting mention (in
@@ -2577,6 +2604,9 @@ impl Elaborator {
             }
             if draft.local.is_some() {
                 return d;
+            }
+            if let Some(split) = crate::cases::refused_split(self, draft, &d) {
+                return split;
             }
             Diagnostic::error(
                 "E-MATCH-MOTIVE",
@@ -4258,6 +4288,9 @@ mod tests {
         assert!(!p.is_clear());
         p.clear();
         p.marks.taken.insert("f.go".into());
+        assert!(!p.is_clear());
+        p.clear();
+        p.kept = Some(stitchwort_core::Kernel::default().mark());
         assert!(!p.is_clear());
         p.clear();
         assert!(p.is_clear());

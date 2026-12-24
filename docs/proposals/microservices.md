@@ -218,7 +218,7 @@ candidates):
 | In the sample | Today | Wanted |
 |---|---|---|
 | The fake world | "a handler handles one ability" (`E-ABILITY`): three handlers, nested as thunks, each naming `State World` | one handler for several abilities, or a flat `with a, b, c` stack |
-| `Courier.quote (postcode, weight), resume =>` | `E-HANDLER`: a clause's argument is a name; operations take one argument | patterns in clauses; several arguments |
+| `Courier.quote (postcode, weight), resume =>` | works (SW-7602): the argument may be a pattern that can't fail, and an operation takes one argument | patterns that can fail ([handler-clause-patterns.md](handler-clause-patterns.md), D4195) |
 | `items.map Json.render` | `E-TERMINATION` on the nested type, also when eta-expanded; two list helpers written by hand | recursion through `map` (rules 1 and 2 of recursion-through-map.md, parked by D3611). JSON is the standard nested type: every function on it meets this |
 | Typed errors | `Fail` carries only `Text`; a typed stop is an ability returning `Empty`, an `absurd` wrapper and a handler, by hand | `Throw e` in std |
 | Codecs | `Parcel.toJson` and the field-by-field decode are by hand | deriving (SW-3382) |

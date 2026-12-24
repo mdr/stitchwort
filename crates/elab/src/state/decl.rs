@@ -114,6 +114,15 @@ pub(crate) struct Decl {
     /// The plans that rule made in the body attempt being elaborated, also
     /// in parts of it later undone.
     pub(crate) variable_plans: Cell<usize>,
+    /// Set while the literals and dictionaries of an `if h: p` or an
+    /// annotation `(proof: p)` are settled before `h` is used
+    /// (`Elaborator::settle_proposition`): in a body's second attempt
+    /// (`Elaborator::propositions_retried`), made when the first failed.
+    pub(crate) settle_propositions: Cell<bool>,
+    /// Whether such a proposition had something of its own left to settle,
+    /// in the body attempt being elaborated, also in parts of it later
+    /// undone.
+    pub(crate) proposition_waited: Cell<bool>,
     /// Above zero while an application is elaborated again after its
     /// result type, compared with its expected type by the arguments of the
     /// two calls (the plain comparison having failed), was used first and
@@ -404,6 +413,16 @@ pub(crate) struct Decl {
     /// it is more specific than the first way's).
     pub(crate) auto_equation_failed:
         RefCell<stitchwort_core::collections::HashMap<Span, Option<stitchwort_syntax::Diagnostic>>>,
+    /// For an `if` on a `Bool` test checked again with the test's fact and
+    /// kept plain, since that failed too (`check::check_if_in`): the
+    /// `[auto]` argument the plain way fails at first, by its call's span and
+    /// its error's message (two arguments of one call share the span), with
+    /// the error at the later one the retry failed at, having proved the
+    /// first. That is the one to report: the first is no mistake of the
+    /// program's.
+    pub(crate) if_retry_failed: RefCell<
+        stitchwort_core::collections::HashMap<(Span, String), stitchwort_syntax::Diagnostic>,
+    >,
     /// For each unnamed generalised `match` (by its span and its first
     /// unnamed scrutinee's) whose arms failed and wanted its equation
     /// (match-refinement.md R2), and for each goal and hypotheses it met
@@ -563,6 +582,8 @@ impl Decl {
             no_variable_propagation,
             variable_propagation,
             variable_plans,
+            settle_propositions,
+            proposition_waited,
             no_argument_propagation,
             no_holding,
             holes_by_arguments,
@@ -621,6 +642,7 @@ impl Decl {
             equation_wanted,
             auto_equation,
             auto_equation_failed,
+            if_retry_failed,
             wanted_equation,
             guard_refined,
             unrefined_guards,
@@ -647,6 +669,8 @@ impl Decl {
             ),
             ("variable_propagation", !variable_propagation.get()),
             ("variable_plans", variable_plans.get() == 0),
+            ("settle_propositions", !settle_propositions.get()),
+            ("proposition_waited", !proposition_waited.get()),
             (
                 "no_argument_propagation",
                 no_argument_propagation.get() == 0,
@@ -711,6 +735,7 @@ impl Decl {
                 "auto_equation_failed",
                 auto_equation_failed.borrow().is_empty(),
             ),
+            ("if_retry_failed", if_retry_failed.borrow().is_empty()),
             ("wanted_equation", wanted_equation.borrow().is_empty()),
             ("guard_refined", guard_refined.borrow().is_empty()),
             ("unrefined_guards", unrefined_guards.get() == 0),

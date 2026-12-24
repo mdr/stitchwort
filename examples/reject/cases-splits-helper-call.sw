@@ -1,27 +1,18 @@
--- expect-error: E-CASES-BUDGET
--- `cases` meets a call of a helper with abilities under a handler and takes
--- the computation apart as data, one operation after another. The note
--- offers a split on what the call did, `match reify (() => caller …)`,
--- which needs no lemma about the helper and no change to it (SW-7728); the
--- proof that works is the theorem below it.
-import Std (Option, Result, Text, Throw)
+-- expect-error: E-CASES
+-- `caller` always throws `NoToken`, but only induction on `tries` shows it.
+-- `cases` can't split a number, so it takes the call apart as data instead,
+-- into `Done` and `Call`, and is left with a thrown value it knows nothing
+-- about. The note says what it did and offers `match reify` on the call
+-- (SW-7728), which splits the same way in the user's words.
+import Std (Nat, Result, Text, Throw)
 
 type Refusal = | NoToken | UnknownToken
 
-def caller (header: Option Text): {Throw Refusal} Text :=
-  let Some ("Bearer " ++ token) := header else Throw.throw NoToken
-  if token == "s3cret" then "ada" else Throw.throw UnknownToken
+def caller (tries: Nat): {Throw Refusal} Text := match tries with
+  | Zero => Throw.throw NoToken
+  | Succ fewer => caller fewer
 
-def greeting (header: Option Text): Result Text Refusal := Throw.toResult (() => "hello ${caller header}")
+def whoIs (tries: Nat): Result Text Refusal := Throw.toResult (() => caller tries)
 
-theorem refusedAsCallerRefuses ∀ (header: Option Text) (refusal: Refusal)
-    (refused: Throw.toResult (() => caller header) = Err refusal):
-    greeting header = Err refusal :=
+theorem onlyNoToken ∀ (tries: Nat) (refusal: Refusal) (turnedAway: whoIs tries = Err refusal): refusal = NoToken :=
   cases
-
-theorem refusedAsCallerRefusesBySplit ∀ (header: Option Text) (refusal: Refusal)
-    (refused: Throw.toResult (() => caller header) = Err refusal):
-    greeting header = Err refusal :=
-  match reify (() => caller header) with
-    | return name => cases
-    | Throw.raise thrown, _ => cases

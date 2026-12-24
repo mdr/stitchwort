@@ -262,7 +262,7 @@ theorem thirdOfTriple ∀ (k: Int): (3 * k) / 3 = k := arithmetic
 theorem sizeOfSum ∀ (x y: Int): (x + y).natAbs ≤ x.natAbs + y.natAbs := arithmetic
 ```
 
-On `Int`, an unknown may be negative, while `n.toInt` of a `Nat` is known to be at least 0, so `Nat` and `Int` facts mix; `x / 3` and `x % 3` are unknowns with `3 * (x / 3) + x % 3 = x` and `0 ≤ x % 3 < 3`. `x.natAbs`, the size of `x`, is known to be `x` or `0 - x`, so `(x + y).natAbs ≤ x.natAbs + y.natAbs` is `arithmetic` too. If the facts contradict each other, `arithmetic` proves any goal, not only an arithmetic one. `arithmetic [p, q]` adds the facts `p` and `q`, such as lemmas applied to arguments. Anything that isn't linear arithmetic (`x * y`, `xs.length`, a function call) is treated as an unknown number, though a field of a record written out, `{ row = 1, column = 0 }.row`, is computed first.
+On `Int`, an unknown may be negative, while `n.toInt` of a `Nat` is known to be at least 0, so `Nat` and `Int` facts mix; `x / 3` and `x % 3` are unknowns with `3 * (x / 3) + x % 3 = x` and `0 ≤ x % 3 < 3`. `x.natAbs`, the size of `x`, is known to be `x` or `0 - x`, so `(x + y).natAbs ≤ x.natAbs + y.natAbs` is `arithmetic` too. If the facts contradict each other, `arithmetic` proves any goal, not only an arithmetic one. `arithmetic [p, q]` adds the facts `p` and `q`, such as lemmas applied to arguments. A record in scope that carries proofs brings them along: with a `d: Dial 9` in scope, where `type Dial (highest: Nat) = { position: Nat, inRange: position <= highest }`, `arithmetic` proves `d.position <= 9` without being handed `d.inRange`. Anything that isn't linear arithmetic (`x * y`, `xs.length`, a function call) is treated as an unknown number, though a field of a record written out, `{ row = 1, column = 0 }.row`, is computed first.
 
 Comparisons may be joined with `&&`, `||` and `not`, as `Bool`s (`(a == b || a < c) = True`) or as propositions (`p ∨ q`, `p ∧ q`, `¬p`), and `==` and `!=` on numbers count as comparisons. A fact that is a disjunction is split into its two cases, each proved separately, when the other facts aren't enough (up to 8 splits); a goal that is one is proved by cases on one side, the other side proved where it fails:
 
@@ -831,6 +831,31 @@ def spaceLeft (used capacity: Nat) (room: used < capacity): Nat := capacity - us
 def spaceAfterOne (used capacity: Nat) (room: used + 1 < capacity): Nat := spaceLeft (used + 1) capacity auto
 ```
 
+For a statement with no variables, the same term has a second name, `byDecision` (`import Std (byDecision)`): it runs the statement's check, for a comparison, a membership, or these joined by `∧`, `∨` and `¬`. `byComputing` isn't the tool there unless the statement is an equation, and the error says which is:
+
+<!-- snippet: errors/by-computing-proposition.sw -->
+```stitchwort
+type Shift = { start: Nat, finish: Nat, ok: start < finish ∧ finish ≤ 1440 }
+
+def day: Shift := { start = 480, finish = 1080, ok = byComputing }
+```
+
+<!-- output: check errors/by-computing-proposition.sw -->
+```text
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ errors/by-computing-proposition.sw:3:54 ]
+   │
+ 3 │ def day: Shift := { start = 480, finish = 1080, ok = byComputing }
+   │                                                      ─────┬─────
+   │                                                           ╰─────── `byComputing` proves an equation or `Unit`, but the expected type is `480 < 1080 ∧ 1080 ≤ 1440`
+   │
+   │ Note 1: this statement has no variables, so if its kind can be checked by running it (a comparison, a membership, `∧`, `∨`, `¬`), it is proved by `byDecision` (`import Std (byDecision)`)
+   │
+   │ Note 2: or leave `ok` out: a proof field left out of a record is found the same way
+───╯
+1 error: in `day`
+```
+
 A `Bool` can be stated too. Where a statement is expected (after the colon, in a parameter's type, in `if h: …`, or beside `∧`, `∨`, `¬`, `→` and `↔`), a `Bool` `b` means `b = True`, the statement that it computes to `True`. `∧`, `∨` and `¬` there are always the statement operators, each `Bool` beside them read on its own: `isSmall m ∧ isSmall n` is `isSmall m = True ∧ isSmall n = True`.
 
 <!-- snippet: proofs.sw#bool-statement -->
@@ -940,7 +965,20 @@ Matching on a decision's test, `match e: d.holds with`, works even where the goa
 
 The same goes for a proof written in the goal whose type is about what you match on. In `Some ((f n).get (h n)) = f n`, with `h: ∀ (k: Nat) => f k ≠ None`, `match returned: f n with` takes `h n` out as a proof about the pattern, so the `Some v` arm's goal computes and the `None` arm can still use `h n returned`. You don't have to restate a lemma with the proof as a parameter to match on it. This is for proofs only: data in such a place (a `Tagged 2` where the goal would need a `Tagged x`) is still `E-MATCH-MOTIVE`, and the message names it (`examples/accept/match-motive-proof-term.sw`, `examples/reject/match-motive-data-term.sw`). `rewrite` does the same: with `e: f n = Some m`, `rewrite e` proves that goal, carrying `h n` along `e` to a proof of `Some m ≠ None` (`examples/accept/rewrite-proof-term.sw`).
 
-When the `if` is in the body of a `decreasing` function and its branch uses the proof (`if inside: position < xs.length then xs.getLt position else …`), `rewrite f.unfold` followed by a `match` on the condition fails with `E-MATCH-MOTIVE`: the `getLt` call's proof depends on the decision, so the condition can't be generalised. Use `match induct (f args)` instead. It splits the goal along the function's own cases, one for each way through its `if`s (`eqIfTrue`, `eqIfFalseIfTrue`, …), and each case is given the condition's proof or refutation as a hypothesis, then the induction hypotheses:
+A record with a proof field is built under such an `if`: `if ok: low ≤ high then Some { low, high, ok } else None`. To show that a value is read back, use `cases`, or `rewrite ok` with the proof you have: either goes to the branch, which keeps a proof of its own test, and any two proofs of a proposition are equal:
+
+<!-- snippet: proofs.sw#read-back -->
+```stitchwort
+type Span = { low: Nat, high: Nat, ok: low ≤ high }
+
+def Span.read (low high: Nat): Option Span := if ok: low ≤ high then Some { low, high, ok } else None
+
+theorem Span.readBack ∀ (span: Span): Span.read span.low span.high = Some span := cases
+
+theorem Span.readValid ∀ (low high: Nat) (ok: low ≤ high): Span.read low high = Some { low, high, ok } := rewrite ok
+```
+
+When the `if` is in the body of a `decreasing` function, `rewrite f.unfold` followed by a `match` on the condition splits it the same way (`examples/accept/match-if-decision-getlt.sw`). `match induct (f args)` often says more. It splits the goal along the function's own cases, one for each way through its `if`s (`eqIfTrue`, `eqIfFalseIfTrue`, …), and each case is given the condition's proof or refutation as a hypothesis, then the induction hypotheses:
 
 <!-- snippet: proofs.sw#induct-if -->
 ```stitchwort
@@ -960,7 +998,7 @@ theorem entryAtInside ∀ (xs: List Nat) (position: Nat)
     | eqIfFalseIfFalse _ fits _ _ => Void.impossible (fits inside)
 ```
 
-The error's note names the cases. `examples/reject/match-if-decision-getlt.sw` shows it.
+A `match` on such a condition that gives data rather than a proof is still `E-MATCH-MOTIVE`, whose note names the function's cases (`examples/reject/match-if-decision-getlt.sw`).
 
 ## How many calls: `f.time`
 

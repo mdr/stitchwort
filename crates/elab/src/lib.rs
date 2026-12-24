@@ -71,6 +71,7 @@ mod derive_ext;
 mod derive_finite;
 mod derive_index;
 mod derive_induct;
+mod derive_mark;
 mod derive_ord;
 mod derive_show;
 mod doc_links;
@@ -444,13 +445,15 @@ pub struct FailedDecl {
     /// for `Ord Colr`). An instance whose signature failed is never
     /// registered, so a search that needed it says so with this.
     pub instance_of: Option<String>,
+    /// For the instance a mark asks for, the marked type's name: what the
+    /// user wrote, which a message gives in place of `name`.
+    pub shown: Option<String>,
 }
 
 impl FailedDecl {
     /// `Namespace.name`, the name audit and the summary give it.
     pub fn full_name(&self) -> String {
-        // What a mark generated is shown as the type it is written on.
-        let name = stitchwort_syntax::marks::shown_name(&self.name);
+        let name = self.shown.as_ref().unwrap_or(&self.name);
         if self.namespace.is_empty() {
             name.to_string()
         } else {
@@ -1473,6 +1476,15 @@ const RUN_LOOPS: &[RunLoop] = &[
     },
 ];
 
+/// A generated definition ([`Elaborator::definitions_of`]).
+struct Generated<'a> {
+    /// The module item it is generated for, in whose file its names are
+    /// looked up, where that may not be the one being checked.
+    item: Option<usize>,
+    signature: &'a Decl,
+    equations: &'a [Decl],
+}
+
 impl Elaborator {
     /// The unifier, on this elaborator's metavariables and attempt.
     /// What the evaluator reads: the kernel's side, with this elaborator's
@@ -1500,6 +1512,7 @@ impl Elaborator {
             attempt: &self.attempt,
             stats: &self.session.stats,
             instances: Some(&self.tables.instances),
+            types: None,
         }
     }
 
@@ -2240,11 +2253,16 @@ impl Elaborator {
 
     /// Rewinds the environment to `mark`, which also clears the
     /// metavariables: the types navigation has noted are printed first,
-    /// while their metavariables still have their solutions (SW-1072).
-    /// Called partway through a declaration's check, so the running
-    /// operation's budget is kept (`Kernel::forget_since`, not `rewind`).
+    /// while their metavariables still have their solutions (SW-1072), and so
+    /// are the open goals noted: a definition with a `?` is rewound past
+    /// when an equation about it is skipped (`equations.rs`), and its goals
+    /// are printed only at the end of the component (SW-7875). Called partway
+    /// through a declaration's check, so the running operation's budget is
+    /// kept (`Kernel::forget_since`, not `rewind`).
     pub(crate) fn rewind_globals(&mut self, mark: &stitchwort_core::globals::KernelMark) {
         self.flush_navigation();
+        self.flush_goals();
+        let defs_before = self.kernel.env.def_count();
         self.forget_globals_since(mark);
         self.attempt.store.clear_metas();
         // Their unknowns are gone, and the numbers will be reused.
@@ -2260,6 +2278,82 @@ impl Elaborator {
         self.decl
             .run_twins
             .retain(|t| live(&t.helper) && live(&t.twin) && t.members.iter().all(live));
+        if ids.defs < defs_before {
+            self.forget_numbers_from(ids.defs);
+        }
+    }
+
+    /// Forgets what is kept about the definitions numbered `defs` and up,
+    /// which [`Self::rewind_globals`] forgot and whose numbers the next ones
+    /// made reuse: the rows of lifted helpers, what the caches worked out,
+    /// the goals kept as terms for `search --at`, and the declaration's own
+    /// notes. A memo's entry goes if a term in it mentions one.
+    fn forget_numbers_from(&mut self, defs: usize) {
+        let live = |id: &DefId| id.0 < defs;
+        self.tables.forget_helpers_from(defs);
+        self.caches.forget_from(defs);
+        (self.present.goal_snapshots.get_mut()).retain(|(_, s)| !s.mentions_from(defs));
+        self.kernel.machine.transparent.forget_from(defs);
+        let decl = &mut self.decl;
+        decl.local_helpers.retain(|(_, id, _)| live(id));
+        decl.owner_helpers.get_mut().retain(live);
+        decl.matches_shown.get_mut().retain(|(_, id)| live(id));
+        decl.stuck_on_goal.get_mut().retain(live);
+        for contexts in decl.wanted_equation.get_mut().values_mut() {
+            contexts.retain(|(context, _)| !context.mentions_from(defs));
+        }
+        for contexts in decl.auto_equation.get_mut().values_mut() {
+            contexts.retain(|(context, _)| !context.mentions_from(defs));
+        }
+    }
+
+    /// Forgets what the attempts at a body that failed declared and nothing
+    /// kept for the next one (`Preadmitted::kept`): a `match` or lifted
+    /// proof the kernel refused, or that it admitted before the body failed.
+    /// The next attempt makes its own, under the same names, so nothing
+    /// declares one twice. Only between attempts, when no term of the
+    /// failed one is left.
+    fn forget_failed_attempt(&mut self) {
+        let kept = self.decl.preadmitted.borrow().kept.clone();
+        let Some(mark) = kept.filter(|m| m.defs() < self.kernel.env.def_count()) else {
+            return;
+        };
+        self.rewind_globals(&mark);
+    }
+
+    /// [`Self::forget_failed_attempt`] after a whole run at a body failed
+    /// ([`Self::with_local_retries`]) and before what the next needs is made
+    /// (a time function, a library file), which must stay.
+    pub(crate) fn forget_failed_run(&mut self) {
+        self.clear_metas();
+        self.forget_failed_attempt();
+    }
+
+    /// The open goals an error so far is stuck on, by the assumptions'
+    /// labels, which an attempt's own assumptions keep when the next makes
+    /// them again under other numbers.
+    fn stuck_goals(&self, ids: &[DefId]) -> Vec<stitchwort_core::globals::Assumption> {
+        (ids.iter())
+            .filter_map(|id| self.kernel.def(*id).assumption().cloned())
+            .collect()
+    }
+
+    /// Puts back the goals a first attempt's error was stuck on
+    /// ([`Self::stuck_goals`]), as they are numbered after the second. One
+    /// the second never assumed is left out, unless all were: then the
+    /// second's own are kept.
+    fn restore_stuck_goals(&self, first: &[stitchwort_core::globals::Assumption]) {
+        let found: Vec<DefId> = if first.is_empty() {
+            Vec::new()
+        } else {
+            (self.kernel.env.defs().iter().enumerate())
+                .filter(|(_, d)| d.assumption().is_some_and(|a| first.contains(a)))
+                .map(|(i, _)| DefId(i))
+                .collect()
+        };
+        if first.is_empty() || !found.is_empty() {
+            *self.decl.stuck_on_goal.borrow_mut() = found;
+        }
     }
 
     pub(crate) fn clear_metas(&self) {
@@ -2606,6 +2700,7 @@ impl Elaborator {
         let (body, probe, ty) = loop {
             self.decl.local_helpers.clear();
             self.decl.preadmitted.borrow_mut().clear();
+            let start = self.kernel.mark();
             let result = self.with_local_retries(&label, &shown, |e| {
                 *e.decl.sides_capture.borrow_mut() = SidesCapture {
                     wanted: probe::wanted(expr),
@@ -2655,22 +2750,36 @@ impl Elaborator {
                 // A test that may fail has its sides computed on their own,
                 // since the ones noted while checking it are variables its
                 // computations' results were bound to.
-                if fallible && !partial {
-                    probe::fallible_sides(e, expr, span);
+                if fallible || partial {
+                    // Checking a side again must not note the test's `?`s
+                    // again, at another type.
+                    let goals = e.pending_goals();
+                    probe::fallible_sides(e, expr, span, partial);
+                    e.drop_goals_since(goals);
                 }
                 // Nothing refers to the test, so its helpers are admitted first.
                 e.lift(&label, false)?;
                 let body = e.finish(&term, 0)?;
                 // The probe is only for showing a failure: what can't be
-                // finished is left out. A partial test has none: its parts
-                // can't be computed apart from the run.
-                let probe =
-                    (!partial).then(|| probe::build(e, &e.decl.sides_capture.borrow(), expr));
-                Ok((body, probe, ty))
+                // finished is left out.
+                let probe = probe::build(e, &e.decl.sides_capture.borrow(), expr);
+                Ok((body, Some(probe), ty))
             });
+            if result.is_err() {
+                self.keep_nothing_since(start);
+            }
             match result {
-                Err(d) if !partial && d.kind == Kind::Partial => partial = true,
+                Err(d) if !partial && d.kind == Kind::Partial => {
+                    self.forget_failed_run();
+                    // A failure's explanation computes each side through
+                    // `testOutcome`.
+                    if !self.unit.loading_prelude {
+                        self.load_test_outcome()?;
+                    }
+                    partial = true;
+                }
                 Err(d) if !fallible && d.kind == Kind::Ability => {
+                    self.forget_failed_run();
                     self.load_test_outcome()?;
                     fallible = true;
                 }
@@ -3585,7 +3694,7 @@ impl Elaborator {
             let level = env.len();
             let (a, b) = (eval(g, &env, ty)?, eval(g, &env, first_ty)?);
             same = x == y && stitchwort_core::value::conv(g, level, &a, &b)?;
-            env.push(Value::var(level));
+            env.push(Value::var_unmarked(level));
         }
         if !same {
             return Err(Diagnostic::error(
@@ -3945,11 +4054,29 @@ impl Elaborator {
     /// `derive.rs`): every signature, then every body, then the kernel
     /// admits them together. One on its own is [`Self::definition`].
     fn definitions(&mut self, group: &[(Decl, Vec<Decl>)]) -> Result<()> {
-        if let [(signature, equations)] = group {
-            return self.definition(signature, equations);
+        let group: Vec<Generated> = (group.iter())
+            .map(|(signature, equations)| Generated {
+                item: None,
+                signature,
+                equations,
+            })
+            .collect();
+        self.definitions_of(&group)
+    }
+
+    /// [`Self::definitions`], each for the module item it names, if any: on
+    /// an error that item is left as the current one.
+    fn definitions_of(&mut self, group: &[Generated]) -> Result<()> {
+        if let [one] = group {
+            self.at_item(one.item);
+            return self.definition(one.signature, one.equations);
         }
         let mut ids = Vec::new();
-        for (signature, _) in group {
+        for &Generated {
+            item, signature, ..
+        } in group
+        {
+            self.at_item(item);
             let Decl::Signature { name: def_name, .. } = signature else {
                 unreachable!()
             };
@@ -3963,23 +4090,32 @@ impl Elaborator {
         let mut bodies = Vec::new();
         self.decl.local_helpers.clear();
         self.decl.preadmitted.borrow_mut().clear();
-        for ((signature, equations), id) in group.iter().zip(&ids) {
-            let Decl::Signature { name: def_name, .. } = signature else {
+        for (one, id) in group.iter().zip(&ids) {
+            self.at_item(one.item);
+            let Decl::Signature { name: def_name, .. } = one.signature else {
                 unreachable!()
             };
             self.clear_metas();
             self.unit.module.phase = Phase::Body;
-            let (body, members) = self.lifted_body(*id, def_name, equations)?;
+            let (body, members) = self.lifted_body(*id, def_name, one.equations)?;
             bodies.push((*id, body));
             bodies.extend(members);
         }
         kernel::define_group(&mut self.kernel, &self.tables, &bodies)
             .map_err(|d| self.explain_lifted(d))?;
         self.bind_local_helpers()?;
-        for ((signature, _), id) in group.iter().zip(&ids) {
-            self.after_definition(signature, *id)?;
+        for (one, id) in group.iter().zip(&ids) {
+            self.at_item(one.item);
+            self.after_definition(one.signature, *id)?;
         }
         Ok(())
+    }
+
+    /// Makes `item`, if there is one, the module item being checked.
+    fn at_item(&mut self, item: Option<usize>) {
+        if item.is_some() {
+            self.unit.module.item = item;
+        }
     }
 
     /// Once their owner is final, its local definitions can be named from
@@ -4045,10 +4181,6 @@ impl Elaborator {
                     _ => None,
                 })
                 .collect();
-            let library = |name: &str| {
-                !name.contains('.') && self.scope.get(&format!("Std.{name}")).is_some()
-            };
-            let d = crate::attributes::mark_field_error(&def_name.text, d, &library);
             crate::arrow_bind::last_line_note(d, &bodies)
         })
     }
@@ -4064,10 +4196,94 @@ impl Elaborator {
         mut attempt: impl FnMut(&mut Self) -> Result<T>,
     ) -> Result<T> {
         let outer = std::mem::take(&mut *self.decl.builds.borrow_mut());
-        let result = self
-            .variables_retried(|e| e.settle_retried(|e| e.local_retries(key, owner, &mut attempt)));
+        self.keep_declared();
+        let result = self.propositions_retried(|e| {
+            e.variables_retried(|e| e.settle_retried(|e| e.local_retries(key, owner, &mut attempt)))
+        });
+        // After a failure the mark stays, for a caller that has the body
+        // checked again in another way to forget this run's helpers first
+        // (`Self::forget_failed_run`).
+        if result.is_ok() {
+            self.decl.preadmitted.borrow_mut().kept = None;
+        }
         *self.decl.builds.borrow_mut() = outer;
         result
+    }
+
+    /// Runs `attempt`, the elaboration of a body; if it fails and a named
+    /// condition or an annotation in it was a proposition with literals or
+    /// dictionaries still to be settled (`if h: 1200 ≤ 30000 then …`), runs
+    /// it once more with those settled before the proof is used
+    /// ([`Self::settle_proposition`], SW-7790). A body that checks without
+    /// is the same term as before the rule. If both fail, the first error is
+    /// given (unless the second found false what the first couldn't
+    /// decide), with what the first attempt left for the messages; the goals
+    /// and the types noted for the editor are the second's, as in
+    /// [`Self::settle_retried`].
+    fn propositions_retried<T>(
+        &mut self,
+        mut attempt: impl FnMut(&mut Self) -> Result<T>,
+    ) -> Result<T> {
+        let outer_on = self.decl.settle_propositions.replace(false);
+        let outer_waited = self.decl.proposition_waited.replace(false);
+        let warnings = self.unit.warnings.len();
+        let lambda_warnings = self.attempt.lambda_warnings.borrow().len();
+        let branch_errors = self.attempt.branch_errors.borrow().len();
+        let flags = (
+            self.decl.failed_mentioned.get(),
+            self.decl.stuck_on_goal.borrow().clone(),
+        );
+        let first = attempt(self);
+        let waited = self.decl.proposition_waited.replace(outer_waited);
+        let first_error = match first {
+            Err(e) if waited && !undo::fatal(&e) && e.code != goals::UNFINISHED => e,
+            first => {
+                self.decl.settle_propositions.set(outer_on);
+                return first;
+            }
+        };
+        // Pending since `attempt`'s first `clear_metas`, so all its own.
+        self.drop_goals_since(0);
+        self.drop_local_types_since(0);
+        self.drop_steps_since(0);
+        self.drop_probe_pending();
+        let first_warnings = self.unit.warnings.split_off(warnings);
+        let first_lambda_warnings =
+            (self.attempt.lambda_warnings.borrow_mut()).split_off(lambda_warnings);
+        let first_branches = (self.attempt.branch_errors.borrow_mut()).split_off(branch_errors);
+        let first_flags = (
+            self.decl.failed_mentioned.replace(flags.0),
+            self.stuck_goals(&self.decl.stuck_on_goal.replace(flags.1)),
+        );
+        self.decl.settle_propositions.set(true);
+        let fired = retries::fire(retries::Site::PropositionsBody, None, &first_error);
+        let again = attempt(self);
+        fired.outcome(&again);
+        self.decl.settle_propositions.set(outer_on);
+        self.decl.proposition_waited.set(outer_waited);
+        match again {
+            // Settled, `most ≤ 100000` is `300000 ≤ 100000`: that it is false
+            // says more than that it couldn't be decided.
+            Err(again) if first_error.kind == Kind::StuckGoal && again.kind == Kind::FalseGoal => {
+                Err(again)
+            }
+            Err(again) if !undo::fatal(&again) && again.code != goals::UNFINISHED => {
+                self.unit.warnings.truncate(warnings);
+                self.unit.warnings.extend(first_warnings);
+                let mut lambda = self.attempt.lambda_warnings.borrow_mut();
+                lambda.truncate(lambda_warnings);
+                lambda.extend(first_lambda_warnings);
+                drop(lambda);
+                let mut branches = self.attempt.branch_errors.borrow_mut();
+                branches.truncate(branch_errors);
+                branches.extend(first_branches);
+                drop(branches);
+                self.decl.failed_mentioned.set(first_flags.0);
+                self.restore_stuck_goals(&first_flags.1);
+                Err(first_error)
+            }
+            again => again,
+        }
     }
 
     /// Runs `attempt`, the elaboration of a body, with variables a call's
@@ -4192,7 +4408,7 @@ impl Elaborator {
             .split_off(branch_errors);
         let first_flags = (
             self.decl.failed_mentioned.replace(flags.0),
-            self.decl.stuck_on_goal.replace(flags.1),
+            self.stuck_goals(&self.decl.stuck_on_goal.replace(flags.1)),
         );
         self.decl.settling.set(false);
         let fired = retries::fire(retries::Site::SettleBody, None, &e);
@@ -4206,7 +4422,7 @@ impl Elaborator {
                 branches.extend(first_branches);
                 drop(branches);
                 self.decl.failed_mentioned.set(first_flags.0);
-                *self.decl.stuck_on_goal.borrow_mut() = first_flags.1;
+                self.restore_stuck_goals(&first_flags.1);
                 Err(settle_note(e, &settled))
             }
             again => again,
@@ -4247,6 +4463,7 @@ impl Elaborator {
             drop(preadmitted);
             drop(warnings);
             self.clear_metas();
+            self.forget_failed_attempt();
             *self.decl.owner.borrow_mut() = vec![key.to_string()];
             self.attempt.local_keys.borrow_mut().clear();
             self.attempt.branch_errors.borrow_mut().truncate(others);
@@ -4293,8 +4510,8 @@ impl Elaborator {
             // A helper the kernel refused while a variable it captures was
             // marked by a catch-all arm is lifted again with the marks kept
             // (`lift::MarkRetries`), once nothing else can be admitted.
-            // The helpers the attempt declared stay declared, so the next
-            // numbers its own past them.
+            // The next numbers its own past the attempt's, whose helpers are
+            // forgotten as any failed attempt's are.
             let marks = |e: &Self| {
                 let mut preadmitted = e.decl.preadmitted.borrow_mut();
                 if !preadmitted.marks.want_refused() {
@@ -4308,7 +4525,11 @@ impl Elaborator {
                 );
                 true
             };
-            match self.preadmit(key) {
+            let preadmitted = self.preadmit(key);
+            if matches!(&preadmitted, Ok(p) if p.admitted) {
+                self.keep_declared();
+            }
+            match preadmitted {
                 Ok(p) if p.admitted && self.decl.preadmitted.borrow().len() > before => {}
                 Err(e) if undo::fatal(&e) => return Err(e),
                 Ok(_) | Err(_) if declining(self) => {}
@@ -4320,6 +4541,22 @@ impl Elaborator {
                 Err(_) => return Err(lift::draft_note(d, Default::default(), owner)),
             }
         }
+    }
+
+    /// Keeps none of the helpers a whole run at a body declared, which began
+    /// at `start`, for the next run, which checks it at another type
+    /// ([`Self::forget_failed_run`]).
+    fn keep_nothing_since(&self, start: stitchwort_core::globals::KernelMark) {
+        let mut preadmitted = self.decl.preadmitted.borrow_mut();
+        preadmitted.clear();
+        preadmitted.kept = Some(start);
+    }
+
+    /// Keeps every helper declared so far for the next attempts at the body
+    /// ([`Self::forget_failed_attempt`]).
+    fn keep_declared(&self) {
+        let mark = self.kernel.mark();
+        self.decl.preadmitted.borrow_mut().kept = Some(mark);
     }
 
     /// The errors of the body of definition `id` (one of the group `ids`),
@@ -4740,16 +4977,21 @@ impl Elaborator {
             self.attempt.branch_errors.take();
             self.attempt.take_rigid_divergence();
             self.caches.cost_wanted.borrow_mut().clear();
+            let mut start = self.kernel.mark();
+            self.keep_declared();
             let mut checked =
                 self.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations));
             // A body that failed at a `M.cost` whose time functions aren't
             // made yet is checked again once they are (`time.rs`,
-            // `make_wanted_cost_times`), as below for a total row.
-            while matches!(&checked, Err(d) if !undo::fatal(d)) && self.make_wanted_cost_times() {
+            // `make_cost_times_after_failure`), as below for a total row.
+            while matches!(&checked, Err(d) if !undo::fatal(d))
+                && self.make_cost_times_after_failure()
+            {
                 let fired = checked
                     .as_ref()
                     .err()
                     .map(|first| retries::fire(retries::Site::CostTimes, None, first));
+                start = self.kernel.mark();
                 self.clear_metas();
                 self.attempt.branch_errors.take();
                 self.attempt.take_rigid_divergence();
@@ -4770,7 +5012,7 @@ impl Elaborator {
                 && !undo::fatal(d)
             {
                 let at = d.labels.first().map(|l| l.span);
-                match self.retype_total(signature, *id) {
+                match self.retype_total(signature, *id, start) {
                     Ok(true) => {
                         let fired = retries::fire(retries::Site::RetypeTotal, None, d);
                         self.clear_metas();
@@ -5041,7 +5283,15 @@ impl Elaborator {
     /// helper's (docs/proposals/partial-stage-3.md §2.2, D1215). `false` if
     /// the signature has no row variable with a divergence index, so nothing
     /// changes.
-    fn retype_total(&mut self, signature: &Decl, id: DefId) -> Result<bool> {
+    ///
+    /// The earlier run at the body, begun at `start`, is forgotten, what it
+    /// admitted early with it: that has the row it was checked at.
+    fn retype_total(
+        &mut self,
+        signature: &Decl,
+        id: DefId,
+        start: stitchwort_core::globals::KernelMark,
+    ) -> Result<bool> {
         let Decl::Signature {
             name: def_name,
             ty,
@@ -5057,7 +5307,8 @@ impl Elaborator {
         if auto.indexed_rows.is_empty() || self.decl.total_rows_only.get() {
             return Ok(false);
         }
-        self.clear_metas();
+        self.keep_nothing_since(start);
+        self.forget_failed_run();
         self.unit.module.phase = Phase::Signature;
         let warnings = self.unit.warnings.len();
         self.decl.total_rows_only.set(true);
@@ -5422,7 +5673,7 @@ impl Elaborator {
             self.clear_metas();
             let mut cx = Ctx::from_parts(
                 self,
-                (0..i).map(Value::var).collect(),
+                (0..i).map(Value::var_unmarked).collect(),
                 tel.params[..i].iter().map(|(_, t, _)| t.clone()).collect(),
                 tel.params[..i].iter().map(|(x, _, _)| x.clone()).collect(),
                 span,
@@ -6779,7 +7030,7 @@ impl Elaborator {
         let mut out = Vec::new();
         for (f, (_, field_ty)) in fields.iter().enumerate() {
             out.push(Some(eval(g, &env, field_ty)?));
-            env.push(Value::var(depth + f));
+            env.push(Value::var_unmarked(depth + f));
         }
         Ok(out)
     }
@@ -7465,11 +7716,7 @@ impl Elaborator {
     /// [`Self::ctor_named`] for a pattern: outside an abstract type's home,
     /// one of its constructors there takes a value apart (`E-ABSTRACT`).
     fn pattern_ctor_named(&self, ctor: &str, span: Span) -> Result<(DataId, usize)> {
-        if let scope::Resolved::Found {
-            global: Global::Ctor(d, _),
-            ..
-        } = self.resolve_any(ctor)
-        {
+        if let Some(d) = self.ctor_data_named(ctor) {
             self.check_abstract(d, span, abstract_types::Use::Match)?;
         }
         self.ctor_named(ctor, span)
@@ -9201,17 +9448,12 @@ fn enter_branch<'e>(cx: &mut Ctx<'e>, start: BranchStart<'_, '_>) -> Result<Box<
     // fields' types (`right: q left`), where a proof field left unmarked
     // was compared with other proofs of its proposition and found
     // different (rule I reads only marks; SW-7702).
-    let fields: Vec<Value> = (0..ctor.fields.len())
-        .map(|i| {
-            let mark =
-                (ctor.field_sorts.get(i)).map_or(ProofMark::Unknown, |s| ProofMark::of_sort(*s));
-            Value::var_marked(base + i, mark)
-        })
-        .collect();
+    let fields = ctor.field_vars(base);
     let value = Value::Ctor(d, c, fields.clone().into());
     let refined = cx.refined(x, &value, split_goal)?;
     let goal = refined.goal.clone();
     let saved_values = cx.narrow_refined(refined);
+    cx.restate(x)?;
     let mut field_env = params.to_vec();
     for ((_, field_ty), (name, field)) in ctor.fields.iter().zip(names.iter().zip(&fields)) {
         let ty = eval(&g, &field_env, field_ty)?;

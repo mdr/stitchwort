@@ -3,7 +3,7 @@
 -- stand in for what std would hold; everything else is today's library.
 -- Run: stitchwort test docs/proposals/http-client/zones.sw
 
-import Std (SafeNat, Fail, Http, IO, List, Nat, Option, Result, Text, Throw, Net, Duration, Json)
+import Std (SafeNat, Fail, Http, IO, Instant, List, Nat, Option, Result, Text, Throw, Net, Duration, Json)
 import Std.Http (ApiError, Hole, Path, Response, Route, Status)
 import Std.Http.Method (Get, Post)
 
@@ -51,26 +51,45 @@ def Addresses.routes: Http.Routes e := [
 ability Zones where
   find: Text → {Zones} Option Nat
 
-def Zones.overHttp (addresses: Origin) (prog: () → {Zones, Throw ApiError | e} a): {Client, Throw ApiError | e} a :=
+--| What went wrong with a typed call.
+type Problem =
+  | Unaddressed
+  | Failed (error: ClientError)
+  | Refused (status: Status) (code: Option Text)
+  | Misread (why: Text)
+
+--| `Addresses.zone.call` (§4), written out by hand.
+def Addresses.ask (addresses: Origin) (postcode: Text): {Client} Result Zone Problem :=
+  match Http.Request.to Get Addresses.zone postcode with
+    | None => Err Unaddressed
+    | Some request =>
+      match Client.send { to = addresses, request } with
+        | Err error => Err (Failed error)
+        | Ok response =>
+          if response.status == Status.ok then (response.json Zone).mapError Misread
+          else
+            Err
+              (Refused response.status
+                (match (response.json Json).toOption.flatMap (.field "code") with
+                  | Some (Json.JText code) => Some code
+                  | _ => None))
+
+--| `down` says what a failed call is among the service's own refusals.
+def Zones.overHttp (addresses: Origin) (down: Problem → err) (prog: () → {Zones, Throw err | e} a):
+    {Client, Throw err | e} a :=
   handle prog() with
     | return result => result
     | Zones.find postcode, resume =>
-      let request: Http.Request := {
-        method = Get,
-        path = ["postcodes", postcode, "zone"],
-        query = [],
-        headers = Http.Headers.empty,
-        body = Std.Bytes.empty
-      }
-      match Client.send { to = addresses, request } with
-        | Ok response =>
-          if response.status == Status.ok then
-            match response.json Zone with
-              | Ok found => resume (Some found.zone.toNat)
-              | Err _ => Http.refuse (Status.of 502) "addresses_misread" "the address service's answer wasn't a zone"
-          else if response.status == Status.notFound then resume None
-          else Http.refuse (Status.of 502) "addresses_refused" "the address service refused"
-        | Err _ => Http.refuse (Status.of 503) "addresses_unavailable" "the address service can't be reached"
+      match Addresses.ask addresses postcode with
+        | Ok found => resume (Some found.zone.toNat)
+        | Err Unaddressed | Err (Refused _ (Some "no_such_postcode")) => resume None
+        | Err problem => Throw.throw (down problem)
+
+def zonesDown (problem: Problem): ApiError :=
+  let status := match problem with
+    | Failed (NotSent _) | Failed (NoAnswer _) => Status.of 503
+    | _ => Status.of 502
+  { status, code = "zones_unavailable", message = "try again shortly", details = Json.JNull }
 
 @[json]
 type Ask = { postcode: Text, grams: SafeNat }
@@ -87,7 +106,7 @@ def respond (request: Http.Request): {Zones, Throw ApiError, Fail} Response :=
 
 -- The same with `Zones` handled into the client, as `main` serves it.
 def overHttp (request: Http.Request): {Client, Throw ApiError, Fail} Response :=
-  Zones.overHttp addresses (() => respond request)
+  Zones.overHttp addresses zonesDown (() => respond request)
 
 def Zones.fixed (table: List (Text, Nat)) (prog: () → {Zones | e} a): {e} a :=
   handle prog() with
@@ -108,6 +127,13 @@ test "its refusal is ours to translate" :=
   (Client.answeredBy Addresses.routes.answer (() => Http.answer overHttp (ask "XX1 1XX"))).status
     == Status.unprocessable
 
+test "a service with no such route isn't a postcode we don't deliver to" :=
+  (Client.answeredBy (_ => Http.Routes.notFound.toResponse) (() => Http.answer overHttp (ask "IV27 4AA"))).status.code
+    == 502
+
+test "a postcode with no address is the customer's mistake" :=
+  (Client.answeredBy Addresses.routes.answer (() => Http.answer overHttp (ask ""))).status == Status.unprocessable
+
 test "down" := (Client.down (() => Http.answer overHttp (ask "IV27 4AA"))).status.code == 503
 
 -- The server over a scripted network, with a client that is over the same `Net`.
@@ -120,7 +146,7 @@ def Client.overNet (prog: () → {Client, Net | e} a): {Net | e} a :=
 
 def served (): {Net, Fail, Partial} () := Client.overNet (() =>
   Http.serveOver
-    { elapsed = () => Duration.ofSeconds 0, pause = _ => (), say = _ => () }
+    { now = () => Instant.ofSeconds 0, elapsed = () => Duration.ofSeconds 0, pause = _ => (), say = _ => () }
     Net.Interface.Loopback
     8099
     {}

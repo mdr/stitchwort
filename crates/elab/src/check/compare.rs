@@ -48,7 +48,13 @@ pub(super) fn fallback_named(
         }
         (result, ..) => result,
     };
-    result.map_err(|e| crate::pipe::unrefined_note(cx, expr, expected, e))
+    result.map_err(|e| {
+        let e = crate::pipe::unrefined_note(cx, expr, expected, e);
+        match crate::dot::constructor_receiver_note(cx, expr, &e) {
+            Ok(Some(note)) => e.with_note(note),
+            _ => e,
+        }
+    })
 }
 
 /// `E-UNIVERSE` for `Void.absurd v` (or `v.absurd`) where a proposition is
@@ -386,7 +392,7 @@ pub(super) fn as_named(
         return Ok(false);
     }
     let met = crate::undo::transaction(cx, |cx| {
-        let same = crate::unify::unify_abbreviation(&cx.u(), cx.level(), found, named)?;
+        let same = crate::unify::unify_abbreviation(&cx.u_typed(), cx.level(), found, named)?;
         Ok(same.unwrap_or(false).then_some(()))
     })?;
     Ok(met.is_some())
@@ -1612,11 +1618,11 @@ pub(super) fn has_implicit_function(cx: &Ctx, ty: &Value) -> Result<bool> {
     let g = cx.g();
     let mut ty = force(&g, ty.clone())?;
     let mut level = cx.level();
-    while let Value::Pi(_, icit, dom, cod, _) = ty {
+    while let Value::Pi(_, icit, dom, cod, binder) = ty {
         if icit == Icit::Implicit && matches!(force(&g, (*dom).clone())?, Value::Pi(..)) {
             return Ok(true);
         }
-        ty = force(&g, cod.apply(&g, Value::var(level))?)?;
+        ty = force(&g, cod.open(&g, level, binder)?)?;
         level += 1;
     }
     Ok(false)
@@ -2336,7 +2342,7 @@ pub(super) fn written_result_with(
             Arg::NamedExplicit(..) => icit == Icit::Explicit,
             Arg::Explicit(_) | Arg::Piped(_) | Arg::Default(_) => icit == Icit::Explicit,
         };
-        let Some(Value::Pi(_, icit, dom, cod, _)) =
+        let Some(Value::Pi(_, icit, dom, cod, binder)) =
             implicits(cx, &mut ty, &mut supply, written, stop)?
         else {
             return Ok(None);
@@ -2358,7 +2364,7 @@ pub(super) fn written_result_with(
             checked.push((i, term));
             ty = cod.apply(&g, value)?;
         } else {
-            ty = cod.apply(&g, Value::var(base + written))?;
+            ty = cod.open(&g, base + written, binder)?;
         }
         written += 1;
     }
@@ -2371,8 +2377,8 @@ pub(super) fn written_result_with(
     loop {
         match force(&g, rest)? {
             Value::Pi(_, Icit::Auto, _, _, _) => return Ok(None),
-            Value::Pi(_, _, _, cod, _) => {
-                rest = cod.apply(&g, Value::var(level))?;
+            Value::Pi(_, _, _, cod, binder) => {
+                rest = cod.open(&g, level, binder)?;
                 level += 1;
             }
             _ => break,

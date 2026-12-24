@@ -313,6 +313,7 @@ fn alternatives(
                     .with_label(op.span, "the second"));
                 }
                 seen.push((position, index));
+                let mut body = body.clone();
                 let arg = match arg {
                     Pattern::Var(_) | Pattern::Wildcard(_) => arg.clone(),
                     Pattern::Absurd(s) => Pattern::Ctor(
@@ -323,12 +324,10 @@ fn alternatives(
                         Vec::new(),
                         *s,
                     ),
-                    other => {
-                        return Err(Diagnostic::error(
-                            "E-HANDLER",
-                            "a clause's argument is a name, `_` or `()`",
-                        )
-                        .with_label(other.span(), "here"));
+                    pattern => {
+                        let (x, rest) = crate::effects::take_apart(pattern, &body);
+                        body = rest;
+                        Pattern::Var(x)
                     }
                 };
                 let op_data = cx.e.tables.abilities[ability].op_data;
@@ -347,8 +346,8 @@ fn alternatives(
                 alts.push(Alt {
                     guard: None,
                     patterns: vec![pattern],
-                    body: Some(body.clone()),
                     span: op.span.to(body.span()),
+                    body: Some(body),
                 });
             }
         }

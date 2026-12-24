@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: a row of abilities can't be a type's argument
+    ╭─[ reject/row-as-type-argument.sw:11:24 ]
+    │
+ 11 │ def handlers: Handlers {Now} := { run = () => Now.now () }
+    │                        ──┬──  
+    │                          ╰──── this `{…}` is a row of abilities
+    │ 
+    │ Note: abilities belong to a function's arrow, `A → {…} B`: write the function that performs them and give it that type
+────╯
