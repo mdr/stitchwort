@@ -283,6 +283,10 @@ in, so a number's are still an `Int` and moments have no sum. The generator foun
 gave the last microsecond of a day to the next one was noticed, and so was SQL that took the session's day, but the second
 only by the cases that run in another time zone.
 
+**As built** (SW-8149): in the guide it is the workshop's second migration that has a time, when a job was `taken` on,
+since the first service's `respond` is what the chapter's theorems are about. The race service records `crossed` from
+`Clock`, and its theorems are for every time, a mixture's requests each coming with its own.
+
 ## 5. JSON and text
 
 **Written.** An `Instant`: `2026-12-24T14:08:01Z`, always `Z`, with a fraction of three or six digits only when needed
