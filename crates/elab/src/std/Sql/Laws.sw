@@ -825,3 +825,12 @@ theorem Sql.Table.setIntact ∀ (table: Sql.Table db row) (state after: db)
     (listed: referrer ∈ table.referredBy):
     referrer.intact after = True :=
   match fit: table.setRefusal changes with | None => table.settleIntact state after _ saved referrer listed
+
+--| A saved `change` leaves every reference to the table whole. The new row
+--| has the old one's key, but a link may point at another unique column,
+--| and that one may have changed.
+theorem Sql.Table.changeIntact ∀ (table: Sql.Table db row) (state after: db) (new: row)
+    (saved: (table.change new).apply state = Ok after) (referrer: Sql.Referrer db)
+    (listed: referrer ∈ table.referredBy):
+    referrer.intact after = True :=
+  match fit: table.changeRefusal new with | None => table.settleIntact state after _ saved referrer listed
