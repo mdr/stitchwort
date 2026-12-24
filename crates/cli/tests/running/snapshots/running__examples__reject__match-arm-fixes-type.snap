@@ -1,0 +1,56 @@
+---
+source: crates/cli/tests/running/examples.rs
+assertion_line: 1218
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `+` works on `Nat`, `Int`, `Float` and `Rat`
+    ╭─[ reject/match-arm-fixes-type.sw:13:27 ]
+    │
+ 13 │     | Circle r, Some n => r + n
+    │                           ──┬──  
+    │                             ╰──── but `Text` is expected here
+    │ 
+ 15 │     | _, None => "nothing"
+    │                  ────┬────  
+    │                      ╰────── this arm gives the `match` its type, `Text`
+    │ 
+    │ Note 1: on other types `+` is `Add.add`, and there's no `Add` instance for `Text` here
+    │ 
+    │ Note 2: no type is expected of this `match`, so the first arm checked gives it one: the arm marked, since arms are checked in the order of the cases, not as written. If this arm is the one that is right, change that one, or state the type
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-arm-fixes-type.sw:14:22 ]
+    │
+ 14 │     | Square s, _ => s
+    │                      ┬  
+    │                      ╰── expected `Text`, but this has type `Nat`
+ 15 │     | _, None => "nothing"
+    │                  ────┬────  
+    │                      ╰────── this arm gives the `match` its type, `Text`
+    │ 
+    │ Note: no type is expected of this `match`, so the first arm checked gives it one: the arm marked, since arms are checked in the order of the cases, not as written. If this arm is the one that is right, change that one, or state the type
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-arm-fixes-type.sw:16:22 ]
+    │
+ 15 │     | _, None => "nothing"
+    │                  ────┬────  
+    │                      ╰────── this arm gives the `match` its type, `Text`
+ 16 │     | Dot, Some n => n
+    │                      ┬  
+    │                      ╰── expected `Text`, but this has type `Nat`
+    │ 
+    │ Note: no type is expected of this `match`, so the first arm checked gives it one: the arm marked, since arms are checked in the order of the cases, not as written. If this arm is the one that is right, change that one, or state the type
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-arm-fixes-type.sw:22:19 ]
+    │
+ 21 │     | Circle r => r
+    │                   ┬  
+    │                   ╰── this arm gives the `match` its type, `Nat`
+ 22 │     | Square s => "square"
+    │                   ────┬───  
+    │                       ╰───── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: no type is expected of this `match`, so the first arm checked gives it one: the arm marked, since arms are checked in the order of the cases, not as written. If this arm is the one that is right, change that one, or state the type
+────╯
