@@ -109,12 +109,12 @@ def Events.table: Sql.Table Depot Event := {
 
 def parcelById (id: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .where (Parcels.id.is id)
 
-def parcelsOf (owner: Text) (atLeast: Nat): Sql.Ordered Depot Parcel :=
+def parcelsOf (owner: Text) (atLeast: Nat): Sql.Ordered Depot Parcel Parcel :=
   Parcels.table.all
     |> .where (Parcels.owner.is owner)
     |> .where (Parcels.grams.atLeast atLeast)
-    |> .orderBy Parcels.grams
-    |> .thenBy Parcels.id
+    |> .orderBy Parcels.grams.ascending
+    |> .thenBy Parcels.id.ascending
 
 def book (parcel: Parcel): Sql.Write Depot := Parcels.table.insert parcel
 
