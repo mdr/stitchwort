@@ -1,0 +1,12 @@
+clause 1
+made
+state 0
+clause 2
+state 1
+(7, 12)
+state 5
+clause 2
+state 51
+(7, 512)
+clause 3
+end
