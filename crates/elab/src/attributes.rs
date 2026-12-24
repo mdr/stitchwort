@@ -204,15 +204,17 @@ pub(crate) const REGISTRY: &[Spec] = &[
         name: "json.text",
         targets: &[Target::Field],
         argument: "",
-        doc: "a `Nat` or `Int` field of a type marked `@[json]` is written as text, \
-              `\"123\"`, so no reader loses its digits",
+        doc: "a `Nat` or `Int` field of a type marked `@[json]`, or each one inside the \
+              field's type (`List Nat`), is written as text, `\"123\"`, so no reader loses \
+              its digits",
     },
     Spec {
         name: "json.digits",
         targets: &[Target::Field],
         argument: "",
-        doc: "a `Nat` or `Int` field of a type marked `@[json]` is written as a JSON number \
-              with all its digits, which readers that keep numbers as floats round past 2^53",
+        doc: "a `Nat` or `Int` field of a type marked `@[json]`, or each one inside the \
+              field's type (`List Nat`), is written as a JSON number with all its digits, \
+              which readers that keep numbers as floats round past 2^53",
     },
     Spec {
         name: "js.tag",
@@ -326,11 +328,27 @@ fn spec(a: &Attribute) -> Result<&'static Spec> {
     Err(d.with_note(known()))
 }
 
-/// Why a field of a marked type doesn't convert, by the type that has no
-/// instance of the mark's interface.
-#[derive(Clone, Copy, PartialEq, Eq)]
+/// Why a field of a marked type doesn't convert, by the instance that is
+/// missing: of the mark's interface, unless the variant says another.
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) enum FieldProblem {
     Function,
+    /// A number that one of the mark's attributes would write, by its name
+    /// in the mark's table.
+    Number(&'static str),
+    /// The type of a map's keys, which the program declares: the instance
+    /// of the keys' interface to write.
+    Key {
+        write: String,
+    },
+    /// The type of a map's keys, which is the library's.
+    LibraryKey,
+    /// The type of a map's keys, which is one of the marked type's
+    /// parameters.
+    ParameterKey,
+    /// A type that needs an instance of some other interface, which the
+    /// instance for the field's type asks for.
+    Asked,
     /// A type of the library's, which a program can neither mark nor give
     /// an instance.
     Library,
@@ -366,30 +384,34 @@ pub(crate) fn mark_proof_error(mark: &crate::marks::Mark, ty: &str, d: &Diagnost
 
 /// The error for the field `field` (as a message names it) of the type
 /// `ty`, marked with `mark`: its type, written at `span`, needs an instance
-/// for `wanted`, which has none.
+/// of `missing` for `wanted`, which has none.
 pub(crate) fn mark_field_error(
     mark: &crate::marks::Mark,
     ty: &str,
     field: &str,
     wanted: &str,
-    span: stitchwort_syntax::Span,
+    missing: &str,
+    span: Span,
     problem: FieldProblem,
 ) -> Diagnostic {
-    let interface = mark
-        .interface
-        .strip_prefix("Std.")
-        .unwrap_or(mark.interface);
+    let interface = mark.interface_shown();
+    let is_key = matches!(
+        problem,
+        FieldProblem::Key { .. } | FieldProblem::LibraryKey | FieldProblem::ParameterKey
+    );
+    let holds = if is_key {
+        "has keys of type".to_string()
+    } else if wanted.starts_with(['A', 'E', 'I', 'O', 'U']) {
+        "holds an".to_string()
+    } else {
+        "holds a".to_string()
+    };
     let out = Diagnostic::error(
         "E-MARK-FIELD",
         format!(
-            "`{ty}` is marked `@[{}]`, and its field {field} holds {} `{wanted}`, which {} \
-             `{interface}`",
+            "`{ty}` is marked `@[{}]`, and its field {field} {holds} `{wanted}`, which {} \
+             `{missing}`",
             mark.name,
-            if wanted.starts_with(['A', 'E', 'I', 'O', 'U']) {
-                "an"
-            } else {
-                "a"
-            },
             if problem == FieldProblem::Waits {
                 "needs this one's"
             } else {
@@ -401,30 +423,44 @@ pub(crate) fn mark_field_error(
         span,
         if problem == FieldProblem::Waits {
             format!("`{wanted}` can't convert before `{ty}` does")
+        } else if is_key {
+            format!("`{wanted}` can't be a key")
         } else {
             format!("`{wanted}` doesn't convert")
         },
     );
-    let numbers: Vec<&str> = mark
-        .codecs
-        .iter()
-        .filter(|(_, ty, _)| *ty == wanted)
-        .map(|(attribute, ..)| *attribute)
-        .collect();
     match problem {
-        FieldProblem::Library if !numbers.is_empty() => {
-            let list: Vec<String> = numbers.iter().map(|a| format!("`@[{a}]`")).collect();
-            // The attributes are for a field that is the number itself;
-            // inside another type (`List Int`) only the bounded type is a
-            // way out.
+        FieldProblem::Number(number) => {
+            let list: Vec<String> = (mark.codecs.iter())
+                .filter(|(_, ty, _)| *ty == number)
+                .map(|(attribute, ..)| format!("`@[{attribute}]`"))
+                .collect();
             out.with_note(format!(
-                "`{wanted}` can be any size, and most JSON readers keep a number as a float, \
-                 which is exact only up to 2^53: use `Safe{wanted}`, which stays inside that. A \
-                 field whose type is `{wanted}` itself, not one inside another type, can say \
-                 instead how it is written, with {}",
+                "`{number}` can be any size, and most JSON readers keep a number as a float, \
+                 which is exact only up to 2^53: use `Safe{number}`, which stays inside that, or \
+                 say how the field's numbers are written, with {} before its name",
                 list.join(" or ")
             ))
         }
+        FieldProblem::Key { write } => out.with_note(format!(
+            "a map is written as an object, whose keys are text, so the type of its keys says how \
+             a key is written and read back:\n{write}"
+        )),
+        FieldProblem::LibraryKey => out.with_note(format!(
+            "a map is written as an object, whose keys are text. `{wanted}` is the library's and \
+             has no `{missing}`, and a program can't give it one: make the key a type of your own \
+             and give that type its instance of `{missing}`, or hold a list of records, each with \
+             a key and its value"
+        )),
+        FieldProblem::ParameterKey => out.with_note(format!(
+            "`{wanted}` is a parameter of `{ty}`, and the mark asks only for each parameter's \
+             `{interface}`: give `{ty}` its instance of `{interface}` by hand, which can ask for \
+             the key's `{missing}` too"
+        )),
+        FieldProblem::Asked => out.with_note(format!(
+            "the instance of `{interface}` for the field's type asks for it: give `{wanted}` an \
+             instance of `{missing}`, or the field another type"
+        )),
         FieldProblem::Function => out.with_note(
             "a function can't be written out: keep it out of the type, or give the type its \
              conversion by hand",
@@ -450,6 +486,35 @@ pub(crate) fn mark_field_error(
              field another type"
         )),
     }
+}
+
+/// The error for the attribute `chosen` on the field `field`, whose type
+/// `ty`, written at `span`, has no number for it to write.
+pub(crate) fn mark_no_number(
+    mark: &crate::marks::Mark,
+    chosen: &stitchwort_syntax::ast::Name,
+    field: &str,
+    ty: &str,
+    span: Span,
+) -> Diagnostic {
+    let types: Vec<String> = (mark.numbers().iter())
+        .map(|number| format!("`{number}`"))
+        .collect();
+    let types = types.join(" or ");
+    Diagnostic::error(
+        "E-MARK-FIELD",
+        format!(
+            "`{}` can't be used on {field}: its type is `{ty}`, which has no {types} to write",
+            chosen.text
+        ),
+    )
+    .with_label(chosen.span, "says how a number is written")
+    .with_label(span, "no number it applies to")
+    .with_note(format!(
+        "`{}` applies to a field whose type is {types}, or holds one as a value (`List Nat`, \
+         `Option Int`); the keys of a map are always written as text",
+        chosen.text
+    ))
 }
 
 /// Checks the attributes written at `place`: each known, allowed there, with
