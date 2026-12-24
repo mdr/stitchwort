@@ -1186,7 +1186,7 @@ def parse (t: Text): Option Int := toOption (() => turn t)
 
 - `Abort.need: Option a -> {Abort} a`, and `Option.orAbort` for dot notation (`o.orAbort`). `Abort.ensure: Bool -> {Abort} ()` gives up on `False`. `Abort.abort(): {Abort} a` gives up wherever a value of any type is expected.
 - `Abort.toOption: (() -> {Abort | e} a) -> {e} Option a` and `Abort.orElse: a -> (() -> {Abort | e} a) -> {e} a` are the handlers. Other abilities pass through, so `{IO, Abort}` code works: what was printed before giving up stays printed (`examples/accept/abort.sw`).
-- The operation is `Abort.stop: () -> {Abort} Empty`, for handlers of your own. Its result is `Std.Empty`, a `Type` with no values (`Empty.absurd: Empty -> a`), so no handler can resume it. (`Void` is a proposition, and an operation's result must be a type.) `abort()` is `Empty.absurd (stop())`.
+- The operation is `Abort.stop: () -> {Abort} Empty`, for handlers of your own. Its result is `Std.Empty`, a `Type` with no values (`Empty.absurd: Empty -> a`), so no handler can resume it. In a proof, where a proposition is wanted, it is `stopped.impossible` (`Empty.impossible`); `Empty.absurd stopped` there is `E-UNIVERSE`, which says so, as for `Void.absurd` (`examples/reject/empty-absurd-proposition.sw`, `examples/accept/empty-impossible-proposition.sw`). (`Void` is a proposition, and an operation's result must be a type.) `abort()` is `Empty.absurd (stop())`.
 - `Abort.toOption (() => need o) = o` and `Abort.orElse d (() => need o) = o.getOrElse d` hold for every `o`, by `byComputing` on each case (`Abort.toOptionNeed`, `Abort.orElseNeed`).
 
 #### Proofs about a block that gave `Some`
