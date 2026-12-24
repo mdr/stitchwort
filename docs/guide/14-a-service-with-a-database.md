@@ -544,7 +544,7 @@ The first file has run, so it is never edited again. What to do now, in order:
    wrote Schema.sw: 3 tables
    ```
 
-   It names no database because it makes an empty one, runs every file on it, reads the tables back and drops it. So the user must be allowed to create databases, and the workshop's own data isn't touched. In a project, add the file's namespace as a last argument: `… src/Workshop/Schema.sw Workshop.Schema`.
+   It names no database because it makes an empty one, runs every file on it, reads the tables back and drops it. So the user must be allowed to create databases, and the workshop's own data isn't touched. In a project, add the file's namespace as a last argument: `… src/Workshop/Schema.sw Workshop.Schema`. With `-` in the file's place the schema is printed instead, alone on standard output.
 2. Check the program, and fix what no longer fits. `jobsFit` fails and names the columns `jobs.mechanic` and `jobs.taken`; once `Job` has the fields, so does each place that builds a `Job`. A new table needs its own `faults` theorem and a place in `Tables.all`. Nothing asks for them when the program is checked; the service's notes at the start name a table of the schema that isn't in the list.
 3. Run the tests: they need no database.
 4. Stop the old service and run the new file on the real database. `apply` skips the first file, which it has recorded:
