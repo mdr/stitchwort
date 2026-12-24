@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNSOLVED] Error: can't work out an implicit argument
+    ╭─[ reject/match-arms-would-say-type.sw:11:37 ]
+    │
+ 11 │ def size (text: Text): Nat := match read text with
+    │                                     ────┬────  
+    │                                         ╰────── the compiler couldn't work out what goes here
+    │ 
+    │ Note 1: `Probe.read`'s implicit `a`, not worked out; give it with `[a := …]`
+    │ 
+    │ Note 2: a `match` reads its arms only once it knows the type of what it matches, so the arms can't say what this is; written the other way round, `e |> match` with the arms after it, they are read first and may
+────╯

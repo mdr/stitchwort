@@ -1,0 +1,6 @@
+namespace V17
+import Counts (Tally, Voter, Count, Mark)
+import Std (Nat)
+def f (v: Voter): Nat :=
+  let (Voter n) := v
+  n

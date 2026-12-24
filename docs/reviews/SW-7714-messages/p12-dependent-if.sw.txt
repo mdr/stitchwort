@@ -1,0 +1,8 @@
+namespace Probe
+import Std (Bool, Nat, List)
+
+def pick (xs: List Nat) (i: Nat): Bool := if h: i < xs.length then xs.length - i > 5 && xs.all (n => n > i) else False
+
+def take (xs: List Nat) (i: Nat) [auto ok: pick xs i = True]: Nat := i
+def use: Nat := take [1, 2, 3] 1
+def use2: Nat := take [1, 2, 3] 7

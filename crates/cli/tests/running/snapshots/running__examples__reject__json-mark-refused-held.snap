@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK] Error: `Keyed` can't be marked `@[json]`: it has an `auto` parameter
+   ╭─[ reject/json-mark-refused-held.sw:6:3 ]
+   │
+ 6 │ @[json]
+   │   ──┬─  
+   │     ╰─── marked here
+   │ 
+   │ Note: give it a conversion by hand: an instance of the format's interface
+───╯

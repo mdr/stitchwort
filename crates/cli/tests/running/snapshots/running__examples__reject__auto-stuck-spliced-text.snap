@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: the text given to `Probe.Statement.of` has `postcode` in it, so it can't be checked here
+    ╭─[ reject/auto-stuck-spliced-text.sw:14:44 ]
+    │
+ 14 │ def spliced (postcode: Text): Statement := Statement.of "select * from parcels where postcode = '${postcode}'"
+    │                                            ─────────────────────────────────┬─────────────────────────────────  
+    │                                                                             ╰─────────────────────────────────── `postcode` isn't known here
+    │ 
+    │ Note 1: the check is `fine ("select * from parcels where postcode = '" ++ postcode.toText ++ "'")`, and it is made as the program is compiled: only a text written out in full can pass it
+    │ 
+    │ Note 2: for a text made while the program runs, test it there, with `if h: … then … else …`, and say what happens when it fails
+────╯

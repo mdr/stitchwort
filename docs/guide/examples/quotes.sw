@@ -172,12 +172,10 @@ test "the wrong method, as bytes" :=
 
 -- begin never-over
 --| No quote is over £47.50, whatever is asked for.
-theorem Tariff.neverOver ∀ (zone: Zone) (weight: Weight): Tariff.pence zone weight ≤ 4750 :=
-  let ok := weight.ok
-  match zone with
-    | Mainland => arithmetic
-    | Highlands => arithmetic
-    | Offshore => arithmetic
+theorem Tariff.neverOver ∀ (zone: Zone) (weight: Weight): Tariff.pence zone weight ≤ 4750 := match zone with
+  | Mainland => arithmetic
+  | Highlands => arithmetic
+  | Offshore => arithmetic
 -- end never-over
 
 -- begin answered-never-over

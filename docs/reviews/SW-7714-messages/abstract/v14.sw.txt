@@ -1,0 +1,6 @@
+namespace V14
+import Counts (Tally, Voter, Count, Mark)
+import Std (Nat)
+def f (c: Count): Nat :=
+  let { opened = Voter n, .. } := c
+  n

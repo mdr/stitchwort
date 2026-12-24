@@ -113,7 +113,7 @@ codec is written by hand, or whose proof field is decided by the module's
 own instance, would find nothing. The mark's instance is an item of its
 own in the module's order: checked after its type and after the instances
 it may use, and for types that hold each other, all at the first one's
-turn. Lean's deriving handlers likewise run with the type in the
+turn (built so in SW-7759: `crates/elab/src/derive_mark.rs`). Lean's deriving handlers likewise run with the type in the
 environment and elaborate an `instance` command they build [web: [Lean](https://lean-lang.org/doc/reference/latest/Type-Classes/Deriving-Instances/)];
 Rust's derives are where `@[json]` is now, with tokens and no types
 [web: [Rust](https://doc.rust-lang.org/reference/procedural-macros.html)].

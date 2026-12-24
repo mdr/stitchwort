@@ -263,7 +263,11 @@ impl Decls {
         groups: &[std::ops::Range<usize>],
         prefix: &str,
     ) {
-        for decl in &module.decls {
+        for decl in module
+            .decls
+            .iter()
+            .filter(|decl| !module.is_placeholder(decl))
+        {
             let Some(group) = group_of(tokens, groups, decl.span().start) else {
                 continue;
             };

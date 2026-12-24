@@ -1702,3 +1702,53 @@ fn an_interpolation_holding_a_layout_stays_on_one_line() {
         "def t (n: Nat): Text := \"${ match n with | 0 => 1 | _ => 2 }\"\n",
     );
 }
+
+#[test]
+fn output_that_does_not_lex_is_reported_with_the_lexers_error() {
+    let file = SourceMap::new().add("t.sw", "");
+    let (before, after) = ("def t := \"${a}\"\n", "def t :=\n  \"${a\n}\"\n");
+    let (check, message) = super::compare(file, before, after, || Ok(None)).unwrap_err();
+    assert_eq!(check, "doesn't lex");
+    assert!(
+        message.starts_with("the output at 2:4: this `${…}` isn't closed on its line"),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_text_block_is_measured_where_it_will_be_written() {
+    // SW-7889: the printer moves a block's later lines to the line it is
+    // on. A fit measured with the source's indentation gave one layout,
+    // and the next run another. Each place is tried across the widths at
+    // which a chain starts to break.
+    let blocks = [
+        "\"\"\"\n  \"\"\"",
+        "\"\"\"\n  text\n  \"\"\"",
+        "\"\"\"\n  a ${b} c\n  \"\"\"",
+    ];
+    let places = [
+        // A comprehension's guard, after other qualifiers.
+        "def pairs (cells: List Position): List Position := [ for cell in cells, other in cells, \
+         let gap := other.column - cell.column, \
+         if cell.row @ == other.row && cell.PAD < other.column && gap == 1 => cell ]\n",
+        // A qualifier's source and a `let` qualifier.
+        "def f (xs: List Text): List Text := [ for x in words @ ++ xs.PAD ++ xs, \
+         let y := x ++ @ ++ x ++ x => y ]\n",
+        // An argument.
+        "def f (a b: Bool): Bool := check first (second @ == other && a && b.PAD && a && b)\n",
+        // A `let` value, a condition and an arm.
+        "def f (a: Text): Text :=\n  let value := @ ++ a ++ a.PAD ++ a ++ a\n  value\n",
+        "def f (a: Text): Bool :=\n  if a == @ && a.PAD == a && a == a then True else False\n",
+        "def f (a: Text): Text := match a with\n  | other => other ++ @ ++ a.PAD ++ a ++ a\n",
+        // A list's item and a record's field.
+        "def f (a: Text): List Text := [a, a ++ @ ++ a.PAD ++ a ++ a]\n",
+        "def f (a: Text): R := { field = a ++ @ ++ a.PAD ++ a ++ a, other = a }\n",
+    ];
+    for block in blocks {
+        for place in places {
+            for n in (1..=110).step_by(3) {
+                fmt(&place.replace('@', block).replace("PAD", &long(n)));
+            }
+        }
+    }
+}

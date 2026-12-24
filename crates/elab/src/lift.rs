@@ -1761,31 +1761,28 @@ impl Elaborator {
     /// call). Meanwhile each such proof (and each proof it mentions) stands
     /// for itself, as written, and only those solutions are taken back
     /// after. Which proof doesn't matter to a motive or a goal (rule I). A
-    /// proof holding an open goal can't stand for itself yet, and is left as
-    /// it is; one holding a `match` not lifted yet stands with the `match`
-    /// as its draft's call, and if a motive then can't be checked, the
-    /// attempt fails and the next has the `match` admitted early, with the
-    /// proofs in it (`Elaborator::preadmit`).
+    /// proof holding an open goal stands for itself once the goal is assumed,
+    /// so the goals that can be are assumed first, and again after each round
+    /// of proofs, whose standing may let a goal that mentions them be stated
+    /// (`ys.getLt (xs.getLt a [ok := ?]) [ok := ?]`); one holding a goal that
+    /// can't be is left as it is. One holding a `match` not lifted yet stands
+    /// with the `match` as its draft's call, and if a motive then can't be
+    /// checked, the attempt fails and the next has the `match` admitted
+    /// early, with the proofs in it (`Elaborator::preadmit`).
     fn check_motives_and_assume_goals(&mut self) -> Result<()> {
         let mut stood = Vec::new();
         let checked = (|| {
-            let drafts = self.attempt.drafts.borrow();
-            for m in self.mentioned_proofs(&drafts)? {
-                let Some(d) = drafts.iter().find(|d| d.meta == m) else {
-                    continue;
-                };
-                // A `match` in the proof, drafted but not lifted yet, stays
-                // as its frozen metavariable's call; an open goal can't.
-                let keep = |m: usize| self.attempt.store.meta_frozen(m) && !self.is_goal(m);
-                let proof = match self.proof_in_spine(d, &keep) {
-                    Ok(proof) => proof,
-                    Err(e) if crate::undo::fatal(&e) => return Err(e),
-                    Err(_) => continue,
-                };
-                self.metas()
-                    .solve_meta(d.meta, self.spine_lambdas(d, proof)?);
-                stood.push(d.meta);
+            loop {
+                if self.pending_goals() > 0 {
+                    self.assume_goals();
+                }
+                let before = stood.len();
+                self.stand_proofs(&mut stood)?;
+                if stood.len() == before || self.pending_goals() == 0 {
+                    break;
+                }
             }
+            let drafts = self.attempt.drafts.borrow();
             for d in drafts.iter().filter(|d| d.motive_later) {
                 crate::matching::check_motive_when_lifted(self, d)?;
             }
@@ -1800,6 +1797,30 @@ impl Elaborator {
             self.decl.arounds.borrow_mut().clear();
         }
         checked
+    }
+
+    /// One round of [`Self::check_motives_and_assume_goals`]: has each
+    /// lifted proof mentioned that can, and doesn't yet, stand for itself,
+    /// adding its metavariable to `stood`.
+    fn stand_proofs(&self, stood: &mut Vec<usize>) -> Result<()> {
+        let drafts = self.attempt.drafts.borrow();
+        for m in self.mentioned_proofs(&drafts)? {
+            let Some(d) = drafts.iter().find(|d| d.meta == m && !stood.contains(&m)) else {
+                continue;
+            };
+            // A `match` in the proof, drafted but not lifted yet, stays
+            // as its frozen metavariable's call; an open goal can't.
+            let keep = |m: usize| self.attempt.store.meta_frozen(m) && !self.is_goal(m);
+            let proof = match self.proof_in_spine(d, &keep) {
+                Ok(proof) => proof,
+                Err(e) if crate::undo::fatal(&e) => return Err(e),
+                Err(_) => continue,
+            };
+            self.metas()
+                .solve_meta(d.meta, self.spine_lambdas(d, proof)?);
+            stood.push(d.meta);
+        }
+        Ok(())
     }
 
     /// The lifted proofs that the motives checked at lifting mention (in

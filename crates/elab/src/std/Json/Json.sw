@@ -182,7 +182,9 @@ def Json.writeFieldsOnto (rest: List Char): (fields: List (Text, Json)) → List
 --| The value as JSON text, on one line with no spaces:
 --| `{"postcode":"IV27 4AA","grams":1000}`. Strings are escaped as RFC 8259
 --| §7 requires and no further, so characters outside ASCII are written as
---| they are. [`Json.parse`] reads it back to the same value.
+--| they are. [`Json.parse`] reads it back to the same value
+--| ([`Json.parseToText`]), unless an object has a key twice or the value
+--| nests more than [`Json.maxDepth`] deep.
 def Json.toText (json: Json): Text := Text.fromList (Json.writeOnto [] json)
 
 --| The start of the value's text ([`Json.toText`]), written from the

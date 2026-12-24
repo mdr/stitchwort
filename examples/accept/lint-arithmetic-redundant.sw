@@ -42,3 +42,9 @@ def gap (a b: Nat): Nat :=
     let below: a < b + 1 := arithmetic [h]
     b - a
   else 0
+
+--| A weight a courier takes.
+type Weight = { grams: Nat, ok: 0 < grams ∧ grams ≤ 30000 }
+
+-- A record's proof field is read from scope too, so listing it adds nothing.
+theorem fromField ∀ (weight: Weight): weight.grams ≤ 30000 := arithmetic [weight.ok]
