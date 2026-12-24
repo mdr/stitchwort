@@ -2861,6 +2861,18 @@ impl Session {
                     "it is false for each of the {count} items of `{}`",
                     shown(list)
                 ),
+                Step::Member {
+                    item,
+                    within: collection,
+                    is_there,
+                    inside,
+                } => format!(
+                    "`{}` is {}in `{}`{}",
+                    shown(item),
+                    if *is_there { "" } else { "not " },
+                    shown(collection),
+                    within(inside)
+                ),
                 Step::Threw(thrown) => format!("the check stops with {}", shown(thrown)),
                 Step::Neither(operands) => format!(
                     "no side of the `||`{} is true: {}",

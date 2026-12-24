@@ -100,7 +100,7 @@ test "parses strictly" := parseStrictly "1,x" == [1]
 
 - **"parses the example"** shows both lists and the path to the first difference (`[2]`; for nested values something like `[0].tags[2]`, with the two parts found there, or the two constructors if they differ). Two long texts are shown around the place they part. `Bytes` that are the UTF-8 of a text, such as a response's body, are shown as the text, `"{\"pence\":320}".utf8`, and compared as texts; other bytes as their length and first bytes in hex, `<3 bytes: ff 00 0d>`. A value of a type with a `Show` instance you wrote is shown by it, so a `Show` that hides a secret hides it here too.
 - **"both parts"** is an `&&` of comparisons: the failure names the first one that was false, with its text and position (`in:`).
-- **"all small"** asks something of every item of a list: the failure names the first item it is false for, with its place in the list, and compares the two sides for that item. It does the same through a function of yours that calls `all`. For an `any` that finds nothing, it shows the list.
+- **"all small"** asks something of every item of a list: the failure names the first item it is false for, with its place in the list, and compares the two sides for that item. It does the same through a function of yours that calls `all`. For an `any` that finds nothing, or a false `x ∈ xs`, it shows the list.
 - **"sorted"** calls a function of yours. The failure goes into it, through the `match`, `if` and `&&` that ran, to the comparison that was false.
 - **"parses strictly"** calls code that may fail ([below](#testing-effectful-code)), and it did: the test fails with the message.
 
