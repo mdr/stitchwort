@@ -1,0 +1,8 @@
+namespace Probe
+import Std (Nat, Option, Text)
+
+def read [a: Type] (text: Text): Option a := None
+
+def size (text: Text): Nat := read text |> match
+  | Some _ => 1
+  | None => 0

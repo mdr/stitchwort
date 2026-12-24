@@ -1,0 +1,10 @@
+namespace Probe
+import Std (Bool, Nat, List)
+
+def small (xs: List Nat): Bool := xs.all (n => n < 10)
+def rules (xs: List Nat): Bool := xs.length > 1 && small xs
+def fine (flag: Bool) (xs: List Nat): Bool := flag && rules xs
+
+def take (xs: List Nat) [auto ok: fine True xs = True]: Nat := xs.length
+
+def use: Nat := take [1, 2, 30, 4, 50]

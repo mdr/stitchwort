@@ -1,0 +1,4 @@
+namespace V15
+import Counts (Tally, Voter, Count, Mark)
+import Std (Nat, Option)
+def f (v: Option Voter): Nat := if let Some (Voter n) := v then n else 0
