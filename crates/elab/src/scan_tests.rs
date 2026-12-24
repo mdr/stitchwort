@@ -663,36 +663,77 @@ fn workspace_root() -> PathBuf {
     manifest.parent().unwrap().parent().unwrap().to_path_buf()
 }
 
+/// The uses in `source` of the set of open definitions
+/// (`Machine::transparent`) other than handing it straight to one of
+/// `MetaStore`'s methods that change it: naming the field for anything else,
+/// its type, or `Machine`'s fields in a pattern.
+fn uses_of_the_open_set(source: &str) -> Vec<String> {
+    let code: String = (source.lines())
+        .map(strip_comment)
+        .collect::<String>()
+        .split_whitespace()
+        .collect();
+    let in_name = |c: char| c.is_alphanumeric() || c == '_';
+    let mut found = Vec::new();
+    for (at, name) in code.match_indices(".transparent") {
+        let after = code[at + name.len()..].chars().next();
+        if after.is_some_and(in_name) {
+            continue;
+        }
+        let before = code[..at].trim_end_matches(|c| in_name(c) || c == '.');
+        let handed = ["open_only(&", "open_also(&", "forget_opened_from(&"];
+        if after != Some(',') || !handed.iter().any(|m| before.ends_with(m)) {
+            found.push(code[before.len()..at + name.len()].to_string());
+        }
+    }
+    for (at, name) in code.match_indices("Machine{") {
+        let fields = code[at + name.len()..].split('}').next().unwrap_or("");
+        if fields.split(',').any(|f| f.starts_with("transparent")) {
+            found.push(format!("{name}{fields}}}"));
+        }
+    }
+    found.extend((code.contains("Transparency")).then(|| "Transparency".to_string()));
+    found
+}
+
 /// Which opaque definitions are open is changed only by `MetaStore`'s
 /// methods (`open_only`, `open_also`, `forget_opened_from`), which raise the
 /// metavariable epoch with it: a kept unfolding or read-back of a solution
 /// may have seen other bodies (SW-7623).
 #[test]
 fn definitions_are_opened_only_through_the_metavariable_store() {
+    for (uses, source) in [
+        (0, "store.open_only(&self.kernel.machine.transparent, set)"),
+        (0, "(e.store)\n  .open_also(&g.machine.transparent, id)"),
+        (0, "def.transparent_tree // machine.transparent.set(set)"),
+        (0, "struct TestMachine { program: Program }"),
+        (1, "g.machine.transparent.set(set)"),
+        (1, "g.machine\n    .transparent\n    .insert(id)"),
+        (1, "let open = &g.machine.transparent; open.set(set)"),
+        (1, "let open = g.machine.transparent.clone();"),
+        (2, "Transparency::set(&g.machine.transparent, set)"),
+        (1, "let Machine { transparent, .. } = &g.machine;"),
+    ] {
+        let found = uses_of_the_open_set(source);
+        assert_eq!(found.len(), uses, "{source}: {found:?}");
+    }
     let root = workspace_root();
     let mut files = BTreeSet::new();
-    for dir in ["crates/elab/src", "crates/driver/src", "crates/cli/src"] {
-        collect_rs(&root.join(dir), &mut files);
+    for dir in ["elab", "driver", "cli", "lsp"] {
+        collect_rs(&root.join("crates").join(dir).join("src"), &mut files);
     }
     let mut found = Vec::new();
     for path in &files {
         let rel = path.strip_prefix(&root).unwrap().to_string_lossy();
-        if is_test_file(&rel) || rel.ends_with("scan_tests.rs") {
+        // `metas.rs` has the methods.
+        if is_test_file(&rel)
+            || rel.ends_with("scan_tests.rs")
+            || rel.ends_with("elab/src/state/metas.rs")
+        {
             continue;
         }
-        let code: String = (fs::read_to_string(path).unwrap().lines())
-            .map(strip_comment)
-            .flat_map(|line| {
-                line.split_whitespace()
-                    .map(str::to_string)
-                    .collect::<Vec<_>>()
-            })
-            .collect();
-        for change in ["set(", "insert(", "forget_from("] {
-            if code.contains(&format!(".transparent.{change}")) {
-                found.push(format!("{rel}: transparent.{change}"));
-            }
-        }
+        let uses = uses_of_the_open_set(&fs::read_to_string(path).unwrap());
+        found.extend(uses.into_iter().map(|u| format!("{rel}: {u}")));
     }
     assert!(found.is_empty(), "use `MetaStore::open_only`: {found:?}");
 }

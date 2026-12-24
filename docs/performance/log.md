@@ -206,10 +206,14 @@ lane:
   last pass was 77% of them at 64.
 - **The change.** A solution that turns out to mention no variable and no
   unknown is the same term everywhere, so it is kept by unknown until any
-  solution is taken back, or an opaque definition is opened or sealed
+  solution is taken back or replaced, an opaque definition is opened or
+  sealed, or a helper lifted from the body is defined
   (`MetaStore::closed_solution`, `open_only`). The four sizes now
   take 1.1, 2.4, 5.9 and 16.0 million steps. The terms are the same: the
-  IR and JavaScript compared were identical.
+  IR and JavaScript compared were identical, and so were 119,375 kept
+  reads worked out afresh (docs/reviews/SW-7623-review.md). Starting over
+  at each lifted helper costs 2.9% more reads and 2.1% more steps in
+  `Http/Wire.sw` (115 helpers), 2.9% and 0.3% in `Graph/Search.sw` (117).
 - **Not done.** Checking still grows faster than its lines (2.7 times from
   32 to 64), in the row mapping and row settling passes, and `build` of
   8, 120 still doesn't finish in 120 s. Lowering goes from 1.0 to 5.4 s

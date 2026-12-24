@@ -147,7 +147,9 @@ pub struct MetaStore {
     /// metavariable, by metavariable: the term, how many variables the
     /// metavariable was applied to, and the [`MetaStore::meta_epoch`] then.
     /// One is read only at that epoch, as it may have used a solution taken
-    /// back since. Cleared with `metas`, and when a solution is replaced.
+    /// back since, or seen other definitions' bodies. Made and read only
+    /// while gluing, without which a read-back is another term. Cleared with
+    /// `metas`, and when a solution is replaced.
     closed_solutions: RefCell<HashMap<usize, (Term, usize, u64)>>,
     /// What the queue tells the unifier and the printer of its
     /// placeholders ([`QueueMirrors`]). Written only by the queue.
@@ -158,11 +160,13 @@ pub struct MetaStore {
     /// affects messages.
     pub print_labels: RefCell<Vec<PrintLabel>>,
     /// Counts the times metavariable solutions were taken back (undone or
-    /// cleared), from 1: 0 is the epoch of values made with no
-    /// metavariables at all ([`stitchwort_core::Metas::epoch`]). A call's
-    /// kept unfolding records the count it was computed at, and is
-    /// computed again if the count has moved since: it may have used a
-    /// solution that's gone.
+    /// cleared), or the bodies that may be used changed (a definition
+    /// opened or sealed, a lifted helper defined), from 1: 0 is the epoch of
+    /// values made with no metavariables at all
+    /// ([`stitchwort_core::Metas::epoch`]). A call's kept unfolding records
+    /// the count it was computed at, and is computed again if the count has
+    /// moved since: it may have used a solution that's gone, or a body it
+    /// can't now, or missed one it can.
     pub meta_epoch: Rc<Cell<u64>>,
     /// Whether unknowns print with subscripts that tell apart those with
     /// the same parameter name (`_n`, `_n₂`). Set only while a type

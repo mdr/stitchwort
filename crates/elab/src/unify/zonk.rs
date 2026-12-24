@@ -389,8 +389,11 @@ pub(super) fn zonk_lifted(
 }
 
 /// The metavariable `term` applies to distinct variables, outermost first,
-/// as [`crate::check::Ctx::fresh_meta`] writes it, and to how many.
-fn as_made(term: &Term) -> Option<(usize, usize)> {
+/// as [`crate::check::Ctx::fresh_meta`] writes it, and to how many. Applied
+/// so, a solution reads the same but for the variables' names, wherever it
+/// stands; a repeated variable can make a stuck cast in it compute (rule K),
+/// and so give a term that mentions no variable where the others do.
+pub(super) fn as_made(term: &Term) -> Option<(usize, usize)> {
     let (mut head, mut args, mut inner) = (term.strip_loc(), 0, None);
     while let Term::App(f, a, _) = head {
         let Term::Var(ix) = a.strip_loc() else {

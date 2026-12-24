@@ -1083,6 +1083,89 @@ fn a_kept_solution_is_not_read_after_it_changes() {
     assert_eq!(read(again), Some(5));
 }
 
+/// `x => y => Type 1`, read at one argument and then at two: `y => Type 1`,
+/// then `Type 1`, though neither mentions a variable in scope.
+#[test]
+fn a_solution_kept_at_one_number_of_arguments_is_not_read_at_another() {
+    let fresh = Fresh::default();
+    let g = &fresh.unifier();
+    g.machine.glue.set(true);
+    let m = meta(g, &[0]).0;
+    let solution = eval(g, &[], &lam(lam(sort(1)))).unwrap();
+    g.store.solve_meta(m, solution);
+    let one = Term::app(Term::Meta(m), Term::Var(1));
+    let two = Term::app(one.clone(), Term::Var(0));
+    let read = zonk(g, 2, &one).expect("solved");
+    assert!(matches!(read, Term::Lam(..)), "{read:?}");
+    let read = zonk(g, 2, &two).expect("solved");
+    assert!(matches!(read, Term::Sort(Sort::Type(1))), "{read:?}");
+}
+
+/// `x => x`, read with one variable in scope and then with two: index 0,
+/// then index 1.
+#[test]
+fn a_solution_that_mentions_a_variable_is_not_kept() {
+    let fresh = Fresh::default();
+    let g = &fresh.unifier();
+    g.machine.glue.set(true);
+    let m = meta(g, &[0]).0;
+    let solution = eval(g, &[], &lam(Term::Var(0))).unwrap();
+    g.store.solve_meta(m, solution);
+    for level in [1, 2] {
+        let outermost = Term::Var(level - 1);
+        let read = zonk(g, level, &Term::app(Term::Meta(m), outermost)).expect("solved");
+        assert!(matches!(read, Term::Var(ix) if ix == level - 1), "{read:?}");
+    }
+}
+
+/// `first (Type 1) (Type 0)`, that call while gluing and `Type 1` without.
+#[test]
+fn a_solution_kept_while_gluing_is_not_read_without() {
+    let (fresh, first) = with_first();
+    let g = &fresh.unifier();
+    let m = meta(g, &[0]).0;
+    let call = Term::app(Term::app(Term::Def(first), sort(1)), sort(0));
+    let solution = eval(g, &[], &lam(call)).unwrap();
+    g.store.solve_meta(m, solution);
+    for glue in [true, false, true] {
+        g.machine.glue.set(glue);
+        let read = zonk(g, 1, &Term::app(Term::Meta(m), Term::Var(0))).expect("solved");
+        let folded = matches!(read, Term::App(..));
+        assert_eq!(folded, glue, "{read:?}");
+    }
+}
+
+/// `x => ?inner`, read before `?inner` is solved and after: solving one
+/// more takes nothing back, so the epoch doesn't move.
+#[test]
+fn a_solution_that_mentions_an_unknown_is_not_kept() {
+    let fresh = Fresh::default();
+    let g = &fresh.unifier();
+    g.machine.glue.set(true);
+    let (outer, inner) = (meta(g, &[0]).0, meta(g, &[]).0);
+    let solution = eval(g, &[], &lam(Term::Meta(inner))).unwrap();
+    g.store.solve_meta(outer, solution);
+    let at_x = Term::app(Term::Meta(outer), Term::Var(0));
+    assert!(zonk(g, 1, &at_x).is_err(), "`?inner` isn't solved");
+    g.store.solve_meta(inner, eval(g, &[], &sort(1)).unwrap());
+    let read = zonk(g, 1, &at_x).expect("solved");
+    assert!(matches!(read, Term::Sort(Sort::Type(1))), "{read:?}");
+}
+
+/// Only an unknown applied to distinct variables, outermost first, has its
+/// solution kept: gaps are fine, a repeat or another order isn't.
+#[test]
+fn a_solution_is_kept_only_for_distinct_variables_in_order() {
+    let applied = |indices: &[usize]| {
+        (indices.iter()).fold(Term::Meta(7), |f, ix| Term::app(f, Term::Var(*ix)))
+    };
+    assert_eq!(zonk::as_made(&applied(&[])), Some((7, 0)));
+    assert_eq!(zonk::as_made(&applied(&[3, 1, 0])), Some((7, 3)));
+    assert_eq!(zonk::as_made(&applied(&[1, 1])), None);
+    assert_eq!(zonk::as_made(&applied(&[0, 1])), None);
+    assert_eq!(zonk::as_made(&Term::app(applied(&[1]), sort(0))), None);
+}
+
 /// Nor after a definition it calls is opened or sealed: `?m` is solved by
 /// `pick (y => Type 1) (Type 0)`, where `pick := h => h` is opaque, which is
 /// that call while `pick` is sealed and `Type 1` while it is open.
