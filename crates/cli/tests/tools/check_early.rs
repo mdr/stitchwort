@@ -117,41 +117,28 @@ fn a_signal_that_stops_a_check_says_so_and_exits_three() {
     );
 }
 
-/// A check that is stopped prints the errors it has found, in the file it is
-/// checking and in others, though it would have printed them at its end; a
-/// worker of a parallel check finds them, and never prints any itself
-/// (SW-8137).
+/// A declaration that computes for hours.
+const FOREVER: &str = "def count: Nat → Nat → Nat\n  | Zero, sum => sum\n  \
+                       | Succ n, sum => count n (sum + 1)\n\n\
+                       theorem slow: count 2000000000 0 = 2000000000 := byComputing\n";
+
+/// Runs `stitchwort ARGS` in the project `dir`, stops it with `SIGTERM` at
+/// the first note that `Second.slow` is taking long, and gives what it
+/// printed on standard error; it must exit 3.
 #[cfg(unix)]
-#[test]
-fn a_check_that_is_stopped_prints_the_errors_found_so_far() {
+fn stopped_in_second(dir: &Path, args: &[&str]) -> String {
     use nix::sys::signal::{Signal, kill};
     use nix::unistd::Pid;
     use std::io::{BufRead, BufReader, Read};
 
-    let first = "namespace First\n\ntheorem wrong: 1 = 2 := byComputing\n";
-    let second = "namespace Second\n\nimport Std (Eq, Nat)\n\n\
-                  theorem wrongToo: 3 = 4 := byComputing\n\n\
-                  def count: Nat → Nat → Nat\n  | Zero, sum => sum\n  \
-                  | Succ n, sum => count n (sum + 1)\n\n\
-                  theorem slow: count 2000000000 0 = 2000000000 := byComputing\n";
-    let dir = project(
-        "found",
-        &[
-            ("stitchwort.yaml", "sources: [src]\n"),
-            ("src/First.sw", first),
-            ("src/Second.sw", second),
-        ],
-    );
     let mut child = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
-        .args(["check", "--jobs", "2"])
-        .current_dir(&dir)
+        .args(args)
+        .current_dir(dir)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
         .expect("spawn stitchwort");
-    // The first note that `slow` is taking long: by then the two errors are
-    // found, unless the other worker hasn't got to `First` yet.
     let mut stderr = BufReader::new(child.stderr.take().unwrap());
     let mut seen = String::new();
     while !seen.contains("still checking `Second.slow`") {
@@ -162,6 +149,30 @@ fn a_check_that_is_stopped_prints_the_errors_found_so_far() {
     stderr.read_to_string(&mut seen).expect("read stderr");
     let status = child.wait().expect("wait for stitchwort");
     assert_eq!(status.code(), Some(3), "{seen}");
+    seen
+}
+
+/// A check that is stopped prints the errors it has found, in the file it is
+/// checking and in others, though it would have printed them at its end; a
+/// worker of a parallel check finds them, and never prints any itself
+/// (SW-8137).
+#[cfg(unix)]
+#[test]
+fn a_check_that_is_stopped_prints_the_errors_found_so_far() {
+    let first = "namespace First\n\ntheorem wrong: 1 = 2 := byComputing\n";
+    let second = format!(
+        "namespace Second\n\nimport Std (Eq, Nat)\n\n\
+         theorem wrongToo: 3 = 4 := byComputing\n\n{FOREVER}"
+    );
+    let dir = project(
+        "found",
+        &[
+            ("stitchwort.yaml", "sources: [src]\n"),
+            ("src/First.sw", first),
+            ("src/Second.sw", &second),
+        ],
+    );
+    let seen = stopped_in_second(&dir, &["check", "--jobs", "2"]);
     for line in [
         "proj/src/First.sw:3:25",
         "proj/src/Second.sw:5:28",
@@ -170,4 +181,43 @@ fn a_check_that_is_stopped_prints_the_errors_found_so_far() {
     ] {
         assert!(seen.contains(line), "no `{line}` in:\n{seen}");
     }
+}
+
+/// It also prints what the namespaces it finished have to say besides
+/// errors, under the project's settings, and names them; not what it has
+/// found of that kind in the one it was checking (SW-8059).
+#[cfg(unix)]
+#[test]
+fn a_check_that_is_stopped_reports_the_namespaces_it_finished() {
+    // The lint is only for a file with no open goal.
+    let first = "namespace First\n\nimport Std (List, Nat)\n\ndef one: Nat := 1\n";
+    let middle = "namespace Middle\n\nimport First (one)\n\ntheorem later: one = 1 := ?\n";
+    let second = format!(
+        "namespace Second\n\nimport First (one)\nimport Middle (later)\nimport Std (Nat)\n\n\
+         theorem laterToo: one = 1 := ?\n\n{FOREVER}"
+    );
+    let run = |test: &str, config: &str| {
+        let dir = project(
+            test,
+            &[
+                ("stitchwort.yaml", config),
+                ("src/First.sw", first),
+                ("src/Middle.sw", middle),
+                ("src/Second.sw", &second),
+            ],
+        );
+        stopped_in_second(&dir, &["lint"])
+    };
+    let seen = run("finished", "sources: [src]\n");
+    for line in [
+        "proj/src/Middle.sw:5:27",
+        "`List` is imported but not used",
+        "2 namespaces checked before it was stopped: `First`, `Middle`",
+    ] {
+        assert!(seen.contains(line), "no `{line}` in:\n{seen}");
+    }
+    assert!(!seen.contains("proj/src/Second.sw"), "{seen}");
+    let off = "sources: [src]\nlint:\n  levels:\n    unused-import: off\n";
+    let seen = run("finished-off", off);
+    assert!(!seen.contains("imported but not used"), "{seen}");
 }

@@ -849,10 +849,10 @@ fn running_out_of_steps_names_the_declaration_being_checked() {
 #[test]
 fn a_long_check_says_what_it_is_computing_while_it_runs() {
     static NOTES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
-    let source = format!(
-        "{REPLICATE}\ntheorem long : List.length (replicate 2000 1) = 2000 := byComputing\n"
-    );
-    let steps = |progress: bool| {
+    let steps = |n: u32, progress: bool| {
+        let source = format!(
+            "{REPLICATE}\ntheorem long : List.length (replicate {n} 1) = {n} := byComputing\n"
+        );
         let mut session = Session::new();
         if progress {
             stitchwort_elab::progress::report_to(|note| NOTES.lock().unwrap().push(note.into()));
@@ -863,9 +863,14 @@ fn a_long_check_says_what_it_is_computing_while_it_runs() {
         session.load("long.sw", &source).expect("checks");
         session.elab.kernel.machine.budget.total_work() - before
     };
-    let quiet = steps(false);
+    // Long enough for the notes looked for, whatever an element costs.
+    let (n, quiet) = (0..6)
+        .map(|doublings| 2000 << doublings)
+        .map(|n| (n, steps(n, false)))
+        .find(|(_, steps)| *steps > 300_000)
+        .expect("a list long enough");
     assert!(NOTES.lock().unwrap().is_empty());
-    assert_eq!(steps(true), quiet);
+    assert_eq!(steps(n, true), quiet);
     let notes = NOTES.lock().unwrap();
     let long: Vec<&String> = notes.iter().filter(|n| n.contains("long`")).collect();
     assert!(long.len() >= 3, "{notes:?}");
@@ -1154,7 +1159,8 @@ fn the_errors_found_so_far_are_there_while_a_check_runs() {
     );
     let mut session = Session::new();
     progress::report_to(|_| {
-        for (sources, error) in progress::errors_so_far() {
+        for (sources, errors) in progress::found_so_far().errors {
+            let error = &errors[0];
             let at = sources
                 .to_source_map()
                 .get(error.labels[0].span.file)
@@ -1174,8 +1180,8 @@ fn the_errors_found_so_far_are_there_while_a_check_runs() {
         seen.contains(&("sofar.sw E-REFL".into(), Some(errors[1].into()))),
         "{seen:?}, of {errors:?}"
     );
-    progress::errors_reported();
-    assert!(progress::errors_so_far().is_empty());
+    progress::found_reported();
+    assert!(progress::found_so_far().errors.is_empty());
 }
 
 /// The notes of a failed comparison are read within a step limit, and left
