@@ -123,6 +123,9 @@ const LIBRARY: &[Builtin] = &[
     Builtin::CryptoPbkdf2HmacSha256,
     Builtin::CryptoSameBytes,
     Builtin::CryptoXor,
+    Builtin::SqlMeaning,
+    Builtin::SqlMeant,
+    Builtin::SqlChecked,
     Builtin::SafeNat,
     Builtin::SafeInt,
     Builtin::Map,
@@ -665,6 +668,13 @@ builtins! {
     // (docs/proposals/partial-stage-2.md)
     Fail = "Fail": Data,
     FailStop = "%stop": Ctor(Builtin::Fail),
+    // What marks a meaning given to SQL text (std/Sql): `stitchwort audit`
+    // lists the definitions that call the first or build the second, and
+    // names the text by a definition of the third's type
+    // (crates/driver/src/meanings.rs)
+    SqlMeaning = "Sql.Checked.meaning": Def,
+    SqlMeant = "Sql.Meant": Data,
+    SqlChecked = "Sql.Checked": Data,
 }
 
 /// The definitions the runtimes replace with natives of their own (bound by

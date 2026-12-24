@@ -1691,6 +1691,16 @@ impl Elaborator {
         self.tables.lifted.iter().map(|(id, _)| id.0).collect()
     }
 
+    /// Each ability's dispatcher (`A.elim`, which a handler applies to its
+    /// clauses, one for each operation in constructor order) with the data
+    /// type of the ability's operations: what `stitchwort audit` needs to
+    /// tell a handler's clauses apart.
+    pub fn handler_dispatchers(&self) -> Vec<(DefId, DataId)> {
+        (self.tables.abilities.rows_unrecorded().iter())
+            .map(|ability| (ability.elim, ability.op_data))
+            .collect()
+    }
+
     /// The definitions checked as part of namespace `namespace` of the
     /// project, as indices into `globals.defs`; empty if it wasn't checked.
     pub fn namespace_def_range(&self, namespace: &str) -> std::ops::Range<usize> {
