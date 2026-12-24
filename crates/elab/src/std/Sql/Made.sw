@@ -203,3 +203,25 @@ test "Sql: an add to a table that declares no made column is refused, nothing se
     ∧ undeclared.run 0 [] == Err (NotMade "pairs")
     ∧ mismatched.refused == Some (NotMade "pairs")
     ∧ mismatched.run 0 [] == Err (NotMade "pairs")
+
+test "Sql: a made column is compared with the schema both ways" :=
+  let schema: Bool → Sql.Schema := made =>
+    {
+      tables = [
+        {
+          name = "pairs",
+          columns = [
+            { name = "a", kind = Sql.Kind.IntegerKind, nullable = False, made },
+            { name = "b", kind = Sql.Kind.IntegerKind, nullable = True }
+          ],
+          key = ["a"],
+          unique = [["b"]],
+          references = []
+        }
+      ]
+    }
+  Sql.Example.numbered.faults (schema True) == []
+    ∧ Sql.Example.table.faults (schema False) == []
+    ∧ (Sql.Example.table.faults (schema True)).map (.startsWith "pairs.a is numbered by the database in the schema")
+      == [True]
+    ∧ (Sql.Example.numbered.faults (schema False)).map (.startsWith "pairs.a is `made` here and not numbered") == [True]
