@@ -1,12 +1,11 @@
 //! Pins the content hash of every declaration in the prelude and in each
-//! `examples/accept` and `examples/extract` file that loads in a fresh
-//! session, so a change to the elaborator can be shown to leave every
-//! existing declaration's hash unchanged. One snapshot per source, one line
-//! per declaration (`data` types first, then definitions), in declaration
+//! `examples/accept` and `examples/extract` file, so a change to the
+//! elaborator can be shown to leave every existing declaration's hash
+//! unchanged. One snapshot per source, one line per declaration (`data` types first, then definitions), in declaration
 //! order. For examples only the declarations the file added are listed.
 //!
-//! Files that fail to load in a fresh session are skipped (computed, not
-//! hard-coded). The broad and all tiers check every file and project; the
+//! A file that no longer loads fails the test: its hashes can't be compared.
+//! The broad and all tiers check every file and project; the
 //! quick tier and the lanes check a fixed quarter of them (`tier_sample_by`),
 //! and `EXAMPLES` keeps exactly the names matching its comma-separated
 //! substrings. A part that matches no example or project is an error, so a
@@ -426,7 +425,10 @@ fn examples() {
     let files = share(files, |(_, path)| {
         path.strip_prefix(&root).unwrap().to_str().unwrap()
     });
-    let checked = par_map_with_at_most(
+    if !filtering() {
+        assert!(!files.is_empty());
+    }
+    let not_loaded: Vec<String> = par_map_with_at_most(
         STACK,
         workers(),
         &files,
@@ -439,9 +441,15 @@ fn examples() {
                 session.elab.kernel.env.datas().len(),
                 session.elab.kernel.env.defs().len(),
             );
-            if session.load(&path.display().to_string(), &text).is_err() {
-                eprintln!("skipped {}", path.display());
-                return 0;
+            if let Err(errors) = session.load(&path.display().to_string(), &text) {
+                let error = errors.first().map_or("no error given".to_string(), |e| {
+                    format!("[{}] {}", e.code, e.message)
+                });
+                let failed = format!("{dir}/{}: {error}", path.file_name().unwrap().display());
+                // Said here too: a file whose hashes moved fails the test
+                // before the list below is made.
+                eprintln!("doesn't load: {failed}");
+                return Some(failed);
             }
             let stem = path.file_stem().unwrap().to_string_lossy();
             let name = if *dir == "accept" {
@@ -452,14 +460,17 @@ fn examples() {
             let lines = lines(session, d, f);
             no_helper_twice(&name, &lines);
             insta::assert_snapshot!(name, lines);
-            1
+            None
         },
     )
     .into_iter()
-    .sum::<usize>();
-    if !filtering() {
-        assert!(checked > 0);
-    }
+    .flatten()
+    .collect();
+    assert!(
+        not_loaded.is_empty(),
+        "these examples don't load, so their hashes weren't compared:\n{}",
+        not_loaded.join("\n")
+    );
 }
 
 /// The declarations `text` adds to a fresh session with every library file
