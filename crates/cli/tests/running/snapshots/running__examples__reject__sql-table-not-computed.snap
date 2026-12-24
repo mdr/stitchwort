@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-NONE] Error: computing doesn't show that `if row.id == 0 then { row | done = False } else { id = row.id, done = row.done }` is `row`, for every `Job` `row`
+    ╭─[ reject/sql-table-not-computed.sw:12:3 ]
+    │
+ 12 │ ╭─▶   Sql.table "jobs"
+    ┆ ┆   
+ 17 │ ├─▶     (key := (.id))
+    │ │                        
+    │ ╰──────────────────────── so `Sql.table` can't be called
+    │     
+    │     Note: if it is, prove it in a theorem of its own and give that, as `[whole := { same = … }]`
+────╯

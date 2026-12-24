@@ -16,14 +16,12 @@ def Runners.table: Sql.Table Race Runner :=
       |> .with (.id)
       |> .with (.entered)
       |> .with (.paid))
-    (whole := runner => byComputing)
     (key := (.id))
 
 def Finishes.table: Sql.Table Race Finish :=
   Sql.table "finishes"
     (.finishes)
     (Sql.Shape.of ((runner: Nat) (crossed: Instant) => { runner, crossed }) |> .with (.runner) |> .with (.crossed))
-    (whole := finish => byComputing)
     (key := (.runner))
 
 def schema: Sql.Schema := {

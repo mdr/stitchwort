@@ -2129,6 +2129,7 @@ impl Elaborator {
                 } else {
                     self.parts(d, &ordered[i], &|_| false, false)?
                 };
+                let ty = self.literal_projections_computed(ty)?;
                 // The kernel would refuse a type that mentions a definition
                 // still pending (the owner, or a helper that calls it): say
                 // so before declaring this one, so it records no refusal.
@@ -2641,6 +2642,26 @@ impl Elaborator {
         replace(&self.ev(), &value, draft.env.len(), &|l| {
             self.in_helper(draft, captures, l)
         })
+    }
+
+    /// A helper's type `ty`, computed again if it reads a field of a record
+    /// written out (`(.id).get r`, whose `.id` is the record `FieldOf`
+    /// makes). The kernel refuses such a type, since it can't infer the
+    /// type of a constructor with parameters. The type is one when a queued
+    /// check's term (`queue.rs`) went into the goal in place of its
+    /// placeholder: the goal was read back with the placeholder's arguments
+    /// unread, and `parts` puts the term around them without computing.
+    /// Any other type is returned as it is.
+    fn literal_projections_computed(&self, ty: Term) -> Result<Term> {
+        let g = &self.ev();
+        let refused = ty.subterms().any(|(t, _)| {
+            matches!(t, Term::Proj(_, _, record)
+                if matches!(record.strip_loc(), Term::Ctor(d, _, _) if !g.data(*d).params().is_empty()))
+        });
+        if !refused {
+            return Ok(ty);
+        }
+        Ok(quote_folded(g, 0, &eval(g, &[], &ty)?)?)
     }
 
     /// Declares the helper for `draft`, of type `ty`, as `key`.
