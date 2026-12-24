@@ -177,12 +177,7 @@ impl Elaborator {
                     {
                         continue;
                     }
-                    let env: Vec<Value> = (0..params.len())
-                        .map(Value::var)
-                        .chain((0..k).map(|_| unused()))
-                        .collect();
-                    let value = force(g, eval(g, &env, ty)?)?;
-                    asks.push((what, field.ty.span(), value));
+                    asks.push((what, field.ty.span(), k, ty.clone()));
                 }
             }
         }
@@ -197,11 +192,19 @@ impl Elaborator {
             if matches!(ty.strip_loc(), Term::Sort(Sort::Type(0))) {
                 cx.bind_hidden(
                     format!("%codec{j}").as_str().into(),
-                    Value::Data(interface, vec![Value::var(j)].into()),
+                    Value::Data(interface, vec![cx.env[j].clone()].into()),
                 );
             }
         }
-        for (what, span, value) in asks {
+        for (what, span, k, ty) in asks {
+            // No earlier field is mentioned (above), so none has a value.
+            let env: Vec<Value> = (cx.env[..params.len()].iter().cloned())
+                .chain((0..k).map(|_| unused()))
+                .collect();
+            let value = {
+                let g = cx.g();
+                force(&g, eval(&g, &env, &ty)?)?
+            };
             let Some(wanted) = without_instance(&mut cx, interface, &value, true)? else {
                 continue;
             };
