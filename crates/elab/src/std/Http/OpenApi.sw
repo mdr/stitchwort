@@ -663,6 +663,10 @@ test "OpenApi: a parameter has its hole's schema, also through .as and .refine" 
       Some "[{\"name\":\"status\",\"in\":\"query\",\"required\":false,\"schema\":{\"type\":\"string\"}}]",
       Some "[{\"name\":\"user\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]"
     ]
+    ∧ ((Http.Tests.OpenApi.at (Http.OpenApi.document "Tools" "1" Http.Tests.toolRoutes) "/tools" "get").flatMap
+      (.field "parameters")).map
+      (.toText)
+      == Some "[{\"name\":\"available\",\"in\":\"query\",\"required\":false,\"schema\":{\"type\":\"boolean\"}}]"
 
 --| Two types called `Ask` with different contents, each holding itself.
 def Http.Tests.OpenApi.askByPost: Described.Shape :=

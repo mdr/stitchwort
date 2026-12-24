@@ -13,7 +13,7 @@ import Json.Whole (Whole, Fraction, TooBig)
 --|
 --| `Json.encode` and `Json.decode` work for a type with a `Json.Codec`
 --| instance, which holds the type's description (`Described`): text,
---| booleans, `SafeNat`, `SafeInt`, lists, options, maps with text keys, `Json`
+--| booleans, `SafeNat`, `SafeInt`, lists, options, maps with text or number keys, `Json`
 --| itself, and a program's own types where it gives them an instance (see
 --| `Json.Codec`). A plain `Nat` or `Int` has none, because a reader that
 --| keeps numbers as 64-bit floats rounds one above 2^53 − 1 without an
