@@ -530,7 +530,8 @@ pub const LINTS: &[Lint] = &[
         fix: Some("Name the literal arguments"),
         doc: "a call passing two or more `Nat`, `Int` or `Bool` literals positionally reads \
               better with the parameters named: `f (atLeast := 1) (atMost := 3)`; not a \
-              call of a helper that only builds a value from its parameters (`at 3 4`); not on the rows of a table (three or more calls of one function as a `match`'s arms or a list's items)",
+              call of a helper that only builds a value from its parameters (`at 3 4`); not when the \
+              parameters are the parts of a date or a time in order (`year month day`); not on the rows of a table (three or more calls of one function as a `match`'s arms or a list's items)",
     },
     Lint {
         name: "range",
@@ -4500,6 +4501,10 @@ impl Elaborator {
         // roles to name: every flagged parameter has a single-letter name
         // and they all have the same type (SW-5229, D4098).
         let kind_of = |i: usize| params[i].1;
+        let (first, last) = (named[0].0, named[named.len() - 1].0);
+        if is_date_or_time((params[first..=last].iter()).map(|(name, _)| name.as_str())) {
+            return None;
+        }
         if named
             .iter()
             .all(|(i, name, _)| name.chars().count() == 1 && kind_of(*i) == kind_of(named[0].0))
@@ -4538,6 +4543,35 @@ fn table_calls(items: &[&Expr]) -> Vec<*const Expr> {
         .filter(|(name, _)| rows.iter().filter(|(other, _)| other == name).count() >= 3)
         .map(|(_, at)| *at)
         .collect()
+}
+
+/// Whether parameters with these names, in this order, are neighbouring parts
+/// of a date and time in the order a date is written, largest first:
+/// `2026 12 24` for `year month day`, `14 8 1` for `hour minute second`. Such
+/// numbers are read together, by their order. Another order (`day month
+/// year`), a gap (`hour second`) or lengths of time (`hours minutes`) say
+/// nothing at the call.
+fn is_date_or_time<'a>(names: impl Iterator<Item = &'a str>) -> bool {
+    const PARTS: [&str; 7] = [
+        "year",
+        "month",
+        "day",
+        "hour",
+        "minute",
+        "second",
+        "microsecond",
+    ];
+    let mut previous = None;
+    for name in names {
+        let Some(at) = PARTS.iter().position(|part| *part == name) else {
+            return false;
+        };
+        if previous.is_some_and(|before: usize| at != before + 1) {
+            return false;
+        }
+        previous = Some(at);
+    }
+    true
 }
 
 /// Whether a parameter's name can be written as a named argument.
