@@ -1,7 +1,9 @@
 # A Postgres client in Stitchwort, and the `Sql` ability
 
-**Status:** 23 December 2026, SW-7671. A paper lane: nothing in the compiler
-or std changed. It is built after the first milestone (JSON over HTTP in,
+**Status:** 23 December 2026, SW-7671; §5 corrected 24 December (SW-7857)
+after its transactions were tried in a small service,
+[SW-7851](../reviews/SW-7851-typed-database-probe.md) ("the probe"). A paper
+lane: nothing in the compiler or std changed. It is built after the first milestone (JSON over HTTP in,
 JSON over HTTP out); its job now is that nothing built before it has to be
 redone, and that we know its size. Follows host-abilities.md §5.4 (D4174:
 network connections first, protocols in Stitchwort) and
@@ -33,7 +35,7 @@ exist; the same program written out by hand is
 @[row]
 type Parcel = { owner: Text, postcode: Text, grams: Nat, pence: Nat }
 
-def Parcels.inSql (prog: () → {Parcels | e} a): {Sql, Throw Sql.Error | e} a :=
+def Parcels.inSql (prog: () → {Parcels | e} a): {Sql, Fail | e} a :=
   handle prog() with
     | return result => result
     | Parcels.find id, resume =>
@@ -65,10 +67,10 @@ postcode **[run]**.
    one write), with every value as text. The simple protocol can't carry
    parameters and accepts several statements in a string; Parse refuses a
    second statement **[web]**, which is a second wall behind the types.
-3. *`Sql` is an ordinary ability* with two operations; `Sql.transaction` is
-   a scope that commits when its work returns and rolls back when it
-   throws. Work that is dropped reaches neither, and the handler rolls it
-   back before the connection is used again **[run, on the fake]**.
+3. *`Sql` is an ordinary ability*; `Sql.transaction` is a scope that
+   commits when its work returns. Work that throws, fails or is dropped
+   never commits: the handler rolls it back before the connection is used
+   for anything else **[run, on the fake]**.
 4. *Rows become records through a `row` mark* (`attribute row derives
    Sql.Record`), by column name. Numbers are read from their digits, so
    nothing is rounded; a null is read only by an `Option`.
@@ -304,7 +306,7 @@ read from a column (the sample has `Text`, `Nat`, `Option`) **[run]**.
 
 | Postgres (type number **[web: pg_type.dat]**) | Stitchwort | Notes |
 |---|---|---|
-| `int2` 21, `int4` 23, `int8` 20 | `Int`, `Nat` | Read from digits, exact. A `Nat` reading a negative is a row error. A number too big for the column is the server's error 22003, never a silent wrap **[guess: the code]**. So plain `Nat` and `Int` are fine in a `row` type, unlike JSON (D4176), where the other end may round |
+| `int2` 21, `int4` 23, `int8` 20 | `Int`, `Nat`, and new types over them | Read from digits, exact. A `Nat` reading a negative is a row error. A number too big for the column is the server's error 22003, never a silent wrap **[guess: the code]**. So the `row` mark must take a plain `Nat` or `Int`, and `ParcelId = new Nat`, which `@[json]` refuses because JSON's other end may round (D4176) |
 | `numeric` 1700 | a `Decimal` (digits and a scale; std has `Rat` but no decimal type today) | Exact both ways. `NaN`, `Infinity`, `-Infinity` are legal values **[web: datatype-numeric.html]**: a row error, unless the column type says otherwise |
 | `float8` 701 | nothing yet | `Float` is out of the first version (D4176), so there is no `Column Float`, and a `row` type with one is refused when the mark's instance is asked for |
 | `bool` 16 | `Bool` | "always emits either t or f" **[web]** |
@@ -350,7 +352,7 @@ choices, all mine and easy to change:
   is checked on the way in, so a row that breaks the invariant is an error
   at the edge, not a value with a false proof.
 
-A row that doesn't fit is thrown as a `Sql.Error` with the code `row`; it
+A row that doesn't fit is a `Fail` naming the column; it
 is a bug or a schema that moved, not something a request can cause, which
 is what §7's check is for.
 
@@ -359,14 +361,29 @@ is what §7's check is for.
 ```
 ability Sql where
   execute: Statement → {Sql} Result (List Row) Error
-  step: Step → {Sql} Result () Error            -- Begin, Commit, Rollback; internal
+  within: Statement → {Sql} Result (List Row) Error   -- `execute` from inside a transaction; internal
+  step: Step → {Sql} Result () Error                  -- Begin, Commit; internal
 
-def Sql.query [auto record: Record a] (statement: Statement): {Sql, Throw Error} List a
-def Sql.transaction (work: () → {Sql, Throw Error | e} a): {Sql, Throw Error | e} a
+def Sql.query [auto record: Record a] (statement: Statement): {Sql, Fail} List a
+
+def Sql.transaction (work: () → {Sql, Fail | e} a): {Sql, Fail | e} a :=
+  let _ := Sql.step Begin
+  let result := Sql.marked work            -- each `execute` in `work` becomes `within`
+  match Sql.step Commit with
+    | Ok _ => result
+    | Err error => Fail.fail error.message
 ```
 
-**[run]**, as in Pg.sw. (`execute` will also give the command's row count;
-`Sql.one` and `Sql.optional` are `query` with the list taken apart.)
+**[run, probe]**; Pg.sw has the earlier form. (`execute` will also give the
+command's row count; `Sql.one` and `Sql.optional` are `query` with the list
+taken apart.)
+
+*A database that fails is a `Fail`*, so a 500, and `execute` gives the error
+as a value to a program that must tell errors apart. The `Fail`'s text goes to
+the log and never into the answer, and keeps §9's rule: no value in it, so a
+server's message that quotes one is left out. The earlier form performed `Throw Error`, which doesn't hold: a function's row takes one
+`Throw` (`E-DUPLICATE`), so no function could both use the database and
+throw a refusal of its own **[run, probe]**.
 
 **What a handler offers.**
 
@@ -378,28 +395,38 @@ def Sql.transaction (work: () → {Sql, Throw Error | e} a): {Sql, Throw Error |
 | `Sql.logged` | Passes each statement on and writes its text and time to `Log`. The text is safe to log *because* values are never in it; values are not logged |
 
 **A transaction is a scope** (request-pipeline.md §6.2: "commit on return;
-anything else never commits"). `Sql.transaction work`:
+anything else never commits"). It catches nothing: work that throws, fails
+or is dropped simply never reaches Commit. `Sql.transaction work`:
 
 | How `work` ends | What happens | Checked |
 |---|---|---|
-| Returns | Commit; a commit the server refuses is thrown | test "a transaction that returns is committed" **[run]** |
-| Throws | Rollback, then the error is thrown on | test "a throw inside a transaction rolls both rows back" **[run]** |
-| A statement fails and the error is swallowed | The server refuses everything until the block ends ("queries will be rejected until block is ended" **[web]**); a Commit then rolls back, and the scope throws rather than return as if it had committed | the fake models it **[run: checks; no test of its own]** |
+| Returns | Commit; a commit the server refuses is a `Fail`. *Any* return: a refusal returned as `Err` saves what was written before it, so a refusal is thrown | test "a transaction that returns is committed" **[run]**; the returned refusal **[run, probe]** |
+| Throws, or fails | It goes on outwards; the handler rolls back, below | tests "a refusal thrown from a transaction takes back what came before it", "a failure of another kind…" **[run, probe]** |
+| A statement fails and the error is swallowed | The server refuses everything until the block ends ("queries will be rejected until block is ended" **[web]**); a Commit then rolls back, and the scope fails rather than return as if it had committed. A table's insert, whose clash is meant to be handled, therefore has a savepoint round it (typed-database.md §2 B) | tests "a clash the program handled…", without a savepoint and with one (which the fake takes on trust) **[run, probe]** |
 | Dropped: an outer handler never resumes (a time limit) | Neither Commit nor Rollback runs; no code of the scope's runs at all | test "work dropped mid-transaction…" **[run]** |
 
-The last row is the one effect handlers make easy to get wrong: there is no
+Dropped work is what effect handlers make easy to get wrong: there is no
 `finally`. The design doesn't need one, because the handler's state lives
-outside the dropped work and the server tells the truth:
+outside the dropped work, the scope's statements are marked, and the server
+tells the truth:
 
 1. The handler records, before it waits, that it is owed a ReadyForQuery.
-2. Before a connection is used again (the next `Begin`, or its return to
-   the pool), the handler looks: owed an answer means the last work was
+2. Before a connection is used for anything else (a statement that isn't
+   marked, the next `Begin`, the end of the request, its return to the pool),
+   the handler looks: owed an answer means the last work was
    dropped mid-statement, so it sends CancelRequest on a new connection
    and reads to `Z`, or simply closes; status `T` or `E` means a
-   transaction was left open, so it sends Rollback.
+   transaction was left open, so it sends Rollback. An unmarked statement
+   is why the mark is needed: looking only at `Begin` and the pool, as this
+   paper first had it, let the next plain statement on a single connection
+   run inside the abandoned transaction, answer `Ok` and never be saved
+   **[run, probe]**.
 3. If the connection is closed instead, the server does it: "for either
    normal or abnormal termination, any open transaction is rolled back,
    not committed" **[web: protocol-flow.html]**.
+
+The cost is that a refused transaction keeps its locks until one of those
+moments, so the runner ends every request by looking.
 
 The same page warns that a statement *outside* a transaction block that is
 in flight at disconnect may still commit. So a dropped request is safe
@@ -414,9 +441,12 @@ behave as two statements in a block is read from the documentation's
 rules, not tried]**.
 
 *A scope inside a scope* joins the outer one in the first version (the
-handler counts depth); savepoints are the later meaning **[guess]**. Retry
+handler counts depth); savepoints are the later meaning. An inner scope whose
+work was dropped must spoil the outer one, so the mark has to carry the depth
+**[guess: the probe has no nesting]**. Retry
 on a serialisation failure re-runs `work`, which is only right if its other
-effects can be repeated: not in the first version.
+effects can be repeated: not in the first version, and then in the library,
+which sees the code.
 
 **One connection or a pool, with no concurrency model chosen.** The
 ability's operations name no connection, and a program can't hold one. So:
@@ -446,7 +476,7 @@ Three levels, and the recommendation is to use the first most:
    choosing (Parcels.sw's is under 20 lines) **[run]**. The fake supplies the
    protocol's behaviour around it: values apart from text, a transaction's
    private copy, a failed transaction refusing everything, a commit of a
-   failed one rolling back, dropped work discarded at the next `Begin`. It
+   failed one rolling back, dropped work discarded at the next statement outside it. It
    understands no SQL, so it can't tell a wrong statement from a right one.
 3. **A real Postgres**, in a command run outside `test` (tests are pure):
    the conformance run of stage 1 and §7's check. This is where a
@@ -605,6 +635,9 @@ here).
 fake 100, the pool 150, migrations 130: about 1,700.
 
 ## 11. Questions that are Matt's
+
+A fourth, whether a failed database is a `Fail` (§5 assumes yes), is
+typed-database.md §8's second.
 
 1. **Statements as literals with holes?** *Recommend yes.* The problem:
    SQL has to be written somewhere, and today the only way to take it is a

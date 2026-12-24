@@ -1,5 +1,5 @@
 {
-  "next": 7857,
+  "next": 7868,
   "tickets": [
     {
       "id": 47,
@@ -71473,7 +71473,7 @@
       "labels": [
         "kind:improvement"
       ],
-      "body": "From SW-7605: operations answer 'not supported on this platform' mid-run.",
+      "body": "From SW-7605: operations answer 'not supported on this platform' mid-run.\n\nOrchestrator's call: nothing is refused up front. The refusal as built also stopped programs that mention net.listen in a branch they never take. Kept: every build knows every host operation, and a clear message when one it lacks is reached.\n\nDone at 58da6c4533, read and accepted for batch 17: the playground refuses nothing up front; an operation it lacks says what it does and that a browser can't. Model result: Fable then Sonnet, worked, needed one change of course (mine).",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -73435,7 +73435,7 @@
     {
       "id": 7732,
       "title": "Audit the elaborator's unmarked Value::var sites for proofs wrongly taken as different",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74053,9 +74053,9 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Http.serve's row is {IO, Fail, Partial | e} and the handlers' e is IO. The first thing a newcomer will try. Allow it, or say what to write.",
+      "body": "Http.serve's row is {IO, Fail, Partial | e} and the handlers' e is IO. The first thing a newcomer will try. Allow it, or say what to write.\n\nDone at 1acc7ff03a, read and accepted for batch 17: Http.serveWith's responder may print; four messages say where abilities go. No call tracking. Model result: Fable then Opus, worked, 50 min for the last leg (20 of them queueing).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74069,9 +74069,9 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Fresh agent, two services, no reading of std's source first. Output docs/reviews/service-newcomer-trial.md.",
+      "body": "Fresh agent, two services, no reading of std's source first. Output docs/reviews/service-newcomer-trial.md.\n\nLast leg done at ead330aa4b: main merged, three sentences for chapter 12, clippy clean; read and accepted for the next batch (conflicts in chapter 12 and syntax.md to settle). Model result: Fable then Sonnet, worked.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74131,7 +74131,7 @@
     {
       "id": 7773,
       "title": "An unannotated lambda parameter whose type is solved later to a proposition isn't seen as a proof: a program is refused until the binder is written (h: p)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74140,13 +74140,13 @@
       ],
       "body": "docs/reviews/SW-7732-proof-marks.md, bug 1 (late.sw, late2.sw).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
       "id": 7774,
       "title": "A cost statement over a function with [auto pos: 0 < n] ends in E-MALFORMED, a bug in the compiler (cost.rs:149)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74155,7 +74155,7 @@
       ],
       "body": "docs/reviews/SW-7732-proof-marks.md, bug 2 (cost2.sw).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74256,7 +74256,7 @@
     {
       "id": 7781,
       "title": "Say what to write for a proof field filled from literals (leave it out, or byDecision); .tail should suggest .drop 1; an unknown name printed twice and others held back to the next run",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74312,9 +74312,9 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Obstacles 4 and 9, mistake 5 of the newcomer trial. The mismatch between rows goes to SW-7768's lane; goals are left.",
+      "body": "Obstacles 4 and 9, mistake 5 of the newcomer trial. The mismatch between rows goes to SW-7768's lane; goals are left.\n\nOne lemma check still fails (toResultMapGoal1); Sonnet stopped with two ways on, now with Opus.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74870,7 +74870,7 @@
         "kind:bug",
         "impact:medium"
       ],
-      "body": "Found by batch 12's check (24 Dec 2026).",
+      "body": "Found by batch 12's check (24 Dec 2026).\n\nDone at 23bb2468a4, merged for batch 16: seven tests, four causes, all from recent lanes. The soundness refusal is the same with a counterexample note. Findings: import Std (Float) still loads Bytes and Terminal; any dot call on an unknown receiver in a core file widens what programs load. Model result: Sonnet, worked, 41 min (est. 35).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -74986,7 +74986,7 @@
     {
       "id": 7828,
       "title": "Read a bare JSON number's digits with Text.toNat, which the runtime does fast, and take the 1,000-digit limit out",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -75002,7 +75002,7 @@
     {
       "id": 7829,
       "title": "OpenAPI document: two types with one name share an entry under components (the first wins, silently), and routes differing only in a hole's name become two paths",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -75018,7 +75018,7 @@
     {
       "id": 7830,
       "title": "A second service written by a newcomer: one that keeps data between requests, reads settings and a secret, and saves to a file",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -75081,7 +75081,7 @@
     {
       "id": 7834,
       "title": "Review of host code merged on 23 Dec without one: files under --js, and the clean stop",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -75195,7 +75195,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Chapter 12 says a handler can compute and that is all; five lines of main do all of this today. From SW-7830 (docs/reviews/second-service.md).",
+      "body": "Chapter 12 says a handler can compute and that is all; five lines of main do all of this today. From SW-7830 (docs/reviews/second-service.md).\n\nDone at dac593ad66: docs/guide/13-a-service-that-remembers.md (237 lines, 150 of them quoted code) and examples/desk.sw; guide test, 4 tests, a live run with a restart. Read and accepted; next batch. Model result: Fable then Sonnet, worked, 25 min.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75203,7 +75203,7 @@
     {
       "id": 7842,
       "title": "A loan given back can't be given back again: a true fact about a list after a set that cases and match can't prove in reasonable time",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75219,7 +75219,7 @@
     {
       "id": 7843,
       "title": "Maps keyed by numbers in JSON (Json.Key for SafeNat, Nat and Int), Http.Test for DELETE and PUT, and a Hole for true or false",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75307,7 +75307,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "Findings 2, 3, 4 of docs/reviews/SW-7834-host-code.md. Finding 1: SIGQUIT and SIGHUP stay a clean stop, documented (orchestrator's call).",
+      "body": "Findings 2, 3, 4 of docs/reviews/SW-7834-host-code.md. Finding 1: SIGQUIT and SIGHUP stay a clean stop, documented (orchestrator's call).\n\nThree fixes at 4eb1445af8, each shown failing without it; read line by line. Before merging: a time limit on a signal's clean-up, so that a hung disk can't hold up Ctrl-C. Model result: Opus, worked, 36 min (est. 40).\n\nLimit added at 3f0fad2642: each clean-up step has a second, on a thread of its own, so a hung disk can't hold up Ctrl-C (1.04 s with the lock held; without the limit still waiting at 20 s). Read and accepted for batch 17.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75353,7 +75353,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Planning for the later stage (D4188). Library-only probe of docs/proposals/typed-database.md; not for the library.",
+      "body": "Planning for the later stage (D4188). Library-only probe of docs/proposals/typed-database.md; not for the library.\n\nDone at ad20571891: design B works (292 lines of layer, 12 tests, 12 refused mistakes), but transactions as designed don't: a returned refusal commits, a Fail leaves one open, one Throw to a row. A small change to the design fixes these and was tried. Model result: Opus, worked, 10 min (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75369,7 +75369,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-7828, which tests it over 18 sizes and 43 exponents. Needs: a number's text splits as its quotient and remainder by a power of ten.",
+      "body": "From SW-7828, which tests it over 18 sizes and 43 exponents. Needs: a number's text splits as its quotient and remainder by a power of ten.\n\nDone at f990b3ab19, merged for batch 16: Json.wholeIsByPower and Json.wholeWithPlacesIff, no conditions. Model result: Fable then Opus, worked, 13 min for the last leg (est. 35).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75377,14 +75377,14 @@
     {
       "id": 7853,
       "title": "cases doesn't close a case that holds e = None beside e = Some v: only Bool's contradictions are seen",
-      "status": "doing",
+      "status": "backlog",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:high"
       ],
-      "body": "From SW-7842 (docs/reviews/SW-7842-set-then-get.md, change 1), with a trace switch, a better note and a recipe in the proving guide.",
+      "body": "From SW-7842 (docs/reviews/SW-7842-set-then-get.md, change 1), with a trace switch, a better note and a recipe in the proving guide.\n\nStopped after the count, on its stop rule: a closer for two facts giving one term different constructors works, but never fires in std's 60 files with cases nor tools/fmt's 150, and doesn't prove the two desk variants it was for: there the two facts are about different terms, joined only by an earlier split's equation. Parked. The real gap is the split order, or a check that uses the case's own split equations; count or pilot first. Patches: scratchpad keep-7853. Model result: Opus, stopped rightly, 35 min (half queueing).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75415,7 +75415,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Planning for the later stage (D4188), like SW-7851. Not for the library.",
+      "body": "Planning for the later stage (D4188), like SW-7851. Not for the library.\n\nDone at 7baa68126a: the design works as a program (10 tests, a theorem, 9 refused mistakes). To change: never throw the library's own error type, read a refusal's code and not any 404 as no, and an outage answered with 503 leaves nothing in the log. Net twice in a row: solved as SW-7768 does. Model result: Opus, worked, 10 min (est. 40).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75431,6 +75431,178 @@
         "impact:low"
       ],
       "body": "From SW-6716.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7857,
+      "title": "Correct the typed database and Postgres papers from the experiment: refusals and failures inside a transaction, one Throw to a row, the schema check that names a column",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7851.\n\nDone at 6950d02dc9 and d2171e8a88 on lane/SW-7851: transactions, savepoints and the schema check corrected where the design is described; two further points tried in the probe. For Matt when scheduled: may a failed database be a Fail? [rec yes]. Model result: Opus, worked, 13 min (est. 20).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7858,
+      "title": "Correct the HTTP client paper from the experiment, and Path.request drops a path's query without a word",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7855 (docs/reviews/SW-7855-http-client-probe.md on lane/SW-7855).\n\nDone at 4479391a78, merged for batch 16: paper corrected; what a held request leaves out is documented and tested, no behaviour changed. Model result: Opus, worked, 15 min (est. 30).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7859,
+      "title": "E-DUPLICATE for two Throws in one row: say the way out, return the error as a Result or take it as a parameter",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Met by both experiments, SW-7851 and SW-7855. After SW-7768, which rewrites the message for IO.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7860,
+      "title": "Experiment: the Postgres conversation as a working program over a scripted network, joined to the typed database layer above it, to find what doesn't fit before anything is built",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Planning for the later database stage (Matt, D4188: 'or plan later microservices stages, like DB/typed ORM'). postgres/wire.sw reads and writes the messages; SW-7851 tried the typed layer over a pretend database; the session between them is untried. A file under docs/reviews, no library change.\n\nDone at 45cf1ea280: the design holds (19 tests; after an error the connection is ready again whatever came between, proved). To change: saved only at ReadyForQuery, savepoints by depth, a connection lost in a transaction stays lost, when reconnecting is safe, Table.change its own transaction, the fake's ranges. The pretend server is the lane's own reading of the docs. Model result: Opus, worked, 17 min (est. 40).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7861,
+      "title": "task web:run -- FILE.sw: run a program through the built playground from the command line",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7607; the lane wrote its own (play.mjs) to test what the playground prints.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7862,
+      "title": "Correct the Postgres and typed database papers from the session experiment, and check its bytes against a real Postgres",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7860.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7863,
+      "title": "E-PARTIAL refuses a handler that calls a callback from a local let helper, round a program that may run for ever; a top-level definition is accepted, and the message doesn't say so",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "Reproducer: docs/reviews/postgres-session-probe/local-helper-row.sw.txt (SW-7860).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7864,
+      "title": "Net: a scripted peer that answers what it hears, for testing clients (database, HTTP)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7860; Net.scripted's peers speak without waiting. The HTTP client's experiment (SW-7855) would use it too. When a client is scheduled.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7865,
+      "title": "Bytes: big-endian numbers of a given width, both ways, with the round trip proved",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7860; postgres/wire.sw has it already, with bigEndianRoundTrip.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7866,
+      "title": "A failing == test in a program that performs Partial says only 'evaluated to False', without the two sides",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "From SW-7860. A failed test elsewhere shows both sides and the first difference.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7867,
+      "title": "cases: a trace of the splits it made, a note naming the split that hides a contradiction, and a proving-guide recipe for set-then-get",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "The parts of SW-7853 that don't depend on its closer. Also correct item 2 of docs/reviews/SW-7842-set-then-get.md: noticing contradictory constructors doesn't fix rows 3 and 4 of its table.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []

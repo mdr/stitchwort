@@ -3513,6 +3513,9 @@ impl Elaborator {
                     k.starts_with("Std.")
                         && short(k) == name.text
                         && parent(k).is_some_and(|p| p.contains('.'))
+                        // A local definition (`f.go`) is in the table only
+                        // once its file has loaded, and no import brings it.
+                        && !self.tables.helper_keys.contains_key(k.as_str())
                         && self.suggests_bare(k)
                 })
                 .collect();
