@@ -1,0 +1,8 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+2 lemmas, 0 goals without one
+
+ctor-implicit-fields goal 1: theorem twoMoreGoal1 (n: Nat) (x: Nat) (y: Nat) (v: Seq Nat n): SCons x (SCons y v) = SCons y (SCons x v) := ?
+ctor-implicit-fields goal 2: theorem closedGoal1: (SCons 1 (SCons 2 SNil): Seq Nat 2) = SCons 1 (SCons 2 SNil) := ?

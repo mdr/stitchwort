@@ -1,0 +1,28 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+19 lemmas, 3 goals without one
+
+catch-all-facts goal 1: theorem numbersGoal1 (p: Nat → Prop): p 5 := ?
+catch-all-facts goal 2: theorem numbersGoal2 (p: Nat → Prop): p 7 := ?
+catch-all-facts goal 3: theorem numbersGoal3 (p: Nat → Prop) (m: Nat) (h: m ≠ 5) (h2: m ≠ 7): p m := ?
+catch-all-facts goal 4: no lemma
+catch-all-facts goal 5: theorem charactersGoal2 (p: Char → Prop) (d: Char) (h: d ≠ 'k'): p d := ?
+catch-all-facts goal 6: no lemma
+catch-all-facts goal 7: no lemma
+catch-all-facts goal 8: theorem textsGoal3 (p: Text → Prop) (t: Text) (h: t ≠ "ab") (h2: t ≠ "cd"): p t := ?
+catch-all-facts goal 9: theorem integersGoal1 (p: Int → Prop): p (-1) := ?
+catch-all-facts goal 10: theorem integersGoal2 (p: Int → Prop): p 3 := ?
+catch-all-facts goal 11: theorem integersGoal3 (p: Int → Prop) (m: Int) (h: m ≠ -1) (h2: m ≠ 3): p m := ?
+catch-all-facts goal 12: theorem blankGoal1 (p: Nat → Prop): p 5 := ?
+catch-all-facts goal 13: theorem blankGoal2 (p: Nat → Prop) (n: Nat) (h: n ≠ 5): p n := ?
+catch-all-facts goal 14: theorem guardedGoal1 (p: Nat → Prop) (b: Bool) (h: b): p 5 := ?
+catch-all-facts goal 15: theorem guardedGoal2 (p: Nat → Prop) (b: Bool): p 6 := ?
+catch-all-facts goal 16: theorem guardedGoal3 (p: Nat → Prop) (m: Nat) (b: Bool) (h: m ≠ 6): p m := ?
+catch-all-facts goal 17: theorem alternativesGoal1 (p: Nat → Prop): p 2 := ?
+catch-all-facts goal 18: theorem alternativesGoal2 (p: Nat → Prop) (m: Nat) (h: m ≠ 1) (h2: m ≠ 2): p m := ?
+catch-all-facts goal 19: theorem columnsGoal1 (p: Nat → Nat → Prop) (y: Nat): p 0 y := ?
+catch-all-facts goal 20: theorem columnsGoal2 (p: Nat → Nat → Prop) (x: Nat) (h: x ≠ 0): p x 1 := ?
+catch-all-facts goal 21: theorem columnsGoal3 (p: Nat → Nat → Prop) (x: Nat) (y: Nat) (h: x ≠ 0) (h2: y ≠ 1): p x y := ?
+catch-all-facts goal 22: def holeyGoal1 (k: Nat) (hk: k ≠ 5): Nat := ?

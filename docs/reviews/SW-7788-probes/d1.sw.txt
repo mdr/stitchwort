@@ -1,0 +1,16 @@
+namespace D1
+
+import Std (FieldOf, Sql, Json, SafeNat)
+
+@[json]
+type Row = { id: SafeNat, @[json.name "who"] owner: Text }
+def Alias: Type := Row
+def Alias2: Type := Alias
+def Col (a: Type): Type := FieldOf Alias2 a
+def c: Col Text := .owner
+test "alias chain" := c.steps.map .place == [1] ∧ c.namesIn (Json.shapeOf Row) == Some ["who"]
+
+-- a std record
+def k: FieldOf FieldOf.Step Text := .name
+def st: FieldOf (FieldOf Row Text) (List FieldOf.Step) := .steps
+test "std record" := k.steps.map .place == [1] ∧ st.at == "steps"

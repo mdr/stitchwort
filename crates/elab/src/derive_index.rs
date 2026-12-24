@@ -201,7 +201,7 @@ impl Elaborator {
             }
             signature
         };
-        let by_computing = || s.var("byComputing");
+        let by_computing = || s.var(crate::check::BY_COMPUTING);
         let mut out: Vec<Definition> = Vec::new();
 
         // index: the tag (with one constructor, 0).

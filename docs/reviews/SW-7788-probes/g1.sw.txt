@@ -1,0 +1,21 @@
+namespace G1
+
+import Std (FieldOf, Json, SafeNat)
+
+def Pred: Type := Nat → Prop
+
+instance Pred.codec: Json.Codec Pred :=
+  let raw: Std.Described SafeNat := Json.Codec.described
+  {
+    described = { raw |
+      toData = (pred: Pred) => raw.toData 0,
+      fromData = data => (raw.fromData data).map (r => ((n => True): Pred))
+    }
+  }
+
+@[json]
+type Jay = { p: Pred, @[json.name "bee"] b: Text, @[json.name "cee"] c: Text }
+def jc: FieldOf Jay Text := .c
+def jb: FieldOf Jay Text := .b
+test "type-former field" := jc.steps.map .place == [2] ∧ jc.namesIn (Json.shapeOf Jay) == Some ["cee"]
+test "type-former field b" := jb.namesIn (Json.shapeOf Jay) == Some ["bee"]

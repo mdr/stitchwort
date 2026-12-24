@@ -1,0 +1,11 @@
+namespace A2
+
+import Std (FieldOf, Json, SafeNat)
+
+type U = { u: Unit, v: Nat }
+def uu: FieldOf U Unit := .u
+
+@[json]
+type J = { [k: Type], pre: 1 < 2, @[json.name "bee"] b: Text, @[json.name "cee"] c: Text }
+def jc: FieldOf J Text := .c
+test "implicit" := jc.steps.map .place == [1] ∧ jc.namesIn (Json.shapeOf J) == Some ["cee"]

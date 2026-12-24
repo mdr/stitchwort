@@ -652,7 +652,7 @@ impl Elaborator {
                     Some(rest) => s.app(s.var("Std.Ordering.thenFlip"), vec![here, rest]),
                 });
             }
-            proof.unwrap_or_else(|| s.var("byComputing"))
+            proof.unwrap_or_else(|| s.var(crate::check::BY_COMPUTING))
         };
         let trans_fields = |ctor: usize, h1: Expr, h2: Expr| {
             let fields = &data_fields[ctor];

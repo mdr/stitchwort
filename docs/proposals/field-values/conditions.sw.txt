@@ -1,0 +1,13 @@
+namespace C
+import Std (FieldOf, List, Nat, Text, auto)
+
+type Parcel = { id: Nat, owner: Text }
+type Condition (row: Type) = { holds: row → Bool, sql: Text }
+def Condition.and (left right: Condition row): Condition row := { holds = r => left.holds r && right.holds r, sql = left.sql ++ " and " ++ right.sql }
+def Sql.is [auto eq: DecEq a] (field: FieldOf row a) (x: a): Condition row := { holds = r => field.get r == x, sql = field.at ++ " = ?" }
+def keep (rows: List row) (condition: Condition row): List row := rows.filter condition.holds
+
+def one (owner: Text) (rows: List Parcel): List Parcel := keep rows (Sql.is (.owner) owner)
+def two (owner: Text) (rows: List Parcel): List Parcel := keep rows ((Sql.is (.owner) owner).and (Sql.is (.id) 3))
+def d (owner: Text) (rows: List Parcel): List Parcel := keep rows (.owner.is owner)
+test "t" := (one "ada" [{ id = 3, owner = "ada" }, { id = 4, owner = "bob" }]).map .id == [3] ∧ (two "ada" [{ id = 3, owner = "ada" }, { id = 4, owner = "ada" }]).map .id == [3]

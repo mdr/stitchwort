@@ -329,6 +329,84 @@ theorem Sql.Ordered.allowedSorted ∀ (ordered: Sql.Ordered db row out) (state: 
   match allowed with
     | Witness whole (Both isWhole cut) => Witness whole (Both isWhole.right (rewrite unlimited at cut then cut))
 
+--| With no limit, every answer a database may give an ordered read
+--| holds every row, as the answer shows it. With [`Sql.Ordered.allowedFrom`]
+--| the answer holds exactly the rows.
+theorem Sql.Ordered.allowedAll ∀ [auto eq: DecEq row] (ordered: Sql.Ordered db row out) (state: db) (answer: List out)
+    (unlimited: ordered.count = None)
+    (allowed: ordered.Allows state answer) (r: row)
+    (found: r ∈ ordered.rows state):
+    ordered.shown r ∈ answer :=
+  match allowed with
+    | Witness whole (Both isWhole cut) =>
+      let inWhole := List.memPerm _ whole (List.permSym whole _ isWhole.left) r found
+      let all: answer = whole.map ordered.shown := rewrite unlimited at cut then cut
+      rewrite all then List.memMap whole r inWhole ordered.shown
+
+--| With no limit, every answer a database may give an ordered read is
+--| all the rows in some allowed order, each as the answer shows it:
+--| what `Sql.Ordered.Allows` says, opened.
+theorem Sql.Ordered.allowedWhole ∀ (ordered: Sql.Ordered db row out) (state: db) (answer: List out)
+    (unlimited: ordered.count = None) (allowed: ordered.Allows state answer):
+    ∃ (whole: List row) => List.Perm whole (ordered.rows state)
+      ∧ List.Sorted ordered.inOrder whole
+      ∧ answer = whole.map ordered.shown :=
+  match allowed with
+    | Witness whole (Both isWhole cut) =>
+      Witness whole (Both isWhole.left (Both isWhole.right (rewrite unlimited at cut then cut)))
+
+--| Every row of an answer a database may give a select is one of its
+--| rows.
+theorem Sql.Rows.allowedFrom ∀ [auto eq: DecEq row] (rows: Sql.Rows db row) (state: db) (answer: List row)
+    (allowed: rows.Allows state answer) (r: row)
+    (given: r ∈ answer):
+    r ∈ rows.rows state :=
+  List.memPerm answer (rows.rows state) allowed r given
+
+--| Every answer a database may give a select holds every one of its
+--| rows.
+theorem Sql.Rows.allowedAll ∀ [auto eq: DecEq row] (rows: Sql.Rows db row) (state: db) (answer: List row)
+    (allowed: rows.Allows state answer) (r: row)
+    (found: r ∈ rows.rows state):
+    r ∈ answer :=
+  List.memPerm (rows.rows state) answer (List.permSym answer (rows.rows state) allowed) r found
+
+--| Every row of an answer a database may give a join is one of its rows.
+theorem Sql.From.allowedFrom ∀ [auto eq: DecEq row] (from: Sql.From db row) (state: db) (answer: List row)
+    (allowed: from.Allows state answer) (r: row)
+    (given: r ∈ answer):
+    r ∈ from.rows state :=
+  List.memPerm answer (from.rows state) allowed r given
+
+--| Every answer a database may give a join holds every one of its rows.
+theorem Sql.From.allowedAll ∀ [auto eq: DecEq row] (from: Sql.From db row) (state: db) (answer: List row)
+    (allowed: from.Allows state answer) (r: row)
+    (found: r ∈ from.rows state):
+    r ∈ answer :=
+  List.memPerm (from.rows state) answer (List.permSym answer (from.rows state) allowed) r found
+
+--| Two rows that go together on a pair of columns hold the same value
+--| there: for a link, `Sql.Column.matchesSound Loans.reader Readers.id
+--| loan reader together`, where `together` is
+--| `Library.borrower.toTarget.matches loan reader = True`.
+theorem Sql.Column.matchesSound ∀ [auto stored: Sql.Stored a] (from: Sql.Column left a) (to: Sql.Column right a)
+    (l: left) (r: right)
+    (together: Sql.On.matches { left = from.field, right = to.field } l r = True):
+    to.get r = from.get l :=
+  let same: stored.write (to.get r) = stored.write (from.get l) := DecEq.sound (Bool.andRight together)
+  let read := stored.back (to.get r)
+  Result.okInjective (Eq.trans (rewrite same at read then read).flipped (stored.back (from.get l)))
+
+--| Two rows that hold the same value in a pair of columns go together,
+--| when the value is not null (`present` is `byComputing` for a column
+--| that is not an `Option`).
+theorem Sql.Column.matchesFinds ∀ [auto stored: Sql.Stored a] (from: Sql.Column left a) (to: Sql.Column right a)
+    (l: left) (r: right)
+    (present: (stored.write (from.get l)).isNull = False)
+    (same: to.get r = from.get l):
+    Sql.On.matches { left = from.field, right = to.field } l r = True :=
+  rewrite same, present then DecEq.refl (stored.write (from.get l))
+
 -- What is written is read back, for each reader beside a table's
 -- (`Sql.Table.readWritten`). "Written" is the cells a database sends for
 -- a value the library wrote: a field's `cell`, a total's `cell`.

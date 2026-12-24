@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/field-value-call-after.sw:14:32 ]
+    │
+ 14 │ def owned: Condition Parcel := .owner.is "ada"
+    │                                ───────┬───────  
+    │                                       ╰───────── this is a function, but the expected type is `Condition Parcel`
+    │ 
+    │ Note: if `.owner` is meant as the field itself: a field stands alone, where a `FieldOf` is expected, and what is done with it is written beside it, as in `is (.owner) …`, not after it
+────╯
