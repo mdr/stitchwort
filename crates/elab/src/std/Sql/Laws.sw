@@ -178,7 +178,7 @@ theorem Sql.Table.settleSaved ∀ (table: Sql.Table db row) (state after: db) (n
 theorem Sql.Table.insertSaved ∀ (table: Sql.Table db row) (state after: db) (new: row)
     (saved: (table.insert new).apply state = Ok after):
     after = table.put state [new, ..table.rows state] ∧ table.sound after = True :=
-  table.settleSaved state after [new, ..table.rows state] saved
+  match fit: table.unfit new with | None => table.settleSaved state after [new, ..table.rows state] saved
 
 --| A `set` that was saved changes the rows its condition is true of,
 --| leaves the others and every other table, and the table's keys are
@@ -188,7 +188,7 @@ theorem Sql.Table.setSaved ∀ (table: Sql.Table db row) (state after: db)
     (saved: (table.set changes condition).apply state = Ok after):
     after = table.put state ((table.rows state).map (r => if condition.holds r then Sql.Change.all changes r else r))
       ∧ table.sound after = True :=
-  table.settleSaved state after _ saved
+  match fit: Sql.Change.unfit table.name changes with | None => table.settleSaved state after _ saved
 
 --| A `change` that was saved replaces the row with that key, leaves the
 --| others and every other table, and the table's keys are still distinct.
@@ -196,7 +196,7 @@ theorem Sql.Table.changeSaved ∀ (table: Sql.Table db row) (state after: db) (n
     (saved: (table.change new).apply state = Ok after):
     after = table.put state ((table.rows state).map (r => if table.key.clash r new then new else r))
       ∧ table.sound after = True :=
-  table.settleSaved state after _ saved
+  match fit: table.unfit new with | None => table.settleSaved state after _ saved
 
 --| A `delete` that was saved removes the rows its condition is true of,
 --| leaves the others and every other table, and the table's keys are
@@ -284,12 +284,14 @@ theorem Sql.Table.insertTaken ∀ (table: Sql.Table db row) (state: db) (new: ro
     (sound: table.sound state = True)
     (refused: (table.insert new).apply state = Err (Taken name)):
     ∃ (unique ∈ table.uniques) => (table.rows state).any (unique.clash new) = True :=
-  match table.settleTaken state [new, ..table.rows state] name refused with
-    | (unique, member, broken) =>
-      let wasKept: unique.kept (table.rows state) = True :=
-        List.allMember (.kept (table.rows state)) table.uniques sound unique member
-      let clashes: (table.rows state).any (unique.clash new) = True := cases
-      (unique, member, clashes)
+  match fit: table.columns.find (field => !(field.fits new)) with
+    | None =>
+      match table.settleTaken state [new, ..table.rows state] name refused with
+        | (unique, member, broken) =>
+          let wasKept: unique.kept (table.rows state) = True :=
+            List.allMember (.kept (table.rows state)) table.uniques sound unique member
+          let clashes: (table.rows state).any (unique.clash new) = True := cases
+          (unique, member, clashes)
 
 --| What `kept` says, pair by pair: of any two of the rows, the earlier
 --| and the later don't share the key.
@@ -313,3 +315,88 @@ theorem Sql.Unique.clashOfSame ∀ (unique: Sql.Unique row) (a b: row)
     (same: unique.values a = unique.values b):
     unique.clash a b = True :=
   rewrite present, <- same then DecEq.refl (unique.values a)
+
+--| Fields in which two rows hold the same values, none null, are all the
+--| same by SQL's `=`.
+theorem Sql.Field.allSameOfEqual ∀ (fields: List (Sql.Field row)) (new r: row)
+    (present: (fields.map (.write new)).any .isNull = False)
+    (same: fields.map (.write new) = fields.map (.write r)):
+    Sql.Field.allSame fields new r = Some True :=
+  match fields with
+    | [] => byComputing
+    | [field, ..rest] =>
+      match headNull: (field.write new).isNull, restNull: (rest.map (.write new)).any .isNull with
+        | False, False =>
+          let heads: field.write new = field.write r := cases
+          let tails: rest.map (.write new) = rest.map (.write r) := cases
+          rewrite <- heads, headNull, DecEq.refl (field.write new), Sql.Field.allSameOfEqual rest new r restNull tails
+
+--| A row that clashes with `new` on a key passes the key's `shares`
+--| condition: the read finds what the model calls a clash.
+theorem Sql.Unique.sharesOfClash ∀ (unique: Sql.Unique row) (new r: row)
+    (clash: unique.clash new r = True):
+    (unique.shares new).holds r = True :=
+  match present: (unique.values new).any .isNull, same: unique.values new == unique.values r with
+    | False, True => rewrite Sql.Field.allSameOfEqual unique.fields new r present (DecEq.sound same)
+
+--| A row that passes one key's `shares` passes the "or" of them all.
+theorem Sql.Unique.anySharesOfMember ∀ (uniques: List (Sql.Unique row)) (unique: Sql.Unique row) (new r: row)
+    (member: unique ∈ uniques)
+    (passes: (unique.shares new).holds r = True):
+    (Sql.Unique.anyShares uniques new).holds r = True :=
+  match uniques, member with
+    | [only], Inl same => rewrite same then passes
+    | [first, second, ..rest], Inl same =>
+      rewrite Sql.Condition.orHolds (first.shares new) (Sql.Unique.anyShares [second, ..rest] new) r, same, passes
+    | [first, second, ..rest], Inr later =>
+      rewrite Sql.Condition.orHolds (first.shares new) (Sql.Unique.anyShares [second, ..rest] new) r,
+          Sql.Unique.anySharesOfMember [second, ..rest] unique new r later passes then
+        cases
+
+--| After a `Taken`, the read finds the cause: in a table whose keys were
+--| distinct, [`Sql.Table.clashing`] gives at least one row, and it is a
+--| row of the table.
+theorem Sql.Table.insertTakenFound ∀ (table: Sql.Table db row) (state: db) (new: row) (name: Text)
+    (sound: table.sound state = True)
+    (refused: (table.insert new).apply state = Err (Taken name)):
+    ∃ (r ∈ (table.clashing new).rows state) => r ∈ table.rows state :=
+  match table.insertTaken state new name sound refused with
+    | (unique, member, clashes) =>
+      match (List.anyReads (table.rows state) (unique.clash new)).forward clashes with
+        | Witness r (Both inTable clash) => (
+          r,
+          List.memFilterIntro
+            (table.rows state)
+            (Sql.Unique.anyShares table.uniques new).holds
+            inTable
+            (Sql.Unique.anySharesOfMember table.uniques unique new r member (unique.sharesOfClash new r clash)),
+          inTable
+        )
+
+--| An insert succeeds when nothing is in its way: in a table whose keys
+--| are distinct, a row a database can hold that clashes with none there on any key, with
+--| every reference present and intact in the state it would leave, is
+--| saved, and that state is the answer.
+theorem Sql.Table.insertSucceeds ∀ (table: Sql.Table db row) (state: db) (new: row)
+    (sound: table.sound state = True)
+    (fits: table.unfit new = None)
+    (free: ∀ (unique ∈ table.uniques) => (table.rows state).any (unique.clash new) = False)
+    (present: ∀ (reference ∈ table.references) => [new, ..table.rows state].all
+      (reference.present (table.put state [new, ..table.rows state]))
+      = True)
+    (intact: ∀ (referrer ∈ table.referredBy) => referrer.intact (table.put state [new, ..table.rows state]) = True):
+    (table.insert new).apply state = Ok (table.put state [new, ..table.rows state]) :=
+  let after := table.put state [new, ..table.rows state]
+  let noneTaken :=
+    List.findNoneOfMem (unique => !(unique.kept [new, ..table.rows state])) table.uniques (unique member =>
+      let wasKept: unique.kept (table.rows state) = True :=
+        List.allMember (.kept (table.rows state)) table.uniques sound unique member
+      rewrite free unique member, wasKept)
+  let noneMissing :=
+    List.findNoneOfMem
+      (reference => !([new, ..table.rows state].all (reference.present after)))
+      table.references
+      (reference member => rewrite present reference member)
+  let noneUsed := List.findNoneOfMem (referrer => !(referrer.intact after)) table.referredBy (referrer member =>
+    rewrite intact referrer member)
+  rewrite fits, noneTaken, noneMissing, noneUsed

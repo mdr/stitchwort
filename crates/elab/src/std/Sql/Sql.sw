@@ -1,7 +1,7 @@
 import Sql.Value (Null, Words, Whole, Flag)
 import Sql.Kind (TextKind, IntegerKind, BooleanKind)
 import Sql.Piece (Raw, Hole)
-import Sql.Clash (Taken, Missing, StillUsed)
+import Sql.Clash (Taken, Missing, StillUsed, CantHold)
 import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra)
 
 --| `Sql`: a database's tables, queries and writes as values. Each query
@@ -549,13 +549,16 @@ def Sql.Unique.kept (unique: Sql.Unique row): (rows: List row) → Bool
 --| a unique column's value, that the write would give another; a
 --| reference's column points at no row of its target; or a row to be
 --| removed or changed is still pointed at by the column of the table
---| `by`. `Taken` doesn't say which key: an insert asks the database to
---| add the row unless one clashes, and the answer is only whether it did.
+--| `by`; or the write holds a value a database can't hold in that column
+--| (it is refused before anything is sent). `Taken` doesn't say which
+--| key: an insert asks the database to add the row unless one clashes,
+--| and the answer is only whether it did.
 --| [`Sql.Table.clashing`] is the query that finds the rows in the way.
 type Sql.Clash =
   | Taken (table: Text)
   | Missing (table: Text) (column: Text) (target: Text)
   | StillUsed (table: Text) (by: Text) (column: Text)
+  | CantHold (table: Text) (column: Text)
 
 --| A reference from one table's column to another's key, as its two
 --| tables need it: `column` of the rows `rows` (the table named `table`)
@@ -780,17 +783,24 @@ def Sql.Ordered.statement (ordered: Sql.Ordered db row): Sql.Statement :=
 --| as an error. Inside a serializable transaction a caught unique
 --| violation can name a row the transaction can't see, an answer that
 --| fits no order of the transactions (docs/reviews/serializable-rerun.md,
---| rule 8). Any other refusal arrives as the database's error.
-type Sql.Step = { statement: Sql.Statement, noRow: Option Sql.Clash }
+--| rule 8). With `atRows`, the statement is a read sent before a write,
+--| and that many rows back or more mean the write is refused with that
+--| clash and is not sent. Any other refusal arrives as the database's
+--| error.
+type Sql.Step = {
+  statement: Sql.Statement,
+  noRow: Option Sql.Clash := None,
+  atRows: Option (Nat, Sql.Clash) := None
+}
 
 --| The step of some pieces, refused only by an error.
-def Sql.Step.of (pieces: List Sql.Piece): Sql.Step := { statement = Sql.Statement.of pieces, noRow = None }
+def Sql.Step.of (pieces: List Sql.Piece): Sql.Step := { statement = Sql.Statement.of pieces }
 
 --| One or more writes that are saved together or not at all: the steps
 --| sent in one transaction, and what they do to the model, which is the
 --| new state or the constraint that refused them. Whoever runs the steps
---| owes the model this: when a step is refused, by an error or by
---| returning no row, the transaction is rolled back, so the steps before
+--| owes the model this: when a step is refused, by an error or by the
+--| rows it returns, the transaction is rolled back, so the steps before
 --| it are not saved either, and the steps after it are not sent.
 type Sql.Write (db: Type) = {
   steps: List Sql.Step,
@@ -810,24 +820,15 @@ def Sql.Write.leaves (write: Sql.Write db) (state: db): db := match write.apply 
 def Sql.Write.then (first second: Sql.Write db): Sql.Write db :=
   { steps = first.steps ++ second.steps, apply = state => (first.apply state).flatMap second.apply }
 
---| Add a row, unless it clashes with one that is there. What is sent is
---| `insert … on conflict do nothing returning` the key: a row back means
---| added, and no row means `Taken`, with the table as it was.
-def Sql.Table.insert (table: Sql.Table db row) (new: row): Sql.Write db := {
-  steps = [
-    {
-      statement = Sql.Statement.of
-        ([
-          Raw
-            "insert into ${Sql.name table.name} (${(table.columns.map (field => Sql.name field.name)).joinWith ", "}) values ("
-        ]
-          ++ Sql.Piece.join (table.columns.map (field => [Hole (field.write new)])) ", "
-          ++ [Raw ") on conflict do nothing returning ${(table.key.columns.map Sql.name).joinWith ", "}"]),
-      noRow = Some (Taken table.name)
-    }
-  ],
-  apply = state => table.settle state [new, ..table.rows state]
-}
+--| Whether two rows have the same value in a field, as SQL's `=` says:
+--| unknown when either is null.
+def Sql.Field.same (field: Sql.Field row) (new r: row): Option Bool :=
+  if (field.write r).isNull || (field.write new).isNull then None else Some (field.write r == field.write new)
+
+--| Whether two rows have the same value in every one of the fields: the
+--| three-valued "and" of each.
+def Sql.Field.allSame (fields: List (Sql.Field row)) (new r: row): Option Bool :=
+  fields.foldRight (Some True) (field soFar => Sql.and3 (field.same new r) soFar)
 
 --| Whether a row shares the key with `new`, as a condition: each of the
 --| key's columns equals `new`'s value. Unknown when a value is null, so a
@@ -836,64 +837,182 @@ def Sql.Unique.shares (unique: Sql.Unique row) (new: row): Sql.Condition row := 
   pieces = Sql.Piece.join
     (unique.fields.map (field => [Raw (Sql.name field.name ++ " = "), Hole (field.write new)]))
     " and ",
-  truth = r =>
-    unique.fields.foldLeft (Some True) (soFar field =>
-      Sql.and3 soFar
-        (if (field.write r).isNull || (field.write new).isNull then None else Some (field.write r == field.write new)))
+  truth = Sql.Field.allSame unique.fields new
 }
+
+--| Whether a row shares one of the keys with `new`: the "or" of each
+--| key's [`Sql.Unique.shares`].
+def Sql.Unique.anyShares: (uniques: List (Sql.Unique row)) → (new: row) → Sql.Condition row
+  | [], _ => { pieces = [Raw "false"], truth = r => Some False }
+  | [only], new => only.shares new
+  | [first, second, ..rest], new => (first.shares new).or (Sql.Unique.anyShares [second, ..rest] new)
 
 --| The rows in the way of inserting `new`: those that share its key or
 --| one of its unique columns' values. After a `Taken`, run in the same
 --| transaction, it says which rows clashed, and so on which columns;
---| there may be several, one for each constraint.
+--| there may be several, one for each constraint
+--| ([`Sql.Table.insertTakenFound`]: after a `Taken` there is at least
+--| one).
 def Sql.Table.clashing (table: Sql.Table db row) (new: row): Sql.Query db row :=
-  let shares := table.unique.foldLeft (table.key.shares new) (soFar unique => soFar.or (unique.shares new))
-  table.all.where shares
+  table.all.where (Sql.Unique.anyShares table.uniques new)
+
+--| The opposite of "true": passes the rows the condition is false or
+--| unknown of. It is the rows a `where` leaves out.
+def Sql.Condition.notTrue (condition: Sql.Condition row): Sql.Condition row :=
+  { pieces = [Raw "(", ..condition.pieces] ++ [Raw ") is not true"], truth = r => Some (!(condition.holds r)) }
+
+--| The first column whose value in the row a database can't hold, as the
+--| refusal: a text with the character U+0000, or a number outside
+--| `bigint`.
+def Sql.Table.unfit (table: Sql.Table db row) (new: row): Option Sql.Clash :=
+  (table.columns.find (field => !(field.fits new))).map (field => CantHold table.name field.name)
+
+--| Add a row, unless it clashes with one that is there. What is sent is
+--| `insert … on conflict do nothing returning` the key: a row back means
+--| added, and no row means `Taken`, with the table as it was. A row with
+--| a value a database can't hold is refused with `CantHold` and nothing
+--| is sent.
+def Sql.Table.insert (table: Sql.Table db row) (new: row): Sql.Write db := {
+  steps = match table.unfit new with
+    | Some _ => []
+    | None => [
+      {
+        statement = Sql.Statement.of
+          ([
+            Raw
+              "insert into ${Sql.name table.name} (${(table.columns.map (field => Sql.name field.name)).joinWith ", "}) values ("
+          ]
+            ++ Sql.Piece.join (table.columns.map (field => [Hole (field.write new)])) ", "
+            ++ [Raw ") on conflict do nothing returning ${(table.key.columns.map Sql.name).joinWith ", "}"]),
+        noRow = Some (Taken table.name)
+      }
+    ],
+  apply = state =>
+    match table.unfit new with
+      | Some clash => Err clash
+      | None => table.settle state [new, ..table.rows state]
+}
 
 --| A column given a new value: written `column.to x`.
-type Sql.Change (row: Type) = { name: Text, value: Sql.Value, apply: row → row }
+type Sql.Change (row: Type) = {
+  name: Text,
+  value: Sql.Value,
+  fits: Bool,
+  apply: row → row
+}
 
 --| The column set to `x`.
 def Sql.Column.to [auto stored: Sql.Stored a] (column: Sql.Column row a) (x: a): Sql.Change row :=
-  { name = column.name, value = stored.write x, apply = r => column.put r x }
+  { name = column.name, value = stored.write x, fits = stored.fits x, apply = r => column.put r x }
 
 --| A row with each change made, first to last.
 def Sql.Change.all (changes: List (Sql.Change row)) (r: row): row :=
   changes.foldLeft r (soFar change => change.apply soFar)
 
---| Make the changes to every row the condition is true of. The model
---| judges keys on the rows as the statement leaves them. PostgreSQL
---| checks a key that is not deferrable row by row, so a `set` that moves
---| several rows' key values past each other can be refused there and
---| saved here; declare such a key `deferrable initially immediate`.
+--| The first change to a value a database can't hold, as the refusal.
+def Sql.Change.unfit (table: Text) (changes: List (Sql.Change row)): Option Sql.Clash :=
+  (changes.find (change => !change.fits)).map (change => CantHold table change.name)
+
+--| The reads sent before a `set` that gives a key or unique column a
+--| value, so that a clash is asked for and not caught: first, whether the
+--| condition is true of two rows or more (both would get the value);
+--| then, for each such column, whether a row the condition is not true
+--| of already holds the value while some row is to be changed. None when
+--| the changes touch no key: such a `set` can't clash.
+def Sql.Table.setGuards (table: Sql.Table db row) (changes: List (Sql.Change row)) (condition: Sql.Condition row):
+    List Sql.Step :=
+  let moved := table.uniques.filterMap (unique =>
+    match unique.fields with
+      | [field] => (changes.reverse.find (.name == field.name)).filter (change => !(change.value.isNull))
+      | _ => None)
+  let from := Sql.name table.name
+  if moved.isEmpty then []
+  else
+    [
+      {
+        statement = Sql.Statement.of
+          ([Raw "select 1 from ${from} where ", ..condition.pieces] ++ [Raw " limit ", Hole (Whole 2)]),
+        atRows = Some (2, Taken table.name)
+      },
+      for change in moved => {
+        statement = Sql.Statement.of
+          ([
+            Raw "select 1 from ${from} where (${Sql.name change.name} = ",
+            Hole change.value,
+            Raw ") and ((",
+            ..condition.pieces
+          ]
+            ++ [Raw ") is not true) and exists (select 1 from ${from} where ", ..condition.pieces]
+            ++ [Raw ") limit ", Hole (Whole 1)]),
+        atRows = Some (1, Taken table.name)
+      }
+    ]
+
+--| Make the changes to every row the condition is true of.
+--|
+--| A clash is asked for before the update, not caught from it
+--| ([`Sql.Table.setGuards`]), when the changes give a value to a key or
+--| unique column of its own. Two things are left to the database's
+--| error, which ends the transaction and is no `Sql.Clash` to rest a
+--| proof on: a unique constraint over several columns, and a key that is
+--| not deferrable where the model would save. The model judges keys on
+--| the rows as the statement leaves them; PostgreSQL checks such a key
+--| row by row, so a `set` that moves several rows' key values past each
+--| other can be refused there (declare it `deferrable initially
+--| immediate`). A change to a value a database can't hold is refused
+--| with `CantHold` and nothing is sent.
 def Sql.Table.set (table: Sql.Table db row) (changes: List (Sql.Change row)) (condition: Sql.Condition row):
     Sql.Write db :=
   {
-    steps = [
-      Sql.Step.of
-        ([Raw "update ${Sql.name table.name} set "]
-          ++ Sql.Piece.join (changes.map (change => [Raw (Sql.name change.name ++ " = "), Hole change.value])) ", "
-          ++ [Raw " where ", ..condition.pieces])
-    ],
+    steps = match Sql.Change.unfit table.name changes with
+      | Some _ => []
+      | None =>
+        table.setGuards changes condition
+          ++ [
+            Sql.Step.of
+              ([Raw "update ${Sql.name table.name} set "]
+                ++ Sql.Piece.join
+                  (changes.map (change => [Raw (Sql.name change.name ++ " = "), Hole change.value]))
+                  ", "
+                ++ [Raw " where ", ..condition.pieces])
+          ],
     apply = state =>
-      table.settle state ((table.rows state).map (r => if condition.holds r then Sql.Change.all changes r else r))
+      match Sql.Change.unfit table.name changes with
+        | Some clash => Err clash
+        | None =>
+          table.settle state ((table.rows state).map (r => if condition.holds r then Sql.Change.all changes r else r))
   }
 
+--| The rows in the way of changing the row with `new`'s key into `new`:
+--| other rows that share one of its unique columns' values.
+def Sql.Table.blocking (table: Sql.Table db row) (new: row): Sql.Query db row :=
+  table.all.where ((Sql.Unique.anyShares table.unique new).and (table.key.shares new).notTrue)
+
 --| Replace the row that has `new`'s key by `new`. With no such row,
---| nothing changes.
+--| nothing changes. In a table with unique columns, the clash is asked
+--| for first: [`Sql.Table.blocking`] is sent before the update, and a row
+--| back means `Taken`, by a row the transaction can see. A row with a
+--| value a database can't hold is refused with `CantHold` and nothing is
+--| sent.
 def Sql.Table.change (table: Sql.Table db row) (new: row): Sql.Write db := {
-  steps = [
-    Sql.Step.of
-      ([Raw "update ${Sql.name table.name} set "]
-        ++ Sql.Piece.join
-          (table.columns.map (field => [Raw (Sql.name field.name ++ " = "), Hole (field.write new)]))
-          ", "
-        ++ [Raw " where "]
-        ++ Sql.Piece.join
-          (table.key.fields.map (field => [Raw (Sql.name field.name ++ " = "), Hole (field.write new)]))
-          " and ")
-  ],
-  apply = state => table.settle state ((table.rows state).map (r => if table.key.clash r new then new else r))
+  steps = match table.unfit new with
+    | Some _ => []
+    | None => [
+      if !table.unique.isEmpty => { statement = (table.blocking new).statement, atRows = Some (1, Taken table.name) },
+      Sql.Step.of
+        ([Raw "update ${Sql.name table.name} set "]
+          ++ Sql.Piece.join
+            (table.columns.map (field => [Raw (Sql.name field.name ++ " = "), Hole (field.write new)]))
+            ", "
+          ++ [Raw " where "]
+          ++ Sql.Piece.join
+            (table.key.fields.map (field => [Raw (Sql.name field.name ++ " = "), Hole (field.write new)]))
+            " and ")
+    ],
+  apply = state =>
+    match table.unfit new with
+      | Some clash => Err clash
+      | None => table.settle state ((table.rows state).map (r => if table.key.clash r new then new else r))
 }
 
 --| Remove every row the condition is true of. Refused, with `StillUsed`,
@@ -972,10 +1091,50 @@ test "Sql: change by key, set on a condition, delete" :=
     ∧ (Sql.Example.table.set [Sql.Example.b.to (Some 5)] (Sql.Example.a.atLeast 1)).apply [(1, Some 4), (2, None)]
       == Err (Taken "pairs")
     ∧ (Sql.Example.table.delete (Sql.Example.b.is (Some 4))).apply [(1, Some 4), (2, None)] == Ok [(2, None)]
-    ∧ (Sql.Example.table.change (1, Some 7)).steps.map .statement
-      == [
-        { text = "update \"pairs\" set \"a\" = $1, \"b\" = $2 where \"a\" = $3", values = [Whole 1, Whole 7, Whole 1] }
-      ]
+
+test "Sql: a change asks for its clash before the update" :=
+  (Sql.Example.table.change (1, Some 7)).steps
+    == [
+      {
+        statement = {
+          text = "select \"a\", \"b\" from \"pairs\" where (\"b\" = $1) and ((\"a\" = $2) is not true)",
+          values = [Whole 7, Whole 1]
+        },
+        atRows = Some (1, Taken "pairs")
+      },
+      {
+        statement = {
+          text = "update \"pairs\" set \"a\" = $1, \"b\" = $2 where \"a\" = $3",
+          values = [Whole 1, Whole 7, Whole 1]
+        }
+      }
+    ]
+    ∧ (Sql.Example.table.blocking (1, Some 7)).run [(1, Some 4), (2, Some 7), (3, None)] == [(2, Some 7)]
+    ∧ (Sql.Example.table.change (1, Some 7)).apply [(1, Some 4), (2, Some 7)] == Err (Taken "pairs")
+
+test "Sql: a set that gives a unique column a value asks for its clash first" :=
+  (Sql.Example.table.set [Sql.Example.b.to (Some 5)] (Sql.Example.a.atLeast 1)).steps.map (step =>
+    (step.statement.text, step.atRows))
+    == [
+      ("select 1 from \"pairs\" where \"a\" >= $1 limit $2", Some (2, Taken "pairs")),
+      (
+        "select 1 from \"pairs\" where (\"b\" = $1) and ((\"a\" >= $2) is not true) and exists (select 1 from \"pairs\" where \"a\" >= $3) limit $4",
+        Some (1, Taken "pairs")
+      ),
+      ("update \"pairs\" set \"b\" = $1 where \"a\" >= $2", None)
+    ]
+    ∧ ((Sql.Example.table.set [Sql.Example.b.to None] (Sql.Example.a.atLeast 1)).steps.map .atRows) == [None]
+
+test "Sql: a value a database can't hold is refused before anything is sent" :=
+  let big := Sql.Example.table.insert (9223372036854775808, None)
+  big.steps == []
+    ∧ big.apply [] == Err (CantHold "pairs" "a")
+    ∧ (Sql.Example.table.insert (9223372036854775807, None)).apply [] == Ok [(9223372036854775807, None)]
+    ∧ (Sql.Example.table.set [Sql.Example.b.to (Some 9223372036854775808)] (Sql.Example.a.atLeast 1)).apply []
+      == Err (CantHold "pairs" "b")
+    ∧ !(Sql.Stored.fits "a\u{0}b")
+    ∧ Sql.Stored.fits "ab"
+    ∧ !(Sql.Stored.fits (Int.neg 9223372036854775809))
 
 test "Sql: two writes together are both saved or neither" :=
   let both := (Sql.Example.table.insert (2, None)).then (Sql.Example.table.insert (1, None))
