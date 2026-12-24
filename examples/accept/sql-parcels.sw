@@ -408,7 +408,7 @@ test "what the eight send" :=
     ∧ (historyOf "bob").statement.text
       == "select \"id\", \"parcel\", \"kind\" from \"events\" where exists (select 1 from (select \"id\", \"tracking\", \"owner\", \"grams\", \"courier\", \"delivered\" from \"parcels\" where \"owner\" = $1) as \"sub\" where \"sub\".\"id\" = \"events\".\"parcel\") order by \"id\" desc"
     ∧ loads.statement.text
-      == "select \"l\".\"id\", count(\"r\".\"id\") from (select \"id\", \"name\" from \"couriers\") as \"l\" left join (select \"id\", \"tracking\", \"owner\", \"grams\", \"courier\", \"delivered\" from \"parcels\") as \"r\" on \"l\".\"id\" = \"r\".\"courier\" group by \"l\".\"id\" order by 1"
+      == "select \"key\", \"total\" from (select \"l\".\"id\" as \"key\", count(\"r\".\"id\") as \"total\" from (select \"id\", \"name\" from \"couriers\") as \"l\" left join (select \"id\", \"tracking\", \"owner\", \"grams\", \"courier\", \"delivered\" from \"parcels\") as \"r\" on \"l\".\"id\" = \"r\".\"courier\" group by \"l\".\"id\") as \"groups\" order by \"key\""
     ∧ (heavyOwners 1500).statement.text
       == "select \"owner\", cast(sum(\"grams\") as bigint) from \"parcels\" group by \"owner\" having (cast(sum(\"grams\") as bigint) >= $1)"
     ∧ heaviest.statement.text

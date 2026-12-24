@@ -178,13 +178,14 @@ def booked (booking: Booking): {Sql Shop, Fail, Throw ApiError} Response :=
     | Err _ => Http.refuse Status.conflict "not_booked" "the job could not be booked"
 
 --| Reads, decides and writes, as one transaction.
-def finished (id: Nat) (bill: Bill): {Sql Shop, Fail, Throw ApiError} Response := Sql.transaction (() =>
-  match (jobById id).first.fetch with
-    | None => Http.refuse Status.notFound "no_such_job" "no job has that number"
-    | Some job =>
-      match (finish id bill.pence.toNat).save with
-        | Ok _ => Http.ok job.bike
-        | Err _ => Http.refuse Status.conflict "already_finished" "that job was finished before")
+def finished (id: Nat) (bill: Bill): {Sql Shop, Fail, Throw ApiError} Response :=
+  Sql.transaction (busy := Http.busy) (() =>
+    match (jobById id).first.fetch with
+      | None => Http.refuse Status.notFound "no_such_job" "no job has that number"
+      | Some job =>
+        match (finish id bill.pence.toNat).save with
+          | Ok _ => Http.ok job.bike
+          | Err _ => Http.refuse Status.conflict "already_finished" "that job was finished before")
 
 def listed (owner: Text): {Sql Shop, Fail} Response := Http.ok ((jobsOf owner).fetch.map .bike)
 
@@ -375,6 +376,50 @@ theorem finishedAnswers ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (
               )
               | Err clash => (before, byComputing)
 -- end answers
+
+-- begin look-first
+--| The jobs of a bicycle that aren't done.
+def waitingFor (bike: Text): Sql.Query Shop Job := Jobs.table.all |> .whereIs .bike bike |> .whereIs .done False
+
+--| Books a bicycle in, unless it is in already.
+def bookedOnce (booking: Booking): {Sql Shop, Fail, Throw ApiError} Response :=
+  Sql.transaction (busy := Http.busy) (() =>
+    if (waitingFor booking.bike).any.fetch then Http.refuse Status.conflict "already_in" "that bicycle is here already"
+    booked booking)
+
+--| No bicycle has two jobs waiting.
+def Shop.Once (shop: Shop): Prop := ∀ (a b ∈ shop.jobs) => a.done = False → b.done = False → a.bike = b.bike → a = b
+-- end look-first
+
+-- begin look-first-keeps
+--| Booking keeps the rule when the query found no job waiting.
+theorem bookOnce ∀ (shop after: Shop) (bike owner: Text) (id: Nat) (before: shop.Once)
+    (none: (waitingFor bike).any.value shop = False) (done: (book bike owner).Allows shop (Ok (id, after))):
+    after.Once :=
+  let free: ∀ (job ∈ shop.jobs) => job.done = False → job.bike ≠ bike := job member open same =>
+    (waitingFor bike).notAny none member (Sql.isFinds .bike job same, Sql.isFinds .done job open, ())
+  rewrite (book bike owner).savedIs shop id after done then
+    (a inA b inB openA openB same =>
+      match inA, inB with
+        | Inl isA, Inl isB => rewrite <- isA, <- isB
+        | Inl isNew, Inr old => Void.impossible (free b old openB (rewrite <- isNew at same then same.flipped))
+        | Inr old, Inl isNew => Void.impossible (free a old openA (rewrite <- isNew at same then same))
+        | Inr oldA, Inr oldB => before a oldA b oldB openA openB same)
+
+theorem bookedOnceKeeps ∀ (shop: Shop) (way: Sql.Way) (booking: Booking) (before: shop.Once):
+    Sql.keeps Shop.Once shop way (Sql.outcome (() => bookedOnce booking)) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match none: (waitingFor booking.bike).any.value shop with
+          | True => before
+          | False =>
+            match ran: (book booking.bike booking.owner).onModel way shop with
+              | Ok (id, after) =>
+                bookOnce shop after booking.bike booking.owner id before none
+                  (Sql.Add.onModelSaved _ way shop after id ran)
+              | Err clash => before
+-- end look-first-keeps
 
 -- begin settings
 type Settings = { database: Postgres.Settings, port: Nat }

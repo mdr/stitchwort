@@ -383,7 +383,7 @@ fn line_diff(g: &Ev, left: &Term, right: &Term) -> Option<String> {
 /// the two parts found there, each cut to [`SHOWN_ITEM`] characters. Lists
 /// and texts are walked by index, records by field name, tuples by position
 /// and other constructors by name and then field; a constructor mismatch
-/// names the two constructors. A `Map`, number or other built-in value is
+/// names the two constructors. A `Map`, `Set`, number or other built-in value is
 /// compared whole. `None` when the values are equal, or are a single
 /// number, character or the like (the whole values already say it). Two
 /// texts of several lines are followed by which lines differ.
@@ -590,7 +590,8 @@ fn tuple_terms<'a>(g: &Ev, term: &'a Term) -> Option<Vec<&'a Term>> {
 }
 
 /// Whether a value of data type `d` is compared whole: a number, character,
-/// text, float, map.
+/// text, float, map, or a set, which is shown by its items and not by the map
+/// that holds them.
 fn is_whole(g: &Ev, d: stitchwort_core::DataId) -> bool {
     use Builtin::*;
     [Nat, Int, SafeNat, SafeInt, Text, Char, Map, Float]
@@ -601,6 +602,7 @@ fn is_whole(g: &Ev, d: stitchwort_core::DataId) -> bool {
                 .loaded_data(*b)
                 .is_some_and(|loaded| loaded == d)
         })
+        || &**g.data(d).path() == "Std.Set"
 }
 
 /// How values are written where two differ.

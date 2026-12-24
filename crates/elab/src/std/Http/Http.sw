@@ -345,10 +345,13 @@ type Http.ApiError = {
   message: Text,
   details: Json,
   -- Headers the refusal's response carries besides its content type: a 405's `allow`.
-  headers: List Http.Header := []
+  headers: List Http.Header := [],
+  -- Why, for the service's log: never sent, and printed only when the status is 500 or more.
+  reason: Option Text := None
 }
 
---| The refusal as a response.
+--| The refusal as a response. Its `reason` is no part of it
+--| ([`Http.ApiError.reasonHidden`]).
 def Http.ApiError.toResponse (error: Http.ApiError): Http.Response :=
   let details := if error.details == JObject [] ∨ error.details == Json.JNull then [] else [("details", error.details)]
   let response :=
@@ -376,6 +379,29 @@ def Http.Request.json (request: Http.Request) (a: Type) [auto codec: Json.Codec 
         | Ok value => value
         | Err why => Http.refuse Http.Status.badRequest "bad_body" why.message
 
+--| The refusal of a service that could answer if it were asked again: 503,
+--| the code `busy`, and `why` for the log only. Made for a transaction that
+--| met others on each of its tries, `Sql.transaction (busy := Http.busy) (() => …)`
+--| ([`Sql.transaction`]), and an ordinary function: for words of your own,
+--| `why => { Http.busy why | message = "…" }`.
+def Http.busy (why: Text): Http.ApiError := {
+  status = Http.Status.serviceUnavailable,
+  code = "busy",
+  message = "the service is busy: ask again in a moment",
+  details = JObject [],
+  reason = Some why
+}
+
+--| What a service's log says of the refusal: its code and its reason, if
+--| the status is 500 or more, and nothing of a refusal that is the caller's
+--| doing.
+def Http.ApiError.logged (error: Http.ApiError): Option Text :=
+  if error.status.code < 500 then None
+  else
+    match error.reason with
+      | Some why => Some "${error.code}: ${why}"
+      | None => Some error.code
+
 --| What a failure nobody meant is answered with: 500, the code `internal`,
 --| and no reason.
 def Http.Response.failed: Http.Response := Http.ApiError.toResponse {
@@ -385,9 +411,15 @@ def Http.Response.failed: Http.Response := Http.ApiError.toResponse {
   details = JObject []
 }
 
---| A request's answer, and the reason if it was a failure nobody meant.
---| The reason is for whoever runs the service: it is never in `response`.
-type Http.Outcome = { response: Http.Response, failure: Option Text }
+--| A request's answer, and what whoever runs the service is told of it:
+--| `failure` is the reason if it was a failure nobody meant, and `refusal`
+--| is of a thrown refusal with a status of 500 or more
+--| ([`Http.ApiError.logged`]). Neither is in `response`.
+type Http.Outcome = {
+  response: Http.Response,
+  failure: Option Text,
+  refusal: Option Text := None
+}
 
 --| One request to its outcome. What `respond` returns is the response; a
 --| refusal it throws becomes that refusal's response; a `Fail` becomes
@@ -399,7 +431,7 @@ type Http.Outcome = { response: Http.Response, failure: Option Text }
 def Http.outcome (respond: Http.Request → {Throw Http.ApiError, Fail | e} Http.Response) (request: Http.Request):
     {e} Http.Outcome :=
   Fail.recover (why => { response = Http.Response.failed, failure = Some why }) (() =>
-    Throw.recover (error => { response = error.toResponse, failure = None }) (() =>
+    Throw.recover (error => { response = error.toResponse, failure = None, refusal = error.logged }) (() =>
       { response = respond request, failure = None }))
 
 --| One request to its answer: [`Http.outcome`]'s response. What a test
@@ -561,14 +593,22 @@ def Http.Test.delete (target: Text) [auto served: Http.Target.served target = Tr
 --| A refusal's response has the refusal's status.
 theorem Http.ApiError.toResponseStatus ∀ (error: Http.ApiError): error.toResponse.status = error.status := byComputing
 
+--| A refusal's response is the same whatever its reason, so the caller can't
+--| learn of it.
+theorem Http.ApiError.reasonHidden ∀ (error: Http.ApiError) (reason: Option Text):
+    { error | reason }.toResponse = error.toResponse :=
+  byComputing
+
 --| What `respond` returns is the answer.
 theorem Http.outcomeReturned ∀ (response: Http.Response) (request: Http.Request):
     Http.outcome (_ => response) request = { response, failure = None } :=
   byComputing
 
---| A thrown refusal is answered with its response, and isn't a failure.
+--| A thrown refusal is answered with its response, and isn't a failure; one
+--| of 500 or more is told to the log.
 theorem Http.outcomeThrown ∀ (error: Http.ApiError) (request: Http.Request):
-    Http.outcome (_ => Throw.throw error) request = { response = error.toResponse, failure = None } :=
+    Http.outcome (_ => Throw.throw error) request
+      = { response = error.toResponse, failure = None, refusal = error.logged } :=
   byComputing
 
 --| A failure is answered with the fixed 500, whatever its message, and the
@@ -585,7 +625,7 @@ theorem Http.outcomeCases ∀ (respond: Http.Request → {Throw Http.ApiError, F
     Http.outcome respond request
       = (match Fail.toResult (() => Throw.toResult (() => respond request)) with
         | Ok (Ok response) => { response, failure = None }
-        | Ok (Err error) => { response = error.toResponse, failure = None }
+        | Ok (Err error) => { response = error.toResponse, failure = None, refusal = error.logged }
         | Err why => { response = Http.Response.failed, failure = Some why }) :=
   match reify (() => respond request) with
     | return response => byComputing
@@ -701,6 +741,21 @@ test "Http: a body that isn't the type, isn't JSON, isn't UTF-8" :=
     == ["{\"code\":\"bad_body\",\"message\":\"grams: expected a whole number, found \\\"heavy\\\"\"}",
       "{\"code\":\"bad_body\",\"message\":\"line 1, column 13: expected a value, found the end\"}",
       "{\"code\":\"bad_body\",\"message\":\"the body isn't UTF-8\"}"]
+test "Http: a refusal of 500 or more is told to the log with its reason, which isn't sent; a caller's own isn't" :=
+  let thrown := (error: Http.ApiError) => Http.outcome (_ => Throw.throw error) (Http.Test.get "/")
+  let busy := thrown (Http.busy "tried 3 times")
+  let down: Http.ApiError :=
+    { status = Http.Status.badGateway, code = "zones_down", message = "no zones", details = JObject [] }
+  (busy.response.status.code, Http.Tests.bodyText busy.response, busy.failure, busy.refusal)
+    == (
+      503,
+      "{\"code\":\"busy\",\"message\":\"the service is busy: ask again in a moment\"}",
+      None,
+      Some "busy: tried 3 times"
+    )
+    ∧ (thrown down).refusal == Some "zones_down"
+    ∧ (thrown { down | status = Http.Status.conflict, reason = Some "why" }).refusal == None
+
 test "Http: a failure is a 500 that doesn't say why, and the reason is beside it" :=
   let outcome := Http.outcome Http.Tests.routes (Http.Test.get "/broken")
   (outcome.response.status.code, Http.Tests.bodyText outcome.response, outcome.failure)

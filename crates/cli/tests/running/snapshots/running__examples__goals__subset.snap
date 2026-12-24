@@ -12,8 +12,8 @@ expression: output
    │                                                ⊢ a ⊆ b
    │ 
    │ Note: this statement is false; a counterexample:
-   │         a = { items = Map.fromList [(0, ())] }
-   │         b = { items = Map.fromList [] }
+   │         a = Set.fromList [0]
+   │         b = Set.fromList []
    │         x = 0
    │       `x ∈ a` holds
    │       `x ∈ b` is false at those values:
@@ -40,8 +40,8 @@ try: write ⊆
    │                                                             ⊢ a ⊆ b
    │ 
    │ Note: this statement is false; a counterexample:
-   │         a = { items = Map.fromList [(0, ())] }
-   │         b = { items = Map.fromList [] }
+   │         a = Set.fromList [0]
+   │         b = Set.fromList []
    │         x = 0
    │       `x ∈ a` holds
    │       `x ∈ b` is false at those values:
@@ -68,8 +68,8 @@ try: write ∀ (x ∈ c)
     │                                                                   ⊢ a ⊆ b
     │ 
     │ Note: this statement is false; a counterexample:
-    │         a = { items = Map.fromList [(0, ())] }
-    │         b = { items = Map.fromList [] }
+    │         a = Set.fromList [0]
+    │         b = Set.fromList []
     │         x = 0
     │       `x ∈ a` holds
     │       `x ∈ b` is false at those values:
@@ -86,8 +86,8 @@ try: write ∀ (x ∈ c)
     │                                                 ⊢ b ⊆ a
     │ 
     │ Note: this statement is false; a counterexample:
-    │         a = { items = Map.fromList [] }
-    │         b = { items = Map.fromList [(0, ())] }
+    │         a = Set.fromList []
+    │         b = Set.fromList [0]
     │         x = 0
     │       `x ∈ b` holds
     │       `x ∈ a` is false at those values:

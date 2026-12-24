@@ -1768,6 +1768,12 @@ pub(super) fn lambda_not_function(
         expr.section_name().is_none() && matches!(expected, Value::Neutral(Head::Meta(_), _));
     let error = if unknown {
         lambda_type_unknown(cx, names)
+    } else if matches!(expected, Value::Neutral(Head::Meta(_), _)) {
+        cx.error(
+            "E-TYPE-MISMATCH",
+            "type mismatch",
+            "this is a function, and nothing says yet what type is expected here",
+        )
     } else {
         cx.error(
             "E-TYPE-MISMATCH",
@@ -1788,6 +1794,10 @@ pub(super) fn lambda_not_function(
         error
     };
     let error = match crate::field_value::not_function_note(cx, expr, expected)? {
+        Some(note) => error.with_note(note),
+        None => error,
+    };
+    let error = match crate::field_value::wrapped_field_note(cx, expr, expected)? {
         Some(note) => error.with_note(note),
         None => error,
     };
@@ -1937,7 +1947,7 @@ pub(super) fn check_value_against(
         // The type is right here, so say so rather than asking which `∃` it
         // proves, and say how that type is written
         // (docs/proposals/proof-tuples.md §6).
-        (Expr::Tuple(_, _, span), Value::Data(..)) => Err(tuple_not_pair(cx, *span, &expected)),
+        (Expr::Tuple(..), Value::Data(..)) => Err(tuple_not_pair(cx, expr, &expected)?),
         // `[a: Type] => body` and `[auto h: P] => body` take the parameter
         // of the function type they're checked against, rather than having
         // it introduced for them (§4.3 of docs/proposals/lambda-syntax.md).
@@ -2283,17 +2293,90 @@ pub(super) fn ctor_head_against(cx: &mut Ctx, expr: &Expr, expected: &Value) -> 
 /// A tuple where a data type that is neither a pair nor a proof is expected.
 #[cold]
 #[inline(never)]
-pub(super) fn tuple_not_pair(cx: &Ctx, span: Span, expected: &Value) -> Diagnostic {
+fn tuple_not_pair(cx: &mut Ctx, tuple: &Expr, expected: &Value) -> Result<Diagnostic> {
     let shown = cx.show(expected);
     let mut e = Diagnostic::error(
         "E-TYPE-MISMATCH",
         format!("expected `{shown}`, but a tuple builds a pair or a proof of `∧` or `∃`"),
     )
-    .with_label(span, "this tuple");
-    if let Some(note) = tuple_target_note(cx, expected, TupleNote::Value) {
+    .with_label(tuple.span(), "this tuple");
+    let parts = parts_of_tuple(tuple);
+    let note = if library_record(cx, expected) && !parts_make_record(cx, &parts, expected)? {
+        Some(format!(
+            "one value is expected here, and this tuple gives {}",
+            parts.len()
+        ))
+    } else {
+        tuple_target_note(cx, expected, TupleNote::Value)
+    };
+    if let Some(note) = note {
         e = e.with_note(note);
     }
-    e
+    Ok(e)
+}
+
+/// The parts of a tuple as written: `(a, b, c)` is `(a, (b, c))`.
+fn parts_of_tuple(tuple: &Expr) -> Vec<&Expr> {
+    let mut parts = Vec::new();
+    let mut rest = tuple;
+    while let Expr::Tuple(first, others, _) = unbracket(rest) {
+        parts.push(&**first);
+        rest = others;
+    }
+    parts.push(rest);
+    parts
+}
+
+/// Whether `ty` is a record the library declares. Its fields may be no
+/// business of the reader's, where those of a record of their own are.
+fn library_record(cx: &Ctx, ty: &Value) -> bool {
+    let g = cx.g();
+    matches!(ty, Value::Data(d, _)
+        if g.data(*d).record() && g.data(*d).path().starts_with("Std."))
+}
+
+/// Whether `parts`, in order, are the fields of the record type `ty` that
+/// have no default: then its literal is what the tuple was meant as, as
+/// `{ forward = f, backward = g }` is for `(f, g)`. Only for an error's
+/// words: what checking the literal did is undone.
+fn parts_make_record(cx: &mut Ctx, parts: &[&Expr], ty: &Value) -> Result<bool> {
+    let Value::Data(d, _) = ty else {
+        return Ok(false);
+    };
+    let names: Vec<Name> = {
+        let g = cx.g();
+        let Some(ctor) = g.data(*d).ctors().first() else {
+            return Ok(false);
+        };
+        (ctor.fields.iter().enumerate())
+            .filter(|(i, _)| !ctor.implicit[*i] && cx.e.field_default(*d, 0, *i).is_none())
+            .map(|(_, (name, _))| name.clone())
+            .collect()
+    };
+    if names.len() != parts.len() {
+        return Ok(false);
+    }
+    let literal = Expr::Record {
+        base: None,
+        fields: (names.iter().zip(parts))
+            .map(|(name, part)| {
+                let name = AstName {
+                    text: name.to_string(),
+                    span: part.span(),
+                };
+                (name, (*part).clone())
+            })
+            .collect(),
+        span: cx.span,
+    };
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let made = Elaborator::unnoted_in(cx, |cx| check(cx, &literal, ty));
+    snapshot.restore(cx);
+    match made {
+        Ok(_) => Ok(true),
+        Err(e) if crate::undo::fatal(&e) => Err(e),
+        Err(_) => Ok(false),
+    }
 }
 
 #[inline(never)]
@@ -2565,10 +2648,18 @@ fn miscounted_proofs(cx: &Ctx, expr: &Expr, expected: &Value) -> Option<Diagnost
 /// each argument that is the same in all of them, and so on into the arguments
 /// that differ. `None` where they share no argument.
 fn differing_parts(cx: &Ctx, statements: &[Value]) -> Option<Vec<String>> {
+    /// How deep in the statements' arguments what they share is looked for.
+    const SHARED_LEVELS: usize = 16;
     use stitchwort_core::value::same_term;
     /// `terms`, moved under one more variable, with that variable for what
     /// they share. Sets `found` where there is something.
-    fn without_shared(g: &Ev, terms: &[&Term], found: &mut bool) -> Option<Vec<Term>> {
+    /// Depth: at most `levels`, which a message has no use for more of.
+    fn without_shared(
+        g: &Ev,
+        terms: &[&Term],
+        levels: usize,
+        found: &mut bool,
+    ) -> Option<Vec<Term>> {
         // A name or a number is as short as what would stand for it.
         let short = |t: &Term| match t.strip_loc() {
             Term::Var(_) | Term::Def(_) | Term::Nat(_) => true,
@@ -2582,11 +2673,14 @@ fn differing_parts(cx: &Ctx, statements: &[Value]) -> Option<Vec<String>> {
                 *found = true;
                 Some(vec![Term::Var(0); parts.len()])
             }
-            false => without_shared(g, parts, found),
+            false => without_shared(g, parts, levels - 1, found),
         };
         let moved = |terms: &[&Term]| -> Option<Vec<Term>> {
             terms.iter().map(|t| t.shift(g, 1, 0).ok()).collect()
         };
+        if levels == 0 {
+            return moved(terms);
+        }
         // An equation, or a type with parameters.
         let equations: Option<Vec<_>> = (terms.iter())
             .map(|t| match t.strip_loc() {
@@ -2654,7 +2748,12 @@ fn differing_parts(cx: &Ctx, statements: &[Value]) -> Option<Vec<String>> {
         .map(|s| stitchwort_core::value::quote_as_written_shown(&g, cx.level(), s).ok())
         .collect::<Option<Vec<Term>>>()?;
     let mut found = false;
-    let made = without_shared(&g, &terms.iter().collect::<Vec<_>>(), &mut found)?;
+    let made = without_shared(
+        &g,
+        &terms.iter().collect::<Vec<_>>(),
+        SHARED_LEVELS,
+        &mut found,
+    )?;
     let mut names = cx.shown_names(false);
     names.push(Name::from("…"));
     found.then(|| {
@@ -2669,6 +2768,7 @@ fn differing_parts(cx: &Ctx, statements: &[Value]) -> Option<Vec<String>> {
 fn proof_tuple_parts(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let g = cx.g();
     let total = tuple_parts(expr);
+    let open_parts = crate::failed_part::applies(cx, expr.span())?;
     // The links walked so far, outermost first: each one's data type and
     // the term of its first part.
     let mut links: Vec<(DataId, Term)> = Vec::new();
@@ -2682,7 +2782,9 @@ fn proof_tuple_parts(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term
         let Some(link) = proof_chain(cx, *d) else {
             break;
         };
-        let first = check(cx, a, &params[0])?;
+        // A witness is in the later parts' goals, so it is never left open.
+        let open = open_parts && matches!(link, Builtin::And);
+        let first = tuple_part(cx, a, &params[0], open)?;
         goal = match link {
             Builtin::Exists => {
                 let witness = cx.eval(&first)?;
@@ -2721,7 +2823,7 @@ fn proof_tuple_parts(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term
         &forced,
         Value::Data(d, _) if proof_chain(cx, *d).is_some()
     );
-    let mut term = check(cx, rest, &goal).map_err(|error| {
+    let mut term = tuple_part(cx, rest, &goal, open_parts).map_err(|error| {
         if last_stands_for_rest && !matches!(unbracket(rest), Expr::Tuple(..)) {
             error.with_note(format!(
                 "the last of these {total} parts must prove all of `{}`",
@@ -2734,6 +2836,17 @@ fn proof_tuple_parts(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term
     for (d, first) in links.into_iter().rev() {
         term = Term::ctor(d, 0, vec![first, term]);
     }
+    Ok(term)
+}
+
+/// One part of the tuple of a proof, or, with `open`, that part left open
+/// where the body failed in another ([`crate::failed_part`]).
+fn tuple_part(cx: &mut Ctx, part: &Expr, goal: &Value, open: bool) -> Result<Term> {
+    if open && let Some(term) = crate::failed_part::leave_open(cx, part.span(), goal)? {
+        return Ok(term);
+    }
+    let term = check(cx, part, goal)?;
+    crate::failed_part::part_checked(cx, part.span());
     Ok(term)
 }
 

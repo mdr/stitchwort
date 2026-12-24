@@ -1,0 +1,87 @@
+#!/bin/sh
+# agree.sw, places.sw and fields.sw on a throwaway PostgreSQL (SW-8306,
+# SW-8288): what the server answers compared with what the model does. The
+# first runs in a database of the C locale and in one whose own order of text
+# is English. PostgreSQL's tools on PATH:
+#   nix shell --inputs-from . nixpkgs#postgresql -c \
+#     sh docs/reviews/SW-8306/agree.sh.txt STITCHWORT STD WORK PORT CACHE
+# WORK is a folder that doesn't exist yet, PORT a free one, and CACHE a folder
+# for this STD's check cache. The server is stopped by this script, however it
+# ends. The exit status is 0 when agree.sw says `same` everywhere.
+set -u
+stitchwort=$1
+std=$2
+work=$3
+port=$4
+cache=$5
+here=$(cd "$(dirname "$0")" && pwd)
+mkdir "$work" || exit 1
+data=$work/data
+initdb -D "$data" -A trust -U desk -E UTF8 --locale=C > "$work/initdb.log" || exit 1
+trap 'pg_ctl stop -m fast -D "$data" > /dev/null' EXIT
+pg_ctl start -w -D "$data" -l "$work/server.log" \
+  -o "-c listen_addresses=127.0.0.1 -c port=$port -c unix_socket_directories=" > /dev/null || exit 1
+sql() {
+  database=$1
+  shift
+  psql -h 127.0.0.1 -p "$port" -U desk -d "$database" -v ON_ERROR_STOP=1 -At "$@"
+}
+run() {
+  cp "$here/$1.sw.txt" "$work/$1.sw"
+  (cd "$work" && STITCHWORT_JOBS=2 STITCHWORT_STD_DIR="$std" "$stitchwort" run --cache-dir "$cache" "$1.sw" -- "$port" "$2") 2>&1
+}
+createdb -h 127.0.0.1 -p "$port" -U desk desk || exit 1
+createdb -h 127.0.0.1 -p "$port" -U desk --template=template0 --locale-provider=icu --icu-locale=en-US desk_en || exit 1
+status=0
+for database in desk desk_en; do
+  sql $database -q <<'SQL'
+create table items (id bigint primary key, key text, total bigint, groups bigint not null, at timestamptz);
+insert into items values
+  (1, 'zebra', 5, 3, '2026-12-24T23:59:59Z'), (2, 'Zebra', 5, 2, '2026-12-25T00:00:00Z'),
+  (3, 'apple', 9, 2, '2026-12-24T01:00:00Z'), (4, 'École', 1, 1, null), (5, null, null, 1, '2026-12-26T09:00:00Z'),
+  (6, null, 7, 1, '2026-12-25T09:00:00Z'), (7, 'apple', null, 3, null);
+create table owners (id bigint primary key, total bigint not null);
+insert into owners values (1, 40), (2, 30), (3, 20), (4, 10);
+SQL
+  echo "== agree.sw in $database"
+  run agree $database | tee "$work/$database.txt"
+  grep -q '^done' "$work/$database.txt" || status=1
+  if grep -q 'DIFFERENT\|REFUSED' "$work/$database.txt"; then status=1; fi
+done
+sql desk -q <<'SQL'
+create table jobs (id bigint primary key, bike text not null, opened timestamptz not null);
+insert into jobs values (1, 'red', '2026-12-24T09:00Z'), (2, 'red', '2026-12-25T09:00Z'), (3, 'blue', '2026-12-24T09:00Z');
+create table counts (key bigint primary key, total bigint not null);
+insert into counts values (1, 5), (7, 1), (8, 5);
+create table bills (id bigint primary key, total bigint not null);
+insert into bills values (1, 5), (2, 5), (3, 9);
+create table entries (id text primary key, key text not null, total timestamptz not null, paid timestamptz not null);
+insert into entries values ('a', 'z', '2026-12-24T09:00Z', '2026-12-26T09:00Z'), ('b', 'y', '2026-12-25T09:00Z', '2026-12-24T09:00Z');
+create table trips (id bigint primary key, due bigint not null, "left.due" bigint not null);
+insert into trips values (1, 1, 8), (2, 2, 7);
+SQL
+echo "== places.sw"
+run places desk
+echo "== fields.sw"
+run fields desk
+echo "== the names, asked of the server itself, in desk_en"
+ask() {
+  echo "-- $1"
+  sql desk_en -c "$1" 2>&1
+}
+echo "group by a name that is both a column and the answer's: the column's"
+ask 'select "groups" as "key", count(*) as "total" from "items" group by "total", "groups" order by 1, 2'
+ask 'select "total" as "key", count(*) as "total" from "items" group by "total" having count(*) > 1 order by 1'
+echo "order by such a name: the answer's when it stands alone, the column's inside an expression"
+ask 'select "total" as "key", count(*) as "total" from "items" group by "total" order by "total" desc, 1'
+ask 'select "total" as "key", count(*) as "total" from "items" group by "total" order by "total" + 0 desc'
+echo "a text keeps its column's collation through the query of its own"
+ask 'select "key" from "items" group by "key" order by "key"'
+ask 'select "key" from (select "key" as "key" from "items" group by "key") as "groups" order by "key"'
+ask 'select "key" from (select "key" as "key" from "items" group by "key") as "groups" order by "key" collate "C"'
+echo "the plans, by place as before and from the query of its own"
+ask 'explain (costs off) select "key", count(*) from "items" group by "key" order by 2 desc, 1 using ~<~ limit 1'
+ask 'explain (costs off) select "key", "total" from (select "key" as "key", count(*) as "total" from "items" group by "key") as "groups" order by "total" desc, "key" collate "C" limit 1'
+ask 'explain (costs off) select "id", count(*) from "items" group by "id" order by 1'
+ask 'explain (costs off) select "key", "total" from (select "id" as "key", count(*) as "total" from "items" group by "id") as "groups" order by "key"'
+exit $status

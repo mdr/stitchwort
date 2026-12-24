@@ -355,6 +355,32 @@ fn a_failed_membership_shows_the_collection() {
     assert_eq!(shown, run(&dir, &["--no-cache", "--reference"]));
 }
 
+/// SW-8305: a set is shown as `Set.fromList` of its items wherever it stands
+/// in a value, and is compared whole.
+const SETS: &str = r##"import Std (List, Map, Nat, Option, Set, Text)
+
+type Room = { name: Text, seats: Set Nat }
+
+def seats: Set Nat := [2, 1].toSet
+
+test "a set" := seats == [1, 3].toSet
+test "in an option" := Some seats == Some [1].toSet
+test "in a record" := { name = "a", seats } == ({ name = "a", seats = Set.empty }: Room)
+test "in a list" := [seats] == []
+test "in a map" := [(1, seats)].toMap == Map.empty
+test "of pairs" := [(1, "a")].toSet == Set.empty
+test "of many" := (List.range 0 12).toSet == Set.empty
+test "a map in an option" := Some [(1, 2)].toMap == None
+"##;
+
+#[test]
+fn a_set_inside_a_value_is_shown_by_its_items() {
+    let dir = folder_with("sets", SETS);
+    let shown = run(&dir, &["--no-cache"]);
+    insta::assert_snapshot!("failed_sets", shown);
+    assert_eq!(shown, run(&dir, &["--no-cache", "--reference"]));
+}
+
 /// SW-3736: a failing `match` shows the comparison of the arm that ran,
 /// as a comparison written outside the `match` does.
 const MATCHES: &str = r##"import Std (List, Result)

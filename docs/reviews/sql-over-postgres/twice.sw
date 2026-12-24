@@ -55,7 +55,7 @@ def main (): {IO} () :=
   let (said, left) := Entropy.predictable 0 (() =>
     Clock.fixed (Instant.ofSeconds 0) (() =>
       Net.expecting [script] (() =>
-        match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } noted) with
+        match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } (tables := []) noted) with
           | Ok said => said
           | Err why => "failed: ${why}")))
   IO.print "${said} (${left.length} unexpected)"

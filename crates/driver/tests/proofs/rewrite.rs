@@ -165,6 +165,50 @@ fn a_rewrite_whose_check_runs_out_of_the_budget_is_used_as_written() {
     );
 }
 
+/// `run (x => …)`, about any function, is inside the call `hidden run g`,
+/// where only the search with the calls on the path unfolded finds it as
+/// written. What the function computes to is a long sum, which the usual
+/// search takes in to solve the rule's `f` (SW-8297: a handler's transaction,
+/// whose body holds a table's whole record).
+const HIDDEN_PLACE: &str = "\
+def sumMap (g: Nat -> Nat): Nat -> Nat
+  | Zero => 0
+  | Succ n => g (Succ n) + sumMap g n
+
+def long (g: Nat -> Nat) (x: Nat): Nat := sumMap g 60 + x
+
+def hidden (run: (Nat -> Nat) -> Nat) (g: Nat -> Nat): Nat := run (x => long g x)
+
+def other (run: (Nat -> Nat) -> Nat) (n: Nat): Nat := run (x => x + n)
+
+theorem t (run: (Nat -> Nat) -> Nat) (g: Nat -> Nat) (h: [f: Nat -> Nat] -> run f = 0) (q: Nat -> Nat -> Prop)
+    (k: q 0 OTHER): q (hidden run g) OTHER :=
+  rewrite h then k
+";
+
+#[test]
+fn a_place_found_on_a_path_is_used_when_the_usual_search_runs_out() {
+    let one = HIDDEN_PLACE.replace("OTHER", "1");
+    assert_eq!(codes_and_warnings(None, &one), (vec![], vec![]));
+    // The usual search needs about 3,000 steps. Nowhere else in the goal is
+    // there a `run`, so it could only have chosen the same place: no warning.
+    assert_eq!(codes_and_warnings(Some(1_000), &one), (vec![], vec![]));
+}
+
+#[test]
+fn a_place_found_on_a_path_beside_another_is_used_with_a_warning() {
+    // The usual search could have solved `f` at `other`'s `run`. The budget
+    // is one that telling the two places apart once fits in, and the usual
+    // search doesn't (it finishes with 3,500, and 2,500 is too few for
+    // either): a change to what comparing costs may move it.
+    let two = HIDDEN_PLACE.replace("OTHER", "(other run 7)");
+    assert_eq!(codes_and_warnings(None, &two), (vec![], vec![]));
+    assert_eq!(
+        codes_and_warnings(Some(3_000), &two),
+        (vec![], vec!["W-REWRITE-UNCONFIRMED"])
+    );
+}
+
 /// A goal holding a step computed on a variable, whose unfolding is large
 /// (two hundred stuck rounds of `settle` per cell): `b.step.step` is a
 /// `Board` like the left side `b.after`, so the completeness check and the

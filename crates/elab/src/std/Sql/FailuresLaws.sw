@@ -351,7 +351,7 @@ def Sql.Example.lostAfter (good: Nat) (start: db) (prog: () → {Sql db} a): a :
             | Ok (id, now) => resume (Ok (Ok id)) (good - 1, { world | now })
             | Err clash => resume (Ok (Err clash)) (good - 1, world)
       | Sql.mark mark, resume => (good, world) =>
-        if good == 0 then resume (Err "lost") (0, world) else resume (Ok ()) (good - 1, world.marked mark)
+        if good == 0 then resume (Err { why = "lost" }) (0, world) else resume (Ok ()) (good - 1, world.marked mark)
   go (good, { now = start, kept = [], way = Kept })
 
 --| For this library's tests: whether a transaction round `body` ends in a

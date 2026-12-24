@@ -1,0 +1,40 @@
+#!/bin/sh
+# first.sw on a throwaway PostgreSQL (SW-8261). PostgreSQL's tools on PATH:
+#   nix shell --inputs-from . nixpkgs#postgresql -c \
+#     sh docs/reviews/SW-8261/first.sh.txt STITCHWORT STD WORK PORT CACHE
+# WORK is a folder that doesn't exist yet, PORT a free one, and CACHE a folder
+# for this STD's check cache. The server is stopped by this script, however it
+# ends. The exit status is 0 when nothing is DIFFERENT or REFUSED.
+set -u
+stitchwort=$1
+std=$2
+work=$3
+port=$4
+cache=$5
+here=$(cd "$(dirname "$0")" && pwd)
+mkdir "$work" || exit 1
+data=$work/data
+initdb -D "$data" -A trust -U desk -E UTF8 --locale=C > "$work/initdb.log" || exit 1
+trap 'pg_ctl stop -m fast -D "$data" > /dev/null' EXIT
+pg_ctl start -w -D "$data" -l "$work/server.log" \
+  -o "-c listen_addresses=127.0.0.1 -c port=$port -c unix_socket_directories=" > /dev/null || exit 1
+createdb -h 127.0.0.1 -p "$port" -U desk desk || exit 1
+createdb -h 127.0.0.1 -p "$port" -U desk --template=template0 --locale-provider=icu --icu-locale=en-US desk_en || exit 1
+cp "$here/first.sw.txt" "$work/first.sw"
+status=0
+for database in desk desk_en; do
+  psql -h 127.0.0.1 -p "$port" -U desk -d $database -v ON_ERROR_STOP=1 -q <<'SQL'
+create table jobs (id bigint primary key, bike text, opened timestamptz, waiting boolean not null);
+insert into jobs values
+  (1, 'zebra', '2026-12-24T08:00Z', false), (2, 'Zebra', '2026-12-24T09:00Z', true),
+  (3, 'apple', '2026-12-24T09:00Z', true), (4, 'École', '2026-12-24T09:00Z', true),
+  (5, null, null, true), (6, 'apple', null, true);
+create table mechanics (id bigint primary key, name text not null);
+insert into mechanics values (3, 'Ada'), (4, 'Bob');
+SQL
+  echo "== $database"
+  (cd "$work" && STITCHWORT_JOBS=2 STITCHWORT_STD_DIR="$std" "$stitchwort" run --cache-dir "$cache" first.sw -- "$port" $database) 2>&1 | tee "$work/$database.txt"
+  grep -q '^done' "$work/$database.txt" || status=1
+  if grep -q 'DIFFERENT\|REFUSED' "$work/$database.txt"; then status=1; fi
+done
+exit $status

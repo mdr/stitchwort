@@ -142,6 +142,7 @@ def Sql.Query.whereAny (query: Sql.Query db row) (others: Sql.Query db other) (o
     Sql.Query db row :=
   { query |
     conditions = query.conditions ++ [Sql.existsPieces query.table others on],
+    tests = state => query.tests state ++ [r => (others.rows state).any (on.matches r)],
     rows = state => (query.rows state).filter (r => (others.rows state).any (on.matches r))
   }
 
@@ -151,6 +152,7 @@ def Sql.Query.whereNone (query: Sql.Query db row) (others: Sql.Query db other) (
     Sql.Query db row :=
   { query |
     conditions = query.conditions ++ [[Raw "not ", ..Sql.existsPieces query.table others on]],
+    tests = state => query.tests state ++ [r => !((others.rows state).any (on.matches r))],
     rows = state => (query.rows state).filter (r => !((others.rows state).any (on.matches r)))
   }
 
@@ -174,7 +176,6 @@ def Sql.Stored.cell [auto stored: Sql.Stored a] (cell: Sql.Cell): Result a Sql.W
 type Sql.Expr (row: Type) (a: Type) = {
   text: Text,
   column: Sql.Column row a,
-  ordinal: Bool := False, -- the SQL is a place in the answer (`1`), which can be ordered by and nothing else
   worked: Bool := False -- the SQL is no column but worked out from one, so its answer has no name of its own
 }
 
@@ -471,24 +472,13 @@ def Sql.byCodePoint [auto worded: Sql.Worded a] (of: FieldOf row a): Sql.ByCodeP
 --| The value's SQL with its order named.
 def Sql.ByCodePoint.text (by: Sql.ByCodePoint row a): Text := by.expr.text ++ " collate \"C\""
 
---| First by code point first, nulls last. A place in the answer (a
---| group's key, `Sql.byKey`) can't be given a collation, so there the
---| order is named by its operator, `using ~<~`: of that operator's class
---| the manual says "the values are compared strictly character by
---| character rather than according to the locale-specific collation
---| rules".
-def Sql.ByCodePoint.ascending (by: Sql.ByCodePoint row a): Sql.Order row := { Sql.Expr.ascending
-  [ranked := Sql.Worded.ranked [worded := by.worded]]
-  by.expr |
-  text = if by.expr.ordinal then by.expr.text ++ " using ~<~" else by.text
-}
+--| First by code point first, nulls last.
+def Sql.ByCodePoint.ascending (by: Sql.ByCodePoint row a): Sql.Order row :=
+  { Sql.Expr.ascending [ranked := Sql.Worded.ranked [worded := by.worded]] by.expr | text = by.text }
 
 --| Last by code point first, nulls first.
-def Sql.ByCodePoint.descending (by: Sql.ByCodePoint row a): Sql.Order row := { Sql.Expr.descending
-  [ranked := Sql.Worded.ranked [worded := by.worded]]
-  by.expr |
-  text = if by.expr.ordinal then by.expr.text ++ " using ~>~" else by.text ++ " desc"
-}
+def Sql.ByCodePoint.descending (by: Sql.ByCodePoint row a): Sql.Order row :=
+  { Sql.Expr.descending [ranked := Sql.Worded.ranked [worded := by.worded]] by.expr | text = by.text ++ " desc" }
 
 --| A text up to its first U+0000, and whether it had one. No column
 --| holds that character, so a comparison with a text that has it is
@@ -644,14 +634,42 @@ def Sql.Ordered.whole (ordered: Sql.Ordered db row out) (state: db): List row :=
 --| no database promises: order by a key as well to leave none.
 def Sql.Ordered.run (ordered: Sql.Ordered db row out) (state: db): List out := ordered.cut (ordered.whole state)
 
---| What is sent: the select, `order by`, and the limit as a value. A
---| limit past `bigint` is past every table's rows and is not sent.
+--| The limit as it is sent, with its number as a value. One past `bigint`
+--| is past every table's rows and is not sent.
+def Sql.Ordered.limited (ordered: Sql.Ordered db row out): List Sql.Piece := match ordered.count with
+  | None => []
+  | Some count => if Sql.fitsBigint count.toInt then [Raw " limit ", Hole (Whole count.toInt)] else []
+
+--| What is sent: the select, `order by`, and the limit
+--| ([`Sql.Ordered.limited`]).
 def Sql.Ordered.statement (ordered: Sql.Ordered db row out): Sql.Statement :=
-  let limit := match ordered.count with
-    | None => []
-    | Some count => if Sql.fitsBigint count.toInt then [Raw " limit ", Hole (Whole count.toInt)] else []
   Sql.Statement.of
-    (Sql.selectPieces ordered.columns ordered.source ++ [Raw " order by ${ordered.by.joinWith ", "}"] ++ limit)
+    (Sql.selectPieces ordered.columns ordered.source
+      ++ [Raw " order by ${ordered.by.joinWith ", "}"]
+      ++ ordered.limited)
+
+--| Whether there is any row, as [`Sql.Query.any`] says of a query: one
+--| answer, always. The order makes no difference to it and is not sent; a
+--| limit does when it is 0.
+def Sql.Ordered.any (ordered: Sql.Ordered db row out): Sql.One db Bool := {
+  pieces = [Raw "select exists (select 1 from ", ..ordered.source] ++ ordered.limited ++ [Raw ")"],
+  value = state => !((ordered.cut (ordered.rows state)).isEmpty),
+  read = Sql.Stored.only ordered.name "exists"
+}
+
+--| The rows cut to the first: `limit 1`, or still `limit 0` where that was
+--| asked.
+def Sql.Ordered.one (ordered: Sql.Ordered db row out): Sql.Ordered db row out :=
+  ordered.limit
+    (match ordered.count with
+      | Some Zero => 0
+      | _ => 1)
+
+--| The first rows a database may give ([`Sql.Ordered.first`]): the first
+--| of the whole rows in some order they may come in, as the answer shows
+--| it, and `None` where there are none.
+def Sql.Ordered.AllowsFirst (ordered: Sql.Ordered db row out) (state: db) (answer: Option out): Prop :=
+  ∃ (whole: List row) => ordered.AllowsWhole state whole ∧ answer = (ordered.one.cut whole).head
 
 --| A database's whole answer read row by row, as [`Sql.Query.answer`]
 --| does: the first row that doesn't fit is the answer.
