@@ -23,7 +23,7 @@ use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::attributes::{FieldProblem, mark_field_error, mark_proof_error};
 use crate::check::Ctx;
-use crate::module::unparsed_body;
+use crate::module::{Status, unparsed_body};
 use crate::{Elaborator, Global, Result, interfaces};
 
 impl Elaborator {
@@ -38,7 +38,15 @@ impl Elaborator {
         // The type has an error of its own: checking the placeholder's
         // signature, which names it, says so as any use of it would.
         let Some(d) = self.declared_type(&marked.name().text) else {
-            return self.group(&[(index, placeholder, &[])], false);
+            let errors = self.group(&[(index, placeholder, &[])], false);
+            // The signature repeats the type's parameters, so it can fail
+            // with the type's own error: it only waits for the type then.
+            let type_failed = (self.unit.module.items[index].deps.iter())
+                .any(|dep| self.unit.module.items[dep.item].status == Status::Failed);
+            if type_failed && !errors.is_empty() {
+                return vec![(index, self.failed_global(marked.name()))];
+            }
+            return errors;
         };
         let kinds: Vec<Vec<FieldKind>> = (self.kernel.data(d).ctors().iter())
             .map(|ctor| {

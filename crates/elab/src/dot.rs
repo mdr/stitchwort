@@ -350,8 +350,9 @@ pub(crate) fn constructor_receiver_note(
     expr: &Expr,
     e: &Diagnostic,
 ) -> Result<Option<String>> {
-    // Not a mismatch of something inside the call, an argument of it.
-    if e.code != "E-TYPE-MISMATCH" || e.labels.first().is_none_or(|l| l.span != expr.span()) {
+    // A mismatch has no kind of its own. Not one of something inside the
+    // call, an argument of it.
+    if e.kind != Kind::Other || e.labels.first().is_none_or(|l| l.span != expr.span()) {
         return Ok(None);
     }
     let mut head = expr;

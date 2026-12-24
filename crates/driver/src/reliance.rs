@@ -254,12 +254,18 @@ impl Session {
             } else if f.own {
                 errors.has.push(place(f.full_name(), f.error_at));
             } else {
-                errors.waiting.push(WaitingForError {
-                    name: f.full_name(),
-                    theorem: f.theorem,
-                    test: f.test,
-                    needs: place(f.root.clone(), f.error_at),
-                });
+                let name = f.full_name();
+                let needs = place(f.root.clone(), f.error_at);
+                // A marked type and its generated instance share a name:
+                // listed once.
+                if !(errors.waiting.iter()).any(|w| w.name == name && w.needs == needs) {
+                    errors.waiting.push(WaitingForError {
+                        name,
+                        theorem: f.theorem,
+                        test: f.test,
+                        needs,
+                    });
+                }
             }
         }
         // What waits for a declaration with an error that stands in for its

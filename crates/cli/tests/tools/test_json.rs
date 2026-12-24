@@ -615,6 +615,25 @@ fn a_use_of_a_duplicate_waits_and_is_not_counted_as_an_error() {
     assert!(stderr.contains("A.b"), "{stderr}");
 }
 
+/// SW-7836: a mark's generated instance shares its type's name, so a marked
+/// type that waits for another's error is listed, and counted, once.
+#[test]
+fn a_marked_type_waiting_for_an_error_is_listed_once() {
+    let dir = source_project(
+        "marked-waits",
+        "namespace A\n\nimport Std (Json)\n\n@[json]\ntype Inner = { pence: notThere }\n\n\
+         @[json]\ntype Outer = { inner: Inner }\n",
+        "namespace B\n\ndef b: Nat := 1\n\ntest \"b\" := b == 1\n",
+    );
+    let (_, stderr, _) = project_tests(&dir, &["--no-cache"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(stderr.contains("1 error: in `A.Inner`"), "{stderr}");
+    assert!(
+        stderr.contains("2 declarations can't be checked until an error is fixed:"),
+        "{stderr}"
+    );
+}
+
 /// SW-3006: both bodies of `f` and `g` check, but the kernel refuses the
 /// group for `g`'s own call, which doesn't decrease. The error is in `g`:
 /// `f` is not blamed for it, and what uses `f` is told it needs `g`, at the

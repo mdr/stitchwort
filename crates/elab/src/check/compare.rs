@@ -51,8 +51,7 @@ pub(super) fn fallback_named(
     result.map_err(|e| {
         let e = crate::pipe::unrefined_note(cx, expr, expected, e);
         match crate::dot::constructor_receiver_note(cx, expr, &e) {
-            // A bracketed call is checked twice over.
-            Ok(Some(note)) if !e.notes.contains(&note) => e.with_note(note),
+            Ok(Some(note)) => e.with_note(note),
             _ => e,
         }
     })
