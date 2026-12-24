@@ -2625,7 +2625,8 @@ impl Elaborator {
                     &bounded_note
                 } else if let Some(origin) = self.attempt.store.meta_origin(m) {
                     // The call that made the unknown, and its parameter.
-                    origin_note = origin.to_string();
+                    origin_note =
+                        (rows::never_performed_note(self, m)).unwrap_or_else(|| origin.to_string());
                     &origin_note
                 } else if matches!(self.unit.module.phase, Phase::Signature | Phase::Header) {
                     // A `_` in a declaration's type is checked before its
@@ -5674,6 +5675,7 @@ impl Elaborator {
         span: Span,
         key: &str,
     ) -> Result<(Term, Vec<String>)> {
+        self.decl.bool_statement.set(None);
         let auto = autobind::auto_bound(self, ty)?;
         // A name that would have been a type variable, but is the name of
         // something in this module.

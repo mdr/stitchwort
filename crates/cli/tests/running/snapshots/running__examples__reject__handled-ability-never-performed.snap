@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNSOLVED] Error: can't work out an implicit argument
+    ╭─[ reject/handled-ability-never-performed.sw:14:19 ]
+    │
+ 14 │ def three: Nat := Store.quietly (() => 3)
+    │                   ───────────┬──────────  
+    │                              ╰──────────── the compiler couldn't work out what goes here
+    │ 
+    │ Note: `Probe.Store.quietly`'s implicit `s` is only in `Probe.Store s`, the ability it handles, and the program given never performs `Probe.Store`, so nothing says what `s` is. Write the program's type, as in `(…: () → {Probe.Store T} …)` with your own `T`, or give it with `[s := T]`
+────╯
+[E-UNSOLVED] Error: can't work out an implicit argument
+    ╭─[ reject/handled-ability-never-performed.sw:19:56 ]
+    │
+ 19 │ def performed: Nat := Store.quietly (() => (Store.keep []; 3))
+    │                                                        ─┬  
+    │                                                         ╰── the compiler couldn't work out what goes here
+    │ 
+    │ Note: supply it explicitly with `f [x := …]`, or add a type annotation
+────╯

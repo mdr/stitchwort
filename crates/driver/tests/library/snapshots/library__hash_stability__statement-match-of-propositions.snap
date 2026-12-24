@@ -1,0 +1,10 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Probe.anyLater.%match1 93651101fcbe37e882dc416c2990950c9de6718d4b95c61d7fbde996f9522ce4
+Probe.anyLater 0420a453c079ee235fbcbd3042abcec3ae2bc4f0b492baf17446bbf65e72d562
+Probe.functionsLater.%match1 3126a250323c3185ce5195359648b2df7ff95e2c1ecdd24bb8d41e5ca8599b53
+Probe.functionsLater 6885d8339e257c3ea887e667ef4bf05b4174b92b355dc65c0355814aba813cb2
+Probe.said.%match1 f8db857fdb5ef4a9b35ef34cee7a2fd7a2afab4fdf7083d5a4ef366e1bc7d5ae
+Probe.said 56a28a65afd7212f523c4ced6a8a9a7a2b10aab26396286f89c96f46760118b8
