@@ -484,3 +484,28 @@ theorem Postgres.Wire.cutFramed ∀ (limits: Postgres.Limits) (tag: Nat) (body m
       counted,
       bodied,
       rested
+
+-- Examples: the cases whose conditions a search doesn't meet by chance do apply
+
+--| ReadyForQuery without its last byte waits for it.
+theorem Postgres.WireLaw.Tests.shortApplies: Postgres.Wire.cut Postgres.Limits.default (Bytes.fromNats [90, 0, 0, 0, 5])
+      = Short 6 :=
+  Postgres.Wire.cutShort Postgres.Limits.default
+    (Bytes.fromNats [90, 0, 0, 0, 5])
+    byComputing
+    byComputing
+    byComputing
+    byComputing
+    byComputing
+
+--| ReadyForQuery, and a byte after it.
+theorem Postgres.WireLaw.Tests.wholeApplies: Postgres.Wire.cut Postgres.Limits.default
+      (Bytes.fromNats [90, 0, 0, 0, 5, 73, 49])
+      = Whole 90 (Bytes.fromNats [73]) (Bytes.fromNats [49]) :=
+  Postgres.Wire.cutWhole Postgres.Limits.default
+    (Bytes.fromNats [90, 0, 0, 0, 5, 73, 49])
+    byComputing
+    byComputing
+    byComputing
+    byComputing
+    byComputing

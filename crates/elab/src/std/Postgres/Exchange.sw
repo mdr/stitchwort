@@ -127,20 +127,26 @@ type Postgres.Exchange = {
   later: Nat, -- statements after the one being answered
   columns: List Postgres.Column,
   rows: List (List (Option Text)), -- newest first
-  rowsLeft: Nat, -- how many more rows the exchange accepts
+  room: Nat, -- the bytes of rows the exchange still accepts
   answers: List Postgres.Answer, -- newest first
-  notices: List Text -- the codes of the notices heard, newest first
+  notices: List Text -- the codes of the notices heard, newest first; the first hundred
 }
 
+--| What a row takes of an exchange's room: its values' bytes, and a
+--| little for each value and for the row, so that empty rows aren't free.
+def Postgres.Exchange.weight (values: List (Option Bytes)): Nat :=
+  values.foldLeft 16 (sofar value => sofar + 8 + (value.map (.length)).getOr 0)
+
 --| An exchange that has just written `statements` statements and a Sync.
---| It accepts `maxRows` rows in all, and is out of step at one more: a
---| server can't make its client hold rows without end.
-def Postgres.Exchange.start (statements: Nat) (maxRows: Nat := 1000000): Postgres.Exchange := {
+--| It accepts rows of `maxBytes` in all (256 MiB unless said), and is out
+--| of step at the row that passes it: a server can't make its client
+--| hold rows without end.
+def Postgres.Exchange.start (statements: Nat) (maxBytes: Nat := 268435456): Postgres.Exchange := {
   phase = if statements == 0 then Completed else Parsing,
   later = statements - 1,
   columns = [],
   rows = [],
-  rowsLeft = maxRows,
+  room = maxBytes,
   answers = [],
   notices = []
 }
@@ -192,11 +198,13 @@ def Postgres.Exchange.step (exchange: Postgres.Exchange) (message: Postgres.Back
     | Describing, NoData => { exchange | phase = Receiving, columns = [], rows = [] }
     | Receiving, DataRow values =>
       if values.length ≠ exchange.columns.length then exchange.badRow "a row came with the wrong number of values"
-      else if exchange.rowsLeft == 0 then exchange.badRow "more rows came than the exchange accepts"
+      else if exchange.room < Postgres.Exchange.weight values then
+        exchange.badRow "more rows came than the exchange accepts"
       else
         match (values.map Postgres.Exchange.text).allSome with
           | None => exchange.badRow "a row came with a value that isn't UTF-8"
-          | Some row => { exchange | rows = [row, ..exchange.rows], rowsLeft = exchange.rowsLeft - 1 }
+          | Some row =>
+            { exchange | rows = [row, ..exchange.rows], room = exchange.room - Postgres.Exchange.weight values }
     | Receiving, CommandComplete tag => exchange.complete tag
     | Receiving, EmptyQuery => exchange.complete ""
     | Completed, ReadyForQuery status => { exchange | phase = Done (Answered exchange.answers.reverse status) }
@@ -205,8 +213,9 @@ def Postgres.Exchange.step (exchange: Postgres.Exchange) (message: Postgres.Back
 --| The exchange after the server's next message. Once it has ended, no
 --| message changes it. After an error only ReadyForQuery matters: the
 --| server skips the rest of the write, and whatever it sends meanwhile is
---| passed over. A notice (kept by its code), a setting's new value and a
---| notification can come between any two messages and change nothing.
+--| passed over. A notice (kept by its code, up to a hundred of them), a
+--| setting's new value and a notification can come between any two
+--| messages and change nothing else.
 def Postgres.Exchange.hear (exchange: Postgres.Exchange) (message: Postgres.Backend): Postgres.Exchange :=
   match exchange.phase with
     | Done _ => exchange
@@ -216,7 +225,8 @@ def Postgres.Exchange.hear (exchange: Postgres.Exchange) (message: Postgres.Back
         | _ => exchange
     | _ =>
       match message with
-        | NoticeResponse notice => { exchange | notices = [notice.code, ..exchange.notices] }
+        | NoticeResponse notice =>
+          if exchange.notices.length < 100 then { exchange | notices = [notice.code, ..exchange.notices] } else exchange
         | ParameterStatus _ _ => exchange
         | Notification => exchange
         | ErrorResponse error => { exchange | phase = Refusing error }

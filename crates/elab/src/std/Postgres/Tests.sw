@@ -255,6 +255,7 @@ test "Postgres: a name or a statement with a zero byte isn't sent" :=
   (Postgres.Frontend.startup "desk\u{0}database\u{0}postgres" "desk").toBytes == None
     ∧ (Postgres.Frontend.startup "desk" "de\u{0}sk").toBytes == None
     ∧ (Startup [("user", "desk"), ("a\u{0}b", "c")]).toBytes == None
+    ∧ (Startup [("user", "desk"), ("", "c")]).toBytes == None
     ∧ (Password (Secret.of "a\u{0}b")).toBytes == None
     ∧ Postgres.Exchange.write [("select 1\u{0}", [])] == None
     ∧ Postgres.Exchange.write [("select $1", [Some "a\u{0}b"])] != None
@@ -340,7 +341,7 @@ test "Postgres: a message out of its place ends the exchange as a value" :=
     told [Authentication Accepted],
     told [ParseComplete, BindComplete],
     Postgres.Tests.told
-      (((Postgres.Exchange.start 1 (maxRows := 1)).hearAll [
+      (((Postgres.Exchange.start 1 (maxBytes := 20)).hearAll [
         ParseComplete,
         BindComplete,
         RowDescription [],

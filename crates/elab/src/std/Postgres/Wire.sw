@@ -113,12 +113,13 @@ def Postgres.Wire.parameter: Option Bytes → Bytes
   | None => Postgres.Wire.int32 4294967295
   | Some value => (Postgres.Wire.int32 value.length).append value
 
---| Each setting as two Strings.
+--| Each setting as two Strings. `None` for a name or value holding a
+--| zero byte, and for an empty name, which is what ends the list.
 def Postgres.Wire.settings: (settings: List (Text, Text)) → Option (List Bytes)
   | [] => Some []
   | [(name, value), ..rest] =>
     match Postgres.Wire.string name, Postgres.Wire.string value, Postgres.Wire.settings rest with
-      | Some key, Some setting, Some others => Some [key, setting, ..others]
+      | Some key, Some setting, Some others => if name == "" then None else Some [key, setting, ..others]
       | _, _, _ => None
 
 --| The message's bytes before its size is checked.
@@ -148,8 +149,9 @@ def Postgres.Frontend.written: Postgres.Frontend → Option Bytes
 
 --| The message as bytes, or `None` for one the protocol can't carry: a
 --| name, setting, password or statement holding a zero byte (the server
---| would read it as ending there, and the rest as something else), over
---| 65,535 values, or a message of a gigabyte or more.
+--| would read it as ending there, and the rest as something else), a
+--| setting with no name, over 65,535 values, or a message of a gigabyte
+--| or more.
 def Postgres.Frontend.toBytes (message: Postgres.Frontend): Option Bytes :=
   message.written.filter (.length ≤ Postgres.Wire.longestSent)
 
