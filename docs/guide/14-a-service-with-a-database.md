@@ -65,7 +65,7 @@ A `Sql.Table Shop Job` says where the jobs are, in the database and in the model
 
 The pipes after it add what only some tables have: `.withMade (.id)` says the database numbers this column itself (`generated always as identity`; a row of such a table is added with `table.add`, below), and `.withUnique` adds a unique column ([used below](#a-column-that-may-be-null-and-a-unique-one)).
 
-A foreign key is a `Sql.Link`, a value of its own because both its tables name it: the table that holds the column says `.withReference`, and the table referred to says `.withReferrer`. That is also why the link is given both tables' names and rows and can't take them from the tables: each table is defined with the link, so the link can't be defined with the tables. With the link on both, the model refuses what the database would: a charge for a job that isn't there (the clash `Missing`), and deleting a job that has a charge (`StillUsed`).
+A foreign key is a `Sql.Link`, a value of its own because both its tables name it: the table that holds the column says `.withReference`, and the table referred to says `.withReferrer`. That is also why the link is given both tables' names and rows and can't take them from the tables: each table is defined with the link, so the link can't be defined with the tables. With the link on both, the model refuses what the database would: a charge for a job that isn't there (the clash `Missing`), and deleting a job that has a charge (`StillUsed`). The two columns must hold the same kind of thing. A link from a number to a text is refused where it is written, and the error names both columns. A pipe left out, or the two pipes given different links, is found by the two theorems of the next part.
 
 ## The schema
 
@@ -815,7 +815,7 @@ Three things are outside the theorems altogether. One is code that catches a `Fa
 
 ## What isn't there
 
-- No dates or times. A column holds text, whole numbers or a truth value, and nothing else: no decimals, no `uuid`, no `json` either. `schema` leaves a column of another type out of the schema file and says so. The service can then neither read nor write it. If the column must be given and has no default, no row could be added to its table: `schema` still writes the file, but fails and says why, and the service refuses to start. Until there is a type for times, keep one as a whole number in a `bigint`, such as seconds since 1970.
+- No dates or times. A column holds text, whole numbers or a truth value, and nothing else: no decimals, no `uuid`, no `json` either. `schema` leaves a column of another type out of the schema file and says so. The service can then neither read nor write it. If the column must be given (its own `not null`, or its domain's) and has no default, no row could be added to its table: `schema` still writes the file, but fails and says why, and the service refuses to start. Until there is a type for times, keep one as a whole number in a `bigint`, such as seconds since 1970.
 - No warning for a handler that reads and writes outside a transaction, unless a theorem about it is stated with `Sql.keeps` ([Handlers](#handlers)).
 - No join of more than two tables with the pipes: write the SQL.
 - No count of the rows an update or a delete changed.
