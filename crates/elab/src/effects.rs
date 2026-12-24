@@ -4325,7 +4325,8 @@ fn comp_check_in_unhinted(
                     ));
                     let ty = cx.eval(&ty)?;
                     if !may_perform(cx, value)? {
-                        (check(cx, value, &ty)?, ty, false)
+                        let (term, ran) = check_or_run_computed(cx, value, row, &ty, "typed let")?;
+                        (term, ty, ran)
                     } else if let Some((term, _)) = plain_value(cx, value, row, Some(&ty))? {
                         (term, ty, false)
                     } else {
@@ -4355,7 +4356,7 @@ fn comp_check_in_unhinted(
                 None => {
                     let (term, ty) = crate::Elaborator::settled_let(cx, value)?;
                     let ty = settle_let_lambda(cx, value, ty)?;
-                    if let Some((c, ty)) = run_computed_call(cx, value, row, &term, &ty)? {
+                    if let Some((c, ty)) = run_computed_call(cx, value, row, &term, &ty, "let")? {
                         (c, ty, true)
                     } else {
                         if let Some(began) = pipe_began
@@ -4404,7 +4405,7 @@ fn comp_check_in_unhinted(
                 let (term, ty) =
                     infer(cx, first).map_err(|d| crate::rewrite::note_statement(d, first))?;
                 let (term, ty) = insert(cx, term, ty)?;
-                if let Some((c, ty)) = run_computed_call(cx, first, row, &term, &ty)? {
+                if let Some((c, ty)) = run_computed_call(cx, first, row, &term, &ty, "line")? {
                     (c, ty, true)
                 } else {
                     missing = crate::no_effect::missing_arguments(cx, first, &ty)?;
@@ -4609,27 +4610,12 @@ fn comp_check_in_unhinted(
             if let Some(c) = unknown_row_value(cx, expr, row, t)? {
                 return Ok(c);
             }
-            // A call of a computed function, where a computation returning
-            // a `t` is wanted: run, if it is one ([`run_computed_call`]).
-            if computed_call(expr) {
-                let ran = |cx: &mut Ctx| -> Result<Term> {
-                    let (term, found) = infer(cx, expr)?;
-                    let (term, found) = insert(cx, term, found)?;
-                    match run_computed_call(cx, expr, row, &term, &found)? {
-                        Some((c, ty)) if cx.unify(&ty, t)? => Ok(c),
-                        _ => Err(cx.mismatch(t, &found)),
-                    }
-                };
-                if let Some(c) = crate::undo::attempt(cx, ran)? {
-                    return Ok(c);
-                }
+            match check_or_run_computed(cx, expr, row, t, "last line") {
+                Ok((c, true)) => Ok(c),
+                Ok((v, false)) => done(cx, row, t, v),
+                Err(e) if crate::undo::fatal(&e) => Err(e),
+                Err(e) => Err(call_not_allowed(cx, e, expr, row)?),
             }
-            let v = match check(cx, expr, t) {
-                Ok(v) => v,
-                Err(e) if crate::undo::fatal(&e) => return Err(e),
-                Err(e) => return Err(call_not_allowed(cx, e, expr, row)?),
-            };
-            done(cx, row, t, v)
         }
     }
 }
@@ -5240,12 +5226,16 @@ fn computed_call(expr: &Expr) -> bool {
 /// nothing changed, if its type isn't a computation or the computation
 /// can't run in `row` (it performs an ability the row hasn't), when it
 /// stays the value it was.
+///
+/// `position` names where the call stands, for the count that
+/// `STITCHWORT_COUNT_COMPUTED_CALLS` prints.
 fn run_computed_call(
     cx: &mut Ctx,
     expr: &Expr,
     row: &Row,
     term: &Term,
     ty: &Value,
+    position: &str,
 ) -> Result<Option<(Term, Value)>> {
     if !computed_call(expr) {
         return Ok(None);
@@ -5257,7 +5247,57 @@ fn run_computed_call(
     let saved = std::mem::replace(&mut cx.span, expr.span());
     let moved = crate::undo::attempt(cx, |cx| lift(cx, term.clone(), from, row, &t));
     cx.span = saved;
-    Ok(moved?.map(|c| (c, t)))
+    let moved = moved?;
+    if moved.is_some() && count_computed_calls() {
+        let place = stitchwort_syntax::describe_span(expr.span());
+        let place = place.as_deref().map_or("an unplaced position", |s| {
+            s.split_once("  ").map_or(s, |(at, _)| at)
+        });
+        eprintln!("computed call run: {place} ({position})");
+    }
+    Ok(moved.map(|c| (c, t)))
+}
+
+/// Whether `STITCHWORT_COUNT_COMPUTED_CALLS` is on: [`run_computed_call`]
+/// then prints a line for each call it runs. An attempt that is undone
+/// afterwards prints its line all the same.
+fn count_computed_calls() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| stitchwort_core::env_flag::env_flag("STITCHWORT_COUNT_COMPUTED_CALLS"))
+}
+
+/// Checks `expr` against `t` as a plain value, where it wasn't taken for an
+/// expression that performs; a call of a computed function that doesn't
+/// check as a `t` is run instead, if it is a computation returning one
+/// ([`run_computed_call`]). The term, and whether it is that computation.
+/// What checks as a value stays one, so a computed call that makes the
+/// computation a `t` is (`t` a `Std.Effect.Comp …`) is passed on unrun.
+fn check_or_run_computed(
+    cx: &mut Ctx,
+    expr: &Expr,
+    row: &Row,
+    t: &Value,
+    position: &str,
+) -> Result<(Term, bool)> {
+    if !computed_call(expr) {
+        return Ok((check(cx, expr, t)?, false));
+    }
+    if let Some(v) = crate::undo::attempt(cx, |cx| check(cx, expr, t))? {
+        return Ok((v, false));
+    }
+    let ran = |cx: &mut Ctx| -> Result<Term> {
+        let (term, found) = infer(cx, expr)?;
+        let (term, found) = insert(cx, term, found)?;
+        match run_computed_call(cx, expr, row, &term, &found, position)? {
+            Some((c, ty)) if cx.unify(&ty, t)? => Ok(c),
+            _ => Err(cx.mismatch(t, &found)),
+        }
+    };
+    if let Some(c) = crate::undo::attempt(cx, ran)? {
+        return Ok((c, true));
+    }
+    // Neither: checked once more, for the value's own error.
+    Ok((check(cx, expr, t)?, false))
 }
 
 /// Elaborates `expr` as a computation in `row`, inferring its result type.
@@ -5293,7 +5333,7 @@ pub fn comp_infer(cx: &mut Ctx, expr: &Expr, row: &Row) -> Result<(Term, Value)>
         _ => {
             let (term, ty) = infer(cx, expr)?;
             let (term, ty) = insert(cx, term, ty)?;
-            if let Some(ran) = run_computed_call(cx, expr, row, &term, &ty)? {
+            if let Some(ran) = run_computed_call(cx, expr, row, &term, &ty, "value")? {
                 return Ok(ran);
             }
             Ok((done(cx, row, &ty, term)?, ty))

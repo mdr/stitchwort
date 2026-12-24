@@ -403,6 +403,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_CHECK_REBUILDS` | Makes lowering check rebuilt fields everywhere, not only inside `checking_rebuilds`. | switch | `run`, `build` | |
 | `STITCHWORT_CHECK_TEST_LEVELS` | Turns on the test-only check that the two values of `meet_in_evaluation` are below the test's first level. Needs `stitchwort-core/test-bypass`: every test build has it, and `task build` with `--features stitchwort-cli/dev`. | switch | tests | |
 | `STITCHWORT_CLANG` | The clang `build --optimize` makes native code with: one program, without options (default: `clang` on the `PATH`). Not `$CC`, which `build` links with and which may be gcc. To try other options, name a script that adds them. | program | `build --optimize` | |
+| `STITCHWORT_COUNT_COMPUTED_CALLS` | Prints `computed call run: FILE:LINE:COLUMN (position)` to stderr each time a call whose function is worked out by an expression is run where it stands (as a `line`, a `let`, a `typed let`, a `last line` or a `value`). An attempt the elaborator undoes prints its line too. | switch | `check` | |
 | `STITCHWORT_DEBUG_FORCE_UNGLUED` | Precedes every folded read-back with an unfolded one with gluing off; its result is thrown away. | switch | `check` | |
 | `STITCHWORT_DECIDE_BOTH` | `decide` also decides from the unfolded proposition, to compare. | switch | `check` | |
 | `STITCHWORT_DIFFERENTIAL_DEPTH` | Overrides the comparison depth the differential test's stack allows. | count | tests | |
