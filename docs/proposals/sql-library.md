@@ -1302,6 +1302,13 @@ changing while this was written (a refusal known once the number is),
 so it is a lane of its own, after that one. Until then two adds go in a
 transaction, as `docs/proposals/sql-ability/made-keys.sw.txt` does.
 
+SW-8024 looked at this with the programs before and after
+(`docs/proposals/sql-library/one-add.md`): one `then` reads worse in
+every program that exists and loses `Sql.Add.savedIs` for a chain, so it
+is not built; the variant to build when a program needs a chain keeps
+the answer as everything made, `add.thenAdd (a => next): Sql.Add db (a,
+b)`.
+
 ## What a saved write leaves (SW-8003)
 
 The proofs that a write keeps a rule (`deliverRecorded` in the two

@@ -47,26 +47,27 @@ theorem Sql.notNullHolds ∀ (of: FieldOf row (Option a)) (r: row): (Sql.notNull
 --| every type; the other half fails where a value may be null.)
 theorem Sql.isHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row): ((Sql.is x).on of).holds r = (of.get r == x) := cases
 
---| A row passes `(Sql.orMore x).on field`, for a column of numbers, exactly
+--| A row passes `(Sql.atLeast x).on field`, for a column of numbers, exactly
 --| when the column is `x` or more there.
-theorem Sql.orMoreHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row): ((Sql.orMore x).on of).holds r = (x ≤ of.get r) :=
+theorem Sql.atLeastHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row):
+    ((Sql.atLeast x).on of).holds r = (x ≤ of.get r) :=
   cases
 
---| A row passes `((Sql.orMore x).on field).not`, for a column of numbers,
+--| A row passes `((Sql.atLeast x).on field).not`, for a column of numbers,
 --| exactly when the column is less than `x` there.
-theorem Sql.notOrMoreHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row):
-    ((Sql.orMore x).on of).not.holds r = (of.get r < x) :=
+theorem Sql.notAtLeastHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row):
+    ((Sql.atLeast x).on of).not.holds r = (of.get r < x) :=
   cases
 
---| A row passes `(Sql.orLess x).on field`, for a column of numbers, exactly when
+--| A row passes `(Sql.atMost x).on field`, for a column of numbers, exactly when
 --| the column is `x` or less there.
-theorem Sql.orLessHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row): ((Sql.orLess x).on of).holds r = (of.get r ≤ x) :=
+theorem Sql.atMostHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row): ((Sql.atMost x).on of).holds r = (of.get r ≤ x) :=
   cases
 
---| A row passes `((Sql.orLess x).on field).not`, for a column of numbers,
+--| A row passes `((Sql.atMost x).on field).not`, for a column of numbers,
 --| exactly when the column is more than `x` there.
-theorem Sql.notOrLessHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row):
-    ((Sql.orLess x).on of).not.holds r = (x < of.get r) :=
+theorem Sql.notAtMostHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row):
+    ((Sql.atMost x).on of).not.holds r = (x < of.get r) :=
   cases
 
 --| A row passes `left.and right` exactly when it passes both.

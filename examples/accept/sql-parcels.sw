@@ -141,7 +141,7 @@ def parcelById (id: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .whereI
 def parcelsOf (owner: Text) (atLeast: Nat): Sql.Ordered Depot Parcel Parcel :=
   Parcels.table.all
     |> .whereIs (.owner) owner
-    |> .where (.grams) (Sql.orMore atLeast)
+    |> .where (.grams) (Sql.atLeast atLeast)
     |> .orderBy (.grams)
     |> .thenBy (Sql.ascending (.id))
 
@@ -280,7 +280,7 @@ theorem shownAreTheirs ∀ (owner: Text) (atLeast: Nat) (depot: Depot) (answer: 
     parcel.owner = owner :=
   let theirs := Parcels.table.all |> .whereIs (.owner) owner
   let inQuery := Sql.Ordered.allowedRows (parcelsOf owner atLeast) depot answer (r => byComputing) allowed parcel shown
-  let heavy := Sql.Query.whereSound theirs ((Sql.orMore atLeast).on (.grams)) depot parcel inQuery
+  let heavy := Sql.Query.whereSound theirs ((Sql.atLeast atLeast).on (.grams)) depot parcel inQuery
   Sql.isSound
     (.owner)
     owner

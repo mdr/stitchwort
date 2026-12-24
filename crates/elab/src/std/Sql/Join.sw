@@ -614,7 +614,7 @@ test "Sql: a join names its sides, so a table joins itself" :=
       ]
 
 test "Sql: a left join keeps every left row, and a condition on the right is part of the match" :=
-  let narrowed := Sql.Example.table.all.where Sql.Example.a (Sql.orLess 0)
+  let narrowed := Sql.Example.table.all.where Sql.Example.a (Sql.atMost 0)
   let joined := Sql.Example.table.all.leftJoin Sql.Example.table.all Sql.Example.above
   let none := Sql.Example.table.all.leftJoin narrowed Sql.Example.above
   (joined.run Sql.Example.rows).map (.right.map .a) == [None, Some 1, Some 1, None, None]
@@ -663,7 +663,7 @@ test "Sql: chosen columns of a join, each from its side" :=
       == "select \"l\".\"a\", \"r\".\"a\" from (select \"a\", \"b\" from \"pairs\") as \"l\" join (select \"a\", \"b\" from \"pairs\") as \"r\" on \"l\".\"b\" = \"r\".\"a\""
 
 test "Sql: whether there is any row is one answer" :=
-  let any := Sql.Example.table.all.where Sql.Example.a (Sql.orMore 99) |> .any
+  let any := Sql.Example.table.all.where Sql.Example.a (Sql.atLeast 99) |> .any
   any.run Sql.Example.rows == False
     ∧ any.run [{ a = 99, b = None }] == True
     ∧ any.listed.run [{ a = 99, b = None }] == [True]
