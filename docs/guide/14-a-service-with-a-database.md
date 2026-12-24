@@ -101,7 +101,7 @@ theorem chargesFit: Charges.table.faults Schema.current = [] := byDecision
 def Tables.all: List Sql.Described := [Jobs.table.described, Charges.table.described]
 ```
 
-`Schema.current` is the database's tables as they should be, as plain data. You don't write it: a tool writes it from the migrations ([below](#the-same-program-on-postgresql)).
+`Schema.current` is the database's tables as they should be, as plain data. You don't write it: a tool writes it from the migrations ([below](#the-same-program-on-postgresql)). In a project the service imports it by the name of its namespace: `import Desk.Schema (Schema)` for a service called `Desk`.
 
 `Jobs.table.faults Schema.current` lists where a table's description and the schema disagree, and the two theorems say that the list is empty. `byDecision` works it out when the file is checked. Rename a column in the schema and the theorem fails, with the list as its message. Write one for each table. Nothing asks for them, so the tables are also put in a list, `Tables.all`, and the service compares that list with the schema again when it starts.
 
