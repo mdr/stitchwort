@@ -2982,6 +2982,15 @@ What `main` trusts beyond the kernel (each explained by `--trust`):
 
 The first list is everything the program can do outside itself: `IO`'s operations that it performs, and the host operations it reaches through `IO.host` (the clock, the environment, files, sockets), found from the definitions `main` reaches. It errs towards listing: an operation in a branch never taken is there, and a handler counts for every operation it has an arm for: the program above reads one file, and `Files.onDisk` brings all four of the disk's. A program with nothing in the list can print nothing and read nothing. A definition that calls `IO.host` with a name worked out at run time is named apart, since what it reaches can't be listed; nothing in the library does. The second list is the natives: definitions (of numbers, text, bytes, arrays and the running of abilities) that the runtime runs as code of its own for speed. Proofs are about the definition as written; that the runtime's code agrees with it is tested, not proved. `--trust` prints the explanation instead of the names: each operation with a line on what it does and the definition that reaches it (`net.listen  starts listening for connections on a port (in \`Net.real\`)`), and each native under its kind with where its definition is. `--json` has both as `trust`, a list with one object for each file (`file`, `operations` with `name`, `does` and `by`, `unnamed`, `natives` with `name`, `kind` and `at`). A file with no `main`, a project and the library get no such list.
 
+**Meanings given to SQL text** (SW-8064). A statement written as SQL text is answered on the model by a function its author gives (`checked.meaning`, or a `Sql.Meant` built by hand), which nothing checks against the text. The audit names each definition that gives one. For a program, a third list follows the natives when `main` reaches any: `1 meaning given to SQL text, which nothing checks against the text:` and the names; `--trust` gives each one's place and the definition that holds its text. For a theorem that depends on one, through its statement or its proof, the theorem is printed even when it passes, with a line for each:
+
+```
+✓ topIsHeaviest
+    rests on the meaning `heaviest` (sql-service.sw:220) gives to the text `heaviestText`, which nothing checks against the text
+```
+
+It is a note and never a failure. `--json` has `meanings` (each `name`, `at`, `text`) on the theorem, when there are any, and in `trust`.
+
 **Proof coverage, `stitchwort audit --coverage NAMESPACE...`** (SW-5447; idea 8 of [agent-languages.md](research/agent-languages.md)) reports instead of auditing: for each definition written in the namespaces (and under them; the project's, outside the library, if none are named; `Std` or `Std.List` for the library, whose own tests count), whether it is
 
 - `proved`: the **statement** of a theorem mentions it (the checked type: a name in the proof only doesn't count, and neither does a mention in another definition's body);

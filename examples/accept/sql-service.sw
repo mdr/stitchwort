@@ -215,7 +215,8 @@ def heaviestText: Sql.Checked Schema.current Nat Top := {
 
 -- What the text means, in the author's words: the model answers with this,
 -- and the theorems about `tops` lean on it. Nothing checks it against the
--- text; `stitchwort audit` is to list it as trusted.
+-- text, so `stitchwort audit` lists it as trusted, for `main` and under
+-- each theorem that rests on it.
 def heaviest: Sql.Meant Schema.current Depot Nat Top := heaviestText.meaning (places way depot =>
   (way.arrange depot.parcels).filter (parcel => (depot.parcels.filter (.before parcel)).length < places)
     |> .map (parcel => { owner = parcel.owner, tracking = parcel.tracking, grams = parcel.grams }))
