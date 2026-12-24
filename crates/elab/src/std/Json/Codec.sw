@@ -203,14 +203,9 @@ def Json.toNat (written: Described.Written) (json: Json): Result Described.Data 
     if exponent == 0 then Ok (DNat value) else Json.mismatch "a whole number written out in full" json
   | Digits, JNumber _ => Json.mismatch "a whole number of 0 or more" json
   | Quoted, JText text =>
-    -- Asked first: reading a number costs more than its length, and the
-    -- text may be as long as the whole body.
-    if text.length > Json.maxDigits then
-      Json.mismatch "a whole number of at most ${Json.maxDigits} digits in quotes" json
-    else
-      match text.toNat with
-        | Some value => if value.toText == text then Ok (DNat value) else Json.mismatch "a whole number in quotes" json
-        | None => Json.mismatch "a whole number in quotes" json
+    match text.toNat with
+      | Some value => if value.toText == text then Ok (DNat value) else Json.mismatch "a whole number in quotes" json
+      | None => Json.mismatch "a whole number in quotes" json
   | Quoted, _ => Json.mismatch "a whole number in quotes" json
   | _, _ => Json.mismatch "a whole number" json
 
@@ -225,13 +220,9 @@ def Json.toInt (written: Described.Written) (json: Json): Result Described.Data 
   | Digits, JNumber number =>
     if number.exponent == 0 then Ok (DInt number.digits) else Json.mismatch "a whole number written out in full" json
   | Quoted, JText text =>
-    -- One more than a `Nat`'s, for the sign.
-    if text.length > Json.maxDigits + 1 then
-      Json.mismatch "a whole number of at most ${Json.maxDigits} digits in quotes" json
-    else
-      match text.toInt with
-        | Some value => if value.toText == text then Ok (DInt value) else Json.mismatch "a whole number in quotes" json
-        | None => Json.mismatch "a whole number in quotes" json
+    match text.toInt with
+      | Some value => if value.toText == text then Ok (DInt value) else Json.mismatch "a whole number in quotes" json
+      | None => Json.mismatch "a whole number in quotes" json
   | Quoted, _ => Json.mismatch "a whole number in quotes" json
   | _, _ => Json.mismatch "a whole number" json
 

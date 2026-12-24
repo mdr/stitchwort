@@ -396,15 +396,12 @@ test "Json.outline: a type's JSON form on one line" :=
       "Dot | Circle {radius: SafeNat} | Polygon {points: [SafeInt], closed: Bool}",
       "Leaf {weight: SafeNat} | Node {label: Text, children: [Tree]}", "{Text: [Json?]}", "\"Nat\""]
 
-test "Json: a number in quotes may be as long as a number's digits, and no longer" :=
-  let read := (text: Text) => (Json.toNat Described.Written.Quoted (JText text)).mapError (.message) |> .isOk
-  let readInt := (text: Text) => (Json.toInt Described.Written.Quoted (JText text)).mapError (.message)
-  read ("9".repeat 1000)
-    ∧ ¬read ("9".repeat 1001)
-    ∧ (readInt ("-" ++ "9".repeat 1000)).isOk
-    ∧ readInt ("-" ++ "9".repeat 1001)
-      == Err
-          "expected a whole number of at most 1000 digits in quotes, found \"-99999999999999999999999999999999999999…"
+test "Json: a number in quotes is read whatever its length, past what the text reader takes of bare digits" :=
+  let long := "9".repeat (Json.maxDigits + 1)
+  Json.toNat Described.Written.Quoted (JText long) == Ok (Described.Data.DNat (Nat.pow 10 (Json.maxDigits + 1) - 1))
+    ∧ Json.toInt Described.Written.Quoted (JText ("-" ++ long))
+      == Ok (Described.Data.DInt (Nat.pow 10 (Json.maxDigits + 1) - 1).toInt.neg)
+    ∧ (Json.parse long).isErr
 
 test "Json.Error.message: a direction mark in the text that was read is written out" :=
   [(Json.parse "{\"a\u{202e}b\":1,\"a\u{202e}b\":2}").mapError (.message), (Json.parse "\u{202e}").mapError (.message)]
