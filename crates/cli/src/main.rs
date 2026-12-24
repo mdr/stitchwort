@@ -651,8 +651,10 @@ enum Command {
         /// With --std: also print the warnings the core and the library
         /// files give (programs never see them), and a count by code and
         /// file. Checks every file in full, without the check cache, since
-        /// a file the cache answers for has no warnings to give
-        #[arg(long, requires = "std")]
+        /// a file the cache answers for has no warnings to give. Without
+        /// --std it changes nothing: a check of your own files always
+        /// prints their warnings
+        #[arg(long)]
         warnings: bool,
         /// The project folder (the one with `stitchwort.yaml`), if not the
         /// folder you're in or the nearest one above it
@@ -1983,6 +1985,18 @@ fn start(json_asked: bool) -> ExitCode {
     let ran = stitchwort_host::try_with_stack(stack, move || {
         stitchwort_elab::timings::start();
         stitchwort_elab::progress::report_to(print_progress_note);
+        // `search` loads all of the library, and says so before it starts.
+        // The language server's standard error is the editor's log, and
+        // `--json` is for a program to read.
+        if !json_asked
+            && !matches!(cli.command, Command::Lsp | Command::Search { .. })
+            && stitchwort_core::env_flag::env_flag_or("STITCHWORT_LIBRARY_NOTE", true)
+        {
+            stitchwort_driver::check_cache::on_library_misses(
+                LIBRARY_CHECK_WAIT,
+                note_library_check,
+            );
+        }
         // The language server and the REPL are long-lived and handle their
         // own failures; every other command ends at the first panic.
         let code = if matches!(cli.command, Command::Lsp | Command::Repl { .. }) {
@@ -2507,7 +2521,10 @@ fn run(mut cli: Cli) -> ExitCode {
             cache,
         } => {
             let log = log.or_else(|| std::env::var_os("STITCHWORT_SEARCH_LOG").map(PathBuf::from));
-            stitchwort_driver::check_cache::on_first_library_miss(note_library_check);
+            stitchwort_driver::check_cache::on_library_misses(
+                std::time::Duration::ZERO,
+                note_library_check_before_search,
+            );
             if let Some(namespace) = duplicates {
                 if at.is_some() || (query.is_some() && file.is_some()) {
                     eprintln!("error: --duplicates takes no query and no --at, only a file");
@@ -4328,10 +4345,25 @@ fn print_progress_note(note: &str) {
 /// in a folder checks most of the library from source: a minute or more,
 /// against a second or two once the entries are there. They are found again
 /// only by the build that wrote them, in the directory it wrote them to.
-fn note_library_check(cache_dir: &Path) {
+fn note_library_check_before_search(cache_dir: &Path) {
     eprintln!(
         "note: checking the standard library before searching it: this can take a minute or more, \
          once for this folder and this build of stitchwort (the result is kept in {})",
+        cache_dir.display()
+    );
+}
+
+/// How long a command checks library files from source before
+/// [`note_library_check`] says so.
+const LIBRARY_CHECK_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Says, for any command but `search`, what a wait is for: the library files
+/// the program uses have no entry in the folder's cache directory, and
+/// checking them from source has taken [`LIBRARY_CHECK_WAIT`] so far.
+fn note_library_check(cache_dir: &Path) {
+    eprintln!(
+        "note: checking the parts of the standard library this uses: this can take a minute or \
+         two, once for this folder and this build of stitchwort (the result is kept in {})",
         cache_dir.display()
     );
 }

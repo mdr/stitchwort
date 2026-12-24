@@ -13,3 +13,5 @@ STITCHWORT_UNTIMED_COUNTEREXAMPLES = "1"
 # `check` fans out to `auto` workers by default (D3742); tests and lanes run
 # it with 2. `force = false` keeps a value already in the environment.
 STITCHWORT_JOBS = { value = "2", force = false }
+# Tests compare whole outputs, and a cold library cache would add a note.
+STITCHWORT_LIBRARY_NOTE = { value = "0", force = false }
