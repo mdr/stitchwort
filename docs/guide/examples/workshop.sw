@@ -109,6 +109,19 @@ def jobsOf (owner: Text): Sql.Ordered Shop Job Job := Jobs.table.all |> .whereIs
 def takings: Sql.One Shop Int := Charges.table.all.total (Sql.the (.pence)).sumOrZero
 -- end queries
 
+-- begin more-queries
+--| The charges of less than this.
+def under (pence: Nat): Sql.Query Shop Charge := Charges.table.all |> .where (.pence) (Sql.atLeast pence).not
+
+--| The first few jobs by the bicycle's name.
+def firstByBike (count: Nat): Sql.Ordered Shop Job Job :=
+  Jobs.table.all |> .ordered (Sql.the (.bike)).byCodePoint.ascending |> .limit count
+
+--| Finished jobs with no charge. There should be none.
+def uncharged: Sql.Query Shop Job :=
+  Jobs.table.all |> .whereIs (.done) True |> .whereNone Charges.table.all Shop.chargeOf.fromTarget
+-- end more-queries
+
 -- begin writes
 --| Takes a bicycle in. The database gives the job its number.
 def book (bike owner: Text): Sql.Add Shop := Jobs.table.add (id => { id, bike, owner, done = False })
@@ -133,6 +146,12 @@ test "an owner's jobs, oldest first" := (jobsOf "ada").run shop |> .map .bike ==
 test "what the query sends" :=
   (jobsOf "ada").statement.text
     == "select \"id\", \"bike\", \"owner\", \"done\" from \"jobs\" where \"owner\" = $1 order by \"id\""
+
+test "charges under an amount, and the first two bicycles by name" :=
+  (under 2500).run shop == [] ∧ (firstByBike 2).run shop |> .map .bike == ["blue folder", "red tourer"]
+
+test "a finished job whose charge is lost is found" :=
+  uncharged.run shop == [] ∧ uncharged.run { shop | charges = [] } |> .map .id == [1]
 
 test "finishing a job marks it and charges for it" :=
   ((finish (id := 2) (pence := 4000)).apply shop).map (after =>
@@ -281,12 +300,37 @@ theorem bookCharged ∀ (shop after: Shop) (bike owner: Text) (id: Nat)
 theorem emptyCharged: ({ jobs = [], charges = [] }: Shop).Charged := (j none => Void.impossible none)
 -- end empty
 
+-- begin handlers-keep
+--| Booking a job keeps the rule, with other requests using the database too.
+theorem bookedKeeps ∀ (shop: Shop) (way: Sql.Way) (booking: Booking) (before: shop.Charged):
+    let service: () → {Throw ApiError, Fail, Sql Shop} Response := () => booked booking
+    Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult service)) :=
+  match ran: (book booking.bike booking.owner).onModel way shop with
+    | Ok (id, after) =>
+      bookCharged shop after booking.bike booking.owner id before (Sql.Add.onModelSaved _ way shop after id ran)
+    | Err clash => before
+
+--| And so does finishing one.
+theorem finishedKeeps ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (before: shop.Charged):
+    let service: () → {Throw ApiError, Fail, Sql Shop} Response := () => finished id bill
+    Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult service)) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match found: (jobById id).first.means way shop with
+          | None => before
+          | Some job =>
+            match saved: (finish id bill.pence.toNat).apply shop with
+              | Ok after => finishCharged shop after id bill.pence.toNat before saved
+              | Err clash => before
+-- end handlers-keep
+
 -- begin every-request
 --| Whatever is asked of the service, every finished job still has its
 --| charge, with other requests using the database too. Proof idea: the
 --| law of whole services (`Http.Routes.everyRespond`) asks one proof for
 --| each route; a route that only reads leaves the shop as it was, and the
---| two that write lean on the two theorems above.
+--| two that write have the two theorems above.
 theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Request) (before: shop.Charged):
     Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult (() => respond request))) :=
   Http.Routes.everyRespond _ request
@@ -296,25 +340,8 @@ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Reque
     before
     (allowed => before)
     (
-      Http.Route.onKeeps _ _ _ _ _
-        (booking =>
-          match ran: (book booking.bike booking.owner).onModel way shop with
-            | Ok (id, after) =>
-              bookCharged shop after booking.bike booking.owner id before (Sql.Add.onModelSaved _ way shop after id ran)
-            | Err clash => before)
-        (error refused => before),
-      Http.Route.onKeeps _ _ _ _ _
-        ((id, bill) =>
-          match Sql.Closed.aroundIs with
-            | Witness closed same =>
-              rewrite same then
-                match found: (jobById id).first.means way shop with
-                  | None => before
-                  | Some job =>
-                    match saved: (finish id bill.pence.toNat).apply shop with
-                      | Ok after => finishCharged shop after id bill.pence.toNat before saved
-                      | Err clash => before)
-        (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _ (booking => bookedKeeps shop way booking before) (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _ ((id, bill) => finishedKeeps shop way id bill before) (error refused => before),
       Http.Route.onKeeps _ _ _ _ _ (owner => before) (error refused => before),
       Http.Route.fixedKeeps _ _ _ _ _ before,
       Http.Route.fixedKeeps _ _ _ _ _ before,
@@ -332,6 +359,32 @@ theorem everyMixtureKeepsCharged ∀ (shop: Shop) (turns: List (Sql.Turn Request
       turns).now.Charged :=
   Sql.everyMixtureKeeps Shop.Charged _ shop turns (request way now => everyRequestKeepsCharged now way request) before
 -- end every-mixture
+
+-- begin answers
+--| When finishing is answered with a success, the job has its charge.
+theorem finishedAnswers ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (before: shop.Charged):
+    let service: () → {Throw ApiError, Fail, Sql Shop} Response := () => finished id bill
+    Sql.keepsAnswering Shop.Charged
+      (left answer =>
+        match answer with
+          | Ok (Ok response) => ∃ (c ∈ left.charges) => c.job = id
+          | _ => Unit)
+      shop
+      way
+      (() => Fail.toResult (() => Throw.toResult service)) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match found: (jobById id).first.means way shop with
+          | None => (before, byComputing)
+          | Some job =>
+            match saved: (finish id bill.pence.toNat).apply shop with
+              | Ok after => (
+                finishCharged shop after id bill.pence.toNat before saved,
+                rewrite (finish id bill.pence.toNat).savedIs shop after saved then (_, Inl byComputing, byComputing)
+              )
+              | Err clash => (before, byComputing)
+-- end answers
 
 -- begin settings
 type Settings = { database: Postgres.Settings, port: Nat }

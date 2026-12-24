@@ -169,6 +169,16 @@ def assigned: Sql.Ordered Shop (Sql.Joined Job Mechanic) Assigned :=
         |> .with (Sql.ofLeft (.taken)))
 -- end joins
 
+-- begin free
+--| The mechanics with no unfinished job.
+def free: Sql.Query Shop Mechanic :=
+  Mechanics.table.all |> .whereNone (Jobs.table.all |> .whereIs (.done) False) Shop.mechanicOf.fromTarget
+
+--| The mechanics who have ever had a job of this owner's, each once.
+def knownTo (owner: Text): Sql.Query Shop Mechanic :=
+  Mechanics.table.all |> .whereAny (Jobs.table.all |> .whereIs (.owner) owner) Shop.mechanicOf.fromTarget
+-- end free
+
 -- begin groups
 --| What each owner has paid in all, in pence, the most first.
 def spent: Sql.Ordered Shop (Sql.Group Text Int) (Sql.Group Text Int) :=
@@ -198,6 +208,19 @@ def given (job mechanic: Nat): {Clock, Sql Shop, Fail, Throw ApiError} Response 
     | Err _ => Http.refuse Status.conflict "no_such_mechanic" "no mechanic has that number"
 -- end handlers
 
+-- begin next
+--| Gives a mechanic the job that has waited longest: 404 if none waits.
+def takenNext (mechanic: Nat): {Clock, Sql Shop, Fail, Throw ApiError} Response :=
+  let take := [Sql.to (.mechanic) (Some mechanic), Sql.to (.taken) (Some (Clock.now ()))]
+  Sql.transaction (() =>
+    match (waiting.limit 1).fetch with
+      | [] => Http.refuse Status.notFound "nothing_waiting" "no job is waiting"
+      | [job, .._] =>
+        match (Jobs.table.set take (.id) (Sql.is job.id)).save with
+          | Ok _ => Http.ok job.bike
+          | Err _ => Http.refuse Status.conflict "no_such_mechanic" "no mechanic has that number")
+-- end next
+
 def respond (request: Request): {Throw ApiError, Fail, Clock, Sql Shop} Response :=
   Http.Routes.respond
     [
@@ -205,6 +228,7 @@ def respond (request: Request): {Throw ApiError, Fail, Clock, Sql Shop} Response
       Route.on Post
         (Path.from "jobs" |> .hole (Hole.nat "job") |> .at "mechanic" |> .hole (Hole.nat "mechanic"))
         ((job, mechanic) => given job mechanic),
+      Route.on Post (Path.from "mechanics" |> .hole (Hole.nat "mechanic") |> .at "next") takenNext,
       Route.fixed Get (Path.from "jobs" |> .at "waiting") (() => Http.ok (waiting.fetch.map .bike)),
       Route.fixed Get (Path.from "jobs" |> .at "assigned") (() => Http.ok assigned.fetch),
       Route.fixed Get (Path.from "jobs" |> .at "days") (() =>
@@ -237,6 +261,12 @@ test "a job nobody has taken on is waiting, and in no line of the join" :=
 test "jobs taken on each day, a second before midnight being the day before" :=
   takenPerDay.run shop
     == [{ key = Some (Date.of 2026 12 23), total = 2 }, { key = Some (Date.of 2026 12 24), total = 1 }]
+
+test "mechanics with nothing to do, and those who have had an owner's job" :=
+  let reopened := (Jobs.table.set [Sql.to (.done) False] (.id) (Sql.is 2)).leaves shop
+  free.run reopened |> .map .name == ["sam"]
+    ∧ (knownTo "ada").run shop |> .map .name == ["mo", "sam"]
+    ∧ (knownTo "bob").run shop |> .map .name == ["sam"]
 
 test "each owner's total; cy, with no charge, has no group" :=
   spent.run shop == [{ key = "ada", total = 6500 }, { key = "bob", total = 900 }]
@@ -271,6 +301,16 @@ test "a job given to a mechanic, to nobody there, and no job" :=
     Http.Test.postText "/jobs/9/mechanic/1" ""
   ]
     == [204, 409, 404]
+
+-- begin at-once
+--| What the service does for one request, all of them coming at `nextMorning`.
+def served (request: Request): () → {Sql Shop} Nat := () =>
+  Clock.fixed nextMorning (() => (Http.answer respond request).status.code)
+
+test "two mechanics ask for the one waiting job at once: one gets it" :=
+  let asks := [Http.Test.postText "/mechanics/1/next" "", Http.Test.postText "/mechanics/2/next" ""]
+  (Sql.everyOrder served shop asks).all (after => (after.answered.map .answer).sort == [200, 404])
+-- end at-once
 
 def main (): {IO, Fail, Partial} () := Net.real (() =>
   Entropy.system (() =>
