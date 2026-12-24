@@ -4162,11 +4162,14 @@ fn leave_arms(cx: &mut Ctx, arms: Box<Arms>, body: Result<Term>) -> Result<Term>
     // When one of them (or a later statement) fails, every enclosing `let`
     // would otherwise repeat the warning, one per `let` for one error
     // (SW-3742). The error is the one to report.
+    let mut body = body;
     if !not_found.is_empty() && !matches!(kind, MatchKind::Let | MatchKind::ClauseArgument) {
         // If the alternatives failed, whether they use an equation isn't
         // known; the failure is then likely to be this (SW-1485).
         let used = body.as_ref().ok().map(|body| free_levels(body, depth));
         let mut warnings = cx.e.attempt.lambda_warnings.borrow_mut();
+        // The expressions warned about, here or on an earlier try.
+        let mut unfound = Vec::new();
         for (i, warning) in not_found {
             // One without a name has no equation to be unused, so is given
             // only when its arms fail: a pass there is a case split for
@@ -4194,10 +4197,38 @@ fn leave_arms(cx: &mut Ctx, arms: Box<Arms>, body: Result<Term>) -> Result<Term>
             let span = warning.labels.first().map(|l| l.span);
             let warned = (warnings.iter())
                 .any(|w| w.code == warning.code && w.labels.first().map(|l| l.span) == span);
+            if unused {
+                unfound.push(exprs[i].span);
+            }
             if unused && !warned {
                 warnings.push(warning);
             }
         }
+        drop(warnings);
+        // This `match`'s own missing cases, reported with a hypothesis left
+        // unrefined: one it rules out isn't dropped, so the case may be
+        // impossible, and the error says so in place of offering to add it
+        // (SW-7839).
+        body = match body {
+            Err(d)
+                if !unfound.is_empty()
+                    && d.missing_data().is_some()
+                    && d.primary_span() == Some(span) =>
+            {
+                let mut d = d.with_missing_unrefined().with_note(
+                    "this `match` didn't find one of its expressions in the goal or a \
+                     hypothesis (`W-MATCH-NOT-FOUND`, below, says which and what to do), so \
+                     the hypotheses are unchanged for it and a case they rule out isn't \
+                     dropped: a case listed here may be impossible. Mend what the warning \
+                     says first; add a case only if it is still asked for",
+                );
+                for at in unfound {
+                    d = d.with_label(at, "not found: see the warning");
+                }
+                Err(d)
+            }
+            body => body,
+        };
     }
     let body = body?;
     let eqs = (0..levels.len())
@@ -4876,7 +4907,8 @@ fn not_found(
                  and this one found `{other}`. If `{this}` only appears once `{other}` is \
                  decided (the program tests it in an arm of its `match` or `let … else` on \
                  `{other}`), nest the two: `match` on `{other}` alone, and on `{this}` inside \
-                 its arm"
+                 its arm. Or leave the splitting to `cases`, which takes the decisions in \
+                 the program's order"
             ));
         }
         out.push((i, warning));

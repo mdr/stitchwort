@@ -1568,7 +1568,10 @@ Each was run on the example named; the output is quoted, shortened.
     the impossible cases aren't dropped (`E-NONEXHAUSTIVE` for `Some _,
     None`), and the warning names `e2` and says to nest: `match e1 with |
     Some x => match e2 with | Some y => …`, one `match` for each decision,
-    in the program's order (SW-7751,
+    in the program's order; or `cases`, which takes the decisions in that
+    order itself. The `E-NONEXHAUSTIVE` beside the warning marks the
+    expression not found and says the case it lists may be impossible; it
+    offers no arm to add (SW-7839). (SW-7751,
     `examples/reject/match-two-decisions-at-once.sw`; `quoteNeverOver` in
     `docs/guide/examples/quotes.sw`). Expressions the hypotheses show side
     by side (`f a = Some 1 ∧ g b = Some 2`) can share a `match`.

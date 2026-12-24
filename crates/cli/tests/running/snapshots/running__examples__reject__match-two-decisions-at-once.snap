@@ -4,24 +4,42 @@ expression: output
 ---
 [E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `Some _, None`
 | Some _, None => ?
-    ╭─[ reject/match-two-decisions-at-once.sw:24:81 ]
+    ╭─[ reject/match-two-decisions-at-once.sw:29:3 ]
     │
- 24 │ ╭─▶ theorem atOnce ∀ (a b total: Nat) (got: sum a b = Some total): 0 < total + 1 := match half a, small b with
- 25 │ ├─▶   | Some x, Some y => arithmetic
-    │ │                                      
-    │ ╰────────────────────────────────────── missing case: no alternative of this `match` matches `Some _, None`
+ 29 │ ╭─▶   match half a, small b with
+ 30 │ ├─▶     | Some x, Some y => arithmetic
+    │ │                                        
+    │ ╰──────────────────────────────────────── missing case: no alternative of this `match` matches `Some _, None`
+    │
+    ├─[ reject/match-two-decisions-at-once.sw:29:3 ]
+    │
+ 29 │   match half a, small b with
+    │                 ───┬───  
+    │                    ╰───── not found: see the warning
+    │ 
+    │ Note: this `match` didn't find one of its expressions in the goal or a hypothesis (`W-MATCH-NOT-FOUND`, below, says which and what to do), so the hypotheses are unchanged for it and a case they rule out isn't dropped: a case listed here may be impossible. Mend what the warning says first; add a case only if it is still asked for
 ────╯
-try: add `| Some value, None => ?`
 [W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
-    ╭─[ reject/match-two-decisions-at-once.sw:24:95 ]
+    ╭─[ reject/match-two-decisions-at-once.sw:29:17 ]
     │
- 24 │ theorem atOnce ∀ (a b total: Nat) (got: sum a b = Some total): 0 < total + 1 := match half a, small b with
-    │                                                                                               ───┬───  
-    │                                                                                                  ╰───── looked for `small b`
+ 29 │   match half a, small b with
+    │                 ───┬───  
+    │                    ╰───── looked for `small b`
     │ 
     │ Note 1: in the goal `0 < Succ total`
     │ 
     │ Note 2: the search compares what terms compute to: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
     │ 
-    │ Note 3: a `match` on several expressions looks for all of them before deciding any, and this one found `half a`. If `small b` only appears once `half a` is decided (the program tests it in an arm of its `match` or `let … else` on `half a`), nest the two: `match` on `half a` alone, and on `small b` inside its arm
+    │ Note 3: a `match` on several expressions looks for all of them before deciding any, and this one found `half a`. If `small b` only appears once `half a` is decided (the program tests it in an arm of its `match` or `let … else` on `half a`), nest the two: `match` on `half a` alone, and on `small b` inside its arm. Or leave the splitting to `cases`, which takes the decisions in the program's order
 ────╯
+[E-NONEXHAUSTIVE] Error: missing cases: no alternative of this `match` matches 2 patterns
+| None, _ => ?
+| Some _, None => ?
+    ╭─[ reject/match-two-decisions-at-once.sw:35:3 ]
+    │
+ 35 │ ╭─▶   match half a, small b with
+ 36 │ ├─▶     | Some x, Some y => byComputing
+    │ │                                         
+    │ ╰───────────────────────────────────────── missing cases: no alternative of this `match` matches 2 patterns
+────╯
+try: add `| None, z => ?`, `| Some value, None => ?`
