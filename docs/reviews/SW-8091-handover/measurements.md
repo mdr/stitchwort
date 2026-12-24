@@ -151,9 +151,16 @@ In `cases.rs`, four parts, each on its own:
   loop, where no atom was found (or in the structure pass, which wants only
   this). A few lines.
 - **b. What was split, once.** The terms `Finder::new` reads for `known` are kept
-  in the `Run` by level, instead of being read by every finder of every case. A
-  level is bound again in the next arm, so the kept terms must be dropped where
-  the context is put back.
+  in the `Run`, instead of being read by every finder of every case. What keeps
+  one valid:
+  - *a rewind*: a level is bound again in the next arm, so a term is found by the
+    value it was read from (`Shared::ptr_eq` on the equation's left side, which
+    the entry holds alive), not by its level. A value bound again is another one;
+  - *a deeper case*: read back at the equation's own level, whose variables are
+    all it can mention, and compared by `same_shifted` by the levels bound since;
+  - *a substitution* binds a copy, a new value read for itself;
+  - *an unknown solved later* would change the reading, so a term that holds one
+    isn't kept, nor is a read that failed.
 - **c. The survey shares one read.** The read-back of a stuck call contains its
   arguments' read-backs as parts, so a link's term can be taken out of the
   outer one's in place of reading it again. And a chain that doesn't end in a
@@ -231,3 +238,38 @@ limit needn't move.
   `rest✝ …` of an earlier `Call` is about to be split again, and say how to get
   into the transaction.
 - Four attempts after a step-limit failure: 80 million steps to report one.
+
+## 1a built: the last resort asked once a chain
+
+Measured on main after batch 47, before and after 1a, on the same library and
+the library-loans trial as it is there. The c40034bd84 tree no longer loads: the
+compiler now needs `Sql.Meant`, so ProbeD's old figures can't be taken again.
+The closest are ProbeD on the current library, whose transaction is now sealed,
+and `lendOpenedKeepsOne`, the same rule after
+`match Sql.Closed.aroundIs with | Witness closed same => rewrite same then cases`.
+The goals are three times larger than ProbeD's were (63,000 to 67,000 nodes).
+
+| | Split | Before | After |
+|---|---|---|---|
+| `lendOpenedKeepsOne` | 1, the books test | 16,081,899 | 9,272,569 |
+| | 2, the readers test | ran out in it | 9,365,643 |
+| the same, partly unfolded try | 1, the books test | 10,072,577 | 6,489,275 |
+| | 2, the readers test | ran out in it | 6,604,852 |
+| | 3, the loans test | | 6,395,497 |
+| | 4, the goal's `<= 1` | | 67,015 |
+| ProbeD, first try | 1, the goal's `<= 1` | 11,874,392 | 7,193,605 |
+| ProbeC, first try | 1, `lend book reader today` | 7,527,098 | 3,490,022 |
+| `clampBelow` | 1; 2 | 7,069; 5,047 | the same |
+
+- **`lendOpenedKeepsOne` doesn't check yet.** It gets from one split to all three
+  things the handler decides and then the goal's own test, and runs out in
+  case 7, 68,000 steps into the case after the loans test.
+- **ProbeD on the current library** is still `E-CASES`: its first try splits the
+  goal's `<= 1`, not what the handler decides. **ProbeC** still unrolls
+  ([continuation-splits.md](continuation-splits.md)): 13 cases in place of 11.
+- The survey (1c) is now 80% of each large split: 7.6 of 9.3 million.
+- In the last try, "inside computations", ProbeC's first split costs what it did
+  (7,527,094): there each call of computation type on the chain is still asked,
+  since the answer decides how the chain goes on.
+- The trace counts `arithmetic` and the closer by a known value, whose steps have
+  limits of their own and aren't taken from the 20 million.
