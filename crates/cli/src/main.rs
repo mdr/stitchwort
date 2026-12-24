@@ -6753,11 +6753,21 @@ struct AuditArgs {
 
 /// What the loaded program's `main` trusts beyond the kernel
 /// (`stitchwort_driver::trust`), if it has a `main` that can be run: a
-/// library has nothing to list, and a `main` with errors is the audit's
-/// other findings' to report.
-fn trust_of(session: &mut Session) -> Option<stitchwort_driver::trust::Trust> {
-    let main = session.main().ok()?;
-    session.trust(&main).ok()
+/// `main` with errors is the audit's other findings' to report. The file's
+/// namespace (`namespace`, if it has a `namespace` line) has been left, as
+/// `audit` leaves it, so its `main` is looked for under that name. `Err` is
+/// the full name looked for, when no definition has it, so that the audit
+/// can say why it lists nothing.
+fn trust_of_file(
+    session: &mut Session,
+    namespace: Option<&str>,
+) -> Result<Option<stitchwort_driver::trust::Trust>, String> {
+    let full = namespace.map_or("main".to_string(), |n| format!("{n}.main"));
+    match session.main_by_full_name(&full) {
+        Ok(main) => Ok(session.trust(&main).ok()),
+        Err(d) if d.code == "E-NO-MAIN" => Err(full),
+        Err(_) => Ok(None),
+    }
 }
 
 /// Whether `target` names the standard library or a namespace of it.
@@ -6849,6 +6859,7 @@ fn audit(
             // A failure with no declaration of its own to blame (a failed
             // import) is still an error.
             errors += session.errors().has.len().max(usize::from(!loaded));
+            let namespace = session.elab.current_namespace().map(str::to_string);
             session.elab.leave_namespace();
             if args.coverage {
                 return print_coverage(&session, &[], args);
@@ -6857,10 +6868,16 @@ fn audit(
                 Ok(found) => audits.extend(found),
                 Err(code) => return code,
             }
-            if names.is_empty()
-                && let Some(trust) = trust_of(&mut session)
-            {
-                trusts.push((file.to_string(), trust));
+            if names.is_empty() {
+                match trust_of_file(&mut session, namespace.as_deref()) {
+                    Ok(Some(trust)) => trusts.push((file.to_string(), trust)),
+                    Ok(None) => {}
+                    // On the error stream: the report on the output is the
+                    // theorems', and a library's is complete without this.
+                    Err(looked_for) => eprintln!(
+                        "note: {file} has no `{looked_for}`, so there is no program to list the trust of: only its theorems are audited"
+                    ),
+                }
             }
             drop(session);
         }

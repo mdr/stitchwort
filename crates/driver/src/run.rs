@@ -187,11 +187,23 @@ enum CallError {
 impl Session {
     /// Finds the loaded program's `main`, and checks its type.
     pub fn main(&mut self) -> Result<Main, Diagnostic> {
-        let g = &self.elab.ev();
         let main_name = self
             .elab
             .current_namespace()
             .map_or("main".to_string(), |n| format!("{n}.main"));
+        self.main_named(&main_name, "main")
+    }
+
+    /// [`Session::main`] for a program whose namespace has been left: its
+    /// `main` is found, and called, by its full name `full`.
+    pub fn main_by_full_name(&mut self, full: &str) -> Result<Main, Diagnostic> {
+        self.main_named(full, full)
+    }
+
+    /// The definition named `main_name` in full as the program's `main`,
+    /// called as `call` (how the current scope names it).
+    fn main_named(&mut self, main_name: &str, call: &str) -> Result<Main, Diagnostic> {
+        let g = &self.elab.ev();
         let Some(index) = g.env.defs().iter().rposition(|d| **d.name() == *main_name) else {
             return Err(
                 Diagnostic::error("E-NO-MAIN", "there's no `main` to run").with_note(
@@ -199,7 +211,7 @@ impl Session {
                 ),
             );
         };
-        match self.main_call(index, "main") {
+        match self.main_call(index, call) {
             Ok(main) => Ok(main),
             Err(CallError::Other(d)) => Err(d),
             Err(CallError::Type { span, ty }) => {
