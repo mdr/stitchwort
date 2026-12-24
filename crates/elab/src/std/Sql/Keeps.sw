@@ -77,8 +77,8 @@ def Sql.Pieces.World.next (inside: Sql.Pieces.World db) (step: Sql.Pieces.World 
 
 --| `prog` cut into pieces: its first piece, done from the state given.
 --| Within a piece every operation is answered as [`Sql.onModel`] answers
---| it, `way` round. A program that never uses the database is one piece
---| that leaves the state as it was.
+--| it, `way` round (tested on programs, not proved of all). A program that
+--| never uses the database is one piece that leaves the state as it was.
 def Sql.pieces (way: Sql.Way) (prog: () → {Sql db} a): db → Sql.Pieces db a :=
   let go: Sql.Pieces.World db → Sql.Pieces db a :=
     handle prog() with
@@ -119,14 +119,28 @@ def Sql.Pieces.Keeps (pieces: Sql.Pieces db a) (rule: db → Prop) (ends: db →
 --| was read before the gap may no longer be so.
 --|
 --| For a `prog` that is one operation or one transaction there is no gap,
---| and this is by computing the same as
---| `rule (Sql.onModel start way prog).fst`: the same proof serves for both.
+--| and this computes to what `rule (Sql.onModel start way prog).fst` does,
+--| so the same proof serves for both. That holds of each program it was
+--| tried on. That a program with nobody else about always comes to what
+--| [`Sql.onModel`] gives is tested on programs, not proved of all.
 --| For more, a proof gives a pair at each gap: that the rule holds there,
 --| and a function from any later state that keeps it, `now kept => …`.
 --|
 --| What `prog` answers is not looked at: [`Sql.keepsAnswering`] does that.
---| Like the model, this never answers that the database is broken, so it
---| says nothing of what a program does after it catches such a failure.
+--|
+--| **A `Fail` from the database is not looked at either.** The model never
+--| gives one. A real database does when an operation or a transaction met
+--| a conflict on each of its tries, and when the connection is lost (while
+--| saving, nobody then knows whether it was saved). If `prog` catches that
+--| `Fail` outside a transaction and then uses the database again, what it
+--| does there is in no proof: let the `Fail` end the request. Caught
+--| inside a transaction it does no harm: then nothing of that transaction
+--| is saved.
+--|
+--| `prog` performs [`Sql`] only. Any other ability, such as another
+--| service, is handled inside the statement by a stand-in, and the
+--| statement is about that stand-in: one that always answers alike says
+--| nothing of a program that asks twice.
 def Sql.keeps (rule: db → Prop) (start: db) (way: Sql.Way) (prog: () → {Sql db} a): Prop :=
   (Sql.pieces way prog start).Keeps rule (left _ => rule left)
 
@@ -145,6 +159,13 @@ def Sql.keepsAnswering (rule: db → Prop) (holds: db → a → Prop) (start: db
 --| does its next piece. `Stops place`: that request is never heard of
 --| again, whatever it had left to do. A `place` with no request changes
 --| nothing.
+--|
+--| The model keeps to one `way` for the whole request, where a database may
+--| give unordered rows in another order each time. Across a gap that
+--| leaves nothing out for a rule that doesn't speak of the rows' order:
+--| [`Sql.keeps`] goes on from any state that keeps the rule, and the same
+--| rows in another order are one. Within one transaction it is assumed:
+--| two reads of the same rows there are answered in one order.
 type Sql.Turn (request: Type) =
   | Arrives (asked: request) (way: Sql.Way)
   | GoesOn (place: Nat)
@@ -191,12 +212,25 @@ def Sql.Mixture.turn (mixture: Sql.Mixture request db a) (serve: request → () 
 --| and no requests, one turn after another. Each turn is one piece of one
 --| request, so pieces never overlap, but between two pieces of one request
 --| there may be any number of others'. `turns` says in which order: every
---| way of mixing requests is some list of turns.
+--| order of the pieces that keeps each request's own in the order it did
+--| them is some list of turns.
 --|
---| That real requests behave as some such list is what the database
---| promises, not something proved here: every operation outside a
---| transaction, and every transaction, is a serializable one
---| ([`Sql.overPostgres`]), and those behave "as if" run one at a time.
+--| That real requests behave as some such list is trusted, not proved. It
+--| has two halves. *The pieces run as if one at a time*: each is a
+--| serializable transaction ([`Sql.overPostgres`]), and PostgreSQL
+--| promises that those have the effect of "running them one at a time in
+--| some order". *That order has each request's own pieces in the order it
+--| did them*: PostgreSQL's documentation doesn't say so. It says that a
+--| transaction sees the data committed before it began, so a later piece
+--| does find what the request's earlier ones saved. The rest is our own
+--| reasoning from how PostgreSQL finds conflicts, for one server; it is
+--| not so of reads sent to a replica.
+-- PostgreSQL's documentation, "Transaction Isolation" (transaction-iso.html):
+-- the first quotation is the standard's definition, which it gives in the
+-- introduction; "only sees data committed before the transaction began" is
+-- said of Repeatable Read, and Serializable "works exactly the same" but for
+-- its monitoring. How conflicts are found: README-SSI in PostgreSQL's source.
+-- The reasoning is in docs/proposals/outside-a-transaction.md, §5.
 def Sql.mixed (serve: request → () → {Sql db} a) (start: db) (turns: List (Sql.Turn request)):
     Sql.Mixture request db a :=
   turns.foldLeft { now = start, open = [], answered = [] } (mixture turn => mixture.turn serve turn)

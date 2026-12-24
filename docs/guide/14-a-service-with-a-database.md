@@ -376,7 +376,7 @@ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Reque
 
 The statement is about `respond` itself, on the model: any shop that keeps the rule, either `way`, any request. `Sql.keeps Shop.Charged shop way body` says that `body`, begun in `shop`, keeps the rule while others use the database too. The rule holds when `body` ends. It also holds at every *gap*: a point between two things `body` does to the database that aren't in one transaction. There others may change the shop, so after a gap `body` goes on from any shop at all that keeps the rule.
 
-A handler that is one `fetch`, one `save` or one transaction has no gap. Every handler here is one of these, so gaps never come up in this proof. A handler with a gap is not always wrong: `finished` without its transaction would still keep this rule, because `finish` marks and charges in one write, and that keeps the rule in whatever shop it finds. Its proof gives a pair at the gap, that the rule holds there and what happens from any later shop. [examples/accept/sql-keeps.sw](../../examples/accept/sql-keeps.sw) has that proof, and one for a handler that calls another service between a read and a transaction. [sql-keeps-race.sw](../../examples/accept/sql-keeps-race.sw) has the race's handler, and proves that without its transaction it doesn't keep its rule.
+A handler that is one `fetch`, one `save` or one transaction has no gap. Every handler here is one of these, so gaps never come up in this proof. A handler with a gap is not always wrong: `finished` without its transaction would still keep this rule, because `finish` marks and charges in one write, and that keeps the rule in whatever shop it finds. Its proof gives a pair at the gap, that the rule holds there and what happens from any later shop. [examples/accept/sql-keeps.sw](../../examples/accept/sql-keeps.sw) has that proof, and one for a handler that makes one call to another service, between a read and a transaction. That theorem holds for any price the other service may give, but only for one call: it is about a stand-in for the service that always answers alike. A handler that asks twice needs a stand-in that can answer differently each time, and one that must bear a failed call needs a stand-in that can fail. [sql-keeps-race.sw](../../examples/accept/sql-keeps-race.sw) has the race's handler, and proves that without its transaction it doesn't keep its rule.
 
 The proof is a call of `Http.Routes.everyRespond`, chapter 13's law. It wants the property with the routes' answer left open (`answer`), a proof for the library's 404 and for its 405, and one proof for each route in order.
 
@@ -398,7 +398,23 @@ theorem everyMixtureKeepsCharged ∀ (shop: Shop) (turns: List (Sql.Turn Request
 
 `Sql.mixed serve shop turns` plays a mixture of requests on the model. `turns` is a list that says what happens next: a request arrives, or one of those not finished does its next statement or transaction, or one of them stops and is never finished. So any number of requests can be under way at once, and what one does can fall anywhere between what others do. `Sql.everyMixtureKeeps` is the library's law: if each request keeps the rule in the sense of `Sql.keeps`, then every mixture does. Its proof is the library's; the service gives only the theorem about one request.
 
-The theorems are about the model. Two things make them facts about the real service. The handlers are the same. And PostgreSQL does what the model says: each statement does what it does on the model, and statements and transactions from many requests behave as if they had run one after another. [What is trusted](#what-is-trusted) says how far that is checked.
+Both theorems begin with a shop that keeps the rule: `(before: shop.Charged)`. So there must be one. The empty shop does:
+
+<!-- snippet: workshop.sw#empty -->
+```stitchwort
+--| A shop with no jobs has no finished job without a charge.
+theorem emptyCharged: ({ jobs = [], charges = [] }: Shop).Charged := (j none => Void.impossible none)
+```
+
+Always prove this one too. If a rule contradicts itself, no shop keeps it, and every theorem of the form "if the rule held before" can be proved and says nothing. It also says where a service may start: on new, empty tables the rule holds. On a database that already has rows, or after a migration that fills a column, nothing here says that it holds. Check that yourself, with a query that looks for a finished job with no charge.
+
+The theorems are about the model. Three things make them facts about the real service:
+
+- The handlers are the same.
+- PostgreSQL does what the model says: each statement does what it does on the model, and statements and transactions from many requests behave as if they had run one after another. [What is trusted](#what-is-trusted) says how far that is checked.
+- No handler catches a `Fail` from the database outside a transaction and then uses the database again. The model never answers with a `Fail`, so no theorem has looked at such code.
+
+The third is about your own handlers. A `Fail` is not rare. A healthy but busy database gives one when a statement or a transaction meets a conflict on each of its three tries. And when the connection is lost during a `save`, the `Fail` says that nobody knows whether the row was saved. It is tempting to catch that and save again, and the second `save` is in code that no proof has seen. So let a `Fail` from the database end the request, as every handler here does: the server answers 500, and the caller may ask again. (A `Fail` caught inside a transaction does no harm: then nothing of that transaction is saved.)
 
 ## The same program on PostgreSQL
 
@@ -772,25 +788,31 @@ What `main` trusts beyond the kernel (each explained by `--trust`):
     IO.print, clock.now, clock.elapsed, clock.pause, env.get, entropy.bytes, net.listen, net.accept,
     net.connect, net.receive, net.send, net.finish, net.close, net.stopListening, stop.heed,
     stop.doing, stop.asked
-  64 definitions run as the runtime's own code, not as written:
+  67 definitions run as the runtime's own code, not as written:
     Bytes.append, Bytes.concat, Bytes.decEq, Bytes.drop, Bytes.find, Bytes.get, Bytes.length,
     Bytes.slice, Bytes.startsWith, Bytes.take, Bytes.toText, Bytes.toTextLossy, Bytes.uncons,
     Crypto.hmacSha256, Crypto.pbkdf2HmacSha256, Crypto.sameBytes, Crypto.sha256, Crypto.xor,
     Effect.bind, Effect.bindD, Effect.foldComp, Effect.foldD, Effect.lift, Effect.mapSig, Effect.now,
-    Effect.pfix, Effect.runPure, Effect.translate, Int.add, Int.compare, Int.decEq, Int.leq,
-    Int.less, Int.natAbs, Int.neg, Int.sub, Int.toNatChecked, Int.toText, Nat.add, Nat.divFuel,
-    Nat.equal, Nat.leq, Nat.mul, Nat.sub, Nat.toInt, Nat.toText, Text.append, Text.compare,
-    Text.concat, Text.contains, Text.decEq, Text.drop, Text.fromList, Text.isEmpty, Text.join,
-    Text.length, Text.repeat, Text.splitList, Text.take, Text.toInt, Text.toList, Text.toNat,
-    Text.trim, Text.utf8
+    Effect.pfix, Effect.runPure, Effect.translate, Int.add, Int.compare, Int.decEq, Int.div, Int.leq,
+    Int.less, Int.modNat, Int.mul, Int.natAbs, Int.neg, Int.sub, Int.toNatChecked, Int.toText,
+    Nat.add, Nat.divFuel, Nat.equal, Nat.leq, Nat.mul, Nat.sub, Nat.toInt, Nat.toText, Text.append,
+    Text.compare, Text.concat, Text.contains, Text.decEq, Text.drop, Text.fromList, Text.isEmpty,
+    Text.join, Text.length, Text.repeat, Text.splitList, Text.take, Text.toInt, Text.toList,
+    Text.toNat, Text.trim, Text.utf8
   1 meaning given to SQL text, which nothing checks against the text:
     latest
-audited 6 theorems and 7 generated lemmas: 0 failed, 0 with warnings, 13 passed
+audited 7 theorems and 7 generated lemmas: 0 failed, 0 with warnings, 14 passed
 ```
 
 The last list is the one this chapter adds. Nothing checks `latest`'s function against its text, so a theorem that leans on it holds on a database only as far as the two agree; `audit` names each such meaning, and names it again under any theorem that rests on it. `everyRequestKeepsCharged` is one, and so is `everyMixtureKeepsCharged`, which is built on it: they are about every route of `respond`, and on the model the route `/owners/latest` is answered by that function. Here the route only reads, so the rule would survive a wrong meaning; `audit` doesn't look that far, and says what the theorem's statement mentions.
 
-What else stands between the theorem and the real service is not in the list, because it is the library's and not this program's. The model says what each statement the pipes build means; that PostgreSQL agrees is tested, not proved, by running generated statements on both and comparing (`task test:postgres`). The other thing is how requests share the database. `everyMixtureKeepsCharged` takes the statements and transactions of all the requests to run one after another, in any order. That PostgreSQL behaves so, however many run at once, is what serializable transactions promise. The library makes every statement and every transaction a serializable one; the promise itself is PostgreSQL's. One thing is in neither theorem: the model is never down, so nothing is proved of what a handler does after it catches a `Fail` from the database. Nor do they cover other programs: anything else that writes these tables has to keep the rule as well.
+What else stands between the theorem and the real service is not in the list, because it is the library's and not this program's. The model says what each statement the pipes build means; that PostgreSQL agrees is tested, not proved, by running generated statements on both and comparing (`task test:postgres`). And there is how requests share the database:
+
+- **One at a time.** `everyMixtureKeepsCharged` takes the statements and transactions of all the requests to run one after another. The library makes each of them a serializable transaction, and PostgreSQL promises that those have the effect of "running them one at a time in some order" ([Transaction Isolation](https://www.postgresql.org/docs/current/transaction-iso.html)).
+- **Each request's own in its order.** The theorem also takes that order to have the things one request does in the order it did them. PostgreSQL's documentation doesn't say this in so many words. It does say that a transaction sees the data committed before it began, so a request finds what it saved earlier. We believe the rest, for a single server, from how PostgreSQL finds conflicts; it would not be so for reads sent to a replica.
+- **One order of rows in a transaction.** Without an `order by`, PostgreSQL may give the same rows in another order each time. The model gives them in one order throughout a transaction. A handler that reads the same rows twice in one transaction, and minds if their order differs, isn't covered. Between two statements outside a transaction nothing is assumed.
+
+Three things are outside the theorems altogether. One is code that catches a `Fail` from the database and goes on, as said [above](#a-rule-about-every-request). One is other programs: anything else that writes these tables, a migration or an `update` typed by hand included, has to keep the rule as well. And one is what the database held before the service started.
 
 ## What isn't there
 

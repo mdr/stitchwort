@@ -98,8 +98,9 @@ type Sql.Answer (db: Type) =
 --| It is an abstract type with nothing to read. A handler of [`Sql`]
 --| written outside the library is passed marks and may pass them on. One
 --| written to keep a mark, or the `Sql.Closed` in it, and perform it
---| later does begin a transaction by hand: that is not shut, and such a
---| program has no promise from a database's handler.
+--| later does begin a transaction by hand, and one that drops a mark can
+--| leave a transaction open: that is not shut, and such a program has no
+--| promise from a database's handler.
 abstract type Sql.Closed = | Token
 
 --| A transaction's edges: its start, its end with everything saved, and

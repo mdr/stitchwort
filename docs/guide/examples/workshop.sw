@@ -285,6 +285,11 @@ theorem bookCharged ∀ (shop after: Shop) (bike owner: Text) (id: Nat)
         | Inr old => before j old wasDone))
 -- end writes-keep
 
+-- begin empty
+--| A shop with no jobs has no finished job without a charge.
+theorem emptyCharged: ({ jobs = [], charges = [] }: Shop).Charged := (j none => Void.impossible none)
+-- end empty
+
 -- begin every-request
 --| Whatever is asked of the service, every finished job still has its
 --| charge, with other requests using the database too. Proof idea: the

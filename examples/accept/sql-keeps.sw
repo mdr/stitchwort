@@ -75,7 +75,8 @@ theorem finishedKeeps ∀ (shop: Shop) (way: Sql.Way) (id pence: Nat) (before: s
 ability Parts where
   priceOf: Text → {Parts} Nat
 
---| The other service, answering `pence` whatever it is asked.
+--| A stand-in for the other service: it answers `pence` whatever it is
+--| asked, every time, and never fails.
 def Parts.always (pence: Nat) (prog: () → {Parts | e} a): {e} a :=
   handle prog() with
     | return result => result
@@ -98,7 +99,10 @@ def billed (id: Nat): {Sql Shop, Parts, Fail, Throw Text} Text := match (jobById
               | Ok _ => now.bike
               | Err _ => Throw.throw "that job was finished before")
 
---| Whatever price the other service answers, the rule is kept.
+--| One call, any price: whatever the other service answers `billed`, the
+--| rule is kept. It is a theorem about the stand-in, so it would say too
+--| little of a handler that asks twice, which could be given two prices, or
+--| of a call that fails.
 theorem billedKeeps ∀ (shop: Shop) (way: Sql.Way) (id pence: Nat) (before: shop.Charged):
     Sql.keeps Shop.Charged shop way (() =>
       Fail.toResult (() => Throw.toResult (() => Parts.always pence (() => billed id)))) :=
