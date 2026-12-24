@@ -1324,7 +1324,9 @@ impl Session {
     /// the rest (`other`), and of each the ones that most of the library's
     /// files use ([`Decls::files_using`]), then those whose statement names
     /// the fewest definitions, then in search's order: so a lemma that is
-    /// new, and used nowhere yet, comes after the common ones. `within` are
+    /// new, and used nowhere yet, comes after the common ones. Of those that
+    /// one file uses, or none, the ones in the definition's own namespace come
+    /// first: a single use is often a step of another proof beside it. `within` are
     /// the namespaces looked in (empty: all); `command_extra` is added to the
     /// command that lists all of them. A file's names are searched as the file
     /// writes them, so if `path` doesn't elaborate, `bare` (without its
@@ -1399,9 +1401,18 @@ impl Session {
             found.push((names, theorem));
         }
         let uses = decls.files_using(found.iter().map(|(_, theorem)| &*theorem.name));
+        let namespace = |name: &str| name.rsplit_once('.').map(|(of, _)| of.to_string());
+        let own = namespace(path);
         found.sort_by_cached_key(|(names, theorem)| {
             let used = uses.get(&theorem.name).copied().unwrap_or(0);
-            (theorem.group == "other", std::cmp::Reverse(used), *names)
+            let common = if used > 1 { used } else { 0 };
+            (
+                theorem.group == "other",
+                std::cmp::Reverse(common),
+                common == 0 && namespace(&theorem.name) != own,
+                std::cmp::Reverse(used),
+                *names,
+            )
         });
         let total = found.len();
         let shown: Vec<TheoremJson> = (found.into_iter().map(|(_, theorem)| theorem))

@@ -634,14 +634,42 @@ def Sql.Ordered.whole (ordered: Sql.Ordered db row out) (state: db): List row :=
 --| no database promises: order by a key as well to leave none.
 def Sql.Ordered.run (ordered: Sql.Ordered db row out) (state: db): List out := ordered.cut (ordered.whole state)
 
---| What is sent: the select, `order by`, and the limit as a value. A
---| limit past `bigint` is past every table's rows and is not sent.
+--| The limit as it is sent, with its number as a value. One past `bigint`
+--| is past every table's rows and is not sent.
+def Sql.Ordered.limited (ordered: Sql.Ordered db row out): List Sql.Piece := match ordered.count with
+  | None => []
+  | Some count => if Sql.fitsBigint count.toInt then [Raw " limit ", Hole (Whole count.toInt)] else []
+
+--| What is sent: the select, `order by`, and the limit
+--| ([`Sql.Ordered.limited`]).
 def Sql.Ordered.statement (ordered: Sql.Ordered db row out): Sql.Statement :=
-  let limit := match ordered.count with
-    | None => []
-    | Some count => if Sql.fitsBigint count.toInt then [Raw " limit ", Hole (Whole count.toInt)] else []
   Sql.Statement.of
-    (Sql.selectPieces ordered.columns ordered.source ++ [Raw " order by ${ordered.by.joinWith ", "}"] ++ limit)
+    (Sql.selectPieces ordered.columns ordered.source
+      ++ [Raw " order by ${ordered.by.joinWith ", "}"]
+      ++ ordered.limited)
+
+--| Whether there is any row, as [`Sql.Query.any`] says of a query: one
+--| answer, always. The order makes no difference to it and is not sent; a
+--| limit does when it is 0.
+def Sql.Ordered.any (ordered: Sql.Ordered db row out): Sql.One db Bool := {
+  pieces = [Raw "select exists (select 1 from ", ..ordered.source] ++ ordered.limited ++ [Raw ")"],
+  value = state => !((ordered.cut (ordered.rows state)).isEmpty),
+  read = Sql.Stored.only ordered.name "exists"
+}
+
+--| The rows cut to the first: `limit 1`, or still `limit 0` where that was
+--| asked.
+def Sql.Ordered.one (ordered: Sql.Ordered db row out): Sql.Ordered db row out :=
+  ordered.limit
+    (match ordered.count with
+      | Some Zero => 0
+      | _ => 1)
+
+--| The first rows a database may give ([`Sql.Ordered.first`]): the first
+--| of the whole rows in some order they may come in, as the answer shows
+--| it, and `None` where there are none.
+def Sql.Ordered.AllowsFirst (ordered: Sql.Ordered db row out) (state: db) (answer: Option out): Prop :=
+  ∃ (whole: List row) => ordered.AllowsWhole state whole ∧ answer = (ordered.one.cut whole).head
 
 --| A database's whole answer read row by row, as [`Sql.Query.answer`]
 --| does: the first row that doesn't fit is the answer.

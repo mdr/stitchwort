@@ -1,0 +1,33 @@
+---
+source: crates/cli/tests/tools/test_failures.rs
+expression: shown
+---
+  ✗ a set               ran  (`==` is False)
+      left:  Set.fromList [1, 2]
+      right: Set.fromList [1, 3]
+  ✗ in an option        ran  (`==` is False)
+      left:  Some (Set.fromList [1, 2])
+      right: Some (Set.fromList [1])
+      first difference at .Some.value: Set.fromList [1, 2] vs Set.fromList [1]
+  ✗ in a record         ran  (`==` is False)
+      left:  { name = "a", seats = Set.fromList [1, 2] }
+      right: { name = "a", seats = Set.fromList [] }
+      first difference at .seats: Set.fromList [1, 2] vs Set.fromList []
+  ✗ in a list           ran  (`==` is False)
+      left:  [Set.fromList [1, 2]]
+      right: []
+      first difference at [0]: right ends, left has Set.fromList [1, 2] (left has 1 element, right has 0 elements)
+  ✗ in a map            ran  (`==` is False)
+      left:  Map.fromList [(1, Set.fromList [1, 2])]
+      right: Map.fromList []
+  ✗ of pairs            ran  (`==` is False)
+      left:  Set.fromList [(1, "a")]
+      right: Set.fromList []
+  ✗ of many             ran  (`==` is False)
+      left:  Set.fromList [0, 1, 2, 3, 4, 5, 6, 7, …]
+      right: Set.fromList []
+  ✗ a map in an option  ran  (`==` is False)
+      left:  Some (Map.fromList [(1, 2)])
+      right: None
+      first difference at the top: Some (Map.fromList [(1, 2)]) vs None (different constructors: Some and None)
+8 test(s): 0 passed, 8 failed (0 from the cache)
