@@ -894,6 +894,13 @@ impl Elaborator {
                 diagnostics.extend(self.redundant_brackets(files));
             }
         }
+        // Beside errors too: a theorem that fails because a transaction is
+        // missing is when this is wanted most.
+        if !namespace.is_some_and(|ns| self.interface_pass_of(ns)) {
+            let whole = !(diagnostics.iter())
+                .any(|d| matches!(d.severity, Severity::Error | Severity::Goal));
+            diagnostics.extend(self.split_transactions(files, whole));
+        }
         // A body that didn't parse is reported by the parser, not here; it
         // stays until the two are merged, so that a counterexample found for
         // its statement reaches that error (`with_syntax_errors`).

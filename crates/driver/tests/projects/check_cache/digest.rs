@@ -320,6 +320,39 @@ fn a_walk_tag_removed_below_checks_what_uses_it_again() {
     assert_eq!((s.namespace_hits, s.namespace_misses), (0, 2), "{s:?}");
 }
 
+/// A library with something shared, and a use of it that
+/// `L-SPLIT-TRANSACTION` finds through `A`'s functions.
+const SHELF: &str = "namespace A\n\nimport Std (Nat)\n\n\
+    ability Shelf where\n  look: () → {Shelf} Nat\n  put: Nat → {Shelf} ()\n\n\
+    @[shared.read \"the shelf\"]\ndef looked (): {Shelf} Nat := Shelf.look ()\n\n\
+    @[shared.write \"the shelf\"]\ndef stored (n: Nat): {Shelf} () := Shelf.put n\n\n\
+    def count (): {Shelf} Nat := looked ()\n";
+
+const SHELF_USED: &str = "namespace B\n\nimport A (Shelf, count, stored)\n\n\
+    def more (): {Shelf} () := stored (count () + 1)\n";
+
+#[test]
+fn a_shared_mark_removed_below_checks_what_uses_it_again() {
+    let edited = SHELF.replace("@[shared.read \"the shelf\"]\n", "");
+    let s = after_edit(
+        "digest-shared",
+        &[("src/A.sw", SHELF), ("src/B.sw", SHELF_USED)],
+        &[("src/A.sw", &edited)],
+    );
+    assert_eq!((s.namespace_hits, s.namespace_misses), (0, 2), "{s:?}");
+}
+
+#[test]
+fn a_helper_below_that_stops_reading_checks_what_writes_after_it_again() {
+    let edited = SHELF.replace("Nat := looked ()", "Nat := 0");
+    let s = after_edit(
+        "digest-shared-helper",
+        &[("src/A.sw", SHELF), ("src/B.sw", SHELF_USED)],
+        &[("src/A.sw", &edited)],
+    );
+    assert_eq!((s.namespace_hits, s.namespace_misses), (0, 2), "{s:?}");
+}
+
 #[test]
 fn an_edited_rule_set_below_checks_what_uses_it_again() {
     let base =

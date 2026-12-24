@@ -5176,6 +5176,16 @@ fn nothing_found(
     if ne_read_as_prop(&goal_text, &shown_lhs) && crate::check::goal_wrote_ne(cx, goal) {
         error = error.with_note(NE_AS_PROP_NOTE);
     }
+    if let Value::Neutral(Head::Def(inner), _) = lhs
+        && let Some(whole) = cx.e.whole_over(*inner)
+    {
+        let whole = cx.g().def(whole).name().to_string();
+        error = error.with_note(format!(
+            "`{shown_lhs}` is what a `{whole}` leaves in a goal, and the code this goal is about \
+             has none at this point: either the `{whole}` is missing from it, or this proof is \
+             for other code"
+        ));
+    }
     match as_written.map(|t| written(cx, &t)) {
         Some(text) if text != goal_text => {
             error = error

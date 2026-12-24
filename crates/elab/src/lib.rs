@@ -105,6 +105,7 @@ mod lint_redundant_brackets;
 mod lint_shadow;
 mod lint_spec_only;
 mod lint_spec_shape;
+mod lint_split;
 mod lint_unused_ability;
 mod lint_unused_import;
 mod lint_unused_pattern;
@@ -5799,6 +5800,9 @@ impl Elaborator {
         }
         if let Some((tag, at)) = attributes.walk {
             self.register_walk(id, tag, at)?;
+        }
+        if let Some((tag, what)) = attributes.shared {
+            (self.tables.shared_marks).insert(&self.session.owners, id, (tag.to_string(), what));
         }
         if let Some((owner, at)) = &attributes.time {
             self.declare_time_of(id, owner, *at)?;
