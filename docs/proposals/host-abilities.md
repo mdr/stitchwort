@@ -629,6 +629,17 @@ The file rows are marked as not waiting (`waits: false`): a regular file
 answers at once, and the runners never wrote the program's output out
 before a file operation.
 
+**What a program can reach, listed (SW-7606).** `stitchwort audit FILE`
+lists, for a file with a `main`, the host operations it can reach and
+`IO`'s own, and the natives; `--trust` gives each operation's line from
+the table (`Operation::does`, a field, so a new row can't be without
+one). It is found from the code, as `E-JS-HOST` is: a definition that
+calls `IO.host` counts for every table name it holds, so a handler
+brings all the operations it has arms for (`Files.onDisk` lists
+`file.write` for a program that only reads). Narrowing that to the
+operations of the ability the program performs is not built. There is no
+users' foreign code to list (D4168), which is what §3 dropped.
+
 ## 6. The questions that are Matt's
 
 1. **Should `Files` leave `main`'s row?** *The problem:* under D4166 a clock

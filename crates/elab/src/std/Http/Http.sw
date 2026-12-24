@@ -345,6 +345,16 @@ def Http.Response.json (response: Http.Response) (a: Type) [auto codec: Json.Cod
 --| doesn't change; `message` is for people; `details` is whatever helps,
 --| and is left out of the body when nothing does (when it is `{}` or
 --| `null`).
+--|
+--| The body holds `message` and `details` exactly as given: a client that
+--| reads the JSON gets the same text back, whatever characters are in it,
+--| so a message in Arabic or Hebrew keeps its direction marks. A message
+--| that quotes the caller therefore quotes whatever the caller sent. Where
+--| that would mislead a person reading it (a mark that reverses the text
+--| after it), write the quoted part out:
+--| `"no such user ${name.showingDirection}"` ([`Text.showingDirection`]),
+--| as the library does for what its own messages quote
+--| ([`Json.Error.message`]).
 type Http.ApiError = {
   status: Http.Status,
   code: Text,
@@ -531,6 +541,8 @@ def Http.Test.target (target: Text): (List Text, List (Text, Text)) :=
 --| (`[Http.Test.get "/a", Http.Test.get "/b"].map routes.answer`), not a
 --| list of targets, whose `target` in the function is not yet known
 --| (`E-AUTO-STUCK`).
+--| For an address made when the test runs, [`Http.Test.to`] makes the
+--| request from a path.
 def Http.Test.request (method: Http.Method) (target: Text)
     [auto served: Http.Target.served target = True] (body: Bytes):
     Http.Request :=
@@ -665,6 +677,26 @@ test "Http: a refusal has its status and the one body" :=
       422,
       "{\"code\":\"weight_refused\",\"message\":\"too heavy\",\"details\":{\"postcode\":\"IV27 4AA\",\"grams\":40000}}"
     )
+test "Http: a refusal's message is read back as the handler wrote it, a direction mark too" :=
+  let said := "no such user ada\u{202e}nimda \u{200f}"
+  let response := Http.answer (_ => Http.refuse Http.Status.notFound "no_such_user" said) (Http.Test.get "/users/ada")
+  (response.json Json).map (body => body.field "message") == Ok (Some (JText said))
+test "Http: a handler writes out the direction marks in what it quotes, and the client reads that" :=
+  let name := "ada\u{202e}nimda"
+  let response :=
+    Http.answer
+      (_ => Http.refuse Http.Status.notFound "no_such_user" "no such user ${name.showingDirection}")
+      (Http.Test.get "/users/ada")
+  (response.json Json).map (body => body.field "message") == Ok (Some (JText "no such user ada\\u{202e}nimda"))
+test "Http: the library's own refusal writes out a direction mark in the body it quotes" :=
+  let response :=
+    Http.answer Http.Tests.routes (Http.Test.postText "/quotes" "{\"postcode\":\"IV27\",\"grams\":\"ten\u{202e}\"}")
+  (
+    response.status.code,
+    (Http.Tests.bodyText response).any Char.changesDirection,
+    (Http.Tests.bodyText response).contains "u{202e}"
+  )
+    == (400, False, True)
 test "Http: a body that isn't the type, isn't JSON, isn't UTF-8" :=
   [
     Http.Test.postText "/quotes" "{\"postcode\":\"IV27 4AA\",\"grams\":\"heavy\"}",

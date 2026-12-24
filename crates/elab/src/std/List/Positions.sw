@@ -90,6 +90,29 @@ theorem List.sortedGetOrLe: ∀ (xs: List Nat) (d: Nat) => List.Sorted Nat.leq x
   | [x, ..rest], d, s, Succ i, Zero, h, lt => cases
   | [x, ..rest], d, Both first s, Succ i, Succ j, h, lt => List.sortedGetOrLe rest d s i j h lt
 
+--| In a sorted list of numbers, the smaller of two elements comes no later
+--| (each at its first position). With [`List.getOrIndexOf`] this places the
+--| smaller and larger of two elements at the smaller and larger of their
+--| positions.
+--|
+--| Proof idea: were `u` later than `v`, [`List.sortedGetOrLe`] between the
+--| two positions would give `v ≤ u`, so `u = v`, and they'd be at one
+--| position.
+theorem List.indexOfMonoSorted ∀ (xs: List Nat)
+    (sorted: List.Sorted Nat.leq xs) (u v: Nat)
+    (uIn: u ∈ xs)
+    (vIn: v ∈ xs)
+    (le: u ≤ v):
+    xs.indexOf u ≤ xs.indexOf v :=
+  let atU: xs.getOr (xs.indexOf u) 0 = u := List.getOrIndexOf xs 0 u uIn
+  let atV: xs.getOr (xs.indexOf v) 0 = v := List.getOrIndexOf xs 0 v vIn
+  match later: xs.indexOf u ≤ xs.indexOf v with
+    | True => later
+    | False =>
+      let back := List.sortedGetOrLe xs 0 sorted (xs.indexOf v) (xs.indexOf u) arithmetic (List.indexOfLt xs u uIn)
+      let same: u = v := arithmetic
+      rewrite same at later then arithmetic
+
 --| A value of a sorted list between the elements at positions i and j is one
 --| of the elements from i to j. So anything true of those elements is true
 --| of it.

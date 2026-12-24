@@ -208,6 +208,21 @@ theorem Nat.reverseBitsSucc ∀ (width n: Nat):
     Nat.reverseBits (Succ width) n = n % 2 * Nat.pow 2 width + Nat.reverseBits width (n / 2) :=
   arithmetic [Nat.reverseBitsOntoAcc width (n / 2) (n % 2)]
 
+--| Reversing an even number in one more bit: the low 0 goes to the top and
+--| adds nothing.
+theorem Nat.reverseBitsDouble ∀ (width n: Nat): Nat.reverseBits (width + 1) (2 * n) = Nat.reverseBits width n :=
+  let (quotient, remainder) := Nat.divModAddMulSmall 2 n 0 arithmetic
+  let regroup: 2 * n = 0 + n * 2 := algebra
+  rewrite Nat.reverseBitsSucc width (2 * n), regroup, remainder, quotient then arithmetic
+
+--| Reversing an odd number in one more bit: the low 1 goes to the top, where
+--| it is worth `2 ^ width`.
+theorem Nat.reverseBitsDoubleSucc ∀ (width n: Nat):
+    Nat.reverseBits (width + 1) (2 * n + 1) = Nat.pow 2 width + Nat.reverseBits width n :=
+  let (quotient, remainder) := Nat.divModAddMulSmall 2 n 1 arithmetic
+  let regroup: 2 * n + 1 = 1 + n * 2 := algebra
+  rewrite Nat.reverseBitsSucc width (2 * n + 1), regroup, remainder, quotient then arithmetic
+
 --| Reversing `width` bits always gives a number of `width` bits, whatever the size
 --| of `n`: `Nat.reverseBits 3 n < 8`. Use it to show that a reversed index is in
 --| bounds for a table of `2 ^ width` entries.
@@ -388,6 +403,13 @@ theorem Nat.leLog2OfPowLe ∀ (e n: Nat) (h: Nat.pow 2 e ≤ n): e ≤ Nat.log2 
   match c: Nat.bitLength n ≤ e with
     | True => arithmetic [Nat.powMono 1 (Nat.bitLength n) e c]
     | False => (arithmetic: e ≤ Nat.bitLength n - 1)
+
+--| `log2` undoes a power of two.
+theorem Nat.log2PowTwo ∀ (e: Nat): Nat.log2 (Nat.pow 2 e) = e :=
+  let atLeast := Nat.leLog2OfPowLe e (Nat.pow 2 e) arithmetic
+  let below: Nat.pow 2 e < Nat.pow 2 (e + 1) := arithmetic [Nat.powSuccPos 1 e]
+  let atMost := Nat.bitLengthLeOfLt (Nat.pow 2 e) (e + 1) below
+  (arithmetic: Nat.bitLength (Nat.pow 2 e) - 1 = e)
 
 test "Nat.log2" :=
   Nat.log2 0 == 0 ∧ Nat.log2 1 == 0 ∧ Nat.log2 2 == 1 ∧ Nat.log2 7 == 2 ∧ Nat.log2 8 == 3 ∧ Nat.log2 1024 == 10
