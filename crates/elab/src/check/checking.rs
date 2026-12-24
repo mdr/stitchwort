@@ -4098,7 +4098,7 @@ pub(super) fn check_if_in(
                         // declaration is elaborated: asked now whether it
                         // would find nothing.
                         Ok(_) => {
-                            unfound = cx.e.unprovable_since(queued, true)?.map(|u| u.span);
+                            unfound = cx.e.unprovable_since(queued, true)?;
                             unfound.is_some()
                         }
                         Err(e) => !crate::undo::fatal(e) && wants_test_fact(e),
@@ -4198,19 +4198,27 @@ pub(super) fn bool_if_as_match(
 }
 
 /// Records for the report that an `if` checked again as a `match` failed at
-/// `retry`, where the plain `if` fails first at the `[auto]` call at
-/// `plain` (`Decl::if_retry_failed`). Both ways ask in the program's order,
-/// so where the calls differ the retry proved `plain`'s. An inner `if`'s own
-/// retry may have got further still from there.
-fn note_retry_failed(cx: &Ctx, plain: Option<Span>, retry: Option<crate::auto::Unprovable>) {
-    let (Some(plain), Some(retry)) = (plain, retry) else {
+/// `retry`, where the plain `if` fails first at `plain`
+/// (`Decl::if_retry_failed`). Both ways ask in the program's order, so where
+/// they differ the retry proved `plain`'s. An inner `if`'s own retry may have
+/// got further still from there. What an earlier check of the `if` recorded
+/// goes.
+fn note_retry_failed(
+    cx: &Ctx,
+    plain: Option<crate::auto::Unprovable>,
+    retry: Option<crate::auto::Unprovable>,
+) {
+    let Some(plain) = plain.map(|p| (p.span, p.error.message.clone())) else {
         return;
     };
     let mut failed = cx.e.decl.if_retry_failed.borrow_mut();
-    let further = failed.get(&retry.span).cloned().unwrap_or(retry.error);
-    if retry.span == plain {
-        failed.remove(&plain);
-    } else {
+    failed.remove(&plain);
+    let Some(retry) = retry else {
+        return;
+    };
+    let at = (retry.span, retry.error.message.clone());
+    if at != plain {
+        let further = failed.get(&at).cloned().unwrap_or(retry.error);
         failed.insert(plain, further);
     }
 }

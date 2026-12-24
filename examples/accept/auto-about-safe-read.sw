@@ -41,3 +41,26 @@ def ifInLocal (xs ys: List Nat) (a: Nat) (ha: a < ys.length): Nat :=
 -- In a definition's own body they are, and the goal is decided as written
 -- there too.
 def inBody (xs: List Nat) (a: Nat) (ha: a < xs.length): Nat := needP (xs.getLt a)
+
+-- An `[auto]` argument that is data isn't settled early: the last line of
+-- each fixes `tag`'s, where a search would pick some other number.
+type Tag (k: Nat) = | MkTag
+
+def tag [auto k: Nat]: Tag k := MkTag
+
+def same [k: Nat] (t u: Tag k): Nat := k
+
+def need (n: Nat) [auto ok: n <= 5]: Nat := n
+
+def dataBefore (b x: Nat) (hb: b <= 5) (three: Tag 3): Nat :=
+  let t := tag
+  let r := if x == 3 || x == 4 then 0 else need b
+  r + same t three
+
+def dataInBranch (xs: List Nat) (a b x: Nat) (three: Tag 3): Nat :=
+  if a >= xs.length || b > 5 then 0
+  else if xs.getLt a == x then 0
+  else if x == 3 || x == 4 then 0
+  else
+    let t := tag
+    need b + same t three

@@ -146,10 +146,15 @@ impl Obligation {
         cx
     }
 
-    /// Searches for its proof in `cx`, its context, and solves its
-    /// metavariable with the one found, or gives the search's error, with
-    /// nothing changed.
-    pub(crate) fn prove_in(&self, cx: &mut Ctx) -> Result<Option<Diagnostic>> {
+    /// Whether it is for a proof, not data: `cx` is its context.
+    pub(crate) fn is_proof(&self, cx: &Ctx) -> bool {
+        cx.mark_of_type(&self.goal) == stitchwort_core::ProofMark::Proof
+    }
+
+    /// Searches for its proof in `cx`, its context, and with `keep` solves
+    /// its metavariable with the one found, or gives the search's error,
+    /// with nothing changed.
+    pub(crate) fn prove_in(&self, cx: &mut Ctx, keep: bool) -> Result<Option<Diagnostic>> {
         let mut failure = None;
         crate::undo::transaction(cx, |cx| {
             match prove(cx, &self.goal, 0) {
@@ -158,7 +163,7 @@ impl Obligation {
                 Ok(proof) => {
                     let proof = cx.eval(&proof)?;
                     let placeholder = cx.eval(&self.meta)?;
-                    if cx.unify(&placeholder, &proof)? {
+                    if cx.unify(&placeholder, &proof)? && keep {
                         return Ok(Some(()));
                     }
                 }
@@ -291,7 +296,8 @@ impl Elaborator {
                         let e = crate::decreasing::explain_obligation(&mut cx, &ob.goal, e);
                         // Its `if` was checked again with the test's fact,
                         // which proved this and failed further on.
-                        let retried = cx.e.decl.if_retry_failed.borrow().get(&ob.span).cloned();
+                        let failed = (ob.span, e.message.clone());
+                        let retried = cx.e.decl.if_retry_failed.borrow().get(&failed).cloned();
                         return Err(match retried {
                             Some(further) if !crate::undo::fatal(&e) => further,
                             _ => e,
@@ -463,7 +469,9 @@ impl Elaborator {
     }
 
     /// Proves the outstanding obligation `m` stands for, for
-    /// [`Elaborator::settle`]: whether it could, now.
+    /// [`Elaborator::settle`]: whether it could, now. Not one that is data
+    /// (`[auto k: Nat]`): which value is found matters, and a later line may
+    /// fix it before the queue would search.
     fn prove_outstanding(&self, m: usize, tried: &mut HashSet<usize>) -> Result<bool> {
         let found = (self.attempt.obligations.borrow().iter())
             .find(|ob| matches!(ob.meta.spine().0, Term::Meta(n) if *n == m))
@@ -471,19 +479,54 @@ impl Elaborator {
         let Some(ob) = found else {
             return Ok(false);
         };
-        if interfaces::interface_goal(self, &ob.goal)?.is_some() {
+        let mut cx = ob.context(self);
+        if interfaces::interface_goal(self, &ob.goal)?.is_some() || !ob.is_proof(&cx) {
             return Ok(false);
         }
-        let mut cx = ob.context(self);
         let values = std::iter::once(&ob.goal).chain(cx.types.iter());
         if !self.settle(&cx, values, tried)? {
             return Ok(false);
         }
-        let failure = ob.prove_in(&mut cx)?;
+        let failure = ob.prove_in(&mut cx, true)?;
         if failure.is_some() {
             crate::undo::recovered(&cx);
         }
         Ok(failure.is_none())
+    }
+
+    /// The obligations among `made`, in order, that may be judged now
+    /// ([`Elaborator::unprovable_since`], `matching::auto_wants_equation`):
+    /// all but those for data that mention an unknown, a proof's included.
+    /// A value found early would be kept over the one a later line fixes, so
+    /// data isn't settled for. With `keep`, one that mentions only earlier
+    /// ones of `made` stays, since those are solved by its turn.
+    pub(crate) fn judgeable(&self, made: Vec<Obligation>, keep: bool) -> Result<Vec<Obligation>> {
+        if made.iter().all(|ob| ob.is_proof(&ob.context(self))) {
+            return Ok(made);
+        }
+        let mut solved = HashSet::default();
+        let mut out = Vec::with_capacity(made.len());
+        for ob in made {
+            let cx = ob.context(self);
+            let instance = interfaces::interface_goal(self, &ob.goal)?.is_some();
+            let mut open = instance;
+            for value in std::iter::once(&ob.goal).chain(cx.types.iter()) {
+                open = open
+                    || interfaces::unsolved_besides(&cx, value, &|m| solved.contains(&m))?
+                        .is_some();
+            }
+            if open && !instance && !ob.is_proof(&cx) {
+                continue;
+            }
+            if keep
+                && !open
+                && let Term::Meta(m) = ob.meta.spine().0
+            {
+                solved.insert(*m);
+            }
+            out.push(ob);
+        }
+        Ok(out)
     }
 
     /// The first obligation queued since `since`, not an interface's, that
@@ -506,6 +549,7 @@ impl Elaborator {
             .skip(since)
             .cloned()
             .collect();
+        let new = self.judgeable(new, keep)?;
         let Some(first) = new.first() else {
             return Ok(None);
         };
@@ -529,7 +573,8 @@ impl Elaborator {
             if !self.settle(&cx, values, &mut tried)? {
                 continue;
             }
-            if let Some(error) = ob.prove_in(&mut cx)? {
+            let kept = keep || ob.is_proof(&cx);
+            if let Some(error) = ob.prove_in(&mut cx, kept)? {
                 let error = match keep {
                     true => crate::decreasing::explain_obligation(&mut cx, &ob.goal, error),
                     false => error,

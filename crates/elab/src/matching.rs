@@ -3512,7 +3512,8 @@ fn auto_wants_equation(
 }
 
 /// [`auto_wants_equation`] of the obligations `made`, in order, keeping each
-/// proof found: the next may be about a term that holds it.
+/// proof found: the next may be about a term that holds it. Data found isn't
+/// kept: a later line may fix another value.
 fn made_wants_equation(
     cx: &mut Ctx,
     exprs: &[Scrut],
@@ -3521,6 +3522,9 @@ fn made_wants_equation(
     named: bool,
     made: Vec<crate::auto::Obligation>,
 ) -> Result<Option<stitchwort_syntax::Span>> {
+    let Some(made) = or_skip(cx, cx.e.judgeable(made, false))? else {
+        return Ok(None);
+    };
     let mut tried = HashSet::default();
     for ob in made {
         let level = ob.env.len();
@@ -3591,7 +3595,8 @@ fn made_wants_equation(
         if named {
             (cx.e.decl.auto_equation_failed.borrow_mut()).insert(call_span, None);
         }
-        match ob.prove_in(&mut ocx) {
+        let kept = ob.is_proof(&ocx);
+        match ob.prove_in(&mut ocx, kept) {
             Ok(None) => {
                 if named {
                     cx.e.decl
