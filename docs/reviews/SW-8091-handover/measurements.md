@@ -300,7 +300,13 @@ Measured on main after batch 50 (which has 1a), one binary with both surveys:
 - **`lendOpenedKeepsOne` still doesn't check**: 30 cases in its first try in place
   of 3, then the limit. Plain `cases` can't close the case where the handler
   refuses: that needs `before: library.OneLoanEach` applied to `book`.
-- **With `cases then byFacts` in its place** that case closes, and the proof goes
-  straight down: 12 splits of about 1.5 to 2 million steps each, then the limit
-  in case 14. What is left is the cost of a split outside the survey.
+- **With `cases then byFacts` in its place** no refusal is left as an open case,
+  and the first try goes straight down: 11 splits of 1.5 to 2 million steps each,
+  then the limit in case 14, so whether the last cases close isn't known. About
+  0.5 million of the first split is `byFacts`, the rest read-backs and checks of
+  the 67,000-node goal. The survey still reads in one split, 425,921 steps
+  where the new loan's `id` is worked out.
 - **ProbeD** stops where it did, at `False = True` with its transaction sealed.
+- **Checked:** both surveys side by side on every `cases` of 127 accepted examples
+  and 79 std files, 21,195 surveys, the same answer each time (186 found a value to
+  split); every hash of the library, the examples and the projects unchanged.
