@@ -927,7 +927,10 @@ pub(super) fn infer_if(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     let snapshot = crate::undo::Snapshot::take(cx);
     let ty = cx.fresh_meta();
     let ty = cx.eval(&ty)?;
-    let term = check_if(cx, binder.as_ref(), cond, then, otherwise, &ty, &ty)?;
+    let whole = crate::row_joins::Whole::If;
+    let (term, ty) = crate::row_joins::check_joining(cx, expr.span(), whole, ty, |cx, ty| {
+        check_if(cx, binder.as_ref(), cond, then, otherwise, ty, ty)
+    })?;
     if crate::omega::is_prop(cx, &ty)? != Some(true) {
         return Ok((term, ty));
     }

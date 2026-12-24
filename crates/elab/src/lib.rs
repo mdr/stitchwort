@@ -159,6 +159,7 @@ pub use walk::{
     trace_line as walk_trace_line,
 };
 mod ring;
+mod row_joins;
 mod rows;
 mod run_lets;
 mod saturate;
@@ -4274,8 +4275,12 @@ impl Elaborator {
     ) -> Result<T> {
         let outer = std::mem::take(&mut *self.decl.builds.borrow_mut());
         self.keep_declared();
-        let result = self.propositions_retried(|e| {
-            e.variables_retried(|e| e.settle_retried(|e| e.local_retries(key, owner, &mut attempt)))
+        let result = self.rows_joined(|e| {
+            e.propositions_retried(|e| {
+                e.variables_retried(|e| {
+                    e.settle_retried(|e| e.local_retries(key, owner, &mut attempt))
+                })
+            })
         });
         // After a failure the mark stays, for a caller that has the body
         // checked again in another way to forget this run's helpers first
@@ -4621,6 +4626,57 @@ impl Elaborator {
             Ok(second) => Ok(second),
             Err(_) => again(self),
         }
+    }
+
+    /// Runs `attempt`; if it fails and a list, an `if` or a `match` in the
+    /// body had items that are functions with different abilities, once
+    /// more, with such a literal's type made one that has them all
+    /// (`row_joins`, SW-8109). Outside the body's other retries, so a body
+    /// one of them saves is as it was, and once for the whole body, however
+    /// the literals nest. The second attempt is the answer, its terms or
+    /// its error.
+    fn rows_joined<T>(&mut self, mut attempt: impl FnMut(&mut Self) -> Result<T>) -> Result<T> {
+        let outer = std::mem::take(&mut *self.decl.row_joins.borrow_mut());
+        let warnings = self.unit.warnings.len();
+        let lambda_warnings = self.attempt.lambda_warnings.borrow().len();
+        let branch_errors = self.attempt.branch_errors.borrow().len();
+        let flags = (
+            self.decl.failed_mentioned.get(),
+            self.decl.stuck_on_goal.borrow().clone(),
+        );
+        let first = attempt(self);
+        let wanted = self.decl.row_joins.borrow().wanted;
+        let first_error = match first {
+            Err(e) if wanted && !undo::fatal(&e) && e.code != goals::UNFINISHED => e,
+            first => {
+                *self.decl.row_joins.borrow_mut() = outer;
+                return first;
+            }
+        };
+        let mut again = |e: &mut Self, joins: row_joins::Joins| {
+            // Pending since `attempt`'s first `clear_metas`, so all its own.
+            e.drop_goals_since(0);
+            e.drop_local_types_since(0);
+            e.drop_steps_since(0);
+            e.drop_probe_pending();
+            e.unit.warnings.truncate(warnings);
+            (e.attempt.lambda_warnings.borrow_mut()).truncate(lambda_warnings);
+            (e.attempt.branch_errors.borrow_mut()).truncate(branch_errors);
+            e.decl.failed_mentioned.set(flags.0);
+            *e.decl.stuck_on_goal.borrow_mut() = flags.1.clone();
+            *e.decl.row_joins.borrow_mut() = joins;
+            attempt(e)
+        };
+        let fired = retries::fire(retries::Site::RowsJoined, None, &first_error);
+        let mut second = again(self, row_joins::Joins::again());
+        fired.outcome(&second);
+        // An item's clash that its literal didn't take: the error is the
+        // first attempt's.
+        if matches!(&second, Err(e) if e.kind == Kind::ItemsJoin) {
+            second = again(self, row_joins::Joins::default());
+        }
+        *self.decl.row_joins.borrow_mut() = outer;
+        second
     }
 
     /// [`Self::with_local_retries`]'s loop. A body that fails where a

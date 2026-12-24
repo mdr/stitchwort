@@ -337,6 +337,9 @@ pub(crate) struct Decl {
     /// once, where the first check gave it one ability after another
     /// (`effects::RowSeed`). Empty otherwise.
     pub(crate) row_seeds: RefCell<Vec<crate::effects::RowSeed>>,
+    /// The lists, `if`s and `match`es of a body whose items are functions
+    /// with different abilities (`row_joins`).
+    pub(crate) row_joins: RefCell<crate::row_joins::Joins>,
     /// Whether an instance's signature is being elaborated: there, a data
     /// type's `auto` parameter must be written as a variable
     /// (docs/proposals/interfaces.md §7.5).
@@ -662,6 +665,7 @@ impl Decl {
             hole_log,
             total_rows_only,
             row_seeds,
+            row_joins,
             in_instance_signature,
             generating_unsealed,
             leaf_log,
@@ -759,6 +763,7 @@ impl Decl {
             ("hole_log", hole_log.borrow().is_none()),
             ("total_rows_only", !total_rows_only.get()),
             ("row_seeds", row_seeds.borrow().is_empty()),
+            ("row_joins", row_joins.borrow().is_unused()),
             ("in_instance_signature", !in_instance_signature.get()),
             ("generating_unsealed", !generating_unsealed.get()),
             ("leaf_log", leaf_log.borrow().is_empty()),
