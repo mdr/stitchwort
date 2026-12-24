@@ -128,6 +128,13 @@ def Http.Serve.address: (reach: Net.Interface) → Text
   | Net.Interface.Loopback => "127.0.0.1"
   | Net.Interface.Everywhere => "0.0.0.0"
 
+--| A request's method and path, for a line of the service's own:
+--| `GET /zones/3`. The path is percent-encoded again, so nothing a client
+--| puts in an address can look like the rest of the line. The query and the
+--| headers, where tokens travel, are left out.
+def Http.Serve.requestLine (request: Http.Request): Text :=
+  "${request.method.name} ${Http.Link.text { segments = request.path, query = [] }}"
+
 --| Receives and drops what the caller still sends, until it hangs up or
 --| is gone, the time by `host.elapsed` reaches `deadline` (in microseconds),
 --| or `left` bytes have come.
@@ -213,8 +220,7 @@ def Http.Serve.converse (host: Http.Serve.Host r) (settings: Http.Serve.Settings
       match outcome.failure with
         | Some why =>
           -- The reason is the service's own words, which may quote the caller's.
-          host.say
-            "500 ${request.method.name} ${Http.Link.text { segments = request.path, query = [] }}: ${why}".showingDirection
+          host.say "500 ${Http.Serve.requestLine request}: ${why}".showingDirection
         | None => ()
       Http.Serve.write host settings socket stopBy request.method outcome.response
     | Refused refusal => Http.Serve.write host settings socket stopBy Http.Method.Get refusal.toResponse
@@ -305,11 +311,14 @@ def Http.serveOver (host: Http.Serve.Host r) (reach: Net.Interface) (port: Nat)
 --| It returns when the program is asked to stop (SIGTERM, SIGINT, SIGHUP
 --| or SIGQUIT), once the request in hand is answered: it asks for a clean
 --| stop ([`Net.stopCleanly`]) within `settings.stopTime`, and a request still
---| arriving then is given a quarter of that to finish before its 408.
+--| arriving then is given a quarter of that to finish before its 408. If a
+--| handler is still running when `stopTime` is up, the line that says so
+--| names its request by method and path ([`Http.Serve.requestLine`]), since
+--| a function has no routes to name it by.
 def Http.serveWith (port: Nat := 8080) (respond: Http.Request → {Throw Http.ApiError, Fail, IO | e} Http.Response)
     (reach: Net.Interface := Net.Interface.Loopback) (settings: Http.Serve.Settings := {}):
     {IO, Fail, Partial | e} () :=
-  Http.serveNaming (_ => "a request") port respond reach settings
+  Http.serveNaming Http.Serve.requestLine port respond reach settings
 
 --| What a scripted run of a service left behind ([`Http.Test.scripted`]):
 --| the lines the server said, how it ended (`Ok` once the callers ran
@@ -386,8 +395,9 @@ def Http.Serve.doing (name: Text): Host.Wire := Host.Wire.Words name.showingDire
 --| program says it was still answering if a handler runs past
 --| `settings.stopTime` after a signal and the program is ended
 --| (`asked to stop 8s ago, and still answering GET /zones/{id: Nat}: ended`,
---| on the error stream). `naming` gives words of the program's own, never
---| the client's text, which could forge a line; a direction mark in the
+--| on the error stream). `naming` gives words of the program's own, or the
+--| client's only as [`Http.Serve.requestLine`] encodes them: a client's text
+--| as it came could forge a line. A direction mark in the
 --| name is written out all the same ([`Http.Serve.doing`]). The host keeps
 --| the name while the handler runs.
 def Http.serveNaming (naming: Http.Request → Text) (port: Nat)
@@ -652,6 +662,14 @@ test "Http.serve: a failing handler is a 500 without the reason, which is printe
 test "Http.serve: a direction mark in the name of the request in hand is written out for the host" :=
   (Http.Serve.doing "GET /users/ada\u{202e}nimda \u{200f}").asText == Some "GET /users/ada\\u{202e}nimda \\u{200f}"
     ∧ (Http.Serve.doing "GET /zones/{id: Nat}").asText == Some "GET /zones/{id: Nat}"
+test "Http.serveWith names the request in hand by method and path: encoded, on one line, without the query" :=
+  let named := (address: Text) =>
+    match (Http.Reader.start.feed "GET ${address} HTTP/1.1\r\nHost: a\r\n\r\n".utf8).next.fst with
+      | Complete request _ => Http.Serve.requestLine request
+      | _ => "not read"
+  named "/zones/3?token=abc" == "GET /zones/3"
+    ∧ named "/a:%20ended/b%E2%80%AE" == "GET /a:%20ended/b%E2%80%AE"
+    ∧ Http.Serve.requestLine { Http.Test.get "/a" | path = ["a\nb"] } == "GET /a%0Ab"
 test "Http.serve: a direction mark from the caller is written out in the printed reason" :=
   (Http.Tests.Serve.run [[Net.Step.Says "GET /quoting/ada%E2%80%AEnimda HTTP/1.1\r\nHost: a\r\n\r\n".utf8]]).lines
     == ["listening on 127.0.0.1:8080", "500 GET /quoting/ada%E2%80%AEnimda: no such user ada\\u{202e}nimda", "stopped"]

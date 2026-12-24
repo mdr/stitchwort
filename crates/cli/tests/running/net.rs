@@ -170,6 +170,8 @@ fn built(dir: &Path, mode: &str) -> Command {
 struct Server {
     child: Child,
     lines: Receiver<String>,
+    /// Gives the whole of its error stream once it has ended.
+    errors: Option<std::thread::JoinHandle<String>>,
     port: u16,
 }
 
@@ -183,9 +185,18 @@ impl Server {
         let mut child = command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
+            .stderr(Stdio::piped())
             .spawn()
             .expect("start the program");
+        // Kept for [`Server::said_wrong`], and shown with a failed test.
+        let mut stderr = child.stderr.take().expect("stderr");
+        let errors = std::thread::spawn(move || {
+            let mut said = Vec::new();
+            let _ = stderr.read_to_end(&mut said);
+            let said = String::from_utf8_lossy(&said).into_owned();
+            eprint!("{said}");
+            said
+        });
         let stdout = BufReader::new(child.stdout.take().expect("stdout"));
         let (send, lines) = channel();
         std::thread::spawn(move || {
@@ -198,6 +209,7 @@ impl Server {
         let mut server = Server {
             child,
             lines,
+            errors: Some(errors),
             port: 0,
         };
         let first = server.line(how);
@@ -250,6 +262,12 @@ impl Server {
         use nix::sys::signal::{Signal, kill};
         let pid = nix::unistd::Pid::from_raw(self.child.id().cast_signed());
         kill(pid, Signal::SIGTERM).expect("signal the program");
+    }
+
+    /// Everything the program writes to its error stream, waiting for its end.
+    fn said_wrong(&mut self) -> String {
+        let errors = self.errors.take().expect("asked for once");
+        errors.join().expect("the reader of the error stream")
     }
 
     /// Waits for the program to end by SIGTERM, as it does when it isn't
@@ -896,6 +914,63 @@ fn a_send_under_way_at_a_stop_ends_with_it_in_native_code() {
     }
     let dir = stop_sources("net-stop-sending-native");
     sending_at_a_stop("run --native", &|mode: &str| run(&dir, &["--native"], mode));
+}
+
+/// A handler that computes past `stopTime`: the program is ended by the
+/// signal when that is up, and its error stream says which request it was
+/// answering: `Http.serve` by the route, `Http.serveWith` by the method and
+/// the path, encoded and without the query.
+fn computing_at_a_stop(how: &str, start: Start) {
+    let begin = |mode: &str, request: &str| {
+        let server = Server::start_saying(how, start(mode), "listening on 127.0.0.1:");
+        let mut caller = server.call();
+        caller.write_all(request.as_bytes()).expect("write");
+        (server, caller)
+    };
+    // The count is far more than the time allows, on any runner.
+    let (mut routes, _one) = begin(
+        "routes",
+        "GET /busy/1000000000000 HTTP/1.1\r\nHost: a\r\n\r\n",
+    );
+    let (mut function, _two) = begin(
+        "function",
+        "GET /busy/1000000000000/x:%20ended%E2%80%AE?token=abc HTTP/1.1\r\nHost: a\r\n\r\n",
+    );
+    // Time for each to accept its caller and be in the handler.
+    std::thread::sleep(Duration::from_secs(1));
+    let since = std::time::Instant::now();
+    routes.ask_to_stop();
+    function.ask_to_stop();
+    assert_eq!(
+        routes.said_wrong(),
+        "asked to stop 3s ago, and still answering GET /busy/{count: Nat}: ended\n",
+        "{how}"
+    );
+    assert_eq!(
+        function.said_wrong(),
+        "asked to stop 3s ago, and still answering GET /busy/1000000000000/x:%20ended%E2%80%AE: ended\n",
+        "{how}"
+    );
+    for server in [routes, function] {
+        let took = server.ended_by_the_signal(how, since);
+        assert!(took >= SHORT_STOP, "{how}: ended early, {took:?}");
+    }
+}
+
+#[test]
+fn a_handler_running_past_the_stop_is_named_on_the_machine() {
+    let dir = stop_sources("net-stop-computing");
+    computing_at_a_stop("run", &|mode: &str| run(&dir, &[], mode));
+}
+
+#[test]
+fn a_handler_running_past_the_stop_is_named_by_a_built_executable() {
+    if !have_cc() {
+        return;
+    }
+    let dir = stop_sources("net-stop-computing-build");
+    build(&dir, &[]);
+    computing_at_a_stop("build", &|mode: &str| built(&dir, mode));
 }
 
 #[cfg(feature = "native")]
