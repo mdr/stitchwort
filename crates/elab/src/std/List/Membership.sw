@@ -35,6 +35,33 @@ theorem List.memAppend ∀ (x: a) (xs ys: List a) (h1: x ∈ List.append xs ys):
 
 theorem List.memAppendExample: 3 ∈ List.append [1, 2] [3] := List.memAppendRight 3 [1, 2] [3] (Inl byComputing)
 
+--| An element of a list with one more on the end is in the list or is the
+--| one added.
+theorem List.memSnoc ∀ (x: a) (xs: List a) (last: a): x ∈ xs ++ [last] ↔ x ∈ xs ∨ x = last := {
+  forward = member =>
+    match List.memAppend x xs [last] member with
+      | Inl old => Inl old
+      | Inr (Inl same) => Inr same.flipped
+      | Inr (Inr none) => none.impossible,
+  backward = match
+    | Inl old => List.memAppendLeft x xs [last] old
+    | Inr same => List.memAppendRight x xs [last] (Inl same.flipped)
+}
+
+--| What is added on the end is in the list.
+theorem List.memSnocLast ∀ (xs: List a) (last: a): last ∈ xs ++ [last] :=
+  List.memAppendRight last xs [last] (Inl byComputing)
+
+--| An element that isn't the first is in the rest.
+theorem List.memTailOfNe ∀ (x first: a) (rest: List a) (member: x ∈ [first, ..rest]) (other: x ≠ first): x ∈ rest :=
+  match member with
+    | Inl same => (other same.flipped).impossible
+    | Inr later => later
+
+--| A list of one element has no two different ones.
+theorem List.eqOfLengthOne ∀ (xs: List a) (x y: a) (single: xs.length = 1) (xIn: x ∈ xs) (yIn: y ∈ xs): x = y :=
+  match xs, xIn, yIn with | [z], Inl xSame, Inl ySame => rewrite <- xSame then ySame
+
 --| `f x` is in `List.map xs f` only if `x` is in `xs`, for an injective `f`.
 theorem List.memMapInjective ∀ (f: a → b)
     (inj: ∀ (x y: a) => f x = f y → x = y)
