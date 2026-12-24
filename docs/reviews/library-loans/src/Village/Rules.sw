@@ -128,7 +128,8 @@ theorem respondSteps ∀ (library: Library) (way: Sql.Way) (today: Nat) (request
                 match (Loans.table.all |> .whereThat (stillOut loan)).any.value library with
                   | False => Inl byComputing
                   | True =>
-                    match saved: (Loans.table.set [Sql.to (.returned) (Some today)] (stillOut loan)).apply library with
+                    match saved: (Loans.table.setThat [Sql.to (.returned) (Some today)] (stillOut loan)).apply
+                        library with
                       | Err clash => Inl byComputing
                       | Ok after =>
                         Inr
@@ -190,7 +191,7 @@ def Loan.listed (loan: Loan) (reader: Reader): Overdue :=
 
 --| The open loans due before `today`: the overdue list's left side.
 def lateLoans (today: Nat): Sql.Query Library Loan :=
-  Loans.table.all |> .where (.returned) Sql.isNull |> .where (.due) (Sql.orMore today).not
+  Loans.table.all |> .where (.returned) Sql.isNull |> .where (.due) (Sql.atLeast today).not
 
 --| Rule 3, only: whatever a database may answer the overdue list with,
 --| each line is an open loan due before today, with its reader's name.
@@ -207,7 +208,7 @@ theorem overdueOnly ∀ (library: Library) (today: Nat) (answer: List Overdue)
     let late :=
       Sql.Query.whereSound
         (Loans.table.all |> .where (.returned) Sql.isNull)
-        ((Sql.orMore today).on (.due)).not
+        ((Sql.atLeast today).on (.due)).not
         library
         pair.left
         joined.left
@@ -219,7 +220,7 @@ theorem overdueOnly ∀ (library: Library) (today: Nat) (answer: List Overdue)
             (Both
               (Sql.isNullSound (.returned) pair.left open.right)
               (Both
-                ((Sql.notOrMoreHoldsNat (.due) today pair.left).flipped.trans late.right)
+                ((Sql.notAtLeastHoldsNat (.due) today pair.left).flipped.trans late.right)
                 (Both
                   (Sql.matchesSound (.reader) (.id) pair.left pair.right joined.right.right)
                   found.right.flipped)))))))
@@ -237,12 +238,12 @@ theorem overdueAll ∀ (library: Library) (today: Nat) (answer: List Overdue)
   let inLate: loan ∈ (lateLoans today).rows library :=
     List.memFilterIntro
       (library.loans.filter (Sql.Condition.holds (Sql.isNull.on (.returned))))
-      (Sql.Condition.holds ((Sql.orMore today).on (.due)).not)
+      (Sql.Condition.holds ((Sql.atLeast today).on (.due)).not)
       (List.memFilterIntro library.loans
         (Sql.Condition.holds (Sql.isNull.on (.returned)))
         lent
         (Sql.isNullFinds (.returned) loan out))
-      (rewrite Sql.notOrMoreHoldsNat (.due) today loan then late)
+      (rewrite Sql.notAtLeastHoldsNat (.due) today loan then late)
   let together := Sql.matchesFinds (.reader) (.id) loan reader byComputing borrowed
   let joined :=
     Sql.Query.joinFinds

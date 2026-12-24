@@ -3,23 +3,32 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [L-UNUSED-ABILITY] Hint: `Fail` is declared but never performed
-    ╭─[ reject/moved-rows-print-alike.sw:13:44 ]
+    ╭─[ reject/moved-rows-print-alike.sw:15:44 ]
     │
- 13 │ def bumpAnswer (by: Nat): {Throw ApiError, Fail, State Nat} Response :=
+ 15 │ def bumpAnswer (by: Nat): {Throw ApiError, Fail, State Nat, Abort} Response :=
     │                                            ──┬─  
     │                                              ╰─── nothing here performs `Fail`
     │ 
     │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
 ────╯
-[E-TYPE-MISMATCH] Error: type mismatch
-    ╭─[ reject/moved-rows-print-alike.sw:41:43 ]
+[L-UNUSED-ABILITY] Hint: `Abort` is declared but never performed
+    ╭─[ reject/moved-rows-print-alike.sw:15:61 ]
     │
- 41 │       Http.Route.onKeeps _ _ _ _ _ (by => bumpGrows request count by) (error bad => cases),
+ 15 │ def bumpAnswer (by: Nat): {Throw ApiError, Fail, State Nat, Abort} Response :=
+    │                                                             ──┬──  
+    │                                                               ╰──── nothing here performs `Abort`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/moved-rows-print-alike.sw:43:43 ]
+    │
+ 43 │       Http.Route.onKeeps _ _ _ _ _ (by => bumpGrows request count by) (error bad => cases),
     │                                           ─────────────┬────────────  
     │                                                        ╰────────────── this has the `found` type below
     │ 
-    │ Note 1: expected: count ≤ (State.run count (_ => Http.answer (_ => (((bumpAnswer by as {Fail, Throw ApiError, State Nat}) as {Fail, State Nat, Throw ApiError}) as {Fail, Throw ApiError, State Nat})) request)).fst
-    │            found: count ≤ (State.run count (_ => Http.answer (_ => (bumpAnswer by as {Fail, Throw ApiError, State Nat})) request)).fst
+    │ Note 1: expected: count ≤ (State.run count (_ => Abort.toOption (_ => Http.answer (_ => (((bumpAnswer by as {Fail, Throw ApiError, Abort, State Nat}) as {Abort, Fail, Throw ApiError, State Nat}) as {Fail, Throw ApiError, Abort, State Nat})) request))).fst
+    │            found: count ≤ (State.run count (_ => Abort.toOption (_ => Http.answer (_ => (bumpAnswer by as {Fail, Throw ApiError, Abort, State Nat})) request))).fst
     │ 
     │ Note 2: the two types read the same as written; they differ in where a computation is moved to a row with the same abilities in another order, shown here as `(… as {…})`. A row keeps its abilities in an order: one written out is sorted, and `{A | e}` keeps `A` first. A computation that can't run yet (a call on variables, a `match` on something unknown) moved to another order and back isn't equal to itself by computing: state both facts with the same moves, about the same function at the same type, or prove this one by `cases` on what the computation decides
 ────╯

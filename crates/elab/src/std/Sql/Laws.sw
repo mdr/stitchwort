@@ -47,26 +47,27 @@ theorem Sql.notNullHolds ∀ (of: FieldOf row (Option a)) (r: row): (Sql.notNull
 --| every type; the other half fails where a value may be null.)
 theorem Sql.isHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row): ((Sql.is x).on of).holds r = (of.get r == x) := cases
 
---| A row passes `(Sql.orMore x).on field`, for a column of numbers, exactly
+--| A row passes `(Sql.atLeast x).on field`, for a column of numbers, exactly
 --| when the column is `x` or more there.
-theorem Sql.orMoreHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row): ((Sql.orMore x).on of).holds r = (x ≤ of.get r) :=
+theorem Sql.atLeastHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row):
+    ((Sql.atLeast x).on of).holds r = (x ≤ of.get r) :=
   cases
 
---| A row passes `((Sql.orMore x).on field).not`, for a column of numbers,
+--| A row passes `((Sql.atLeast x).on field).not`, for a column of numbers,
 --| exactly when the column is less than `x` there.
-theorem Sql.notOrMoreHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row):
-    ((Sql.orMore x).on of).not.holds r = (of.get r < x) :=
+theorem Sql.notAtLeastHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row):
+    ((Sql.atLeast x).on of).not.holds r = (of.get r < x) :=
   cases
 
---| A row passes `(Sql.orLess x).on field`, for a column of numbers, exactly when
+--| A row passes `(Sql.atMost x).on field`, for a column of numbers, exactly when
 --| the column is `x` or less there.
-theorem Sql.orLessHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row): ((Sql.orLess x).on of).holds r = (of.get r ≤ x) :=
+theorem Sql.atMostHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row): ((Sql.atMost x).on of).holds r = (of.get r ≤ x) :=
   cases
 
---| A row passes `((Sql.orLess x).on field).not`, for a column of numbers,
+--| A row passes `((Sql.atMost x).on field).not`, for a column of numbers,
 --| exactly when the column is more than `x` there.
-theorem Sql.notOrLessHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row):
-    ((Sql.orLess x).on of).not.holds r = (x < of.get r) :=
+theorem Sql.notAtMostHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row):
+    ((Sql.atMost x).on of).not.holds r = (x < of.get r) :=
   cases
 
 --| A row passes `left.and right` exactly when it passes both.
@@ -210,7 +211,7 @@ theorem Sql.Table.insertHonest ∀ (table: Sql.Table db row) (new: row): (table.
 --| A `set` refused before sending is refused by the model, whatever the
 --| state.
 theorem Sql.Table.setHonest ∀ (table: Sql.Table db row) (changes: List (Sql.Change row)) (condition: Sql.Condition row):
-    (table.set changes condition).Honest :=
+    (table.setThat changes condition).Honest :=
   state clash known => match fit: table.setRefusal changes with | Some other => Eq.cong Err (Option.someInjective known)
 
 --| A `change` refused before sending is refused by the model, whatever
@@ -220,8 +221,8 @@ theorem Sql.Table.changeHonest ∀ (table: Sql.Table db row) (new: row): (table.
 
 --| A delete is never refused before sending.
 theorem Sql.Table.deleteHonest ∀ (table: Sql.Table db row) (condition: Sql.Condition row):
-    (table.delete condition).Honest :=
-  (table.delete condition).plainHonest byComputing
+    (table.deleteThat condition).Honest :=
+  (table.deleteThat condition).plainHonest byComputing
 
 --| Two writes together are honest, whatever they are: the model of
 --| `then` answers the refusal before sending first.
@@ -299,7 +300,7 @@ theorem Sql.Table.insertSaved ∀ (table: Sql.Table db row) (state after: db) (n
 --| still distinct.
 theorem Sql.Table.setSaved ∀ (table: Sql.Table db row) (state after: db)
     (changes: List (Sql.Change row)) (condition: Sql.Condition row)
-    (saved: (table.set changes condition).apply state = Ok after):
+    (saved: (table.setThat changes condition).apply state = Ok after):
     after = table.put state ((table.rows state).map (r => if condition.holds r then Sql.Change.all changes r else r))
       ∧ table.sound after = True :=
   match fit: table.setRefusal changes with | None => table.settleSaved state after _ saved
@@ -316,7 +317,7 @@ theorem Sql.Table.changeSaved ∀ (table: Sql.Table db row) (state after: db) (n
 --| leaves the others and every other table, and the table's keys are
 --| still distinct.
 theorem Sql.Table.deleteSaved ∀ (table: Sql.Table db row) (state after: db) (condition: Sql.Condition row)
-    (saved: (table.delete condition).apply state = Ok after):
+    (saved: (table.deleteThat condition).apply state = Ok after):
     after = table.put state ((table.rows state).filter (r => !(condition.holds r))) ∧ table.sound after = True :=
   table.settleSaved state after _ saved
 
@@ -704,7 +705,7 @@ theorem Sql.Table.insertKeeps ∀ (table: Sql.Table db row) (state after: db) (n
 --| true of, with the changes made, or one it wasn't, as it was.
 theorem Sql.Table.setRow ∀ (table: Sql.Table db row) (state after: db)
     (changes: List (Sql.Change row)) (condition: Sql.Condition row)
-    (saved: (table.set changes condition).apply state = Ok after) (r: row)
+    (saved: (table.setThat changes condition).apply state = Ok after) (r: row)
     (given: r ∈ table.rows after):
     ∃ (old ∈ table.rows state) => (condition.holds old = True ∧ r = Sql.Change.all changes old)
       ∨ (condition.holds old = False ∧ r = old) :=
@@ -724,7 +725,7 @@ theorem Sql.Table.setRow ∀ (table: Sql.Table db row) (state after: db)
 theorem Sql.Table.setKeeps ∀ (table: Sql.Table db row) (state after: db) (changes: List (Sql.Change row))
     (condition: Sql.Condition row) (other: db → part)
     (apart: ∀ (rows: List row) => other (table.put state rows) = other state)
-    (saved: (table.set changes condition).apply state = Ok after):
+    (saved: (table.setThat changes condition).apply state = Ok after):
     other after = other state :=
   rewrite (table.setSaved state after changes condition saved).left then apart _
 
@@ -757,7 +758,7 @@ theorem Sql.Table.changeKeeps ∀ (table: Sql.Table db row) (state after: db) (n
 --| The rows after a saved `delete` are exactly the rows before that the
 --| condition wasn't true of.
 theorem Sql.Table.deleteRow ∀ (table: Sql.Table db row) (state after: db) (condition: Sql.Condition row)
-    (saved: (table.delete condition).apply state = Ok after) (r: row):
+    (saved: (table.deleteThat condition).apply state = Ok after) (r: row):
     r ∈ table.rows after ↔ (r ∈ table.rows state) ∧ (condition.holds r = False) :=
   let keep := (old: row) => !(condition.holds old)
   let isAfter: table.rows after = (table.rows state).filter keep :=
@@ -778,6 +779,6 @@ theorem Sql.Table.deleteRow ∀ (table: Sql.Table db row) (state after: db) (con
 theorem Sql.Table.deleteKeeps ∀ (table: Sql.Table db row) (state after: db)
     (condition: Sql.Condition row) (other: db → part)
     (apart: ∀ (rows: List row) => other (table.put state rows) = other state)
-    (saved: (table.delete condition).apply state = Ok after):
+    (saved: (table.deleteThat condition).apply state = Ok after):
     other after = other state :=
   rewrite (table.deleteSaved state after condition saved).left then apart _

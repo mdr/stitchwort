@@ -16,7 +16,7 @@ def Parcels.table: Sql.Table Depot Parcel := {
   stored = depot rows => byComputing
 }
 
-def heavy: Sql.Query Depot Parcel := Parcels.table.all |> .where (.weight.grams) (Sql.orMore 5)
+def heavy: Sql.Query Depot Parcel := Parcels.table.all |> .where (.weight.grams) (Sql.atLeast 5)
 
 test "a field of a field is a column named by both" :=
   heavy.statement.text == "select \"id\", \"weight.grams\" from \"parcels\" where \"weight.grams\" >= $1"

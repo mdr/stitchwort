@@ -97,14 +97,14 @@ def parcelById (id: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .whereI
 def parcelsOf (owner: Text) (atLeast: Nat): Sql.Ordered Depot Parcel Parcel :=
   Parcels.table.all
     |> .whereIs (.owner) owner
-    |> .where (.grams) (Sql.orMore atLeast)
+    |> .where (.grams) (Sql.atLeast atLeast)
     |> .orderBy (.grams)
     |> .thenBy (Sql.ascending (.id))
 
 def book (parcel: Parcel): Sql.Write Depot := Parcels.table.insert parcel
 
 def deliver (id event: Nat): Sql.Write Depot :=
-  Parcels.table.set [Sql.to (.delivered) True] ((Sql.is id).on (.id))
+  Parcels.table.set [Sql.to (.delivered) True] (.id) (Sql.is id)
     |> .then (Events.table.insert { id = event, parcel = id, kind = "delivered" })
 
 --| A statement as it goes on the wire: the text as it is, each value as

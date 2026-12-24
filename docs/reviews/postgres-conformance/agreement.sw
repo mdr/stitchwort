@@ -273,7 +273,7 @@ def loads (total: Sql.Total (Sql.Joined Courier (Option Parcel)) Nat): Sql.Group
 
 def carried (grams: Nat) (name: Text):
     Sql.Ordered Depot (Sql.Joined Parcel (Option Courier)) (Sql.Joined Parcel (Option Courier)) :=
-  parcels.where (.grams) (Sql.orMore grams)
+  parcels.where (.grams) (Sql.atLeast grams)
     |> .leftJoin (couriers.whereIs (.name) name) Depot.carriedBy.toTarget
     |> .ordered (Sql.ofLeft (.id)).ascending
 
@@ -328,7 +328,11 @@ def fixedOn (state: Depot): List Case := [
       |> .limit 4
       |> .select (Sql.Choice.of ((courier: Option Nat) => courier) |> .with (Sql.ifAny (.id)))),
   ofOrdered "an owner's parcels over a weight, lightest first" state
-    (ownedBy "ada" |> .where (.grams) (Sql.orMore 10) |> .orderBy (.grams) |> .thenBy (Sql.ascending (.id)) |> .limit 1)
+    (ownedBy "ada"
+      |> .where (.grams) (Sql.atLeast 10)
+      |> .orderBy (.grams)
+      |> .thenBy (Sql.ascending (.id))
+      |> .limit 1)
 ]
 
 def pairs: List Sql.Example.Pair :=
@@ -351,7 +355,7 @@ def fixedPairs: List Case :=
   [
     ofOrdered "pairs: joined to itself" pairs (all.join all up |> .ordered (Sql.ofLeft Sql.Example.a).ascending),
     ofOrdered "pairs: left-joined to itself, narrowed" pairs
-      (all.leftJoin (all.where Sql.Example.a (Sql.orLess 1)) up |> .ordered (Sql.ofLeft Sql.Example.a).descending),
+      (all.leftJoin (all.where Sql.Example.a (Sql.atMost 1)) up |> .ordered (Sql.ofLeft Sql.Example.a).descending),
     ofOrdered "pairs: exists over itself" pairs (all.whereAny all down |> .orderBy Sql.Example.a),
     ofOrdered "pairs: not exists over itself" pairs (all.whereNone all up |> .orderBy Sql.Example.a),
     ofOrdered "pairs: exists, the table called sub" pairs (sub.whereAny sub down |> .orderBy Sql.Example.a),
@@ -370,7 +374,7 @@ def fixedPairs: List Case :=
         |> .ordered Sql.byTotal.descending
         |> .thenBy Sql.byKey.ascending
         |> .limit 3),
-    ofOne "pairs: any of none" pairs (all.where Sql.Example.a (Sql.orMore 99) |> .any),
+    ofOne "pairs: any of none" pairs (all.where Sql.Example.a (Sql.atLeast 99) |> .any),
     ofOrdered "pairs: count(*) over a left join" pairs
       (all.leftJoin all down |> .groupBy (Sql.ofLeft Sql.Example.a) Sql.count |> .ordered Sql.byKey.ascending),
     ofOrdered "pairs: counted over a left join" pairs
@@ -440,17 +444,17 @@ def someIds: List Nat := [0, 1, 2, 3, 5, largest]
 
 def parcelLeaf (depot: Depot): {State Nat} Sql.Condition Parcel := match Random.drawBelow 17 with
   | 0 => (Sql.is (pick someIds 1)).on (.id)
-  | 1 => (Sql.orMore (pick someIds 1)).on (.id)
-  | 2 => (Sql.orLess (pick someIds 1)).on (.id)
+  | 1 => (Sql.atLeast (pick someIds 1)).on (.id)
+  | 2 => (Sql.atMost (pick someIds 1)).on (.id)
   | 3 => (Sql.is (pick weights 0)).on (.grams)
-  | 4 => (Sql.orMore (pick [largest + 1, ..weights] 0)).on (.grams)
-  | 5 => (Sql.orLess (pick [largest + 1, ..weights] 0)).on (.grams)
+  | 4 => (Sql.atLeast (pick [largest + 1, ..weights] 0)).on (.grams)
+  | 5 => (Sql.atMost (pick [largest + 1, ..weights] 0)).on (.grams)
   | 6 => (Sql.is (Some (pick courierIds 7))).on (.courier)
   | 7 => (Sql.is None).on (.courier)
   | 8 => (Sql.isNull.on (.courier))
   | 9 => (Sql.notNull.on (.courier))
-  | 10 => (Sql.orMore (Some (pick [largest + 1, ..courierIds] 7))).on (.courier)
-  | 11 => (Sql.orLess None).on (.courier)
+  | 10 => (Sql.atLeast (Some (pick [largest + 1, ..courierIds] 7))).on (.courier)
+  | 11 => (Sql.atMost None).on (.courier)
   | 12 => (Sql.is (Random.drawChance 2)).on (.delivered)
   | 13 => (Sql.is (pick (["zero\u{0}byte", ..texts] ++ depot.parcels.map .owner) "")).on (.owner)
   | 14 => (Sql.byCodePoint (.owner)).atLeast (pick (telling ++ unheld ++ depot.parcels.map .owner) "")
@@ -469,15 +473,15 @@ def parcelCondition (depot: Depot): (depth: Nat) → {State Nat} Sql.Condition P
 
 def courierCondition (): {State Nat} Sql.Condition Courier := match Random.drawBelow 5 with
   | 0 => (Sql.is (pick courierIds 7)).on (.id)
-  | 1 => (Sql.orMore (pick courierIds 7)).on (.id)
+  | 1 => (Sql.atLeast (pick courierIds 7)).on (.id)
   | 2 => (Sql.is (pick texts "")).on (.name)
   | 3 => ((Sql.is (pick texts "")).on (.name)).not
-  | _ => (Sql.orLess largest).on (.id)
+  | _ => (Sql.atMost largest).on (.id)
 
 def eventCondition (): {State Nat} Sql.Condition Event := match Random.drawBelow 4 with
   | 0 => (Sql.is (pick ["delivered", "sorted", "it's \"here\""] "")).on (.kind)
-  | 1 => (Sql.orLess (pick someIds 1)).on (.parcel)
-  | 2 => (Sql.orMore (pick someIds 1)).on (.id)
+  | 1 => (Sql.atMost (pick someIds 1)).on (.parcel)
+  | 2 => (Sql.atLeast (pick someIds 1)).on (.id)
   | _ => ((Sql.is "delivered").on (.kind)).not
 
 def parcelOrder (): {State Nat} Sql.Order Parcel := match Random.drawBelow 10 with
@@ -646,12 +650,12 @@ def genSimpleWrite (depot: Depot): {State Nat} (Text, Sql.Write Depot) := match 
   | 1 => ("insert a parcel", Parcels.table.insert (genParcel depot))
   | 2 => ("insert a courier", Couriers.table.insert (newCourier (pick [7, 8, 9, 10] 9) (pick texts "")))
   | 3 => ("insert an event", Events.table.insert (newEvent (pick [1, 2, 50] 50) (pick [1, 2, 3, 99] 1) (pick texts "")))
-  | 4 => ("set one column", Parcels.table.set [genChange depot] (parcelCondition depot 1))
-  | 5 => ("set two columns", Parcels.table.set [genChange depot, genChange depot] (parcelCondition depot 1))
+  | 4 => ("set one column", Parcels.table.setThat [genChange depot] (parcelCondition depot 1))
+  | 5 => ("set two columns", Parcels.table.setThat [genChange depot, genChange depot] (parcelCondition depot 1))
   | 6 => ("change a parcel", Parcels.table.change (genParcel depot))
-  | 7 => ("delete parcels", Parcels.table.delete (parcelCondition depot 1))
-  | 8 => ("delete couriers", Couriers.table.delete (courierCondition ()))
-  | _ => ("delete events", Events.table.delete (eventCondition ()))
+  | 7 => ("delete parcels", Parcels.table.deleteThat (parcelCondition depot 1))
+  | 8 => ("delete couriers", Couriers.table.deleteThat (courierCondition ()))
+  | _ => ("delete events", Events.table.deleteThat (eventCondition ()))
 
 def genWrite (depot: Depot) (number: Nat): {State Nat} (Text, Sql.Write Depot) :=
   let (first, write) := genSimpleWrite depot
@@ -665,13 +669,13 @@ def genWrite (depot: Depot) (number: Nat): {State Nat} (Text, Sql.Write Depot) :
 
 def edges (state: Depot): List Case := [
   ofQuery "edge: a zero byte in a condition's text" state (ownedBy "zero\u{0}byte"),
-  ofQuery "edge: a number past bigint in a condition" state (parcels.where (.grams) (Sql.orMore (largest + 1))),
+  ofQuery "edge: a number past bigint in a condition" state (parcels.where (.grams) (Sql.atLeast (largest + 1))),
   ofGroups "edge: a bound past bigint on a sum" state
     (parcels.groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum |> .having (Sql.atLeast (largest.toInt + 1))),
   ofQuery "edge: not a zero byte" state (parcels.where (.owner) (Sql.is "zero\u{0}byte").not),
   ofQuery "edge: at most a number past bigint, and not a courier past it" state
     (parcels.whereThat
-      (((Sql.orLess (largest + 1)).on (.grams)).and ((Sql.orMore (Some (largest + 1))).on (.courier)).not)),
+      (((Sql.atMost (largest + 1)).on (.grams)).and ((Sql.atLeast (Some (largest + 1))).on (.courier)).not)),
   ofGroups "edge: a bound past bigint from above" state
     (parcels.groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum |> .having (Sql.atMost (largest.toInt + 1))),
   ofOrdered "edge: a limit past bigint" state (parcels.orderBy (.id) |> .limit (largest + 1)),
@@ -705,42 +709,42 @@ def fixedWrites: List (Text, Sql.Write Depot) := [
     Parcels.table.insert (newParcel 1 "SW9" "cy" 5 (Some 99) False)
   ),
   ("a parcel changed to a courier that isn't there", Parcels.table.change (newParcel 2 "SW2" "bo" 20 (Some 99) False)),
-  ("a courier with parcels renumbered", Couriers.table.set [Sql.to (.id) 70] ((Sql.is 7).on (.id))),
+  ("a courier with parcels renumbered", Couriers.table.set [Sql.to (.id) 70] (.id) (Sql.is 7)),
   ("a parcel with a zero byte", Parcels.table.insert (newParcel 6 "SW\u{0}6" "cy" 5 None False)),
   ("a parcel heavier than bigint", Parcels.table.insert (newParcel 6 "SW6" "cy" (largest + 1) None False)),
   ("a parcel at bigint's top", Parcels.table.insert (newParcel largest "SW6" "cy" largest None False)),
   (
     "delivered, with its event",
-    Parcels.table.set [Sql.to (.delivered) True] ((Sql.is 4).on (.id))
+    Parcels.table.set [Sql.to (.delivered) True] (.id) (Sql.is 4)
       |> .then (Events.table.insert (newEvent 5 4 "delivered"))
   ),
   (
     "delivered, but the parcel isn't there",
-    Parcels.table.set [Sql.to (.delivered) True] ((Sql.is 9).on (.id))
+    Parcels.table.set [Sql.to (.delivered) True] (.id) (Sql.is 9)
       |> .then (Events.table.insert (newEvent 5 9 "delivered"))
   ),
   (
     "an insert, then one that clashes: neither",
     Couriers.table.insert (newCourier 10 "Tortoise") |> .then (Couriers.table.insert (newCourier 7 "Swift"))
   ),
-  ("a courier with parcels deleted", Couriers.table.delete ((Sql.is 7).on (.id))),
-  ("a courier with none deleted", Couriers.table.delete ((Sql.is 9).on (.id))),
-  ("a parcel with events deleted", Parcels.table.delete ((Sql.is 3).on (.id))),
-  ("a parcel without deleted", Parcels.table.delete ((Sql.is 4).on (.id))),
-  ("every event deleted", Events.table.delete ((Sql.orMore 0).on (.id))),
-  ("a tracking set to one that is taken", Parcels.table.set [Sql.to (.tracking) "SW1"] ((Sql.is 2).on (.id))),
-  ("a tracking set to its own", Parcels.table.set [Sql.to (.tracking) "SW1"] ((Sql.is 1).on (.id))),
-  ("one tracking set on two rows", Parcels.table.set [Sql.to (.tracking) "SW9"] ((Sql.is "ada").on (.owner))),
-  ("one tracking set on no rows", Parcels.table.set [Sql.to (.tracking) "SW1"] ((Sql.is "zed").on (.owner))),
-  ("a key moved from under its events", Parcels.table.set [Sql.to (.id) 30] ((Sql.is 3).on (.id))),
-  ("a key moved, with no events", Parcels.table.set [Sql.to (.id) 40] ((Sql.is 4).on (.id))),
-  ("a key moved onto another", Parcels.table.set [Sql.to (.id) 1] ((Sql.is 4).on (.id))),
-  ("a courier set to one that isn't there", Parcels.table.set [Sql.to (.courier) (Some 99)] ((Sql.is 1).on (.id))),
-  ("a weight set past bigint", Parcels.table.set [Sql.to (.grams) (largest + 1)] ((Sql.is 1).on (.id))),
+  ("a courier with parcels deleted", Couriers.table.delete (.id) (Sql.is 7)),
+  ("a courier with none deleted", Couriers.table.delete (.id) (Sql.is 9)),
+  ("a parcel with events deleted", Parcels.table.delete (.id) (Sql.is 3)),
+  ("a parcel without deleted", Parcels.table.delete (.id) (Sql.is 4)),
+  ("every event deleted", Events.table.delete (.id) (Sql.atLeast 0)),
+  ("a tracking set to one that is taken", Parcels.table.set [Sql.to (.tracking) "SW1"] (.id) (Sql.is 2)),
+  ("a tracking set to its own", Parcels.table.set [Sql.to (.tracking) "SW1"] (.id) (Sql.is 1)),
+  ("one tracking set on two rows", Parcels.table.set [Sql.to (.tracking) "SW9"] (.owner) (Sql.is "ada")),
+  ("one tracking set on no rows", Parcels.table.set [Sql.to (.tracking) "SW1"] (.owner) (Sql.is "zed")),
+  ("a key moved from under its events", Parcels.table.set [Sql.to (.id) 30] (.id) (Sql.is 3)),
+  ("a key moved, with no events", Parcels.table.set [Sql.to (.id) 40] (.id) (Sql.is 4)),
+  ("a key moved onto another", Parcels.table.set [Sql.to (.id) 1] (.id) (Sql.is 4)),
+  ("a courier set to one that isn't there", Parcels.table.set [Sql.to (.courier) (Some 99)] (.id) (Sql.is 1)),
+  ("a weight set past bigint", Parcels.table.set [Sql.to (.grams) (largest + 1)] (.id) (Sql.is 1)),
   ("a parcel changed", Parcels.table.change (newParcel 2 "SW2" "o'brien" 0 (Some 9) False)),
   ("a parcel changed to a tracking that is taken", Parcels.table.change (newParcel 2 "SW1" "ada" 20 None True)),
   ("a parcel that isn't there changed", Parcels.table.change (newParcel 60 "SW60" "ada" 20 None True)),
-  ("one column set twice", Parcels.table.set [Sql.to (.grams) 1, Sql.to (.grams) 2] ((Sql.is 1).on (.id))),
+  ("one column set twice", Parcels.table.set [Sql.to (.grams) 1, Sql.to (.grams) 2] (.id) (Sql.is 1)),
   (
     "a parcel that isn't there changed to a tracking that is taken",
     Parcels.table.change (newParcel 60 "SW1" "ada" 20 None True)

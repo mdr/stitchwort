@@ -109,6 +109,17 @@ theorem Sql.addOnModelAllowed ∀ (add: Sql.Add db) (way: Sql.Way) (state: db):
     add.Allows state (add.run way.gap state) :=
   add.runAllowed way.gap state
 
+--| An add the model saved was saved as a database may save it: with a
+--| number no row had, whichever number that is. So what is proved of the
+--| add for every such number ([`Sql.Add.Allows`], [`Sql.Add.savedIs`])
+--| holds of what a handler saved, and a proof about the handler needn't
+--| say how the model chose.
+theorem Sql.Add.onModelSaved ∀ (add: Sql.Add db) (way: Sql.Way) (state after: db) (key: Nat)
+    (ran: add.onModel way state = Ok (key, after)):
+    add.Allows state (Ok (key, after)) :=
+  let allowed: add.Allows state (add.onModel way state) := add.runAllowed way.gap state
+  rewrite ran at allowed then allowed
+
 --| For this library's tests: a transaction that saves `write` and then
 --| throws.
 def Sql.Example.saveThenRefuse (write: Sql.Write db): {Sql db, Fail, Throw Text} () := Sql.transaction (() =>

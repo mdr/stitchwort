@@ -865,6 +865,12 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 }
                 Parts::NotTried => {}
             }
+            // Stuck, and what it asks about is a declaration that has an
+            // error, known only by its type: this one waits for that error
+            // to be fixed, and the report says so, not what didn't compute.
+            if let Some(failed) = mentioned_stand_in(cx, &goal)? {
+                stitchwort_core::Shown::note_failed_mentioned(cx.e, failed);
+            }
             let for_field = match &cx.auto_call {
                 Some(Wanted::Field(field)) => Some(field.clone()),
                 _ => None,
@@ -2059,6 +2065,17 @@ const MAX_READS: usize = 64;
 /// reading gives nothing, so that a context full of leaves is still bounded
 /// work.
 const MAX_VISITED_FACTS: usize = 1024;
+
+/// The stand-in for a declaration with an error ([`Elaborator::stand_in`])
+/// that `goal`, as written, mentions, if any: the first, reading left to
+/// right.
+fn mentioned_stand_in(cx: &Ctx, goal: &Value) -> Result<Option<DefId>> {
+    let term = cx.quote_folded(goal)?;
+    Ok(term.subterms().find_map(|(t, _)| match t {
+        Term::Def(d) if cx.e.is_error_stand_in(*d) => Some(*d),
+        _ => None,
+    }))
+}
 
 /// How many facts whose reading failed `E-AUTO-STUCK` names; the rest are
 /// counted.

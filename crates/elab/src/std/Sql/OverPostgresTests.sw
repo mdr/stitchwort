@@ -783,7 +783,7 @@ test "Sql: a loan's insert asks first whether the number is taken, then whether 
     ]
 
 test "Sql: a delete of books asks first whether a loan points at one of them" :=
-  (Sql.Tests.books.delete ((Sql.is 9).on (.id))).steps.map (step => (step.statement.text, step.atRows))
+  (Sql.Tests.books.deleteThat ((Sql.is 9).on (.id))).steps.map (step => (step.statement.text, step.atRows))
     == [
       (
         "select 1 from \"loans\" where \"book\" in (select \"id\" from \"books\" where (\"id\" = $1)) limit $2",
@@ -825,7 +825,7 @@ test "Sql.overPostgres: a row taken and pointing at nothing is Taken on both, th
       == Ok (Err (Taken "loans"))
 
 test "Sql.overPostgres: a row still pointed at is StillUsed, as on the model, and the delete is not sent" :=
-  let gone := Sql.Tests.books.delete ((Sql.is 1).on (.id))
+  let gone := Sql.Tests.books.deleteThat ((Sql.is 1).on (.id))
   Sql.Tests.lending
     [
       Sql.Tests.asked Sql.Tests.opened

@@ -236,6 +236,12 @@ def Sql.Way.gap: (way: Sql.Way) → Nat
   | Kept => 0
   | Reversed => 1
 
+--| What the model answers an add in `state`, this way round: one of the
+--| outcomes a database may give ([`Sql.Add.onModelSaved`]), with a
+--| different number each way. A proof about a handler that saves an add
+--| splits on this: `match ran: add.onModel way state with`.
+def Sql.Add.onModel (add: Sql.Add db) (way: Sql.Way) (state: db): Result (Nat, db) Sql.Clash := add.run way.gap state
+
 --| [`Sql.transaction`] given what it marks its edges with. A program has
 --| no [`Sql.Closed`] to call it with; it is here for theorems, which meet
 --| it through [`Sql.Closed.aroundIs`].
@@ -313,7 +319,7 @@ def Sql.onModel (start: db) (way: Sql.Way) (prog: () → {Sql db | e} a): {e} (d
           | Ok after => resume (Ok (Ok ())) { world | now = after }
           | Err clash => resume (Ok (Err clash)) world
       | Sql.add add, resume => world =>
-        match add.run world.way.gap world.now with
+        match add.onModel world.way world.now with
           | Ok saved => resume (Ok (Ok saved.fst)) { world | now = saved.snd }
           | Err clash => resume (Ok (Err clash)) world
       | Sql.mark mark, resume => world => resume (Ok ()) (world.marked mark)
