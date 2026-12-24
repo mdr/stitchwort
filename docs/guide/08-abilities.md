@@ -792,6 +792,36 @@ def main(): {IO} () := Net.real (() =>
 
 A signal that ends a program ends it at once. A server that calls `Net.stopCleanly (within := Duration.ofSeconds 8)` first is asked instead: from the first SIGTERM or Ctrl-C every `accept` answers `Err Stopping`, so a loop that leaves on `Stopping`, as `serve` above does, finishes the caller it has and returns. If the program is still running when the time is up, or a second signal comes, it is ended as before. A loop in the middle of a conversation asks `Net.askedToStop ()`, which answers at once. `Http.serve` does all this itself: once asked, a request still arriving gets a quarter of the stop time to finish, then a 408, so a slow client doesn't keep the service from ending with status 0. `stitchwort run`, `--native` and a built executable have sockets, on Linux and macOS; under `--js` a program that reaches `Net.real` or `Net.listenOnly` is refused before it runs (`E-JS-HOST`, which lists the socket operations it reaches, `net.connect` among them for `Net.real`), and in the playground it stops at its first one with "this runner can't perform `net.listen`" (or `net.connect`). A signal ends a program that is waiting in `connect` at once. One that has asked for a clean stop is not interrupted in a `connect`, as it isn't in a `receive`: the connect runs to its own limit, so it finishes only if that limit is shorter than the time the stop allows, and otherwise the program is ended in the middle of it when the stop's time is up. The loops above count their turns so that the test can call them; a server that runs until it is stopped is `Partial` ([chapter 7](07-recursion.md)).
 
+### A database
+
+`Postgres` talks to a PostgreSQL server over `Net`. Nothing in it fails with `Fail`: every operation answers a value that says how it went, and gives back the connection as it then is, which is the one to use next. `Postgres.connect { address = { host = "db.internal", port = 5432 }, user = "desk", database = "desk" }` connects and signs in; `connection.ask { text = "select who from seats where id = $1", values = [Some "1"] }` sends one statement, its values apart from its text so that no value is ever read as SQL, and answers the rows as the texts the server sent; `connection.close` says goodbye. A statement the server refuses is `Err (StatementRefused error)`, with the SQLSTATE in `error.code`, and the connection is still good. A server that hangs up, says nothing for longer than the settings' `replyWithin`, or breaks the protocol has its connection closed there and then (`Err (Lost why)`), and every later use says `Closed`. A failure's `describe` is safe to log: codes and names, and never a value or a row.
+
+A transaction is a function of what it may do, which is to ask the database and to refuse:
+
+<!-- snippet: postgres.sw -->
+```stitchwort
+-- Chapter 8: a transaction on a PostgreSQL connection, as a function that asks the database and may refuse.
+import Std (Clock, Net, Postgres, Throw)
+import Std.Postgres.Ended (Saved, Declined, NotSaved, NobodyKnows)
+
+def lastSeat (who: Text) (): {Postgres.Asking, Throw Text} Nat :=
+  let taken := (Postgres.Asking.ask { text = "select who from seats" }).rows.length
+  if 1 ≤ taken then Throw.throw "no seats left"
+  let _ := Postgres.Asking.ask { text = "insert into seats (who) values ($1)", values = [Some who] }
+  taken + 1
+
+def book (connection: Postgres.Connection): {Net, Clock} Text :=
+  match (connection.transaction (tries := 3) (lastSeat "ada")).fst with
+    | Saved seat => "seat ${seat}"
+    | Declined why => why
+    | NotSaved why => "not booked: ${why.describe}"
+    | NobodyKnows _ => "nobody knows whether the seat was booked"
+```
+
+`lastSeat` can't print, read the clock or call another service: its row has no ability for it. That is what lets `transaction` run it more than once. The transaction is serializable, so the server may take it back when another transaction is in its way (at any statement, or at `COMMIT`), and `transaction` then runs the body again from its beginning, up to `tries` times; the body reads the database afresh, and may decide differently. So a body can be read as if it ran alone. `Saved` carries the value of the run that was committed, and `Declined` what the body threw: its writes are taken back, and the refusal counts only once the server has agreed that what the body read was true. `NotSaved` says nothing was saved and why. `NobodyKnows` is the one unhappy answer nothing can improve: the connection was lost after `COMMIT` was sent and before its answer, and the transaction is not run again, since it may have been saved.
+
+A password is sent only if the settings say `signIn = PasswordSentInTheClear secret`, which is right on a link nobody else can read; there is no encrypted link yet, and a server that asks for SCRAM is answered `NotSupportedYet`. A test puts a scripted server in the real one's place with `Net.expecting` (std/Postgres/ConnectionTests.sw has many).
+
 ## Files
 
 `Files` is the ability for the disk, separate from `IO`: a function whose row says only `{Files}` can read and write files and nothing else (it can't print), and its handler decides which files: a pretend disk in a test, the real one in `main`. `{IO}` promises nothing of the kind: it means everything outside the program, the disk included. It has four operations, each on a whole file or one folder, and each returns a `Result`, so a missing file is a value to handle rather than a crash:
