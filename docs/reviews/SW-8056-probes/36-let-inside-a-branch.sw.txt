@@ -1,0 +1,26 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+def unused (c: Nat): {IO} Nat :=
+  let r := if c == 0 then (let y := (if c == 0 then shout else whisper) "inner"; 5) else 3
+  r
+
+def lastLine (c: Nat): {IO} Nat :=
+  if c == 0 then (let y := (if c == 0 then shout else whisper) "last line"; y + 1) else 3
+
+def named (c: Nat): {IO} Nat :=
+  let r := if c == 0 then (let y := shout "named"; 5) else 3
+  r
+
+def main(): {IO} () := IO.print "${unused 0} ${lastLine 0} ${named 0}"

@@ -1,0 +1,32 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+type Cache = { get: Text → {Fail} Nat, name: Text }
+
+def pick (c: Nat): Text → {Fail} Nat := if c == 0 then bad else good
+
+def main(): {IO} () :=
+  let c := 0
+  let a := Fail.toOption (() => pick c "x")
+  let b := Fail.toOption (() => (pick c) "x")
+  let e := Fail.toOption (() => "x" |> (if c == 0 then bad else good))
+  let f := Fail.toOption (() => (match c with
+    | 0 => bad
+    | _ => good) "x")
+  let g := Fail.toResult (() => (bad, 1).fst "x")
+  let cache: Cache := { get = bad, name = "n" }
+  let h := Fail.toOption (() => cache.get "x")
+  let i := Fail.toOption (() => (if c == 0 then cache else cache).get "x")
+  let j: Option Nat := Fail.toOption (() => (if c == 0 then bad else good) "x")
+  IO.print "${a.isSome} ${b.isSome} ${e.isSome} ${f.isSome} ${g.isOk} ${h.isSome} ${i.isSome} ${j.isSome}"

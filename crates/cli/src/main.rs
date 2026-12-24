@@ -994,7 +994,9 @@ enum Command {
         #[arg(long)]
         strict: bool,
         /// Compile the program to JavaScript and run it with Node.js (`node`
-        /// on the PATH), which is much faster
+        /// on the PATH), which is much faster. The trace of host calls that
+        /// `STITCHWORT_TRACE_HOST=1` prints on every other runner isn't
+        /// available with it
         #[arg(long)]
         js: bool,
         /// Run on the reference evaluator (the type checker's own, which is

@@ -60,8 +60,16 @@ error: 0001_end.sql failed at the end, as what its statements did was being save
 == a column whose type is a domain with a default has a default (SW-8156)
 not in the schema file's data: sales.asked is price, a type the library has no kind for: the column is left out
 not in the schema file's data: sales.paid is cost, a type the library has no kind for: the column is left out
-wrote WORK/Domains.sw: 1 tables
+wrote WORK/Domains.sw: 1 table
 (exit 0)
+
+== a column whose domain is never null, or is made from one that is, must be given (SW-8170)
+not in the schema file's data: sales.asked is needed, a type the library has no kind for: the column is left out, and since it must be given and has no default, every insert the library sends would be refused
+not in the schema file's data: sales.paid is wanted, a type the library has no kind for: the column is left out, and since it must be given and has no default, every insert the library sends would be refused
+not in the schema file's data: sales.given is wanted, a type the library has no kind for: the column is left out
+wrote WORK/Needed.sw: 1 table
+error: sales.asked, sales.paid: must be given, has no default, and has a type the library has no kind for, so every insert the library sends to that table would be refused. Give the column a default, or let it be null
+(exit 1)
 
 == create index concurrently beside another statement: refused before anything runs
 error: 0001_one.sql: `create index concurrently one_id …` can't run inside a transaction, so it must be the only statement of its file

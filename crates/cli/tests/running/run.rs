@@ -236,6 +236,23 @@ fn the_example_session() {
     );
 }
 
+/// A call whose function an expression works out prints what the same call by
+/// name does, in a callback whose result type the call settles and in the
+/// branches of an `if` or a `match`: the example prints each pair's lines
+/// twice.
+#[test]
+fn a_computed_call_in_a_callback_or_a_branch_runs_as_a_named_one_does() {
+    let printed = succeeds(&example("computed-call-in-callback.sw"), b"");
+    let callback = "start callback\nran x\nend callback\n2\n";
+    let map = "item 1\nran map\nitem 2\nran map\n[1, 1]\n";
+    let branches = "ran then\nran then, a value in else\nran else, a value in then\nran match arm\n\
+                    ran let with a type\nafter the lets\nran line\n5\n";
+    assert_eq!(
+        printed,
+        format!("{callback}{callback}{map}{map}False False\n{branches}{branches}")
+    );
+}
+
 /// The prompt appears before the program waits for input: output is flushed
 /// before every read, even though standard output is a pipe.
 #[test]

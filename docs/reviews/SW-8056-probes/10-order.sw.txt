@@ -1,0 +1,77 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+ability Ask where
+  ask: Nat → {Ask} Nat
+
+def quiet (n: Nat): {Ask} Nat := Ask.ask n
+
+def loud (n: Nat): {Ask} Nat := Ask.ask (n + 100)
+
+def loopC: Nat → {IO} Nat
+  | 0 => 0
+  | Succ n =>
+    (if n == 1 then shout else whisper) "a${n}"
+    (if n == 1 then whisper else shout) "b${n}"
+    let r := (if n == 1 then shout else whisper) "c${n}"
+    r + loopC n
+
+def loopN: Nat → {IO} Nat
+  | 0 => 0
+  | Succ n =>
+    if n == 1 then shout "a${n}" else whisper "a${n}"
+    if n == 1 then whisper "b${n}" else shout "b${n}"
+    let r := if n == 1 then shout "c${n}" else whisper "c${n}"
+    r + loopN n
+
+def inArm (c: Nat): {IO} Nat :=
+  if c == 0 then
+    (if c == 0 then shout else whisper) "arm 1"
+    (if c == 0 then whisper else shout) "arm 2"
+  else 0
+
+def asking (c: Nat): {Ask} Nat :=
+  (if c == 0 then quiet else loud) 1
+  let r := (if c == 0 then quiet else loud) 2
+  let s: Nat := (if c == 0 then loud else quiet) 3
+  r + s
+
+def handled (c: Nat): {IO} Nat :=
+  handle asking c with
+    | return result => result
+    | Ask.ask n, resume =>
+      (if n > 50 then shout else whisper) "asked ${n}"
+      let r := resume n
+      (if n > 50 then shout else whisper) "answered ${n}"
+      r
+
+def twiceResumed (c: Nat): {IO} Nat :=
+  handle asking c with
+    | return result => result
+    | Ask.ask n, resume =>
+      (if n > 50 then shout else whisper) "asked ${n}"
+      resume n + resume (n + 1)
+
+def beforeFail (c: Nat): {IO, Fail} Nat :=
+  (if c == 0 then shout else whisper) "before"
+  (if c == 0 then bad else good) "stop"
+  (if c == 0 then shout else whisper) "never"
+
+def main(): {IO} () :=
+  IO.print "${loopC 3}"
+  IO.print "${loopN 3}"
+  IO.print "${inArm 0}"
+  IO.print "${handled 0}"
+  IO.print "${twiceResumed 0}"
+  IO.print "${Fail.orElse 7 (() => beforeFail 0)}"

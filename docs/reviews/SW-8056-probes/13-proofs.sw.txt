@@ -1,0 +1,33 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+def add1 (n: Nat): {Fail} Nat := n + 1
+
+def fails (n: Nat): {Fail} Nat := Fail.fail "no"
+
+def run (c: Nat): {Fail} Nat :=
+  let r := (if c == 0 then add1 else fails) 4
+  r + 1
+
+theorem ok: Fail.orElse 0 (() => run 0) = 6 := byComputing
+
+theorem no: Fail.orElse 0 (() => run 1) = 0 := byComputing
+
+theorem inProof: 1 = 1 :=
+  let k := (if 0 == 0 then add1 else fails) 4
+  let j: 2 = 2 := byComputing
+  byComputing
+
+def main(): {IO} () :=
+  IO.print "${Fail.orElse 0 (() => run 0)}"

@@ -67,6 +67,8 @@ type Limits = { minGrams: SafeNat, maxGrams: SafeNat }
 
 Numbers need one decision each. A JSON number read by JavaScript is a float, exact only up to 2^53, so a plain `Nat` field doesn't compile until you say what you mean. `SafeNat` is a number that fits (what a client should send you); `@[json.digits]` writes a `Nat` of any size with all its digits (fine for what you send, when you know it is small).
 
+A moment and a day need none: an `Instant` field is written `"2026-12-24T14:08:01Z"` and a `Date` field `"2026-12-24"`, and a body with anything else there is refused with a message such as `arriveBy: expected a day such as "2026-12-24", found "tomorrow"`. [`order-placed-at.sw`](../../examples/accept/order-placed-at.sw) is a small service with both.
+
 ### The rules
 
 The rules are ordinary functions and types, with no HTTP in them.
@@ -440,15 +442,15 @@ What `main` trusts beyond the kernel (each explained by `--trust`):
   outside itself, it can do 15 things:
     IO.print, clock.now, clock.elapsed, clock.pause, env.get, net.listen, net.accept, net.receive,
     net.send, net.finish, net.close, net.stopListening, stop.heed, stop.doing, stop.asked
-  52 definitions run as the runtime's own code, not as written:
+  56 definitions run as the runtime's own code, not as written:
     Bytes.append, Bytes.concat, Bytes.decEq, Bytes.drop, Bytes.find, Bytes.get, Bytes.length,
     Bytes.slice, Bytes.startsWith, Bytes.take, Bytes.toText, Effect.bind, Effect.bindD,
     Effect.foldComp, Effect.foldD, Effect.lift, Effect.mapSig, Effect.now, Effect.pfix,
-    Effect.runPure, Effect.translate, Int.decEq, Int.less, Int.natAbs, Int.neg, Int.sub, Int.toText,
-    Nat.add, Nat.divFuel, Nat.equal, Nat.leq, Nat.mul, Nat.sub, Nat.toInt, Nat.toText, Text.append,
-    Text.compare, Text.concat, Text.contains, Text.decEq, Text.drop, Text.fromList, Text.join,
-    Text.length, Text.repeat, Text.splitList, Text.take, Text.toInt, Text.toList, Text.toNat,
-    Text.trim, Text.utf8
+    Effect.runPure, Effect.translate, Int.add, Int.decEq, Int.div, Int.less, Int.modNat, Int.mul,
+    Int.natAbs, Int.neg, Int.sub, Int.toText, Nat.add, Nat.divFuel, Nat.equal, Nat.leq, Nat.mul,
+    Nat.sub, Nat.toInt, Nat.toText, Text.append, Text.compare, Text.concat, Text.contains,
+    Text.decEq, Text.drop, Text.fromList, Text.join, Text.length, Text.repeat, Text.splitList,
+    Text.take, Text.toInt, Text.toList, Text.toNat, Text.trim, Text.utf8
 audited 3 theorems and 37 generated lemmas: 0 failed, 0 with warnings, 40 passed
 ```
 
@@ -597,14 +599,14 @@ What `main` trusts beyond the kernel (each explained by `--trust`):
     IO.print, clock.now, clock.elapsed, clock.pause, net.listen, net.accept, net.connect,
     net.receive, net.send, net.finish, net.close, net.stopListening, stop.heed, stop.doing,
     stop.asked
-  44 definitions run as the runtime's own code, not as written:
+  49 definitions run as the runtime's own code, not as written:
     Bytes.append, Bytes.concat, Bytes.decEq, Bytes.drop, Bytes.find, Bytes.get, Bytes.length,
     Bytes.slice, Bytes.startsWith, Bytes.take, Bytes.toText, Bytes.toTextLossy, Effect.bind,
     Effect.bindD, Effect.foldComp, Effect.foldD, Effect.lift, Effect.mapSig, Effect.now, Effect.pfix,
-    Effect.runPure, Effect.translate, Int.decEq, Int.toText, Nat.add, Nat.divFuel, Nat.equal,
-    Nat.leq, Nat.mul, Nat.sub, Nat.toInt, Nat.toText, Text.append, Text.concat, Text.contains,
-    Text.decEq, Text.drop, Text.fromList, Text.join, Text.splitList, Text.toList, Text.toNat,
-    Text.trim, Text.utf8
+    Effect.runPure, Effect.translate, Int.add, Int.decEq, Int.div, Int.modNat, Int.mul, Int.toText,
+    Nat.add, Nat.divFuel, Nat.equal, Nat.leq, Nat.mul, Nat.sub, Nat.toInt, Nat.toText, Text.append,
+    Text.concat, Text.contains, Text.decEq, Text.drop, Text.fromList, Text.join, Text.splitList,
+    Text.take, Text.toList, Text.toNat, Text.trim, Text.utf8
 audited 0 theorems and 1 generated lemma: 0 failed, 0 with warnings, 1 passed
 ```
 

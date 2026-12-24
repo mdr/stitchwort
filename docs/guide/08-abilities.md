@@ -669,23 +669,25 @@ To test code that performs `IO`, handle it: `IO.simulate` runs a computation aga
 
 ### The clock and the environment
 
-The time and the program's environment variables are abilities of their own, `Clock` and `Env`, so a function's row says that it reads them, and a test decides what they say. `Clock.now ()` gives an `Instant` (read it with `toSeconds`, `toMillis` or `toMicros`), and `Env.get name` an `Option Text`, with `Env.getOr name fallback` for a default. `main` puts the real ones on with `Clock.real` and `Env.real`; a test uses `Clock.fixed` (or `Clock.ticking`, which moves on at each reading) and `Env.fixed`:
+The time and the program's environment variables are abilities of their own, `Clock` and `Env`, so a function's row says that it reads them, and a test decides what they say. `Clock.now ()` gives an `Instant`, a moment, and `Env.get name` an `Option Text`, with `Env.getOr name fallback` for a default. `main` puts the real ones on with `Clock.real` and `Env.real`; a test uses `Clock.fixed` (or `Clock.ticking`, which moves on at each reading) and `Env.fixed`:
 
 <!-- snippet: clock.sw -->
 ```stitchwort
 -- Chapter 8: the clock and the environment, real in `main` and fixed in a test.
-import Std (Clock, Env, IO, Instant)
+import Std (Clock, Date, Env, IO, Instant)
 
-def greeting (): {Clock, Env} Text :=
-  "Hello, ${Env.getOr "USER" "stranger"}, ${(Clock.now ()).toSeconds} seconds into 1970"
+def greeting (): {Clock, Env} Text := "Hello, ${Env.getOr "USER" "stranger"}, it is ${Clock.now ()}"
 
 test "greets by name, at a known time" :=
-  Clock.fixed (Instant.ofSeconds 90) (() => Env.fixed [("USER", "Ada")] greeting) == "Hello, Ada, 90 seconds into 1970"
+  let teatime := Instant.at (Date.of 2026 12 24) 16 0 0
+  Clock.fixed teatime (() => Env.fixed [("USER", "Ada")] greeting) == "Hello, Ada, it is 2026-12-24T16:00:00Z"
 
 def main(): {IO} () := Clock.real (() => Env.real (() => IO.print (greeting ())))
 ```
 
 In the playground there is no environment, so every variable reads as not set.
+
+An `Instant` shows as its text in UTC, `2026-12-24T16:00:00Z` (the form is RFC 3339's, which other programs read), and `Instant.read` reads such a text back, as an `Option`. `instant.date` is the day it falls on, a `Date` (`date.year`, `date.weekday`, `date.addDays 7`), and `instant.hour`, `minute` and `second` the time of day, all in UTC: the library has no time zones. `instant.plus (Duration.ofSeconds 3600)` is an hour later, `later.since earlier` is the `Duration` between two moments, and `<` says which comes first.
 
 `Clock.now` is the time of day, which the machine's owner can set, so it may jump either way. To measure how long something took, or whether a time limit has passed, take two readings of `Clock.elapsed ()`, a `Duration` that only goes forward. `Clock.pause (Duration.ofMillis 200)` waits (under `--js`, whole milliseconds, rounded up). Under `Clock.fixed` and `Clock.ticking` a pause returns at once and moves `elapsed` on by its length, so a test of code that waits takes no time. The playground can't wait: there `Clock.pause` stops the run with "this runner can't perform `clock.pause`, which waits for a length of time".
 
@@ -790,7 +792,7 @@ def main(): {IO} () := Net.real (() =>
 
 `Net.scriptedWith` does the same with failures: a `listen` or `send` that answers an error, or `accept`s or `connect`s that fail before a caller gets through, or (`stopAfter`) the program asked to stop while it serves a caller. No time passes in either, so a silent caller times out at every `receive`. A loop that keeps a limit on a whole request, by reading `Clock.elapsed`, is tested with `Net.scriptedTimed` inside `Clock.fixed`: there each `receive` moves the clock on by as long as it waited, and a caller's `Waits length` step is a silence of that length, so a caller who says a byte every two seconds runs into a three-second limit.
 
-A signal that ends a program ends it at once. A server that calls `Net.stopCleanly (within := Duration.ofSeconds 8)` first is asked instead: from the first SIGTERM or Ctrl-C every `accept` answers `Err Stopping`, so a loop that leaves on `Stopping`, as `serve` above does, finishes the caller it has and returns. If the program is still running when the time is up, or a second signal comes, it is ended as before. A loop in the middle of a conversation asks `Net.askedToStop ()`, which answers at once. `Http.serve` does all this itself: once asked, a request still arriving gets a quarter of the stop time to finish, then a 408, so a slow client doesn't keep the service from ending with status 0. `stitchwort run`, `--native` and a built executable have sockets, on Linux and macOS; under `--js` a program that reaches `Net.real` or `Net.listenOnly` is refused before it runs (`E-JS-HOST`, which lists the socket operations it reaches, `net.connect` among them for `Net.real`), and in the playground it stops at its first one with "this runner can't perform `net.listen`" (or `net.connect`). A signal ends a program that is waiting in `connect` at once. One that has asked for a clean stop is not interrupted in a `connect`, as it isn't in a `receive`: the connect runs to its own limit, so it finishes only if that limit is shorter than the time the stop allows, and otherwise the program is ended in the middle of it when the stop's time is up. The loops above count their turns so that the test can call them; a server that runs until it is stopped is `Partial` ([chapter 7](07-recursion.md)).
+A signal that ends a program ends it at once. A server that calls `Net.stopCleanly (within := Duration.ofSeconds 8)` first is asked instead: from the first SIGTERM or Ctrl-C every `accept` answers `Err Stopping`, so a loop that leaves on `Stopping`, as `serve` above does, finishes the caller it has and returns. If the program is still running when the time is up, or a second signal comes, it is ended as before. A loop in the middle of a conversation asks `Net.askedToStop ()`, which answers at once. A `send` under way goes on, but not past the 8 seconds: it answers `TooSlow` then, if its own limit isn't sooner, so a caller who has stopped reading doesn't keep the server from returning. `Http.serve` does all this itself: once asked, a request still arriving gets a quarter of the stop time to finish, then a 408, so a slow client doesn't keep the service from ending with status 0. `stitchwort run`, `--native` and a built executable have sockets, on Linux and macOS; under `--js` a program that reaches `Net.real` or `Net.listenOnly` is refused before it runs (`E-JS-HOST`, which lists the socket operations it reaches, `net.connect` among them for `Net.real`), and in the playground it stops at its first one with "this runner can't perform `net.listen`" (or `net.connect`). A signal ends a program that is waiting in `connect` at once. One that has asked for a clean stop is not interrupted in a `connect`, as it isn't in a `receive`: the connect runs to its own limit, so it finishes only if that limit is shorter than the time the stop allows, and otherwise the program is ended in the middle of it when the stop's time is up. The loops above count their turns so that the test can call them; a server that runs until it is stopped is `Partial` ([chapter 7](07-recursion.md)).
 
 ### A database
 

@@ -44,7 +44,9 @@ use stitchwort_core::ResourceError;
 
 use crate::effect::EffectCounts;
 use crate::host::table::{HostState, MAX_DEPTH, Wire};
-use crate::host::{NoTerminal, RunError, Terminal, read_all, read_bytes, read_line, write_text};
+use crate::host::{
+    NoTerminal, RunError, Terminal, read_all, read_bytes, read_line, trace, write_text,
+};
 use crate::ir::{Ability, MainRow, Program, Shapes};
 use crate::machine::Machine;
 use crate::native_abi::{NativeExecutor, NativeIslands};
@@ -1202,7 +1204,18 @@ impl<'t, E: Executor> Runner<'t, E> {
             Value::Data(_, fields) => fields[0].clone(),
             _ => unreachable!("an `IO` operation has a field"),
         };
-        Ok(if tag == s.print {
+        // `host`'s operations are traced where they are performed.
+        let traced = if tag != s.host && trace::on() {
+            io_call(&s, &io)
+        } else {
+            None
+        };
+        if let Some((name, asked)) = &traced
+            && [s.read_line, s.read_all, s.read_bytes].contains(&tag)
+        {
+            trace::started(name, asked);
+        }
+        let reply = if tag == s.print {
             // `print`, `readLine` and `readAll` leave keys mode first (D1260).
             self.terminal.keys_mode(false, output)?;
             let text = crate::prims::text_of(&field()).clone();
@@ -1290,7 +1303,71 @@ impl<'t, E: Executor> Runner<'t, E> {
             }
         } else {
             panic!("internal error: an unknown `IO` operation {io:?}")
-        })
+        };
+        if let Some((name, asked)) = traced {
+            trace::done(name, &asked, &io_answer(&s, tag, &reply));
+        }
+        Ok(reply)
+    }
+}
+
+/// `io`'s name and its argument by size, for the trace of host calls.
+fn io_call(s: &Shapes, io: &Value) -> Option<(&'static str, String)> {
+    let tag = io.tag()?;
+    let text = || match io {
+        Value::Data(_, fields) => trace::characters(&crate::prims::text_of(&fields[0]).to_str()),
+        _ => String::new(),
+    };
+    Some(if tag == s.print {
+        ("print", text())
+    } else if tag == s.write {
+        ("write", text())
+    } else if tag == s.print_error {
+        ("printError", text())
+    } else if tag == s.read_line {
+        ("readLine", String::new())
+    } else if tag == s.read_all {
+        ("readAll", String::new())
+    } else if tag == s.read_bytes {
+        ("readBytes", String::new())
+    } else if tag == s.console {
+        ("console", String::new())
+    } else if tag == s.keys_mode {
+        ("keysMode", "a flag".into())
+    } else if tag == s.random_seed {
+        ("randomSeed", String::new())
+    } else if tag == s.args {
+        ("args", String::new())
+    } else {
+        return None;
+    })
+}
+
+/// The answer to `IO`'s operation `tag` by size, in the words the reference
+/// runner uses (`stitchwort_driver::run`).
+fn io_answer(s: &Shapes, tag: u32, reply: &Value) -> String {
+    let some = match reply {
+        Value::Data(t, fields) if *t == s.some => Some(&fields[0]),
+        _ => None,
+    };
+    if tag == s.read_all {
+        trace::characters(&crate::prims::text_of(reply).to_str())
+    } else if tag == s.read_line
+        && let Some(line) = some
+    {
+        trace::characters(&crate::prims::text_of(line).to_str())
+    } else if tag == s.read_bytes
+        && let Some(bytes) = some
+    {
+        trace::count(crate::prims::items(s, bytes).count(), "byte")
+    } else if tag == s.random_seed {
+        "a number".into()
+    } else if tag == s.args {
+        trace::count(crate::prims::items(s, reply).count(), "item")
+    } else if tag == s.console {
+        "a record".into()
+    } else {
+        "nothing".into()
     }
 }
 

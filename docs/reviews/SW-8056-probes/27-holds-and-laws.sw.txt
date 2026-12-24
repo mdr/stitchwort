@@ -1,0 +1,38 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing, Decidable, byDecision)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+
+def add1 (n: Nat): {Fail} Nat := n + 1
+
+def fails (n: Nat): {Fail} Nat := Fail.fail "no"
+
+def runs (c: Nat): {Fail} Nat :=
+  let r: Nat := (if c == 0 then add1 else fails) 4
+  r + 1
+
+def runsLast (c: Nat): {Fail} Nat := (if c == 0 then add1 else fails) 4
+
+theorem law: Fail.orElse 0 (() => runs 0) = 6 := byComputing
+
+theorem lastLaw: Fail.orElse 0 (() => runsLast 1) = 0 := byComputing
+
+theorem lastIsCall (c: Nat): runsLast c = (if c == 0 then add1 else fails) 4 := byComputing
+
+theorem inBlock: Fail.orElse 0 (() => runs 1) = 0 :=
+  (if 0 == 0 then add1 else fails) 4
+  byComputing
+
+test "computed in a test" := Fail.orElse 0 (() => (if 0 == 0 then add1 else fails) 4) == 5
+
+def main(): {IO} () := IO.print "x"

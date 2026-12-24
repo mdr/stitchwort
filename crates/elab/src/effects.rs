@@ -4582,7 +4582,8 @@ fn comp_check_in_unhinted(
                     ));
                     let ty = cx.eval(&ty)?;
                     if !may_perform(cx, value)? {
-                        (check(cx, value, &ty)?, ty, false)
+                        let (term, ran) = check_typed_let(cx, value, row, &ty)?;
+                        (term, ty, ran)
                     } else if let Some((term, _)) = plain_value(cx, value, row, Some(&ty))? {
                         (term, ty, false)
                     } else {
@@ -4610,16 +4611,29 @@ fn comp_check_in_unhinted(
                     (c, ty, true)
                 }
                 None => {
-                    let (term, ty) = crate::Elaborator::settled_let(cx, value)?;
+                    let (term, ty, ran) = plainly_or_run_branches(
+                        cx,
+                        value,
+                        crate::Elaborator::settled_let,
+                        |cx, value| comp_infer(cx, value, row),
+                    )?;
                     let ty = settle_let_lambda(cx, value, ty)?;
-                    if let Some(began) = pipe_began
-                        && crate::pipe::only_arms_say(cx, &began, &name.text, body, &ty)?
+                    if ran {
+                        (term, ty, true)
+                    } else if let Some((c, ty)) =
+                        run_computed_call(cx, value, row, &term, &ty, "let")?
                     {
-                        return arms_first(cx, row, t, name, (term, ty), body, as_written);
+                        (c, ty, true)
+                    } else {
+                        if let Some(began) = pipe_began
+                            && crate::pipe::only_arms_say(cx, &began, &name.text, body, &ty)?
+                        {
+                            return arms_first(cx, row, t, name, (term, ty), body, as_written);
+                        }
+                        cause = partial_cause(cx, value);
+                        written = crate::dot::written_of(cx, &term)?;
+                        (term, ty, false)
                     }
-                    cause = partial_cause(cx, value);
-                    written = crate::dot::written_of(cx, &term)?;
-                    (term, ty, false)
                 }
             };
             cx.e.note_let_binder(cx, name, &ty);
@@ -4654,12 +4668,26 @@ fn comp_check_in_unhinted(
                 }
                 (c, ty, true)
             } else {
-                let (term, ty) =
-                    infer(cx, first).map_err(|d| crate::rewrite::note_statement(d, first))?;
-                let (term, ty) = insert(cx, term, ty)?;
-                missing = crate::no_effect::missing_arguments(cx, first, &ty)?;
-                crate::no_effect::check_value(cx, first, &term, &ty)?;
-                (term, ty, false)
+                let (term, ty, ran) = plainly_or_run_branches(
+                    cx,
+                    first,
+                    |cx, first| {
+                        let (term, ty) = infer(cx, first)?;
+                        insert(cx, term, ty)
+                    },
+                    |cx, first| comp_infer(cx, first, row),
+                )
+                .map_err(|d| crate::rewrite::note_statement(d, first))?;
+                if ran {
+                    (term, ty, true)
+                } else if let Some((c, ty)) = run_computed_call(cx, first, row, &term, &ty, "line")?
+                {
+                    (c, ty, true)
+                } else {
+                    missing = crate::no_effect::missing_arguments(cx, first, &ty)?;
+                    crate::no_effect::check_value(cx, first, &term, &ty)?;
+                    (term, ty, false)
+                }
             };
             sequence_with_fact(cx, row, t, "_", term, ty, effectful, |cx| {
                 let checked = comp_check_in(cx, rest, row, t, as_written);
@@ -4858,12 +4886,12 @@ fn comp_check_in_unhinted(
             if let Some(c) = unknown_row_value(cx, expr, row, t)? {
                 return Ok(c);
             }
-            let v = match check(cx, expr, t) {
-                Ok(v) => v,
-                Err(e) if crate::undo::fatal(&e) => return Err(e),
-                Err(e) => return Err(call_not_allowed(cx, e, expr, row)?),
-            };
-            done(cx, row, t, v)
+            match check_or_run_computed(cx, expr, row, t, "last line") {
+                Ok((c, true)) => Ok(c),
+                Ok((v, false)) => done(cx, row, t, v),
+                Err(e) if crate::undo::fatal(&e) => Err(e),
+                Err(e) => Err(call_not_allowed(cx, e, expr, row)?),
+            }
         }
     }
 }
@@ -5288,7 +5316,11 @@ fn unknown_row_value(cx: &mut Ctx, expr: &Expr, row: &Row, t: &Value) -> Result<
         };
         Ok((!empty || partial).then_some(term))
     };
-    Ok(crate::undo::attempt(cx, |cx| crate::undo::transaction(cx, compared))?.flatten())
+    let ran = crate::undo::attempt(cx, |cx| crate::undo::transaction(cx, compared))?.flatten();
+    if ran.is_some() && computed_head(cx, expr)?.is_some() {
+        count_computed_call(expr, "callback");
+    }
+    Ok(ran)
 }
 
 /// Whether `expr` is a call (or a variable) whose value has a computation
@@ -5447,6 +5479,364 @@ fn run_scrutinees(
     })
 }
 
+/// The function of a call whose type a name doesn't tell, with how many
+/// explicit arguments the call gives it: worked out by an `if`, a `match`, a
+/// field or any other expression, and then applied or piped into, or
+/// returned by a named function or a method given more arguments than its
+/// own type takes (`table.getOr whisper "x"`, where `getOr` returns an `a`).
+/// [`may_perform`] judges a call before it is elaborated, by the type its
+/// function's name has, so it can't judge these.
+fn computed_head<'a>(cx: &Ctx, expr: &'a Expr) -> Result<Option<(&'a Expr, usize)>> {
+    let mut e = expr;
+    while let Expr::Bracketed(inner, _) | Expr::Interpolated(inner, _) = e {
+        e = inner;
+    }
+    let (mut head, mut explicit) = match e {
+        Expr::App(..) => (e, 0),
+        Expr::Pipe(_, f) => (&**f, 1),
+        _ => return Ok(None),
+    };
+    loop {
+        head = match head {
+            Expr::App(f, a) => {
+                if !matches!(**a, Expr::NamedArg(.., Bracket::Square)) {
+                    explicit += 1;
+                }
+                f
+            }
+            Expr::Bracketed(inner, _) => inner,
+            _ => break,
+        };
+    }
+    let judged = match head {
+        Expr::Var(name) => match head_type(cx, name) {
+            HeadType::Typed(ty) => takes_all(cx, ty, explicit)?,
+            HeadType::Def(id) => def_takes_all(cx, id, explicit)?,
+            HeadType::Op | HeadType::Ctor(..) | HeadType::Other => true,
+        },
+        Expr::Field(recv, field, _) => {
+            if let Some(f) = crate::dot::helper(cx, recv, field) {
+                def_takes_all(cx, f, explicit)?
+            } else if let Some(f) = crate::dot::target(cx, recv, field)? {
+                // The receiver is one more argument.
+                def_takes_all(cx, f, explicit + 1)?
+            } else {
+                false
+            }
+        }
+        _ => false,
+    };
+    Ok((!judged).then_some((head, explicit)))
+}
+
+/// [`takes_all`] for a call of definition `id`.
+fn def_takes_all(cx: &Ctx, id: DefId, explicit: usize) -> Result<bool> {
+    takes_all(cx, crate::kernel::def_ty(&cx.g(), id)?, explicit)
+}
+
+/// Whether a function of type `ty` takes `explicit` arguments itself, or
+/// performs once it has some of them, so that its type tells what the call
+/// does. A type still unknown counts as taking them: nothing says that it
+/// doesn't.
+fn takes_all(cx: &Ctx, ty: Value, explicit: usize) -> Result<bool> {
+    Ok(match after_arguments(cx, ty, explicit)? {
+        None => true,
+        Some(end) => is_unknown(cx, &end)?,
+    })
+}
+
+/// The type a function of type `ty` ends in before it has taken `explicit`
+/// arguments, if that isn't a computation type: a type variable, say, which
+/// may stand for another function. `None` if it takes them all.
+fn after_arguments(cx: &Ctx, mut ty: Value, mut explicit: usize) -> Result<Option<Value>> {
+    let g = cx.g();
+    let mut level = cx.level();
+    while explicit > 0 {
+        if comp_parts_at(cx, level, &ty)?.is_some() {
+            return Ok(None);
+        }
+        match force(&g, ty)? {
+            Value::Pi(_, icit, _, cod, binder) => {
+                if !icit.is_implicit() {
+                    explicit -= 1;
+                }
+                ty = cod.open(&g, level, binder)?;
+                level += 1;
+            }
+            end => return Ok(Some(end)),
+        }
+    }
+    Ok(None)
+}
+
+/// The value `expr` ends in, if that is only seen past an `if`, a `match`, a
+/// `let` or local definitions: whether one of those values is a call of a
+/// computed function ([`computed_head`]).
+fn branches_end_in_computed_call(cx: &Ctx, expr: &Expr) -> Result<bool> {
+    let ends = |e: &Expr| -> Result<bool> {
+        Ok(computed_head(cx, e)?.is_some() || branches_end_in_computed_call(cx, e)?)
+    };
+    cx.g().machine.budget.nesting(crate::check::PASS)?;
+    match expr {
+        Expr::Bracketed(inner, _) => branches_end_in_computed_call(cx, inner),
+        Expr::Let { body, .. } | Expr::LocalDefs { body, .. } => ends(body),
+        Expr::If {
+            then, otherwise, ..
+        } => Ok(ends(then)? || ends(otherwise)?),
+        Expr::Match { alts, .. } => {
+            for alt in alts {
+                if let Some(body) = &alt.body
+                    && ends(body)?
+                {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        }
+        _ => Ok(false),
+    }
+}
+
+/// The rule for a call whose function is computed ([`computed_head`]) and
+/// that was elaborated as a plain value, `term` of type `ty`, because
+/// nothing said it performs: it performs exactly when its type is a
+/// computation type, and then it is run, moved into `row`, as a call of a
+/// named function is. Its computation and result type then; `None`, with
+/// nothing changed, if its type isn't a computation or the computation can't
+/// run in `row` (it performs an ability the row hasn't), when it stays the
+/// value it was. An `if`, a `match` or a block ending in such a call is
+/// [`plainly_or_run_branches`]'s.
+///
+/// `position` names where the call stands, for the count that
+/// `STITCHWORT_COUNT_COMPUTED_CALLS` prints.
+fn run_computed_call(
+    cx: &mut Ctx,
+    expr: &Expr,
+    row: &Row,
+    term: &Term,
+    ty: &Value,
+    position: &str,
+) -> Result<Option<(Term, Value)>> {
+    let forced = force(&cx.g(), ty.clone())?;
+    let Some((from, t)) = comp_parts(cx, &forced)? else {
+        return Ok(None);
+    };
+    if computed_head(cx, expr)?.is_none() {
+        return Ok(None);
+    }
+    let moved = crate::undo::attempt(cx, |cx| {
+        lift_at(cx, expr, term.clone(), from, row, &t, position)
+    });
+    Ok(moved?.map(|c| (c, t)))
+}
+
+/// [`lift`] for the computed call `expr`, with errors placed at it, and
+/// counted.
+fn lift_at(
+    cx: &mut Ctx,
+    expr: &Expr,
+    term: Term,
+    from: Row,
+    row: &Row,
+    t: &Value,
+    position: &str,
+) -> Result<Term> {
+    let saved = std::mem::replace(&mut cx.span, expr.span());
+    let moved = lift(cx, term, from, row, t);
+    cx.span = saved;
+    if moved.is_ok() {
+        count_computed_call(expr, position);
+    }
+    moved
+}
+
+/// With `STITCHWORT_COUNT_COMPUTED_CALLS` on, prints a line for a computed
+/// call that is run. An attempt that is undone afterwards prints its line
+/// all the same.
+fn count_computed_call(expr: &Expr, position: &str) {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *ON.get_or_init(|| stitchwort_core::env_flag::env_flag("STITCHWORT_COUNT_COMPUTED_CALLS")) {
+        let place = stitchwort_syntax::describe_span(expr.span());
+        let place = place.as_deref().map_or("an unplaced position", |s| {
+            s.split_once("  ").map_or(s, |(at, _)| at)
+        });
+        eprintln!("computed call run: {place} ({position})");
+    }
+}
+
+/// What a call of a computed function gives, read off the function's type.
+enum Reaches {
+    /// Not a computation, as far as the type says.
+    Value,
+    /// Only the call's arguments tell: a computation whose row is a bare
+    /// variable (`{e} b`), which may turn out to be a plain value, or a type
+    /// variable that may stand for another function.
+    Arguments,
+    Computation,
+}
+
+/// What the computed call `expr` gives ([`Reaches`]). Only the function is
+/// elaborated, and that is undone: with the arguments, a call nested in a
+/// callback of another would be elaborated twice at each level. For a named
+/// function or a method nothing is: its type has been read, and didn't tell.
+fn computed_call_reaches(cx: &mut Ctx, expr: &Expr) -> Result<Reaches> {
+    let Some((head, explicit)) = computed_head(cx, expr)? else {
+        return Ok(Reaches::Value);
+    };
+    if let Expr::Var(_) = head {
+        return Ok(Reaches::Arguments);
+    }
+    if let Expr::Field(recv, field, _) = head
+        && (crate::dot::helper(cx, recv, field).is_some()
+            || crate::dot::target(cx, recv, field)?.is_some())
+    {
+        return Ok(Reaches::Arguments);
+    }
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let judged = infer(cx, head).and_then(|(_, ty)| {
+        if !performs_after(cx, ty.clone(), explicit)? {
+            return Ok(match after_arguments(cx, ty, explicit)? {
+                None | Some(Value::Data(..) | Value::Sort(_) | Value::Eq(..)) => Reaches::Value,
+                Some(_) => Reaches::Arguments,
+            });
+        }
+        let before = cx.e.decl.bare_rows_pure.replace(true);
+        let performs = performs_after(cx, ty, explicit);
+        cx.e.decl.bare_rows_pure.set(before);
+        Ok(if performs? {
+            Reaches::Computation
+        } else {
+            Reaches::Arguments
+        })
+    });
+    snapshot.restore(cx);
+    match judged {
+        // The call's own check reports it.
+        Err(e) if !crate::undo::fatal(&e) => Ok(Reaches::Value),
+        judged => judged,
+    }
+}
+
+/// Whether nothing says yet that a computation in `row` performs: no
+/// ability, no `Partial`, and at most an unknown tail.
+fn row_may_be_empty(cx: &Ctx, row: &Row) -> Result<bool> {
+    Ok(row.labels.is_empty()
+        && !row.partial
+        && match &row.tail {
+            Some(tail) => is_unknown(cx, tail)?,
+            None => true,
+        })
+}
+
+/// Checks `expr` against `t` where it wasn't taken for an expression that
+/// performs: as a plain value, or, if it is a call of a computed function
+/// that returns a computation and `t` isn't a computation type, run
+/// ([`run_computed_call`]). The term, and whether it is that computation.
+///
+/// Which one is decided by the two types, not by whether the plain check
+/// fails: where `t` is still unknown that check can't fail, and would take
+/// the computation itself for the result, never run.
+fn check_or_run_computed(
+    cx: &mut Ctx,
+    expr: &Expr,
+    row: &Row,
+    t: &Value,
+    position: &str,
+) -> Result<(Term, bool)> {
+    if is_comp_type(cx, t)? {
+        return Ok((check(cx, expr, t)?, false));
+    }
+    let reaches = computed_call_reaches(cx, expr)?;
+    if matches!(reaches, Reaches::Value) {
+        return Ok((check(cx, expr, t)?, false));
+    }
+    let ran = crate::undo::transaction(cx, |cx| {
+        let (term, found) = infer(cx, expr)?;
+        let (term, found) = insert(cx, term, found)?;
+        let found = force(&cx.g(), found)?;
+        let Some((from, result)) = comp_parts(cx, &found)? else {
+            return Ok(None);
+        };
+        let from = settle_div(cx, from)?;
+        if matches!(reaches, Reaches::Arguments) && row_may_be_empty(cx, &from)? {
+            return Ok(None);
+        }
+        if is_unknown(cx, t)? {
+            // One that can't run here stays a value, as an untyped `let`'s does.
+            let Some((c, ty)) = run_computed_call(cx, expr, row, &term, &found, position)? else {
+                return Ok(None);
+            };
+            return Ok(cx.unify(&ty, t)?.then_some(c));
+        }
+        if !cx.unify(&result, t)? {
+            return Ok(None);
+        }
+        lift_at(cx, expr, term, from, row, t, position).map(Some)
+    })?;
+    match ran {
+        Some(c) => Ok((c, true)),
+        None => Ok((check(cx, expr, t)?, false)),
+    }
+}
+
+/// Elaborates `expr`, a line or a `let`'s value that wasn't taken for an
+/// expression that performs, with `plainly`. If it is an `if`, a `match` or a
+/// block ending in a call of a computed function, and `plainly` gives a
+/// computation or fails (one branch is a value, another a computation), it is
+/// elaborated with `run` instead, as it is when the call is by name. What
+/// `plainly` gave stands where `run` fails too, and where its result is still
+/// a computation: then a branch's call couldn't run in this row, and the line
+/// or the `let` has to say what it says of any value never run. The last part
+/// says whether it was run.
+fn plainly_or_run_branches(
+    cx: &mut Ctx,
+    expr: &Expr,
+    plainly: impl Fn(&mut Ctx, &Expr) -> Result<(Term, Value)>,
+    run: impl FnOnce(&mut Ctx, &Expr) -> Result<(Term, Value)>,
+) -> Result<(Term, Value, bool)> {
+    if branches_end_in_computed_call(cx, expr)? {
+        let plain = crate::undo::transaction(cx, |cx| {
+            let (term, ty) = plainly(cx, expr)?;
+            Ok((!is_comp_type(cx, &ty)?).then_some((term, ty)))
+        });
+        let failed = match plain {
+            Ok(Some((term, ty))) => return Ok((term, ty, false)),
+            Err(e) if crate::undo::fatal(&e) => return Err(e),
+            Err(e) => Some(e),
+            Ok(None) => None,
+        };
+        let ran = crate::undo::transaction(cx, |cx| match run(cx, expr) {
+            Ok((c, ty)) => Ok((!is_comp_type(cx, &ty)?).then_some((c, ty))),
+            Err(e) if crate::undo::fatal(&e) => Err(e),
+            Err(_) => Ok(None),
+        })?;
+        if let Some((c, ty)) = ran {
+            return Ok((c, ty, true));
+        }
+        if let Some(e) = failed {
+            return Err(e);
+        }
+    }
+    let (term, ty) = plainly(cx, expr)?;
+    Ok((term, ty, false))
+}
+
+/// [`check_or_run_computed`] for a `let` with a type, whose value may also be
+/// an `if`, a `match` or a block ending in a call of a computed function
+/// ([`plainly_or_run_branches`]).
+fn check_typed_let(cx: &mut Ctx, value: &Expr, row: &Row, ty: &Value) -> Result<(Term, bool)> {
+    if is_comp_type(cx, ty)? || !branches_end_in_computed_call(cx, value)? {
+        return check_or_run_computed(cx, value, row, ty, "typed let");
+    }
+    let (term, _, ran) = plainly_or_run_branches(
+        cx,
+        value,
+        |cx, value| Ok((check(cx, value, ty)?, ty.clone())),
+        |cx, value| Ok((comp_check(cx, value, row, ty)?, ty.clone())),
+    )?;
+    Ok((term, ran))
+}
+
 /// Elaborates `expr` as a computation in `row`, inferring its result type.
 pub fn comp_infer(cx: &mut Ctx, expr: &Expr, row: &Row) -> Result<(Term, Value)> {
     cx.g().machine.budget.nesting(crate::check::PASS)?;
@@ -5480,6 +5870,9 @@ pub fn comp_infer(cx: &mut Ctx, expr: &Expr, row: &Row) -> Result<(Term, Value)>
         _ => {
             let (term, ty) = infer(cx, expr)?;
             let (term, ty) = insert(cx, term, ty)?;
+            if let Some(ran) = run_computed_call(cx, expr, row, &term, &ty, "value")? {
+                return Ok(ran);
+            }
             Ok((done(cx, row, &ty, term)?, ty))
         }
     }

@@ -100,6 +100,10 @@ echo "== a column whose type is a domain with a default has a default (SW-8156)"
 migrate schema 127.0.0.1 "$port" desk "$here/cases/domains" "$work/Domains.sw"
 
 echo
+echo "== a column whose domain is never null, or is made from one that is, must be given (SW-8170)"
+migrate schema 127.0.0.1 "$port" desk "$here/cases/needed" "$work/Needed.sw"
+
+echo
 echo "== create index concurrently beside another statement: refused before anything runs"
 createdb -h 127.0.0.1 -p "$port" -U desk beside
 migrate apply 127.0.0.1 "$port" desk beside "$here/cases/beside"

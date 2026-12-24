@@ -155,18 +155,21 @@ fn an_open_equality_operand_is_put_in_place() {
 #[test]
 fn a_let_with_a_spec_binds_its_fact_only_when_used() {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/accept");
-    let out = run(&dir, &["let-spec-facts.sw", "Main.unused", "Main.viaDot"]);
+    let out = run(
+        &dir,
+        &["--core", "let-spec-facts.sw", "Main.unused", "Main.viaDot"],
+    );
     let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
     assert!(out.status.success(), "{stderr}");
     assert!(
         stdout.contains(
-            "== Main.unused\nvalue: xs => Effect.bind (xs.head.orFail \"empty\") (first => Done (first + 1))\n"
+            "== Main.unused\nvalue: xs => Effect.bind (Option.orFail (List.head xs) (MkText \"empty\")) (first => Done (Nat.add first 1))\n"
         ),
         "{stdout}"
     );
     assert!(
         stdout.contains(
-            "== Main.viaDot\nvalue: xs => Effect.bindAlways (xs.head.orFail \"empty\") (xs.head.orFailSpec \"empty\") (first _ => "
+            "== Main.viaDot\nvalue: xs => Effect.bindAlways (Option.orFail (List.head xs) (MkText \"empty\")) (Option.orFailSpec (List.head xs) (MkText \"empty\")) (first x => Done (headOf xs first))\n"
         ),
         "{stdout}"
     );
@@ -185,7 +188,10 @@ fn a_call_with_a_performing_argument_binds_its_fact_inside_the_argument() {
         "Main.viaTwoArguments",
         "Main.unusedPerformingArgument",
     ];
-    let out = run(&dir, &[&["let-spec-facts.sw"][..], &names].concat());
+    let out = run(
+        &dir,
+        &[&["--core", "let-spec-facts.sw"][..], &names].concat(),
+    );
     let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
     assert!(out.status.success(), "{stderr}");
     let value = |name: &str| {
@@ -201,7 +207,7 @@ fn a_call_with_a_performing_argument_binds_its_fact_inside_the_argument() {
         one.starts_with("value: Effect.bind (Call ")
             && one.contains("(x => Effect.bindAlways (Effect.translate ")
             && one.contains("(clampSpec x)")
-            && one.ends_with("(x _ => Done (small x)))"),
+            && one.ends_with("(x x1 => Done (small x)))"),
         "{one}"
     );
     let two = value("Main.viaTwoArguments");
@@ -209,7 +215,7 @@ fn a_call_with_a_performing_argument_binds_its_fact_inside_the_argument() {
     let unused = value("Main.unusedPerformingArgument");
     assert!(
         unused.starts_with("value: Effect.bind (Effect.bind (Call ")
-            && unused.ends_with("(x => Done (x + 1))")
+            && unused.ends_with("(x => Done (Nat.add x 1))")
             && !unused.contains("lways"),
         "{unused}"
     );
@@ -229,7 +235,10 @@ fn a_moved_call_binds_its_fact_with_the_rows_twin() {
         "Main.partial",
         "Main.unusedWithIo",
     ];
-    let out = run(&dir, &[&["let-spec-facts-lifted.sw"][..], &names].concat());
+    let out = run(
+        &dir,
+        &[&["--core", "let-spec-facts-lifted.sw"][..], &names].concat(),
+    );
     let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
     assert!(out.status.success(), "{stderr}");
     let value = |name: &str| {
@@ -243,7 +252,7 @@ fn a_moved_call_binds_its_fact_with_the_rows_twin() {
     let with_io = value("Main.withIo");
     assert!(
         with_io.starts_with("value: xs => Effect.bindAlways (Effect.translate ")
-            && with_io.contains("(Effect.alwaysTranslate (x => xs.head = Some x) "),
+            && with_io.contains("(Effect.alwaysTranslate (x => List.head xs = Some x) "),
         "{with_io}"
     );
     let any_row = value("Main.anyRow");
@@ -254,7 +263,7 @@ fn a_moved_call_binds_its_fact_with_the_rows_twin() {
     );
     assert_eq!(
         value("Main.partial"),
-        "value: xs => Effect.bindAlwaysD (xs.head.orFail \"empty\") (xs.head.orFailSpec \"empty\") (first _ => Effect.now (headOf xs first))"
+        "value: xs => Effect.bindAlwaysD (Option.orFail (List.head xs) (MkText \"empty\")) (Option.orFailSpec (List.head xs) (MkText \"empty\")) (first x => Effect.now (headOf xs first))"
     );
     let unused = value("Main.unusedWithIo");
     assert!(
