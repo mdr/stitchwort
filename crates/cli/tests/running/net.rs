@@ -765,19 +765,22 @@ fn stopping(how: &str, start: Start) {
     // A caller who asks for a large answer and never reads it: asked to
     // stop while the request is still arriving, the service gives the
     // answer what is left of half the limit, not its ten seconds, leaves
-    // the caller and ends well.
+    // the caller and ends well. Timed from the answer's first byte, since a
+    // busy machine can take most of the limit to build the answer; a
+    // quarter of the limit more is for the program to end in.
     let server = begin();
     let (first, rest) = BIG.split_at(10);
     let mut caller = server.call();
     caller.write_all(first.as_bytes()).expect("write");
     std::thread::sleep(Duration::from_millis(200));
-    let since = std::time::Instant::now();
     server.ask_to_stop();
     std::thread::sleep(Duration::from_millis(300));
     caller.write_all(rest.as_bytes()).expect("write");
+    assert_eq!(caller.peek(&mut [0]).expect("the answer begins"), 1);
+    let since = std::time::Instant::now();
     server.stopped(how);
     assert!(
-        since.elapsed() < STOP_TIME,
+        since.elapsed() < STOP_TIME * 3 / 4,
         "{how}: not taking the answer, {:?}",
         since.elapsed()
     );
