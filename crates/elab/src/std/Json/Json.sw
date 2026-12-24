@@ -71,6 +71,21 @@ def Json.nat (number: Nat): Json := Json.int number.toInt
 def Json.Number.toText (number: Json.Number): Text :=
   if number.exponent == 0 then number.digits.toText else "${number.digits}e${number.exponent}"
 
+--| The number as a person would write it, for error messages: `1200.5`
+--| where [`Json.Number.toText`] writes `12005e-1`, and `1200` for `12e2`.
+--| A number with an exponent beyond ±20 keeps its exponent (`1e400`).
+def Json.Number.plain (number: Json.Number): Text :=
+  let places := number.exponent.natAbs
+  if number.exponent == 0 ∨ places > 20 then number.toText
+  else
+    let sign := if number.digits < 0 then "-" else ""
+    let digits := number.digits.natAbs.toText
+    if number.exponent > 0 then sign ++ digits ++ "0".repeat places
+    else
+      let padded := digits.padLeft (places + 1) '0'
+      let whole := padded.length - places
+      "${sign}${padded.take whole}.${padded.drop whole}"
+
 --| What [`Json.Number.whole`] finds.
 type Json.Whole = | Whole (number: Int) | Fraction | TooBig
 
@@ -221,10 +236,14 @@ def Json.startFields (most: Nat): (fields: List (Text, Json)) → List Char
 
 --| The value's text, cut short with `…` if it is long: for error messages.
 --| Only the start of the value is written out ([`Json.start`]), so a
---| megabyte of JSON in the wrong place costs what forty characters do.
-def Json.brief (json: Json): Text :=
-  let start := Json.start 41 json
-  if start.length > 40 then Text.fromList (start.take 40) ++ "…" else Text.fromList start
+--| megabyte of JSON in the wrong place costs what forty characters do. A
+--| number is written plainly ([`Json.Number.plain`]), near enough as it
+--| was sent.
+def Json.brief (json: Json): Text := match json with
+  | JNumber number => number.plain
+  | _ =>
+    let start := Json.start 41 json
+    if start.length > 40 then Text.fromList (start.take 40) ++ "…" else Text.fromList start
 
 -- Errors
 
@@ -271,6 +290,11 @@ test "Json: a value's text" :=
 test "Json: numbers are written as kept" :=
   [Json.int (-5), JNumber { digits = 125, exponent = -1 }, JNumber { digits = 1, exponent = 400 }].map .toText
     == ["-5", "125e-1", "1e400"]
+
+test "Json: a number in a message is written plainly" :=
+  [(12005, -1), (12, 2), (-5, -3), (5, 0), (0, -2), (1, 400), (1, -21)].map ((digits, exponent) =>
+    (JNumber { digits, exponent }).brief)
+    == ["1200.5", "1200", "-0.005", "5", "0.00", "1e400", "1e-21"]
 
 test "Json: a string's quote, backslash and control characters are escaped, and nothing else" :=
   Json.quote "a\"b\\c\n\t\u{8}\u{c}\r\u{1}\u{1f}/é\u{1F600}\u{7f}"

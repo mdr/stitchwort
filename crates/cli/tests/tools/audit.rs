@@ -906,7 +906,7 @@ fn json_lists_what_main_trusts() {
 
 /// The guide's service: what its owner is told it can touch.
 #[test]
-fn the_guide_s_service_can_listen_and_print_and_nothing_else() {
+fn the_guide_s_service_can_listen_print_and_read_its_port_and_nothing_else() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let output = stitchwort(
         &repo,
@@ -928,10 +928,12 @@ fn the_guide_s_service_can_listen_and_print_and_nothing_else() {
         "net.accept",
         "net.send",
         "stop.heed",
+        // `PORT`, which `main` reads before it listens.
+        "env.get",
     ] {
         assert!(line.contains(name), "{line}");
     }
-    for name in ["file.", "env.get", "IO.readLine", "IO.args"] {
+    for name in ["file.", "IO.readLine", "IO.args"] {
         assert!(!line.contains(name), "{line}");
     }
 }

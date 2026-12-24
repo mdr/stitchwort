@@ -595,7 +595,7 @@ test "and requests, for holes known only when the test runs" :=
     == [Http.ok "book 7 on shelf 3", Http.ok "book 7 on shelf 4"]
 ```
 
-`routes.respond` compiles only if every route can answer: it asks for a proof that `Http.Routes.hidden routes = []`, which the compiler finds by computing. A route is hidden when an earlier one of the same method takes every address it takes, as `/users/me` is after `/users/{user: Text}`; `/shelves/count` after `/shelves/{shelf: Shelf}` would be fine, since `count` isn't a number. The error where the list is served says only that the proof can't exist. Stating it as a theorem gives a message that names the hidden route and the one hiding it:
+`routes.respond` compiles only if every route can answer: it asks for a proof that `Http.Routes.hidden routes = []`, which the compiler finds by computing. A route is hidden when an earlier one of the same method takes every address it takes, as `/users/me` is after `/users/{user: Text}`; `/shelves/count` after `/shelves/{shelf: Shelf}` would be fine, since `count` isn't a number. The error where the list is served says so and names the hidden route and the one hiding it, in a note. Stating it as a theorem checks it where the list is written, before anything serves it:
 
 <!-- snippet: routes.sw#routes-hidden -->
 ```stitchwort
