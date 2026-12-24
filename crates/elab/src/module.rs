@@ -177,6 +177,8 @@ pub(crate) struct ItemInfo {
     /// A definition whose written type is a function type, which `W-LAMBDA-SHADOW`
     /// needs to know before the definition is checked.
     pub function: bool,
+    /// Declared with `theorem`.
+    pub theorem: bool,
     /// Declared with `instance`.
     pub instance: bool,
     /// For an instance: what the head of its type names, as far as names
@@ -1941,6 +1943,7 @@ impl Elaborator {
                     status,
                     decides,
                     function: false,
+                    theorem: matches!(decl, Decl::Signature { theorem: true, .. }),
                     instance,
                     interface: None,
                     head: None,
@@ -1970,6 +1973,7 @@ impl Elaborator {
                         status: Status::Waiting,
                         decides: false,
                         function: false,
+                        theorem: false,
                         instance: true,
                         interface: None,
                         head: None,

@@ -2789,6 +2789,9 @@ impl Elaborator {
         }
         if !suggestions.is_empty() {
             d = d.with_note(format!("did you mean {}?", or_list(&suggestions)));
+        } else if let Some(note) = reads::for_diagnostic(|| self.members_note(key, &shown, member))
+        {
+            d = d.with_note(note);
         }
         // Why the generated `T.iso` isn't there (D4016).
         if member == "iso"
@@ -2805,6 +2808,82 @@ impl Elaborator {
             d = d.with_note(note).with_import(ns, item);
         }
         d
+    }
+
+    /// For an unknown `key.member` that no name there is a misspelling of:
+    /// the names that have all its words (`lengthAppend` for
+    /// `appendLength`), or else what functions there are, where they are few
+    /// enough to read.
+    fn members_note(&self, key: &str, shown: &str, member: &str) -> Option<String> {
+        let prefix = format!("{key}.");
+        let mut members: Vec<&str> = (self.scope.keys())
+            .filter_map(|k| k.strip_prefix(&prefix))
+            .filter(|m| !m.contains('.') && !m.starts_with('%'))
+            .collect();
+        members.sort_unstable();
+        let asked = name_words(member);
+        let mut alike: Vec<(usize, &str)> = (members.iter())
+            .map(|m| (name_words(m), *m))
+            .filter(|(words, _)| asked.iter().all(|w| w.len() > 2 && words.contains(w)))
+            .map(|(words, m)| (words.len(), m))
+            .collect();
+        alike.sort_unstable();
+        if !alike.is_empty() {
+            let alike: Vec<String> = (alike.iter().take(3))
+                .map(|(_, m)| format!("`{m}`"))
+                .collect();
+            return Some(format!("did you mean {}?", or_list(&alike)));
+        }
+        let functions: Vec<String> = (members.iter())
+            .filter(|m| self.is_written_function(key, m))
+            .map(|m| format!("`{m}`"))
+            .collect();
+        match &functions[..] {
+            [] => None,
+            [one] => Some(format!("the one function in `{shown}` is {one}")),
+            [init @ .., last] if init.len() < FUNCTIONS_LISTED => Some(format!(
+                "the functions in `{shown}` are {} and {last}",
+                init.join(", ")
+            )),
+            _ => None,
+        }
+    }
+
+    /// Whether `key.member` is a function someone wrote: not a theorem, an
+    /// instance, a field, a constructor, or what a type's declaration
+    /// generates.
+    fn is_written_function(&self, key: &str, member: &str) -> bool {
+        let full = format!("{key}.{member}");
+        let field = || {
+            matches!(self.scope.get(key), Some((Global::Data(d), _))
+            if self.kernel.data(d).ctors().iter().any(|c| {
+                c.fields.iter().any(|(f, _)| **f == *member)
+            }))
+        };
+        match self.scope.get(&full) {
+            Some((Global::Def(id), _)) => {
+                let def = self.kernel.def(id);
+                let owner = match self.scope.get(key) {
+                    Some((Global::Data(d), _)) => Some(self.kernel.data(d).span()),
+                    _ => None,
+                };
+                !self.is_proof_name(&full)
+                    && !def.instance()
+                    && owner != Some(def.span())
+                    && matches!(def.ty().strip_loc(), stitchwort_core::Term::Pi(..))
+                    && !field()
+            }
+            Some((Global::Pending(..), _)) => {
+                self.library_index()
+                    .is_some_and(|index| index.is_written_function(&full))
+                    && !field()
+            }
+            Some((Global::Unchecked(i), _)) => {
+                let item = &self.unit.module.items[i];
+                item.function && !item.theorem && !item.instance
+            }
+            _ => false,
+        }
     }
 
     /// The other direction's name for a missing conversion `T.ofX`: the
@@ -5234,6 +5313,23 @@ pub fn near_miss(distance: usize, written: &str) -> bool {
     let length = written.chars().count();
     let limit = if length <= 4 { 1 } else { 2 };
     distance <= limit && distance < length
+}
+
+/// How many of a namespace's functions, less one, an error about an unknown
+/// one lists: a type's own few, and not `List`'s hundreds.
+const FUNCTIONS_LISTED: usize = 10;
+
+/// The words of a camel-case name, in lower case: `len`, `of` and `append`
+/// for `lenOfAppend`.
+fn name_words(name: &str) -> Vec<String> {
+    let mut words: Vec<String> = Vec::new();
+    for c in name.chars() {
+        match words.last_mut() {
+            Some(word) if !c.is_uppercase() => word.push(c),
+            _ => words.push(c.to_lowercase().collect()),
+        }
+    }
+    words
 }
 
 /// The edit distance between two names, counting a swap of two adjacent

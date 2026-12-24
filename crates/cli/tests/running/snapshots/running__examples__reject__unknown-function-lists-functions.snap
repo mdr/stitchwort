@@ -1,0 +1,38 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: no function `parse` in `SafeNat`
+    ╭─[ reject/unknown-function-lists-functions.sw:16:38 ]
+    │
+ 16 │ def safe (n: Nat): Option SafeNat := SafeNat.parse n
+    │                                      ──────┬──────  
+    │                                            ╰──────── `SafeNat` has no `parse`
+    │ 
+    │ Note: the functions in `SafeNat` are `add`, `mul`, `ofBounded`, `ofNat`, `sub`, `sum`, `toFloat` and `toNat`
+────╯
+[E-UNKNOWN-NAME] Error: no function `parse` in `Example.Weight`
+    ╭─[ reject/unknown-function-lists-functions.sw:18:33 ]
+    │
+ 18 │ def weighed (n: Nat): Weight := Weight.parse n
+    │                                 ──────┬─────  
+    │                                       ╰─────── `Example.Weight` has no `parse`
+    │ 
+    │ Note: the functions in `Example.Weight` are `double` and `isHeavy`
+────╯
+[E-UNKNOWN-NAME] Error: no function `appendLength` in `List`
+    ╭─[ reject/unknown-function-lists-functions.sw:20:85 ]
+    │
+ 20 │ theorem sameWords ∀ (xs ys: List Nat): (xs ++ ys).length = xs.length + ys.length := List.appendLength xs ys
+    │                                                                                     ────────┬────────  
+    │                                                                                             ╰────────── `List` has no `appendLength`
+    │ 
+    │ Note: did you mean `lengthAppend`, `dropAppendLength` or `takeAppendLength`?
+────╯
+[E-UNKNOWN-NAME] Error: no function `gather` in `List`
+    ╭─[ reject/unknown-function-lists-functions.sw:23:37 ]
+    │
+ 23 │ def gathered (xs: List Nat): Nat := List.gather xs
+    │                                     ─────┬─────  
+    │                                          ╰─────── `List` has no `gather`
+────╯
