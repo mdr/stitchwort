@@ -4653,7 +4653,10 @@ impl Elaborator {
                     let d = local::unfinished(d, &p.waiting, owner);
                     return Err(lift::draft_note(d, p.left, owner));
                 }
-                Err(_) => return Err(lift::draft_note(d, Default::default(), owner)),
+                Err(early) => {
+                    let errors = self.attempt.branch_errors.borrow();
+                    return Err(local::admission_failed(d, &early, &errors[others..], owner));
+                }
             }
         }
     }
