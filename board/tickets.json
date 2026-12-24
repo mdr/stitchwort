@@ -1,5 +1,5 @@
 {
-  "next": 8091,
+  "next": 8096,
   "tickets": [
     {
       "id": 47,
@@ -72681,8 +72681,8 @@
     {
       "id": 7686,
       "title": "A function added in one namespace to another's type can't be called through the type from a third (Route.on: E-UNKNOWN-NAME, or E-AMBIGUOUS if both are imported)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug"
@@ -72690,7 +72690,7 @@
       "epic": "microservice",
       "body": "Found by SW-7674 (docs/proposals/routing, finding 6).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -75512,7 +75512,7 @@
     {
       "id": 7859,
       "title": "E-DUPLICATE for two Throws in one row: say the way out, return the error as a Result or take it as a parameter",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -75520,7 +75520,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Met by both experiments, SW-7851 and SW-7855. After SW-7768, which rewrites the message for IO.",
+      "body": "Met by both experiments, SW-7851 and SW-7855. After SW-7768, which rewrites the message for IO.\n\nDone on lane/SW-7962. Model result: Fable, worked, 39 min for SW-7962, SW-7881 and SW-7859 (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75862,7 +75862,7 @@
     {
       "id": 7881,
       "title": "Renaming a field of a marked type is refused with a list of %json% names; it should say that the JSON key would change",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -75870,7 +75870,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-7759's lane; main too. The rename could add @[json.name] with the old key.",
+      "body": "From SW-7759's lane; main too. The rename could add @[json.name] with the old key.\n\nDone on lane/SW-7962. Model result: Fable, worked, 39 min for SW-7962, SW-7881 and SW-7859 (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77195,7 +77195,7 @@
     {
       "id": 7962,
       "title": "A type mismatch shows a computed type computed: Option Nat, not CellAt \"courier\" Parcels.schema",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77203,7 +77203,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "SW-7951, gap 4.",
+      "body": "SW-7951, gap 4.\n\nDone on lane/SW-7962. Model result: Fable, worked, 39 min for SW-7962, SW-7881 and SW-7859 (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78283,8 +78283,8 @@
     {
       "id": 8025,
       "title": "The three parcel examples become two: the library, and the service, with numbers made by the database from the start",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:cleanup",
@@ -78502,7 +78502,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "docs/proposals/computing-through-abstract.md, finding 1: if a home theorem's statement shows the constructor, def grab [pass: Pass] (same: Pass.use pass 0 = Pass.use pass 0): Pass := pass, then grab Pass.shown checks outside the home. Fix sketched there; must not refuse ordinary programs (a Bag solved from a lemma's statement), nor proofs.\n\nFirst round: every route that built a hidden value is refused, 0 firings in std, 62 examples and six AoC days. Being narrowed: a field read of a home's own value must stay allowed. Then a review here.\n\nSecond round read the callee's body to decide, so a body's change could refuse callers elsewhere: turned back (orchestrator's call). Rule: by the parameter's type and marks alone; a program's own function over an index the home states with a hidden constructor is refused, with a remedy in the message. If it isn't simple to explain, a paper first.",
+      "body": "docs/proposals/computing-through-abstract.md, finding 1: if a home theorem's statement shows the constructor, def grab [pass: Pass] (same: Pass.use pass 0 = Pass.use pass 0): Pass := pass, then grab Pass.shown checks outside the home. Fix sketched there; must not refuse ordinary programs (a Bag solved from a lemma's statement), nor proofs.\n\nFirst round: every route that built a hidden value is refused, 0 firings in std, 62 examples and six AoC days. Being narrowed: a field read of a home's own value must stay allowed. Then a review here.\n\nSecond round read the callee's body to decide, so a body's change could refuse callers elsewhere: turned back (orchestrator's call). Rule: by the parameter's type and marks alone; a program's own function over an index the home states with a hidden constructor is refused, with a remedy in the message. If it isn't simple to explain, a paper first.\n\nPaper first: judging by types needs to know which functions a type's declaration made, and a check on the kernel's marked body; neither exists. docs/proposals/abstract-values-worked-out.md being written on Overmind, asking first why the hidden constructor is seen outside at all. a494b1631f not to be merged. Model result so far: Fable, three rounds, the rule changed twice by the orchestrator.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78700,7 +78700,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "SW-8030 finding 7.",
+      "body": "SW-8030 finding 7.\n\nCounted: dead cases are not why handler proofs run out (0 of 4 cases); each split's cost is (SW-8091). A closer for contradicting facts makes returningShrinks check for +0.89% steps over 123 examples: being finished, then reviewed.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78859,7 +78859,7 @@
     {
       "id": 8060,
       "title": "The newcomer's loans service is a measure: check it with the examples, so a library change that breaks its proofs is seen",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78867,7 +78867,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "SW-8046 found docs/reviews/library-loans broken on batch 41 and nothing had noticed. Move it to examples or docs/guide/examples, or add it to a test.",
+      "body": "SW-8046 found docs/reviews/library-loans broken on batch 41 and nothing had noticed. Move it to examples or docs/guide/examples, or add it to a test.\n\nexamples::the_review_services_and_programs_still_check: about 15 s; proofs and tests of the loans service, the migrations project, 15 programs. Model result: Fable, worked, 28 min (est. 35).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78883,7 +78883,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-8021: [auto plain: field.steps.length = 1] at .with (.id), Sql.to (.owner) \"eve\" in a list. It should wait as the section does; then Std.Sql can refuse .weight.grams as a column. Probe docs/proposals/field-values/sql-places.sw on lane/SW-8021.\n\nAn automatic proof waits for what its proposition mentions, then is searched once more. named-if-literals: four hashes moved (first elaboration now succeeds). Separate review running. Model result: Fable, worked, 40 min (est. 60).\n\nReviewed (docs/reviews/SW-8061-proof-waits-review.md): merge; three small edits asked for first (a bound by construction, two flags undone with the search, comments).",
+      "body": "Found by SW-8021: [auto plain: field.steps.length = 1] at .with (.id), Sql.to (.owner) \"eve\" in a list. It should wait as the section does; then Std.Sql can refuse .weight.grams as a column. Probe docs/proposals/field-values/sql-places.sw on lane/SW-8021.\n\nAn automatic proof waits for what its proposition mentions, then is searched once more. named-if-literals: four hashes moved (first elaboration now succeeds). Separate review running. Model result: Fable, worked, 40 min (est. 60).\n\nReviewed (docs/reviews/SW-8061-proof-waits-review.md): merge; three small edits asked for first (a bound by construction, two flags undone with the search, comments).\n\nThe review's three edits made; a real error no longer hidden behind a waiting proof's mark. Model result: Fable, worked, 40 + 15 min (est. 60 + 20).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78973,7 +78973,7 @@
     {
       "id": 8067,
       "title": "Rows sort Fail and Throw first, so a handler's lemma fits its route with nothing moved in between",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78981,7 +78981,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Orchestrator's call: nothing a user writes changes; terms and hashes do. Experiment docs/reviews/SW-8045/fail-throw-first.patch.txt; needs a marker, not names in text. Note first, own review.\n\nNote written (docs/proposals/row-order-control-first.md, lane/SW-8067): an ability none of whose operations can be resumed sorts first, computed from its declaration. Orchestrator's calls: build it so, no attribute; joining moves waits for a real proof that needs it.",
+      "body": "Orchestrator's call: nothing a user writes changes; terms and hashes do. Experiment docs/reviews/SW-8045/fail-throw-first.patch.txt; needs a marker, not names in text. Note first, own review.\n\nNote written (docs/proposals/row-order-control-first.md, lane/SW-8067): an ability none of whose operations can be resumed sorts first, computed from its declaration. Orchestrator's calls: build it so, no attribute; joining moves waits for a real proof that needs it.\n\nBuilt: an ability whose every operation returns a type with no constructors sorts first, stored with its declaration. The loans service's respondSteps from one lemma per handler, each route one line (285 lines against 283). Separate review running. Model result: Fable, worked, 50 min (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -79104,8 +79104,8 @@
     {
       "id": 8075,
       "title": "When two arms of a match disagree about its type, a correct arm can be blamed: say which arm fixed the type",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -79168,8 +79168,8 @@
     {
       "id": 8079,
       "title": "An unknown name in a schema also reports the statement checked against it as undecidable (E-AUTO-STUCK over the whole reader): only the first is the user's",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -79216,8 +79216,8 @@
     {
       "id": 8082,
       "title": "E-AUTO-FALSE prints a field value as its record ({ steps = …, get = … }.then …) where (.weight.grams) was written",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -79304,7 +79304,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by the review of SW-8061 (finding 1); batch 41 does it too. First: does the program compute it twice?",
+      "body": "Found by the review of SW-8061 (finding 1); batch 41 does it too. First: does the program compute it twice?\n\nYes, twice on the machine: List.foldLeft 4,802 calls against 2,401 with the let's type written. Only where the call is an operand of == with the let's number type still open. Being fixed.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -79353,6 +79353,86 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-8028.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8091,
+      "title": "A split by cases on a goal holding a whole handler costs 3 to 9 million steps of the 20 million allowed, so rules about handlers run out after three splits",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "proof-automation",
+      "body": "Found by SW-8050: lend keeps one loan each, by plain cases, runs out after way (7.2M), the books test (9.2M) and the readers test. First measure where one split's steps go; then what would make it cost what its arm holds. Includes a cases trace, and the trial's failing statements kept as probe files.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8092,
+      "title": "Std has no Partial to import, though main's type names it: import Std (Partial) is an error that cost one author three probes",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8060. Say that it needs no import, or let the import be.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8093,
+      "title": "A lint hint suggests List.foldRight for a function that computes a type",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-7962; in the snapshot of examples/reject/computed-type-mismatch.sw.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8094,
+      "title": "rename --json shows generated names (%json%…) in declaration and uses",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-7881.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8095,
+      "title": "A try that is undone and then succeeds another way leaves its message's marks on the declaration (stuck_on_goal, failed_mentioned)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8061: every undo::attempt that renders a message (prove_in, tactic_or_wait, the closers). The error passed on must be told from the error dropped first.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
