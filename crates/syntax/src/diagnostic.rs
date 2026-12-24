@@ -220,6 +220,12 @@ pub struct Detail {
     /// retry, can avoid (a proof written `_` that nothing later can fix):
     /// the elaborator reports it as it is, without trying again.
     pub certain: bool,
+    /// Set on a type mismatch that prints an unknown nothing has worked out,
+    /// so that one which knew what it is can be reported instead.
+    pub unknown_shown: bool,
+    /// Set once a note says which of two functions a `.name` called
+    /// (`dot::other_method_note`), so it isn't added twice.
+    pub method_note: bool,
     /// Set once the note explaining a literal that defaulted the type has
     /// been added (`numbers::explain_default`), so it isn't added twice.
     pub literal_default_note: bool,
@@ -508,6 +514,32 @@ impl Diagnostic {
     pub fn with_certain(mut self) -> Self {
         self.detail_mut().certain = true;
         self
+    }
+
+    /// Whether this mismatch prints an unknown ([`Detail::unknown_shown`]).
+    pub fn shows_unknown(&self) -> bool {
+        self.detail.as_ref().is_some_and(|d| d.unknown_shown)
+    }
+
+    /// Records that this mismatch prints an unknown
+    /// ([`Detail::unknown_shown`]).
+    pub fn with_unknown_shown(mut self) -> Self {
+        self.detail_mut().unknown_shown = true;
+        self
+    }
+
+    /// Whether a note says which function a `.name` called
+    /// ([`Detail::method_note`]).
+    pub fn has_method_note(&self) -> bool {
+        self.detail.as_ref().is_some_and(|d| d.method_note)
+    }
+
+    /// Adds `note`, which says which function a `.name` called
+    /// ([`Detail::method_note`]).
+    pub fn with_method_note(self, note: String) -> Self {
+        let mut d = self.with_note(note);
+        d.detail_mut().method_note = true;
+        d
     }
 
     /// Whether the note about a literal that defaulted the type was added

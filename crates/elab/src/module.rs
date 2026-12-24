@@ -2971,7 +2971,7 @@ impl Elaborator {
         // edges above, so that these never displace one of them.
         let mut read = HashMap::default();
         let may_use: Vec<(usize, MayUse)> = (instances.iter())
-            .map(|&x| (x, self.may_use(x, items, &mut read)))
+            .map(|&x| (x, self.may_use(x, items, &mut read, false)))
             .collect();
         for &y in &instances {
             let (Some(wanted), Some(head)) = (
@@ -2995,7 +2995,10 @@ impl Elaborator {
         // below it that it holds. An instance of any other interface it
         // waits for whether named or not (a proof field may be decided by
         // one), unless that instance may need this one: then an edge above
-        // has it wait for this one. These
+        // has it wait for this one. Nor does it wait for one that waits for
+        // a definition that may need this one (`send = crate => crate.asText`,
+        // where `Crate.asText` converts a `Crate`): the definition would
+        // then be checked before both, with nothing to convert by. These
         // edges come before the definitions': otherwise a definition
         // between the marked type and such an instance would wait for the
         // mark's instance, and the edge that matters would close a cycle
@@ -3006,12 +3009,21 @@ impl Elaborator {
         marked.sort_unstable();
         for &y in &instances {
             let reached = self.reachable(y);
+            let mut by_dots = None;
             for &(x, ty) in &marked {
-                if self.unit.module.items[y].interface == self.unit.module.items[x].interface {
+                let mark = &self.unit.module.items[x];
+                let (wanted, of) = (mark.interface, mark.head);
+                if self.unit.module.items[y].interface == wanted {
                     let Some(head) = self.unit.module.items[y].head else {
                         continue;
                     };
                     if !self.mentions_global(ty, &items[ty], head) {
+                        continue;
+                    }
+                } else if let (Some(wanted), Some(of)) = (wanted, of) {
+                    let may_use =
+                        by_dots.get_or_insert_with(|| self.may_use(y, items, &mut read, true));
+                    if may_use.interfaces.contains(&wanted) && may_use.names.contains(&of) {
                         continue;
                     }
                 }
@@ -3019,7 +3031,34 @@ impl Elaborator {
             }
         }
         self.join_marks(items, &marked);
-        // Everything else that may use one.
+        // Everything else that may use one. First what may need a mark's
+        // instance, by what it names and waits for: an edge below is only
+        // a guess, and one of those made first (from a helper of the
+        // codec above to an instance whose method converts) would close
+        // the cycle that leaves this one out.
+        if !marked.is_empty() {
+            let others: Vec<usize> = (0..self.unit.module.items.len())
+                .filter(|&x| {
+                    let item = &self.unit.module.items[x];
+                    !item.instance && matches!(item.kind, Kind::Def | Kind::Test)
+                })
+                .collect();
+            let others: Vec<(usize, MayUse)> = (others.into_iter())
+                .map(|x| (x, self.may_use(x, items, &mut read, true)))
+                .collect();
+            for &(y, _) in &marked {
+                let mark = &self.unit.module.items[y];
+                let (Some(wanted), Some(of)) = (mark.interface, mark.head) else {
+                    continue;
+                };
+                let reached = self.reachable(y);
+                for (x, may_use) in &others {
+                    if may_use.interfaces.contains(&wanted) && may_use.names.contains(&of) {
+                        add(self, &reached, *x, y);
+                    }
+                }
+            }
+        }
         for &y in &instances {
             let reached = self.reachable(y);
             for x in 0..self.unit.module.items.len() {
@@ -3225,11 +3264,17 @@ impl Elaborator {
     /// whose own needs are met when it is checked, or a type, whose fields it
     /// may take (`Json.encodeText order.line`). `read` keeps what each
     /// declaration names.
+    ///
+    /// With `by_dots`, also those of every declaration it waits for that
+    /// isn't an instance, which takes in the methods a dot may mean
+    /// (`crate.asText`): more than it uses, where a dot's receiver has no
+    /// written type.
     fn may_use(
         &mut self,
         from: usize,
         items: &[Item],
         read: &mut HashMap<usize, MayUse>,
+        by_dots: bool,
     ) -> MayUse {
         let mut found = MayUse::default();
         let mut seen = HashSet::default();
@@ -3245,6 +3290,10 @@ impl Elaborator {
                 Global::Unchecked(j) => (!self.unit.module.items[*j].instance).then_some(*j),
                 _ => None,
             }));
+            if by_dots {
+                let deps = self.unit.module.items[i].deps.iter().map(|dep| dep.item);
+                pending.extend(deps.filter(|&j| !self.unit.module.items[j].instance));
+            }
         }
         found
     }

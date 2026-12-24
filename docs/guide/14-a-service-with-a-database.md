@@ -380,22 +380,15 @@ The theorem is about the model. What makes it a fact about the real service is t
 ```stitchwort
 type Settings = { database: Postgres.Settings, port: Nat }
 
---| A port number from the environment, or the reason it isn't one.
-def Settings.portFrom (name fallback: Text): {Env, Fail} Nat :=
-  let written := Env.getOr name fallback
-  (written.toNat.filter (n => n ≤ 65535)).orFail "${name}: expected a number up to 65535, got '${written}'"
-
-def Settings.read (): {Env, Fail} Settings := {
-  database = {
-    address = { host = Env.getOr "WORKSHOP_DB_HOST" "127.0.0.1", port = Settings.portFrom "WORKSHOP_DB_PORT" "5432" },
-    user = Env.getOr "WORKSHOP_DB_USER" "workshop",
-    database = Env.getOr "WORKSHOP_DB_NAME" "workshop",
-    signIn = match Secret.fromEnv "WORKSHOP_DB_PASSWORD" with
-      | Some password => Password password
-      | None => NoPasswordSent
-  },
-  port = Settings.portFrom "WORKSHOP_PORT" "8080"
-}
+--| The database from `WORKSHOP_DB_HOST`, `_PORT`, `_USER`, `_NAME` and
+--| `_PASSWORD`, and the port to listen on from `WORKSHOP_PORT`.
+def Settings.read (): {Env, Fail} Settings :=
+  let written := Env.getOr "WORKSHOP_PORT" "8080"
+  {
+    database = Postgres.Settings.fromEnv "WORKSHOP_DB",
+    port = (written.toNat.filter (n => n ≤ 65535)).orFail
+      "WORKSHOP_PORT: expected a number up to 65535, got '${written}'"
+  }
 ```
 
 <!-- snippet: workshop.sw#main -->
@@ -415,18 +408,16 @@ def main (): {IO, Fail, Partial} () := Net.real (() =>
 
 `Sql.overPostgres settings schema body` handles `Sql` with a connection. It needs the real network, the clock and randomness (for the sign-in), so it stands outside the server: `Http.serveWith` takes a function from a request, where `Http.serve` takes a list of routes, and it is the one to use when the handlers perform an ability handled round the server.
 
-**Settings and the password.** A `Postgres.Settings` is the address, the user and the database, with `signIn` saying how to sign in. The password is a `Secret` ([chapter 13](13-a-service-that-remembers.md)) read from the environment, and `Password` signs in by SCRAM-SHA-256, which never sends it. The connection itself is not encrypted: there is no TLS yet, so the database should be on the same machine or a private network.
+**Settings and the password.** A `Postgres.Settings` is the address, the user and the database, with `signIn` saying how to sign in. `Postgres.Settings.fromEnv "WORKSHOP_DB"` reads one from the environment: `WORKSHOP_DB_HOST` (127.0.0.1 if it isn't set), `WORKSHOP_DB_PORT` (5432), `WORKSHOP_DB_USER` (which must be set), `WORKSHOP_DB_NAME` (the user's name) and `WORKSHOP_DB_PASSWORD`. A missing user, or a port that isn't one, is a `Fail` that names the variable. The password is kept as a `Secret` ([chapter 13](13-a-service-that-remembers.md)), which no message shows, and signs in by SCRAM-SHA-256 (`Password`), which never sends it; with none set, none is sent. A service that wants something else updates the record or builds one by hand. The connection itself is not encrypted: there is no TLS yet, so the database should be on the same machine or a private network.
 
 **What the schema argument is for.** On every connection, before anything else, the database's own catalogue is read and compared with `Schema.current`. A missing table or column, a column of another type, a different key, a foreign key that differs, a trigger or a rule on a table: each is a *stop*, and the service fails at the start with the list, before it listens:
 
 ```
 error: the database is not what the schema says:
-stop: the table charges is in the schema and not in the database
-stop: the table jobs is in the schema and not in the database
-stop: the database is behind this program: 0001_workshop.sql has not been run on it (run the migrations, then start again)
+stop: the database has none of this program's tables: run the migrations on it, then start again (the command is `apply HOST PORT USER DATABASE MIGRATIONS`, given to the program that calls `Sql.Migrate.command`)
 ```
 
-That is this chapter's service started on an empty database.
+That is this chapter's service started on an empty database; [Running it](#running-it) has the command filled in. On a database where only some of the migrations have run, the list names each file that has not.
 
 Differences that can't change what a statement means (an extra table, an extra column that may be null) are *notes*, which `notes := noted` prints. So there are two checks in a chain: the tables fit the schema, proved when the program is compiled; and the schema fits the database, checked when it connects. A service never runs statements against tables other than the ones its theorems were about.
 
@@ -454,7 +445,7 @@ With a PostgreSQL on this machine and a database `workshop` owned by a user `wor
 ```sh
 $ stitchwort run workshop-migrate.sw -- apply 127.0.0.1 5432 workshop workshop workshop/migrations
 0001_workshop.sql: run and recorded, in one transaction
-$ WORKSHOP_PORT=8080 stitchwort run workshop.sw
+$ WORKSHOP_DB_USER=workshop WORKSHOP_PORT=8080 stitchwort run workshop.sw
 listening on 127.0.0.1:8080
 ```
 
@@ -513,7 +504,7 @@ On a database the text is what runs. The model can't run SQL, so `meaning` gives
 <!-- output: audit workshop.sw --no-search -->
 ```
 ✓ everyRequestKeepsCharged
-    rests on the meaning `latest` (workshop.sw:203) gives to the text `latestText`, which nothing checks against the text
+    rests on the meaning `latest` (workshop.sw:201) gives to the text `latestText`, which nothing checks against the text
 What `main` trusts beyond the kernel (each explained by `--trust`):
   outside itself, it can do 17 things:
     IO.print, clock.now, clock.elapsed, clock.pause, env.get, entropy.bytes, net.listen, net.accept,

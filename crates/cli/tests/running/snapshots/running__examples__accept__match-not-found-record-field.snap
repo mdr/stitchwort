@@ -1,0 +1,30 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
+    ╭─[ accept/match-not-found-record-field.sw:16:74 ]
+    │
+ 16 │ theorem inScope ∀ (x: Nat) (held: Holds x): double x = x + x := match h: half x with
+    │                                                                          ───┬──  
+    │                                                                             ╰──── looked for `half x`
+    │ 
+    │ Note 1: in the goal `double x = x + x`
+    │ 
+    │ Note 2: the search compares what terms compute to: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
+    │ 
+    │ Note 3: `half x` is in the field `none` of `held`, whose type shows only the record's parameters: bind the field before the `match`, `let none := held.none`, and the `match` finds it there
+────╯
+[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
+    ╭─[ accept/match-not-found-record-field.sw:20:72 ]
+    │
+ 20 │ theorem toIntroduce ∀ (x: Nat): Holds x → double x = x + x := match h: half x with
+    │                                                                        ───┬──  
+    │                                                                           ╰──── looked for `half x`
+    │ 
+    │ Note 1: in the goal `Holds x → double x = x + x`
+    │ 
+    │ Note 2: (see the note above: "the search compares what…")
+    │ 
+    │ Note 3: `half x` is in the field `none` of a hypothesis still to be introduced, whose type shows only the record's parameters: introduce it and bind the field before the `match`, `h => let none := h.none`, and the `match` finds it there
+────╯

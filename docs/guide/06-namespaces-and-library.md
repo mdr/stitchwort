@@ -163,7 +163,7 @@ The rules, in brief (the full set is in [projects.md](../projects.md)):
 - A namespace uses another by importing from it or writing a full name. Namespaces can't depend on each other in a cycle; definitions within one namespace can.
 - `Std`, the library's namespaces (`List`, `Text`, …) and `Main` are reserved as namespace names.
 - There is no `private`: anything can be named from anywhere. What a type can hide is its representation, by being `abstract` (below).
-- A namespace may add functions to another namespace's type: in `Shop.Tests`, `def Order.isLarge (order: Order): Bool := order.quantity > 10` is `Shop.Tests.Order.isLarge`. `order.isLarge` finds it in `Shop.Tests` and in files that `import Shop.Tests (..)`, nowhere else. The library's types can't be added to.
+- A namespace may add functions to another namespace's type: in `Shop.Tests`, `def Order.isLarge (order: Order): Bool := order.quantity > 10` is `Shop.Tests.Order.isLarge`. `order.isLarge` and `Order.isLarge order` find it in `Shop.Tests` and in files that import it, with `import Shop.Tests (..)` or by name, `import Shop.Tests (Order.isLarge)`, and nowhere else. The library's types can't be added to.
 - Files and folders mean nothing to the compiler. The convention, followed by `aoc/`, is a folder per namespace: `Aoc.Year2025.Day01` in `src/Aoc/Year2025/Day01/`, with `Aoc.Year2025.Day01.Tests` and `Aoc.Year2025.Day01.Proofs` in subfolders.
 
 ## Abstract types
@@ -768,4 +768,4 @@ A record is an object with a key per field, and a type with constructors an obje
 
 Marked types may hold themselves and each other, directly and in `List` and `Option`: a `Folder` with a `List File` and a `File` with an `Option Folder` are both just marked.
 
-Only marked types convert. A field whose type isn't marked (and has no `Json.Codec` written by hand) is an error at the field, `E-MARK-FIELD`, which names the type. A plain `Nat` or `Int` is refused too, because it can be any size and most JSON readers keep numbers as floats, exact only up to 2^53: use `SafeNat` or `SafeInt`, which stay inside that, or say how the field is written, `@[json.text]` (as `"18446744073709551616"`) or `@[json.digits]` (as a number with every digit). The full rules are in `docs/syntax.md`, "Attributes".
+Only marked types convert. A field whose type isn't marked (and has no `Json.Codec` written by hand) is an error at the field, `E-MARK-FIELD`, which names the type. A plain `Nat` or `Int` is refused too, because it can be any size and most JSON readers keep numbers as floats, exact only up to 2^53: use `SafeNat` or `SafeInt`, which stay inside that, or say how the field is written, `@[json.text]` (as `"18446744073709551616"`) or `@[json.digits]` (as a number with every digit). The attribute goes for the numbers inside the field's type too: `@[json.digits] counts: List Nat`. The full rules are in `docs/syntax.md`, "Attributes".

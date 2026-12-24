@@ -1823,11 +1823,64 @@ fn cli_error(message: &str) -> serde_json::Value {
     serde_json::json!({ "ok": false, "error": {"code": "E-CLI", "message": message} })
 }
 
+/// `error`, saying where the program's own arguments go if it is about one
+/// given to `run` without the `--` before it: `run Main.sw 3 3`. An argument
+/// that starts with `-` is left alone, as it may be a misspelt option.
+fn with_program_arguments_tip(mut error: clap::Error, arguments: &[String]) -> clap::Error {
+    use clap::CommandFactory;
+    use clap::error::{ContextKind, ContextValue, ErrorKind};
+    let Some(ContextValue::String(refused)) = error.get(ContextKind::InvalidArg) else {
+        return error;
+    };
+    if error.kind() != ErrorKind::UnknownArgument || refused.starts_with('-') {
+        return error;
+    }
+    let read = Cli::command()
+        .ignore_errors(true)
+        .try_get_matches_from(arguments);
+    let Ok(read) = read else { return error };
+    let Some(("run", run)) = read.subcommand() else {
+        return error;
+    };
+    let Some(target) = run.get_one::<String>("target") else {
+        return error;
+    };
+    // The refused argument and those after it, as far as they are surely
+    // the program's: an option may be meant for `run`.
+    let after = arguments
+        .iter()
+        .position(|a| a == target)
+        .map_or(0, |at| at + 1);
+    let own: Vec<&str> = (arguments[after..].iter())
+        .map(String::as_str)
+        .skip_while(|a| a != refused)
+        .take_while(|a| !a.starts_with('-'))
+        .collect();
+    let own = if own.is_empty() {
+        refused.clone()
+    } else {
+        own.join(" ")
+    };
+    let tip =
+        format!("the program's own arguments go after `--`: `stitchwort run {target} -- {own}`");
+    error.insert(
+        ContextKind::Suggested,
+        ContextValue::StyledStrs(vec![tip.into()]),
+    );
+    error
+}
+
 fn start(json_asked: bool) -> ExitCode {
     exit_quietly_on_broken_pipe();
     stitchwort_elab::set_build_tree(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
     // An argument clap refuses is reported as JSON too, with its status.
-    let cli = match Cli::try_parse() {
+    let parsed = Cli::try_parse().map_err(|e| {
+        let arguments: Vec<String> = (std::env::args_os())
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        with_program_arguments_tip(e, &arguments)
+    });
+    let cli = match parsed {
         Ok(cli) => cli,
         Err(e) if json_asked && e.use_stderr() => {
             let message = e.to_string();

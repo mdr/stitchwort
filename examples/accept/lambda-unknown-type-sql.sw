@@ -8,27 +8,23 @@ import Std (List, Nat, Option, Sql)
 
 type Link = { below: Nat, above: Nat }
 
-def linksWritten: Sql.Rows (List (Nat, Option Nat)) Link :=
+def linksWritten: Sql.Rows (List Sql.Example.Pair) Link :=
   Sql.Example.table.all.join Sql.Example.table.all Sql.Example.above
     |> .select
-      (Sql.Choice.of ((below above: Nat) => { below, above })
-        |> .with Sql.Example.a.ofLeft
-        |> .with Sql.Example.a.ofRight)
+      (Sql.Choice.of ((below above: Nat) => { below, above }) |> .with (Sql.ofLeft (.a)) |> .with (Sql.ofRight (.a)))
 
-def links: Sql.Rows (List (Nat, Option Nat)) Link :=
+def links: Sql.Rows (List Sql.Example.Pair) Link :=
   Sql.Example.table.all.join Sql.Example.table.all Sql.Example.above
-    |> .select
-      (Sql.Choice.of (below above => { below, above }) |> .with Sql.Example.a.ofLeft |> .with Sql.Example.a.ofRight)
+    |> .select (Sql.Choice.of (below above => { below, above }) |> .with (Sql.ofLeft (.a)) |> .with (Sql.ofRight (.a)))
 
 test "chosen columns, their types from the columns" :=
   links.run Sql.Example.rows == [{ below = 2, above = 1 }, { below = 3, above = 1 }]
 
 test "as with the types written" := links.run Sql.Example.rows == linksWritten.run Sql.Example.rows
 
-def shapeWritten: Sql.Shape (Nat, Option Nat) (Nat, Option Nat) :=
-  Sql.Shape.of ((a: Nat) (b: Option Nat) => (a, b)) |> .with Sql.Example.a |> .with Sql.Example.b
+def shapeWritten: Sql.Shape Sql.Example.Pair Sql.Example.Pair :=
+  Sql.Shape.of ((a: Nat) (b: Option Nat) => { a, b }) |> .with (.a) |> .with (.b)
 
-def shape: Sql.Shape (Nat, Option Nat) (Nat, Option Nat) :=
-  Sql.Shape.of (a b => (a, b)) |> .with Sql.Example.a |> .with Sql.Example.b
+def shape: Sql.Shape Sql.Example.Pair Sql.Example.Pair := Sql.Shape.of (a b => { a, b }) |> .with (.a) |> .with (.b)
 
-test "a table's shape" := shape.again (4, None) == (4, None) ∧ shape.fields.length == 2
+test "a table's shape" := shape.again { a = 4, b = None } == { a = 4, b = None } ∧ shape.fields.length == 2

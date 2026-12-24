@@ -1,4 +1,4 @@
-import Postgres.SignInWith (PasswordSentInTheClear)
+import Postgres.SignInWith (NoPasswordSent, Password, PasswordSentInTheClear)
 import Postgres.Ended (Saved, Declined, NotSaved, NobodyKnows)
 import Postgres.Status (Idle, InTransaction, FailedTransaction)
 
@@ -453,3 +453,39 @@ test "Postgres.connected: the connection is closed after the body, and when the 
   (run (_ => "done")).snd == []
     ∧ (run (_ => Fail.fail "the body gave up")).snd == []
     ∧ ((run (_ => Fail.fail "the body gave up")).fst |> matches | Err "the body gave up")
+
+--| What `Postgres.Settings.fromEnv "DESK_DB"` gives under these variables:
+--| where the database is, who signs in and how, or the failure.
+def Postgres.Tests.fromEnv (variables: List (Text, Text)): Result (Text, Nat, Text, Text, Text) Text :=
+  Env.fixed variables (() =>
+    Fail.toResult (() =>
+      let settings := Postgres.Settings.fromEnv "DESK_DB"
+      let signIn := match settings.signIn with
+        | NoPasswordSent => "no password"
+        | Password password => "scram ${password.reveal}"
+        | PasswordSentInTheClear _ => "in the clear"
+      (settings.address.host, settings.address.port, settings.user, settings.database, signIn)))
+
+test "Postgres.Settings.fromEnv: only the user must be given, and every variable is read when it is set" :=
+  Postgres.Tests.fromEnv [("DESK_DB_USER", "desk")] == Ok ("127.0.0.1", 5432, "desk", "desk", "no password")
+    ∧ Postgres.Tests.fromEnv [
+      ("DESK_DB_HOST", "db.internal"),
+      ("DESK_DB_PORT", "6543"),
+      ("DESK_DB_USER", "desk"),
+      ("DESK_DB_NAME", "bookings"),
+      ("DESK_DB_PASSWORD", "hunter2")
+    ]
+      == Ok ("db.internal", 6543, "desk", "bookings", "scram hunter2")
+
+test "Postgres.Settings.fromEnv: a missing user and a bad value fail naming the variable, and never show the password" :=
+  let secret := ("DESK_DB_PASSWORD", "hunter2")
+  Postgres.Tests.fromEnv [secret] == Err "DESK_DB_USER is not set: it says who to sign in to the database as"
+    ∧ Postgres.Tests.fromEnv [secret, ("DESK_DB_USER", "desk"), ("DESK_DB_PORT", "70000")]
+      == Err "DESK_DB_PORT: expected a number up to 65535, got '70000'"
+    ∧ Postgres.Tests.fromEnv [secret, ("DESK_DB_USER", "desk"), ("DESK_DB_PORT", "five")]
+      == Err "DESK_DB_PORT: expected a number up to 65535, got 'five'"
+    ∧ Postgres.Tests.fromEnv [secret, ("DESK_DB_USER", "")] == Err "DESK_DB_USER is set and empty"
+    ∧ Postgres.Tests.fromEnv [secret, ("DESK_DB_USER", "desk"), ("DESK_DB_HOST", "")]
+      == Err "DESK_DB_HOST is set and empty"
+    ∧ Postgres.Tests.fromEnv [secret, ("DESK_DB_USER", "desk"), ("DESK_DB_NAME", "")]
+      == Err "DESK_DB_NAME is set and empty"

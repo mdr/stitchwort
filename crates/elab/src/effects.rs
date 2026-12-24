@@ -3130,6 +3130,8 @@ fn ability_label(cx: &mut Ctx, expr: &Expr) -> Result<Label> {
                 "`{0}` is `Std.{0}`, which isn't in the prelude; add `import Std ({0})`, or write `Std.{0}`",
                 name.text
             ));
+        } else if found.is_none() && crate::scope::reserved_near(&name.text) == Some("Partial") {
+            d = d.with_note("did you mean `Partial`?");
         }
         return Err(d);
     };

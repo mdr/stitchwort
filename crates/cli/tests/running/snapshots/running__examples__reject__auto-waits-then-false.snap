@@ -2,12 +2,12 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-AUTO-FALSE] Error: `({ steps = …, get = Parcel.weight, put = …, putGet = …, getPut = …, putPut = …, genuine = … }.then { steps = …, get = Weight.grams, put = …, putGet = …, getPut = …, putPut = …, genuine = … }).steps.length = 1` is false, so `AutoWaitsFalse.to` can't be called
+[E-AUTO-FALSE] Error: `(.weight.grams).steps.length = 1` is false, so `AutoWaitsFalse.to` can't be called
     ╭─[ reject/auto-waits-then-false.sw:17:31 ]
     │
  17 │ def heavier: Change Parcel := to (.weight.grams) 3
     │                               ──────────┬─────────  
     │                                         ╰─────────── this needs a proof that can't exist
     │ 
-    │ Note: `({ steps = …, get = Parcel.weight, put = …, putGet = …, getPut = …, putPut = …, genuine = … }.then { steps = …, …` is `2`
+    │ Note: `(.weight.grams).steps.length` is `2`
 ────╯

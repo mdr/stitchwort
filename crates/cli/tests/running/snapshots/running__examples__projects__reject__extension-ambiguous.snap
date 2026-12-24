@@ -9,7 +9,7 @@ expression: output
    │                              ─────┬────  
    │                                   ╰────── two imported namespaces add this function
    │ 
-   │ Note: both come in through `(..)` imports; write the one you mean in full, e.g. `A.Grid.probe grid …`
+   │ Note: this file imports both; write the one you mean in full, e.g. `A.Grid.probe grid …`
 ───╯
 [E-AMBIGUOUS] Error: `Grid.probe` could mean `A.Grid.probe` or `B.Grid.probe`
     ╭─[ extension-ambiguous/src/c.sw:11:36 ]

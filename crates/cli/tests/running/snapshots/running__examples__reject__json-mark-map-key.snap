@@ -1,0 +1,55 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `Desk` is marked `@[json]`, and its field `tools` has keys of type `ToolId`, which has no `Json.Key`
+    ╭─[ reject/json-mark-map-key.sw:15:10 ]
+    │
+ 15 │   tools: Map ToolId Text,
+    │          ───────┬───────  
+    │                 ╰───────── `ToolId` can't be a key
+    │ 
+    │ Note: a map is written as an object, whose keys are text, so the type of its keys says how a key is written and read back:
+    │       instance ToolId.jsonKey: Json.Key ToolId :=
+    │         { toText = key => Json.Key.toText key.value, fromText = text => (Json.Key.fromText text).map ToolId }
+────╯
+[E-MARK-FIELD] Error: `Desk` is marked `@[json]`, and its field `shelves` has keys of type `Shelf`, which has no `Json.Key`
+    ╭─[ reject/json-mark-map-key.sw:16:12 ]
+    │
+ 16 │   shelves: List (Map Shelf Text),
+    │            ──────────┬─────────  
+    │                      ╰─────────── `Shelf` can't be a key
+    │ 
+    │ Note: a map is written as an object, whose keys are text, so the type of its keys says how a key is written and read back:
+    │       instance Shelf.jsonKey: Json.Key Shelf :=
+    │         { toText = key => Json.Key.toText key.number, fromText = text => (Json.Key.fromText text).map (number => { number }) }
+────╯
+[E-MARK-FIELD] Error: `Desk` is marked `@[json]`, and its field `paints` has keys of type `Colour`, which has no `Json.Key`
+    ╭─[ reject/json-mark-map-key.sw:17:11 ]
+    │
+ 17 │   paints: Map Colour Text
+    │           ───────┬───────  
+    │                  ╰───────── `Colour` can't be a key
+    │ 
+    │ Note: a map is written as an object, whose keys are text, so the type of its keys says how a key is written and read back:
+    │       instance Colour.jsonKey: Json.Key Colour :=
+    │         { toText = key => …, fromText = text => … }
+────╯
+[E-MARK-FIELD] Error: `Index` is marked `@[json]`, and its field `places` has keys of type `List Text`, which has no `Json.Key`
+    ╭─[ reject/json-mark-map-key.sw:21:24 ]
+    │
+ 21 │ type Index = { places: Map (List Text) Text }
+    │                        ──────────┬─────────  
+    │                                  ╰─────────── `List Text` can't be a key
+    │ 
+    │ Note: a map is written as an object, whose keys are text. `List Text` is the library's and has no `Json.Key`, and a program can't give it one: make the key a type of your own and give that type its instance of `Json.Key`, or hold a list of records, each with a key and its value
+────╯
+[E-MARK-FIELD] Error: `Table` is marked `@[json]`, and its field `rows` has keys of type `k`, which has no `Json.Key`
+    ╭─[ reject/json-mark-map-key.sw:31:32 ]
+    │
+ 31 │ type Table (k: Type) = { rows: Names k }
+    │                                ───┬───  
+    │                                   ╰───── `k` can't be a key
+    │ 
+    │ Note: `k` is a parameter of `Table`, and the mark asks only for each parameter's `Json.Codec`: give `Table` its instance of `Json.Codec` by hand, which can ask for the key's `Json.Key` too
+────╯

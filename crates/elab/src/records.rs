@@ -1131,11 +1131,21 @@ fn record_type(cx: &Ctx, ty: &Value, what: &str) -> Result<(DataId, Vec<Value>)>
             }
         }
         Value::Neutral(stitchwort_core::value::Head::Meta(_), _) => Err(type_unknown(cx, what)),
-        other => Err(cx.error(
-            "E-NOT-A-RECORD",
-            format!("{what} needs a record"),
-            format!("this has type `{}`, which isn't a record", cx.show(&other)),
-        )),
+        other => {
+            let error = cx.error(
+                "E-NOT-A-RECORD",
+                format!("{what} needs a record"),
+                format!("this has type `{}`, which isn't a record", cx.show(&other)),
+            );
+            Err(match other {
+                // `{ job, pence }` for a shape given a third column.
+                Value::Pi(..) if what != "this update" => error.with_note(
+                    "a function is expected here: write `x => { … }`, or, if a call around \
+                     this one is given one value too many, leave that value out",
+                ),
+                _ => error,
+            })
+        }
     }
 }
 

@@ -10,13 +10,10 @@
 //! `Sql.Meant` by hand.
 
 use serde::Serialize;
+use stitchwort_core::registry::Builtin;
 use stitchwort_core::{DataId, DefId, Ev, Term};
 
 use crate::driver::Session;
-
-const MEANING: &str = "Std.Sql.Checked.meaning";
-const MEANT: &str = "Std.Sql.Meant";
-const CHECKED: &str = "Std.Sql.Checked";
 
 /// A definition that gives a meaning to a SQL text.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -30,8 +27,10 @@ pub struct Meaning {
     pub text: String,
 }
 
-/// The library's declarations that mark a meaning, found by name once for
-/// an environment. All `None` before the SQL library is loaded.
+/// The library's declarations that mark a meaning, as the registry of
+/// known library declarations has them: the standard library is refused if
+/// it stops declaring one, so a rename there can't empty the list
+/// unnoticed. All `None` before the SQL library is loaded.
 #[derive(Clone, Copy, Default)]
 pub struct Marks {
     meaning: Option<DefId>,
@@ -41,12 +40,11 @@ pub struct Marks {
 
 impl Marks {
     pub fn of(g: &Ev) -> Self {
-        let env = &g.env;
-        let data = |path: &str| env.data_ids().find(|id| &**env.data(*id).path() == path);
+        let known = g.env.registry();
         Marks {
-            meaning: env.def_ids().find(|id| &**env.def(*id).path() == MEANING),
-            meant: data(MEANT),
-            checked: data(CHECKED),
+            meaning: known.loaded_def(Builtin::SqlMeaning),
+            meant: known.loaded_data(Builtin::SqlMeant),
+            checked: known.loaded_data(Builtin::SqlChecked),
         }
     }
 
