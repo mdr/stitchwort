@@ -3406,6 +3406,13 @@ pub(crate) struct WantedContext {
     terms: Vec<Term>,
 }
 
+impl WantedContext {
+    /// Whether a term in it mentions a definition numbered `defs` or up.
+    pub(crate) fn mentions_from(&self, defs: usize) -> bool {
+        (self.terms.iter()).any(|t| crate::lift::defs(t).any(|id| id.0 >= defs))
+    }
+}
+
 impl PartialEq for WantedContext {
     fn eq(&self, other: &Self) -> bool {
         self.written == other.written
