@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/sql-tables-forgotten.sw:16:37 ]
+    │
+ 16 │   Sql.overPostgres settings schema (() => Jobs.table.all.fetch.length)
+    │                                     ────────────────┬────────────────  
+    │                                                     ╰────────────────── this is a function, but the expected type is `List Sql.Described`
+────╯
