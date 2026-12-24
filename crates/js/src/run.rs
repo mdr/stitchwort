@@ -152,21 +152,40 @@ pub fn generate_program_with(
         // call. So a program is refused before it runs if a definition it
         // reaches calls `IO.host` and holds such an operation's name.
         if let Some(body) = def.body()
-            && let Some(name) = unperformable(body, host)
+            && let Some(&name) = unperformable(body, host).first()
         {
-            return Err(Diagnostic::error(
-                "E-JS-HOST",
-                "this program can't run under `--js` yet",
-            )
-            .with_label(
-                def.span(),
-                format!(
-                    "`{}` calls the host operation `{name}`, which Node has no code for",
-                    def.name()
-                ),
-            )
-            .with_note(
-                "run it without `--js`: `stitchwort run` and built executables listen on sockets",
+            // The label names one definition's first; which of them the
+            // program would perform can't be told from a handler, so the
+            // note lists every one it reaches, in the table's order.
+            let mut reached: Vec<&str> = Vec::new();
+            for &other in &used {
+                if let Some(body) = g.def(other).body() {
+                    reached.extend(unperformable(body, host));
+                }
+            }
+            let all: Vec<String> = stitchwort_rt::host::table::TABLE
+                .iter()
+                .filter(|op| reached.contains(&op.name))
+                .map(|op| format!("`{}`", op.name))
+                .collect();
+            let mut refused =
+                Diagnostic::error("E-JS-HOST", "this program can't run under `--js` yet")
+                    .with_label(
+                        def.span(),
+                        format!(
+                            "`{}` calls the host operation `{name}`, which Node has no code for",
+                            def.name()
+                        ),
+                    );
+            if all.len() > 1 {
+                refused = refused.with_note(format!(
+                    "the program reaches {} host operations Node has no code for: {}",
+                    all.len(),
+                    all.join(", ")
+                ));
+            }
+            return Err(refused.with_note(
+                "run it without `--js`: `stitchwort run` and built executables have sockets",
             ));
         }
         if let Some(prim) = g.env.builtins().primitive(id) {
@@ -293,14 +312,16 @@ pub fn generate_program_with(
     })
 }
 
-/// The name of a host operation without JavaScript that `body` holds as a
-/// text, if `body` also builds `IO.host`'s operation (`host`): the name is
-/// a text at run time, so this is the nearest a look at the code comes to
-/// which operations a program calls.
-fn unperformable(body: &Term, host: Option<(DataId, usize)>) -> Option<&'static str> {
-    let (io, index) = host?;
+/// The names of the host operations without JavaScript that `body` holds
+/// as texts, in its order, if `body` also builds `IO.host`'s operation
+/// (`host`); none otherwise. The name is a text at run time, so this is the
+/// nearest a look at the code comes to which operations a program calls.
+fn unperformable(body: &Term, host: Option<(DataId, usize)>) -> Vec<&'static str> {
+    let Some((io, index)) = host else {
+        return Vec::new();
+    };
     let mut calls = false;
-    let mut found = None;
+    let mut found = Vec::new();
     for (term, _) in body.subterms() {
         match term {
             Term::Ctor(d, c, _) if *d == io && *c == index => calls = true,
@@ -309,12 +330,12 @@ fn unperformable(body: &Term, host: Option<(DataId, usize)>) -> Option<&'static 
                 let row = stitchwort_rt::host::table::TABLE
                     .iter()
                     .find(|op| op.js.is_none() && op.name == name);
-                found = found.or(row.map(|op| op.name));
+                found.extend(row.map(|op| op.name));
             }
             _ => {}
         }
     }
-    found.filter(|_| calls)
+    if calls { found } else { Vec::new() }
 }
 
 /// The entries of the runner's map of `IO.host`'s operations: each one of
