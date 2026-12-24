@@ -80,7 +80,6 @@ def Depot.eventOf: Sql.Link Depot Event Parcel := {
 def Couriers.table: Sql.Table Depot Courier := {
   name = "couriers",
   shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name),
-  whole = courier => byComputing,
   key = Sql.unique (.id),
   referredBy = [Depot.carriedBy.back],
   rows = .couriers,
@@ -98,7 +97,6 @@ def Parcels.table: Sql.Table Depot Parcel := {
     |> .with (.grams)
     |> .with (.courier)
     |> .with (.delivered),
-  whole = parcel => byComputing,
   key = Sql.unique (.id),
   unique = [Sql.unique (.tracking)],
   references = [Depot.carriedBy.out],
@@ -114,7 +112,6 @@ def Events.table: Sql.Table Depot Event := {
     |> .with (.id)
     |> .with (.parcel)
     |> .with (.kind),
-  whole = event => byComputing,
   key = Sql.unique (.id),
   references = [Depot.eventOf.out],
   rows = .events,
@@ -812,7 +809,6 @@ def Notes.table: Sql.Table Ledger Note := {
     |> .with (.id)
     |> .with (.label)
     |> .with (.weight),
-  whole = note => byComputing,
   key = Sql.unique (.id),
   unique = [Sql.unique (.label)],
   rows = .notes,
@@ -823,7 +819,6 @@ def Notes.table: Sql.Table Ledger Note := {
 def Tags.table: Sql.Table Ledger Tag := {
   name = "tags",
   shape = Sql.Shape.of ((note: Nat) (word: Text) => { note, word }) |> .with (.note) |> .with (.word),
-  whole = tag => byComputing,
   key = Sql.unique (.note),
   rows = .tags,
   put = ledger rows => { ledger | tags = rows },
@@ -906,7 +901,6 @@ def Visits.table: Sql.Table Diary Visit := {
     |> .with (.day)
     |> .with (.ended)
     |> .with (.due),
-  whole = visit => byComputing,
   key = Sql.unique (.id),
   unique = [Sql.unique (.began)],
   rows = .visits,

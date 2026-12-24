@@ -918,7 +918,9 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
         // type's home, which computes to an equation only inside it.
         Err(e) if !crate::undo::fatal(&e) => match closed_sealed(cx, &goal, &written)? {
             Some(settled) => return settled,
-            None if e.kind == Kind::NoInstance => return Err(record_made_again(cx, &goal, e)?),
+            None if e.kind == Kind::NoInstance => {
+                return Err(record_made_again(cx, &goal, &e)?.unwrap_or(e));
+            }
             None => return Err(e),
         },
         Err(e) => return Err(e),
@@ -1474,19 +1476,23 @@ struct Given {
 /// where `goal` is what a table asks of its columns ([`Builtin::SqlShapeWhole`]):
 /// that a row made again from them is the row. It compares the row made, field
 /// by field, with the row it is made from; two columns of one type given in the
-/// wrong order are the usual mistake. Only the words change: any other goal
-/// keeps `error`, and a caller that takes a failure as information reads the
-/// kind.
-fn record_made_again(cx: &mut Ctx, goal: &Value, error: Diagnostic) -> Result<Diagnostic> {
+/// wrong order are the usual mistake. Only the words change: a caller that
+/// takes a failure as information reads the kind. `None` for any other goal,
+/// and where nothing is seen to differ.
+pub(crate) fn record_made_again(
+    cx: &mut Ctx,
+    goal: &Value,
+    error: &Diagnostic,
+) -> Result<Option<Diagnostic>> {
     /// The most fields a message names.
     const NAMED: usize = 3;
     let whole = cx.g().env.registry().loaded_data(Builtin::SqlShapeWhole);
     let (row, again) = match goal {
         Value::Data(d, args) if Some(*d) == whole => match &args[..] {
             [row, again] => (row.clone(), again.clone()),
-            _ => return Ok(error),
+            _ => return Ok(None),
         },
-        _ => return Ok(error),
+        _ => return Ok(None),
     };
     let mark = cx.mark();
     // What comparing the fields settles is undone: this only words a message.
@@ -1498,7 +1504,7 @@ fn record_made_again(cx: &mut Ctx, goal: &Value, error: Diagnostic) -> Result<Di
     cx.reset(mark);
     compared?;
     let Some(MadeAgain { ty, from, made }) = made else {
-        return Ok(error);
+        return Ok(None);
     };
     let label = match &cx.auto_call {
         Some(Wanted::Call(call)) => format!("so `{call}` can't be called"),
@@ -1509,17 +1515,21 @@ fn record_made_again(cx: &mut Ctx, goal: &Value, error: Diagnostic) -> Result<Di
         Made::Fields(differ) => differ,
         Made::Stuck(shown) => {
             let shown = crate::shown::cut_to(&shown, 2 * COMPUTED_SHOWN);
-            return Ok(cx
-                .error(
+            let given = match &cx.auto_call {
+                Some(Wanted::Field(field)) => format!("{field} = {{ same = … }}"),
+                _ => "[whole := { same = … }]".to_string(),
+            };
+            return Ok(Some(
+                cx.error(
                     error.code,
                     format!("computing doesn't show that `{shown}` is `{from}`, for every `{ty}` `{from}`"),
                     label,
                 )
                 .with_kind(error.kind)
-                .with_note(
-                    "if it is, prove it in a theorem of its own and give that, as \
-                     `[whole := { same = … }]`",
-                ));
+                .with_note(format!(
+                    "if it is, prove it in a theorem of its own and give that, as `{given}`"
+                )),
+            ));
         }
     };
     let given = |g: &Given| {
@@ -1557,13 +1567,13 @@ fn record_made_again(cx: &mut Ctx, goal: &Value, error: Diagnostic) -> Result<Di
         && (differ.iter()).all(|g| {
             (g.other.as_ref()).is_some_and(|other| differ.iter().any(|d| d.field == *other))
         });
-    Ok(match moved {
+    Ok(Some(match moved {
         true => better.with_note(
             "the columns are in the wrong order: they are given, with `.with`, in the order of the \
              parameters of the function given to `Sql.Shape.of`",
         ),
         false => better.with_note("each field must be given its own column, as it is"),
-    })
+    }))
 }
 
 /// [`record_made_again`]'s comparison of what `again` makes from a `row` with

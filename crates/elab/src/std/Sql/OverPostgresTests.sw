@@ -872,7 +872,6 @@ def Sql.Tests.loanOf: Sql.Link Sql.Tests.Shelf Sql.Tests.Loan Sql.Tests.Book := 
 def Sql.Tests.books: Sql.Table Sql.Tests.Shelf Sql.Tests.Book := {
   name = "books",
   shape = Sql.Shape.of ((id: Nat) => { id }) |> .with (.id),
-  whole = r => byComputing,
   key = Sql.unique (.id),
   referredBy = [Sql.Tests.loanOf.back],
   rows = .books,
@@ -883,7 +882,6 @@ def Sql.Tests.books: Sql.Table Sql.Tests.Shelf Sql.Tests.Book := {
 def Sql.Tests.loans: Sql.Table Sql.Tests.Shelf Sql.Tests.Loan := {
   name = "loans",
   shape = Sql.Shape.of ((id book: Nat) => { id, book }) |> .with (.id) |> .with (.book),
-  whole = r => byComputing,
   key = Sql.unique (.id),
   references = [Sql.Tests.loanOf.out],
   rows = .loans,
