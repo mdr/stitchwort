@@ -111,7 +111,7 @@ def Sql.Write.aboveAfter (write: Sql.Write db) (add: Sql.Add db) (state: db): Na
 
 --| A write, then an add, in one transaction: the write's steps are sent
 --| before the add's, and the new number is one no row has once the
---| write is done. `Statuses.table.delete old |> .thenAdd
+--| write is done. `Statuses.table.deleteThat old |> .thenAdd
 --| (Parcels.table.add make)`.
 def Sql.Write.thenAdd (write: Sql.Write db) (add: Sql.Add db): Sql.Add db := { add |
   refused = match write.refused with
@@ -270,9 +270,9 @@ test "Sql: a made column can't be given or set; a change by the key leaves it ou
   (numbered.insert { a = 7, b = None }).refused == Some (Sql.Clash.IsMade "pairs" "a")
     ∧ (numbered.insert { a = 7, b = None }).steps.isEmpty
     ∧ (numbered.insert { a = 7, b = None }).apply [] == Err (Sql.Clash.IsMade "pairs" "a")
-    ∧ (numbered.set [Sql.to Sql.Example.a 9] ((Sql.is 1).on Sql.Example.a)).refused
+    ∧ (numbered.setThat [Sql.to Sql.Example.a 9] ((Sql.is 1).on Sql.Example.a)).refused
       == Some (Sql.Clash.IsMade "pairs" "a")
-    ∧ (numbered.set [Sql.to Sql.Example.b (Some 9)] ((Sql.is 1).on Sql.Example.a)).refused == None
+    ∧ (numbered.setThat [Sql.to Sql.Example.b (Some 9)] ((Sql.is 1).on Sql.Example.a)).refused == None
     ∧ ((numbered.change { a = 1, b = Some 4 }).steps.drop 1).map (.statement)
       == [
         { text = "update \"pairs\" set \"b\" = $1 where \"a\" = $2", values = [Sql.Value.Whole 4, Sql.Value.Whole 1] }
@@ -312,7 +312,7 @@ test "Sql: a made column is compared with the schema both ways" :=
 
 test "Sql: a write then an add: the write's steps go first, and the number is fresh after it" :=
   let both :=
-    Sql.Example.numbered.delete ((Sql.is 1).on Sql.Example.a)
+    Sql.Example.numbered.deleteThat ((Sql.is 1).on Sql.Example.a)
       |> .thenAdd (Sql.Example.numbered.add (a => { a, b = None }))
   both.before.map (.statement.text) == ["delete from \"pairs\" where \"a\" = $1"]
     ∧ both.steps.length == 1

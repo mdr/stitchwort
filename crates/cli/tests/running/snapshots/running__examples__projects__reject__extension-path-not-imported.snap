@@ -1,0 +1,14 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: no function `on` in `Routing.Base.Route`
+   ╭─[ extension-path-not-imported/src/mistakes.sw:7:28 ]
+   │
+ 7 │ def routes: List Route := [Route.on Get root]
+   │                            ────┬───  
+   │                                ╰───── `Routing.Base.Route` has no `on`
+   │ 
+   │ Note: `Routing.Patterns` adds `Route.on`; import just it with `import Routing.Patterns (Route.on)`, or all of `Routing.Patterns` with `import Routing.Patterns (..)`
+───╯
+try: add `import Routing.Patterns (Route.on)`

@@ -170,13 +170,6 @@ const ALLOWED: &[Allowed] = &[
         reason: "shaping step notes keyed on public code (§2.2)",
     },
     Allowed {
-        file: "crates/elab/src/interfaces.rs",
-        rule: Rule::Code,
-        needle: "",
-        count: 1,
-        reason: "replaces a generic note with the obligation's note; shaping",
-    },
-    Allowed {
         file: "crates/elab/src/lib.rs",
         rule: Rule::Code,
         needle: "",

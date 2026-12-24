@@ -1,0 +1,355 @@
+-- Chapter 14: a bicycle workshop's service with a database. Its tables,
+-- queries and writes, tested on a model with no database; its handlers
+-- and routes; and a rule proved about every request.
+import Std (
+  Bool,
+  Clock,
+  Entropy,
+  Env,
+  Fail,
+  Http,
+  IO,
+  Json,
+  List,
+  Nat,
+  Net,
+  Option,
+  Postgres,
+  Result,
+  SafeNat,
+  Sql,
+  Text,
+  Throw,
+  Void,
+  byDecision
+)
+import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
+import Std.Http.Method (Get, Post)
+import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)
+import Std.Sql.Way (Kept, Reversed)
+
+-- begin records
+--| A bicycle left for repair. The database numbers the jobs.
+type Job = { id: Nat, bike: Text, owner: Text, done: Bool }
+
+--| What a finished job cost, in pence.
+type Charge = { job: Nat, pence: Nat }
+
+--| Everything the workshop's database holds: the model of it.
+type Shop = { jobs: List Job, charges: List Charge }
+-- end records
+
+-- begin tables
+--| A charge is for a job: `charges.job` refers to `jobs.id`.
+def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link "charges" (.charges) (.job) "jobs" (.jobs) (.id)
+
+def Jobs.table: Sql.Table Shop Job :=
+  Sql.table "jobs"
+    (.jobs)
+    (Sql.Shape.of ((id: Nat) (bike owner: Text) (done: Bool) => { id, bike, owner, done })
+      |> .with (.id)
+      |> .with (.bike)
+      |> .with (.owner)
+      |> .with (.done))
+    (whole := job => byComputing)
+    (key := (.id))
+    |> .withMade (.id)
+    |> .withReferrer Shop.chargeOf
+
+def Charges.table: Sql.Table Shop Charge :=
+  Sql.table "charges"
+    (.charges)
+    (Sql.Shape.of ((job pence: Nat) => { job, pence }) |> .with (.job) |> .with (.pence))
+    (whole := charge => byComputing)
+    (key := (.job))
+    |> .withReference Shop.chargeOf
+-- end tables
+
+-- begin schema
+--| The database's tables as they should be, as data: written by
+--| `Sql.Migrate` from the migrations (`workshop-migrate.sw`), not by hand.
+def Schema.current: Sql.Schema := {
+  tables = [
+    {
+      name = "charges",
+      columns = [
+        { name = "job", kind = IntegerKind, nullable = False },
+        { name = "pence", kind = IntegerKind, nullable = False }
+      ],
+      key = ["job"],
+      unique = [],
+      references = [{ column = "job", target = "jobs", key = "id" }],
+      checks = []
+    },
+    {
+      name = "jobs",
+      columns = [
+        { name = "id", kind = IntegerKind, nullable = False, made = True },
+        { name = "bike", kind = TextKind, nullable = False },
+        { name = "owner", kind = TextKind, nullable = False },
+        { name = "done", kind = BooleanKind, nullable = False }
+      ],
+      key = ["id"],
+      unique = [],
+      references = [],
+      checks = []
+    }
+  ],
+  migrations = [
+    {
+      number = 1,
+      file = "0001_workshop.sql",
+      hash = "874f3f16e971a680854b9a4bd2ff013512a0cf70b192cc806c75b753114f1fa8"
+    }
+  ]
+}
+
+theorem jobsFit: Jobs.table.faults Schema.current = [] := byDecision
+theorem chargesFit: Charges.table.faults Schema.current = [] := byDecision
+-- end schema
+
+-- begin queries
+def jobById (id: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs (.id) id
+
+--| An owner's jobs, the oldest first.
+def jobsOf (owner: Text): Sql.Ordered Shop Job Job := Jobs.table.all |> .whereIs (.owner) owner |> .orderBy (.id)
+
+--| Everything charged so far, in pence.
+def takings: Sql.One Shop Int := Charges.table.all.total (Sql.the (.pence)).sumOrZero
+-- end queries
+
+-- begin writes
+--| Takes a bicycle in. The database gives the job its number.
+def book (bike owner: Text): Sql.Add Shop := Jobs.table.add (id => { id, bike, owner, done = False })
+
+--| Marks a job done and records its charge, both or neither.
+def finish (id pence: Nat): Sql.Write Shop :=
+  Jobs.table.set [Sql.to (.done) True] (.id) (Sql.is id) |> .then (Charges.table.insert { job = id, pence })
+-- end writes
+
+-- begin model-tests
+def shop: Shop := {
+  jobs = [
+    { id = 1, bike = "red tourer", owner = "ada", done = True },
+    { id = 2, bike = "tandem", owner = "ada", done = False },
+    { id = 3, bike = "blue folder", owner = "bob", done = False }
+  ],
+  charges = [{ job = 1, pence = 2500 }]
+}
+
+test "an owner's jobs, oldest first" := (jobsOf "ada").run shop |> .map .bike == ["red tourer", "tandem"]
+
+test "what the query sends" :=
+  (jobsOf "ada").statement.text
+    == "select \"id\", \"bike\", \"owner\", \"done\" from \"jobs\" where \"owner\" = $1 order by \"id\""
+
+test "finishing a job marks it and charges for it" :=
+  ((finish (id := 2) (pence := 4000)).apply shop).map (after =>
+    (after.jobs.filter .done |> .map .id, after.charges.map .pence))
+    == Ok ([1, 2], [4000, 2500])
+
+test "finishing it twice is refused: a job has one charge" :=
+  (finish (id := 1) (pence := 100)).apply shop == Err (Sql.Clash.Taken "charges")
+
+test "a booked job gets a number no job has, whichever the database picks" :=
+  ((book "trike" "cy").run 0 shop).map .fst != ((book "trike" "cy").run 1 shop).map .fst
+    ∧ ((book "trike" "cy").run 0 shop).map .snd.jobs.length == Ok 4
+-- end model-tests
+
+-- begin handlers
+@[json]
+type Booking = { bike: Text, owner: Text }
+
+@[json]
+type Bill = { pence: SafeNat }
+
+--| One statement: the database's answer is the job's number.
+def booked (booking: Booking): {Sql Shop, Fail, Throw ApiError} Response :=
+  match (book booking.bike booking.owner).save with
+    | Ok id => Http.created [codec := Json.digits] id
+    | Err _ => Http.refuse Status.conflict "not_booked" "the job could not be booked"
+
+--| Reads, decides and writes, as one transaction.
+def finished (id: Nat) (bill: Bill): {Sql Shop, Fail, Throw ApiError} Response := Sql.transaction (() =>
+  match (jobById id).first.fetch with
+    | None => Http.refuse Status.notFound "no_such_job" "no job has that number"
+    | Some job =>
+      match (finish id bill.pence.toNat).save with
+        | Ok _ => Http.ok job.bike
+        | Err _ => Http.refuse Status.conflict "already_finished" "that job was finished before")
+
+def listed (owner: Text): {Sql Shop, Fail} Response := Http.ok ((jobsOf owner).fetch.map .bike)
+
+def taken: {Sql Shop, Fail} Response := Http.ok "${takings.fetch}"
+-- end handlers
+
+-- begin text
+type Latest = { owner: Text, bike: Text }
+
+--| Each owner's most recent jobs, as many as asked for. A query built
+--| with pipes can't number the rows of each group; a window function
+--| does, so this one is written as SQL and read against the schema when
+--| the file is checked.
+def latestText: Sql.Checked Schema.current Nat Latest := {
+  written = Sql.written "with ranked as (select owner, bike, row_number() over (partition by owner order by id desc) as place from jobs) select owner, bike from ranked where place <= $1"
+    (Sql.Shape.of ((owner bike: Text) => { owner, bike }) |> .column "owner" .owner |> .column "bike" .bike),
+  fits = byDecision
+}
+
+--| What the text means, in the author's words: the model answers with
+--| this. Nothing checks it against the text.
+def latest: Sql.Meant Schema.current Shop Nat Latest := latestText.meaning (places way shop =>
+  (way.arrange shop.jobs).filter (job =>
+    (shop.jobs.filter (other => other.owner == job.owner && job.id < other.id)).length < places)
+    |> .map (job => { owner = job.owner, bike = job.bike }))
+
+def newest: {Sql Shop, Fail} Response :=
+  Http.ok ((latest.fetch 1).sortOn .owner |> .map (job => "${job.owner}: ${job.bike}"))
+-- end text
+
+-- begin routes
+def Paths.job: Path Nat := Path.from "jobs" |> .hole (Hole.nat "id")
+
+def respond (request: Request): {Throw ApiError, Fail, Sql Shop} Response :=
+  Http.Routes.respond
+    [
+      Route.on Post (Path.from "jobs" |> .body Booking) booked,
+      Route.on Post (Paths.job |> .at "finish" |> .body Bill) ((id, bill) => finished id bill),
+      Route.on Get (Path.from "owners" |> .hole (Hole.text "owner") |> .at "jobs") listed,
+      Route.fixed Get (Path.from "takings") (() => taken),
+      Route.fixed Get (Path.from "owners" |> .at "latest") (() => newest)
+    ]
+    request
+-- end routes
+
+-- begin served
+--| The answers to `requests` in turn, and the shop afterwards.
+def served (way: Sql.Way) (requests: List Request): (Shop, List (Nat, Text)) := Sql.onModel shop way (() =>
+  requests.map (request =>
+    let response := Http.answer respond request
+    (response.status.code, response.body.toText.getOr "")))
+
+def finish2: Request := Http.Test.post "/jobs/2/finish" ({ pence = 4000 }: Bill)
+
+test "finished once, then a 409, and a 404 for no job" :=
+  let (after, answers) := served Kept [finish2, finish2, Http.Test.post "/jobs/9/finish" ({ pence = 1 }: Bill)]
+  answers
+    == [
+      (200, "\"tandem\""),
+      (409, "{\"code\":\"already_finished\",\"message\":\"that job was finished before\"}"),
+      (404, "{\"code\":\"no_such_job\",\"message\":\"no job has that number\"}")
+    ]
+    ∧ after.charges.map .job == [2, 1]
+
+test "the takings after a job is finished, whichever way the database answers" :=
+  (served Kept [finish2, Http.Test.get "/takings"]).snd.map .snd == ["\"tandem\"", "\"6500\""]
+    ∧ (served Reversed [finish2, Http.Test.get "/takings"]).snd.map .snd == ["\"tandem\"", "\"6500\""]
+
+test "a booking answers the job's number, which a test must not name" :=
+  let book := Http.Test.post "/jobs" ({ bike = "trike", owner = "cy" }: Booking)
+  (served Kept [book, Http.Test.get "/owners/cy/jobs"]).snd.map .fst == [201, 200]
+    ∧ (served Kept [book, Http.Test.get "/owners/cy/jobs"]).snd.drop 1 == [(200, "[\"trike\"]")]
+
+test "each owner's latest job, from SQL text: the model answers with the meaning beside it" :=
+  (served Reversed [Http.Test.get "/owners/latest"]).snd == [(200, "[\"ada: tandem\",\"bob: blue folder\"]")]
+-- end served
+
+-- begin rule
+--| Every finished job has its charge. No constraint in a database says
+--| this: it holds only if every write keeps it.
+def Shop.Charged (shop: Shop): Prop := ∀ (j ∈ shop.jobs) => j.done = True → ∃ (c ∈ shop.charges) => c.job = j.id
+-- end rule
+
+-- begin writes-keep
+--| Finishing keeps the rule: the job it marks is the one it charges for.
+theorem finishCharged ∀ (shop after: Shop) (id pence: Nat) (before: shop.Charged)
+    (done: (finish id pence).apply shop = Ok after):
+    after.Charged :=
+  (rewrite (finish id pence).savedIs shop after done then
+    (j member wasDone =>
+      match List.memMapIf _ _ _ j member with
+        | (old, _, Inl (isIt, same)) => (_, Inl byComputing, rewrite same then (Sql.isSound (.id) id old isIt).flipped)
+        | (old, wasThere, Inr (_, same)) =>
+          match before old wasThere (rewrite <- same then wasDone) with
+            | (c, cMember, cIsIts) => (c, Inr cMember, rewrite same then cIsIts)))
+
+--| Booking keeps the rule, whichever number the database gives: the new
+--| job isn't done.
+theorem bookCharged ∀ (shop after: Shop) (bike owner: Text) (id: Nat)
+    (before: shop.Charged) (done: (book bike owner).Allows shop (Ok (id, after))):
+    after.Charged :=
+  (rewrite (book bike owner).savedIs shop id after done then
+    (j member wasDone =>
+      match member with
+        | Inl isNew => Void.impossible (Bool.falseNotTrue (rewrite <- isNew at wasDone then wasDone))
+        | Inr old => before j old wasDone))
+-- end writes-keep
+
+-- begin every-request
+--| Whatever is asked of the service, every finished job still has its
+--| charge. Proof idea: the law of whole services
+--| (`Http.Routes.everyRespond`) asks one proof for each route; a route
+--| that only reads leaves the shop as it was, and the two that write lean
+--| on the two theorems above.
+theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Request) (before: shop.Charged):
+    ((Sql.onModel shop way (() => Fail.toResult (() => Throw.toResult (() => respond request)))).fst).Charged :=
+  Http.Routes.everyRespond _ request
+    (answer =>
+      let service: () → {Throw ApiError, Fail, Sql Shop} Response := () => answer ()
+      ((Sql.onModel shop way (() => Fail.toResult (() => Throw.toResult service))).fst).Charged)
+    before
+    (allowed => before)
+    (
+      Http.Route.onKeeps _ _ _ _ _
+        (booking =>
+          match ran: (book booking.bike booking.owner).onModel way shop with
+            | Ok (id, after) =>
+              bookCharged shop after booking.bike booking.owner id before (Sql.Add.onModelSaved _ way shop after id ran)
+            | Err clash => before)
+        (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _
+        ((id, bill) =>
+          match Sql.Closed.aroundIs with
+            | Witness closed same =>
+              rewrite same then
+                match found: (jobById id).first.means way shop with
+                  | None => before
+                  | Some job =>
+                    match saved: (finish id bill.pence.toNat).apply shop with
+                      | Ok after => finishCharged shop after id bill.pence.toNat before saved
+                      | Err clash => before)
+        (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _ (owner => before) (error refused => before),
+      Http.Route.fixedKeeps _ _ _ _ _ before,
+      Http.Route.fixedKeeps _ _ _ _ _ before,
+      ()
+    )
+-- end every-request
+
+-- begin settings
+type Settings = { database: Postgres.Settings, port: Nat }
+
+--| The database from `WORKSHOP_DB_HOST`, `_PORT`, `_USER`, `_NAME` and
+--| `_PASSWORD`, and the port to listen on from `WORKSHOP_PORT`.
+def Settings.read (): {Env, Fail} Settings :=
+  let written := Env.getOr "WORKSHOP_PORT" "8080"
+  {
+    database = Postgres.Settings.fromEnv "WORKSHOP_DB",
+    port = (written.toNat.filter (n => n ≤ 65535)).orFail
+      "WORKSHOP_PORT: expected a number up to 65535, got '${written}'"
+  }
+-- end settings
+
+-- begin main
+--| What the check of the database noted on connecting, printed before
+--| the first request is taken.
+def noted (notes: List Text): {IO} () := notes.forEach (note => IO.print "the database: ${note}")
+
+def main (): {IO, Fail, Partial} () := Net.real (() =>
+  Entropy.system (() =>
+    Clock.real (() =>
+      Env.real (() =>
+        let settings := Settings.read ()
+        Sql.overPostgres settings.database Schema.current (notes := noted) (() =>
+          Http.serveWith (port := settings.port) (request => respond request))))))
+-- end main

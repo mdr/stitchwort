@@ -49,7 +49,7 @@ def outFor (reader: Nat): Sql.Ordered Library Loan Out :=
 def overdue (today: Nat): Sql.Ordered Library (Sql.Joined Loan Reader) Overdue :=
   Loans.table.all
     |> .where (.returned) Sql.isNull
-    |> .where (.due) (Sql.orMore today).not
+    |> .where (.due) (Sql.atLeast today).not
     |> .join Readers.table.all Library.borrower.toTarget
     |> .ordered (Sql.ofLeft (.due)).ascending
     |> .thenBy (Sql.ofLeft (.id)).ascending
@@ -95,6 +95,6 @@ def stillOut (loan: Nat): Sql.Condition Loan := ((Sql.is loan).on (.id)).and (Sq
 def giveBack (loan today: Nat): {Sql Library, Fail, Throw ApiError} () := Sql.transaction (() =>
   if !((Loans.table.all |> .whereThat (stillOut loan)).any.fetch) then
     Http.refuse Status.notFound "no_open_loan" "no open loan has that number"
-  match (Loans.table.set [Sql.to (.returned) (Some today)] (stillOut loan)).save with
+  match (Loans.table.setThat [Sql.to (.returned) (Some today)] (stillOut loan)).save with
     | Ok _ => ()
     | Err _ => Fail.fail "a return was refused")

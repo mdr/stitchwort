@@ -1,0 +1,14 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `Route.on`
+   ╭─[ extension-type-not-imported/src/mistakes.sw:6:41 ]
+   │
+ 6 │ def routes: List Routing.Base.Route := [Route.on Routing.Base.Method.Get root]
+   │                                         ────┬───  
+   │                                             ╰───── not in scope
+   │ 
+   │ Note: `Route` is `Routing.Base.Route`, which this file doesn't import: add `import Routing.Base (Route)`
+───╯
+try: add `import Routing.Base (Route)`

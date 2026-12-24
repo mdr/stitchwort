@@ -1,0 +1,30 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-IMPORT-UNKNOWN] Error: `Routing.Abilities.Routing` hides the namespace `Routing.Base` here
+   ╭─[ import-hidden-by-ability/src/abilities.sw:4:8 ]
+   │
+ 4 │ import Routing.Base (three)
+   │        ──────┬─────  
+   │              ╰─────── `Routing.Abilities.Routing` hides the namespace `Routing.Base` here
+   │ 
+ 6 │ ability Routing where
+   │         ───┬───  
+   │            ╰───── `Routing` is declared here
+   │ 
+   │ Note: an import's path starts from this namespace's own names, so `Routing.Base` is looked for inside `Routing.Abilities.Routing`: give that another name, or declare it in another namespace
+───╯
+[E-IMPORT-UNKNOWN] Error: `Routing.Wide.Routing` hides the namespace `Routing.Base` here
+   ╭─[ import-hidden-by-ability/src/wide.sw:4:8 ]
+   │
+ 4 │ import Routing.Base (..)
+   │        ──────┬─────  
+   │              ╰─────── `Routing.Wide.Routing` hides the namespace `Routing.Base` here
+   │ 
+ 6 │ type Routing = | Fast | Slow
+   │      ───┬───  
+   │         ╰───── `Routing` is declared here
+   │ 
+   │ Note: an import's path starts from this namespace's own names, so `Routing.Base` is looked for inside `Routing.Wide.Routing`: give that another name, or declare it in another namespace
+───╯

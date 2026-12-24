@@ -3,7 +3,7 @@
 -- service itself is now written this way, with the names as built
 -- (docs/proposals/field-values.md, section 9): `.ordered` for an order
 -- that isn't one field ascending, `Sql.the (.grams)` for a field's column
--- as a value to total or select, `Sql.orMore` for "at least", and a
+-- as a value to total or select, `Sql.atLeast` for "at least", and a
 -- table's `set` taking a condition, `(Sql.is id).on (.id)`.
 --
 -- Gone: the eleven column declarations, fourteen lines.
@@ -49,10 +49,10 @@ def parcelsOf (owner: Text): Sql.Ordered Depot Parcel Parcel :=
 def carriedBy (courier: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .whereIs (.courier) (Some courier)
 
 -- Any other test: `.where field test`. A test is of one value and knows
--- nothing of rows: `Sql.is x`, `Sql.orMore x`, `Sql.orLess x`,
+-- nothing of rows: `Sql.is x`, `Sql.atLeast x`, `Sql.atMost x`,
 -- `Sql.isNull`, `Sql.notNull`, and `test.not`.
 def heavy (least: Nat): Sql.Query Depot Parcel :=
-  Parcels.table.all |> .where (.grams) (Sql.orMore least) |> .where (.courier) Sql.isNull
+  Parcels.table.all |> .where (.grams) (Sql.atLeast least) |> .where (.courier) Sql.isNull
 
 -- Greatest first, and an order by something that isn't one field of the
 -- row, keep `Sql.Order`:

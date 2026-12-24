@@ -18,15 +18,11 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra, N
 --|   type Courier = { id: Nat, name: Text }
 --|   type Depot = { couriers: List Courier }
 --|
---|   def Couriers.table: Sql.Table Depot Courier := {
---|     name = "couriers",
---|     shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name),
---|     whole = courier => byComputing,
---|     key = Sql.unique (.id),
---|     rows = .couriers,
---|     put = depot rows => { depot | couriers = rows },
---|     stored = depot rows => byComputing
---|   }
+--|   def Couriers.table: Sql.Table Depot Courier :=
+--|     Sql.table "couriers" (.couriers)
+--|       (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
+--|       (whole := courier => byComputing)
+--|       (key := (.id))
 --|
 --|   def named (name: Text): Sql.Ordered Depot Courier Courier :=
 --|     Couriers.table.all |> .whereIs (.name) name |> .orderBy (.id)
@@ -46,18 +42,20 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra, N
 --| **Writing a table.** A column is written as the row's field, `.id`,
 --| and nothing is declared for it: its name in the database is the
 --| field's, and it is read and replaced as the field is ([`FieldOf`]). A
---| [`Sql.Table`] says how a record is made from its columns (`shape`,
---| with `whole` the check that making a record from its own columns
---| gives it back, which a shape that leaves a field out or lists two in
---| the wrong order fails), its key, unique constraints and references,
---| and where its rows are in the model. Build a query from `table.all`
+--| [`Sql.Table`], made with [`Sql.table`], says where its rows are in
+--| the model (the model's field), how a record is made from its columns
+--| (the shape, with `whole` the check that making a record from its own
+--| columns gives it back, which a shape that lists two in the wrong
+--| order fails), and its key; pipes add unique constraints, a made
+--| column and references. Build a query from `table.all`
 --| with `where`, `whereIs`, `orderBy`, `thenBy` and `limit`. A condition
---| is a test of one value ([`Sql.Test`]: `Sql.is x`, `Sql.orMore x`,
---| `Sql.orLess x`, `Sql.isNull`, `Sql.notNull`, and its `not`) put on a
+--| is a test of one value ([`Sql.Test`]: `Sql.is x`, `Sql.atLeast x`,
+--| `Sql.atMost x`, `Sql.isNull`, `Sql.notNull`, and its `not`) put on a
 --| field: `.where (.owner) (Sql.is owner)`, or on its own `(Sql.is
 --| owner).on (.owner)`, joined to others with `not`, `and` and `or`. A
---| write is built with `insert`, `change`, `set` and `delete`, joined by
---| `then`.
+--| write is built with `insert`, `change`, `set` and `delete` (the last
+--| two take a field and a test as `where` does, or a condition as
+--| `setThat` and `deleteThat`), joined by `then`.
 --| [`Sql.Table.faults`] compares a table with the database's schema.
 --|
 --| **What the model is honest about.**
@@ -513,50 +511,51 @@ def Sql.Condition.holds (condition: Sql.Condition row) (r: row): Bool := match c
 --| Whether a written value is null.
 def Sql.Value.isNull: (value: Sql.Value) → Bool := matches | Null
 
---| A test of one value, to put on a column: what the column is compared
---| with, not which column. `pieces` is the SQL for a column of the given
---| name, and `truth` has three values, as SQL's has: `None` is "unknown",
---| which a comparison with a null gives.
+--| A test of one value: what a column or a total is compared with, not
+--| which one. `pieces` is the SQL given what is tested, as it is written
+--| in SQL (a quoted column, a total's expression), and `truth` has three
+--| values, as SQL's has: `None` is "unknown", which a comparison with a
+--| null gives.
 --|
---| `Sql.is x`, `Sql.orMore x`, `Sql.orLess x`, `Sql.isNull` and
+--| `Sql.is x`, `Sql.atLeast x`, `Sql.atMost x`, `Sql.isNull` and
 --| `Sql.notNull` are the tests, with [`Sql.Test.not`]. A query takes one
---| beside the field it is of, `.where (.owner) (Sql.is owner)`, and
+--| beside the field it is of, `.where (.owner) (Sql.is owner)`, groups
+--| take one of their total, `.having (Sql.atLeast 5)`, and
 --| [`Sql.Test.on`] makes the condition on its own.
 type Sql.Test (a: Type) = {
-  pieces: (name: Text) → List Sql.Piece,
+  pieces: (subject: Text) → List Sql.Piece,
   truth: a → Option Bool
 }
 
 --| The test put on a field: the condition that the field's column passes
 --| it. Every condition on a column is made here.
 def Sql.Test.on (check: Sql.Test a) (of: FieldOf row a): Sql.Condition row :=
-  { pieces = check.pieces (Sql.column of).name, truth = check.truth ∘ of.get }
+  { pieces = check.pieces (Sql.name (Sql.column of).name), truth = check.truth ∘ of.get }
 
 --| What is sent in place of a comparison with a value no column can
 --| hold (a text with U+0000, a number outside `bigint`), which a database
 --| would answer with an error: the comparison's answer is known without
---| the value. `passes` says whether every value in the column passes it,
---| or none; either way a null in the column is still unknown, as the
---| comparison itself would be, so `not` of it means what it should.
-def Sql.Test.settled (name: Text) (passes: Bool): List Sql.Piece :=
-  [Raw "${Sql.name name} ${if passes then "=" else "<>"} ${Sql.name name}"]
+--| the value. `passes` says whether every value tested passes it, or
+--| none; either way a null is still unknown, as the comparison itself
+--| would be, so `not` of it means what it should.
+def Sql.Test.settled (subject: Text) (passes: Bool): List Sql.Piece :=
+  [Raw "${subject} ${if passes then "=" else "<>"} ${subject}"]
 
 --| Equal to `x`. Unknown when either is null: `Sql.is None` passes no
 --| row. Ask for nulls with [`Sql.isNull`]. An `x` no column can hold
 --| equals nothing there, and is not sent ([`Sql.Test.settled`]).
 def Sql.is [auto stored: Sql.Stored a] [auto eq: DecEq a] (x: a): Sql.Test a := {
-  pieces = name =>
-    if stored.fits x then [Raw (Sql.name name ++ " = "), Hole (stored.write x)] else Sql.Test.settled name False,
+  pieces = subject =>
+    if stored.fits x then [Raw (subject ++ " = "), Hole (stored.write x)] else Sql.Test.settled subject False,
   truth = y => if (stored.write y).isNull || (stored.write x).isNull then None else Some (y == x)
 }
 
 --| Null.
-def Sql.isNull: Sql.Test (Option a) :=
-  { pieces = name => [Raw (Sql.name name ++ " is null")], truth = y => Some y.isNone }
+def Sql.isNull: Sql.Test (Option a) := { pieces = subject => [Raw (subject ++ " is null")], truth = y => Some y.isNone }
 
 --| Not null.
 def Sql.notNull: Sql.Test (Option a) :=
-  { pieces = name => [Raw (Sql.name name ++ " is not null")], truth = y => Some y.isSome }
+  { pieces = subject => [Raw (subject ++ " is not null")], truth = y => Some y.isSome }
 
 --| Whether a ranked value no column can hold is above everything a
 --| column can: such a value is a number outside `bigint`, past its top or
@@ -566,28 +565,28 @@ def Sql.Ranked.above [auto ranked: Sql.Ranked a] (x: a): Bool := match (ranked.r
   | [] => True
 
 --| `x` or more. Unknown when either is null. An `x` outside `bigint` is
---| not sent: every value in the column is more than it, or none is
---| ([`Sql.Test.settled`]). (`Sql.atLeast` is a bound on a total.)
-def Sql.orMore [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (x: a): Sql.Test a := {
-  pieces = name =>
-    if stored.fits x then [Raw (Sql.name name ++ " >= "), Hole (stored.write x)]
-    else Sql.Test.settled name (!(Sql.Ranked.above x)),
+--| not sent: every value tested is more than it, or none is
+--| ([`Sql.Test.settled`]).
+def Sql.atLeast [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (x: a): Sql.Test a := {
+  pieces = subject =>
+    if stored.fits x then [Raw (subject ++ " >= "), Hole (stored.write x)]
+    else Sql.Test.settled subject (!(Sql.Ranked.above x)),
   truth = y => if (stored.write y).isNull || (stored.write x).isNull then None else Some (ranked.rank x ≤ ranked.rank y)
 }
 
 --| `x` or less. Unknown when either is null. An `x` outside `bigint` is
---| not sent, as for [`Sql.orMore`].
-def Sql.orLess [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (x: a): Sql.Test a := {
-  pieces = name =>
-    if stored.fits x then [Raw (Sql.name name ++ " <= "), Hole (stored.write x)]
-    else Sql.Test.settled name (Sql.Ranked.above x),
+--| not sent, as for [`Sql.atLeast`].
+def Sql.atMost [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (x: a): Sql.Test a := {
+  pieces = subject =>
+    if stored.fits x then [Raw (subject ++ " <= "), Hole (stored.write x)]
+    else Sql.Test.settled subject (Sql.Ranked.above x),
   truth = y => if (stored.write y).isNull || (stored.write x).isNull then None else Some (ranked.rank y ≤ ranked.rank x)
 }
 
 --| The opposite test. Unknown stays unknown, so a null passes neither a
 --| test nor its opposite.
 def Sql.Test.not (check: Sql.Test a): Sql.Test a := {
-  pieces = name => [Raw "not (", ..check.pieces name] ++ [Raw ")"],
+  pieces = subject => [Raw "not (", ..check.pieces subject] ++ [Raw ")"],
   truth = y => (check.truth y).map (known => !known)
 }
 
@@ -736,6 +735,48 @@ type Sql.Table (db: Type) (row: Type) = {
   stored: ∀ (state: db) (new: List row) => rows (put state new) = new
 }
 
+--| A reference from the field `column` of the table named `table`, whose
+--| rows are the model's field `rows`, to the key `key` of the table named
+--| `target`, whose rows are `targetRows`: `Sql.link "charges" (.charges)
+--| (.job) "jobs" (.jobs) (.id)`. Both tables then name it
+--| ([`Sql.Table.withReference`], [`Sql.Table.withReferrer`]), which is
+--| why it can't take the names from them.
+def Sql.link [auto stored: Sql.Stored a] [auto storedKey: Sql.Stored b] (table: Text) (rows: FieldOf db (List from))
+    (column: FieldOf from a) (target: Text) (targetRows: FieldOf db (List to)) (key: FieldOf to b):
+    Sql.Link db from to :=
+  { table, column = Sql.field column, rows = rows.get, target, key = Sql.field key, targetRows = targetRows.get }
+
+--| A table whose rows are a field of the model, with one column for its
+--| key: `Sql.table "jobs" (.jobs) shape (whole := job => byComputing) (key
+--| := (.id))`. The field says where the rows are, how they are replaced,
+--| and that the model keeps what is put, so none of the three is written.
+--| `whole` is the proof that the shape's columns are the whole row, always
+--| `r => byComputing`. More is added with pipes: [`Sql.Table.withUnique`],
+--| [`Sql.Table.withMade`], [`Sql.Table.withReference`],
+--| [`Sql.Table.withReferrer`]. A model that is no record, or a key of
+--| several columns, is written as the record `Sql.Table` itself.
+def Sql.table [auto stored: Sql.Stored k] (name: Text) (rows: FieldOf db (List row)) (shape: Sql.Shape row row)
+    (whole: ∀ (r: row) => shape.again r = r) (key: FieldOf row k):
+    Sql.Table db row :=
+  { name, shape, whole, key = Sql.unique key, rows = rows.get, put = rows.put, stored = rows.putGet }
+
+--| The table with another column no two rows may share.
+def Sql.Table.withUnique [auto stored: Sql.Stored a] (table: Sql.Table db row) (of: FieldOf row a): Sql.Table db row :=
+  { table | unique = table.unique ++ [Sql.unique of] }
+
+--| The table with the column whose numbers the database makes: in
+--| PostgreSQL, `bigint generated always as identity`.
+def Sql.Table.withMade (table: Sql.Table db row) (of: FieldOf row Nat): Sql.Table db row :=
+  { table | made = Some (Sql.column of) }
+
+--| The table that holds a link's column, with the link.
+def Sql.Table.withReference (table: Sql.Table db row) (link: Sql.Link db row to): Sql.Table db row :=
+  { table | references = table.references ++ [link.out] }
+
+--| The table a link points at, with the link.
+def Sql.Table.withReferrer (table: Sql.Table db row) (link: Sql.Link db from row): Sql.Table db row :=
+  { table | referredBy = table.referredBy ++ [link.back] }
+
 --| The table's columns, in order.
 def Sql.Table.columns (table: Sql.Table db row): List (Sql.Field row) := table.shape.fields
 
@@ -814,7 +855,10 @@ def Sql.Query.whereThat (query: Sql.Query db row) (condition: Sql.Condition row)
   rows = state => (query.rows state).filter condition.holds
 }
 
---| The rows whose field passes the test: `.where (.grams) (Sql.orMore 100)`.
+--| The rows whose field passes the test: `.where (.grams) (Sql.atLeast 100)`.
+--| A `.not` after the test is the test's, not the query's: `.where (.due)
+--| (Sql.atLeast today).not` is the rows due before today, and a row whose
+--| `due` is null passes neither it nor `.where (.due) (Sql.atLeast today)`.
 def Sql.Query.where (query: Sql.Query db row) (of: FieldOf row a) (check: Sql.Test a): Sql.Query db row :=
   query.whereThat (check.on of)
 
@@ -1215,7 +1259,7 @@ def Sql.Table.setGuards (table: Sql.Table db row) (changes: List (Sql.Change row
 --| other can be refused there (declare it `deferrable initially
 --| immediate`). A change to a value a database can't hold is refused
 --| with `CantHold` and nothing is sent.
-def Sql.Table.set (table: Sql.Table db row) (changes: List (Sql.Change row)) (condition: Sql.Condition row):
+def Sql.Table.setThat (table: Sql.Table db row) (changes: List (Sql.Change row)) (condition: Sql.Condition row):
     Sql.Write db :=
   {
     steps = match table.setRefusal changes with
@@ -1306,13 +1350,28 @@ def Sql.Table.change (table: Sql.Table db row) (new: row): Sql.Write db := {
 --| Remove every row the condition is true of. Refused, with `StillUsed`,
 --| while another table's row points at one of them: that is asked before
 --| the delete ([`Sql.Table.pointedAt`]), not caught from it.
-def Sql.Table.delete (table: Sql.Table db row) (condition: Sql.Condition row): Sql.Write db := {
+def Sql.Table.deleteThat (table: Sql.Table db row) (condition: Sql.Condition row): Sql.Write db := {
   steps = table.pointedAt True [] condition.pieces
     ++ [Sql.Step.of [Raw "delete from ${Sql.name table.name} where ", ..condition.pieces]],
   apply = state => table.settle state ((table.rows state).filter (r => !(condition.holds r))),
   does = state => table.put state ((table.rows state).filter (r => !(condition.holds r))),
   saves = state after saved => table.settleIs state after _ saved
 }
+
+--| Change the rows whose field passes the test: `Parcels.table.set
+--| [Sql.to (.delivered) True] (.id) (Sql.is id)`. It is
+--| [`Sql.Table.setThat`] of the test put on the field, as
+--| [`Sql.Query.where`] is `whereThat`, so the laws about `setThat` are
+--| about it by computing.
+def Sql.Table.set (table: Sql.Table db row) (changes: List (Sql.Change row)) (of: FieldOf row a) (check: Sql.Test a):
+    Sql.Write db :=
+  table.setThat changes (check.on of)
+
+--| Remove the rows whose field passes the test: `Statuses.table.delete
+--| (.parcel) (Sql.is id)`. It is [`Sql.Table.deleteThat`] of the test put
+--| on the field.
+def Sql.Table.delete (table: Sql.Table db row) (of: FieldOf row a) (check: Sql.Test a): Sql.Write db :=
+  table.deleteThat (check.on of)
 
 --| A row of [`Sql.Example.table`].
 type Sql.Example.Pair = { a: Nat, b: Option Nat }
@@ -1341,7 +1400,7 @@ test "Sql: a name is quoted, and a quote in it doubled" :=
   Sql.name "owner" == "\"owner\"" ∧ Sql.name "a\"; drop table x; --" == "\"a\"\"; drop table x; --\""
 
 test "Sql: values are numbered placeholders, never text" :=
-  (Sql.Example.table.all |> .where Sql.Example.a (Sql.orMore 2) |> .where Sql.Example.b (Sql.is (Some 5))).statement
+  (Sql.Example.table.all |> .where Sql.Example.a (Sql.atLeast 2) |> .where Sql.Example.b (Sql.is (Some 5))).statement
     == { text = "select \"a\", \"b\" from \"pairs\" where (\"a\" >= $1) and (\"b\" = $2)", values = [Whole 2, Whole 5] }
 
 test "Sql: a comparison with a null is unknown, and stays unknown under not" :=
@@ -1376,28 +1435,31 @@ test "Sql: an insert is saved or refused with its cause" :=
 
 test "Sql: a saved write leaves what `does` says, joined writes too" :=
   let both :=
-    Sql.Example.table.set [Sql.to Sql.Example.b None] ((Sql.is 1).on Sql.Example.a)
+    Sql.Example.table.setThat [Sql.to Sql.Example.b None] ((Sql.is 1).on Sql.Example.a)
       |> .then (Sql.Example.table.insert { a = 3, b = Some 9 })
   let old := [{ a = 1, b = Some 4 }, { a = 2, b = Some 5 }]
   both.apply old == Ok (both.does old)
     ∧ both.does old == [{ a = 3, b = Some 9 }, { a = 1, b = None }, { a = 2, b = Some 5 }]
-    ∧ (Sql.Example.table.delete ((Sql.is 2).on Sql.Example.a)).does old == [{ a = 1, b = Some 4 }]
+    ∧ (Sql.Example.table.deleteThat ((Sql.is 2).on Sql.Example.a)).does old == [{ a = 1, b = Some 4 }]
     ∧ (Sql.Example.table.change { a = 2, b = None }).does old == [{ a = 1, b = Some 4 }, { a = 2, b = None }]
 
 test "Sql: change by key, set on a condition, delete" :=
   (Sql.Example.table.change { a = 1, b = Some 7 }).apply [{ a = 1, b = Some 4 }, { a = 2, b = None }]
     == Ok [{ a = 1, b = Some 7 }, { a = 2, b = None }]
-    ∧ (Sql.Example.table.set [Sql.to Sql.Example.b None] ((Sql.orMore 1).on Sql.Example.a)).apply [
+    ∧ (Sql.Example.table.setThat [Sql.to Sql.Example.b None] ((Sql.atLeast 1).on Sql.Example.a)).apply [
       { a = 1, b = Some 4 },
       { a = 2, b = Some 5 }
     ]
       == Ok [{ a = 1, b = None }, { a = 2, b = None }]
-    ∧ (Sql.Example.table.set [Sql.to Sql.Example.b (Some 5)] ((Sql.orMore 1).on Sql.Example.a)).apply [
+    ∧ (Sql.Example.table.setThat [Sql.to Sql.Example.b (Some 5)] ((Sql.atLeast 1).on Sql.Example.a)).apply [
       { a = 1, b = Some 4 },
       { a = 2, b = None }
     ]
       == Err (Taken "pairs")
-    ∧ (Sql.Example.table.delete ((Sql.is (Some 4)).on Sql.Example.b)).apply [{ a = 1, b = Some 4 }, { a = 2, b = None }]
+    ∧ (Sql.Example.table.deleteThat ((Sql.is (Some 4)).on Sql.Example.b)).apply [
+      { a = 1, b = Some 4 },
+      { a = 2, b = None }
+    ]
       == Ok [{ a = 2, b = None }]
 
 test "Sql: a change asks for its clash before the update" :=
@@ -1427,7 +1489,7 @@ test "Sql: a change asks for its clash before the update" :=
       == Err (Taken "pairs")
 
 test "Sql: a set that gives a unique column a value asks for its clash first" :=
-  (Sql.Example.table.set [Sql.to Sql.Example.b (Some 5)] ((Sql.orMore 1).on Sql.Example.a)).steps.map (step =>
+  (Sql.Example.table.setThat [Sql.to Sql.Example.b (Some 5)] ((Sql.atLeast 1).on Sql.Example.a)).steps.map (step =>
     (step.statement.text, step.atRows))
     == [
       ("select 1 from \"pairs\" where \"a\" >= $1 limit $2", Some (2, Taken "pairs")),
@@ -1437,7 +1499,7 @@ test "Sql: a set that gives a unique column a value asks for its clash first" :=
       ),
       ("update \"pairs\" set \"b\" = $1 where \"a\" >= $2", None)
     ]
-    ∧ ((Sql.Example.table.set [Sql.to Sql.Example.b None] ((Sql.orMore 1).on Sql.Example.a)).steps.map .atRows)
+    ∧ ((Sql.Example.table.setThat [Sql.to Sql.Example.b None] ((Sql.atLeast 1).on Sql.Example.a)).steps.map .atRows)
       == [None]
 
 test "Sql: a value a database can't hold is refused before anything is sent" :=
@@ -1446,8 +1508,9 @@ test "Sql: a value a database can't hold is refused before anything is sent" :=
     ∧ big.apply [] == Err (CantHold "pairs" "a")
     ∧ (Sql.Example.table.insert { a = 9223372036854775807, b = None }).apply []
       == Ok [{ a = 9223372036854775807, b = None }]
-    ∧ (Sql.Example.table.set [Sql.to Sql.Example.b (Some 9223372036854775808)] ((Sql.orMore 1).on Sql.Example.a)).apply
-        []
+    ∧ (Sql.Example.table.setThat
+          [Sql.to Sql.Example.b (Some 9223372036854775808)]
+          ((Sql.atLeast 1).on Sql.Example.a)).apply []
       == Err (CantHold "pairs" "b")
     ∧ !(Sql.Stored.fits "a\u{0}b")
     ∧ Sql.Stored.fits "ab"
@@ -1503,15 +1566,15 @@ test "Sql: a row that doesn't fit says the table, the column and what was wrong"
 test "Sql: a comparison with a value no column can hold is settled without sending it" :=
   let past := 9223372036854775808
   ((Sql.is past).on Sql.Example.a).pieces == [Raw "\"a\" <> \"a\""]
-    ∧ ((Sql.orMore past).on Sql.Example.a).pieces == [Raw "\"a\" <> \"a\""]
-    ∧ ((Sql.orLess past).on Sql.Example.a).pieces == [Raw "\"a\" = \"a\""]
-    ∧ ((Sql.orLess (Some past)).on Sql.Example.b).pieces == [Raw "\"b\" = \"b\""]
-    ∧ (Sql.Example.table.all.where Sql.Example.b (Sql.orLess (Some past))).run [
+    ∧ ((Sql.atLeast past).on Sql.Example.a).pieces == [Raw "\"a\" <> \"a\""]
+    ∧ ((Sql.atMost past).on Sql.Example.a).pieces == [Raw "\"a\" = \"a\""]
+    ∧ ((Sql.atMost (Some past)).on Sql.Example.b).pieces == [Raw "\"b\" = \"b\""]
+    ∧ (Sql.Example.table.all.where Sql.Example.b (Sql.atMost (Some past))).run [
       { a = 1, b = Some 4 },
       { a = 2, b = None }
     ]
       == [{ a = 1, b = Some 4 }]
-    ∧ (Sql.Example.table.all.whereThat ((Sql.orLess (Some past)).on Sql.Example.b).not).run [
+    ∧ (Sql.Example.table.all.whereThat ((Sql.atMost (Some past)).on Sql.Example.b).not).run [
       { a = 1, b = Some 4 },
       { a = 2, b = None }
     ]
@@ -1519,7 +1582,9 @@ test "Sql: a comparison with a value no column can hold is settled without sendi
 
 test "Sql: a column set twice is sent once, with the last value" :=
   let write :=
-    Sql.Example.table.set [Sql.to Sql.Example.b (Some 1), Sql.to Sql.Example.b (Some 2)] ((Sql.is 1).on Sql.Example.a)
+    Sql.Example.table.setThat
+      [Sql.to Sql.Example.b (Some 1), Sql.to Sql.Example.b (Some 2)]
+      ((Sql.is 1).on Sql.Example.a)
   (write.steps.map (.statement)).drop 2
     == [{ text = "update \"pairs\" set \"b\" = $1 where \"a\" = $2", values = [Whole 2, Whole 1] }]
     ∧ write.apply [{ a = 1, b = None }] == Ok [{ a = 1, b = Some 2 }]
@@ -1535,7 +1600,7 @@ test "Sql: a write that can't be held says so before anything is sent" :=
     ∧ (fine.then unfit).steps.isEmpty
     ∧ (fine.then unfit).apply [{ a = 1, b = None }] == Err (CantHold "pairs" "a")
     ∧ (Sql.Example.table.change { a = 1, b = Some past }).refused == Some (CantHold "pairs" "b")
-    ∧ (Sql.Example.table.set [Sql.to Sql.Example.a past] ((Sql.is 1).on Sql.Example.a)).refused
+    ∧ (Sql.Example.table.setThat [Sql.to Sql.Example.a past] ((Sql.is 1).on Sql.Example.a)).refused
       == Some (CantHold "pairs" "a")
 
 test "Sql: two writes together answer the refusal known before sending, whatever the first would meet" :=

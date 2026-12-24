@@ -226,7 +226,7 @@ def Net.listenOnlyRefusal: Text :=
   "this network only listens (`Net.listenOnly`, which `Http.serve` runs on): the code that connects must run under `Net.real`, outside the server's own handlers"
 
 --| Runs `prog` on the machine's network, with `connect` for its connects:
---| what [`Net.real`] and [`Net.listenOnly`] share.
+--| [`Net.listenOnly`]'s handler, and [`Net.real`]'s but for that.
 def Net.onHost (connect: (Net.Address, Duration) → {IO | e} Result Socket Net.Error) (prog: () → {Net, IO | e} a):
     {IO | e} a :=
   handle prog() with
@@ -268,7 +268,45 @@ def Net.onHost (connect: (Net.Address, Duration) → {IO | e} Result Socket Net.
 --| operation stops the run; under [`IO.simulate`] `listen`, `accept`,
 --| `connect`, `receive` and `send` answer `Err (Other …)`, so nothing is
 --| ever open.
-def Net.real (prog: () → {Net, IO | e} a): {IO | e} a := Net.onHost Net.connectOnHost prog
+--|
+--| The handler is written out here, not shared with [`Net.listenOnly`]'s:
+--| `stitchwort audit` counts a handler's clause only for an operation the
+--| program names, so a program that never connects is not listed with
+--| `net.connect`, which it would be if the connecting were handed in as a
+--| function.
+def Net.real (prog: () → {Net, IO | e} a): {IO | e} a :=
+  handle prog() with
+    | return result => result
+    | Net.listen ask, resume =>
+      let which := match ask.fst with
+        | Net.Interface.Loopback => 0
+        | Net.Interface.Everywhere => 1
+      let argument := Host.Wire.Items [Net.number which, Net.number ask.snd]
+      resume (Net.listened (IO.host ("net.listen", argument)))
+    | Net.accept listener, resume => resume (Net.accepted (IO.host ("net.accept", Net.number listener.toNumber)))
+    | Net.connect ask, resume => resume (Net.connectOnHost ask)
+    | Net.receive ask, resume =>
+      let argument := Host.Wire.Items [Net.number ask.fst.toNumber, Net.limit ask.snd]
+      resume (Net.received (IO.host ("net.receive", argument)))
+    | Net.send ask, resume =>
+      let (socket, pieces, limit) := ask
+      let argument :=
+        Host.Wire.Items [Net.number socket.toNumber, Host.Wire.Items (pieces.map Host.Wire.Bytes), Net.limit limit]
+      resume (Net.sent (IO.host ("net.send", argument)))
+    | Net.askedToStop _, resume =>
+      resume
+        (match IO.host ("stop.asked", Host.Wire.Absent) with
+          | Host.Wire.Number (OfNat which) => which == 1
+          | _ => False)
+    | Net.finishSending socket, resume =>
+      let _ := IO.host ("net.finish", Net.number socket.toNumber)
+      resume ()
+    | Net.close socket, resume =>
+      let _ := IO.host ("net.close", Net.number socket.toNumber)
+      resume ()
+    | Net.stopListening listener, resume =>
+      let _ := IO.host ("net.stopListening", Net.number listener.toNumber)
+      resume ()
 
 --| [`Net.real`] for a program that only listens: every operation is the
 --| machine's but `connect`, which answers `Err (Other why)` with

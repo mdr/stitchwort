@@ -1,4 +1,4 @@
--- Written by `Sql.Migrate` from 1 migrations, the last 0001_tables.sql.
+-- Written by `Sql.Migrate` from 1 migration, 0001_tables.sql.
 -- Don't edit it: add a migration and write it again.
 namespace Village
 
