@@ -13,7 +13,7 @@ current documentation (version 19), read today; sources at the end.
 
 **Yes, it works, and it is small.** A transaction is a handler over a body
 that is a function; on a conflict the handler drops the rest of the body and
-calls it again. The handler is 60 lines on the existing client, needed no
+calls it again. The handler is 48 lines on the existing client, needed no
 change to the wire or the connection code beyond the words of `BEGIN`, and
 every scenario gave the right answer on its first run (`rerun.txt`). With
 nobody else about it costs no extra round trip.
@@ -124,7 +124,7 @@ may assume neither. **Trusted, not proved:** PostgreSQL's implementation of
 Serializable ("guaranteed to produce the same effect as running them one at
 a time in some order"); that every program writing these tables uses
 Serializable (P9, now also about the level); that each statement means what
-the model says (P4, P5, unchanged); the handler itself, 60 lines; rule 8,
+the model says (P4, P5, unchanged); the handler itself, 48 lines; rule 8,
 without which a clash is an answer outside any order; and that the body
 uses nothing the server doesn't roll back: sequence and identity numbers
 skip, and `now()` is the transaction's own.
