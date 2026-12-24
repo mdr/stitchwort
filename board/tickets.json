@@ -75617,7 +75617,9 @@
       "body": "From SW-7860; postgres/wire.sw has it already, with bigEndianRoundTrip.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "94d584281f"
+      ]
     },
     {
       "id": 7866,
@@ -76118,7 +76120,7 @@
     {
       "id": 7897,
       "title": "cost_audit: two tests look for functions the optimiser now inlines (addSmall, recPing), and declared_times_bound_the_calls_counted takes nearly 8 GB",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76128,7 +76130,9 @@
       "body": "Found 24 Dec by a too-wide filter in batch 21: a_bind_with_a_fact_runs_as_bind_on_every_backend ('addSmall isn't in the program'), a_time_that_charges_no_copy_makes_none_on_the_machine ('recPing isn't a function of the lowered program: it was inlined'). Heavy set, not run since the rolling check stopped on 23 Dec. For the third: compare its memory with an older build before calling it a regression.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "aedb610e32"
+      ]
     },
     {
       "id": 7898,
@@ -76519,7 +76523,7 @@
     {
       "id": 7922,
       "title": "A task that runs a command under a real memory limit (footprint, not rss) and a time limit",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76529,7 +76533,9 @@
       "body": "24 Dec: a probe under a script's 8 GB cap reached 61 GB, because ps's rss leaves out what macOS compressed or swapped. Working script: /private/tmp/claude-550/s/318779087158/scratchpad/capped.py (run and guard); move it to dev/ with a task (cap: MB SECONDS CMD), and have the test runner's own guard, if any, checked for the same mistake.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "aedb610e32"
+      ]
     },
     {
       "id": 7923,
@@ -76552,7 +76558,7 @@
     {
       "id": 7924,
       "title": "A failed comparison evaluates without its step limit in a very large project: 61 GB on RMismatchDeepFoldedGoal",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76562,7 +76568,9 @@
       "body": "24 Dec: a project of about 570 examples; RMismatchDeepFoldedGoal.deep (examples/reject/mismatch-deep-folded-goal.sw) went past 4,000,000,000 steps with a 191 GB peak footprint on batch 23's compiler, 61 GB on SW-7887's when stopped. Alone, or with one neighbour, 8-17 s and 550 MB. Not shrunk; the cause is open. Use batch 23's compiler, under a footprint cap (scratchpad capped.py; SW-7922).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "aedb610e32"
+      ]
     },
     {
       "id": 7925,
@@ -77225,7 +77233,9 @@
       "body": "docs/proposals/postgres.md section 9; docs/reviews/SW-7860-postgres-session-probe.md, 'What is needed first'. The HTTP client needs the first two as well.\n\nBuilt on Overmind with SW-7865 (lane/SW-7964, f2740779f7); host code being reviewed here. Model result: Fable, worked, 42 min (est. 75). Orchestrator's calls: names kept; NoSuchName also covers a resolver that can't be asked; the audit listing net.connect for a service that only listens is accepted for now (SW-7826).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "94d584281f"
+      ]
     },
     {
       "id": 7965,
@@ -77491,7 +77501,9 @@
       "body": "After SW-7963 and SW-7965; D4205 and D4206 are open, so it says what each answer changes. No code in std.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "0be05e7985"
+      ]
     },
     {
       "id": 7981,
