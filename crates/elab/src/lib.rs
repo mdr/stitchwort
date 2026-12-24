@@ -4078,7 +4078,8 @@ impl Elaborator {
     /// it once more with those settled before the proof is used
     /// ([`Self::settle_proposition`], SW-7790). A body that checks without
     /// is the same term as before the rule. If both fail, the first error is
-    /// given, with what the first attempt left for the messages; the goals
+    /// given (unless the second found false what the first couldn't
+    /// decide), with what the first attempt left for the messages; the goals
     /// and the types noted for the editor are the second's, as in
     /// [`Self::settle_retried`].
     fn propositions_retried<T>(
@@ -4123,6 +4124,11 @@ impl Elaborator {
         self.decl.settle_propositions.set(outer_on);
         self.decl.proposition_waited.set(outer_waited);
         match again {
+            // Settled, `most ≤ 100000` is `300000 ≤ 100000`: that it is false
+            // says more than that it couldn't be decided.
+            Err(again) if first_error.kind == Kind::StuckGoal && again.kind == Kind::FalseGoal => {
+                Err(again)
+            }
             Err(again) if !undo::fatal(&again) && again.code != goals::UNFINISHED => {
                 self.unit.warnings.truncate(warnings);
                 self.unit.warnings.extend(first_warnings);
