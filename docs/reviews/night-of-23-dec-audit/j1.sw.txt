@@ -1,0 +1,6 @@
+import Std (Bool, Json, List, Nat, Option, Result, SafeNat, Text)
+
+@[json]
+type Dup = { @[json.name "k"] a: Text, @[json.name "k"] b: Text }
+
+test "dup out" := Json.encodeText ({ a = "1", b = "2" }: Dup) == "?"

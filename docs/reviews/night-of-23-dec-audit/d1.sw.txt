@@ -1,0 +1,40 @@
+import Std (List, Nat, Option, Text)
+
+-- data after a proof field, its type naming the proof
+type Dep = { n: Nat, pos: 1 ≤ n, m: Nat }
+
+test "dep data after proof" := ({ n = 1, pos = byComputing, m = 2 }: Dep) ≠ { n = 1, pos = byComputing, m = 3 }
+
+type Two = { a: Nat, pa: 1 ≤ a, b: Nat, pb: a ≤ b, c: Text }
+
+def two1: Two := { a = 1, pa = byComputing, b = 2, pb = byComputing, c = "x" }
+def two2: Two := { a = 1, pa = byComputing, b = 2, pb = byComputing, c = "y" }
+def two3: Two := { a = 1, pa = byComputing, b = 3, pb = byComputing, c = "x" }
+
+test "two" := two1 ≠ two2 && two1 ≠ two3 && two1 == two1 && two1 < two2 && two1 < two3 && !(two3 < two1)
+
+theorem twoExt ∀ (x y: Two) (a: x.a = y.a) (b: x.b = y.b) (c: x.c = y.c): x = y := Two.ext x y a b c
+
+type Sh =
+  | A (n: Nat) (p: 1 ≤ n) (k: Nat)
+  | B (p: 1 ≤ 2) (k: Nat)
+  | C (k: Nat) (q: k = k)
+
+test "ctors" := A 1 byComputing 2 ≠ A 1 byComputing 3 && B byComputing 1 ≠ B byComputing 2 && C 1 byComputing ≠ C 2 byComputing && A 1 byComputing 1 ≠ B byComputing 1
+
+type P (a: Type) = { x: a, y: a, same: x = y, z: List a }
+
+test "param" := ({ x = 1, y = 1, same = byComputing, z = [1] }: P Nat) ≠ { x = 1, y = 1, same = byComputing, z = [2] }
+
+type OnlyProofs = { p: 1 ≤ 2, q: 2 ≤ 3 }
+
+test "only proofs" := ({ p = byComputing, q = byComputing }: OnlyProofs) == { p = byComputing, q = byComputing }
+
+type Fn = { n: Nat, f: ∀ (k: Nat) => k ≤ k + n }
+
+theorem fnExt ∀ (x y: Fn) (n: x.n = y.n): x = y := Fn.ext x y n
+
+-- claims that must fail
+theorem twoExtBad ∀ (x y: Two) (a: x.a = y.a) (b: x.b = y.b): x = y := Two.ext x y a b
+theorem depBad ∀ (x y: Dep) (n: x.n = y.n): x = y := Dep.ext x y n
+theorem eqBad: (two1 == two2) = True := byComputing

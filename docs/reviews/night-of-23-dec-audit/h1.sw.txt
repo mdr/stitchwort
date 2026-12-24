@@ -1,0 +1,27 @@
+import Std (Fail, Nat, Option, Result, State, Text)
+
+ability Clock where
+  minute: () → {Clock} Nat
+
+def Clock.fixed (now: Nat) (prog: () → {Clock | e} a): {e} a :=
+  handle prog() with
+    | return result => result
+    | Clock.minute (), resume => resume now
+
+def Clock.twice (now: Nat) (prog: () → {Clock | e} a): {e} a :=
+  handle prog() with
+    | return result => result
+    | Clock.minute (), resume => resume (now + now)
+
+theorem t1 ∀ (c: () → {Clock} Nat): Clock.fixed 1 c = Clock.fixed 2 c := byComputing
+
+theorem t2 ∀ (c: () → {Clock} Nat) (h: Clock.fixed 1 c = 5): Clock.fixed 2 c = 5 := h
+
+theorem t3 ∀ (c: () → {Clock} Nat) (h: Clock.fixed 1 c = 5): Clock.twice 1 c = 5 := h
+
+theorem t4 ∀ (c: () → {Clock} Nat) (b: Bool) (h: Clock.fixed 1 c = 5): Clock.twice 1 c = 5 :=
+  match b with
+    | True => ?
+    | False => byComputing
+
+theorem t5 ∀ (c: () → {Clock} Nat): Clock.fixed 1 c = Clock.twice 1 c := cases
