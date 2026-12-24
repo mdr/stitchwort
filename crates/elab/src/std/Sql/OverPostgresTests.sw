@@ -757,11 +757,7 @@ test "Sql: a loan's insert asks first whether the number is taken, then whether 
   Sql.Tests.stray.steps.map (step => (step.statement.text, step.noRow, step.atRows))
     == [
       ("select 1 from \"loans\" where \"id\" = $1 limit $2", None, Some (1, Taken "loans")),
-      (
-        "select 1 where (not exists (select 1)) or exists (select 1 from \"books\" where \"id\" = $1)",
-        Some (Missing "loans" "book" "books"),
-        None
-      ),
+      ("select 1 from \"books\" where \"id\" = $1", Some (Missing "loans" "book" "books"), None),
       (
         "insert into \"loans\" (\"id\", \"book\") values ($1, $2) on conflict do nothing returning \"id\"",
         Some (Taken "loans"),
@@ -857,3 +853,21 @@ test "Sql.overPostgres: inside a transaction a Missing takes back to the write's
         | Ok said => said
         | Err why => why)
     == ("refused: Missing \"loans\" \"book\" \"books\", then saved", [])
+
+-- ── SQL text ─────────────────────────────────────────────────────────────
+
+--| The server hears the statement with its values, and answers these
+--| rows of `who`.
+def Sql.Tests.heard (statement: Sql.Statement) (rows: List Text): Net.Exchange :=
+  Sql.Tests.asked [] [{ statement }] [Postgres.Tests.gave rows, Postgres.Tests.ready Idle]
+
+test "Sql.overPostgres: a written statement is sent as its text with the values apart, and its rows are read" :=
+  Sql.Tests.talk 3
+    [Sql.Tests.heard (Sql.Meant.exampleOthers.statement "ada") ["bob", "cy"], Postgres.Tests.goodbye]
+    (() => Text.join (Sql.Meant.exampleOthers.fetch "ada") ',')
+    == ("bob,cy", [])
+
+test "Sql.overPostgres: a statement with a meaning is sent the same; the database never sees the meaning" :=
+  Sql.Tests.talk 3 [Sql.Tests.heard (Sql.Meant.exampleOthers.statement "ada") ["cy"], Postgres.Tests.goodbye] (() =>
+    Text.join ((Sql.Meant.exampleOthers.meaning (_ _ (_: ()) => ["nobody"])).fetch "ada") ',')
+    == ("cy", [])
