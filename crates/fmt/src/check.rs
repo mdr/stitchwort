@@ -5,7 +5,7 @@
 use stitchwort_syntax::Lexed;
 
 /// Line and column (from 1) of byte `at` in `text`, for messages.
-fn position(text: &str, at: usize) -> String {
+pub(crate) fn position(text: &str, at: usize) -> String {
     let before = &text[..at.min(text.len())];
     let line = before.matches('\n').count() + 1;
     let column = at - before.rfind('\n').map_or(0, |k| k + 1) + 1;
