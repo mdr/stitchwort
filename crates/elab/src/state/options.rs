@@ -117,11 +117,11 @@ pub struct Options {
     /// to just before it, and checks it again (`rewind.rs`).
     #[doc(hidden)]
     pub recheck_namespaces: bool,
-    /// Theorems of project namespaces that are not checked, by namespace
-    /// and the name as written there: a `check` of only some theorems
-    /// (`project::plan_theorems`, which says which are safe to leave out).
-    /// A namespace with any is never read from or written to the check
-    /// cache.
+    /// Theorems that are not checked, by namespace (empty for a file on its
+    /// own with none) and the name as written there: a `check` of only some
+    /// theorems (`project::plan_theorems`, which says which are safe to leave
+    /// out). A namespace with any is never read from or written to the check
+    /// cache; a file on its own never is.
     pub skip_theorems: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
     /// For the rewind test: every cache is emptied before every declaration
     /// (`Caches::clear`), which must change nothing.

@@ -29,6 +29,7 @@ mod kernel_dump;
 mod lambda_shadow;
 mod lint_fix;
 mod no_effect;
+mod only_files;
 mod opcode_census;
 mod open_goals;
 mod oracle;
