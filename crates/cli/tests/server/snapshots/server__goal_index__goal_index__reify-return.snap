@@ -30,13 +30,13 @@ expression: json
           "type": "a"
         }
       ],
-      "target": "Fail.toResult (arg => Std.Effect.bind (Done y) (x => k x)) = (Fail.toResult (() => Done y)).flatMap (x => Fail.toResult (arg => k x))",
-      "targetComputed": "Fail.toResult (arg => k y) = (Fail.toResult (() => Done y)).flatMap (x => Fail.toResult (arg => k x))"
+      "lemma": "theorem toResultThenGoal1 (a: Type) (b: Type) (t: () → {Fail} a) (k: a → {Fail} b) (y: a): Fail.toResult (_ => k y) = (Fail.toResult (_ => y)).flatMap (x => Fail.toResult (_ => k x)) := ?",
+      "target": "Fail.toResult (_ => k y) = (Fail.toResult (_ => y)).flatMap (x => Fail.toResult (_ => k x))"
     },
     "labels": [
       {
         "file": 0,
-        "message": "a: Type\nb: Type\nt: () → {Fail} a\nk: a → {Fail} b\ny: a\n⊢ Fail.toResult (arg => Std.Effect.bind (Done y) (x => k x)) = (Fail.toResult (() => Done y)).flatMap (x => Fail.toResult (arg => k x))\n  computes to Fail.toResult (arg => k y) = (Fail.toResult (() => Done y)).flatMap (x => Fail.toResult (arg => k x))",
+        "message": "a: Type\nb: Type\nt: () → {Fail} a\nk: a → {Fail} b\ny: a\n⊢ Fail.toResult (_ => k y) = (Fail.toResult (_ => y)).flatMap (x => Fail.toResult (_ => k x))",
         "range": [
           8,
           18,
@@ -138,13 +138,14 @@ expression: json
           "type": "b"
         }
       ],
-      "target": "Fail.toResult (arg => Std.Effect.bind (Done y) (x1 => Std.Effect.bind (xs.map f) (x2 => Done [x1, ..x2]))) = (Fail.toResult (() => Done y)).flatMap (y => (Result.traverse xs (z => Fail.toResult (arg => f z))).map (tail => [y, ..tail]))",
-      "targetComputed": "Fail.toResult (arg => Std.Effect.bind (xs.map f) (x1 => Done [y, ..x1])) = (Fail.toResult (() => Done y)).flatMap (y => (Result.traverse xs (z => Fail.toResult (arg => f z))).map (tail => [y, ..tail]))"
+      "lemma": "theorem toResultMapGoal1 (a: Type) (b: Type) (f: a → {Fail} b) (x: a) (xs: List a) (y: b): Fail.toResult (_ => let x1 := xs.map f; [y, ..x1]) = (Fail.toResult (_ => y)).flatMap (y => (Result.traverse xs (z => Fail.toResult (_ => f z))).map (tail => [y, ..tail])) := ?",
+      "target": "Fail.toResult (_ => let x1 := y; let x2 := xs.map f; [x1, ..x2]) = (Fail.toResult (_ => y)).flatMap (y => (Result.traverse xs (z => Fail.toResult (_ => f z))).map (tail => [y, ..tail]))",
+      "targetComputed": "Fail.toResult (_ => let x1 := xs.map f; [y, ..x1]) = (Fail.toResult (_ => y)).flatMap (y => (Result.traverse xs (z => Fail.toResult (_ => f z))).map (tail => [y, ..tail]))"
     },
     "labels": [
       {
         "file": 0,
-        "message": "a: Type\nb: Type\nf: a → {Fail} b\nx: a\nxs: List a\ny: b\n⊢ Fail.toResult (arg => Std.Effect.bind (Done y) (x1 => Std.Effect.bind (xs.map f) (x2 => Done [x1, ..x2]))) = (Fail.toResult (() => Done y)).flatMap (y => (Result.traverse xs (z => Fail.toResult (arg => f z))).map (tail => [y, ..tail]))\n  computes to Fail.toResult (arg => Std.Effect.bind (xs.map f) (x1 => Done [y, ..x1])) = (Fail.toResult (() => Done y)).flatMap (y => (Result.traverse xs (z => Fail.toResult (arg => f z))).map (tail => [y, ..tail]))",
+        "message": "a: Type\nb: Type\nf: a → {Fail} b\nx: a\nxs: List a\ny: b\n⊢ Fail.toResult (_ => let x1 := y; let x2 := xs.map f; [x1, ..x2]) = (Fail.toResult (_ => y)).flatMap (y => (Result.traverse xs (z => Fail.toResult (_ => f z))).map (tail => [y, ..tail]))\n  computes to Fail.toResult (_ => let x1 := xs.map f; [y, ..x1]) = (Fail.toResult (_ => y)).flatMap (y => (Result.traverse xs (z => Fail.toResult (_ => f z))).map (tail => [y, ..tail]))",
         "range": [
           22,
           24,

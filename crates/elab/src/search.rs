@@ -606,7 +606,7 @@ pub fn conjuncts(g: &Ev, ty: &Term, and: DataId) -> Vec<(Part, Term)> {
     let was = g.machine.glue.replace(true);
     let mut out = Vec::new();
     let found = within_attempt(g, || -> Res<()> {
-        let env: Vec<Value> = (0..level).map(Value::var).collect();
+        let env: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
         let concl = eval(g, &env, t)?;
         split_conjunction(g, concl, level, and, Part::NONE, &mut out)
     });
@@ -652,12 +652,12 @@ fn unfolded_conclusion(g: &Ev, ty: &Term) -> Option<Term> {
     let was = g.machine.glue.replace(true);
     let opened = within_attempt(g, || -> Res<Vec<(stitchwort_core::Name, Icit, Term)>> {
         let mut level = binders.len();
-        let env: Vec<Value> = (0..level).map(Value::var).collect();
+        let env: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
         let mut v = force(g, eval(g, &env, t)?)?;
         let mut extra = Vec::new();
-        while let Value::Pi(name, icit, dom, closure, _) = v {
+        while let Value::Pi(name, icit, dom, closure, binder) = v {
             extra.push((name, icit, crate::check::quote_folded(g, level, &dom)?));
-            v = force(g, closure.apply(g, Value::var(level))?)?;
+            v = force(g, closure.open(g, level, binder)?)?;
             level += 1;
         }
         extra.push((
@@ -1152,14 +1152,14 @@ fn written_arrows(g: &Ev, value: &Value, level: usize, stack: StackLimit) -> Res
     let mut v = force(g, value.clone())?;
     let mut level = level;
     let mut params = Vec::new();
-    while let Value::Pi(_, _, dom, closure, _) = v {
+    while let Value::Pi(_, _, dom, closure, binder) = v {
         let dom = force(g, (*dom).clone())?;
         params.push(if matches!(dom, Value::Pi(..)) && !stack.exceeded() {
             Some(written_arrows(g, &dom, level, stack)?)
         } else {
             None
         });
-        v = force(g, closure.apply(g, Value::var(level))?)?;
+        v = force(g, closure.open(g, level, binder)?)?;
         level += 1;
     }
     Ok(Arrows(params))
@@ -1176,7 +1176,7 @@ fn arrows_perform(g: &Ev, value: &Value, arrows: &Arrows, level: usize) -> Res<b
     let r = g.env.registry();
     let mut v = force(g, value.clone())?;
     for (level, param) in (level..).zip(&arrows.0) {
-        let Value::Pi(_, _, dom, closure, _) = v else {
+        let Value::Pi(_, _, dom, closure, binder) = v else {
             return Ok(false);
         };
         if let Some(inner) = param
@@ -1184,7 +1184,7 @@ fn arrows_perform(g: &Ev, value: &Value, arrows: &Arrows, level: usize) -> Res<b
         {
             return Ok(true);
         }
-        v = force(g, closure.apply(g, Value::var(level))?)?;
+        v = force(g, closure.open(g, level, binder)?)?;
     }
     if arrows.0.is_empty() {
         return Ok(false);
@@ -1316,7 +1316,7 @@ fn rep(g: &Ev, m: usize) -> Res<Now> {
     let mut v = force(g, eval(g, &[], &Term::Meta(m))?)?;
     let mut level = 0;
     while let Value::Lam(_, _, body, _) = &v {
-        let next = force(g, body.apply(g, Value::var(level))?)?;
+        let next = force(g, body.apply(g, Value::var_unmarked(level))?)?;
         v = next;
         level += 1;
     }
@@ -1769,7 +1769,7 @@ pub(crate) fn projections_computed(g: &Ev, term: &Term) -> Option<Term> {
             }
             // Only the call is unfolded, to its record: the field is
             // quoted as it is there, a call of its own left folded.
-            let env: Vec<Value> = (0..under).map(Value::var).collect();
+            let env: Vec<Value> = (0..under).map(Value::var_unmarked).collect();
             let Value::Ctor(_, _, fields) = force(g, eval(g, &env, of).ok()?).ok()? else {
                 return None;
             };
@@ -1902,6 +1902,7 @@ impl Elaborator {
                     "E-SEARCH-PATTERN",
                     "this pattern is a hole on its own, which would match everything",
                 )
+                .with_kind(stitchwort_syntax::Kind::HoleAlone)
                 .with_label(span, "a hole, with nothing around it")
                 .with_note(
                     "give it some structure: a name it mentions (`List.length _ = _`), or a \
@@ -3412,11 +3413,11 @@ fn reordered(
             // unknown applied to them (`?m x y`), which unification can
             // solve only when they are variables.
             let mut level = 0;
-            while let Value::Pi(_, icit, dom, closure, _) = v {
+            while let Value::Pi(_, icit, dom, closure, binder) = v {
                 if icit == Icit::Explicit {
                     ours.push((*dom).clone());
                 }
-                v = force(g, closure.apply(g, Value::var(level))?)?;
+                v = force(g, closure.open(g, level, binder)?)?;
                 level += 1;
             }
             cache.get_or_init(|| Opened {

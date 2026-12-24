@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-A-TYPE] Error: expected a type
+   ╭─[ reject/constructor-hides-library-type.sw:6:15 ]
+   │
+ 6 │ def twice (n: Nat): Nat := n + n
+   │               ─┬─  
+   │                ╰─── this has type `Kind`, so it isn't a type
+   │ 
+   │ Note 1: `Nat` here means `Kind.Nat` (declared in this module), which hides `Nat` (a default name)
+   │ 
+   │ Note 2: to mean the hidden one, write `Std.Nat` in full, or narrow an import list so that only one import brings `Nat`
+───╯

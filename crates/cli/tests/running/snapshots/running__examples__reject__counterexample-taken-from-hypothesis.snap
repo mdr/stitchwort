@@ -1,0 +1,147 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-taken-from-hypothesis.sw:21:3 ]
+    │
+ 21 │   byComputing
+    │   ─────┬─────  
+    │        ╰─────── `first` and `0` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           xs = [0]
+    │           count = 1
+    │           first = 7
+    │         `summary xs = Ok { count = count, first = first }` holds
+    │         `first = 0` is false at those values:
+    │           left:  7
+    │           right: 0
+    │ 
+    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-taken-from-hypothesis.sw:23:82 ]
+    │
+ 23 │ theorem inAPair ∀ (xs: List Nat) (x y: Nat) (h: ends xs = Some (x, y)): x = y := byComputing
+    │                                                                                  ─────┬─────  
+    │                                                                                       ╰─────── `x` and `y` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           xs = [0, 0]
+    │           x = 500
+    │           y = 600
+    │         `ends xs = Some (x, y)` holds
+    │         `x = y` is false at those values:
+    │           left:  500
+    │           right: 600
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-taken-from-hypothesis.sw:25:88 ]
+    │
+ 25 │ theorem otherWayRound ∀ (xs: List Nat) (x y: Nat) (h: Some (x, y) = ends xs): x = y := byComputing
+    │                                                                                        ─────┬─────  
+    │                                                                                             ╰─────── `x` and `y` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           xs = [0, 0]
+    │           x = 500
+    │           y = 600
+    │         `Some (x, y) = ends xs` holds
+    │         `x = y` is false at those values:
+    │           left:  500
+    │           right: 600
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-taken-from-hypothesis.sw:27:78 ]
+    │
+ 27 │ theorem alone ∀ (n: Nat) (xs: List Nat) (h: n = xs.length + 900): n = 900 := byComputing
+    │                                                                              ─────┬─────  
+    │                                                                                   ╰─────── `n` and `900` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           n = 901
+    │           xs = [0]
+    │         `n = xs.length + 900` holds
+    │         `n = 900` is false at those values:
+    │           left:  901
+    │           right: 900
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-taken-from-hypothesis.sw:29:106 ]
+    │
+ 29 │ theorem twice ∀ (xs ys: List Nat) (n: Nat) (h: xs.length + 700 = n) (k: ys.length + 701 = n): xs = ys := byComputing
+    │                                                                                                          ─────┬─────  
+    │                                                                                                               ╰─────── `xs` and `ys` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           xs = [0]
+    │           ys = []
+    │           n = 701
+    │         `xs.length + 700 = n` holds
+    │         `ys.length + 701 = n` holds
+    │         `xs = ys` is false at those values:
+    │           left:  [0]
+    │           right: []
+    │           first difference at [0]: right ends, left has 0 (left has 1 element, right has 0 elements)
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-taken-from-hypothesis.sw:31:86 ]
+    │
+ 31 │ theorem usedByTheCall ∀ (xs: List Nat) (n: Nat) (h: xs.length + n = n + 1): n = 0 := byComputing
+    │                                                                                      ─────┬─────  
+    │                                                                                           ╰─────── `n` and `0` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           xs = [0]
+    │           n = 1
+    │         `xs.length + n = n + 1` holds
+    │         `n = 0` is false at those values:
+    │           left:  1
+    │           right: 0
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-taken-from-hypothesis.sw:33:88 ]
+    │
+ 33 │ theorem anotherConstructor ∀ (xs: List Nat) (e: Nat) (h: summary xs = Err e): e = 1 := byComputing
+    │                                                                                        ─────┬─────  
+    │                                                                                             ╰─────── `e` and `1` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           xs = []
+    │           e = 0
+    │         `summary xs = Err e` holds
+    │         `e = 1` is false at those values:
+    │           left:  0
+    │           right: 1
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-taken-from-hypothesis.sw:36:59 ]
+    │
+ 36 │ theorem smallestWhole ∀ (a b c: Nat) (h: b = c): a = c := byComputing
+    │                                                           ─────┬─────  
+    │                                                                ╰─────── `a` and `c` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           a = 1
+    │           b = 0
+    │           c = 0
+    │         `b = c` holds
+    │         `a = c` is false at those values:
+    │           left:  1
+    │           right: 0
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯

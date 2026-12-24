@@ -22,6 +22,11 @@ theorem List.sumFrom ∀ [auto add: Add a] (xs: List a) (z: a): List.foldLeft xs
 theorem List.sumCons ∀ [auto add: Add a] (x: a) (xs: List a): List.sum [x, ..xs] = x + List.sum xs :=
   Eq.trans (Eq.cong (t => List.foldLeft xs t Add.add) (add.zeroAdd x)) (List.sumFrom xs x)
 
+--| The sum of `count` copies of `value` is `count * value`.
+theorem List.sumReplicate ∀ (count value: Nat): (List.replicate count value).sum = count * value := match count with
+  | Zero => byComputing
+  | Succ n => rewrite List.sumCons value (List.replicate n value), List.sumReplicate n value then arithmetic
+
 theorem List.sumAppend ∀ [auto add: Add a] (xs ys: List a): List.sum (List.append xs ys) = List.sum xs + List.sum ys :=
   match xs with
     | [] => Eq.flipped (add.zeroAdd (List.sum ys))
@@ -367,6 +372,30 @@ theorem List.sumBySplit ∀ (xs: List a) (f g: a → Nat)
 
 theorem List.sumByLe ∀ (xs: List a) (f g: a → Nat) (h: ∀ (x: a) => g x ≤ f x): List.sumBy xs g ≤ List.sumBy xs f :=
   rewrite List.sumBySplit xs f g h then Nat.leAddRight (List.sumBy xs g) (List.sumBy xs (x => f x - g x))
+
+--| A sum whose terms are no larger is no larger, the terms compared for
+--| the list's members only ([`List.sumByLe`] compares them for every value).
+theorem List.sumByLeMem ∀ (xs: List a) (f g: a → Nat) (most: ∀ (x ∈ xs) => f x ≤ g x): xs.sumBy f ≤ xs.sumBy g :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      rewrite List.sumByCons rest x f, List.sumByCons rest x g then
+        arithmetic [most x (Inl byComputing), List.sumByLeMem rest f g (z m => most z (Inr m))]
+
+--| A sum whose terms are no larger, and one of them smaller, is smaller.
+theorem List.sumByLtMem ∀ (xs: List a) (f g: a → Nat)
+    (most: ∀ (x ∈ xs) => f x ≤ g x) (y: a)
+    (member: y ∈ xs)
+    (less: f y < g y):
+    xs.sumBy f < xs.sumBy g :=
+  match xs, member with
+    | [], none => none.impossible
+    | [x, ..rest], Inl same =>
+      rewrite List.sumByCons rest x f, List.sumByCons rest x g, same then
+        arithmetic [List.sumByLeMem rest f g (z m => most z (Inr m))]
+    | [x, ..rest], Inr later =>
+      rewrite List.sumByCons rest x f, List.sumByCons rest x g then
+        arithmetic [most x (Inl byComputing), List.sumByLtMem rest f g (z m => most z (Inr m)) y later less]
 
 theorem List.sumBySub ∀ (xs: List a) (f g: a → Nat)
     (h: ∀ (x: a) => g x ≤ f x):

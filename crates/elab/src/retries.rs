@@ -2,7 +2,7 @@
 //! fires, and what it comes to (SW-6293, stage 0 of
 //! docs/proposals/error-retry-cost.md).
 //!
-//! A retry is elaborating something again after it failed. Sixteen sites do:
+//! A retry is elaborating something again after it failed. Nineteen sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
@@ -12,6 +12,7 @@
 //! | `lambda_late` | a lambda argument after the application's expected type, after it failed in place |
 //! | `late_literals` | an application with its number-list literals checked last |
 //! | `variables_body` | the whole body, with variable propagation off (`variables_retried`) |
+//! | `propositions_body` | the whole body, with the literals of a named condition settled before its proof is used (`propositions_retried`) |
 //! | `settle_body` | the whole body, with no call's type arguments settled from its expected type (`settle_retried`) |
 //! | `local_retries` | the whole body again, after a helper or test fact was admitted (`local_retries`'s loop) |
 //! | `cost_times` | the whole body again, once the time functions a `M.cost` waited for are made (`make_wanted_cost_times`, in a definition group's member loop) |
@@ -20,6 +21,8 @@
 //! | `propagate_failed` | an application elaborated without the propagation that failed (`propagate_failed`) |
 //! | `after_arguments` | an application inferred and then compared, after propagation matched its type only by the arguments of two calls (`after_arguments_failed`) |
 //! | `by_variables` | an application propagated again with variable propagation off (`propagate`'s `by_variables` arm) |
+//! | `match_carried` | a `match` whose scrutinees overlap, checked again without the hypotheses it only carries along (`check_match_as_match`, SW-7730) |
+//! | `lambda_row` | a lambda whose type isn't written, its row made to hold what the body turned out to need (`check::infer::with_own_row`, SW-7886, SW-7883) |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
 //! rescues (the second succeeded) and fails-again (it failed too); for
@@ -55,6 +58,7 @@ pub(crate) enum Site {
     LateLiterals,
     VariablesBody,
     SettleBody,
+    PropositionsBody,
     LocalRetries,
     CostTimes,
     RetypeTotal,
@@ -64,9 +68,11 @@ pub(crate) enum Site {
     PropagateFailed,
     AfterArguments,
     ByVariables,
+    MatchCarried,
+    LambdaRow,
 }
 
-const N: usize = 16;
+const N: usize = 19;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -76,6 +82,7 @@ const NAMES: [&str; N] = [
     "late_literals",
     "variables_body",
     "settle_body",
+    "propositions_body",
     "local_retries",
     "cost_times",
     "retype_total",
@@ -85,6 +92,8 @@ const NAMES: [&str; N] = [
     "propagate_failed",
     "after_arguments",
     "by_variables",
+    "match_carried",
+    "lambda_row",
 ];
 
 #[derive(Clone, Copy, Default)]

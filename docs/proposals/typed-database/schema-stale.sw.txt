@@ -1,0 +1,4 @@
+-- Added to schema.sw, this is refused: E-AUTO-FALSE (typed-database.md, §3).
+def Stale.claim: Claim := { Parcel.claim | columns = [{ name = "weight", kind = BigInt, nullable = False }] }
+
+theorem Stale.fitsSchema: Stale.claim.fits Schema.parcels = True := byDecision

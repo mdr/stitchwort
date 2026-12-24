@@ -326,100 +326,113 @@ fn spec(a: &Attribute) -> Result<&'static Spec> {
     Err(d.with_note(known()))
 }
 
-/// The error for a definition `name` that failed with `d`, in the user's
-/// terms: a field's description that a mark generated
-/// (`stitchwort_syntax::marks`) fails for want of an instance when the
-/// field's type has no codec, and the way out is on the field or its type.
-pub(crate) fn mark_field_error(name: &str, d: Diagnostic) -> Diagnostic {
-    use stitchwort_syntax::marks;
-    // A proof field is decided again when a value is read.
-    let no_instance = d.kind == stitchwort_syntax::Kind::NoInstance;
-    if no_instance && let Some((mark, ty)) = marks::generated_reader(name) {
-        let mut out = Diagnostic::error(
-            "E-MARK-FIELD",
-            format!(
-                "`{ty}` is marked `@[{}]`, and this fact about its fields can't be decided when \
-                 a value is read",
-                mark.name
-            ),
-        );
-        if let Some(span) = d.primary_span() {
-            out = out.with_label(span, "no way to decide this");
-        }
-        return out.with_note(
-            "a proof field isn't written: reading a value checks the fact again, so it needs a \
-             `Decidable` instance; state it with a function that returns a `Bool`, or give the \
-             type its conversion by hand",
-        );
-    }
-    let Some((mark, ty, field)) = marks::generated_field(name) else {
-        return d;
-    };
-    if !no_instance {
-        return d;
-    }
-    let interface = mark
-        .interface
-        .strip_prefix("Std.")
-        .unwrap_or(mark.interface);
-    // The type is in the message alone, "no `I` instance for `T`": the
-    // rejected examples' snapshots pin that this still finds it.
-    let wanted = d
-        .message
-        .split_once(" instance for `")
-        .and_then(|(_, rest)| rest.strip_suffix('`'))
-        .unwrap_or("its type")
-        .to_string();
-    let field = match field.split_once('%') {
-        Some((ctor, field)) => format!("`{field}` of `{ctor}`"),
-        None => format!("`{field}`"),
-    };
+/// Why a field of a marked type doesn't convert, by the type that has no
+/// instance of the mark's interface.
+pub(crate) enum FieldProblem {
+    Function,
+    /// A type of the library's, which a program can neither mark nor give
+    /// an instance.
+    Library,
+    /// A type the program declares, named alone: it can be marked.
+    Unmarked,
+    Other,
+}
+
+/// The error for a proof field of the type `ty`, marked with `mark`, whose
+/// fact can't be decided: `d` is the search's error, in the function that
+/// reads a value, where the fact is decided again.
+pub(crate) fn mark_proof_error(
+    mark: &stitchwort_syntax::marks::Mark,
+    ty: &str,
+    d: &Diagnostic,
+) -> Diagnostic {
     let mut out = Diagnostic::error(
         "E-MARK-FIELD",
         format!(
-            "`{ty}` is marked `@[{}]`, and its field {field} holds a `{wanted}`, which has no \
-             `{interface}`",
+            "`{ty}` is marked `@[{}]`, and this fact about its fields can't be decided when a \
+             value is read",
             mark.name
         ),
     );
     if let Some(span) = d.primary_span() {
-        out = out.with_label(span, format!("`{wanted}` doesn't convert"));
+        out = out.with_label(span, "no way to decide this");
     }
+    out.with_note(
+        "a proof field isn't written: reading a value checks the fact again, so it needs a \
+         `Decidable` instance; state it with a function that returns a `Bool`, or give the type \
+         its conversion by hand",
+    )
+}
+
+/// The error for the field `field` (as a message names it) of the type
+/// `ty`, marked with `mark`: its type, written at `span`, needs an instance
+/// for `wanted`, which has none.
+pub(crate) fn mark_field_error(
+    mark: &stitchwort_syntax::marks::Mark,
+    ty: &str,
+    field: &str,
+    wanted: &str,
+    span: stitchwort_syntax::Span,
+    problem: FieldProblem,
+) -> Diagnostic {
+    let interface = mark
+        .interface
+        .strip_prefix("Std.")
+        .unwrap_or(mark.interface);
+    let out = Diagnostic::error(
+        "E-MARK-FIELD",
+        format!(
+            "`{ty}` is marked `@[{}]`, and its field {field} holds {} `{wanted}`, which has no \
+             `{interface}`",
+            mark.name,
+            if wanted.starts_with(['A', 'E', 'I', 'O', 'U']) {
+                "an"
+            } else {
+                "a"
+            }
+        ),
+    )
+    .with_label(span, format!("`{wanted}` doesn't convert"));
     let numbers: Vec<&str> = mark
         .codecs
         .iter()
         .filter(|(_, ty, _)| *ty == wanted)
         .map(|(attribute, ..)| *attribute)
         .collect();
-    let named = wanted
-        .chars()
-        .all(|c| c.is_alphanumeric() || c == '.' || c == '_' || c == '\'');
-    if !numbers.is_empty() {
-        let list: Vec<String> = numbers.iter().map(|a| format!("`@[{a}]`")).collect();
-        out.with_note(format!(
-            "a `{wanted}` can be any size, and most JSON readers keep a number as a float, \
-             which is exact only up to 2^53: use `Safe{wanted}`, which stays inside that, or \
-             say how the field is written with {}",
-            list.join(" or ")
-        ))
-    } else if wanted.contains('→') || wanted.contains("->") {
-        out.with_note(
+    match problem {
+        FieldProblem::Library if !numbers.is_empty() => {
+            let list: Vec<String> = numbers.iter().map(|a| format!("`@[{a}]`")).collect();
+            // The attributes are for a field that is the number itself;
+            // inside another type (`List Int`) only the bounded type is a
+            // way out.
+            out.with_note(format!(
+                "`{wanted}` can be any size, and most JSON readers keep a number as a float, \
+                 which is exact only up to 2^53: use `Safe{wanted}`, which stays inside that. A \
+                 field whose type is `{wanted}` itself, not one inside another type, can say \
+                 instead how it is written, with {}",
+                list.join(" or ")
+            ))
+        }
+        FieldProblem::Function => out.with_note(
             "a function can't be written out: keep it out of the type, or give the type its \
              conversion by hand",
-        )
-    } else if named {
-        out.with_note(format!(
+        ),
+        FieldProblem::Library => out.with_note(format!(
+            "`{wanted}` is the library's and has no `{interface}`, and a program can't give it \
+             one: hold it in a type of your own (`type Reading = new {wanted}`) and give that \
+             type its instance of `{interface}` by hand"
+        )),
+        FieldProblem::Unmarked => out.with_note(format!(
             "only marked types convert: mark `{wanted}` with `@[{}]` where it is declared, or \
              give it an instance of `{interface}` by hand. If `{wanted}` is marked, it and \
              `{ty}` hold each other, which a mark can't follow yet: give one of them its \
              instance by hand",
             mark.name
-        ))
-    } else {
-        out.with_note(format!(
+        )),
+        FieldProblem::Other => out.with_note(format!(
             "only marked types convert: give `{wanted}` an instance of `{interface}`, or the \
              field another type"
-        ))
+        )),
     }
 }
 

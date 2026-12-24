@@ -2,9 +2,10 @@
 -- A false security property of a small service, whose proof fails: the
 -- search runs the service under its handlers and shows who saw whose
 -- parcel. The hypothesis says what the service answered, `= Ok parcel`,
--- and parcels can't be compared (a weight's proof field isn't an
--- equation), so `parcel` is taken from the answer rather than made and
--- compared (SW-7718).
+-- so `parcel` is taken from the answer rather than made and compared.
+-- Parcels can be compared, but hardly any parcel made would be the one
+-- answered with, and one that was would come from a larger world than
+-- the statement needs (SW-7718, SW-7915).
 import Std (Empty, List, Nat, Option, Result, State, Text)
 
 type UserId = new Text
@@ -24,8 +25,7 @@ ability Throw (e: Type) where
 
 def throw (error: e): {Throw e} a := Empty.absurd (Throw.raise error)
 
-type ParcelError =
-  | NoSuchParcel (id: Nat)
+type ParcelError = | NoSuchParcel (id: Nat)
 
 -- The bug: nothing checks that the parcel is the user's.
 def showParcel (user: UserId) (id: Nat): {Parcels, Throw ParcelError} Parcel :=

@@ -1,0 +1,16 @@
+namespace Probe
+import Std (Bool, Nat, Text)
+
+def fits (limit: Nat) (label: Text): Bool := limit > 3 && label.length < 100
+
+def tag (limit: Nat) (label: Text) [auto ok: fits limit label = True]: Text := label
+
+-- The text's variable is known to be short enough whatever it is? No: but
+-- here the limit is what isn't known, and the label is written out.
+def a (limit: Nat): Text := tag limit "plain"
+-- Both unknown.
+def b (limit: Nat) (name: Text): Text := tag limit "hello ${name}"
+-- Only the limit matters: the check never reads the text.
+def never (limit: Nat) (label: Text): Bool := limit > 3
+def tag2 (limit: Nat) (label: Text) [auto ok: never limit label = True]: Text := label
+def c (limit: Nat) (name: Text): Text := tag2 limit "hello ${name}"

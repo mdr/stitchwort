@@ -13,5 +13,5 @@ expression: output
     │ 
     │ Note 2: name the one wanted in the brackets: a walk never chooses between two
     │ 
-    │ Note 3: the goal there is Parse.Gives Parse.Invariant.any (arg => twice next) (List.All holds)
+    │ Note 3: the goal there is Parse.Gives Parse.Invariant.any (_ => twice next) (List.All holds)
 ────╯

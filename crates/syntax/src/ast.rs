@@ -549,7 +549,9 @@ impl Row {
 pub enum Clause {
     /// `return x -> body`, or `return _ -> body` when the result isn't used
     Return { var: Name, body: Expr },
-    /// `op arg => k -> body`, where `arg` is a variable, `_` or `()`.
+    /// `| op arg, k => body`. An `arg` other than a variable, `_` or `()`
+    /// is taken apart by a `let` at the start of `body`
+    /// ([`MatchKind::ClauseArgument`]), so it has to match every value.
     Op {
         op: Name,
         arg: Pattern,
@@ -573,6 +575,10 @@ pub enum MatchKind {
     /// `match`'s (docs/proposals/early-exit.md §6). The second's pattern
     /// spans the `else`.
     LetElse,
+    /// The argument of a handler clause, `| op p, k => body`: `let p := x`
+    /// before `body`, on the generated variable `x` the clause binds. The
+    /// elaborator makes it; the lowered tree keeps the clause's pattern.
+    ClauseArgument,
     /// `p => body`: the lambda's parameters are generated variables
     /// matched against its patterns.
     Lambda,
@@ -1924,6 +1930,22 @@ pub struct Module {
     /// brackets leave no trace in the expressions, so the lowering notes
     /// them for the hint `redundant-brackets`.
     pub redundant_brackets: Vec<Span>,
+    /// The types with a mark (`@[json]`), each with what generating its
+    /// instance needs ([`crate::marks`]); only a parse for checking fills
+    /// it, and `decls` then has a placeholder for each instance.
+    pub marked: Vec<crate::marks::Marked>,
+    /// The types whose mark was refused while parsing, each at its mark:
+    /// what holds one isn't told that it has no mark.
+    pub refused_marks: Vec<Name>,
+}
+
+impl Module {
+    /// Whether `decl` is the placeholder for a mark's instance, which the
+    /// file doesn't write.
+    pub fn is_placeholder(&self, decl: &Decl) -> bool {
+        matches!(decl, Decl::Signature { name, instance: true, .. }
+            if self.marked.iter().any(|marked| marked.instance_name() == name.text))
+    }
 }
 
 /// How a [`Expr::Neg`] was written. Only the elaborator's messages read it;

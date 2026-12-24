@@ -336,7 +336,7 @@ fn in_context(
         }
         // The hidden last alternative of the others covers whatever is left.
         MatchKind::ClauseSome | MatchKind::ClauseMatches => d,
-        MatchKind::Let | MatchKind::Lambda | MatchKind::Generator => {
+        MatchKind::Let | MatchKind::ClauseArgument | MatchKind::Lambda | MatchKind::Generator => {
             refutable(cx, &d, kind, patterns, columns)
         }
     }
@@ -373,7 +373,7 @@ fn capital_in_let(mut d: Diagnostic, patterns: &[Pattern]) -> Diagnostic {
     ))
 }
 
-/// `E-LET-REFUTABLE` (§5.1): a pattern in `let` or in a lambda must match
+/// `E-LET-REFUTABLE` (§5.1): a pattern in `let`, in a lambda or in a handler clause must match
 /// every value of its type, which is decided by the ordinary coverage check
 /// of its one-alternative `match`; `missing` is what that check reported.
 fn refutable(
@@ -426,6 +426,10 @@ fn refutable(
         MatchKind::Let => {
             "add `else` and the value for the other cases, `let p := e else x` on a line of a \
              block, or use `match` to say what happens otherwise"
+        }
+        MatchKind::ClauseArgument => {
+            "a handler's clause answers every use of its operation: name the argument, and use \
+             `match` on it inside the clause to say what happens otherwise"
         }
         _ => "use `match` to say what happens otherwise",
     };
@@ -645,10 +649,116 @@ fn check_match_as_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term>
     // statement has arms checked against it too (`Ctx::statement`).
     let arms = (cx.statement.as_ref()).is_some_and(|s| s.at == expr.span());
     let statement_arms = std::mem::replace(&mut cx.statement_arms, arms);
-    let result = lifted(cx, scrutinees, alts, span, kind, goal, base);
+    let before = crate::undo::Snapshot::take(cx);
+    // Whether an error is about this `match`, not one inside an alternative.
+    let own = |e: &Diagnostic| e.primary_span() == Some(span);
+    let result = match lifted(cx, scrutinees, alts, span, kind, goal, base) {
+        Err(e) if e.kind == Kind::ScrutineesOverlap && own(&e) => {
+            match without_carried(cx, scrutinees, alts) {
+                Some((scrutinees, alts, carried)) => {
+                    before.restore(cx);
+                    cx.reset(mark);
+                    cx.statement_arms = arms;
+                    // The second attempt's own error is the one to read (a
+                    // wrong arm, a missing one), unless it is the same
+                    // refusal of this `match` again.
+                    let fired =
+                        crate::retries::fire(crate::retries::Site::MatchCarried, Some(span), &e);
+                    let second = lifted(cx, &scrutinees, &alts, span, kind, goal, base);
+                    fired.outcome(&second);
+                    match second {
+                        Err(again) if again.kind == Kind::ScrutineesOverlap && own(&again) => {
+                            Err(e)
+                        }
+                        // A missing case is worded by the columns checked:
+                        // say which the source has besides, and offer no
+                        // arm to paste, which would be a column short.
+                        Err(mut again)
+                            if own(&again)
+                                && again.detail.as_ref().is_some_and(|d| d.missing.is_some()) =>
+                        {
+                            again.detail_mut().missing = None;
+                            Err(again.with_note(format!(
+                                "this `match` was checked without {carried}, which it only carries \
+                                 along (generalising the other scrutinees refines it in each \
+                                 alternative already): the alternative to add has `_` there too"
+                            )))
+                        }
+                        second => second,
+                    }
+                }
+                None => Err(e),
+            }
+        }
+        result => result,
+    };
     cx.statement_arms = statement_arms;
     cx.reset(mark);
     result
+}
+
+/// A `match` whose scrutinees overlap, without the ones that are only
+/// carried along: a `let`-bound local (as `rewrite … at h then` rebinds
+/// `h`) whose pattern in every alternative is `_` or its own name. Such a
+/// column tests nothing, and generalising the other scrutinees already
+/// gives the name its refined type in the alternatives, as it does every
+/// hypothesis in scope; as a scrutinee it is the `let`'s value, an
+/// expression whose type mentions the others, which isn't generalised
+/// (SW-7730). With their names, for a note. `None` if no scrutinee is
+/// one, or none would be left.
+fn without_carried(
+    cx: &Ctx,
+    scrutinees: &[Scrutinee],
+    alts: &[Alt],
+) -> Option<(Vec<Scrutinee>, Vec<Alt>, String)> {
+    let carried: Vec<bool> = (scrutinees.iter().enumerate())
+        .map(|(column, s)| {
+            let Expr::Var(x) = &s.expr else {
+                return false;
+            };
+            s.name.is_none()
+                && (cx.lookup(&x.text)).is_some_and(|l| cx.lets[l].is_some())
+                && alts.iter().all(|alt| match alt.patterns.get(column) {
+                    Some(Pattern::Wildcard(_)) => true,
+                    // Its own name, which no other pattern of the
+                    // alternative binds to something else.
+                    Some(Pattern::Var(name)) => {
+                        name.text == x.text
+                            && (alt.patterns.iter().enumerate()).all(|(other, p)| {
+                                let mut bound = Vec::new();
+                                crate::autobind::pattern_vars(p, &mut bound);
+                                other == column || !bound.contains(&x.text.to_string())
+                            })
+                    }
+                    _ => false,
+                })
+        })
+        .collect();
+    if !carried.contains(&true) || !carried.contains(&false) {
+        return None;
+    }
+    let keep = |column: &usize| !carried[*column];
+    let names: Vec<String> = (scrutinees.iter().zip(&carried))
+        .filter(|(_, carried)| **carried)
+        .map(|(s, _)| match &s.expr {
+            Expr::Var(x) => format!("`{}`", x.text),
+            _ => unreachable!("a carried scrutinee is a name"),
+        })
+        .collect();
+    let scrutinees = (scrutinees.iter().enumerate())
+        .filter(|(column, _)| keep(column))
+        .map(|(_, s)| s.clone())
+        .collect();
+    let alts = (alts.iter())
+        .map(|alt| Alt {
+            patterns: (alt.patterns.iter().enumerate())
+                .filter(|(column, _)| keep(column))
+                .map(|(_, p)| p.clone())
+                .collect(),
+            ..alt.clone()
+        })
+        .collect();
+    Some((scrutinees, alts, names.join(", ")))
 }
 
 /// A result the parser wrote into a clause lambda: `Some e` and the last
@@ -688,7 +798,15 @@ pub(crate) fn check_clause_result(cx: &Ctx, expr: &Expr, expected: &Value) -> Re
         stitchwort_core::registry::Builtin::Bool
     };
     let right = crate::check::builtin_data(cx, builtin)?;
-    if !(matches!(expected, Value::Data(d, _) if *d != right) || matches!(expected, Value::Pi(..)))
+    let other =
+        |ty: &Value| matches!(ty, Value::Data(d, _) if *d != right) || matches!(ty, Value::Pi(..));
+    if !other(expected) {
+        return Ok(());
+    }
+    // Where an arm performs, what is expected is a computation in the row:
+    // it is what that gives that should be an `Option` or a `Bool`.
+    if let Some((_, given)) = crate::effects::comp_parts(cx, expected)?
+        && !other(&stitchwort_core::value::force(&cx.g(), given)?)
     {
         return Ok(());
     }
@@ -799,6 +917,7 @@ fn lifted(
             columns.push(Column::Var(Some(level), x.clone()));
             continue;
         }
+        let before = crate::Elaborator::before_proposition(cx);
         let snapshot = crate::undo::Snapshot::take(cx);
         let (term, ty) = infer(cx, &s.expr)?;
         let (term, ty) = insert(cx, term, ty)?;
@@ -808,9 +927,14 @@ fn lifted(
             stitchwort_core::value::force(&g, ty.clone())?,
             Value::Sort(stitchwort_core::Sort::Prop)
         );
+        let mut stated = None;
         let (term, ty) = if decided {
             snapshot.restore(cx);
-            let term = crate::logic::bool_operand(cx, &s.expr, "match")?;
+            let (term, prop) = crate::logic::stated_operand(cx, &s.expr, "match")?;
+            if s.name.is_some() {
+                stated = prop;
+                crate::Elaborator::settle_proposition(cx, &before)?;
+            }
             let bool_ty = Value::Data(
                 crate::check::builtin_data(cx, stitchwort_core::registry::Builtin::Bool)?,
                 Vec::new().into(),
@@ -873,6 +997,7 @@ fn lifted(
             alias,
             on_path: true,
             hidden_equation: false,
+            stated,
         });
     }
     cx.statement_arms = statement_arms;
@@ -925,6 +1050,9 @@ struct Scrut {
     span: stitchwort_syntax::Span,
     /// The `let` it names, if it's one by name.
     alias: Option<usize>,
+    /// The proposition a named one states, where it is matched as the
+    /// `Bool` that decides it ([`crate::check::Stated`]).
+    stated: Option<Term>,
     /// Whether it is looked for inside calls on the path to it
     /// ([`crate::unfold_path`]): not for a computation `match reify` made,
     /// whose arms' goals then show the handlers' insides rather than
@@ -1203,6 +1331,7 @@ fn one_scrutinee(
         alias: None,
         on_path,
         hidden_equation: false,
+        stated: None,
     }])
 }
 
@@ -1309,6 +1438,7 @@ fn guard_bound(
             alias: None,
             on_path: true,
             hidden_equation: false,
+            stated: None,
         }];
         let mut read = Read::default();
         if blocker(cx, &exprs, goal, base, None, &mut read)?.is_some() || read.too_large.is_some() {
@@ -2055,7 +2185,30 @@ impl crate::queue::Check for WaitingMatch {
         // Still waiting at the end on an unknown no check of the queue
         // fills: what finishing reports for it (a lambda parameter's type).
         let m = blocker?;
-        (!e.attempt.store.mirrors.is_unfilled(m)).then(|| e.unsolved_error(m))
+        if e.attempt.store.mirrors.is_unfilled(m) {
+            return None;
+        }
+        let error = e.unsolved_error(m);
+        // An unknown in what the `match` is on, which its arms would have
+        // settled (`| Ok request => price request`) had they been read.
+        // Only for a written `match e with`: a clause lambda, `e |> match …`,
+        // is already the other way round (and may still wait, under an
+        // ability row).
+        let matched = matches!(self.kind, MatchKind::Match)
+            && (self.exprs.iter()).any(|s| {
+                [&s.term, &s.ty_term]
+                    .iter()
+                    .any(|t| first_meta(t, &|x| x == m).is_some())
+            });
+        Some(if matched {
+            error.with_note(
+                "a `match` reads its arms only once it knows the type of what it matches, so \
+                 the arms can't say what this is; written the other way round, `e |> match` \
+                 with the arms after it, they are read first and may",
+            )
+        } else {
+            error
+        })
     }
 
     fn display(&self, _cx: &Ctx) -> Option<String> {
@@ -2364,6 +2517,7 @@ fn generalised_read(
                     "one scrutinee of this `match` is part of another, which this version \
                      can't generalise",
                 )
+                .with_kind(Kind::ScrutineesOverlap)
                 .with_label(a.span, "this is part of")
                 .with_label(b.span, "this"));
             }
@@ -2373,6 +2527,7 @@ fn generalised_read(
                     "the type of one scrutinee of this `match` mentions another, which this \
                      version can't generalise",
                 )
+                .with_kind(Kind::ScrutineesOverlap)
                 .with_label(b.span, "this one's type mentions")
                 .with_label(a.span, "this one")
                 .with_note(
@@ -2664,28 +2819,7 @@ fn bind_usual(
             // only computation gives.
             let found = match found {
                 Some(found) => Some(found),
-                None => {
-                    let kept = crate::undo::Snapshot::take(cx);
-                    crate::trace::match_pass("cases split, proposition kept");
-                    match usual(cx, exprs, Some(Transport::keeping_proposition(cx)?)) {
-                        Ok(found)
-                            if motive_checks_now(
-                                cx,
-                                base,
-                                &found.0.extra,
-                                &found.0.motive,
-                                span,
-                            )? =>
-                        {
-                            return Ok(found);
-                        }
-                        Err(e) if crate::undo::fatal(&e) => return Err(e),
-                        _ => {
-                            kept.restore(cx);
-                            None
-                        }
-                    }
-                }
+                None => with_proposition_kept(cx, exprs, today, base, span)?,
             };
             match found {
                 Some(found) => Ok((found, false)),
@@ -2744,23 +2878,99 @@ fn bind_usual(
                 Err(again) if crate::undo::fatal(&again) => Err(again),
                 Err(_) => {
                     last.restore(cx);
-                    match with_proofs_taken(cx, exprs, today, base, span)? {
-                        Some(found) => Ok((found, false)),
-                        None => match ill_typed_place(cx, today, base)? {
-                            Some(note) => {
-                                if crate::trace::match_on() {
-                                    crate::trace::match_line(&format!("blocked: {note}"));
-                                }
-                                Err(e.with_note(note))
+                    if let Some(found) = with_proofs_taken(cx, exprs, today, base, span)? {
+                        return Ok((found, false));
+                    }
+                    if let Some(found) = decided_with_proof(cx, &named, today, base, span)? {
+                        *exprs = named;
+                        return Ok((found, false));
+                    }
+                    match ill_typed_place(cx, today, base)? {
+                        Some(note) => {
+                            if crate::trace::match_on() {
+                                crate::trace::match_line(&format!("blocked: {note}"));
                             }
-                            None => Err(e),
-                        },
+                            Err(e.with_note(note))
+                        }
+                        None => Err(e),
                     }
                 }
             }
         }
         other => other,
     }
+}
+
+/// [`bind_usual`]'s attempt with an `if`'s proposition kept
+/// ([`Transport::keeping_proposition`]), for a branch that uses its proof at
+/// a type only computation gives; then with the hypotheses that are proofs
+/// kept in the goal as well, for a goal that uses one beside the `if`
+/// (`Tool.read owned lent = Some { owned, lent, ok }`, split on the test
+/// `ok` is about). The arms have both: the hypothesis refined, and in the
+/// goal the one it was. Tried after the others, so nothing another way
+/// checks changes. The binding if its motive checks now; `None`, with what
+/// it bound undone, otherwise.
+#[inline(never)]
+fn with_proposition_kept(
+    cx: &mut Ctx,
+    exprs: &[Scrut],
+    today: &as_written::Today,
+    base: usize,
+    span: stitchwort_syntax::Span,
+) -> Result<Option<Bound>> {
+    let proofs: Vec<usize> = (today.copied.iter().copied())
+        .filter(|&l| cx.mark_of_type(&cx.types[l]).is_proof())
+        .collect();
+    for kept in [Vec::new(), proofs.clone()] {
+        let with_proofs = !kept.is_empty();
+        let before = crate::undo::Snapshot::take(cx);
+        crate::trace::match_pass(match with_proofs {
+            false => "proposition kept",
+            true => "proposition and proofs in the goal kept",
+        });
+        let transport = Transport {
+            kept_proofs: kept,
+            ..Transport::keeping_proposition(cx)?
+        };
+        match bind_generalised(cx, exprs, today, None, base, Some(transport)) {
+            Ok(found) if motive_checks_now(cx, base, &found.extra, &found.motive, span)? => {
+                return Ok(Some(found));
+            }
+            Err(e) if crate::undo::fatal(&e) => return Err(e),
+            _ => before.restore(cx),
+        }
+        // As for [`with_proofs_taken`], the motive may only be waiting for
+        // an unknown.
+        if with_proofs || proofs.is_empty() || reads_unknown(today) {
+            break;
+        }
+    }
+    Ok(None)
+}
+
+/// [`with_proposition_kept`] for a written `match`, which is refused where
+/// no other way checks. Only for a proof, and not where the refusal tells
+/// the caller something: a goal that holds an unknown may be waited for, and
+/// `cases` splits on after its `t` fails.
+#[inline(never)]
+fn decided_with_proof(
+    cx: &mut Ctx,
+    exprs: &[Scrut],
+    today: &as_written::Today,
+    base: usize,
+    span: stitchwort_syntax::Span,
+) -> Result<Option<Bound>> {
+    let goal = cx.eval(today.goal_term)?;
+    if reads_unknown(today) || !cx.mark_of_type(&goal).is_proof() {
+        return Ok(None);
+    }
+    let before = crate::undo::Snapshot::take(cx);
+    let found = with_proposition_kept(cx, exprs, today, base, span)?;
+    if found.is_some() && crate::cases::left_to_last_try(cx) {
+        before.restore(cx);
+        return Ok(None);
+    }
+    Ok(found)
 }
 
 /// Whether the goal or a copied variable's type, as the usual occurrence
@@ -3259,6 +3469,13 @@ pub(crate) struct WantedContext {
     terms: Vec<Term>,
 }
 
+impl WantedContext {
+    /// Whether a term in it mentions a definition numbered `defs` or up.
+    pub(crate) fn mentions_from(&self, defs: usize) -> bool {
+        (self.terms.iter()).any(|t| crate::lift::defs(t).any(|id| id.0 >= defs))
+    }
+}
+
 impl PartialEq for WantedContext {
     fn eq(&self, other: &Self) -> bool {
         self.written == other.written
@@ -3371,11 +3588,12 @@ fn obligation_metas(cx: &Ctx) -> HashSet<usize> {
 /// `normals` as its occurrence test computed them) and can't be proved now,
 /// if there is one.
 /// Only an obligation still unsolved, not an interface's instance, and with
-/// no unknown left in its goal or in the types of its context is judged:
+/// its goal and the types of its context settled
+/// ([`crate::Elaborator::settle`]), is judged:
 /// one whose proof may yet change by the end of the declaration is left to
 /// it, as today. The goal is searched as written first, and computed only
 /// within [`crate::check::READ_STEPS`] and only for a scrutinee whose normal
-/// form the `match` has. Each proof is tried and undone, so nothing here
+/// form the `match` has. The proofs are all undone at the end, so nothing here
 /// shows in the terms, and an error here only means the test didn't fire.
 ///
 /// With `named` (the arms were checked with every scrutinee named), a call
@@ -3394,6 +3612,29 @@ fn auto_wants_equation(
         .filter(|ob| matches!(ob.meta.spine().0, Term::Meta(m) if !before.contains(m)))
         .cloned()
         .collect();
+    let before = crate::undo::Snapshot::take(cx);
+    let found = made_wants_equation(cx, exprs, spans, (base, normals), named, made);
+    if !matches!(&found, Err(e) if crate::undo::fatal(e)) {
+        before.restore(cx);
+    }
+    found
+}
+
+/// [`auto_wants_equation`] of the obligations `made`, in order, keeping each
+/// proof found: the next may be about a term that holds it. Data found isn't
+/// kept: a later line may fix another value.
+fn made_wants_equation(
+    cx: &mut Ctx,
+    exprs: &[Scrut],
+    spans: &[stitchwort_syntax::Span],
+    (base, normals): (usize, &[Option<Term>]),
+    named: bool,
+    made: Vec<crate::auto::Obligation>,
+) -> Result<Option<stitchwort_syntax::Span>> {
+    let Some(made) = or_skip(cx, cx.e.judgeable(made, false))? else {
+        return Ok(None);
+    };
+    let mut tried = HashSet::default();
     for ob in made {
         let level = ob.env.len();
         let call_span = ob.span;
@@ -3401,15 +3642,12 @@ fn auto_wants_equation(
         if level < base || !matches!(or_skip(cx, instance)?, Some(None)) {
             continue;
         }
-        let types = ob.types.clone();
-        let mut ocx = Ctx::from_parts(cx.e, ob.env, ob.types, ob.names, ob.span);
-        ocx.set_written_scope(ob.written, ob.scope);
-        ocx.auto_call = ob.call;
+        let mut ocx = ob.context(cx.e);
         let g = ocx.g();
         let open = (|| -> Result<bool> {
             let placeholder = stitchwort_core::value::force(&g, ocx.eval(&ob.meta)?)?;
             Ok(!matches!(placeholder, Value::Neutral(Head::Meta(_), _))
-                || crate::interfaces::has_unsolved(&ocx, &ob.goal)?)
+                || !cx.e.settle(&ocx, [&ob.goal], &mut tried)?)
         })();
         if or_skip(&ocx, open)? != Some(false) {
             continue;
@@ -3457,22 +3695,18 @@ fn auto_wants_equation(
         if !mentioned {
             continue;
         }
-        let context_open = types.iter().try_fold(false, |open, ty| -> Result<bool> {
-            Ok(open || crate::interfaces::has_unsolved(&ocx, ty)?)
-        });
-        if or_skip(&ocx, context_open)? != Some(false) {
+        let settled = cx.e.settle(&ocx, ocx.types.iter(), &mut tried);
+        if or_skip(&ocx, settled)? != Some(true) {
             continue;
         }
-        let tried = crate::undo::Snapshot::take(&ocx);
         // Marked first, so that an error the proof ends in doesn't suggest
         // naming the `match`.
         if named {
             (cx.e.decl.auto_equation_failed.borrow_mut()).insert(call_span, None);
         }
-        let proved = crate::auto::prove(&mut ocx, &ob.goal, 0);
-        tried.restore(&mut ocx);
-        match proved {
-            Ok(_) => {
+        let kept = ob.is_proof(&ocx);
+        match ob.prove_in(&mut ocx, kept) {
+            Ok(None) => {
                 if named {
                     cx.e.decl
                         .auto_equation_failed
@@ -3481,7 +3715,7 @@ fn auto_wants_equation(
                 }
             }
             Err(e) if crate::undo::fatal(&e) => return Err(e),
-            Err(e) => {
+            Ok(Some(e)) | Err(e) => {
                 crate::undo::recovered(&ocx);
                 if named {
                     (cx.e.decl.auto_equation_failed.borrow_mut()).insert(call_span, Some(e));
@@ -3721,6 +3955,8 @@ struct Arms<'a> {
     /// How many of `Ctx::unread_scrutinees` were noted before this
     /// `match`'s.
     unread: usize,
+    /// How many of `Ctx::stated` were noted before this `match`'s.
+    stated: usize,
     /// What `arm_display::note_scrutinees` noted.
     shown: usize,
     /// How many proofs `Decl::taken_proofs` held before this `match`'s.
@@ -3743,6 +3979,7 @@ fn check_arms(cx: &mut Ctx, arms: &Arms) -> Result<Term> {
         });
         cx.scrutinees.truncate(arms.known);
         cx.unread_scrutinees.truncate(arms.unread);
+        cx.stated.truncate(arms.stated);
         body
     })
 }
@@ -3825,6 +4062,17 @@ fn enter_arms<'a>(
                 (base, s.term.clone(), s.span, base + i, equation)
             }),
     );
+    let stated = cx.stated.len();
+    for &(i, equation) in &equations {
+        if let Some(prop) = &exprs[i].stated {
+            cx.stated.push(crate::check::Stated {
+                prop: prop.clone(),
+                base,
+                matched: base + i,
+                equation,
+            });
+        }
+    }
     let shown =
         crate::arm_display::note_scrutinees(cx, exprs.iter().map(|s| &s.term), base, &equations);
     // While the alternatives are checked, a goal shown writes each proof
@@ -3862,6 +4110,7 @@ fn enter_arms<'a>(
         compiled,
         known,
         unread,
+        stated,
         shown,
         taken_before,
         saved_statement,
@@ -3914,7 +4163,7 @@ fn leave_arms(cx: &mut Ctx, arms: Box<Arms>, body: Result<Term>) -> Result<Term>
     // would otherwise repeat the warning, one per `let` for one error
     // (SW-3742). The error is the one to report.
     let mut body = body;
-    if !not_found.is_empty() && kind != MatchKind::Let {
+    if !not_found.is_empty() && !matches!(kind, MatchKind::Let | MatchKind::ClauseArgument) {
         // If the alternatives failed, whether they use an equation isn't
         // known; the failure is then likely to be this (SW-1485).
         let used = body.as_ref().ok().map(|body| free_levels(body, depth));
@@ -4215,6 +4464,8 @@ fn bind_generalised_with(
         None => free_levels(&today.type_terms[copied[i]], base),
     };
     let mut copies = HashMap::default();
+    // The copies of the hypotheses that the types and the goal keep.
+    let mut unused: Vec<(usize, usize)> = Vec::new();
     let mut proofs: Vec<(&Taken, usize)> = Vec::new();
     // The proofs taken out, as they were written, for showing them so in a
     // goal at an arm. Only those bound outside the goal's binders: one
@@ -4278,7 +4529,11 @@ fn bind_generalised_with(
         let value = cx.eval(&ty)?;
         cx.bind_hidden(cx.names[l].clone(), value);
         cx.rebind(l, depth);
-        copies.insert(l, depth);
+        if (transport.as_ref()).is_some_and(|t| t.kept_proofs.contains(&l)) {
+            unused.push((l, depth));
+        } else {
+            copies.insert(l, depth);
+        }
         extra.push(Term::Var(base - 1 - l));
     }
     if transport.is_none() {
@@ -4308,7 +4563,7 @@ fn bind_generalised_with(
         ));
     }
     let as_given = written.is_none() && today.goal_folded.is_some();
-    let mut copies: Vec<(usize, usize)> = copies.into_iter().collect();
+    let mut copies: Vec<(usize, usize)> = copies.into_iter().chain(unused).collect();
     copies.sort_unstable();
     Ok(Bound {
         extra,
@@ -6028,6 +6283,9 @@ pub(crate) struct Transport {
     /// Whether an `if`'s proposition stays as it is where the test in it
     /// would be generalised ([`Generalise::kept_if`]).
     keeps_proposition: bool,
+    /// The levels of the hypotheses the generalised terms keep in place of
+    /// their copies ([`with_proposition_kept`]).
+    kept_proofs: Vec<usize>,
 }
 
 impl Transport {
@@ -6037,6 +6295,7 @@ impl Transport {
             elim_helper: crate::carry::elim_helper(&cx.g()),
             equations: Vec::new(),
             keeps_proposition: false,
+            kept_proofs: Vec::new(),
         })
     }
 
@@ -6250,10 +6509,79 @@ impl Generalise<'_> {
         Some((|| {
             let mut out = head.clone();
             for (k, (a, icit)) in args.iter().enumerate() {
-                let a = self.inside(k != 5).apply_under(g, a, under)?;
+                // Only the decision, and where its record can't be built
+                // the decision is generalised as the other arguments are.
+                let kept = match k {
+                    2 => self.kept_call(g, tr, a, under),
+                    _ => None,
+                };
+                let a = match kept {
+                    Some(Ok(decision)) => decision,
+                    Some(Err(e)) if crate::undo::fatal(&e) => return Err(e),
+                    Some(Err(_)) | None => self.inside(k != 5).apply_under(g, a, under)?,
+                };
                 out = Term::App(Rc::new(out), Rc::new(a), *icit);
             }
             Ok(out)
+        })())
+    }
+
+    /// The decision `d` of an `if` generalised by [`Generalise::kept_if`]
+    /// that isn't a record built in place but a call a scrutinee is inside
+    /// (`Bool.decEq (isSmall n) True`, for `if h: isSmall n`, split on
+    /// `isSmall n`): the record of its test with the scrutinee replaced,
+    /// and its proofs, as they are, carried along the test's equation
+    /// `d.holds[s] = d.holds[X]`, made from the scrutinee's. So it still
+    /// decides the `if`'s proposition, which keeps the scrutinee.
+    ///
+    /// `None` with two scrutinees inside the decision: the proofs would
+    /// have to be carried along both equations at once, and along one the
+    /// record's test (every scrutinee replaced) isn't the equation's right
+    /// side. The decision is then generalised as usual.
+    fn kept_call(&self, g: &Ev, tr: &Transport, d: &Term, under: usize) -> Option<Result<Term>> {
+        if matches!(d.strip_loc(), Term::Ctor(..)) {
+            return None;
+        }
+        let mut inside = self.exprs.iter().enumerate().filter_map(|(i, e)| {
+            let e = (*e)?;
+            (d.subterms())
+                .any(|(t, u)| same_shifted(e, t, under + u, 0))
+                .then_some(i)
+        });
+        let (i, None) = (inside.next()?, inside.next()) else {
+            return None;
+        };
+        let level = (*tr.equations.get(i)?)?;
+        Some((|| {
+            let e = self.exprs[i].expect("found above");
+            let field = |k| Term::Proj(tr.carry.decidable, k, Rc::new(d.clone()));
+            let (holds, sound, complete) = (field(0), field(1), field(2));
+            let var = |l| self.var(l);
+            let s = lift::replace_with_under(g, &holds, self.base, under, &var, &|_, _| None)?;
+            let x = self.inside(false).apply_under(g, &holds, under)?;
+            let inner = under + 2;
+            let ty = lift::replace_with_under(
+                g,
+                &holds.shift(g, 2, 0)?,
+                self.base,
+                inner,
+                &var,
+                &|t, u| same_shifted(e, t, u, 0).then(|| Term::Var(u - inner + 1)),
+            )?;
+            let c = Term::Var(self.depth + under - 1 - level);
+            let c = tr.carry.along(g, &s, ty, &c)?;
+            // The proofs are about the test as it was: nothing in them is
+            // generalised.
+            let as_they_are = Generalise {
+                exprs: &[],
+                transport: None,
+                proofs: &[],
+                ..self.inside(false)
+            };
+            let met = crate::carry::Met::Record(&sound, &complete);
+            tr.carry.carried(g, met, &s, &c, x, &|part| {
+                as_they_are.apply_under(g, part, under)
+            })
         })())
     }
 
@@ -6293,8 +6621,8 @@ impl Generalise<'_> {
     /// A record whose test mentions a scrutinee, a decision's test, without
     /// being it (`Decidable.not d`'s, `Bool.not d.holds`, split on
     /// `d.holds`):
-    /// its proofs carried along the test's own equation, `t[s] = t[X]`,
-    /// made from the scrutinee's.
+    /// its proofs, generalised by `parts`, carried along the test's own
+    /// equation, `t[s] = t[X]`, made from the scrutinee's.
     fn transported_inside(
         &self,
         g: &Ev,
@@ -6302,6 +6630,7 @@ impl Generalise<'_> {
         met: &crate::carry::Met,
         holds: &Term,
         under: usize,
+        parts: &Generalise,
     ) -> Option<Result<Term>> {
         let crate::carry::Met::Record(sound, complete) = met else {
             return None;
@@ -6324,7 +6653,7 @@ impl Generalise<'_> {
             let e = self.exprs[i].expect("found above");
             let var = |l| self.var(l);
             let s = lift::replace_with_under(g, holds, self.base, under, &var, &|_, _| None)?;
-            let x = self.apply_under(g, holds, under)?;
+            let x = self.inside(false).apply_under(g, holds, under)?;
             let inner = under + 2;
             let ty = lift::replace_with_under(
                 g,
@@ -6338,7 +6667,7 @@ impl Generalise<'_> {
             let c = tr.carry.along(g, &s, ty, &c)?;
             let met = crate::carry::Met::Record(sound, complete);
             tr.carry
-                .carried(g, met, &s, &c, x, &|part| self.apply_under(g, part, under))
+                .carried(g, met, &s, &c, x, &|part| parts.apply_under(g, part, under))
         })())
     }
 
@@ -6359,7 +6688,7 @@ impl Generalise<'_> {
     ) -> Option<Result<Term>> {
         let tr = self.transport?;
         let (met, holds) = tr.carry.met(t)?;
-        if let Some(found) = self.transported_inside(g, tr, &met, &holds, under) {
+        if let Some(found) = self.transported_inside(g, tr, &met, &holds, under, parts) {
             return Some(found);
         }
         let (i, level) = self.exprs.iter().enumerate().find_map(|(i, e)| {
@@ -6449,7 +6778,7 @@ mod tests {
         }
         let spine = levels
             .iter()
-            .map(|l| Elim::App(Value::var(*l), Icit::Explicit))
+            .map(|l| Elim::App(Value::var_unmarked(*l), Icit::Explicit))
             .collect();
         (m, Value::Neutral(Head::Meta(m), spine))
     }

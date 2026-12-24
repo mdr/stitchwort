@@ -392,7 +392,13 @@ impl Store for CheckCache {
                 touch(&path);
                 Some(bytes)
             }
-            Err(_) => self.installed_entry(unit, key),
+            Err(_) => {
+                let installed = self.installed_entry(unit, key);
+                if installed.is_none() && unit.starts_with(LIBRARY_UNIT_PREFIX) {
+                    library_file_has_no_entry(&self.dir);
+                }
+                installed
+            }
         }
     }
 
@@ -439,6 +445,30 @@ fn entries_kept(unit: &str) -> usize {
         KEPT_PER_UNIT
     } else {
         1
+    }
+}
+
+/// How a library file's unit starts (`std.List.Append`; the elaborator's
+/// `cache_unit`).
+const LIBRARY_UNIT_PREFIX: &str = "std.";
+
+static FIRST_LIBRARY_MISS: std::sync::OnceLock<fn(&Path)> = std::sync::OnceLock::new();
+
+/// Calls `tell` the first time, in this process, a directory's check cache
+/// has no entry for a library file, with the cache directory: the file is
+/// about to be checked from source, and so, usually, is the rest of what the
+/// command loads of the library. For a command that loads the whole library
+/// (`search`), to say what the wait is for before it starts: a cold library
+/// takes a minute or more, and a warm one a second or two. The first `tell`
+/// installed stays.
+pub fn on_first_library_miss(tell: fn(&Path)) {
+    let _ = FIRST_LIBRARY_MISS.set(tell);
+}
+
+fn library_file_has_no_entry(check_dir: &Path) {
+    static TOLD: std::sync::Once = std::sync::Once::new();
+    if let Some(tell) = FIRST_LIBRARY_MISS.get() {
+        TOLD.call_once(|| tell(check_dir.parent().unwrap_or(check_dir)));
     }
 }
 
@@ -1957,6 +1987,30 @@ mod tests {
             CheckCache::at(&dir).read("ns.Aoc.Common+nav+ty", &[2; 32]),
             None
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A read that finds no entry for a library file tells the host, once
+    /// for the process, with the cache directory; a hit, and a miss of
+    /// anything else, tell nothing.
+    #[test]
+    fn the_first_library_miss_is_told_once() {
+        static TOLD: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+        on_first_library_miss(|dir| TOLD.lock().unwrap().push(dir.to_path_buf()));
+        let dir = std::env::temp_dir().join(format!(
+            "stitchwort-check-cache-first-miss-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let cache = CheckCache::at(&dir).without_installed();
+        let key = [3u8; 32];
+        cache.write("std.List.Sort", &key, b"entry");
+        assert!(cache.read("std.List.Sort", &key).is_some());
+        assert!(cache.read("ns.Demo", &key).is_none());
+        assert!(TOLD.lock().unwrap().is_empty());
+        assert!(cache.read("std.List.Append", &key).is_none());
+        assert!(cache.read("std.Nat.Arith", &key).is_none());
+        assert_eq!(*TOLD.lock().unwrap(), vec![dir.clone()]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

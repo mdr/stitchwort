@@ -1,0 +1,6 @@
+namespace V13
+import Counts (Tally, Voter, Count, Mark)
+import Std (Nat, Option)
+def f (v: Option Voter): Nat := match v with
+  | Some (Voter n) => n
+  | None => 0

@@ -9,6 +9,7 @@
 //! of the source.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 
 use super::token_text_range;
 use stitchwort_syntax::tree::{Element, Leaf, Node, NodeKind, SyntaxFile};
@@ -2296,10 +2297,31 @@ impl<'a> Rules<'a> {
         Doc::concat(parts)
     }
 
-    /// `${expr}`: printed flat, spaced as the usual rules say.
+    /// `${expr}`: on one line, whatever it holds, since the lexer ends
+    /// neither a `"…"` nor a `"""` hole on a later line. Constructs that
+    /// always break elsewhere (a `match` of several arms) can't here, so
+    /// such a hole is its tokens, spaced as the usual rules say.
     fn interpolation(&mut self, node: Node<'_>) -> Doc {
         let children: Vec<Element> = node.children().collect();
-        Doc::flat(self.join(&children))
+        let doc = Doc::flat(self.join(&children));
+        if engine::print(&doc, usize::MAX / 2).text.contains('\n') {
+            self.one_line(node.token_range())
+        } else {
+            doc
+        }
+    }
+
+    /// The tokens of `range` side by side, with no layout.
+    fn one_line(&self, range: Range<usize>) -> Doc {
+        let start = range.start;
+        Doc::concat(range.flat_map(|i| {
+            let space = if i > start {
+                self.space(i - 1, i)
+            } else {
+                Doc::Nil
+            };
+            [space, self.token_text(i)]
+        }))
     }
 
     /// `params => body` (S30): the body after `=>` if it fits, otherwise

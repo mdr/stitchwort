@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/match-carried-wrong-arm.sw:26:33 ]
+    │
+ 26 │         | Ok user, uncounted => byComputing
+    │                                 ─────┬─────  
+    │                                      ╰─────── `False` and `True` aren't equal
+    │ 
+    │ Note: `byComputing` proves `a = b` only when both sides compute to the same value
+────╯

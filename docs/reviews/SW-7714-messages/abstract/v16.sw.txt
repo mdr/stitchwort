@@ -1,0 +1,4 @@
+namespace V16
+import Counts (Tally, Voter, Count, Mark)
+import Std (Nat, Bool, Option)
+def f (v: Voter): Bool := v |> matches | Voter 3

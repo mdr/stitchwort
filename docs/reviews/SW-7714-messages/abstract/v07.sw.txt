@@ -1,0 +1,5 @@
+namespace V07
+import Counts (Tally, Voter, Count, Mark)
+import Std (Nat)
+def f: Tally → Nat
+  | { yes, no } => yes

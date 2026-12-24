@@ -1,0 +1,6 @@
+namespace V06
+import Counts (Tally, Count, Mark)
+import Counts (Voter as Elector)
+import Std (Nat)
+def f: Elector → Nat
+  | Elector n => n

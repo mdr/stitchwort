@@ -906,6 +906,122 @@ paper's); and the other direction (`encode (decode json) = json`) is
 false by design, since unknown fields are skipped and field order is
 free.
 
+**As built (SW-7721, 23 Dec 2026).** The library half is proved, in
+`Json/RoundTrip.sw`; the generated half is not written, so the theorem
+above still has two conditions for the caller:
+
+```
+theorem Json.toDataOfData ∀ (scope: Described.Scope) (shape: Described.Shape) (data: Described.Data)
+    (fits: Json.fits scope shape data):
+    Json.toData scope shape (Json.ofData scope shape data) = Ok data
+
+theorem Json.decodeEncode ∀ [a: Type] [auto codec: Json.Codec a] (x: a)
+    (fits: Json.fits Described.Scope.empty (Json.shapeOf a) (Json.dataOf x))
+    (back: Json.valueOf (Json.dataOf x) = Ok x):
+    Json.decode (Json.encode x) = Ok x
+```
+
+`Json.fits` is one test of shape and data together (there is no separate
+`sound`). It asks, and nothing else:
+
+| What `Json.fits` asks | Who guarantees it today |
+|---|---|
+| A record's or constructor's fields have different names | `@[json]` refuses a clash (`E-MARK-NAME-CLASH`) |
+| A constructor is the first with its tag | `@[json]` refuses a clash |
+| No field of a constructor is named as the union's tag key | `@[json]` refuses a clash |
+| A `Bounded` number is within ±(2^53 − 1) | the types `SafeNat` and `SafeInt` |
+| The data is laid out as the shape says (as many values as fields, a constructor the union has, a map's entries as key and value) | generated `toData`, by construction; not proved |
+| Free-form JSON's data is what `Json.toAny` makes | proved, `Json.faithfulJson` |
+| An option's value is not written as `null`: a reference under an option names a record or union | true of what `@[json]` writes (it refers only to the type itself); not proved |
+| `back`: `fromData (toData x) = Ok x` | nobody: a property of the generated functions |
+
+Not asked: a map's keys need not differ (entries are read back in the
+order written; `Map`'s own `fromData` is what merges them), and nothing
+is asked of depth (the value codec has no fuel).
+
+`Json.Faithful a codec` (`Json/Faithful.sw`) packs `fits` (in any scope)
+and `back` for all of a type's values, so that a type's proof is made of
+its fields': it is proved for `Text`, `Bool`, `SafeNat`, `SafeInt`, the
+`Nat` and `Int` forms of any size, `Json`, and `List` and `Option` of a
+faithful codec, and `Map` of one whose keys are read back from their text
+(`Json.FaithfulKey`, SW-7817). `Json/Tests/RoundTrip.sw` proves
+it by hand for a recursive union (`Tree`), 30 lines that a mark could
+generate. Stage 4's remaining work is that generation.
+
+**The text law, as built (SW-7807, 24 Dec 2026).** It is proved, in
+`Json/ParseToText.sw` (strings in `Json/ReadString.sw`, numbers in
+`Json/ReadNumber.sw`), with the two conditions it was stated with and no
+other:
+
+```
+theorem Json.parseToText ∀ (json: Json) (apart: Json.keysApart json) (shallow: Json.depth json ≤ Json.maxDepth):
+    Json.parse json.toText = Ok json
+```
+
+`Json.keysApart` says every object's keys are different, at any depth, and
+`Json.depth` is how deeply arrays and objects nest. Both conditions are
+needed: `{"a":null,"a":null}` is refused by the reader (a key a second
+time), and 129 arrays inside one another are refused as too deep. Nothing
+is asked of strings or numbers, which may have any count of digits since
+SW-7828. `Json.parseWithinToText` is the same for a limit of the caller's
+own.
+
+For a type (`Json/Faithful.sw`):
+
+```
+theorem Json.Faithful.decodeEncodeText ∀ [a: Type] [auto codec: Json.Codec a]
+    (faithful: Json.Faithful a codec) (x: a)
+    (apart: Json.keysApart (Json.encode x)) (shallow: Json.depth (Json.encode x) ≤ Json.maxDepth):
+    Json.decodeText (Json.encodeText x) = Ok x
+```
+
+**With no condition on the value (SW-7884, 24 Dec 2026).** Both conditions
+are proved from the type's shape (`Json/FromShape.sw`), so for most types
+the law asks nothing of the value:
+
+```
+theorem Json.Faithful.textReadBack ∀ [a: Type] [auto codec: Json.Codec a]
+    (faithful: Json.Faithful a codec) (x: a) (mapless: Json.mapless [] (Json.shapeOf a))
+    (keys: Json.shapeKeysApart (Json.shapeOf a)) (nests: Json.nestsWithin Json.maxDepth (Json.shapeOf a)):
+    Json.decodeText (Json.encodeText x) = Ok x
+```
+
+The three checks are `byComputing` in a user's proof:
+
+- `Json.mapless []`: no map is in the shape. A type may refer to itself.
+- `Json.shapeKeysApart`: fields have different names, none is the union's
+  tag key (both of which the mark refuses), and there is no free-form
+  `Json`. A type may refer to itself.
+- `Json.nestsWithin depth`: a list, a map, a record and a union each add one
+  to the deepest thing in them, and an option adds nothing, but for an
+  option of an option, which is written in an array and adds one. No depth
+  is enough for a type that refers to itself or holds free-form `Json`.
+
+A map's keys are data, not shape, and matter only for text: a JSON value
+with a key twice is decoded, and its text is refused. So a type with a map
+has a second notion, `Json.FaithfulAsText` (`Json/FaithfulAsText.sw`): a
+`Json.Faithful`, and `keys`, that every map in a value's data has its keys
+written as different texts. `Json.Faithful` stays as it was, and a codec
+that writes one key twice still is faithful, only not as text
+(`Json.Tests.twiceNotAsText`). The library's codecs each have both. A map's
+second follows from `Json.FaithfulKey`, which the text and number keys
+have, and which a program's own key type proves for itself (one field, that
+a key is read back from its text) until that is a law of `Json.Key`
+(SW-7832). A type with no map has the second from the first
+(`Json.Faithful.asText`).
+
+| The type | What proves it | What is left on the value |
+|---|---|---|
+| No map in it | `Json.Faithful.textReadBack`; `Json.textReadBack` from `decodeEncode` alone | nothing |
+| Holds a map | `Json.FaithfulAsText.textReadBack` | nothing |
+| Holds itself | `Json.FaithfulAsText.textReadBackShallow` | its JSON is within `Json.maxDepth` |
+| Holds free-form `Json` | `Json.Faithful.decodeEncodeText` | both conditions |
+
+`Json.IsFaithful a` states faithfulness for a marked type, whose codec has
+no name to write. The lending desk proves it for its file
+(`Desk.fileReadBack` in `docs/guide/examples/desk.sw`), with a dozen lines
+for `Json.IsFaithful` that the mark could generate.
+
 ### 5.7 Keeping the promise
 
 What the mark protects: the type can always be converted. Add a field
@@ -1152,18 +1268,37 @@ generated code would not.
 (`docs/syntax.md`, "Attributes"; `examples/accept/json-marks.sw`). The
 kernel is untouched.
 
-**How.** The instance is written as source: `crates/syntax/src/marks.rs`
-adds declarations to the module beside the type's, when the file is
-lowered, so the elaborator, the check cache, the lazy library loader and
-the hashes treat them as any definitions. For `@[json] type T (a: Type)`
-they are `T.%json%shape`, `T.%json%to`, `T.%json%from`, one description
+**How.** The instance is written as source, by the elaborator, at its own
+turn in the module's order (SW-7759; until then the parser added the
+whole of it beside the type, from syntax alone). When a file is parsed to
+be checked, `crates/syntax/src/marks.rs` notes each marked type
+(`Module::marked`) and leaves one placeholder after it, the instance's
+signature without equations (the formatter and the fixes read the file as
+written, `parse_module_as_written`, so a misused mark never stops `fmt`;
+SW-7747). The module orders the placeholder as the instance it stands for
+(`instance_edges` in `crates/elab/src/module.rs`: after its type, after
+the instances of the same interface for the types its type names, and
+after every instance of another interface that can't need this one: one
+that can, by naming the interface or by using a function that asks for it
+at the type, waits for the mark's), and at its turn
+`crates/elab/src/derive_mark.rs` reads the checked type: a field is a
+proof by its sort, a data field whose type depends on another field is
+refused, and each other data field is asked for its instance directly,
+under the type's parameters, before anything is generated (the type that
+has none is named by asking again for the types the field's type is
+applied to). Then `marks::generate` writes the definitions and they are
+checked as any definitions, with navigation told nothing. Where one of
+these steps fails, the instance is still declared, as one with an error,
+so that what converts the type waits for it and the error is given once. For
+`@[json] type T (a: Type)` they are `T.%json%shape`, `T.%json%to`, `T.%json%from`, one description
 per data field (`T.%json%field%NAME`, so that a type without a codec is
 found there, at the field's own type), a pair of functions for each list
 or option that holds `T` again, and `instance T.%instJson: [a: _] → [auto
 …: Json.Codec a] → Json.Codec (T a)`. `%` keeps the names out of reach of
-source. Generation goes by the declaration's syntax alone; what needs
-types is found when the generated code is checked, and reworded in the
-user's terms (`E-MARK-FIELD`).
+source. Still by syntax: how a field holds the type itself (in `List` and
+`Option`, by those names), and types that hold each other, which SW-7759's
+next stages take up; what stage 1's review says to them is in
+[SW-7759-stage-1.md](../reviews/SW-7759-stage-1.md).
 
 **What it leaves from the paper's stage 2 and 3.**
 
@@ -1201,4 +1336,126 @@ user's terms (`E-MARK-FIELD`).
   `parcels[1].weight: ``Weight`` needs 0 < grams.value ∧ grams.value ≤ 30000`.
 - *`json.text` and `json.digits`* apply to a field whose type is written
   `Nat` or `Int` itself, not to `List Nat` or `Option Int`.
+- *A default* that is worked out from another field (`end: SafeNat :=
+  start`) is refused in words: a default is part of the shape, which no
+  value is at hand for (SW-7747).
+- *Order.* What a mark generates waits for the module's own instances of
+  other interfaces, so a proof field may be decided by an instance
+  declared below the type, and for instances of the format only where it
+  names their type (`instance_edges`, SW-7747). Generating at the mark's
+  own turn in the module's order, from the checked type, is the move
+  [declaring-marks.md](declaring-marks.md) §3 describes; not built.
 - *The law* (stage 4) and a second format (stage 5) are as planned.
+
+## 11. Pilot: could the mark also prove that a value is read back? (SW-7806, 24 December 2026)
+
+**The question.** `Json.Faithful.textReadBack` says that decoding the text
+of a value gives the value, for a type with a proof of `Json.IsFaithful`.
+The guide's lending desk writes that proof by hand for its two types, 16
+lines (`Tool.faithful` and `Desk.faithful` in
+`docs/guide/examples/desk.sw`). Could `@[json]` write it?
+
+**The answer.** Yes, in one fixed form, for every kind of type a mark
+takes. But not under every mark: the proofs cost about as much to check as
+the rest of a marked type, and few programs ask for them. Nothing is built.
+
+**The form.** For a type `T`, with a proof `p` for each field that is data:
+
+- `whole` is `byComputing`.
+- `fits` is a match on the constructors, each `rewrite p.fits scope field`
+  for its fields.
+- `back` is the same match with `rewrite p.back field`. At a proof field
+  the rest goes inside `Decidable.elimEq _ _ _ _ (_ => …) (over => (over
+  ok).impossible)`, since reading decides the fact again.
+- A field whose law holds by computing (`Text`, `Bool`, a number in digits
+  or in quotes) is left out: `rewrite` refuses a rule with nothing to do.
+  A constructor with no field left is `byComputing`.
+- `p` follows the field's type: the library's proof, `Json.faithfulList`,
+  `Json.faithfulOption` or `Json.faithfulMap` of one, another marked
+  type's, or an argument for a type parameter.
+- A type that holds itself has, for each of its generated functions, a
+  theorem that recurses as that function does, and those are its `fits`
+  and `back`.
+
+Written by hand in
+[deriving-from-shape/readback.sw](deriving-from-shape/readback.sw) and
+[readback-recursive.sw](deriving-from-shape/readback-recursive.sw), both of
+which check. The times are the lowest of ten copies of each type on a busy
+machine (load about 100), or of one run where it says so; "the type" is
+its declaration and its `Json.Codec`, not the functions the mark
+generates.
+
+| Kind of type | Example | The form works | Its proof, ms | The type, ms |
+|---|---|---|---|---|
+| Record with a proof field | `Weight` | yes | 1.9 | 1.5 |
+| Record: a renamed field, a default, an option, a held type | `Parcel` | yes | 6.3 | 2.7 |
+| Record of a list | `Batch` | yes | 2.3 | 1.1 |
+| Union, with its own tag and names | `Event` | yes | 7.9 | 1.2 |
+| Enum | `Colour` | yes, all `byComputing` | 0.6 | 8.2 |
+| New type | `ParcelId` | yes | 1.0 | 2.6 |
+| Numbers in digits and in quotes | `Ledger` | yes, all `byComputing` | 1.6 | 7.2 |
+| Defaults on options, an option of an option, free-form `Json` | `Defaults` | yes | 14.6 | 12.7 |
+| Type parameter | `Page`, `Box` | yes, given the parameter's proof; a bare field of the parameter also needs `Json.resolveWhole` | 5.0, 4.7 | 9.8, 8.6 |
+| A parameter that isn't a type, with a fact about it | `Bounded` | yes | 2.0 | 6.2 |
+| Proof fields between others | `Middle` | yes, nested in field order | 15 (one run) | |
+| Holds itself, in a list and an option | `Folder` | yes, for a copy of the generated functions | 85 (one run) | |
+| Two that hold each other | | can't be marked yet, so there is no codec to prove anything of | | |
+| Holds a type whose codec is by hand and has no proof | `Holder` | no: there is nothing to rewrite with | | |
+
+Not tried: a list of lists of the type itself (`Shelf`), a map field, and
+the form as the mark would generate it. A type that holds itself has
+`textReadBackShallow`, which keeps one condition on the value, its depth.
+
+**What it costs a program that never asks.** User CPU time of `check` with
+the library from the cache, the lowest of five:
+
+| Program | Without the proofs | With them | More |
+|---|---|---|---|
+| One type of two fields | 0.21 s | 0.25 s | 19% |
+| The 11 types timed above | 0.26 s | 0.37 s | 42% |
+| Ten copies of them, 110 types | 0.94 s | 1.56 s | 66% |
+| One type, the library checked afresh (one run) | 6.96 s | 9.79 s | 41% |
+
+The first and last rows are mostly the library: a program that converts to
+JSON doesn't need `Json/Faithful.sw`, `Json/FaithfulAsText.sw` or what
+they stand on, and with the proofs it would. That is far over the few per
+cent that would have let this go under the existing mark.
+
+**Where a held type has no proof.** The mark must go on working, so the
+proof would have to be left out without a word, and so would that of every
+type that holds this one. Who then asks for it sees what they see today:
+
+```
+[E-UNKNOWN-NAME] Error: no function `faithful` in `Plain`
+```
+
+It doesn't say which field is the cause, perhaps two types down. Under
+every mark this can't be better than a note on that error. Where the proof
+is asked for, it can be an error at the field.
+
+**Recommendation: made only when asked for.** An attribute beside the
+mark, say `@[json, json.faithful]`, declares `T.faithful: Json.IsFaithful
+T` (for a type with parameters, given theirs).
+
+- A program without it pays nothing.
+- A field's type without a proof is an error at that field: "`odd` holds
+  an `Odd`, which has no `Odd.faithful`: mark it `@[json.faithful]`, or
+  prove it by hand".
+- A proof by hand of that name and statement serves as a field's, so a
+  codec by hand joins in.
+- The desk's 16 lines become two attributes.
+
+Its cost to build: a generator beside `marks::generate`, a new part after
+`Part::From` in its order, and for a type that holds itself theorems for
+each helper function. A second format would need its own form of the law,
+so the attribute belongs to JSON's row of the table of marks.
+
+**The alternative: under every mark.** Nothing to learn, and `T.faithful`
+is always there when it can be. Against it are the times above, a proof
+that is missing in silence, and a name, `faithful`, taken in every marked
+type. It would be worth another look if the library's part were cheap to
+load and the proof were checked only when something uses it.
+
+**Question for Matt.** Is the attribute worth building, or do the 16 lines
+stay as they are until a second program wants them? The orchestrator's to
+number and put.

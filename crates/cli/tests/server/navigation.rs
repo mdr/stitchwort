@@ -88,6 +88,31 @@ fn a_file_to_a_file() {
     assert!(json.contains(r#""binder":{"name":"xs","file":0,"range":[0,7,0,9]}"#));
 }
 
+/// What `@[json]` generates for a type isn't in the source, so it isn't in
+/// the index: an outline or a symbol search lists the type alone.
+#[test]
+fn what_a_mark_generates_stays_out_of_the_index() {
+    let dir = project(
+        "mark",
+        &[(
+            "one.sw",
+            "import Std (Json, Text)\n\n@[json]\ntype Parcel = { postcode: Text }\n\ndef sample: Text := Json.encodeText ({ postcode = \"EH1\" }: Parcel)\n",
+        )],
+    );
+    let output = stitchwort(&dir, &["check", "--index", "out.json", "one.sw"]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let json = std::fs::read_to_string(dir.join("out.json")).unwrap();
+    assert!(json.contains(r#""name":"Main.Parcel""#), "{json}");
+    assert!(
+        !json.contains("%json") && !json.contains("%instJson"),
+        "{json}"
+    );
+}
+
 /// A name written twice in an arm's patterns compares the two
 /// (docs/proposals/equality-patterns.md): the later occurrence is a use of
 /// the first binder, so go to definition and rename reach the first.
@@ -186,4 +211,36 @@ fn std_source_prints_embedded_files() {
     assert!(out(&output).contains("def List.map"));
     let output = stitchwort(&dir, &["std-source", "nope.sw"]);
     assert_eq!(output.status.code(), Some(1));
+}
+
+/// A name bound by the pattern of a handler clause's argument
+/// (docs/proposals/handler-clause-patterns.md) has its type at the binder,
+/// and its uses lead there; the name the elaborator gives the whole argument
+/// isn't in the index.
+#[test]
+fn a_name_in_a_handler_clause_s_pattern_is_a_binder() {
+    let dir = project(
+        "clause-pattern",
+        &[(
+            "one.sw",
+            "ability Ask where\n  ask: (Text, Nat) → {Ask} Nat\n\ndef run (prog: () → {Ask} Nat): Nat := handle prog() with\n  | return x => x\n  | ask (_, n), k => k n\n",
+        )],
+    );
+    let output = stitchwort(&dir, &["check", "--index", "out.json", "one.sw"]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let json = std::fs::read_to_string(dir.join("out.json")).unwrap();
+    let binder = r#""binder":{"name":"n","file":0,"range":[5,12,5,13]}"#;
+    for range in ["[5,12,5,13]", "[5,23,5,24]"] {
+        assert!(
+            json.contains(&format!(
+                r#"{{"file":0,"range":{range},{binder},"type":"Nat"}}"#
+            )),
+            "{range} in {json}"
+        );
+    }
+    assert!(!json.contains("%arg"), "{json}");
 }

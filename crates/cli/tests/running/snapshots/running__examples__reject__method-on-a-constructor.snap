@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/method-on-a-constructor.sw:13:28 ]
+    │
+ 13 │   let Some n := found else NoSuchTool.refuse
+    │                            ────────┬────────  
+    │                                    ╰────────── expected `Nat`, but this has type `{Fail} _`
+    │ 
+    │ Note: `refuse` performs an ability, and with the constructor before the dot it isn't run: write `Refusal.refuse NoSuchTool`
+────╯

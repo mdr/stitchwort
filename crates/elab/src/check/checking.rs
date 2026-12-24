@@ -2748,14 +2748,61 @@ pub(super) fn rfl_against_other(cx: &mut Ctx, name: &AstName, expected: &Value) 
         );
         return compare(cx, Term::Refl, &eq, expected);
     }
-    Err(cx.error(
+    let error = cx.error(
         "E-TYPE-MISMATCH",
         "type mismatch",
         format!(
             "`byComputing` proves an equation or `Unit`, but the expected type is `{}`",
             cx.show(expected)
         ),
-    ))
+    );
+    let Some(note) = by_decision_note(cx, expected)? else {
+        return Err(error);
+    };
+    let error = error.with_note(note);
+    // A proof field left out is found as `byDecision` finds it.
+    Err(match cx.by_computing_field.take() {
+        Some(field) => error.with_note(format!(
+            "or leave `{field}` out: a proof field left out of a record is found the same way"
+        )),
+        None => error,
+    })
+}
+
+/// Whether `value` is `byComputing` alone, so that checking it is
+/// [`rfl_against_equation`] or [`rfl_against_other`] at once.
+pub(crate) fn bare_by_computing(value: &Expr) -> bool {
+    matches!(value, Expr::Var(name) if name.text == "byComputing")
+}
+
+/// The note pointing from `byComputing` to `byDecision`, where `expected`
+/// is a proposition that mentions no variable: the kind of statement
+/// `byDecision` is for, whether or not it has a checker.
+fn by_decision_note(cx: &Ctx, expected: &Value) -> Result<Option<String>> {
+    if !proof_expected(cx, expected)? {
+        return Ok(None);
+    }
+    let term = cx.quote_folded(expected)?;
+    if crate::goals::levels_in(&term, cx.level()).is_none_or(|levels| !levels.is_empty()) {
+        return Ok(None);
+    }
+    // As this file can write it: its own `byDecision` hides the library's.
+    let name = if cx.lookup("byDecision").is_some() {
+        "`Std.byDecision`"
+    } else {
+        match cx.e.resolve_short("byDecision", false) {
+            scope::Resolved::Found {
+                key: "Std.byDecision",
+                ..
+            } => "`byDecision`",
+            scope::Resolved::Missing => "`byDecision` (`import Std (byDecision)`)",
+            _ => "`Std.byDecision`",
+        }
+    };
+    Ok(Some(format!(
+        "this statement has no variables, so if its kind can be checked by running it (a \
+         comparison, a membership, `∧`, `∨`, `¬`), it is proved by {name}"
+    )))
 }
 
 /// The list literal `expr`, with `items`, checked against `expected`, the
@@ -3926,6 +3973,7 @@ pub(crate) fn if_h_condition(cx: &mut Ctx, h: &AstName, cond: &Expr) -> Result<(
         let (decision, _) = infer(cx, &decision)?;
         return Ok((prop, decision));
     }
+    let settled = crate::Elaborator::before_proposition(cx);
     let before = cx.e.attempt.obligations.borrow().len();
     let (prop, sort) = check_type(cx, cond).map_err(|e| {
         if is_true_test(cond) {
@@ -3956,6 +4004,7 @@ pub(crate) fn if_h_condition(cx: &mut Ctx, h: &AstName, cond: &Expr) -> Result<(
         }
     }
     let decision = crate::bind::decide(cx, &prop)?.term(cx)?;
+    crate::Elaborator::settle_proposition(cx, &settled)?;
     Ok((prop, decision))
 }
 
@@ -4029,9 +4078,13 @@ pub(super) fn check_if_in(
                     // checked again as `match %if: test with`, whose
                     // branches have it, and that is kept only if every
                     // `auto` made in it is then found. Otherwise the plain
-                    // `if` is checked again, so its term and error are
-                    // today's. Inside an `if` being checked plainly, this
-                    // is left to the outer one (`Decl::plain_bool_ifs`).
+                    // `if` is checked again, so its term is today's; its
+                    // error is the retry's, where that got further
+                    // (`note_retry_failed`). Inside an `if` being checked
+                    // plainly, this is left to the outer one
+                    // (`Decl::plain_bool_ifs`).
+                    // A `?` for a proof wants the fact too: its goal lists
+                    // what is known there.
                     let retry = then.as_expr().is_some()
                         && otherwise.as_expr().is_some()
                         && cx.e.decl.plain_bool_ifs.get() == 0;
@@ -4039,23 +4092,31 @@ pub(super) fn check_if_in(
                         return plain(cx, then, otherwise);
                     }
                     let queued = cx.e.obligations_queued();
+                    let goals = cx.e.pending_goals();
                     let before = crate::undo::Snapshot::take(cx);
                     let first = counted(cx, |d| &d.plain_bool_ifs, |cx| plain(cx, then, otherwise));
+                    let mut unfound = None;
                     let wanted = match &first {
                         // An `auto` in a branch is searched for once the
                         // declaration is elaborated: asked now whether it
                         // would find nothing.
-                        Ok(_) => cx.e.unprovable_since(queued, true)?.is_some(),
+                        Ok(_) => {
+                            if cx.e.proof_goal_since(goals) {
+                                true
+                            } else {
+                                unfound = cx.e.unprovable_since(queued, true)?;
+                                unfound.is_some()
+                            }
+                        }
                         Err(e) => !crate::undo::fatal(e) && wants_test_fact(e),
                     };
                     if !wanted {
                         return first;
                     }
                     before.restore(cx);
-                    if let Some(term) =
-                        bool_if_as_match(cx, cond_expr, then, otherwise, named, queued)?
-                    {
-                        return Ok(term);
+                    match bool_if_as_match(cx, cond_expr, then, otherwise, named, queued)? {
+                        Ok(term) => return Ok(term),
+                        Err(retry) => note_retry_failed(cx, unfound, retry),
                     }
                     return counted(cx, |d| &d.plain_bool_ifs, |cx| plain(cx, then, otherwise));
                 }
@@ -4087,12 +4148,16 @@ pub(super) fn wants_test_fact(e: &Diagnostic) -> bool {
     )
 }
 
+/// The name [`bool_if_as_match`] binds the test's equation as: no name of the
+/// reader's, but a fact of the branch, which goals list as `_: P`.
+pub(crate) const TEST_FACT: &str = "%if";
+
 /// `if cond then a else b` on a `Bool` `cond` as `match %if: cond with | True
 /// => a | False => b`, whose branches have `cond = True` and `cond = False`
 /// (which `auto` reads as the test's proposition, `a == b` as `a = b`,
-/// `a != b` as `a ≠ b`). `None` where a branch isn't an expression, or this
+/// `a != b` as `a ≠ b`). `Err` where a branch isn't an expression, or this
 /// doesn't check, or an `auto` made in it since the `queued`th still finds
-/// nothing; what it did is then undone.
+/// nothing, with that one; what it did is then undone.
 pub(super) fn bool_if_as_match(
     cx: &mut Ctx,
     cond: &Expr,
@@ -4100,9 +4165,9 @@ pub(super) fn bool_if_as_match(
     otherwise: &mut dyn IfBranch,
     named: &Value,
     queued: usize,
-) -> Result<Option<Term>> {
+) -> Result<std::result::Result<Term, Option<crate::auto::Unprovable>>> {
     let (Some(then), Some(otherwise)) = (then.as_expr(), otherwise.as_expr()) else {
-        return Ok(None);
+        return Ok(Err(None));
     };
     let span = cond.span();
     let arm = |ctor: &str, body: &Expr| Alt {
@@ -4121,7 +4186,7 @@ pub(super) fn bool_if_as_match(
     let expr = Expr::Match {
         scrutinees: vec![Scrutinee {
             name: Some(AstName {
-                text: "%if".to_string(),
+                text: TEST_FACT.to_string(),
                 span,
             }),
             expr: cond.clone(),
@@ -4130,18 +4195,43 @@ pub(super) fn bool_if_as_match(
         span: then.span().to(otherwise.span()),
         kind: MatchKind::Match,
     };
-    crate::undo::transaction(cx, |cx| {
+    let mut unfound = None;
+    let kept = crate::undo::transaction(cx, |cx| {
         let term = match check(cx, &expr, named) {
             Ok(term) => term,
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             Err(_) => return Ok(None),
         };
-        Ok(cx
-            .e
-            .unprovable_since(queued, true)?
-            .is_none()
-            .then_some(term))
-    })
+        unfound = cx.e.unprovable_since(queued, true)?;
+        Ok(unfound.is_none().then_some(term))
+    })?;
+    Ok(kept.ok_or(unfound))
+}
+
+/// Records for the report that an `if` checked again as a `match` failed at
+/// `retry`, where the plain `if` fails first at `plain`
+/// (`Decl::if_retry_failed`). Both ways ask in the program's order, so where
+/// they differ the retry proved `plain`'s. An inner `if`'s own retry may have
+/// got further still from there. What an earlier check of the `if` recorded
+/// goes.
+fn note_retry_failed(
+    cx: &Ctx,
+    plain: Option<crate::auto::Unprovable>,
+    retry: Option<crate::auto::Unprovable>,
+) {
+    let Some(plain) = plain.map(|p| (p.span, p.error.message.clone())) else {
+        return;
+    };
+    let mut failed = cx.e.decl.if_retry_failed.borrow_mut();
+    failed.remove(&plain);
+    let Some(retry) = retry else {
+        return;
+    };
+    let at = (retry.span, retry.error.message.clone());
+    if at != plain {
+        let further = failed.get(&at).cloned().unwrap_or(retry.error);
+        failed.insert(plain, further);
+    }
 }
 
 /// Whether `cond` is `… = True`, an `if h:` guard written as a `Bool` test.

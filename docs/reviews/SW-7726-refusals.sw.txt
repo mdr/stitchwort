@@ -1,0 +1,15 @@
+import Std (List, Nat, Text)
+
+type Twice = { n: Nat, p: 1 ≤ n, q: p = p }
+def same (a b: Twice): Bool := a == b
+
+type Sized = { n: Nat, items: List Nat, fits: items.length ≤ n, first: List.Member Nat items }
+def same2 (a b: Sized): Bool := a == b
+
+type Fam: Nat → Type = | Mk (n: Nat) (ok: 1 ≤ n): Fam n
+def same3 (a b: Fam 1): Bool := a == b
+
+type Ty = { t: Type, n: Nat, ok: 1 ≤ n }
+def same4 (a b: Ty): Bool := a == b
+
+theorem twiceExt ∀ (a b: Twice) (same: a.n = b.n): a = b := Twice.ext a b same

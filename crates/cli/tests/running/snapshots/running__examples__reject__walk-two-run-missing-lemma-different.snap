@@ -13,5 +13,5 @@ expression: output
     │ 
     │ Note 2: give a lemma for the pair in the brackets, register one with `@[walk]`, or write `unfold here` in the brackets to walk its body
     │ 
-    │ Note 3: the goal there is Parse.Follows SameNat SameNat (arg => hereOnce ()) (arg => thereOnce ())
+    │ Note 3: the goal there is Parse.Follows SameNat SameNat (_ => hereOnce ()) (_ => thereOnce ())
 ────╯

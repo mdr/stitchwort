@@ -269,14 +269,153 @@ fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     }
     let lib = Lib::new(cx, *span)?;
     let proof = crate::queue::counted_search(cx, expected, crate::queue::Search::Omega, |cx| {
-        prove_goal(cx, &lib, expected, &extra, *span)
+        prove_reading_records(cx, &lib, expected, &extra, *span)
     })
     .inspect_err(|_| {
         // The enclosing `match` may check this arm again with its equation.
         cx.note_equation_wanted(&[expected]);
     })?;
-    note_redundant_items(cx, &lib, facts, &extra, expected, *span)?;
+    note_redundant_items(cx, &lib, facts, &extra, expected, *span);
     Ok(proof)
+}
+
+/// `arithmetic` as written: [`prove_goal`] from the hypotheses and the
+/// listed facts, and if that fails, once more with the proof fields of the
+/// records in scope among the facts (`weight.ok` for a `weight: Weight`),
+/// where there are any. The second failure is the one reported, so its
+/// model is of values the records allow.
+fn prove_reading_records(
+    cx: &mut Ctx,
+    lib: &Lib,
+    expected: &Value,
+    extra: &[Extra],
+    span: Span,
+) -> Result<Term> {
+    let before = lib.record_fields.replace(false);
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let result = match prove_goal(cx, lib, expected, extra, span) {
+        Err(e) if !crate::undo::fatal(&e) => {
+            with_records(cx, lib, expected, extra, span, snapshot, e)
+        }
+        settled => settled,
+    };
+    lib.record_fields.set(before);
+    result
+}
+
+/// What reading the records in scope and searching with their fields may
+/// take, for the second try of [`prove_reading_records`]. A record's field
+/// can state something costly to compute that the goal has nothing to do
+/// with, and a dozen records of a few disjunctions each multiply the
+/// searches. The library's proofs that need a record take at most 90,000
+/// steps each, for the whole declaration.
+const RECORDS_TRY: Limits = Limits {
+    work: 500_000,
+    stack: 4 * 1024 * 1024,
+    size: 100_000,
+    frames: 10_000,
+    native_frames: 10_000,
+};
+
+/// What one retry of [`note_redundant_items`] may take: enough for any
+/// search but the largest, for which the hint isn't worth another.
+const HINT_TRY: Limits = Limits {
+    work: 10_000_000,
+    ..RECORDS_TRY
+};
+
+/// The second try of [`prove_reading_records`], after `first`, undone by
+/// `snapshot`: within [`RECORDS_TRY`], and `first` again if that isn't
+/// enough, so that a record in scope never turns "not proved" into "out of
+/// resources", which would stop what tries `arithmetic` among other ways.
+fn with_records(
+    cx: &mut Ctx,
+    lib: &Lib,
+    expected: &Value,
+    extra: &[Extra],
+    span: Span,
+    snapshot: crate::undo::Snapshot,
+    first: Diagnostic,
+) -> Result<Term> {
+    let tried = within_try(cx, RECORDS_TRY, |cx| {
+        if !records_have_facts(cx, lib)? {
+            return Ok(None);
+        }
+        snapshot.restore(cx);
+        lib.record_fields.set(true);
+        prove_goal(cx, lib, expected, extra, span).map(Some)
+    });
+    match tried {
+        Some(Ok(Some(proof))) => Ok(proof),
+        Some(Ok(None)) => Err(first),
+        Some(Err(e)) => Err(e),
+        None => Err(first.with_note(
+            "`arithmetic` also tried the proof fields of the records in scope, and gave up: that \
+             took too much work; name a field it needs (`let ok := weight.ok`) or list it \
+             (`arithmetic [weight.ok]`)",
+        )),
+    }
+}
+
+/// `f` within `limits`; `None` if that isn't enough, unless what ran
+/// out is the declaration's own (its stack, its time).
+fn within_try<T>(
+    cx: &mut Ctx,
+    limits: Limits,
+    f: impl FnOnce(&mut Ctx) -> Result<T>,
+) -> Option<Result<T>> {
+    let g = cx.g();
+    let budget = &g.machine.budget;
+    let ran_out_in = budget.take_ran_out_in();
+    let result = {
+        let _attempt = budget.attempt(limits);
+        f(cx)
+    };
+    budget.set_ran_out_in(ran_out_in);
+    match result {
+        Err(e) if e.is_resource() && budget.exhausted().is_none() => {
+            crate::undo::recovered(cx);
+            None
+        }
+        result => Some(result),
+    }
+}
+
+/// Whether `item` of an `arithmetic [...]` is written as something
+/// `arithmetic` reads from scope without being told: a local's name, or a
+/// field of a local that is a record holding data (`weight.ok`,
+/// `parcel.weight.ok`; [`Reader::read_record`]). Not a field of a proof
+/// (`both.left`) or a function written with a dot (`e.read`): those aren't
+/// read, and trying each without them would double their cost.
+fn read_from_scope(cx: &Ctx, item: &Expr) -> Result<bool> {
+    let mut outer = item;
+    let mut first_field = None;
+    while let Expr::Field(inner, field, _) = outer {
+        first_field = Some(field);
+        outer = inner;
+    }
+    let Expr::Var(root) = outer else {
+        return Ok(false);
+    };
+    let Some(level) = cx.lookup(&root.text) else {
+        return Ok(false);
+    };
+    let Some(field) = first_field else {
+        return Ok(true);
+    };
+    let g = cx.g();
+    let Value::Data(d, _) = force(&g, cx.types[level].clone())? else {
+        return Ok(false);
+    };
+    let data = g.data(d);
+    Ok(match data.ctors() {
+        [ctor] => {
+            data.eta()
+                && data.sort() != stitchwort_core::Sort::Prop
+                && ctor.fields.iter().any(|(name, _)| **name == *field.text)
+        }
+        _ => false,
+    })
 }
 
 /// The most items of one `arithmetic [...]` the lint tries dropping one at
@@ -284,12 +423,14 @@ fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
 const REDUNDANT_ONE_BY_ONE: usize = 3;
 
 /// For `L-ARITHMETIC-REDUNDANT`: which plain names listed in `arithmetic
-/// [...]` (items that are a local in scope, so a hypothesis `arithmetic`
-/// reads anyway) the tactic proves the goal without. Dropping all of them
+/// [...]`, and fields of them (items that are a local in scope or a field
+/// of one, so a hypothesis or a record's proof field `arithmetic` reads
+/// anyway) the tactic proves the goal without. Dropping all of them
 /// together is tried first, and so costs one more search at most; only when
 /// that fails, and there are at most [`REDUNDANT_ONE_BY_ONE`] of them, is each
 /// dropped in turn, on top of the ones already dropped, so that the items
-/// found can all go together. Every retry is undone.
+/// found can all go together. Every retry is undone, and is held to
+/// [`HINT_TRY`]: whatever a retry meets, it only means the item stays.
 fn note_redundant_items(
     cx: &mut Ctx,
     lib: &Lib,
@@ -297,20 +438,22 @@ fn note_redundant_items(
     extra: &[Extra],
     expected: &Value,
     span: Span,
-) -> Result<()> {
+) {
     if !cx.e.records_lint_facts() {
-        return Ok(());
+        return;
     }
-    let names: Vec<usize> = facts
-        .iter()
-        .enumerate()
-        .filter(|(_, f)| matches!(f, Expr::Var(n) if cx.lookup(&n.text).is_some()))
-        .map(|(i, _)| i)
+    let names: Vec<usize> = (0..facts.len())
+        .filter(|&i| {
+            matches!(
+                within_try(cx, HINT_TRY, |cx| read_from_scope(cx, &facts[i])),
+                Some(Ok(true))
+            )
+        })
         .collect();
     if names.is_empty() {
-        return Ok(());
+        return;
     }
-    let without = |cx: &mut Ctx, dropped: &[usize]| -> Result<bool> {
+    let without = |cx: &mut Ctx, dropped: &[usize]| -> bool {
         let kept: Vec<Extra> = extra
             .iter()
             .enumerate()
@@ -318,22 +461,20 @@ fn note_redundant_items(
             .map(|(_, e)| e.clone())
             .collect();
         let snapshot = crate::undo::Snapshot::take(cx);
-        let result = prove_goal(cx, lib, expected, &kept, span);
+        let result = within_try(cx, HINT_TRY, |cx| {
+            prove_reading_records(cx, lib, expected, &kept, span)
+        });
         snapshot.restore(cx);
-        match result {
-            Ok(_) => Ok(true),
-            Err(e) if crate::undo::fatal(&e) => Err(e),
-            Err(_) => Ok(false),
-        }
+        matches!(result, Some(Ok(_)))
     };
     let mut redundant: Vec<usize> = Vec::new();
-    if without(cx, &names)? {
+    if without(cx, &names) {
         redundant = names.clone();
     } else if names.len() <= REDUNDANT_ONE_BY_ONE && names.len() > 1 {
         for &i in &names {
             let mut trial = redundant.clone();
             trial.push(i);
-            if without(cx, &trial)? {
+            if without(cx, &trial) {
                 redundant = trial;
             }
         }
@@ -341,7 +482,6 @@ fn note_redundant_items(
     for &i in &names {
         cx.e.note_lint_arithmetic_item(facts[i].span(), redundant.contains(&i));
     }
-    Ok(())
 }
 
 /// `arithmetic` for a premise of a `rewrite` rule left unknown (`rewrite.rs`,

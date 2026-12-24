@@ -18,6 +18,8 @@
 //! Each row remembers how it was made ([`Node`]), so a contradiction can be
 //! written out as certificate steps ([`emit`]), each row once per branch.
 
+use std::cell::Cell;
+
 use stitchwort_core::collections::HashMap;
 
 /// `0 <= c + Σ a[i] * x_i`.
@@ -214,7 +216,7 @@ pub(crate) const LIMITS: Limits = Limits {
 struct Search<'p> {
     n: usize,
     nodes: Vec<(Node, Row)>,
-    made: usize,
+    made: &'p Cell<usize>,
     limits: Limits,
     cases: &'p [Case],
 }
@@ -244,8 +246,8 @@ enum Elim {
 
 impl Search<'_> {
     fn push(&mut self, node: Node, row: Row) -> Option<usize> {
-        self.made += 1;
-        if self.made > self.limits.rows {
+        self.made.set(self.made.get() + 1);
+        if self.made.get() > self.limits.rows {
             return None;
         }
         self.nodes.push((node, row));
@@ -722,12 +724,22 @@ fn holds_all(rows: &[Row], model: &[Rat]) -> bool {
 /// own, since a contradiction among facts unrelated to the goal proves it
 /// too. Each attempt adds `x >= 0` for its `Nat` atoms. A failure reports the
 /// goal's attempt, with every attempt's model merged.
+#[cfg(test)]
 pub(crate) fn refute(problem: &Problem, limits: Limits) -> Result<Cert, Failure> {
+    refute_counted(problem, limits, &Cell::new(0))
+}
+
+/// [`refute`], counting the rows it makes in `made`, from what is there.
+pub(crate) fn refute_counted(
+    problem: &Problem,
+    limits: Limits,
+    made: &Cell<usize>,
+) -> Result<Cert, Failure> {
     let n = problem.n;
     let mut search = Search {
         n,
         nodes: Vec::new(),
-        made: 0,
+        made,
         limits,
         cases: &problem.cases,
     };

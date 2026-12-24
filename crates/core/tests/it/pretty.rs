@@ -193,6 +193,35 @@ fn prints_addition_and_equations_with_the_right_brackets() {
     assert_eq!(show(&p, &names, &app(Term::Def(p.add), [x])), "Nat.add x");
 }
 
+/// A call the compiler ran first, into a variable of its own (`%1`), is
+/// shown where it was written, but only where it still reads as run first,
+/// once: as the first argument. A `let` the program wrote stays.
+#[test]
+fn shows_a_call_run_first_where_it_was_written() {
+    let p = Prelude::new();
+    let names = ["x", "y"];
+    let run_first = |name: &str, rest: Term| {
+        let call = p.plus(v(1), v(0));
+        show(&p, &names, &Term::let_(name.into(), p.nat_ty(), call, rest))
+    };
+    // Under the `let`, `y` is variable 1.
+    let succ = Term::ctor(p.nat, 1, vec![v(0)]);
+    assert_eq!(run_first("%1", succ), "Succ (x + y)");
+    assert_eq!(run_first("%1", p.plus(v(0), v(1))), "x + y + y");
+    assert_eq!(
+        run_first("sum", p.plus(v(0), v(1))),
+        "let sum := x + y; sum + y"
+    );
+    assert_eq!(
+        run_first("%1", p.plus(v(1), v(0))),
+        "let x1 := x + y; y + x1"
+    );
+    assert_eq!(
+        run_first("%1", p.plus(v(0), v(0))),
+        "let x1 := x + y; x1 + x1"
+    );
+}
+
 #[test]
 fn hides_implicit_arguments() {
     let p = Prelude::new();

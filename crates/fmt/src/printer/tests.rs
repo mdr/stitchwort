@@ -1667,3 +1667,88 @@ fn a_minus_before_a_numeral_applied_to_a_keyword_keeps_its_space() {
         "def f: Int := g (- 1 arithmetic)\n",
     );
 }
+
+#[test]
+fn an_interpolation_holding_a_layout_stays_on_one_line() {
+    // SW-7870: each of these breaks lines anywhere else, which the lexer
+    // refuses inside `${…}`.
+    let long_arm = long(130);
+    for hole in [
+        "match n with | 0 => \"a\" | _ => \"b\"",
+        "(match n with | 0 => \"a\" | _ => \"b\")",
+        "f (match n with | 0 => 1 | _ => 2) 3",
+        "[match n with | 0 => 1 | _ => 2, 3]",
+        "(match n with | 0 => 1 | _ => 2, 3)",
+        "[n].map (match | 0 => 1 | _ => 2)",
+        "[n].map (x => match x with | 0 => 1 | _ => 2)",
+        "f (x => match x with | 0 => 1 | _ => 2) (y => y)",
+        "(let x := 1; match x with | 0 => 1 | _ => 2)",
+        "match n with | 0 => if a then b else c | _ => match m with | 0 => 1 | _ => 2",
+        "\"x ${match n with | 0 => \"a\" | _ => \"b\"} y\"",
+        &format!("match n with | 0 => {long_arm} | _ => -1"),
+    ] {
+        for text in [
+            format!("def t (n: Nat): Text := \"${{{hole}}}\"\n"),
+            format!("def t (n: Nat): Text :=\n  \"\"\"\n  v ${{{hole}}} w\n  \"\"\"\n"),
+        ] {
+            let once = fmt(&text);
+            assert!(once.contains(&format!("${{{hole}}}")), "{once}");
+            assert_eq!(fmt(&once), once);
+        }
+    }
+    // Spacing is still the usual rules'.
+    check(
+        "def t (n: Nat): Text := \"${ match n with |0=>1|_=>2 }\"\n",
+        "def t (n: Nat): Text := \"${ match n with | 0 => 1 | _ => 2 }\"\n",
+    );
+}
+
+#[test]
+fn output_that_does_not_lex_is_reported_with_the_lexers_error() {
+    let file = SourceMap::new().add("t.sw", "");
+    let (before, after) = ("def t := \"${a}\"\n", "def t :=\n  \"${a\n}\"\n");
+    let (check, message) = super::compare(file, before, after, || Ok(None)).unwrap_err();
+    assert_eq!(check, "doesn't lex");
+    assert!(
+        message.starts_with("the output at 2:4: this `${…}` isn't closed on its line"),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_text_block_is_measured_where_it_will_be_written() {
+    // SW-7889: the printer moves a block's later lines to the line it is
+    // on. A fit measured with the source's indentation gave one layout,
+    // and the next run another. Each place is tried across the widths at
+    // which a chain starts to break.
+    let blocks = [
+        "\"\"\"\n  \"\"\"",
+        "\"\"\"\n  text\n  \"\"\"",
+        "\"\"\"\n  a ${b} c\n  \"\"\"",
+    ];
+    let places = [
+        // A comprehension's guard, after other qualifiers.
+        "def pairs (cells: List Position): List Position := [ for cell in cells, other in cells, \
+         let gap := other.column - cell.column, \
+         if cell.row @ == other.row && cell.PAD < other.column && gap == 1 => cell ]\n",
+        // A qualifier's source and a `let` qualifier.
+        "def f (xs: List Text): List Text := [ for x in words @ ++ xs.PAD ++ xs, \
+         let y := x ++ @ ++ x ++ x => y ]\n",
+        // An argument.
+        "def f (a b: Bool): Bool := check first (second @ == other && a && b.PAD && a && b)\n",
+        // A `let` value, a condition and an arm.
+        "def f (a: Text): Text :=\n  let value := @ ++ a ++ a.PAD ++ a ++ a\n  value\n",
+        "def f (a: Text): Bool :=\n  if a == @ && a.PAD == a && a == a then True else False\n",
+        "def f (a: Text): Text := match a with\n  | other => other ++ @ ++ a.PAD ++ a ++ a\n",
+        // A list's item and a record's field.
+        "def f (a: Text): List Text := [a, a ++ @ ++ a.PAD ++ a ++ a]\n",
+        "def f (a: Text): R := { field = a ++ @ ++ a.PAD ++ a ++ a, other = a }\n",
+    ];
+    for block in blocks {
+        for place in places {
+            for n in (1..=110).step_by(3) {
+                fmt(&place.replace('@', block).replace("PAD", &long(n)));
+            }
+        }
+    }
+}

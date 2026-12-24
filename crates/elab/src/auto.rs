@@ -56,6 +56,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::OnceLock;
 
+use stitchwort_core::collections::HashSet;
 use stitchwort_core::globals::State;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, conv, force, force_solved, is_folded, unfold_folded};
@@ -121,6 +122,58 @@ pub struct Obligation {
     pub beside: Option<Rc<Beside>>,
 }
 
+/// An obligation the queue won't be able to prove
+/// ([`Elaborator::unprovable_since`]).
+pub(crate) struct Unprovable {
+    /// The obligation's own.
+    pub span: Span,
+    pub error: Diagnostic,
+}
+
+impl Obligation {
+    /// The context it was created in.
+    pub(crate) fn context<'e>(&self, e: &'e Elaborator) -> Ctx<'e> {
+        let mut cx = Ctx::from_parts(
+            e,
+            self.env.clone(),
+            self.types.clone(),
+            self.names.clone(),
+            self.span,
+        );
+        cx.set_written_scope(self.written.clone(), self.scope.clone());
+        cx.auto_call = self.call.clone();
+        cx.auto_beside = self.beside.clone();
+        cx
+    }
+
+    /// Whether it is for a proof, not data: `cx` is its context.
+    pub(crate) fn is_proof(&self, cx: &Ctx) -> bool {
+        cx.mark_of_type(&self.goal) == stitchwort_core::ProofMark::Proof
+    }
+
+    /// Searches for its proof in `cx`, its context, and with `keep` solves
+    /// its metavariable with the one found, or gives the search's error,
+    /// with nothing changed.
+    pub(crate) fn prove_in(&self, cx: &mut Ctx, keep: bool) -> Result<Option<Diagnostic>> {
+        let mut failure = None;
+        crate::undo::transaction(cx, |cx| {
+            match prove(cx, &self.goal, 0) {
+                Err(e) if !crate::undo::fatal(&e) => failure = Some(e),
+                Err(e) => return Err(e),
+                Ok(proof) => {
+                    let proof = cx.eval(&proof)?;
+                    let placeholder = cx.eval(&self.meta)?;
+                    if cx.unify(&placeholder, &proof)? && keep {
+                        return Ok(Some(()));
+                    }
+                }
+            }
+            Ok(None::<()>)
+        })?;
+        Ok(failure)
+    }
+}
+
 /// The `∧` or `∨` of propositions whose right side asked for an automatic
 /// argument. Its sides are propositions on their own, so the right side is
 /// checked without the left (docs/proposals/named-conditions.md).
@@ -136,6 +189,10 @@ pub struct Beside {
     /// the right side nothing: its outcome there, `left = True` or `left =
     /// False`.
     pub negated: Option<Value>,
+    /// The left sides of the `∧`s and `∨`s this one is in the right side
+    /// of, nearest first, each with whether it is an `∧`: for the third
+    /// side of `a ∧ b ∧ c`, whose own left is `b`, this has `a`.
+    pub outer: Vec<(Value, bool)>,
 }
 
 impl Elaborator {
@@ -236,7 +293,15 @@ impl Elaborator {
                 let proof = match proved {
                     Ok(proof) => proof,
                     Err(e) => {
-                        return Err(crate::decreasing::explain_obligation(&mut cx, &ob.goal, e));
+                        let e = crate::decreasing::explain_obligation(&mut cx, &ob.goal, e);
+                        // Its `if` was checked again with the test's fact,
+                        // which proved this and failed further on.
+                        let failed = (ob.span, e.message.clone());
+                        let retried = cx.e.decl.if_retry_failed.borrow().get(&failed).cloned();
+                        return Err(match retried {
+                            Some(further) if !crate::undo::fatal(&e) => further,
+                            _ => e,
+                        });
                     }
                 };
                 let proof_value = cx.eval(&proof)?;
@@ -361,17 +426,121 @@ impl Elaborator {
         self.attempt.obligations.borrow().len()
     }
 
-    /// The first error of searching now, as the queue will later, for an
-    /// obligation queued since `since` whose goal and context are settled
-    /// (no unknown in them) and not an interface's. With `keep`, each proof
-    /// found is kept (the queue then finds its obligation solved, and
-    /// doesn't search again); the caller undoes them with the rest of what
-    /// it did if it doesn't keep that. Without, the proofs are dropped, so
-    /// the queue proves them as it would have. `None` where each can be
-    /// proved, or may yet be (a goal or context with an unknown, or an
-    /// error that isn't the search's): a later step may fill a hypothesis
-    /// in and make the goal provable.
-    pub(crate) fn unprovable_since(&self, since: usize, keep: bool) -> Result<Option<Diagnostic>> {
+    /// The calls of the proofs lifted to theorems of their own
+    /// (`lift::lift_proof`): frozen unknowns until the declaration's helpers
+    /// are lifted, after every `[auto]` proof is searched for. In a computing
+    /// definition such a call is what a term holds in place of an `[auto]`
+    /// argument's proof. Which proof it is changes nothing the term computes
+    /// to or equals (rules I and F, docs/core.md), and no search can solve
+    /// it, so it leaves no goal or fact open.
+    pub(crate) fn lifted_proofs(&self) -> HashSet<usize> {
+        (self.attempt.drafts.borrow().iter())
+            .filter(|d| d.proof)
+            .map(|d| d.meta)
+            .collect()
+    }
+
+    /// Whether `values`, in `cx`, are as they will be when the queue comes to
+    /// an obligation about them: with no unknown but the calls of lifted
+    /// proofs, after proving the outstanding obligations they mention (the
+    /// bound of an earlier `xs.getLt a`), which the queue does before. What
+    /// is proved stays: the caller undoes it. `false` where one of those
+    /// can't be proved now, or another unknown is left: nothing can be said
+    /// yet. `tried` holds the obligations tried already.
+    pub(crate) fn settle<'v>(
+        &self,
+        cx: &Ctx,
+        values: impl IntoIterator<Item = &'v Value>,
+        tried: &mut HashSet<usize>,
+    ) -> Result<bool> {
+        let mut lifted = None;
+        for value in values {
+            if !interfaces::has_unsolved(cx, value)? {
+                continue;
+            }
+            let lifted = lifted.get_or_insert_with(|| self.lifted_proofs());
+            while let Some(m) = interfaces::unsolved_besides(cx, value, &|m| lifted.contains(&m))? {
+                if !tried.insert(m) || !self.prove_outstanding(m, tried)? {
+                    return Ok(false);
+                }
+            }
+        }
+        Ok(true)
+    }
+
+    /// Proves the outstanding obligation `m` stands for, for
+    /// [`Elaborator::settle`]: whether it could, now. Not one that is data
+    /// (`[auto k: Nat]`): which value is found matters, and a later line may
+    /// fix it before the queue would search.
+    fn prove_outstanding(&self, m: usize, tried: &mut HashSet<usize>) -> Result<bool> {
+        let found = (self.attempt.obligations.borrow().iter())
+            .find(|ob| matches!(ob.meta.spine().0, Term::Meta(n) if *n == m))
+            .cloned();
+        let Some(ob) = found else {
+            return Ok(false);
+        };
+        let mut cx = ob.context(self);
+        if interfaces::interface_goal(self, &ob.goal)?.is_some() || !ob.is_proof(&cx) {
+            return Ok(false);
+        }
+        let values = std::iter::once(&ob.goal).chain(cx.types.iter());
+        if !self.settle(&cx, values, tried)? {
+            return Ok(false);
+        }
+        let failure = ob.prove_in(&mut cx, true)?;
+        if failure.is_some() {
+            crate::undo::recovered(&cx);
+        }
+        Ok(failure.is_none())
+    }
+
+    /// The obligations among `made`, in order, that may be judged now
+    /// ([`Elaborator::unprovable_since`], `matching::auto_wants_equation`):
+    /// all but those for data that mention an unknown, a proof's included.
+    /// A value found early would be kept over the one a later line fixes, so
+    /// data isn't settled for. With `keep`, one that mentions only earlier
+    /// ones of `made` stays, since those are solved by its turn.
+    pub(crate) fn judgeable(&self, made: Vec<Obligation>, keep: bool) -> Result<Vec<Obligation>> {
+        if made.iter().all(|ob| ob.is_proof(&ob.context(self))) {
+            return Ok(made);
+        }
+        let mut solved = HashSet::default();
+        let mut out = Vec::with_capacity(made.len());
+        for ob in made {
+            let cx = ob.context(self);
+            let instance = interfaces::interface_goal(self, &ob.goal)?.is_some();
+            let mut open = instance;
+            for value in std::iter::once(&ob.goal).chain(cx.types.iter()) {
+                open = open
+                    || interfaces::unsolved_besides(&cx, value, &|m| solved.contains(&m))?
+                        .is_some();
+            }
+            if open && !instance && !ob.is_proof(&cx) {
+                continue;
+            }
+            if keep
+                && !open
+                && let Term::Meta(m) = ob.meta.spine().0
+            {
+                solved.insert(*m);
+            }
+            out.push(ob);
+        }
+        Ok(out)
+    }
+
+    /// The first obligation queued since `since`, not an interface's, that
+    /// the queue won't be able to prove: each is searched for in the
+    /// queue's order, with what it mentions settled first
+    /// ([`Elaborator::settle`]). With `keep`, each proof found is kept (the
+    /// queue then finds its obligation solved, and doesn't search again);
+    /// the caller undoes them with the rest of what it did if it doesn't
+    /// keep that. Without, they are dropped at the end, so the queue proves
+    /// them as it would have. `None` where each can be proved, or may yet be
+    /// (a goal or context that isn't settled, or an error that isn't the
+    /// search's): a later step may fill a hypothesis in and make the goal
+    /// provable.
+    pub(crate) fn unprovable_since(&self, since: usize, keep: bool) -> Result<Option<Unprovable>> {
         let new: Vec<Obligation> = self
             .attempt
             .obligations
@@ -380,26 +549,19 @@ impl Elaborator {
             .skip(since)
             .cloned()
             .collect();
+        let new = self.judgeable(new, keep)?;
+        let Some(first) = new.first() else {
+            return Ok(None);
+        };
+        let mut outer = Ctx::from_parts(self, Vec::new(), Vec::new(), Vec::new(), first.span);
+        let before = (!keep).then(|| crate::undo::Snapshot::take(&outer));
+        let mut tried = HashSet::default();
+        let mut unprovable = None;
         for ob in new {
             if interfaces::interface_goal(self, &ob.goal)?.is_some() {
                 continue;
             }
-            let mut cx = Ctx::from_parts(self, ob.env, ob.types, ob.names, ob.span);
-            cx.set_written_scope(ob.written, ob.scope);
-            cx.auto_call = ob.call.clone();
-            cx.auto_beside = ob.beside.clone();
-            let mut unsolved = interfaces::has_unsolved(&cx, &ob.goal)?;
-            if !unsolved {
-                for ty in cx.types.iter() {
-                    if interfaces::has_unsolved(&cx, ty)? {
-                        unsolved = true;
-                        break;
-                    }
-                }
-            }
-            if unsolved {
-                continue;
-            }
+            let mut cx = ob.context(self);
             let placeholder = cx.eval(&ob.meta)?;
             if !matches!(
                 force(&cx.g(), placeholder)?,
@@ -407,35 +569,35 @@ impl Elaborator {
             ) {
                 continue;
             }
-            let mut failure = None;
-            crate::undo::transaction(&mut cx, |cx| {
-                match prove(cx, &ob.goal, 0) {
-                    Err(e) if !crate::undo::fatal(&e) => failure = Some(e),
-                    Err(e) => return Err(e),
-                    Ok(proof) if keep => {
-                        let proof_value = cx.eval(&proof)?;
-                        let placeholder = cx.eval(&ob.meta)?;
-                        if cx.unify(&placeholder, &proof_value)? {
-                            return Ok(Some(()));
-                        }
-                    }
-                    Ok(_) => {}
-                }
-                Ok(None::<()>)
-            })?;
-            if failure.is_some() {
-                return Ok(failure);
+            let values = std::iter::once(&ob.goal).chain(cx.types.iter());
+            if !self.settle(&cx, values, &mut tried)? {
+                continue;
+            }
+            let kept = keep || ob.is_proof(&cx);
+            if let Some(error) = ob.prove_in(&mut cx, kept)? {
+                let error = match keep {
+                    true => crate::decreasing::explain_obligation(&mut cx, &ob.goal, error),
+                    false => error,
+                };
+                unprovable = Some(Unprovable {
+                    span: ob.span,
+                    error,
+                });
+                break;
             }
         }
-        Ok(None)
+        if let Some(before) = before {
+            before.restore(&mut outer);
+        }
+        Ok(unprovable)
     }
 
     /// [`Elaborator::unprovable_since`], as `cases then t` asks it of `t`:
     /// a `t` whose `[auto]` arguments fail in the context as it is, such as
     /// one tried before the split that settles them, mustn't close the case
-    /// (SW-7005). A goal or context with an unknown is skipped.
+    /// (SW-7005). A goal or context that isn't settled is skipped.
     pub(crate) fn failing_obligation(&self, from: usize) -> Result<Option<Diagnostic>> {
-        self.unprovable_since(from, false)
+        Ok(self.unprovable_since(from, false)?.map(|u| u.error))
     }
 }
 
@@ -541,22 +703,50 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 0 => how_to_write(cx, &goal)?,
                 _ => None,
             };
-            let error = cx.error(
-                "E-AUTO-STUCK",
-                format!("can't decide `{shown}` here"),
-                match &how {
-                    Some((label, _)) => label.as_str(),
+            // Where there is no such advice: a check of a text, on one put
+            // together from parts, says which part isn't known, not what
+            // the check computed to.
+            let spliced = match how {
+                None => text_with_variable(cx, &written),
+                Some(_) => None,
+            };
+            let error = match (&how, &spliced) {
+                (Some((label, _)), _) => cx.error(
+                    "E-AUTO-STUCK",
+                    format!("can't decide `{shown}` here"),
+                    label.as_str(),
+                ),
+                (None, Some(variable)) => {
+                    let text = match &cx.auto_call {
+                        Some(Wanted::Call(call)) => format!("the text given to `{call}`"),
+                        _ => "this text".to_string(),
+                    };
+                    cx.error(
+                        "E-AUTO-STUCK",
+                        format!("{text} has `{variable}` in it, so it can't be checked here"),
+                        format!("`{variable}` isn't known here"),
+                    )
+                    .with_note(format!(
+                        "the check is `{shown}`, and it is made as the program is compiled: \
+                         only a text written out in full can pass it"
+                    ))
+                }
+                (None, None) => cx.error(
+                    "E-AUTO-STUCK",
+                    format!("can't decide `{shown}` here"),
                     // Not "it depends on run-time values": `most + 1 ≠ 0` before
                     // `Nat.decAddSuccNotZero` holds for every `most`, but
                     // didn't compute (games/rogue/NOTES.md §2).
-                    None => {
-                        "it involves values that aren't known here, and computing it doesn't settle it"
-                    }
-                },
-            );
+                    "it involves values that aren't known here, and computing it doesn't settle it",
+                ),
+            }
+            .with_kind(Kind::StuckGoal);
             let mut error = match how {
                 Some((_, note)) => error.with_note(note),
-                None => error.with_generic_note(if named_match_tried {
+                None => error.with_generic_note(if spliced.is_some() {
+                    "for a text made while the program runs, test it there, with `if h: … then … \
+                     else …`, and say what happens when it fails"
+                } else if named_match_tried {
                     "establish it first, with `if h: … then … else …`"
                 } else {
                     "establish it first, with `if h: … then … else …` or `match h: … with`"
@@ -570,7 +760,7 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             // What the goal computes to, where that isn't how it is shown
             // (`E-REFL`'s "computing gives" note).
             let computed = cx.show_unfolded(&goal);
-            if computed != shown {
+            if computed != shown && spliced.is_none() {
                 error = error.with_note(format!("computing it gives `{computed}`"));
             }
             if let Some(note) = hidden_name_note(&shown) {
@@ -846,11 +1036,13 @@ fn false_goal(
         Some(Wanted::Field(field)) => format!("{message}, so `{field}` can't be filled"),
         None => message,
     };
-    let mut error = cx.error(
-        "E-AUTO-FALSE",
-        message,
-        "this needs a proof that can't exist",
-    );
+    let mut error = cx
+        .error(
+            "E-AUTO-FALSE",
+            message,
+            "this needs a proof that can't exist",
+        )
+        .with_kind(Kind::FalseGoal);
     // What each side of an equation computed to, where that isn't what is
     // written: `problem "2026-13-01"` is `Some "the month is 01 to 12"`.
     // Not for a `Bool` test, `(1 <= xs.length) = True`: "is false" says it.
@@ -877,6 +1069,17 @@ fn false_goal(
             }
         }
     }
+    // Which part of a `Bool` test made of several is the false one: for a
+    // test asked to be `True`, so one that computed to `False`. One asked
+    // to be `False`, or to equal another, has no false part to name.
+    if let (Value::Eq(_, a, b), true) = (goal, test)
+        && let (_, true_) = builtin_ctor(cx, Builtin::True)?
+        && matches!(force(&cx.g(), (**b).clone())?, Value::Ctor(d, c, _) if d == bool && c == true_)
+    {
+        for note in false_part(cx, a)? {
+            error = error.with_note(note);
+        }
+    }
     // A sealed proposition that computed to a false equation.
     if let (Some((a, b)), false) = (computed, matches!(goal, Value::Eq(..))) {
         let computed = format!("{} = {}", cx.show_term(a), cx.show_term(b));
@@ -887,6 +1090,330 @@ fn false_goal(
         ));
     }
     Ok(error)
+}
+
+/// For a `Bool` test that computed to `False`, notes saying which part of it
+/// did, where it is made of parts: the first false operand of an `&&` chain,
+/// the first item an `all` is false for, and what a check written with
+/// `Throw` threw (`(Throw.toOption read).isSome`). The test is followed as
+/// written, through the definitions it calls (a `fine` whose body is three
+/// rules joined by `&&`), for as long as each step is one of those; an
+/// opaque or sealed definition is not looked into. A part found in a
+/// definition is shown as the definition writes it, with its parameters'
+/// names, since the values it has there would show it already computed.
+/// Empty where the test is one part: the message stands without them.
+///
+/// Following it computes the parts again, after the check that found the
+/// test false, so it has a small allowance of its own ([`NOTE_WORK`]) and
+/// the check's budget is put back after it: a test that is costly to
+/// compute loses its notes, and nothing else. Only running out of that
+/// allowance is taken so. Out of stack or time, a cancelled check, and an
+/// error that isn't about resources (an ill-typed evaluation would be a
+/// mistake in the terms built here) are the caller's.
+fn false_part(cx: &mut Ctx, test: &Value) -> Result<Vec<String>> {
+    let limits = stitchwort_core::budget::Limits {
+        work: NOTE_WORK,
+        size: NOTE_WORK,
+        frames: NOTE_FRAMES,
+        ..cx.e.options.limits
+    };
+    let saved = cx.e.kernel.machine.budget.start_attempt(limits);
+    let notes = false_part_notes(cx, test);
+    let passed_on = cx.e.kernel.machine.budget.restore_attempt(saved);
+    match notes {
+        Ok(notes) => Ok(notes),
+        Err(e) if own_allowance(&e) && !passed_on => Ok(Vec::new()),
+        Err(e) if crate::undo::fatal(&e) => Err(e),
+        Err(_) => Ok(Vec::new()),
+    }
+}
+
+/// The most evaluation steps, and nodes read back, [`false_part`] spends.
+/// The notes of a check on a short text or a few numbers take a few
+/// thousand.
+const NOTE_WORK: u64 = 200_000;
+
+/// The most frames of pending work [`false_part`]'s evaluation may hold.
+const NOTE_FRAMES: usize = 10_000;
+
+/// Whether `e` is running out of what an attempt's own limits allow
+/// (steps, frames or size), not of what is the whole check's (stack, time)
+/// or a cancellation.
+fn own_allowance(e: &Diagnostic) -> bool {
+    use stitchwort_syntax::Limit;
+    matches!(
+        e.kind,
+        Kind::Resource(Limit::Work | Limit::Depth | Limit::Size)
+    )
+}
+
+/// What sort of character `item` is, where that says more than the
+/// character as written does: a rule about characters is usually about a
+/// class of them.
+fn character_kind(cx: &Ctx, item: &Value) -> Result<Option<&'static str>> {
+    let g = cx.g();
+    let Some(text) = g.env.builtins().text.as_ref() else {
+        return Ok(None);
+    };
+    let Value::Ctor(d, _, fields) = force(&g, item.clone())? else {
+        return Ok(None);
+    };
+    let (true, Some(code)) = (d == text.char, fields.first()) else {
+        return Ok(None);
+    };
+    let Value::Nat(code) = force(&g, code.clone())? else {
+        return Ok(None);
+    };
+    let Some(c) = u32::try_from(&*code).ok().and_then(char::from_u32) else {
+        return Ok(None);
+    };
+    Ok(match c {
+        c if c.is_control() => Some("a control character"),
+        c if c.is_uppercase() => Some("a capital letter"),
+        ' ' => Some("a space"),
+        c if !c.is_ascii() => Some("not ASCII"),
+        _ => None,
+    })
+}
+
+/// [`false_part`]'s notes, or the error that stopped it.
+fn false_part_notes(cx: &mut Ctx, test: &Value) -> Result<Vec<String>> {
+    /// The most steps followed: operands taken, definitions unfolded.
+    const STEPS: usize = 64;
+    /// The most items of a list an `all` is tried on.
+    const ITEMS: usize = 10_000;
+    let g = cx.g();
+    let (bool, true_) = builtin_ctor(cx, Builtin::True)?;
+    let Some(if_then_else) = g.env.registry().loaded_def(Builtin::IfThenElse) else {
+        return Ok(Vec::new());
+    };
+    let holds = |env: &[Value], term: &Term| -> Result<Option<bool>> {
+        let value = stitchwort_core::value::eval(&g, env, term)?;
+        Ok(match force(&g, value)? {
+            Value::Ctor(d, c, _) if d == bool => Some(c == true_),
+            _ => None,
+        })
+    };
+    let lambda = |term: &Term| match term.strip_loc() {
+        Term::Lam(name, _, body, _) => Some((name.clone(), body.clone())),
+        _ => None,
+    };
+    let is_false = |term: &Term| {
+        matches!(term.strip_loc(), Term::Ctor(d, c, fields)
+            if *d == bool && *c != true_ && fields.is_empty())
+    };
+    // The term followed, which is false, with the values and the names of
+    // the variables it is under.
+    let mut env: Vec<Value> = cx.env.to_vec();
+    let mut names: Vec<Name> = cx.shown_names(false);
+    let mut term = Rc::new(stitchwort_core::value::quote_as_written_shown(
+        &g,
+        cx.level(),
+        test,
+    )?);
+    // The definition whose body `term` is part of, once one is unfolded.
+    let mut inside: Option<String> = None;
+    let part_note = |names: &[Name], term: &Term, inside: &Option<String>| {
+        let shown = stitchwort_core::pretty::term_for_message_in(&g, cx.e, names, term);
+        let shown = crate::shown::cut_to(&shown, 2 * COMPUTED_SHOWN);
+        match inside {
+            Some(definition) => {
+                format!("the part of it that is false is `{shown}`, in `{definition}`")
+            }
+            None => format!("the part of it that is false is `{shown}`"),
+        }
+    };
+    let mut notes = Vec::new();
+    // The note for the false operand found last, not yet among `notes`: a
+    // later one inside it says more.
+    let mut part: Option<String> = None;
+    // `a && b`, which is `if a then b else False` with each branch a thunk:
+    // `a`, the thunk's parameter (which its body doesn't use) and `b`.
+    let and = |term: &Term| -> Option<(Term, Name, Rc<Term>)> {
+        let (Term::Def(id), args) = term.spine() else {
+            return None;
+        };
+        let [_, cond, then, otherwise] = args[..] else {
+            return None;
+        };
+        let (unused, then) = lambda(then)?;
+        let (_, otherwise) = lambda(otherwise)?;
+        (*id == if_then_else && is_false(&otherwise)).then(|| (cond.clone(), unused, then))
+    };
+    for _ in 0..STEPS {
+        if let Some(outermost) = and(&term) {
+            // `a && b && c` is `(a && b) && c`: the chain is taken from its
+            // first operand out, so each operand is computed once, not once
+            // for every `&&` it is under.
+            let mut chain = vec![outermost];
+            while chain.len() < STEPS
+                && let Some(inner) = and(&chain[chain.len() - 1].0)
+            {
+                chain.push(inner);
+            }
+            let first = chain[chain.len() - 1].0.clone();
+            match holds(&env, &first)? {
+                Some(false) => {
+                    part = Some(part_note(&names, &first, &inside));
+                    term = Rc::new(first);
+                    continue;
+                }
+                Some(true) => {}
+                None => break,
+            }
+            // The first of the second operands that is false. The whole
+            // is false, so the outermost's is if none before it is.
+            let mut found = None;
+            while let Some((_, unused, then)) = chain.pop() {
+                env.push(Value::Refl);
+                let holds = match chain.is_empty() {
+                    true => Some(false),
+                    false => holds(&env, &then)?,
+                };
+                if holds == Some(false) {
+                    found = Some((unused, then));
+                    break;
+                }
+                env.pop();
+                if holds.is_none() {
+                    break;
+                }
+            }
+            let Some((unused, then)) = found else {
+                break;
+            };
+            names.push(unused);
+            part = Some(part_note(&names, &then, &inside));
+            term = then;
+            continue;
+        }
+        let (head, args) = term.spine();
+        let Term::Def(id) = head else {
+            break;
+        };
+        let def = g.def(*id);
+        // `xs.all p`: the first item `p` is false for, then `p`'s body on it.
+        if matches!(&**def.path(), "Std.List.all" | "List.all")
+            && let [.., xs, p] = args[..]
+        {
+            let test = stitchwort_core::value::eval(&g, &env, p)?;
+            let text = g.env.builtins().text.as_ref();
+            let mut rest = force(&g, stitchwort_core::value::eval(&g, &env, xs)?)?;
+            let mut failing = None;
+            for _ in 0..ITEMS {
+                let fields: Vec<Value> = match (&rest, text) {
+                    (Value::Chars(chars), Some(text)) => {
+                        stitchwort_core::chars::split(text, chars).1
+                    }
+                    (Value::Ctor(_, _, fields), _) => fields.iter().cloned().collect(),
+                    _ => break,
+                };
+                let [item, tail] = &fields[..] else {
+                    break;
+                };
+                let result = stitchwort_core::value::apply(&g, test.clone(), item.clone())?;
+                if matches!(force(&g, result)?, Value::Ctor(d, c, _) if d == bool && c != true_) {
+                    failing = Some(item.clone());
+                    break;
+                }
+                rest = force(&g, tail.clone())?;
+            }
+            let Some(item) = failing else {
+                break;
+            };
+            notes.extend(part.take());
+            let kind = character_kind(cx, &item)?;
+            notes.push(format!(
+                "the first item it is false for is `{}`{}",
+                crate::shown::cut_to(&cx.show_as_written(&item), COMPUTED_SHOWN),
+                kind.map(|kind| format!(", {kind}")).unwrap_or_default()
+            ));
+            let Some((name, body)) = lambda(p) else {
+                break;
+            };
+            env.push(item);
+            names.push(name);
+            term = body;
+            continue;
+        }
+        // `(Throw.toOption prog).isSome`, a check that stops at the first
+        // rule broken: what `prog` threw, which names the rule.
+        if matches!(&**def.path(), "Std.Option.isSome" | "Option.isSome")
+            && let [.., option] = args[..]
+            && let (Term::Def(handler), _) = option.spine()
+            && matches!(
+                &**g.def(*handler).path(),
+                "Std.Throw.toOption" | "Throw.toOption"
+            )
+            && let Some(to_result) = thrown_handler(cx)
+        {
+            let kept = with_head(option, to_result);
+            let (result, err) = builtin_ctor(cx, Builtin::ResultErr)?;
+            if let Value::Ctor(d, c, fields) =
+                force(&g, stitchwort_core::value::eval(&g, &env, &kept)?)?
+                && d == result
+                && c == err
+                && let Some(thrown) = fields.last()
+            {
+                notes.extend(part.take());
+                let shown = cx.show_as_written(&force(&g, thrown.clone())?);
+                notes.push(format!(
+                    "the check stops with {}",
+                    crate::shown::cut_to(&shown, 2 * COMPUTED_SHOWN)
+                ));
+            }
+            break;
+        }
+        // A call of a definition whose body is the next thing to follow.
+        if def.opaque() {
+            break;
+        }
+        let Some(mut body) = def.computing_body().cloned() else {
+            break;
+        };
+        let mut called = Vec::with_capacity(args.len());
+        let mut parameters = Vec::with_capacity(args.len());
+        let mut whole = true;
+        for arg in &args {
+            let Some((name, inner)) = lambda(&body) else {
+                whole = false;
+                break;
+            };
+            called.push(stitchwort_core::value::eval(&g, &env, arg)?);
+            parameters.push(name);
+            body = inner;
+        }
+        if !whole {
+            break;
+        }
+        inside = Some(cx.e.written(def.path()));
+        env = called;
+        names = parameters;
+        term = body;
+    }
+    notes.extend(part);
+    Ok(notes)
+}
+
+/// `Throw.toResult`, which keeps what a computation threw where
+/// `Throw.toOption` drops it; they take the same arguments. Looked up for a
+/// message only, in a file that a use of `Throw.toOption` has loaded.
+fn thrown_handler(cx: &Ctx) -> Option<DefId> {
+    crate::reads::for_diagnostic(|| match cx.e.resolve_any("%key:Std.Throw.toResult") {
+        crate::scope::Resolved::Found {
+            global: Global::Def(id),
+            ..
+        } => Some(id),
+        _ => None,
+    })
+}
+
+/// The call `term` with definition `head` in place of the one it calls.
+fn with_head(term: &Term, head: DefId) -> Term {
+    match term.strip_loc() {
+        Term::App(f, a, icit) => Term::App(Rc::new(with_head(f, head)), a.clone(), *icit),
+        _ => Term::Def(head),
+    }
 }
 
 /// What `side` computes to, for `E-AUTO-FALSE`'s note: its normal form if
@@ -936,6 +1463,43 @@ fn same_sides(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
     };
     let (a, b) = ((**a).clone(), (**b).clone());
     attempt(cx, |cx| Ok(cx.unify(&a, &b)?.then_some(Term::Refl)))
+}
+
+/// For a goal about a text put together from parts with a variable of the
+/// context among them (`"… '" ++ postcode ++ "'"`, which `"… '${postcode}'"`
+/// is too), the variable as it is shown: the first one in the outermost such
+/// text of the goal as written. A check of a text computes on its
+/// characters, so on this one it is stuck however it is written.
+///
+/// `None` if the goal has a variable of the context anywhere else
+/// (`fits limit "hello ${name}"`): the check may be stuck on that one, and
+/// a text written out in full would then not pass it either.
+fn text_with_variable(cx: &Ctx, written: &Value) -> Option<String> {
+    let g = cx.g();
+    let append = g.env.registry().loaded_def(Builtin::TextAppend)?;
+    let term = stitchwort_core::value::quote_as_written_shown(&g, cx.level(), written).ok()?;
+    // The variables of the context in `term`, itself under `under` binders
+    // of the goal: each as its index outside the goal.
+    let outside = |term: &Term, under: usize| -> Vec<usize> {
+        (term.subterms())
+            .filter_map(|(t, inner)| match t {
+                Term::Var(i) if *i >= inner + under => Some(i - inner - under),
+                _ => None,
+            })
+            .collect()
+    };
+    let mut in_texts: Vec<usize> = Vec::new();
+    for (t, under) in term.subterms() {
+        if matches!(t.spine(), (Term::Def(id), args) if *id == append && args.len() == 2) {
+            in_texts.extend(outside(t, under));
+        }
+    }
+    // The first variable of the outermost text; a text inside another
+    // only repeats what the outer one gave.
+    let first = *in_texts.first()?;
+    (outside(&term, 0).iter())
+        .all(|i| in_texts.contains(i))
+        .then(|| cx.show_term(&Term::Var(first)))
 }
 
 /// For a goal shown with a generated helper's name, `(helper 1 of
@@ -1012,10 +1576,17 @@ fn decide_as_written(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<AsWritt
     if let Some(decision) = found {
         return from_yes(cx, goal, decision).map(AsWritten::Yes);
     }
-    // Matching parts may solve unknowns, and an unknown of the goal's own (a
-    // `?` in the call) is the program's to solve, not this search's.
-    if stuck.is_empty() || interfaces::has_unsolved(cx, goal)? {
+    if stuck.is_empty() {
         return Ok(AsWritten::Unknown);
+    }
+    // Matching parts may solve unknowns, and an unknown of the goal's own (a
+    // `?` in the call) is the program's to solve, not this search's. A
+    // lifted proof's call is frozen, so matching can't solve it.
+    if interfaces::has_unsolved(cx, goal)? {
+        let lifted = cx.e.lifted_proofs();
+        if interfaces::unsolved_besides(cx, goal, &|m| lifted.contains(&m))?.is_some() {
+            return Ok(AsWritten::Unknown);
+        }
     }
     let outer = std::mem::replace(&mut cx.parts_as_written, true);
     let mut no = false;
@@ -1434,11 +2005,13 @@ fn refuted_disjunction(cx: &Ctx, ty: &Value) -> Result<Option<[Value; 2]>> {
 
 /// Whether `goal` is proved once `assumption` is a fact in scope. Nothing
 /// it does is kept.
-fn settled_with(cx: &mut Ctx, goal: &Value, assumption: Value) -> Result<bool> {
+fn settled_with(cx: &mut Ctx, goal: &Value, assumptions: &[Value]) -> Result<bool> {
     let snapshot = crate::undo::Snapshot::take(cx);
     let beside = cx.auto_beside.take();
     let mark = cx.mark();
-    cx.bind("_", assumption);
+    for assumption in assumptions {
+        cx.bind("_", assumption.clone());
+    }
     // Not at depth 0, where a stuck goal would ask this again.
     let found = prove(cx, goal, LEVEL);
     cx.reset(mark);
@@ -1466,7 +2039,7 @@ fn how_to_write(cx: &mut Ctx, goal: &Value) -> Result<Option<(String, String)>> 
         return Ok(None);
     };
     if let Some(outcome) = &beside.negated {
-        if !settled_with(cx, goal, outcome.clone())? {
+        if !settled_with(cx, goal, std::slice::from_ref(outcome))? {
             return Ok(None);
         }
         let label = "the left side would settle it, but a negated test is a `Bool`, which tells \
@@ -1475,14 +2048,50 @@ fn how_to_write(cx: &mut Ctx, goal: &Value) -> Result<Option<(String, String)>> 
         return Ok(Some((label.to_string(), note.to_string())));
     }
     if beside.named || beside.and {
-        let assumption = match beside.and {
-            true => beside.left.clone(),
-            false => {
-                let not = cx.eval(&Term::Def(builtin_def(cx, Builtin::Not)?))?;
-                stitchwort_core::value::apply(&cx.g(), not, beside.left.clone())?
+        // What a right side would know of the side `left` before it.
+        let known = |cx: &Ctx, left: &Value, and: bool| -> Result<Value> {
+            if and {
+                return Ok(left.clone());
             }
+            let not = cx.eval(&Term::Def(builtin_def(cx, Builtin::Not)?))?;
+            Ok(stitchwort_core::value::apply(&cx.g(), not, left.clone())?)
         };
-        if settled_with(cx, goal, assumption)? {
+        let assumption = known(cx, &beside.left, beside.and)?;
+        let nearest = settled_with(cx, goal, std::slice::from_ref(&assumption))?;
+        if !nearest && !beside.outer.is_empty() {
+            return earlier_sides(cx, goal, &beside, assumption, &known);
+        }
+        if nearest && !beside.outer.is_empty() {
+            // The condition has sides before `left`, which a suggestion
+            // that began at `left` would drop.
+            let left = cx.show(&beside.left);
+            let (symbol, would) = match beside.and {
+                true => (
+                    "&&",
+                    format!("the side before it, `{left}`, would settle it"),
+                ),
+                false => (
+                    "||",
+                    format!("knowing that the side before it, `{left}`, is false would settle it"),
+                ),
+            };
+            let label = match beside.named {
+                true => format!(
+                    "{would}, but each side of a named condition is a proposition on its own"
+                ),
+                false => format!("{would}, but each side is a proposition on its own"),
+            };
+            let note = match beside.named {
+                true => format!(
+                    "leave out the name, where no branch uses it (`if … {left} {symbol} \
+                     …`: each side then knows the ones before it), or test one side at a time, \
+                     each in an `if` of its own, which keeps the names"
+                ),
+                false => statement_note(&beside).to_string(),
+            };
+            return Ok(Some((label, note)));
+        }
+        if nearest {
             let left = cx.show(&beside.left);
             let (symbol, would) = match beside.and {
                 true => ("∧", format!("the left side, `{left}`, would settle it")),
@@ -1501,14 +2110,14 @@ fn how_to_write(cx: &mut Ctx, goal: &Value) -> Result<Option<(String, String)>> 
             };
             let note = match (beside.named, beside.and) {
                 (true, true) => format!(
-                    "leave out the name (`if {left} && …`: the right side then knows the left, \
-                     and so does the `then` branch), or nest: `if h: {left} then (if k: … then … \
-                     else …) else …`"
+                    "leave out the name, where no branch uses it (`if {left} && …`: the right \
+                     side then knows the left, and so does the `then` branch), or nest, which \
+                     keeps the name: `if h: {left} then (if k: … then … else …) else …`"
                 ),
                 (true, false) => format!(
-                    "leave out the name (`if {left} || …`: the right side then knows that the \
-                     left is false), or test one side at a time: `if h: {left} then … else if k: \
-                     … then … else …`"
+                    "leave out the name, where no branch uses it (`if {left} || …`: the right \
+                     side then knows that the left is false), or test one side at a time, which \
+                     keeps the name: `if h: {left} then … else if k: … then … else …`"
                 ),
                 (false, _) => {
                     format!("state it as two hypotheses, `(h: {left}) (k: …)`, or as `{left} → …`")
@@ -1518,6 +2127,72 @@ fn how_to_write(cx: &mut Ctx, goal: &Value) -> Result<Option<(String, String)>> 
         }
     }
     Ok(None)
+}
+
+/// The note for a statement of several sides, all joined by `∧`, one of
+/// which needs another.
+const SEPARATE_HYPOTHESES: &str =
+    "state each side as a hypothesis of its own, `(h: …) (k: …)`, or as `… → …`";
+
+/// The same where one of the sides is joined by an `∨`: hypotheses of their
+/// own would say that every side holds.
+const AS_IMPLICATION: &str = "state what this side needs as its premise, `… → …`: the sides of an \
+                              `∨` can't be hypotheses of their own, which would say that each holds";
+
+/// The note for a statement (not a named condition) one of whose sides
+/// needs a side before it.
+fn statement_note(beside: &Beside) -> &'static str {
+    match beside.and && beside.outer.iter().all(|(_, and)| *and) {
+        true => SEPARATE_HYPOTHESES,
+        false => AS_IMPLICATION,
+    }
+}
+
+/// [`how_to_write`] where the side just before the goal's (`nearest`, as
+/// the goal's side would know it) doesn't settle it, and the condition has
+/// sides before that one (`beside.outer`): the first of them that would
+/// settle it alone, or else all of them together.
+fn earlier_sides(
+    cx: &mut Ctx,
+    goal: &Value,
+    beside: &Beside,
+    nearest: Value,
+    known: &dyn Fn(&Ctx, &Value, bool) -> Result<Value>,
+) -> Result<Option<(String, String)>> {
+    let mut all = vec![nearest];
+    let mut alone = None;
+    for (left, and) in &beside.outer {
+        let assumption = known(cx, left, *and)?;
+        if alone.is_none() && settled_with(cx, goal, std::slice::from_ref(&assumption))? {
+            alone = Some((left, *and));
+        }
+        all.push(assumption);
+    }
+    let would = match alone {
+        Some((left, true)) => {
+            format!("an earlier side, `{}`, would settle it", cx.show(left))
+        }
+        Some((left, false)) => format!(
+            "knowing that an earlier side, `{}`, is false would settle it",
+            cx.show(left)
+        ),
+        None if settled_with(cx, goal, &all)? => {
+            "what the sides before it say, together, would settle it".to_string()
+        }
+        None => return Ok(None),
+    };
+    let label = match beside.named {
+        true => format!("{would}, but each side of a named condition is a proposition on its own"),
+        false => format!("{would}, but each side is a proposition on its own"),
+    };
+    let note = match beside.named {
+        true => "leave out the name, where no branch uses it (each side then knows the ones \
+                 before it), or test one side at a time, each in an `if` of its own, which keeps \
+                 the names"
+            .to_string(),
+        false => statement_note(beside).to_string(),
+    };
+    Ok(Some((label, note)))
 }
 
 /// Adds to `taking.parts` those of `proof: ty`: if `ty` is a conjunction
@@ -2776,8 +3451,8 @@ fn result_head_unrecorded(cx: &Ctx, id: DefId) -> Result<Option<DataId>> {
     // until forced.
     let mut ty = force(&g, g.def(id).ty_value().clone())?;
     let mut level = 0;
-    while let Value::Pi(_, _, _, cod, _) = &ty {
-        ty = force(&g, cod.apply(&g, Value::var(level))?)?;
+    while let Value::Pi(_, _, _, cod, binder) = &ty {
+        ty = force(&g, cod.open(&g, level, binder)?)?;
         level += 1;
     }
     let head = match ty {

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MUTUAL-CONSTRUCTOR] Error: `Text` is a constructor here, so it can't be used as a type in the constructors of `Shape`
+   ╭─[ reject/constructor-named-as-library-type.sw:4:28 ]
+   │
+ 4 │ type Shape = | Text (text: Text) | Dot
+   │                            ──┬─  
+   │                              ╰─── used here
+   │ 
+   │ Note: `Text` here means the constructor `Shape.Text`, declared in this file; for the type, write `Std.Text`
+───╯

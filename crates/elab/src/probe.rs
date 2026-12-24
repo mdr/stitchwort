@@ -12,7 +12,7 @@ use stitchwort_core::ProofMark;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::term::{Branch, NumArm};
 use stitchwort_core::value::body_seen;
-use stitchwort_core::{DataId, Term};
+use stitchwort_core::{DataId, Term, Value};
 use stitchwort_syntax::Span;
 use stitchwort_syntax::ast::{BinOp, Expr};
 
@@ -87,27 +87,41 @@ fn walk(expr: &Expr, found: &mut stitchwort_core::collections::HashSet<Span>, de
     }
 }
 
-/// For a test that may fail (D4044), checked as `Std.Fail.testOutcome
-/// (%test => expr)`: replaces what checking it noted with closed terms of
+/// For a test that may fail (D4044) or runs partial code (D1183), whose
+/// computations are sequenced: replaces what checking it noted with closed terms of
 /// its own. The terms noted are in the context of the effects' sequencing,
 /// whose bound results [`close`] can't give values to (it would compute a
 /// placeholder). So each side of a comparison, and each operand of `&&`, is
 /// checked again on its own, under the `let`s it is in, as
 /// `Std.Fail.testOutcome (%test => lets; side)`: a `Result` whose `Ok` is the
 /// side's value and whose `Err` is why computing it failed (the driver shows
-/// each so). What doesn't check is left out.
-pub(crate) fn fallible_sides(e: &mut Elaborator, expr: &Expr, span: Span) {
+/// each so). With `partial`, each is a partial computation of that `Result`,
+/// which the driver steps. What doesn't check is left out.
+pub(crate) fn fallible_sides(e: &mut Elaborator, expr: &Expr, span: Span, partial: bool) {
     let wanted = std::mem::take(&mut e.decl.sides_capture.borrow_mut().wanted);
     let arms = std::mem::take(&mut e.decl.sides_capture.borrow_mut().arm_bodies);
     let mut sides = stitchwort_core::collections::HashMap::default();
     let mut truths = stitchwort_core::collections::HashMap::default();
-    fallible_walk(e, expr, span, &mut Vec::new(), &mut sides, &mut truths, 0);
+    fallible_walk(
+        e,
+        expr,
+        span,
+        partial,
+        &mut Vec::new(),
+        &mut sides,
+        &mut truths,
+        0,
+    );
     let mut capture = e.decl.sides_capture.borrow_mut();
     capture.wanted = wanted;
     capture.arm_bodies = arms;
     capture.sides = sides;
     capture.truths = truths;
     capture.raw_sides.clear();
+    // A `match`'s arms can't be asked for their sides without running it.
+    if partial {
+        capture.arms.clear();
+    }
 }
 
 #[allow(clippy::too_many_arguments, reason = "the walk's state")]
@@ -115,6 +129,7 @@ fn fallible_walk<'a>(
     e: &mut Elaborator,
     expr: &'a Expr,
     span: Span,
+    partial: bool,
     lets: &mut Vec<&'a Expr>,
     sides: &mut stitchwort_core::collections::HashMap<Span, (&'static str, Term, Term)>,
     truths: &mut stitchwort_core::collections::HashMap<Span, Term>,
@@ -146,16 +161,20 @@ fn fallible_walk<'a>(
                 span: *span,
             };
         }
-        let call = crate::test_outcome_call(&body, false, Some(Expr::Hole(side.span())));
+        let call = crate::test_outcome_call(&body, partial, Some(Expr::Hole(side.span())));
         let mut cx = Ctx::new(e, span);
-        crate::check::infer(&mut cx, &call)
-            .ok()
-            .map(|(term, _)| term)
+        if partial {
+            partial_outcome(&mut cx, &call).ok()
+        } else {
+            crate::check::infer(&mut cx, &call)
+                .ok()
+                .map(|(term, _)| term)
+        }
     };
     match expr {
         Expr::Let { body, .. } => {
             lets.push(expr);
-            fallible_walk(e, body, span, lets, sides, truths, depth + 1);
+            fallible_walk(e, body, span, partial, lets, sides, truths, depth + 1);
             lets.pop();
         }
         Expr::Binary(BinOp::And, a, b, _) => {
@@ -163,7 +182,7 @@ fn fallible_walk<'a>(
                 if let Some(term) = outcome(e, lets, operand) {
                     truths.insert(operand.span(), term);
                 }
-                fallible_walk(e, operand, span, lets, sides, truths, depth + 1);
+                fallible_walk(e, operand, span, partial, lets, sides, truths, depth + 1);
             }
         }
         Expr::Binary(
@@ -184,6 +203,25 @@ fn fallible_walk<'a>(
         }
         _ => {}
     }
+}
+
+/// `call`, a `testOutcome` of a partial computation, checked as one of a
+/// `Result` of a type still to be found.
+fn partial_outcome(cx: &mut Ctx, call: &Expr) -> crate::Result<Term> {
+    let result = builtin_data(cx, Builtin::ResultData)?;
+    let text = builtin_data(cx, Builtin::Text)?;
+    let meta = cx.fresh_meta();
+    let side = cx.eval(&meta)?;
+    let text = Value::Data(text, Vec::new().into());
+    let ty = Value::Data(result, vec![side, text].into());
+    let row = crate::effects::Row {
+        labels: Vec::new(),
+        tail: None,
+        partial: true,
+        div: None,
+    };
+    let ty = crate::effects::comp_type(cx, &row, ty)?;
+    crate::check::check(cx, call, &ty)
 }
 
 /// `term`, which is in the context of `cx`, as a closed term: with a `let`

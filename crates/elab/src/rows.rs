@@ -269,7 +269,7 @@ fn missing(cx: &Ctx, b: Builtin) -> stitchwort_syntax::Diagnostic {
 /// otherwise nothing changes.
 pub(crate) fn postpone(cx: &mut Ctx, found: &Value, expected: &Value) -> Result<bool> {
     let snapshot = crate::undo::Snapshot::take(cx);
-    match unify_postponing(&cx.u(), cx.level(), found, expected)? {
+    match unify_postponing(&cx.u_typed(), cx.level(), found, expected)? {
         Some(put_aside) if !put_aside.is_empty() => {
             let mut kept = cx.e.attempt.row_constraints.borrow_mut();
             for constraint in put_aside {
@@ -293,7 +293,7 @@ pub(crate) fn postpone(cx: &mut Ctx, found: &Value, expected: &Value) -> Result<
 /// `value` read back and computed again, with `level` variables in scope: a
 /// definition stuck on an unknown solved since takes its step.
 pub(crate) fn refresh_at(cx: &Ctx, level: usize, value: &Value) -> Result<Value> {
-    let env: Vec<Value> = (0..level).map(Value::var).collect();
+    let env: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
     Ok(eval(
         &cx.g(),
         &env,
@@ -468,6 +468,21 @@ impl Elaborator {
         }
         Ok(defaulted)
     }
+}
+
+/// The row and divergence unknowns not solved yet, which the end of a part,
+/// or of a local definition, sets if nothing else does
+/// ([`Elaborator::settle_rows`]).
+pub(crate) fn unsolved_rows(cx: &Ctx) -> Result<Vec<usize>> {
+    let mut unsolved = Vec::new();
+    for item in cx.e.attempt.row_metas.borrow().iter() {
+        if let Term::Meta(m) = item.meta.spine().0
+            && let Value::Neutral(Head::Meta(m), _) = force(&cx.g(), crate::queue::on(*m))?
+        {
+            unsolved.push(m);
+        }
+    }
+    Ok(unsolved)
 }
 
 /// What [`settled_first`] found.
@@ -707,7 +722,7 @@ mod tests {
             for (level, other) in [
                 (0, function),
                 (0, Value::Sort(Sort::Type(0))),
-                (1, Value::var(0)),
+                (1, Value::var_unmarked(0)),
             ] {
                 let (meta, left) = comp_in(g, other.clone());
                 assert!(unify(g, level, &left, &other).unwrap());
@@ -746,7 +761,11 @@ mod tests {
         with_core(|e| {
             let g = &e.unifier();
             let no_op = data(g, Builtin::NoOp, Vec::new());
-            let comp = data(g, Builtin::Comp, vec![no_op, Value::var(0), nat(g)]);
+            let comp = data(
+                g,
+                Builtin::Comp,
+                vec![no_op, Value::var_unmarked(0), nat(g)],
+            );
             // `?e := Empty`, so the result is compared with the whole `Comp`.
             let (meta, left) = comp_in(g, comp.clone());
             assert!(unify(g, 1, &left, &comp).unwrap());
@@ -781,14 +800,14 @@ mod tests {
             let g = &e.unifier();
             let quotient = applied(
                 Head::Quot(QuotForm::Type, ProofMark::Unknown),
-                vec![nat(g), Value::var(0)],
+                vec![nat(g), Value::var_unmarked(0)],
             );
             let (meta, left) = comp_in(g, quotient.clone());
             assert!(unify(g, 1, &left, &quotient).unwrap());
             assert!(solved_with(g, meta, Builtin::RowEmpty));
 
             let unknown = applied(Head::Meta(g.store.new_meta(span())), Vec::new());
-            let mut args = vec![Value::var(0); QuotForm::Lift.arity() - 1];
+            let mut args = vec![Value::var_unmarked(0); QuotForm::Lift.arity() - 1];
             args.push(unknown);
             let stuck = applied(Head::Quot(QuotForm::Lift, ProofMark::Unknown), args);
             assert_eq!(crate::unify::rigid_head(g, &stuck), None);

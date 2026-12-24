@@ -437,6 +437,28 @@ impl Elaborator {
         any
     }
 
+    /// [`Self::make_wanted_cost_times`] after a body's check failed, before
+    /// it is checked again: the failed run's helpers are forgotten first
+    /// (`Elaborator::forget_failed_run`), since forgetting them later would
+    /// take the time functions made here with them. Unless one of them is
+    /// what a time function is wanted for: its time is found by name when
+    /// the next run makes it again, so then they stay.
+    pub(crate) fn make_cost_times_after_failure(&mut self) -> bool {
+        let forgets = {
+            let wanted = self.caches.cost_wanted.borrow();
+            if wanted.is_empty() {
+                return false;
+            }
+            let kept = self.decl.preadmitted.borrow();
+            let from = kept.kept.as_ref().map_or(usize::MAX, |mark| mark.defs());
+            wanted.iter().all(|id| id.0 < from)
+        };
+        if forgets {
+            self.forget_failed_run();
+        }
+        self.make_wanted_cost_times()
+    }
+
     /// The type of `M.cost` for field `field` of the dictionary `dict` of
     /// `iface arg` (terms in one context): the method's, with `Nat` for
     /// its result, and how many arguments it takes.
@@ -632,7 +654,7 @@ impl Elaborator {
         let Term::Pi(_, _, dom, _, _) = ty else {
             return false;
         };
-        let env: Vec<Value> = (0..k).map(Value::var).collect();
+        let env: Vec<Value> = (0..k).map(Value::var_unmarked).collect();
         let Ok(mut ty) = eval(g, &env, dom) else {
             return false;
         };
@@ -656,7 +678,7 @@ impl Elaborator {
                 return false;
             };
             let mut env = params.to_vec();
-            env.extend((0..j).map(|i| Value::var(level + i)));
+            env.extend((0..j).map(|i| Value::var_unmarked(level + i)));
             level += ctor.fields.len();
             let Ok(next) = eval(g, &env, field) else {
                 return false;
@@ -690,7 +712,7 @@ impl Elaborator {
             Term::Pi(x.clone(), *i, dom.clone(), Rc::new(cod), *mark)
         });
         let dom = &binders.get(k).ok_or("no such parameter")?.2;
-        let env: Vec<Value> = (0..k).map(Value::var).collect();
+        let env: Vec<Value> = (0..k).map(Value::var_unmarked).collect();
         let param_ty = eval(&self.ev(), &env, dom).map_err(|e| e.to_string())?;
         let tree = self.copy_tree(k, param_ty, path, arity)?;
         let body = (binders.iter().rev()).fold(tree, |b, (x, i, _, mark)| {
@@ -772,7 +794,7 @@ impl Elaborator {
             } else {
                 let (_, field) = ctor.fields.get(j).ok_or("no such field")?;
                 let mut env = params.to_vec();
-                env.extend((0..j).map(|i| Value::var(level + i)));
+                env.extend((0..j).map(|i| Value::var_unmarked(level + i)));
                 let field_ty = eval(g, &env, field).map_err(|e| e.to_string())?;
                 self.copy_tree(level + j, field_ty, rest, level + names.len())?
             };
@@ -2415,7 +2437,7 @@ impl Walk<'_> {
             out.push(Some(
                 crate::check::quote_internal(g, level + i, &value).map_err(|e| e.to_string())?,
             ));
-            env.push(Value::var(level + i));
+            env.push(Value::var_unmarked(level + i));
         }
         Ok(out)
     }
@@ -2976,7 +2998,7 @@ impl Walk<'_> {
         use stitchwort_core::value::{Value, eval, force};
         let g = &self.e.ev();
         let level = self.level(d);
-        let env: Vec<Value> = (0..level).map(Value::var).collect();
+        let env: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
         let ty = match term {
             Term::Loc(_, t) => return self.type_value(t, d),
             Term::Ann(_, ty) => (**ty).clone(),

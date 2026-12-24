@@ -25,3 +25,5 @@ def last (b: Bool): Nat :=
   let x := 1
   if b then x else 0
 ```
+
+A row of abilities can't be a type's argument (`Routes {State Nat}`): abilities belong to a function's arrow, `A → {…} B`, so write the function that performs them and give it that type.

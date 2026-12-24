@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-LET-REFUTABLE] Error: this pattern doesn't match every `(Text, Option Nat)`: it doesn't match `(_, None)`
+    ╭─[ reject/handler-clause-refutable-nested.sw:10:19 ]
+    │
+ 10 │   | Courier.quote (_, Some weight), _ => weight = 0
+    │                   ────────┬───────  
+    │                           ╰───────── doesn't match `(_, None)`
+    │ 
+    │ Note: a handler's clause answers every use of its operation: name the argument, and use `match` on it inside the clause to say what happens otherwise
+────╯

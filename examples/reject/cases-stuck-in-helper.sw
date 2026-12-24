@@ -1,28 +1,20 @@
--- expect-error: E-CASES-BUDGET
+-- expect-error: E-CASES
 -- `cases` goes into a helper with abilities and stops at the `match` its
--- `let … else` became. The helper's row is closed, so the note offers a
--- split on what the call did, `match reify (() => caller headers)`, which
--- needs no lemma about the helper and no change to it (SW-7728), in place
--- of the advice to make that `match` a local `def`; the proof that works
--- is the theorem below it.
-import Std (List, Option, Result, Text, Throw)
+-- `let … else` became, which waits for a number. The helper's row is closed,
+-- so the note offers a split on what the call did, `match reify (() =>
+-- caller headers)` (SW-7728), in place of the advice to make that `match` a
+-- local `def`.
+import Std (List, Nat, Option, Result, Text, Throw)
 
 type Refusal = | NoToken | UnknownToken
 
-def caller (headers: List (Text, Text)): {Throw Refusal} Text :=
-  let Some ("Bearer " ++ token) := headers.lookup "authorization" else Throw.throw NoToken
-  if token == "s3cret" then "ada" else Throw.throw UnknownToken
+def caller (headers: List (Nat, Nat)): {Throw Refusal} Text :=
+  let Some (Succ _) := headers.lookup 1 else Throw.throw NoToken
+  Throw.throw UnknownToken
 
-def greeting (headers: List (Text, Text)): Result Text Refusal := Throw.toResult (() => "hello ${caller headers}")
+def whoIs (headers: List (Nat, Nat)): Result Text Refusal := Throw.toResult (() => caller headers)
 
-theorem refusedAsCallerRefuses ∀ (headers: List (Text, Text)) (refusal: Refusal)
-    (refused: Throw.toResult (() => caller headers) = Err refusal):
-    greeting headers = Err refusal :=
+theorem onlyNoToken ∀ (headers: List (Nat, Nat)) (refusal: Refusal)
+    (turnedAway: whoIs headers = Err refusal):
+    refusal = NoToken :=
   cases
-
-theorem refusedAsCallerRefusesBySplit ∀ (headers: List (Text, Text)) (refusal: Refusal)
-    (refused: Throw.toResult (() => caller headers) = Err refusal):
-    greeting headers = Err refusal :=
-  match reify (() => caller headers) with
-    | return name => cases
-    | Throw.raise thrown, _ => cases

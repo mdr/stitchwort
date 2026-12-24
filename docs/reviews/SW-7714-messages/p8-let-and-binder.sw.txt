@@ -1,0 +1,19 @@
+namespace Probe
+import Std (Bool, Nat, List)
+
+def fine (low: Nat) (xs: List Nat): Bool := xs.length > 1 && xs.all (n => low < n && n < 10)
+
+def take (low: Nat) (xs: List Nat) [auto ok: fine low xs = True]: Nat := xs.length
+
+def use (unused: Nat) (more: List Nat): List Nat :=
+  let floor := 2
+  let items := [3, 4, 1, 50]
+  more.map (k => take floor items)
+
+-- Written out at the call, under two binders and a let, with the
+-- operands' own variables.
+def need (low: Nat) (xs: List Nat) [auto ok: (xs.length > 1 && xs.all (n => low < n && n < 10)) = True]: Nat := low
+
+def use2 (unused: Nat) (more: List Nat): List Nat :=
+  let floor := 2
+  more.map (k => need floor [3, 4, 1, 50])

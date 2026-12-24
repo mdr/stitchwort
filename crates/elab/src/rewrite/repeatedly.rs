@@ -912,6 +912,7 @@ pub(super) fn rewrite_repeatedly(
         let mut remaining = search_budget(cx);
         let mut stats = Stats::default();
         let t0 = stitchwort_core::budget::Instant::now();
+        let outer = std::mem::replace(&mut cx.failure_skips_rule, true);
         let found = rewrite_once(
             cx,
             &listed.rule,
@@ -930,6 +931,7 @@ pub(super) fn rewrite_repeatedly(
                 unread: unread.as_ref(),
             }),
         );
+        cx.failure_skips_rule = outer;
         if crate::metrics::env_on("STITCHWORT_REWRITE_METRICS") {
             eprintln!(
                 "rewrite-repeatedly-metrics: at={}..{} rule={} pass={} applied={} steps={} us={}",
