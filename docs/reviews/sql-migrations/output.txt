@@ -98,6 +98,10 @@ def Schema.current: Sql.Schema := {
       references = [{ column = "owner", target = "owners", key = "id" }],
       checks = []
     }
+  ],
+  migrations = [
+    { number = 1, file = "0001_odd.sql", hash = "89cc8620f18c091c176b273da1bbae1a091f7f3a7acf2eb99bfdb076078bbe2a" },
+    { number = 2, file = "0002_index.sql", hash = "43205a25d8045159896bf019911facab9e28470642549a38e1cdf92a4e899f2e" }
   ]
 }
 

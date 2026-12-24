@@ -1,19 +1,22 @@
 import Sql.Piece (Raw, Hole)
-import Sql.Clash (Taken)
+import Sql.Clash (Taken, NotMade)
+import Sql.Wrong (NoColumn)
 
---| A table with a column whose numbers the database makes: in
+--| A table with the column whose numbers the database makes: in
 --| PostgreSQL, `bigint generated always as identity`. A row is added
 --| with [`Sql.Made.insert`], which gives everything but that number and
 --| answers it.
 --|
---| A plain `table.insert` of such a table is not for use: PostgreSQL
---| refuses a number given for a `generated always` column.
+--| The table says so itself (`made = Some column`), and a plain
+--| `table.insert` of it is refused before sending: PostgreSQL
+--| refuses a number given for a `generated always` column. An author
+--| writes `table.add`; this pairing is what the laws are about.
 type Sql.Made (db: Type) (row: Type) = {
   table: Sql.Table db row,
   column: Sql.Column row Nat
 }
 
---| The table, with `column` declared as made by the database:
+--| The table with its made column, which the table must declare too:
 --| `Parcels.table.makes Parcels.id`.
 def Sql.Table.makes (table: Sql.Table db row) (column: Sql.Column row Nat): Sql.Made db row := { table, column }
 
@@ -35,21 +38,28 @@ def Sql.Made.above (made: Sql.Made db row) (state: db): Nat := (made.table.rows 
 --| order transactions commit. `apply` is the write once the number is
 --| known.
 --|
---| `refused` is a refusal known before anything is sent (a value a
+--| `before` is sent first (the writes joined on in front,
+--| [`Sql.Write.thenAdd`]). `refused` is a refusal known before anything is sent (a value a
 --| database can't hold), and then there are no steps. `steps` is the
 --| insert, which returns the number, or no row when it
 --| clashed; `read` reads the row it returns; `rest` is what is sent
---| after it, given the number. `above` is a number above every row's,
+--| after it, given the number. `unfit` is a refusal known once the
+--| number is, before `rest` is sent (a later write with a value a
+--| database can't hold): whoever runs the add asks it when the number
+--| has been read, and on a clash sends no more and rolls back, so the
+--| insert is not saved either. `above` is a number above every row's,
 --| with `aboveFresh` its law, for the model to choose from when run.
 type Sql.Add (db: Type) = {
   refused: Option Sql.Clash,
+  before: List Sql.Step := [],
   steps: List Sql.Step,
   read: List Sql.Cell → Result Nat Sql.Unread,
   rest: Nat → List Sql.Step,
   fresh: db → Nat → Bool,
   apply: Nat → db → Result db Sql.Clash,
   above: db → Nat,
-  aboveFresh: ∀ (state: db) (gap: Nat) => fresh state (above state + gap) = True
+  aboveFresh: ∀ (state: db) (gap: Nat) => fresh state (above state + gap) = True,
+  unfit: Nat → Option Sql.Clash := _ => None
 }
 
 --| What a database may answer an [`Sql.Add`] in `state`: saved, with a
@@ -71,7 +81,35 @@ def Sql.Add.run (add: Sql.Add db) (gap: Nat) (state: db): Result (Nat, db) Sql.C
 --| { parcel, kind = "booked" })`.
 def Sql.Add.then (add: Sql.Add db) (next: Nat → Sql.Write db): Sql.Add db := { add |
   rest = key => add.rest key ++ (next key).steps,
-  apply = key state => (add.apply key state).flatMap (next key).apply
+  apply = key state => (add.apply key state).flatMap (next key).apply,
+  unfit = key =>
+    match add.unfit key with
+      | Some clash => Some clash
+      | None => (next key).refused
+}
+
+--| A write, then an add, in one transaction: the write's steps are sent
+--| before the add's, and the new number is one no row has once the
+--| write is done. `Statuses.table.delete old |> .thenAdd
+--| (Parcels.table.add make)`.
+def Sql.Write.thenAdd (write: Sql.Write db) (add: Sql.Add db): Sql.Add db := { add |
+  refused = match write.refused with
+    | Some clash => Some clash
+    | None => add.refused,
+  before = write.steps ++ add.before,
+  fresh = state key =>
+    match write.apply state with
+      | Ok middle => add.fresh middle key
+      | Err _ => True,
+  apply = key state => (write.apply state).flatMap (add.apply key),
+  above = state =>
+    match write.apply state with
+      | Ok middle => add.above middle
+      | Err _ => 0,
+  aboveFresh = state gap =>
+    match did: write.apply state with
+      | Ok middle => add.aboveFresh middle gap
+      | Err _ => byComputing
 }
 
 --| The row as it is saved: `make`'s, with the made number in its column.
@@ -84,6 +122,12 @@ def Sql.Made.row (made: Sql.Made db row) (make: Nat → row) (key: Nat): row := 
 def Sql.Made.given (made: Sql.Made db row): List (Sql.Field row) :=
   made.table.columns.filter (.name != made.column.name)
 
+--| Why an add is refused before sending: the table doesn't declare the
+--| column as made (`NotMade`), so the database would not number the row;
+--| or a value a database can't hold.
+def Sql.Made.refusal (made: Sql.Made db row) (new: row): Option Sql.Clash :=
+  if made.table.isMade made.column.name then made.table.unfit new else Some (NotMade made.table.name)
+
 --| Add a row whose number the database makes: `make` gives everything
 --| else, as a row for any number (`id => { id, tracking, owner }`). What
 --| is sent is `insert` of the other columns, `on conflict do nothing
@@ -91,8 +135,8 @@ def Sql.Made.given (made: Sql.Made db row): List (Sql.Field row) :=
 --| means `Taken` (another unique column's value is in use), with the
 --| table as it was.
 def Sql.Made.insert (made: Sql.Made db row) (make: Nat → row): Sql.Add db := {
-  refused = made.table.unfit (make 0),
-  steps = match made.table.unfit (make 0) with
+  refused = made.refusal (make 0),
+  steps = match made.refusal (make 0) with
     | Some _ => []
     | None => [
       {
@@ -109,7 +153,10 @@ def Sql.Made.insert (made: Sql.Made db row) (make: Nat → row): Sql.Add db := {
   read = Sql.Stored.only made.table.name made.column.name,
   rest = key => [],
   fresh = made.fresh,
-  apply = key => (made.table.insert (made.row make key)).apply,
+  apply = key state =>
+    match made.refusal (made.row make key) with
+      | Some clash => Err clash
+      | None => made.table.settle state [made.row make key, ..made.table.rows state],
   above = made.above,
   aboveFresh = state gap =>
     let key := made.above state + gap
@@ -123,8 +170,33 @@ def Sql.Made.insert (made: Sql.Made db row) (make: Nat → row): Sql.Add db := {
             Void.impossible (arithmetic)))
 }
 
+--| An add that is always refused, with nothing sent.
+def Sql.Add.never (clash: Sql.Clash): Sql.Add db := {
+  refused = Some clash,
+  steps = [],
+  read = cells => Err { table = "", column = "", wrong = NoColumn },
+  rest = key => [],
+  fresh = state key => True,
+  apply = key state => Err clash,
+  above = state => 0,
+  aboveFresh = state gap => byComputing
+}
+
+--| Add a row to a table whose number the database makes
+--| ([`Sql.Made.insert`]): `Parcels.table.add (id => { id, tracking,
+--| owner })`. Refused with `NotMade`, nothing sent, when the table
+--| declares no made column.
+def Sql.Table.add (table: Sql.Table db row) (make: Nat → row): Sql.Add db := match table.made with
+  | Some column => (table.makes column).insert make
+  | None => Sql.Add.never (NotMade table.name)
+
+--| For this library's tests: [`Sql.Example.table`] with `a` made by the
+--| database.
+def Sql.Example.numbered: Sql.Table (List (Nat, Option Nat)) (Nat, Option Nat) :=
+  { Sql.Example.table | made = Some Sql.Example.a }
+
 test "Sql: an add sends every column but the made one, and returns it" :=
-  let add := (Sql.Example.table.makes Sql.Example.a).insert (a => (a, Some 5))
+  let add := Sql.Example.numbered.add (a => (a, Some 5))
   add.steps.map (.statement)
     == [
       {
@@ -134,14 +206,73 @@ test "Sql: an add sends every column but the made one, and returns it" :=
     ]
 
 test "Sql: run on the model, an add's number is one no row has, whichever gap" :=
-  let add := (Sql.Example.table.makes Sql.Example.a).insert (a => (a, Some 5))
+  let add := Sql.Example.numbered.add (a => (a, Some 5))
   add.run 0 [(1, None), (3, None)] == Ok (5, [(5, Some 5), (1, None), (3, None)])
     ∧ add.run 1 [(1, None), (3, None)] == Ok (6, [(6, Some 5), (1, None), (3, None)])
 
 test "Sql: an add then a write that uses the number; refused together" :=
-  let made := Sql.Example.table.makes Sql.Example.a
-  let both := made.insert (a => (a, None)) |> .then (a => Sql.Example.table.insert (a + 1, Some a))
-  let clash := made.insert (a => (a, None)) |> .then (a => Sql.Example.table.insert (1, Some a))
-  both.run 0 [(1, None)] == Ok (2, [(3, Some 2), (2, None), (1, None)])
+  let both := Sql.Example.numbered.add (a => (a, None)) |> .then (a => Sql.Example.numbered.change (a, Some a))
+  let clash := Sql.Example.numbered.add (a => (a, None)) |> .then (a => Sql.Example.table.insert (1, Some a))
+  both.run 0 [(1, None)] == Ok (2, [(2, Some 2), (1, None)])
     ∧ clash.run 0 [(1, None)] == Err (Taken "pairs")
-    ∧ (both.rest 2).length == 1
+    ∧ (both.rest 2).length == 2
+
+test "Sql: a made column can't be given or set; a change by the key leaves it out" :=
+  let numbered := Sql.Example.numbered
+  (numbered.insert (7, None)).refused == Some (Sql.Clash.IsMade "pairs" "a")
+    ∧ (numbered.insert (7, None)).steps.isEmpty
+    ∧ (numbered.insert (7, None)).apply [] == Err (Sql.Clash.IsMade "pairs" "a")
+    ∧ (numbered.set [Sql.Example.a.to 9] (Sql.Example.a.is 1)).refused == Some (Sql.Clash.IsMade "pairs" "a")
+    ∧ (numbered.set [Sql.Example.b.to (Some 9)] (Sql.Example.a.is 1)).refused == None
+    ∧ ((numbered.change (1, Some 4)).steps.drop 1).map (.statement)
+      == [
+        { text = "update \"pairs\" set \"b\" = $1 where \"a\" = $2", values = [Sql.Value.Whole 4, Sql.Value.Whole 1] }
+      ]
+    ∧ (numbered.change (1, Some 4)).apply [(1, None)] == Ok [(1, Some 4)]
+
+test "Sql: an add to a table that declares no made column is refused, nothing sent" :=
+  let undeclared := Sql.Example.table.add (a => (a, None))
+  let mismatched := (Sql.Example.table.makes Sql.Example.a).insert (a => (a, None))
+  undeclared.refused == Some (NotMade "pairs")
+    ∧ undeclared.steps.isEmpty
+    ∧ undeclared.run 0 [] == Err (NotMade "pairs")
+    ∧ mismatched.refused == Some (NotMade "pairs")
+    ∧ mismatched.run 0 [] == Err (NotMade "pairs")
+
+test "Sql: a made column is compared with the schema both ways" :=
+  let schema: Bool → Sql.Schema := made =>
+    {
+      tables = [
+        {
+          name = "pairs",
+          columns = [
+            { name = "a", kind = Sql.Kind.IntegerKind, nullable = False, made },
+            { name = "b", kind = Sql.Kind.IntegerKind, nullable = True }
+          ],
+          key = ["a"],
+          unique = [["b"]],
+          references = []
+        }
+      ]
+    }
+  Sql.Example.numbered.faults (schema True) == []
+    ∧ Sql.Example.table.faults (schema False) == []
+    ∧ (Sql.Example.table.faults (schema True)).map (.startsWith "pairs.a is numbered by the database in the schema")
+      == [True]
+    ∧ (Sql.Example.numbered.faults (schema False)).map (.startsWith "pairs.a is `made` here and not numbered") == [True]
+
+test "Sql: a write then an add: the write's steps go first, and the number is fresh after it" :=
+  let both := Sql.Example.numbered.delete (Sql.Example.a.is 1) |> .thenAdd (Sql.Example.numbered.add (a => (a, None)))
+  both.before.map (.statement.text) == ["delete from \"pairs\" where \"a\" = $1"]
+    ∧ both.steps.length == 1
+    ∧ both.run 0 [(1, None), (2, None)] == Ok (3, [(3, None), (2, None)])
+    ∧ both.run 1 [(1, None), (2, None)] == Ok (4, [(4, None), (2, None)])
+
+test "Sql: an add whose later write can't be held says so once the number is known" :=
+  let add :=
+    Sql.Example.numbered.add (a => (a, None)) |> .then (a => Sql.Example.table.insert (a + 1, Some 9223372036854775808))
+  add.refused == None
+    ∧ add.unfit 2 == Some (Sql.Clash.CantHold "pairs" "b")
+    ∧ (add.rest 2).isEmpty
+    ∧ add.run 0 [(1, None)] == Err (Sql.Clash.CantHold "pairs" "b")
+    ∧ (Sql.Example.numbered.add (a => (a, None))).unfit 2 == None

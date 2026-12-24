@@ -269,7 +269,7 @@ fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     }
     let lib = Lib::new(cx, *span)?;
     let proof = crate::queue::counted_search(cx, expected, crate::queue::Search::Omega, |cx| {
-        prove_reading_records(cx, &lib, expected, &extra, *span)
+        prove_with_chains(cx, &lib, expected, &extra, *span)
     })
     .inspect_err(|_| {
         // The enclosing `match` may check this arm again with its equation.
@@ -277,6 +277,44 @@ fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     })?;
     note_redundant_items(cx, &lib, facts, &extra, expected, *span);
     Ok(proof)
+}
+
+/// `arithmetic` as written: [`prove_reading_records`], and if that fails
+/// with a search out of depth for its case splits, once more with chains of
+/// them free ([`search::Limits::chains`]). The first try is the search
+/// every earlier proof was found by, so a proof it finds stays as it was;
+/// only a goal it gives up on is searched the second way. The second try is
+/// held to [`HINT_TRY`], so that it never turns "not proved" into "out of
+/// resources".
+fn prove_with_chains(
+    cx: &mut Ctx,
+    lib: &Lib,
+    expected: &Value,
+    extra: &[Extra],
+    span: Span,
+) -> Result<Term> {
+    lib.too_deep.set(false);
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let first = match prove_reading_records(cx, lib, expected, extra, span) {
+        Err(e) if !crate::undo::fatal(&e) && lib.too_deep.get() => e,
+        settled => return settled,
+    };
+    // In the `t` of a `cases`, a failure tells it to go on splitting: the
+    // second try waits for its last tries, so the cases it proves by
+    // splitting keep their proofs.
+    if crate::cases::left_to_last_try(cx) {
+        return Err(first);
+    }
+    let tried = within_try(cx, HINT_TRY, |cx| {
+        snapshot.restore(cx);
+        lib.chains.set(true);
+        prove_reading_records(cx, lib, expected, extra, span)
+    });
+    lib.chains.set(false);
+    match tried {
+        Some(result) => result,
+        None => Err(first),
+    }
 }
 
 /// `arithmetic` as written: [`prove_goal`] from the hypotheses and the
@@ -500,6 +538,7 @@ const AUTO_LIMITS: search::Limits = search::Limits {
     rows: 2_000,
     depth: 2,
     splits: 2,
+    chains: false,
 };
 
 /// `arithmetic` for an `auto` argument nothing else proves (`auto.rs`): as

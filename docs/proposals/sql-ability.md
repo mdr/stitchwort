@@ -112,7 +112,7 @@ Sql.transaction (body: () → {Sql db, Fail, Throw r} a) : {Sql db, Fail, Throw 
 
 Sql.onModel start order prog   -- the model: a `db` value, no database
 Sql.recording prog             -- passes everything on, and lists what was sent
-Sql.overPostgres settings schema prog   -- a connection; not built
+Sql.overPostgres settings schema prog   -- a connection (built since: Sql/OverPostgres.sw)
 ```
 
 ### What it proves
@@ -300,7 +300,14 @@ delivery sends:
  "insert into \"events\" (…) values ($1, $2, $3) on conflict do nothing returning \"id\"", "commit"]
 ```
 
-**Real**, `Sql.overPostgres settings schema prog`: not built. Its shape is
+**Real**, `Sql.overPostgres settings schema prog`. **Built since** (SW-7999,
+`Sql/OverPostgres.sw`), and not as the rest of this paragraph expected: the
+ability has no "run again" answer. The handler keeps the program's
+continuation from `Begin` in its own state until the transaction ends, and
+at a conflict resumes it a second time, so `Sql.transaction` is the same
+function on the model and on the server; "Step 4" of
+[sql-library.md](sql-library.md) says how. When this paper was written it
+was not built: its shape is
 checked in the probe by a stand-in of the same type that fails every
 operation (`Db.connected`), under which `main` above checks **[run]**. It
 does what the trial's rules say; `Sql.transaction`'s re-running sits between

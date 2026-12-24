@@ -3125,7 +3125,7 @@ impl<'g> Printer<'g> {
             && !self.calls.get()
             && matches!(
                 self.g.env.registry().def_builtin(id),
-                Some(Builtin::Append | Builtin::TextAppend)
+                Some(Builtin::Append | Builtin::TextAppend | Builtin::BytesAppend)
             )
         {
             return Some(("++", Prec::Append, lhs, rhs));
@@ -3779,7 +3779,9 @@ impl<'g> Printer<'g> {
             return Some((op, operand, lhs, rhs));
         }
         let op = match reg.def_builtin(*id)? {
-            Builtin::Append | Builtin::TextAppend if !self.calls.get() => "++",
+            Builtin::Append | Builtin::TextAppend | Builtin::BytesAppend if !self.calls.get() => {
+                "++"
+            }
             _ => return None,
         };
         Some((op, Prec::Add, lhs, rhs))

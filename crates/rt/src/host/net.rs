@@ -22,8 +22,9 @@
 //! **Connecting.** `connect` has one time limit for all of it. The system's
 //! lookup of a name has no limit of its own and can't be given one, so it
 //! runs on a thread that owns nothing but the name ([`within`]): past the
-//! limit the thread is left to finish and its answer is dropped. Each
-//! address is then tried with what is left of the limit, by the standard
+//! limit the thread is left to finish and its answer is dropped; with no
+//! time allowed none is started. Each address is then tried, one at a
+//! time, with its share of what is left of the limit, by the standard
 //! library's `connect_timeout`, which owns the socket until it is
 //! connected and closes it on any failure: no descriptor exists here that
 //! isn't either in the table or already closed. A request to stop doesn't
@@ -128,6 +129,48 @@ fn within<T: Send + 'static>(
 
 fn timed_out() -> Wire {
     failure("TimedOut", "no connection was made in the time allowed")
+}
+
+/// The least an address is given while that much time is left: under it,
+/// a slow but good first address would be given up on too soon.
+const LEAST_SHARE: Duration = Duration::from_secs(2);
+
+/// How long to give the next address, with `left` of the limit and
+/// `addresses` still to try, this one included: an even share, so that one
+/// which never answers can't use up the others' time, but at least
+/// [`LEAST_SHARE`] while there is that much (Go's rule, `net.partialDeadline`).
+fn share(left: Duration, addresses: usize) -> Duration {
+    let even = left / u32::try_from(addresses.max(1)).unwrap_or(u32::MAX);
+    even.max(LEAST_SHARE).min(left)
+}
+
+/// A connection to the first of `addresses` that answers before `until`,
+/// each tried in turn, one socket at a time, for its [`share`] of the time
+/// left; or the failure to answer with: the first address's, which is
+/// `TimedOut` if it used up its share or there was no time for it.
+fn connect_to(addresses: &[SocketAddr], until: Instant) -> Result<TcpStream, Wire> {
+    let mut first = None;
+    for (tried, address) in addresses.iter().enumerate() {
+        let left = until.saturating_duration_since(Instant::now());
+        // `connect_timeout` refuses a limit of no time at all.
+        if left.is_zero() {
+            first.get_or_insert_with(timed_out);
+            break;
+        }
+        // The socket is the standard library's until this returns: it
+        // closes it on a failure and when the time passes.
+        match TcpStream::connect_timeout(address, share(left, addresses.len() - tried)) {
+            Ok(stream) => return Ok(stream),
+            Err(error) => {
+                first.get_or_insert_with(|| match error.kind() {
+                    io::ErrorKind::TimedOut => timed_out(),
+                    io::ErrorKind::ConnectionRefused => failure("Refused", error.to_string()),
+                    _ => system_failure(&error),
+                });
+            }
+        }
+    }
+    Err(first.unwrap_or_else(|| failure("NoSuchName", "the name has no address")))
 }
 
 /// What a handle is of.
@@ -443,11 +486,9 @@ impl Net {
     /// system to look up. Answers the connection's `Number handle`; or
     /// `NoSuchName` if the lookup fails or finds no address, `Refused` if
     /// nothing listens there, `TimedOut` if `millis` milliseconds pass
-    /// first, lookup included (at once, for a limit of zero), and
-    /// otherwise as the system says. A name's addresses are tried in the
-    /// system's order, each with the time that is left; if none connects
-    /// the answer is the first one's failure, or `TimedOut` if the time
-    /// ran out.
+    /// first, lookup included (at once and with no lookup, for a limit of
+    /// zero), and otherwise as the system says. A name's addresses are
+    /// tried in the system's order ([`connect_to`]).
     pub fn connect(&mut self, argument: Wire) -> Wire {
         let Wire::Items(items) = argument else {
             return wrong_shape("net.connect");
@@ -466,6 +507,11 @@ impl Net {
         };
         if !self.has_room() {
             return failure("TooMany", format!("{MAX_OPEN} handles are open"));
+        }
+        // Before any lookup: with no time there is nothing to look a name
+        // up for, and a lookup begun can't be stopped.
+        if Instant::now() >= until {
+            return timed_out();
         }
         let addresses = match host.parse::<IpAddr>() {
             Ok(address) => vec![SocketAddr::new(address, port)],
@@ -486,37 +532,17 @@ impl Net {
                 }
             }
         };
-        let mut first = None;
-        for address in addresses {
-            let left = until.saturating_duration_since(Instant::now());
-            // `connect_timeout` refuses a limit of no time at all.
-            if left.is_zero() {
-                return timed_out();
-            }
-            // The socket is the standard library's until this returns: it
-            // closes it on a failure and when the time passes.
-            match TcpStream::connect_timeout(&address, left) {
-                Ok(stream) => {
-                    // As for an accepted caller: only a tuning.
-                    let _ = stream.set_nodelay(true);
-                    if let Err(error) = stream.set_nonblocking(true) {
-                        return system_failure(&error);
-                    }
-                    return self.insert(Open::Socket(stream));
+        match connect_to(&addresses, until) {
+            Ok(stream) => {
+                // As for an accepted caller: only a tuning.
+                let _ = stream.set_nodelay(true);
+                if let Err(error) = stream.set_nonblocking(true) {
+                    return system_failure(&error);
                 }
-                Err(error) => match error.kind() {
-                    // It had all the time that was left.
-                    io::ErrorKind::TimedOut => return timed_out(),
-                    io::ErrorKind::ConnectionRefused => {
-                        first.get_or_insert_with(|| failure("Refused", error.to_string()));
-                    }
-                    _ => {
-                        first.get_or_insert_with(|| system_failure(&error));
-                    }
-                },
+                self.insert(Open::Socket(stream))
             }
+            Err(failed) => failed,
         }
-        first.unwrap_or_else(|| failure("NoSuchName", "the name has no address"))
     }
 
     /// `net.receive`: `Items [Number handle, Number millis]`. Answers what
@@ -956,38 +982,119 @@ mod tests {
         }
     }
 
-    /// A listener whose queue is full answers nobody (Linux drops the
-    /// request to connect, and the caller tries again for minutes): the
-    /// limit ends the wait, and the socket that never connected is not in
-    /// the table. Elsewhere a full queue refuses or behaves otherwise, so
-    /// the time limit on a real connection is tested on Linux only.
-    #[cfg(target_os = "linux")]
-    #[allow(unsafe_code)]
+    /// A listener on the loopback interface that answers nobody, and the
+    /// callers that fill its queue, to be kept while it should stay
+    /// silent. Nothing accepts from it, so once the system's queue for it
+    /// is full a request to connect is dropped, on Linux and macOS both,
+    /// and the caller is left waiting: callers are added until the first
+    /// one that isn't answered (about 130: the standard library asks for a
+    /// queue of 128). `None`, with a line saying so, if the process may
+    /// not open enough descriptors to fill it.
+    fn silent() -> Option<(TcpListener, Vec<TcpStream>, SocketAddr)> {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a listener");
+        let address = listener.local_addr().expect("its address");
+        let mut held = Vec::new();
+        for _ in 0..600 {
+            match TcpStream::connect_timeout(&address, Duration::from_millis(250)) {
+                Ok(caller) => held.push(caller),
+                Err(error) if error.kind() == io::ErrorKind::TimedOut => {
+                    return Some((listener, held, address));
+                }
+                Err(error) => {
+                    eprintln!(
+                        "SKIPPED a listener that answers nobody: after {} callers, {error}",
+                        held.len()
+                    );
+                    return None;
+                }
+            }
+        }
+        panic!("the queue of a listener that accepts nobody never filled");
+    }
+
+    /// The limit ends the wait for a listener that never answers, and the
+    /// socket that never connected is not in the table.
     #[test]
     fn a_listener_that_never_answers_is_timed_out_at_the_limit_and_nothing_is_left_open() {
-        let silent = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a listener");
-        // SAFETY: the descriptor is a live listening socket's; listening
-        // again only changes how many callers may queue.
-        assert_eq!(unsafe { libc::listen(silent.as_raw_fd(), 0) }, 0);
-        let port = silent.local_addr().expect("its address").port();
+        let Some((_listener, _held, address)) = silent() else {
+            return;
+        };
         let mut net = Net::default();
-        let mut connected = 0;
-        let mut last = None;
-        for _ in 0..64 {
-            let started = Instant::now();
-            let answer = connect(&mut net, "127.0.0.1", port, 150);
-            if matches!(answer, Wire::Number(_)) {
-                connected += 1;
-                continue;
-            }
-            last = Some((answer, started.elapsed()));
-            break;
-        }
-        let (answer, waited) = last.expect("the queue never filled");
+        let started = Instant::now();
+        let answer = connect(&mut net, "127.0.0.1", address.port(), 150);
+        let waited = started.elapsed();
         assert_eq!(code(&answer), "TimedOut");
         assert!(waited >= Duration::from_millis(150), "{waited:?}");
         assert!(waited < Duration::from_secs(20), "{waited:?}");
-        assert_eq!(open(&net), connected);
+        assert_eq!(open(&net), 0);
+    }
+
+    /// The first address of a name never answers and the second does: the
+    /// first gets its share of the time, not all of it, and the second is
+    /// reached inside the one limit.
+    #[test]
+    fn an_address_that_never_answers_leaves_time_for_the_next() {
+        let Some((_listener, _held, never)) = silent() else {
+            return;
+        };
+        let answering = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a listener");
+        let answers = answering.local_addr().expect("its address");
+        let started = Instant::now();
+        let connected = connect_to(&[never, answers], started + Duration::from_secs(6));
+        let waited = started.elapsed();
+        let stream = connected.unwrap_or_else(|failed| panic!("{failed:?} after {waited:?}"));
+        assert_eq!(stream.peer_addr().expect("its peer"), answers);
+        // Half of six seconds went on the first.
+        assert!(waited >= Duration::from_millis(2900), "{waited:?}");
+        assert!(waited < Duration::from_millis(5500), "{waited:?}");
+        // With nobody answering, the whole limit is used and no more, and
+        // the answer is the first one's.
+        let started = Instant::now();
+        let failed = connect_to(&[never, never], started + Duration::from_millis(400));
+        let waited = started.elapsed();
+        assert_eq!(code(&failed.expect_err("nobody answers")), "TimedOut");
+        assert!(waited >= Duration::from_millis(400), "{waited:?}");
+        assert!(waited < Duration::from_secs(5), "{waited:?}");
+    }
+
+    /// An address's share: an even part of what is left, but two seconds
+    /// while there are two, and never more than is left.
+    #[test]
+    fn an_address_gets_an_even_share_of_at_least_two_seconds() {
+        let seconds = Duration::from_secs;
+        assert_eq!(share(seconds(10), 2), seconds(5));
+        assert_eq!(share(seconds(9), 3), seconds(3));
+        assert_eq!(share(seconds(3), 2), seconds(2));
+        assert_eq!(share(seconds(3), 30), seconds(2));
+        assert_eq!(share(seconds(1), 2), seconds(1));
+        assert_eq!(share(seconds(7), 1), seconds(7));
+        assert_eq!(share(seconds(7), 0), seconds(7));
+        assert_eq!(share(Duration::ZERO, 3), Duration::ZERO);
+    }
+
+    /// With no time allowed there is nothing to look a name up for: no
+    /// lookup is started, so none is left under way, and the answer is
+    /// `TimedOut` even when every place for a lookup is taken.
+    #[test]
+    fn a_connect_by_name_with_no_time_starts_no_lookup() {
+        let _one = looking_up();
+        let mut net = Net::default();
+        let (release, held) = mpsc::channel::<()>();
+        let held = std::sync::Arc::new(std::sync::Mutex::new(held));
+        loop {
+            let held = held.clone();
+            let failed = within(Instant::now(), move || {
+                let _ = held.lock().map(|held| held.recv());
+            })
+            .expect_err("no time was allowed");
+            if code(&failed) == "TooMany" {
+                break;
+            }
+        }
+        for _ in 0..40 {
+            assert_eq!(code(&connect(&mut net, "localhost", 80, 0)), "TimedOut");
+        }
+        drop(release);
     }
 
     #[test]

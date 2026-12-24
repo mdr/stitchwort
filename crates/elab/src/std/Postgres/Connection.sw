@@ -21,6 +21,7 @@ import Postgres.Failure (
 )
 import Postgres.Attempt (Returned, Refusing, Stopped)
 import Postgres.Ended (Saved, Declined, NotSaved, NobodyKnows)
+import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 
 --| A connection to a PostgreSQL server over [`Net`]: connecting and
 --| signing in, statements, transactions that run again on a conflict, and
@@ -446,8 +447,7 @@ def Postgres.Connection.attempt (connection: Postgres.Connection) (body: () → 
           | Ok value => { attempt = Returned value, connection = link, begun }
           | Err refusal => { attempt = Refusing refusal, connection = link, begun }
       | Postgres.Asking.ask query, resume => link begun =>
-        let queries :=
-          if begun then [query] else [Postgres.Connection.begin, Postgres.Query.plain "SAVEPOINT body", query]
+        let queries := if begun then [query] else Postgres.Connection.opening ++ [query]
         match link.exchange queries with
           | (Err failure, after) => { attempt = Stopped failure, connection = after, begun = True }
           | (Ok answers, after) =>
@@ -472,6 +472,48 @@ def Postgres.Connection.rolledBack (connection: Postgres.Connection): {Net, Cloc
   if connection.isOpen ∧ connection.status != Idle then (connection.exchange [Postgres.Query.plain "ROLLBACK"]).snd
   else connection
 
+--| Whether the failure is the server taking a whole transaction back for
+--| a conflict, so that running it again from its beginning can cure it.
+def Postgres.Failure.isConflict: Postgres.Failure → Bool
+  | StatementRefused error => error.isConflict
+  | _ => False
+
+--| What opens a transaction, sent with its first statement: `BEGIN`, and
+--| a savepoint under the body for a refusal to go back to.
+def Postgres.Connection.opening: List Postgres.Query :=
+  [Postgres.Connection.begin, Postgres.Query.plain "SAVEPOINT body"]
+
+--| What ends a transaction whose body returned.
+def Postgres.Connection.saving: List Postgres.Query := [Postgres.Query.plain "COMMIT"]
+
+--| What ends a transaction whose body refused: its writes go back to the
+--| savepoint, and its reads are committed, since what it read counts only
+--| once that commit succeeds.
+def Postgres.Connection.declining: List Postgres.Query :=
+  [Postgres.Query.plain "ROLLBACK TO SAVEPOINT body", Postgres.Query.plain "COMMIT"]
+
+--| How the statements that end a transaction were answered.
+type Postgres.Closing =
+  | Committed -- `COMMIT` was answered `COMMIT`
+  | Again -- a conflict: nothing was saved, and the transaction may run again from its beginning
+  | Unsaved (why: Postgres.Failure) -- nothing was saved, and running it again is no cure
+  | Unanswered (why: Postgres.Lost) -- the connection was lost before the answer: if a `COMMIT` of writes was sent, nobody knows whether they were saved
+
+--| Sends the statements that end a transaction
+--| ([`Postgres.Connection.saving`] or [`Postgres.Connection.declining`])
+--| and says how it ended.
+--| Unless it is `Committed` or `Unanswered`, the connection comes back
+--| rolled back and idle.
+def Postgres.Connection.closing (connection: Postgres.Connection) (queries: List Postgres.Query):
+    {Net, Clock} (Postgres.Closing, Postgres.Connection) :=
+  match connection.exchange queries with
+    | (Ok answers, after) =>
+      if (answers.last.map (.tag)) == Some "COMMIT" then (Committed, after)
+      else (Unsaved (OutOfTurn "the server rolled the transaction back"), after.rolledBack)
+    | (Err (Lost why), after) => (Unanswered why, after)
+    | (Err failure, after) =>
+      if failure.isConflict then (Again, after.rolledBack) else (Unsaved failure, after.rolledBack)
+
 --| `body` as one transaction, with `left` tries left of `tries`.
 def Postgres.Connection.rerunning (connection: Postgres.Connection)
     (tries: Nat) (body: () → {Postgres.Asking, Throw r} a):
@@ -481,30 +523,21 @@ def Postgres.Connection.rerunning (connection: Postgres.Connection)
     let ran := connection.attempt body
     let ending :=
       (queries: List Postgres.Query) (saved: Postgres.Ended r a) (lost: Postgres.Lost → Postgres.Ended r a) =>
-        match ran.connection.exchange queries with
-          | (Ok answers, after) =>
-            if (answers.last.map (.tag)) == Some "COMMIT" then (saved, after)
-            else (NotSaved (OutOfTurn "the server rolled the transaction back"), after.rolledBack)
-          | (Err (StatementRefused error), after) =>
-            if error.isConflict then after.rolledBack.rerunning tries body left
-            else (NotSaved (StatementRefused error), after.rolledBack)
-          | (Err (Lost why), after) => (lost why, after)
-          | (Err failure, after) => (NotSaved failure, after)
+        match ran.connection.closing queries with
+          | (Committed, after) => (saved, after)
+          | (Again, after) => after.rerunning tries body left
+          | (Unsaved why, after) => (NotSaved why, after)
+          | (Unanswered why, after) => (lost why, after)
     match ran.attempt with
       | Returned value =>
-        if ran.begun then ending [Postgres.Query.plain "COMMIT"] (Saved value) (why => NobodyKnows why)
+        if ran.begun then ending Postgres.Connection.saving (Saved value) (why => NobodyKnows why)
         else (Saved value, ran.connection)
       | Refusing refusal =>
-        if ran.begun then
-          ending
-            [Postgres.Query.plain "ROLLBACK TO SAVEPOINT body", Postgres.Query.plain "COMMIT"]
-            (Declined refusal)
-            (why => NotSaved (Lost why))
+        if ran.begun then ending Postgres.Connection.declining (Declined refusal) (why => NotSaved (Lost why))
         else (Declined refusal, ran.connection)
-      | Stopped (StatementRefused error) =>
-        if error.isConflict then ran.connection.rolledBack.rerunning tries body left
-        else (NotSaved (StatementRefused error), ran.connection.rolledBack)
-      | Stopped failure => (NotSaved failure, ran.connection.rolledBack)
+      | Stopped failure =>
+        if failure.isConflict then ran.connection.rolledBack.rerunning tries body left
+        else (NotSaved failure, ran.connection.rolledBack)
 
 --| Runs `body` as one serializable transaction, and runs it again from
 --| its beginning, up to `tries` times in all, when the server takes it

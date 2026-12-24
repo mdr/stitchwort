@@ -20,6 +20,12 @@ pub(super) fn read_context<'l>(cx: &mut Ctx, lib: &'l Lib, extra: &[Extra]) -> R
         let name = cx
             .name_of_level(level)
             .map_or_else(|| cx.names[level].to_string(), str::to_string);
+        // The fact of an `if` whose test was given no name has none to show.
+        let name = if name == crate::check::TEST_FACT {
+            "the `if`'s test".to_string()
+        } else {
+            name
+        };
         let proof = Term::Var(cx.level() - 1 - level);
         let ty = cx.types[level].clone();
         if cx.lets[level].is_some()
@@ -391,7 +397,14 @@ pub(super) fn linear_once(
             ints: ints.clone(),
         };
         let made = std::cell::Cell::new(0);
-        let refuted = search::refute_counted(&problem, lib.limits, &made);
+        let limits = search::Limits {
+            chains: lib.chains.get(),
+            ..lib.limits
+        };
+        let refuted = search::refute_counted(&problem, limits, &made);
+        if matches!(refuted, Err(search::Failure::Depth)) {
+            lib.too_deep.set(true);
+        }
         // The rows cost no evaluation steps, and each case split searches
         // again: with the records' facts, they count towards the limit that
         // try has ([`super::with_records`]).

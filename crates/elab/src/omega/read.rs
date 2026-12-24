@@ -491,6 +491,35 @@ impl Reader<'_> {
                     return Ok(());
                 };
                 let p = force(&cx.g(), p)?;
+                // `¬¬q` for an equation `q` of numbers or of `Bool`s (which
+                // `a ≤ b` and `a < b` are): `q`, since it is decided. So the
+                // `else` of `if h: n != 0` gives `n = 0`.
+                if let Some(q) = negated(cx, lib, &p)? {
+                    let q = force(&cx.g(), q)?;
+                    let q = native_relation(cx, lib, &q)?.unwrap_or(q);
+                    let Value::Eq(ty, a, b) = &q else {
+                        return Ok(());
+                    };
+                    let [nat, int, bool] = lib.dec_eq;
+                    let decide = if is_data(cx, ty, lib.nat)? {
+                        nat
+                    } else if is_data(cx, ty, lib.int)? {
+                        int
+                    } else if is_data(cx, ty, lib.bool)? {
+                        bool
+                    } else {
+                        return Ok(());
+                    };
+                    let (decision, _) = lemma(cx, decide, &[both(cx, a)?, both(cx, b)?])?;
+                    let decided = cx.eval(&decision)?;
+                    let args = [
+                        both(cx, &q)?,
+                        (decision, decided),
+                        (proof.clone(), prop.clone()),
+                    ];
+                    let (holds, ty) = lemma(cx, lib.not_not_of, &args)?;
+                    return self.read(cx, holds, &ty, origin, depth + 1);
+                }
                 match &p {
                     Value::Eq(ty, l, r)
                         if is_data(cx, ty, lib.bool)? && is_ctor(cx, r, lib.tru)? =>
