@@ -123,7 +123,7 @@ test "Sql.Migrate.apply: a file whose second statement fails says nothing of it 
     ]
     (Sql.Migrate.Tests.applied [Sql.Migrate.Tests.seats, Sql.Migrate.Tests.rows])
     == (
-      "refused: 0001_seats.sql: run and recorded, in one transaction\n0002_rows.sql failed, and nothing of it was kept: error 42P07: something about the row saw",
+      "refused: 0001_seats.sql: run and recorded, in one transaction\n0002_rows.sql failed at statement 2 of 2, `create index on seats (row)`, and nothing of it was kept: error 42P07: something about the row saw",
       []
     )
 
@@ -156,6 +156,48 @@ test "Sql.Migrate.apply: a refusal shows all the server said: its message, the p
       []
     )
 
+test "Sql.Migrate: a refusal after a file's own statements is said to be at its record or at the end" :=
+  let file := ["create table seats (who text)", "insert into seats (who) values ('ada'), ('bob'), ('cy')"]
+  let placed := Sql.Migrate.placed file
+  placed (Some 1) == " at statement 2 of 2, `insert into seats (who) values ('ada'), …`"
+    ∧ placed (Some 2) == " as it was being recorded, after all its statements"
+    ∧ placed (Some 3) == " at the end, as what its statements did was being saved"
+    ∧ placed None == ""
+    ∧ Sql.Migrate.placed ["drop table seats"] (Some 0) == ""
+
+test "Sql.Migrate.apply: a file may take an hour, and a server gone meanwhile is noticed" :=
+  let file := Sql.Migrate.Tests.seats
+  let flush := Postgres.Tests.bare 72
+  let sent :=
+    (Postgres.Exchange.write (Sql.Migrate.Tests.sent file ["create table seats (who text primary key)"])).getOr
+        Bytes.empty
+  let waited := (ending: List Net.Step) =>
+    let server :=
+      Net.Exchange.peer
+        ([
+          Postgres.Tests.hello,
+          Sql.Migrate.Tests.locks "true",
+          Sql.Migrate.Tests.makesRecord,
+          Sql.Migrate.Tests.reads [],
+          { hears = sent, does = [Net.Step.Waits (Duration.ofSeconds 3600), ..ending] }
+        ]
+          ++ List.replicate 119 { hears = flush, does = [] }
+          ++ [Sql.Migrate.Tests.unlocks, Postgres.Tests.goodbye])
+    (Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.answeringTimed Net.Faults.none [server] (() =>
+        match Entropy.predictable 0 (() => Postgres.connect Postgres.Tests.desk) with
+          | Err failure => failure.describe
+          | Ok connection =>
+            let (said, after) := Sql.Migrate.Tests.applied [file] connection
+            let _ := after.close
+            "${said} (${after.settings.replyWithin.toSeconds}, ${after.settings.probeEvery.isSome})"))).fst
+  waited [
+    Net.Step.Says (Bytes.concat [Sql.Verify.Tests.answer [], Sql.Verify.Tests.answer [], Postgres.Tests.ready Idle])
+  ]
+    == "0001_seats.sql: run and recorded, in one transaction (30, False)"
+    ∧ (waited [Net.Step.Resets]).startsWith
+        "refused: 0001_seats.sql was sent, and the connection was lost (the network failed: PeerGone)"
+
 test "Sql.Migrate.apply: a refused file that ran a `do` block isn't said to have left nothing" :=
   let file: Sql.Migration :=
     { number = 1, file = "0001_do.sql", text = "do $$ begin commit; end $$;\ndrop table gone;\n" }
@@ -175,7 +217,7 @@ test "Sql.Migrate.apply: a refused file that ran a `do` block isn't said to have
     ]
     (Sql.Migrate.Tests.applied [file])
     == (
-      "refused: 0001_do.sql failed, and nothing of it was kept, unless a `do` or `call` in it committed for itself (look at the database): error 42P01: something about the row saw",
+      "refused: 0001_do.sql failed at statement 1 of 2, `do \$\$ begin commit; end \$\$`, and nothing of it was kept, unless a `do` or `call` in it committed for itself (look at the database): error 42P01: something about the row saw",
       []
     )
 

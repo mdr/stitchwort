@@ -1,0 +1,462 @@
+-- Chapter 14: a bicycle workshop's service with a database. Its tables,
+-- queries and writes, tested on a model with no database; its handlers
+-- and routes; and a rule proved about every request.
+import Std (
+  Bool,
+  Clock,
+  Entropy,
+  Env,
+  Fail,
+  Http,
+  IO,
+  Json,
+  List,
+  Nat,
+  Net,
+  Option,
+  Postgres,
+  Result,
+  SafeNat,
+  Sql,
+  Text,
+  Throw,
+  Void,
+  byDecision
+)
+import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
+import Std.Http.Method (Get, Post)
+import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)
+import Std.Sql.Way (Kept, Reversed)
+import Std.Sql.Answer (Known, Broken)
+import Std.Sql.Mark (Begin, Commit, TakeBack)
+
+-- begin records
+--| A bicycle left for repair. The database numbers the jobs.
+type Job = { id: Nat, bike: Text, owner: Text, done: Bool }
+
+--| What a finished job cost, in pence.
+type Charge = { job: Nat, pence: Nat }
+
+--| Everything the workshop's database holds: the model of it.
+type Shop = { jobs: List Job, charges: List Charge }
+-- end records
+
+-- begin tables
+--| A charge is for a job: `charges.job` refers to `jobs.id`.
+def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link "charges" (.charges) (.job) "jobs" (.jobs) (.id)
+
+def Jobs.table: Sql.Table Shop Job :=
+  Sql.table "jobs"
+    (.jobs)
+    (Sql.Shape.of ((id: Nat) (bike owner: Text) (done: Bool) => { id, bike, owner, done })
+      |> .with (.id)
+      |> .with (.bike)
+      |> .with (.owner)
+      |> .with (.done))
+    (whole := job => byComputing)
+    (key := (.id))
+    |> .withMade (.id)
+    |> .withReferrer Shop.chargeOf
+
+def Charges.table: Sql.Table Shop Charge :=
+  Sql.table "charges"
+    (.charges)
+    (Sql.Shape.of ((job pence: Nat) => { job, pence }) |> .with (.job) |> .with (.pence))
+    (whole := charge => byComputing)
+    (key := (.job))
+    |> .withReference Shop.chargeOf
+-- end tables
+
+-- begin schema
+--| The database's tables as they should be, as data: written by
+--| `Sql.Migrate` from the migrations (`workshop-migrate.sw`), not by hand.
+def Schema.current: Sql.Schema := {
+  tables = [
+    {
+      name = "charges",
+      columns = [
+        { name = "job", kind = IntegerKind, nullable = False },
+        { name = "pence", kind = IntegerKind, nullable = False }
+      ],
+      key = ["job"],
+      unique = [],
+      references = [{ column = "job", target = "jobs", key = "id" }],
+      checks = []
+    },
+    {
+      name = "jobs",
+      columns = [
+        { name = "id", kind = IntegerKind, nullable = False, made = True },
+        { name = "bike", kind = TextKind, nullable = False },
+        { name = "owner", kind = TextKind, nullable = False },
+        { name = "done", kind = BooleanKind, nullable = False }
+      ],
+      key = ["id"],
+      unique = [],
+      references = [],
+      checks = []
+    }
+  ],
+  migrations = [
+    {
+      number = 1,
+      file = "0001_workshop.sql",
+      hash = "874f3f16e971a680854b9a4bd2ff013512a0cf70b192cc806c75b753114f1fa8"
+    }
+  ]
+}
+
+theorem jobsFit: Jobs.table.faults Schema.current = [] := byDecision
+theorem chargesFit: Charges.table.faults Schema.current = [] := byDecision
+-- end schema
+
+-- begin queries
+def jobById (id: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs (.id) id
+
+--| An owner's jobs, the oldest first.
+def jobsOf (owner: Text): Sql.Ordered Shop Job Job := Jobs.table.all |> .whereIs (.owner) owner |> .orderBy (.id)
+
+--| Everything charged so far, in pence.
+def takings: Sql.One Shop Int := Charges.table.all.total (Sql.the (.pence)).sumOrZero
+-- end queries
+
+-- begin writes
+--| Takes a bicycle in. The database gives the job its number.
+def book (bike owner: Text): Sql.Add Shop := Jobs.table.add (id => { id, bike, owner, done = False })
+
+--| Marks a job done and records its charge, both or neither.
+def finish (id pence: Nat): Sql.Write Shop :=
+  Jobs.table.set [Sql.to (.done) True] (.id) (Sql.is id) |> .then (Charges.table.insert { job = id, pence })
+-- end writes
+
+-- begin model-tests
+def shop: Shop := {
+  jobs = [
+    { id = 1, bike = "red tourer", owner = "ada", done = True },
+    { id = 2, bike = "tandem", owner = "ada", done = False },
+    { id = 3, bike = "blue folder", owner = "bob", done = False }
+  ],
+  charges = [{ job = 1, pence = 2500 }]
+}
+
+test "an owner's jobs, oldest first" := (jobsOf "ada").run shop |> .map .bike == ["red tourer", "tandem"]
+
+test "what the query sends" :=
+  (jobsOf "ada").statement.text
+    == "select \"id\", \"bike\", \"owner\", \"done\" from \"jobs\" where \"owner\" = $1 order by \"id\""
+
+test "finishing a job marks it and charges for it" :=
+  ((finish (id := 2) (pence := 4000)).apply shop).map (after =>
+    (after.jobs.filter .done |> .map .id, after.charges.map .pence))
+    == Ok ([1, 2], [4000, 2500])
+
+test "finishing it twice is refused: a job has one charge" :=
+  (finish (id := 1) (pence := 100)).apply shop == Err (Sql.Clash.Taken "charges")
+
+test "a booked job gets a number no job has, whichever the database picks" :=
+  ((book "trike" "cy").run 0 shop).map .fst != ((book "trike" "cy").run 1 shop).map .fst
+    ∧ ((book "trike" "cy").run 0 shop).map .snd.jobs.length == Ok 4
+-- end model-tests
+
+-- begin handlers
+@[json]
+type Booking = { bike: Text, owner: Text }
+
+@[json]
+type Bill = { pence: SafeNat }
+
+--| One statement: the database's answer is the job's number.
+def booked (booking: Booking): {Sql Shop, Fail, Throw ApiError} Response :=
+  match (book booking.bike booking.owner).save with
+    | Ok id => Http.created [codec := Json.digits] id
+    | Err _ => Http.refuse Status.conflict "not_booked" "the job could not be booked"
+
+--| Reads, decides and writes, as one transaction.
+def finished (id: Nat) (bill: Bill): {Sql Shop, Fail, Throw ApiError} Response := Sql.transaction (() =>
+  match (jobById id).first.fetch with
+    | None => Http.refuse Status.notFound "no_such_job" "no job has that number"
+    | Some job =>
+      match (finish id bill.pence.toNat).save with
+        | Ok _ => Http.ok job.bike
+        | Err _ => Http.refuse Status.conflict "already_finished" "that job was finished before")
+
+def listed (owner: Text): {Sql Shop, Fail} Response := Http.ok ((jobsOf owner).fetch.map .bike)
+
+def taken: {Sql Shop, Fail} Response := Http.ok "${takings.fetch}"
+-- end handlers
+
+-- begin text
+type Latest = { owner: Text, bike: Text }
+
+--| Each owner's most recent jobs, as many as asked for. A query built
+--| with pipes can't number the rows of each group; a window function
+--| does, so this one is written as SQL and read against the schema when
+--| the file is checked.
+def latestText: Sql.Checked Schema.current Nat Latest := {
+  written = Sql.written "with ranked as (select owner, bike, row_number() over (partition by owner order by id desc) as place from jobs) select owner, bike from ranked where place <= $1"
+    (Sql.Shape.of ((owner bike: Text) => { owner, bike }) |> .column "owner" .owner |> .column "bike" .bike),
+  fits = byDecision
+}
+
+--| What the text means, in the author's words: the model answers with
+--| this. Nothing checks it against the text.
+def latest: Sql.Meant Schema.current Shop Nat Latest := latestText.meaning (places way shop =>
+  (way.arrange shop.jobs).filter (job =>
+    (shop.jobs.filter (other => other.owner == job.owner && job.id < other.id)).length < places)
+    |> .map (job => { owner = job.owner, bike = job.bike }))
+
+def newest: {Sql Shop, Fail} Response :=
+  Http.ok ((latest.fetch 1).sortOn .owner |> .map (job => "${job.owner}: ${job.bike}"))
+-- end text
+
+-- begin routes
+def Paths.job: Path Nat := Path.from "jobs" |> .hole (Hole.nat "id")
+
+def respond (request: Request): {Throw ApiError, Fail, Sql Shop} Response :=
+  Http.Routes.respond
+    [
+      Route.on Post (Path.from "jobs" |> .body Booking) booked,
+      Route.on Post (Paths.job |> .at "finish" |> .body Bill) ((id, bill) => finished id bill),
+      Route.on Get (Path.from "owners" |> .hole (Hole.text "owner") |> .at "jobs") listed,
+      Route.fixed Get (Path.from "takings") (() => taken),
+      Route.fixed Get (Path.from "owners" |> .at "latest") (() => newest)
+    ]
+    request
+-- end routes
+
+-- begin served
+--| The answers to `requests` in turn, and the shop afterwards.
+def served (way: Sql.Way) (requests: List Request): (Shop, List (Nat, Text)) := Sql.onModel shop way (() =>
+  requests.map (request =>
+    let response := Http.answer respond request
+    (response.status.code, response.body.toText.getOr "")))
+
+def finish2: Request := Http.Test.post "/jobs/2/finish" ({ pence = 4000 }: Bill)
+
+test "finished once, then a 409, and a 404 for no job" :=
+  let (after, answers) := served Kept [finish2, finish2, Http.Test.post "/jobs/9/finish" ({ pence = 1 }: Bill)]
+  answers
+    == [
+      (200, "\"tandem\""),
+      (409, "{\"code\":\"already_finished\",\"message\":\"that job was finished before\"}"),
+      (404, "{\"code\":\"no_such_job\",\"message\":\"no job has that number\"}")
+    ]
+    ∧ after.charges.map .job == [2, 1]
+
+test "the takings after a job is finished, whichever way the database answers" :=
+  (served Kept [finish2, Http.Test.get "/takings"]).snd.map .snd == ["\"tandem\"", "\"6500\""]
+    ∧ (served Reversed [finish2, Http.Test.get "/takings"]).snd.map .snd == ["\"tandem\"", "\"6500\""]
+
+test "a booking answers the job's number, which a test must not name" :=
+  let book := Http.Test.post "/jobs" ({ bike = "trike", owner = "cy" }: Booking)
+  (served Kept [book, Http.Test.get "/owners/cy/jobs"]).snd.map .fst == [201, 200]
+    ∧ (served Kept [book, Http.Test.get "/owners/cy/jobs"]).snd.drop 1 == [(200, "[\"trike\"]")]
+
+test "each owner's latest job, from SQL text: the model answers with the meaning beside it" :=
+  (served Reversed [Http.Test.get "/owners/latest"]).snd == [(200, "[\"ada: tandem\",\"bob: blue folder\"]")]
+-- end served
+
+-- begin rule
+--| Every finished job has its charge. No constraint in a database says
+--| this: it holds only if every write keeps it.
+def Shop.Charged (shop: Shop): Prop := ∀ (j ∈ shop.jobs) => j.done = True → ∃ (c ∈ shop.charges) => c.job = j.id
+-- end rule
+
+-- begin writes-keep
+--| Finishing keeps the rule: the job it marks is the one it charges for.
+theorem finishCharged ∀ (shop after: Shop) (id pence: Nat) (before: shop.Charged)
+    (done: (finish id pence).apply shop = Ok after):
+    after.Charged :=
+  (rewrite (finish id pence).savedIs shop after done then
+    (j member wasDone =>
+      match List.memMapIf _ _ _ j member with
+        | (old, _, Inl (isIt, same)) => (_, Inl byComputing, rewrite same then (Sql.isSound (.id) id old isIt).flipped)
+        | (old, wasThere, Inr (_, same)) =>
+          match before old wasThere (rewrite <- same then wasDone) with
+            | (c, cMember, cIsIts) => (c, Inr cMember, rewrite same then cIsIts)))
+
+--| Booking keeps the rule, whichever number the database gives: the new
+--| job isn't done.
+theorem bookCharged ∀ (shop after: Shop) (bike owner: Text) (id: Nat)
+    (before: shop.Charged) (done: (book bike owner).Allows shop (Ok (id, after))):
+    after.Charged :=
+  (rewrite (book bike owner).savedIs shop id after done then
+    (j member wasDone =>
+      match member with
+        | Inl isNew => Void.impossible (Bool.falseNotTrue (rewrite <- isNew at wasDone then wasDone))
+        | Inr old => before j old wasDone))
+-- end writes-keep
+
+-- begin empty
+--| A shop with no jobs has no finished job without a charge.
+theorem emptyCharged: ({ jobs = [], charges = [] }: Shop).Charged := (j none => Void.impossible none)
+-- end empty
+
+--| [`Sql.Pieces`] of a database that may fail. `MayFail well failed`:
+--| either it goes on as `well`, or the program is told `why` and goes on
+--| as `failed why`.
+type Faulty (db: Type) (a: Type) =
+  | Last (left: db) (answer: a)
+  | Then (left: db) (rest: db → Faulty db a)
+  | MayFail (well: Faulty db a) (failed: Text → Faulty db a)
+
+type Inside (db: Type) = {
+  world: Sql.World db,
+  used: Bool,
+  broken: Option Text
+}
+
+def Inside.next (inside: Inside db) (step: Inside db → Faulty db a): Faulty db a :=
+  match inside.used, inside.world.kept with
+    | True, [] => Faulty.Then inside.world.now (now => step { inside | world = { inside.world | now } })
+    | _, _ => step { inside | used = True }
+
+--| After a failure: an open transaction can do no more.
+def Inside.after (inside: Inside db) (why: Text): Inside db := match inside.world.kept with
+  | [] => inside
+  | _ => { inside | broken = Some why }
+
+--| An operation: `well` does it. `lost` is the state if it was saved and
+--| the answer lost.
+def Inside.does (inside: Inside db) (well: Inside db → Faulty db a)
+    (lost: Option db) (told: Text → Inside db → Faulty db a):
+    Faulty db a :=
+  inside.next (inside =>
+    match inside.broken with
+      | Some why => told why inside
+      | None => Faulty.MayFail (well inside) (why =>
+        match inside.world.kept, lost with
+          | [], Some after =>
+            Faulty.MayFail (told why inside) (_ => told why { inside | world = { inside.world | now = after } })
+          | _, _ => told why (inside.after why)))
+
+def worldBack (world: Sql.World db): Sql.World db := match world.kept with
+  | [] => world
+  | [before, ..rest] => { world | now = before, kept = rest }
+
+def faulty (way: Sql.Way) (prog: () → {Sql db} a): db → Faulty db a :=
+  let go: Inside db → Faulty db a :=
+    handle prog() with
+      | return answer => inside => Faulty.Last inside.world.now answer
+      | Sql.ask statement, resume => inside =>
+        inside.does (inside => resume (Known inside.world.now inside.world.way) inside) None (why inside =>
+          resume (Broken why) inside)
+      | Sql.write write, resume => inside =>
+        inside.next (inside =>
+          match inside.broken, write.apply inside.world.now with
+            | Some why, _ => resume (Err why) inside
+            | None, Ok after =>
+              { inside | used = False }.does
+                (inside => resume (Ok (Ok ())) { inside | world = { inside.world | now = after } })
+                (Some after)
+                (why inside => resume (Err why) inside)
+            | None, Err clash =>
+              { inside | used = False }.does (resume (Ok (Err clash))) None (why inside => resume (Err why) inside))
+      | Sql.add add, resume => inside =>
+        inside.next (inside =>
+          match inside.broken, add.onModel inside.world.way inside.world.now with
+            | Some why, _ => resume (Err why) inside
+            | None, Ok saved =>
+              { inside | used = False }.does
+                (inside => resume (Ok (Ok saved.fst)) { inside | world = { inside.world | now = saved.snd } })
+                (Some saved.snd)
+                (why inside => resume (Err why) inside)
+            | None, Err clash =>
+              { inside | used = False }.does (resume (Ok (Err clash))) None (why inside => resume (Err why) inside))
+      | Sql.mark mark, resume => inside =>
+        match mark, inside.broken with
+          | Begin _, _ =>
+            inside.does (inside => resume (Ok ()) { inside | world = inside.world.marked mark }) None (why inside =>
+              resume (Err why) inside)
+          | _, Some why =>
+            let world := worldBack inside.world
+            resume (Err why) { inside |
+              world,
+              broken = match world.kept with
+                | [] => None
+                | _ => Some why
+            }
+          | Commit _, None =>
+            let world := inside.world.marked mark
+            (match inside.world.kept with
+              | [before] => Faulty.MayFail (resume (Ok ()) { inside | world }) (why =>
+                Faulty.MayFail (resume (Err why) { inside | world = { world | now = before } }) (_ =>
+                  resume (Err why) { inside | world }))
+              | _ => resume (Ok ()) { inside | world })
+          | TakeBack _, None =>
+            let world := inside.world.marked mark
+            (match world.kept with
+              | [] => Faulty.MayFail (resume (Ok ()) { inside | world }) (why => resume (Err why) { inside | world })
+              | _ => resume (Ok ()) { inside | world })
+  start => go { world = { now = start, kept = [], way }, used = False, broken = None }
+
+def Faulty.Keeps (pieces: Faulty db a) (rule: db → Prop) (ends: db → a → Prop): Prop := match pieces with
+  | Faulty.Last left answer => ends left answer
+  | Faulty.Then left rest => rule left ∧ ∀ (now: db) => rule now → (rest now).Keeps rule ends
+  | Faulty.MayFail well failed => well.Keeps rule ends ∧ ∀ (why: Text) => (failed why).Keeps rule ends
+
+def keepsFailing (rule: db → Prop) (start: db) (way: Sql.Way) (prog: () → {Sql db} a): Prop :=
+  (faulty way prog start).Keeps rule (left _ => rule left)
+
+theorem bookedKeeps ∀ (shop: Shop) (way: Sql.Way) (booking: Booking) (before: shop.Charged):
+    keepsFailing Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult (() => booked booking))) :=
+  match ran: (book booking.bike booking.owner).onModel way shop with
+    | Ok (id, after) =>
+      let kept :=
+        bookCharged shop after booking.bike booking.owner id before (Sql.Add.onModelSaved _ way shop after id ran)
+      (kept, (why => (before, (_ => kept))))
+    | Err clash => (before, (why => before))
+
+theorem listedKeeps ∀ (shop: Shop) (way: Sql.Way) (owner: Text) (before: shop.Charged):
+    keepsFailing Shop.Charged shop way (() => Fail.toResult (() => listed owner)) :=
+  (before, (why => before))
+
+theorem finishedKeeps ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (before: shop.Charged):
+    keepsFailing Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult (() => finished id bill))) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        (
+          (
+            (match found: (jobById id).first.means way shop with
+              | None => (before, (why => before))
+              | Some job =>
+                match saved: (finish id bill.pence.toNat).apply shop with
+                  | Ok after =>
+                    let kept := finishCharged shop after id bill.pence.toNat before saved
+                    ((kept, (why => (before, (_ => kept)))), (why => before))
+                  | Err clash => ((before, (why => before)), (why => before))),
+            (why => before)
+          ),
+          (why => before)
+        )
+
+--| The review's handler: after a `Fail` it marks the job done.
+def careless (id: Nat): {Sql Shop, Fail} Text := match Fail.toResult (() => (jobById id).first.fetch) with
+  | Ok _ => "looked"
+  | Err _ =>
+    let _ := (Jobs.table.set [Sql.to (.done) True] (.id) (Sql.is id)).save
+    "marked done, with no charge"
+--| Catches a failed read inside the transaction and saves all the same: harmless.
+def caught (id: Nat): {Sql Shop, Fail, Throw ApiError} Text := Sql.transaction (() => careless id)
+
+theorem caughtKeeps ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (before: shop.Charged):
+    keepsFailing Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult (() => caught id))) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then (((before, (why => (before, (_ => before)))), (why => before)), (why => before))
+
+--| A shop with a job not done, where the rule holds.
+def oneOpen: Shop := { jobs = [{ id = 1, bike = "tandem", owner = "ada", done = False }], charges = [] }
+
+theorem oneOpenCharged: oneOpen.Charged := j member done =>
+  match member with
+    | Inl same => Void.impossible (Bool.falseNotTrue (rewrite <- same at done then done))
+    | Inr none => Void.impossible none
+
+--| The review's handler does not keep the rule once a read may fail.
+theorem carelessBreaks: ¬(keepsFailing Shop.Charged oneOpen Kept (() => Fail.toResult (() => careless 1))) :=
+  (_, failed) =>
+    let (_, onwards) := failed "no answer"
+    let (marked, _) := onwards oneOpen oneOpenCharged
+    match marked _ (Inl byComputing) byComputing with | (_, none, _) => none

@@ -1,0 +1,24 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+def go (c: Nat): {IO} Nat :=
+  (x => shout x) "lambda head"
+  (shout: Text → {IO} Nat) "annotated head"
+  (shout) "bracketed name"
+  let r := (x => shout x) "let lambda head"
+  let q := ((shout: Text → {IO} Nat) "bracketed call")
+  r
+
+def main(): {IO} () :=
+  IO.print "${go 0}"

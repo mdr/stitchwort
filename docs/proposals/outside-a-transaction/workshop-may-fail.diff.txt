@@ -1,0 +1,60 @@
+--- everyRequestKeepsCharged
++++ the same, may fail
+@@ -1,9 +1,9 @@
+ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Request) (before: shop.Charged):
+-    Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult (() => respond request))) :=
++    keepsFailing Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult (() => respond request))) :=
+   Http.Routes.everyRespond _ request
+     (answer =>
+       let service: () → {Throw ApiError, Fail, Sql Shop} Response := () => answer ()
+-      Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult service)))
++      keepsFailing Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult service)))
+     before
+     (allowed => before)
+     (
+@@ -11,23 +11,34 @@
+         (booking =>
+           match ran: (book booking.bike booking.owner).onModel way shop with
+             | Ok (id, after) =>
+-              bookCharged shop after booking.bike booking.owner id before (Sql.Add.onModelSaved _ way shop after id ran)
+-            | Err clash => before)
++              let kept :=
++                bookCharged shop after booking.bike booking.owner id before
++                  (Sql.Add.onModelSaved _ way shop after id ran)
++              (kept, (why => (before, (_ => kept))))
++            | Err clash => (before, (why => before)))
+         (error refused => before),
+       Http.Route.onKeeps _ _ _ _ _
+         ((id, bill) =>
+           match Sql.Closed.aroundIs with
+             | Witness closed same =>
+               rewrite same then
+-                match found: (jobById id).first.means way shop with
+-                  | None => before
+-                  | Some job =>
+-                    match saved: (finish id bill.pence.toNat).apply shop with
+-                      | Ok after => finishCharged shop after id bill.pence.toNat before saved
+-                      | Err clash => before)
++                (
++                  (
++                    (match found: (jobById id).first.means way shop with
++                      | None => (before, (why => before))
++                      | Some job =>
++                        match saved: (finish id bill.pence.toNat).apply shop with
++                          | Ok after =>
++                            let kept := finishCharged shop after id bill.pence.toNat before saved
++                            ((kept, (why => (before, (_ => kept)))), (why => before))
++                          | Err clash => ((before, (why => before)), (why => before))),
++                    (why => before)
++                  ),
++                  (why => before)
++                ))
+         (error refused => before),
+-      Http.Route.onKeeps _ _ _ _ _ (owner => before) (error refused => before),
+-      Http.Route.fixedKeeps _ _ _ _ _ before,
+-      Http.Route.fixedKeeps _ _ _ _ _ before,
++      Http.Route.onKeeps _ _ _ _ _ (owner => (before, (why => before))) (error refused => before),
++      Http.Route.fixedKeeps _ _ _ _ _ (before, (why => before)),
++      Http.Route.fixedKeeps _ _ _ _ _ (before, (why => before)),
+       ()
+     )

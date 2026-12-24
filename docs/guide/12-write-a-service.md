@@ -67,6 +67,8 @@ type Limits = { minGrams: SafeNat, maxGrams: SafeNat }
 
 Numbers need one decision each. A JSON number read by JavaScript is a float, exact only up to 2^53, so a plain `Nat` field doesn't compile until you say what you mean. `SafeNat` is a number that fits (what a client should send you); `@[json.digits]` writes a `Nat` of any size with all its digits (fine for what you send, when you know it is small).
 
+A moment and a day need none: an `Instant` field is written `"2026-12-24T14:08:01Z"` and a `Date` field `"2026-12-24"`, and a body with anything else there is refused with a message such as `arriveBy: expected a day such as "2026-12-24", found "tomorrow"`. [`order-placed-at.sw`](../../examples/accept/order-placed-at.sw) is a small service with both.
+
 ### The rules
 
 The rules are ordinary functions and types, with no HTTP in them.

@@ -556,6 +556,12 @@ fn dumps_a_decided_if_as_its_helper_call_in_raw_mode() {
     let raw = run(true);
     assert!(raw.contains("kernel dump: Main.pick"), "{raw}");
     assert!(!raw.contains(" then "), "{raw}");
+    assert!(
+        raw.contains(
+            "value: n => Decidable.elim (Decidable.not (Nat.decEq n 1)) (_ => 2) (_ => 3)"
+        ),
+        "{raw}"
+    );
 }
 
 /// `STITCHWORT_TRACE_UNIFY` must not read a recorded type back outside the

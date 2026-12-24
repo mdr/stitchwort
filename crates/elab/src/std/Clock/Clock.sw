@@ -4,9 +4,9 @@
 --|
 --|   import Std (Clock, Instant, IO)
 --|
---|   def stamp (line: Text): {Clock} Text := "${(Clock.now ()).toMillis} ${line}"
+--|   def stamp (line: Text): {Clock} Text := "${Clock.now ()} ${line}"
 --|
---|   test "stamped" := Clock.fixed (Instant.ofMillis 7) (() => stamp "hello") == "7 hello"
+--|   test "stamped" := Clock.fixed (Instant.ofSeconds 0) (() => stamp "hello") == "1970-01-01T00:00:00Z hello"
 --|
 --|   def main(): {IO} () := Clock.real (() => IO.print (stamp "started"))
 --|
@@ -15,59 +15,9 @@
 --| only goes forward, so measure how long something took, or whether a
 --| time limit has passed, as the difference of two `elapsed` readings.
 --| `pause` waits; in a test it takes no time, and moves `elapsed` on.
+--| `now` gives an [`Instant`], and the other two work in [`Duration`]s
+--| (Instant/Instant.sw).
 -- (docs/proposals/host-abilities.md §5.1)
-
---| A moment: how long after the start of 1970 (UTC) it is, leap seconds not
---| counted. Make one with [`Instant.ofSeconds`], [`Instant.ofMillis`] or
---| [`Instant.ofMicros`], and read it with `toSeconds`, `toMillis` or
---| `toMicros`.
--- Held in microseconds, the resolution of a database's timestamps, which a
--- coarser unit would round. A record, not `new Nat`: a library file's `new`
--- type doesn't derive its order yet.
-type Instant = { sinceEpoch: Nat }
-
---| The moment `micros` microseconds after the start of 1970.
-def Instant.ofMicros (micros: Nat): Instant := { sinceEpoch = micros }
-
---| The moment `millis` milliseconds after the start of 1970.
-def Instant.ofMillis (millis: Nat): Instant := { sinceEpoch = millis * 1000 }
-
---| The moment `seconds` seconds after the start of 1970.
-def Instant.ofSeconds (seconds: Nat): Instant := { sinceEpoch = seconds * 1000000 }
-
---| Microseconds since the start of 1970.
-def Instant.toMicros (instant: Instant): Nat := instant.sinceEpoch
-
---| Whole milliseconds since the start of 1970, rounded down.
-def Instant.toMillis (instant: Instant): Nat := instant.sinceEpoch / 1000
-
---| Whole seconds since the start of 1970, rounded down.
-def Instant.toSeconds (instant: Instant): Nat := instant.sinceEpoch / 1000000
-
---| A length of time: a time limit, or how long something took. Make one
---| with [`Duration.ofSeconds`], [`Duration.ofMillis`] or
---| [`Duration.ofMicros`], and read it with `toSeconds`, `toMillis` or
---| `toMicros`.
--- Held in microseconds, as an `Instant` is.
-type Duration = { micros: Nat }
-
---| `micros` microseconds.
-def Duration.ofMicros (micros: Nat): Duration := { micros = micros }
-
---| `millis` milliseconds.
-def Duration.ofMillis (millis: Nat): Duration := { micros = millis * 1000 }
-
---| `seconds` seconds.
-def Duration.ofSeconds (seconds: Nat): Duration := { micros = seconds * 1000000 }
-
---| The length in microseconds.
-def Duration.toMicros (duration: Duration): Nat := duration.micros
-
---| The length in whole milliseconds, rounded down.
-def Duration.toMillis (duration: Duration): Nat := duration.micros / 1000
-
---| The length in whole seconds, rounded down.
-def Duration.toSeconds (duration: Duration): Nat := duration.micros / 1000000
 
 --| Reading the time, and waiting.
 ability Clock where
@@ -88,7 +38,7 @@ ability Clock where
 def Clock.real (prog: () → {Clock, IO | e} a): {IO | e} a :=
   handle prog() with
     | return result => result
-    | Clock.now _, resume => resume (Instant.ofMicros (IO.host ("clock.now", Host.Wire.Absent)).asNat)
+    | Clock.now _, resume => resume (Instant.ofMicros (IO.host ("clock.now", Host.Wire.Absent)).asNat.toInt)
     | Clock.elapsed _, resume => resume (Duration.ofMicros (IO.host ("clock.elapsed", Host.Wire.Absent)).asNat)
     | Clock.pause length, resume =>
       let _ := IO.host ("clock.pause", Host.Wire.Number (OfNat length.toMicros))
@@ -112,12 +62,12 @@ def Clock.fixed (at: Instant) (prog: () → {Clock | e} a): {e} a :=
 --| moves both `now` and `elapsed` on by its length; `elapsed` reads the
 --| total paused so far, from nothing.
 def Clock.ticking (start: Instant) (stepMicros: Nat) (prog: () → {Clock | e} a): {e} a :=
-  let run: Nat → Nat → {e} a :=
+  let run: Int → Nat → {e} a :=
     handle prog() with
       | return result => _ _ => result
-      | Clock.now _, resume => at paused => resume (Instant.ofMicros at) (at + stepMicros) paused
+      | Clock.now _, resume => at paused => resume (Instant.ofMicros at) (at + stepMicros.toInt) paused
       | Clock.elapsed _, resume => at paused => resume (Duration.ofMicros paused) at paused
-      | Clock.pause length, resume => at paused => resume () (at + length.toMicros) (paused + length.toMicros)
+      | Clock.pause length, resume => at paused => resume () (at + length.toMicros.toInt) (paused + length.toMicros)
   run start.toMicros 0
 
 --| Two readings of `elapsed` with a pause between them.
@@ -143,18 +93,6 @@ theorem Clock.tickingNeverGoesBack ∀ (start: Instant) (stepMicros: Nat):
     (Clock.ticking start stepMicros Clock.twice).fst.toMicros
       ≤ (Clock.ticking start stepMicros Clock.twice).snd.toMicros :=
   arithmetic
-
-test "Instant: the same moment in three units" :=
-  Instant.ofSeconds 2 == Instant.ofMillis 2000 && Instant.ofMillis 2000 == Instant.ofMicros 2000000
-
-test "Instant: coarser readings round down" :=
-  ((Instant.ofMicros 1999999).toSeconds, (Instant.ofMicros 1999999).toMillis, (Instant.ofMicros 1999999).toMicros)
-    == (1, 1999, 1999999)
-
-test "Duration: the same length in three units, and coarser readings round down" :=
-  Duration.ofSeconds 2 == Duration.ofMillis 2000
-    && Duration.ofMillis 2000 == Duration.ofMicros 2000000
-    && ((Duration.ofMicros 1999999).toSeconds, (Duration.ofMicros 1999999).toMillis) == (1, 1999)
 
 test "Clock.fixed: two pauses, and elapsed is their sum while now stands still" :=
   Clock.fixed (Instant.ofMillis 7) (() =>

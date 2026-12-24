@@ -50,6 +50,8 @@ Annotating it, `let nameOf := (person: Person) => person.name`, always works.
 
 The same goes for a lambda passed to a function that takes a value of any type, where only what is piped afterwards says what the lambda takes. The standard library's `Sql.Choice.of` is one: in `Sql.Choice.of (tracking grams => { tracking, grams }) |> .with Parcels.tracking.expr |> .with Parcels.grams.expr`, the columns give `tracking` and `grams` their types.
 
+A list of functions works too. In `let steps := [x => x + 1, y => y * 2]`, what is done with `steps` later settles what the functions take, and `let reads := [(.weight), (.count)]` is a list of functions that each read a field.
+
 A lambda bound by `let` with no type written may perform abilities ([chapter 8](08-abilities.md)): its body works out which. `let next := () => ask() + n` has type `() -> {Ask} Nat`, and each call `next()` asks again, so it can be called only where `Ask` is allowed.
 
 ## Type parameters

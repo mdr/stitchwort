@@ -5551,7 +5551,7 @@ pub(crate) fn check_motive_when_lifted(e: &crate::Elaborator, d: &Draft) -> Resu
         in_scope: Vec::new(),
         decision: false,
     };
-    let ty = e.lifted_type(&draft)?;
+    let ty = (e.lifted_type(&draft)).map_err(|error| lift::needed_by(error, d.span))?;
     match motive_holds(e, &ty, d.span) {
         Err(error) if !crate::undo::fatal(&error) => match argument_note_when_lifted(e, d)? {
             Some(note) => Err(error.with_note(note)),

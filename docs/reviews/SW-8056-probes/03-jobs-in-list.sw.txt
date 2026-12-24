@@ -1,0 +1,23 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+def computed (c: Nat): {IO} Nat :=
+  let job := (if c == 0 then shout else whisper) "job"
+  IO.print "made"
+  let jobs := [job, job]
+  IO.print "listed"
+  jobs.length
+
+def main(): {IO} () :=
+  IO.print "${computed 0}"
