@@ -76956,7 +76956,7 @@
     {
       "id": 7950,
       "title": "Research: typed database access in Haskell, Unison, Lean, Idris, F#, OCaml, Ur/Web and Links, and what has been proved about queries",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76967,7 +76967,9 @@
       "body": "Matt, 24 Dec 2026: 'the next step, which is DB integration. First, we need to do some research on how best to do typesafe DB / micro-ORM patterns in FP ... What are potential approaches in Stitchwort, where we have an empahsis on type safety and provability of correctness.' Research only; nothing about the design is decided. Earlier: docs/proposals/typed-database.md (SW-7770), postgres.md.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "6a434c8b10"
+      ]
     },
     {
       "id": 7951,
