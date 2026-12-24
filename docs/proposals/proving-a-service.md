@@ -142,10 +142,13 @@ real library. What is still out of reach, and why:
   property is written over a thunk of the service's own type, holding the
   service's body with `answer ()` where its routes were. `ledger.sw` has
   `getChangesNothing` (a `GET` leaves the ledger as it was) with its
-  routes still inside `respond`, and chapter 13's desk has
-  `lookingWritesNothing` with its routes named, over the operations their
-  handlers use. What is left is the order of a row's tail: with two
-  abilities of its own, a service's routes can't be found inside it.
+  routes still inside `respond`. What is left is the order of a row's
+  tail (SW-7986): with two abilities of its own, as chapter 13's desk
+  has, a service's routes can't be found inside it. The desk's fact,
+  `lookingWritesNothing`, checks only with its routes rewritten as a
+  named list over the operations their handlers use
+  ([the file](stateful-service-laws/6-desk-named-routes.sw.txt)), and
+  proving mustn't reshape a program, so the guide's desk is as it was.
 - **A property that depends on a refusal's status** where a route has a
   query or a body ("this service never answers 201 but from that
   route"): `onKeeps` asks it of every refusal the path gives for the

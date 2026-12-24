@@ -1,6 +1,6 @@
 # Laws about a service whose handlers keep state
 
-**Status:** built (SW-7967, 24 December 2026). Nothing in the compiler or
+**Status:** built for one ability (SW-7967, 24 December 2026). Nothing in the compiler or
 in the laws changed. Probes: [stateful-service-laws/](stateful-service-laws/),
 each run on main of 24 December (`9e588d45b8`).
 
@@ -59,9 +59,11 @@ the routes goes inside `service` too.
   `respond` itself, any settings, address and ledger. Seventeen lines of
   proof, six of them the property. The file checks in 9.5 s of CPU, 8.6 s
   without the theorem.
-- `docs/guide/examples/desk.sw` gains `lookingWritesNothing`: a `GET`
-  leaves the disk as it was. 12.1 s, 11.2 s without. Its routes had to
-  be given a name (below).
+- The guide's desk, `docs/guide/examples/desk.sw`, has no theorem yet.
+  `lookingWritesNothing` (a `GET` leaves the disk as it was) checks only
+  with its routes given a name (below), in
+  [6-desk-named-routes.sw.txt](stateful-service-laws/6-desk-named-routes.sw.txt):
+  12.1 s, 11.2 s without.
 
 **What it doesn't do: two abilities of the service's own.** The desk's
 handlers perform `State Desk` and `Files`. Inside `respond` the list's
@@ -73,8 +75,9 @@ types and `_` isn't solved
 lines of one handler swapped it checks; as written the check ran for
 110 s and was stopped). With one ability there is only one order.
 
-For those services the routes are written as a named list over the
-operations their handlers use, which is the second form of (c):
+For those services the only form that checks today has the routes as a
+named list over the operations their handlers use, the second form of
+(c):
 
 ```
 def routes (desk: () → {e} Desk) (save: Desk → {Fail | e} ()): Http.Routes e := […]
@@ -87,10 +90,9 @@ def respond (settings: Settings) (request: Request): {Throw ApiError, Fail, Stat
 The theorem gives the law the same expression,
 `routes (() => State.get ()) (.save settings)`, so `e` is worked out
 the same way in both places. The type of `routes` names no ability, so
-it stays inside D1160 and D4186. It reads acceptably and says something
-true (the routes don't depend on where the desk is kept, which the
-database work will want), but it is a change in how chapter 13's service
-is written, made for the sake of the proof.
+it stays inside D1160 and D4186. But it reshapes the program for the
+sake of the proof, which proving mustn't do, so the guide's desk stays
+as its author wrote it and the gap is language work (SW-7986).
 
 ## What fell
 
@@ -136,14 +138,10 @@ is written, made for the sake of the proof.
   ([probe 5](stateful-service-laws/5-bare-operation.sw.txt)); written
   `(() => State.get ())` it checks.
 
-## Decisions for Matt
+## What follows
 
-1. **Chapter 13's desk names its routes over `desk` and `save`** so that
-   its theorem can be stated. Keep that, or put the service back as it
-   was and wait for the tail's order to be fixed in the compiler?
-   Recommended: keep it for now; it is the only form that works today.
-2. **Fix the order of an inferred tail** (the item under (b)), so that a
-   service with two abilities can keep its list inside `respond`, and
-   the two messages above can say what is wrong? Recommended: a ticket,
-   with probe 4 as its test; it is a compiler change with moved hashes
-   and wants its own review.
+SW-7986: give an inferred tail the order a written row gets, so that a
+service with two abilities keeps its list inside `respond` and has its
+theorem over `_`, as the ledger does. Probe 4 is its test, and the
+desk's theorem over `_` its goal. It changes generated terms and gets
+its own review.
