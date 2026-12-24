@@ -1297,6 +1297,8 @@ impl<'t, E: Executor> Runner<'t, E> {
 /// A `Host.Wire` value as plain data, or `None` if its `Items` nest more
 /// than `room` deep. A checked program's is always one of the five
 /// constructors.
+// Depth: `room` goes down by one a level of `Items` and starts at
+// `MAX_DEPTH`, whatever the value holds.
 fn wire_of(s: &Shapes, value: &Value, room: usize) -> Option<Wire> {
     Some(match value {
         Value::Data(tag, fields) if *tag == s.wire_number => match &fields[0] {
@@ -1331,6 +1333,8 @@ fn wire_of(s: &Shapes, value: &Value, room: usize) -> Option<Wire> {
 
 /// Plain data as a `Host.Wire` value. An answer nests no deeper than the
 /// operation that made it chose to.
+// Depth: an answer is built by a host operation, each to a fixed few
+// levels of `Items` (`host::table`); none is built from a program's value.
 fn wire_value(s: &Shapes, wire: Wire) -> Value {
     match wire {
         Wire::Absent => Value::Tag(s.wire_absent),

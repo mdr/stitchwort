@@ -1593,6 +1593,11 @@ fn find_in_view(
                     None => {}
                 }
                 if let TyHead::Data(d) = h
+                    && let Some(e) = cx.e.unfinished_record(d, field.span, "read a field of")
+                {
+                    return Err(e);
+                }
+                if let TyHead::Data(d) = h
                     && g.data(d).record()
                     && g.data(d).ctors()[0]
                         .fields
@@ -2272,7 +2277,7 @@ fn unknown_member_worded(
     // A one-constructor type reads its fields with dots, as a record does
     // (`h.left` on `p ∧ q`).
     if let TyHead::Data(dd) = last
-        && (g.data(dd).record() || g.data(dd).ctors().len() == 1)
+        && g.data(dd).ctors().len() == 1
         && cx.e.abstract_outside(dd).is_none()
     {
         let fields: Vec<String> = g.data(dd).ctors()[0]

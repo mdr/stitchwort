@@ -2806,11 +2806,21 @@ impl Elaborator {
             return None;
         }
         fn name(f: &Expr) -> String {
-            match f {
-                Expr::Var(n) => n.text.to_string(),
-                Expr::Field(inner, field, _) => format!("{}.{}", name(inner), field.text),
-                _ => String::new(),
+            let mut fields = Vec::new();
+            let mut receiver = f;
+            while let Expr::Field(inner, field, _) = receiver {
+                fields.push(&*field.text);
+                receiver = inner;
             }
+            let mut name = match receiver {
+                Expr::Var(n) => n.text.to_string(),
+                _ => String::new(),
+            };
+            for field in fields.into_iter().rev() {
+                name.push('.');
+                name.push_str(field);
+            }
+            name
         }
         let first = name(items[0].1);
         let message = if items.len() == 1 {

@@ -3075,7 +3075,11 @@ fn passed_parts(cx: &Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Optio
             _ => None,
         },
         Expr::Record { fields, .. } => match &expected {
-            Some(Value::Data(d, params)) if cx.g().data(*d).record() => {
+            // A record still being declared has no constructor yet; the
+            // literal's own check says so.
+            Some(Value::Data(d, params))
+                if cx.g().data(*d).record() && !cx.g().data(*d).ctors().is_empty() =>
+            {
                 Some(by_name(&ctor_slots(cx, *d, 0, Some(params))?, fields)?)
             }
             _ => None,

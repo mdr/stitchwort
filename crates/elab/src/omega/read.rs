@@ -217,6 +217,8 @@ impl Reader<'_> {
         nesting: usize,
         left: &mut FieldsLeft,
     ) -> Result<()> {
+        // Depth: `nesting` goes up by one a level and stops at
+        // `RECORD_DEPTH`, whatever the records hold.
         let g = cx.g();
         let Value::Data(d, args) = force(&g, ty.clone())? else {
             return Ok(());
