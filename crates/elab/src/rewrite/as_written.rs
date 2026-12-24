@@ -48,8 +48,8 @@ use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::RewriteRule;
 
 use super::{
-    Compare, Equation, Place, Reading, Replaced, Search, Shape, discharge, elaborate_rule, key,
-    pending_metas, replace_occurrences, replace_occurrences_as,
+    Compare, Equation, Key, Place, Reading, Replaced, Search, Shape, discharge, elaborate_rule,
+    key, pending_metas, replace_occurrences, replace_occurrences_as,
 };
 use crate::check::{Ctx, Result};
 use crate::lift::replace_with;
@@ -304,39 +304,48 @@ pub(super) fn on_path(
     remaining: &mut u64,
 ) -> Result<Option<(Replaced, bool)>> {
     let open = equation.open(&cx.quote_folded(&equation.lhs)?);
-    let (kept, outcome) = attempt(
-        cx,
-        rule,
-        place,
-        equation,
-        goal,
-        None,
-        remaining,
-        Mode::Unconfirmed,
-        Reading::Folded,
-        Compare::Converting,
-        true,
-    )?;
-    let Some(replaced) = kept else {
-        return Ok(None);
-    };
-    let warn = matches!(outcome, Outcome::Unconfirmed)
-        || (open && !only_place(cx, &equation.lhs, unfolded)?);
-    Ok(Some((replaced, warn)))
+    let head = key(&cx.quote_unfolded(&equation.lhs)?, 0);
+    // Bounded first, as in [`unconfirmed`]: telling the place from another
+    // whose function is as large would spend the budget the usual search
+    // ran out of.
+    for compare in [Compare::Bounded, Compare::Converting] {
+        let (kept, outcome) = attempt(
+            cx,
+            rule,
+            place,
+            equation,
+            goal,
+            None,
+            remaining,
+            Mode::Unconfirmed,
+            Reading::Folded,
+            compare,
+            true,
+        )?;
+        if let Some(replaced) = kept {
+            let warn = matches!(outcome, Outcome::Unconfirmed)
+                || (open && !only_place(cx, &equation.lhs, head, unfolded)?);
+            return Ok(Some((replaced, warn)));
+        }
+    }
+    Ok(None)
 }
 
 /// Whether every place of `unfolded`, the goal read back unfolded, that the
 /// usual search would compare with the left side `lhs`, its unknowns solved,
 /// is that left side as it stands: then that search can't have solved them
-/// otherwise.
-fn only_place(cx: &Ctx, lhs: &Value, unfolded: &Term) -> Result<bool> {
+/// otherwise. `open_head` is the left side's head before they were solved,
+/// which is what that search looks for: a `match` on an unknown, solved with
+/// a constructor, computes to its arm, and the places still stuck on the
+/// `match` have another head than the arm's.
+fn only_place(cx: &Ctx, lhs: &Value, open_head: Option<Key>, unfolded: &Term) -> Result<bool> {
     let g = cx.g();
     let level = cx.level();
     let lhs = cx.quote_unfolded(lhs)?;
     let Some(head) = key(&lhs, 0) else {
         return Ok(false);
     };
-    if has_meta(&lhs) {
+    if has_meta(&lhs) || open_head.as_ref() != Some(&head) {
         return Ok(false);
     }
     for (t, under) in unfolded.subterms() {
