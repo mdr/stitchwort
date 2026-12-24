@@ -251,6 +251,67 @@ def Charges.table: Sql.Table Shop Charge :=
   changing how the library names columns in every statement. [rec: yes,
   after the first three]
 
+### If the answer to Q4 is yes: how names would come from the table
+
+**Where a column's name comes from now.** Five things take it from the
+table's shape: the list after `select`, an insert's columns, the columns a
+whole-row change sets, the reading of whole rows, and the comparison of
+columns with the schema. Everything else makes it from the field
+(`Sql.column`), often as finished text before any table is in sight:
+conditions, orders, groups, totals, chosen columns, `Sql.to`, keys, unique
+and made columns, and links. So a column with another name than its field's
+gets two names. SW-8245's small fix stops such a table when it is compared
+with the schema and when the service starts.
+
+**What would change.**
+
+- *A column keeps its field.* `Sql.Column` and `Sql.Field` hold the name in
+  the database and the field's (`path`, `weight.grams` for a field of a
+  field). `{ Sql.column .bike | name = "bike_name" }` in the shape is the
+  renamed column; `@[sql.name "bike_name"]` would write it.
+- *SQL waits for the names.* A condition, a value, an order and a total hold
+  a function from the names to SQL (`Sql.Names`: how to write a field of
+  this row, of a join's left row and of its right row). The query, join or
+  table they are given to supplies its shape's names. A program that writes
+  `.where .bike (Sql.is x)` stays as it is.
+- *Keys, unique and made columns and changes* are looked up in the table's
+  shape where the statement is made.
+- *An answer is called as the fields are.* A chosen column is sent as
+  `"slips"."bike_name" as "bike"`. `Sql.From.selectReadBack` and
+  `Sql.From.groupReadBack` speak of the field's column, so they keep their
+  statements.
+- *A renamed column has its table in front.* `order by "b"` means the
+  answer's `b` before the table's. With the field `a` in a column `b` and
+  the field `b` in a column `c`, a bare name would sort by the wrong one.
+
+**Links are the exception.** A link sees neither table, and
+`Sql.Query.leftJoinReadBack` is about `on.absent`, which has only the link's
+own name to look for. So a renamed column is named in the link too:
+
+```
+def Jobs.bike: Sql.Column Job Nat := { Sql.column .bike | name = "bike_id" }
+def Shop.bikeOf := { Sql.link "jobs" .jobs .bike "bikes" .bikes .id | column = Jobs.bike.field }
+```
+
+A link that leaves it out is a fault when the tables are compared with the
+schema. In a program that skips the comparison, PostgreSQL refuses the
+statement, since it has no such column. If the tables are marked, a link
+could find the names from the rows' types, which I haven't tried.
+
+**What it costs an author.** Only somebody who writes these by hand notices:
+a `Sql.Column` needs its `path`, and a `Sql.Condition`'s `pieces` is a
+function of the names. Nothing in the repository outside std does either.
+
+**How far it is.** It is written, on the branch `lane/SW-8245-names`, not
+finished and not for merging. `Sql`, `Join`, `Totals`, `Made`, `Laws`,
+`JoinLaws` and `MadeLaws` check with no law's statement changed and no
+condition added. A table with a renamed column sends one name in the insert,
+`set`, whole-row change and chosen-column statements I looked at. Left to do:
+check `Schema`, `ExistingLaws`, `Written`, the examples and the guide; replace
+the small fix's fault, which refuses every renamed column, by one for a link
+that misses the name; tests of the two swapped names; a real PostgreSQL
+through every kind of statement; and the attribute.
+
 ## 6. What the rest takes
 
 My own time, from this trial's (10 minutes to a working mark, 30 with its
@@ -259,8 +320,9 @@ examples, checks and guide):
 | | |
 |---|---|
 | Q1 to Q3, with every table, the guide and the reference rewritten | 30 min |
-| The error's words for a field that isn't a column; `Sql.Stored.through`; `SafeNat` and `SafeInt` as columns | 25 min |
-| Q4: names taken from the table, its theorems, and the attribute (a declared mark's first option) | 75 min |
+| The error's words for a field that isn't a column | 10 min |
+| Q4: the rest of the branch above, and the attribute (a declared mark's first option) | 45 min |
 
+`Sql.Stored.through`, and `SafeNat` and `SafeInt` as columns, are SW-8246.
 Marks declared outside std, with their imports and options, are SW-7742's
 and not counted.
