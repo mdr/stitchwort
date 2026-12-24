@@ -38,7 +38,7 @@ def Sql.Checked.fetch [schema: Sql.Schema]
     | Cells heading rows =>
       match checked.answer heading rows with
         | Ok answer => answer
-        | Err unread => Fail.fail "the database's answer doesn't read: ${unread.words}"
+        | Err unread => Sql.unreadable unread
     | Broken why => Fail.fail why
 
 --| What a written statement with no meaning fails with on the model.
