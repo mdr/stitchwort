@@ -1,7 +1,8 @@
 # SW-8091 handover: why a `cases` split on a handler goal costs millions of steps
 
 Written from the SW-8050 lane's final report (24 Dec 2026), for whoever takes
-SW-8091. Nothing here is measured per phase yet: that is the ticket's first job.
+SW-8091. The measurement per phase it asks for is in
+[measurements.md](measurements.md), which corrects the guess below.
 The files beside this one were copied from that lane's scratch folder, which
 may be cleared.
 

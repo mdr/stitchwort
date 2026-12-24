@@ -85,6 +85,7 @@ use crate::check::{Ctx, Result};
 use crate::kernel;
 use crate::lift::replace_with;
 use crate::rewrite::{Key, kernel_context, key, mentions_bound, search_budget};
+use crate::trace::case_phase;
 use crate::undo::{Snapshot, fatal, recoverable, recovered};
 
 /// What the usual occurrence test made of the `match`, in its context.
@@ -402,7 +403,7 @@ fn search<'e>(
     // From the values as bound, not forced: forcing unfolds an outer call.
     let mut goal_written = match today.and_then(|today| today.goal_folded) {
         Some(folded) => folded.clone(),
-        None => cx.quote_folded(goal)?,
+        None => case_phase(&g, "as written: read the goal", || cx.quote_folded(goal))?,
     };
     let untouched = |l: usize| today.is_some_and(|t| t.untouched.get(l).copied().unwrap_or(false));
     let mut types_written = (0..base)
@@ -424,7 +425,10 @@ fn search<'e>(
         let oracle =
             |cx: &mut Ctx<'e>, t: &Term, under: usize| is_needle(cx, &kcx, &needles, t, under);
         let mut opened = false;
-        if let Some(t) = crate::unfold_path::opened(cx, &goal_written, &keys, &relevant, &oracle)? {
+        let path = case_phase(&g, "as written: open the calls around it", || {
+            crate::unfold_path::opened(cx, &goal_written, &keys, &relevant, &oracle)
+        })?;
+        if let Some(t) = path {
             goal_written = t;
             opened = true;
         }
@@ -606,7 +610,8 @@ fn search<'e>(
         pairs.push((unfolded, todays.apply(&g, &today.type_terms[*l])?));
     }
     for (unfolded, usual) in pairs {
-        if !finder.agree(&g, &unfolded, &usual, 0)? {
+        let agree = || finder.agree(&g, &unfolded, &usual, 0);
+        if !case_phase(&g, "as written: check it against the usual test", agree)? {
             return Ok(Err(Outcome::Incomplete));
         }
     }
@@ -898,13 +903,15 @@ impl Finder<'_, '_> {
     /// `term` with every occurrence of a scrutinee replaced by its variable.
     fn generalise(&self, g: &Ev, term: &Term) -> Result<Term> {
         let depth = self.depth;
-        let result = replace_with(
-            g,
-            term,
-            self.base,
-            &|l| Ok(Term::Var(depth - 1 - l)),
-            &|t, under| self.visit(t, under),
-        );
+        let result = case_phase(g, "as written: compare calls with it", || {
+            replace_with(
+                g,
+                term,
+                self.base,
+                &|l| Ok(Term::Var(depth - 1 - l)),
+                &|t, under| self.visit(t, under),
+            )
+        });
         if let Some(e) = self.error.take() {
             return Err(e);
         }
@@ -981,7 +988,9 @@ impl Finder<'_, '_> {
                 ProofMark::Unknown,
             );
         }
-        let mut body = cx.quote_unfolded(&cx.eval(&lambdas)?)?;
+        let mut body = case_phase(&cx.g(), "as written: unfold the result", || {
+            cx.quote_unfolded(&cx.eval(&lambdas)?)
+        })?;
         for _ in 0..e {
             let Term::Lam(_, _, inner, _) = &body else {
                 return Ok(None);

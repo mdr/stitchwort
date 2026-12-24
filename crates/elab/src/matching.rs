@@ -31,6 +31,7 @@ use stitchwort_syntax::{Diagnostic, Kind};
 
 use crate::check::{Ctx, Result, infer, insert};
 use crate::lift::{self, Draft};
+use crate::trace::case_phase;
 use crate::{Row, check_tree_here};
 
 mod as_written;
@@ -1301,21 +1302,23 @@ pub(crate) fn generalised_split(
     };
     let bound = split.bound.take().expect("bound once");
     let not_found = std::mem::take(&mut split.p.not_found);
-    let term = in_arms(
-        cx,
-        &split.p.columns,
-        &split.p.exprs,
-        alts,
-        &[],
-        span,
-        MatchKind::Match,
-        split.base,
-        bound,
-        split.motive_later,
-        &split.p.targets.normals,
-        not_found,
-        false,
-    );
+    let term = case_phase(&cx.g(), "the arms' goals", || {
+        in_arms(
+            cx,
+            &split.p.columns,
+            &split.p.exprs,
+            alts,
+            &[],
+            span,
+            MatchKind::Match,
+            split.base,
+            bound,
+            split.motive_later,
+            &split.p.targets.normals,
+            not_found,
+            false,
+        )
+    });
     split_leave(cx, split, span, term)
 }
 
@@ -1359,7 +1362,11 @@ fn split_ready(
         let columns = vec![Column::Expr(0)];
         let read = Box::<Read>::default();
         let skip = Some(skip);
-        let mut p = match generalised_read(cx, columns, exprs, span, goal, base, skip, read)? {
+        let g = cx.g();
+        let read = case_phase(&g, "generalise: look for it", || {
+            generalised_read(cx, columns, exprs, span, goal, base, skip, read)
+        });
+        let mut p = match read? {
             Readied::Ready(p) => p,
             Readied::Unconfirmed(u) => {
                 let (columns, exprs, e) = *u;
@@ -1380,7 +1387,9 @@ fn split_ready(
                 .map(Err);
             }
         };
-        let binding = generalised_bind(cx, &mut p, base, skip, span)?;
+        let binding = case_phase(&g, "generalise: bind", || {
+            generalised_bind(cx, &mut p, base, skip, span)
+        })?;
         let Binding {
             bound,
             motive_later,
@@ -2526,6 +2535,10 @@ fn generalised_usual(
     warn(cx, term)
 }
 
+/// The `cases` trace's phase for reading the goal and the hypotheses back
+/// unfolded for the occurrence test.
+const READ_UNFOLDED: &str = "generalise: read back unfolded";
+
 /// What [`generalised_now`]'s occurrence test reads.
 struct Targets {
     /// Each variable's type read back (`refl` for one never read).
@@ -2612,7 +2625,7 @@ fn generalised_read(
     // Each variable's type, with whether it was read as written, and the
     // goal, with how it was read.
     type ReadBack = (Vec<(Term, bool)>, Term, Option<MixedGoal>);
-    let mut read = || -> Result<ReadBack> {
+    let read = || -> Result<ReadBack> {
         let type_terms: Vec<(Term, bool)> = (0..base)
             .map(
                 |l| match skip.is_some_and(|skip| skip(cx, l)) || read_before.untouched(l) {
@@ -2638,7 +2651,7 @@ fn generalised_read(
         };
         Ok((type_terms, goal_term, mixed))
     };
-    let (type_terms, mut goal_term, mut mixed) = match read() {
+    let (type_terms, mut goal_term, mut mixed) = match case_phase(&g, READ_UNFOLDED, read) {
         Ok(read) => read,
         // Too large to read back unfolded, so the usual occurrence test
         // can't run and this `match` fails today: as written, unconfirmed.
@@ -2650,7 +2663,9 @@ fn generalised_read(
     // Which variables' types were read as written, too large unfolded.
     let (type_terms, shown): (Vec<Term>, Vec<bool>) = type_terms.into_iter().unzip();
     let untouched: Vec<bool> = (0..base).map(|l| read_before.untouched(l)).collect();
-    let (normals, unread) = normals(cx, &exprs, &type_terms, &goal_term, base)?;
+    let (normals, unread) = case_phase(&g, "generalise: compute the scrutinee", || {
+        normals(cx, &exprs, &type_terms, &goal_term, base)
+    })?;
     // The first version's limitations (§4.4).
     for (i, a) in exprs.iter().enumerate() {
         for (j, b) in exprs.iter().enumerate() {
@@ -2737,7 +2752,8 @@ fn generalised_read(
     // so at first: as written, unconfirmed.
     macro_rules! unfolded_goal {
         () => {
-            match quote_internal(&g, base, goal).map_err(in_match) {
+            match case_phase(&g, READ_UNFOLDED, || quote_internal(&g, base, goal)).map_err(in_match)
+            {
                 Ok(t) => {
                     goal_term = t;
                     mixed = None;
@@ -2775,7 +2791,9 @@ fn generalised_read(
             goal_folded: goal_folded.as_ref(),
             untouched: &untouched,
         };
-        let written = as_written::first(cx, &exprs, &today, goal, base, skip, span)?;
+        let written = case_phase(&g, "as written: other", || {
+            as_written::first(cx, &exprs, &today, goal, base, skip, span)
+        })?;
         if !needs_goal.replace(false) {
             break written;
         }
@@ -4071,7 +4089,7 @@ fn in_arms(
         as_written,
     )?;
     let body = check_arms(cx, &arms);
-    leave_arms(cx, arms, body)
+    case_phase(&cx.g(), "the split's helper", || leave_arms(cx, arms, body))
 }
 
 /// What a generalised `match` is, for [`in_arms`].
@@ -5352,8 +5370,12 @@ fn motive_checks_now(
     motive: &Value,
     span: stitchwort_syntax::Span,
 ) -> Result<bool> {
-    let draft = motive_draft(cx, base, extra, cx.quote_folded(motive)?, span);
-    let ty = match cx.e.lifted_type(&draft) {
+    let g = cx.g();
+    let written = case_phase(&g, "motive: write", || {
+        let draft = motive_draft(cx, base, extra, cx.quote_folded(motive)?, span);
+        Result::Ok(cx.e.lifted_type(&draft))
+    })?;
+    let ty = match written {
         Ok(ty) => ty,
         Err(d) if crate::undo::fatal(&d) => return Err(d),
         Err(d) => {
@@ -5363,7 +5385,7 @@ fn motive_checks_now(
             return Ok(false);
         }
     };
-    match motive_holds(cx.e, &ty, span) {
+    match case_phase(&g, "motive: check", || motive_holds(cx.e, &ty, span)) {
         Ok(()) => Ok(true),
         Err(d) if crate::undo::fatal(&d) => Err(d),
         Err(_) => Ok(false),

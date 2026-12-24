@@ -421,6 +421,54 @@ fn traces_a_rewrite_only_when_asked() {
     assert!(!run(Some("0")).contains("[rewrite]"));
 }
 
+/// `STITCHWORT_TRACE_CASES` prints each case of a `cases` with its steps,
+/// which its phases add up to, only while a declaration matching the filter
+/// is checked (SW-8091).
+#[test]
+fn traces_the_steps_of_each_case_only_when_asked() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/accept/cases-bool.sw");
+    let run = |value: Option<&str>| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_stitchwort"));
+        command.args(["check", "--no-cache"]).arg(&path);
+        if let Some(value) = value {
+            command.env("STITCHWORT_TRACE_CASES", value);
+        }
+        let out = command.output().expect("run stitchwort");
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(out.status.success(), "check failed:\n{stderr}");
+        stderr
+    };
+    let steps = |text: &str| -> u64 {
+        let digits: String = text.chars().filter(char::is_ascii_digit).collect();
+        digits.parse().expect("a count")
+    };
+
+    // `(a ∨ b) = (b ∨ a)`: two splits, three closed cases.
+    let on = run(Some("orComm"));
+    assert!(on.contains("[cases] attempt ("), "{on}");
+    assert!(on.contains("[cases] case 1 (before any split): "), "{on}");
+    assert!(on.contains("; split on a"), "{on}");
+    assert!(on.contains("; closed (by computation)"), "{on}");
+    assert!(on.contains(" nodes, with the hypotheses "), "{on}");
+    let (mut cases, mut phases) = (0, 0);
+    for line in on.lines().filter_map(|l| l.strip_prefix("[cases] ")) {
+        if line.starts_with("case ") {
+            let (_, rest) = line.split_once("): ").expect("the path in brackets");
+            cases += steps(rest.split(" steps").next().expect("the steps"));
+        } else if let Some(count) = line.trim_start().split("  ").next()
+            && count.starts_with(|c: char| c.is_ascii_digit())
+        {
+            phases += steps(count);
+        }
+    }
+    assert!(cases > 0, "{on}");
+    assert_eq!(cases, phases, "{on}");
+
+    assert!(!run(Some("NoSuchDeclaration")).contains("[cases]"));
+    assert!(!run(None).contains("[cases]"));
+}
+
 /// A chain `rewrite o0 then rewrite o1 then …` over `if`s inside one
 /// another, on different tests, that fails at its end makes as many searches
 /// as it has rules, times a constant: no level runs the rest of the chain a
