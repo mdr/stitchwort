@@ -446,11 +446,14 @@ impl<'e> Ctx<'e> {
                 )
                 .with_note(rows.clone())
             }
-            None => self.error(
-                "E-TYPE-MISMATCH",
-                "type mismatch",
-                format!("expected `{expected_shown}`, but this has type `{found_shown}`"),
-            ),
+            None => match self.unknown_type_found(found, &expected_shown) {
+                Some(d) => d,
+                None => self.error(
+                    "E-TYPE-MISMATCH",
+                    "type mismatch",
+                    format!("expected `{expected_shown}`, but this has type `{found_shown}`"),
+                ),
+            },
         };
         let d = self.unknown_notes(d, &[&expected_shown, &found_shown], &[expected, found]);
         let d = match self.row_argument_note(expected, found) {
@@ -1112,6 +1115,37 @@ impl<'e> Ctx<'e> {
                 }
             }
         }
+    }
+
+    /// The mismatch of something whose whole type is an unknown that
+    /// depends on what is around it (`f 1` after `let f := x => _`, whose
+    /// type could differ for each `x`): being used as an `expected` once
+    /// doesn't settle it, and its name (`_ 1`) says nothing. `None` for any
+    /// other type, and for an unknown that has a parameter's name, which
+    /// [`Self::unknown_notes`] explains.
+    fn unknown_type_found(&self, found: &Value, expected_shown: &str) -> Option<Diagnostic> {
+        let Ok(Value::Neutral(Head::Meta(m), spine)) = force(&self.g(), found.clone()) else {
+            return None;
+        };
+        if spine.is_empty() || self.metas().meta_param_label(m).is_some() {
+            return None;
+        }
+        let made = self.metas().metas.borrow()[m].span;
+        let d = self.error(
+            "E-TYPE-MISMATCH",
+            "type mismatch",
+            format!("expected `{expected_shown}`, but the type of this isn't known"),
+        );
+        let d = if made == self.span {
+            d
+        } else {
+            d.with_label(made, "nothing says what type this has")
+        };
+        Some(d.with_note(
+            "the type could be another for each value of the variables in scope there, so one \
+             use doesn't settle it: write it, as in `(…: Nat)`, or on the `let`, as in \
+             `let f: Nat → Nat := x => …`",
+        ))
     }
 
     /// Where `expected` is, or computes to, `P ∧ Q`, and `found` is one of

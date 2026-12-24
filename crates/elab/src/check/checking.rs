@@ -2815,6 +2815,27 @@ pub(super) fn rfl_against_other(cx: &mut Ctx, name: &AstName, expected: &Value) 
         );
         return compare(cx, Term::Refl, &eq, expected);
     }
+    // No type to name: say what would give one. The code and kind are a
+    // mismatch's, as in `lambda_type_unknown`.
+    if matches!(expected, Value::Neutral(Head::Meta(_), _)) {
+        // The compiler's own is written where its source is, such as the
+        // `same` of `rewrite same`: the message doesn't name it.
+        let (what, example) = match name.text == BY_COMPUTING {
+            true => ("this", "(…: a = b)"),
+            false => ("`byComputing`", "(byComputing: a = b)"),
+        };
+        return Err(cx
+            .error(
+                "E-TYPE-MISMATCH",
+                format!("what {what} is to prove isn't known here"),
+                "nothing says which equation this proves",
+            )
+            .with_note(format!(
+                "a proof by computing takes its equation from the type expected where it is \
+                 written: write that around it, as in `{example}`, or on the `let` or function \
+                 it is in"
+            )));
+    }
     let error = cx.error(
         "E-TYPE-MISMATCH",
         "type mismatch",

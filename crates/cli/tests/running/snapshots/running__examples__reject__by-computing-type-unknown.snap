@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: what `byComputing` is to prove isn't known here
+   ╭─[ reject/by-computing-type-unknown.sw:6:17 ]
+   │
+ 6 │   let f := n => byComputing
+   │                 ─────┬─────  
+   │                      ╰─────── nothing says which equation this proves
+   │ 
+   │ Note: a proof by computing takes its equation from the type expected where it is written: write that around it, as in `(byComputing: a = b)`, or on the `let` or function it is in
+───╯
