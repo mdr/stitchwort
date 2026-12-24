@@ -56,7 +56,7 @@ def Shop.mechanicOf: Sql.Link Shop Job Mechanic := Sql.link "jobs" (.jobs) (.mec
 def Mechanics.table: Sql.Table Shop Mechanic :=
   Sql.table "mechanics"
     (.mechanics)
-    (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
+    (Sql.Shape.of (id name => { id, name }) |> .with (.id) |> .with (.name))
     (whole := mechanic => byComputing)
     (key := (.id))
     |> .withMade (.id)
@@ -66,8 +66,7 @@ def Mechanics.table: Sql.Table Shop Mechanic :=
 def Jobs.table: Sql.Table Shop Job :=
   Sql.table "jobs"
     (.jobs)
-    (Sql.Shape.of ((id: Nat) (bike owner: Text) (done: Bool) (mechanic: Option Nat) =>
-      { id, bike, owner, done, mechanic })
+    (Sql.Shape.of (id bike owner done mechanic => { id, bike, owner, done, mechanic })
       |> .with (.id)
       |> .with (.bike)
       |> .with (.owner)
@@ -83,7 +82,7 @@ def Jobs.table: Sql.Table Shop Job :=
 def Charges.table: Sql.Table Shop Charge :=
   Sql.table "charges"
     (.charges)
-    (Sql.Shape.of ((job pence: Nat) => { job, pence }) |> .with (.job) |> .with (.pence))
+    (Sql.Shape.of (job pence => { job, pence }) |> .with (.job) |> .with (.pence))
     (whole := charge => byComputing)
     (key := (.job))
     |> .withReference Shop.chargeOf

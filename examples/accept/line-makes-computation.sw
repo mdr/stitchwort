@@ -1,5 +1,5 @@
 -- expect-warning: W-NO-EFFECT
--- A line whose value is a computation that nothing runs does nothing, and says so: a call whose function is worked out by an `if`, a `match` or a field isn't taken for a call that performs, so the line only makes the computation and drops it. Each such line below warns, in a block, through a pipe and in a handler's body; `main` shows that none of them prints. The same calls written with the function's name, or with the branches calling, perform and don't warn.
+-- A line that makes a computation which can't run where it stands does nothing, and says so. A call whose function is worked out by an `if`, a `match` or a field runs when its abilities are the enclosing function's (`examples/accept/computed-function-call-runs.sw`); where they aren't, as in a function without `IO`, the line only makes the computation and drops it, with a warning. The same holds for a call at the end of a branch (`inBranch`, `inBothBranches`). `main` shows that no such line prints, and that the same call does in a function with `IO`.
 import Std (Fail, IO, Nat)
 
 type Box = { n: Nat }
@@ -8,45 +8,29 @@ def Box.hello (box: Box): {IO} () := IO.print "hello ${box.n}"
 
 def Box.note (box: Box) (times: Nat := 1): {IO} () := IO.print "note ${box.n} ${times}"
 
-def ifHead (box: Box) (n: Nat): {IO} Nat :=
+def inPure (box: Box) (n: Nat): Nat :=
   (if n == 0 then Box.hello else Box.hello) box
   1
 
-def ifHeadDefault (box: Box) (n: Nat): {IO} Nat :=
-  (if n == 0 then Box.note else Box.hello) box
-  2
-
-def matchHead (box: Box) (n: Nat): {IO} Nat :=
+def inAnotherRow (box: Box) (n: Nat): {Fail} Nat :=
   (match n with
         | 0 => Box.note
         | _ => Box.hello) box
+  2
+
+def allowed (box: Box) (n: Nat): {IO} Nat :=
+  (if n == 0 then Box.note else Box.hello) box
   3
 
-def fieldHead (box: Box): {IO} Nat :=
-  (Box.hello, 1).fst box
+def inBranch (box: Box) (n: Nat): Nat :=
+  if n == 0 then (if n == 0 then Box.hello else Box.hello) box else ()
   4
 
-def piped (box: Box) (n: Nat): {IO} Nat :=
-  box |> (if n == 0 then Box.hello else Box.hello)
+def inBothBranches (box: Box) (n: Nat): Nat :=
+  if n == 0 then (if n == 0 then Box.hello else Box.hello) box else (if n == 0 then Box.hello else Box.hello) box
   5
-
-def inHandler (box: Box) (n: Nat): {IO} Nat := Fail.orElse 0 (() =>
-  (if n == 0 then Box.hello else Box.hello) box
-  Fail.fail "stop")
-
-def inSequence (box: Box) (n: Nat): {IO} Nat := ((if n == 0 then Box.hello else Box.hello) box; 6)
-
-def branchesCall (box: Box) (n: Nat): {IO} Nat :=
-  if n == 0 then box.note else box.hello
-  7
-
-def byName (box: Box): {IO} Nat :=
-  Box.hello box
-  box.note
-  8
 
 def main(): {IO} () :=
   let box: Box := { n = 5 }
-  IO.print "${ifHead box 0} ${ifHeadDefault box 0} ${matchHead box 0} ${fieldHead box} ${piped box 0}"
-  IO.print "${inHandler box 0} ${inSequence box 0}"
-  IO.print "${branchesCall box 0} ${byName box}"
+  IO.print
+    "${inPure box 0} ${Fail.orElse 0 (() => inAnotherRow box 0)} ${allowed box 0} ${inBranch box 0} ${inBothBranches box 0}"

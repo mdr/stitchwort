@@ -1,0 +1,75 @@
+import Std (Bool, Fail, Int, List, Nat, Option, Result, Sql, Text, Void, byComputing, byDecision)
+import Std.Sql.Way (Kept)
+
+--| `rule` holds whenever `prog` leaves the database to others: at its end,
+--| and between two operations not in one transaction, where the database
+--| may become anything that keeps the rule.
+type Among (db: Type) = { world: Sql.World db, used: Bool }
+
+def Among.atBreak (here: Among db) (rule: db → Prop) (go: Among db → Prop): Prop :=
+  match here.used, here.world.kept with
+    | True, [] => rule here.world.now ∧ ∀ (now: db) => rule now → go { world = { here.world | now }, used = True }
+    | _, _ => go { here | used = True }
+
+def keepsAmong (rule: db → Prop) (start: db) (way: Sql.Way) (prog: () → {Sql db} a) (holds: db → a → Prop := _ _ => True): Prop :=
+  let go: Among db → Prop :=
+    handle prog() with
+      | return result => here => rule here.world.now ∧ holds here.world.now result
+      | Sql.ask statement, resume => here =>
+        here.atBreak rule (here => resume (Sql.Answer.Known here.world.now here.world.way) here)
+      | Sql.write write, resume => here =>
+        here.atBreak rule (here =>
+          match write.apply here.world.now with
+            | Ok after => resume (Ok (Ok ())) { here | world = { here.world | now = after } }
+            | Err clash => resume (Ok (Err clash)) here)
+      | Sql.add add, resume => here =>
+        here.atBreak rule (here =>
+          match add.onModel here.world.way here.world.now with
+            | Ok saved => resume (Ok (Ok saved.fst)) { here | world = { here.world | now = saved.snd } }
+            | Err clash => resume (Ok (Err clash)) here)
+      | Sql.mark mark, resume => here =>
+        match mark with
+          | Sql.Mark.Begin _ => here.atBreak rule (here => resume (Ok ()) { here | world = here.world.marked mark })
+          | _ => resume (Ok ()) { here | world = here.world.marked mark }
+  go { world = { now = start, kept = [], way }, used = False }
+
+
+type Account = { id: Nat, pence: Nat }
+type Bank = { accounts: List Account }
+
+def Accounts.table: Sql.Table Bank Account :=
+  Sql.table "accounts"
+    (.accounts)
+    (Sql.Shape.of ((id pence: Nat) => { id, pence }) |> .with (.id) |> .with (.pence))
+    (whole := account => byComputing)
+    (key := (.id))
+
+def Bank.Whole (bank: Bank): Prop := (bank.accounts.map .pence).sum = 100
+
+def bank: Bank := { accounts = [{ id = 1, pence = 100 }, { id = 2, pence = 0 }] }
+
+--| Two saves, neither of which a constraint can refuse.
+def moved (): {Sql Bank, Fail} () :=
+  let _ := (Accounts.table.set [Sql.to (.pence) 60] (.id) (Sql.is 1)).save
+  let _ := (Accounts.table.set [Sql.to (.pence) 40] (.id) (Sql.is 2)).save
+  ()
+
+theorem onTheModel: (Sql.onModel bank Kept (() => Fail.toResult moved)).fst.Whole := byComputing
+
+theorem halfIsSeen (claimed: keepsAmong Bank.Whole bank Kept (() => Fail.toResult moved)): Void :=
+  let (half, _) := claimed
+  let differ: ¬((60: Nat) = 100) := byDecision
+  differ half
+
+--| Two reads that a reader expects to agree.
+def twice (): {Sql Bank, Fail} Bool :=
+  let first := (Accounts.table.all.total Sql.count).fetch
+  let second := (Accounts.table.all.total Sql.count).fetch
+  first == second
+
+theorem agreeOnTheModel: (Sql.onModel bank Kept (() => Fail.toResult twice)).snd = Ok True := byComputing
+
+theorem neednt (claimed: keepsAmong Bank.Whole bank Kept (() => Fail.toResult twice) (holds := _ answer => answer = Ok True)): Void :=
+  let (_, others) := claimed
+  let (_, same) := others { accounts = [{ id = 1, pence = 100 }] } byComputing
+  Bool.falseNotTrue (Result.okInjective same)

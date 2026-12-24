@@ -1,0 +1,26 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+def timed (label: Text) (body: () → {IO} a): {IO} a :=
+  IO.print "start ${label}"
+  let result := body()
+  IO.print "end ${label}"
+  result
+
+def main(): {IO} () :=
+  let c := 0
+  let r := timed "named" (() => shout "x")
+  let s := timed "computed" (() => (if c == 0 then shout else whisper) "x")
+  let u: Nat := timed "computed, typed let" (() => (if c == 0 then shout else whisper) "x")
+  IO.print "done"

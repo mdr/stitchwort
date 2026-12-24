@@ -62,6 +62,8 @@ verify
 echo
 echo "== things done to the database by hand that only deserve a line"
 sql -c "alter table couriers add column phone text" \
+  -c "create domain price as numeric default 0" \
+  -c "alter table couriers add column fee price not null" \
   -c "create table audit (id bigint primary key, said text)" \
   -c "create index parcels_sender on parcels (sender)" \
   -c "alter table events add constraint kind_said check (kind <> '')"
@@ -80,6 +82,9 @@ sql -c "create function touch() returns trigger language plpgsql as 'begin retur
   -c "alter table parcels drop constraint parcels_tracking_key" \
   -c "alter table couriers add column region text not null default 'north'" \
   -c "alter table couriers alter column region drop default" \
+  -c "create domain needed as numeric not null" \
+  -c "create domain wanted as needed" \
+  -c "alter table events add column toll wanted" \
   -c "create unique index couriers_name on couriers (name)" \
   -c "create collation nocase (provider = icu, locale = 'und-u-ks-level2', deterministic = false)" \
   -c "alter table parcels alter column sender type text collate nocase"

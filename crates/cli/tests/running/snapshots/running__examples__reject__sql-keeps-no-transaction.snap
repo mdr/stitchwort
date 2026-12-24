@@ -1,0 +1,14 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `event.runners` here, but `now.runners` is expected
+    ╭─[ reject/sql-keeps-no-transaction.sw:70:20 ]
+    │
+ 70 │                   (Sql.Query.firstFrom (runnerById id) way event runner read)
+    │                    ────────────────────────────┬────────────────────────────  
+    │                                                ╰────────────────────────────── this has the `found` type below
+    │ 
+    │ Note: expected: runner ∈ now.runners.filter …
+    │          found: runner ∈ event.runners.filter …
+────╯

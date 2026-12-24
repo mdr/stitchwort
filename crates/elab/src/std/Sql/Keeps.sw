@@ -1,0 +1,236 @@
+import Sql.Answer (Known)
+import Sql.Mark (Begin)
+import Sql.Pieces (Last, Then)
+import Sql.Turn (Arrives, GoesOn, Stops)
+
+--| What it means that a handler keeps a rule while other requests use the
+--| same database.
+--|
+--| [`Sql.onModel`] answers a handler as if nobody else were there. That
+--| is right for a handler that is one operation or one
+--| [`Sql.transaction`]. Between two operations with no transaction round
+--| them, another request can change the database, and the program can be
+--| stopped. [`Sql.keeps`] is a statement about the same handler that
+--| allows for both.
+--|
+--| It cuts what a handler does into *pieces*. A piece is one operation (a
+--| `fetch` or a `save`) or one whole transaction, with the computing after
+--| it. Within a piece nobody else touches the database; between two
+--| pieces anybody may.
+--|
+--|   import Std (Fail, Sql)
+--|
+--|   type Courier = { id: Nat, name: Text }
+--|   type Depot = { couriers: List Courier }
+--|
+--|   def Couriers.table: Sql.Table Depot Courier :=
+--|     Sql.table "couriers"
+--|       (.couriers)
+--|       (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
+--|       (whole := courier => byComputing)
+--|       (key := (.id))
+--|
+--|   def names: {Sql Depot, Fail} List Text := Couriers.table.all.fetch.map .name
+--|
+--|   --| One operation, so one piece: the depot as it was, which keeps
+--|   --| whatever rule it kept `before`.
+--|   theorem namesKeeps ∀ (rule: Depot → Prop) (depot: Depot) (way: Sql.Way) (before: rule depot):
+--|       Sql.keeps rule depot way (() => Fail.toResult (() => names)) :=
+--|     before
+--|
+--|   def twice: {Sql Depot, Fail} (List Text, List Text) := (names, names)
+--|
+--|   --| Two pieces. The rule holds at the gap between them; then the depot
+--|   --| is any `now` that keeps it, and the rule holds at the end.
+--|   theorem twiceKeeps ∀ (rule: Depot → Prop) (depot: Depot) (way: Sql.Way) (before: rule depot):
+--|       Sql.keeps rule depot way (() => Fail.toResult (() => twice)) :=
+--|     (before, now kept => kept)
+--|
+--| That every request keeps the rule is about one request at a time.
+--| [`Sql.everyMixtureKeeps`] is the step from there to a service: then the
+--| rule holds after any mixture of requests, however their pieces fall
+--| between one another.
+-- docs/proposals/outside-a-transaction.md is the design (SW-8129).
+
+--| What a program does to the database from a given state, one piece at a
+--| time. `Last left answer`: this piece leaves the state `left`, and the
+--| program ends with `answer`. `Then left rest`: this piece leaves `left`,
+--| and the program has more to do. `rest` takes the state the next piece
+--| finds, which need not be `left`.
+type Sql.Pieces (db: Type) (a: Type) =
+  | Last (left: db) (answer: a)
+  | Then (left: db) (rest: db → Sql.Pieces db a)
+
+--| A program inside a piece: the model as [`Sql.onModel`] holds it, and
+--| whether the program has used the database yet.
+type Sql.Pieces.World (db: Type) = { world: Sql.World db, used: Bool }
+
+--| Does `step`, the next operation or the start of a transaction. If the
+--| program has used the database already and no transaction is open, the
+--| piece ends first, and `step` starts another, from whatever state it
+--| finds.
+def Sql.Pieces.World.next (inside: Sql.Pieces.World db) (step: Sql.Pieces.World db → Sql.Pieces db a):
+    Sql.Pieces db a :=
+  match inside.used, inside.world.kept with
+    | True, [] => Then inside.world.now (now => step { inside | world = { inside.world | now } })
+    | _, _ => step { inside | used = True }
+
+--| `prog` cut into pieces: its first piece, done from the state given.
+--| Within a piece every operation is answered as [`Sql.onModel`] answers
+--| it, `way` round (tested on programs, not proved of all). A program that
+--| never uses the database is one piece that leaves the state as it was.
+def Sql.pieces (way: Sql.Way) (prog: () → {Sql db} a): db → Sql.Pieces db a :=
+  let go: Sql.Pieces.World db → Sql.Pieces db a :=
+    handle prog() with
+      | return answer => inside => Last inside.world.now answer
+      | Sql.ask statement, resume => .next (inside => resume (Known inside.world.now inside.world.way) inside)
+      | Sql.write write, resume =>
+        .next (inside =>
+          match write.apply inside.world.now with
+            | Ok after => resume (Ok (Ok ())) { inside | world = { inside.world | now = after } }
+            | Err clash => resume (Ok (Err clash)) inside)
+      | Sql.add add, resume =>
+        .next (inside =>
+          match add.onModel inside.world.way inside.world.now with
+            | Ok saved => resume (Ok (Ok saved.fst)) { inside | world = { inside.world | now = saved.snd } }
+            | Err clash => resume (Ok (Err clash)) inside)
+      | Sql.mark mark, resume => inside =>
+        match mark with
+          | Begin _ => inside.next (inside => resume (Ok ()) { inside | world = inside.world.marked mark })
+          | _ => resume (Ok ()) { inside | world = inside.world.marked mark }
+  start => go { world = { now = start, kept = [], way }, used = False }
+
+--| The rule holds each time the program leaves the database to others, if
+--| the others keep it: at every gap between two pieces the state left
+--| keeps `rule`, and the next piece starts from *any* state that keeps it.
+--| At the end, `ends` holds of the state left and the answer.
+def Sql.Pieces.Keeps (pieces: Sql.Pieces db a) (rule: db → Prop) (ends: db → a → Prop): Prop := match pieces with
+  | Last left answer => ends left answer
+  | Then left rest => rule left ∧ ∀ (now: db) => rule now → (rest now).Keeps rule ends
+
+--| `prog`, begun in the state `start`, keeps `rule` whatever others do
+--| meanwhile, as long as they keep it too. The rule holds:
+--|
+--| - when `prog` ends;
+--| - at every gap, which is between two operations not in one
+--|   [`Sql.transaction`]. So it holds too if the program is stopped there.
+--|
+--| After a gap the database may be anything that keeps the rule, so what
+--| was read before the gap may no longer be so.
+--|
+--| For a `prog` that is one operation or one transaction there is no gap,
+--| and this computes to what `rule (Sql.onModel start way prog).fst` does,
+--| so the same proof serves for both. That holds of each program it was
+--| tried on. That a program with nobody else about always comes to what
+--| [`Sql.onModel`] gives is tested on programs, not proved of all.
+--| For more, a proof gives a pair at each gap: that the rule holds there,
+--| and a function from any later state that keeps it, `now kept => …`.
+--|
+--| What `prog` answers is not looked at: [`Sql.keepsAnswering`] does that.
+--|
+--| **A `Fail` from the database is not looked at either.** The model never
+--| gives one. A real database does when an operation or a transaction met
+--| a conflict on each of its tries, and when the connection is lost (while
+--| saving, nobody then knows whether it was saved). If `prog` catches that
+--| `Fail` outside a transaction and then uses the database again, what it
+--| does there is in no proof: let the `Fail` end the request. Caught
+--| inside a transaction it does no harm: then nothing of that transaction
+--| is saved.
+--|
+--| `prog` performs [`Sql`] only. Any other ability, such as another
+--| service, is handled inside the statement by a stand-in, and the
+--| statement is about that stand-in: one that always answers alike says
+--| nothing of a program that asks twice.
+def Sql.keeps (rule: db → Prop) (start: db) (way: Sql.Way) (prog: () → {Sql db} a): Prop :=
+  (Sql.pieces way prog start).Keeps rule (left _ => rule left)
+
+--| [`Sql.keeps`], and `holds` is true of the answer together with the state
+--| the last piece left: "only this owner's parcels were shown", say, or
+--| "the number answered is a job's". Nothing is said of the answer and a
+--| later state: others may have changed it since.
+def Sql.keepsAnswering (rule: db → Prop) (holds: db → a → Prop) (start: db) (way: Sql.Way) (prog: () → {Sql db} a):
+    Prop :=
+  (Sql.pieces way prog start).Keeps rule (left answer => rule left ∧ holds left answer)
+
+--| What happens next in a mixture of requests ([`Sql.mixed`]).
+--| `Arrives asked way`: a request comes in, and has done nothing yet; the
+--| model will answer it `way` round. `GoesOn place`: the request at
+--| `place` among those not finished, counted from 0, the oldest first,
+--| does its next piece. `Stops place`: that request is never heard of
+--| again, whatever it had left to do. A `place` with no request changes
+--| nothing.
+--|
+--| The model keeps to one `way` for the whole request, where a database may
+--| give unordered rows in another order each time. Across a gap that
+--| leaves nothing out for a rule that doesn't speak of the rows' order:
+--| [`Sql.keeps`] goes on from any state that keeps the rule, and the same
+--| rows in another order are one. Within one transaction it is assumed:
+--| two reads of the same rows there are answered in one order.
+type Sql.Turn (request: Type) =
+  | Arrives (asked: request) (way: Sql.Way)
+  | GoesOn (place: Nat)
+  | Stops (place: Nat)
+
+--| A request that isn't finished, and the piece it does next from the
+--| state it finds.
+type Sql.Mixture.Open (request: Type) (db: Type) (a: Type) = {
+  asked: request,
+  next: db → Sql.Pieces db a
+}
+
+--| A finished request: its answer, and the state its last piece left.
+type Sql.Mixture.Answered (request: Type) (db: Type) (a: Type) = {
+  asked: request,
+  left: db,
+  answer: a
+}
+
+--| A service in the middle of its work: the database now, the requests not
+--| finished (oldest first), and those answered (latest first).
+type Sql.Mixture (request: Type) (db: Type) (a: Type) = {
+  now: db,
+  open: List (Sql.Mixture.Open request db a),
+  answered: List (Sql.Mixture.Answered request db a)
+}
+
+--| The service after one more turn. `serve` is what it does for a request.
+def Sql.Mixture.turn (mixture: Sql.Mixture request db a) (serve: request → () → {Sql db} a):
+    (turn: Sql.Turn request) → Sql.Mixture request db a
+  | Arrives asked way => { mixture | open = mixture.open ++ [{ asked, next = Sql.pieces way (serve asked) }] }
+  | Stops place => { mixture | open = mixture.open.take place ++ mixture.open.drop (place + 1) }
+  | GoesOn place =>
+    match mixture.open.drop place with
+      | [] => mixture
+      | [{ asked, next }, ..later] =>
+        let earlier := mixture.open.take place
+        match next mixture.now with
+          | Last left answer =>
+            { now = left, open = earlier ++ later, answered = [{ asked, left, answer }, ..mixture.answered] }
+          | Then left rest => { mixture | now = left, open = earlier ++ [{ asked, next = rest }, ..later] }
+
+--| A mixture of requests, played on the model: from the database `start`
+--| and no requests, one turn after another. Each turn is one piece of one
+--| request, so pieces never overlap, but between two pieces of one request
+--| there may be any number of others'. `turns` says in which order: every
+--| order of the pieces that keeps each request's own in the order it did
+--| them is some list of turns.
+--|
+--| That real requests behave as some such list is trusted, not proved. It
+--| has two halves. *The pieces run as if one at a time*: each is a
+--| serializable transaction ([`Sql.overPostgres`]), and PostgreSQL
+--| promises that those have the effect of "running them one at a time in
+--| some order". *That order has each request's own pieces in the order it
+--| did them*: PostgreSQL's documentation doesn't say so. It says that a
+--| transaction sees the data committed before it began, so a later piece
+--| does find what the request's earlier ones saved. The rest is our own
+--| reasoning from how PostgreSQL finds conflicts, for one server; it is
+--| not so of reads sent to a replica.
+-- PostgreSQL's documentation, "Transaction Isolation" (transaction-iso.html):
+-- the first quotation is the standard's definition, which it gives in the
+-- introduction; "only sees data committed before the transaction began" is
+-- said of Repeatable Read, and Serializable "works exactly the same" but for
+-- its monitoring. How conflicts are found: README-SSI in PostgreSQL's source.
+-- The reasoning is in docs/proposals/outside-a-transaction.md, §5.
+def Sql.mixed (serve: request → () → {Sql db} a) (start: db) (turns: List (Sql.Turn request)):
+    Sql.Mixture request db a :=
+  turns.foldLeft { now = start, open = [], answered = [] } (mixture turn => mixture.turn serve turn)

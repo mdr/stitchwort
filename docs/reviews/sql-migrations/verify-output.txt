@@ -19,17 +19,13 @@ error: parcels/src/Post/Schema.sw is not what the migrations in WORK/edited give
 (exit 1)
 
 == an empty database: nothing has run
-the check took 16.1 ms
-error: stop: the table couriers is in the schema and not in the database
-stop: the table events is in the schema and not in the database
-stop: the table parcels is in the schema and not in the database
-stop: the database is behind this program: 0001_parcels.sql has not been run on it (run the migrations, then start again)
-stop: the database is behind this program: 0002_sender.sql has not been run on it (run the migrations, then start again)
+the check took 6.3 ms
+error: stop: the database has none of this program's tables: run the migrations on it, then start again (the command is `apply HOST PORT USER DATABASE MIGRATIONS`, given to the program that calls `Sql.Migrate.command`)
 (exit 1)
 
 == a database behind the program: only the first migration has run
 0001_parcels.sql: run and recorded, in one transaction
-the check took 22.2 ms
+the check took 21.6 ms
 error: stop: parcels.sender is in the schema and not in the database
 stop: parcels.owner is in the database and not in the schema, must be given, and has no default: every insert the library sends would be refused
 stop: the database is behind this program: 0002_sender.sql has not been run on it (run the migrations, then start again)
@@ -37,32 +33,35 @@ stop: the database is behind this program: 0002_sender.sql has not been run on i
 
 == every migration has run: three starts
 0002_sender.sql: run and recorded, in one transaction
-the check took 14.5 ms
+the check took 10.1 ms
 the database is the schema: the service may listen
 (exit 0)
-the check took 16.3 ms
+the check took 9.5 ms
 the database is the schema: the service may listen
 (exit 0)
-the check took 18.3 ms
+the check took 22.1 ms
 the database is the schema: the service may listen
 (exit 0)
 
 == things done to the database by hand that only deserve a line
-the check took 27.0 ms
+the check took 23.1 ms
 note: couriers.phone is in the database and not in the schema: the library never reads or writes it
+note: couriers.fee is in the database and not in the schema: the library never reads or writes it
 note: events: the database's CHECK ((kind <> ''::text)) is not in the schema (the model knows no checks: a write one refuses fails)
 note: audit is in the database and not in the schema: the library never touches it
 the database is the schema: the service may listen
 (exit 0)
 
 == things done by hand under which the model would be wrong
-the check took 27.0 ms
+the check took 17.4 ms
 note: couriers.phone is in the database and not in the schema: the library never reads or writes it
+note: couriers.fee is in the database and not in the schema: the library never reads or writes it
 note: events: the database's CHECK ((kind <> ''::text)) is not in the schema (the model knows no checks: a write one refuses fails)
 note: audit is in the database and not in the schema: the library never touches it
 error: stop: couriers: the database keeps (name) unique, and the schema doesn't say so: a row the model saves would be refused
 stop: couriers.region is in the database and not in the schema, must be given, and has no default: every insert the library sends would be refused
 stop: couriers: the rule couriers_stay
+stop: events.toll is in the database and not in the schema, must be given, and has no default: every insert the library sends would be refused
 stop: events: the reference events_parcel_fkey is `on delete cascade`, where the library's model refuses the delete
 stop: events: row security is on: rows may be hidden from the service, or its writes refused
 stop: parcels.grams is integer in the database, narrower than the schema's bigint: a value the model holds would be refused there
@@ -76,7 +75,7 @@ stop: parcels: the trigger parcels_touch
 0001_parcels.sql: run and recorded, in one transaction
 0002_sender.sql: run and recorded, in one transaction
 0003_late.sql: run and recorded, in one transaction
-the check took 29.4 ms
+the check took 16.3 ms
 note: late is in the database and not in the schema: the library never touches it
 error: stop: the database is ahead of this program: 0003_late.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
 stop: 0002_sender.sql was run on the database with another text than the program's schema was written from (its hash there 3140d48b126b01eba34c4e0addd2c1af806e49dad7e37b25bbd8b0bd6cbf1af8, here a7586020e53f804f7868f6f116f23b33348f74eb75641a9822d3f71339b10d59): a migration that has run is never changed

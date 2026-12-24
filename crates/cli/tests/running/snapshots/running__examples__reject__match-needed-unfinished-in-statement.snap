@@ -1,0 +1,25 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MATCH-MOTIVE] Error: a `match` is needed before it is finished
+    ╭─[ reject/match-needed-unfinished-in-statement.sw:12:19 ]
+    │
+ 12 │ ╭─▶     (match same: (match step n with
+    ┆ ┆   
+ 16 │ ├─▶       | Succ less => 1)
+    │ │                             
+    │ ╰───────────────────────────── needed by this `match`, whose own type or expression mentions it
+    │
+    ├─[ reject/match-needed-unfinished-in-statement.sw:12:19 ]
+    │
+ 12 │ ╭─▶     (match same: (match step n with
+    ┆ ┆   
+ 14 │ ├─▶       | Err _ => 1) with
+    │ │                              
+    │ ╰────────────────────────────── this `match`
+    │     
+    │     Note 1: a `match` inside an expression is made into a definition of its own, and a definition's type can only mention finished ones
+    │     
+    │     Note 2: a top-level helper with a written signature is finished before the declaration that calls it: write this `match` as one and call it here
+────╯

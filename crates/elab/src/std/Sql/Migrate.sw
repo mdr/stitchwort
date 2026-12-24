@@ -35,6 +35,14 @@ import Postgres.Failure (SignInRejected, StatementRefused, Lost)
 --| so a failure between the two leaves it done and not recorded, and
 --| says so.
 --|
+--| **A file may take as long as it needs.** `apply` puts no limit on a
+--| statement, whatever `replyWithin` the connection has: a limit would
+--| give up on a file that the server then finishes. It looks after the
+--| connection instead ([`Sql.Migrate.waiting`]), so a server that has
+--| gone is still noticed. A statement that waits for a lock another
+--| program holds waits as long as that; `set local lock_timeout = '5s'`
+--| at the start of a file makes it fail instead.
+--|
 --| **What a failure says.** Whoever runs migrations wrote them, so a
 --| failure here holds the server's own sentences
 --| ([`Sql.Migrate.inFull`]), which elsewhere are kept back because they
@@ -228,16 +236,25 @@ type Sql.Migrate.Catalogue = {
 --| The table the runner keeps its record in.
 def Sql.Migrate.recordTable: Text := "stitchwort_migrations"
 
+--| In SQL, whether the column `a` whose type is `t` is never null: by its
+--| own `not null`, or by its type's, which a domain can have, or that of
+--| the domain it is made from, and so on down.
+-- A domain over a `not null` domain has no `typnotnull` of its own.
+def Sql.Migrate.neverNull: Text :=
+  "(a.attnotnull or (with recursive under(needed, base) as (select t.typnotnull, t.typbasetype union all select b.typnotnull, b.typbasetype from under join pg_type b on b.oid = under.base) select bool_or(needed) from under))"
+
 --| The queries that read the catalogue of the schema `public`: tables
 --| and other relations; columns in their order; constraints with their
---| columns; unique indexes; triggers. Each is sorted by name, so the
+--| columns; unique indexes; triggers. A column with no default of its own
+--| has its type's, if that has one, as a domain can. Each is sorted by name, so the
 --| answer doesn't depend on the order things were made in.
-def Sql.Migrate.catalogueQueries: List Text :=
-  ["select c.relname, c.relkind::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p', 'f') and c.relname <> 'stitchwort_migrations' order by c.relname",
-    "select c.relname, a.attname, a.atttypid::text, format_type(a.atttypid, a.atttypmod), a.attnotnull::text, a.attidentity::text, coalesce((select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d where d.adrelid = a.attrelid and d.adnum = a.attnum), '') from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and c.relname <> 'stitchwort_migrations' order by c.relname, a.attnum",
-    "select r.relname, con.conname, con.contype::text, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.conkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.conrelid and a.attnum = k.num), ''), coalesce(f.relname, ''), coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.confkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.confrelid and a.attnum = k.num), ''), con.confdeltype::text, con.confupdtype::text, con.condeferrable::text, pg_get_constraintdef(con.oid) from pg_constraint con join pg_class r on r.oid = con.conrelid join pg_namespace n on n.oid = r.relnamespace left join pg_class f on f.oid = con.confrelid where n.nspname = 'public' and r.relname <> 'stitchwort_migrations' order by r.relname, con.contype, 4, con.conname",
-    "select r.relname, i.relname, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(ix.indkey::int2[]) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = ix.indrelid and a.attnum = k.num), ''), (ix.indpred is not null or ix.indexprs is not null)::text, exists (select 1 from pg_constraint con where con.conindid = ix.indexrelid)::text, ix.indnullsnotdistinct::text, ix.indisvalid::text from pg_index ix join pg_class i on i.oid = ix.indexrelid join pg_class r on r.oid = ix.indrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and ix.indisunique and r.relname <> 'stitchwort_migrations' order by r.relname, 3, i.relname",
-    "select r.relname, t.tgname from pg_trigger t join pg_class r on r.oid = t.tgrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and not t.tgisinternal and r.relname <> 'stitchwort_migrations' order by r.relname, t.tgname"]
+def Sql.Migrate.catalogueQueries: List Text := [
+  "select c.relname, c.relkind::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p', 'f') and c.relname <> 'stitchwort_migrations' order by c.relname",
+  "select c.relname, a.attname, a.atttypid::text, format_type(a.atttypid, a.atttypmod), ${Sql.Migrate.neverNull}::text, a.attidentity::text, coalesce((select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d where d.adrelid = a.attrelid and d.adnum = a.attnum), t.typdefault, '') from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and c.relname <> 'stitchwort_migrations' order by c.relname, a.attnum",
+  "select r.relname, con.conname, con.contype::text, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.conkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.conrelid and a.attnum = k.num), ''), coalesce(f.relname, ''), coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.confkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.confrelid and a.attnum = k.num), ''), con.confdeltype::text, con.confupdtype::text, con.condeferrable::text, pg_get_constraintdef(con.oid) from pg_constraint con join pg_class r on r.oid = con.conrelid join pg_namespace n on n.oid = r.relnamespace left join pg_class f on f.oid = con.confrelid where n.nspname = 'public' and r.relname <> 'stitchwort_migrations' order by r.relname, con.contype, 4, con.conname",
+  "select r.relname, i.relname, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(ix.indkey::int2[]) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = ix.indrelid and a.attnum = k.num), ''), (ix.indpred is not null or ix.indexprs is not null)::text, exists (select 1 from pg_constraint con where con.conindid = ix.indexrelid)::text, ix.indnullsnotdistinct::text, ix.indisvalid::text from pg_index ix join pg_class i on i.oid = ix.indexrelid join pg_class r on r.oid = ix.indrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and ix.indisunique and r.relname <> 'stitchwort_migrations' order by r.relname, 3, i.relname",
+  "select r.relname, t.tgname from pg_trigger t join pg_class r on r.oid = t.tgrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and not t.tgisinternal and r.relname <> 'stitchwort_migrations' order by r.relname, t.tgname"
+]
 
 --| A schema read from a catalogue, and what the catalogue holds that the
 --| schema can't say, in words. `unmet` names the columns, as
@@ -574,6 +591,28 @@ def Sql.Migrate.ask (connection: Postgres.Connection) (query: Postgres.Query):
 def Sql.Migrate.hashed (migrations: List Sql.Migration): List (Sql.Migration, Text) :=
   migrations.map (migration => (migration, Crypto.sha256Hex migration.text))
 
+--| A statement's first words as it was written, for saying which one is
+--| meant: six at most, and no more than 60 characters.
+def Sql.Migrate.firstWords (statement: Text): Text :=
+  let opening := (statement.words.take 6).joinWith " "
+  if opening.length ≤ 60 ∧ statement.words.length ≤ 6 then opening else "${opening.take 60 |> .trim} …"
+
+--| Where in a file run in a transaction the server refused, given the
+--| statement's `place` ([`Postgres.Misstep`]): the statement's number and
+--| first words, or, after the file's own statements, at its record or at
+--| the end. Nothing for a file of one statement refused there, which
+--| leaves nothing to ask.
+def Sql.Migrate.placed (statements: List Text) (place: Option Nat): Text := match place with
+  | None => ""
+  | Some index =>
+    match List.get statements index with
+      | Some statement =>
+        if statements.length == 1 then ""
+        else " at statement ${index + 1} of ${statements.length}, `${Sql.Migrate.firstWords statement}`"
+      | None =>
+        if index == statements.length then " as it was being recorded, after all its statements"
+        else " at the end, as what its statements did was being saved"
+
 --| Run one migration and record it; `Ok` with a line saying what was
 --| done. A file run in a transaction and refused left nothing behind,
 --| but for what a `do` or `call` in it committed for itself; if
@@ -606,19 +645,23 @@ def Sql.Migrate.runOne (connection: Postgres.Connection) (run: Sql.Migrate.Run) 
             last
           ))
   else
-    match connection.run (run.statements.map Postgres.Query.plain ++ [record]) with
+    match connection.runPlacing (run.statements.map Postgres.Query.plain ++ [record]) with
       | (Ok _, after) => (Ok "${run.migration.file}: run and recorded, in one transaction", after)
-      | (Err (Lost why), after) => (
+      | (Err { failure = Lost why, .. }, after) => (
         Err
           "${run.migration.file} was sent, and the connection was lost (${why.describe}): whether it was kept is not known. Run `apply` again: it runs the file only if the database has no record of it",
         after
       )
-      | (Err failure, after) =>
+      | (Err { failure, place }, after) =>
         let kept :=
           if run.statements.any Sql.Migrate.mayCommit then
             "nothing of it was kept, unless a `do` or `call` in it committed for itself (look at the database)"
           else "nothing of it was kept"
-        (Err "${run.migration.file} failed, and ${kept}: ${Sql.Migrate.said failure}", after)
+        (
+          Err
+            "${run.migration.file} failed${Sql.Migrate.placed run.statements place}, and ${kept}: ${Sql.Migrate.said failure}",
+          after
+        )
 
 --| Run migrations in order until one fails; the lines of those done.
 def Sql.Migrate.runAll (done: List Text):
@@ -658,14 +701,31 @@ def Sql.Migrate.locked (connection: Postgres.Connection) (migrations: List Sql.M
             | Err why => (Err why, read)
             | Ok runs => Sql.Migrate.runAll [] runs read
 
+--| The connection for running migrations on: an answer may take as long
+--| as the statement needs, and every 30 seconds of waiting the connection
+--| is tried ([`Postgres.Settings`]'s `probeEvery`), or as often as its
+--| settings already say.
+def Sql.Migrate.waiting (connection: Postgres.Connection): Postgres.Connection :=
+  let settings := connection.settings
+  { connection | settings = { settings | probeEvery = Some (settings.probeEvery.getOr (Duration.ofSeconds 30)) } }
+
 --| Run on a live database the migrations it hasn't run, in order, each
---| recorded with its text's hash; the lines say what was done. Nothing
+--| recorded with its text's hash; the lines say what was done. A file may
+--| take as long as it needs, whatever the connection's `replyWithin`; the
+--| connection comes back with the settings it had. Nothing
 --| runs when a recorded migration's file has changed or gone, when a
 --| file can't be run as it is written, or when another runner holds the
 --| lock. `Err` can hold the server's own sentences
 --| ([`Sql.Migrate.inFull`]): a service that migrates as it starts should
 --| not put it in an answer.
 def Sql.Migrate.apply (connection: Postgres.Connection) (migrations: List Sql.Migration):
+    {Net, Clock} (Result (List Text) Text, Postgres.Connection) :=
+  let (outcome, after) := Sql.Migrate.lockedApply (Sql.Migrate.waiting connection) migrations
+  (outcome, { after | settings = connection.settings })
+
+--| [`Sql.Migrate.apply`] on a connection that waits: take the lock, run
+--| what is to run, give the lock back.
+def Sql.Migrate.lockedApply (connection: Postgres.Connection) (migrations: List Sql.Migration):
     {Net, Clock} (Result (List Text) Text, Postgres.Connection) :=
   match Sql.Migrate.ask connection {
     text = "select pg_try_advisory_lock($1::bigint)::text",
@@ -839,7 +899,8 @@ def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO}
     read.unsaid.forEach (note => IO.print "not in the schema file's data: ${note}")
     match Files.write (out.toPath, text) with
       | Ok _ =>
-        IO.print "wrote ${out}: ${read.schema.tables.length} tables"
+        IO.print
+          "wrote ${out}: ${read.schema.tables.length} ${if read.schema.tables.length == 1 then "table" else "tables"}"
         (match read.refusals with
           | None => Ok ()
           | Some why => Err why)
