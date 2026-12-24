@@ -1,5 +1,5 @@
 {
-  "next": 7941,
+  "next": 7948,
   "tickets": [
     {
       "id": 47,
@@ -76694,7 +76694,7 @@
     {
       "id": 7934,
       "title": "Third newcomer's trial: two services written from the guide alone on 24 Dec's compiler, and what got in the way",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76702,10 +76702,12 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "As SW-7769 and SW-7830 did. A paper: findings with programs, each checked against the board.",
+      "body": "As SW-7769 and SW-7830 did. A paper: findings with programs, each checked against the board.\n\nMerged. Two services in under ten minutes, twelve theorems; findings filed. Model result: Fable, worked, 16 min (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "8768d5ff74"
+      ]
     },
     {
       "id": 7935,
@@ -76797,6 +76799,117 @@
       ],
       "epic": "microservice",
       "body": "What SW-7935 didn't cover: crates/rt/src/direct/handlers.rs, handlers/partial.rs, lower.rs, the optimiser on handlers, effects.rs; Host.Wire and IO.host.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7941,
+      "title": "Facts about a whole service can be proved: laws for Http.Routes.respond and Http.answer that go from a request to its route's handler",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/third-service.md finding 1: 'a GET changes nothing' over Http.answer respond request is E-CASES-BUDGET in Http.Routes.respond, for two routes. Near: SW-7802.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7942,
+      "title": "L-IF-NAME-UNUSED's advice breaks the proof it speaks of: if n == 0 leaves arithmetic no fact",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/third-service.md finding 2. = 0 and < 1 work.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7943,
+      "title": "The same bare rule twice in a rewrite does nothing the second time, silently",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "docs/reviews/third-service.md finding 3: rewrite List.sumCons, List.sumCons; with the arguments written it works, and List.mapAppend twice works.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7944,
+      "title": "Std: the sum after one element changes (List.set, List.mapSet, Map.insert)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/third-service.md finding 4; the trial's own sumSet is in docs/reviews/third-service/ledger.sw.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7945,
+      "title": "A record update on let-bound State.get () in a lambda gives E-CANNOT-INFER: every route handler is a lambda",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/third-service.md finding 5; the same cause as SW-3309.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7946,
+      "title": "Route.on with a path without holes says to use Route.fixed",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/third-service.md finding 6: expected Path _, but this has type Http.FixedPath.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7947,
+      "title": "Small findings of the third trial: .sum printed two ways, search '(_ ++ _).sum' refused, @[json.digits] on a List Nat, near names for SafeNat.parse",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/third-service.md findings 7, 8, 10. Near: SW-2155.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
