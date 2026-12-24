@@ -39,7 +39,11 @@ def Sql.Made.above (made: Sql.Made db row) (state: db): Nat := (made.table.rows 
 --| database can't hold), and then there are no steps. `steps` is the
 --| insert, which returns the number, or no row when it
 --| clashed; `read` reads the row it returns; `rest` is what is sent
---| after it, given the number. `above` is a number above every row's,
+--| after it, given the number. `unfit` is a refusal known once the
+--| number is, before `rest` is sent (a later write with a value a
+--| database can't hold): whoever runs the add asks it when the number
+--| has been read, and on a clash sends no more and rolls back, so the
+--| insert is not saved either. `above` is a number above every row's,
 --| with `aboveFresh` its law, for the model to choose from when run.
 type Sql.Add (db: Type) = {
   refused: Option Sql.Clash,
@@ -49,7 +53,8 @@ type Sql.Add (db: Type) = {
   fresh: db → Nat → Bool,
   apply: Nat → db → Result db Sql.Clash,
   above: db → Nat,
-  aboveFresh: ∀ (state: db) (gap: Nat) => fresh state (above state + gap) = True
+  aboveFresh: ∀ (state: db) (gap: Nat) => fresh state (above state + gap) = True,
+  unfit: Nat → Option Sql.Clash := _ => None
 }
 
 --| What a database may answer an [`Sql.Add`] in `state`: saved, with a
@@ -71,7 +76,11 @@ def Sql.Add.run (add: Sql.Add db) (gap: Nat) (state: db): Result (Nat, db) Sql.C
 --| { parcel, kind = "booked" })`.
 def Sql.Add.then (add: Sql.Add db) (next: Nat → Sql.Write db): Sql.Add db := { add |
   rest = key => add.rest key ++ (next key).steps,
-  apply = key state => (add.apply key state).flatMap (next key).apply
+  apply = key state => (add.apply key state).flatMap (next key).apply,
+  unfit = key =>
+    match add.unfit key with
+      | Some clash => Some clash
+      | None => (next key).refused
 }
 
 --| The row as it is saved: `make`'s, with the made number in its column.
@@ -145,3 +154,12 @@ test "Sql: an add then a write that uses the number; refused together" :=
   both.run 0 [(1, None)] == Ok (2, [(3, Some 2), (2, None), (1, None)])
     ∧ clash.run 0 [(1, None)] == Err (Taken "pairs")
     ∧ (both.rest 2).length == 1
+
+test "Sql: an add whose later write can't be held says so once the number is known" :=
+  let made := Sql.Example.table.makes Sql.Example.a
+  let add := made.insert (a => (a, None)) |> .then (a => Sql.Example.table.insert (a + 1, Some 9223372036854775808))
+  add.refused == None
+    ∧ add.unfit 2 == Some (Sql.Clash.CantHold "pairs" "b")
+    ∧ (add.rest 2).isEmpty
+    ∧ add.run 0 [(1, None)] == Err (Sql.Clash.CantHold "pairs" "b")
+    ∧ (made.insert (a => (a, None))).unfit 2 == None
