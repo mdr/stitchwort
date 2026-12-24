@@ -202,7 +202,7 @@ def given (job mechanic: Nat): {Clock, Sql Shop, Fail, Throw ApiError} Response 
 --| Gives a mechanic the job that has waited longest: 404 if none waits.
 def takenNext (mechanic: Nat): {Clock, Sql Shop, Fail, Throw ApiError} Response :=
   let take := [Sql.to .mechanic (Some mechanic), Sql.to .taken (Some (Clock.now ()))]
-  Sql.transaction (() =>
+  Sql.transaction (busy := Http.busy) (() =>
     match (waiting.limit 1).fetch with
       | [] => Http.refuse Status.notFound "nothing_waiting" "no job is waiting"
       | [job, .._] =>

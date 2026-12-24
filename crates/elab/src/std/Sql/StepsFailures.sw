@@ -22,11 +22,11 @@ theorem Sql.Attempts.orFailsKeeps ∀ (well failed: Sql.Attempts db a) (rule: db
 --| fail, or part of an open transaction, which may not: there it goes well,
 --| and what is known of its failing isn't used.
 theorem Sql.Attempts.World.attemptKeeps ∀ (inside: Sql.Attempts.World db)
-    (well: Sql.Attempts.World db → Sql.Attempts db a) (failed: Text → Sql.Attempts.World db → Sql.Attempts db a)
+    (well: Sql.Attempts.World db → Sql.Attempts db a) (failed: Sql.Fault → Sql.Attempts.World db → Sql.Attempts db a)
     (rule: db → Prop) (ends: db → a → Prop) (ruled: inside.world.Ruled rule)
     (on: ∀ (inside: Sql.Attempts.World db) => inside.world.Ruled rule → (well inside).Keeps rule ends (kept _ => kept))
-    (onFailed: ∀ (why: Text) (inside: Sql.Attempts.World db) => inside.world.Ruled rule
-      → (failed why inside).Keeps rule ends (kept _ => kept)):
+    (onFailed: ∀ (fault: Sql.Fault) (inside: Sql.Attempts.World db) => inside.world.Ruled rule
+      → (failed fault inside).Keeps rule ends (kept _ => kept)):
     (inside.attempt well failed).Keeps rule ends (kept _ => kept) :=
   match inside with
     | { world = { now, kept = [first, ..rest], way }, used, why } =>
@@ -35,11 +35,11 @@ theorem Sql.Attempts.World.attemptKeeps ∀ (inside: Sql.Attempts.World db)
       let begun: Sql.Attempts.World db := { world = { now, kept = [], way }, used = True, why }
       Sql.Attempts.orFailsKeeps
         (well begun)
-        (failed why begun.failed)
+        (failed { why, busy = begun.busy } begun.failed)
         rule
         ends
         (on begun ruled)
-        (onFailed why begun.failed ruled)
+        (onFailed { why, busy = begun.busy } begun.failed ruled)
     | { world = { now, kept = [], way }, used = True, why = _ } => (
       ruled.left,
       later why isRuled =>
@@ -47,11 +47,11 @@ theorem Sql.Attempts.World.attemptKeeps ∀ (inside: Sql.Attempts.World db)
         let nowRuled: begun.world.Ruled rule := (isRuled, state none => Void.impossible none)
         Sql.Attempts.orFailsKeeps
           (well begun)
-          (failed why begun.failed)
+          (failed { why, busy = begun.busy } begun.failed)
           rule
           ends
           (on begun nowRuled)
-          (onFailed why begun.failed nowRuled)
+          (onFailed { why, busy = begun.busy } begun.failed nowRuled)
     )
 
 --| For the proof of [`Sql.Stepping.keepsThrough`]: the same from the middle of
@@ -76,13 +76,13 @@ theorem Sql.Stepping.keepsThroughFrom ∀ (rule: db → Prop) (prog: () → {Sql
                 on
                 isRuled
                 (steps.left on.world.now on.world.way isRuled.left))
-            (why on isRuled =>
+            (fault on isRuled =>
               Sql.Stepping.keepsThroughFrom rule
-                (() => k (Broken why))
-                (later (Broken why))
+                (() => k (Broken fault.why))
+                (later (Broken fault.why))
                 on
                 isRuled
-                (steps.right why))
+                (steps.right fault.why))
     | Sql.write write, k =>
       match tree with
         | AlwaysCall later =>
@@ -99,8 +99,13 @@ theorem Sql.Stepping.keepsThroughFrom ∀ (rule: db → Prop) (prog: () → {Sql
                     was.right
                 | Err clash =>
                   Sql.Stepping.keepsThroughFrom rule (() => k (Ok (Err clash))) (later (Ok (Err clash))) on isRuled was)
-            (why on isRuled =>
-              Sql.Stepping.keepsThroughFrom rule (() => k (Err why)) (later (Err why)) on isRuled (steps.right why))
+            (fault on isRuled =>
+              Sql.Stepping.keepsThroughFrom rule
+                (() => k (Err fault.why))
+                (later (Err fault.why))
+                on
+                isRuled
+                (steps.right fault.why))
     | Sql.add add, k =>
       match tree with
         | AlwaysCall later =>
@@ -122,8 +127,13 @@ theorem Sql.Stepping.keepsThroughFrom ∀ (rule: db → Prop) (prog: () → {Sql
                     { on | world = { on.world | way = on.world.way.next } }
                     isRuled
                     was)
-            (why on isRuled =>
-              Sql.Stepping.keepsThroughFrom rule (() => k (Err why)) (later (Err why)) on isRuled (steps.right why))
+            (fault on isRuled =>
+              Sql.Stepping.keepsThroughFrom rule
+                (() => k (Err fault.why))
+                (later (Err fault.why))
+                on
+                isRuled
+                (steps.right fault.why))
     | Sql.mark mark, k =>
       match tree with
         | AlwaysCall later =>
@@ -137,8 +147,13 @@ theorem Sql.Stepping.keepsThroughFrom ∀ (rule: db → Prop) (prog: () → {Sql
                     { on | world = on.world.marked (Begin closed) }
                     (on.world.markedRuled (Begin closed) rule isRuled)
                     steps.left)
-                (why on isRuled =>
-                  Sql.Stepping.keepsThroughFrom rule (() => k (Err why)) (later (Err why)) on isRuled (steps.right why))
+                (fault on isRuled =>
+                  Sql.Stepping.keepsThroughFrom rule
+                    (() => k (Err fault))
+                    (later (Err fault))
+                    on
+                    isRuled
+                    (steps.right fault))
             | Commit closed =>
               Sql.Stepping.keepsThroughFrom rule
                 (() => k (Ok ()))

@@ -16,13 +16,14 @@ def Sql.Stepping.Always [e: Effects] (holds: () → {e} Prop): Prop :=
   Sql.Stepping.after [b := CompIn e Prop] holds (AlwaysIn (it => it) e)
 
 --| What is asked of an operation: `well`, of its going well, and if failures
---| are followed, `failed` too, whatever reason the program is given.
-def Sql.Stepping.asked (failing: Bool) (well: Prop) (failed: Text → Prop): Prop :=
-  if failing then well ∧ ∀ (why: Text) => failed why else well
+--| are followed, `failed` too, whatever reason the program is given: a text,
+--| or a transaction's [`Sql.Fault`].
+def Sql.Stepping.asked (failing: Bool) (well: Prop) (failed: reason → Prop): Prop :=
+  if failing then well ∧ ∀ (why: reason) => failed why else well
 
 --| Both proofs, of which the second is used only if failures are followed.
-theorem Sql.Stepping.asks ∀ (failing: Bool) [well: Prop] [failed: Text → Prop]
-    (proof: well) (proofFailed: ∀ (why: Text) => failed why):
+theorem Sql.Stepping.asks ∀ (failing: Bool) [well: Prop] [failed: reason → Prop]
+    (proof: well) (proofFailed: ∀ (why: reason) => failed why):
     Sql.Stepping.asked failing well failed :=
   match failing with
     | True => (proof, proofFailed)
@@ -30,9 +31,9 @@ theorem Sql.Stepping.asks ∀ (failing: Bool) [well: Prop] [failed: Text → Pro
 
 --| What is asked of an operation, from what was asked of it in a shorter
 --| program.
-theorem Sql.Stepping.asksOf ∀ (failing: Bool) [well was: Prop] [failed wasFailed: Text → Prop]
+theorem Sql.Stepping.asksOf ∀ (failing: Bool) [well was: Prop] [failed wasFailed: reason → Prop]
     (first: Sql.Stepping.asked failing was wasFailed)
-    (on: was → well) (onFailed: ∀ (why: Text) => wasFailed why → failed why):
+    (on: was → well) (onFailed: ∀ (why: reason) => wasFailed why → failed why):
     Sql.Stepping.asked failing well failed :=
   match failing with
     | True => (on first.left, why => onFailed why (first.right why))
@@ -681,10 +682,10 @@ theorem Sql.StepsWithClock.foldLeftThen ∀ [failing: Bool] [rule: db → Prop] 
 def Sql.Stepping.closing (closed: Sql.Closed) (body: () → {Sql db, Fail, Throw r} a): {Sql db, Fail, Throw r} a :=
   match Fail.toResult (() => Throw.toResult body) with
     | Ok (Ok value) =>
-      (Sql.mark (Commit closed)).orFail
+      (Sql.mark (Commit closed)).mapError (.why) |> .orFail
       value
     | Ok (Err refusal) =>
-      (Sql.mark (TakeBack closed)).orFail
+      (Sql.mark (TakeBack closed)).mapError (.why) |> .orFail
       Throw.throw refusal
     | Err why =>
       let _ := Sql.mark (TakeBack closed)
@@ -751,9 +752,10 @@ theorem Sql.Steps.closing ∀ (failing: Bool) (rule: db → Prop)
             | _ => Sql.Steps.closing failing rule closed (() => k (Ok ())) (later (Ok ())) first
 
 --| A transaction keeps the rule step by step if its body does.
-theorem Sql.Steps.transaction ∀ [failing: Bool] [rule: db → Prop] [body: () → {Sql db, Fail, Throw r} a]
+theorem Sql.Steps.transaction ∀ [failing: Bool] [rule: db → Prop]
+    [busy: Text → {Fail} r] [body: () → {Sql db, Fail, Throw r} a]
     (steps: Sql.Stepping.Steps failing rule body):
-    Sql.Stepping.Steps failing rule (() => Sql.transaction body) :=
+    Sql.Stepping.Steps failing rule (() => Sql.transaction (busy := busy) body) :=
   match Sql.Closed.aroundIs with
     | Witness closed same =>
       rewrite same then
@@ -761,7 +763,13 @@ theorem Sql.Steps.transaction ∀ [failing: Bool] [rule: db → Prop] [body: () 
           (Sql.Steps.closing failing rule closed body
             (Effect.Always.tree (x => Unit) (body ()) (Effect.alwaysUnit (body ())))
             steps)
-          (why => .impossible)
+          (fault =>
+            match reify (() => busy fault.why) with
+              | return _ =>
+                (match fault.busy with
+                  | True => .impossible
+                  | False => .impossible)
+              | Fail.stop _, _ => .impossible)
 
 --| For the proof of [`Sql.StepsWithClock.transaction`], from after the transaction's
 --| beginning: induction on the body, after which only the edge is left.
@@ -831,9 +839,10 @@ theorem Sql.StepsWithClock.closing ∀ (failing: Bool) (rule: db → Prop)
 
 --| A transaction in a program that may read the clock: its body can't, so
 --| its steps are [`Sql.Steps`].
-theorem Sql.StepsWithClock.transaction ∀ [failing: Bool] [rule: db → Prop] [body: () → {Sql db, Fail, Throw r} a]
+theorem Sql.StepsWithClock.transaction ∀ [failing: Bool] [rule: db → Prop]
+    [busy: Text → {Fail} r] [body: () → {Sql db, Fail, Throw r} a]
     (steps: Sql.Stepping.Steps failing rule body):
-    Sql.Stepping.StepsWithClock failing rule (() => Sql.transaction body) :=
+    Sql.Stepping.StepsWithClock failing rule (() => Sql.transaction (busy := busy) body) :=
   match Sql.Closed.aroundIs with
     | Witness closed same =>
       rewrite same then
@@ -841,7 +850,13 @@ theorem Sql.StepsWithClock.transaction ∀ [failing: Bool] [rule: db → Prop] [
           (Sql.StepsWithClock.closing failing rule closed body
             (Effect.Always.tree (x => Unit) (body ()) (Effect.alwaysUnit (body ())))
             steps)
-          (why => .impossible)
+          (fault =>
+            match reify (() => busy fault.why) with
+              | return _ =>
+                (match fault.busy with
+                  | True => .impossible
+                  | False => .impossible)
+              | Fail.stop _, _ => .impossible)
 
 --| For the proof of [`Sql.Steps.keeps`]: a program's steps are the same when its
 --| refusals and failures are answered. Induction on the program.

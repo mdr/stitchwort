@@ -178,6 +178,62 @@ test "Sql.overPostgres: a conflict on every try is a Fail where the transaction 
       []
     )
 
+--| [`Sql.Tests.booking`] with a refusal for when the database is busy.
+def Sql.Tests.bookingOrBusy (): {Sql (), Fail} Text :=
+  match Throw.toResult (() => Sql.transaction (busy := (why: Text) => "busy, ${why}") Sql.Tests.lastSeat) with
+    | Ok seat => "saved: seat ${seat}"
+    | Err why => "declined: ${why}"
+
+--| One try of [`Sql.Tests.booking`] that meets another transaction.
+def Sql.Tests.clashing: List Net.Exchange :=
+  [Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.conflict FailedTransaction), Sql.Tests.rolledBack]
+
+test "Sql.overPostgres: a conflict on every try is the refusal `busy` makes, and the next transaction is as any" :=
+  Sql.Tests.talk 2
+    (Sql.Tests.clashing
+      ++ Sql.Tests.clashing
+      ++ [
+        Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+        Postgres.Tests.hears Postgres.Tests.insert Postgres.Tests.inserted,
+        Sql.Tests.committed,
+        Postgres.Tests.goodbye
+      ])
+    (() => "${Sql.Tests.bookingOrBusy ()}; ${Sql.Tests.bookingOrBusy ()}")
+    == (
+      "declined: busy, the transaction was tried 2 times and met a conflict or lost the connection each time; nothing of it was saved; saved: seat 1",
+      []
+    )
+
+test "Sql.overPostgres: `busy` isn't said when the last try lost the connection, no connection can be made, or a statement is refused" :=
+  let hangsUp := [Postgres.Tests.on Postgres.Tests.begin [Net.Step.HangsUp]]
+  let how := (tries: Nat) (scripts: List (List Net.Exchange)) =>
+    let (said, left) := Sql.Tests.talks tries scripts (() => Sql.Tests.trying Sql.Tests.bookingOrBusy)
+    (
+      if said.startsWith "declined: busy" then "busy"
+      else if said.startsWith "failed: " then "failed"
+      else said,
+      left
+    )
+  -- Lost on the last try, when a connection could be had; lost first, and a conflict last.
+  how 2 [Sql.Tests.clashing ++ hangsUp] == ("failed", [])
+    ∧ how 2 [hangsUp, Sql.Tests.clashing ++ [Postgres.Tests.goodbye]] == ("busy", [])
+    -- Lost, and no connection to be had: then at a `Begin`, with the connection already gone.
+    ∧ how 2 [hangsUp] == ("failed", [])
+    ∧ (Sql.Tests.talks 2 [hangsUp] (() =>
+          let _ := Sql.Tests.trying Sql.Tests.bookingOrBusy
+          Sql.Tests.trying Sql.Tests.bookingOrBusy)).fst.startsWith "failed: can't reach the database"
+    ∧ how 2 [
+      [
+        Postgres.Tests.hears Postgres.Tests.begin [
+          Postgres.Tests.erred "42P01",
+          Postgres.Tests.ready FailedTransaction
+        ],
+        Sql.Tests.rolledBack,
+        Postgres.Tests.goodbye
+      ]
+    ]
+      == ("failed", [])
+
 test "Sql.overPostgres: a COMMIT whose answer is lost is a Fail that says nobody knows, and is never run again" :=
   Sql.Tests.talk 3
     [
