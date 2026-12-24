@@ -38,7 +38,6 @@ def Sql.Schema.Tests.accounts
         |> .with (.id)
         |> .with (.code)
         |> .with (.parent))
-      (whole := account => byComputing)
       (key := (.id))
       |> .withReference Sql.Schema.Tests.parent
   from.foldLeft (table.withReferrer own) (sofar link => sofar.withReferrer link)
@@ -50,7 +49,6 @@ def Sql.Schema.Tests.transfers: Sql.Table Sql.Schema.Tests.Bank Sql.Schema.Tests
       |> .with (.id)
       |> .with (.payer)
       |> .with (.payee))
-    (whole := transfer => byComputing)
     (key := (.id))
     |> .withReference Sql.Schema.Tests.payer
     |> .withReference Sql.Schema.Tests.payee

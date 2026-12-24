@@ -215,6 +215,14 @@ pub(crate) struct Limits {
     /// is exactly the one every proof made before chains were free was
     /// found by, so those proofs keep their certificates.
     pub chains: bool,
+    /// Whether, before splitting on a fractional variable, the search takes
+    /// the facts one of whose cases is contradicted at once, although the
+    /// solution in hand satisfies the other. A remainder on `Nat` needs it:
+    /// `y % 4` is `y - q * 4`, whose cases say whether that stops at 0. With
+    /// the subtraction still open there is no equation to eliminate `y`
+    /// with, and splitting on `q` finds another fractional solution further
+    /// along each time, since `y` has no bound.
+    pub settle: bool,
 }
 
 pub(crate) const LIMITS: Limits = Limits {
@@ -222,7 +230,22 @@ pub(crate) const LIMITS: Limits = Limits {
     depth: 6,
     splits: 8,
     chains: false,
+    settle: false,
 };
+
+impl Limits {
+    /// The limits of the second search, for a problem with divisions that the
+    /// first gave up on. Its rows aren't counted towards any step limit, so
+    /// they are few: `(y + 400) % 4 = y % 4` takes under a hundred.
+    pub(crate) fn settling(self) -> Limits {
+        Limits {
+            rows: self.rows.min(4_000),
+            chains: true,
+            settle: true,
+            ..self
+        }
+    }
+}
 
 /// The most chain steps ([`Limits::chains`]) on one path that cost no depth:
 /// the certificate nests once per step, and what reads it recurses as deep.
@@ -249,6 +272,20 @@ enum Fm {
     Contradiction(usize),
     Model(Vec<Rat>),
     Budget,
+}
+
+/// The two sides of a case, each with its split rows and what elimination
+/// finds with them.
+struct Entered {
+    left: (Vec<usize>, Fm),
+    right: (Vec<usize>, Fm),
+}
+
+impl Entered {
+    /// Whether elimination contradicts a side at once.
+    fn one_sided(&self) -> bool {
+        matches!(self.left.1, Fm::Contradiction(_)) || matches!(self.right.1, Fm::Contradiction(_))
+    }
 }
 
 /// A step of elimination, for substituting back.
@@ -569,6 +606,12 @@ impl Search<'_> {
         if case.is_none() && fractional.is_none() {
             return Err(Failure::Integer(model));
         }
+        if case.is_none()
+            && self.limits.settle
+            && let Some(tree) = self.settled_case(base, cases, splits, depth, used)?
+        {
+            return Ok(tree);
+        }
         if depth >= self.limits.depth {
             return Err(if case.is_some() {
                 Failure::Depth
@@ -636,13 +679,70 @@ impl Search<'_> {
         depth: usize,
         used: &[usize],
     ) -> Result<(Tree, Tree), Failure> {
+        let entered = self.enter_case(k, base, splits)?;
+        let step = used.len() <= CHAIN && entered.one_sided();
+        let below = if step { depth } else { depth + 1 };
+        self.resume_case(entered, base, cases, splits, below, used)
+    }
+
+    /// For [`Limits::settle`]: the first case not yet split on that has a
+    /// side elimination contradicts at once, refuted by its other side at
+    /// this depth. `None` if there is no such case.
+    fn settled_case(
+        &mut self,
+        base: &[usize],
+        cases: &[usize],
+        splits: &mut Vec<usize>,
+        depth: usize,
+        used: &[usize],
+    ) -> Result<Option<Tree>, Failure> {
+        if used.len() >= CHAIN {
+            return Ok(None);
+        }
+        for &k in cases.iter().filter(|k| !used.contains(k)) {
+            let entered = self.enter_case(k, base, splits)?;
+            if !entered.one_sided() {
+                continue;
+            }
+            let mut used = used.to_vec();
+            used.push(k);
+            let (left, right) = self.resume_case(entered, base, cases, splits, depth, &used)?;
+            return Ok(Some(Tree::Cases {
+                case: k,
+                left: Box::new(left),
+                right: Box::new(right),
+            }));
+        }
+        Ok(None)
+    }
+
+    /// Both sides of `self.cases[k]` entered below `splits`.
+    fn enter_case(
+        &mut self,
+        k: usize,
+        base: &[usize],
+        splits: &[usize],
+    ) -> Result<Entered, Failure> {
         let left_rows = self.cases[k].left.clone();
         let right_rows = self.cases[k].right.clone();
-        let (left_ids, left) = self.enter(base, splits, &left_rows)?;
-        let (right_ids, right) = self.enter(base, splits, &right_rows)?;
-        let step = used.len() <= CHAIN
-            && (matches!(left, Fm::Contradiction(_)) || matches!(right, Fm::Contradiction(_)));
-        let below = if step { depth } else { depth + 1 };
+        Ok(Entered {
+            left: self.enter(base, splits, &left_rows)?,
+            right: self.enter(base, splits, &right_rows)?,
+        })
+    }
+
+    /// Both sides of a case refuted, from what elimination found for them.
+    fn resume_case(
+        &mut self,
+        entered: Entered,
+        base: &[usize],
+        cases: &[usize],
+        splits: &mut Vec<usize>,
+        below: usize,
+        used: &[usize],
+    ) -> Result<(Tree, Tree), Failure> {
+        let (left_ids, left) = entered.left;
+        let (right_ids, right) = entered.right;
         let mut used = used.to_vec();
         let mut resume = |search: &mut Self, ids: Vec<usize>, found: Fm| {
             let mark = splits.len();
@@ -1309,6 +1409,78 @@ mod tests {
         }
     }
 
+    /// `y % 4 <= (y + shift) % 4` (or the other way round), as quoted: atoms
+    /// `y`, `q = y / 4`, `p = (y + shift) / 4`, `r = y - q * 4` and
+    /// `s = (y + shift) - p * 4`.
+    fn shifted_remainder(shift: i128, flip: bool) -> Problem {
+        let quotient = [
+            row(0, &[1, -4, 0, 0, 0]),
+            row(3, &[-1, 4, 0, 0, 0]),
+            row(shift, &[1, 0, -4, 0, 0]),
+            row(3 - shift, &[-1, 0, 4, 0, 0]),
+        ];
+        // `t = a - b` has `t <= a` and `a <= t + b` in either case.
+        let remainder = [
+            row(0, &[1, 0, 0, -1, 0]),
+            row(0, &[-1, 4, 0, 1, 0]),
+            row(shift, &[1, 0, 0, 0, -1]),
+            row(-shift, &[-1, 0, 4, 0, 1]),
+        ];
+        let neg = if flip {
+            row(-1, &[0, 0, 0, -1, 1])
+        } else {
+            row(-1, &[0, 0, 0, 1, -1])
+        };
+        let mut p = problem(5, &[quotient, remainder].concat(), Some(neg));
+        p.cases.push(Case {
+            fact: 4,
+            left: vec![
+                row(0, &[1, -4, 0, 0, 0]),
+                row(0, &[1, -4, 0, -1, 0]),
+                row(0, &[-1, 4, 0, 1, 0]),
+            ],
+            right: vec![
+                row(-1, &[-1, 4, 0, 0, 0]),
+                row(0, &[0, 0, 0, -1, 0]),
+                row(0, &[0, 0, 0, 1, 0]),
+            ],
+        });
+        p.cases.push(Case {
+            fact: 6,
+            left: vec![
+                row(shift, &[1, 0, -4, 0, 0]),
+                row(shift, &[1, 0, -4, 0, -1]),
+                row(-shift, &[-1, 0, 4, 0, 1]),
+            ],
+            right: vec![
+                row(-1 - shift, &[-1, 0, 4, 0, 0]),
+                row(0, &[0, 0, 0, 0, -1]),
+                row(0, &[0, 0, 0, 0, 1]),
+            ],
+        });
+        p
+    }
+
+    #[test]
+    fn a_remainder_of_a_shifted_sum_needs_its_subtractions_settled() {
+        let mut first_search_fails = false;
+        for flip in [false, true] {
+            let p = shifted_remainder(400, flip);
+            first_search_fails |= refute(&p, LIMITS).is_err();
+            let made = Cell::new(0);
+            let cert = refute_counted(&p, LIMITS.settling(), &made).expect("proved");
+            assert!(replay(&p, &cert));
+            assert!(made.get() < 500, "{}", made.get());
+        }
+        assert!(first_search_fails);
+    }
+
+    #[test]
+    fn a_remainder_shifted_by_no_multiple_stays_unproved() {
+        let failed = |flip| refute(&shifted_remainder(401, flip), LIMITS.settling()).is_err();
+        assert!(failed(false) && failed(true));
+    }
+
     #[test]
     fn replay_refuses_a_missing_case() {
         let p = sub_problem(&[row(0, &[0, 1, -1])], Some(row(-1, &[1, -1, 1])));
@@ -1325,6 +1497,7 @@ mod tests {
             depth: 6,
             splits: 0,
             chains: false,
+            settle: false,
         };
         let p = problem(
             2,

@@ -16,7 +16,6 @@ def Runners.table: Sql.Table Race Runner :=
   Sql.table "runners"
     (.runners)
     (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
-    (whole := runner => byComputing)
     (key := (.id))
     |> .withReferrer Race.finishOf
 

@@ -400,8 +400,8 @@ theorem Postgres.Reader.nextAgrees ∀ (limits: Postgres.Limits) (reader: Postgr
 -- What is written is read back
 
 --| A number under 256 is read back from its one byte.
-theorem Postgres.Wire.toNumberByte ∀ (n: Nat) (small: n < 256): Postgres.Wire.toNumber (Postgres.Wire.number 1 n) = n :=
-  arithmetic [Nat.modSmall n 256 small, Nat.modSmall (n % 256) 256 (Nat.modLt n 256)]
+theorem Postgres.Wire.toNumberByte ∀ (n: Nat) (small: n < 256): Postgres.Wire.toNumber (Bytes.bigEndian 1 n) = n :=
+  Nat.modSmall n 256 small
 
 --| A number under 2^32 is read back from its four bytes.
 theorem Postgres.Wire.toNumberInt32 ∀ (n: Nat)
@@ -411,22 +411,18 @@ theorem Postgres.Wire.toNumberInt32 ∀ (n: Nat)
     Nat.divModEq n 256,
     Nat.divModEq (n / 256) 256,
     Nat.divModEq (n / 256 / 256) 256,
-    Nat.modSmall (n / 256 / 256 / 256) 256 (arithmetic),
-    Nat.modSmall (n % 256) 256 (Nat.modLt n 256),
-    Nat.modSmall (n / 256 % 256) 256 (Nat.modLt (n / 256) 256),
-    Nat.modSmall (n / 256 / 256 % 256) 256 (Nat.modLt (n / 256 / 256) 256),
-    Nat.modSmall (n / 256 / 256 / 256 % 256) 256 (Nat.modLt (n / 256 / 256 / 256) 256)
+    Nat.modSmall (n / 256 / 256 / 256) 256 (arithmetic)
   ]
 
 --| A message is its type byte, then its length, then its body.
 theorem Postgres.Wire.framedParts ∀ (tag: Nat) (body: Bytes):
     Postgres.Wire.framed tag body
-      = ((Postgres.Wire.number 1 tag).append (Postgres.Wire.int32 (body.length + 4))).append body :=
+      = ((Bytes.bigEndian 1 tag).append (Postgres.Wire.int32 (body.length + 4))).append body :=
   Bytes.toListInjective
     (Postgres.Wire.framed tag body)
-    (((Postgres.Wire.number 1 tag).append (Postgres.Wire.int32 (body.length + 4))).append body)
+    (((Bytes.bigEndian 1 tag).append (Postgres.Wire.int32 (body.length + 4))).append body)
     (Eq.cong
-      (tail => [Byte.wrap (tag % 256), ..List.append (Postgres.Wire.int32 (body.length + 4)).toList tail])
+      (tail => [Byte.wrap tag, ..List.append (Postgres.Wire.int32 (body.length + 4)).toList tail])
       (List.appendNil body.toList))
 
 --| What is written is read back: a message of a known type whose length
@@ -443,7 +439,7 @@ theorem Postgres.Wire.cutFramed ∀ (limits: Postgres.Limits) (tag: Nat) (body m
     (fits: body.length + 4 ≤ limits.of tag)
     (small: body.length + 4 < 4294967296):
     Postgres.Wire.cut limits ((Postgres.Wire.framed tag body).append more) = Whole tag body more :=
-  let first := Postgres.Wire.number 1 tag
+  let first := Bytes.bigEndian 1 tag
   let length := Postgres.Wire.int32 (body.length + 4)
   let head := first.append length
   let whole := (head.append body).append more
