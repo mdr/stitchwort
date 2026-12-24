@@ -201,6 +201,37 @@ test "Sql.Migrate.recorded: what a service asks as it starts shows none of the s
         | (Err why, after) => (why, after))
     == ("error 42501", [])
 
+--| What the command says when it is refused, on a machine with no files
+--| and no server: `None` if it went well.
+def Sql.Migrate.Tests.commanded (arguments: List Text): Option Text :=
+  let (_, (_, (outcome, _))) := IO.simulate [] (() =>
+    Files.simulate Disk.empty (() =>
+      Clock.fixed (Instant.ofSeconds 0) (() =>
+        Net.expecting [] (() => Entropy.predictable 0 (() => Sql.Migrate.command arguments)))))
+  match outcome with
+    | Ok _ => None
+    | Err why => Some why
+
+test "Sql.Migrate.command: an argument that can't be right is refused by name, before anything is read or reached" :=
+  let said := Sql.Migrate.Tests.commanded
+  said ["apply", "127.0.0.1", "5481g", "race", "race", "migrations"]
+    == Some "PORT is '5481g': expected a number up to 65535"
+    ∧ said ["apply", "127.0.0.1", "65536", "race", "race", "migrations"]
+      == Some "PORT is '65536': expected a number up to 65535"
+    ∧ said ["apply", "127.0.0.1", "", "race", "race", "migrations"] == Some "PORT is '': expected a number up to 65535"
+    ∧ said ["apply", "", "5432", "race", "race", "migrations"] == Some "HOST is empty"
+    ∧ said ["apply", "127.0.0.1", "5432", "", "race", "migrations"] == Some "USER is empty"
+    ∧ said ["apply", "127.0.0.1", "5432", "race", "", "migrations"] == Some "DATABASE is empty"
+    ∧ said ["apply", "127.0.0.1", "5432", "race", "race", ""] == Some "MIGRATIONS is empty"
+    ∧ said ["schema", "127.0.0.1", "5481g", "race", "migrations", "Schema.sw"]
+      == Some "PORT is '5481g': expected a number up to 65535"
+    ∧ said ["schema", "--check", "127.0.0.1", "5481g", "race", "migrations", "Schema.sw"]
+      == Some "PORT is '5481g': expected a number up to 65535"
+    ∧ said ["schema", "127.0.0.1", "5432", "race", "migrations", "Schema.sw", "--check"]
+      == Some "NAMESPACE is '--check': `--check` goes straight after `schema`"
+    ∧ said ["schema", "127.0.0.1", "5432", "race", "migrations", "Schema.sw", "Race.Schema", "more"]
+      == Some "'more' is one argument too many: NAMESPACE is the last"
+
 test "Sql.Migrate.apply: with another runner at work nothing is asked but the lock" :=
   Postgres.Tests.talk
     [Sql.Migrate.Tests.locks "false", Postgres.Tests.goodbye]

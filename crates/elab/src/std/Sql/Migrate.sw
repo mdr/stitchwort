@@ -719,14 +719,43 @@ def Sql.Migrate.header (files: List Text): List Text :=
     | several => "${several.length} migrations, the last ${several.last.getOr ""}"
   ["Written by `Sql.Migrate` from ${made}.", "Don't edit it: add a migration and write it again."]
 
+--| An argument that must say something, or that it is empty. An empty one
+--| is most often a variable a script didn't set, and PostgreSQL takes an
+--| empty database name for the user's own database.
+def Sql.Migrate.given (name written: Text): Result Text Text :=
+  if written.isEmpty then Err "${name} is empty" else Ok written
+
+--| An argument that an option in the wrong place would be taken for:
+--| `--check` is neither a host nor a namespace.
+def Sql.Migrate.notAnOption (name written: Text): Result Text Text :=
+  if written.startsWith "-" then Err "${name} is '${written}': `--check` goes straight after `schema`"
+  else Sql.Migrate.given name written
+
+--| How to reach the server the arguments name, or which of them is wrong.
+def Sql.Migrate.settings (host port user database: Text): Result Postgres.Settings Text :=
+  let host <- Sql.Migrate.notAnOption "HOST" host
+  let port <- (Postgres.portOf port).toResult "PORT is '${port}': expected a number up to 65535"
+  let user <- Sql.Migrate.given "USER" user
+  let database <- Sql.Migrate.given "DATABASE" database
+  Ok { address = { host, port }, user, database }
+
+--| The schema file's namespace, from the arguments after `OUT`: none, or
+--| one.
+def Sql.Migrate.spaceOf: (rest: List Text) → Result (Option Text) Text
+  | [] => Ok None
+  | [name] => (Sql.Migrate.notAnOption "NAMESPACE" name).map Some
+  | [_, extra, .._] => Err "'${extra}' is one argument too many: NAMESPACE is the last"
+
 --| What the migrations in `folder` make, on the server at `host`, and
---| the text of the schema file that says it.
-def Sql.Migrate.written (host port user folder: Text) (space: Option Text):
+--| the text of the schema file that says it. `rest` are the arguments
+--| after `OUT`.
+def Sql.Migrate.written (host port user folder: Text) (rest: List Text):
     {Net, Clock, Entropy, Files} Result (Sql.Migrate.Read, Text) Text :=
+  let settings <- Sql.Migrate.settings host port user "postgres"
+  let folder <- Sql.Migrate.given "MIGRATIONS" folder
+  let space <- Sql.Migrate.spaceOf rest
   let migrations <- Sql.Migrate.files folder.toPath
-  let read <- Sql.Migrate.schemaOf
-    { address = { host, port = port.toNat.getOr 5432 }, user, database = "postgres" }
-    migrations
+  let read <- Sql.Migrate.schemaOf settings migrations
   Ok (read, read.source space (Sql.Migrate.header (migrations.map .file)))
 
 --| The command a project runs, as a program's `main` gives it its
@@ -743,11 +772,12 @@ def Sql.Migrate.written (host port user folder: Text) (space: Option Text):
 --|   migrations it hasn't run.
 --|
 --| It prints what it did, and what the schema can't say. `Ok` when all
---| went well. A failure tells all the server said
---| ([`Sql.Migrate.inFull`]).
+--| went well. An argument that can't be right (a port that isn't a
+--| number, an empty name) is refused by name before anything is reached,
+--| and a failure tells all the server said ([`Sql.Migrate.inFull`]).
 def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO} Result () Text := match arguments with
-  | ["schema", "--check", host, port, user, folder, out, ..space] =>
-    let (_, text) <- Sql.Migrate.written host port user folder space.head
+  | ["schema", "--check", host, port, user, folder, out, ..rest] =>
+    let (_, text) <- Sql.Migrate.written host port user folder rest
     (match Files.read out.toPath with
       | Err error => Err "${out} could not be read (${error}): write it with `schema`"
       | Ok kept =>
@@ -757,8 +787,8 @@ def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO}
         else
           Err
             "${out} is not what the migrations in ${folder} give: a migration was added or changed since it was written. Write it again with `schema`")
-  | ["schema", host, port, user, folder, out, ..space] =>
-    let (read, text) <- Sql.Migrate.written host port user folder space.head
+  | ["schema", host, port, user, folder, out, ..rest] =>
+    let (read, text) <- Sql.Migrate.written host port user folder rest
     read.unsaid.forEach (note => IO.print "not in the schema file's data: ${note}")
     match Files.write (out.toPath, text) with
       | Ok _ =>
@@ -766,8 +796,10 @@ def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO}
         Ok ()
       | Err error => Err "${error}"
   | ["apply", host, port, user, database, folder] =>
+    let settings <- Sql.Migrate.settings host port user database
+    let folder <- Sql.Migrate.given "MIGRATIONS" folder
     let migrations <- Sql.Migrate.files folder.toPath
-    (match Sql.Migrate.reach { address = { host, port = port.toNat.getOr 5432 }, user, database } with
+    (match Sql.Migrate.reach settings with
       | Err why => Err why
       | Ok connection =>
         let (outcome, after) := Sql.Migrate.apply connection migrations
@@ -780,7 +812,9 @@ def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO}
             lines.forEach IO.print
             Ok ()
           | Err why => Err why)
-  | _ => Err "usage: schema HOST PORT USER MIGRATIONS OUT [NAMESPACE], or: apply HOST PORT USER DATABASE MIGRATIONS"
+  | _ =>
+    Err
+        "usage: schema [--check] HOST PORT USER MIGRATIONS OUT [NAMESPACE], or: apply HOST PORT USER DATABASE MIGRATIONS"
 
 test "Sql.Migrate: a file's number is its name's first part" :=
   Sql.Migration.numbered "0002_sender.sql" == Some 2
