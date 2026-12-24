@@ -49,7 +49,7 @@ def outFor (reader: Nat): Sql.Ordered Library Loan Out :=
 def overdue (today: Nat): Sql.Ordered Library (Sql.Joined Loan Reader) Overdue :=
   Loans.table.all
     |> .where (.returned) Sql.isNull
-    |> .where (.due) (Sql.orMore today).not
+    |> .where (.due) (Sql.atLeast today).not
     |> .join Readers.table.all Library.borrower.toTarget
     |> .ordered (Sql.ofLeft (.due)).ascending
     |> .thenBy (Sql.ofLeft (.id)).ascending
