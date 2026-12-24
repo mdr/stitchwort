@@ -240,8 +240,14 @@ def Sql.Migrate.catalogueQueries: List Text :=
     "select r.relname, t.tgname from pg_trigger t join pg_class r on r.oid = t.tgrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and not t.tgisinternal and r.relname <> 'stitchwort_migrations' order by r.relname, t.tgname"]
 
 --| A schema read from a catalogue, and what the catalogue holds that the
---| schema can't say, in words.
-type Sql.Migrate.Read = { schema: Sql.Schema, unsaid: List Text }
+--| schema can't say, in words. `unmet` names the columns, as
+--| `table.column`, that the schema leaves out and a new row must give
+--| ([`Sql.Migrate.Catalogue.unmet`]).
+type Sql.Migrate.Read = {
+  schema: Sql.Schema,
+  unsaid: List Text,
+  unmet: List Text
+}
 
 --| The kind of a column whose type has this number, if the library has
 --| one for it.
@@ -322,6 +328,21 @@ def Sql.Migrate.numbered (table column: Text): (numbering: List (Option Text)) �
   ]
   | _ => []
 
+--| Whether a column whose type the library has no kind for must be given
+--| all the same: it may not be null, and its last two cells (its
+--| identity and its default's text) say that nothing fills it in.
+def Sql.Migrate.mustBeGiven (notNull: Text): (numbering: List (Option Text)) → Bool := matches
+  | [Some "", Some ""] => notNull == "true"
+
+--| The columns, as `table.column`, that the library has no kind for and
+--| a new row must give. The library's inserts can't name such a column,
+--| so the database refuses every one of them.
+def Sql.Migrate.Catalogue.unmet (catalogue: Sql.Migrate.Catalogue): List Text :=
+  catalogue.columns.flatMap (match
+    | [Some table, Some column, Some number, _, Some notNull, ..numbering] =>
+      [if (Sql.Migrate.kindOf number).isNone && Sql.Migrate.mustBeGiven notNull numbering => "${table}.${column}"]
+    | _ => [])
+
 --| One table of the schema, and what the catalogue says of it that the
 --| schema can't.
 def Sql.Migrate.Catalogue.table (catalogue: Sql.Migrate.Catalogue) (name: Text): (Sql.Schema.Table, List Text) :=
@@ -337,7 +358,15 @@ def Sql.Migrate.Catalogue.table (catalogue: Sql.Migrate.Catalogue) (name: Text):
             ..Sql.Migrate.numbered name column numbering
           ]
         )
-        | None => (None, ["${name}.${column} is ${shown}, a type the library has no kind for: the column is left out"]))
+        | None =>
+          let refused :=
+            if Sql.Migrate.mustBeGiven notNull numbering then
+              ", and since it must be given and has no default, every insert the library sends would be refused"
+            else ""
+          (
+            None,
+            ["${name}.${column} is ${shown}, a type the library has no kind for: the column is left out${refused}"]
+          ))
     | _ => (None, ["${name}: a column's row was not understood"]))
   let constraints := (mine catalogue.constraints).map (Sql.Migrate.part name)
   let indexes := (mine catalogue.indexes).map (match
@@ -377,7 +406,11 @@ def Sql.Migrate.Catalogue.read (catalogue: Sql.Migrate.Catalogue): Sql.Migrate.R
     | [Some name, Some _] => (None, ["${name} is a foreign table"])
     | _ => (None, ["a relation's row was not understood"]))
   let tables := (relations.filterMap .fst).map catalogue.table
-  { schema = { tables = tables.map .fst }, unsaid = relations.flatMap .snd ++ tables.flatMap .snd }
+  {
+    schema = { tables = tables.map .fst },
+    unsaid = relations.flatMap .snd ++ tables.flatMap .snd,
+    unmet = catalogue.unmet
+  }
 
 --| A text as a Stitchwort text literal.
 def Sql.Migrate.literal (text: Text): Text :=
@@ -758,16 +791,29 @@ def Sql.Migrate.written (host port user folder: Text) (rest: List Text):
   let read <- Sql.Migrate.schemaOf settings migrations
   Ok (read, read.source space (Sql.Migrate.header (migrations.map .file)))
 
+--| Why `schema` fails though it wrote its file: the columns that make
+--| every insert impossible ([`Sql.Migrate.Read`]'s `unmet`), and what to
+--| do.
+def Sql.Migrate.Read.refusals (read: Sql.Migrate.Read): Option Text := match read.unmet with
+  | [] => None
+  | columns =>
+    Some
+      "${columns.joinWith ", "}: must be given, has no default, and has a type the library has no kind for, so every insert the library sends to that table would be refused. Give the column a default, or let it be null"
+
 --| The command a project runs, as a program's `main` gives it its
 --| arguments:
 --|
 --| - `schema HOST PORT USER MIGRATIONS OUT [NAMESPACE]` writes the schema
 --|   file `OUT` from the migrations in the folder `MIGRATIONS`, on an
---|   empty database it makes and drops on the server;
+--|   empty database it makes and drops on the server. It fails, with the
+--|   file written, when the schema leaves out a column that every new row
+--|   must give;
 --| - `schema --check HOST PORT USER MIGRATIONS OUT [NAMESPACE]` writes
 --|   nothing, and fails when `OUT` is not, byte for byte, what `schema`
 --|   would write: a migration was added or edited and the schema file
---|   not written again. It is for a build script;
+--|   not written again. It is for a build script. A column every new row
+--|   must give is printed again here, and is not a failure: the table may
+--|   be one the program only reads;
 --| - `apply HOST PORT USER DATABASE MIGRATIONS` runs on `DATABASE` the
 --|   migrations it hasn't run.
 --|
@@ -777,12 +823,13 @@ def Sql.Migrate.written (host port user folder: Text) (rest: List Text):
 --| and a failure tells all the server said ([`Sql.Migrate.inFull`]).
 def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO} Result () Text := match arguments with
   | ["schema", "--check", host, port, user, folder, out, ..rest] =>
-    let (_, text) <- Sql.Migrate.written host port user folder rest
+    let (read, text) <- Sql.Migrate.written host port user folder rest
     (match Files.read out.toPath with
       | Err error => Err "${out} could not be read (${error}): write it with `schema`"
       | Ok kept =>
         if kept == text then
           IO.print "${out} is what the migrations give"
+          read.refusals.toList.forEach (why => IO.print "but ${why}")
           Ok ()
         else
           Err
@@ -793,7 +840,9 @@ def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO}
     match Files.write (out.toPath, text) with
       | Ok _ =>
         IO.print "wrote ${out}: ${read.schema.tables.length} tables"
-        Ok ()
+        (match read.refusals with
+          | None => Ok ()
+          | Some why => Err why)
       | Err error => Err "${error}"
   | ["apply", host, port, user, database, folder] =>
     let settings <- Sql.Migrate.settings host port user database
@@ -947,8 +996,26 @@ test "Sql.Migrate: a catalogue is read into a schema, and what it can't say is k
         "pets.price is numeric, a type the library has no kind for: the column is left out",
         "pets: the reference pets_owner_fkey is `on delete cascade`, where the library's model refuses the delete",
         "pets: the trigger pets_touch"]
+    ∧ read.unmet == []
     ∧ (read.source None ["made for a test"]).lines.take 4
       == ["-- made for a test", "--", "-- In the database and not said below:", "--   seen is a view"]
+
+test "Sql.Migrate: a column left out that a row must give is said to stop every insert, and one the database fills in isn't" :=
+  let column := (name notNull made filled: Text) =>
+    ["finishes", name, "1184", "timestamp with time zone", notNull, made, filled].map Some
+  let read := Sql.Migrate.Catalogue.read {
+    relations = [[Some "finishes", Some "r"]],
+    columns = [column "crossed" "true" "" "", column "seen" "true" "" "now()", column "left" "false" "" ""],
+    constraints = [],
+    indexes = [],
+    triggers = []
+  }
+  read.unmet == ["finishes.crossed"]
+    ∧ read.unsaid
+      == ["finishes.crossed is timestamp with time zone, a type the library has no kind for: the column is left out, and since it must be given and has no default, every insert the library sends would be refused",
+        "finishes.seen is timestamp with time zone, a type the library has no kind for: the column is left out",
+        "finishes.left is timestamp with time zone, a type the library has no kind for: the column is left out"]
+    ∧ read.refusals.isSome
 
 test "Sql.Migrate: a schema file's migrations are laid out as the formatter lays them" :=
   let hash := "2a0e4fc514a7355343daaab507d182f299f3d9ab9c9f650839ffd95ebdae4fad"
