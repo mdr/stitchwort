@@ -271,7 +271,60 @@ with no rewriting).
      built for it: a condition is made from the field alone, with no
      table to ask, so a table's list of other names couldn't reach it. It
      wants a mark on the field, once declared marks exist.
-- **The measure.** Column declarations: the parcel service 14 lines (11
-  columns), the trial's service 11 lines (10 columns), `sql-parcels.sw`
-  its own; all to none. Other lines change in place, one for one.
+**As built (SW-8021).** `Std.Sql` takes the field wherever a program
+named a column, and the parcel examples, the trial's service
+(`docs/reviews/library-loans`) and the library's own tests declare none.
+
+| Was | Is |
+| --- | --- |
+| `def Parcels.owner: Sql.Column Parcel Text := { name = "owner", get = .owner, put = … }` | nothing |
+| `.with Parcels.id` (a table's shape) | `.with (.id)` |
+| `Parcels.id.unique`, `Parcels.courier.field` | `Sql.unique (.id)`, `Sql.field (.courier)` |
+| `.where (Parcels.owner.is owner)` | `.whereIs (.owner) owner`, or `.where (.owner) (Sql.is owner)` |
+| `.where Loans.returned.isNull` | `.where (.returned) Sql.isNull` |
+| `.where (Loans.due.atLeast today).not` | `.where (.due) (Sql.orMore today).not` |
+| `(Loans.id.is loan).and Loans.returned.isNull` | `((Sql.is loan).on (.id)).and (Sql.isNull.on (.returned))`, passed to `.whereThat` |
+| `.orderBy Parcels.grams.ascending` | `.orderBy (.grams)` |
+| `.orderBy Parcels.grams.descending`, `.orderBy Sql.byKey.ascending` | `.ordered (Sql.descending (.grams))`, `.ordered Sql.byKey.ascending` |
+| `Parcels.grams.expr.sumOrZero`, `.with Loans.id.expr` | `(Sql.the (.grams)).sumOrZero`, `.with (Sql.the (.id))` |
+| `Loans.due.ofLeft`, `Readers.name.ofRight`, `.ifAny` | `Sql.ofLeft (.due)`, `Sql.ofRight (.name)`, `Sql.ifAny (.name)` |
+| `Parcels.delivered.to True` | `Sql.to (.delivered) True` |
+| `Sql.Column.isSound Parcels.owner owner parcel …` | `Sql.isSound (.owner) owner parcel …` |
+| `table.makes Parcels.id`, `made = Some Parcels.id` | `table.makes (.id)`, `made = Some (Sql.column (.id))` |
+
+- `Sql.Test a` (in `Sql/Sql.sw`) is a test of one value, and
+  `Sql.Test.on` the one place a test and a field become a
+  `Sql.Condition`. `where field test` is `whereThat (test.on field)`, so
+  the laws about `whereThat` (`Sql.Query.whereSound` and the rest) apply
+  to it by computing. A table's `set` and `delete` take the condition.
+- "At least" and "at most" are `Sql.orMore` and `Sql.orLess`:
+  `Sql.atLeast` and `Sql.atMost` were already the bounds on a total
+  (`having`), of another type.
+- `Sql.Column` stays as what the library holds, since a join's side and a
+  written statement's answer have columns that are no field of the row;
+  `Sql.column (.id)` is the column a field is, and
+  `Sql.Shape.withColumn` adds one to a shape for a written statement
+  (`Sql/Written.sw`). A program has no reason to write a `Sql.Column`.
+- The library's example table (`Sql.Example.table`) and the tables of
+  its PostgreSQL tests had pairs and bare numbers for rows; they are
+  records now, since a column is a field.
+- Whether `.weight.grams` can reach a database: it can, and what
+  reaches it is consistent ([`sql-nested-field.sw`](field-values/sql-nested-field.sw),
+  **[run]**). A shape may make a nested record from flat columns,
+  `Sql.Shape.of ((id grams: Nat) => { id, weight = { grams } }) |> .with
+  (.id) |> .with (.weight.grams)`, and `whole` holds for it. The column
+  is then called `weight.grams` in every statement, the select list and
+  a condition alike, since both names come from `Sql.column`; so a proof
+  on the model and the server's answer agree when the database's column
+  has that name (legal in PostgreSQL, quoted as the library quotes every
+  name), and when it hasn't, `Sql.Table.faults` reports it as it reports
+  any column the schema doesn't have. A nested field the shape *doesn't*
+  list (a condition on `.weight.grams` with no such column) needs a row
+  type with a field outside the shape, which `whole` refuses. So there
+  is no hole, and nothing was added to refuse it.
+
+- **The measure.** Lines of column declarations, before and after: the
+  parcel service (`examples/accept/sql-service.sw`) 14 to 0, the trial's
+  service (`Village/Tables.sw`) 11 to 0, `sql-parcels.sw` 14 to 0,
+  `sql-made-keys.sw` 6 to 0. Other lines change in place, one for one.
 

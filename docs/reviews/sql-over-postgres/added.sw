@@ -12,19 +12,13 @@ type Parcel = { id: Nat, tracking: Text }
 type Label = { code: Text, parcel: Nat }
 type Depot = { parcels: List Parcel, labels: List Label }
 
-def Parcels.id: Sql.Column Parcel Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Parcels.tracking: Sql.Column Parcel Text :=
-  { name = "tracking", get = .tracking, put = r x => { r | tracking = x } }
-def Labels.code: Sql.Column Label Text := { name = "code", get = .code, put = r x => { r | code = x } }
-def Labels.parcel: Sql.Column Label Nat := { name = "parcel", get = .parcel, put = r x => { r | parcel = x } }
-
 def Parcels.table: Sql.Table Depot Parcel := {
   name = "parcels",
-  shape = Sql.Shape.of ((id: Nat) (tracking: Text) => { id, tracking }) |> .with Parcels.id |> .with Parcels.tracking,
+  shape = Sql.Shape.of ((id: Nat) (tracking: Text) => { id, tracking }) |> .with (.id) |> .with (.tracking),
   whole = parcel => byComputing,
-  key = Parcels.id.unique,
-  unique = [Parcels.tracking.unique],
-  made = Some Parcels.id,
+  key = Sql.unique (.id),
+  unique = [Sql.unique (.tracking)],
+  made = Some (Sql.column (.id)),
   rows = .parcels,
   put = depot rows => { depot | parcels = rows },
   stored = depot rows => byComputing
@@ -32,9 +26,9 @@ def Parcels.table: Sql.Table Depot Parcel := {
 
 def Labels.table: Sql.Table Depot Label := {
   name = "labels",
-  shape = Sql.Shape.of ((code: Text) (parcel: Nat) => { code, parcel }) |> .with Labels.code |> .with Labels.parcel,
+  shape = Sql.Shape.of ((code: Text) (parcel: Nat) => { code, parcel }) |> .with (.code) |> .with (.parcel),
   whole = label => byComputing,
-  key = Labels.code.unique,
+  key = Sql.unique (.code),
   rows = .labels,
   put = depot rows => { depot | labels = rows },
   stored = depot rows => byComputing

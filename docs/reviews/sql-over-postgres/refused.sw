@@ -15,35 +15,29 @@ type Loan = { id: Nat, book: Nat }
 type Slip = { id: Nat, book: Nat }
 type Library = { books: List Book, loans: List Loan, slips: List Slip }
 
-def Books.id: Sql.Column Book Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Loans.id: Sql.Column Loan Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Loans.book: Sql.Column Loan Nat := { name = "book", get = .book, put = r x => { r | book = x } }
-def Slips.id: Sql.Column Slip Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Slips.book: Sql.Column Slip Nat := { name = "book", get = .book, put = r x => { r | book = x } }
-
 def Library.loanOf: Sql.Link Library Loan Book := {
   table = "loans",
-  column = Loans.book.field,
+  column = Sql.field (.book),
   rows = .loans,
   target = "books",
-  key = Books.id.field,
+  key = Sql.field (.id),
   targetRows = .books
 }
 
 def Library.slipOf: Sql.Link Library Slip Book := {
   table = "slips",
-  column = Slips.book.field,
+  column = Sql.field (.book),
   rows = .slips,
   target = "books",
-  key = Books.id.field,
+  key = Sql.field (.id),
   targetRows = .books
 }
 
 def Books.table: Sql.Table Library Book := {
   name = "books",
-  shape = Sql.Shape.of ((id: Nat) => { id }) |> .with Books.id,
+  shape = Sql.Shape.of ((id: Nat) => { id }) |> .with (.id),
   whole = book => byComputing,
-  key = Books.id.unique,
+  key = Sql.unique (.id),
   referredBy = [Library.loanOf.back, Library.slipOf.back],
   rows = .books,
   put = library rows => { library | books = rows },
@@ -52,9 +46,9 @@ def Books.table: Sql.Table Library Book := {
 
 def Loans.table: Sql.Table Library Loan := {
   name = "loans",
-  shape = Sql.Shape.of ((id book: Nat) => { id, book }) |> .with Loans.id |> .with Loans.book,
+  shape = Sql.Shape.of ((id book: Nat) => { id, book }) |> .with (.id) |> .with (.book),
   whole = loan => byComputing,
-  key = Loans.id.unique,
+  key = Sql.unique (.id),
   references = [Library.loanOf.out],
   rows = .loans,
   put = library rows => { library | loans = rows },
@@ -64,11 +58,11 @@ def Loans.table: Sql.Table Library Loan := {
 --| Slips are numbered by the database.
 def Slips.table: Sql.Table Library Slip := {
   name = "slips",
-  shape = Sql.Shape.of ((id book: Nat) => { id, book }) |> .with Slips.id |> .with Slips.book,
+  shape = Sql.Shape.of ((id book: Nat) => { id, book }) |> .with (.id) |> .with (.book),
   whole = slip => byComputing,
-  key = Slips.id.unique,
+  key = Sql.unique (.id),
   references = [Library.slipOf.out],
-  made = Some Slips.id,
+  made = Some (Sql.column (.id)),
   rows = .slips,
   put = library rows => { library | slips = rows },
   stored = library rows => byComputing
@@ -126,7 +120,7 @@ def twoLoans (): {Sql Library, Fail, Throw Text} Text := Sql.transaction (() =>
 
 def trial (): {Sql Library, Fail} List Text :=
   let missing := (Loans.table.insert { id = 2, book = 9 }).save
-  let used := (Books.table.delete (Books.id.is 1)).save
+  let used := (Books.table.delete ((Sql.is 1).on (.id))).save
   let both := (Loans.table.insert { id = 1, book = 9 }).save
   let step := ((Books.table.insert { id = 3 }).then (Loans.table.insert { id = 3, book = 9 })).save
   let inside := match Throw.toResult twoLoans with
@@ -134,10 +128,10 @@ def trial (): {Sql Library, Fail} List Text :=
     | Err why => why
   let slipless := (Slips.table.add (id => { id, book = 9 })).save
   let slip := (Slips.table.add (id => { id, book = 2 })).save
-  let moved := (Loans.table.set [Loans.book.to 9] (Loans.id.is 1)).save
+  let moved := (Loans.table.set [Sql.to (.book) 9] ((Sql.is 1).on (.id))).save
   let replaced := (Loans.table.change { id = 1, book = 9 }).save
-  let renumbered := (Books.table.set [Books.id.to 50] (Books.id.is 1)).save
-  let free := (Books.table.delete (Books.id.is 3)).save
+  let renumbered := (Books.table.set [Sql.to (.id) 50] ((Sql.is 1).on (.id))).save
+  let free := (Books.table.delete ((Sql.is 3).on (.id))).save
   let books := Books.table.all.fetch
   let loans := Loans.table.all.fetch
   let slips := Slips.table.all.fetch

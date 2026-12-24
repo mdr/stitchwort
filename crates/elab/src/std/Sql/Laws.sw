@@ -4,13 +4,13 @@ import Sql.Clash (Taken, Missing, StillUsed)
 -- database agrees with the model is tested, not proved
 -- (docs/proposals/sql-library.md).
 
---| A row that passes `column.is x` holds `x` in that column.
-theorem Sql.Column.isSound ∀ [auto stored: Sql.Stored a] [auto eq: DecEq a] (column: Sql.Column row a) (x: a) (r: row)
-    (passes: (column.is x).holds r = True):
-    column.get r = x :=
-  match isNull: (stored.write (column.get r)).isNull || (stored.write x).isNull with
+--| A row that passes `(Sql.is x).on field` holds `x` in that column.
+theorem Sql.isSound ∀ [auto stored: Sql.Stored a] [auto eq: DecEq a] (of: FieldOf row a) (x: a) (r: row)
+    (passes: ((Sql.is x).on of).holds r = True):
+    of.get r = x :=
+  match isNull: (stored.write (of.get r)).isNull || (stored.write x).isNull with
     | False =>
-      match same: column.get r == x with
+      match same: of.get r == x with
         | True => DecEq.sound same
 
 --| A row passes the opposite of a condition only if it fails the
@@ -21,58 +21,52 @@ theorem Sql.Condition.notSound ∀ (condition: Sql.Condition row) (r: row)
     condition.holds r = False :=
   match known: condition.truth r with | Some False => byComputing
 
---| A row passes `column.isNull` exactly when the column is `None` there.
-theorem Sql.Column.isNullHolds ∀ (column: Sql.Column row (Option a)) (r: row):
-    column.isNull.holds r = (column.get r).isNone :=
-  match value: column.get r with | None | Some _ => byComputing
+--| A row passes `Sql.isNull.on field` exactly when the column is `None` there.
+theorem Sql.isNullHolds ∀ (of: FieldOf row (Option a)) (r: row): (Sql.isNull.on of).holds r = (of.get r).isNone :=
+  match value: of.get r with | None | Some _ => byComputing
 
---| A row that passes `column.isNull` has `None` in the column.
-theorem Sql.Column.isNullSound ∀ (column: Sql.Column row (Option a)) (r: row)
-    (passes: column.isNull.holds r = True):
-    column.get r = None :=
-  match value: column.get r with | None => byComputing
+--| A row that passes `Sql.isNull.on field` has `None` in the column.
+theorem Sql.isNullSound ∀ (of: FieldOf row (Option a)) (r: row)
+    (passes: (Sql.isNull.on of).holds r = True):
+    of.get r = None :=
+  match value: of.get r with | None => byComputing
 
---| A row with `None` in the column passes `column.isNull`.
-theorem Sql.Column.isNullFinds ∀ (column: Sql.Column row (Option a)) (r: row)
-    (none: column.get r = None):
-    column.isNull.holds r = True :=
-  rewrite column.isNullHolds r, none
+--| A row with `None` in the column passes `Sql.isNull.on field`.
+theorem Sql.isNullFinds ∀ (of: FieldOf row (Option a)) (r: row)
+    (none: of.get r = None):
+    (Sql.isNull.on of).holds r = True :=
+  rewrite Sql.isNullHolds of r, none
 
---| A row passes `column.notNull` exactly when the column has a value
+--| A row passes `Sql.notNull.on field` exactly when the column has a value
 --| there.
-theorem Sql.Column.notNullHolds ∀ (column: Sql.Column row (Option a)) (r: row):
-    column.notNull.holds r = (column.get r).isSome :=
-  match value: column.get r with | None | Some _ => byComputing
+theorem Sql.notNullHolds ∀ (of: FieldOf row (Option a)) (r: row): (Sql.notNull.on of).holds r = (of.get r).isSome :=
+  match value: of.get r with | None | Some _ => byComputing
 
---| A row passes `column.is x`, for a column of numbers, exactly when the
---| column is `x` there. ([`Sql.Column.isSound`] is one half of this for
+--| A row passes `(Sql.is x).on field`, for a column of numbers, exactly when the
+--| column is `x` there. ([`Sql.isSound`] is one half of this for
 --| every type; the other half fails where a value may be null.)
-theorem Sql.Column.isHoldsNat ∀ (column: Sql.Column row Nat) (x: Nat) (r: row):
-    (column.is x).holds r = (column.get r == x) :=
-  cases
+theorem Sql.isHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row): ((Sql.is x).on of).holds r = (of.get r == x) := cases
 
---| A row passes `column.atLeast x`, for a column of numbers, exactly
+--| A row passes `(Sql.orMore x).on field`, for a column of numbers, exactly
 --| when the column is `x` or more there.
-theorem Sql.Column.atLeastHoldsNat ∀ (column: Sql.Column row Nat) (x: Nat) (r: row):
-    (column.atLeast x).holds r = (x ≤ column.get r) :=
+theorem Sql.orMoreHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row): ((Sql.orMore x).on of).holds r = (x ≤ of.get r) :=
   cases
 
---| A row passes `(column.atLeast x).not`, for a column of numbers,
+--| A row passes `((Sql.orMore x).on field).not`, for a column of numbers,
 --| exactly when the column is less than `x` there.
-theorem Sql.Column.notAtLeastHoldsNat ∀ (column: Sql.Column row Nat) (x: Nat) (r: row):
-    (column.atLeast x).not.holds r = (column.get r < x) :=
+theorem Sql.notOrMoreHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row):
+    ((Sql.orMore x).on of).not.holds r = (of.get r < x) :=
   cases
 
---| A row passes `column.atMost x`, for a column of numbers, exactly when
+--| A row passes `(Sql.orLess x).on field`, for a column of numbers, exactly when
 --| the column is `x` or less there.
-theorem Sql.Column.atMostHoldsNat ∀ (column: Sql.Column row Nat) (x: Nat) (r: row):
-    (column.atMost x).holds r = (column.get r ≤ x) :=
+theorem Sql.orLessHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row): ((Sql.orLess x).on of).holds r = (of.get r ≤ x) :=
   cases
 
---| A row passes `(column.atMost x).not`, for a column of numbers,
+--| A row passes `((Sql.orLess x).on field).not`, for a column of numbers,
 --| exactly when the column is more than `x` there.
-theorem Sql.Column.notAtMostHoldsNat ∀ (column: Sql.Column row Nat) (x: Nat) (r: row):
-    (column.atMost x).not.holds r = (x < column.get r) :=
+theorem Sql.notOrLessHoldsNat ∀ (of: FieldOf row Nat) (x: Nat) (r: row):
+    ((Sql.orLess x).on of).not.holds r = (x < of.get r) :=
   cases
 
 --| A row passes `left.and right` exactly when it passes both.
@@ -102,20 +96,20 @@ theorem Sql.Condition.orHolds ∀ (left right: Sql.Condition row) (r: row):
 --| Every row of a filtered query, on any database, was a row of the query
 --| before and makes the condition true.
 theorem Sql.Query.whereSound ∀ (query: Sql.Query db row) (condition: Sql.Condition row) (state: db) (r: row)
-    (found: r ∈ (query.where condition).rows state):
+    (found: r ∈ (query.whereThat condition).rows state):
     (r ∈ query.rows state) ∧ (condition.holds r = True) :=
   List.memFilter (query.rows state) condition.holds found
 
 --| Adding a condition only narrows: the filtered query has no more rows.
 theorem Sql.Query.whereNarrows ∀ (query: Sql.Query db row) (condition: Sql.Condition row) (state: db):
-    ((query.where condition).rows state).length ≤ (query.rows state).length :=
+    ((query.whereThat condition).rows state).length ≤ (query.rows state).length :=
   List.lengthFilterLe (query.rows state) condition.holds
 
 --| A filtered query means the plain filter an author would write, for
 --| any test that agrees with the condition on every row.
 theorem Sql.Query.whereMeans ∀ (query: Sql.Query db row) (condition: Sql.Condition row) (plain: row → Bool)
     (same: ∀ (r: row) => condition.holds r = plain r) (state: db):
-    (query.where condition).rows state = (query.rows state).filter plain :=
+    (query.whereThat condition).rows state = (query.rows state).filter plain :=
   List.filterCong (query.rows state) condition.holds plain same
 
 --| A table's query means the table's rows.

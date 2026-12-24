@@ -15,14 +15,12 @@ import Sql.Wrong (NoColumn, NotOne)
 --|   type Courier = { id: Nat, name: Text }
 --|   type Depot = { couriers: List Courier }
 --|
---|   def Couriers.id: Sql.Column Courier Nat := { name = "id", get = .id, put = r x => { r | id = x } }
---|   def Couriers.name: Sql.Column Courier Text := { name = "name", get = .name, put = r x => { r | name = x } }
 --|
 --|   def Couriers.table: Sql.Table Depot Courier := {
 --|     name = "couriers",
---|     shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with Couriers.id |> .with Couriers.name,
+--|     shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name),
 --|     whole = courier => byComputing,
---|     key = Couriers.id.unique,
+--|     key = Sql.unique (.id),
 --|     rows = .couriers,
 --|     put = depot rows => { depot | couriers = rows },
 --|     stored = depot rows => byComputing
@@ -32,7 +30,7 @@ import Sql.Wrong (NoColumn, NotOne)
 --|   def hire (courier: Courier): {Sql Depot, Fail, Throw Text} List Text := Sql.transaction (() =>
 --|     match (Couriers.table.insert courier).save with
 --|       | Err _ => Throw.throw "taken"
---|       | Ok _ => (Couriers.table.all |> .orderBy Couriers.id.ascending).fetch.map .name)
+--|       | Ok _ => (Couriers.table.all |> .orderBy (.id)).fetch.map .name)
 --|
 --|   def depot: Depot := { couriers = [{ id = 7, name = "Swift" }] }
 --|

@@ -12,36 +12,27 @@ type Parcel = { id: Nat, tracking: Text, owner: Text, delivered: Bool }
 type Status = { parcel: Nat, kind: Text }
 type Depot = { parcels: List Parcel, statuses: List Status }
 
-def Parcels.id: Sql.Column Parcel Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Parcels.tracking: Sql.Column Parcel Text :=
-  { name = "tracking", get = .tracking, put = r x => { r | tracking = x } }
-def Parcels.owner: Sql.Column Parcel Text := { name = "owner", get = .owner, put = r x => { r | owner = x } }
-def Parcels.delivered: Sql.Column Parcel Bool :=
-  { name = "delivered", get = .delivered, put = r x => { r | delivered = x } }
-def Statuses.parcel: Sql.Column Status Nat := { name = "parcel", get = .parcel, put = r x => { r | parcel = x } }
-def Statuses.kind: Sql.Column Status Text := { name = "kind", get = .kind, put = r x => { r | kind = x } }
-
 def Depot.statusOf: Sql.Link Depot Status Parcel := {
   table = "statuses",
-  column = Statuses.parcel.field,
+  column = Sql.field (.parcel),
   rows = .statuses,
   target = "parcels",
-  key = Parcels.id.field,
+  key = Sql.field (.id),
   targetRows = .parcels
 }
 
 def Parcels.table: Sql.Table Depot Parcel := {
   name = "parcels",
   shape = Sql.Shape.of ((id: Nat) (tracking owner: Text) (delivered: Bool) => { id, tracking, owner, delivered })
-    |> .with Parcels.id
-    |> .with Parcels.tracking
-    |> .with Parcels.owner
-    |> .with Parcels.delivered,
+    |> .with (.id)
+    |> .with (.tracking)
+    |> .with (.owner)
+    |> .with (.delivered),
   whole = parcel => byComputing,
-  key = Parcels.id.unique,
-  unique = [Parcels.tracking.unique],
+  key = Sql.unique (.id),
+  unique = [Sql.unique (.tracking)],
   referredBy = [Depot.statusOf.back],
-  made = Some Parcels.id,
+  made = Some (Sql.column (.id)),
   rows = .parcels,
   put = depot rows => { depot | parcels = rows },
   stored = depot rows => byComputing
@@ -49,9 +40,9 @@ def Parcels.table: Sql.Table Depot Parcel := {
 
 def Statuses.table: Sql.Table Depot Status := {
   name = "statuses",
-  shape = Sql.Shape.of ((parcel: Nat) (kind: Text) => { parcel, kind }) |> .with Statuses.parcel |> .with Statuses.kind,
+  shape = Sql.Shape.of ((parcel: Nat) (kind: Text) => { parcel, kind }) |> .with (.parcel) |> .with (.kind),
   whole = status => byComputing,
-  key = Statuses.parcel.unique,
+  key = Sql.unique (.parcel),
   references = [Depot.statusOf.out],
   rows = .statuses,
   put = depot rows => { depot | statuses = rows },
@@ -61,7 +52,7 @@ def Statuses.table: Sql.Table Depot Status := {
 --| The parcels with their made column, for the laws to name: the table
 --| itself declares `id` as made by the database, `id bigint generated
 --| always as identity primary key`.
-def Parcels.made: Sql.Made Depot Parcel := Parcels.table.makes Parcels.id
+def Parcels.made: Sql.Made Depot Parcel := Parcels.table.makes (.id)
 
 --| A parcel as it is booked, whatever number it gets.
 def Parcel.booked (tracking owner: Text) (id: Nat): Parcel := { id, tracking, owner, delivered = False }
