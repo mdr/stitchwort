@@ -77740,7 +77740,7 @@
     {
       "id": 7995,
       "title": "task test:postgres: the library's queries and writes, generated, give the model's answers on a real PostgreSQL",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77840,7 +77840,7 @@
     {
       "id": 8001,
       "title": "Migrations: numbered SQL files are the truth; a command runs them on an empty Postgres and writes the schema the compiler compares with the types",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
