@@ -1,0 +1,27 @@
+#!/bin/sh
+# nix shell nixpkgs#postgresql -c sh roles.sh STITCHWORT DATA PORT
+set -u
+stitchwort=$1; data=$2; port=$3
+here=$(cd "$(dirname "$0")" && pwd)
+pwfile=$(mktemp)
+printf '%s\n' 'made-up-superuser-pw' > "$pwfile"
+initdb -D "$data" -A scram-sha-256 --pwfile="$pwfile" -U desk -E UTF8 --locale=C > /dev/null || exit 1
+rm -f "$pwfile"
+pg_ctl start -w -D "$data" -l "$data/server.log" -o "-c listen_addresses=127.0.0.1 -c port=$port -c unix_socket_directories=" > /dev/null || exit 1
+export PGPASSWORD='made-up-superuser-pw'
+createdb -h 127.0.0.1 -p "$port" -U desk desk
+psql -q -h 127.0.0.1 -p "$port" -U desk desk <<'SQL'
+select version();
+create role "a,b=c" login password 'pw-one';
+create role longpw login password '0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789';
+create role pw64 login password 'abcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefgh';
+create role pw65 login password 'abcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghabcdefghi';
+create role tabby login password E'a\tb  c';
+create role punct login password E'p,="\'\\x';
+set scram_iterations = 1;
+create role one login password 'pw-two';
+set scram_iterations = 100000;
+create role many login password 'pw-three';
+SQL
+"$stitchwort" run "$here/roles.sw" -- "$port"
+pg_ctl stop -m fast -D "$data" > /dev/null
