@@ -1,0 +1,30 @@
+there were 2 deprecation warnings; re-run with -deprecation for details
+1 warning found
+[hint] ./tasks.scala:3:15
+[hint] "sqlite-jdbc is outdated, update to 3.55.0.0"
+[hint]      sqlite-jdbc 3.43.0.0 -> org.xerial:sqlite-jdbc:3.55.0.0
+[hint] //> using dep org.xerial:sqlite-jdbc:3.43.0.0
+[hint]               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+1: SELECT parcel0.id AS id, parcel0.tracking_code AS tracking_code, parcel0.courier_id AS courier_id, parcel0.weight_grams AS weight_grams, parcel0.created_at AS created_at FROM parcel parcel0 WHERE (parcel0.id = ?)
+Parcel(1,A1,Some(1),700,2026-01-02T03:04:05)
+2: SELECT parcel0.id AS id, parcel0.tracking_code AS tracking_code, parcel0.courier_id AS courier_id, parcel0.weight_grams AS weight_grams, parcel0.created_at AS created_at FROM parcel parcel0 WHERE (parcel0.weight_grams > ?) ORDER BY created_at DESC LIMIT ?
+Vector(Parcel(3,C3,Some(1),900,2026-01-04T03:04:05), Parcel(1,A1,Some(1),700,2026-01-02T03:04:05))
+3a: SELECT parcel0.id AS res_0_id, parcel0.tracking_code AS res_0_tracking_code, parcel0.courier_id AS res_0_courier_id, parcel0.weight_grams AS res_0_weight_grams, parcel0.created_at AS res_0_created_at, courier1.id AS res_1_id, courier1.name AS res_1_name FROM parcel parcel0 JOIN courier courier1 ON (parcel0.courier_id = courier1.id)
+Vector((Parcel(1,A1,Some(1),700,2026-01-02T03:04:05),Courier(1,Swift)), (Parcel(3,C3,Some(1),900,2026-01-04T03:04:05),Courier(1,Swift)))
+3b: SELECT parcel0.id AS res_0_id, parcel0.tracking_code AS res_0_tracking_code, parcel0.courier_id AS res_0_courier_id, parcel0.weight_grams AS res_0_weight_grams, parcel0.created_at AS res_0_created_at, courier1.id AS res_1_id, courier1.name AS res_1_name FROM parcel parcel0 LEFT JOIN courier courier1 ON (parcel0.courier_id = courier1.id)
+Vector((Parcel(1,A1,Some(1),700,2026-01-02T03:04:05),Some(Courier(1,Swift))), (Parcel(2,B2,None,300,2026-01-03T03:04:05),None), (Parcel(3,C3,Some(1),900,2026-01-04T03:04:05),Some(Courier(1,Swift))))
+3c: SELECT parcel0.tracking_code AS res_0, courier1.name AS res_1 FROM parcel parcel0 LEFT JOIN courier courier1 ON (parcel0.courier_id = courier1.id)
+Vector((A1,Some(Swift)), (B2,None), (C3,Some(Swift)))
+4: SELECT event0.parcel_id AS res_0, COUNT(1) AS res_1 FROM event event0 GROUP BY event0.parcel_id
+Vector((1,2), (2,1))
+7: SELECT COUNT(1) AS res FROM event event0 WHERE (event0.parcel_id IN (SELECT parcel1.id AS res FROM parcel parcel1 WHERE (parcel1.weight_grams > ?)))
+2
+5: INSERT INTO parcel (tracking_code, courier_id, weight_grams, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (tracking_code) DO NOTHING
+0
+5b: org.sqlite.SQLiteException: [SQLITE_CONSTRAINT_UNIQUE] A UNIQUE constraint failed (UNIQUE constraint failed: parcel.tracking_code)
+6a: UPDATE parcel SET weight_grams = ? WHERE (parcel.id = ?)
+1
+6b: INSERT INTO event (parcel_id, kind, at) VALUES (?, ?, ?)
+1
+4
+exit 0
