@@ -205,14 +205,51 @@ test "Sql.overPostgres: a connection lost before COMMIT, and any error but a con
       [
         Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
         Postgres.Tests.hears Postgres.Tests.insert [
-          Postgres.Tests.erred "23505",
+          Postgres.Tests.erred "23514",
           Postgres.Tests.ready FailedTransaction
         ],
         Sql.Tests.rolledBack,
         Postgres.Tests.goodbye
       ]
       Sql.Tests.booking
-      == ("failed: the database failed inside a transaction, and nothing of it was saved: error 23505", [])
+      == ("failed: the database failed inside a transaction, and nothing of it was saved: error 23514", [])
+
+--| One run of the booking whose insert a constraint refuses.
+def Sql.Tests.clashed (code: Text): List Net.Exchange := [
+  Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+  Postgres.Tests.hears Postgres.Tests.insert [Postgres.Tests.erred code, Postgres.Tests.ready FailedTransaction],
+  Sql.Tests.rolledBack
+]
+
+test "Sql.overPostgres: a unique or an exclusion constraint's error runs the body again, which may then see the row" :=
+  let script := (code: Text) =>
+    Sql.Tests.clashed code
+      ++ [
+        Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun ["rival"]),
+        Sql.Tests.declined,
+        Postgres.Tests.goodbye
+      ]
+  Sql.Tests.talk 3 (script "23505") Sql.Tests.booking == ("declined: no seats left", [])
+    ∧ Sql.Tests.talk 3 (script "23P01") Sql.Tests.booking == ("declined: no seats left", [])
+
+test "Sql.overPostgres: such an error at COMMIT, from a constraint checked only there, runs the body again" :=
+  Sql.Tests.talk 3
+    [
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+      Postgres.Tests.hears Postgres.Tests.insert Postgres.Tests.inserted,
+      Postgres.Tests.hears ["COMMIT"] [Postgres.Tests.erred "23505", Postgres.Tests.ready Idle],
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun ["rival"]),
+      Sql.Tests.declined,
+      Postgres.Tests.goodbye
+    ]
+    Sql.Tests.booking
+    == ("declined: no seats left", [])
+
+test "Sql.overPostgres: such an error on every try is told as it is after the last" :=
+  Sql.Tests.talk 2
+    (Sql.Tests.clashed "23P01" ++ Sql.Tests.clashed "23P01" ++ [Postgres.Tests.goodbye])
+    Sql.Tests.booking
+    == ("failed: the database failed inside a transaction, and nothing of it was saved: error 23P01", [])
 
 --| Reads, then fails: the transaction's body fails with `Fail`.
 def Sql.Tests.failing (): {Sql (), Fail, Throw Text} Nat :=
@@ -485,7 +522,7 @@ test "Sql.overPostgres: a transaction the server refuses fails where it stands, 
   Sql.Tests.talk 3
     [
       Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
-      Postgres.Tests.hears Postgres.Tests.insert [Postgres.Tests.erred "23505", Postgres.Tests.ready FailedTransaction],
+      Postgres.Tests.hears Postgres.Tests.insert [Postgres.Tests.erred "23514", Postgres.Tests.ready FailedTransaction],
       Sql.Tests.rolledBack,
       Sql.Tests.seats,
       Postgres.Tests.goodbye
@@ -493,7 +530,7 @@ test "Sql.overPostgres: a transaction the server refuses fails where it stands, 
     (() =>
       let first := Sql.Tests.trying Sql.Tests.booking
       "${first}; then ${Sql.Tests.count "select who from seats"} seats")
-    == ("failed: the database failed inside a transaction, and nothing of it was saved: error 23505; then 2 seats", [])
+    == ("failed: the database failed inside a transaction, and nothing of it was saved: error 23514; then 2 seats", [])
 
 test "Sql.overPostgres: a connection lost before COMMIT is sent is made again, and the transaction runs again on it" :=
   Sql.Tests.talks 3
@@ -1058,6 +1095,49 @@ test "Sql.overPostgres: a plain delete of no row is saved, as on the model" :=
     [Sql.Tests.asked [] gone.steps [Postgres.Tests.did "DELETE 0", Postgres.Tests.ready Idle], Postgres.Tests.goodbye]
     (() => Sql.Tests.how gone.save)
     == ("saved", [])
+
+--| Book 1 numbered 9: two questions whether 9 is taken, one whether a
+--| loan points at book 1, and the update.
+def Sql.Tests.renumbered: Sql.Write Sql.Tests.Shelf := Sql.Tests.books.set [Sql.to (.id) 9] (.id) (Sql.is 1)
+
+--| One run of it alone, whose questions find nothing and whose update is
+--| refused for a row the transaction can't see.
+def Sql.Tests.renumberedUnseen: List Net.Exchange :=
+  let steps := Sql.Tests.renumbered.steps
+  let nothing := [Postgres.Tests.gave [], Postgres.Tests.ready InTransaction]
+  [
+    Sql.Tests.asked Sql.Tests.opened (steps.take 1) (Sql.Tests.openedSaid ++ nothing),
+    Sql.Tests.asked [] (steps.drop 1 |> .take 1) nothing,
+    Sql.Tests.asked [] (steps.drop 2 |> .take 1) nothing,
+    Sql.Tests.asked [] (steps.drop 3) [Postgres.Tests.erred "23505", Postgres.Tests.ready FailedTransaction],
+    Sql.Tests.rolledBack
+  ]
+
+test "Sql.overPostgres: an update of a key refused for a row it couldn't see goes again, and is Taken" :=
+  Sql.Tests.lending
+    (Sql.Tests.renumberedUnseen
+      ++ [
+        Sql.Tests.asked Sql.Tests.opened
+          (Sql.Tests.renumbered.steps.take 1)
+          (Sql.Tests.openedSaid ++ [Postgres.Tests.gave ["1"], Postgres.Tests.ready InTransaction]),
+        Sql.Tests.asked [] (Sql.Tests.renumbered.steps.drop 1 |> .take 1) [
+          Postgres.Tests.gave ["1"],
+          Postgres.Tests.ready InTransaction
+        ],
+        Sql.Tests.declined,
+        Postgres.Tests.goodbye
+      ])
+    (() => Sql.Tests.how Sql.Tests.renumbered.save)
+    == ("refused: Taken \"books\"", [])
+
+test "Sql.overPostgres: a write that asked and was refused for such a row on every try ran out of tries, as at a conflict" :=
+  Sql.Tests.lending
+    (Sql.Tests.renumberedUnseen ++ Sql.Tests.renumberedUnseen ++ Sql.Tests.renumberedUnseen ++ [Postgres.Tests.goodbye])
+    (() => Sql.Tests.how Sql.Tests.renumbered.save)
+    == (
+      "failed: the write was tried 3 times and met a conflict or lost the connection each time; nothing of it was saved",
+      []
+    )
 
 test "Sql.overPostgres: when a later step must find a row and doesn't, the steps before it are taken back" :=
   let both := (Sql.Tests.books.insert { id = 9 }).then Sql.Tests.givenBack
