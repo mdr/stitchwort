@@ -1,5 +1,5 @@
 {
-  "next": 8052,
+  "next": 8055,
   "tickets": [
     {
       "id": 47,
@@ -74403,7 +74403,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/typed-database.md section 7: only pipe queries (design C) need it. A design note first.\n\nPaper done (lane/SW-7788, 39fc58c172, docs/proposals/field-values.md): a library function Field.of works today but names each field by hand; it recommends that a getter section such as .weight.grams is read as a field where one is expected. Its question for Matt is held until pipe queries or forms are scheduled. Model result: Fable, worked, 10 min (est. 30).\n\nMatt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4204: yes, .owner is read as a field where one is expected. Building stages 1 and 2, then the Sql library's columns.\n\nBuilt on lane/SW-7788-build (fe510c67df): a dot-led section of field reads is the field where a FieldOf is expected; std FieldOf with its laws. Separate review before merging, since it writes proofs. Std.Sql not changed yet. Model result: Fable, worked, 47 min (est. 80).\n\nReview: merge, after two small fixes (a local named byComputing; misleading notes). Abstract FieldOf (SW-8022) goes with it.",
+      "body": "docs/proposals/typed-database.md section 7: only pipe queries (design C) need it. A design note first.\n\nPaper done (lane/SW-7788, 39fc58c172, docs/proposals/field-values.md): a library function Field.of works today but names each field by hand; it recommends that a getter section such as .weight.grams is read as a field where one is expected. Its question for Matt is held until pipe queries or forms are scheduled. Model result: Fable, worked, 10 min (est. 30).\n\nMatt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4204: yes, .owner is read as a field where one is expected. Building stages 1 and 2, then the Sql library's columns.\n\nBuilt on lane/SW-7788-build (fe510c67df): a dot-led section of field reads is the field where a FieldOf is expected; std FieldOf with its laws. Separate review before merging, since it writes proofs. Std.Sql not changed yet. Model result: Fable, worked, 47 min (est. 80).\n\nReview: merge, after two small fixes (a local named byComputing; misleading notes). Abstract FieldOf (SW-8022) goes with it.\n\nOn batch-41. Model result: Fable, worked, 41 min for the second round (est. 65), after an independent review.",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -77683,7 +77683,7 @@
     {
       "id": 7990,
       "title": "Two stuck handler trees take over 100 s to compare, then differ",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77733,7 +77733,7 @@
     {
       "id": 7993,
       "title": "test --std can't run on --machine or --native, so std's effectful tests never run on the fast runners",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77785,7 +77785,7 @@
     {
       "id": 7996,
       "title": "After a type error in a let (a, b) <- match … with, the checker runs past 500 million steps instead of reporting it",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77801,7 +77801,7 @@
     {
       "id": 7997,
       "title": "A failed faults = [] by decision shows its list cut to the first characters: show a short list of texts whole",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77833,7 +77833,7 @@
     {
       "id": 7999,
       "title": "The Sql ability in std, then its real handler over a Postgres connection, and the parcel service running on both",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77860,7 +77860,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/service-crypto.md sections 1.5, 5 and 6. Matt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4207: yes. Trusted code: gets its own review.\n\nBuilt (848f8ec072): SCRAM-SHA-256 against PostgreSQL 18.7. Trusted: sha2, hmac, subtle behind Stitchwort definitions, and the system's random bytes. Independent review started. Model result: Fable, worked, 84 min (est. 100).",
+      "body": "docs/proposals/service-crypto.md sections 1.5, 5 and 6. Matt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4207: yes. Trusted code: gets its own review.\n\nBuilt (848f8ec072): SCRAM-SHA-256 against PostgreSQL 18.7. Trusted: sha2, hmac, subtle behind Stitchwort definitions, and the system's random bytes. Independent review started. Model result: Fable, worked, 84 min (est. 100).\n\nIndependent review: merge (57 forged-server cases refused; natives equal to Python's hashlib). Follow-ups going in first: a least iteration count, Entropy.predictable, server text escaped, the forged cases as a test.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77902,7 +77902,7 @@
     {
       "id": 8003,
       "title": "A tactic for each table's rows after a saved write, walking then, set and insert by the library's lemmas",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -78025,7 +78025,7 @@
     {
       "id": 8010,
       "title": "The Sql ability answers an insert whose key the database made (add), on the model and the real handler",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -78041,7 +78041,7 @@
     {
       "id": 8011,
       "title": "The editor checks a library file without its tests, as check --std did before SW-7977",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -78139,7 +78139,7 @@
     {
       "id": 8017,
       "title": "A lost database connection fails the request, not the service, and the next operation connects again",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78219,7 +78219,7 @@
     {
       "id": 8022,
       "title": "FieldOf can be built by hand with a wrong name: make it abstract, with the compiler's own literal let through",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78227,7 +78227,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Found by SW-7788.",
+      "body": "Found by SW-7788.\n\nA stamp only a section and FieldOf.then give; five forgeries refused; getters still compute in proofs.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78443,7 +78443,7 @@
     {
       "id": 8036,
       "title": "Paper: an abstract type's home lets one of its functions compute in proofs, while nobody outside can build the value",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78692,6 +78692,54 @@
       ],
       "epic": "docs-tutorials",
       "body": "SW-8030. After SW-8021 (columns as fields) settles the names. Chapter 12 still says there is no database; say what overPostgres's schema argument is for.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8052,
+      "title": "Native code crashes (SIGSEGV, exit 139, nothing printed) where the machine says 'ran out of resources'",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "effects-native",
+      "body": "Found by SW-8000's review, already on main. let slow := Crypto.pbkdf2HmacSha256 p p, then [1].map slow, then [Nat.pow 2 (n + 67)].map slow under run --native; the same with Text.repeat \"ab\" on batch 39's compiler. Probe: docs/reviews/SW-8000-probes/native-crash.sw.txt (input 3). Should: print what was printed before, then 'ran out of resources'.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8053,
+      "title": "A local named byComputing captures generated proofs in the derive code too (derive.rs, derive_index.rs, derive_ord.rs, update_lemmas.rs)",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-7788, which fixed its own case with %byComputing (BY_COMPUTING). Seven places, not tested. Also E-ABSTRACT's note 'a function is missing from Genuine's library: add it' misleads for a stamp.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8054,
+      "title": "SQL text through the Sql ability: a checked query as a reading a program can run, with an optional meaning the audit lists",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Stage 3 of SW-7999; D4202, D4209 (provisional). On lane/SW-7999-text.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
