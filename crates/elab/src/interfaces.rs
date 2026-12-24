@@ -956,6 +956,21 @@ impl Elaborator {
         // Overlap (§5.6 rule 3).
         if let Some(first) = self.tables.instances.get(&(interface, head)) {
             let head_name = g.data(head).name().clone();
+            if let Some(mark) = stitchwort_syntax::marks::Mark::of_instance(&first.name) {
+                return Err(error(
+                    "E-INSTANCE-OVERLAP",
+                    span,
+                    format!(
+                        "`{head_name}` is marked `@[{}]`, which gives it its `{iface_name}`",
+                        mark.name
+                    ),
+                )
+                .with_label(first.span, "marked here")
+                .with_note(format!(
+                    "a type has one instance of an interface: remove the mark to write \
+                     `{head_name}`'s by hand, or remove this one"
+                )));
+            }
             return Err(error(
                 "E-INSTANCE-OVERLAP",
                 span,

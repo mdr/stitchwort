@@ -975,15 +975,52 @@ theorem Json.Faithful.decodeEncodeText ∀ [a: Type] [auto codec: Json.Codec a]
     Json.decodeText (Json.encodeText x) = Ok x
 ```
 
-The conditions stay, about the value's JSON, because they fail for some
-types: a free-form `Json` field may hold either counterexample, and a type
-that holds itself can be too deep. For a record of numbers, text and
-options they hold by computing (`Json.Tests.parcelDecodeText`). What
-remains is to prove them once from the *shape*: the first for every shape
-that passes the mark's checks and has no free-form JSON (a map's keys are
-apart by `Json.FaithfulKey.textsApart`), the second for every shape that
-does not refer to itself, whose depth is then a number computed from the
-shape. That would leave a service's ordinary types with no condition.
+**With no condition on the value (SW-7884, 24 Dec 2026).** Both conditions
+are proved from the type's shape (`Json/FromShape.sw`), so for most types
+the law asks nothing of the value:
+
+```
+theorem Json.Faithful.textReadBack ∀ [a: Type] [auto codec: Json.Codec a]
+    (faithful: Json.Faithful a codec) (x: a) (mapless: Json.mapless [] (Json.shapeOf a))
+    (keys: Json.shapeKeysApart (Json.shapeOf a)) (nests: Json.nestsWithin Json.maxDepth (Json.shapeOf a)):
+    Json.decodeText (Json.encodeText x) = Ok x
+```
+
+The three checks are `byComputing` in a user's proof:
+
+- `Json.mapless []`: no map is in the shape. A type may refer to itself.
+- `Json.shapeKeysApart`: fields have different names, none is the union's
+  tag key (both of which the mark refuses), and there is no free-form
+  `Json`. A type may refer to itself.
+- `Json.nestsWithin depth`: a list, a map, a record and a union each add one
+  to the deepest thing in them, and an option adds nothing, but for an
+  option of an option, which is written in an array and adds one. No depth
+  is enough for a type that refers to itself or holds free-form `Json`.
+
+A map's keys are data, not shape, and matter only for text: a JSON value
+with a key twice is decoded, and its text is refused. So a type with a map
+has a second notion, `Json.FaithfulAsText` (`Json/FaithfulAsText.sw`): a
+`Json.Faithful`, and `keys`, that every map in a value's data has its keys
+written as different texts. `Json.Faithful` stays as it was, and a codec
+that writes one key twice still is faithful, only not as text
+(`Json.Tests.twiceNotAsText`). The library's codecs each have both. A map's
+second follows from `Json.FaithfulKey`, which the text and number keys
+have, and which a program's own key type proves for itself (one field, that
+a key is read back from its text) until that is a law of `Json.Key`
+(SW-7832). A type with no map has the second from the first
+(`Json.Faithful.asText`).
+
+| The type | What proves it | What is left on the value |
+|---|---|---|
+| No map in it | `Json.Faithful.textReadBack`; `Json.textReadBack` from `decodeEncode` alone | nothing |
+| Holds a map | `Json.FaithfulAsText.textReadBack` | nothing |
+| Holds itself | `Json.FaithfulAsText.textReadBackShallow` | its JSON is within `Json.maxDepth` |
+| Holds free-form `Json` | `Json.Faithful.decodeEncodeText` | both conditions |
+
+`Json.IsFaithful a` states faithfulness for a marked type, whose codec has
+no name to write. The lending desk proves it for its file
+(`Desk.fileReadBack` in `docs/guide/examples/desk.sw`), with a dozen lines
+for `Json.IsFaithful` that the mark could generate.
 
 ### 5.7 Keeping the promise
 
@@ -1231,20 +1268,35 @@ generated code would not.
 (`docs/syntax.md`, "Attributes"; `examples/accept/json-marks.sw`). The
 kernel is untouched.
 
-**How.** The instance is written as source: `crates/syntax/src/marks.rs`
-adds declarations to the module beside the type's, when a file is parsed
-to be checked (the formatter and the fixes read the file as written,
-`parse_module_as_written`, so a misused mark never stops `fmt`; SW-7747),
-so the elaborator, the check cache, the lazy library loader and
-the hashes treat them as any definitions. For `@[json] type T (a: Type)`
-they are `T.%json%shape`, `T.%json%to`, `T.%json%from`, one description
+**How.** The instance is written as source, by the elaborator, at its own
+turn in the module's order (SW-7759; until then the parser added the
+whole of it beside the type, from syntax alone). When a file is parsed to
+be checked, `crates/syntax/src/marks.rs` notes each marked type
+(`Module::marked`) and leaves one placeholder after it, the instance's
+signature without equations (the formatter and the fixes read the file as
+written, `parse_module_as_written`, so a misused mark never stops `fmt`;
+SW-7747). The module orders the placeholder as the instance it stands for
+(`instance_edges` in `crates/elab/src/module.rs`: after its type, after
+the instances of the same interface for the types its type names, and
+after every instance of another interface whose declaration doesn't
+mention this one: that one waits for the mark's), and at its turn
+`crates/elab/src/derive_mark.rs` reads the checked type: a field is a
+proof by its sort, a data field whose type depends on another field is
+refused, and each other data field is asked for its instance directly,
+under the type's parameters, before anything is generated (the type that
+has none is named by asking again for the types the field's type is
+applied to). Then `marks::generate` writes the definitions and they are
+checked as any definitions, with navigation told nothing. Where one of
+these steps fails, the instance is still declared, as one with an error,
+so that what converts the type waits for it and the error is given once. For
+`@[json] type T (a: Type)` they are `T.%json%shape`, `T.%json%to`, `T.%json%from`, one description
 per data field (`T.%json%field%NAME`, so that a type without a codec is
 found there, at the field's own type), a pair of functions for each list
 or option that holds `T` again, and `instance T.%instJson: [a: _] → [auto
 …: Json.Codec a] → Json.Codec (T a)`. `%` keeps the names out of reach of
-source. Generation goes by the declaration's syntax alone; what needs
-types is found when the generated code is checked, and reworded in the
-user's terms (`E-MARK-FIELD`).
+source. Still by syntax: that a field holds the type itself (in `List` and
+`Option`, by those names), and types that hold each other, which SW-7759's
+next stages take up.
 
 **What it leaves from the paper's stage 2 and 3.**
 

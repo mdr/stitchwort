@@ -2,7 +2,7 @@
 source: crates/cli/tests/server/goal_index.rs
 expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
 ---
-242 lemmas, 56 goals without one
+253 lemmas, 60 goals without one
 
 arm-as-written-computes goal 1: no lemma
 arm-as-written-computes goal 2: theorem stepsGoal2: f "" ≠ 0 ∨ "" = "" := ?
@@ -217,6 +217,21 @@ match-unnamed-fields goal 1: theorem shownGoal1 (next: Bool) (all: allTrue [True
 match-unnamed-fields goal 2: no lemma
 native-sum-keeps-call goal 1: theorem keepsGoal1 (a: Nat) (r: Nat): r + spread a = r := ?
 native-sum-keeps-call goal 2: theorem keepsLeftGoal1 (a: Nat) (r: Nat): spread a + r = r := ?
+open-proof-in-scrutinee goal 1: theorem namedGoal1 (xs: List Nat) (a: Nat): a < xs.length := ?
+open-proof-in-scrutinee goal 2: theorem withPatternGoal1 (xs: List Nat) (a: Nat): a < xs.length := ?
+open-proof-in-scrutinee goal 3: theorem insideAnotherGoal1 (xs: List Nat) (ys: List Nat) (a: Nat) (x: Nat): a < xs.length := ?
+open-proof-in-scrutinee goal 4: no lemma
+open-proof-in-scrutinee goal 5: no lemma
+open-proof-in-scrutinee goal 6: theorem nestedGoal1 (xs: List Nat) (a: Nat) (x: Nat): a < xs.length := ?
+open-proof-in-scrutinee goal 7: no lemma
+open-proof-in-scrutinee goal 8: no lemma
+open-proof-under-bool-test goal 1: theorem guardedGoal1 (xs: List Nat) (a: Nat) (x: Nat) (h: (xs.length <= a || x == 3) = False): a < xs.length := ?
+open-proof-under-bool-test goal 2: theorem inTestGoal1 (xs: List Nat) (a: Nat) (b: Nat) (x: Nat) (h: (6 <= b || x == 3) = False): a < xs.length := ?
+open-proof-under-bool-test goal 3: theorem twoInAChainGoal1 (xs: List Nat) (ys: List Nat) (a: Nat) (b: Nat) (x: Nat) (h: (xs.length <= a || x == 3) = False): a < xs.length := ?
+open-proof-under-bool-test goal 4: theorem twoInAChainGoal2 (xs: List Nat) (ys: List Nat) (a: Nat) (b: Nat) (x: Nat) (h: (xs.length <= a || x == 3) = False) (h2: (xs.getLt a == x) = False) (h3: (ys.length <= b || x == 4) = False): b < ys.length := ?
+open-proof-under-bool-test goal 5: theorem inLocalGoal1 (xs: List Nat) (a: Nat) (x: Nat) (k: Nat) (h: (xs.length <= a || k == 3) = False): a < xs.length := ?
+open-proof-under-bool-test goal 6: theorem inLocalGoal2 (xs: List Nat) (a: Nat) (x: Nat) (k: Nat) (h: (xs.length <= a || k == 3) = False) (h2: (xs.getLt a == k) = False): k ≤ 5 := ?
+open-proof-under-bool-test goal 7: theorem inLambdaGoal1 (xs: List Nat) (indices: List Nat) (i: Nat) (h: (xs.length <= i || i == 3) = False): i < xs.length := ?
 operators-and-names goal 1: theorem onNatGoal1 (a: Nat) (b: Nat): (a < b && b <= a + 3 || b < a) = (gentle a b || b < a) := ?
 operators-and-names goal 2: theorem onIntGoal1 (a: Int) (b: Int) (h: a < b) (k: a ≤ b): (a < b && a <= b) = True := ?
 operators-and-names goal 3: theorem throughOrdGoal1 (t: Type) (ord: Ord t) (a: t) (b: t) (h: a < b): (a <= b || a < b) = True := ?

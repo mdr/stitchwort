@@ -472,7 +472,7 @@ impl Elaborator {
                 format!("reads `{short}`'s representation"),
             ),
             Use::Match => (
-                format!("`{short}` is abstract: it can't be taken apart outside `{home}`"),
+                format!("`{short}` is abstract: it can't be matched on outside `{home}`"),
                 format!("looks inside a `{short}`"),
             ),
             Use::Update => (
@@ -512,13 +512,17 @@ impl Elaborator {
                 shown.join(", ")
             )
         };
-        Diagnostic::error("E-ABSTRACT", message)
-            .with_label(span, label)
-            .with_note(listed)
-            .with_note(format!(
-                "if none of them does what you need, a function is missing from `{short}`'s \
+        let mut error = Diagnostic::error("E-ABSTRACT", message).with_label(span, label);
+        if matches!(what, Use::Match) {
+            error = error.with_note(format!(
+                "outside `{home}` a pattern can name a whole `{short}`, with a variable or `_`, \
+                 but not what is inside it"
+            ));
+        }
+        error.with_note(listed).with_note(format!(
+            "if none of them does what you need, a function is missing from `{short}`'s \
                  library: add it in `{home}`, stated with `{short}`'s functions only"
-            ))
+        ))
     }
 
     /// For abstract type `d`, just declared: no instance is derived (`==`,

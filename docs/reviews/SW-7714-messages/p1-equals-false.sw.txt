@@ -1,0 +1,10 @@
+namespace Probe
+import Std (Bool, Nat)
+
+def open (n: Nat): Bool := n > 2
+def locked (n: Nat): Bool := n < 9
+
+-- Asks that the test be False; it is True, since both parts are.
+def quiet (n: Nat) [auto ok: (open n && locked n) = False]: Nat := n
+
+def use: Nat := quiet 5

@@ -4081,8 +4081,10 @@ pub(super) fn check_if_in(
                     // `if` is checked again, so its term is today's; its
                     // error is the retry's, where that got further
                     // (`note_retry_failed`). Inside an `if` being checked
-                    // plainly, this
-                    // is left to the outer one (`Decl::plain_bool_ifs`).
+                    // plainly, this is left to the outer one
+                    // (`Decl::plain_bool_ifs`).
+                    // A `?` for a proof wants the fact too: its goal lists
+                    // what is known there.
                     let retry = then.as_expr().is_some()
                         && otherwise.as_expr().is_some()
                         && cx.e.decl.plain_bool_ifs.get() == 0;
@@ -4090,6 +4092,7 @@ pub(super) fn check_if_in(
                         return plain(cx, then, otherwise);
                     }
                     let queued = cx.e.obligations_queued();
+                    let goals = cx.e.pending_goals();
                     let before = crate::undo::Snapshot::take(cx);
                     let first = counted(cx, |d| &d.plain_bool_ifs, |cx| plain(cx, then, otherwise));
                     let mut unfound = None;
@@ -4098,8 +4101,12 @@ pub(super) fn check_if_in(
                         // declaration is elaborated: asked now whether it
                         // would find nothing.
                         Ok(_) => {
-                            unfound = cx.e.unprovable_since(queued, true)?;
-                            unfound.is_some()
+                            if cx.e.proof_goal_since(goals) {
+                                true
+                            } else {
+                                unfound = cx.e.unprovable_since(queued, true)?;
+                                unfound.is_some()
+                            }
                         }
                         Err(e) => !crate::undo::fatal(e) && wants_test_fact(e),
                     };
@@ -4141,6 +4148,10 @@ pub(super) fn wants_test_fact(e: &Diagnostic) -> bool {
     )
 }
 
+/// The name [`bool_if_as_match`] binds the test's equation as: no name of the
+/// reader's, but a fact of the branch, which goals list as `_: P`.
+pub(crate) const TEST_FACT: &str = "%if";
+
 /// `if cond then a else b` on a `Bool` `cond` as `match %if: cond with | True
 /// => a | False => b`, whose branches have `cond = True` and `cond = False`
 /// (which `auto` reads as the test's proposition, `a == b` as `a = b`,
@@ -4175,7 +4186,7 @@ pub(super) fn bool_if_as_match(
     let expr = Expr::Match {
         scrutinees: vec![Scrutinee {
             name: Some(AstName {
-                text: "%if".to_string(),
+                text: TEST_FACT.to_string(),
                 span,
             }),
             expr: cond.clone(),

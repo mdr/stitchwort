@@ -1,0 +1,4 @@
+namespace V05
+import Counts (Tally, Voter, Count, Mark)
+import Std (Nat, List)
+def f (vs: List Voter): List Nat := vs.map (match | Voter n => n)

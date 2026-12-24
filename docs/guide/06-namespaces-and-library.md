@@ -204,7 +204,18 @@ Outside `Counts`, building a `Tally` from its fields, reading or updating `yes`,
 1 error: in `Voting.yesOf`
 ```
 
-The home's functions are sealed outside it as well: they compute on values, not on variables. `byComputing` still proves a fact about a value with no variables in it, such as `(count [True, False, True]).yeses = 2`, but a proof about a variable `tally` can't unfold `Tally.vote`: it uses the home's lemmas, such as `Tally.yesesVote`, and a missing lemma is added in the home. So the home can change the representation, keeping its lemmas true, without breaking any proof outside it. An abstract type gets no derived `==`, `show` or ordering either: the home declares the instances it wants, written with its functions. The home may declare ordinary types and abilities too, which are as public as anywhere; only the functions it writes about them are sealed with the rest. The details are in [syntax.md](../syntax.md#abstract-types).
+The home's functions are sealed outside it as well: they compute on values, not on variables. `byComputing` still proves a fact about a value with no variables in it, such as `(count [True, False, True]).yeses = 2`, but a proof about a variable `tally` can't unfold `Tally.vote`: it uses the home's lemmas, such as `Tally.yesesVote`, and a missing lemma is added in the home. So the home can change the representation, keeping its lemmas true, without breaking any proof outside it. An abstract type gets no derived `==`, `show` or ordering either: the home declares the instances it wants, written with its functions. `==` and the ordering are a line each, from a key that tells the values apart and the proof that it does (for a `new` type, its `value` and the generated `ext`):
+
+<!-- snippet: ../../../examples/accept/deceq-by-key.sw@Voter,Voter.instDecEq,Voter.instOrd -->
+```stitchwort
+abstract type Voter = new Nat
+
+instance Voter.instDecEq: DecEq Voter := DecEq.byKey (.value) Voter.ext
+
+instance Voter.instOrd: Ord Voter := Ord.byKey (.value) Voter.ext
+```
+
+The home may declare ordinary types and abilities too, which are as public as anywhere; only the functions it writes about them are sealed with the rest. The details are in [syntax.md](../syntax.md#abstract-types).
 
 ### A type that is never shown
 

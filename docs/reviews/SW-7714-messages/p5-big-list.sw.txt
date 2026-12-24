@@ -1,0 +1,5 @@
+namespace Probe
+import Std (Bool, Nat, List)
+
+def take (n: Nat) [auto ok: ((List.range 0 n).all (k => k < 99990)) = True]: Nat := n
+def use: Nat := take 100000

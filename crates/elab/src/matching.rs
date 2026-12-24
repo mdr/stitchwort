@@ -905,6 +905,7 @@ fn lifted(
             columns.push(Column::Var(Some(level), x.clone()));
             continue;
         }
+        let before = crate::Elaborator::before_proposition(cx);
         let snapshot = crate::undo::Snapshot::take(cx);
         let (term, ty) = infer(cx, &s.expr)?;
         let (term, ty) = insert(cx, term, ty)?;
@@ -914,9 +915,14 @@ fn lifted(
             stitchwort_core::value::force(&g, ty.clone())?,
             Value::Sort(stitchwort_core::Sort::Prop)
         );
+        let mut stated = None;
         let (term, ty) = if decided {
             snapshot.restore(cx);
-            let term = crate::logic::bool_operand(cx, &s.expr, "match")?;
+            let (term, prop) = crate::logic::stated_operand(cx, &s.expr, "match")?;
+            if s.name.is_some() {
+                stated = prop;
+                crate::Elaborator::settle_proposition(cx, &before)?;
+            }
             let bool_ty = Value::Data(
                 crate::check::builtin_data(cx, stitchwort_core::registry::Builtin::Bool)?,
                 Vec::new().into(),
@@ -979,6 +985,7 @@ fn lifted(
             alias,
             on_path: true,
             hidden_equation: false,
+            stated,
         });
     }
     cx.statement_arms = statement_arms;
@@ -1031,6 +1038,9 @@ struct Scrut {
     span: stitchwort_syntax::Span,
     /// The `let` it names, if it's one by name.
     alias: Option<usize>,
+    /// The proposition a named one states, where it is matched as the
+    /// `Bool` that decides it ([`crate::check::Stated`]).
+    stated: Option<Term>,
     /// Whether it is looked for inside calls on the path to it
     /// ([`crate::unfold_path`]): not for a computation `match reify` made,
     /// whose arms' goals then show the handlers' insides rather than
@@ -1309,6 +1319,7 @@ fn one_scrutinee(
         alias: None,
         on_path,
         hidden_equation: false,
+        stated: None,
     }])
 }
 
@@ -1415,6 +1426,7 @@ fn guard_bound(
             alias: None,
             on_path: true,
             hidden_equation: false,
+            stated: None,
         }];
         let mut read = Read::default();
         if blocker(cx, &exprs, goal, base, None, &mut read)?.is_some() || read.too_large.is_some() {
@@ -2161,7 +2173,30 @@ impl crate::queue::Check for WaitingMatch {
         // Still waiting at the end on an unknown no check of the queue
         // fills: what finishing reports for it (a lambda parameter's type).
         let m = blocker?;
-        (!e.attempt.store.mirrors.is_unfilled(m)).then(|| e.unsolved_error(m))
+        if e.attempt.store.mirrors.is_unfilled(m) {
+            return None;
+        }
+        let error = e.unsolved_error(m);
+        // An unknown in what the `match` is on, which its arms would have
+        // settled (`| Ok request => price request`) had they been read.
+        // Only for a written `match e with`: a clause lambda, `e |> match …`,
+        // is already the other way round (and may still wait, under an
+        // ability row).
+        let matched = matches!(self.kind, MatchKind::Match)
+            && (self.exprs.iter()).any(|s| {
+                [&s.term, &s.ty_term]
+                    .iter()
+                    .any(|t| first_meta(t, &|x| x == m).is_some())
+            });
+        Some(if matched {
+            error.with_note(
+                "a `match` reads its arms only once it knows the type of what it matches, so \
+                 the arms can't say what this is; written the other way round, `e |> match` \
+                 with the arms after it, they are read first and may",
+            )
+        } else {
+            error
+        })
     }
 
     fn display(&self, _cx: &Ctx) -> Option<String> {
@@ -3846,6 +3881,8 @@ struct Arms<'a> {
     /// How many of `Ctx::unread_scrutinees` were noted before this
     /// `match`'s.
     unread: usize,
+    /// How many of `Ctx::stated` were noted before this `match`'s.
+    stated: usize,
     /// What `arm_display::note_scrutinees` noted.
     shown: usize,
     /// How many proofs `Decl::taken_proofs` held before this `match`'s.
@@ -3868,6 +3905,7 @@ fn check_arms(cx: &mut Ctx, arms: &Arms) -> Result<Term> {
         });
         cx.scrutinees.truncate(arms.known);
         cx.unread_scrutinees.truncate(arms.unread);
+        cx.stated.truncate(arms.stated);
         body
     })
 }
@@ -3950,6 +3988,17 @@ fn enter_arms<'a>(
                 (base, s.term.clone(), s.span, base + i, equation)
             }),
     );
+    let stated = cx.stated.len();
+    for &(i, equation) in &equations {
+        if let Some(prop) = &exprs[i].stated {
+            cx.stated.push(crate::check::Stated {
+                prop: prop.clone(),
+                base,
+                matched: base + i,
+                equation,
+            });
+        }
+    }
     let shown =
         crate::arm_display::note_scrutinees(cx, exprs.iter().map(|s| &s.term), base, &equations);
     // While the alternatives are checked, a goal shown writes each proof
@@ -3987,6 +4036,7 @@ fn enter_arms<'a>(
         compiled,
         known,
         unread,
+        stated,
         shown,
         taken_before,
         saved_statement,

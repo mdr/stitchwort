@@ -1,0 +1,16 @@
+[E-RESOURCE] Error: ran out of resources: it recursed more deeply than allowed
+   ╭─[ p6e-one-and.sw:8:1 ]
+   │
+ 8 │ def use: Nat := take 1500000
+   │ ──────┬─────  
+   │       ╰─────── while checking this
+   │ 
+   │ Note 1: this isn't a type error or a failed test: there's no answer within the limits
+   │ 
+   │ Note 2: it happened while checking `use`
+   │ 
+   │ Note 3: it ran out while unfolding `Probe.slow`
+───╯
+1 error: in `Probe.use`
+check stopped early: ran out of resources: it recursed more deeply than allowed, while checking `use`
+1 lint hint, not shown: `stitchwort lint` lists them

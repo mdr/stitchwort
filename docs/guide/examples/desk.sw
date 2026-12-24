@@ -1,7 +1,7 @@
 -- Chapter 13: a service that remembers. A lending desk for a tool library:
 -- POST /tools adds a tool, GET /tools/{id} shows it, POST /tools/{id}/loans
 -- lends one of it.
-import Std (Disk, Env, Fail, Files, Http, IO, Json, SafeNat, Secret, State, Throw)
+import Std (Decidable, Disk, Env, Fail, Files, Http, IO, Json, SafeNat, Secret, State, Throw)
 import Std.FileError (NotFound)
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
 import Std.Http.Method (Get, Head, Post)
@@ -162,3 +162,28 @@ test "a damaged file stops the service, and is left as it was" :=
   served damaged [addSaw]
     == (damaged, Err "desk.json doesn't hold a desk (tools[0]: `Tool` needs lent ≤ owned); it is left as it is")
 -- end restart
+
+-- begin read-back-facts
+--| A tool is read back from its JSON, the check of its `ok` passing again.
+theorem Tool.faithful: Json.IsFaithful Tool := {
+  whole = byComputing,
+  fits = (scope tool => byComputing),
+  back = (match
+    | { name, owned, lent, ok } => Decidable.elimEq _ _ _ _ (_ => byComputing) (over => (over ok).impossible))
+}
+
+--| A desk is, since its tools are.
+theorem Desk.faithful: Json.IsFaithful Desk :=
+  let tools := Json.faithfulList Tool.faithful
+  {
+    whole = byComputing,
+    fits = (scope desk => rewrite tools.fits (scope.inside (Json.shapeOf Desk)) desk.tools),
+    back = (desk => rewrite tools.back desk.tools)
+  }
+-- end read-back-facts
+
+-- begin read-back
+--| What the service saves, it can load: every desk's file reads as that desk.
+theorem Desk.fileReadBack ∀ (desk: Desk): Json.decodeText (Json.encodeText desk) = Ok desk :=
+  Desk.faithful.textReadBack desk byComputing byComputing byComputing
+-- end read-back

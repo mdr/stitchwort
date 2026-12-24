@@ -1,0 +1,9 @@
+namespace Probe
+import Std (Nat, Option, Text)
+
+def read [a: Type] (text: Text): Option a := None
+
+-- The arms name no constructor of `a`: read first or not, they can't say what it is.
+def size (text: Text): Nat := match read text with
+  | Some _ => 1
+  | None => 0
