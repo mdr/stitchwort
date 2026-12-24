@@ -183,6 +183,49 @@ fn a_check_that_is_stopped_prints_the_errors_found_so_far() {
     }
 }
 
+/// A check that goes on for long says on a line of its own which errors it
+/// has found, each once though a worker and the check after the workers both
+/// find it; not one that another way of elaborating the proof got past
+/// (SW-8233). A check that ends sooner says it in its report alone.
+#[cfg(unix)]
+#[test]
+fn a_long_check_says_which_errors_it_has_found() {
+    let first = "namespace First\n\nimport Std (Char, Nat)\n\n\
+                 ability Src (t: Type) where\n  next: () → {Src t} t\n\n\
+                 def Ph (u: Type) (n: Nat): Prop := n = n\n\n\
+                 theorem ph ∀ (p: () → {Src t} a) (n: Nat): Ph t n := byComputing\n\n\
+                 def natSrc(): {Src Nat} Nat := Src.next()\n\n\
+                 theorem anotherWay: Ph Char 0 := ph natSrc 0\n\n\
+                 theorem wrong: 1 = 2 := byComputing\n";
+    let run = |test: &str, second: &str| {
+        let second = format!(
+            "namespace Second\n\nimport First (ph)\nimport Std (Eq, Nat)\n\n\
+             theorem wrongToo: 3 = 4 := byComputing\n\n{second}"
+        );
+        project(
+            test,
+            &[
+                ("stitchwort.yaml", "sources: [src]\n"),
+                ("src/First.sw", first),
+                ("src/Second.sw", &second),
+            ],
+        )
+    };
+    let early = "note: found an error at ";
+    let seen = stopped_in_second(&run("early", FOREVER), &["check", "--jobs", "2"]);
+    let lines: Vec<&str> = seen.lines().filter(|l| l.starts_with(early)).collect();
+    assert_eq!(lines.len(), 2, "{seen}");
+    for at in ["proj/src/First.sw:16:25 (E-", "proj/src/Second.sw:6:28 (E-"] {
+        let starts = format!("{early}{at}");
+        assert!(lines.iter().any(|l| l.starts_with(&starts)), "{at}: {seen}");
+    }
+    let quick = stitchwort(&run("quick", ""), &["check", "--jobs", "2"]);
+    let stderr = text(&quick.stderr);
+    assert_eq!(quick.status.code(), Some(1), "{stderr}");
+    assert!(stderr.contains("proj/src/First.sw:16:25"), "{stderr}");
+    assert!(!stderr.contains(early), "{stderr}");
+}
+
 /// It also prints what the namespaces it finished have to say besides
 /// errors, under the project's settings, and names them; not what it has
 /// found of that kind in the one it was checking (SW-8059).
