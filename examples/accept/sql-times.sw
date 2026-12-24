@@ -2,27 +2,20 @@
 -- `timestamptz`, and of a `Date` its `date`. The time a finish is recorded
 -- with is the service's own `Clock`, so a test can set it and a theorem can
 -- speak of it.
-import Std (Bool, Clock, Date, Instant, List, Nat, Option, Sql, Text, byDecision)
+import Std (Bool, Clock, Date, Instant, List, Nat, Option, Sql, byDecision)
 import Std.Sql.Kind (IntegerKind, InstantKind, DateKind)
 
+@[sql]
 type Finish = { runner: Nat, crossed: Instant }
+
+@[sql]
 type Runner = { id: Nat, entered: Date, paid: Option Instant }
+
 type Race = { runners: List Runner, finishes: List Finish }
 
-def Runners.table: Sql.Table Race Runner :=
-  Sql.table "runners"
-    (.runners)
-    (Sql.Shape.of ((id: Nat) (entered: Date) (paid: Option Instant) => { id, entered, paid })
-      |> .with (.id)
-      |> .with (.entered)
-      |> .with (.paid))
-    (key := (.id))
+def Runners.table: Sql.Table Race Runner := Sql.table .runners (key := .id)
 
-def Finishes.table: Sql.Table Race Finish :=
-  Sql.table "finishes"
-    (.finishes)
-    (Sql.Shape.of ((runner: Nat) (crossed: Instant) => { runner, crossed }) |> .with (.runner) |> .with (.crossed))
-    (key := (.runner))
+def Finishes.table: Sql.Table Race Finish := Sql.table .finishes (key := .runner)
 
 def schema: Sql.Schema := {
   tables = [

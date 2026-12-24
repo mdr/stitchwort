@@ -5,32 +5,20 @@
 -- what happened without the number made, which no database promises, and
 -- the same lines are asked of `Sql.onModel`, both ways. added.sh runs it.
 
-import Std (Bool, Clock, Entropy, Fail, IO, List, Nat, Net, Option, Postgres, Result, Sql, Text, Throw)
+import Std (Bool, Clock, Entropy, Fail, IO, List, Nat, Net, Postgres, Result, Sql, Text, Throw)
 import Std.Sql.Way (Kept, Reversed)
 
+@[sql]
 type Parcel = { id: Nat, tracking: Text }
+
+@[sql]
 type Label = { code: Text, parcel: Nat }
+
 type Depot = { parcels: List Parcel, labels: List Label }
 
-def Parcels.table: Sql.Table Depot Parcel := {
-  name = "parcels",
-  shape = Sql.Shape.of ((id: Nat) (tracking: Text) => { id, tracking }) |> .with (.id) |> .with (.tracking),
-  key = Sql.unique (.id),
-  unique = [Sql.unique (.tracking)],
-  made = Some (Sql.column (.id)),
-  rows = .parcels,
-  put = depot rows => { depot | parcels = rows },
-  stored = depot rows => byComputing
-}
+def Parcels.table: Sql.Table Depot Parcel := Sql.table .parcels (key := .id) |> .withMade .id |> .withUnique .tracking
 
-def Labels.table: Sql.Table Depot Label := {
-  name = "labels",
-  shape = Sql.Shape.of ((code: Text) (parcel: Nat) => { code, parcel }) |> .with (.code) |> .with (.parcel),
-  key = Sql.unique (.code),
-  rows = .labels,
-  put = depot rows => { depot | labels = rows },
-  stored = depot rows => byComputing
-}
+def Labels.table: Sql.Table Depot Label := Sql.table .labels (key := .code)
 
 --| The tables as added.sh makes them.
 def schema: Sql.Schema := {

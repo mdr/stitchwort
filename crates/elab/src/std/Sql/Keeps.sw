@@ -21,14 +21,12 @@ import Sql.Way (Kept)
 --|
 --|   import Std (Fail, Sql)
 --|
+--|   @[sql]
 --|   type Courier = { id: Nat, name: Text }
+--|
 --|   type Depot = { couriers: List Courier }
 --|
---|   def Couriers.table: Sql.Table Depot Courier :=
---|     Sql.table "couriers"
---|       (.couriers)
---|       (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
---|       (key := (.id))
+--|   def Couriers.table: Sql.Table Depot Courier := Sql.table .couriers (key := .id)
 --|
 --|   def names: {Sql Depot, Fail} List Text := Couriers.table.all.fetch.map .name
 --|
@@ -284,14 +282,12 @@ def Sql.Mixture.ends (mixture: Sql.Mixture request db a) (serve: request → () 
 --|
 --|   import Std (Bool, Fail, List, Nat, Sql, Text, Throw)
 --|
+--|   @[sql]
 --|   type Seat = { row: Nat, guest: Text }
+--|
 --|   type Hall = { seats: List Seat }
 --|
---|   def Seats.table: Sql.Table Hall Seat :=
---|     Sql.table "seats"
---|       (.seats)
---|       (Sql.Shape.of ((row: Nat) (guest: Text) => { row, guest }) |> .with (.row) |> .with (.guest))
---|       (key := (.guest))
+--|   def Seats.table: Sql.Table Hall Seat := Sql.table .seats (key := .guest)
 --|
 --|   --| Seats a guest in a row that has one seat.
 --|   def seat (row: Nat) (guest: Text): {Sql Hall, Fail, Throw Text} () := Sql.transaction (() =>

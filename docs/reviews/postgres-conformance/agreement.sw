@@ -43,6 +43,7 @@ import Std.Sql.Clash (Taken, Missing, StillUsed, CantHold)
 
 -- The parcel service's tables, as examples/accept/sql-parcels.sw has them.
 
+@[sql]
 type Parcel = {
   id: Nat,
   tracking: Text,
@@ -51,73 +52,29 @@ type Parcel = {
   courier: Option Nat,
   delivered: Bool
 }
+
+@[sql]
 type Courier = { id: Nat, name: Text }
+
+@[sql]
 type Event = { id: Nat, parcel: Nat, kind: Text }
+
 type Depot = {
   parcels: List Parcel,
   couriers: List Courier,
   events: List Event
 }
 
-def Depot.carriedBy: Sql.Link Depot Parcel Courier := {
-  table = "parcels",
-  column = Sql.field (.courier),
-  rows = .parcels,
-  target = "couriers",
-  key = Sql.field (.id),
-  targetRows = .couriers
-}
+def Depot.carriedBy: Sql.Link Depot Parcel Courier := Sql.link .parcels .courier (to := .couriers) (key := .id)
 
-def Depot.eventOf: Sql.Link Depot Event Parcel := {
-  table = "events",
-  column = Sql.field (.parcel),
-  rows = .events,
-  target = "parcels",
-  key = Sql.field (.id),
-  targetRows = .parcels
-}
+def Depot.eventOf: Sql.Link Depot Event Parcel := Sql.link .events .parcel (to := .parcels) (key := .id)
 
-def Couriers.table: Sql.Table Depot Courier := {
-  name = "couriers",
-  shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name),
-  key = Sql.unique (.id),
-  referredBy = [Depot.carriedBy.back],
-  rows = .couriers,
-  put = depot rows => { depot | couriers = rows },
-  stored = depot rows => byComputing
-}
+def Couriers.table: Sql.Table Depot Courier := Sql.table .couriers (key := .id) |> .referredToBy Depot.carriedBy
 
-def Parcels.table: Sql.Table Depot Parcel := {
-  name = "parcels",
-  shape = Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
-    { id, tracking, owner, grams, courier, delivered })
-    |> .with (.id)
-    |> .with (.tracking)
-    |> .with (.owner)
-    |> .with (.grams)
-    |> .with (.courier)
-    |> .with (.delivered),
-  key = Sql.unique (.id),
-  unique = [Sql.unique (.tracking)],
-  references = [Depot.carriedBy.out],
-  referredBy = [Depot.eventOf.back],
-  rows = .parcels,
-  put = depot rows => { depot | parcels = rows },
-  stored = depot rows => byComputing
-}
+def Parcels.table: Sql.Table Depot Parcel :=
+  Sql.table .parcels (key := .id) |> .withUnique .tracking |> .refersBy Depot.carriedBy |> .referredToBy Depot.eventOf
 
-def Events.table: Sql.Table Depot Event := {
-  name = "events",
-  shape = Sql.Shape.of ((id parcel: Nat) (kind: Text) => { id, parcel, kind })
-    |> .with (.id)
-    |> .with (.parcel)
-    |> .with (.kind),
-  key = Sql.unique (.id),
-  references = [Depot.eventOf.out],
-  rows = .events,
-  put = depot rows => { depot | events = rows },
-  stored = depot rows => byComputing
-}
+def Events.table: Sql.Table Depot Event := Sql.table .events (key := .id) |> .refersBy Depot.eventOf
 
 def tables: List Text := ["drop table if exists events, parcels, couriers, pairs",
   "create table couriers (id bigint primary key, name text not null)",
@@ -799,31 +756,17 @@ def heavyCases: List Case := [
 -- Numbers the database makes (`Sql.Made`, `Sql.Add`): notes whose `id` is
 -- an identity column, and tags, each keyed by a note's number.
 
+@[sql]
 type Note = { id: Nat, label: Text, weight: Nat }
+
+@[sql]
 type Tag = { note: Nat, word: Text }
+
 type Ledger = { notes: List Note, tags: List Tag }
 
-def Notes.table: Sql.Table Ledger Note := {
-  name = "notes",
-  shape = Sql.Shape.of ((id: Nat) (label: Text) (weight: Nat) => { id, label, weight })
-    |> .with (.id)
-    |> .with (.label)
-    |> .with (.weight),
-  key = Sql.unique (.id),
-  unique = [Sql.unique (.label)],
-  rows = .notes,
-  put = ledger rows => { ledger | notes = rows },
-  stored = ledger rows => byComputing
-}
+def Notes.table: Sql.Table Ledger Note := Sql.table .notes (key := .id) |> .withUnique .label
 
-def Tags.table: Sql.Table Ledger Tag := {
-  name = "tags",
-  shape = Sql.Shape.of ((note: Nat) (word: Text) => { note, word }) |> .with (.note) |> .with (.word),
-  key = Sql.unique (.note),
-  rows = .tags,
-  put = ledger rows => { ledger | tags = rows },
-  stored = ledger rows => byComputing
-}
+def Tags.table: Sql.Table Ledger Tag := Sql.table .tags (key := .note)
 
 def Notes.made: Sql.Made Ledger Note := Notes.table.makes (.id)
 
@@ -883,6 +826,7 @@ def wordCases: List Case :=
 
 -- Moments and days: visits, each beginning at a moment no other does.
 
+@[sql]
 type Visit = {
   id: Nat,
   began: Instant,
@@ -890,23 +834,10 @@ type Visit = {
   ended: Option Instant,
   due: Option Date
 }
+
 type Diary = { visits: List Visit }
 
-def Visits.table: Sql.Table Diary Visit := {
-  name = "visits",
-  shape = Sql.Shape.of ((id: Nat) (began: Instant) (day: Date) (ended: Option Instant) (due: Option Date) =>
-    { id, began, day, ended, due })
-    |> .with (.id)
-    |> .with (.began)
-    |> .with (.day)
-    |> .with (.ended)
-    |> .with (.due),
-  key = Sql.unique (.id),
-  unique = [Sql.unique (.began)],
-  rows = .visits,
-  put = diary rows => { diary | visits = rows },
-  stored = diary rows => byComputing
-}
+def Visits.table: Sql.Table Diary Visit := Sql.table .visits (key := .id) |> .withUnique .began
 
 def visits: Sql.Query Diary Visit := Visits.table.all
 

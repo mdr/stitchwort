@@ -856,38 +856,20 @@ type Sql.Tests.Shelf = {
   loans: List Sql.Tests.Loan
 }
 
+@[sql]
 type Sql.Tests.Book = { id: Nat }
 
+@[sql]
 type Sql.Tests.Loan = { id: Nat, book: Nat }
 
-def Sql.Tests.loanOf: Sql.Link Sql.Tests.Shelf Sql.Tests.Loan Sql.Tests.Book := {
-  table = "loans",
-  column = Sql.field (.book),
-  rows = .loans,
-  target = "books",
-  key = Sql.field (.id),
-  targetRows = .books
-}
+def Sql.Tests.loanOf: Sql.Link Sql.Tests.Shelf Sql.Tests.Loan Sql.Tests.Book :=
+  Sql.link .loans .book (to := .books) (key := .id)
 
-def Sql.Tests.books: Sql.Table Sql.Tests.Shelf Sql.Tests.Book := {
-  name = "books",
-  shape = Sql.Shape.of ((id: Nat) => { id }) |> .with (.id),
-  key = Sql.unique (.id),
-  referredBy = [Sql.Tests.loanOf.back],
-  rows = .books,
-  put = shelf rows => { shelf | books = rows },
-  stored = shelf rows => byComputing
-}
+def Sql.Tests.books: Sql.Table Sql.Tests.Shelf Sql.Tests.Book :=
+  Sql.table .books (key := .id) |> .referredToBy Sql.Tests.loanOf
 
-def Sql.Tests.loans: Sql.Table Sql.Tests.Shelf Sql.Tests.Loan := {
-  name = "loans",
-  shape = Sql.Shape.of ((id book: Nat) => { id, book }) |> .with (.id) |> .with (.book),
-  key = Sql.unique (.id),
-  references = [Sql.Tests.loanOf.out],
-  rows = .loans,
-  put = shelf rows => { shelf | loans = rows },
-  stored = shelf rows => byComputing
-}
+def Sql.Tests.loans: Sql.Table Sql.Tests.Shelf Sql.Tests.Loan :=
+  Sql.table .loans (key := .id) |> .refersBy Sql.Tests.loanOf
 
 --| The server hears `before` and then these steps' statements, with
 --| their values, in one write, and says `says`.

@@ -27,5 +27,5 @@ test "printed settings show neither" :=
     == "Some { port = 8080, signingKey = ***, partner = <api key> }"
 
 test "the one way to read each" :=
-  Env.fixed [("SIGNING_KEY", "hunter2")] (() => (Settings.read ()).map (.signingKey.reveal)) == Some "hunter2"
+  Env.fixed [("SIGNING_KEY", "hunter2")] (() => (Settings.read ()).map .signingKey.reveal) == Some "hunter2"
 -- end secret

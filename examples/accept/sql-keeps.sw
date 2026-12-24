@@ -5,24 +5,17 @@
 -- whole service, and docs/proposals/outside-a-transaction.md the design.
 import Std (Fail, List, Nat, Option, Result, Sql, Text, Throw)
 
+@[sql]
 type Job = { id: Nat, bike: Text, done: Bool }
+
+@[sql]
 type Charge = { job: Nat, pence: Nat }
+
 type Shop = { jobs: List Job, charges: List Charge }
 
-def Jobs.table: Sql.Table Shop Job :=
-  Sql.table "jobs"
-    (.jobs)
-    (Sql.Shape.of ((id: Nat) (bike: Text) (done: Bool) => { id, bike, done })
-      |> .with (.id)
-      |> .with (.bike)
-      |> .with (.done))
-    (key := (.id))
+def Jobs.table: Sql.Table Shop Job := Sql.table .jobs (key := .id)
 
-def Charges.table: Sql.Table Shop Charge :=
-  Sql.table "charges"
-    (.charges)
-    (Sql.Shape.of ((job pence: Nat) => { job, pence }) |> .with (.job) |> .with (.pence))
-    (key := (.job))
+def Charges.table: Sql.Table Shop Charge := Sql.table .charges (key := .job)
 
 def jobById (id: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs (.id) id
 

@@ -28,15 +28,14 @@ type Library = { books: List Book, readers: List Reader, loans: List Loan }
 def Loan.isOpen (loan: Loan): Bool := loan.returned.isNone
 
 --| loans.book → books.id
-def Library.ofBook: Sql.Link Library Loan Book := Sql.link "loans" (.loans) (.book) "books" (.books) (.id)
+def Library.ofBook: Sql.Link Library Loan Book := Sql.link .loans .book (to := .books) (key := .id)
 
 --| loans.reader → readers.id
-def Library.borrower: Sql.Link Library Loan Reader := Sql.link "loans" (.loans) (.reader) "readers" (.readers) (.id)
+def Library.borrower: Sql.Link Library Loan Reader := Sql.link .loans .reader (to := .readers) (key := .id)
 
-def Books.table: Sql.Table Library Book := Sql.tableOf "books" (.books) (key := (.id)) |> .withReferrer Library.ofBook
+def Books.table: Sql.Table Library Book := Sql.table .books (key := .id) |> .referredToBy Library.ofBook
 
-def Readers.table: Sql.Table Library Reader :=
-  Sql.tableOf "readers" (.readers) (key := (.id)) |> .withReferrer Library.borrower
+def Readers.table: Sql.Table Library Reader := Sql.table .readers (key := .id) |> .referredToBy Library.borrower
 
 def Loans.table: Sql.Table Library Loan :=
-  Sql.tableOf "loans" (.loans) (key := (.id)) |> .withReference Library.ofBook |> .withReference Library.borrower
+  Sql.table .loans (key := .id) |> .refersBy Library.ofBook |> .refersBy Library.borrower

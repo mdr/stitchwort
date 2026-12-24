@@ -12,6 +12,7 @@
 import Std (Bool, Clock, Entropy, IO, List, Nat, Net, Option, Postgres, Result, Sql, Text, Throw)
 import Std.Postgres.Ended (Saved, Declined, NotSaved, NobodyKnows)
 
+@[sql]
 type Parcel = {
   id: Nat,
   tracking: Text,
@@ -20,73 +21,29 @@ type Parcel = {
   courier: Option Nat,
   delivered: Bool
 }
+
+@[sql]
 type Courier = { id: Nat, name: Text }
+
+@[sql]
 type Event = { id: Nat, parcel: Nat, kind: Text }
+
 type Depot = {
   parcels: List Parcel,
   couriers: List Courier,
   events: List Event
 }
 
-def Depot.carriedBy: Sql.Link Depot Parcel Courier := {
-  table = "parcels",
-  column = Sql.field (.courier),
-  rows = .parcels,
-  target = "couriers",
-  key = Sql.field (.id),
-  targetRows = .couriers
-}
+def Depot.carriedBy: Sql.Link Depot Parcel Courier := Sql.link .parcels .courier (to := .couriers) (key := .id)
 
-def Depot.eventOf: Sql.Link Depot Event Parcel := {
-  table = "events",
-  column = Sql.field (.parcel),
-  rows = .events,
-  target = "parcels",
-  key = Sql.field (.id),
-  targetRows = .parcels
-}
+def Depot.eventOf: Sql.Link Depot Event Parcel := Sql.link .events .parcel (to := .parcels) (key := .id)
 
-def Couriers.table: Sql.Table Depot Courier := {
-  name = "couriers",
-  shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name),
-  key = Sql.unique (.id),
-  referredBy = [Depot.carriedBy.back],
-  rows = .couriers,
-  put = depot rows => { depot | couriers = rows },
-  stored = depot rows => byComputing
-}
+def Couriers.table: Sql.Table Depot Courier := Sql.table .couriers (key := .id) |> .referredToBy Depot.carriedBy
 
-def Parcels.table: Sql.Table Depot Parcel := {
-  name = "parcels",
-  shape = Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
-    { id, tracking, owner, grams, courier, delivered })
-    |> .with (.id)
-    |> .with (.tracking)
-    |> .with (.owner)
-    |> .with (.grams)
-    |> .with (.courier)
-    |> .with (.delivered),
-  key = Sql.unique (.id),
-  unique = [Sql.unique (.tracking)],
-  references = [Depot.carriedBy.out],
-  referredBy = [Depot.eventOf.back],
-  rows = .parcels,
-  put = depot rows => { depot | parcels = rows },
-  stored = depot rows => byComputing
-}
+def Parcels.table: Sql.Table Depot Parcel :=
+  Sql.table .parcels (key := .id) |> .withUnique .tracking |> .refersBy Depot.carriedBy |> .referredToBy Depot.eventOf
 
-def Events.table: Sql.Table Depot Event := {
-  name = "events",
-  shape = Sql.Shape.of ((id parcel: Nat) (kind: Text) => { id, parcel, kind })
-    |> .with (.id)
-    |> .with (.parcel)
-    |> .with (.kind),
-  key = Sql.unique (.id),
-  references = [Depot.eventOf.out],
-  rows = .events,
-  put = depot rows => { depot | events = rows },
-  stored = depot rows => byComputing
-}
+def Events.table: Sql.Table Depot Event := Sql.table .events (key := .id) |> .refersBy Depot.eventOf
 
 def parcelById (id: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .whereIs (.id) id
 

@@ -251,7 +251,7 @@ test "printed settings show neither" :=
     == "Some { port = 8080, signingKey = ***, partner = <api key> }"
 
 test "the one way to read each" :=
-  Env.fixed [("SIGNING_KEY", "hunter2")] (() => (Settings.read ()).map (.signingKey.reveal)) == Some "hunter2"
+  Env.fixed [("SIGNING_KEY", "hunter2")] (() => (Settings.read ()).map .signingKey.reveal) == Some "hunter2"
 ```
 
 A `Secret` is a habit the compiler helps with, not a vault. Text that `reveal` gave is ordinary text again; a password typed as `Text` is not a secret, and nothing notices; and `secret.reveal == offered` stops at the first character that differs, so its timing says how much of a guess was right (a comparison that does not is not in the library yet). Std keeps to the same rule for what it prints itself: a printed request or response shows `***` for the value of `authorization`, `proxy-authorization`, `cookie` and `set-cookie`.
