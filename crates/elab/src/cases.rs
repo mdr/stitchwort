@@ -30,9 +30,10 @@
 //!    record) of their proofs ([`by_parts`], SW-4472, SW-4485);
 //! 7. **`arithmetic`**, only where nothing is left to split (D1319).
 //!
-//! After those, where the goal is a proposition, a variable in scope whose
-//! type is data with no constructors closes the case ([`no_values`],
-//! SW-7740).
+//! A `cases` that fails with a variable in scope whose type is data with
+//! no constructors makes a last try ([`cases_start`]), in which such a
+//! variable closes a case whose goal is a proposition, after the closers
+//! above ([`no_values`], SW-7740).
 //!
 //! Between 5 and the splits, an equation 3 added with a variable side, `x =
 //! t`, puts `t` in place of `x` in the goal and the hypotheses, and the node
@@ -276,6 +277,13 @@ pub(crate) struct Run {
     /// The first try ([`cases_goal`]): a hypothesis `A ∨ B` is split before
     /// what the goal is stuck on ([`or_hypothesis`]).
     or_first: bool,
+    /// The last try, made only after the others failed, so that every
+    /// proof they give keeps its term: a case with a variable of an empty
+    /// type in scope is closed by it ([`no_values`]).
+    last: bool,
+    /// Whether a case had such a variable in scope, in a try that isn't
+    /// the last: the last try is worth making.
+    saw_empty: Cell<bool>,
     /// The names of the `∨` hypotheses split on the way to this case (a
     /// copy keeps the name), never split again.
     split_ors: RefCell<Vec<Name>>,
@@ -481,9 +489,50 @@ fn arm_leave(cx: &mut Ctx, saved: Box<ArmSaved>) {
     *cx.e.decl.written_expected.borrow_mut() = saved.written;
 }
 
-/// [`cases_goal`] for a `cases` that isn't an alternative of a split.
+/// [`cases_goal`] for a `cases` that isn't an alternative of a split: the
+/// tries of [`usual_tries`], and where they all fail and a case had a
+/// variable of an empty type in scope, the last try, which closes such a
+/// case by it (SW-7740). Last, so that no proof the others give changes;
+/// a `cases` that fails with such a variable about pays for one more try,
+/// of at most [`CASES`] cases. A failure reports the usual tries' error.
 #[inline(never)]
 fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+    let Expr::Cases {
+        targets,
+        body,
+        span,
+    } = expr
+    else {
+        unreachable!("only called on `cases`")
+    };
+    let wants_last = Cell::new(false);
+    let e = match usual_tries(cx, expr, expected, &wants_last) {
+        Err(e) if wants_last.get() && !crate::undo::fatal(&e) => e,
+        result => return result,
+    };
+    let unused = Cell::new(false);
+    let last = attempt(
+        cx,
+        targets,
+        body,
+        *span,
+        expected,
+        (false, true, true),
+        (&unused, &unused, &unused),
+    );
+    match last {
+        Err(last) if !crate::undo::fatal(&last) => Err(e),
+        last => last,
+    }
+}
+
+/// [`cases_start`]'s tries but the last.
+fn usual_tries(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+    wants_last: &Cell<bool>,
+) -> Result<Term> {
     let Expr::Cases {
         targets,
         body,
@@ -500,7 +549,13 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         }
         let unused = Cell::new(false);
         return attempt(
-            cx, targets, body, *span, expected, false, false, &unused, &unused,
+            cx,
+            targets,
+            body,
+            *span,
+            expected,
+            (false, false, false),
+            (&unused, &unused, wants_last),
         );
     }
     let out_of_cases = Cell::new(false);
@@ -516,10 +571,8 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         body,
         *span,
         expected,
-        false,
-        true,
-        &out_of_cases,
-        &split_or,
+        (false, true, false),
+        (&out_of_cases, &split_or, wants_last),
     );
     let first = match first {
         Err(e) if split_or.get() && !crate::undo::fatal(&e) => {
@@ -530,10 +583,8 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
                 body,
                 *span,
                 expected,
-                false,
-                false,
-                &out_of_cases,
-                &split_or,
+                (false, false, false),
+                (&out_of_cases, &split_or, wants_last),
             );
             // Both failed: the `∨` split's error says which side was left
             // open; the retry's can only say it found nothing to split.
@@ -566,10 +617,8 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         body,
         *span,
         expected,
-        true,
-        false,
-        &out_of_cases,
-        &split_or,
+        (true, false, false),
+        (&out_of_cases, &split_or, wants_last),
     ) {
         Ok(term) => Ok(term),
         Err(second) if crate::undo::fatal(&second) => Err(second),
@@ -583,19 +632,18 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
 
 /// One try of [`cases_goal`]'s `cases`; `thrifty` for the second
 /// ([`Run::thrifty`]); `or_first` for one that splits `∨` hypotheses first
-/// ([`Run::or_first`]). `out_of_cases` is set when it fails for making more
-/// than [`CASES`] cases, `split_or` when it split an `∨`.
-#[allow(clippy::too_many_arguments)]
+/// ([`Run::or_first`]); `last` for the last ([`Run::last`]). `out_of_cases`
+/// is set when it fails for making more than [`CASES`] cases, `split_or`
+/// when it split an `∨`, `wants_last` when the last try may do better
+/// ([`Run::saw_empty`]).
 fn attempt(
     cx: &mut Ctx,
     targets: &[ast::Name],
     body: &Option<Box<Expr>>,
     span: Span,
     expected: &Value,
-    thrifty: bool,
-    or_first: bool,
-    out_of_cases: &Cell<bool>,
-    split_or: &Cell<bool>,
+    (thrifty, or_first, last): (bool, bool, bool),
+    (out_of_cases, split_or, wants_last): (&Cell<bool>, &Cell<bool>, &Cell<bool>),
 ) -> Result<Term> {
     let snapshot = crate::undo::Snapshot::take(cx);
     let result = attempt_once(
@@ -604,10 +652,8 @@ fn attempt(
         body,
         span,
         expected,
-        thrifty,
-        or_first,
-        out_of_cases,
-        split_or,
+        (thrifty, or_first, last),
+        (out_of_cases, split_or, wants_last),
     );
     if result.is_err() {
         snapshot.restore(cx);
@@ -615,21 +661,20 @@ fn attempt(
     result
 }
 
-#[allow(clippy::too_many_arguments)]
 fn attempt_once(
     cx: &mut Ctx,
     targets: &[ast::Name],
     body: &Option<Box<Expr>>,
     span: Span,
     expected: &Value,
-    thrifty: bool,
-    or_first: bool,
-    out_of_cases: &Cell<bool>,
-    split_or: &Cell<bool>,
+    (thrifty, or_first, last): (bool, bool, bool),
+    (out_of_cases, split_or, wants_last): (&Cell<bool>, &Cell<bool>, &Cell<bool>),
 ) -> Result<Term> {
     let run = Rc::new(Run {
         thrifty,
         or_first,
+        last,
+        saw_empty: Cell::new(false),
         split_ors: RefCell::new(Vec::new()),
         body: body.clone(),
         span,
@@ -677,6 +722,7 @@ fn attempt_once(
     };
     cx.cases = saved;
     split_or.set(split_or.get() || run.split_or.get());
+    wants_last.set(wants_last.get() || run.saw_empty.get());
     let error = match result {
         Ok(term) => return Ok(term),
         Err(e) if crate::undo::fatal(&e) => return Err(e),
@@ -891,11 +937,15 @@ fn node_closers(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
     if let Some(term) = apply_guarded(cx, run, goal)? {
         return Ok(Closers::Closed(term));
     }
-    // Last of the closers, so a case one of them closes keeps its proof:
-    // only a case that would go on to be split gets here.
-    if let Some(term) = no_values(cx, goal)? {
-        run.closed.borrow_mut().contradiction += 1;
-        return Ok(Closers::Closed(term));
+    // Only in the last try, and last of its closers: a case that closes
+    // another way keeps that proof.
+    if run.last {
+        if let Some(term) = no_values(cx, goal)? {
+            run.closed.borrow_mut().contradiction += 1;
+            return Ok(Closers::Closed(term));
+        }
+    } else if !run.saw_empty.get() && empty_variable(cx)?.is_some() {
+        run.saw_empty.set(true);
     }
     if !run.targets.is_empty() {
         return Ok(Closers::Rest(failed_body));
@@ -2620,29 +2670,33 @@ pub(crate) fn by_contradiction(
     bool_clash(cx, goal, levels)
 }
 
+/// The latest variable in scope whose type is data with no constructors,
+/// and that type. Every variable is looked at, the ones a split bound
+/// without a name too; a stale copy has no values either. Not a type whose
+/// declaration isn't finished, which has no constructors yet: the kernel
+/// refuses a `case` on one.
+fn empty_variable(cx: &Ctx) -> Result<Option<(usize, DataId)>> {
+    let g = cx.g();
+    for level in (0..cx.level()).rev() {
+        if let Value::Data(d, _) = &*stitchwort_core::value::force_ref(&g, &cx.types[level])? {
+            let data = g.data(*d);
+            if data.ctors().is_empty() && data.state() == stitchwort_core::globals::State::Final {
+                return Ok(Some((level, *d)));
+            }
+        }
+    }
+    Ok(None)
+}
+
 /// A proof of the proposition `goal` from a variable in scope whose type
 /// is data with no constructors (`Empty`, `Void`, and `Effect.NoOp`, the
 /// operations of a row with no abilities left, which a computation taken
 /// apart as data binds once each ability of its row is accounted for):
 /// `Void.impossible` of the `case` on it with no alternatives, lifted as a
-/// helper, since a `case` stands only at the top of a definition. Every
-/// variable is looked at, the ones a split bound without a name too; a
-/// stale copy has no values either. Not a type whose declaration isn't
-/// finished, which has no constructors yet: the kernel refuses a `case` on
-/// one. `None` for a goal that is data: `cases` is a proof.
+/// helper, since a `case` stands only at the top of a definition. `None`
+/// for a goal that is data: `cases` is a proof.
 fn no_values(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
-    let g = cx.g();
-    let mut found = None;
-    for level in (0..cx.level()).rev() {
-        if let Value::Data(d, _) = &*stitchwort_core::value::force_ref(&g, &cx.types[level])? {
-            let data = g.data(*d);
-            if data.ctors().is_empty() && data.state() == stitchwort_core::globals::State::Final {
-                found = Some((level, *d));
-                break;
-            }
-        }
-    }
-    let Some((level, d)) = found else {
+    let Some((level, d)) = empty_variable(cx)? else {
         return Ok(None);
     };
     if !is_proposition(cx, goal)? {
