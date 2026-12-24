@@ -1,7 +1,7 @@
 import Sql.Value (Null, Words, Whole, Flag)
 import Sql.Kind (TextKind, IntegerKind, BooleanKind)
 import Sql.Piece (Raw, Hole)
-import Sql.Clash (Taken, Missing, StillUsed, CantHold)
+import Sql.Clash (Taken, Missing, StillUsed, CantHold, IsMade)
 import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra)
 
 --| `Sql`: a database's tables, queries and writes as values. Each query
@@ -31,8 +31,8 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra)
 --|     stored = depot rows => byComputing
 --|   }
 --|
---|   def named (name: Text): Sql.Ordered Depot Courier :=
---|     Couriers.table.all |> .where (Couriers.name.is name) |> .orderBy Couriers.id
+--|   def named (name: Text): Sql.Ordered Depot Courier Courier :=
+--|     Couriers.table.all |> .where (Couriers.name.is name) |> .orderBy Couriers.id.ascending
 --|
 --|   def depot: Depot := { couriers = [{ id = 8, name = "Hare" }, { id = 7, name = "Swift" }] }
 --|
@@ -65,7 +65,7 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra)
 --|   about a query is stated for every allowed answer. `run` gives one of
 --|   them, for tests.
 --| - *Ties.* With `orderBy`, rows equal in every ordering column may come
---|   either way round ([`Sql.Ordered.Allows`]), so a `limit` may cut
+--|   either way round (`Sql.Ordered.Allows`), so a `limit` may cut
 --|   either of them.
 --| - *Nulls.* A column that may be null is an `Option`. A comparison with
 --|   a null is unknown, and `where` keeps only rows whose condition is
@@ -76,9 +76,17 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra)
 --|   database judges at a statement's end; a refusal is a value,
 --|   [`Sql.Clash`], and a refused `then` saves nothing.
 --|
+--| **The other files.** `Sql/Join.sw`: joins of two queries, `whereAny`
+--| and `whereNone` along a link, chosen columns (`Sql.Choice`), and
+--| order with a limit (`Sql.Ordered`, from `orderBy`). `Sql/Totals.sw`:
+--| counts, sums, least and greatest, overall and for each group.
+--| `Sql/Schema.sw`: a table compared with the database's schema.
+--| `Sql/Made.sw`: an insert whose key the database makes (`Sql.Add`).
+--| `Sql/Laws.sw`, `Sql/JoinLaws.sw` and `Sql/MadeLaws.sw`: the theorems.
+--|
 --| The theorems to lean on by name are in `Sql/Laws.sw`:
 --| [`Sql.Query.whereSound`], [`Sql.Query.whereMeans`],
---| [`Sql.Ordered.allowedFrom`], [`Sql.Table.insertSaved`],
+--| `Sql.Ordered.allowedFrom`, [`Sql.Table.insertSaved`],
 --| [`Sql.Table.insertTaken`], [`Sql.Write.thenSaved`],
 --| [`Sql.Write.refusedLeaves`] and [`Sql.Unique.keptApart`].
 -- docs/proposals/sql-library.md is the design; database-approaches.md
@@ -264,21 +272,52 @@ instance Sql.Stored.option [auto plain: Sql.Plain a]: Sql.Stored (Option a) := {
 --| A type whose order the database and the program agree on, so that a
 --| column of it can be compared and sorted by: numbers and truth values
 --| (false first), and an `Option` of one, where a null comes after every
---| value, as it does in PostgreSQL's ascending order. `Text` is left out:
---| its order in a database is its collation's, which the model doesn't
---| know.
-interface Sql.Ranked (a: Type) = { rank: a → (Nat, Int) }
+--| value, as it does in PostgreSQL's ascending order. A value's place is
+--| a list of numbers, compared as lists are.
+--|
+--| `Text` has no instance, on purpose: a database's own order of text is
+--| its collation's, which the model doesn't know, and the one order both
+--| sides can agree on is not the dictionary's. It is asked for by name,
+--| at the call: [`Sql.ByCodePoint`].
+interface Sql.Ranked (a: Type) = { rank: a → (Nat, List Int) }
 
-instance Sql.Ranked.nat: Sql.Ranked Nat := { rank = n => (0, n.toInt) }
+instance Sql.Ranked.nat: Sql.Ranked Nat := { rank = n => (0, [n.toInt]) }
 
-instance Sql.Ranked.int: Sql.Ranked Int := { rank = n => (0, n) }
+instance Sql.Ranked.int: Sql.Ranked Int := { rank = n => (0, [n]) }
 
-instance Sql.Ranked.bool: Sql.Ranked Bool := { rank = flag => (0, if flag then 1 else 0) }
+instance Sql.Ranked.bool: Sql.Ranked Bool := { rank = flag => (0, [if flag then 1 else 0]) }
 
 instance Sql.Ranked.option [auto ranked: Sql.Ranked a]: Sql.Ranked (Option a) := {
   rank = match
     | Some x => ranked.rank x
-    | None => (1, 0)
+    | None => (1, [])
+}
+
+--| A text's place in code point order: each character's number and one
+--| more, then 0. The 0 puts a text before every longer text that starts
+--| with it, and still does when every number is negated for a descending
+--| order, which then puts the longer first.
+def Sql.codePoints (text: Text): List Int := text.toList.map (.toNat.toInt + 1) ++ [0]
+
+--| A type that is text in a database: `Text`, and an `Option` of it,
+--| whose `None` is a null.
+interface Sql.Worded (a: Type) = { words: a → Option Text }
+
+instance Sql.Worded.text: Sql.Worded Text := { words = text => Some text }
+
+instance Sql.Worded.option [auto worded: Sql.Worded a]: Sql.Worded (Option a) := {
+  words = match
+    | Some x => worded.words x
+    | None => None
+}
+
+--| The order of text by code point, which is the only order of text the
+--| library gives: see [`Sql.ByCodePoint`]. A null comes last.
+def Sql.Worded.ranked [auto worded: Sql.Worded a]: Sql.Ranked a := {
+  rank = x =>
+    match worded.words x with
+      | Some text => (0, Sql.codePoints text)
+      | None => (1, [])
 }
 
 --| A part of a statement being built: text the library wrote, or the
@@ -450,11 +489,23 @@ def Sql.Condition.holds (condition: Sql.Condition row) (r: row): Bool := match c
 --| Whether a written value is null.
 def Sql.Value.isNull: (value: Sql.Value) → Bool := matches | Null
 
+--| What is sent in place of a comparison with a value no column can
+--| hold (a text with U+0000, a number outside `bigint`), which a database
+--| would answer with an error: the comparison's answer is known without
+--| the value. `passes` says whether every value in the column passes it,
+--| or none; either way a null in the column is still unknown, as the
+--| comparison itself would be, so `not` of it means what it should.
+def Sql.Column.settled (column: Sql.Column row a) (passes: Bool): List Sql.Piece :=
+  [Raw "${Sql.name column.name} ${if passes then "=" else "<>"} ${Sql.name column.name}"]
+
 --| The column equals `x`. Unknown when either is null: `column.is None`
---| passes no row. Ask for nulls with [`Sql.Column.isNull`].
+--| passes no row. Ask for nulls with [`Sql.Column.isNull`]. An `x` no
+--| column can hold equals nothing there, and is not sent
+--| ([`Sql.Column.settled`]).
 def Sql.Column.is [auto stored: Sql.Stored a] [auto eq: DecEq a] (column: Sql.Column row a) (x: a): Sql.Condition row :=
   {
-    pieces = [Raw (Sql.name column.name ++ " = "), Hole (stored.write x)],
+    pieces = if stored.fits x then [Raw (Sql.name column.name ++ " = "), Hole (stored.write x)]
+    else column.settled False,
     truth = r =>
       if (stored.write (column.get r)).isNull || (stored.write x).isNull then None else Some (column.get r == x)
   }
@@ -467,21 +518,33 @@ def Sql.Column.isNull (column: Sql.Column row (Option a)): Sql.Condition row :=
 def Sql.Column.notNull (column: Sql.Column row (Option a)): Sql.Condition row :=
   { pieces = [Raw (Sql.name column.name ++ " is not null")], truth = r => Some (column.get r).isSome }
 
---| The column is `x` or more. Unknown when either is null.
+--| Whether a ranked value no column can hold is above everything a
+--| column can: such a value is a number outside `bigint`, past its top or
+--| below its bottom.
+def Sql.Ranked.above [auto ranked: Sql.Ranked a] (x: a): Bool := match (ranked.rank x).snd with
+  | [place, .._] => 0 ≤ place
+  | [] => True
+
+--| The column is `x` or more. Unknown when either is null. An `x` outside
+--| `bigint` is not sent: every value in the column is more than it, or
+--| none is ([`Sql.Column.settled`]).
 def Sql.Column.atLeast [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (column: Sql.Column row a) (x: a):
     Sql.Condition row :=
   {
-    pieces = [Raw (Sql.name column.name ++ " >= "), Hole (stored.write x)],
+    pieces = if stored.fits x then [Raw (Sql.name column.name ++ " >= "), Hole (stored.write x)]
+    else column.settled (!(Sql.Ranked.above x)),
     truth = r =>
       if (stored.write (column.get r)).isNull || (stored.write x).isNull then None
       else Some (ranked.rank x ≤ ranked.rank (column.get r))
   }
 
---| The column is `x` or less. Unknown when either is null.
+--| The column is `x` or less. Unknown when either is null. An `x` outside
+--| `bigint` is not sent, as for [`Sql.Column.atLeast`].
 def Sql.Column.atMost [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (column: Sql.Column row a) (x: a):
     Sql.Condition row :=
   {
-    pieces = [Raw (Sql.name column.name ++ " <= "), Hole (stored.write x)],
+    pieces = if stored.fits x then [Raw (Sql.name column.name ++ " <= "), Hole (stored.write x)]
+    else column.settled (Sql.Ranked.above x),
     truth = r =>
       if (stored.write (column.get r)).isNull || (stored.write x).isNull then None
       else Some (ranked.rank (column.get r) ≤ ranked.rank x)
@@ -550,7 +613,10 @@ def Sql.Unique.kept (unique: Sql.Unique row): (rows: List row) → Bool
 --| reference's column points at no row of its target; or a row to be
 --| removed or changed is still pointed at by the column of the table
 --| `by`; or the write holds a value a database can't hold in that column
---| (it is refused before anything is sent). `Taken` doesn't say which
+--| (it is refused before anything is sent); or the write gives or sets
+--| a column whose numbers the database makes (`IsMade`), or asks the
+--| database to number a row of a table that declares no such column
+--| (`NotMade`), both refused before anything is sent. `Taken` doesn't say which
 --| key: an insert asks the database to add the row unless one clashes,
 --| and the answer is only whether it did.
 --| [`Sql.Table.clashing`] is the query that finds the rows in the way.
@@ -559,6 +625,8 @@ type Sql.Clash =
   | Missing (table: Text) (column: Text) (target: Text)
   | StillUsed (table: Text) (by: Text) (column: Text)
   | CantHold (table: Text) (column: Text)
+  | IsMade (table: Text) (column: Text)
+  | NotMade (table: Text)
 
 --| A reference from one table's column to another's key, as its two
 --| tables need it: `column` of the rows `rows` (the table named `table`)
@@ -599,7 +667,8 @@ def Sql.Link.back (link: Sql.Link db from to): Sql.Referrer db :=
 
 --| A table of a database modelled as `db`: its name and columns, its key,
 --| its other unique constraints, the references it holds and those that
---| point at it, and where its rows are in the model. `stored` says the
+--| point at it, the column whose numbers the database makes (`made`, if
+--| it has one: an identity column), and where its rows are in the model. `stored` says the
 --| model keeps what is put.
 --|
 --| The model's rows are a list, but its order means nothing: no query
@@ -612,6 +681,7 @@ type Sql.Table (db: Type) (row: Type) = {
   unique: List (Sql.Unique row) := [],
   references: List (Sql.Reference db row) := [],
   referredBy: List (Sql.Referrer db) := [],
+  made: Option (Sql.Column row Nat) := None,
   rows: db → List row,
   put: db → List row → db,
   stored: ∀ (state: db) (new: List row) => rows (put state new) = new
@@ -713,70 +783,6 @@ def Sql.Query.pieces (query: Sql.Query db row): List Sql.Piece :=
 --| What is sent.
 def Sql.Query.statement (query: Sql.Query db row): Sql.Statement := Sql.Statement.of query.pieces
 
---| A query whose rows are asked for in an order, and perhaps only the
---| first few. `rank` is each row's place: the ranks of its ordering
---| columns, first column first.
-type Sql.Ordered (db: Type) (row: Type) = {
-  query: Sql.Query db row,
-  by: List Text,
-  rank: row → List (Nat, Int),
-  count: Option Nat
-}
-
---| The rows in the column's ascending order, nulls last.
-def Sql.Query.orderBy [auto ranked: Sql.Ranked a] (query: Sql.Query db row) (column: Sql.Column row a):
-    Sql.Ordered db row :=
-  { query, by = [column.name], rank = r => [ranked.rank (column.get r)], count = None }
-
---| Rows that the earlier columns leave tied, in this column's ascending
---| order.
-def Sql.Ordered.thenBy [auto ranked: Sql.Ranked a] (ordered: Sql.Ordered db row) (column: Sql.Column row a):
-    Sql.Ordered db row :=
-  { ordered | by = ordered.by ++ [column.name], rank = r => ordered.rank r ++ [ranked.rank (column.get r)] }
-
---| At most the first `count` rows.
-def Sql.Ordered.limit (ordered: Sql.Ordered db row) (count: Nat): Sql.Ordered db row := { ordered | count = Some count }
-
---| Whether `first` may come before `second`.
-def Sql.Ordered.inOrder (ordered: Sql.Ordered db row) (first second: row): Bool :=
-  Ordering.isLessEq (Ord.compare (ordered.rank first) (ordered.rank second))
-
---| A whole answer before any limit: the query's rows, each before the
---| next in the order. Rows tied on every ordering column may come either
---| way round.
-def Sql.Ordered.AllowsWhole (ordered: Sql.Ordered db row) (state: db) (whole: List row): Prop :=
-  List.Perm whole (ordered.query.rows state) ∧ List.Sorted ordered.inOrder whole
-
---| The answers a database may give: a whole answer, or with a limit the
---| first rows of one.
-def Sql.Ordered.Allows (ordered: Sql.Ordered db row) (state: db) (answer: List row): Prop := match ordered.count with
-  | None => ordered.AllowsWhole state answer
-  | Some count => ∃ (whole: List row) => ordered.AllowsWhole state whole ∧ answer = whole.take count
-
---| The whole answer the model gives: ties in the model's order.
-def Sql.Ordered.whole (ordered: Sql.Ordered db row) (state: db): List row :=
-  (ordered.query.rows state).sortOn ordered.rank
-
---| One allowed answer, for tests. Ties come in the model's order, which
---| no database promises: order by a key as well to leave none.
-def Sql.Ordered.run (ordered: Sql.Ordered db row) (state: db): List row := match ordered.count with
-  | None => ordered.whole state
-  | Some count => (ordered.whole state).take count
-
---| Read a database's answer, as [`Sql.Query.answer`] does, keeping the
---| rows' order.
-def Sql.Ordered.answer (ordered: Sql.Ordered db row) (heading: List (Text, Nat)) (rows: List (List (Option Text))):
-    Result (List row) Sql.Unread :=
-  ordered.query.answer heading rows
-
---| What is sent: the query, `order by`, and the limit as a value.
-def Sql.Ordered.statement (ordered: Sql.Ordered db row): Sql.Statement :=
-  let order := [Raw " order by ${(ordered.by.map Sql.name).joinWith ", "}"]
-  let limit := match ordered.count with
-    | None => []
-    | Some count => [Raw " limit ", Hole (Whole count.toInt)]
-  Sql.Statement.of (ordered.query.pieces ++ order ++ limit)
-
 --| A statement of a write, and how its refusal shows. With `noRow`, the
 --| statement returns a row when it did its work, and no row means the
 --| write is refused with that clash: the clash is asked for, not caught
@@ -802,9 +808,15 @@ def Sql.Step.of (pieces: List Sql.Piece): Sql.Step := { statement = Sql.Statemen
 --| owes the model this: when a step is refused, by an error or by the
 --| rows it returns, the transaction is rolled back, so the steps before
 --| it are not saved either, and the steps after it are not sent.
+--|
+--| `refused` is a refusal known before anything is sent: a value a
+--| database can't hold. Then there are no steps, and whoever runs the
+--| write looks here first, sends nothing and answers the clash; a write
+--| with no steps and no `refused` is saved with nothing to do.
 type Sql.Write (db: Type) = {
   steps: List Sql.Step,
-  apply: db → Result db Sql.Clash
+  apply: db → Result db Sql.Clash,
+  refused: Option Sql.Clash := None
 }
 
 --| The model after the write: the new state, or the old one unchanged
@@ -817,8 +829,21 @@ def Sql.Write.leaves (write: Sql.Write db) (state: db): db := match write.apply 
 --| saved. A second write refused by returning no row (an insert that
 --| clashed) raises no error in the database, so the first is undone only
 --| because the runner rolls the transaction back, as [`Sql.Write`] says.
+--| When either is refused before sending ([`Sql.Write`]'s `refused`), so
+--| are both, nothing of either is sent, and the model answers that clash
+--| too, whatever the first write would have met in the database.
 def Sql.Write.then (first second: Sql.Write db): Sql.Write db :=
-  { steps = first.steps ++ second.steps, apply = state => (first.apply state).flatMap second.apply }
+  let refused := match first.refused with
+    | Some clash => Some clash
+    | None => second.refused
+  {
+    steps = if refused.isSome then [] else first.steps ++ second.steps,
+    apply = state =>
+      match refused with
+        | Some clash => Err clash
+        | None => (first.apply state).flatMap second.apply,
+    refused
+  }
 
 --| Whether two rows have the same value in a field, as SQL's `=` says:
 --| unknown when either is null.
@@ -867,13 +892,34 @@ def Sql.Condition.notTrue (condition: Sql.Condition row): Sql.Condition row :=
 def Sql.Table.unfit (table: Sql.Table db row) (new: row): Option Sql.Clash :=
   (table.columns.find (field => !(field.fits new))).map (field => CantHold table.name field.name)
 
+--| Whether a column is the one the database numbers.
+def Sql.Table.isMade (table: Sql.Table db row) (name: Text): Bool := table.made.map (.name) == Some name
+
+--| Why an insert of a whole row is refused before sending: the table has
+--| a column the database numbers, which a whole row would give
+--| (`IsMade`; add the row with `table.add`), or a value a database
+--| can't hold.
+def Sql.Table.insertRefusal (table: Sql.Table db row) (new: row): Option Sql.Clash := match table.made with
+  | Some column => Some (IsMade table.name column.name)
+  | None => table.unfit new
+
+--| Why a change of a whole row is refused before sending: the column the
+--| database numbers is not in the key, so replacing the row would set it
+--| (`IsMade`), or a value a database can't hold. A made column in the
+--| key is left out of what is set: the row found by the key has that
+--| number already.
+def Sql.Table.changeRefusal (table: Sql.Table db row) (new: row): Option Sql.Clash := match table.made with
+  | Some column =>
+    if table.key.columns.contains column.name then table.unfit new else Some (IsMade table.name column.name)
+  | None => table.unfit new
+
 --| Add a row, unless it clashes with one that is there. What is sent is
 --| `insert … on conflict do nothing returning` the key: a row back means
 --| added, and no row means `Taken`, with the table as it was. A row with
 --| a value a database can't hold is refused with `CantHold` and nothing
 --| is sent.
 def Sql.Table.insert (table: Sql.Table db row) (new: row): Sql.Write db := {
-  steps = match table.unfit new with
+  steps = match table.insertRefusal new with
     | Some _ => []
     | None => [
       {
@@ -888,9 +934,10 @@ def Sql.Table.insert (table: Sql.Table db row) (new: row): Sql.Write db := {
       }
     ],
   apply = state =>
-    match table.unfit new with
+    match table.insertRefusal new with
       | Some clash => Err clash
-      | None => table.settle state [new, ..table.rows state]
+      | None => table.settle state [new, ..table.rows state],
+  refused = table.insertRefusal new
 }
 
 --| A column given a new value: written `column.to x`.
@@ -909,9 +956,24 @@ def Sql.Column.to [auto stored: Sql.Stored a] (column: Sql.Column row a) (x: a):
 def Sql.Change.all (changes: List (Sql.Change row)) (r: row): row :=
   changes.foldLeft r (soFar change => change.apply soFar)
 
+--| The changes that count when a column is changed more than once: the
+--| last of each column, as [`Sql.Change.all`] leaves the row. A database
+--| refuses a statement that sets one column twice, so these are what is
+--| sent.
+def Sql.Change.last (changes: List (Sql.Change row)): List (Sql.Change row) :=
+  (changes.reverse.foldLeft ([]: List (Sql.Change row)) (kept change =>
+    if kept.any (.name == change.name) then kept else [change, ..kept]))
+
 --| The first change to a value a database can't hold, as the refusal.
 def Sql.Change.unfit (table: Text) (changes: List (Sql.Change row)): Option Sql.Clash :=
   (changes.find (change => !change.fits)).map (change => CantHold table change.name)
+
+--| Why a `set` is refused before sending: it sets the column the
+--| database numbers (`IsMade`), or gives a value a database can't hold.
+def Sql.Table.setRefusal (table: Sql.Table db row) (changes: List (Sql.Change row)): Option Sql.Clash :=
+  match changes.find (change => table.isMade change.name) with
+    | Some change => Some (IsMade table.name change.name)
+    | None => Sql.Change.unfit table.name changes
 
 --| The reads sent before a `set` that gives a key or unique column a
 --| value, so that a clash is asked for and not caught: first, whether the
@@ -964,7 +1026,7 @@ def Sql.Table.setGuards (table: Sql.Table db row) (changes: List (Sql.Change row
 def Sql.Table.set (table: Sql.Table db row) (changes: List (Sql.Change row)) (condition: Sql.Condition row):
     Sql.Write db :=
   {
-    steps = match Sql.Change.unfit table.name changes with
+    steps = match table.setRefusal changes with
       | Some _ => []
       | None =>
         table.setGuards changes condition
@@ -972,15 +1034,16 @@ def Sql.Table.set (table: Sql.Table db row) (changes: List (Sql.Change row)) (co
             Sql.Step.of
               ([Raw "update ${Sql.name table.name} set "]
                 ++ Sql.Piece.join
-                  (changes.map (change => [Raw (Sql.name change.name ++ " = "), Hole change.value]))
+                  ((Sql.Change.last changes).map (change => [Raw (Sql.name change.name ++ " = "), Hole change.value]))
                   ", "
                 ++ [Raw " where ", ..condition.pieces])
           ],
     apply = state =>
-      match Sql.Change.unfit table.name changes with
+      match table.setRefusal changes with
         | Some clash => Err clash
         | None =>
-          table.settle state ((table.rows state).map (r => if condition.holds r then Sql.Change.all changes r else r))
+          table.settle state ((table.rows state).map (r => if condition.holds r then Sql.Change.all changes r else r)),
+    refused = table.setRefusal changes
   }
 
 --| The rows in the way of changing the row with `new`'s key into `new`:
@@ -988,21 +1051,30 @@ def Sql.Table.set (table: Sql.Table db row) (changes: List (Sql.Change row)) (co
 def Sql.Table.blocking (table: Sql.Table db row) (new: row): Sql.Query db row :=
   table.all.where ((Sql.Unique.anyShares table.unique new).and (table.key.shares new).notTrue)
 
+--| What is sent to ask for the rows in the way of a change:
+--| [`Sql.Table.blocking`], and only if the row to change is there. With
+--| no such row the update changes nothing, so nothing is in its way.
+def Sql.Table.blockingSent (table: Sql.Table db row) (new: row): Sql.Statement :=
+  let blocking := table.blocking new
+  let there := [Raw "exists (select 1 from ${Sql.name table.name} where ", ..(table.key.shares new).pieces] ++ [Raw ")"]
+  Sql.Statement.of { blocking | conditions = blocking.conditions ++ [there] }.pieces
+
 --| Replace the row that has `new`'s key by `new`. With no such row,
 --| nothing changes. In a table with unique columns, the clash is asked
---| for first: [`Sql.Table.blocking`] is sent before the update, and a row
---| back means `Taken`, by a row the transaction can see. A row with a
+--| for first: [`Sql.Table.blockingSent`] is sent before the update, and a
+--| row back means `Taken`, by a row the transaction can see. A row with a
 --| value a database can't hold is refused with `CantHold` and nothing is
 --| sent.
 def Sql.Table.change (table: Sql.Table db row) (new: row): Sql.Write db := {
-  steps = match table.unfit new with
+  steps = match table.changeRefusal new with
     | Some _ => []
     | None => [
-      if !table.unique.isEmpty => { statement = (table.blocking new).statement, atRows = Some (1, Taken table.name) },
+      if !table.unique.isEmpty => { statement = table.blockingSent new, atRows = Some (1, Taken table.name) },
       Sql.Step.of
         ([Raw "update ${Sql.name table.name} set "]
           ++ Sql.Piece.join
-            (table.columns.map (field => [Raw (Sql.name field.name ++ " = "), Hole (field.write new)]))
+            ((table.columns.filter (field => !(table.isMade field.name))).map (field =>
+              [Raw (Sql.name field.name ++ " = "), Hole (field.write new)]))
             ", "
           ++ [Raw " where "]
           ++ Sql.Piece.join
@@ -1010,9 +1082,10 @@ def Sql.Table.change (table: Sql.Table db row) (new: row): Sql.Write db := {
             " and ")
     ],
   apply = state =>
-    match table.unfit new with
+    match table.changeRefusal new with
       | Some clash => Err clash
-      | None => table.settle state ((table.rows state).map (r => if table.key.clash r new then new else r))
+      | None => table.settle state ((table.rows state).map (r => if table.key.clash r new then new else r)),
+  refused = table.changeRefusal new
 }
 
 --| Remove every row the condition is true of. Refused, with `StillUsed`,
@@ -1071,13 +1144,6 @@ test "Sql: and, or with unknown" :=
 test "Sql: nulls are distinct in a unique column, values are not" :=
   Sql.Example.table.sound [(1, None), (2, None), (3, Some 5)] ∧ !(Sql.Example.table.sound [(1, Some 5), (2, Some 5)])
 
-test "Sql: order is ascending with nulls last, and a limit takes the first" :=
-  let ordered := Sql.Example.table.all |> .orderBy Sql.Example.b |> .thenBy Sql.Example.a
-  ordered.run [(1, None), (2, Some 9), (3, Some 4)] == [(3, Some 4), (2, Some 9), (1, None)]
-    ∧ (ordered.limit 1).run [(1, None), (2, Some 9), (3, Some 4)] == [(3, Some 4)]
-    ∧ (ordered.limit 1).statement
-      == { text = "select \"a\", \"b\" from \"pairs\" order by \"b\", \"a\" limit $1", values = [Whole 1] }
-
 test "Sql: an insert is saved or refused with its cause" :=
   (Sql.Example.table.insert (2, Some 5)).apply [(1, Some 4)] == Ok [(2, Some 5), (1, Some 4)]
     ∧ (Sql.Example.table.insert (1, None)).apply [(1, Some 4)] == Err (Taken "pairs")
@@ -1097,8 +1163,8 @@ test "Sql: a change asks for its clash before the update" :=
     == [
       {
         statement = {
-          text = "select \"a\", \"b\" from \"pairs\" where (\"b\" = $1) and ((\"a\" = $2) is not true)",
-          values = [Whole 7, Whole 1]
+          text = "select \"a\", \"b\" from \"pairs\" where ((\"b\" = $1) and ((\"a\" = $2) is not true)) and (exists (select 1 from \"pairs\" where \"a\" = $3))",
+          values = [Whole 7, Whole 1, Whole 1]
         },
         atRows = Some (1, Taken "pairs")
       },
@@ -1176,3 +1242,36 @@ test "Sql: a row that doesn't fit says the table, the column and what was wrong"
     ∧ wrong [{ name = "c", number = 20, text = Some "7" }, b] == Err "pairs.a: the row has the column c here"
     ∧ wrong [{ name = "a", number = 20, text = Some "7" }] == Err "pairs.b: the row has no more columns"
     ∧ wrong [{ name = "a", number = 20, text = Some "7" }, b, b] == Err "pairs.b: a column the table doesn't have"
+
+test "Sql: a comparison with a value no column can hold is settled without sending it" :=
+  let past := 9223372036854775808
+  (Sql.Example.a.is past).pieces == [Raw "\"a\" <> \"a\""]
+    ∧ (Sql.Example.a.atLeast past).pieces == [Raw "\"a\" <> \"a\""]
+    ∧ (Sql.Example.a.atMost past).pieces == [Raw "\"a\" = \"a\""]
+    ∧ (Sql.Example.b.atMost (Some past)).pieces == [Raw "\"b\" = \"b\""]
+    ∧ (Sql.Example.table.all.where (Sql.Example.b.atMost (Some past))).run [(1, Some 4), (2, None)] == [(1, Some 4)]
+    ∧ (Sql.Example.table.all.where (Sql.Example.b.atMost (Some past)).not).run [(1, Some 4), (2, None)] == []
+
+test "Sql: a column set twice is sent once, with the last value" :=
+  let write := Sql.Example.table.set [Sql.Example.b.to (Some 1), Sql.Example.b.to (Some 2)] (Sql.Example.a.is 1)
+  (write.steps.map (.statement)).drop 2
+    == [{ text = "update \"pairs\" set \"b\" = $1 where \"a\" = $2", values = [Whole 2, Whole 1] }]
+    ∧ write.apply [(1, None)] == Ok [(1, Some 2)]
+
+test "Sql: a write that can't be held says so before anything is sent" :=
+  let past := 9223372036854775808
+  let unfit := Sql.Example.table.insert (past, None)
+  let fine := Sql.Example.table.insert (1, None)
+  unfit.refused == Some (CantHold "pairs" "a")
+    ∧ unfit.steps.isEmpty
+    ∧ fine.refused == None
+    ∧ (fine.then unfit).refused == Some (CantHold "pairs" "a")
+    ∧ (fine.then unfit).steps.isEmpty
+    ∧ (fine.then unfit).apply [(1, None)] == Err (CantHold "pairs" "a")
+    ∧ (Sql.Example.table.change (1, Some past)).refused == Some (CantHold "pairs" "b")
+    ∧ (Sql.Example.table.set [Sql.Example.a.to past] (Sql.Example.a.is 1)).refused == Some (CantHold "pairs" "a")
+
+test "Sql: two writes together answer the refusal known before sending, whatever the first would meet" :=
+  let taken := Sql.Example.table.insert (1, None)
+  let unfit := Sql.Example.table.insert (9223372036854775808, None)
+  taken.apply [(1, None)] == Err (Taken "pairs") ∧ (taken.then unfit).apply [(1, None)] == Err (CantHold "pairs" "a")

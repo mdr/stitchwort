@@ -1,4 +1,5 @@
--- What the compiler says of these, added to the end of parcels.sw (SW-7980). Each is a mistake
+-- What the compiler says of these, added to the end of the probe parcels.sw (SW-7980; the probe is
+-- at 20f600e077, and examples/accept/sql-service.sw has replaced it). Each is a mistake
 -- the design counts on being refused, or a limit it met. `stitchwort check`, the compiler of
 -- 24 Dec 2026 (batch 33); the messages follow, shortened to 400 columns.
 

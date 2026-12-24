@@ -1,5 +1,3 @@
--- expect-error: E-TYPE-MISMATCH
--- Finding 1: this should check, and doesn't (the default is lost when the function is retyped total).
 -- (a) Both members have a parameter default; the later one is retyped.
 import Std (Fail, IO, Nat)
 import Std.Effect (Effects)
@@ -20,7 +18,7 @@ def odds (n: Nat) (f: () → {Fail | e} Nat) (start: Nat := 2): {e} Nat := match
   | 0 => runJob (MkJob f) + start
   | Succ k => evens k f + 1
 
-test "seven" := evens 3 seven == 12
-test "refuse" := evens 3 refuse (start := 4) == 7
+test "seven" := evens 3 seven == 11
+test "refuse" := evens 3 refuse (start := 4) == 4
 
 def main(): {IO} () := IO.print "${evens 3 seven} ${evens 3 refuse (start := 4)} ${odds 4 seven}"

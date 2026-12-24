@@ -3233,12 +3233,15 @@ impl Append {
         }
         let other = cx.show(&self.ty);
         // Another type declared with the library's `Bytes`' name (a
-        // program's own `Bytes`): the library's is named in full.
+        // program's own `Bytes`): the library's is named in full. A
+        // declared name is dotted from its module's root (`Probe.Bytes`
+        // under `namespace Probe`), so it is the last part that clashes.
         let g = cx.g();
+        let last = |name: &stitchwort_core::Name| name.rsplit('.').next().map(str::to_string);
         if let Ok(Value::Data(d, _)) = force(&g, self.ty.clone())
             && let Some(bytes) = g.env.registry().loaded_data(Builtin::Bytes)
             && d != bytes
-            && g.data(d).name() == g.data(bytes).name()
+            && last(g.data(d).name()) == last(g.data(bytes).name())
         {
             let library = g.data(bytes).path().to_string();
             return cx
@@ -4146,11 +4149,34 @@ pub(super) fn check_if_in(
                         return first;
                     }
                     before.restore(cx);
-                    match bool_if_as_match(cx, cond_expr, then, otherwise, named, queued)? {
+                    let mut with_fact = None;
+                    match bool_if_as_match(
+                        cx,
+                        cond_expr,
+                        then,
+                        otherwise,
+                        named,
+                        queued,
+                        &mut with_fact,
+                    )? {
                         Ok(term) => return Ok(term),
                         Err(retry) => note_retry_failed(cx, unfound, retry),
                     }
-                    return counted(cx, |d| &d.plain_bool_ifs, |cx| plain(cx, then, otherwise));
+                    let again = counted(cx, |d| &d.plain_bool_ifs, |cx| plain(cx, then, otherwise));
+                    // An `arithmetic` that fails with the test's fact too is
+                    // reported as it failed with it: its facts then list the
+                    // test's, not "none in scope".
+                    return match (again, with_fact) {
+                        (Err(plain), Some(with_fact))
+                            if plain.code == "E-ARITHMETIC"
+                                && with_fact.code == plain.code
+                                && with_fact.labels.first().map(|l| l.span)
+                                    == plain.labels.first().map(|l| l.span) =>
+                        {
+                            Err(with_fact)
+                        }
+                        (again, _) => again,
+                    };
                 }
                 crate::logic::Condition::Waiting { .. } => {
                     unreachable!("decided_now decides a waiting condition")
@@ -4194,8 +4220,9 @@ pub(crate) const TEST_FACT: &str = "%if";
 /// => a | False => b`, whose branches have `cond = True` and `cond = False`
 /// (which `auto` reads as the test's proposition, `a == b` as `a = b`,
 /// `a != b` as `a ≠ b`). `Err` where a branch isn't an expression, or this
-/// doesn't check, or an `auto` made in it since the `queued`th still finds
-/// nothing, with that one; what it did is then undone.
+/// doesn't check (`failed` is then its error), or an `auto` made in it since
+/// the `queued`th still finds nothing, with that one; what it did is then
+/// undone.
 pub(super) fn bool_if_as_match(
     cx: &mut Ctx,
     cond: &Expr,
@@ -4203,6 +4230,7 @@ pub(super) fn bool_if_as_match(
     otherwise: &mut dyn IfBranch,
     named: &Value,
     queued: usize,
+    failed: &mut Option<Diagnostic>,
 ) -> Result<std::result::Result<Term, Option<crate::auto::Unprovable>>> {
     let (Some(then), Some(otherwise)) = (then.as_expr(), otherwise.as_expr()) else {
         return Ok(Err(None));
@@ -4238,7 +4266,10 @@ pub(super) fn bool_if_as_match(
         let term = match check(cx, &expr, named) {
             Ok(term) => term,
             Err(e) if crate::undo::fatal(&e) => return Err(e),
-            Err(_) => return Ok(None),
+            Err(e) => {
+                *failed = Some(e);
+                return Ok(None);
+            }
         };
         unfound = cx.e.unprovable_since(queued, true)?;
         Ok(unfound.is_none().then_some(term))

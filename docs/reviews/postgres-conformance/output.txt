@@ -1,0 +1,65 @@
+connected: server 18.7
+create a table: DROP TABLE []; CREATE TABLE []; CREATE TABLE []; INSERT 0 2 []; SHOW [["serializable"]]
+insert, with values apart: INSERT 0 1 []
+read: SELECT 1 [["1", "o'brien; drop table seats", "null"]]
+a clash, asked for: no row comes back: INSERT 0 0 []
+a clash, not asked for: error 23505 (seats_pkey)
+the connection afterwards: SELECT 1 [["1"]]
+two statements, the second wrong: neither is saved: error 22012
+and then: SELECT 1 [["1"]]
+a transaction alone: saved: took the seat from [["o'brien; drop table seats"]]
+a transaction that refuses: declined: full, with 2 seats taken inside the transaction
+its insert was taken back: SELECT 1 [["1", "ada"]]
+a transaction whose row a rival changes under it: saved: took the seat from [["rival"]]
+the seat: SELECT 1 [["bea"]]
+two transactions that each read what the other writes: declined: nobody else is on call
+on call: SELECT 1 [["ada"]]
+a statement slower than the limit: the connection was lost: no whole answer came in time
+that connection afterwards: the connection is closed
+open afterwards: False
+other connections the server has (the two rivals): SELECT 1 [["2"]]
+with one more: SELECT 1 [["3"]]
+after its close (open: False): SELECT 1 [["2"]]
+a statement on the closed one: the connection is closed
+closed: True
+a database that isn't there: sign-in refused: error 3D000
+a port nobody listens on: can't connect: Refused
+begin by hand, and a write: BEGIN []; INSERT 0 1 []
+waiting to be stopped
+the server stopped in mid-statement: the connection was lost: the server hung up
+that connection afterwards: the connection is closed
+open afterwards: False
+connecting again: can't connect: Refused
+
+tables: made
+a courier: saved
+book SW1 for ada: saved
+book SW2 for ada: saved
+book SW3 for bob: saved
+book SW1 again, as parcel 4: refused, Taken "parcels"
+book SW4 with a courier that isn't there: not saved, error 23503 (parcels_courier_fkey)
+deliver parcel 2, with its event: saved
+deliver parcel 9, which isn't there: not saved, error 23503 (events_parcel_fkey)
+ada's parcels of 10 g and over, lightest first:
+  select "id", "tracking", "owner", "grams", "courier", "delivered" from "parcels" where ("owner" = $1) and ("grams" >= $2) order by "grams", "id"
+  values ["ada", "10"]
+  row ["2", "SW2", "ada", "20", "null", "t"]
+  row ["1", "SW1", "ada", "1200", "7", "f"]
+parcel 3:
+  select "id", "tracking", "owner", "grams", "courier", "delivered" from "parcels" where "id" = $1
+  values ["3"]
+  row ["3", "SW3", "bob", "500", "7", "f"]
+events:
+  select "id", "parcel", "kind" from "events"
+  values []
+  row ["1", "2", "delivered"]
+
+201 "SW4"
+409 {"code":"taken","message":"a parcel has that number or that tracking code"}
+200 "SW2"
+409 {"code":"already_delivered","message":"that parcel was delivered before"}
+404 {"code":"no_such_parcel","message":"no parcel has that number"}
+200 ["SW2","SW1"]
+200 "1700"
+200 ["7: 1700","none: 25"]
+the model's answers are the same: True

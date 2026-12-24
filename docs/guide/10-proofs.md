@@ -901,8 +901,7 @@ theorem clampToAtMost ∀ (limit n: Nat): clampTo limit n ≤ limit := match fit
    │             ╰── limit: Nat
    │                 n: Nat
    │                 fits: n ≤ limit
-   │                 ⊢ (if True = True then n else limit) ≤ limit
-   │                   computes to n ≤ limit
+   │                 ⊢ n ≤ limit
 ───╯
 [GOAL] Goal: in `clampToAtMost`
    ╭─[ errors/split-goals.sw:7:14 ]
@@ -912,13 +911,12 @@ theorem clampToAtMost ∀ (limit n: Nat): clampTo limit n ≤ limit := match fit
    │              ╰── limit: Nat
    │                  n: Nat
    │                  fits: (n ≤ limit) = False
-   │                  ⊢ (if False = True then n else limit) ≤ limit
-   │                    computes to limit ≤ limit
+   │                  ⊢ limit ≤ limit
 ───╯
 2 goals open
 ```
 
-On `Nat`, the statement `a <= b` computes to `Nat.leq a b = True`, shown as `a ≤ b`, and the `Bool` `Nat.leq a b` alone as `a <= b`. Each goal is the statement with the branch's value put in (`if True = True then n else limit`), and the `computes to` line is what that computes to. In the `True` branch the computed goal is exactly `fits`, and in the `False` branch it is `limit ≤ limit`, which `Nat.leRefl limit` proves.
+On `Nat`, the statement `a <= b` computes to `Nat.leq a b = True`, shown as `a ≤ b`, and the `Bool` `Nat.leq a b` alone as `a <= b`. Each goal is the statement with the branch's value put in, so the `if` is at the branch it takes: `n` where `fits` holds, `limit` where it doesn't. In the `True` branch the goal is exactly `fits`, and in the `False` branch it is `limit ≤ limit`, which `Nat.leRefl limit` proves.
 
 The `match` looks for `e` in the goal as you wrote it first, so where it finds every occurrence there, the branches keep the goal's calls: matching on `flag` in `(if flag then double a else 0) = …` leaves `double a = …` in the `True` branch, not `a + a = …`. Here the condition is only inside `clampTo`, so it is found in what `clampTo limit n` computes to, and the branches show that.
 

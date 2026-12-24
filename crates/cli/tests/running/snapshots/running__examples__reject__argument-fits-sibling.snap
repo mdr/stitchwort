@@ -27,3 +27,17 @@ expression: output
     │                                                        ┬  
     │                                                        ╰── expected `Metres`, but this has type `Feet`
 ────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/argument-fits-sibling.sw:29:48 ]
+    │
+ 29 │ def scaled (i: Int) (n: Nat): Int := Int.mul i n
+    │                                                ┬  
+    │                                                ╰── expected `Int`, but this has type `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/argument-fits-sibling.sw:31:54 ]
+    │
+ 31 │ def longer (t: Text) (n: Nat): Text := Text.append t n
+    │                                                      ┬  
+    │                                                      ╰── expected `Text`, but this has type `Nat`
+────╯

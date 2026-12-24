@@ -722,12 +722,20 @@ impl Elaborator {
             };
         }
         // A `Byte` is a number pattern or `_`, never its record's cell,
-        // wherever it sits (a list, a tuple, a field, an argument).
+        // wherever it sits (a list, a tuple, a field, an argument). Only
+        // one whose value was split by constructor patterns and isn't a
+        // whole number (`{ value = Succ (Succ _), .. }`) is shown as the
+        // record pattern that says so, below.
         if reg.loaded_data(Builtin::Byte) == Some(d) {
-            return match fields.first().and_then(|value| shapes.get(value)) {
-                Some(Shape::Num(n)) => n.to_string(),
-                _ => "_".to_string(),
-            };
+            match fields.first().map(|value| (shapes.get(value), value)) {
+                Some((Some(Shape::Num(n)), _)) => return n.to_string(),
+                Some((Some(Shape::Ctor { .. }), value)) => {
+                    if let Some(n) = self.known_nat(*value, shapes) {
+                        return n.to_string();
+                    }
+                }
+                _ => return "_".to_string(),
+            }
         }
         // A text is shown as a literal when every character is known, and
         // as `_` when not: a case a text pattern's characters leave out is
@@ -820,6 +828,32 @@ impl Elaborator {
         if reg.ctor(Builtin::UnitValue) == here {
             return "()".to_string();
         }
+        // A record is the record pattern that names the fields a split
+        // looked at, `{ kind = 2, .. }`, and `_` when none was: its
+        // constructor has no name a pattern can write. (A `new` type's has:
+        // it is written as a constructor, below.)
+        let data = g.data(d);
+        if data.record() && !data.new_type() {
+            let named: Vec<String> = (0..ctor.fields.len())
+                .filter(|&i| !ctor.implicit.get(i).copied().unwrap_or(false))
+                .filter_map(|i| {
+                    let field = self.show_column(base + i, shapes, false);
+                    (field != "_").then(|| format!("{} = {field}", ctor.fields[i].0))
+                })
+                .collect();
+            if named.is_empty() {
+                return "_".to_string();
+            }
+            let rest = if named.len() == fields.len() {
+                ""
+            } else {
+                ", .."
+            };
+            let text = format!("{{ {}{rest} }}", named.join(", "));
+            // As an argument it is in brackets: braces straight after a
+            // constructor declared with braces would name that one's fields.
+            return if atom { format!("({text})") } else { text };
+        }
         let args: Vec<String> = (0..ctor.fields.len())
             .filter(|&i| !ctor.implicit.get(i).copied().unwrap_or(false))
             .map(|i| {
@@ -837,6 +871,26 @@ impl Elaborator {
         }
         let text = format!("{written} {}", args.join(" "));
         if atom { format!("({text})") } else { text }
+    }
+
+    /// The number at `level`, if the splits above fixed all of it by `Zero`
+    /// and `Succ` patterns.
+    fn known_nat(&self, mut level: usize, shapes: &HashMap<usize, Shape>) -> Option<BigUint> {
+        let reg = self.ev().env.registry();
+        let mut n = BigUint::from(0u32);
+        loop {
+            match shapes.get(&level)? {
+                Shape::Num(m) => return Some(n + m),
+                Shape::Ctor { d, c, .. } if reg.ctor(Builtin::Zero) == Some((*d, *c)) => {
+                    return Some(n);
+                }
+                Shape::Ctor { d, c, base } if reg.ctor(Builtin::Succ) == Some((*d, *c)) => {
+                    n += 1u32;
+                    level = *base;
+                }
+                _ => return None,
+            }
+        }
     }
 
     /// The characters of the list at `level`, if the splits above fixed
