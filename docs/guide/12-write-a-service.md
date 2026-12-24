@@ -612,7 +612,7 @@ audited 0 theorems and 1 generated lemma: 0 failed, 0 with warnings, 1 passed
 
 ## What it can't do yet
 
-- There is no database and no HTTP client yet: a service that calls another speaks the other's protocol over `Net.connect` itself, as above. A service can keep state between requests and save it to a file, as [chapter 13](13-a-service-that-remembers.md) does.
+- There is no HTTP client yet: a service that calls another speaks the other's protocol over `Net.connect` itself, as above. A service can keep state between requests and save it to a file, as [chapter 13](13-a-service-that-remembers.md) does, or keep it in PostgreSQL, as [chapter 14](14-a-service-with-a-database.md) does.
 - One connection at a time. A slow request holds up the next.
 - No keep-alive: each connection carries one request, then closes.
 - No sign-in and no logging built in: the server prints a line when it starts and one for each 500, and anything more is an ability of your own, as above.
