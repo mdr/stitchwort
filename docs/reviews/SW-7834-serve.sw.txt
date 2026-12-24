@@ -1,0 +1,22 @@
+namespace Probe
+
+import Std (Clock, Duration, Fail, Http, IO, Nat, Text)
+import Std.Http (Hole, Path, Route)
+import Std.Http.Method (Get)
+
+-- Long enough to outlast any stop time here: a loop of additions.
+def spin: (left total: Nat) → Nat
+  | Zero, total => total
+  | Succ less, total => spin less (total + 1)
+
+def routes: Http.Routes e := [
+  Route.fixed Get (Path.from "quick") (() => Http.ok "quick"),
+  Route.on Get (Path.from "slow" |> .hole (Hole.nat "millions")) (millions => Http.ok (if spin (millions * 1000000) 0 == 0 then "none" else "spun"))
+]
+
+def main(): {IO, Fail, Partial} () :=
+  let before := ((IO.args ()).head.flatMap (.toNat)).getOrElse 0
+  IO.print "starting"
+  Clock.real (() => Clock.pause (Duration.ofSeconds before))
+  Http.serve (port := 24117) routes (settings := { stopTime = Duration.ofSeconds 3 })
+  IO.print "after serve"
