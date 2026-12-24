@@ -756,7 +756,7 @@ impl<'e> Ctx<'e> {
         }
         let ops = g.env.registry().ctor(Builtin::RowOps)?;
         for (want, have) in wanted.iter().zip(given.iter()) {
-            let (Value::Neutral(Head::Var(..), spine), Value::Ctor(rd, rc, _)) =
+            let (Value::Neutral(Head::Var(..), spine), Value::Ctor(rd, rc, fields)) =
                 (force(&g, want.clone()).ok()?, force(&g, have.clone()).ok()?)
             else {
                 continue;
@@ -764,17 +764,17 @@ impl<'e> Ctx<'e> {
             if !spine.is_empty() || (rd, rc) != ops {
                 continue;
             }
-            let (variable, row) = (self.show(want), self.show(have));
-            let abilities = row
-                .trim_start_matches('{')
-                .split(['|', '}'])
-                .next()
-                .unwrap_or("")
-                .trim()
-                .to_string();
-            if abilities.is_empty() {
+            let performed = effects::decode(self, fields.first()?).ok()??;
+            if performed.labels.is_empty() {
                 continue;
             }
+            let abilities = performed
+                .labels
+                .iter()
+                .map(|label| effects::ability_name(self, label))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let (variable, row) = (self.show(want), self.show(have));
             return Some(format!(
                 "this performs `{abilities}`: its row is `{row}`, where `{variable}` is expected. A \
                  row variable stands for whatever row its user chooses, so a value that performs \

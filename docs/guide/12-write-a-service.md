@@ -412,5 +412,5 @@ The second list is the natives: definitions of numbers, text and bytes that the 
 - One connection at a time. A slow request holds up the next.
 - No keep-alive: each connection carries one request, then closes.
 - No sign-in and no logging built in: the server prints a line when it starts and one for each 500, and anything more is an ability of your own, as above.
-- A handler in a list given to `Http.serve` can't call `IO.print` or perform any ability of its own. Write the service as a function and serve it with `Http.serveWith`, as the logging service does.
+- A handler in a list given to `Http.serve` can't call `IO.print`, which the server performs itself (`E-DUPLICATE`), and a list with a name can't hold a handler that performs any ability of its own. Write the service as a function and serve it with `Http.serveWith`, as the logging service does.
 - No TLS: put it behind a proxy that has it.

@@ -556,7 +556,7 @@ fn no_duplicates(cx: &Ctx, labels: &[Label]) -> Result<()> {
     for (i, label) in labels.iter().enumerate() {
         if label.ability != REC && labels[..i].iter().any(|l| l.ability == label.ability) {
             let ability = ability_name(cx, label);
-            let e = cx
+            return Err(cx
                 .error(
                     "E-DUPLICATE",
                     format!("`{ability}` appears twice in this row"),
@@ -573,8 +573,7 @@ fn no_duplicates(cx: &Ctx, labels: &[Label]) -> Result<()> {
                     "give that argument an ability of its own in place of `{ability}` and \
                      handle it round the call, or call a function whose argument may \
                      perform `{ability}`"
-                ));
-            return Err(e);
+                )));
         }
     }
     Ok(())
@@ -859,7 +858,7 @@ pub(crate) fn comp_result_term(cx: &Ctx, term: &Rc<Term>) -> Option<Rc<Term>> {
     (args.len() == arity).then(|| args[0].clone())
 }
 
-fn ability_name(cx: &Ctx, label: &Label) -> String {
+pub(crate) fn ability_name(cx: &Ctx, label: &Label) -> String {
     if label.ability == REC {
         return "Partial".to_string();
     }

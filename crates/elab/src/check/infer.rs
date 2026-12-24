@@ -575,11 +575,10 @@ pub(crate) fn infer_value(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
 pub(super) fn infer_call(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     if let Some((call, args)) = finished_call(cx, expr) {
         let head = infer(cx, call)?;
-        apply_args(cx, head, &args)
-    } else {
-        let (head, args) = spine(expr);
-        infer_app(cx, head, &args)
+        return apply_args(cx, head, &args);
     }
+    let (head, args) = spine(expr);
+    infer_app(cx, head, &args)
 }
 
 /// [`infer_value`] of an effect type.
