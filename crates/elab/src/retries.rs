@@ -2,7 +2,7 @@
 //! fires, and what it comes to (SW-6293, stage 0 of
 //! docs/proposals/error-retry-cost.md).
 //!
-//! A retry is elaborating something again after it failed. Sixteen sites do:
+//! A retry is elaborating something again after it failed. Seventeen sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|

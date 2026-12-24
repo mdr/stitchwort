@@ -277,8 +277,8 @@ pub(crate) struct Run {
     /// The first try ([`cases_goal`]): a hypothesis `A ∨ B` is split before
     /// what the goal is stuck on ([`or_hypothesis`]).
     or_first: bool,
-    /// The last try, made only after the others failed, so that every
-    /// proof they give keeps its term: a case with a variable of an empty
+    /// The last try, made only after the others failed, so that what they
+    /// prove they prove as before: a case with a variable of an empty
     /// type in scope is closed by it ([`no_values`]).
     last: bool,
     /// Whether a case had such a variable in scope, in a try that isn't
@@ -492,11 +492,21 @@ fn arm_leave(cx: &mut Ctx, saved: Box<ArmSaved>) {
 /// [`cases_goal`] for a `cases` that isn't an alternative of a split: the
 /// tries of [`usual_tries`], and where they all fail and a case had a
 /// variable of an empty type in scope, the last try, which closes such a
-/// case by it (SW-7740). Last, so that no proof the others give changes;
-/// a `cases` that fails with such a variable about pays for one more try,
-/// of at most [`CASES`] cases. If it fails too, its error is the one
-/// reported: the usual tries' can be about a case that can't happen, or
+/// case by it (SW-7740). Last, so that what the others prove they prove as
+/// before; a `cases` that fails with such a variable about pays for one
+/// more try, of at most [`CASES`] cases. If it fails too, its error is the
+/// one reported: the usual tries' can be about a case that can't happen, or
 /// about running out of cases by splitting inside one.
+///
+/// Not where the failure tells the caller something, which a proof from an
+/// impossible value would hide:
+/// - The goal holds an unknown. The caller waits for it
+///   ([`crate::queue::tactic_or_wait`]) or tries another way that settles
+///   it; the last try proves the goal without looking at it, and nothing
+///   else may work the unknown out.
+/// - It is written inside another `cases`' `t`, which that one tries in each
+///   case and goes on without if it fails. Then the outer one is told that
+///   a last try is worth making, and in its last try this one makes its own.
 #[inline(never)]
 fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let Expr::Cases {
@@ -510,6 +520,13 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let wants_last = Cell::new(false);
     match usual_tries(cx, expr, expected, &wants_last) {
         Err(e) if wants_last.get() && !crate::undo::fatal(&e) => {
+            if let Some(outer) = cx.cases.as_ref().filter(|outer| !outer.last) {
+                outer.saw_empty.set(true);
+                return Err(e);
+            }
+            if holds_unknown(cx, expected)? {
+                return Err(e);
+            }
             let unused = Cell::new(false);
             attempt(
                 cx,
@@ -523,6 +540,17 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         }
         result => result,
     }
+}
+
+/// Whether `goal` mentions an unknown that elaboration may still solve: not
+/// a frozen one, which stands for a helper not lifted yet or an open goal.
+fn holds_unknown(cx: &Ctx, goal: &Value) -> Result<bool> {
+    let g = cx.g();
+    let goal = cx.quote_folded(goal)?;
+    let goal = cx.e.zonk_keeping(&goal, cx.level(), &|_| true)?;
+    Ok(goal.subterms().any(|(t, _)| {
+        matches!(t, Term::Meta(m) if g.meta_solution(*m).is_none() && !cx.metas().meta_frozen(*m))
+    }))
 }
 
 /// [`cases_start`]'s tries but the last.
