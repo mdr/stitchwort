@@ -460,9 +460,12 @@ slow-timeout = { period = "60s", terminate-after = 10 }
 # after a compiler change, for the few examples that need every library file
 # (docs/testing.md, "A named example's hash"): 380 s at a load of 12 on
 # 24 Dec 2026, and 578 s with nine other examples before it, near the default
-# ten minutes. So twenty (SW-8202).
+# ten minutes. So twenty (SW-8202). The `check_cache` tests wait for the first
+# of them to check the library twice, side by side (`std_seed`): over 600 s at
+# a load of 14 the same day, where every one was killed (SW-8201). Not the one
+# in the heavy set, whose profile allows two hours.
 [[profile.default.overrides]]
-filter = "package(stitchwort-driver) & binary(library) & test(/^hash_stability::(examples|projects)$/)"
+filter = "package(stitchwort-driver) & ((binary(library) & test(/^hash_stability::(examples|projects)$/)) | (binary(projects) & test(/^check_cache::/) - test(=check_cache::aocs_namespaces_load_on_their_own_from_the_whole_projects_cache)))"
 slow-timeout = { period = "60s", terminate-after = 20 }
 
 # The self-hosted formatter's command-line test builds `Fmt.Twin.main` first,

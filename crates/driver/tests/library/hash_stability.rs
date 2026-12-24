@@ -1,17 +1,15 @@
 //! Pins the content hash of every declaration in the prelude and in each
-//! `examples/accept` and `examples/extract` file that loads in a fresh
-//! session, so a change to the elaborator can be shown to leave every
-//! existing declaration's hash unchanged. One snapshot per source, one line
-//! per declaration (`data` types first, then definitions), in declaration
-//! order. For examples only the declarations the file added are listed.
+//! `examples/accept` and `examples/extract` file, so a change to the
+//! elaborator can be shown to leave every existing declaration's hash
+//! unchanged. One snapshot per source, one line per declaration (`data` types
+//! first, then definitions), in declaration order. For examples only the declarations the file added are listed.
 //!
-//! Files that fail to load in a fresh session are skipped (computed, not
-//! hard-coded). The broad and all tiers check every file and project; the
+//! A file that no longer loads fails the test: its hashes can't be compared.
+//! The broad and all tiers check every file and project; the
 //! quick tier and the lanes check a fixed quarter of them (`tier_sample_by`),
 //! and `EXAMPLES` keeps exactly the names matching its comma-separated
 //! substrings. A part that matches no example or project is an error, so a
-//! typo can't pass by sweeping nothing, and so is an example picked by name
-//! that doesn't load.
+//! typo can't pass by sweeping nothing.
 
 use std::path::Path;
 
@@ -135,7 +133,7 @@ impl Worker {
     fn lines<T, E>(&mut self, load: impl Fn(&mut Session) -> Result<T, E>) -> Result<String, E> {
         if filtering()
             && tier() != Tier::All
-            && let Some(lines) = self.named_lines(&load)
+            && let Some(lines) = self.named_lines(&load)?
         {
             return Ok(lines);
         }
@@ -151,19 +149,19 @@ impl Worker {
     /// and loads it again. The library files come from the test std cache
     /// where it has them; the program itself is always checked.
     ///
-    /// `None` where this could differ from the whole library's answer:
+    /// `None` where this could differ from the whole library's answer: a
+    /// library or core declaration made on demand (`List.filter.eq1`,
+    /// `Nat.decLessThan.time`) is among the lines. Some library file the
+    /// program doesn't use may make it too, and then it isn't the program's.
+    /// With none among them there is none in the whole library's answer
+    /// either: what these files haven't made, the program would have to.
     ///
-    /// - a library or core declaration made on demand (`List.filter.eq1`,
-    ///   `Nat.decLessThan.time`) is among the lines. Some library file the
-    ///   program doesn't use may make it too, and then it isn't the program's.
-    ///   With none among them there is none in the whole library's answer
-    ///   either: what these files haven't made, the program would have to.
-    /// - the program doesn't load: whether a library file is at fault or the
-    ///   program, the failure reported is the whole library's.
-    ///
-    /// Otherwise the program's own declarations are the same
-    /// (`std_library`'s `lazy_loading_changes_nothing_for_…`).
-    fn named_lines<T, E>(&mut self, load: impl Fn(&mut Session) -> Result<T, E>) -> Option<String> {
+    /// Otherwise the program's own declarations, and whether it loads, are
+    /// the same (`std_library`'s `lazy_loading_changes_nothing_for_…`).
+    fn named_lines<T, E>(
+        &mut self,
+        load: impl Fn(&mut Session) -> Result<T, E>,
+    ) -> Result<Option<String>, E> {
         let (session, mark) = self.named.get_or_insert_with(|| {
             let mut session = Session::for_stack(STACK);
             // The folder `eager_worker`'s sessions use too: they name it by
@@ -174,13 +172,15 @@ impl Worker {
             (session, mark)
         });
         session.rewind(mark);
-        load(session).ok()?;
+        load(session)?;
         let used = session.elab.loaded_library_files();
         session.rewind(mark);
-        session.elab.check_library_targets(&used).ok()?;
-        let lines = added_lines(session, load).ok()?;
+        if let Err(errors) = session.elab.check_library_targets(&used) {
+            panic!("the library files the program loaded don't load alone: {errors:#?}");
+        }
+        let lines = added_lines(session, load)?;
         let own = |line: &str| !line.contains("Std.");
-        lines.lines().all(own).then_some(lines)
+        Ok(lines.lines().all(own).then_some(lines))
     }
 }
 
@@ -507,7 +507,10 @@ fn examples() {
     let files = share(files, |(_, path)| {
         path.strip_prefix(&root).unwrap().to_str().unwrap()
     });
-    let checked = par_map_with_at_most(
+    if !filtering() {
+        assert!(!files.is_empty());
+    }
+    let not_loaded: Vec<String> = par_map_with_at_most(
         STACK,
         workers(),
         &files,
@@ -517,16 +520,15 @@ fn examples() {
             let file = path.display().to_string();
             let lines = match worker.lines(|session| session.load(&file, &text)) {
                 Ok(lines) => lines,
-                // Asked for by name, so a pass would say its hash holds.
-                Err(errors) if filtering() => {
-                    let first = errors
-                        .first()
-                        .map(|e| format!("[{}] {}", e.code, e.message));
-                    panic!("{file} doesn't load: {}", first.unwrap_or_default());
-                }
-                Err(_) => {
-                    eprintln!("skipped {file}");
-                    return 0;
+                Err(errors) => {
+                    let error = errors.first().map_or("no error given".to_string(), |e| {
+                        format!("[{}] {}", e.code, e.message)
+                    });
+                    let failed = format!("{dir}/{}: {error}", path.file_name().unwrap().display());
+                    // Said here too: a file whose hashes moved fails the test
+                    // before the list below is made.
+                    eprintln!("doesn't load: {failed}");
+                    return Some(failed);
                 }
             };
             let stem = path.file_stem().unwrap().to_string_lossy();
@@ -537,14 +539,17 @@ fn examples() {
             };
             no_helper_twice(&name, &lines);
             insta::assert_snapshot!(name, lines);
-            1
+            None
         },
     )
     .into_iter()
-    .sum::<usize>();
-    if !filtering() {
-        assert!(checked > 0);
-    }
+    .flatten()
+    .collect();
+    assert!(
+        not_loaded.is_empty(),
+        "these examples don't load, so their hashes weren't compared:\n{}",
+        not_loaded.join("\n")
+    );
 }
 
 /// The declarations `text` adds to a fresh session with every library file
