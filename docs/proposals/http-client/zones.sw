@@ -2,6 +2,8 @@
 -- asks the address service for a postcode's zone. `Client` and its handlers
 -- stand in for what std would hold; everything else is today's library.
 -- Run: stitchwort test docs/proposals/http-client/zones.sw
+-- The first sketch: its `Zones.overHttp` takes a function `down`, which the
+-- design has since dropped for a `Fail` (with-database.sw is the current shape).
 
 import Std (SafeNat, Fail, Http, IO, Instant, List, Nat, Option, Result, Text, Throw, Net, Duration, Json)
 import Std.Http (ApiError, Hole, Path, Response, Route, Status)
