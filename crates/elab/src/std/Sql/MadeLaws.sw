@@ -92,3 +92,12 @@ theorem Sql.Write.thenAddSaved ∀ (write: Sql.Write db) (add: Sql.Add db) (stat
   let fresh: (write.thenAdd add).fresh state key = True := allowed.left
   let saved: (write.apply state).flatMap (add.apply key) = Ok after := allowed.right
   match did: write.apply state with | Ok middle => Witness middle (Both byComputing (Both fresh saved))
+
+--| The state after a saved add is `does` of the number and the state
+--| before: the first step of a proof about one, as
+--| [`Sql.Write.savedIs`] is of a write. The number is `fresh`
+--| (`allowed.left`).
+theorem Sql.Add.savedIs ∀ (add: Sql.Add db) (state: db) (key: Nat)
+    (after: db) (allowed: add.Allows state (Ok (key, after))):
+    after = add.does key state :=
+  add.saves key state after allowed.right
