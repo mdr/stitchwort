@@ -149,7 +149,9 @@ def performSteps: List Sql.Step → {Postgres.Asking, Throw Sql.Clash} ()
       | Some clash => Throw.throw clash
       | None => performSteps rest
 
-def perform (write: Sql.Write db) (): {Postgres.Asking, Throw Sql.Clash} () := performSteps write.steps
+def perform (write: Sql.Write db) (): {Postgres.Asking, Throw Sql.Clash} () := match write.refused with
+  | Some clash => Throw.throw clash
+  | None => performSteps write.steps
 
 def tables: List Postgres.Query :=
   ["drop table if exists events, parcels, couriers",

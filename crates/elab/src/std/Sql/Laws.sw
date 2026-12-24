@@ -103,18 +103,36 @@ theorem Sql.Write.savedLeaves ∀ (write: Sql.Write db) (state after: db)
 theorem Sql.Write.thenSaved ∀ (first second: Sql.Write db) (state after: db)
     (saved: (first.then second).apply state = Ok after):
     ∃ (middle: db) => first.apply state = Ok middle ∧ second.apply middle = Ok after :=
-  match firstDid: first.apply state with | Ok middle => Witness middle (Both byComputing saved)
+  match firstFits: first.refused with
+    | None =>
+      match secondFits: second.refused with
+        | None =>
+          match firstDid: first.apply state with
+            | Ok middle => Witness middle (Both byComputing saved)
 
---| Two writes together are refused only for a cause one of them had: the
---| first on the state before, or the second on what the first would have
---| left. Either way nothing is saved ([`Sql.Write.refusedLeaves`]).
+--| Two writes together are refused only for a cause one of them had: a
+--| value known before sending that a database can't hold (`refused`), or
+--| the first on the state before, or the second on what the first would
+--| have left. Either way nothing is saved
+--| ([`Sql.Write.refusedLeaves`]).
 theorem Sql.Write.thenRefused ∀ (first second: Sql.Write db) (state: db) (clash: Sql.Clash)
     (refused: (first.then second).apply state = Err clash):
-    first.apply state = Err clash
+    (first.then second).refused = Some clash
+      ∨ first.apply state = Err clash
       ∨ (∃ (middle: db) => first.apply state = Ok middle ∧ second.apply middle = Err clash) :=
-  match firstDid: first.apply state with
-    | Ok middle => Inr (Witness middle (Both byComputing refused))
-    | Err other => Inl refused
+  let cause := (result: Result db Sql.Clash) =>
+    match result with
+      | Err why => Some why
+      | Ok _ => None
+  match firstFits: first.refused with
+    | Some known => Inl (Eq.cong cause refused)
+    | None =>
+      match secondFits: second.refused with
+        | Some known => Inl (Eq.cong cause refused)
+        | None =>
+          match firstDid: first.apply state with
+            | Ok middle => Inr (Inr (Witness middle (Both byComputing refused)))
+            | Err other => Inr (Inl refused)
 
 --| A table's rows that were settled are the rows the model now has, and
 --| no two share a key or unique constraint.
