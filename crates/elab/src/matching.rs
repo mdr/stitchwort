@@ -4888,6 +4888,9 @@ fn not_found(
         if let Some(note) = unsplit_match_note(&goal_shown) {
             warning = warning.with_note(note);
         }
+        if let Some(note) = in_field_note(cx, s, normal.as_ref(), &shown, goal) {
+            warning = warning.with_note(note);
+        }
         // Every expression is looked for before any is decided, so one that
         // is only in an arm of the program's `match` on another is out of
         // reach here, and within it once that other is decided (SW-7751).
@@ -4912,6 +4915,109 @@ fn not_found(
         out.push((i, warning));
     }
     Ok(Some(out))
+}
+
+/// The most premises of a goal [`in_field_note`] looks at.
+const FIELD_NOTE_PREMISES: usize = 8;
+
+/// For a search that found nothing: if the expression (`normal`, computed;
+/// `shown` as printed) is in the type of a field of a record hypothesis,
+/// says which, and to bind the field with a `let` before the `match`. A
+/// hypothesis `held: Holds x` shows only the record's parameters, so what
+/// its fields state (`none: half x = None`) is in no type the search reads
+/// until the field has a name of its own (SW-8035). Looked for in the
+/// hypotheses in scope, latest first, and then in the goal's premises still
+/// to be introduced, outermost first. `None` where no field holds it, and
+/// for a record whose fields can't be taken out (a proposition's).
+fn in_field_note(
+    cx: &Ctx,
+    s: &Scrut,
+    normal: Option<&Term>,
+    shown: &str,
+    goal: &Value,
+) -> Option<String> {
+    use stitchwort_core::value::{apply, apply_icit, eval, force};
+    let g = cx.g();
+    let base = cx.level();
+    let computed_cell: std::cell::Cell<Option<Term>> = std::cell::Cell::new(None);
+    // The first field of `h`, of type `ty`, whose type holds the
+    // expression; types are read with `depth` variables in scope.
+    let field = |h: &Value, ty: &Value, depth: usize| -> Result<Option<String>> {
+        let Value::Data(d, params) = force(&g, ty.clone())? else {
+            return Ok(None);
+        };
+        let Some(record) = cx.e.tables.records.get(&d) else {
+            return Ok(None);
+        };
+        let computed = &computed_cell;
+        let data = g.data(d);
+        // Not computed for the search where nothing it reads could hold
+        // the expression ([`cannot_occur`]).
+        let computed = match (normal, computed.take()) {
+            (Some(normal), _) => normal.clone(),
+            (None, Some(computed)) => computed,
+            (None, None) => quote_internal(&g, base, &cx.eval(&s.term)?)?,
+        };
+        let needle = computed.shift(&g, depth - base, 0)?;
+        computed_cell.set(Some(computed));
+        let mut env: Vec<Value> = params.iter().cloned().collect();
+        for (i, (name, field_ty)) in data.ctors()[0].fields.iter().enumerate() {
+            let ty = eval(&g, &env, field_ty)?;
+            if occurs(&needle, &quote_internal(&g, depth, &ty)?) {
+                return Ok(Some(name.to_string()));
+            }
+            // A field with no projection of its own (a proof's, which
+            // nothing computes with) has no value to read later types at.
+            let Some(projection) = record.projections.get(i).copied().flatten() else {
+                return Ok(None);
+            };
+            let mut value = eval(&g, &[], &Term::Def(projection))?;
+            for p in params.iter() {
+                value = apply_icit(&g, value, p.clone(), stitchwort_core::Icit::Implicit)?;
+            }
+            env.push(apply(&g, value, h.clone())?);
+        }
+        Ok(None)
+    };
+    let find = || -> Result<Option<String>> {
+        for l in (0..base).rev() {
+            let Some(name) = cx.name_of_level(l) else {
+                continue;
+            };
+            if let Some(field) = field(&cx.env[l], &cx.types[l], base)? {
+                return Ok(Some(format!(
+                    "`{shown}` is in the field `{field}` of `{name}`, whose type shows only the \
+                     record's parameters: bind the field before the `match`, `let {field} := \
+                     {name}.{field}`, and the `match` finds it there"
+                )));
+            }
+        }
+        let mut rest = goal.clone();
+        for depth in base..base + FIELD_NOTE_PREMISES {
+            let Value::Pi(name, _, dom, cod, _) = force(&g, rest)? else {
+                break;
+            };
+            // Only read back for the occurrence test, which no proof mark
+            // changes.
+            let h = Value::var_unmarked(depth);
+            if let Some(field) = field(&h, &dom, depth + 1)? {
+                // A premise written `A → B` has no name to use.
+                let name = match &*name {
+                    "" | "_" => "h",
+                    name => name,
+                };
+                return Ok(Some(format!(
+                    "`{shown}` is in the field `{field}` of a hypothesis still to be \
+                     introduced, whose type shows only the record's parameters: introduce it \
+                     and bind the field before the `match`, `{name} => let {field} := \
+                     {name}.{field}`, and the `match` finds it there"
+                )));
+            }
+            rest = cod.apply(&g, h)?;
+        }
+        Ok(None)
+    };
+    crate::check::within_read_work(&g, find).ok()??
 }
 
 /// Whether `goal` has a lambda whose body applies the head function of the
