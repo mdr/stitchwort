@@ -1851,7 +1851,8 @@ impl crate::queue::ErrorFrame for ArgFrame {
             "E-PARTIAL-ESCAPE" => partial_callback(cx, head, value, dom).unwrap_or(e),
             "E-TYPE-MISMATCH" => {
                 let e = local_signature(cx, head, e);
-                total_callback_note(cx, head, value, dom, e)
+                let e = total_callback_note(cx, head, value, dom, e);
+                sibling_note(cx, head, value, dom, e)
             }
             "E-PARTIAL" => {
                 let e = total_rows_note(cx, head, e);
@@ -1860,6 +1861,122 @@ impl crate::queue::ErrorFrame for ArgFrame {
             _ => e,
         }
     }
+}
+
+/// How many functions [`sibling_note`] names at most: past that the note
+/// is a list to read through, not advice.
+const SIBLINGS_NAMED: usize = 3;
+
+/// For an argument that is a value of one data type where the function
+/// takes another: the note naming the other ways to make the same thing
+/// that take the argument's type at this place, as `Route.fixed` takes the
+/// `Http.FixedPath` that `Route.on` doesn't. Those are the functions that,
+/// like the called one, are in the namespace of the data type they return,
+/// with the same explicit parameters but this one; a function with one
+/// parameter has none, since nothing then says the two do the same job.
+/// Only for the error at the argument itself, whose type is inferred again
+/// and undone.
+pub(super) fn sibling_note(
+    cx: &mut Ctx,
+    head: &Term,
+    arg: &Expr,
+    dom: &Value,
+    e: Diagnostic,
+) -> Diagnostic {
+    let Term::Def(id) = head.spine().0.strip_loc() else {
+        return e;
+    };
+    let id = *id;
+    if !e.labels.first().is_some_and(|l| l.span == arg.span()) {
+        return e;
+    }
+    let Ok(Value::Data(wanted, _)) = force(&cx.g(), dom.clone()) else {
+        return e;
+    };
+    let g = cx.g();
+    let position = explicit_arguments(head);
+    // The data type each explicit parameter is, where it is one, and the
+    // one returned.
+    let signature = |ty: &Term| {
+        let data = |t: &Term| match t.strip_loc() {
+            Term::Data(d, _) => Some(*d),
+            _ => None,
+        };
+        let mut heads = Vec::new();
+        let mut ty = ty.strip_loc();
+        while let Term::Pi(_, icit, dom, cod, _) = ty {
+            if *icit == Icit::Explicit {
+                heads.push(data(dom));
+            }
+            ty = cod.strip_loc();
+        }
+        (heads, data(ty))
+    };
+    let called = g.def(id);
+    let (heads, Some(made)) = signature(called.ty()) else {
+        return e;
+    };
+    let Some((namespace, _)) = called.path().rsplit_once('.') else {
+        return e;
+    };
+    if heads.len() < 2 || **g.data(made).path() != *namespace {
+        return e;
+    }
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let found = infer(cx, arg)
+        .and_then(|(term, ty)| insert(cx, term, ty))
+        .and_then(|(_, ty)| Ok(force(&cx.g(), ty)?));
+    snapshot.restore(cx);
+    let Ok(found_ty @ Value::Data(found, _)) = found else {
+        return e;
+    };
+    if found == wanted {
+        return e;
+    }
+    // Read without recording: it only words the error.
+    let siblings: Vec<stitchwort_core::DefId> =
+        crate::reads::unrecorded_unless(false, g.env, || {
+            g.env
+                .def_ids()
+                .filter(|other| *other != id)
+                .filter(|other| {
+                    let def = g.def(*other);
+                    let beside = def
+                        .path()
+                        .rsplit_once('.')
+                        .is_some_and(|(parent, last)| parent == namespace && !last.contains('%'));
+                    if !beside || def.proof() {
+                        return false;
+                    }
+                    let (theirs, makes) = signature(def.ty());
+                    makes == Some(made)
+                        && theirs.len() == heads.len()
+                        && (theirs.iter().zip(&heads).enumerate()).all(
+                            |(i, (theirs, ours))| match i == position {
+                                true => *theirs == Some(found),
+                                false => theirs == ours,
+                            },
+                        )
+                })
+                .collect()
+        });
+    if siblings.is_empty() || siblings.len() > SIBLINGS_NAMED {
+        return e;
+    }
+    // Named as the types beside them are, by what is imported here.
+    let siblings: Vec<String> = (siblings.iter())
+        .filter_map(|other| Some(format!("`{}`", cx.show(&cx.eval(&Term::Def(*other)).ok()?))))
+        .collect();
+    if siblings.is_empty() {
+        return e;
+    }
+    let found_shown = cx.show(&found_ty);
+    let takes = if siblings.len() == 1 { "takes" } else { "take" };
+    e.with_note(format!(
+        "{} {takes} {} `{found_shown}` as this argument",
+        crate::opaque::join_and(&siblings, "and"),
+        crate::article(&found_shown),
+    ))
 }
 
 /// `play start ()` is `(play start) ()`: when the argument that doesn't fit is
