@@ -1,5 +1,5 @@
 {
-  "next": 8107,
+  "next": 8110,
   "tickets": [
     {
       "id": 47,
@@ -72555,8 +72555,8 @@
     {
       "id": 7678,
       "title": "stitchwort run FILE 3 3 gives a bare usage error: say that the program's arguments go after --",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "kind:improvement"
@@ -72564,7 +72564,7 @@
       "epic": "microservice",
       "body": "Found by SW-7672.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74987,7 +74987,7 @@
     {
       "id": 7826,
       "title": "audit's list of what a program can touch counts every operation a handler has an arm for, so a program that only reads a file is listed with file.write",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74995,7 +74995,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-7606. Narrow it to the operations of an ability that the program actually performs. It never lists too few.\n\nSince SW-7964 it matters more: the guide's quotes service only listens, and its audit now lists net.connect, because Net.real has an arm for it. Settle with the HTTP client's design (SW-7738).",
+      "body": "From SW-7606. Narrow it to the operations of an ability that the program actually performs. It never lists too few.\n\nSince SW-7964 it matters more: the guide's quotes service only listens, and its audit now lists net.connect, because Net.real has an arm for it. Settle with the HTTP client's design (SW-7738).\n\nThe audit lists an operation only if code main reaches names it; a handler's clause is read once its operation has been named. net.sw loses net.connect, files.sw loses writes it never makes. Separate review: can it list too little? Model result: Fable, worked, 35 min with SW-8078 (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75271,15 +75271,15 @@
     {
       "id": 7844,
       "title": "A List Nat field can't be marked for JSON, and a map with an unsupported key is refused with a message about the wrong thing",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "@[json.digits] applies only to a field whose own type is Nat or Int; waits for SW-7759, which is moving the mark. The message says SafeNat has no Json.Codec when it is the key that has none. From SW-7830 (docs/reviews/second-service.md).\n\nThe four number keys work since SW-7843; the message should say the key needs a Json.Key instance and show the two lines, for any other key type.",
+      "body": "@[json.digits] applies only to a field whose own type is Nat or Int; waits for SW-7759, which is moving the mark. The message says SafeNat has no Json.Codec when it is the key that has none. From SW-7830 (docs/reviews/second-service.md).\n\nThe four number keys work since SW-7843; the message should say the key needs a Json.Key instance and show the two lines, for any other key type.\n\nStarted 13:46 on Opus with SW-8100, SW-8108 and SW-7678 (est. 70 min).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78291,7 +78291,7 @@
     {
       "id": 8025,
       "title": "The three parcel examples become two: the library, and the service, with numbers made by the database from the start",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78299,7 +78299,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "After SW-7788, SW-8021 and SW-8010. Found by SW-8009.",
+      "body": "After SW-7788, SW-8021 and SW-8010. Found by SW-8009.\n\nMerged into batch-45. Two examples; no theorem or test dropped (72 before, 78 after). Model result: Fable, worked, about 31 min with SW-8092 (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78514,7 +78514,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "docs/proposals/computing-through-abstract.md, finding 1: if a home theorem's statement shows the constructor, def grab [pass: Pass] (same: Pass.use pass 0 = Pass.use pass 0): Pass := pass, then grab Pass.shown checks outside the home. Fix sketched there; must not refuse ordinary programs (a Bag solved from a lemma's statement), nor proofs.\n\nFirst round: every route that built a hidden value is refused, 0 firings in std, 62 examples and six AoC days. Being narrowed: a field read of a home's own value must stay allowed. Then a review here.\n\nSecond round read the callee's body to decide, so a body's change could refuse callers elsewhere: turned back (orchestrator's call). Rule: by the parameter's type and marks alone; a program's own function over an index the home states with a hidden constructor is refused, with a remedy in the message. If it isn't simple to explain, a paper first.\n\nPaper first: judging by types needs to know which functions a type's declaration made, and a check on the kernel's marked body; neither exists. docs/proposals/abstract-values-worked-out.md being written on Overmind, asking first why the hidden constructor is seen outside at all. a494b1631f not to be merged. Model result so far: Fable, three rounds, the rule changed twice by the orchestrator.\n\nPaper: docs/proposals/abstract-values-worked-out.md. Refuse at the source: outside the home the representation appears in no term (A: a declaration whose statement shows it can't be named outside; C: the unifier won't write it). D4212 asks Matt whether proofs outside lose such lemmas; A is built and counted on lane/SW-8038-source, unmerged until he answers. Covers SW-8071.",
+      "body": "docs/proposals/computing-through-abstract.md, finding 1: if a home theorem's statement shows the constructor, def grab [pass: Pass] (same: Pass.use pass 0 = Pass.use pass 0): Pass := pass, then grab Pass.shown checks outside the home. Fix sketched there; must not refuse ordinary programs (a Bag solved from a lemma's statement), nor proofs.\n\nFirst round: every route that built a hidden value is refused, 0 firings in std, 62 examples and six AoC days. Being narrowed: a field read of a home's own value must stay allowed. Then a review here.\n\nSecond round read the callee's body to decide, so a body's change could refuse callers elsewhere: turned back (orchestrator's call). Rule: by the parameter's type and marks alone; a program's own function over an index the home states with a hidden constructor is refused, with a remedy in the message. If it isn't simple to explain, a paper first.\n\nPaper first: judging by types needs to know which functions a type's declaration made, and a check on the kernel's marked body; neither exists. docs/proposals/abstract-values-worked-out.md being written on Overmind, asking first why the hidden constructor is seen outside at all. a494b1631f not to be merged. Model result so far: Fable, three rounds, the rule changed twice by the orchestrator.\n\nPaper: docs/proposals/abstract-values-worked-out.md. Refuse at the source: outside the home the representation appears in no term (A: a declaration whose statement shows it can't be named outside; C: the unifier won't write it). D4212 asks Matt whether proofs outside lose such lemmas; A is built and counted on lane/SW-8038-source, unmerged until he answers. Covers SW-8071.\n\nRule A at its counting build: lane/SW-8038-source 8a4eb67158 (WIP, not for merging). Handover: docs/reviews/SW-8038-rule-a-handover.md on the branch. It closes all ten routes, the record and the field read in the probes; the count over the repo, the final build, docs and tests remain. For a new Opus agent once D4212 is answered or Overmind is switched. Model result: Fable, stopped as told, 24 min.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78791,7 +78791,7 @@
     {
       "id": 8055,
       "title": "A call's row argument may repeat an ability the call's own type names ({Fail | e} with Fail in e); a written row like that is refused",
-      "status": "review",
+      "status": "doing",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78799,7 +78799,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-7986: Fail.toResult (() => …) inside a function in {Env, Fail} solves e to Env, Fail. Is it intended, what does the handler do with the repeated ability, and fixing it would remove nine fall-backs of the row-order second check.\n\nA handler called inside a row that already has its ability gets the rest of the row without it, so laws over _ reach services whose handlers catch failures. 12 call sites move, about 39 names. Separate review running. Model result: Fable, worked, 79 min (est. 60).",
+      "body": "Found by SW-7986: Fail.toResult (() => …) inside a function in {Env, Fail} solves e to Env, Fail. Is it intended, what does the handler do with the repeated ability, and fixing it would remove nine fall-backs of the row-order second check.\n\nA handler called inside a row that already has its ability gets the rest of the row without it, so laws over _ reach services whose handlers catch failures. 12 call sites move, about 39 names. Separate review running. Model result: Fable, worked, 79 min (est. 60).\n\nReviewed (docs/reviews/SW-8055-handler-row-review.md on the lane): rule right, no output changed; not merged yet. (1) [k, other], k a function a handler returned, is newly refused, because a list or if takes its type from its first item: being removed, else Matt's call. (2) The rule isn't applied when the handler is called inside a lambda given to a helper. Needed fixes.\n\nD4213 asks Matt whether [k, other] may be refused (k a function a handler returned). The lane finishes the other fixes meanwhile; not merged before the answer.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -79168,7 +79168,7 @@
     {
       "id": 8078,
       "title": "audit finds the meanings given to SQL text by the full names of three definitions in Std.Sql: a registration a rename can't silently empty",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -79176,7 +79176,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Found by SW-8064 (crates/driver/src/meanings.rs). Only a CLI test would notice.",
+      "body": "Found by SW-8064 (crates/driver/src/meanings.rs). Only a CLI test would notice.\n\nSql.Checked.meaning, Sql.Meant and Sql.Checked are registered library names; renaming one in std stops every program with E-STD-BROKEN.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -79394,7 +79394,7 @@
     {
       "id": 8092,
       "title": "Std has no Partial to import, though main's type names it: import Std (Partial) is an error that cost one author three probes",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -79490,8 +79490,8 @@
     {
       "id": 8098,
       "title": "Postgres settings read from the environment by the library",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature",
@@ -79522,8 +79522,8 @@
     {
       "id": 8100,
       "title": "The guide's examples test runs every example as one test (450 s): let it run one file",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "kind:test",
@@ -79627,6 +79627,54 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-7686.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8107,
+      "title": "The audit can miss a host operation whose name is passed in, when the definition also holds another operation's name",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-7826, older than it. An operation is credited to a definition that calls IO.host and holds the name's text; one that calls the host with a name it is given and also holds another name isn't flagged as 'name worked out at run time'. Nothing in std does it; a program could.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8108,
+      "title": "A near miss on a reserved name (Partail) isn't offered Partial; guide chapter 7 doesn't say Partial needs no import; importing J gives no error",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8092.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8109,
+      "title": "A list, an if or a match takes its functions' abilities from the first item: [narrow, wide] is refused where [wide, narrow] checks",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8055. infer_list and infer_if check later items against the first one's type; nothing widens the first. Way (a): when a later item mismatches, undo and take the element type from that item, keeping the result only if the whole checks; terms of programs that check today don't move. Accepts new programs in general, so it needs a review; est. 60 min. D4213 may ask for it first.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
