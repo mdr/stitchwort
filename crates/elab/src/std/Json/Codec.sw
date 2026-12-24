@@ -467,7 +467,9 @@ instance Option.instJsonCodec [auto codec: Json.Codec a]: Json.Codec (Option a) 
 
 --| A type that can be an object's key: text, or a type that is text
 --| underneath. `toText` writes a key and `fromText` reads it back, or says
---| why it can't.
+--| why it can't. An instance should read back every key it writes
+--| ([`Json.FaithfulKey`]): then no two keys share a text, and a map is read
+--| back from its JSON ([`Json.faithfulMap`]).
 interface Json.Key (k: Type) = {
   toText: k → Text,
   fromText: Text → Result k Text
