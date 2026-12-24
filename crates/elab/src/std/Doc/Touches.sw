@@ -723,7 +723,7 @@ theorem Doc.Proofs.closeSeams ∀ (next: Seam → List Touch → Prop) (printer:
     (sound: SeamSound printer)
     (touches: CloseTouches printer.seam text printer.touches next):
     SeamHolds next (printer.close text) :=
-  match trueOrFalse printer.suffixes.isEmpty with
+  match Bool.trueOrFalse printer.suffixes.isEmpty with
     | Inl clear =>
       rewrite closeClear printer 0 text clear then
         writeSeams next printer 0 text text.length sound
@@ -954,7 +954,7 @@ theorem Doc.Proofs.displaceSeams ∀ (next: Seam → List Touch → Prop) (print
     (sound: SeamSound printer)
     (touches: DisplacedTouches printer.seam printer.touches next):
     SeamHolds next (printer.displace indent) :=
-  match trueOrFalse printer.suffixes.isEmpty with
+  match Bool.trueOrFalse printer.suffixes.isEmpty with
     | Inl clear =>
       rewrite displaceClearIs printer indent clear then
         (sound, (displacedClear printer printer.touches next (emptyNil printer.suffixes clear) touches))

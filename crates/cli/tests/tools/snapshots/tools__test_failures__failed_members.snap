@@ -1,0 +1,32 @@
+---
+source: crates/cli/tests/tools/test_failures.rs
+expression: shown
+---
+  ✗ in a literal         ran  (evaluated to False)
+      note: `3` is not in `[1, 2]`
+  ✗ in a definition      ran  (evaluated to False)
+      note: `4` is not in `[2, 3, 5]`
+  ✗ in a helper          ran  (evaluated to False)
+      in: isPrime (2 + 2)  (t.sw:9:36)
+      note: `4` is not in `[2, 3, 5]`, in `isPrime`
+  ✗ of a list            ran  (evaluated to False)
+      note: the first item it is false for is `9`, at [1]
+      note: `9` is not in `[2, 3, 5]`
+  ✗ in a set             ran  (evaluated to False)
+      note: `3` is not in `[1, 2]`
+  ✗ in a map             ran  (evaluated to False)
+      note: `"cat"` is not in `Map.fromList [("ann", 41), ("bob", 7)]`
+  ✗ in a non-empty list  ran  (evaluated to False)
+      note: `3` is not in `[1]`
+  ✗ in none              ran  (evaluated to False)
+      note: `3` is not in `[]`
+  ✗ contains             ran  (evaluated to False)
+      note: `4` is not in `[2, 3, 5]`
+  ✗ not in               ran  (evaluated to False)
+      note: what is under the `!` is true: `2 ∉ primes`
+  ✗ not in a set         ran  (evaluated to False)
+      note: `2` is in `[1, 2]`
+  ✗ in, and more         ran  (evaluated to False)
+      in: 9 ∈ primes  (t.sw:18:37)
+      note: `9` is not in `[2, 3, 5]`
+12 test(s): 0 passed, 12 failed (0 from the cache)

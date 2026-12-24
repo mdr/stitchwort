@@ -1249,6 +1249,14 @@ def Sql.Query.pieces (query: Sql.Query db row): List Sql.Piece :=
 --| What is sent.
 def Sql.Query.statement (query: Sql.Query db row): Sql.Statement := Sql.Statement.of query.pieces
 
+--| What is asked after an insert that gave no row, before it is answered
+--| `Taken`: does a row of `table` share one of the keys the table value
+--| declares with the new one? A row back says so. None means that a rule
+--| of the database's refused the row that the program doesn't know of,
+--| and that is a failure, not a clash: `Taken` would tell a handler, and
+--| every theorem about one, what isn't so.
+type Sql.Sharing = { table: Text, statement: Sql.Statement }
+
 --| A statement of a write, and how its refusal shows. With `noRow`, the
 --| statement returns a row when it did its work, and no row means the
 --| write is refused with that clash: the clash is asked for, not caught
@@ -1263,11 +1271,17 @@ def Sql.Query.statement (query: Sql.Query db row): Sql.Statement := Sql.Statemen
 --| clash when the server says it changed none. Every refusal the model answers is
 --| asked for in one of these ways; anything else the database refuses (a
 --| constraint the table value doesn't declare) arrives as its error.
+--|
+--| But for one: `on conflict do nothing` gives no row for *any* unique or
+--| exclusion constraint of the table, declared or not. `unsure` is the
+--| question that tells them apart ([`Sql.Sharing`]), asked only when no
+--| row came back.
 type Sql.Step = {
   statement: Sql.Statement,
   noRow: Option Sql.Clash := None,
   atRows: Option (Nat, Sql.Clash) := None,
-  noChange: Option Sql.Clash := None
+  noChange: Option Sql.Clash := None,
+  unsure: Option Sql.Sharing := None
 }
 
 --| The step of some pieces, refused only by an error.
@@ -1498,9 +1512,36 @@ def Sql.Table.insertGuards (table: Sql.Table db row) (uniques: List (Sql.Unique 
       ..missing
     ]
 
+--| The question whether a row of the table shares one of its declared
+--| keys with `new` ([`Sql.Sharing`]), as the database compares the
+--| columns: a null shares nothing. `made` is the column whose number the
+--| database has just made, which `new` doesn't know: the number is the
+--| last its sequence gave on this connection.
+def Sql.Table.sharing (table: Sql.Table db row) (new: row) (made: Option Text): Sql.Sharing :=
+  let equal := (field: Sql.Field row) =>
+    if made == Some field.name then
+      [
+        Raw "${Sql.name field.name} = (select currval(pg_get_serial_sequence(",
+        Hole (Words (Sql.name table.name)),
+        Raw ", ",
+        Hole (Words field.name),
+        Raw ")::regclass))"
+      ]
+    else [Raw "${Sql.name field.name} = ", Hole (field.write new)]
+  {
+    table = table.name,
+    statement = Sql.Statement.of
+      ([Raw "select 1 from ${Sql.name table.name} where ("]
+        ++ Sql.Piece.join (table.uniques.map (unique => Sql.Piece.join (unique.fields.map equal) " and ")) ") or ("
+        ++ [Raw ") limit ", Hole (Whole 1)])
+  }
+
 --| Add a row, unless it clashes with one that is there. What is sent is
 --| `insert … on conflict do nothing returning` the key: a row back means
---| added, and no row means `Taken`, with the table as it was. A row that
+--| added, and no row means `Taken`, with the table as it was. On a real
+--| database `Taken` is said only when a row does share a declared key
+--| ([`Sql.Sharing`]); a row that some other rule of the database's
+--| refused is a failure. A row that
 --| points at a row that isn't there is `Missing`: that is asked first
 --| ([`Sql.Table.insertGuards`]). A row with a value a database can't hold
 --| is refused with `CantHold` and nothing is sent.
@@ -1518,7 +1559,8 @@ def Sql.Table.insert (table: Sql.Table db row) (new: row): Sql.Write db := {
               ]
                 ++ Sql.Piece.join (table.columns.map (field => [Hole (field.write new)])) ", "
                 ++ [Raw ") on conflict do nothing returning ${(table.key.columns.map Sql.name).joinWith ", "}"]),
-            noRow = Some (Taken table.name)
+            noRow = Some (Taken table.name),
+            unsure = Some (table.sharing new None)
           }
         ],
   apply = state =>
@@ -1887,7 +1929,14 @@ test "Sql: an insert asks for its clash, and a query finds the rows in the way" 
           text = "insert into \"pairs\" (\"a\", \"b\") values ($1, $2) on conflict do nothing returning \"a\"",
           values = [Whole 2, Whole 5]
         },
-        noRow = Some (Taken "pairs")
+        noRow = Some (Taken "pairs"),
+        unsure = Some {
+          table = "pairs",
+          statement = {
+            text = "select 1 from \"pairs\" where (\"a\" = $1) or (\"b\" = $2) limit $3",
+            values = [Whole 2, Whole 5, Whole 1]
+          }
+        }
       }
     ]
     ∧ (Sql.Example.table.clashing { a = 2, b = Some 5 }).run [

@@ -276,7 +276,7 @@ theorem Sql.Mixture.apartInEnds ∀ [same: DecEq db] (pieces: Nat) (mixture: Sql
   match pieces with
     | Zero => member
     | Succ rest =>
-      match Doc.Proofs.trueOrFalse mixture.open.isEmpty with
+      match Bool.trueOrFalse mixture.open.isEmpty with
         | Inl empty => rewrite empty at member then rewrite empty then member
         | Inr empty =>
           match (Sql.Mixture.memApartSucc mixture serve empty).forward member with
@@ -300,7 +300,7 @@ theorem Sql.Mixture.apartOr ∀ [same: DecEq db] (pieces: Nat) (mixture: Sql.Mix
     | Zero => Inl member
     | Succ rest =>
       let next := mixture.turn serve (GoesOn earlier)
-      match Doc.Proofs.trueOrFalse next.open.isEmpty with
+      match Bool.trueOrFalse next.open.isEmpty with
         | Inl empty => Inl (rewrite empty at member then rewrite empty then member)
         | Inr empty =>
           match (Sql.Mixture.memApartSucc [before := None] [rest := rest] next serve empty).forward member with
@@ -359,7 +359,7 @@ theorem Sql.Mixture.endsInApart ∀ [same: DecEq db] (pieces: Nat) (mixture: Sql
   match pieces with
     | Zero => member
     | Succ rest =>
-      match Doc.Proofs.trueOrFalse mixture.open.isEmpty with
+      match Bool.trueOrFalse mixture.open.isEmpty with
         | Inl empty => rewrite empty at member then rewrite empty then member
         | Inr some =>
           match (Sql.Mixture.memEndsSucc mixture serve some).forward member with

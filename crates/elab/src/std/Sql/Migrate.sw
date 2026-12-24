@@ -252,8 +252,10 @@ def Sql.Migrate.neverNullBy: Text :=
 
 --| The queries that read the catalogue of the schema `public`: tables
 --| and other relations; columns in their order; constraints with their
---| columns; unique indexes; triggers. Whether a column is never null is
---| `true`, `false`, or, where its type makes it so, what would undo that
+--| columns; unique indexes, with the columns that are in their key (not
+--| those they only `include`) and any nondeterministic collation they
+--| compare by; triggers. Whether a column is never null is `true`,
+--| `false`, or, where its type makes it so, what would undo that
 --| ([`Sql.Migrate.neverNullBy`]). A column with no default of its own
 --| has its type's, if that has one, as a domain can. Each is sorted by name, so the
 --| answer doesn't depend on the order things were made in.
@@ -261,7 +263,7 @@ def Sql.Migrate.catalogueQueries: List Text := [
   "select c.relname, c.relkind::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p', 'f') and c.relname <> 'stitchwort_migrations' order by c.relname",
   "select c.relname, a.attname, a.atttypid::text, format_type(a.atttypid, a.atttypmod), coalesce(${Sql.Migrate.neverNullBy}, a.attnotnull::text), a.attidentity::text, coalesce((select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d where d.adrelid = a.attrelid and d.adnum = a.attnum), t.typdefault, '') from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and c.relname <> 'stitchwort_migrations' order by c.relname, a.attnum",
   "select r.relname, con.conname, con.contype::text, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.conkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.conrelid and a.attnum = k.num), ''), coalesce(f.relname, ''), coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.confkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.confrelid and a.attnum = k.num), ''), con.confdeltype::text, con.confupdtype::text, con.condeferrable::text, pg_get_constraintdef(con.oid) from pg_constraint con join pg_class r on r.oid = con.conrelid join pg_namespace n on n.oid = r.relnamespace left join pg_class f on f.oid = con.confrelid where n.nspname = 'public' and r.relname <> 'stitchwort_migrations' order by r.relname, con.contype, 4, con.conname",
-  "select r.relname, i.relname, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(ix.indkey::int2[]) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = ix.indrelid and a.attnum = k.num), ''), (ix.indpred is not null or ix.indexprs is not null)::text, exists (select 1 from pg_constraint con where con.conindid = ix.indexrelid)::text, ix.indnullsnotdistinct::text, ix.indisvalid::text from pg_index ix join pg_class i on i.oid = ix.indexrelid join pg_class r on r.oid = ix.indrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and ix.indisunique and r.relname <> 'stitchwort_migrations' order by r.relname, 3, i.relname",
+  "select r.relname, i.relname, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(ix.indkey::int2[]) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = ix.indrelid and a.attnum = k.num where k.ord <= ix.indnkeyatts), ''), (ix.indpred is not null or ix.indexprs is not null)::text, exists (select 1 from pg_constraint con where con.conindid = ix.indexrelid)::text, ix.indnullsnotdistinct::text, ix.indisvalid::text, coalesce((select string_agg(o.collname, ',') from unnest(ix.indcollation::oid[]) as l(id) join pg_collation o on o.oid = l.id where not o.collisdeterministic), '') from pg_index ix join pg_class i on i.oid = ix.indexrelid join pg_class r on r.oid = ix.indrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and ix.indisunique and r.relname <> 'stitchwort_migrations' order by r.relname, 3, i.relname",
   "select r.relname, t.tgname from pg_trigger t join pg_class r on r.oid = t.tgrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and not t.tgisinternal and r.relname <> 'stitchwort_migrations' order by r.relname, t.tgname"
 ]
 
@@ -306,6 +308,12 @@ type Sql.Migrate.Part = {
   unsaid: List Text
 }
 
+--| Why an exclusion constraint stops a service, and what can be done:
+--| lines of their own under the one that names it, which alone is what
+--| [`Sql.Verify.Report.allowing`] compares.
+def Sql.Migrate.unknownRule: Text :=
+  "\n  the model doesn't know this rule: it saves rows the database refuses. Either keep the rule in a transaction that reads before it writes, prove it with `Sql.keeps`, and drop the constraint; or accept this line by name (`accepted`), and then a write the constraint refuses fails (a 500) and saves nothing"
+
 --| What one constraint's row says.
 def Sql.Migrate.part (name: Text): (row: List (Option Text)) → Sql.Migrate.Part
   | [
@@ -330,7 +338,8 @@ def Sql.Migrate.part (name: Text): (row: List (Option Text)) → Sql.Migrate.Par
       if kind == "f"
         && (Sql.Migrate.names own).length
           != 1 => "${name}: the reference ${constraint} is over several columns: ${shown}",
-      if kind == "x" || kind == "t" => "${name}: the constraint ${constraint}: ${shown}",
+      if kind == "x" => "${name}: the constraint ${constraint}: ${shown}${Sql.Migrate.unknownRule}",
+      if kind == "t" => "${name}: the constraint ${constraint}: ${shown}",
       if deferrable == "true" => "${name}: the constraint ${constraint} is deferrable",
       for what in (Sql.Migrate.action onDelete).toList, if kind
         == "f" => "${name}: the reference ${constraint} is `on delete ${what}`, where the library's model refuses the delete",
@@ -413,14 +422,16 @@ def Sql.Migrate.Catalogue.table (catalogue: Sql.Migrate.Catalogue) (name: Text):
     | _ => (None, ["${name}: a column's row was not understood"]))
   let constraints := (mine catalogue.constraints).map (Sql.Migrate.part name)
   let indexes := (mine catalogue.indexes).map (match
-    | [_, Some index, Some own, Some special, Some constrained, Some nullsEqual, Some valid] => (
+    | [_, Some index, Some own, Some special, Some constrained, Some nullsEqual, Some valid, ..loose] => (
       [if special != "true" && constrained != "true" && valid == "true" => Sql.Migrate.names own],
       [
         if special == "true" => "${name}: the unique index ${index} is partial or over an expression",
         if nullsEqual
           == "true" => "${name}: the unique index ${index} is `nulls not distinct`, where the library's model lets nulls repeat",
         if valid
-          != "true" => "${name}: the unique index ${index} is invalid (a build that failed): drop it and make it again"
+          != "true" => "${name}: the unique index ${index} is invalid (a build that failed): drop it and make it again",
+        for collation in loose.filterMap (cell => cell), if collation
+          != "" => "${name}: the unique index ${index} compares by the collation ${collation}, which is nondeterministic: it takes texts for equal that the model holds apart, so it refuses rows the model saves"
       ]
     )
     | _ => ([], ["${name}: an index's row was not understood"]))
@@ -497,7 +508,7 @@ def Sql.Schema.Table.source (table: Sql.Schema.Table): List Text :=
 def Sql.Migrate.Read.source (read: Sql.Migrate.Read) (space: Option Text) (header: List Text): Text :=
   let unsaid := match read.unsaid with
     | [] => []
-    | notes => ["--", "-- In the database and not said below:", ..notes.map (note => "--   ${note}")]
+    | notes => ["--", "-- In the database and not said below:", ..(notes.flatMap .lines).map (line => "--   ${line}")]
   let held := read.schema.tables.flatMap .columns |> .map .kind
   let kinds := Sql.Kind.all.filter (kind => kind ∈ held)
   let lines :=

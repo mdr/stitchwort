@@ -101,7 +101,7 @@ theorem chargesFit: Charges.table.faults Schema.current = [] := byDecision
 def Tables.all: List Sql.Described := [Jobs.table.described, Charges.table.described]
 ```
 
-`Schema.current` is the database's tables as they should be, as plain data. You don't write it: a tool writes it from the migrations ([below](#the-same-program-on-postgresql)).
+`Schema.current` is the database's tables as they should be, as plain data. You don't write it: a tool writes it from the migrations ([below](#the-same-program-on-postgresql)). In a project the service imports it by the name of its namespace: `import Desk.Schema (Schema)` for a service called `Desk`.
 
 `Jobs.table.faults Schema.current` lists where a table's description and the schema disagree, and the two theorems say that the list is empty. `byDecision` works it out when the file is checked. Rename a column in the schema and the theorem fails, with the list as its message. Write one for each table. Nothing asks for them, so the tables are also put in a list, `Tables.all`, and the service compares that list with the schema again when it starts.
 
@@ -257,7 +257,7 @@ The handlers perform `Sql Shop`: `query.fetch` asks, and `write.save` and `add.s
 | `IsMade table column` | the write gives a number that the database makes: use `add` | an insert, a change |
 | `NotMade table` | the table has no `.withMade`: use `insert` | an add |
 
-The last two are mistakes in the program. Import the ones you match on: `import Std.Sql.Clash (Taken)`. A `check` constraint is not among them. The model doesn't know it, and a write that breaks one is a 500. So a handler tests such a thing itself.
+The last two are mistakes in the program. Import the ones you match on: `import Std.Sql.Clash (Taken)`. A `check` constraint is not among them. The model doesn't know it, and a write that breaks one is a 500 that saves nothing. So a handler tests such a thing itself, and answers a 422. An insert is `Taken` only when a row does share a key that the table declares; one that PostgreSQL refuses by any other rule is a 500 too, and the log names the table's constraints.
 
 Anything else that goes wrong with a database is a `Fail`. Let it end the request: the server answers 500, and the caller may ask again.
 
@@ -341,9 +341,9 @@ def Settings.read (): {Env, Fail} Settings :=
 
 <!-- snippet: workshop.sw#main -->
 ```stitchwort
---| What the check of the database noted on connecting, printed before
---| the first request is taken.
-def noted (notes: List Text): {IO} () := notes.forEach (note => IO.print "the database: ${note}")
+--| What the check of the database noted on connecting: before the first
+--| request is taken, and whatever is new when it connects again.
+def noted (notes: List Text): {IO} () := notes.forEach (note => IO.printError "the database: ${note}")
 
 def main (): {IO, Fail, Partial} () := Net.real (() =>
   Entropy.system (() =>
@@ -365,9 +365,9 @@ error: the database is not what the schema says:
 stop: the database has none of this program's tables: run the migrations on it, then start again (the command is `apply HOST PORT USER DATABASE MIGRATIONS`, given to the program that calls `Sql.Migrate.command`)
 ```
 
-That is this chapter's service on an empty database. Where only some of the migrations have run, the list names each file that has not. Differences that can't change what a statement means, such as an extra table or an extra column that may be null, are *notes*, which `notes := noted` prints. A table of the schema that isn't in `Tables.all` is a note too.
+That is this chapter's service on an empty database. Where only some of the migrations have run, the list names each file that has not. Differences that can't change what a statement means, such as an extra table or an extra column that may be null, are *notes*, which `notes := noted` prints. A table of the schema that isn't in `Tables.all` is a note too, and so, in one line, are the checks.
 
-Some things a database can do have no place in the model, and are stops too: a trigger, say, or an exclusion constraint. If you know that one does no harm, give its line, without the `stop: `, to `Sql.overPostgres` as `(accepted := ["…"])`. The model still doesn't know of it: a write that an exclusion constraint refuses is a 500.
+Some things a database can do have no place in the model, and are stops too: a trigger, say, or an exclusion constraint. If you know that one does no harm, give its first line, without the `stop: `, to `Sql.overPostgres` as `(accepted := ["…"])`. The model still doesn't know of it: a write that an exclusion constraint refuses is a 500. To answer it, keep the rule in the program too: a transaction that reads what is in the way before it writes.
 
 **Migrations.** The tables are made by numbered SQL files; this service has one, [examples/workshop/migrations/0001_workshop.sql](examples/workshop/migrations/0001_workshop.sql), two `create table` statements. They are run by a program of their own, [examples/workshop-migrate.sw](examples/workshop-migrate.sw), so that it can run when the service no longer compiles against the old tables:
 
@@ -455,7 +455,9 @@ The first file has run, so it is never edited again. What to do now, in order:
 
 5. Start the new service.
 
-Started before step 4, the new service stops and says that `0002_mechanics.sql` has not been run. Started after it, the old one stops too, because the database is ahead of it.
+Started before step 4, the new service stops and says that `0002_mechanics.sql` has not been run.
+
+**An old copy beside a new migration.** Step 4 can also come first, with the old service still running. It goes on, when it next connects or is started again, beside a migration that only adds what its statements don't meet: a table, a column that may be null or has a default, an index that isn't unique. `0002_mechanics.sql` is one, and `noted` prints `the database is ahead of this program: 0002_mechanics.sql has been run on it, and this program goes on beside what it changed`, then a line for each difference. Beside a new check or a new table that refers to one of its own it goes on too, but a write or a delete those refuse is a 500. Beside anything else it stops: a column dropped, renamed or of another type, a column that must be given, a new unique column. What a migration did to the rows can't be seen, so when one changes what a value means, pounds to pence say, stop the old copies first.
 
 For a build script there is `schema --check`, with the same arguments after it. It writes nothing, and fails if the schema file isn't what the migrations give, which is how a forgotten step 1 is found.
 
@@ -647,7 +649,7 @@ def spent: Sql.Ordered Shop (Sql.Group Text Int) (Sql.Group Text Int) :=
 
 To group by two columns, as in jobs per mechanic per day, give `groupByAll` both: `.groupByAll (Sql.the .mechanic, Sql.dayOf .taken) Sql.count`. A group's `key` is then the pair, and `Sql.byKey.first` and `Sql.byKey.second` put the groups in order.
 
-It groups by one key, and has no `having`. For more, fetch the rows and count them in the handler, or write the SQL, if the next part's list allows it.
+`.having (Sql.atLeast 2)` after `groupBy` keeps the groups whose total passes a test. For more than groups and a total of each, fetch the rows and count them in the handler, or write the SQL, if the next part's list allows it.
 
 These queries run on the model like any other:
 
@@ -741,7 +743,7 @@ def newest: {Sql Shop, Fail} Response :=
 - `where`: a column compared with a column or a parameter, `is null`, `is not null`, `and`, `or`, `not` and brackets;
 - `group by` any number of columns, `union`, `order by`, `limit $n`, `for update`, and `with name as (…)`.
 
-So there is no value in the text, not even `'UTC'` or `10`: each is a parameter. There is no cast, no arithmetic, no `sum` or other function, no subquery, no `having`, and no write. Totals for each room and day, for one, can't be asked for: not with the pipes, which group by one key, and not in text, which can't take the day of a moment. Fetch the rows and count them.
+So there is no value in the text, not even `'UTC'` or `10`: each is a parameter. There is no cast, no arithmetic, no `sum` or other function, no subquery, no `having`, and no write. Groups and totals are for the pipes: `groupBy`, `groupByAll` and `having`. What neither can say, fetch the rows and work out.
 
 **What is lost.** On a database the text is what runs. The model can't run SQL, so `meaning` gives it a function to answer with instead: what you say the text means. Nothing compares the two. A wrong join in the text passes every test, so try the text on a database. Without a `meaning` the fetch fails on the model, and says which text has none.
 
@@ -957,6 +959,5 @@ One more, about rows in no order: the model gives them in one order throughout a
 - A column holds text, whole numbers, truth values, moments (`timestamptz`, an `Instant`) or days (`date`, a `Date`), of the years 1 to 9999 and in UTC. There are no decimals, no `uuid`, no `json`, and no `timestamp` without a zone. `schema` leaves a column of another type out of the schema file and says so, and the service can't use it. If such a column must be given and has no default, the service refuses to start.
 - No count of the rows an update or a delete changed, only whether there were any (`setExisting`, `deleteExisting`). For the number, ask for `.total Sql.count` first, in the same transaction.
 - One connection, and one request at a time, as in chapters 12 and 13. To answer more at once, run more copies.
-- Two copies can't be replaced one after the other when a migration comes between: the old one stops working once the database is ahead of it.
 - An add makes one number, and answers nothing else. Two rows that each need one are two adds in one `Sql.transaction`.
 - `Sql.Migrate.command` signs in without a password. For a server that wants one, write the few lines round `Sql.Migrate.files` and `Sql.Migrate.apply` with your own settings.

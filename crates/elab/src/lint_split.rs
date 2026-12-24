@@ -25,6 +25,12 @@
 //! too. One used from another namespace only isn't known to be: the marked
 //! whole can be written in the helper as well.
 //!
+//! A function that answers the reads and writes itself, and can do nothing
+//! outside itself (its result performs no ability, such as `IO`, that it could
+//! reach a database with), runs what it is given on a model. What is read there
+//! is no read of what is shared, so nothing done with its answer is reported.
+//! The computation it is given still is, for what that does by itself.
+//!
 //! Not seen: what a loop's earlier rounds read; an interface's method; a
 //! function kept in a record or a list and called from there; a write that
 //! rests on an earlier write's answer; an operation performed without the
@@ -177,6 +183,8 @@ struct Kind {
     shares: bool,
     /// It answers that ability for the computation it is given.
     answers: bool,
+    /// Its own row names an ability with operations that are resumed.
+    acts: bool,
     /// It may stop.
     stops: bool,
     /// Its row has a variable, so it may do what its caller's row says.
@@ -190,6 +198,8 @@ struct Walk<'e> {
     /// The operations of the abilities the marked definitions perform, those
     /// that can be resumed.
     shared: HashSet<DataId>,
+    /// The operations of every ability that can be resumed, `IO` among them.
+    resumed: HashSet<DataId>,
     /// The operations of the abilities that only stop.
     stopping: HashSet<DataId>,
     then: HashSet<DefId>,
@@ -375,10 +385,12 @@ impl<'e> Walk<'e> {
             mentioned(g.def(*id).ty(), &resumed, &mut shared);
         }
         let registry = g.env.registry();
+        resumed.extend(registry.data(Builtin::Io));
         Walk {
             e,
             marks,
             shared,
+            resumed,
             stopping,
             then: THEN.iter().filter_map(|b| registry.def(*b)).collect(),
             open_rows: [Builtin::RowOp, Builtin::CompIn, Builtin::CompD]
@@ -421,6 +433,7 @@ impl<'e> Walk<'e> {
         let mut kind = Kind {
             shares: false,
             answers: false,
+            acts: false,
             stops: false,
             open: false,
         };
@@ -435,6 +448,7 @@ impl<'e> Walk<'e> {
                 at = cod.strip_loc();
             }
             kind.shares |= mentions(at, &self.shared);
+            kind.acts |= mentions(at, &self.resumed);
             kind.stops |= mentions(at, &self.stopping);
             kind.open |= names(at, &self.open_rows);
             let mut head = at;
@@ -458,6 +472,43 @@ impl<'e> Walk<'e> {
         kind.answers = given && !kind.shares;
         self.kinds.insert(id, kind);
         kind
+    }
+
+    /// Whether a call of `id` with `args` answers what is shared on a model: it
+    /// can do nothing outside itself, so nor can what it is given to run.
+    fn on_model(&self, id: DefId, kind: Kind, args: &[(&Rc<Term>, Icit)]) -> bool {
+        if !kind.answers || kind.acts {
+            return false;
+        }
+        if !kind.open {
+            return true;
+        }
+        // Its row has a variable: what this call gives for it says.
+        let g = self.e.ev();
+        let row = g.env.registry().data(Builtin::Row);
+        let mut rows = Vec::new();
+        let mut ty = g.def(id).ty().strip_loc();
+        for (arg, _) in args {
+            let Term::Pi(_, _, dom, cod, _) = ty else {
+                break;
+            };
+            if matches!(dom.strip_loc(), Term::Data(d, _) if Some(*d) == row) {
+                rows.push(arg.strip_loc());
+            }
+            ty = cod.strip_loc();
+        }
+        !rows.is_empty() && rows.iter().all(|row| self.only_stops(row))
+    }
+
+    /// Whether the row `row` is known to have no ability but those that only
+    /// stop.
+    fn only_stops(&self, row: &Term) -> bool {
+        row.subterms().all(|(term, binders)| match term {
+            Term::Data(id, _) => !self.resumed.contains(id),
+            Term::Var(i) => *i < binders,
+            Term::Meta(_) => false,
+            _ => true,
+        })
     }
 
     /// Whether `id` is written inside the definition being summed up (a
@@ -700,6 +751,11 @@ impl<'e> Walk<'e> {
             let of = (*user, self.whole);
             self.uses.entry(id).or_default().push(of);
         }
+        let on_model = !helper && mark.is_none() && self.on_model(id, kind, args);
+        // What is done on a model is no write of what is shared, whatever
+        // chose to do it.
+        let nothing = Rests::default();
+        let args_on = if on_model { &nothing } else { on };
         let mut seen_args = Vec::with_capacity(args.len());
         for (i, (arg, icit)) in args.iter().enumerate() {
             if *icit != Icit::Explicit && !helper {
@@ -714,7 +770,7 @@ impl<'e> Walk<'e> {
             let outer = self.whole;
             self.whole |= inside;
             // What a helper runs is under its own `match`.
-            let mut seen = self.see(arg, env, on, at, depth);
+            let mut seen = self.see(arg, env, args_on, at, depth);
             self.whole = outer;
             if inside {
                 seen.does.as_whole();
@@ -788,13 +844,18 @@ impl<'e> Walk<'e> {
                 others.add(&other.rests);
             }
             let mut run = arg.does.clone();
-            run.under(&others);
+            if !on_model {
+                run.under(&others);
+            }
             does.add(&run);
             if arg.does.reads.is_none() {
                 given.add(&arg.rests);
             }
         }
         all.does = does;
+        if on_model {
+            all.rests = given.clone();
+        }
         if kind.answers {
             let split = all.does.split;
             all.does = Does {
@@ -960,6 +1021,8 @@ fn mentioned(ty: &Term, of: &HashSet<DataId>, found: &mut HashSet<DataId>) {
                 stack.push(a);
                 stack.push(b);
             }
+            // A row with a variable holds its abilities so (`Effects.Ops`).
+            Term::Ctor(_, _, fields) => stack.extend(fields.iter().map(|f| &**f)),
             Term::Lam(_, _, b, _) | Term::Loc(_, b) => stack.push(b),
             _ => {}
         }

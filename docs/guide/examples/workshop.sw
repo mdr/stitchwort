@@ -391,9 +391,9 @@ def Settings.read (): {Env, Fail} Settings :=
 -- end settings
 
 -- begin main
---| What the check of the database noted on connecting, printed before
---| the first request is taken.
-def noted (notes: List Text): {IO} () := notes.forEach (note => IO.print "the database: ${note}")
+--| What the check of the database noted on connecting: before the first
+--| request is taken, and whatever is new when it connects again.
+def noted (notes: List Text): {IO} () := notes.forEach (note => IO.printError "the database: ${note}")
 
 def main (): {IO, Fail, Partial} () := Net.real (() =>
   Entropy.system (() =>
