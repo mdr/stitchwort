@@ -133,6 +133,8 @@ def takings: Sql.One Shop Int := Charges.table.all.total (Sql.the (.pence)).sumO
 
 `Jobs.table.all` is every row, and each pipe narrows or orders it. `.whereIs (.owner) owner` is `where owner = $1`. A value is never spliced into the SQL: it travels beside the text.
 
+`.orderBy (.id)` takes a number, a truth value, a moment or a day. Text has no order until you name one: `.ordered (Sql.byCodePoint (.owner)).ascending`, and `(Sql.byCodePoint (.owner)).atLeast "m"` to compare. It puts capitals before small letters.
+
 The types say what kind of answer comes back. A `Sql.Query` is rows in no order. Once ordered it is a `Sql.Ordered`. A total of everything is a `Sql.One`, a single value: `sumOrZero` is `coalesce(sum(pence), 0)`, an `Int`, where plain `sum` would be an `Option Int`, because SQL's sum of no rows is null.
 
 <!-- snippet: workshop.sw#more-queries -->
