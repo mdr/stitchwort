@@ -902,9 +902,25 @@ What it costs:
   and performed it later would begin a transaction by hand. Both take a
   handler written for the purpose.
 
+**An add** (SW-8010; the design is the next section). `Sql.Add.save`
+performs the ability's fourth operation, `add`, which answers the number
+the database made. On the model it is `add.run` with the way's gap
+(`Sql.Way.gap`: 0 kept, 1 reversed), so a test that names a number passes
+one way and not the other; `Sql.addOnModel` says so, and
+`Sql.addOnModelAllowed` that whatever the model answers is an outcome a
+database may give. On PostgreSQL the handler sends, in one transaction (or
+under `SAVEPOINT write` inside one): `add.before`, the insert, reads the
+number from the one row it returns (no row is its clash), asks `add.unfit`
+of the number and on a clash sends nothing more, then `add.rest`. A clash
+anywhere takes back all of it, the steps of `before` too. Outside a
+transaction it is run again at a conflict or a connection lost before
+`COMMIT`, as a write of several steps is. Scripted tests cover the order
+(`before` first), no row, `unfit`, a refusal before sending, and a refused
+add inside a transaction that then goes on.
+
 Not here yet: comparing the live database with `schema` on connecting
-(SW-8008's `Sql.verify`, called where the handler connects), a key the
-database makes (SW-8010), and SQL text as a `Reading`.
+(SW-8008's `Sql.verify`, called where the handler connects), and SQL text
+as a `Reading`.
 
 ## A key the database makes (SW-8004)
 

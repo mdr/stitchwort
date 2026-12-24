@@ -108,7 +108,9 @@ type Sql.Mark =
 --| The operations, which are the library's own: a program reads with
 --| `fetch`, writes with `save` and joins them with [`Sql.transaction`].
 --| `ask` is a read. `write` saves all of a write or none of it, and
---| answers the constraint that refused it. `mark` is a transaction's
+--| answers the constraint that refused it. `add` does the same for an
+--| insert whose key the database makes, and answers the number made.
+--| `mark` is a transaction's
 --| edge; marks nest, an inner `TakeBack` undoing only what was saved
 --| since its own `Begin`.
 --|
@@ -119,6 +121,7 @@ type Sql.Mark =
 ability Sql (db: Type) where
   ask: Sql.Statement → {Sql db} Sql.Answer db
   write: Sql.Write db → {Sql db} Result (Result () Sql.Clash) Text
+  add: Sql.Add db → {Sql db} Result (Result Nat Sql.Clash) Text
   mark: Sql.Mark → {Sql db} Result () Text
 
 --| The read's answer. Fails only on a real database: when it is broken,
@@ -194,6 +197,19 @@ def Sql.Groups.fetch (groups: Sql.Groups db k t): {Sql db, Fail} List (Sql.Group
 --| refused it, and then nothing of it was saved. Outside a transaction it
 --| is a transaction of its own.
 def Sql.Write.save (write: Sql.Write db): {Sql db, Fail} Result () Sql.Clash := (Sql.write write).orFail
+
+--| Saves the add, all of it or none, and answers the number the database
+--| made for the new row. Nothing is promised of the number but that no
+--| row had it: run a test on the model both ways round, which make
+--| different numbers ([`Sql.Way.gap`]).
+def Sql.Add.save (add: Sql.Add db): {Sql db, Fail} Result Nat Sql.Clash := (Sql.add add).orFail
+
+--| How far above the rows' numbers the model makes a new one: a
+--| different number each way, so a test that names a number passes one
+--| way and not the other.
+def Sql.Way.gap: (way: Sql.Way) → Nat
+  | Kept => 0
+  | Reversed => 1
 
 --| [`Sql.transaction`] given what it marks its edges with. A program has
 --| no [`Sql.Closed`] to call it with; it is here for theorems, which meet
@@ -271,6 +287,10 @@ def Sql.onModel (start: db) (way: Sql.Way) (prog: () → {Sql db | e} a): {e} (d
         match write.apply world.now with
           | Ok after => resume (Ok (Ok ())) { world | now = after }
           | Err clash => resume (Ok (Err clash)) world
+      | Sql.add add, resume => world =>
+        match add.run world.way.gap world.now with
+          | Ok saved => resume (Ok (Ok saved.fst)) { world | now = saved.snd }
+          | Err clash => resume (Ok (Err clash)) world
       | Sql.mark mark, resume => world => resume (Ok ()) (world.marked mark)
   go { now = start, kept = [], way }
 
@@ -290,5 +310,11 @@ def Sql.recording (prog: () → {Sql db | e} a): {Sql db | e} (List Text, a) :=
       | return result => sent => (sent, result)
       | Sql.ask statement, resume => sent => resume (Sql.ask statement) (sent ++ [statement.text])
       | Sql.write write, resume => sent => resume (Sql.write write) (sent ++ write.steps.map (.statement.text))
+      | Sql.add add, resume => sent =>
+        let answer := Sql.add add
+        let after := match answer with
+          | Ok (Ok key) => add.rest key
+          | _ => []
+        resume answer (sent ++ (add.before ++ add.steps ++ after).map (.statement.text))
       | Sql.mark mark, resume => sent => resume (Sql.mark mark) (sent ++ [mark.word])
   go []

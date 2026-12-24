@@ -18,7 +18,11 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --|       | Err why => IO.print "the database: ${why}"
 --|
 --| **What is sent.** A `fetch` or a `save` outside a transaction is one
---| statement, or for a write of several steps one transaction; either is
+--| statement, or for a write of several steps one transaction. An add
+--| ([`Sql.Add.save`]) is always a transaction: what goes before its
+--| insert, the insert, whose returned row is the number, and then what
+--| uses the number, unless that is known to be refused once the number
+--| is read; a refusal anywhere takes back all of it. Each of these is
 --| sent again when the server takes it back for a conflict with another
 --| connection. [`Sql.transaction`] is one serializable transaction, by
 --| the rules of [`Postgres.Connection.transaction`]: `BEGIN` travels with
@@ -136,6 +140,76 @@ def Sql.Live.steps (live: Sql.Live again):
           | Some clash => (Ok (Some clash), after)
           | None => after.steps rest
 
+--| A write's steps inside the open transaction: saved so far, or the
+--| clash that stopped them.
+def Sql.Live.writing (live: Sql.Live again) (steps: List Sql.Step):
+    {Net, Clock} (Result (Result () Sql.Clash) Postgres.Failure, Sql.Live again) :=
+  match live.steps steps with
+    | (Err failure, after) => (Err failure, after)
+    | (Ok (Some clash), after) => (Ok (Err clash), after)
+    | (Ok None, after) => (Ok (Ok ()), after)
+
+--| The number in the one row an add's insert returned.
+def Sql.Add.number (add: Sql.Add db) (answer: Postgres.Answer): Result Nat Postgres.Failure :=
+  let heading := answer.columns.map (column => (column.name, column.typeNumber))
+  let [values] := answer.rows else Err (OutOfTurn "an insert that returns its number answered more than one row")
+  match (Sql.Cell.zip heading values).map add.read with
+    | Some (Ok key) => Ok key
+    | _ => Err (OutOfTurn "the number the database made for a new row doesn't read")
+
+--| An add inside the open transaction, in the order its parts must go:
+--| `before`, the insert (the last of `steps`) with the number read from
+--| the row it returns, `unfit` asked of the number, then `rest`. The
+--| number, or the clash that stopped it, after which nothing more of it
+--| was sent.
+def Sql.Live.adding (live: Sql.Live again) (add: Sql.Add db):
+    {Net, Clock} (Result (Result Nat Sql.Clash) Postgres.Failure, Sql.Live again) :=
+  match add.steps.reverse with
+    | [] => (Err (OutOfTurn "an add with no insert to send"), live)
+    | [insert, ..earlier] =>
+      match live.steps (add.before ++ earlier.reverse) with
+        | (Err failure, after) => (Err failure, after)
+        | (Ok (Some clash), after) => (Ok (Err clash), after)
+        | (Ok None, ahead) =>
+          match ahead.send [insert.statement.query] with
+            | (Err failure, after) => (Err failure, after)
+            | (Ok answers, after) =>
+              match answers.last with
+                | None => (Err (OutOfTurn "one statement was not given one answer"), after)
+                | Some answer =>
+                  match insert.clash answer.rows.length with
+                    | Some clash => (Ok (Err clash), after)
+                    | None =>
+                      match add.number answer with
+                        | Err failure => (Err failure, after)
+                        | Ok key =>
+                          match add.unfit key with
+                            | Some clash => (Ok (Err clash), after)
+                            | None =>
+                              match after.steps (add.rest key) with
+                                | (Err failure, last) => (Err failure, last)
+                                | (Ok (Some clash), last) => (Ok (Err clash), last)
+                                | (Ok None, last) => (Ok (Ok key), last)
+
+--| `work` inside the open transaction, under a savepoint of its own, so
+--| that a clash takes back what `work` sent before it and leaves the rest
+--| of the transaction standing. The savepoint travels with `work`'s
+--| first statement, and its release or rollback with the next one.
+def Sql.Live.guarded (live: Sql.Live again)
+    (work: Sql.Live again → {Net, Clock} (Result (Result v Sql.Clash) Postgres.Failure, Sql.Live again)):
+    {Net, Clock} (Result (Result v Sql.Clash) Postgres.Failure, Sql.Live again) :=
+  match work { live | unsent = live.unsent ++ [Postgres.Query.plain "SAVEPOINT write"] } with
+    | (Err failure, after) => (Err failure, after)
+    | (Ok (Ok value), after) =>
+      (Ok (Ok value), { after | unsent = after.unsent ++ [Postgres.Query.plain "RELEASE SAVEPOINT write"] })
+    | (Ok (Err clash), after) => (
+      Ok (Err clash),
+      { after |
+        unsent = after.unsent
+          ++ [Postgres.Query.plain "ROLLBACK TO SAVEPOINT write", Postgres.Query.plain "RELEASE SAVEPOINT write"]
+      }
+    )
+
 --| What a failure inside a transaction says, the connection being
 --| rolled back or lost: nothing of the transaction was saved.
 def Sql.Live.unsaved (failure: Postgres.Failure): Text :=
@@ -188,39 +262,38 @@ def Sql.Live.lone (settings: Postgres.Settings) (schema: Sql.Schema) (query: Pos
             if failure.isConflict ∨ failure.isLoss then Sql.Live.lone settings schema query write tries after left
             else (Err "the database refused a statement: ${failure.describe}", after)
 
---| A write of several steps outside a transaction, as a transaction of
---| its own, with `left` tries left of `tries`. A clash takes back the
---| steps before it and commits what was read, as a refusal does. It runs
+--| A write of several steps, or an add, outside a transaction (`work`
+--| sends it), as a transaction of its own, with `left` tries left of
+--| `tries`. A clash takes back the steps before it and commits what was
+--| read, as a refusal does. It runs
 --| again at a conflict, and when the connection is lost before `COMMIT`
 --| is sent; never when `COMMIT`'s answer is lost.
-def Sql.Live.together (settings: Postgres.Settings) (schema: Sql.Schema) (steps: List Sql.Step)
+def Sql.Live.together (settings: Postgres.Settings) (schema: Sql.Schema)
+    (work: Sql.Live () → {Net, Clock} (Result (Result v Sql.Clash) Postgres.Failure, Sql.Live ()))
     (tries: Nat) (connection: Postgres.Connection):
-    (left: Nat) → {Net, Clock} (Result (Result () Sql.Clash) Text, Postgres.Connection)
+    (left: Nat) → {Net, Clock} (Result (Result v Sql.Clash) Text, Postgres.Connection)
   | Zero => (Err (Sql.Live.triedOut "the write" tries), connection)
   | Succ left =>
     match Sql.Live.ready settings schema connection with
       | Err why => (Err why, connection)
       | Ok link =>
         match link.look 10 with
-          | (Err _, gone) => Sql.Live.together settings schema steps tries gone left
+          | (Err _, gone) => Sql.Live.together settings schema work tries gone left
           | (Ok _, looked) =>
             let opened: Sql.Live () := { connection = looked, depth = 1, unsent = Postgres.Connection.opening }
-            match opened.steps steps with
+            match work opened with
               | (Err failure, after) =>
                 if failure.isConflict ∨ failure.isLoss then
-                  Sql.Live.together settings schema steps tries after.connection.rolledBack left
+                  Sql.Live.together settings schema work tries after.connection.rolledBack left
                 else (Err (Sql.Live.unsaved failure), after.connection.rolledBack)
-              | (Ok clash, after) =>
-                let ending := if clash.isSome then Postgres.Connection.declining else Postgres.Connection.saving
-                let result: Result () Sql.Clash := match clash with
-                  | Some refusal => Err refusal
-                  | None => Ok ()
+              | (Ok result, after) =>
+                let ending := if result.isErr then Postgres.Connection.declining else Postgres.Connection.saving
                 match after.connection.closing ending with
                   | (Committed, closed) => (Ok result, closed)
-                  | (Again, closed) => Sql.Live.together settings schema steps tries closed left
+                  | (Again, closed) => Sql.Live.together settings schema work tries closed left
                   | (Unsaved why, closed) => (Err (Sql.Live.unsaved why), closed)
                   | (Unanswered why, closed) =>
-                    (Err (if clash.isSome then Sql.Live.unsaved (Lost why) else Sql.Live.nobodyKnows why), closed)
+                    (Err (if result.isErr then Sql.Live.unsaved (Lost why) else Sql.Live.nobodyKnows why), closed)
 
 --| A write outside a transaction: nothing for no steps, one statement
 --| for one, a transaction for more.
@@ -236,7 +309,7 @@ def Sql.Live.written (settings: Postgres.Settings) (schema: Sql.Schema) (steps: 
           (match step.clash answer.rows.length with
             | Some clash => (Ok (Err clash), after)
             | None => (Ok (Ok ()), after)))
-    | _ => Sql.Live.together settings schema steps tries connection tries
+    | _ => Sql.Live.together settings schema (.writing steps) tries connection tries
 
 --| What a failure at a statement inside a transaction does. A conflict
 --| runs the outermost transaction again; so does a lost connection, on a
@@ -320,35 +393,29 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema)
               | None, Some why => resume (Err why) live
               | None, None =>
                 if 0 < live.depth then
-                  -- A clash at a later step takes back the steps before it, to a savepoint that
-                  -- travels with the first; a write of one step has nothing to take back.
-                  let guarded := 1 < write.steps.length
-                  let ready :=
-                    if guarded then { live | unsent = live.unsent ++ [Postgres.Query.plain "SAVEPOINT write"] }
-                    else live
-                  (match ready.steps write.steps with
+                  -- A write of one step has nothing before it to take back, so it needs no savepoint.
+                  let sent :=
+                    if 1 < write.steps.length then live.guarded (.writing write.steps) else live.writing write.steps
+                  (match sent with
                     | (Err failure, after) =>
                       Sql.Live.stopped after settings schema failure (why now => resume (Err why) now)
-                    | (Ok None, after) =>
-                      resume
-                        (Ok (Ok ()))
-                        (if guarded then
-                           { after | unsent = after.unsent ++ [Postgres.Query.plain "RELEASE SAVEPOINT write"] }
-                         else after)
-                    | (Ok (Some clash), after) =>
-                      resume
-                        (Ok (Err clash))
-                        (if guarded then
-                           { after |
-                             unsent = after.unsent
-                               ++ [
-                                 Postgres.Query.plain "ROLLBACK TO SAVEPOINT write",
-                                 Postgres.Query.plain "RELEASE SAVEPOINT write"
-                               ]
-                           }
-                         else after))
+                    | (Ok result, after) => resume (Ok result) after)
                 else
                   (match Sql.Live.written settings schema write.steps tries live.connection with
+                    | (Ok result, after) => resume (Ok result) (Sql.Live.idle after)
+                    | (Err why, after) => resume (Err why) (Sql.Live.idle after))
+          | Sql.add add, resume => live =>
+            match add.refused, live.broken with
+              | Some clash, _ => resume (Ok (Err clash)) live
+              | None, Some why => resume (Err why) live
+              | None, None =>
+                if 0 < live.depth then
+                  (match live.guarded (.adding add) with
+                    | (Err failure, after) =>
+                      Sql.Live.stopped after settings schema failure (why now => resume (Err why) now)
+                    | (Ok result, after) => resume (Ok result) after)
+                else
+                  (match Sql.Live.together settings schema (.adding add) tries live.connection tries with
                     | (Ok result, after) => resume (Ok result) (Sql.Live.idle after)
                     | (Err why, after) => resume (Err why) (Sql.Live.idle after))
           | Sql.mark mark, resume => live =>

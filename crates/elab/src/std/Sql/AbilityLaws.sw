@@ -66,6 +66,25 @@ theorem Sql.saveOnModel ∀ (write: Sql.Write db) (way: Sql.Way) (state: db):
     | Ok after => byComputing
     | Err clash => byComputing
 
+--| An add under the model is the add run with the way's gap: the state
+--| it leaves and the number, or the state as it was and the refusal. It
+--| never fails there.
+theorem Sql.addOnModel ∀ (add: Sql.Add db) (way: Sql.Way) (state: db):
+    Sql.onModel state way (() => Fail.toResult (() => add.save))
+      = match add.run way.gap state with
+        | Ok saved => (saved.snd, Ok (Ok saved.fst))
+        | Err clash => (state, Ok (Err clash)) :=
+  match ran: add.run way.gap state with
+    | Ok saved => byComputing
+    | Err clash => byComputing
+
+--| So whatever the model answers an add is an answer a database may
+--| give ([`Sql.Add.Allows`]): a theorem about every allowed outcome
+--| covers a handler run on the model, either way.
+theorem Sql.addOnModelAllowed ∀ (add: Sql.Add db) (way: Sql.Way) (state: db):
+    add.Allows state (add.run way.gap state) :=
+  add.runAllowed way.gap state
+
 --| For this library's tests: a transaction that saves `write` and then
 --| throws.
 def Sql.Example.saveThenRefuse (write: Sql.Write db): {Sql db, Fail, Throw Text} () := Sql.transaction (() =>
@@ -120,6 +139,7 @@ def Sql.Example.answering (heading: List (Text, Nat)) (rows: List (List (Option 
     | return result => result
     | Sql.ask statement, resume => resume (Cells heading rows)
     | Sql.write write, resume => resume (Ok (Ok ()))
+    | Sql.add add, resume => resume (Ok (Ok 0))
     | Sql.mark mark, resume => resume (Ok ())
 
 test "Sql: an unordered fetch comes the model's way round, and an ordered one doesn't" :=
@@ -177,3 +197,11 @@ test "Sql: a database's rows are read back, and a row that doesn't read is a fai
     == Ok [(2, Some 1), (5, None)]
     ∧ Sql.Example.answering heading [[None, None]] (() => Fail.toResult (() => all.fetch))
       == Err "the database's answer doesn't read: pairs.a: a null, and the type here is not an Option"
+
+test "Sql: on the model an add answers a number no row has, a different one each way, and its sending is recorded" :=
+  let add := Sql.Example.numbered.add (a => (a, Some 5)) |> .then (a => Sql.Example.numbered.change (a, Some a))
+  let saved: Sql.Way → (List (Nat, Option Nat), Result (Result Nat Sql.Clash) Text) := way =>
+    Sql.onModel [(1, None)] way (() => Fail.toResult (() => add.save))
+  saved Kept == ([(2, Some 2), (1, None)], Ok (Ok 2))
+    ∧ saved Reversed == ([(3, Some 3), (1, None)], Ok (Ok 3))
+    ∧ (Sql.onModel [(1, None)] Kept (() => Sql.recording (() => Fail.toResult (() => add.save)))).snd.fst.length == 3

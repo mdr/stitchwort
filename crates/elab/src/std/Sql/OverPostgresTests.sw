@@ -1,5 +1,6 @@
 import Sql.Answer (Cells)
-import Sql.Clash (Taken)
+import Sql.Clash (Taken, CantHold, NotMade)
+import Sql.Wrong (Unreadable)
 import Postgres.Status (Idle, InTransaction, FailedTransaction)
 
 -- Tests of `Sql.overPostgres` (Sql/OverPostgres.sw) against scripted
@@ -12,9 +13,18 @@ import Postgres.Status (Idle, InTransaction, FailedTransaction)
 
 def Sql.Tests.plain (text: Text): Sql.Statement := { text, values = [] }
 
+--| A write that is always saved leaves the model as it was: the law the
+--| writes of these tests owe.
+theorem Sql.Tests.kept ∀ (state after: ()) (saved: Ok state = (Ok after: Result () Sql.Clash)): after = state :=
+  match state, after with | (), () => byComputing
+
 --| A write of these statements, which never clashes.
-def Sql.Tests.writing (texts: List Text): Sql.Write () :=
-  { steps = texts.map (text => { statement = Sql.Tests.plain text }), apply = Ok }
+def Sql.Tests.writing (texts: List Text): Sql.Write () := {
+  steps = texts.map (text => { statement = Sql.Tests.plain text }),
+  apply = Ok,
+  does = state => state,
+  saves = Sql.Tests.kept
+}
 
 --| How a write ended, in a line.
 def Sql.Tests.how: (saved: Result () Sql.Clash) → Text
@@ -269,7 +279,9 @@ def Sql.Tests.twoSteps: Sql.Write () := {
       noRow = Some (Taken "seats")
     }
   ],
-  apply = Ok
+  apply = Ok,
+  does = state => state,
+  saves = Sql.Tests.kept
 }
 
 def Sql.Tests.secondStep: List Text := ["insert into seats values ('bob') on conflict do nothing returning who"]
@@ -294,7 +306,14 @@ test "Sql.overPostgres: a write of several steps outside a transaction is one of
 
 test "Sql.overPostgres: a write refused before anything is sent sends nothing" :=
   Sql.Tests.talk 3 [Postgres.Tests.goodbye] (() =>
-    Sql.Tests.how ({ steps = [], refused = Some (Taken "seats"), apply = Ok }: Sql.Write ()).save)
+    Sql.Tests.how
+      ({
+        steps = [],
+        refused = Some (Taken "seats"),
+        apply = Ok,
+        does = state => state,
+        saves = Sql.Tests.kept
+      }: Sql.Write ()).save)
     == ("refused: Taken \"seats\"", [])
 
 test "Sql.overPostgres: inside a transaction a clash at a later step goes back to a savepoint, and the transaction goes on" :=
@@ -465,3 +484,120 @@ test "Sql.overPostgres: with the database down each operation makes one attempt 
       "failed: can't reach the database: can't connect: Refused; failed: can't reach the database: can't connect: Refused",
       []
     )
+
+-- ── A key the database makes ─────────────────────────────────────────────
+
+def Sql.Tests.step (text: Text): Sql.Step := { statement = Sql.Tests.plain text }
+
+--| An add by hand: a note in the log first, the insert that returns its
+--| number, then a status that uses the number. A number over 99 is one
+--| the status can't hold.
+def Sql.Tests.adding: Sql.Add () := {
+  refused = None,
+  before = [Sql.Tests.step "insert into log values ('adding')"],
+  steps = [
+    { statement = Sql.Tests.plain "insert into parcels default values returning id", noRow = Some (Taken "parcels") }
+  ],
+  read = match
+    | [{ text = Some number, .. }] if number.toNat.isSome => Ok (number.toNat.getOr 0)
+    | _ => Err Sql.Tests.unread,
+  rest = key => [Sql.Tests.step "insert into statuses values (${key})"],
+  fresh = state key => True,
+  apply = key state => Ok state,
+  does = key state => state,
+  saves = key => Sql.Tests.kept,
+  above = state => 0,
+  aboveFresh = state gap => byComputing,
+  unfit = key => if 99 < key then Some (CantHold "statuses" "parcel") else None
+}
+
+def Sql.Tests.unread: Sql.Unread := { table = "parcels", column = "id", wrong = Unreadable }
+
+--| How an add ended, in a line.
+def Sql.Tests.made: (saved: Result Nat Sql.Clash) → Text
+  | Ok key => "made ${key}"
+  | Err clash => "refused: ${clash}"
+
+def Sql.Tests.addBegun: Net.Exchange :=
+  Postgres.Tests.hears ["BEGIN ISOLATION LEVEL SERIALIZABLE", "SAVEPOINT body", "insert into log values ('adding')"] [
+    Postgres.Tests.did "BEGIN",
+    Postgres.Tests.did "SAVEPOINT",
+    Postgres.Tests.did "INSERT 0 1",
+    Postgres.Tests.ready InTransaction
+  ]
+
+def Sql.Tests.addInsert (rows: List Text): Net.Exchange :=
+  Postgres.Tests.hears ["insert into parcels default values returning id"] [
+    Postgres.Tests.gave rows,
+    Postgres.Tests.ready InTransaction
+  ]
+
+test "Sql.overPostgres: an add sends what goes before it first, then the insert, then what uses the number, in one transaction" :=
+  Sql.Tests.talk 3
+    [
+      Sql.Tests.addBegun,
+      Sql.Tests.addInsert ["7"],
+      Postgres.Tests.hears ["insert into statuses values (7)"] Postgres.Tests.inserted,
+      Sql.Tests.committed,
+      Postgres.Tests.goodbye
+    ]
+    (() => Sql.Tests.made Sql.Tests.adding.save)
+    == ("made 7", [])
+
+test "Sql.overPostgres: an add whose insert returns no row is refused, and what went before it is taken back" :=
+  Sql.Tests.talk 3 [Sql.Tests.addBegun, Sql.Tests.addInsert [], Sql.Tests.declined, Postgres.Tests.goodbye] (() =>
+    Sql.Tests.made Sql.Tests.adding.save)
+    == ("refused: Taken \"parcels\"", [])
+
+test "Sql.overPostgres: a number the rest can't hold is refused once it is read, the rest is not sent, and the insert is taken back" :=
+  Sql.Tests.talk 3 [Sql.Tests.addBegun, Sql.Tests.addInsert ["100"], Sql.Tests.declined, Postgres.Tests.goodbye] (() =>
+    Sql.Tests.made Sql.Tests.adding.save)
+    == ("refused: CantHold \"statuses\" \"parcel\"", [])
+
+test "Sql.overPostgres: an add refused before sending sends nothing" :=
+  Sql.Tests.talk 3 [Postgres.Tests.goodbye] (() =>
+    Sql.Tests.made { Sql.Tests.adding | refused = Some (NotMade "parcels") }.save)
+    == ("refused: NotMade \"parcels\"", [])
+
+test "Sql.overPostgres: inside a transaction an add is under a savepoint, and a refused one leaves the transaction going" :=
+  Sql.Tests.talk 3
+    [
+      Postgres.Tests.hears
+        ["BEGIN ISOLATION LEVEL SERIALIZABLE", "SAVEPOINT body", "SAVEPOINT write", "insert into log values ('adding')"]
+        [
+          Postgres.Tests.did "BEGIN",
+          Postgres.Tests.did "SAVEPOINT",
+          Postgres.Tests.did "SAVEPOINT",
+          Postgres.Tests.did "INSERT 0 1",
+          Postgres.Tests.ready InTransaction
+        ],
+      Sql.Tests.addInsert [],
+      Postgres.Tests.hears
+        ["ROLLBACK TO SAVEPOINT write", "RELEASE SAVEPOINT write", "SAVEPOINT write",
+          "insert into log values ('adding')"]
+        [
+          Postgres.Tests.did "ROLLBACK",
+          Postgres.Tests.did "RELEASE",
+          Postgres.Tests.did "SAVEPOINT",
+          Postgres.Tests.did "INSERT 0 1",
+          Postgres.Tests.ready InTransaction
+        ],
+      Sql.Tests.addInsert ["8"],
+      Postgres.Tests.hears ["insert into statuses values (8)"] Postgres.Tests.inserted,
+      Postgres.Tests.hears ["RELEASE SAVEPOINT write", "COMMIT"] [
+        Postgres.Tests.did "RELEASE",
+        Postgres.Tests.did "COMMIT",
+        Postgres.Tests.ready Idle
+      ],
+      Postgres.Tests.goodbye
+    ]
+    (() =>
+      match Throw.toResult (() =>
+        Sql.transaction
+          ((() =>
+            let first := Sql.Tests.adding.save
+            let second := Sql.Tests.adding.save
+            "${Sql.Tests.made first}, then ${Sql.Tests.made second}"): () → {Sql (), Fail, Throw Text} Text)) with
+        | Ok said => said
+        | Err why => why)
+    == ("refused: Taken \"parcels\", then made 8", [])
