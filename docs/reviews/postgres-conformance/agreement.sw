@@ -740,6 +740,69 @@ def heavyCases: List Case := [
   }
 ]
 
+-- Numbers the database makes (`Sql.Made`, `Sql.Add`): notes whose `id` is
+-- an identity column, and tags, each keyed by a note's number.
+
+type Note = { id: Nat, label: Text, weight: Nat }
+type Tag = { note: Nat, word: Text }
+type Ledger = { notes: List Note, tags: List Tag }
+
+def Notes.id: Sql.Column Note Nat := { name = "id", get = .id, put = r x => { r | id = x } }
+def Notes.label: Sql.Column Note Text := { name = "label", get = .label, put = r x => { r | label = x } }
+def Notes.weight: Sql.Column Note Nat := { name = "weight", get = .weight, put = r x => { r | weight = x } }
+def Tags.note: Sql.Column Tag Nat := { name = "note", get = .note, put = r x => { r | note = x } }
+def Tags.word: Sql.Column Tag Text := { name = "word", get = .word, put = r x => { r | word = x } }
+
+def Notes.table: Sql.Table Ledger Note := {
+  name = "notes",
+  shape = Sql.Shape.of ((id: Nat) (label: Text) (weight: Nat) => { id, label, weight })
+    |> .with Notes.id
+    |> .with Notes.label
+    |> .with Notes.weight,
+  whole = note => byComputing,
+  key = Notes.id.unique,
+  unique = [Notes.label.unique],
+  rows = .notes,
+  put = ledger rows => { ledger | notes = rows },
+  stored = ledger rows => byComputing
+}
+
+def Tags.table: Sql.Table Ledger Tag := {
+  name = "tags",
+  shape = Sql.Shape.of ((note: Nat) (word: Text) => { note, word }) |> .with Tags.note |> .with Tags.word,
+  whole = tag => byComputing,
+  key = Tags.note.unique,
+  rows = .tags,
+  put = ledger rows => { ledger | tags = rows },
+  stored = ledger rows => byComputing
+}
+
+def Notes.made: Sql.Made Ledger Note := Notes.table.makes Notes.id
+
+def madeTables: List Text := ["drop table if exists notes, tags",
+  "create table notes (id bigint generated always as identity primary key, label text not null unique, weight bigint not null)",
+  "create table tags (note bigint primary key, word text not null)"]
+
+--| Tags in the way of numbers the database is about to make: an add that
+--| goes on to tag its note with its own number clashes there, after the
+--| number was made, so the number is used up and the next is past a gap.
+def tagsInTheWay: List Tag :=
+  [{ note = 3, word = "third" }, { note = 4, word = "fourth" }, { note = 9, word = "ninth" }]
+
+--| An add: a note alone, or a note and a tag that uses its number. Labels
+--| repeat, so some clash; some values no column can hold.
+def genAdd (): {State Nat} (Text, Sql.Add Ledger) :=
+  let label := pick ["a", "b", "c", "d", "e", "f", "g", "h", "o'brien", "zero\u{0}byte"] "a"
+  let weight := pick [0, 5, largest, largest + 1] 0
+  let note := Notes.made.insert (id => { id, label, weight })
+  let word := pick ["red", "", "zero\u{0}byte"] "red"
+  let other := pick [1, 2] 1
+  match Random.drawBelow 4 with
+    | 0 => ("add a note", note)
+    | 1 => ("add a note", note)
+    | 2 => ("add a note and its tag", note.then (key => Tags.table.insert { note = key, word }))
+    | _ => ("add a note and a tag of another", note.then (key => Tags.table.insert { note = other, word }))
+
 -- Running
 
 --| The cases whose difference is known, by the start of their names:
@@ -881,6 +944,90 @@ def Run.plainly (run: Run) (texts: List Text): {Net, Clock, IO} Run :=
       IO.print "DIFFERENCE: the tables could not be made: ${failure.describe}"
       { run | connection = after, differences = run.differences + 1 }
 
+def Run.writeSteps (run: Run) (steps: List Sql.Step): {Net, Clock, IO} Run :=
+  let (answer, after) := run.connection.run (steps.map (step => send step.statement))
+  match answer with
+    | Ok _ => { run | connection = after }
+    | Err failure =>
+      IO.print "DIFFERENCE: rows could not be stored: ${failure.describe}"
+      { run | connection = after, differences = run.differences + 1 }
+
+--| An add's steps inside a transaction: the insert, whose row back is the
+--| new number, then what uses the number. The number, or `None` when no
+--| number could be read.
+def performAdd (add: Sql.Add Ledger): {Postgres.Asking, Throw Sql.Clash} Option Nat := match add.steps with
+  | [] => None
+  | [step, ..more] =>
+    let answer := Postgres.Asking.ask (send step.statement)
+    match step.noRow with
+      | Some clash if answer.rows.isEmpty => Throw.throw clash
+      | _ =>
+        match readRows add.read answer with
+          | Ok [key] =>
+            match add.unfit key with
+              | Some clash => Throw.throw clash
+              | None =>
+                performSteps (more ++ add.rest key)
+                Some key
+          | _ => None
+
+def Run.ledger (run: Run) (name: Text) (state: Ledger): {Net, Clock, IO} Run :=
+  run.readAll [ofQuery "notes after ${name}" state Notes.table.all, ofQuery "tags after ${name}" state Tags.table.all]
+
+--| Sends an add as one transaction and compares what came back with what
+--| `Sql.Add.Allows` allows: saved with a number no row had and the
+--| tables the model has with that number, or refused for a cause the
+--| model has with some number no row had. A refusal doesn't say which
+--| number the database made, so the numbers tried are the small ones and
+--| the model's own, `above`. Answers the model to go on from.
+def Run.add (run: Run) (state: Ledger) (name: Text) (add: Sql.Add Ledger): {Net, Clock, IO} (Run, Ledger) :=
+  let (ended, after) := match add.refused with
+    | Some clash => (Declined clash, run.connection)
+    | None => run.connection.transaction (tries := 3) (() => performAdd add)
+  let refusals :=
+    ((1 ..= 60) ++ [add.above state]).filter (add.fresh state)
+      |> .filterMap (key =>
+        match add.apply key state with
+          | Err clash => Some clash
+          | Ok _ => None)
+  let modelSays := match refusals with
+    | [] => "saved, with a number no row has"
+    | [clash, .._] => "saved with a number no row has, or with some numbers refused: ${clash}"
+  let (next, serverSays) := match ended with
+    | Saved (Some key) =>
+      (match add.apply key state with
+        | Ok left if add.fresh state key => (Some left, "saved")
+        | Ok _ => (None, "saved, with the number ${key}, which a row had")
+        | Err clash => (None, "saved, with the number ${key}; the model with it: refused: ${clash}"))
+    | Saved None => (None, "saved, and no number could be read")
+    | Declined clash => (if clash ∈ refusals then Some state else None, "refused: ${clash}")
+    | NotSaved (StatementRefused error) =>
+      (if refusals.any (expected => fits expected error.code) then Some state else None, error.describe)
+    | NotSaved why => (None, why.describe)
+    | NobodyKnows why => (None, "nobody knows: ${why.describe}")
+  let sent := add.steps.map .statement ++ (add.rest (add.above state)).map .statement
+  let outcome :=
+    { run | connection = after }.settle
+      "${name}: how it ended"
+      sent
+      (if next.isSome then None else Some (modelSays, serverSays))
+  let now := next.getOr state
+  (outcome.ledger name now, now)
+
+--| A run of generated adds, each on the tables the last one left, so the
+--| numbers have the gaps that refused adds leave.
+def Run.adds (run: Run) (seed count: Nat): {Net, Clock, IO} Run :=
+  let adds := Random.eval seed (() =>
+    (0 ..< count).map (number =>
+      let (name, add) := genAdd ()
+      ("${name} ${number}", add)))
+  let start: Ledger := { notes = [], tags = tagsInTheWay }
+  let ready :=
+    run.plainly ["truncate notes restart identity", "truncate tags"]
+      |> .writeSteps (tagsInTheWay.flatMap (tag => (Tags.table.insert tag).steps))
+      |> .ledger "storing the tags" start
+  (adds.foldLeft (ready, start) ((soFar, state) (name, add) => soFar.add state name add)).fst
+
 --| One generated model with `count` queries and a third as many writes.
 def Run.round (run: Run) (seed count: Nat): {Net, Clock, IO} Run :=
   let (depot, queries, writes) := Random.eval seed (() =>
@@ -911,6 +1058,8 @@ def compare (connection: Postgres.Connection) (seed count: Nat): {Net, Clock, IO
       |> .writeAll big fixedWrites
       |> .fill heavy
       |> .readAll heavyCases
+      |> .plainly madeTables
+      |> .adds seed count
   (0 ..< 3).foldLeft fixed (soFar round => soFar.round (seed + round) count)
 
 def main (): {IO} ExitStatus := Net.real (() =>
