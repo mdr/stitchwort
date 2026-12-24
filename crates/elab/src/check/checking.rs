@@ -1463,6 +1463,9 @@ pub(super) fn check_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Resu
     {
         return compare(cx, term, &found, &expected).map(Special::Done);
     }
+    if let Some(error) = crate::data_auto::former_as_function(cx, expr, &expected)? {
+        return Err(error);
+    }
     crate::matching::check_clause_result(cx, expr, &expected)?;
     if cx.e.divergence_case_body() {
         let (term, found) = infer_unrun(cx, expr)?;
