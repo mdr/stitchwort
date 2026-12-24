@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-FALSE] Error: `Http.Header.fine "Cache-Control" "no-store"` is false, so `Http.Header.of` can't be called
+   ╭─[ reject/auto-false-part.sw:7:27 ]
+   │
+ 7 │ def cache: Http.Header := Http.Header.of "Cache-Control" "no-store"
+   │                           ────────────────────┬────────────────────  
+   │                                               ╰────────────────────── this needs a proof that can't exist
+   │ 
+   │ Note 1: the part of it that is false is `name.all (char => Http.Header.tokenChar char.toNat)`, in `Http.Header.fine`
+   │ 
+   │ Note 2: the first item it is false for is `'C'`
+───╯

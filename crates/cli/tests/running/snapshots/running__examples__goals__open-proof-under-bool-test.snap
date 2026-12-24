@@ -1,0 +1,91 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `guarded`
+    ╭─[ goals/open-proof-under-bool-test.sw:10:105 ]
+    │
+ 10 │ def guarded (xs: List Nat) (a x: Nat): Nat := if a >= xs.length || x == 3 then 0 else xs.getLt a [ok := ?]
+    │                                                                                                         ┬  
+    │                                                                                                         ╰── xs: List Nat
+    │                                                                                                             a: Nat
+    │                                                                                                             x: Nat
+    │                                                                                                             _: (xs.length <= a || x == 3) = False
+    │                                                                                                             ⊢ a < xs.length
+────╯
+[GOAL] Goal: in `inTest`
+    ╭─[ goals/open-proof-under-bool-test.sw:14:29 ]
+    │
+ 14 │   else if xs.getLt a [ok := ?] == 2 then 0
+    │                             ┬  
+    │                             ╰── xs: List Nat
+    │                                 a: Nat
+    │                                 b: Nat
+    │                                 x: Nat
+    │                                 _: (6 <= b || x == 3) = False
+    │                                 ⊢ a < xs.length
+────╯
+[GOAL] Goal: in `twoInAChain`
+    ╭─[ goals/open-proof-under-bool-test.sw:19:29 ]
+    │
+ 19 │   else if xs.getLt a [ok := ?] == x then 0
+    │                             ┬  
+    │                             ╰── xs: List Nat
+    │                                 ys: List Nat
+    │                                 a: Nat
+    │                                 b: Nat
+    │                                 x: Nat
+    │                                 _: (xs.length <= a || x == 3) = False
+    │                                 ⊢ a < xs.length
+────╯
+[GOAL] Goal: in `twoInAChain`
+    ╭─[ goals/open-proof-under-bool-test.sw:21:26 ]
+    │
+ 21 │   else ys.getLt b [ok := ?]
+    │                          ┬  
+    │                          ╰── xs: List Nat
+    │                              ys: List Nat
+    │                              a: Nat
+    │                              b: Nat
+    │                              x: Nat
+    │                              _: (xs.length <= a || x == 3) = False
+    │                              _: (xs.getLt a == x) = False
+    │                              _: (ys.length <= b || x == 4) = False
+    │                              ⊢ b < ys.length
+────╯
+[GOAL] Goal: in `inLocal`
+    ╭─[ goals/open-proof-under-bool-test.sw:26:31 ]
+    │
+ 26 │     else if xs.getLt a [ok := ?] == k then 0
+    │                               ┬  
+    │                               ╰── xs: List Nat
+    │                                   a: Nat
+    │                                   x: Nat
+    │                                   k: Nat
+    │                                   _: (xs.length <= a || k == 3) = False
+    │                                   ⊢ a < xs.length
+────╯
+[GOAL] Goal: in `inLocal`
+    ╭─[ goals/open-proof-under-bool-test.sw:27:25 ]
+    │
+ 27 │     else small k [ok := ?]
+    │                         ┬  
+    │                         ╰── xs: List Nat
+    │                             a: Nat
+    │                             x: Nat
+    │                             k: Nat
+    │                             _: (xs.length <= a || k == 3) = False
+    │                             _: (xs.getLt a == k) = False
+    │                             ⊢ k ≤ 5
+────╯
+[GOAL] Goal: in `inLambda`
+    ╭─[ goals/open-proof-under-bool-test.sw:31:79 ]
+    │
+ 31 │   indices.map (i => if i >= xs.length || i == 3 then 0 else xs.getLt i [ok := ?])
+    │                                                                               ┬  
+    │                                                                               ╰── xs: List Nat
+    │                                                                                   indices: List Nat
+    │                                                                                   i: Nat
+    │                                                                                   _: (xs.length <= i || i == 3) = False
+    │                                                                                   ⊢ i < xs.length
+────╯

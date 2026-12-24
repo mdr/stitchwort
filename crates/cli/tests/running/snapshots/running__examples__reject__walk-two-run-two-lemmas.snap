@@ -33,5 +33,5 @@ try: write a method section
     │ 
     │ Note 2: name the one wanted in the brackets: a walk never chooses between two
     │ 
-    │ Note 3: the goal there is Parse.Follows SameNat SameNat (arg => hereTwice ()) (arg => hereTwice ())
+    │ Note 3: the goal there is Parse.Follows SameNat SameNat (_ => hereTwice ()) (_ => hereTwice ())
 ────╯

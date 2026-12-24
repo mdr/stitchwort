@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Probe.read b1d87db9f99a690fa60b7733c3b0aa18280423e87d7b606b00d4b5e6a698df7f
+Probe.size ca2a7b0074131e27263937aa567fc996a1a2f5766389aafa089e8f203ed44530
+Probe.size.%match1 31bf08cc0575b64c1d83eef7d21fca5b784efaff5e29f7ea1d02592718eb14f0
+Probe.test "nothing read" 2583e70ebebc8c787e3cbde2ff10db6b092706ad6f14fa74702f735d8709269a

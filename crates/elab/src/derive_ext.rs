@@ -102,6 +102,7 @@ impl Elaborator {
     fn ext_source(&self, d: DataId, kinds: &[crate::derive::Field]) -> (Decl, Decl) {
         let data = self.kernel.data(d);
         let ty_name = self.relative_to_root(data.name());
+        let ty_exact = self.exact_type(d);
         let span = data.span();
         let n = |text: &str| ast::Name {
             text: text.to_string(),
@@ -144,7 +145,7 @@ impl Elaborator {
                 .map(|(_, h)| h.clone())
                 .expect("a data field")
         };
-        let this = (0..np).fold(var(&ty_name), |f, j| {
+        let this = (0..np).fold(var(&ty_exact), |f, j| {
             let arg = var(&params[j]);
             let arg = if data.auto_params().get(j) == Some(&true) {
                 Expr::NamedArg(n(&params[j]), Box::new(arg), span, Bracket::Square)

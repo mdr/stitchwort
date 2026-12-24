@@ -1,0 +1,6 @@
+namespace V10
+import Counts (Tally, Voter, Count, Mark)
+import Std (Nat)
+def f: Mark → Nat
+  | Mark.Tick n => n
+  | Mark.Cross => 0

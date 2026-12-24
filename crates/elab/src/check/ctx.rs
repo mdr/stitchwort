@@ -25,6 +25,7 @@ impl<'e> Ctx<'e> {
             tree_start: 0,
             scrutinees: Vec::new(),
             unread_scrutinees: Vec::new(),
+            stated: Vec::new(),
             reify_display: None,
             cases: None,
             auto_call: None,
@@ -80,6 +81,7 @@ impl<'e> Ctx<'e> {
             tree_start: 0,
             scrutinees: Vec::new(),
             unread_scrutinees: Vec::new(),
+            stated: Vec::new(),
             reify_display: None,
             cases: None,
             auto_call: None,
@@ -382,6 +384,40 @@ impl<'e> Ctx<'e> {
             reach,
             goal: refined.goal,
         })
+    }
+
+    /// In the branch of a named `match h: p` just entered for the variable
+    /// `x`, `h: p` as the source states `p`, where that is the same type as
+    /// the equation `h` was bound with (the `True` branch's, for a decision
+    /// that computes to `p`'s own test). `match h: 3 ≤ 5` matches the `Bool`
+    /// `Nat.leq 3 5`, which computes, so `h` would be `True = True`, which no
+    /// longer says what `k` is to a function that takes `n ≤ k`; over a
+    /// variable (`n ≤ 5`) the test stays, and with it the numbers (SW-7869).
+    ///
+    /// Only in a body's second attempt
+    /// (`Elaborator::propositions_retried`), so a `match` that checks with
+    /// the equation keeps it.
+    pub(crate) fn restate(&mut self, x: usize) -> Result<()> {
+        let Some(s) = self.stated.iter().rev().find(|s| s.matched == x) else {
+            return Ok(());
+        };
+        if !self.e.decl.settle_propositions.get() {
+            self.e.decl.proposition_waited.set(true);
+            return Ok(());
+        }
+        let (equation, g, level) = (s.equation, self.g(), self.level());
+        let prop = self.eval(&s.prop.shift(&g, level - s.base, 0)?)?;
+        let same = super::within_read_steps(&g, || {
+            stitchwort_core::value::conv(&g, level, &self.types[equation], &prop)
+        })?;
+        if same == Some(true) {
+            self.types.0[equation] = prop;
+            if let Some(reach) = self.reach.get_mut(equation) {
+                *reach = VarReach::Unknown;
+            }
+            self.change_wholesale();
+        }
+        Ok(())
     }
 
     /// Binds variable 0, hidden, with the closed type `ty`, which holds no

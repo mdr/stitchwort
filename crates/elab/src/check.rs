@@ -244,6 +244,9 @@ pub struct Ctx<'e> {
     /// [`READ_STEPS`], for rewriting a goal along a named one's
     /// ([`Ctx::refined_again`]).
     pub(crate) unread_scrutinees: Vec<(usize, Term, Span, usize, Option<usize>)>,
+    /// The propositions the scrutinees of the named `match`es whose
+    /// alternatives are being checked state ([`Stated`]).
+    pub(crate) stated: Vec<Stated>,
     /// How to show the goal of a `?` that is a `match reify`'s `return`
     /// clause (`reify.rs`); display only.
     pub(crate) reify_display: Option<ReifyDisplay>,
@@ -322,6 +325,19 @@ pub struct Ctx<'e> {
     /// (the last of `scope` and `types`) added ([`Ctx::extends`]).
     last_bind: Option<(u64, u64)>,
     pub span: Span,
+}
+
+/// The proposition a named scrutinee states (`3 ≤ 5` of `match h: 3 ≤ 5`),
+/// matched as the `Bool` that decides it, for [`Ctx::restate`].
+#[derive(Clone)]
+pub(crate) struct Stated {
+    /// As elaborated, with the `base` variables in scope at the `match`.
+    pub(crate) prop: Term,
+    pub(crate) base: usize,
+    /// The level of the variable standing for the scrutinee.
+    pub(crate) matched: usize,
+    /// The level of its equation `h`.
+    pub(crate) equation: usize,
 }
 
 /// [`Ctx::statement`].
@@ -462,6 +478,9 @@ impl Saved {
             tree_start: c.tree_start,
             scrutinees: c.scrutinees.clone(),
             unread_scrutinees: c.unread_scrutinees.clone(),
+            // Read only as a `match`'s own branches are entered, never in a
+            // check resumed inside one.
+            stated: Vec::new(),
             reify_display: c.reify_display.clone(),
             cases: c.cases.clone(),
             auto_call: None,

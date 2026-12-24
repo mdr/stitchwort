@@ -1,0 +1,8 @@
+namespace Probe
+import Std (Bool, Nat, List)
+
+def slow (n: Nat): Bool := (List.range 0 n).foldLeft 0 (a k => a + k) == 1
+
+def take (n: Nat)
+    [auto ok: ((((((((((((((((((((slow n && True) && True) && True) && True) && True) && True) && True) && True) && True) && True) && True) && True) && True) && True) && True) && True) && True) && True) && True) && True) = True]: Nat := n
+def use: Nat := take 30000

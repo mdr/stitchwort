@@ -1532,6 +1532,23 @@ impl Elaborator {
         }
     }
 
+    /// The type whose constructor `written` names, hidden or not: a
+    /// constructor's name, or a `new` type's, which is its constructor's too.
+    pub(crate) fn ctor_data_named(&self, written: &str) -> Option<DataId> {
+        let global = match self.resolve_any(written) {
+            Resolved::Found { global, .. } => global,
+            Resolved::Ambiguous(keys, _) if self.new_type_pair(&keys) => {
+                let (_, ctor_key) = self.type_and_constructor(&keys)?;
+                self.scope.stored(ctor_key)?.0
+            }
+            _ => return None,
+        };
+        match global {
+            Global::Ctor(d, _) => Some(d),
+            _ => None,
+        }
+    }
+
     /// The abstract type whose representation `global` is, if the
     /// declaration being elaborated is outside its home: one of its
     /// constructors, or one of its fields (`abstract_types.rs`); with what
@@ -2505,6 +2522,12 @@ impl Elaborator {
         }
     }
 
+    /// Data type `d` as the compiler writes it in a declaration it
+    /// generates: by its key, which no name of the program's can catch.
+    pub(crate) fn exact_type(&self, d: stitchwort_core::DataId) -> String {
+        format!("{EXACT_KEY}{}", self.data_key(d))
+    }
+
     /// The key of `member` (a constructor, an operation, or a generated
     /// name) of the type or ability whose key is `owner`.
     pub(crate) fn member_key(owner: &str, member: &str) -> String {
@@ -2690,14 +2713,17 @@ impl Elaborator {
     pub(crate) fn named(&self, written: &str) -> Option<&(Global, Span)> {
         match self.resolve(written) {
             Resolved::Found { key, rest, .. } if rest.is_empty() => self.scope.stored(key),
-            // A type and its constructor of the same name, where a type is
-            // written: the type. A `new` type's name anywhere else is its
-            // constructor (docs/proposals/microtypes-2.md §4 (a)).
+            // Where a type is written, a type and constructors of its name
+            // mean the type: no constructor can be one. A `new` type's name
+            // anywhere else is its constructor
+            // (docs/proposals/microtypes-2.md §4 (a)).
             Resolved::Ambiguous(keys, _) => {
-                let (type_key, ctor_key) = self.type_and_constructor(&keys)?;
-                if self.decl.type_names.borrow().iter().any(|n| n == written) {
+                if self.decl.type_names.borrow().iter().any(|n| n == written)
+                    && let Some(type_key) = self.only_type(&keys)
+                {
                     return self.scope.stored(type_key);
                 }
+                let (type_key, ctor_key) = self.type_and_constructor(&keys)?;
                 match self.scope.stored(type_key) {
                     Some((Global::Data(d), _)) if self.kernel.data(*d).new_type() => {
                         self.scope.stored(ctor_key)
@@ -3052,10 +3078,33 @@ impl Elaborator {
         }
     }
 
+    /// The data type among `keys`, if there is one and every other is a
+    /// constructor or an operation.
+    pub(crate) fn only_type<'a>(&self, keys: &'a [String]) -> Option<&'a str> {
+        let mut types = keys
+            .iter()
+            .filter(|k| matches!(self.scope.get(k), Some((Global::Data(_), _))));
+        let (type_key, None) = (types.next()?, types.next()) else {
+            return None;
+        };
+        let member = |k: &String| match self.scope.get(k) {
+            Some((Global::Ctor(..) | Global::Op(..), _)) => true,
+            // Not checked yet: what is named under a type is its member.
+            Some((Global::Unchecked(_), _)) => parent(k).is_some(),
+            _ => false,
+        };
+        (keys.iter())
+            .all(|k| k == type_key || member(k))
+            .then_some(type_key)
+    }
+
     /// The type and constructor among `keys`, if exactly two candidates are
     /// a type and one of its constructors with the same name: `type YUp =
     /// | YUp`. The type first.
-    fn type_and_constructor<'a>(&self, keys: &'a [String]) -> Option<(&'a str, &'a str)> {
+    pub(crate) fn type_and_constructor<'a>(
+        &self,
+        keys: &'a [String],
+    ) -> Option<(&'a str, &'a str)> {
         let [a, b] = keys else {
             return None;
         };

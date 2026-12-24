@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `SafeNatural`
+   ╭─[ reject/json-mark-type-error.sw:7:24 ]
+   │
+ 7 │ type Parcel = { grams: SafeNatural }
+   │                        ─────┬─────  
+   │                             ╰─────── not in scope
+───╯

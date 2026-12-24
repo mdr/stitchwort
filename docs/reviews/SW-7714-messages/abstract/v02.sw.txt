@@ -1,0 +1,5 @@
+namespace V02
+import Counts (Tally, Voter, Count, Mark)
+import Std (Nat)
+def f: Voter → Nat
+  | whole as Voter n => n

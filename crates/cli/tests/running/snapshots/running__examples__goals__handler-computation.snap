@@ -1,0 +1,67 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `halfDoubles`
+    ╭─[ goals/handler-computation.sw:23:94 ]
+    │
+ 23 │ theorem halfDoubles ∀ (n k: Nat) (halved: Fail.toResult (() => half n) = Ok k): k + k = n := ?
+    │                                                                                              ┬  
+    │                                                                                              ╰── n: Nat
+    │                                                                                                  k: Nat
+    │                                                                                                  halved: Fail.toResult (_ => half n) = Ok k
+    │                                                                                                  ⊢ k + k = n
+────╯
+[GOAL] Goal: in `laterIsHalf`
+    ╭─[ goals/handler-computation.sw:29:3 ]
+    │
+ 29 │   ?
+    │   ┬  
+    │   ╰── start: Nat
+    │       now: Nat
+    │       k: Nat
+    │       answered: Fail.toResult (_ => Clock.fixed now (_ => later start)) = Ok k
+    │       ⊢ k + k = start
+────╯
+[GOAL] Goal: in `laterEven`
+    ╭─[ goals/handler-computation.sw:37:15 ]
+    │
+ 37 │     | True => ?
+    │               ┬  
+    │               ╰── start: Nat
+    │                   now: Nat
+    │                   k: Nat
+    │                   answered: (handle (handle if start < now then Fail.fail "already started" else if True then start / 2 else Fail.fail "odd" with …) with …) = Ok k
+    │                     computes to (handle (handle if start < now then Fail.fail "already started" else start / 2 with …) with …) = Ok k
+    │                   even: start % 2 == 0
+    │                   ⊢ k + k = start
+    │ 
+    │ Note 1: 1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it
+    │ 
+    │ Note 2: `(handle c with …)` is a handler that has started on the computation `c`: its clauses aren't shown, and what remains is what `c` does next
+────╯
+[GOAL] Goal: in `laterEven`
+    ╭─[ goals/handler-computation.sw:38:16 ]
+    │
+ 38 │     | False => ?
+    │                ┬  
+    │                ╰── start: Nat
+    │                    now: Nat
+    │                    k: Nat
+    │                    answered: (handle (handle if start < now then Fail.fail "already started" else if False then start / 2 else Fail.fail "odd" with …) with …) = Ok k
+    │                      computes to (handle (handle if start < now then Fail.fail "already started" else let r := Fail.stop "odd"; r.absurd with …) with …) = Ok k
+    │                    even: (start % 2 == 0) = False
+    │                    ⊢ k + k = start
+    │ 
+    │ Note 1: 1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it
+    │ 
+    │ Note 2: `(handle c with …)` is a handler that has started on the computation `c`: its clauses aren't shown, and what remains is what `c` does next
+────╯
+[GOAL] Goal: in `counted`
+    ╭─[ goals/handler-computation.sw:41:104 ]
+    │
+ 41 │ theorem counted ∀ (start: Nat): (State.run start (() => State.modify (c => c + 1))).fst = start + 1 := ?
+    │                                                                                                        ┬  
+    │                                                                                                        ╰── start: Nat
+    │                                                                                                            ⊢ (State.run start (_ => State.modify (c => c + 1))).fst = start + 1
+────╯

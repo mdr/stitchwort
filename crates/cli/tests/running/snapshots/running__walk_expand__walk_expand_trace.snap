@@ -22,12 +22,12 @@ walk.sw:86: walk
   in `peekTwice`: `peek ()`: givesPeek (registered `@[walk]`), then `Parse.givesThen`
   the second call of `peek` in `peekTwice`: `peek ()`: givesPeek (registered `@[walk]`), then `Parse.givesThen`
 walk.sw:94: walk
-  in `bothLooks`: `both (arg => look ())`: givesBoth (named in the brackets)
+  in `bothLooks`: `both (_ => look ())`: givesBoth (named in the brackets)
   in `bothLooks`: `look ()`: givesLook (registered `@[walk]`)
 walk.sw:100: walk
   in `lookOnce`: `look ()`: givesLook (registered `@[walk]`)
 walk.sw:103: walk
-  in `bothOnce`: `both (arg => lookOnce ())`: givesBoth (named in the brackets)
+  in `bothOnce`: `both (_ => lookOnce ())`: givesBoth (named in the brackets)
 walk.sw:114: walk
   in `lookWith`: `look ()`: givesLook (registered `@[walk]`), then `Parse.givesThen`
 walk.sw:127: walk

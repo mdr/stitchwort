@@ -627,3 +627,40 @@ fn a_statement_mentioning_a_failed_definition_is_not_remembered() {
         assert!(u.is_some(), "u mentions only final definitions");
     });
 }
+
+/// SW-7876: a proof field that takes long to compute stops the making of
+/// inputs at the search's own allowance (two million steps on a failing
+/// proof), and the next theorem's search is as ever.
+#[test]
+fn a_slow_proof_field_ends_the_making_of_inputs() {
+    let name = "reject/counterexample-slow-proof-field.sw";
+    let work = |search: bool| {
+        let text = example(name);
+        with_stack(STACK, move || {
+            let mut session = Session::for_stack(STACK);
+            session.elab.options.no_counterexamples = !search;
+            let before = session.elab.kernel.machine.budget.total_work();
+            assert!(session.load(name, &text).is_err());
+            session.elab.kernel.machine.budget.total_work() - before
+        })
+    };
+    let (with, without) = (work(true), work(false));
+    assert!(
+        with < without + 3_000_000,
+        "{with} steps with the search, {without} without"
+    );
+    let (_, log) = search(name, true);
+    assert_eq!(log.len(), 2, "{log:?}");
+    assert!(log[0].found.is_none() && !log[0].exhaustive, "{:?}", log[0]);
+    assert_eq!(found(&log[1]), ["q = 6"]);
+}
+
+/// SW-7876: sixty records with no value of size 0 are enumerated from total
+/// size sixty, not after every way of sharing out each smaller total, and
+/// the empty sizes before it aren't taken for the end of the inputs.
+#[test]
+fn many_records_are_enumerated_from_the_smallest_total_they_have() {
+    let log = only("reject/counterexample-many-records.sw");
+    assert_eq!(log.inputs, MAX_INPUTS / 2, "{log:?}");
+    assert!(log.enumerated_size >= 60 && !log.exhaustive, "{log:?}");
+}

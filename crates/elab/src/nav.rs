@@ -1226,10 +1226,7 @@ impl Elaborator {
         // out before sorting: with a few files wanted of a large project,
         // the sort is most of the cost.
         noted_refs.retain(|(at, noted, operation)| {
-            // What a mark generated isn't a name the source has.
-            if stitchwort_syntax::marks::generated(&noted.key) {
-                false
-            } else if *operation {
+            if *operation {
                 files_in(at.file)
             } else {
                 wanted(**at, noted.dot.as_deref())
@@ -2111,11 +2108,9 @@ impl Walk<'_> {
         let decls = &module.decls;
         let mut i = 0;
         while i < decls.len() {
-            // What a mark generated isn't in the source: it has no place in
-            // the outline, and nothing in it is a reference.
-            if let Decl::Signature { name, .. } | Decl::Equation { name, .. } = &decls[i]
-                && stitchwort_syntax::marks::generated(&name.text)
-            {
+            // The placeholder for a mark's instance isn't in the source: it
+            // has no place in the outline, and nothing in it is a reference.
+            if module.is_placeholder(&decls[i]) {
                 i += 1;
                 continue;
             }
