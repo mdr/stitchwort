@@ -383,6 +383,22 @@ The proof is a call of `Http.Routes.everyRespond`, chapter 13's law. It wants th
 
 Each route's proof is the handler's own case analysis. The booking route splits on what the model answered the add, `onModel`. `Sql.Add.onModelSaved` says that a saved one was saved as a database may save it, which is what `bookCharged` asks, so the proof never says how the model chose the number. Because the theorem is for every `way`, it is for every number the database may make. If a transaction adds twice, the second add is answered `way.next`, since the first has used a number; [sql-keeps-numbers.sw](../../examples/accept/sql-keeps-numbers.sw) has such a proof. The finishing route opens the transaction (`Sql.Closed.aroundIs`), then splits as the handler does: on the first row the query means on the model (`first.means`), which is no job or some job, and then on the write, saved (`finishCharged`) or refused. Everything that only reads, and every refusal, leaves the shop as it was, which is `before`. Add a route that marks a job done without charging, and this theorem stops compiling.
 
+A handler with a loop needs a word more. Take one that asks for the jobs, then for each job's parts, one query for each. It only reads, so it can't break a rule, but `before` alone doesn't prove it: how many queries there are isn't known. `Sql.Steps` says that every single step of a program keeps the rule, and `Sql.Steps.flatMap`, `.map` and `.forEach` take a loop at one go:
+
+<!-- snippet: ../../../examples/accept/sql-keeps-loop.sw@listing,listingKeeps -->
+```stitchwort
+def listing: {Sql Shop, Fail, Throw Text} List Text :=
+  Sql.transaction (() => Jobs.table.all.fetch.flatMap (job => (partsOf job.id).fetch.map .name))
+
+theorem listingKeeps ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (before: rule shop):
+    Sql.keeps rule shop way (() => Fail.toResult (() => Throw.toResult (() => listing))) :=
+  Sql.Steps.keeps (Sql.Steps.transaction (now way kept => Sql.Steps.flatMap (job now way kept => byComputing))) before
+```
+
+The function is about one turn of the loop. Each step that reads is given the shop it finds, any that keeps the rule, and goes on; `byComputing` is the end. When the handler does more after the loop, `flatMapThen` takes a second function about that. A loop that writes is proved the same way when each turn keeps the rule by itself, from any shop that keeps it. A handler that keeps the rule only because of what it read just before it wrote isn't proved like this: open the transaction, as above. For a handler that reads the clock too, `Sql.StepsWithClock` has laws of the same names.
+
+A rule may also need what the database promises of the table's key: that no two jobs have one number. On the model a shop could have two, so the rule has to say it: `Jobs.table.Keyed shop`. Then `Sql.Table.sameRow` says that two jobs with one number are one job, and after each write a line proves it again: `Sql.Table.setKeyed (.id) (Sql.is id) done` for a `set` of the job with that number, `Sql.Table.addKeyed done` for an `add`, and so on. It is so whatever number the database makes. The shop at the start must have it, as a real table with that key does. [sql-keeps-loop.sw](../../examples/accept/sql-keeps-loop.sw) has these proofs.
+
 That is one request, with others assumed to keep the rule. The others are requests too, so the assumption can go:
 
 <!-- snippet: workshop.sw#every-mixture -->

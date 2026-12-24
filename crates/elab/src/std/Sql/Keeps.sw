@@ -85,33 +85,37 @@ def Sql.Pieces.World.next (inside: Sql.Pieces.World db) (step: Sql.Pieces.World 
     | True, [] => Then inside.world.now (now => step { inside | world = { inside.world | now } })
     | _, _ => step { inside | used = True }
 
+--| The pieces of `prog` from the middle of one: what the program does next,
+--| given the model as the piece has it. [`Sql.pieces`] begins here with a
+--| piece that has done nothing.
+def Sql.piecesFrom (prog: () → {Sql db} a): Sql.Pieces.World db → Sql.Pieces db a :=
+  handle prog() with
+    | return answer => inside => Last inside.world.now answer
+    | Sql.ask statement, resume => .next (inside => resume (Known inside.world.now inside.world.way) inside)
+    | Sql.write write, resume =>
+      .next (inside =>
+        match write.apply inside.world.now with
+          | Ok after => resume (Ok (Ok ())) { inside | world = { inside.world | now = after } }
+          | Err clash => resume (Ok (Err clash)) inside)
+    | Sql.add add, resume =>
+      .next (inside =>
+        match add.onModel inside.world.way inside.world.now with
+          | Ok saved => resume (Ok (Ok saved.fst)) { inside |
+            world = { inside.world | now = saved.snd, way = inside.world.way.next }
+          }
+          | Err clash => resume (Ok (Err clash)) { inside | world = { inside.world | way = inside.world.way.next } })
+    | Sql.mark mark, resume => inside =>
+      match mark with
+        | Begin _ => inside.next (inside => resume (Ok ()) { inside | world = inside.world.marked mark })
+        | Unmeant text => Stuck text
+        | _ => resume (Ok ()) { inside | world = inside.world.marked mark }
+
 --| `prog` cut into pieces: its first piece, done from the state given.
 --| Within a piece every operation is answered as [`Sql.onModel`] answers
 --| it, `way` round (tested on programs, not proved of all). A program that
 --| never uses the database is one piece that leaves the state as it was.
-def Sql.pieces (way: Sql.Way) (prog: () → {Sql db} a): db → Sql.Pieces db a :=
-  let go: Sql.Pieces.World db → Sql.Pieces db a :=
-    handle prog() with
-      | return answer => inside => Last inside.world.now answer
-      | Sql.ask statement, resume => .next (inside => resume (Known inside.world.now inside.world.way) inside)
-      | Sql.write write, resume =>
-        .next (inside =>
-          match write.apply inside.world.now with
-            | Ok after => resume (Ok (Ok ())) { inside | world = { inside.world | now = after } }
-            | Err clash => resume (Ok (Err clash)) inside)
-      | Sql.add add, resume =>
-        .next (inside =>
-          match add.onModel inside.world.way inside.world.now with
-            | Ok saved => resume (Ok (Ok saved.fst)) { inside |
-              world = { inside.world | now = saved.snd, way = inside.world.way.next }
-            }
-            | Err clash => resume (Ok (Err clash)) { inside | world = { inside.world | way = inside.world.way.next } })
-      | Sql.mark mark, resume => inside =>
-        match mark with
-          | Begin _ => inside.next (inside => resume (Ok ()) { inside | world = inside.world.marked mark })
-          | Unmeant text => Stuck text
-          | _ => resume (Ok ()) { inside | world = inside.world.marked mark }
-  start => go { world = { now = start, kept = [], way }, used = False }
+def Sql.pieces (way: Sql.Way) (prog: () → {Sql db} a): db → Sql.Pieces db a := start =>
+  Sql.piecesFrom prog { world = { now = start, kept = [], way }, used = False }
 
 --| The rule holds each time the program leaves the database to others, if
 --| the others keep it: at every gap between two pieces the state left
@@ -140,6 +144,9 @@ def Sql.Pieces.Keeps (pieces: Sql.Pieces db a) (rule: db → Prop) (ends: db →
 --| [`Sql.onModel`] gives is tested on programs, not proved of all.
 --| For more, a proof gives a pair at each gap: that the rule holds there,
 --| and a function from any later state that keeps it, `now kept => …`.
+--| A program that loops over the database doesn't compute that far; one whose
+--| every operation keeps the rule by itself, as every read does, is proved
+--| with [`Sql.Steps.keeps`].
 --|
 --| Stated for every `way`, it is about every number the database may make
 --| for each of the program's adds ([`Sql.Way`]).
