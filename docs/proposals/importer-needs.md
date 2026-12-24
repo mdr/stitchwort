@@ -184,6 +184,17 @@ SW-6169). Not lifted: a plain proof term passed positionally (`less (n + 2) n
 their references as interface, which is only conservative. The SW-6159 example is
 `examples/accept/lifted-proof-arguments.sw`.
 
+A cost of capturing every variable (SW-7794, 23 Dec 2026): a `match` whose arm holds a lifted
+proof calls its theorem, so the `match`'s helper takes every variable the theorem does, used
+by the arms or not. Two calls of the helper that differ only in such a variable are then
+different terms until the test is known, and a proof about the owner has to split the test
+before both sides compute (`Http.Reader.lookHeadSought` does, three times;
+docs/proving-guide.md, "Behaviours lanes rediscover"). In std it is 11 of 2,784 lifted
+matches, which take 20 variables they wouldn't otherwise, 8 of the 11 in `Http/Wire.sw`
+(`Http.Wire.no`'s `auto` bound on the status code). Capturing only what the proof and its
+statement use would remove it, and bring back the review's F3: a proof that uses a variable
+its statement and the arms don't would move the owner's hash.
+
 One deviation from §3.2: a proof whose theorem can't be declared on its own stays where it
 was written, the term it was before (`Elaborator::inline_proof`). That is when its statement,
 what it captures or the proof itself mentions a definition not finished yet, most often the
