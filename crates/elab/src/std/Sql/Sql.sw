@@ -50,7 +50,8 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| column and references. Build a query from `table.all`
 --| with `where`, `whereIs`, `orderBy`, `thenBy` and `limit`. A condition
 --| is a test of one value ([`Sql.Test`]: `Sql.is x`, `Sql.atLeast x`,
---| `Sql.atMost x`, `Sql.isNull`, `Sql.notNull`, and its `not`) put on a
+--| `Sql.atMost x`, `Sql.lessThan x`, `Sql.moreThan x`, `Sql.isNull`,
+--| `Sql.notNull`, and its `not`) put on a
 --| field: `.where (.owner) (Sql.is owner)`, or on its own `(Sql.is
 --| owner).on (.owner)`, joined to others with `not`, `and` and `or`. A
 --| write is built with `insert`, `change`, `set` and `delete` (the last
@@ -87,8 +88,11 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| `Sql/Times.sw`: the text of a moment and of a day.
 --| `Sql/Made.sw`: an insert whose key the database makes (`Sql.Add`).
 --| `Sql/Existing.sw`: a write that must find a row.
---| `Sql/Laws.sw`, `Sql/JoinLaws.sw`, `Sql/MadeLaws.sw` and
---| `Sql/ExistingLaws.sw`: the theorems.
+--| `Sql/Laws.sw`, `Sql/ComparisonLaws.sw`, `Sql/JoinLaws.sw`,
+--| `Sql/MadeLaws.sw` and `Sql/ExistingLaws.sw`: the theorems. What a
+--| comparison keeps is said by a law named for it and the column's type:
+--| `Sql.lessThanHoldsInstant`, and `Sql.notLessThanHoldsInstant` of its
+--| opposite.
 --|
 --| The theorems to lean on by name are in `Sql/Laws.sw`:
 --| [`Sql.Query.whereSound`], [`Sql.Query.whereMeans`],
@@ -698,8 +702,9 @@ def Sql.Value.isNull: (value: Sql.Value) → Bool := matches | Null
 --| values, as SQL's has: `None` is "unknown", which a comparison with a
 --| null gives.
 --|
---| `Sql.is x`, `Sql.atLeast x`, `Sql.atMost x`, `Sql.isNull` and
---| `Sql.notNull` are the tests, with [`Sql.Test.not`]. A query takes one
+--| `Sql.is x`, `Sql.atLeast x`, `Sql.atMost x`, `Sql.lessThan x`,
+--| `Sql.moreThan x`, `Sql.isNull` and `Sql.notNull` are the tests, with
+--| [`Sql.Test.not`]. A query takes one
 --| beside the field it is of, `.where (.owner) (Sql.is owner)`, groups
 --| take one of their total, `.having (Sql.atLeast 5)`, and
 --| [`Sql.Test.on`] makes the condition on its own.
@@ -750,6 +755,12 @@ def Sql.Ranked.above [auto ranked: Sql.Ranked a] (x: a): Bool := match (ranked.r
 --| `x` or more. Unknown when either is null. An `x` outside `bigint` is
 --| not sent: every value tested is more than it, or none is
 --| ([`Sql.Test.settled`]).
+--|
+--| Four tests compare. When `x` itself passes, it is `Sql.atLeast x` or
+--| `Sql.atMost x`; when it doesn't, [`Sql.moreThan`] or [`Sql.lessThan`].
+--| From one midnight up to the next is `Sql.atLeast midnight` with
+--| `Sql.lessThan nextMidnight`. `(Sql.atLeast x).not` keeps the rows that
+--| `Sql.lessThan x` does, a null being in neither, and is sent as `not (… >= …)`.
 def Sql.atLeast [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (x: a): Sql.Test a := {
   pieces = subject =>
     if stored.fits x then [Raw (subject ++ " >= "), Hole (stored.write x)]
@@ -764,6 +775,24 @@ def Sql.atMost [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (x: a): S
     if stored.fits x then [Raw (subject ++ " <= "), Hole (stored.write x)]
     else Sql.Test.settled subject (Sql.Ranked.above x),
   truth = y => if (stored.write y).isNull || (stored.write x).isNull then None else Some (ranked.rank y ≤ ranked.rank x)
+}
+
+--| Less than `x`, `x` itself not included. Unknown when either is null. An
+--| `x` no column can hold is not sent, as for [`Sql.atLeast`].
+def Sql.lessThan [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (x: a): Sql.Test a := {
+  pieces = subject =>
+    if stored.fits x then [Raw (subject ++ " < "), Hole (stored.write x)]
+    else Sql.Test.settled subject (Sql.Ranked.above x),
+  truth = y => if (stored.write y).isNull || (stored.write x).isNull then None else Some (ranked.rank y < ranked.rank x)
+}
+
+--| More than `x`, `x` itself not included. Unknown when either is null. An
+--| `x` no column can hold is not sent, as for [`Sql.atLeast`].
+def Sql.moreThan [auto stored: Sql.Stored a] [auto ranked: Sql.Ranked a] (x: a): Sql.Test a := {
+  pieces = subject =>
+    if stored.fits x then [Raw (subject ++ " > "), Hole (stored.write x)]
+    else Sql.Test.settled subject (!(Sql.Ranked.above x)),
+  truth = y => if (stored.write y).isNull || (stored.write x).isNull then None else Some (ranked.rank x < ranked.rank y)
 }
 
 --| The opposite test. Unknown stays unknown, so a null passes neither a
@@ -1908,6 +1937,33 @@ test "Sql: a comparison with a value no column can hold is settled without sendi
       { a = 2, b = None }
     ]
       == []
+
+test "Sql: less than and more than leave the value itself out, and a null is in neither nor in its opposite" :=
+  let all := Sql.Example.table.all
+  let rows := [{ a = 1, b = Some 4 }, { a = 2, b = Some 5 }, { a = 3, b = Some 6 }, { a = 4, b = None }]
+  let kept := (check: Sql.Test (Option Nat)) => ((all.where Sql.Example.b check).run rows).map .a
+  kept (Sql.lessThan (Some 5)) == [1]
+    ∧ kept (Sql.lessThan (Some 5)).not == [2, 3]
+    ∧ kept (Sql.moreThan (Some 5)) == [3]
+    ∧ kept (Sql.moreThan (Some 5)).not == [1, 2]
+    ∧ kept (Sql.lessThan None) == []
+    ∧ kept (Sql.moreThan None).not == []
+    ∧ (all.where Sql.Example.a (Sql.lessThan 5) |> .where Sql.Example.b (Sql.moreThan (Some 6))).statement
+      == {
+        text = "select \"a\", \"b\" from \"pairs\" where (\"a\" < $1) and (\"b\" > $2)",
+        values = [Whole 5, Whole 6]
+      }
+
+test "Sql: less than and more than a value no column can hold are settled without sending it" :=
+  let past := 9223372036854775808
+  ((Sql.lessThan past).on Sql.Example.a).pieces == [Raw "\"a\" = \"a\""]
+    ∧ ((Sql.moreThan past).on Sql.Example.a).pieces == [Raw "\"a\" <> \"a\""]
+    ∧ (Sql.Example.table.all.where Sql.Example.b (Sql.lessThan (Some past))).run [
+      { a = 1, b = Some 4 },
+      { a = 2, b = None }
+    ]
+      == [{ a = 1, b = Some 4 }]
+    ∧ (Sql.Example.table.all.where Sql.Example.a (Sql.moreThan past)).run [{ a = 1, b = Some 4 }] == []
 
 test "Sql: a column set twice is sent once, with the last value" :=
   let write :=

@@ -182,7 +182,12 @@ def Sql.Members.of [auto eq: DecEq k] (get: row → k): (rows: List row) → Lis
 --| A total for each value of a key: `group by`. `bounds` holds the
 --| `having` conditions on the total, `name` is for messages, `answered`
 --| is the key as an answer's column ([`Sql.Expr.answered`]), and `read`
---| makes a group of the two cells a database sends for one.
+--| makes a group of the cells a database sends for one.
+--|
+--| An answer's columns are the key, the total, and then the `others`: the
+--| second key and later ones ([`Sql.From.groupByAll`]). The total is the
+--| second column however many keys there are, since that is how an order
+--| by it is sent ([`Sql.byTotal`]).
 type Sql.Groups (db: Type) (k: Type) (t: Type) = {
   name: Text,
   key: Text,
@@ -191,7 +196,8 @@ type Sql.Groups (db: Type) (k: Type) (t: Type) = {
   source: List Sql.Piece,
   bounds: List (List Sql.Piece),
   rows: db → List (Sql.Group k t),
-  read: List Sql.Cell → Result (Sql.Group k t) Sql.Unread
+  read: List Sql.Cell → Result (Sql.Group k t) Sql.Unread,
+  others: List Text := []
 }
 
 --| The total of the rows with each value of `key`. A group is never
@@ -217,11 +223,146 @@ def Sql.From.groupBy [auto eq: DecEq k] [auto stored: Sql.Stored k] (from: Sql.F
         | Ok (value, rest) => (total.only from.name rest).map (amount => { key = value, total = amount })
   }
 
---| The total of the query's rows with each value of `key`.
+--| The total of the query's rows with each value of `key`. For several
+--| keys, [`Sql.Query.groupByAll`].
 def Sql.Query.groupBy [auto eq: DecEq k] [auto stored: Sql.Stored k] (query: Sql.Query db row)
     (key: Sql.Expr row k) (total: Sql.Total row t):
     Sql.Groups db k t :=
   query.asFrom.groupBy key total
+
+--| Several values to group by, as one: `texts` is their SQL, `answered`
+--| the same as columns of an answer, and `shape` how the key they make is
+--| read from its cells and from a row.
+type Sql.GroupKeys (row: Type) (k: Type) = {
+  texts: List Text,
+  answered: List Text,
+  shape: Sql.Shape row k
+}
+
+--| One value as the last, or the only, key.
+def Sql.GroupKeys.last [auto stored: Sql.Stored k] (key: Sql.Expr row k): Sql.GroupKeys row k := {
+  texts = [key.text],
+  answered = [key.answered],
+  shape = {
+    fields = [key.column.field],
+    read = table cells => key.column.read table cells,
+    again = key.column.get,
+    law = table r rest => key.column.readWritten table r rest
+  }
+}
+
+--| The keys with one more before them, in a pair with theirs: before a
+--| pair, it makes the key `(a, b, c)`.
+def Sql.GroupKeys.after [auto stored: Sql.Stored a] (rest: Sql.GroupKeys row k) (key: Sql.Expr row a):
+    Sql.GroupKeys row (a, k) :=
+  {
+    texts = [key.text, ..rest.texts],
+    answered = [key.answered, ..rest.answered],
+    shape = {
+      fields = [key.column.field, ..rest.shape.fields],
+      read = table cells =>
+        match key.column.read table cells with
+          | Err unread => Err unread
+          | Ok (first, others) =>
+            match rest.shape.read table others with
+              | Err unread => Err unread
+              | Ok (more, left) => Ok ((first, more), left),
+      again = r => (key.column.get r, rest.shape.again r),
+      law = table r others =>
+        rewrite key.column.readWritten table r (rest.shape.fields.map (.cell r) ++ others),
+            rest.shape.law table r others
+    }
+  }
+
+--| One value with how it is stored, as a key before the last.
+type Sql.StoredExpr (row: Type) (a: Type) = {
+  expr: Sql.Expr row a,
+  stored: Sql.Stored a
+}
+
+--| What may be one of several keys: a value of the row, `Sql.the (.room)`
+--| or `Sql.dayOf (.starts)`. It is asked apart from [`Sql.GroupKey`] so that
+--| no tuple stands before the last key: then the place of each key in the
+--| answer is told by the key's type, as [`Sql.Expr.second`] needs.
+interface Sql.GroupKeyPart (given: Type) (row: Type) (a: Type) = {
+  key: given → Sql.StoredExpr row a
+}
+
+instance Sql.GroupKeyPart.expr [auto stored: Sql.Stored a]: Sql.GroupKeyPart (Sql.Expr row a) row a :=
+  { key = expr => { expr, stored } }
+
+--| What may be the second key and any after it: one value, or a tuple of
+--| them.
+interface Sql.GroupKey (given: Type) (row: Type) (k: Type) = {
+  keys: given → Sql.GroupKeys row k
+}
+
+instance Sql.GroupKey.expr [auto stored: Sql.Stored k]: Sql.GroupKey (Sql.Expr row k) row k :=
+  { keys = Sql.GroupKeys.last }
+
+instance Sql.GroupKey.pair [auto first: Sql.GroupKeyPart g row a] [auto rest: Sql.GroupKey h row k]:
+    Sql.GroupKey (g, h) row (a, k) :=
+  {
+    keys = (given, others) =>
+      Sql.GroupKeys.after [stored := (first.key given).stored] (rest.keys others) (first.key given).expr
+  }
+
+--| The total of the rows with each two values of two keys, or of three or
+--| more, written as a tuple. Bookings per room per day:
+--|
+--|   bookings.groupByAll (Sql.the (.room), Sql.dayOf (.starts)) Sql.count
+--|     |> .ordered Sql.byKey.first.ascending
+--|     |> .thenBy Sql.byKey.second.ascending
+--|
+--| A group's `key` is the pair, `(room, day)`. To order by one of the keys,
+--| say which: [`Sql.Expr.first`] or [`Sql.Expr.second`] of
+--| [`Sql.byKey`]; a pair by itself has no order. A text key goes by code
+--| point, `Sql.byKey.first.byCodePoint.ascending`.
+--|
+--| With three keys, `(room, day, who)` is a pair of the room and
+--| `(day, who)`, and `second` is that pair. So, by day, then by who, then
+--| by room:
+--|
+--|   bookings.groupByAll (Sql.the (.room), Sql.dayOf (.starts), Sql.the (.who)) Sql.count
+--|     |> .ordered Sql.byKey.second.first.ascending
+--|     |> .thenBy Sql.byKey.second.second.byCodePoint.ascending
+--|     |> .thenBy Sql.byKey.first.ascending
+--|
+--| As with one key, a pair no row has is not answered, and nulls go
+--| together: rows are in one group when each key is equal in both, two
+--| nulls being equal here. A group's total is that of all the rows with
+--| its keys ([`Sql.From.bothGroupIsAll`]).
+def Sql.From.groupByAll [auto eq: DecEq (a, k)] [auto stored: Sql.Stored a] [auto rest: Sql.GroupKey g row k]
+    (from: Sql.From db row) (keys: (Sql.Expr row a, g)) (total: Sql.Total row t):
+    Sql.Groups db (a, k) t :=
+  let others := rest.keys keys.snd
+  let all := others.after keys.fst
+  {
+    name = from.name,
+    key = all.texts.joinWith ", ",
+    answered = keys.fst.answered,
+    total = total.text,
+    source = from.source,
+    bounds = [],
+    rows = state =>
+      (Sql.Members.of all.shape.again (from.rows state)).map (group =>
+        { key = group.key, total = total.of group.members }),
+    read = match
+      | [first, amount, ..later] =>
+        (match all.shape.read from.name [first, ..later] with
+          | Err unread => Err unread
+          | Ok (value, left) => (total.only from.name [amount, ..left]).map (amount => { key = value, total = amount }))
+      | _ => Err { table = from.name, column = total.text, wrong = NoColumn },
+    others = others.answered
+  }
+
+--| The total of the query's rows with each two values of two keys, or of
+--| more: `bookings.groupByAll (Sql.the (.room), Sql.dayOf (.starts))
+--| Sql.count`. See [`Sql.From.groupByAll`].
+def Sql.Query.groupByAll [auto eq: DecEq (a, k)] [auto stored: Sql.Stored a] [auto rest: Sql.GroupKey g row k]
+    (query: Sql.Query db row) (keys: (Sql.Expr row a, g)) (total: Sql.Total row t):
+    Sql.Groups db (a, k) t :=
+  query.asFrom.groupByAll keys total
 
 --| Only the groups whose total passes the test, the tests being those a
 --| column takes ([`Sql.Test`]): `having`, as in `.having (Sql.atLeast 5)`.
@@ -249,8 +390,11 @@ def Sql.Groups.tail (groups: Sql.Groups db k t): List Sql.Piece :=
     | several => grouped ++ [Raw " having (", ..Sql.Piece.join several ") and ("] ++ [Raw ")"]
 
 --| The groups as a finished select, in no order.
-def Sql.Groups.listed (groups: Sql.Groups db k t): Sql.Rows db (Sql.Group k t) :=
-  { pieces = Sql.selectPieces [groups.answered, groups.total] groups.tail, rows = groups.rows, read = groups.read }
+def Sql.Groups.listed (groups: Sql.Groups db k t): Sql.Rows db (Sql.Group k t) := {
+  pieces = Sql.selectPieces [groups.answered, groups.total, ..groups.others] groups.tail,
+  rows = groups.rows,
+  read = groups.read
+}
 
 --| The answers a database may give: the groups in any order.
 def Sql.Groups.Allows (groups: Sql.Groups db k t) (state: db) (answer: List (Sql.Group k t)): Prop :=
@@ -263,9 +407,45 @@ def Sql.Groups.run (groups: Sql.Groups db k t) (state: db): List (Sql.Group k t)
 def Sql.Groups.statement (groups: Sql.Groups db k t): Sql.Statement := groups.listed.statement
 
 --| A group's key, to order groups by: `.ordered Sql.byKey.ascending`.
---| Sent as the answer's first column.
+--| Sent as the answer's first column. Of several keys, one is picked:
+--| `Sql.byKey.first.ascending`, `Sql.byKey.second.ascending`.
 def Sql.byKey: Sql.Expr (Sql.Group k t) k :=
   { text = "1", column = { name = "1", get = .key, put = group x => { group | key = x } }, ordinal = True }
+
+--| The first of a group's several keys, to order groups by:
+--| `.ordered Sql.byKey.first.ascending` ([`Sql.From.groupByAll`]).
+def Sql.Expr.first (expr: Sql.Expr (Sql.Group k t) (a, b)): Sql.Expr (Sql.Group k t) a := {
+  text = expr.text,
+  column = {
+    name = expr.column.name,
+    get = group => (expr.column.get group).fst,
+    put = group x => expr.column.put group (x, (expr.column.get group).snd)
+  },
+  ordinal = expr.ordinal
+}
+
+--| The place in an answer of the key after the one at this place. The total
+--| is between the first key and the second.
+def Sql.Groups.nextPlace (place: Text): Text := match place.toNat with
+  | Some 1 => "3"
+  | Some later => (later + 1).toText
+  | None => place
+
+--| The second of a group's several keys, to order groups by:
+--| `.ordered Sql.byKey.second.descending`. Of three keys it is the pair of
+--| the second and the third, so the second is `Sql.byKey.second.first` and
+--| the third `Sql.byKey.second.second`.
+def Sql.Expr.second (expr: Sql.Expr (Sql.Group k t) (a, b)): Sql.Expr (Sql.Group k t) b :=
+  let place := Sql.Groups.nextPlace expr.text
+  {
+    text = place,
+    column = {
+      name = place,
+      get = group => (expr.column.get group).snd,
+      put = group x => expr.column.put group ((expr.column.get group).fst, x)
+    },
+    ordinal = expr.ordinal
+  }
 
 --| A group's total, to order groups by: `.ordered Sql.byTotal.descending`.
 --| Sent as the answer's second column.
@@ -277,7 +457,7 @@ def Sql.Groups.ordered (groups: Sql.Groups db k t) (order: Sql.Order (Sql.Group 
     Sql.Ordered db (Sql.Group k t) (Sql.Group k t) :=
   {
     name = groups.name,
-    columns = [groups.answered, groups.total],
+    columns = [groups.answered, groups.total, ..groups.others],
     source = groups.tail,
     rows = groups.rows,
     by = [order.text],
@@ -342,6 +522,69 @@ test "Sql: groups ordered by their total, nulls first when descending" :=
       |> .limit 3
   (groups.run Sql.Example.rows).map .key == [1, 5, 4]
     ∧ groups.statement.text == "select \"a\", max(\"b\") from \"pairs\" group by \"a\" order by 2 desc, 1 limit $1"
+
+--| Six pairs in which the second key, the total and the first key each put
+--| the groups in another order.
+def Sql.Example.crossed: List Sql.Example.Pair := [
+  { a = 1, b = Some 7 },
+  { a = 1, b = Some 7 },
+  { a = 2, b = Some 5 },
+  { a = 3, b = None },
+  { a = 3, b = None },
+  { a = 3, b = None }
+]
+
+test "Sql: two keys, the total between them in the answer, so each order is by its own column" :=
+  let both := Sql.Example.table.all.groupByAll (Sql.the Sql.Example.a, Sql.the Sql.Example.b) Sql.count
+  let keys := (order: Sql.Order (Sql.Group (Nat, Option Nat) Nat)) =>
+    ((both.ordered order).run Sql.Example.crossed).map .key
+  let sent := (order: Sql.Order (Sql.Group (Nat, Option Nat) Nat)) => (both.ordered order).statement.text
+  let select := "select \"a\", count(*), \"b\" from \"pairs\" group by \"a\", \"b\""
+  both.listed.statement.text == select
+    ∧ keys Sql.byTotal.descending == [(3, None), (1, Some 7), (2, Some 5)]
+    ∧ keys Sql.byKey.second.ascending == [(2, Some 5), (1, Some 7), (3, None)]
+    ∧ keys Sql.byKey.first.ascending == [(1, Some 7), (2, Some 5), (3, None)]
+    ∧ sent Sql.byTotal.descending == "${select} order by 2 desc"
+    ∧ sent Sql.byKey.second.ascending == "${select} order by 3"
+    ∧ sent Sql.byKey.first.ascending == "${select} order by 1"
+
+test "Sql: nulls in either of two keys go together, and a bound is on the total" :=
+  let both := Sql.Example.table.all.groupByAll (Sql.the Sql.Example.b, Sql.the Sql.Example.a) Sql.count
+  let some := both.having (Sql.moreThan 1) |> .ordered Sql.byKey.second.descending
+  some.run Sql.Example.crossed == [{ key = (None, 3), total = 3 }, { key = (Some 7, 1), total = 2 }]
+    ∧ some.statement
+      == {
+        text = "select \"b\", count(*), \"a\" from \"pairs\" group by \"b\", \"a\" having (count(*) > $1) order by 3 desc",
+        values = [Whole 1]
+      }
+    ∧ both.run [] == []
+
+test "Sql: a group of two keys is read as the first, its total, then the second" :=
+  let both := Sql.Example.table.all.groupByAll (Sql.the Sql.Example.a, Sql.the Sql.Example.b) Sql.count
+  let a := { name = "a", number = 20, text = Some "1" }
+  let count := { name = "count", number = 20, text = Some "2" }
+  let b := { name = "b", number = 20, text = None }
+  both.read [a, count, b] == Ok { key = (1, None), total = 2 }
+    ∧ both.read [a, b, count] == Err { table = "pairs", column = "b", wrong = Sql.Wrong.Named "count" }
+    ∧ both.read [a, count] == Err { table = "pairs", column = "b", wrong = NoColumn }
+    ∧ both.read [a] == Err { table = "pairs", column = "count(*)", wrong = NoColumn }
+    ∧ both.read [a, count, b, b] == Err { table = "pairs", column = "b", wrong = Extra }
+
+test "Sql: three keys of a join, each ordered by its own place" :=
+  let joined := Sql.Example.table.all.leftJoin Sql.Example.table.all Sql.Example.below
+  let three :=
+    joined.groupByAll
+      (Sql.ofLeft Sql.Example.a, Sql.ifAny Sql.Example.a, Sql.ofLeft Sql.Example.b)
+      (Sql.ofLeft Sql.Example.a).sum
+  let sorted :=
+    three.ordered Sql.byKey.second.second.ascending
+      |> .thenBy Sql.byKey.second.first.descending
+      |> .thenBy Sql.byKey.first.ascending
+  sorted.statement.text.endsWith "group by \"l\".\"a\", \"r\".\"a\", \"l\".\"b\" order by 4, 3 desc, 1"
+    ∧ sorted.statement.text.startsWith
+        "select \"l\".\"a\", cast(sum(\"l\".\"a\") as bigint), \"r\".\"a\", \"l\".\"b\" from "
+    ∧ (sorted.run [{ a = 1, b = Some 1 }, { a = 2, b = Some 1 }, { a = 3, b = None }]).map .key
+      == [(2, None, Some 1), (1, Some 2, Some 1), (1, Some 1, Some 1), (3, None, None)]
 
 test "Sql: a total's cell is read by its type, whatever its column is called" :=
   let all := Sql.Example.table.all

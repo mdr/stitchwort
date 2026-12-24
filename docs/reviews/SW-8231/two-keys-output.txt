@@ -1,0 +1,232 @@
+== desk_c
+-- twelve bookings
+select "room", count(*), ("starts" at time zone 'UTC')::date as "day in UTC" from "bookings" group by "room", ("starts" at time zone 'UTC')::date
+same      per room per day: 7 groups
+same      per room per day, in order: 7 rows
+same      the later days first, then the rooms: 7 rows
+same      the busiest first: 7 rows
+same      the two busiest: 2 rows
+same      more than one a day: 4 groups
+same      fewer than two a day: 3 groups
+same      a sum for each name and room: 9 groups
+same      names first, by code point: 9 rows
+same      names first, by code point, backwards: 9 rows
+same      names second, by code point: 9 rows
+same      names second, by code point, backwards: 9 rows
+same      three keys: 10 groups
+same      three keys, the last first: 10 rows
+select "room", count(*), ("starts" at time zone 'UTC')::date as "day in UTC", "who" from "bookings" group by "room", ("starts" at time zone 'UTC')::date, "who" order by 4 using ~<~
+same      before midnight: [1, 2, 4, 8, 9]
+same      not before midnight: [3, 5, 6, 7]
+same      after midnight: [5, 6, 7]
+same      not after midnight: [1, 2, 3, 4, 8, 9]
+same      before a day: [1, 2, 4, 8, 9]
+same      after a day: [3, 5, 6, 7]
+same      less than a number: [1, 5, 6, 8]
+same      more than a number: [5, 6, 7, 8, 9, 10, 11, 12]
+same      less than a null: []
+same      less than a number past bigint: [1, 3, 5, 6, 7, 8, 10, 12]
+same      more than a number past bigint: []
+same      not more than a number past bigint: [1, 3, 5, 6, 7, 8, 10, 12]
+same      a name before ada: [2, 4]
+same      not a name before ada: [1, 3, 6, 7, 8, 9]
+same      a name after ada: [6, 7]
+same      a name after a null: []
+same      a name before ada and U+0000: [1, 2, 3, 4, 8, 9]
+same      a name after ada and U+0000: [6, 7]
+-- no bookings
+select "room", count(*), ("starts" at time zone 'UTC')::date as "day in UTC" from "bookings" group by "room", ("starts" at time zone 'UTC')::date
+same      per room per day: 0 groups
+same      per room per day, in order: 0 rows
+same      the later days first, then the rooms: 0 rows
+same      the busiest first: 0 rows
+same      the two busiest: 0 rows
+same      more than one a day: 0 groups
+same      fewer than two a day: 0 groups
+same      a sum for each name and room: 0 groups
+same      names first, by code point: 0 rows
+same      names first, by code point, backwards: 0 rows
+same      names second, by code point: 0 rows
+same      names second, by code point, backwards: 0 rows
+same      three keys: 0 groups
+same      three keys, the last first: 0 rows
+select "room", count(*), ("starts" at time zone 'UTC')::date as "day in UTC", "who" from "bookings" group by "room", ("starts" at time zone 'UTC')::date, "who" order by 4 using ~<~
+same      before midnight: []
+same      not before midnight: []
+same      after midnight: []
+same      not after midnight: []
+same      before a day: []
+same      after a day: []
+same      less than a number: []
+same      more than a number: []
+same      less than a null: []
+same      less than a number past bigint: []
+same      more than a number past bigint: []
+same      not more than a number past bigint: []
+same      a name before ada: []
+same      not a name before ada: []
+same      a name after ada: []
+same      a name after a null: []
+same      a name before ada and U+0000: []
+same      a name after ada and U+0000: []
+-- one group
+select "room", count(*), ("starts" at time zone 'UTC')::date as "day in UTC" from "bookings" group by "room", ("starts" at time zone 'UTC')::date
+same      per room per day: 1 groups
+same      per room per day, in order: 1 rows
+same      the later days first, then the rooms: 1 rows
+same      the busiest first: 1 rows
+same      the two busiest: 1 rows
+same      more than one a day: 1 groups
+same      fewer than two a day: 0 groups
+same      a sum for each name and room: 1 groups
+same      names first, by code point: 1 rows
+same      names first, by code point, backwards: 1 rows
+same      names second, by code point: 1 rows
+same      names second, by code point, backwards: 1 rows
+same      three keys: 1 groups
+same      three keys, the last first: 1 rows
+select "room", count(*), ("starts" at time zone 'UTC')::date as "day in UTC", "who" from "bookings" group by "room", ("starts" at time zone 'UTC')::date, "who" order by 4 using ~<~
+same      before midnight: [1, 2]
+same      not before midnight: []
+same      after midnight: []
+same      not after midnight: [1, 2]
+same      before a day: [1, 2]
+same      after a day: []
+same      less than a number: [1, 2]
+same      more than a number: []
+same      less than a null: []
+same      less than a number past bigint: [1, 2]
+same      more than a number past bigint: []
+same      not more than a number past bigint: [1, 2]
+same      a name before ada: []
+same      not a name before ada: [1, 2]
+same      a name after ada: []
+same      a name after a null: []
+same      a name before ada and U+0000: [1, 2]
+same      a name after ada and U+0000: []
+done
+-- the server's own order of the names, and by the answer's second column where the total is:
+Ada Zed ada ada ada ada zed École
+2|3|2026-12-25
+1|2|2026-12-24
+|2|2026-12-24
+|2|
+1|1|2026-12-25
+1|1|
+2|1|2026-12-24
+== desk_en
+-- twelve bookings
+select "room", count(*), ("starts" at time zone 'UTC')::date as "day in UTC" from "bookings" group by "room", ("starts" at time zone 'UTC')::date
+same      per room per day: 7 groups
+same      per room per day, in order: 7 rows
+same      the later days first, then the rooms: 7 rows
+same      the busiest first: 7 rows
+same      the two busiest: 2 rows
+same      more than one a day: 4 groups
+same      fewer than two a day: 3 groups
+same      a sum for each name and room: 9 groups
+same      names first, by code point: 9 rows
+same      names first, by code point, backwards: 9 rows
+same      names second, by code point: 9 rows
+same      names second, by code point, backwards: 9 rows
+same      three keys: 10 groups
+same      three keys, the last first: 10 rows
+select "room", count(*), ("starts" at time zone 'UTC')::date as "day in UTC", "who" from "bookings" group by "room", ("starts" at time zone 'UTC')::date, "who" order by 4 using ~<~
+same      before midnight: [1, 2, 4, 8, 9]
+same      not before midnight: [3, 5, 6, 7]
+same      after midnight: [5, 6, 7]
+same      not after midnight: [1, 2, 3, 4, 8, 9]
+same      before a day: [1, 2, 4, 8, 9]
+same      after a day: [3, 5, 6, 7]
+same      less than a number: [1, 5, 6, 8]
+same      more than a number: [5, 6, 7, 8, 9, 10, 11, 12]
+same      less than a null: []
+same      less than a number past bigint: [1, 3, 5, 6, 7, 8, 10, 12]
+same      more than a number past bigint: []
+same      not more than a number past bigint: [1, 3, 5, 6, 7, 8, 10, 12]
+same      a name before ada: [2, 4]
+same      not a name before ada: [1, 3, 6, 7, 8, 9]
+same      a name after ada: [6, 7]
+same      a name after a null: []
+same      a name before ada and U+0000: [1, 2, 3, 4, 8, 9]
+same      a name after ada and U+0000: [6, 7]
+-- no bookings
+select "room", count(*), ("starts" at time zone 'UTC')::date as "day in UTC" from "bookings" group by "room", ("starts" at time zone 'UTC')::date
+same      per room per day: 0 groups
+same      per room per day, in order: 0 rows
+same      the later days first, then the rooms: 0 rows
+same      the busiest first: 0 rows
+same      the two busiest: 0 rows
+same      more than one a day: 0 groups
+same      fewer than two a day: 0 groups
+same      a sum for each name and room: 0 groups
+same      names first, by code point: 0 rows
+same      names first, by code point, backwards: 0 rows
+same      names second, by code point: 0 rows
+same      names second, by code point, backwards: 0 rows
+same      three keys: 0 groups
+same      three keys, the last first: 0 rows
+select "room", count(*), ("starts" at time zone 'UTC')::date as "day in UTC", "who" from "bookings" group by "room", ("starts" at time zone 'UTC')::date, "who" order by 4 using ~<~
+same      before midnight: []
+same      not before midnight: []
+same      after midnight: []
+same      not after midnight: []
+same      before a day: []
+same      after a day: []
+same      less than a number: []
+same      more than a number: []
+same      less than a null: []
+same      less than a number past bigint: []
+same      more than a number past bigint: []
+same      not more than a number past bigint: []
+same      a name before ada: []
+same      not a name before ada: []
+same      a name after ada: []
+same      a name after a null: []
+same      a name before ada and U+0000: []
+same      a name after ada and U+0000: []
+-- one group
+select "room", count(*), ("starts" at time zone 'UTC')::date as "day in UTC" from "bookings" group by "room", ("starts" at time zone 'UTC')::date
+same      per room per day: 1 groups
+same      per room per day, in order: 1 rows
+same      the later days first, then the rooms: 1 rows
+same      the busiest first: 1 rows
+same      the two busiest: 1 rows
+same      more than one a day: 1 groups
+same      fewer than two a day: 0 groups
+same      a sum for each name and room: 1 groups
+same      names first, by code point: 1 rows
+same      names first, by code point, backwards: 1 rows
+same      names second, by code point: 1 rows
+same      names second, by code point, backwards: 1 rows
+same      three keys: 1 groups
+same      three keys, the last first: 1 rows
+select "room", count(*), ("starts" at time zone 'UTC')::date as "day in UTC", "who" from "bookings" group by "room", ("starts" at time zone 'UTC')::date, "who" order by 4 using ~<~
+same      before midnight: [1, 2]
+same      not before midnight: []
+same      after midnight: []
+same      not after midnight: [1, 2]
+same      before a day: [1, 2]
+same      after a day: []
+same      less than a number: [1, 2]
+same      more than a number: []
+same      less than a null: []
+same      less than a number past bigint: [1, 2]
+same      more than a number past bigint: []
+same      not more than a number past bigint: [1, 2]
+same      a name before ada: []
+same      not a name before ada: [1, 2]
+same      a name after ada: []
+same      a name after a null: []
+same      a name before ada and U+0000: [1, 2]
+same      a name after ada and U+0000: []
+done
+-- the server's own order of the names, and by the answer's second column where the total is:
+ada ada ada ada Ada École zed Zed
+2|3|2026-12-25
+1|2|2026-12-24
+|2|2026-12-24
+|2|
+1|1|2026-12-25
+1|1|
+2|1|2026-12-24

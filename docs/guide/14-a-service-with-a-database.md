@@ -127,7 +127,7 @@ The types say what kind of answer comes back. A `Sql.Query` is rows in no order.
 <!-- snippet: workshop.sw#more-queries -->
 ```stitchwort
 --| The charges of less than this.
-def under (pence: Nat): Sql.Query Shop Charge := Charges.table.all |> .where .pence (Sql.atLeast pence).not
+def under (pence: Nat): Sql.Query Shop Charge := Charges.table.all |> .where .pence (Sql.lessThan pence)
 
 --| The first few jobs by the bicycle's name.
 def firstByBike (count: Nat): Sql.Ordered Shop Job Job :=
@@ -144,7 +144,7 @@ def uncharged: Sql.Query Shop Job :=
 |---|---|
 | `Sql.is x` | `= x` |
 | `Sql.atLeast x`, `Sql.atMost x` | `>= x`, `<= x` |
-| `(Sql.atLeast x).not`, `(Sql.atMost x).not` | `< x`, `> x` |
+| `Sql.lessThan x`, `Sql.moreThan x` | `< x`, `> x` |
 | `Sql.isNull`, `Sql.notNull` | `is null`, `is not null` |
 
 One `.where` after another is `and`. For `or`, put each test on its field and give the whole to `.whereThat`: `.whereThat (((Sql.is "ada").on .owner).or ((Sql.is True).on .done))`.
@@ -515,7 +515,7 @@ def takenPerDay: Sql.Ordered Shop (Sql.Group (Option Date) Nat) (Sql.Group (Opti
   Jobs.table.all |> .where .taken Sql.notNull |> .groupBy (Sql.dayOf .taken) Sql.count |> .ordered Sql.byKey.ascending
 ```
 
-`Sql.isNull` finds the nulls. To compare with a value, give an `Option`: `.whereIs .mechanic (Some 2)`. A null passes neither a test nor its `.not`, as in SQL. `Sql.dayOf` is the day a moment is on, by UTC's midnights and not the database's time zone.
+`Sql.isNull` finds the nulls. To compare with a value, give an `Option`: `.whereIs .mechanic (Some 2)`. A null passes neither a test nor its `.not`, as in SQL. `Sql.dayOf` is the day a moment is on, by UTC's midnights and not the database's time zone. For a day somewhere else, ask from its first moment up to the next day's: `.where .taken (Sql.atLeast (Some midnight)) |> .where .taken (Sql.lessThan (Some nextMidnight))`.
 
 A unique column is there for its clash:
 
@@ -644,6 +644,8 @@ def spent: Sql.Ordered Shop (Sql.Group Text Int) (Sql.Group Text Int) :=
 ```
 
 `groupBy` takes the column to group by and the total to take of each group: `Sql.count`, or a column's `.sum`, `.sumOrZero`, `.least` or `.greatest`. A row of the answer is a `Sql.Group`, with a `key` and a `total`, and `Sql.byKey` and `Sql.byTotal` put the groups in order. On one table there are no sides, and the column is `Sql.the .pence`, as in `takings`.
+
+To group by two columns, as in jobs per mechanic per day, give `groupByAll` both: `.groupByAll (Sql.the .mechanic, Sql.dayOf .taken) Sql.count`. A group's `key` is then the pair, and `Sql.byKey.first` and `Sql.byKey.second` put the groups in order.
 
 It groups by one key, and has no `having`. For more, fetch the rows and count them in the handler, or write the SQL, if the next part's list allows it.
 
