@@ -148,7 +148,9 @@ fn vacuous_hypotheses_warn_and_fail_only_with_strict() {
 /// hypotheses shows they can hold together: the warning becomes a pass.
 #[test]
 fn a_witness_answers_the_vacuity_warning() {
-    let rare = "theorem rare (n: Nat) (h: n = 123456789): n + 1 = 123456790 := arithmetic\n";
+    // The hypothesis fixes `n` by its square: the search tries the numbers a
+    // statement writes and their neighbours, so `n = 123456789` would hold.
+    let rare = "theorem rare (n: Nat) (h: n * n = 15241578750190521): n + 0 = n := arithmetic\n";
     let (code, out) = audit_file("no-witness", rare, &["--strict"]);
     assert_eq!(code, 1, "{out}");
     assert!(
@@ -156,7 +158,7 @@ fn a_witness_answers_the_vacuity_warning() {
         "{out}"
     );
     let witnessed = format!(
-        "{rare}\ntheorem rareExample: 123456789 + 1 = 123456790 := rare 123456789 byComputing\n"
+        "{rare}\ntheorem rareExample: 123456789 + 0 = 123456789 := rare 123456789 byComputing\n"
     );
     let (code, out) = audit_file("witness", &witnessed, &["--strict", "--verbose"]);
     assert_eq!(code, 0, "{out}");
@@ -185,8 +187,8 @@ fn a_nickname_does_not_hide_the_warned_theorems_binders() {
 /// arguments, isn't a witness.
 #[test]
 fn a_theorem_that_only_mentions_the_warned_one_is_no_witness() {
-    let source = "theorem rare (n: Nat) (h: n = 123456789): n + 1 = 123456790 := arithmetic\n\n\
-                  theorem usesRare (n: Nat) (h: n = 123456789): n + 1 = 123456790 := rare n h\n";
+    let source = "theorem rare (n: Nat) (h: n * n = 15241578750190521): n + 0 = n := arithmetic\n\n\
+                  theorem usesRare (n: Nat) (h: n * n = 15241578750190521): n + 0 = n := rare n h\n";
     let (_, out) = audit_file("mention", source, &[]);
     assert!(out.starts_with("! rare\n"), "{out}");
     assert!(out.contains("! usesRare\n"), "{out}");
