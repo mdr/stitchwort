@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.swapped 623ee70de5fe2cf8e7fe9c6ef975a46497e558b9f5d6cf3246933280f742d9ab
+Main.backwards 2e44d8383a87a09d6ec08010ad004bcbbbce2eeac14de185ffaa80440aabe497
+Main.repeated 623ee70de5fe2cf8e7fe9c6ef975a46497e558b9f5d6cf3246933280f742d9ab
+Main.ofACall 236b708890dcf1f11e4a64a3f23f2a977364f301e48cfaae5969492d4a43e1b3
