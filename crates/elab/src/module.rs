@@ -2330,19 +2330,16 @@ impl Elaborator {
                     // A type declared further on whose name a constructor
                     // has too: where a type is written the name means it, so
                     // it is checked first.
-                    for key in keys {
-                        if let Some((Global::Unchecked(j), _)) = self.scope.get(&key)
-                            && j != index
-                            && self.unit.module.items[j].kind == Kind::Data
-                            && self.unit.module.items[j].name == key
-                        {
-                            deps.push(Dep {
-                                item: j,
-                                span: n.span,
-                                in_header,
-                                speculative: None,
-                            });
-                        }
+                    if let Some(key) = self.only_unchecked_type(&keys)
+                        && let Some((Global::Unchecked(j), _)) = self.scope.get(key)
+                        && j != index
+                    {
+                        deps.push(Dep {
+                            item: j,
+                            span: n.span,
+                            in_header,
+                            speculative: None,
+                        });
                     }
                 }
                 // Dot notation: its target isn't known until the receiver's
