@@ -236,8 +236,6 @@ fn the_example_session() {
     );
 }
 
-/// The prompt appears before the program waits for input: output is flushed
-/// before every read, even though standard output is a pipe.
 /// A call whose function an expression works out prints what the same call by
 /// name does, in a callback whose result type the call settles and in the
 /// branches of an `if` or a `match`: the example prints each pair's lines
@@ -255,6 +253,8 @@ fn a_computed_call_in_a_callback_or_a_branch_runs_as_a_named_one_does() {
     );
 }
 
+/// The prompt appears before the program waits for input: output is flushed
+/// before every read, even though standard output is a pipe.
 #[test]
 fn the_prompt_appears_before_the_program_reads() {
     let mut child = spawn(

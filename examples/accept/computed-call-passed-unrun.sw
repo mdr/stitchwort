@@ -1,4 +1,4 @@
--- Where a computation is itself what is wanted (a parameter, a result, a `let` or a list of a computation type), a call whose function is worked out by an expression is passed on unrun, as a call by name is.
+-- Where a computation is itself what is wanted (a parameter, a result, a `let` or a list of a computation type), a call whose function is worked out by an expression is passed on unrun.
 import Std (Effect, IO, List, Nat)
 import Std.Effect.Comp (Done, Call)
 

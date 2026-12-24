@@ -31,3 +31,21 @@ expression: warnings
     │     
     │     Note: its value is a computation that is never run: the line only makes it. Call what performs it on this line, or bind it with `let` if it's meant for later
 ────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/line-makes-computation.sw:26:3 ]
+    │
+ 26 │   if n == 0 then (if n == 0 then Box.hello else Box.hello) box else ()
+    │   ──────────────────────────────────┬─────────────────────────────────  
+    │                                     ╰─────────────────────────────────── performs nothing
+    │ 
+    │ Note: its value is a computation that is never run: the line only makes it. Call what performs it on this line, or bind it with `let` if it's meant for later
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/line-makes-computation.sw:30:3 ]
+    │
+ 30 │   if n == 0 then (if n == 0 then Box.hello else Box.hello) box else (if n == 0 then Box.hello else Box.hello) box
+    │   ───────────────────────────────────────────────────────┬───────────────────────────────────────────────────────  
+    │                                                          ╰───────────────────────────────────────────────────────── performs nothing
+    │ 
+    │ Note: its value is a computation that is never run: the line only makes it. Call what performs it on this line, or bind it with `let` if it's meant for later
+────╯

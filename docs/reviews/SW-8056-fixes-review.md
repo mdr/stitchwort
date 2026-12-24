@@ -142,3 +142,18 @@ matches, `map` and callbacks; each printed the same on all four, and where there
 are the same on all four.
 
 Not run: any Rust test, the hash snapshots, `aoc`, `games/rogue`, `tools/fmt`, `check --std`. The fixes suggested are from reading, not tried.
+
+## The fixes (after merging batch 46)
+
+Written by this review's author, so they too want another reader. Everything above describes c75b65317c.
+
+- **1.** `plainly_or_run_branches` no longer counts a result that is still a computation as run, so `oneArm` warns again, in a function without abilities too.
+  `bothArms` is not the error it was on main but a W-NO-EFFECT: checking the second branch against the first one's type, `{Fail} Nat`, now succeeds, since a
+  computed call runs in the row `Fail`. The two branches do agree, and the line says that it does nothing. The `let` twin is accepted and keeps the
+  computation, exactly as `let r := (if c == 0 then bad else good) "x"` does: D4214's question, for both.
+- **2.** A name or a method counts as judged only if its own type takes all the arguments (`takes_all`). `table.getOr whisper "x"`, `pickOr table whisper "x"` and
+  `(if c == 0 then same else same) shout "x"` now run in all seven positions tried, a callback and a branch included. For these the call is elaborated with its arguments to
+  learn its type, then again if it turns out to be a plain value.
+- **4.** Half fixed, by keeping the plain try's error instead of finding it again: with a type error inside, depths 8, 10 and 12 now take 2.85, 3.39 and 5.42 s
+  and all show the real error. The doubling stays: without an error, 2.99 s at depth 8 and 5.17 s at depth 12.
+- **5.** The words, and the doc comment in `run.rs`, are corrected.

@@ -5479,12 +5479,13 @@ fn run_scrutinees(
     })
 }
 
-/// The function of a call that isn't a name, with how many explicit
-/// arguments the call gives it: worked out by an `if`, a `match`, a field or
-/// any other expression, and then applied or piped into. [`may_perform`]
-/// judges a call before it is elaborated, by the type its function's name
-/// has, so it can't judge these. A method that [`crate::dot::target`] finds
-/// has been judged, so it isn't one.
+/// The function of a call whose type a name doesn't tell, with how many
+/// explicit arguments the call gives it: worked out by an `if`, a `match`, a
+/// field or any other expression, and then applied or piped into, or
+/// returned by a named function or a method given more arguments than its
+/// own type takes (`table.getOr whisper "x"`, where `getOr` returns an `a`).
+/// [`may_perform`] judges a call before it is elaborated, by the type its
+/// function's name has, so it can't judge these.
 fn computed_head<'a>(cx: &Ctx, expr: &'a Expr) -> Result<Option<(&'a Expr, usize)>> {
     let mut e = expr;
     while let Expr::Bracketed(inner, _) | Expr::Interpolated(inner, _) = e {
@@ -5508,14 +5509,64 @@ fn computed_head<'a>(cx: &Ctx, expr: &'a Expr) -> Result<Option<(&'a Expr, usize
         };
     }
     let judged = match head {
-        Expr::Var(_) => true,
+        Expr::Var(name) => match head_type(cx, name) {
+            HeadType::Typed(ty) => takes_all(cx, ty, explicit)?,
+            HeadType::Def(id) => def_takes_all(cx, id, explicit)?,
+            HeadType::Op | HeadType::Ctor(..) | HeadType::Other => true,
+        },
         Expr::Field(recv, field, _) => {
-            crate::dot::helper(cx, recv, field).is_some()
-                || crate::dot::target(cx, recv, field)?.is_some()
+            if let Some(f) = crate::dot::helper(cx, recv, field) {
+                def_takes_all(cx, f, explicit)?
+            } else if let Some(f) = crate::dot::target(cx, recv, field)? {
+                // The receiver is one more argument.
+                def_takes_all(cx, f, explicit + 1)?
+            } else {
+                false
+            }
         }
         _ => false,
     };
     Ok((!judged).then_some((head, explicit)))
+}
+
+/// [`takes_all`] for a call of definition `id`.
+fn def_takes_all(cx: &Ctx, id: DefId, explicit: usize) -> Result<bool> {
+    takes_all(cx, crate::kernel::def_ty(&cx.g(), id)?, explicit)
+}
+
+/// Whether a function of type `ty` takes `explicit` arguments itself, or
+/// performs once it has some of them, so that its type tells what the call
+/// does. A type still unknown counts as taking them: nothing says that it
+/// doesn't.
+fn takes_all(cx: &Ctx, ty: Value, explicit: usize) -> Result<bool> {
+    Ok(match after_arguments(cx, ty, explicit)? {
+        None => true,
+        Some(end) => is_unknown(cx, &end)?,
+    })
+}
+
+/// The type a function of type `ty` ends in before it has taken `explicit`
+/// arguments, if that isn't a computation type: a type variable, say, which
+/// may stand for another function. `None` if it takes them all.
+fn after_arguments(cx: &Ctx, mut ty: Value, mut explicit: usize) -> Result<Option<Value>> {
+    let g = cx.g();
+    let mut level = cx.level();
+    while explicit > 0 {
+        if comp_parts_at(cx, level, &ty)?.is_some() {
+            return Ok(None);
+        }
+        match force(&g, ty)? {
+            Value::Pi(_, icit, _, cod, binder) => {
+                if !icit.is_implicit() {
+                    explicit -= 1;
+                }
+                ty = cod.open(&g, level, binder)?;
+                level += 1;
+            }
+            end => return Ok(Some(end)),
+        }
+    }
+    Ok(None)
 }
 
 /// The value `expr` ends in, if that is only seen past an `if`, a `match`, a
@@ -5617,23 +5668,37 @@ fn count_computed_call(expr: &Expr, position: &str) {
 enum Reaches {
     /// Not a computation, as far as the type says.
     Value,
-    /// A computation whose row is a bare variable (`{e} b`), which may turn
-    /// out to be a plain value once the arguments are known.
-    BareRow,
+    /// Only the call's arguments tell: a computation whose row is a bare
+    /// variable (`{e} b`), which may turn out to be a plain value, or a type
+    /// variable that may stand for another function.
+    Arguments,
     Computation,
 }
 
 /// What the computed call `expr` gives ([`Reaches`]). Only the function is
 /// elaborated, and that is undone: with the arguments, a call nested in a
-/// callback of another would be elaborated twice at each level.
+/// callback of another would be elaborated twice at each level. For a named
+/// function or a method nothing is: its type has been read, and didn't tell.
 fn computed_call_reaches(cx: &mut Ctx, expr: &Expr) -> Result<Reaches> {
     let Some((head, explicit)) = computed_head(cx, expr)? else {
         return Ok(Reaches::Value);
     };
+    if let Expr::Var(_) = head {
+        return Ok(Reaches::Arguments);
+    }
+    if let Expr::Field(recv, field, _) = head
+        && (crate::dot::helper(cx, recv, field).is_some()
+            || crate::dot::target(cx, recv, field)?.is_some())
+    {
+        return Ok(Reaches::Arguments);
+    }
     let snapshot = crate::undo::Snapshot::take(cx);
     let judged = infer(cx, head).and_then(|(_, ty)| {
         if !performs_after(cx, ty.clone(), explicit)? {
-            return Ok(Reaches::Value);
+            return Ok(match after_arguments(cx, ty, explicit)? {
+                None | Some(Value::Data(..) | Value::Sort(_) | Value::Eq(..)) => Reaches::Value,
+                Some(_) => Reaches::Arguments,
+            });
         }
         let before = cx.e.decl.bare_rows_pure.replace(true);
         let performs = performs_after(cx, ty, explicit);
@@ -5641,7 +5706,7 @@ fn computed_call_reaches(cx: &mut Ctx, expr: &Expr) -> Result<Reaches> {
         Ok(if performs? {
             Reaches::Computation
         } else {
-            Reaches::BareRow
+            Reaches::Arguments
         })
     });
     snapshot.restore(cx);
@@ -5693,7 +5758,7 @@ fn check_or_run_computed(
             return Ok(None);
         };
         let from = settle_div(cx, from)?;
-        if matches!(reaches, Reaches::BareRow) && row_may_be_empty(cx, &from)? {
+        if matches!(reaches, Reaches::Arguments) && row_may_be_empty(cx, &from)? {
             return Ok(None);
         }
         if is_unknown(cx, t)? {
@@ -5718,9 +5783,11 @@ fn check_or_run_computed(
 /// expression that performs, with `plainly`. If it is an `if`, a `match` or a
 /// block ending in a call of a computed function, and `plainly` gives a
 /// computation or fails (one branch is a value, another a computation), it is
-/// elaborated with `run` instead, as it is when the call is by name; where
-/// `run` fails too, what `plainly` gave stands. The last part says whether it
-/// was run.
+/// elaborated with `run` instead, as it is when the call is by name. What
+/// `plainly` gave stands where `run` fails too, and where its result is still
+/// a computation: then a branch's call couldn't run in this row, and the line
+/// or the `let` has to say what it says of any value never run. The last part
+/// says whether it was run.
 fn plainly_or_run_branches(
     cx: &mut Ctx,
     expr: &Expr,
@@ -5732,13 +5799,22 @@ fn plainly_or_run_branches(
             let (term, ty) = plainly(cx, expr)?;
             Ok((!is_comp_type(cx, &ty)?).then_some((term, ty)))
         });
-        match plain {
+        let failed = match plain {
             Ok(Some((term, ty))) => return Ok((term, ty, false)),
             Err(e) if crate::undo::fatal(&e) => return Err(e),
-            Ok(None) | Err(_) => {}
-        }
-        if let Some((c, ty)) = crate::undo::attempt(cx, |cx| run(cx, expr))? {
+            Err(e) => Some(e),
+            Ok(None) => None,
+        };
+        let ran = crate::undo::transaction(cx, |cx| match run(cx, expr) {
+            Ok((c, ty)) => Ok((!is_comp_type(cx, &ty)?).then_some((c, ty))),
+            Err(e) if crate::undo::fatal(&e) => Err(e),
+            Err(_) => Ok(None),
+        })?;
+        if let Some((c, ty)) = ran {
             return Ok((c, ty, true));
+        }
+        if let Some(e) = failed {
+            return Err(e);
         }
     }
     let (term, ty) = plainly(cx, expr)?;
