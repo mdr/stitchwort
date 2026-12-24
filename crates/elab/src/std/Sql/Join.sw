@@ -270,6 +270,30 @@ def Sql.Rows.run (rows: Sql.Rows db row) (state: db): List row := rows.rows stat
 --| What is sent.
 def Sql.Rows.statement (rows: Sql.Rows db row): Sql.Statement := Sql.Statement.of rows.pieces
 
+--| A read that always has exactly one answer (`any`, a total over all
+--| the rows): what is sent, the answer on the model, and how the one row
+--| a database sends is read. Its `fetch` is the answer itself, not a
+--| list of one.
+type Sql.One (db: Type) (a: Type) = {
+  pieces: List Sql.Piece,
+  value: db → a,
+  read: List Sql.Cell → Result a Sql.Unread
+}
+
+--| The answer a database may give: the model's, and no other.
+def Sql.One.Allows (one: Sql.One db a) (state: db) (answer: a): Prop := answer = one.value state
+
+--| The answer on the model.
+def Sql.One.run (one: Sql.One db a) (state: db): a := one.value state
+
+--| What is sent.
+def Sql.One.statement (one: Sql.One db a): Sql.Statement := Sql.Statement.of one.pieces
+
+--| The answer as a select of one row, for code that treats every select
+--| alike.
+def Sql.One.listed (one: Sql.One db a): Sql.Rows db a :=
+  { pieces = one.pieces, rows = state => [one.value state], read = one.read }
+
 --| `select` of the given columns `from` the source.
 def Sql.selectPieces (columns: List Text) (source: List Sql.Piece): List Sql.Piece :=
   [Raw "select ${columns.joinWith ", "} from ", ..source]
@@ -309,14 +333,14 @@ def Sql.Stored.only [auto stored: Sql.Stored a] (table column: Text): (cells: Li
   | [_, extra, .._] => Err { table, column = extra.name, wrong = Extra }
 
 --| Whether there is any row: one answer, always. Sent as `select exists`.
-def Sql.From.any (from: Sql.From db row): Sql.Rows db Bool := {
+def Sql.From.any (from: Sql.From db row): Sql.One db Bool := {
   pieces = [Raw "select exists (select 1 from ", ..from.source] ++ [Raw ")"],
-  rows = state => [!((from.rows state).isEmpty)],
+  value = state => !((from.rows state).isEmpty),
   read = Sql.Stored.only from.name "exists"
 }
 
 --| Whether the query has any row.
-def Sql.Query.any (query: Sql.Query db row): Sql.Rows db Bool := query.asFrom.any
+def Sql.Query.any (query: Sql.Query db row): Sql.One db Bool := query.asFrom.any
 
 --| One column of an order: its SQL, and each row's place in it.
 type Sql.Order (row: Type) = { text: Text, rank: row → (Int, List Int) }
@@ -623,8 +647,9 @@ test "Sql: chosen columns of a join, each from its side" :=
 
 test "Sql: whether there is any row is one answer" :=
   let any := Sql.Example.table.all.where (Sql.Example.a.atLeast 99) |> .any
-  any.run Sql.Example.rows == [False]
-    ∧ any.run [(99, None)] == [True]
+  any.run Sql.Example.rows == False
+    ∧ any.run [(99, None)] == True
+    ∧ any.listed.run [(99, None)] == [True]
     ∧ any.statement == { text = "select exists (select 1 from \"pairs\" where \"a\" >= $1)", values = [Whole 99] }
 
 --| For this library's tests: the cells a database sends for a row of

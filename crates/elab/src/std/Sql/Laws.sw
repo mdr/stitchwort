@@ -21,6 +21,60 @@ theorem Sql.Condition.notSound ∀ (condition: Sql.Condition row) (r: row)
     condition.holds r = False :=
   match known: condition.truth r with | Some False => byComputing
 
+--| A row passes `column.isNull` exactly when the column is `None` there.
+theorem Sql.Column.isNullHolds ∀ (column: Sql.Column row (Option a)) (r: row):
+    column.isNull.holds r = (column.get r).isNone :=
+  match value: column.get r with | None | Some _ => byComputing
+
+--| A row that passes `column.isNull` has `None` in the column.
+theorem Sql.Column.isNullSound ∀ (column: Sql.Column row (Option a)) (r: row)
+    (passes: column.isNull.holds r = True):
+    column.get r = None :=
+  match value: column.get r with | None => byComputing
+
+--| A row with `None` in the column passes `column.isNull`.
+theorem Sql.Column.isNullFinds ∀ (column: Sql.Column row (Option a)) (r: row)
+    (none: column.get r = None):
+    column.isNull.holds r = True :=
+  rewrite column.isNullHolds r, none
+
+--| A row passes `column.notNull` exactly when the column has a value
+--| there.
+theorem Sql.Column.notNullHolds ∀ (column: Sql.Column row (Option a)) (r: row):
+    column.notNull.holds r = (column.get r).isSome :=
+  match value: column.get r with | None | Some _ => byComputing
+
+--| A row passes `column.is x`, for a column of numbers, exactly when the
+--| column is `x` there. ([`Sql.Column.isSound`] is one half of this for
+--| every type; the other half fails where a value may be null.)
+theorem Sql.Column.isHoldsNat ∀ (column: Sql.Column row Nat) (x: Nat) (r: row):
+    (column.is x).holds r = (column.get r == x) :=
+  cases
+
+--| A row passes `column.atLeast x`, for a column of numbers, exactly
+--| when the column is `x` or more there.
+theorem Sql.Column.atLeastHoldsNat ∀ (column: Sql.Column row Nat) (x: Nat) (r: row):
+    (column.atLeast x).holds r = (x ≤ column.get r) :=
+  cases
+
+--| A row passes `(column.atLeast x).not`, for a column of numbers,
+--| exactly when the column is less than `x` there.
+theorem Sql.Column.notAtLeastHoldsNat ∀ (column: Sql.Column row Nat) (x: Nat) (r: row):
+    (column.atLeast x).not.holds r = (column.get r < x) :=
+  cases
+
+--| A row passes `column.atMost x`, for a column of numbers, exactly when
+--| the column is `x` or less there.
+theorem Sql.Column.atMostHoldsNat ∀ (column: Sql.Column row Nat) (x: Nat) (r: row):
+    (column.atMost x).holds r = (column.get r ≤ x) :=
+  cases
+
+--| A row passes `(column.atMost x).not`, for a column of numbers,
+--| exactly when the column is more than `x` there.
+theorem Sql.Column.notAtMostHoldsNat ∀ (column: Sql.Column row Nat) (x: Nat) (r: row):
+    (column.atMost x).not.holds r = (x < column.get r) :=
+  cases
+
 --| A row passes `left.and right` exactly when it passes both.
 theorem Sql.Condition.andHolds ∀ (left right: Sql.Condition row) (r: row):
     (left.and right).holds r = (left.holds r && right.holds r) :=
@@ -79,6 +133,13 @@ theorem Sql.Query.allowedFrom ∀ [auto eq: DecEq row] (query: Sql.Query db row)
     (given: r ∈ answer):
     r ∈ query.rows state :=
   List.memPerm answer (query.rows state) allowed r given
+
+--| Every answer a database may give holds every row of the query.
+theorem Sql.Query.allowedAll ∀ [auto eq: DecEq row] (query: Sql.Query db row) (state: db) (answer: List row)
+    (allowed: query.Allows state answer) (r: row)
+    (found: r ∈ query.rows state):
+    r ∈ answer :=
+  List.memPerm (query.rows state) answer (List.permSym answer (query.rows state) allowed) r found
 
 --| Every answer a database may give has as many rows as the model's.
 theorem Sql.Query.allowedLength ∀ (query: Sql.Query db row) (state: db)

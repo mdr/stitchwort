@@ -39,7 +39,7 @@ theorem lendLeaves ∀ (library: Library) (way: Sql.Way) (request: Http.Request)
               | False => Inl byComputing
               | True =>
                 match saved: (Loans.table.insert {
-                  id = nextNumber (way.arrange ((Loans.table.all |> .total Loans.id.expr.greatest).rows library)),
+                  id = nextNumber ((Loans.table.all |> .total Loans.id.expr.greatest).value library),
                   book = new.book.toNat,
                   reader = new.reader.toNat,
                   lent = today,
@@ -86,7 +86,7 @@ theorem registerKeepsLoans ∀ (library: Library) (way: Sql.Way) (request: Http.
     (Sql.onModel library way (() => Http.answer (_ => registerAnswer new) request)).fst.loans = library.loans :=
   cases way then
     match saved: (Readers.table.insert {
-      id = nextNumber (way.arrange ((Readers.table.all |> .total Readers.id.expr.greatest).rows library)),
+      id = nextNumber ((Readers.table.all |> .total Readers.id.expr.greatest).value library),
       name = new.name
     }).apply library with
       | Err clash => cases clash then byComputing
