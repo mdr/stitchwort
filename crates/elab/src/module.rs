@@ -53,6 +53,7 @@ use stitchwort_syntax::ast::{self, BinOp, Clause, Decl, Expr, Module, Pattern};
 use stitchwort_syntax::{Diagnostic, FileId, Kind as ErrorKind, Limit, Severity, Span};
 
 use crate::construct_needs::{self, Construct};
+use crate::derive_mark::Placeholder;
 use crate::project::SourceUnit;
 use crate::{BrokenTest, Elaborator, Global, error, goals, interfaces};
 
@@ -2958,6 +2959,7 @@ impl Elaborator {
                 add(self, &reached, x, y);
             }
         }
+        self.join_marks(items, &marked);
         // Everything else that may use one.
         for &y in &instances {
             let reached = self.reachable(y);
@@ -2967,6 +2969,47 @@ impl Elaborator {
                     continue;
                 }
                 add(self, &reached, x, y);
+            }
+        }
+    }
+
+    /// Puts the placeholders of marked types that hold each other in one
+    /// component, by the edges between them that would each have closed a
+    /// cycle: their instances are made together (`derive_mark.rs`). `marked`
+    /// is the placeholders, each with its type's item. Types name each other
+    /// more often than they hold each other, which only the checked types
+    /// tell, so what is made together there may be less than a component.
+    ///
+    /// A cycle that goes by way of anything but such a placeholder (an
+    /// instance written by hand that uses the mark's) stays broken where it
+    /// was.
+    fn join_marks(&mut self, items: &[Item], marked: &[(usize, usize)]) {
+        for &(x, ty) in marked {
+            for &(y, _) in marked {
+                let to = &self.unit.module.items[y];
+                if x == y
+                    || self.unit.module.items[x].interface != to.interface
+                    || self.unit.module.items[x].deps.iter().any(|d| d.item == y)
+                {
+                    continue;
+                }
+                let (Some(head), span) = (to.head, to.span) else {
+                    continue;
+                };
+                if !self.mentions_global(ty, &items[ty], head) {
+                    continue;
+                }
+                let between = (self.reachable(y).into_iter())
+                    .filter(|&i| self.reachable(i).contains(&x))
+                    .all(|i| marked.iter().any(|(m, _)| *m == i));
+                if between {
+                    self.unit.module.items[x].deps.push(Dep {
+                        item: y,
+                        span,
+                        in_header: false,
+                        speculative: Some("it may use instances".to_string()),
+                    });
+                }
             }
         }
     }
@@ -3744,6 +3787,24 @@ impl Elaborator {
             return;
         }
         let all_data = kinds.iter().all(|k| *k == Kind::Data);
+        if (component.iter()).all(|i| self.unit.module.marked.contains_key(i)) {
+            let placeholders: Vec<Placeholder> = (component.iter())
+                .map(|i| Placeholder {
+                    index: *i,
+                    decl: items[*i].decl,
+                    marked: self.unit.module.marked[i].marked.clone(),
+                })
+                .collect();
+            let found = self.marked_instances(&placeholders);
+            diagnostics.extend(found.into_iter().map(|(i, d)| {
+                let d = self.explain_lifted(d);
+                (
+                    items[i].position,
+                    self.name_misplaced_core_item(&items[i], d),
+                )
+            }));
+            return;
+        }
         if component.len() > 1 && kinds.iter().any(|k| *k != Kind::Def) && !all_data {
             diagnostics.push((first.position, self.mixed_cycle(component)));
             return;
@@ -3872,13 +3933,7 @@ impl Elaborator {
             }
             decl @ Decl::Rules { .. } => self.rule_set(decl),
             decl @ Decl::Signature { .. } => {
-                let found = match self.unit.module.marked.get(&index) {
-                    Some(marked) => {
-                        let marked = marked.marked.clone();
-                        self.marked_instance(index, decl, &marked)
-                    }
-                    None => self.group(&[(index, decl, item.equations)], false),
-                };
+                let found = self.group(&[(index, decl, item.equations)], false);
                 diagnostics.extend(found.into_iter().map(|(i, d)| {
                     let d = self.explain_lifted(d);
                     (

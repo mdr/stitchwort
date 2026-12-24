@@ -932,7 +932,7 @@ theorem Json.decodeEncode ∀ [a: Type] [auto codec: Json.Codec a] (x: a)
 | A `Bounded` number is within ±(2^53 − 1) | the types `SafeNat` and `SafeInt` |
 | The data is laid out as the shape says (as many values as fields, a constructor the union has, a map's entries as key and value) | generated `toData`, by construction; not proved |
 | Free-form JSON's data is what `Json.toAny` makes | proved, `Json.faithfulJson` |
-| An option's value is not written as `null`: a reference under an option names a record or union | true of what `@[json]` writes (it refers only to the type itself); not proved |
+| An option's value is not written as `null`: a reference under an option names a record or union | true of what `@[json]` writes (it refers only to the type itself, or to a record or union that holds it); not proved |
 | `back`: `fromData (toData x) = Ok x` | nobody: a property of the generated functions |
 
 Not asked: a map's keys need not differ (entries are read back in the
@@ -1295,10 +1295,29 @@ per data field (`T.%json%field%NAME`, so that a type without a codec is
 found there, at the field's own type), a pair of functions for each list
 or option that holds `T` again, and `instance T.%instJson: [a: _] → [auto
 …: Json.Codec a] → Json.Codec (T a)`. `%` keeps the names out of reach of
-source. Still by syntax: how a field holds the type itself (in `List` and
-`Option`, by those names), and types that hold each other, which SW-7759's
-next stages take up; what stage 1's review says to them is in
-[SW-7759-stage-1.md](../reviews/SW-7759-stage-1.md).
+source.
+
+*Types that hold each other* (SW-7759 stage 2) are generated for
+together. Their placeholders name each other's types, so `join_marks` in
+`module.rs` makes them one component of the module's order, unless the
+way round goes by an instance written by hand. At its turn
+`marked_instances` finds the groups that really hold each other in the
+checked types (a proof or a default may name a type without holding it),
+and `marks::generate` writes one group's functions to data as one group
+of definitions, those back as another, and an instance each. How a field
+holds a type of its group is read from the checked type (`marks::Held`),
+so a file's own `List` isn't taken for the library's. Each definition is
+checked in the file of the type it is for. A shape stands alone:
+`T.%json%shape` has the shapes of the group's types it holds written out in
+it, down to a type it is inside, which is a name (`SRef`). Each distinct
+one is a definition (`T.%json%shape%U`: `T` inside `U`), so types that all
+hold each other cost at most n · 2^(n−1) of them, not one for each way
+round. A `new` type has no name in a shape, being its value, so a cycle
+of `new` types only is refused.
+
+Which attributes are marks is still decided when a file is parsed; stage
+1's review ([SW-7759-stage-1.md](../reviews/SW-7759-stage-1.md)) says what
+moves.
 
 **What it leaves from the paper's stage 2 and 3.**
 
@@ -1317,10 +1336,9 @@ next stages take up; what stage 1's review says to them is in
   earlier field. A proposition that mentions none (`ok: 1 = 1`) is taken
   for data and refused as having no codec.
 - *Recursion*: a type may hold itself, with its own parameters, directly
-  and through `List` and `Option`, nested as deep as written. Through
-  anything else (a pair, another marked type's parameter, a `Map`) it is
-  refused (`E-MARK-FIELD`), and so are two marked types that hold each
-  other. §5.9's stop signal named exactly this; the helper for another
+  and through `List` and `Option`, nested as deep as written, and marked
+  types may hold each other so. Through anything else (a pair, another
+  marked type's parameter, a `Map`) it is refused (`E-MARK-FIELD`). §5.9's stop signal named exactly this; the helper for another
   container can't be generated from syntax, and wants the description of
   a container to be a function of its item's functions.
 - *Names for recursive generic types* (stage 1's `SRef` finding): the
@@ -1399,7 +1417,7 @@ generates.
 | A parameter that isn't a type, with a fact about it | `Bounded` | yes | 2.0 | 6.2 |
 | Proof fields between others | `Middle` | yes, nested in field order | 15 (one run) | |
 | Holds itself, in a list and an option | `Folder` | yes, for a copy of the generated functions | 85 (one run) | |
-| Two that hold each other | | can't be marked yet, so there is no codec to prove anything of | | |
+| Three that hold each other | `Block`, `Step`, `Steps` in `examples/accept/json-mark-group-by-hand.sw` | yes, for a copy of the generated functions, each type's | not timed | |
 | Holds a type whose codec is by hand and has no proof | `Holder` | no: there is nothing to rewrite with | | |
 
 Not tried: a list of lists of the type itself (`Shelf`), a map field, and

@@ -1476,6 +1476,15 @@ const RUN_LOOPS: &[RunLoop] = &[
     },
 ];
 
+/// A generated definition ([`Elaborator::definitions_of`]).
+struct Generated<'a> {
+    /// The module item it is generated for, in whose file its names are
+    /// looked up, where that may not be the one being checked.
+    item: Option<usize>,
+    signature: &'a Decl,
+    equations: &'a [Decl],
+}
+
 impl Elaborator {
     /// The unifier, on this elaborator's metavariables and attempt.
     /// What the evaluator reads: the kernel's side, with this elaborator's
@@ -4045,11 +4054,29 @@ impl Elaborator {
     /// `derive.rs`): every signature, then every body, then the kernel
     /// admits them together. One on its own is [`Self::definition`].
     fn definitions(&mut self, group: &[(Decl, Vec<Decl>)]) -> Result<()> {
-        if let [(signature, equations)] = group {
-            return self.definition(signature, equations);
+        let group: Vec<Generated> = (group.iter())
+            .map(|(signature, equations)| Generated {
+                item: None,
+                signature,
+                equations,
+            })
+            .collect();
+        self.definitions_of(&group)
+    }
+
+    /// [`Self::definitions`], each for the module item it names, if any: on
+    /// an error that item is left as the current one.
+    fn definitions_of(&mut self, group: &[Generated]) -> Result<()> {
+        if let [one] = group {
+            self.at_item(one.item);
+            return self.definition(one.signature, one.equations);
         }
         let mut ids = Vec::new();
-        for (signature, _) in group {
+        for &Generated {
+            item, signature, ..
+        } in group
+        {
+            self.at_item(item);
             let Decl::Signature { name: def_name, .. } = signature else {
                 unreachable!()
             };
@@ -4063,23 +4090,32 @@ impl Elaborator {
         let mut bodies = Vec::new();
         self.decl.local_helpers.clear();
         self.decl.preadmitted.borrow_mut().clear();
-        for ((signature, equations), id) in group.iter().zip(&ids) {
-            let Decl::Signature { name: def_name, .. } = signature else {
+        for (one, id) in group.iter().zip(&ids) {
+            self.at_item(one.item);
+            let Decl::Signature { name: def_name, .. } = one.signature else {
                 unreachable!()
             };
             self.clear_metas();
             self.unit.module.phase = Phase::Body;
-            let (body, members) = self.lifted_body(*id, def_name, equations)?;
+            let (body, members) = self.lifted_body(*id, def_name, one.equations)?;
             bodies.push((*id, body));
             bodies.extend(members);
         }
         kernel::define_group(&mut self.kernel, &self.tables, &bodies)
             .map_err(|d| self.explain_lifted(d))?;
         self.bind_local_helpers()?;
-        for ((signature, _), id) in group.iter().zip(&ids) {
-            self.after_definition(signature, *id)?;
+        for (one, id) in group.iter().zip(&ids) {
+            self.at_item(one.item);
+            self.after_definition(one.signature, *id)?;
         }
         Ok(())
+    }
+
+    /// Makes `item`, if there is one, the module item being checked.
+    fn at_item(&mut self, item: Option<usize>) {
+        if item.is_some() {
+            self.unit.module.item = item;
+        }
     }
 
     /// Once their owner is final, its local definitions can be named from

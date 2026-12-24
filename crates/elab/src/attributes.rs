@@ -328,6 +328,7 @@ fn spec(a: &Attribute) -> Result<&'static Spec> {
 
 /// Why a field of a marked type doesn't convert, by the type that has no
 /// instance of the mark's interface.
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FieldProblem {
     Function,
     /// A type of the library's, which a program can neither mark nor give
@@ -335,6 +336,9 @@ pub(crate) enum FieldProblem {
     Library,
     /// A type the program declares, named alone: it can be marked.
     Unmarked,
+    /// A type with an instance of the module's that isn't checked yet,
+    /// since it needs the marked type's.
+    Waits,
     Other,
 }
 
@@ -382,17 +386,29 @@ pub(crate) fn mark_field_error(
     let out = Diagnostic::error(
         "E-MARK-FIELD",
         format!(
-            "`{ty}` is marked `@[{}]`, and its field {field} holds {} `{wanted}`, which has no \
+            "`{ty}` is marked `@[{}]`, and its field {field} holds {} `{wanted}`, which {} \
              `{interface}`",
             mark.name,
             if wanted.starts_with(['A', 'E', 'I', 'O', 'U']) {
                 "an"
             } else {
                 "a"
+            },
+            if problem == FieldProblem::Waits {
+                "needs this one's"
+            } else {
+                "has no"
             }
         ),
     )
-    .with_label(span, format!("`{wanted}` doesn't convert"));
+    .with_label(
+        span,
+        if problem == FieldProblem::Waits {
+            format!("`{wanted}` can't convert before `{ty}` does")
+        } else {
+            format!("`{wanted}` doesn't convert")
+        },
+    );
     let numbers: Vec<&str> = mark
         .codecs
         .iter()
@@ -424,8 +440,12 @@ pub(crate) fn mark_field_error(
         )),
         FieldProblem::Unmarked => out.with_note(format!(
             "only marked types convert: mark `{wanted}` with `@[{}]` where it is declared, or \
-             give it an instance of `{interface}` by hand. If `{wanted}` is marked, it and \
-             `{ty}` hold each other, which a mark can't follow yet: give one of them its \
+             give it an instance of `{interface}` by hand",
+            mark.name
+        )),
+        FieldProblem::Waits => out.with_note(format!(
+            "`{wanted}`'s instance of `{interface}` is checked after `{ty}`'s, which it uses. Mark \
+             `{wanted}` with `@[{}]` too, and the two are made together, or give `{ty}` its \
              instance by hand",
             mark.name
         )),
