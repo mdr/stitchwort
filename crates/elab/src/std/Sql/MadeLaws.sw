@@ -1,0 +1,78 @@
+-- What may be leaned on of an insert whose number the database makes
+-- (`Sql/Made.sw`). Each is about every outcome a database may give
+-- (`Sql.Add.Allows`), so none leans on which number was made.
+
+--| The model's outcome when run is one a database may give, whichever
+--| gap it leaves.
+theorem Sql.Add.runAllowed ∀ (add: Sql.Add db) (gap: Nat) (state: db): add.Allows state (add.run gap state) :=
+  match did: add.apply (add.above state + gap) state with
+    | Ok after => Both (add.aboveFresh state gap) did
+    | Err clash => Witness (add.above state + gap) (Both (add.aboveFresh state gap) did)
+
+--| A fresh number is no row's.
+theorem Sql.Made.freshMeans ∀ (made: Sql.Made db row) (state: db) (key: Nat)
+    (fresh: made.fresh state key = True) (r: row)
+    (member: r ∈ made.table.rows state):
+    made.column.get r ≠ key :=
+  same =>
+    let none :=
+      (List.anyReadsFalse (made.table.rows state) (r => made.column.get r == key)).forward
+        (Bool.notTrue _ fresh)
+        r
+        member
+    Bool.falseNotTrue (rewrite <- none, same then DecEq.refl key)
+
+--| An add that was saved put the new row, with a number no row had, in
+--| its table and changed nothing else, and the table's keys are still
+--| distinct.
+theorem Sql.Made.insertSaved ∀ (made: Sql.Made db row) (make: Nat → row) (state after: db)
+    (key: Nat) (allowed: (made.insert make).Allows state (Ok (key, after))):
+    made.fresh state key = True
+      ∧ after = made.table.put state [made.row make key, ..made.table.rows state]
+      ∧ made.table.sound after = True :=
+  Both allowed.left (made.table.insertSaved state after (made.row make key) allowed.right)
+
+--| After a saved add the table holds the new row and the rows it had.
+theorem Sql.Made.insertRows ∀ (made: Sql.Made db row) (make: Nat → row) (state after: db)
+    (key: Nat) (allowed: (made.insert make).Allows state (Ok (key, after))):
+    made.table.rows after = [made.row make key, ..made.table.rows state] :=
+  made.table.insertRows state after (made.row make key) allowed.right
+
+--| A saved add leaves the rest of the model as it was: `other` is any
+--| part the table's rows aren't in, which `apart` says (`rows =>
+--| byComputing` for another table of a record of tables).
+theorem Sql.Made.insertKeeps ∀ (made: Sql.Made db row) (make: Nat → row) (state after: db) (key: Nat) (other: db → part)
+    (apart: ∀ (rows: List row) => other (made.table.put state rows) = other state)
+    (allowed: (made.insert make).Allows state (Ok (key, after))):
+    other after = other state :=
+  made.table.insertKeeps state after (made.row make key) other apart allowed.right
+
+--| The number a saved add made is no earlier row's.
+theorem Sql.Made.insertNew ∀ (made: Sql.Made db row) (make: Nat → row) (state after: db) (key: Nat)
+    (allowed: (made.insert make).Allows state (Ok (key, after))) (r: row)
+    (member: r ∈ made.table.rows state):
+    made.column.get r ≠ key :=
+  made.freshMeans state key allowed.left r member
+
+--| An add and a write together are saved only if each was: the add on
+--| the state before, with the same number, and the write on what the add
+--| left.
+theorem Sql.Add.thenSaved ∀ (add: Sql.Add db) (next: Nat → Sql.Write db) (state after: db)
+    (key: Nat) (allowed: (add.then next).Allows state (Ok (key, after))):
+    ∃ (middle: db) => add.Allows state (Ok (key, middle)) ∧ (next key).apply middle = Ok after :=
+  let saved: (add.apply key state).flatMap (next key).apply = Ok after := allowed.right
+  match added: add.apply key state with | Ok middle => Witness middle (Both (Both allowed.left byComputing) saved)
+
+--| An add and a write together are refused only for a cause one of them
+--| had, with some number no row had: the add, or the write on what the
+--| add would have left.
+theorem Sql.Add.thenRefused ∀ (add: Sql.Add db) (next: Nat → Sql.Write db) (state: db)
+    (clash: Sql.Clash) (allowed: (add.then next).Allows state (Err clash)):
+    add.Allows state (Err clash)
+      ∨ (∃ (key: Nat) (middle: db) => add.Allows state (Ok (key, middle)) ∧ (next key).apply middle = Err clash) :=
+  match allowed with
+    | Witness key (Both fresh refused) =>
+      let both: (add.apply key state).flatMap (next key).apply = Err clash := refused
+      match added: add.apply key state with
+        | Err first => Inl (Witness key (Both fresh both))
+        | Ok middle => Inr (Witness key (Witness middle (Both (Both fresh byComputing) both)))
