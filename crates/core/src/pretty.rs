@@ -253,6 +253,23 @@ pub fn term_raw(g: &Ev, names: &[Name], term: &Term) -> String {
     })
 }
 
+/// Prints `term` as the core term it is, with names but no notation: a bind
+/// as the call of `Effect.bind`, a wrapped value with its wrapper, a
+/// performed operation as `Call`, a handler and a lifted `match` as the calls
+/// they are, and case trees with their arms, so that two terms print alike
+/// only if they differ in what is left out. That is source locations, and,
+/// unless `hidden`, implicit arguments, annotations and the types of a `let`
+/// and an equation. For `stitchwort dev term --core`.
+pub fn term_core(g: &Ev, names: &[Name], term: &Term, hidden: bool) -> String {
+    with_operation(g, || {
+        let mut names = names.to_vec();
+        let printer = Printer::new(g, None);
+        printer.core.set(true);
+        printer.show_hidden.set(hidden);
+        printer.print(&mut names, term, Prec::Arrow)
+    })
+}
+
 /// Prints `term` with ASCII operators (`&&`, `!=`, `->`), for text inside
 /// exported JavaScript, where the reader writes `!=` and not `≠` (D1223).
 pub fn term_ascii(g: &Ev, names: &[Name], term: &Term) -> String {
@@ -1246,6 +1263,8 @@ struct Printer<'g> {
     /// helper call it is, with its test and proof arguments
     /// ([`term_raw`]).
     no_if: Cell<bool>,
+    /// Write every node as what it is, with no notation ([`term_core`]).
+    core: Cell<bool>,
     /// Write a decided equation as the `a == b` that elaborates to it
     /// ([`Printer::decided_equation`]): in a goal, which is pasted back.
     equations: Cell<bool>,
@@ -1311,6 +1330,7 @@ impl<'g> Printer<'g> {
             ascii: Cell::new(false),
             calls: Cell::new(false),
             no_if: Cell::new(false),
+            core: Cell::new(false),
             equations: Cell::new(false),
             omit_ctor_implicit: Cell::new(false),
             unfold_not: Cell::new(false),
@@ -1508,6 +1528,9 @@ impl<'g> Printer<'g> {
     }
 
     fn go(&self, names: &mut Vec<Name>, term: &Term) -> (String, Prec) {
+        if self.core.get() {
+            return self.go_core(names, term);
+        }
         if matches!(term, Term::Loc(..) | Term::Ann(..)) {
             return self.go_node(names, term);
         }
@@ -1551,6 +1574,180 @@ impl<'g> Printer<'g> {
         self.inside.set(inside);
         self.here.set(saved);
         result
+    }
+
+    /// [`Printer::go`] for [`term_core`]: each node as what it is. Every form
+    /// is matched here, none passed on to the methods that write notations.
+    #[inline(never)]
+    fn go_core(&self, names: &mut Vec<Name>, term: &Term) -> (String, Prec) {
+        if self.g.machine.budget.stack_exhausted() {
+            self.elided.set(true);
+            return ("…".into(), Prec::Atom);
+        }
+        let hidden = self.show_hidden.get();
+        match term {
+            Term::Loc(_, t) => self.go(names, t),
+            Term::Ann(t, ty) => {
+                if !hidden {
+                    return self.go(names, t);
+                }
+                let t = self.print(names, t, Prec::Iff);
+                let ty = self.print(names, ty, Prec::Arrow);
+                (format!("({t}: {ty})"), Prec::Atom)
+            }
+            Term::Var(ix) => {
+                let name = names
+                    .len()
+                    .checked_sub(ix + 1)
+                    .map_or_else(|| format!("?{ix}"), |l| names[l].to_string());
+                (name, Prec::Atom)
+            }
+            Term::Def(id) => (self.g.def(*id).name.to_string(), Prec::Atom),
+            Term::Meta(m) => (format!("?{m}"), Prec::Atom),
+            Term::Refl => ("Refl".into(), Prec::Atom),
+            Term::Sort(_) | Term::Nat(_) => self.go_leaf(names, term),
+            Term::Chars(chars) => (format!("\"{}\"", escape(chars.as_slice(), '"')), Prec::Atom),
+            Term::Data(d, args) => {
+                let head = self.g.data(*d).name.to_string();
+                self.applied(names, head, args.iter().map(|a| &**a))
+            }
+            Term::Ctor(d, c, args) => {
+                let head = self.ctor_text(*d, *c);
+                self.applied(names, head, args.iter().map(|a| &**a))
+            }
+            Term::App(..) => {
+                let (head, args) = full_spine(term);
+                let mut text = self.print(names, head, Prec::App);
+                let mut any = false;
+                for (arg, icit) in args {
+                    let shown = match icit {
+                        Icit::Explicit => self.print(names, arg, Prec::Atom),
+                        _ if !hidden => continue,
+                        Icit::Implicit => format!("[{}]", self.print(names, arg, Prec::Arrow)),
+                        Icit::Auto => format!("[auto {}]", self.print(names, arg, Prec::Arrow)),
+                    };
+                    text.push(' ');
+                    text.push_str(&shown);
+                    any = true;
+                }
+                (text, if any { Prec::App } else { Prec::Atom })
+            }
+            Term::Pi(x, icit, a, b, _) => {
+                let dom = self.print(names, a, Prec::Iff);
+                let named = b.mentions(0);
+                let x = binder(x, names, b);
+                names.push(x.clone());
+                let cod = self.print(names, b, Prec::Arrow);
+                names.pop();
+                let dom = match icit {
+                    Icit::Explicit if !named => dom,
+                    Icit::Explicit => format!("({x}: {dom})"),
+                    Icit::Implicit => format!("[{x}: {dom}]"),
+                    Icit::Auto => format!("[auto {x}: {dom}]"),
+                };
+                (format!("{dom} → {cod}"), Prec::Arrow)
+            }
+            Term::Lam(..) => {
+                let base = names.len();
+                let mut params = Vec::new();
+                let mut body = term;
+                while let Term::Lam(x, icit, inner, _) = body.strip_loc() {
+                    let x = lambda_binder(x, names, inner);
+                    params.push(lambda_param(&x, *icit));
+                    names.push(x);
+                    body = inner;
+                }
+                let body = self.print(names, body, Prec::Arrow);
+                names.truncate(base);
+                (format!("{} => {body}", params.join(" ")), Prec::Arrow)
+            }
+            Term::Let(x, ty, v, b, _, _) => {
+                let ty = if hidden {
+                    format!(": {}", self.print(names, ty, Prec::Arrow))
+                } else {
+                    String::new()
+                };
+                // Above `Arrow`, so that a value which is itself a `let` is
+                // in brackets.
+                let value = self.print(names, v, Prec::Iff);
+                let x = binder(x, names, b);
+                names.push(x.clone());
+                let body = self.print(names, b, Prec::Arrow);
+                names.pop();
+                (format!("let {x}{ty} := {value}; {body}"), Prec::Arrow)
+            }
+            Term::Case(ix, d, branches) => {
+                let mut arms = Vec::new();
+                for (c, branch) in branches.iter().enumerate() {
+                    let base = names.len();
+                    let mut arm = self.ctor_text(*d, c);
+                    for name in &branch.names {
+                        let shown = match &branch.body {
+                            Some(body) => binder(name, names, body),
+                            None => readable(name, names),
+                        };
+                        arm.push(' ');
+                        arm.push_str(&shown);
+                        names.push(shown);
+                    }
+                    arm.push_str(" => ");
+                    arm.push_str(&match &branch.body {
+                        Some(body) => self.print(names, body, Prec::Arrow),
+                        None => "(impossible)".into(),
+                    });
+                    names.truncate(base);
+                    arms.push(arm);
+                }
+                self.core_case(names, *ix, &arms)
+            }
+            Term::NumCase(ix, arms, default) => {
+                let mut shown = Vec::new();
+                for arm in arms.iter() {
+                    let body = self.print(names, &arm.body, Prec::Arrow);
+                    shown.push(format!("{} => {body}", arm.value));
+                }
+                shown.push(format!("_ => {}", self.print(names, default, Prec::Arrow)));
+                self.core_case(names, *ix, &shown)
+            }
+            Term::Eq(ty, a, b) => {
+                let a = self.print(names, a, Prec::Range);
+                let b = self.print(names, b, Prec::Range);
+                match ty {
+                    Some(ty) if hidden => {
+                        let ty = self.print(names, ty, Prec::Arrow);
+                        (format!("({a} = {b}: {ty})"), Prec::Atom)
+                    }
+                    _ => (format!("{a} = {b}"), Prec::Eq),
+                }
+            }
+            Term::J(m, b, p, _) => self.applied(names, "J".into(), [&**m, &**b, &**p].into_iter()),
+            Term::Proj(d, i, t) => {
+                let t = self.print(names, t, Prec::Atom);
+                let field = &self.g.data(*d).ctors[0].fields[*i].0;
+                (format!("{t}.{field}"), Prec::Atom)
+            }
+            Term::Quot(form, args, _, _) => {
+                let mut head = form.name().to_string();
+                let (implicit, explicit) = args.split_at(form.implicit().min(args.len()));
+                if hidden {
+                    for arg in implicit {
+                        head.push_str(&format!(" [{}]", self.print(names, arg, Prec::Arrow)));
+                    }
+                }
+                let (text, _) = self.applied(names, head, explicit.iter().map(|a| &**a));
+                (text, Prec::App)
+            }
+        }
+    }
+
+    /// A case tree on variable `ix` with `arms` as written, for
+    /// [`Printer::go_core`].
+    fn core_case(&self, names: &mut Vec<Name>, ix: usize, arms: &[String]) -> (String, Prec) {
+        let scrutinee = self.print(names, &Term::Var(ix), Prec::Atom);
+        (
+            format!("case {scrutinee} of {{ {} }}", arms.join(" | ")),
+            Prec::Arrow,
+        )
     }
 
     /// A `Vec` or `NonEmptyList` in brackets where nothing fixes its type,
