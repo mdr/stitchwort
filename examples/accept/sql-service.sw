@@ -459,30 +459,11 @@ theorem bookRecorded ∀ (depot after: Depot) (booking: Booking) (number: Nat)
 --| 404 and 405 and a body that doesn't read. Proof idea: the law of whole
 --| services (`Http.Routes.everyRespond`), one proof for each route.
 theorem everyRequestKeepsRecorded ∀ (depot: Depot) (way: Sql.Way) (request: Request) (before: depot.Recorded):
-    ((Sql.onModel depot way (() =>
-      Fail.toResult (() =>
-        Throw.toResult (() =>
-          Http.Routes.respondUnchecked
-            [
-              Route.on Post (Path.from "parcels" |> .body Booking) book,
-              Route.on Post (Paths.parcel |> .at "delivery") delivered,
-              Route.on Get (Path.from "owners" |> .hole (Hole.text "owner") |> .at "parcels") listed,
-              Route.on Get (Path.from "couriers" |> .hole (Hole.nat "id") |> .at "grams") carried,
-              Route.fixed Get (Path.from "couriers" |> .at "grams") (() => totals),
-              Route.fixed Get (Path.from "owners" |> .at "heaviest") (() => tops)
-            ]
-            request)))).fst).Recorded :=
-  Http.Routes.everyRespond
-    [
-      Route.on Post (Path.from "parcels" |> .body Booking) book,
-      Route.on Post (Paths.parcel |> .at "delivery") delivered,
-      Route.on Get (Path.from "owners" |> .hole (Hole.text "owner") |> .at "parcels") listed,
-      Route.on Get (Path.from "couriers" |> .hole (Hole.nat "id") |> .at "grams") carried,
-      Route.fixed Get (Path.from "couriers" |> .at "grams") (() => totals),
-      Route.fixed Get (Path.from "owners" |> .at "heaviest") (() => tops)
-    ]
-    request
-    (run => ((Sql.onModel depot way (() => Fail.toResult (() => Throw.toResult run))).fst).Recorded)
+    ((Sql.onModel depot way (() => Fail.toResult (() => Throw.toResult (() => respond request)))).fst).Recorded :=
+  Http.Routes.everyRespond _ request
+    (answer =>
+      let service: () → {Throw ApiError, Fail, Sql Depot} Response := () => answer ()
+      ((Sql.onModel depot way (() => Fail.toResult (() => Throw.toResult service))).fst).Recorded)
     before
     (allowed => before)
     (
