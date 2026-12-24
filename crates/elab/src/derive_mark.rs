@@ -28,6 +28,7 @@ use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::attributes::{FieldProblem, mark_field_error, mark_no_number, mark_proof_error};
 use crate::check::Ctx;
+use crate::lint::MARK_UNUSED;
 use crate::module::{Status, failed_name};
 use crate::{Elaborator, Generated, Global, Result, interfaces};
 
@@ -163,6 +164,12 @@ impl Elaborator {
             for ((p, _), instance) in group.iter().zip(&generated.instances) {
                 self.clear_metas();
                 found.extend(self.group(&[(p.index, p.decl, instance)], false));
+            }
+            if self.lints_on() {
+                for (member, (p, _)) in members.iter().zip(group) {
+                    let unused = marks_unused(member, &members);
+                    found.extend(unused.into_iter().map(|hint| (p.index, hint)));
+                }
             }
             found
         } else {
@@ -441,6 +448,45 @@ impl Elaborator {
         }
         Ok(errors)
     }
+}
+
+/// A hint for each attribute of `member`'s fields that says how numbers are
+/// written, on a field that holds a type of `group`: the field is written by
+/// that type's own functions, which the attribute doesn't reach.
+fn marks_unused(member: &Member, group: &[Member]) -> Vec<Diagnostic> {
+    let marked = member.marked;
+    let Decl::Data { ctors, .. } = &marked.decl else {
+        unreachable!("a mark is on a data type")
+    };
+    let mut hints = Vec::new();
+    for (ctor, kinds) in ctors.iter().zip(&member.fields) {
+        for (field, kind) in ctor.fields.iter().zip(kinds) {
+            let FieldKind::Holds(held) = kind else {
+                continue;
+            };
+            let held = &group[held.member()].marked.name().text;
+            for a in (field.attrs.iter()).filter(|a| marked.mark.chooses_codec(&a.name.text)) {
+                hints.push(
+                    Diagnostic::hint(
+                        MARK_UNUSED,
+                        format!("`{}` does nothing on `{}`", a.name.text, field.name.text),
+                    )
+                    .with_label(a.span, "changes nothing")
+                    .with_label(
+                        field.ty.span(),
+                        format!(
+                            "its numbers are in `{held}`, whose own fields say how they are written"
+                        ),
+                    )
+                    .with_note(format!(
+                        "remove it: each number in `{held}` has a form already, from the mark or \
+                         the type of the field that holds it"
+                    )),
+                );
+            }
+        }
+    }
+    hints
 }
 
 /// A data field of a marked type, to be asked for its codec.

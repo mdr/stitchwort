@@ -277,7 +277,7 @@ pub enum Held {
 
 impl Held {
     /// The type of the group, by its place in it.
-    fn member(&self) -> usize {
+    pub(crate) fn member(&self) -> usize {
         match self {
             Held::Member(m) | Held::Other(m) => *m,
             Held::List(inner) | Held::Option(inner) => inner.member(),
