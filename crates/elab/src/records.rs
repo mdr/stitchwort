@@ -1862,6 +1862,17 @@ pub(crate) fn find_left_out_proof(
         failure.message = format!("{}, so `{field}` can't be filled", failure.message);
         return Err(failure);
     }
+    // A table's columns that don't make its row again: what differs is the
+    // error, not that the field was left out.
+    if failure.kind == Kind::NoInstance {
+        let goal = force(&cx.g(), ty.clone())?;
+        let call = cx.auto_call.replace(auto::Wanted::Field(field.into()));
+        let differs = auto::record_made_again(cx, &goal, &failure);
+        cx.auto_call = call;
+        if let Some(differs) = differs? {
+            return Err(differs.with_kind(Kind::Other));
+        }
+    }
     let shown = cx.show(ty);
     let mut error = cx
         .error(
