@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-EXTENSION-CLASH] Error: `P.Grid` already has a `probe`
+[E-EXTENSION-CLASH] Error: `P.Grid` already has `probe`
    ╭─[ extension-owner-clash/src/spec.sw:6:5 ]
    │
  6 │ def Grid.probe (grid: Grid): Nat := grid.width + 1

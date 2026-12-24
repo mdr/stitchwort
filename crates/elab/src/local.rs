@@ -221,7 +221,7 @@ fn method(
     if let Some((key, span)) = existing {
         let mut d = Diagnostic::error(
             "E-EXTENSION-CLASH",
-            format!("`{qualifier}` already has a `{short}`"),
+            format!("`{qualifier}` already has `{short}`"),
         )
         .with_label(
             name.span,

@@ -6,6 +6,12 @@ changed. The probe projects were three namespaces: `A` declares `type Route =
 `Route.plus (r: Route) (k: Nat)` and `Route.make (n: Nat): Route`; each `C`
 uses them under one set of imports.
 
+**Outcome (the same day):** option (a) was chosen. The message fixes of §6
+are built on this branch, with the reject projects
+`extension-path-not-imported`, `extension-type-from-extender` and
+`extension-type-not-imported`; the messages quoted below are the ones from
+before them. Option (b) is filed separately, not built.
+
 ## The short answer
 
 The rule for this already exists, was decided (extending-types.md option (c),
