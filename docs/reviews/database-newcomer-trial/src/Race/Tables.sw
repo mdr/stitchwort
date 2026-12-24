@@ -31,7 +31,6 @@ def Clubs.table: Sql.Table Event Club :=
   Sql.table "clubs"
     (.clubs)
     (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
-    (whole := club => byComputing)
     (key := (.id))
     |> .withMade (.id)
     |> .withUnique (.name)
@@ -48,7 +47,6 @@ def Runners.table: Sql.Table Event Runner :=
       |> .with (.club)
       |> .with (.withdrawn)
       |> .with (.category))
-    (whole := runner => byComputing)
     (key := (.id))
     |> .withMade (.id)
     |> .withUnique (.bib)
@@ -59,6 +57,5 @@ def Finishes.table: Sql.Table Event Finish :=
   Sql.table "finishes"
     (.finishes)
     (Sql.Shape.of ((runner seconds: Nat) => { runner, seconds }) |> .with (.runner) |> .with (.seconds))
-    (whole := finish => byComputing)
     (key := (.runner))
     |> .withReference Event.finishOf

@@ -21,7 +21,6 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra, N
 --|   def Couriers.table: Sql.Table Depot Courier :=
 --|     Sql.table "couriers" (.couriers)
 --|       (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
---|       (whole := courier => byComputing)
 --|       (key := (.id))
 --|
 --|   def named (name: Text): Sql.Ordered Depot Courier Courier :=
@@ -44,9 +43,9 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra, N
 --| field's, and it is read and replaced as the field is ([`FieldOf`]). A
 --| [`Sql.Table`], made with [`Sql.table`], says where its rows are in
 --| the model (the model's field), how a record is made from its columns
---| (the shape, with `whole` the check that making a record from its own
---| columns gives it back, which a shape that lists two in the wrong
---| order fails), and its key; pipes add unique constraints, a made
+--| (the shape; that making a record from its own columns gives it back is
+--| checked, so a shape that lists two in the wrong order is refused), and
+--| its key; pipes add unique constraints, a made
 --| column and references. Build a query from `table.all`
 --| with `where`, `whereIs`, `orderBy`, `thenBy` and `limit`. A condition
 --| is a test of one value ([`Sql.Test`]: `Sql.is x`, `Sql.atLeast x`,
@@ -746,19 +745,33 @@ def Sql.link [auto stored: Sql.Stored a] [auto storedKey: Sql.Stored b] (table: 
     Sql.Link db from to :=
   { table, column = Sql.field column, rows = rows.get, target, key = Sql.field key, targetRows = targetRows.get }
 
+--| That a row made again from its own columns is the row, for every row:
+--| `again` is the `again` of a table's [`Sql.Shape`]. [`Sql.table`] asks for
+--| it, and it is found by computing ([`Sql.Shape.decWhole`]).
+type Sql.Shape.Whole (row: Type) (again: row → row): Prop = {
+  same: ∀ (r: row) => again r = r
+}
+
+--| Finds a [`Sql.Shape.Whole`] by comparing what the shape makes with the row
+--| it is made from. So one is found for every shape whose columns are the
+--| record's fields in the function's order, and for no other.
+instance Sql.Shape.decWhole: Decidable (Sql.Shape.Whole row (r => r)) :=
+  { holds = True, sound = yes => { same = r => byComputing }, complete = given => byComputing }
+
 --| A table whose rows are a field of the model, with one column for its
---| key: `Sql.table "jobs" (.jobs) shape (whole := job => byComputing) (key
---| := (.id))`. The field says where the rows are, how they are replaced,
---| and that the model keeps what is put, so none of the three is written.
---| `whole` is the proof that the shape's columns are the whole row, always
---| `r => byComputing`. More is added with pipes: [`Sql.Table.withUnique`],
---| [`Sql.Table.withMade`], [`Sql.Table.withReference`],
---| [`Sql.Table.withReferrer`]. A model that is no record, or a key of
---| several columns, is written as the record `Sql.Table` itself.
+--| key: `Sql.table "jobs" (.jobs) shape (key := (.id))`. The field says
+--| where the rows are, how they are replaced, and that the model keeps
+--| what is put, so none of the three is written. `whole` is the proof
+--| that the shape's columns are the whole row. It is found by computing;
+--| one that takes more is given, as `[whole := { same = r => … }]`. More
+--| is added with pipes: [`Sql.Table.withUnique`], [`Sql.Table.withMade`],
+--| [`Sql.Table.withReference`], [`Sql.Table.withReferrer`]. A model that
+--| is no record, or a key of several columns, is written as the record
+--| `Sql.Table` itself.
 def Sql.table [auto stored: Sql.Stored k] (name: Text) (rows: FieldOf db (List row)) (shape: Sql.Shape row row)
-    (whole: ∀ (r: row) => shape.again r = r) (key: FieldOf row k):
+    [auto whole: Sql.Shape.Whole row shape.again] (key: FieldOf row k):
     Sql.Table db row :=
-  { name, shape, whole, key = Sql.unique key, rows = rows.get, put = rows.put, stored = rows.putGet }
+  { name, shape, whole = whole.same, key = Sql.unique key, rows = rows.get, put = rows.put, stored = rows.putGet }
 
 --| The table with another column no two rows may share.
 def Sql.Table.withUnique [auto stored: Sql.Stored a] (table: Sql.Table db row) (of: FieldOf row a): Sql.Table db row :=
