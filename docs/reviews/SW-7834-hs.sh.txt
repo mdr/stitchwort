@@ -1,0 +1,8 @@
+S=/private/tmp/claude-550/s/318779087158/scratchpad
+STD=/Users/agent/repos/mdr/stitchwort/.claude/worktrees/SW-7834/crates/elab/src/std
+here=$(cd "$(dirname "$0")" && pwd); log=$here/hoststop$1.log; : > "$log"
+cd "$here/hx"
+python3 "$here/dfl.py" $S/ver-batch13/stitchwort run $1 --std-dir "$STD" "$here/hoststop.sw" > "$log" 2>&1 &
+pid=$!
+n=0; until grep -a -q "heeding" "$log" || [ $n -gt 200 ]; do sleep 0.1; n=$((n+1)); done
+sleep 0.3; kill -TERM $pid; wait $pid; echo "status $?"

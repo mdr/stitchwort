@@ -584,6 +584,47 @@ fn a_deep_chain_is_compared_in_linear_steps() {
     );
 }
 
+/// The elaborator marks its variables by reading their types
+/// (`value::mark_of_type`); the kernel derives each binder's mark from the
+/// sort it computed (`prop_mark`). Over every binder of every loaded
+/// definition's type, the two must never disagree: a mark read off the type
+/// is the kernel's, or unknown. A reading that said "proof" of data would
+/// let the elaborator call two different values equal (SW-7732).
+#[test]
+fn marks_read_off_types_agree_with_the_kernel_s() {
+    use stitchwort_core::ProofMark;
+    use stitchwort_core::value::{force, mark_of_type};
+    let session = session();
+    let g = &session.elab.ev();
+    let (mut decided, mut unknown) = (0, 0);
+    for def in g.env.defs() {
+        let mut ty = def.ty_value().clone();
+        let mut types: Vec<Value> = Vec::new();
+        while let Ok(Value::Pi(_, _, dom, cod, kernel)) = force(g, ty.clone()) {
+            let level = types.len();
+            assert_ne!(
+                kernel,
+                ProofMark::Unknown,
+                "`{}`, binder {level}",
+                def.name()
+            );
+            let read = mark_of_type(g, &dom, &|l| types.get(l).cloned(), level + 1_000_000)
+                .expect("within budget");
+            if read == ProofMark::Unknown {
+                unknown += 1;
+            } else {
+                assert_eq!(read, kernel, "`{}`, binder {level}", def.name());
+                decided += 1;
+            }
+            types.push((*dom).clone());
+            ty = cod.open(g, level, kernel).expect("opens");
+        }
+    }
+    // The library is loaded, so thousands of binders; nearly all are read.
+    assert!(decided > 5000, "{decided} read, {unknown} unknown");
+    assert!(unknown * 20 < decided, "{decided} read, {unknown} unknown");
+}
+
 /// The kernel derives every mark and trusts none it is given (the SW-4671
 /// review's F5): each case's checked body, with its marks cleared, checks
 /// again to the same marks.

@@ -308,7 +308,7 @@ impl Ranges {
                 else {
                     return Ok(None);
                 };
-                let probe = Value::var(cx.level());
+                let probe = Value::var_unmarked(cx.level());
                 let Value::Eq(_, l, x) = force(&cx.g(), apply(&cx.g(), pred.clone(), probe)?)?
                 else {
                     return Ok(None);

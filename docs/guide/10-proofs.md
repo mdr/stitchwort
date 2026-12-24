@@ -831,6 +831,31 @@ def spaceLeft (used capacity: Nat) (room: used < capacity): Nat := capacity - us
 def spaceAfterOne (used capacity: Nat) (room: used + 1 < capacity): Nat := spaceLeft (used + 1) capacity auto
 ```
 
+For a statement with no variables, the same term has a second name, `byDecision` (`import Std (byDecision)`): it runs the statement's check, for a comparison, a membership, or these joined by `∧`, `∨` and `¬`. `byComputing` isn't the tool there unless the statement is an equation, and the error says which is:
+
+<!-- snippet: errors/by-computing-proposition.sw -->
+```stitchwort
+type Shift = { start: Nat, finish: Nat, ok: start < finish ∧ finish ≤ 1440 }
+
+def day: Shift := { start = 480, finish = 1080, ok = byComputing }
+```
+
+<!-- output: check errors/by-computing-proposition.sw -->
+```text
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ errors/by-computing-proposition.sw:3:54 ]
+   │
+ 3 │ def day: Shift := { start = 480, finish = 1080, ok = byComputing }
+   │                                                      ─────┬─────
+   │                                                           ╰─────── `byComputing` proves an equation or `Unit`, but the expected type is `480 < 1080 ∧ 1080 ≤ 1440`
+   │
+   │ Note 1: this statement has no variables, so if its kind can be checked by running it (a comparison, a membership, `∧`, `∨`, `¬`), it is proved by `byDecision` (`import Std (byDecision)`)
+   │
+   │ Note 2: or leave `ok` out: a proof field left out of a record is found the same way
+───╯
+1 error: in `day`
+```
+
 A `Bool` can be stated too. Where a statement is expected (after the colon, in a parameter's type, in `if h: …`, or beside `∧`, `∨`, `¬`, `→` and `↔`), a `Bool` `b` means `b = True`, the statement that it computes to `True`. `∧`, `∨` and `¬` there are always the statement operators, each `Bool` beside them read on its own: `isSmall m ∧ isSmall n` is `isSmall m = True ∧ isSmall n = True`.
 
 <!-- snippet: proofs.sw#bool-statement -->

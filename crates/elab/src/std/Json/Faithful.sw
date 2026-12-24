@@ -169,6 +169,41 @@ theorem Json.FaithfulKey.textsApart ∀ [k: Type] [auto key: Json.Key k]
 --| A text key is read back: it is its own text.
 theorem Json.faithfulKeyText: Json.FaithfulKey Text Text.instJsonKey := { back = (x => byComputing) }
 
+--| A `Nat` key is read back: its digits are read as the number
+--| ([`Text.toNatToText`]), which is written as those digits again.
+theorem Json.faithfulKeyNat: Json.FaithfulKey Nat Nat.instJsonKey := {
+  back = (x =>
+    Eq.cong
+      (read => Option.toResult read (Json.Key.notNumber "a whole number from 0 up" x.toText))
+      (calc x.toText.toNat.flatMap (number => if number.toText == x.toText then Some number else None)
+        _ = (Some x).flatMap (number => if number.toText == x.toText then Some number else None) :=
+          Eq.cong
+            (read => Option.flatMap read (number => if number.toText == x.toText then Some number else None))
+            (Text.toNatToText x)
+        _ = Some x := Eq.cong (same => if same then Some x else None) (DecEq.refl x.toText)))
+}
+
+--| An `Int` key is read back, as a `Nat` key is ([`Text.toIntToText`]).
+theorem Json.faithfulKeyInt: Json.FaithfulKey Int Int.instJsonKey := {
+  back = (x =>
+    Eq.cong
+      (read => Option.toResult read (Json.Key.notNumber "a whole number" x.toText))
+      (calc x.toText.toInt.flatMap (number => if number.toText == x.toText then Some number else None)
+        _ = (Some x).flatMap (number => if number.toText == x.toText then Some number else None) :=
+          Eq.cong
+            (read => Option.flatMap read (number => if number.toText == x.toText then Some number else None))
+            (Text.toIntToText x)
+        _ = Some x := Eq.cong (same => if same then Some x else None) (DecEq.refl x.toText)))
+}
+
+--| A `SafeNat` key is read back: its number is, and is within the bound.
+theorem Json.faithfulKeySafeNat: Json.FaithfulKey SafeNat SafeNat.instJsonKey :=
+  { back = (x => rewrite Json.faithfulKeyNat.back x.value, SafeNat.ofNatOfValue x) }
+
+--| A `SafeInt` key is read back, as a `SafeNat` key is.
+theorem Json.faithfulKeySafeInt: Json.FaithfulKey SafeInt SafeInt.instJsonKey :=
+  { back = (x => rewrite Json.faithfulKeyInt.back x.value, SafeInt.ofIntOfValue x) }
+
 --| The data of a map's entries fits the values' shape. `entryData` is the
 --| data of one entry, which `isEntry` says is its key's text and its
 --| value's data.
@@ -236,3 +271,27 @@ theorem Json.faithfulMapExample ∀ (map: Map Text Bool): Json.decode (Json.enco
 test "Json.Faithful: a map's JSON, and its text, are read back" :=
   let map: Map Text (List Bool) := [("b", [True]), ("a", []), ("", [False, True])].toMap
   Json.decode (Json.encode map) == Ok map ∧ Json.decodeText (Json.encodeText map) == Ok map
+
+--| A map keyed by numbers is read back from its JSON value.
+theorem Json.faithfulMapNumbersExample ∀ (map: Map SafeNat Bool): Json.decode (Json.encode map) = Ok map :=
+  Json.Faithful.decodeEncode (Json.faithfulMap Json.faithfulKeySafeNat Json.faithfulBool) map
+
+test "Json.Key: a number key is its digits, and a map keyed by numbers is read back" :=
+  let byNat: Map Nat Bool := [(7, True), (0, False), (9007199254740993, True)].toMap
+  let byInt: Map Int Bool := [(-7, True), (0, False), (12, True)].toMap
+  Json.encodeText byNat == "{\"0\":false,\"7\":true,\"9007199254740993\":true}"
+    ∧ Json.encodeText byInt == "{\"-7\":true,\"0\":false,\"12\":true}"
+    ∧ Json.decodeText (Json.encodeText byNat) == Ok byNat
+    ∧ Json.decodeText (Json.encodeText byInt) == Ok byInt
+    ∧ (Json.decodeText "{\"7\":true}": Result (Map SafeNat Bool) Json.Error).map (.size) == Ok 1
+
+test "Json.Key: a number key spelt any other way is refused, so two keys are never one number" :=
+  ["7", "0", "07", "00", "+7", " 7", "7 ", "", "-0", "-7", "७"].map (text => (Json.Key.readNat text).toOption)
+    == [Some 7, Some 0, None, None, None, None, None, None, None, None, None]
+    ∧ ["-7", "0", "-0", "-07", "+7", "07", "- 7", "-"].map (text => (Json.Key.readInt text).toOption)
+      == [Some (-7), Some 0, None, None, None, None, None, None]
+    ∧ (Json.decodeText "{\"7\":true,\"07\":false}": Result (Map Nat Bool) Json.Error).mapError (.message)
+      == Err
+          "the key \"07\" isn't a whole number from 0 up written the one way a key is: digits alone, with no zero in front, no plus sign and no spaces"
+    ∧ (Json.decodeText "{\"9007199254740992\":true}": Result (Map SafeNat Bool) Json.Error).mapError (.message)
+      == Err "the key \"9007199254740992\" is past 9007199254740991, the most a SafeNat holds"

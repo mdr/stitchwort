@@ -399,7 +399,7 @@ pub(super) fn zonk_solved(
     lets: &[Around],
 ) -> std::result::Result<Term, ZonkError> {
     let _scope = stitchwort_core::open_counts::scope("zonk");
-    let env: Vec<Value> = (0..level).map(Value::var).collect();
+    let env: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
     let value = eval(g, &env, term)?;
     let unsolved = |t: &Term| {
         t.subterms().find_map(|(t, _)| match t {
@@ -461,7 +461,7 @@ pub(super) fn zonk_let(
     let a2 = go(a, level)?;
     let v2 = go(v, level)?;
     let v_now = v2.clone().unwrap_or_else(|| v.clone());
-    let env: Vec<Value> = (0..level).map(Value::var).collect();
+    let env: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
     let a_now = a2.clone().unwrap_or_else(|| a.clone());
     // A derived `==`'s decision for one constructor is read back as written
     // and folded only. Its unfolding is a `match` on the fields' decisions,
@@ -539,7 +539,7 @@ pub(super) fn zonk_let(
                     }
                 }
             }
-            let mut values: Vec<Value> = (0..level).map(Value::var).collect();
+            let mut values: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
             let mut seen = std::collections::BTreeSet::new();
             for (slot, scope, normal) in lets {
                 if *slot < level && *scope <= *slot && needed.contains(slot) && seen.insert(*slot) {

@@ -104,7 +104,7 @@ impl Elaborator {
         // unknown was made, its first `arity` arguments.
         let mut value = solution;
         for level in 0..arity {
-            value = apply(&g, value, Value::var(level))?;
+            value = apply(&g, value, Value::var_unmarked(level))?;
         }
         if !plainly_proposition(&g, &value)? {
             return Ok(None);

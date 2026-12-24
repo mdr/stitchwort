@@ -1179,7 +1179,7 @@ pub(crate) fn compare_waiting(
         return Ok(false);
     }
     let snapshot = crate::undo::Snapshot::take(cx);
-    match crate::unify::unify_waiting(&cx.u(), cx.level(), found, expected, &pending)? {
+    match crate::unify::unify_waiting(&cx.u_typed(), cx.level(), found, expected, &pending)? {
         Answer::Yes => Ok(true),
         Answer::No => {
             snapshot.restore(cx);
@@ -1268,12 +1268,17 @@ impl Check for Comparison {
             return Ok(Resumed::Holds);
         }
         let pending = pending(cx)?;
-        let still =
-            match crate::unify::unify_waiting(&cx.u(), cx.level(), found, expected, &pending)? {
-                Answer::Yes => return Ok(Resumed::Holds),
-                Answer::No => return Err(self.failure.error(cx, found, expected)?),
-                Answer::Blocked(pairs) => pairs,
-            };
+        let still = match crate::unify::unify_waiting(
+            &cx.u_typed(),
+            cx.level(),
+            found,
+            expected,
+            &pending,
+        )? {
+            Answer::Yes => return Ok(Resumed::Holds),
+            Answer::No => return Err(self.failure.error(cx, found, expected)?),
+            Answer::Blocked(pairs) => pairs,
+        };
         let again = Comparison {
             pairs: still,
             blockers: Vec::new(),

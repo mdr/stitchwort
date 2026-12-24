@@ -267,7 +267,7 @@ fn call_fact(cx: &mut Ctx, comp: &Term) -> Result<Option<(Term, Term)>> {
     }
     let wanted = Term::app(Term::app(wanted, property.clone()), comp.clone());
     let wanted = cx.eval(&wanted)?;
-    if !crate::unify::unify(&cx.u(), cx.level(), &wanted, &stated)? {
+    if !crate::unify::unify(&cx.u_typed(), cx.level(), &wanted, &stated)? {
         return Ok(None);
     }
     // Every parameter of the spec must be fixed by the call.

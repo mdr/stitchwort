@@ -1500,6 +1500,7 @@ impl Elaborator {
             attempt: &self.attempt,
             stats: &self.session.stats,
             instances: Some(&self.tables.instances),
+            types: None,
         }
     }
 
@@ -3585,7 +3586,7 @@ impl Elaborator {
             let level = env.len();
             let (a, b) = (eval(g, &env, ty)?, eval(g, &env, first_ty)?);
             same = x == y && stitchwort_core::value::conv(g, level, &a, &b)?;
-            env.push(Value::var(level));
+            env.push(Value::var_unmarked(level));
         }
         if !same {
             return Err(Diagnostic::error(
@@ -5493,7 +5494,7 @@ impl Elaborator {
             self.clear_metas();
             let mut cx = Ctx::from_parts(
                 self,
-                (0..i).map(Value::var).collect(),
+                (0..i).map(Value::var_unmarked).collect(),
                 tel.params[..i].iter().map(|(_, t, _)| t.clone()).collect(),
                 tel.params[..i].iter().map(|(x, _, _)| x.clone()).collect(),
                 span,
@@ -6850,7 +6851,7 @@ impl Elaborator {
         let mut out = Vec::new();
         for (f, (_, field_ty)) in fields.iter().enumerate() {
             out.push(Some(eval(g, &env, field_ty)?));
-            env.push(Value::var(depth + f));
+            env.push(Value::var_unmarked(depth + f));
         }
         Ok(out)
     }
@@ -9272,13 +9273,7 @@ fn enter_branch<'e>(cx: &mut Ctx<'e>, start: BranchStart<'_, '_>) -> Result<Box<
     // fields' types (`right: q left`), where a proof field left unmarked
     // was compared with other proofs of its proposition and found
     // different (rule I reads only marks; SW-7702).
-    let fields: Vec<Value> = (0..ctor.fields.len())
-        .map(|i| {
-            let mark =
-                (ctor.field_sorts.get(i)).map_or(ProofMark::Unknown, |s| ProofMark::of_sort(*s));
-            Value::var_marked(base + i, mark)
-        })
-        .collect();
+    let fields = ctor.field_vars(base);
     let value = Value::Ctor(d, c, fields.clone().into());
     let refined = cx.refined(x, &value, split_goal)?;
     let goal = refined.goal.clone();

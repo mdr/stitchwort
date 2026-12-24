@@ -1413,7 +1413,7 @@ impl Elaborator {
             let mut level = 0;
             while let Value::Pi(_, _, _, cod, _) = &ty {
                 let Ok(next) = cod
-                    .apply(g, Value::var(level))
+                    .apply(g, Value::var_unmarked(level))
                     .and_then(|v| stitchwort_core::value::force(g, v))
                 else {
                     break;
