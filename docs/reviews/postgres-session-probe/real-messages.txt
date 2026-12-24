@@ -1,0 +1,197 @@
+The messages session.sw exchanged with PostgreSQL 18.7 (nixpkgs, initdb
+--auth=trust, UTF8, locale C) on 24 December 2026, as decoded from relay.py's
+record. `>` is the program, `<` the server. Each `>` statement was Parse, Bind,
+Describe, Execute; ParseOk, BindOk and NoData are left out where all three came,
+and ParseOk and BindOk before a Row. The start is shown once; an error's F, L, R,
+V, P and W fields, and runs that repeat others, are left out. The exact bytes of
+one run are `realBytes` in session.sw. "Row" is RowDescription, with each
+column's type number.
+
+---
+< Auth; Set in_hot_standby=off; Set integer_datetimes=on; Set TimeZone=UTC; Set IntervalStyle=postgres; Set search_path="$user", public; Set is_superuser=off; Set application_name=; Set default_transaction_read_only=off; Set scram_iterations=4096; Set DateStyle=ISO, MDY; Set standard_conforming_strings=on; Set session_authorization=desk; Set client_encoding=UTF8; Set server_version=18.7; Set server_encoding=UTF8; Key; Ready I
+> Parse select 1::bigint as one, null::text as nothing; Sync
+< Row one:20 nothing:25; Data b'\x00\x02\x00\x00\x00\x011\xff\xff\xff\xff'; Complete SELECT 1; Ready I
+---
+> Parse drop table if exists loans, tools, later; Sync
+< Notice C=00000 | M=table "later" does not exist, skipping
+< Complete DROP TABLE; Ready I
+> Parse create table later (n bigint unique deferrable initially deferred); Sync
+< Complete CREATE TABLE; Ready I
+> Parse create table tools (id bigint generated always as identity primary key, name text not null; Sync
+< Complete CREATE TABLE; Ready I
+> Parse create table loans (id bigint generated always as identity primary key, tool bigint not nu; Sync
+< Complete CREATE TABLE; Ready I
+> Parse create or replace function chatty(n bigint) returns bigint language plpgsql as $$ begin ra; Sync
+< Complete CREATE FUNCTION; Ready I
+---
+> Parse insert into "tools" ("name", "owned", "lent") values ($1, $2, $3) returning id; Bind b'\x00\x03\x00\x00\x00\x03saw\x00\x00\x00\x012\x00\x00\x00\x010'; Sync
+< Row id:20; Data b'\x00\x01\x00\x00\x00\x011'; Complete INSERT 0 1; Ready I
+> Parse BEGIN; Parse SAVEPOINT clash; Parse insert into "tools" ("name", "owned", "lent") values ($1, $2, $3) returning id; Bind b'\x00\x03\x00\x00\x00\x03saw\x00\x00\x00\x011\x00\x00\x00\x010'; Parse RELEASE SAVEPOINT clash; Sync
+< Complete BEGIN; Complete SAVEPOINT; Row id:20; Error C=23505 | M=duplicate key value violates unique constraint "tools_name_key" | D=Key (name)=(saw) already exists. | s=public | t=tools | n=tools_name_key
+< Ready E
+> Parse ROLLBACK TO SAVEPOINT clash; Parse RELEASE SAVEPOINT clash; Sync
+< Complete ROLLBACK; Complete RELEASE; Ready T
+> Parse SAVEPOINT clash; Parse insert into "tools" ("name", "owned", "lent") values ($1, $2, $3) returning id; Bind b'\x00\x03\x00\x00\x00\x03axe\x00\x00\x00\x011\x00\x00\x00\x010'; Parse RELEASE SAVEPOINT clash; Sync
+< Complete SAVEPOINT; Row id:20; Data b'\x00\x01\x00\x00\x00\x013'; Complete INSERT 0 1; Complete RELEASE; Ready T
+> Parse COMMIT; Sync
+< Complete COMMIT; Ready I
+> Parse select $1::bigint / 0; Bind b'\x00\x01\x00\x00\x00\x011'; Sync
+< ParseOk; Error C=22012 | M=division by zero; Ready I
+> Parse select * from "tools" order by id; Sync
+< Row id:20 name:25 owned:20 lent:20; Data b'\x00\x04\x00\x00\x00\x011\x00\x00\x00\x03saw\x00\x00\x00\x012\x00\x00\x00\x010'; Data b'\x00\x04\x00\x00\x00\x013\x00\x00\x00\x03axe\x00\x00\x00\x011\x00\x00\x00\x010'; Complete SELECT 2; Ready I
+---
+> Parse insert into "loans" ("tool", "member", "days", "back", "note") values ($1, $2, $3, $4, $5); Bind b'\x00\x05\x00\x00\x00\x0299\x00\x00\x00\x03ada\x00\x00\x00\x017\x00\x00\x00\x01f\xff\xff\xff\xff'; Sync
+< Row id:20; Error C=23503 | M=insert or update on table "loans" violates foreign key constraint "loans_tool_fkey" | D=Key (tool)=(99) is not present in table "tools". | s=public | t=loans | n=loans_tool_fkey
+< Ready I
+---
+> Parse BEGIN; Parse SAVEPOINT s1; Parse SAVEPOINT s2; Parse select * from "tools" where id = $1 for update; Bind b'\x00\x01\x00\x00\x00\x011'; Sync
+< Complete BEGIN; Complete SAVEPOINT; Complete SAVEPOINT; Row id:20 name:25 owned:20 lent:20; Data b'\x00\x04\x00\x00\x00\x011\x00\x00\x00\x03saw\x00\x00\x00\x012\x00\x00\x00\x011'; Complete SELECT 1; Ready T
+> Parse update "tools" set "name" = $1, "owned" = $2, "lent" = $3 where id = $4; Bind b'\x00\x04\x00\x00\x00\x03saw\x00\x00\x00\x012\x00\x00\x00\x012\x00\x00\x00\x011'; Sync
+< Complete UPDATE 1; Ready T
+> Parse RELEASE SAVEPOINT s2; Parse SAVEPOINT clash; Parse insert into "loans" ("tool", "member", "days", "back", "note") values ($1, $2, $3, $4, $5); Bind b'\x00\x05\x00\x00\x00\x011\x00\x00\x00\x03ada\x00\x00\x00\x017\x00\x00\x00\x01f\xff\xff\xff\xff'; Parse RELEASE SAVEPOINT clash; Sync
+< Complete RELEASE; Complete SAVEPOINT; Row id:20; Data b'\x00\x01\x00\x00\x00\x013'; Complete INSERT 0 1; Complete RELEASE; Ready T
+> Parse ROLLBACK; Sync
+< Complete ROLLBACK; Ready I
+> Parse select * from "tools" where id = $1; Bind b'\x00\x01\x00\x00\x00\x011'; Sync
+< Row id:20 name:25 owned:20 lent:20; Data b'\x00\x04\x00\x00\x00\x011\x00\x00\x00\x03saw\x00\x00\x00\x012\x00\x00\x00\x011'; Complete SELECT 1; Ready I
+> Parse select * from "loans" order by id; Sync
+< Row id:20 tool:20 member:25 days:23 back:16 note:25; Data b'\x00\x06\x00\x00\x00\x011\x00\x00\x00\x011\x00\x00\x00\x03ada\x00\x00\x00\x017\x00\x00\x00\x01f\xff\xff\xff\xff'; Complete SELECT 1; Ready I
+---
+> Parse BEGIN; Parse SAVEPOINT s1; Parse SAVEPOINT s2; Parse SAVEPOINT s3; Parse select * from "tools" where id = $1 for update; Bind b'\x00\x01\x00\x00\x00\x011'; Sync
+< Complete BEGIN; Complete SAVEPOINT; Complete SAVEPOINT; Complete SAVEPOINT; Row id:20 name:25 owned:20 lent:20; Data b'\x00\x04\x00\x00\x00\x011\x00\x00\x00\x03saw\x00\x00\x00\x012\x00\x00\x00\x011'; Complete SELECT 1; Ready T
+> Parse update "tools" set "name" = $1, "owned" = $2, "lent" = $3 where id = $4; Bind b'\x00\x04\x00\x00\x00\x03saw\x00\x00\x00\x012\x00\x00\x00\x012\x00\x00\x00\x011'; Sync
+< Complete UPDATE 1; Ready T
+> Parse RELEASE SAVEPOINT s3; Parse SAVEPOINT clash; Parse insert into "loans" ("tool", "member", "days", "back", "note") values ($1, $2, $3, $4, $5); Bind b'\x00\x05\x00\x00\x00\x011\x00\x00\x00\x03ada\x00\x00\x00\x017\x00\x00\x00\x01f\xff\xff\xff\xff'; Parse RELEASE SAVEPOINT clash; Sync
+< Complete RELEASE; Complete SAVEPOINT; Row id:20; Data b'\x00\x01\x00\x00\x00\x014'; Complete INSERT 0 1; Complete RELEASE; Ready T
+> Parse ROLLBACK TO SAVEPOINT s1; Sync
+< Complete ROLLBACK; Ready T
+> Parse SAVEPOINT clash; Parse insert into "tools" ("name", "owned", "lent") values ($1, $2, $3) returning id; Bind b'\x00\x03\x00\x00\x00\x04vice\x00\x00\x00\x011\x00\x00\x00\x010'; Parse RELEASE SAVEPOINT clash; Sync
+< Complete SAVEPOINT; Row id:20; Data b'\x00\x01\x00\x00\x00\x016'; Complete INSERT 0 1; Complete RELEASE; Ready T
+> Parse COMMIT; Sync
+< Complete COMMIT; Ready I
+> Parse select * from "tools" where id = $1; Bind b'\x00\x01\x00\x00\x00\x011'; Sync
+< Row id:20 name:25 owned:20 lent:20; Data b'\x00\x04\x00\x00\x00\x011\x00\x00\x00\x03saw\x00\x00\x00\x012\x00\x00\x00\x011'; Complete SELECT 1; Ready I
+> Parse select * from "loans" order by id; Sync
+< Row id:20 tool:20 member:25 days:23 back:16 note:25; Data b'\x00\x06\x00\x00\x00\x011\x00\x00\x00\x011\x00\x00\x00\x03ada\x00\x00\x00\x017\x00\x00\x00\x01f\xff\xff\xff\xff'; Complete SELECT 1; Ready I
+---
+> Parse selct; Sync
+< Error C=42601 | M=syntax error at or near "selct"| F=scan.l| R=scanner_yyerror
+< Ready I
+> Parse select * from nowhere; Sync
+< Error C=42P01 | M=relation "nowhere" does not exist| F=parse_relation.c| R=parserOpenTable; Ready I
+> Parse select $1::bigint / 0; Bind b'\x00\x01\x00\x00\x00\x011'; Sync
+< ParseOk; Error C=22012 | M=division by zero; Ready I
+> Parse insert into tools (name, owned, lent) values ($1, $2, $3); Bind b'\x00\x03\xff\xff\xff\xff\x00\x00\x00\x011\x00\x00\x00\x010'; Sync
+< Error C=23502 | M=null value in column "name" of relation "tools" violates not-null constraint | D=Failing row contains (7, null, 1, 0). | s=public | t=tools | c=name; Ready I
+> Parse insert into tools (name, owned, lent) values ($1, $2, $3); Bind b'\x00\x03\x00\x00\x00\x03bad\x00\x00\x00\x011\x00\x00\x00\x012'; Sync
+< Error C=23514 | M=new row for relation "tools" violates check constraint "tools_check" | D=Failing row contains (8, bad, 1, 2). | s=public | t=tools | n=tools_check
+< Ready I
+> Parse insert into tools (name, owned, lent) values ($1, $2, $3); Bind b'\x00\x03\x00\x00\x00\x03saw\x00\x00\x00\x011\x00\x00\x00\x010'; Sync
+< Error C=23505 | M=duplicate key value violates unique constraint "tools_name_key" | D=Key (name)=(saw) already exists. | s=public | t=tools | n=tools_name_key; Ready I
+> Parse insert into loans (tool, member, days, back) values (99, 'ada', 7, false); Sync
+< Error C=23503 | M=insert or update on table "loans" violates foreign key constraint "loans_tool_fkey" | D=Key (tool)=(99) is not present in table "tools". | s=public | t=loans | n=loans_tool_fkey; Ready I
+> Parse select * from tools where id = $1; Bind b'\x00\x01\x00\x00\x00\x1499999999999999999999'; Sync
+< ParseOk; Error C=22003 | M=value "99999999999999999999" is out of range for type bigint| F=numutils.c| R=pg_strtoint64_safe; Ready I
+> Parse select * from tools where id = $1; Bind b'\x00\x01\x00\x00\x00\x03one'; Sync
+< ParseOk; Error C=22P02 | M=invalid input syntax for type bigint: "one"| F=numutils.c| R=pg_strtoint64_safe; Ready I
+> Parse insert into loans (tool, member, days, back) values (1, 'ada', $1, false); Bind b'\x00\x01\x00\x00\x00\n3000000000'; Sync
+< ParseOk; Error C=22003 | M=value "3000000000" is out of range for type integer| F=numutils.c| R=pg_strtoint32_safe; Ready I
+> Parse select * from tools where name = $1; Bind b'\x00\x01\x00\x00\x00\x03a\x00b'; Sync
+< ParseOk; Error C=22021 | M=invalid byte sequence for encoding "UTF8": 0x00| F=mbutils.c| R=report_invalid_encoding_int
+< Ready I
+> Parse select 1; select 2; Sync
+< Error C=42601 | M=cannot insert multiple commands into a prepared statement; Ready I
+> Parse select sum(owned) as total from tools; Sync
+< Row total:1700; Data b'\x00\x01\x00\x00\x00\x015'; Complete SELECT 1; Ready I
+> Parse select count(*) as total, now() as at from tools; Sync
+< Row total:20 at:1184; Data b'\x00\x02\x00\x00\x00\x014\x00\x00\x00\x1d2026-12-24 02:24:52.839343+00'; Complete SELECT 1; Ready I
+> Parse ; Sync
+< Empty; Ready I
+> Parse select * from "tools" where id = $1; Bind b'\x00\x01\x00\x00\x00\x011'; Sync
+< Row id:20 name:25 owned:20 lent:20; Data b'\x00\x04\x00\x00\x00\x011\x00\x00\x00\x03saw\x00\x00\x00\x012\x00\x00\x00\x011'; Complete SELECT 1; Ready I
+> Parse select * from "loans" order by id; Sync
+< Row id:20 tool:20 member:25 days:23 back:16 note:25; Data b'\x00\x06\x00\x00\x00\x011\x00\x00\x00\x011\x00\x00\x00\x03ada\x00\x00\x00\x017\x00\x00\x00\x01f\xff\xff\xff\xff'; Complete SELECT 1; Ready I
+---
+> Parse BEGIN; Parse SAVEPOINT s1; Parse SAVEPOINT s2; Parse select * from "tools" where id = $1 for update; Bind b'\x00\x01\x00\x00\x00\x011'; Sync
+< Complete BEGIN; Complete SAVEPOINT; Complete SAVEPOINT; Row id:20 name:25 owned:20 lent:20; Data b'\x00\x04\x00\x00\x00\x011\x00\x00\x00\x03saw\x00\x00\x00\x012\x00\x00\x00\x011'; Complete SELECT 1; Ready T
+> Parse update "tools" set "name" = $1, "owned" = $2, "lent" = $3 where id = $4; Bind b'\x00\x04\x00\x00\x00\x03saw\x00\x00\x00\x012\x00\x00\x00\x012\x00\x00\x00\x011'; Sync
+< Complete UPDATE 1; Ready T
+> Parse RELEASE SAVEPOINT s2; Parse SAVEPOINT clash; Parse insert into "loans" ("tool", "member", "days", "back", "note") values ($1, $2, $3, $4, $5); Bind b'\x00\x05\x00\x00\x00\x011\x00\x00\x00\x03ada\x00\x00\x00\x017\x00\x00\x00\x01f\xff\xff\xff\xff'; Parse RELEASE SAVEPOINT clash; Sync
+< Complete RELEASE; Complete SAVEPOINT; Row id:20; Data b'\x00\x01\x00\x00\x00\x016'; Complete INSERT 0 1; Complete RELEASE; Ready T
+> Parse RELEASE SAVEPOINT s1; Parse select * from nowhere; Sync
+< Complete RELEASE; Error C=42P01 | M=relation "nowhere" does not exist| F=parse_relation.c| R=parserOpenTable; Ready E
+> Parse select 1::bigint as one; Sync
+< Error C=25P02 | M=current transaction is aborted, commands ignored until end of transaction block; Ready E
+> Parse ROLLBACK; Sync
+< Complete ROLLBACK; Ready I
+---
+> Parse select * from "tools" where id = $1; Bind b'\x00\x01\x00\x00\x00\x011'; Sync
+< Row id:20 name:25 owned:20 lent:20; Data b'\x00\x04\x00\x00\x00\x011\x00\x00\x00\x03saw\x00\x00\x00\x012\x00\x00\x00\x011'; Complete SELECT 1; Ready I
+> Parse select * from "loans" order by id; Sync
+< Row id:20 tool:20 member:25 days:23 back:16 note:25; Data b'\x00\x06\x00\x00\x00\x011\x00\x00\x00\x011\x00\x00\x00\x03ada\x00\x00\x00\x017\x00\x00\x00\x01f\xff\xff\xff\xff'; Complete SELECT 1; Ready I
+---
+> Parse BEGIN; Sync
+< Complete BEGIN; Ready T
+> Parse selct; Sync
+< Error C=42601 | M=syntax error at or near "selct"| F=scan.l| R=scanner_yyerror
+< Ready E
+> Parse COMMIT; Sync
+< Complete ROLLBACK; Ready I
+> Parse select 1::bigint as one; Sync
+< Row one:20; Data b'\x00\x01\x00\x00\x00\x011'; Complete SELECT 1; Ready I
+---
+> Parse insert into later values (1); Sync
+< Complete INSERT 0 1; Ready I
+> Parse insert into later values (1); Sync
+< Complete INSERT 0 1; Error C=23505 | M=duplicate key value violates unique constraint "later_n_key" | D=Key (n)=(1) already exists. | s=public | t=later | n=later_n_key; Ready I
+> Parse BEGIN; Parse insert into later values (1); Sync
+< Complete BEGIN; Complete INSERT 0 1; Ready T
+> Parse COMMIT; Sync
+< Error C=23505 | M=duplicate key value violates unique constraint "later_n_key" | D=Key (n)=(1) already exists. | s=public | t=later | n=later_n_key; Ready I
+> Parse select n from later; Sync
+< Row n:20; Data b'\x00\x01\x00\x00\x00\x011'; Complete SELECT 1; Ready I
+---
+> Parse select * from loans where note = $1; Bind b'\x00\x01\xff\xff\xff\xff'; Sync
+< Row id:20 tool:20 member:25 days:23 back:16 note:25; Complete SELECT 0; Ready I
+> Parse select * from loans where note is null; Sync
+< Row id:20 tool:20 member:25 days:23 back:16 note:25; Data b'\x00\x06\x00\x00\x00\x011\x00\x00\x00\x011\x00\x00\x00\x03ada\x00\x00\x00\x017\x00\x00\x00\x01f\xff\xff\xff\xff'; Complete SELECT 1; Ready I
+> Parse select * from "loans" where "note" is null order by id; Sync
+< Row id:20 tool:20 member:25 days:23 back:16 note:25; Data b'\x00\x06\x00\x00\x00\x011\x00\x00\x00\x011\x00\x00\x00\x03ada\x00\x00\x00\x017\x00\x00\x00\x01f\xff\xff\xff\xff'; Complete SELECT 1; Ready I
+---
+> Parse select chatty(id) as id from tools; Sync
+< Row id:20; Notice C=00000 | M=row 3| F=pl_exec.c| R=exec_stmt_raise; Data b'\x00\x01\x00\x00\x00\x013'; Notice C=00000 | M=row 1| F=pl_exec.c| R=exec_stmt_raise; Data b'\x00\x01\x00\x00\x00\x011'; Notice C=00000 | M=row 5| F=pl_exec.c| R=exec_stmt_raise; Data b'\x00\x01\x00\x00\x00\x015'; Notice C=00000 | M=row 6| F=pl_exec.c| R=exec_stmt_raise; Data b'\x00\x01\x00\x00\x00\x016'; Complete SELECT 4; Ready I
+---
+> Parse BEGIN; Parse SAVEPOINT s1; Parse SAVEPOINT s2; Parse select * from "tools" where id = $1 for update; Bind b'\x00\x01\x00\x00\x00\x011'; Sync
+< Complete BEGIN; Complete SAVEPOINT; Complete SAVEPOINT; Row id:20 name:25 owned:20 lent:20; Data b'\x00\x04\x00\x00\x00\x011\x00\x00\x00\x03saw\x00\x00\x00\x012\x00\x00\x00\x011'; Complete SELECT 1; Ready T
+> Parse update "tools" set "name" = $1, "owned" = $2, "lent" = $3 where id = $4; Bind b'\x00\x04\x00\x00\x00\x03saw\x00\x00\x00\x012\x00\x00\x00\x012\x00\x00\x00\x011'; Sync
+< Complete UPDATE 1; Ready T
+> Parse RELEASE SAVEPOINT s2; Parse SAVEPOINT clash; Parse insert into "loans" ("tool", "member", "days", "back", "note") values ($1, $2, $3, $4, $5); Bind b'\x00\x05\x00\x00\x00\x011\x00\x00\x00\x03ada\x00\x00\x00\x017\x00\x00\x00\x01f\xff\xff\xff\xff'; Parse RELEASE SAVEPOINT clash; Sync
+< Complete RELEASE; Complete SAVEPOINT; Row id:20; Data b'\x00\x01\x00\x00\x00\x017'; Complete INSERT 0 1; Complete RELEASE; Ready T
+> Parse RELEASE SAVEPOINT s1; Parse select 'stop the server (fast)'; Sync
+< Complete RELEASE; Row ?column?:25; Data b'\x00\x01\x00\x00\x00\x16stop the server (fast)'; Complete SELECT 1; Ready T
+stopped fast, and started again
+< Error S=FATAL| C=57P01 | M=terminating connection due to administrator command
+< closed
+---
+> Parse select * from "tools" where id = $1; Bind b'\x00\x01\x00\x00\x00\x011'; Sync
+< Row id:20 name:25 owned:20 lent:20; Data b'\x00\x04\x00\x00\x00\x011\x00\x00\x00\x03saw\x00\x00\x00\x012\x00\x00\x00\x011'; Complete SELECT 1; Ready I
+> Parse select * from "loans" order by id; Sync
+< Row id:20 tool:20 member:25 days:23 back:16 note:25; Data b'\x00\x06\x00\x00\x00\x011\x00\x00\x00\x011\x00\x00\x00\x03ada\x00\x00\x00\x017\x00\x00\x00\x01f\xff\xff\xff\xff'; Complete SELECT 1; Ready I
+---
+> Parse BEGIN; Parse SAVEPOINT s1; Parse SAVEPOINT s2; Parse select * from "tools" where id = $1 for update; Bind b'\x00\x01\x00\x00\x00\x011'; Sync
+< Complete BEGIN; Complete SAVEPOINT; Complete SAVEPOINT; Row id:20 name:25 owned:20 lent:20; Data b'\x00\x04\x00\x00\x00\x011\x00\x00\x00\x03saw\x00\x00\x00\x012\x00\x00\x00\x011'; Complete SELECT 1; Ready T
+> Parse update "tools" set "name" = $1, "owned" = $2, "lent" = $3 where id = $4; Bind b'\x00\x04\x00\x00\x00\x03saw\x00\x00\x00\x012\x00\x00\x00\x012\x00\x00\x00\x011'; Sync
+< Complete UPDATE 1; Ready T
+> Parse RELEASE SAVEPOINT s2; Parse SAVEPOINT clash; Parse insert into "loans" ("tool", "member", "days", "back", "note") values ($1, $2, $3, $4, $5); Bind b'\x00\x05\x00\x00\x00\x011\x00\x00\x00\x03ada\x00\x00\x00\x017\x00\x00\x00\x01f\xff\xff\xff\xff'; Parse RELEASE SAVEPOINT clash; Sync
+< Complete RELEASE; Complete SAVEPOINT; Row id:20; Data b'\x00\x01\x00\x00\x00\x018'; Complete INSERT 0 1; Complete RELEASE; Ready T
+> Parse RELEASE SAVEPOINT s1; Parse select 'stop the server (immediate)'; Sync
+< Complete RELEASE; Row ?column?:25; Data b'\x00\x01\x00\x00\x00\x1bstop the server (immediate)'; Complete SELECT 1; Ready T
+stopped immediate, and started again
+< Notice S=WARNING| C=57P01 | M=terminating connection due to immediate shutdown command
+< closed
+---
+> Parse select * from "tools" where id = $1; Bind b'\x00\x01\x00\x00\x00\x011'; Sync
+< Row id:20 name:25 owned:20 lent:20; Data b'\x00\x04\x00\x00\x00\x011\x00\x00\x00\x03saw\x00\x00\x00\x012\x00\x00\x00\x011'; Complete SELECT 1; Ready I
+> Parse select * from "loans" order by id; Sync
+< Row id:20 tool:20 member:25 days:23 back:16 note:25; Data b'\x00\x06\x00\x00\x00\x011\x00\x00\x00\x011\x00\x00\x00\x03ada\x00\x00\x00\x017\x00\x00\x00\x01f\xff\xff\xff\xff'; Complete SELECT 1; Ready I
+error [Errno 54] Connection reset by peer

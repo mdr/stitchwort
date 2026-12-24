@@ -71,6 +71,7 @@ mod derive_ext;
 mod derive_finite;
 mod derive_index;
 mod derive_induct;
+mod derive_mark;
 mod derive_ord;
 mod derive_show;
 mod doc_links;
@@ -444,13 +445,15 @@ pub struct FailedDecl {
     /// for `Ord Colr`). An instance whose signature failed is never
     /// registered, so a search that needed it says so with this.
     pub instance_of: Option<String>,
+    /// For the instance a mark asks for, the marked type's name: what the
+    /// user wrote, which a message gives in place of `name`.
+    pub shown: Option<String>,
 }
 
 impl FailedDecl {
     /// `Namespace.name`, the name audit and the summary give it.
     pub fn full_name(&self) -> String {
-        // What a mark generated is shown as the type it is written on.
-        let name = stitchwort_syntax::marks::shown_name(&self.name);
+        let name = self.shown.as_ref().unwrap_or(&self.name);
         if self.namespace.is_empty() {
             name.to_string()
         } else {
@@ -2656,21 +2659,30 @@ impl Elaborator {
                 // A test that may fail has its sides computed on their own,
                 // since the ones noted while checking it are variables its
                 // computations' results were bound to.
-                if fallible && !partial {
-                    probe::fallible_sides(e, expr, span);
+                if fallible || partial {
+                    // Checking a side again must not note the test's `?`s
+                    // again, at another type.
+                    let goals = e.pending_goals();
+                    probe::fallible_sides(e, expr, span, partial);
+                    e.drop_goals_since(goals);
                 }
                 // Nothing refers to the test, so its helpers are admitted first.
                 e.lift(&label, false)?;
                 let body = e.finish(&term, 0)?;
                 // The probe is only for showing a failure: what can't be
-                // finished is left out. A partial test has none: its parts
-                // can't be computed apart from the run.
-                let probe =
-                    (!partial).then(|| probe::build(e, &e.decl.sides_capture.borrow(), expr));
-                Ok((body, probe, ty))
+                // finished is left out.
+                let probe = probe::build(e, &e.decl.sides_capture.borrow(), expr);
+                Ok((body, Some(probe), ty))
             });
             match result {
-                Err(d) if !partial && d.kind == Kind::Partial => partial = true,
+                Err(d) if !partial && d.kind == Kind::Partial => {
+                    // A failure's explanation computes each side through
+                    // `testOutcome`.
+                    if !self.unit.loading_prelude {
+                        self.load_test_outcome()?;
+                    }
+                    partial = true;
+                }
                 Err(d) if !fallible && d.kind == Kind::Ability => {
                     self.load_test_outcome()?;
                     fallible = true;
@@ -4046,10 +4058,6 @@ impl Elaborator {
                     _ => None,
                 })
                 .collect();
-            let library = |name: &str| {
-                !name.contains('.') && self.scope.get(&format!("Std.{name}")).is_some()
-            };
-            let d = crate::attributes::mark_field_error(&def_name.text, d, &library);
             crate::arrow_bind::last_line_note(d, &bodies)
         })
     }

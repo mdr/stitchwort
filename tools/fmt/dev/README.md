@@ -14,13 +14,9 @@ interpreted, from a copy of `tools/fmt` without the proof files and tests
 
 ```sh
 SLIM=/path/to/scratch/slim
-mkdir -p $SLIM/src/Fmt $SLIM/src/Syntax
+mkdir -p $SLIM
 cp tools/fmt/stitchwort.yaml $SLIM/
-cp tools/fmt/src/Syntax/*.sw $SLIM/src/Syntax/
-rm $SLIM/src/Syntax/LexProofs.sw
-for f in Blank Meaning Passes Rules Spacing Slice1 Slice2 Slice3 Slice4a Slice5a Slice4b Slice4c DocDump Twin; do
-  cp tools/fmt/src/Fmt/$f.sw $SLIM/src/Fmt/
-done
+rsync -a --exclude='*Proofs.sw' --exclude='Tests/' tools/fmt/src/ $SLIM/src/
 cp target/release/stitchwort /path/to/scratch/stitchwort
 printf '#!/bin/sh\nSTITCHWORT_STD_DIR=%s exec nice -n 15 %s run --project %s Fmt.Twin.main -- "$@"\n' \
   "$PWD/crates/elab/src/std" /path/to/scratch/stitchwort "$SLIM" > /path/to/scratch/twin

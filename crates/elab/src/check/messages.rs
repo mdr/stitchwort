@@ -438,6 +438,10 @@ impl<'e> Ctx<'e> {
             ),
         };
         let d = self.unknown_notes(d, &[&expected_shown, &found_shown], &[expected, found]);
+        let d = match self.row_argument_note(expected, found) {
+            Some(note) => d.with_note(note),
+            None => d,
+        };
         let d = match self.former_note(expected, found) {
             Some(note) => d.with_note(note),
             None => d,
@@ -731,6 +735,55 @@ impl<'e> Ctx<'e> {
             }
         };
         matches!((tag(expected), tag(found)), (Some(a), Some(b)) if a != b)
+    }
+
+    /// For a mismatch between two types that differ in a row given as an
+    /// argument, `T e` expected and `T {A | _}` found: that the value
+    /// performs `A`, which a row variable can't be made to hold, and that
+    /// abilities go on a function's arrow. The label is at the value (one
+    /// element of a list of handlers, say), so it says which one performs
+    /// the ability.
+    pub(super) fn row_argument_note(&self, expected: &Value, found: &Value) -> Option<String> {
+        let g = self.g();
+        let (Value::Data(d, wanted), Value::Data(e, given)) = (
+            force(&g, expected.clone()).ok()?,
+            force(&g, found.clone()).ok()?,
+        ) else {
+            return None;
+        };
+        if d != e || wanted.len() != given.len() {
+            return None;
+        }
+        let ops = g.env.registry().ctor(Builtin::RowOps)?;
+        for (want, have) in wanted.iter().zip(given.iter()) {
+            let (Value::Neutral(Head::Var(..), spine), Value::Ctor(rd, rc, fields)) =
+                (force(&g, want.clone()).ok()?, force(&g, have.clone()).ok()?)
+            else {
+                continue;
+            };
+            if !spine.is_empty() || (rd, rc) != ops {
+                continue;
+            }
+            let performed = effects::decode(self, fields.first()?).ok()??;
+            if performed.labels.is_empty() {
+                continue;
+            }
+            let abilities = performed
+                .labels
+                .iter()
+                .map(|label| effects::ability_name(self, label))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let (variable, row) = (self.show(want), self.show(have));
+            return Some(format!(
+                "this performs `{abilities}`: its row is `{row}`, where `{variable}` is expected. A \
+                 row variable stands for whatever row its user chooses, so a value that performs \
+                 an ability of its own doesn't fit it, and a row can't be written in its place. \
+                 Abilities go on a function's arrow: write a function that performs \
+                 `{abilities}` (`A → {{{abilities}}} B`) where this value is used"
+            ));
+        }
+        None
     }
 
     /// A note for each unknown printed as `_name` in `shown` whose origin is

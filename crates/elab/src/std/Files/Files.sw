@@ -360,8 +360,13 @@ def Files.infoAnswer (path: Path): (answer: Host.Wire) → Result FileInfo FileE
 --|     IO.print notes)
 --|
 --| Symbolic links are followed. A write replaces the file whole, or creates
---| it, and never creates a folder. Where there is no disk (a browser, and
---| under [`IO.simulate`]) every operation is an [`OtherError`].
+--| it, and never creates a folder. The text goes to a file beside it named
+--| `.NAME.PID-N.tmp`, which then takes its place, so a program ended in the
+--| middle of a write leaves the old file whole. Ended by Ctrl-C or SIGTERM
+--| it removes that temporary file; killed outright (`kill -9`, a power cut),
+--| or ended by any signal under `--js`, it can leave it there. Where there
+--| is no disk (a browser, and under [`IO.simulate`]) every operation is an
+--| [`OtherError`].
 def Files.onDisk (prog: () → {Files, IO | e} a): {IO | e} a :=
   handle prog() with
     | return result => result

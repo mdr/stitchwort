@@ -3055,7 +3055,10 @@ impl Elaborator {
     /// The type and constructor among `keys`, if exactly two candidates are
     /// a type and one of its constructors with the same name: `type YUp =
     /// | YUp`. The type first.
-    fn type_and_constructor<'a>(&self, keys: &'a [String]) -> Option<(&'a str, &'a str)> {
+    pub(crate) fn type_and_constructor<'a>(
+        &self,
+        keys: &'a [String],
+    ) -> Option<(&'a str, &'a str)> {
         let [a, b] = keys else {
             return None;
         };
@@ -3510,6 +3513,9 @@ impl Elaborator {
                     k.starts_with("Std.")
                         && short(k) == name.text
                         && parent(k).is_some_and(|p| p.contains('.'))
+                        // A local definition (`f.go`) is in the table only
+                        // once its file has loaded, and no import brings it.
+                        && !self.tables.helper_keys.contains_key(k.as_str())
                         && self.suggests_bare(k)
                 })
                 .collect();

@@ -750,6 +750,14 @@ fn run_main_in(
             RunError::Failed(msg) => return format!("error: {msg}\n"),
             // `main` returned an `ExitStatus` that isn't 0.
             RunError::Exit(code) => return format!("exit status {code}\n"),
+            // An operation std has, which this build has no body for.
+            RunError::NoHostOperation { ref name }
+                if stitchwort_rt::host::table::operation(name).is_some() =>
+            {
+                error
+                    .diagnostic(main)
+                    .with_note("a browser can't do this; `stitchwort run` on your own machine can")
+            }
             error => error.diagnostic(main),
         };
         rendered(&session, &[error])
@@ -1383,6 +1391,17 @@ mod tests {
         assert!(
             out.contains("before") && out.contains("this runner can't perform `net.connect`"),
             "{out}"
+        );
+    }
+
+    /// A program is run whatever it mentions: one that listens only in a
+    /// branch it doesn't take, as here with no arguments, runs to its end.
+    #[test]
+    fn a_program_that_never_reaches_the_network_runs() {
+        let program = "import Std (IO, Net)\ndef serve(): {IO} () :=\n  Net.real (() =>\n    match Net.listen (Net.Interface.Loopback, 0) with\n      | Ok _ => IO.print \"listening\"\n      | Err _ => IO.print \"refused\")\ndef main(): {IO} () :=\n  if IO.args () == [] then IO.print \"demo\" else serve ()\n";
+        assert_eq!(
+            run(program, "", 100_000),
+            r#"{"ok":true,"output":"demo\n"}"#
         );
     }
 
