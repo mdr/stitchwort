@@ -142,13 +142,11 @@ real library. What is still out of reach, and why:
   property is written over a thunk of the service's own type, holding the
   service's body with `answer ()` where its routes were. `ledger.sw` has
   `getChangesNothing` (a `GET` leaves the ledger as it was) with its
-  routes still inside `respond`. What is left is the order of a row's
-  tail (SW-7986): with two abilities of its own, as chapter 13's desk
-  has, a service's routes can't be found inside it. The desk's fact,
-  `lookingWritesNothing`, checks only with its routes rewritten as a
-  named list over the operations their handlers use
-  ([the file](stateful-service-laws/6-desk-named-routes.sw.txt)), and
-  proving mustn't reshape a program, so the guide's desk is as it was.
+  routes still inside `respond`. With two abilities of its own, as
+  chapter 13's desk has, a service's routes couldn't be found inside it:
+  the order of a row's tail differed. SW-7986 put that right
+  ([row-tail-order.md](row-tail-order.md)), and the guide's desk, as it
+  was, has `lookingWritesNothing` over `_`.
 
 SW-7968 closed the other two gaps of that day. Every `Http.Path` now
 carries a proof that it refuses only with 400 (the field `refusesBadly`,

@@ -33,11 +33,10 @@ import Http.Fit (Fits, Refused, NoFit)
 --| abilities kept in different orders, and the thunk is where the one
 --| becomes the other, as it does inside the service.
 --|
---| With it, `_` for the routes finds the list inside the service. That
---| holds where the handlers perform one ability besides `Throw` and
---| `Fail`. With two or more, write the routes as a named list over the
---| operations its handlers use and give the law that list
---| ([`Http.Tests.tallyRoutes`], [`Http.Tests.tallyingGetChangesNothing`]).
+--| With it, `_` for the routes finds the list inside the service, whatever
+--| abilities its handlers perform. A list with a name can be given to the
+--| law instead ([`Http.Tests.tallyRoutes`],
+--| [`Http.Tests.tallyingGetChangesNothing`]).
 -- A file of its own, so that programs using `Http` don't check these
 -- proofs.
 

@@ -1,7 +1,7 @@
 # The order of a row worked out from what handlers perform
 
-SW-7986, 24 December 2026. A page, not a patch: the cause is not where
-the tail is closed, so nothing was built. Read from `crates/elab/src/effects.rs`
+SW-7986, 24 December 2026. First a page, not a patch: the cause is not where
+the tail is closed. Option A was then built: see "What was built". Read from `crates/elab/src/effects.rs`
 on `lane/SW-7967` (`ab5e7fd9cf`) and from two traces
 (`STITCHWORT_TRACE_UNIFY`, compiler of main `9e588d45b8`). Where a
 statement comes from reading only, it says so.
@@ -110,6 +110,90 @@ different, `CallMemo`, is passed over while something is put aside is
 the first thing to look at). It is its own fault, in the unifier, and
 option A would hide it rather than mend it: with the orders the same the
 comparison isn't reached.
+
+## What was built
+
+Option A, at the end of a declaration's body rather than at each call:
+one second check however deeply the rows are nested, so no doubling.
+The paragraphs below are for the reviewer: where a term is made, and
+where one is thrown away.
+
+**Noting the rows** (`crates/elab/src/effects.rs`, `RowBirth`). Every
+row that starts as an unknown is noted where it is made, with the place
+in the source: a lambda's own row (`RowNeeds::row`, reached from
+`check::infer::inferred_row`) and the row argument of a call
+(`parameter_row_born`, from `check::checking::implicit_arg_in_tree`).
+The list lives in the attempt state (`Attempt::row_births`) and is cut
+with the unknowns on every undo.
+
+**Reading them** (`rows_out_of_order`). When a body's attempt ends,
+each noted row is read as it now stands. One whose abilities aren't in
+a written row's order gives a seed: the place, which of the rows made
+at that place it was, and the abilities sorted by the same key a
+written row is sorted by (`AbilityInfo::order`). A row holding a
+partial group's recursion signature is skipped.
+
+**The second check** (`Elaborator::rows_in_order` in
+`crates/elab/src/lib.rs`, called from `local_retries` in place of the
+bare attempt). With seeds, the body is elaborated again from nothing:
+the same reset the loop does between attempts
+(`start_body_attempt`: unknowns, the helpers the last attempt declared
+in the kernel, its local keys and builds), and also its warnings, the
+goals, types, steps and references it left for the editor, and its
+lint facts. In that attempt a seeded row is born holding all its
+abilities, sorted, each with unknown arguments, then a new unknown:
+`RowNeeds::row_with` builds the value, the way a lambda's row has been
+built since SW-7886 when its body turned out to need an ability. No
+other term is made differently: the calls into the row go through
+`align`, `mapping` and `translate` as before, with different positions.
+
+**Which attempt is kept.** If the second attempt checks, its terms are
+the declaration's. If it fails, the seeds are dropped and the body is
+elaborated a third time as the first was, and that result, terms or
+error, is what the declaration gets: no term or message of the failed
+second attempt survives, because the third starts with the same reset.
+The second and third attempts each run with the declaration's limits
+afresh (`Budget::start_attempt`) and their steps aren't charged to it.
+
+**After a failure too.** A body that failed is tried with seeds as well
+(not after an error no other way avoids, nor one that only says the
+body is unfinished). Without that, a proof that repeats a service's
+routes fails: the service's rows are now sorted, the proof's own first
+attempt has them in the order it performs things, and the two don't
+match (`Http.Tests.tallyingGetChangesNothing` in the library did).
+
+**What isn't reached.** A row that gets its abilities from another row
+already out of order, with no unknown of its own noted. None was found.
+
+**Measured** (24 December, against the compiler of main `88eee95cfa`):
+
+- *What moved.* In the library, 5 definitions of 235 files, all in
+  `Http`'s tests (`Http.Tests.tallying`, its theorem, and three of
+  `Http.Tests.Serve`); the second check was kept for all five. In 378
+  loose files (every `.sw` under `examples/accept`, `extract`, `goals`,
+  `soundness`, `docs/guide/examples`, `docs/reviews` and
+  `docs/proposals` that names two library abilities or declares one),
+  70 declarations in 31 files had a row out of order: 62 kept the
+  second check, 8 kept the first. The projects (`tools/fmt`,
+  `games/rogue`, `aoc`) were not counted.
+- *Nothing refused.* For those 31 files, what `check` prints and its
+  exit status are the same before and after, but for the guide's desk,
+  which now has a theorem the old compiler can't check.
+- *Run time.* Four programs whose terms moved print the same on `run`,
+  `--machine`, `--reference`, `--native` and `--js`; the tests of the
+  31 files pass the same on native code, the machine and the reference
+  evaluator.
+- *Cost.* A body with rows out of order is checked twice; one that
+  fails, or whose second check fails, three times. Local functions
+  nested 3, 6 and 9 deep, each with a row out of order, get one second
+  check (`crates/driver/tests/elaboration/row_order.rs` counts them).
+- *The eight that kept the first check.* The one looked at (`served`
+  in the guide's desk) failed its second check with `E-DUPLICATE`: a
+  seed reached a row made at the same place by an attempt the first
+  check had thrown away, and gave it an ability its type already
+  names. Telling a lambda's row from a call's row argument in the
+  seed's key would likely avoid it; until then such a body costs three
+  checks and keeps the terms it had.
 
 ## Decisions
 

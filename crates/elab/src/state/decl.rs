@@ -315,6 +315,11 @@ pub(crate) struct Decl {
     /// While set, a signature's bare row variables get no divergence index:
     /// they stand for total rows only, as before stage 3 (D1215's re-check).
     pub(crate) total_rows_only: Cell<bool>,
+    /// While a body is checked again to put its rows in order
+    /// (`Elaborator::rows_in_order`): what each unknown row is given at
+    /// once, where the first check gave it one ability after another
+    /// (`effects::RowSeed`). Empty otherwise.
+    pub(crate) row_seeds: RefCell<Vec<crate::effects::RowSeed>>,
     /// Whether an instance's signature is being elaborated: there, a data
     /// type's `auto` parameter must be written as a variable
     /// (docs/proposals/interfaces.md §7.5).
@@ -628,6 +633,7 @@ impl Decl {
             local_helpers,
             hole_log,
             total_rows_only,
+            row_seeds,
             in_instance_signature,
             generating_unsealed,
             leaf_log,
@@ -719,6 +725,7 @@ impl Decl {
             ("local_helpers", local_helpers.is_empty()),
             ("hole_log", hole_log.borrow().is_none()),
             ("total_rows_only", !total_rows_only.get()),
+            ("row_seeds", row_seeds.borrow().is_empty()),
             ("in_instance_signature", !in_instance_signature.get()),
             ("generating_unsealed", !generating_unsealed.get()),
             ("leaf_log", leaf_log.borrow().is_empty()),

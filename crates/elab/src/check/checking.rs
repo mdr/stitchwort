@@ -187,7 +187,11 @@ pub(super) fn implicit_arg_in_tree(
     budget_tree: Option<usize>,
 ) -> Term {
     let meta = cx.fresh_meta_of(ty);
-    crate::rows::note_row_meta(cx, ty, &meta);
+    if crate::rows::note_row_meta(cx, ty, &meta) {
+        // What fails here fails again, and is reported, where the row is
+        // first used.
+        let _ = crate::effects::parameter_row_born(cx, &meta);
+    }
     if icit == Icit::Auto {
         let tree = match meta.spine().0 {
             Term::Meta(m) => *m,

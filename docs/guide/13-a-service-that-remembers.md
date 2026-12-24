@@ -215,7 +215,42 @@ theorem Desk.fileReadBack ∀ (desk: Desk): Json.decodeText (Json.encodeText des
 
 `Desk.faithful`, just above it in the file, is about a dozen lines: a tool is read back from its JSON (reading checks `lent ≤ owned` again, and it still holds), so a list of tools is, so a desk is. `Json.Faithful.textReadBack` then does the text, and asks three things of the *type*, each `byComputing`: that it holds no map, that no object is written with a key twice, and that nothing nests deeper than the reader takes. A type that holds a map proves `Json.FaithfulAsText` instead, which adds that a map's keys are written as different texts. A type that holds itself fails the third, and has `Json.FaithfulAsText.textReadBackShallow`, with a condition on the value.
 
-Chapter 12 ended with a fact about every answer of a service. A service that keeps state can have one too, stated round the handlers that run it: that a `GET` changes nothing it knows, say. Today that is proved for a service whose handlers perform one ability of their own. [ledger.sw](../reviews/third-service/ledger.sw) keeps its accounts in `State` and ends with `getChangesNothing`, about its own `respond`, with its routes inside it as they are here. It isn't yet for a service with two, as this one has in `State Desk` and `Files`.
+## A fact about every request
+
+The test of a request without the key tries one request. Chapter 12 proved a fact about every answer of a service whose routes perform nothing; this service's answer depends on what it knows, and may change the disk. So its fact is stated round the same pretend handlers `served` uses, for any desk and any disk:
+
+<!-- snippet: desk.sw#looking -->
+```stitchwort
+--| Looking writes nothing: whatever `GET` is asked of the service, at any
+--| address and whatever it knows, the disk is afterwards as it was. Proof
+--| idea: `Http.Routes.everyRespond` over the routes inside `respond`, the
+--| property being what `respond` does with the routes' answer (`service` is
+--| its body with `answer ()` where the routes were); the two `Post` routes
+--| don't take a `GET`, and the other only reads.
+theorem lookingWritesNothing ∀ (settings: Settings) (request: Request) (desk: Desk) (disk: Disk)
+    (looking: request.method = Get):
+    (Files.simulate disk (() => State.run desk (() => Http.answer (respond settings) request))).fst = disk :=
+  Http.Routes.everyRespond _ request
+    (answer =>
+      let service: () → {Throw ApiError, Fail, State Desk, Files} Response := () =>
+        settings.guard request
+        answer ()
+      (Files.simulate disk (() => State.run desk (() => Http.answer (_ => service ()) request))).fst = disk)
+    (rewrite looking)
+    (allowed => rewrite looking)
+    (
+      Http.Route.skips _ _ _ (rewrite looking),
+      Http.Route.onKeeps _ _ _ _ _ (id => rewrite looking then cases) (error refused => rewrite looking),
+      Http.Route.skips _ _ _ (rewrite looking),
+      ()
+    )
+```
+
+The statement runs one request, `Http.answer (respond settings) request`, from a service that knows `desk`, on `disk`, and says the disk afterwards (`.fst` of what `Files.simulate` gives) is `disk`. Nothing is said of the address: it holds of `GET /tools/1`, of a tool that isn't there, and of an address the service doesn't have.
+
+`Http.Routes.everyRespond` is the law under chapter 12's `everyAnswer`. It is about what the routes do with a request, before `Http.answer` has made a response of a refusal, so its property is about `answer`, a thunk that still performs the routes' abilities. The property says what the service does with that answer. `service` is `respond`'s body again, with `answer ()` where the routes were, and the line after it is the theorem's statement with `service` in the place of `respond`. The type on `service` has to be written: it is `respond`'s, and it is how the compiler knows that the routes' answer is used here as `respond` uses it. The `_` is the list of routes: the service is unchanged, its routes still inside `respond`, and the compiler finds them there.
+
+Then the proofs, as in chapter 12: the 404, the 405, and one for each route. Every one starts from `looking`. Rewriting with it tells the guard that the request is a `GET`, so the guard passes, and what is left computes. The two `Post` routes don't take a `GET`, which is `Http.Route.skips`. The one `Get` route reads the desk and either finds the tool or refuses, and `cases` tries both. Add a route that writes the file on a `GET`, and this theorem stops compiling.
 
 ## Running it
 
