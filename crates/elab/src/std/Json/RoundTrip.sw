@@ -1,7 +1,7 @@
 import Described.Data (DNat, DInt, DText, DBool, DList, DCase)
 import Described.Written (Bounded, Digits, Quoted)
 import Described.Shape (SNat, SInt, SText, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
-import Json.Whole (Whole)
+import Json.Whole (Whole, Fraction)
 
 -- What is written as JSON is read back: `Json.decodeEncode`, and the fact
 -- about data under it, `Json.toDataOfData`. Both are about JSON values;
@@ -126,6 +126,42 @@ theorem Json.wholeOfInt ∀ (digits: Int)
             match big: Nat.leq 9007199254740991 k with
               | True => arithmetic
               | False => byComputing
+
+--| A number with `places` digits after the point as a whole number, by the
+--| power of ten: whole if `10 ^ places` divides the digits, and then their
+--| quotient by it. What [`Json.Number.whole`] gives for a negative exponent
+--| ([`Json.wholeIsByPower`]), where it asks the digits' text and works no
+--| power out.
+def Json.wholeByPower (digits: Int) (places: Nat): Json.Whole :=
+  let size := digits.natAbs
+  if size == 0 then Whole 0
+  else if places ≥ size.toText.length then Fraction
+  else if size % 10.pow places == 0 then Json.Whole.bounded digits.isNeg (size / 10.pow places)
+  else Fraction
+
+--| With a negative exponent, [`Json.Number.whole`] gives what the power of
+--| ten says, for every number of digits and every number of places. The
+--| digits' text, split `places` from the end, is the quotient's text and
+--| the low digits ([`Nat.toTextSplitAt`]); the low digits are all `0`
+--| exactly when the remainder is 0 ([`Nat.lowDigitsAllZero`]); and the
+--| quotient's text reads back as the quotient ([`Text.toNatToText`]).
+theorem Json.wholeIsByPower ∀ (digits: Int) (before: Nat):
+    Json.Number.whole { digits, exponent = NegSucc before } = Json.wholeByPower digits (before + 1) :=
+  match zero: digits.natAbs == 0 with
+    | True => byComputing
+    | False =>
+      match short: before + 1 ≥ digits.natAbs.toText.length with
+        | True => byComputing
+        | False =>
+          let within: before + 1 < digits.natAbs.toText.length := arithmetic
+          let size := digits.natAbs
+          let quotient := size / Nat.pow 10 (before + 1)
+          let cut := size.toText.length - (before + 1)
+          let split := Nat.toTextSplitAt (before + 1) size within
+          let front: size.toText.toList.take cut = quotient.toText.toList := Eq.cong .fst split
+          let back: size.toText.toList.drop cut = (Nat.lowDigits (before + 1) size).map Nat.digitChar :=
+            Eq.cong .snd split
+          rewrite front, back, Nat.lowDigitsAllZero (before + 1) size, Text.toNatToText quotient
 
 --| A `Nat` written as `written` says is read back.
 theorem Json.toNatOfNat ∀ (scope: Described.Scope) (written: Described.Written)
