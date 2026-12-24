@@ -98,6 +98,9 @@ pub(crate) fn note_origin(
     {
         cx.metas().set_meta_instance(*m, dom.clone());
     }
+    if let (Some((Icit::Implicit, _)), Term::Def(id)) = (implicit_ty, callee.spine().0) {
+        cx.metas().set_meta_callee(*m, *id);
+    }
     cx.metas().set_meta_origin(
         *m,
         param.to_string().into(),
