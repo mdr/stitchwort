@@ -1,0 +1,18 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `hole`
+    ╭─[ reject/auto-waits-marks-undone.sw:13:18 ]
+    │
+ 13 │ def hole: Nat := ?
+    │                  ┬  
+    │                  ╰── ⊢ Nat
+────╯
+[E-AUTO-FALSE] Error: `7 ≤ 3` is false, so `AutoWaitsMarks.small` can't be called
+    ╭─[ reject/auto-waits-marks-undone.sw:19:58 ]
+    │
+ 19 │ def both: (Change Parcel, Nat) := (holed (.owner) "eve", small 7)
+    │                                                          ───┬───  
+    │                                                             ╰───── this needs a proof that can't exist
+────╯
