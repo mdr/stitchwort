@@ -2093,6 +2093,7 @@ fn fact_label(cx: &Ctx, run: &Run, level: usize, name: &str) -> String {
 ///
 /// Depth: one frame for each projection in the part's proof, as deep as the
 /// nesting of `∧`s and records that `cases` took apart to reach the part.
+/// A hypothesis can compute that nesting; taking it apart is guarded.
 fn part_source(cx: &Ctx, run: &Run, term: &Term) -> Option<String> {
     match term {
         Term::Var(i) => {
@@ -2130,6 +2131,7 @@ fn part_source(cx: &Ctx, run: &Run, term: &Term) -> Option<String> {
 ///
 /// Depth: one frame for each projection in the part's proof, as deep as the
 /// nesting of `∧`s and records that `cases` took apart to reach the part.
+/// A hypothesis can compute that nesting; taking it apart is guarded.
 fn part_key(cx: &Ctx, term: &Term) -> Option<Name> {
     match term {
         Term::Var(i) => Some(cx.names[cx.level().checked_sub(1 + i)?].clone()),

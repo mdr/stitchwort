@@ -622,7 +622,9 @@ fn key_instance(
 /// with keys that can't be written answers the keys' interface and type.
 /// `interface` is the mark's, which each parameter that is a type comes with.
 ///
-/// Depth: one frame for each type inside another, as the field is written.
+/// Depth: one frame for each type inside another, which a field can compute
+/// (`nest 5000`). `findable` is asked about each on the way in, and a search
+/// that deep stops at the stack guard or its budget, which ends the walk.
 fn without_instance(
     cx: &mut Ctx,
     interface: DataId,

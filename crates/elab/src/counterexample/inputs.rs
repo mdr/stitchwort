@@ -308,18 +308,30 @@ impl<'g> Inputs<'g> {
     /// the way down their arguments, and any other argument (a number, an
     /// instance) by its term.
     ///
-    /// Depth: one frame for each level of type arguments, as deep as the
-    /// written type a theorem's variable has.
+    /// A type can be nested as deeply as it computes to (`nest 5000`, a list
+    /// of lists of …), so this walks it with a work list.
     fn identity(&self, v: &Value) -> Option<String> {
         let g = self.g;
-        Some(match force(g, v.clone()).ok()? {
-            Value::Data(d, args) => {
-                let args: Option<Vec<String>> = args.iter().map(|a| self.identity(a)).collect();
-                format!("D{}({})", d.0, args?.join(","))
+        let mut key = String::new();
+        // The arguments still to write, the next one last, and `None` for
+        // the end of a data type's.
+        let mut pending = vec![Some(v.clone())];
+        while let Some(next) = pending.pop() {
+            let Some(v) = next else {
+                key.push(')');
+                continue;
+            };
+            match force(g, v).ok()? {
+                Value::Data(d, args) => {
+                    key.push_str(&format!("D{}(", d.0));
+                    pending.push(None);
+                    pending.extend(args.iter().rev().cloned().map(Some));
+                }
+                Value::Nat(n) => key.push_str(&format!("N{n},")),
+                other => key.push_str(&format!("{:?},", quote_internal(g, 0, &other).ok()?)),
             }
-            Value::Nat(n) => format!("N{n}"),
-            other => format!("{:?}", quote_internal(g, 0, &other).ok()?),
-        })
+        }
+        Some(key)
     }
 
     /// `Fin n`, `n` a number.
