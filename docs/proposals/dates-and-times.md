@@ -147,6 +147,11 @@ computing and lift it to every day by one lemma about adding a period. The check
 steps, about 10 s**, once, and is cached **[run: `era.sw.txt`, on a loaded machine]**. A proof by cases over the 400
 years would check faster and take longer to write.
 
+**As built** (SW-8143, `std/Date/Laws.sw`): by the shape of a period, with each quotient (century, four-year cycle,
+year, month) divided out in turn, so that `arithmetic` settles each step. The calendar both ways, the text law and the
+rest take 7.0 million steps, about 1 s. `Date.read` gives an `Option`, as `Text.toNat` does, and `Date.ofCivil` takes
+the three numbers one by one, so the law reads `Date.ofCivil date.year date.month date.day = Some date`.
+
 ### 2.4 What a closed date costs the checker [run]
 
 Steps for one declaration, from `check --timings`; `1 + 1 = 2` by computing is 732, so that much is overhead.
