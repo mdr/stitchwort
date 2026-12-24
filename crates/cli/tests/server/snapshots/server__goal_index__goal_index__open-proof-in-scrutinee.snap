@@ -1,0 +1,374 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "a",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem namedGoal1 (xs: List Nat) (a: Nat): a < xs.length := ?",
+      "target": "a < xs.length"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\na: Nat\n⊢ a < xs.length",
+        "range": [
+          7,
+          69,
+          7,
+          70
+        ]
+      }
+    ],
+    "message": "in `named`",
+    "notes": [],
+    "range": [
+      7,
+      69,
+      7,
+      70
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "a",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem withPatternGoal1 (xs: List Nat) (a: Nat): a < xs.length := ?",
+      "target": "a < xs.length"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\na: Nat\n⊢ a < xs.length",
+        "range": [
+          11,
+          75,
+          11,
+          76
+        ]
+      }
+    ],
+    "message": "in `withPattern`",
+    "notes": [],
+    "range": [
+      11,
+      75,
+      11,
+      76
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "ys",
+          "type": "List Nat"
+        },
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem insideAnotherGoal1 (xs: List Nat) (ys: List Nat) (a: Nat) (x: Nat): a < xs.length := ?",
+      "target": "a < xs.length"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\nys: List Nat\na: Nat\nx: Nat\n⊢ a < xs.length",
+        "range": [
+          15,
+          92,
+          15,
+          93
+        ]
+      }
+    ],
+    "message": "in `insideAnother`",
+    "notes": [],
+    "range": [
+      15,
+      92,
+      15,
+      93
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "ys",
+          "type": "List Nat"
+        },
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        }
+      ],
+      "target": "xs.getLt a < ys.length"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\nys: List Nat\na: Nat\nx: Nat\n⊢ xs.getLt a < ys.length",
+        "range": [
+          15,
+          103,
+          15,
+          104
+        ]
+      }
+    ],
+    "message": "in `insideAnother`",
+    "notes": [],
+    "range": [
+      15,
+      103,
+      15,
+      104
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "ys",
+          "type": "List Nat"
+        },
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        },
+        {
+          "name": "h",
+          "type": "ys.getLt (xs.getLt a) == x"
+        }
+      ],
+      "target": "x ≤ 5"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\nys: List Nat\na: Nat\nx: Nat\nh: ys.getLt (xs.getLt a) == x\n⊢ x ≤ 5",
+        "range": [
+          16,
+          27,
+          16,
+          28
+        ]
+      }
+    ],
+    "message": "in `insideAnother`",
+    "notes": [],
+    "range": [
+      16,
+      27,
+      16,
+      28
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem nestedGoal1 (xs: List Nat) (a: Nat) (x: Nat): a < xs.length := ?",
+      "target": "a < xs.length"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\na: Nat\nx: Nat\n⊢ a < xs.length",
+        "range": [
+          19,
+          72,
+          19,
+          73
+        ]
+      }
+    ],
+    "message": "in `nested`",
+    "notes": [],
+    "range": [
+      19,
+      72,
+      19,
+      73
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        },
+        {
+          "name": "h",
+          "type": "(xs.getLt a == x) = False"
+        }
+      ],
+      "target": "a < xs.length"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\na: Nat\nx: Nat\nh: (xs.getLt a == x) = False\n⊢ a < xs.length",
+        "range": [
+          22,
+          31,
+          22,
+          32
+        ]
+      }
+    ],
+    "message": "in `nested`",
+    "notes": [],
+    "range": [
+      22,
+      31,
+      22,
+      32
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        },
+        {
+          "name": "h",
+          "type": "(xs.getLt a == x) = False"
+        },
+        {
+          "name": "g",
+          "type": "xs.getLt a == 2"
+        }
+      ],
+      "target": "x < xs.length"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\na: Nat\nx: Nat\nh: (xs.getLt a == x) = False\ng: xs.getLt a == 2\n⊢ x < xs.length",
+        "range": [
+          23,
+          34,
+          23,
+          35
+        ]
+      }
+    ],
+    "message": "in `nested`",
+    "notes": [],
+    "range": [
+      23,
+      34,
+      23,
+      35
+    ],
+    "severity": "goal"
+  }
+]
