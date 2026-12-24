@@ -2701,7 +2701,8 @@ impl Session {
         let partial = self.elab.is_partial(test.def).ok()?;
         let outcomes = partial || self.elab.test_may_fail(test.def).unwrap_or(false);
         let parts = Parts { partial, outcomes };
-        let mut probe = test.probe.as_ref()?;
+        let whole = test.probe.as_ref()?;
+        let mut probe = whole;
         while let ProbeKind::And(a, b) = &probe.kind {
             // `a && b` is false when `a` is, and otherwise when `b` is.
             match self.holds(a, parts) {
@@ -2728,11 +2729,17 @@ impl Session {
             ProbeKind::Compare { op, left, right } => Some(self.compare(op, left, right, parts)),
             _ => None,
         };
-        // Neither a comparison nor a test whose parts are `Result`s: the test
-        // is followed through what it calls.
+        // Not a comparison: the test is followed through what it calls. The
+        // whole of a test that may fail has no term of its own but the
+        // test's.
         let mut notes = Vec::new();
-        let (part, comparison) = match &probe.truth {
-            Some(truth) if comparison.is_none() && !parts.partial && !parts.outcomes => {
+        let body = || {
+            let whole = std::ptr::eq(probe, whole);
+            (whole.then(|| self.elab.ev().def(test.def).computing_body().cloned())).flatten()
+        };
+        let truth = (probe.truth.clone()).or_else(|| Some((*body()?).clone()));
+        let (part, comparison) = match &truth {
+            Some(truth) if comparison.is_none() => {
                 let (inner, comparison, found) = self.false_part(truth, &test.namespace);
                 notes = found;
                 (inner.or(part), comparison)
@@ -2775,21 +2782,40 @@ impl Session {
         let shown = |v: &Value| cut_to(&self.show_value(g, v).0, SHOWN_ITEM);
         // A part as the source has it, where that is one of the files run,
         // and the definition it is in as its own namespace calls it.
-        let part_note = |part: &stitchwort_elab::false_part::Part| {
+        let text = |part: &stitchwort_elab::false_part::Part| {
             let written = part.at.and_then(|at| self.part(at)).map(|p| p.text);
-            let written = written.as_ref().unwrap_or(&part.shown);
+            written.unwrap_or_else(|| part.shown.clone())
+        };
+        let within = |inside: &Option<String>| {
             let own = match namespace {
                 "" => "Main",
                 namespace => namespace,
             };
-            let inside = part.inside.as_ref().map(|name| {
+            let inside = inside.as_ref().map(|name| {
                 let bare = name.strip_prefix(own).and_then(|n| n.strip_prefix('.'));
                 format!(", in `{}`", bare.unwrap_or(name))
             });
+            inside.unwrap_or_default()
+        };
+        // The same between two parts of a sentence.
+        let aside = |inside: &Option<String>| match &within(inside)[..] {
+            "" => String::new(),
+            within => format!("{within},"),
+        };
+        let part_note = |part: &stitchwort_elab::false_part::Part| {
             format!(
-                "the part of it that is false is `{written}`{}",
-                inside.unwrap_or_default()
+                "the part of it that is false is `{}`{}",
+                text(part),
+                within(&part.inside)
             )
+        };
+        // An operand, with the values of its sides if it is a comparison.
+        let operand = |operand: &stitchwort_elab::false_part::Operand| {
+            let computed = (operand.comparison.as_ref()).filter(|c| c.numerals() != (true, true));
+            let sides = computed.and_then(|c| c.sides(g));
+            let sides =
+                sides.map(|(left, right)| format!(" (`{}` and `{}`)", shown(&left), shown(&right)));
+            format!("`{}`{}", text(&operand.part), sides.unwrap_or_default())
         };
         let mut steps = why.steps;
         let compared = why.comparison.and_then(|compared| {
@@ -2821,11 +2847,12 @@ impl Session {
             .map(|step| match step {
                 Step::Part(part) => part_note(part),
                 Step::Item { item, index } => format!(
-                    "the first item it is false for is `{}`, at [{index}]",
-                    shown(item)
+                    "the first item it is false for is `{}`{}",
+                    shown(item),
+                    index.map(|i| format!(", at [{i}]")).unwrap_or_default()
                 ),
                 Step::NoItem { count: 0, .. } => {
-                    "the list is empty, so there is no item it is true for".to_string()
+                    "there are no items for it to be true for".to_string()
                 }
                 Step::NoItem { list, count: 1 } => {
                     format!("it is false for the only item of `{}`", shown(list))
@@ -2835,6 +2862,30 @@ impl Session {
                     shown(list)
                 ),
                 Step::Threw(thrown) => format!("the check stops with {}", shown(thrown)),
+                Step::Neither(operands) => format!(
+                    "no side of the `||`{} is true: {}",
+                    aside(&operands.first().and_then(|o| o.part.inside.clone())),
+                    operands.iter().map(operand).collect::<Vec<_>>().join(", ")
+                ),
+                Step::Denied(denied) => format!(
+                    "what is under the `!`{} is true: {}",
+                    aside(&denied.part.inside),
+                    operand(denied)
+                ),
+                Step::If { cond, holds } => format!(
+                    "the `if` on `{}`{} takes its `{}`, which is `False`",
+                    text(cond),
+                    aside(&cond.inside),
+                    if *holds { "then" } else { "else" }
+                ),
+                Step::Match { values, inside } => format!(
+                    "the `match` on {}{} takes an arm that is `False`",
+                    (values.iter())
+                        .map(|value| format!("`{}`", shown(value)))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    aside(inside)
+                ),
             })
             .collect();
         match compared {

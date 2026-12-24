@@ -2453,6 +2453,93 @@ pub(super) fn chain_parts(cx: &mut Ctx, goal: &Value, count: usize) -> Result<Op
 /// `Witness x (Both a b)`. The last part stands for the rest of the chain.
 #[inline(never)]
 pub(super) fn proof_tuple(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+    let Some(miscounted) = miscounted_proofs(cx, expr, expected) else {
+        return proof_tuple_parts(cx, expr, expected);
+    };
+    // With a `?` in it the tuple is being written: its parts are checked, so
+    // that the goal of the `?` is shown.
+    if !crate::lint_unused_pattern::has_goal(&[expr]) {
+        return Err(miscounted);
+    }
+    proof_tuple_parts(cx, expr, expected).map_err(|error| error.with_note(&*miscounted.message))
+}
+
+/// The error of a tuple `(p, q, …, ())` against a chain of `∧` that ends in
+/// `Unit`, as a fact about each item of a list is (`List.All`), where it has
+/// not as many proofs as the chain has statements. The proofs go by place, so
+/// one left out would be reported at the next as a mismatch that doesn't say
+/// so. Such a tuple can't be accepted: `()` proves no `∧`, and a tuple no
+/// `Unit`. So its parts, which can take minutes to fail, aren't checked.
+///
+/// Computed aside, so a tuple with as many as there are takes no steps of the
+/// check's.
+#[inline(never)]
+fn miscounted_proofs(cx: &Ctx, expr: &Expr, expected: &Value) -> Option<Diagnostic> {
+    /// The most statements listed, and characters of each.
+    const LISTED: usize = 20;
+    const SHOWN: usize = 160;
+    let mut given = 0;
+    let mut rest = unbracket(expr);
+    while let Expr::Tuple(_, b, _) = rest {
+        given += 1;
+        rest = unbracket(b);
+    }
+    if !matches!(rest, Expr::Unit(_)) {
+        return None;
+    }
+    let g = cx.g();
+    let registry = g.env.registry();
+    let statements = g.machine.budget.aside(crate::assume::side_limits(), || {
+        let mut statements = Vec::new();
+        let mut goal = expected.clone();
+        loop {
+            let Ok(Value::Data(d, params)) = force(&g, goal) else {
+                return None;
+            };
+            if registry.is_data(Builtin::Unit, d) {
+                return Some(statements);
+            }
+            let (true, [first, others]) = (registry.is_data(Builtin::And, d), &params[..]) else {
+                return None;
+            };
+            statements.push(first.clone());
+            goal = others.clone();
+        }
+    })?;
+    let takes = statements.len();
+    if given == takes {
+        return None;
+    }
+    let mut list: String = (statements.iter().take(LISTED).enumerate())
+        .map(|(i, statement)| {
+            let shown = crate::shown::cut_to(&cx.show(statement), SHOWN);
+            format!("\n  {}. `{shown}`", i + 1)
+        })
+        .collect();
+    if takes > LISTED {
+        list.push_str(&format!("\n  and {} more", takes - LISTED));
+    }
+    let proofs = |n: usize| match n {
+        1 => "1 proof".to_string(),
+        n => format!("{n} proofs"),
+    };
+    let error = cx.error(
+        "E-TUPLE-PARTS",
+        format!("this gives {}, but the goal takes {takes}", proofs(given)),
+        match given < takes {
+            true => format!("{} missing", proofs(takes - given)),
+            false => format!("{} too many", proofs(given - takes)),
+        },
+    );
+    Some(error.with_note(format!(
+        "the goal is a list of statements, and the tuple gives a proof of each, in the same \
+         order, then `()`. The statements:{list}"
+    )))
+}
+
+/// [`proof_tuple`], part by part.
+#[inline(never)]
+fn proof_tuple_parts(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let g = cx.g();
     let total = tuple_parts(expr);
     // The links walked so far, outermost first: each one's data type and

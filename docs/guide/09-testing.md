@@ -85,7 +85,10 @@ test "parses strictly" := parseStrictly "1,x" == [1]
       left:  1
       right: 2
       in: List.length (parse "1,x") == 2  (failing/tests.sw:13:41)
-  ✗ sorted              ran  (evaluated to False)
+  ✗ sorted              ran  (`<=` is False)
+      left:  3
+      right: 1
+      note: the part of it that is false is `a <= b`, in `isSorted`
   ✗ all small           ran  (`<` is False)
       left:  3
       right: 3
@@ -98,10 +101,12 @@ test "parses strictly" := parseStrictly "1,x" == [1]
 - **"parses the example"** shows both lists and the path to the first difference (`[2]`; for nested values something like `[0].tags[2]`, with the two parts found there, or the two constructors if they differ). Two long texts are shown around the place they part. `Bytes` that are the UTF-8 of a text, such as a response's body, are shown as the text, `"{\"pence\":320}".utf8`, and compared as texts; other bytes as their length and first bytes in hex, `<3 bytes: ff 00 0d>`. A value of a type with a `Show` instance you wrote is shown by it, so a `Show` that hides a secret hides it here too.
 - **"both parts"** is an `&&` of comparisons: the failure names the first one that was false, with its text and position (`in:`).
 - **"all small"** asks something of every item of a list: the failure names the first item it is false for, with its place in the list, and compares the two sides for that item. It does the same through a function of yours that calls `all`. For an `any` that finds nothing, it shows the list.
-- **"sorted"** is none of these, so all the test can say is that the condition was `False`. When a test like that fails, rewrite it as a comparison to see the values: `parse "3,1,2" == [1, 2, 3]` would show what `parse` gave.
+- **"sorted"** calls a function of yours. The failure goes into it, through the `match`, `if` and `&&` that ran, to the comparison that was false.
 - **"parses strictly"** calls code that may fail ([below](#testing-effectful-code)), and it did: the test fails with the message.
 
-A test that is a `match` shows the comparison in the arm that ran, so `test "parses" := match parse text with | Ok tree => tree.dump == expected | Err _ => False` says what `tree.dump` was and what `expected` was, as `tree.dump == expected` would outside the `match`. (If the arm that ran is `Err _ => False`, or a guarded arm, there is no comparison to show.)
+A test that is a `match` shows the comparison in the arm that ran, so `test "parses" := match parse text with | Ok tree => tree.dump == expected | Err _ => False` says what `tree.dump` was and what `expected` was, as `tree.dump == expected` would outside the `match`. If the arm that ran is `Err _ => False`, there is no comparison to show, and the failure says what the `match` was on: ``the `match` on `Err "gone"` takes an arm that is `False` ``. An `if` whose branch is `False` is told the same way. For `a || b` the failure shows both sides, since neither was true, and for `!a` it shows what was true.
+
+All this holds for a test that calls code that may fail or is `Partial`, too. The explanation stops at code run under a handler for an ability it performs, such as a check made inside `State.run`: there, and in a function that is opaque, all the test can say is `evaluated to False`. Rewrite such a test as a comparison to see the values.
 
 The sides are computed again only when a test fails, so passing tests don't pay for the explanation.
 

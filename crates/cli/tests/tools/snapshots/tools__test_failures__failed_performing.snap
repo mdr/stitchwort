@@ -1,0 +1,68 @@
+---
+source: crates/cli/tests/tools/test_failures.rs
+expression: shown
+---
+  ✗ of a parsed order      ran  (`>` is False)
+      left:  0
+      right: 0
+      in: n > 0  (t.sw:18:57)
+      note: the first item it is false for is `0`, at [1]
+  ✗ under a let            ran  (`>` is False)
+      left:  0
+      right: 0
+      in: n > 0  (t.sw:21:44)
+      note: the first item it is false for is `0`, at [1]
+  ✗ a check that may fail  ran  (`==` is False)
+      left:  0
+      right: 1
+      in: n % 2 == 1  (t.sw:8:71)
+      note: the first item it is false for is `4`, at [2]
+  ✗ in a lambda            ran  (`==` is False)
+      left:  0
+      right: 1
+      in: n % 2 == 1  (t.sw:8:71)
+      note: the first item it is false for is `4`, at [2]
+  ✗ two that may fail      ran  (`==` is False)
+      left:  0
+      right: 1
+      in: n % 2 == 1  (t.sw:8:71)
+  ✗ a helper               ran  (`>` is False)
+      left:  0
+      right: 0
+      in: line > 0  (t.sw:5:91)
+      note: the first item it is false for is `{ id = 0, lines = [1, 0] }`, at [1]
+      note: the part of it that is false is `order.lines.all (line => line > 0)`, in `Order.fine`
+      note: the first item it is false for is `0`, at [1]
+  ✗ any                    ran  (evaluated to False)
+      note: it is false for each of the 2 items of `[2, 4]`
+  ✗ a match                ran  (`<` is False)
+      left:  2
+      right: 2
+      in: n < 2  (t.sw:28:27)
+      note: the first item it is false for is `2`, at [1]
+  ✗ throws, handled        ran  (`==` is False)
+      left:  Err "late"
+      right: Ok 4
+      first difference at the top: Err "late" vs Ok 4 (different constructors: Err and Ok)
+      in: Throw.toResult (() => if digit "3" == 3 then Throw.throw "late" else 4) == Ok 4  (t.sw:30:27)
+  ✗ partial, under a let   ran  (`<` is False)
+      left:  3
+      right: 3
+      in: n < count  (t.sw:33:23)
+      note: the first item it is false for is `3`, at [2]
+  ✗ partial, in a lambda   ran  (`<` is False)
+      left:  3
+      right: 3
+      in: steps n < 3  (t.sw:34:52)
+      note: the first item it is false for is `3`, at [2]
+  ✗ partial, a helper      ran  (`<` is False)
+      left:  5
+      right: 3
+      in: steps n < 3  (t.sw:16:39)
+  ✗ partial, and may fail  ran  (`<` is False)
+      left:  3
+      right: 1
+      in: steps (digit "3") < n  (t.sw:36:50)
+      note: the first item it is false for is `1`, at [0]
+  ✗ fails                  ran  (failed: expected a whole number, got 'x')
+14 test(s): 0 passed, 14 failed (0 from the cache)

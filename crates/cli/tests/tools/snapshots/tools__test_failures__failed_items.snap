@@ -90,8 +90,17 @@ expression: shown
   ✗ any of one             ran  (evaluated to False)
       note: it is false for the only item of `[1]`
   ✗ any of none            ran  (evaluated to False)
-      note: the list is empty, so there is no item it is true for
-  ✗ a set                  ran  (evaluated to False)
+      note: there are no items for it to be true for
+  ✗ a set                  ran  (`==` is False)
+      left:  2
+      right: 1
+      in: n == 1  (t.sw:34:40)
+      note: the first item it is false for is `2`
   ✗ not                    ran  (evaluated to False)
-  ✗ may fail               ran  (evaluated to False)
+      note: what is under the `!` is true: `[1, 2].all (n => n < 3)`
+  ✗ may fail               ran  (`==` is False)
+      left:  0
+      right: 1
+      in: n % 2 == 1  (t.sw:8:71)
+      note: the first item it is false for is `2`, at [1]
 23 test(s): 0 passed, 23 failed (0 from the cache)
