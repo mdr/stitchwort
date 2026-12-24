@@ -863,7 +863,7 @@ pub(crate) fn with_bool_statement_note(
     a: &Value,
     b: &Value,
 ) -> Diagnostic {
-    let Some(name) = cx.e.decl.bool_statement.get() else {
+    let Some((name, _)) = cx.e.decl.bool_statement.get() else {
         return error;
     };
     let truth = cx.g().env.registry().data(Builtin::Bool);

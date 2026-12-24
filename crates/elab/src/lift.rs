@@ -4043,6 +4043,17 @@ impl Elaborator {
             .collect();
         lifted.sort_by_key(|(name, _, _)| std::cmp::Reverse(name.len()));
         let mut owners: Vec<String> = Vec::new();
+        // Where a proof of a statement that is a `match` read as a `Bool`
+        // failed, the note about that says what to do: naming the
+        // statement's own `match` for a lemma doesn't help.
+        let statement = (d.code == "E-REFL")
+            .then(|| self.decl.bool_statement.get())
+            .flatten();
+        let in_statement = |at: Span| {
+            statement.is_some_and(|(_, whole)| {
+                at.file == whole.file && whole.start <= at.start && at.end <= whole.end
+            })
+        };
         // How many different generated helpers the message mentions inline:
         // each prints as `(match …)`, so two of them look like one.
         let mut inline_helpers = 0;
@@ -4055,6 +4066,7 @@ impl Elaborator {
                 // reword.
                 inline_helpers += 1;
                 if let Some((owner, _)) = bare.rsplit_once(".%match")
+                    && !in_statement(span)
                     && !owners.iter().any(|o| o == owner)
                 {
                     owners.push(owner.to_string());
@@ -4076,6 +4088,7 @@ impl Elaborator {
                 inline_helpers += 1;
             }
             if inline
+                && !in_statement(span)
                 && let Some((owner, _)) = bare.rsplit_once(".%match")
                 && !owners.iter().any(|o| o == owner)
             {

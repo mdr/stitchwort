@@ -8905,6 +8905,8 @@ fn term_command(
     // Each lookup's full name, or `None` for one already reported as being in
     // no namespace of the project.
     let mut full_names: Vec<Option<String>> = Vec::with_capacity(lookups.len());
+    let no_project =
+        project.is_none() && std::env::current_dir().is_ok_and(|cwd| find_project(&cwd).is_none());
     if std {
         for name in lookups {
             match library_declaration(&mut session, name) {
@@ -8924,14 +8926,21 @@ fn term_command(
             };
             full_names.push(Some(library.unwrap_or_else(|| name.clone())));
         }
-    } else if project.is_none()
-        && std::env::current_dir().is_ok_and(|cwd| find_project(&cwd).is_none())
-        && let Some(found) = (lookups.iter())
-            .map(|name| library_declaration(&mut session, name).unwrap_or_default())
-            .collect::<Option<Vec<String>>>()
-    {
-        // No project to look in, and none needed: they are the library's.
-        full_names.extend(found.into_iter().map(Some));
+    } else if no_project {
+        // No project to look in: a name is the library's, or unknown.
+        for name in lookups {
+            let found = library_declaration(&mut session, name).unwrap_or_default();
+            if found.is_none() {
+                eprintln!("error: the library has no declaration `{name}`");
+                eprintln!(
+                    "  note: there's no stitchwort.yaml here or in any folder above, so only the \
+                     library was searched; for a file's own declaration give the file first, as \
+                     in `stitchwort dev term hello.sw {name}`"
+                );
+                status = ExitCode::FAILURE;
+            }
+            full_names.push(found);
+        }
     } else {
         let Some(project) =
             locate_project(project, "print a term of", "dev term hello.sw Main.double")

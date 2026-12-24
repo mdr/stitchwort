@@ -2401,8 +2401,8 @@ pub(crate) fn check_type_defaulting(
         }
         other => match bool_as_prop(cx, expr, &term, &other)? {
             Some(prop) => {
-                if states.is_some() {
-                    cx.e.decl.bool_statement.set(states);
+                if let Some(name) = states {
+                    cx.e.decl.bool_statement.set(Some((name, span)));
                 }
                 Ok((prop, Sort::Prop))
             }
