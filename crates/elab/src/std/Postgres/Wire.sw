@@ -1,4 +1,4 @@
-import Postgres.Frontend (Startup, Password, SaslInitial, SaslResponse, Bind, Describe, Execute, Sync, Terminate)
+import Postgres.Frontend (Startup, Password, SaslInitial, SaslResponse, Bind, Describe, Execute, Sync, Flush, Terminate)
 import Postgres.Auth (Accepted, Cleartext, Sasl, SaslContinue, SaslFinal, Unsupported)
 import Postgres.Backend (
   Authentication,
@@ -102,6 +102,7 @@ type Postgres.Frontend =
   | Describe -- asks for the portal's columns
   | Execute -- runs the portal to its end
   | Sync -- ends the write: the server answers ReadyForQuery, and commits outside a transaction
+  | Flush -- asks for what the server has ready, and is given no answer of its own
   | Terminate
 
 --| The largest message the server accepts: a gigabyte less one.
@@ -145,6 +146,7 @@ def Postgres.Frontend.written: Postgres.Frontend → Option Bytes
   | Describe => Some (Postgres.Wire.framed 68 (Bytes.fromNats [80, 0]))
   | Execute => Some (Postgres.Wire.framed 69 (Postgres.Wire.zero.append (Postgres.Wire.int32 0)))
   | Sync => Some (Postgres.Wire.framed 83 Bytes.empty)
+  | Flush => Some (Postgres.Wire.framed 72 Bytes.empty)
   | Terminate => Some (Postgres.Wire.framed 88 Bytes.empty)
 
 --| The message as bytes, or `None` for one the protocol can't carry: a

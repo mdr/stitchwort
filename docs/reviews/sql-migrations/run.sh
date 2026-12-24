@@ -78,6 +78,28 @@ echo "tables: $(sql -d cases -c "select string_agg(relname, ', ' order by relnam
 echo "recorded: $(sql -d cases -c "select string_agg(file, ', ' order by number) from stitchwort_migrations")"
 
 echo
+echo "== a file of over 30 seconds is waited for (SW-8154)"
+createdb -h 127.0.0.1 -p "$port" -U desk slow
+migrate apply 127.0.0.1 "$port" desk slow "$here/cases/slow"
+
+echo
+echo "== the server ends the connection under a file that would take five minutes: noticed at once"
+createdb -h 127.0.0.1 -p "$port" -U desk stops
+(sleep 45; sql -d post -c "select pg_terminate_backend(pid) from pg_stat_activity where datname = 'stops'" > /dev/null) &
+stopper=$!
+migrate apply 127.0.0.1 "$port" desk stops "$here/cases/stops"
+wait "$stopper"
+
+echo
+echo "== a constraint judged at the end refuses what the statements did (SW-8155)"
+createdb -h 127.0.0.1 -p "$port" -U desk end
+migrate apply 127.0.0.1 "$port" desk end "$here/cases/end"
+
+echo
+echo "== a column whose type is a domain with a default has a default (SW-8156)"
+migrate schema 127.0.0.1 "$port" desk "$here/cases/domains" "$work/Domains.sw"
+
+echo
 echo "== create index concurrently beside another statement: refused before anything runs"
 createdb -h 127.0.0.1 -p "$port" -U desk beside
 migrate apply 127.0.0.1 "$port" desk beside "$here/cases/beside"

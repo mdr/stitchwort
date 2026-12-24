@@ -1,4 +1,4 @@
-import Postgres.Frontend (Startup, Terminate)
+import Postgres.Frontend (Startup, Flush, Terminate)
 import Postgres.Reading (More, Message, Refused)
 import Postgres.Outcome (Answered, Failed, OutOfStep)
 import Postgres.Status (Idle, InTransaction)
@@ -53,6 +53,22 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --| and every later use says [`Closed`](Postgres.Failure). After `Lost`
 --| nobody knows whether a write outside a transaction was saved.
 --|
+--| **Waiting as long as it takes.** A limit can't tell a slow statement
+--| from a server that has gone, and the server goes on with a statement
+--| its client gave up on. For work that may rightly take an hour (a
+--| migration, a report) the settings' `probeEvery` waits without a limit
+--| and looks after the connection instead: each time that long passes, a
+--| Flush is sent, five bytes that a busy server leaves unread and that
+--| ask for no answer. The server's machine acknowledges them however busy
+--| its statement keeps it. If the machine is gone, or has forgotten the
+--| connection, the network says so, and the connection is `Lost`: at once
+--| when a machine answers that it knows no such connection, and otherwise
+--| when the system stops resending, which takes minutes (13 to 30 on
+--| Linux, unless `tcp_retries2` was changed). A server that
+--| stops or crashes on a machine that is still up closes the connection
+--| itself, and is noticed at once either way. What this doesn't notice is
+--| a server process that hangs with its machine still up.
+--|
 --| **Transactions** ([`Postgres.Connection.transaction`]) are
 --| serializable and run their body again when the server takes one back
 --| for a conflict, so a body can be reasoned about as if it ran alone
@@ -87,6 +103,11 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --| `scramRoundsAtLeast` to match.
 -- docs/proposals/postgres.md §3 and §5; docs/reviews/SW-7860-postgres-session-probe.md
 -- is the prototype.
+-- Flush: "The Flush message does not cause any specific output to be
+-- generated, but forces the backend to deliver any data pending in its
+-- output buffers" (postgresql.org/docs/current/protocol-flow.html,
+-- "Extended Query"). The default of `tcp_retries2` "corresponds to a
+-- duration of approximately between 13 to 30 minutes" (tcp(7)).
 
 --| How to sign in. The server chooses how to ask, and a password sent in
 --| the clear is read by anyone on the path, or by whoever answers in the
@@ -104,6 +125,7 @@ type Postgres.Settings = {
   signIn: Postgres.SignInWith := NoPasswordSent,
   connectWithin: Duration := Duration.ofSeconds 5, -- connecting and signing in, each
   replyWithin: Duration := Duration.ofSeconds 30, -- the whole answer to one write
+  probeEvery: Option Duration := None, -- with a time (under a second is a second), an answer may take for ever, `replyWithin` doesn't bound it, and this often the connection is tried, to notice one that is gone
   scramRoundsAtLeast: Nat := 4096, -- the fewest iterations a server may name for a SCRAM sign-in (PostgreSQL's default, and what RFC 7677 asks of servers)
   scramRoundsAtMost: Nat := 1000000, -- the most: about a second's work, where the runner has library code for the hashing
   limits: Postgres.Limits := Postgres.Limits.default, -- the most a message may claim to hold
@@ -260,11 +282,23 @@ def Postgres.Connection.drain (hear: s → Postgres.Backend → s) (done: s → 
           | Some answer => (heard, Some answer, after)
           | None => Postgres.Connection.drain hear done heard after fuel
 
+--| The microseconds between two probes: the setting's, and at least a
+--| second, so that a zero can't make the wait a busy one.
+def Postgres.Connection.probeGap (every: Duration): Nat := Nat.max every.toMicros 1000000
+
+--| How long a probe's five bytes may take to leave this machine. They
+--| wait only when hours of earlier ones were never acknowledged.
+def Postgres.Connection.probeWithin: Duration := Duration.ofSeconds 30
+
 --| Listens on `socket` until `done` gives an answer or `deadline` (on
 --| [`Clock.elapsed`], in microseconds) passes. `turns` bounds the
---| receives; each that goes on brought a byte.
+--| receives; each that goes on brought a byte, or was followed by a probe.
+--|
+--| With `probeEvery` the passing of `deadline` ends nothing: a Flush is
+--| sent, to find out whether the connection is still there, and the
+--| listening goes on until as long again has passed.
 def Postgres.Connection.listen (socket: Socket) (deadline: Nat) (hear: s → Postgres.Backend → s)
-    (done: s → Option (Result a Postgres.Lost)) (state: s) (reader: Postgres.Reader):
+    (done: s → Option (Result a Postgres.Lost)) (state: s) (reader: Postgres.Reader) (probeEvery: Option Duration):
     (turns: Nat) → {Net, Clock} Postgres.Heard a
   | Zero => { result = Err Silent, reader }
   | Succ turns =>
@@ -272,14 +306,21 @@ def Postgres.Connection.listen (socket: Socket) (deadline: Nat) (hear: s → Pos
       | (_, Some result, after) => { result, reader = after }
       | (heard, None, after) =>
         let left := deadline - (Clock.elapsed ()).toMicros
-        if left == 0 then { result = Err Silent, reader = after }
-        else
-          match Net.receive (socket, Duration.ofMicros left) with
-            | Ok (Net.Received.Arrived bytes) =>
-              Postgres.Connection.listen socket deadline hear done heard (after.feed bytes) turns
-            | Ok Net.Received.TimedOut => { result = Err Silent, reader = after }
-            | Ok Net.Received.Closed => { result = Err HungUp, reader = after }
-            | Err error => { result = Err (Network error), reader = after }
+        let received := if left == 0 then Ok Net.Received.TimedOut else Net.receive (socket, Duration.ofMicros left)
+        match received with
+          | Ok (Net.Received.Arrived bytes) =>
+            Postgres.Connection.listen socket deadline hear done heard (after.feed bytes) probeEvery turns
+          | Ok Net.Received.TimedOut =>
+            (match probeEvery with
+              | None => { result = Err Silent, reader = after }
+              | Some every =>
+                match Net.send (socket, [Flush.toBytes.getOr Bytes.empty], Postgres.Connection.probeWithin) with
+                  | Err error => { result = Err (Network error), reader = after }
+                  | Ok _ =>
+                    let next := (Clock.elapsed ()).toMicros + Postgres.Connection.probeGap every
+                    Postgres.Connection.listen socket next hear done heard after probeEvery turns)
+          | Ok Net.Received.Closed => { result = Err HungUp, reader = after }
+          | Err error => { result = Err (Network error), reader = after }
 
 --| The most receives one answer is listened to for.
 def Postgres.Connection.turns: Nat := 100000000
@@ -306,6 +347,7 @@ def Postgres.Connection.signIn (settings: Postgres.Settings) (socket: Socket)
         (state => (Postgres.Connection.signedIn state.fst).map (.map (step => (step, state.snd))))
         (Listen, signIn)
         reader
+        None
         Postgres.Connection.turns
     match heard.result with
       | Err why => Err (SignInFailed why)
@@ -405,30 +447,50 @@ def Postgres.Connection.close (connection: Postgres.Connection): {Net} Postgres.
           connection.drop
         | None => connection.drop
 
+--| Why a write of several statements failed, and `place`, the statement
+--| the server refused, counted from 0. A `place` equal to the number of
+--| statements is the end of the write: every statement had been answered,
+--| and saving them was refused (a constraint checked at the end does
+--| this). `None` when it wasn't a statement that failed.
+type Postgres.Misstep = { failure: Postgres.Failure, place: Option Nat := None }
+
+--| [`Postgres.Connection.exchange`], which also says which statement was
+--| refused.
+def Postgres.Connection.exchangePlacing (connection: Postgres.Connection) (queries: List Postgres.Query):
+    {Net, Clock} (Result (List Postgres.Answer) Postgres.Misstep, Postgres.Connection) :=
+  match connection.socket, Postgres.Exchange.write (queries.map (query => (query.text, query.values))) with
+    | None, _ => (Err { failure = Closed }, connection)
+    | _, None => (Err { failure = Unsendable }, connection)
+    | Some socket, Some bytes =>
+      let settings := connection.settings
+      let wait := match settings.probeEvery with
+        | Some every => Postgres.Connection.probeGap every
+        | None => settings.replyWithin.toMicros
+      let deadline := (Clock.elapsed ()).toMicros + wait
+      match Net.send (socket, [bytes], settings.replyWithin) with
+        | Err error => (Err { failure = Lost (Network error) }, connection.drop)
+        | Ok _ =>
+          let heard :=
+            Postgres.Connection.listen socket deadline Postgres.Exchange.hear
+              (exchange => exchange.outcome.map (outcome => Ok (outcome, exchange.answers.length)))
+              (Postgres.Exchange.start queries.length (maxBytes := settings.maxBytes))
+              connection.reader
+              settings.probeEvery
+              Postgres.Connection.turns
+          let kept := { connection | reader = heard.reader }
+          match heard.result with
+            | Err why => (Err { failure = Lost why }, kept.drop)
+            | Ok (OutOfStep why, _) => (Err { failure = Lost (Disorder why) }, kept.drop)
+            | Ok (Answered answers status, _) => (Ok answers, { kept | status })
+            | Ok (Failed error status, answered) =>
+              (Err { failure = StatementRefused error, place = Some answered }, { kept | status })
+
 --| Sends `queries` in one write and hears the server out, without looking
 --| first. `StatementRefused` leaves the connection usable; `Lost` closes it.
 def Postgres.Connection.exchange (connection: Postgres.Connection) (queries: List Postgres.Query):
     {Net, Clock} (Result (List Postgres.Answer) Postgres.Failure, Postgres.Connection) :=
-  match connection.socket, Postgres.Exchange.write (queries.map (query => (query.text, query.values))) with
-    | None, _ => (Err Closed, connection)
-    | _, None => (Err Unsendable, connection)
-    | Some socket, Some bytes =>
-      let deadline := (Clock.elapsed ()).toMicros + connection.settings.replyWithin.toMicros
-      match Net.send (socket, [bytes], connection.settings.replyWithin) with
-        | Err error => (Err (Lost (Network error)), connection.drop)
-        | Ok _ =>
-          let heard :=
-            Postgres.Connection.listen socket deadline Postgres.Exchange.hear
-              (.outcome.map Ok)
-              (Postgres.Exchange.start queries.length (maxBytes := connection.settings.maxBytes))
-              connection.reader
-              Postgres.Connection.turns
-          let kept := { connection | reader = heard.reader }
-          match heard.result with
-            | Err why => (Err (Lost why), kept.drop)
-            | Ok (OutOfStep why) => (Err (Lost (Disorder why)), kept.drop)
-            | Ok (Answered answers status) => (Ok answers, { kept | status })
-            | Ok (Failed error status) => (Err (StatementRefused error), { kept | status })
+  let (answer, after) := connection.exchangePlacing queries
+  (answer.mapError .failure, after)
 
 --| What a look at an idle connection found, hearing `message`: an error
 --| means the server is closing it; anything else it volunteers (a notice,
@@ -474,11 +536,19 @@ def Postgres.Connection.look (connection: Postgres.Connection):
 --| (a `BEGIN` sent through here) there is no look.
 def Postgres.Connection.run (connection: Postgres.Connection) (queries: List Postgres.Query):
     {Net, Clock} (Result (List Postgres.Answer) Postgres.Failure, Postgres.Connection) :=
+  let (answer, after) := connection.runPlacing queries
+  (answer.mapError .failure, after)
+
+--| [`Postgres.Connection.run`], which also says which statement was
+--| refused: for a write of statements somebody wrote as a list, who
+--| wants to know which of them to look at.
+def Postgres.Connection.runPlacing (connection: Postgres.Connection) (queries: List Postgres.Query):
+    {Net, Clock} (Result (List Postgres.Answer) Postgres.Misstep, Postgres.Connection) :=
   if connection.status == Idle then
     (match connection.look 10 with
-      | (Err failure, after) => (Err failure, after)
-      | (Ok _, after) => after.exchange queries)
-  else connection.exchange queries
+      | (Err failure, after) => (Err { failure }, after)
+      | (Ok _, after) => after.exchangePlacing queries)
+  else connection.exchangePlacing queries
 
 --| Runs one statement outside a transaction ([`Postgres.Connection.run`]).
 def Postgres.Connection.ask (connection: Postgres.Connection) (query: Postgres.Query):
