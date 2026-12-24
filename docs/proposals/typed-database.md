@@ -1,6 +1,8 @@
 # A typed layer over a database, for Stitchwort services
 
-**Status:** 23 December 2026, SW-7770. A paper lane: planning only, nothing
+**Status:** 23 December 2026, SW-7770; corrected 24 December (SW-7857) after
+design B was tried as a program over a pretend database, [SW-7851](../reviews/SW-7851-typed-database-probe.md)
+("the probe"; its tests are marked **[run, probe]**). Planning only, nothing
 in the compiler or std changed. It sits on top of
 [postgres.md](postgres.md) (the client and the `Sql` ability, not built
 yet) and plans the stages after it. The samples: `pipes.sw` (design C on a
@@ -33,25 +35,25 @@ delivery events) and the same five tasks (§2):
 | | What you write | What it catches before the program runs |
 |---|---|---|
 | A. SQL with typed holes | `Sql.query "select … where owner = ${owner}"`, rows read into a marked record | injection; nulls; a row that doesn't fit is an error at the edge, at run time |
-| B. Tables described | the same, plus `Table.find id`, `Table.insert parcel` for a marked type that names its table, key and unique columns | also: the type against the schema (a theorem, §3); a clash on a unique key is a value in the type, not an exception |
+| B. Tables described | the same, plus `Parcels.table.find id`, `.where`, `.insert parcel`, for a table described in two lines from a marked type | also: the columns of a simple filter; the type against the schema (a theorem, §3); a clash on a unique key is a value in the type, not an exception |
 | C. Queries with pipes | `Parcels.all \|> .where (Parcels.owner.is owner) \|> .join …` | also: every column name and type in a query; the query runs on a fake with no SQL engine |
 | D. Tracked objects (an ORM) | `Session.load`, change, `Session.save` | nothing more than B; hides when the database is asked |
 
 **The recommendation** (proposal).
 
 1. *Build A, then B. Design B so that C can sit on it later. Never D.*
-   A is postgres.md's design and its stage 4; B adds three attributes and
-   four functions to it, and with them three of the five tasks need no
-   SQL. C is the best to use but costs the most and needs one thing the
-   language lacks (a field as a value, §7); it should wait for a real
-   service with enough queries to show what it must express.
+   A is postgres.md's design and its stage 4; B adds a table's description
+   and five functions, and with them four of the five tasks need no SQL
+   **[run, probe]**. C is the best to use but costs the most and needs a
+   field as a value (§7), which the language lacks; it should wait for a
+   real service whose queries show what it must express.
 2. *The schema's truth is the migration files, as SQL.* A command applies
    them to a scratch database and writes what it finds as a Stitchwort
    source file of plain data. The program's types are then compared with
    that file by a theorem the compiler decides: a stale type is a compile
    error, with no database at build time **[run: schema.sw]**. At start
-   the service asks the real database one question, whether it matches
-   the same file, and refuses to serve if not.
+   the service asks the real database whether it matches the same file, and
+   refuses to serve if not.
 3. *Null is `Option`, a key is its own type, a unique key shapes the
    function's type, a check is a proof field.* A proof field such as
    `Weight`'s survives a round trip because reading proves it again: a
@@ -72,8 +74,8 @@ rows are read into a record by column name (postgres.md's stage 4, 4 to 6
 lane-hours **[guess]**). It needs the client (postgres.md stages 1 and 2)
 or just its fake.
 
-**Questions for Matt** (§8): where the schema's truth lives; and whether
-pipe queries (C) are a goal now or after a first real service.
+**Questions for Matt** (§8): where the schema's truth lives; and whether a
+failed database is a `Fail`.
 
 ## 1. What goes wrong between a program and its database
 
@@ -127,6 +129,13 @@ None of the code in this section was run as written: it needs the `row`
 mark, statement literals and the client, none of which exist. What stands
 behind each design is said under it.
 
+Every database function performs `{Sql, Fail}`: a database that fails is a
+500 whatever the program does. An earlier draft had `{Sql, Throw
+Sql.Error}`, which doesn't hold: a function's row takes one `Throw`
+(`E-DUPLICATE`), so a service that refuses with `Throw ApiError` had to wrap
+every call, and couldn't throw a refusal inside a transaction **[run,
+probe]**.
+
 ### A. SQL text with typed holes, rows read by description
 
 postgres.md's design, with its `row` mark (**decided:** marks, D4171 and
@@ -140,21 +149,21 @@ type Parcel = { tracking: Text, owner: UserId, postcode: Text, weight: Weight,
 @[row]
 type OnTheVan = { tracking: Text, postcode: Text, courierName: Text }
 
-def find (id: ParcelId): {Sql, Throw Sql.Error} Option Parcel :=
+def find (id: ParcelId): {Sql, Fail} Option Parcel :=
   Sql.optional "select ${Sql.columns Parcel} from parcels where id = ${id}"
 
-def heavyOf (owner: UserId) (grams: Nat): {Sql, Throw Sql.Error} List Parcel :=
+def heavyOf (owner: UserId) (grams: Nat): {Sql, Fail} List Parcel :=
   Sql.query "select ${Sql.columns Parcel} from parcels where owner = ${owner} and weight >= ${grams} order by id"
 
-def onTheVan: {Sql, Throw Sql.Error} List OnTheVan :=
+def onTheVan: {Sql, Fail} List OnTheVan :=
   Sql.query "select p.tracking, p.postcode, c.name as courier_name
              from parcels p join couriers c on c.id = p.courier where p.status = ${Out}"
 
-def book (parcel: Parcel): {Sql, Throw Sql.Error} Option ParcelId :=
+def book (parcel: Parcel): {Sql, Fail} Option ParcelId :=
   Sql.optional "insert into parcels (${Sql.columns Parcel}) values (${Sql.values parcel})
                 on conflict (tracking) do nothing returning id"
 
-def deliver (id: ParcelId) (at: Instant): {Sql, Throw Sql.Error} () := Sql.transaction (() =>
+def deliver (id: ParcelId) (at: Instant): {Sql, Fail} () := Sql.transaction (() =>
   Sql.execute "update parcels set status = ${Delivered} where id = ${id}"
   Sql.execute "insert into events (parcel, at, kind) values (${id}, ${at}, ${Delivered})")
 ```
@@ -191,66 +200,81 @@ macro.query]**.
 
 ### B. Tables as descriptions, SQL still written
 
-The marked type also says which table it is, which column is the key and
-which are unique. From that description (a plain value, D4169) a library
-function can write the four statements every table needs, and knows their
-result types. Everything else is still SQL, as in A.
+A value beside the marked type says which table it is stored in, the type of
+its key, and which columns are unique or refer to another table. From that
+and the type's description (D4169) library functions write the statements
+every table needs, and know their result types. Everything else is still
+SQL, as in A.
 
 ```
-@[row, row.table "parcels", row.key ParcelId]
-type Parcel = {
-  @[row.unique] tracking: Text,
-  owner: UserId,
-  postcode: Text,
-  weight: Weight,
-  @[row.references Courier] courier: Option CourierId,
-  status: Status
-}
+@[row]
+type Parcel = { tracking: Text, owner: UserId, postcode: Text, weight: Weight,
+                courier: Option CourierId, status: Status }
 
-def find (id: ParcelId): {Sql, Throw Sql.Error} Option Parcel := Table.find id
+def Parcels.table: Table ParcelId Parcel := { Table.of Parcel "parcels" ParcelId (.value) |
+  unique = ["tracking"], references = [("courier", "couriers")] }
 
-def heavyOf (owner: UserId) (grams: Nat): {Sql, Throw Sql.Error} List Parcel :=
-  Sql.query "select ${Sql.columns Parcel} from ${Sql.table Parcel} where owner = ${owner} and weight >= ${grams}"
+def find (id: ParcelId): {Sql, Fail} Option Parcel := Parcels.table.find id
 
-def onTheVan: {Sql, Throw Sql.Error} List OnTheVan := …        -- as in A
+def heavyOf (owner: UserId) (grams: Nat): {Sql, Fail} List (ParcelId, Parcel) :=
+  Parcels.table.where [Parcels.table.on "owner" (Is owner), Parcels.table.on "weight" (AtLeast grams)]
 
-def book (parcel: Parcel): {Sql, Throw Sql.Error} Result ParcelId Sql.Clash := Table.insert parcel
+def onTheVan: {Sql, Fail} List OnTheVan := …        -- as in A
 
-def deliver (id: ParcelId) (at: Instant): {Sql, Throw Sql.Error} () := Sql.transaction (() =>
-  Table.change id ((parcel: Parcel) => { parcel | status = Delivered })
-  Table.add ({ parcel = id, at, kind = Delivered, note = None }: Event))
+def book (parcel: Parcel): {Sql, Fail} Result ParcelId Sql.Clash := Parcels.table.insert parcel
+
+def deliver (id: ParcelId) (at: Instant): {Sql, Fail} () := Sql.transaction (() =>
+  Parcels.table.change id (parcel => { parcel | status = Delivered })
+  Events.table.add { parcel = id, at, kind = Delivered, note = None })
 ```
 
+- The table is a value beside the type, two lines **[run, probe]**. Options
+  on the mark (`row.table`, `row.unique`, `row.references`) can write it
+  later.
+- `where`'s conditions are checked when compiled: `on "ownr"` is refused with
+  `["parcels has no column ownr"]`, by an `auto` condition that computes
+  **[run, probe]**. A column is still named as text, and two kinds of id
+  can't be told apart in a condition.
 - The key is not a field of the record, so a parcel not yet stored and a
   stored one are the same type, and the database makes the id. A query
   that wants both reads `Sql.Keyed ParcelId Parcel`. (persistent does the
   same; Diesel instead has a second struct per table for inserts **[web:
   yesodweb.com/book/persistent; diesel.rs getting started]**.)
-- `Table.insert`'s result is a `Result` *because* the description has a
+- `insert`'s result is a `Result` *because* the description has a
   unique column or a reference; `Sql.Clash` is `Taken "tracking"` or
-  `Missing "courier"`, read from the error's constraint-name field
+  `Missing "courier"`. The server sends the constraint's name, not the
+  column's, so `Schema.sw` pairs the two. It is read from the error's field
   (field `n`, "the name of the constraint" **[web:
   protocol-error-fields.html]**) and codes 23505 and 23503 **[web:
-  errcodes-appendix.html]**. A type with neither gets `Table.add`, which
+  errcodes-appendix.html]**. A type with neither gets `add`, which
   returns the key alone. persistent's `insertUnique` and Ecto's declared
   `unique_constraint` are the same idea **[web: hackage persistent;
   ecto.hexdocs.pm Ecto.Changeset]**.
-- `Table.change` reads the row with `for update`, applies the function
-  and writes the row back, in the enclosing transaction. Without the lock
-  it would be the classic lost update (§1 row 9).
+- Inside a transaction an insert has a savepoint round it. Without one, a
+  program that handles `Taken` and goes on loses the whole transaction,
+  since the server refuses everything after an error (task 4 under A)
+  **[run, probe]**. `on conflict do nothing` wouldn't do: it says neither
+  which column clashed nor that a reference is missing.
+- `change` reads the row with `for update`, applies the function and writes
+  the row back, in the enclosing transaction. Without the lock it would be
+  the classic lost update (§1 row 9). Its function is `r → {e} r`, so it can
+  refuse by throwing (`tool => Throw.need tool.lendOne NoneLeft`), and
+  nothing is written; a plain `r → r` could not decide on the row it was
+  given **[run, probe]**. `None` means there is no such row.
+- A refusal inside a transaction is thrown, not returned: a returned `Err`
+  is a return, and commits what was written before it **[run, probe]**.
 
-*What it hides:* the SQL of find, insert, change and delete. *What it
-can't express without SQL:* any filter, join, ordering or partial update;
-those are still text and still unchecked, though `${Sql.table Parcel}` and
-`${Sql.columns Parcel}` now come from the type. *What it adds over A:*
-the type can be compared with the schema without asking a database about
-each statement (§3); the fake can be generic (§5); tasks 1, 4 and 5 have
-no SQL to get wrong.
+*What it hides:* the SQL of find, a simple filter, insert, change and
+delete. *What it can't express without SQL:* any join, ordering or partial
+update; those are still text and still unchecked, though `${Sql.columns
+Parcel}` comes from the type. *What it adds over A:* the type can be
+compared with the schema without asking a database about each statement
+(§3); the fake can be generic (§5); tasks 1, 2, 4 and 5 have no SQL to get
+wrong.
 
-*Behind it:* the description device is built and used by `@[json]`
-**[read: deriving-from-shape.md §10]**; a library declaring its own mark
-with field options is designed, not built **[read: declaring-marks.md]**.
-The clash as a value is model.sw **[run]**.
+*Behind it:* the probe, a lending desk's five tasks on this design with
+`@[json]` standing in for the `row` mark **[run]**. A library declaring its
+own mark is designed, not built **[read: declaring-marks.md]**.
 
 ### C. A query built with pipes, whose type is known
 
@@ -259,25 +283,25 @@ pipes (the style **decided** for routes, D4183), and its row type is in
 its type. Tasks 4 and 5's writes are as in B.
 
 ```
-def find (id: ParcelId): {Sql, Throw Sql.Error} Option Parcel :=
+def find (id: ParcelId): {Sql, Fail} Option Parcel :=
   Parcels.all |> .where (Parcels.id.is id) |> Sql.first
 
-def heavyOf (owner: UserId) (grams: Nat): {Sql, Throw Sql.Error} List Parcel :=
+def heavyOf (owner: UserId) (grams: Nat): {Sql, Fail} List Parcel :=
   Parcels.all
     |> .where (Parcels.owner.is owner)
     |> .where (Parcels.grams.atLeast grams)
     |> .orderBy Parcels.id
     |> Sql.list
 
-def onTheVan: {Sql, Throw Sql.Error} List (Parcel, Courier) :=
+def onTheVan: {Sql, Fail} List (Parcel, Courier) :=
   Parcels.all
     |> .where (Parcels.status.is Out)
     |> .join Couriers.all Parcels.courier Couriers.id
     |> Sql.list
 
-def deliver (id: ParcelId) (at: Instant): {Sql, Throw Sql.Error} () := Sql.transaction (() =>
+def deliver (id: ParcelId) (at: Instant): {Sql, Fail} () := Sql.transaction (() =>
   Parcels.all |> .where (Parcels.id.is id) |> .set Parcels.status Delivered |> Sql.update
-  Table.add ({ parcel = id, at, kind = Delivered, note = None }: Event))
+  Events.table.add { parcel = id, at, kind = Delivered, note = None })
 ```
 
 pipes.sw is this, cut down, and it runs **[run: 2 tests, 2 theorems]**:
@@ -328,7 +352,7 @@ to write `Parcels.owner`, and today that is a line per column.
 ### D. A full ORM: objects tracked and saved
 
 ```
-def deliver (id: ParcelId) (at: Instant): {Session, Throw Sql.Error} () :=
+def deliver (id: ParcelId) (at: Instant): {Session, Fail} () :=
   let parcel := Session.load Parcel id
   Session.save id { parcel | status = Delivered }
   Session.add ({ parcel = id, at, kind = Delivered, note = None }: Event)
@@ -340,7 +364,7 @@ writes them at commit; related rows load when touched.
 
 Most of that has no meaning in Stitchwort, and that is to its credit.
 Values don't change, so there is nothing to track: `Session.save` is B's
-`Table.change` with a cache in front. A field access performs nothing
+`change` with a cache in front. A field access performs nothing
 (abilities are on arrows: **decided**), so `parcel.events` can't quietly
 run a query. That hidden query is the complaint about ORMs: "the dreaded
 n+1 selects problem" in Hibernate's own guide, the "partial-object
@@ -356,14 +380,14 @@ caused it.
 express:* a set-based update, a query that isn't "load these objects".
 *Proposal: never build it.* Fowler's defence of ORMs is that they handle
 "80-90% of the mapping problems" **[web: martinfowler.com OrmHate]**; B's
-four functions are that share without the session.
+five functions are that share without the session.
 
 ### The five tasks, side by side
 
 | Task | A | B | C | D |
 |---|---|---|---|---|
 | 1 by id | SQL | no SQL | pipes | no SQL |
-| 2 filtered list | SQL | SQL | pipes, checked | SQL or a query language of its own |
+| 2 filtered list | SQL | no SQL, checked | pipes, checked | SQL or a query language of its own |
 | 3 join | SQL, own row type | SQL, own row type | pipes, a pair | navigation; a query per row unless told |
 | 4 unique clash | by hand, `on conflict` | in the type | in the type | at commit, far from the cause |
 | 5 transaction | scope | scope, lock taken for you | scope | the session |
@@ -393,14 +417,14 @@ carries it to the compiler.**
    keys, the references and the text of each check. It is data, not
    types, and it is committed. This is the one step that needs a Postgres,
    and only when a migration changes.
-3. The `row` mark, for a type that names its table, also states a theorem:
-   the type's columns are in that table with fitting types, every
+3. Each table's value has a one-line theorem beside it, which the `row` mark
+   may write later: the type's columns are in that table with fitting types, every
    `Option` matches a nullable column and the reverse, and every
-   `row.unique` and `row.references` is a real constraint. The compiler
-   decides it by computing. schema.sw does exactly this by hand: the
-   matching type's theorem checks, and a type that asks for a column
-   `weight` the table doesn't have is refused, `E-AUTO-FALSE`, at build,
-   with no database **[run]**.
+   unique column and reference is a real constraint. The compiler decides
+   it by computing, with no database: `Parcels.table.faults Schema.current
+   = []`, where `faults` lists the differences in words. A stale type is
+   refused at build and the message shows the list: `["no column memebr",
+   "column member has no field"]` **[run, probe]**.
 4. At start, `Sql.verify Schema.current` asks the live database for the
    same catalogue rows and compares (a query or two **[guess]**), and a service built
    against another schema refuses to serve instead of failing on some
@@ -420,20 +444,20 @@ statement's text. The two fit together: `Schema.sw` is the schema once,
 for types; the per-statement snapshot is for text. With B and C in place
 fewer statements are text, and I would build `Schema.sw` first.
 
-One weakness, seen in the run: the refusal says the theorem is false, not
-which column is missing. checked-text.md found the same about `auto`
-(its finding 3) and its stage 0 is the fix.
+The statement's form matters. schema.sw's `fits … = True` is refused with
+only "is false", naming no column **[run]**; the compiler prints a list that
+should have been empty, so `faults … = []` needs nothing new.
 
 ## 4. Null, keys and checks as types
 
 | In the database | In the program | How sure |
 |---|---|---|
 | A column that may be null | `Option a`. Only an `Option` reads a null; a null anywhere else is an error naming the column **[run, postgres/parcels]** | With §3's theorem, the type and the schema agree on every column of a table type. In written SQL, a left join or an expression can still be null where the row type says not: found at run time, as in doobie and sqlx |
-| A primary key | Its own type (`ParcelId = new Nat`), outside the record. `Table.find` gives an `Option`, never a list | By types: a `CourierId` can't be used to find a parcel |
-| A unique key | `@[row.unique]`. `Table.insert` returns `Result key Sql.Clash`; `Table.findBy Parcel.tracking code` could return an `Option` (needs §7's field values) | The clash can't be ignored. That the column really is unique is §3's theorem |
-| A foreign key | `@[row.references Courier]` on a field of type `CourierId` | Only half. The type says which table the id belongs to. It can't say the courier still exists: holding a `CourierId` proves nothing about a row. A dangling one is `Missing "courier"` from the insert, and the database stays the judge |
+| A primary key | Its own type (`ParcelId = new Nat`), outside the record. `find` gives an `Option`, never a list | By types: a `CourierId` can't be used to find a parcel |
+| A unique key | `unique` in the table. `insert` returns `Result key Sql.Clash`; `findBy Parcel.tracking code` could return an `Option` (needs §7's field values) | The clash can't be ignored. That the column really is unique is §3's theorem |
+| A foreign key | `references` in the table, for a field of type `CourierId` | Only half. The type says which table the id belongs to. It can't say the courier still exists: holding a `CourierId` proves nothing about a row. A dangling one is `Missing "courier"` from the insert, and the database stays the judge |
 | A check | A proof field: `Weight = { grams: Nat, ok: 0 < grams ∧ grams ≤ 30000 }` | See below |
-| A column type | `Sql.Column a` (postgres.md §4): numbers from their digits, so nothing rounds | Row 3 of §1 |
+| A column type | `Sql.Column a` (postgres.md §4): numbers from their digits, so nothing rounds. The `row` mark therefore takes what `@[json]` refuses for JSON readers' sake (D4176), a plain `Nat` or `Int` and a new type over one | Row 3 of §1. With `@[json]` standing in, a `new Nat` key was refused as a field (`E-MARK-FIELD`) **[run, probe]** |
 
 **Does a proof field survive a round trip?** Yes, by being proved again.
 A proof is not stored. Writing a `Weight` writes `grams`. Reading builds
@@ -475,8 +499,10 @@ all three are wanted:
      primary key is a map's key, so it is unique by its type; inserting a
      tracking code twice answers `Taken "parcels_tracking_key"`; a courier
      that isn't there answers `Missing "parcels_courier_fkey"` **[run: 2
-     tests]**. Transactions on a fake are in postgres/parcels **[run,
-     there]**.
+     tests]**. The probe has the generic one, in 137 lines **[run]**. It
+     must refuse everything after a failed statement, as the server does, or
+     a program that mishandles a clash passes its tests and fails in
+     service.
    - With C, the same fake answers every pipe query, because each query
      carries its own meaning on the model **[run: pipes.sw, "what it means
      on the model"]**. No SQL is interpreted.
@@ -505,7 +531,7 @@ proposed here, as in postgres.md: an in-memory SQL engine of our own.
 What the fake is honest about, and what it isn't: keys, unique columns,
 references, not-null, a transaction's all-or-nothing. Not: checks written
 only in SQL, defaults, triggers, sort order of text, and anything two
-transactions do to each other.
+transactions do to each other, so no test on it notices a missing lock.
 
 ## 6. What could be proved, and what it's worth
 
@@ -513,9 +539,10 @@ transactions do to each other.
 |---|---|---|
 | A statement's text doesn't depend on its values | holds by the abstract type; tested **[run, postgres.md]** | Injection needs no review. The strongest claim here, and it holds against the real database, since it is about what is sent |
 | Reading a row undoes writing it, for every marked type | the description's law, planned (deriving-from-shape.md stage 4) | What is saved is what is loaded, proof fields included, as far as our code goes |
-| A type's columns are in the schema | decided by the compiler per type **[run: `Parcel.fitsSchema`]** | Row 5 of §1 becomes a compile error |
+| A type's columns are in the schema | decided by the compiler per type **[run: `Parcel.fitsSchema`; naming the column, probe]** | Row 5 of §1 becomes a compile error |
 | The generic fake keeps its constraints: after any sequence of operations no two rows share a unique value and every reference points at a row | not attempted; about a day's proof **[guess]** | A test that passes on the fake didn't pass through a state Postgres would have refused |
 | A transaction that throws leaves the fake's committed state unchanged | tested **[run, postgres/parcels]**; provable on the fake | The same, for all-or-nothing |
+| A rule kept by the function that decides, if the row it read is still the one there as it writes | proved for the lending desk's "never more out than owned" **[run, probe]** | The author's own rule holds, given the lock `change` takes |
 | A pipe query's rows satisfy its conditions; a `where` changes nothing else of the statement | proved for `where` on the sample: `Query.whereSound`, one line from `List.memFilter` **[run]** | The base for the next row |
 | Facts about the service, on the model: "a delivered parcel has exactly one `Delivered` event", "booking never yields two parcels with one code" | possible once B or C exists; each is an ordinary proof about pure functions | These are the facts a service's author cares about. Each is worth exactly as much as the model's agreement with Postgres |
 | The model agrees with Postgres | can't be proved here: Postgres is not in the logic | Tested by §5's differential run |
@@ -545,9 +572,9 @@ how lanes have run; each stage is usable when it lands.
 | # | Stage | A service author gets | Size | Needs |
 |---|---|---|---|---|
 | T1 | **The `row` mark** (design A). `Sql.Record` from the description, read by column name; `Sql.columns`, `Sql.values`; `Sql.optional`, `Sql.one`; `Column` for new types, enumerations and one-field records with proof fields | every query's rows as records, nulls as `Option`, `Weight` re-proved on read | 4 to 6 | postgres.md stage 2, or only its fake; the mark can be a second row of the compiler's table as JSON's is **[read: marks.rs has one table]**, until libraries declare marks |
-| T2 | **Tables** (design B). `row.table`, `row.key`, `row.unique`, `row.references`; `Table.find`, `insert`/`add`, `change`, `delete`; `Sql.Clash`; the generic fake | tasks 1, 4 and 5 with no SQL; storage tests with honest constraints | 6 to 9 | T1; field options on a mark (declaring-marks.md) |
-| T3 | **The schema file.** `stitchwort sql schema`, `Schema.sw`, the fits theorem stated by the mark, `Sql.verify` at start; migrations | a renamed column is a compile error; a wrong database is refused at start | 6 to 9 | T2; postgres.md stage 6's catalogue reading; checked-text.md stage 0 for a message that names the column |
-| T4 | **Pipe queries** (design C) for filter, order, limit, join, left join, and set-based update, each with its meaning on the fake; the differential test | tasks 2 and 3 checked and runnable in tests | 8 to 12 | T2, T3; a field as a value (below) |
+| T2 | **Tables** (design B). `Table`, written by hand; `find`, `where` with checked conditions, `insert`/`add`, `change`, `delete`; `Sql.Clash`; the generic fake | tasks 1, 2, 4 and 5 with no SQL; storage tests with honest constraints | 6 to 9 | T1 |
+| T3 | **The schema file.** `stitchwort sql schema`, `Schema.sw`, the `faults` theorem, a line a table, `Sql.verify` at start; migrations | a renamed column is a compile error; a wrong database is refused at start | 6 to 9 | T2; postgres.md stage 6's catalogue reading |
+| T4 | **Pipe queries** (design C) for order, limit, join, left join, and set-based update, each with its meaning on the fake; the differential test | task 3 checked and runnable in tests | 8 to 12 | T2, T3; a field as a value (below) |
 | | **Never:** a session of tracked objects (D); an SQL engine of our own; migrations generated from types | | | |
 
 Stop rules: T2, if the generic fake passes 300 lines or needs to know
@@ -573,8 +600,8 @@ who write them).
    question 1): not decided. Every design here assumes them; without them
    each `"…${x}…"` above is `Statement.template [..] [..]`.
 3. **Library-declared marks with field options** (declaring-marks.md):
-   designed, not built. T1 can avoid them; T2 can't, unless `Sql` is in
-   std with its own row of the compiler's table.
+   designed, not built. No stage needs them: they would save two lines a
+   table **[run, probe]**.
 4. **Operators can't build a condition.** `grams < limit` between two
    column expressions is a `Prop`, and `==` a `Bool` **[run:
    operators.sw.txt, both refused]**. So conditions are methods,
@@ -596,34 +623,37 @@ and wraps each request in a transaction.
 
 ## 8. Questions that are Matt's
 
-Two. Each changes what is built first.
+Two, for when the database work is scheduled; until then they wait here.
 
 1. **Where does the schema's truth live?** *Recommend: SQL migration
    files, with a generated `Schema.sw` the compiler compares types with
    (§3).* The problem: the program and the database each describe the
-   tables, and one must give way. The change: migrations are written as
-   SQL; a command turns their result into a data file; a marked type that
-   disagrees is a compile error. What it does: a build needs no database,
-   and indexes, checks and data moves stay in plain SQL. The other answer
-   is the program as truth (persistent, Prisma): T3 would instead
-   generate `create table` and migrations from the types, which reads
-   well on day one, and is what persistent's book recommends only for
-   development. Example: renaming `grams` to `weight` is, under the
-   recommendation, a migration file plus a compile error at `Parcel`
-   until its field is renamed; under the other, a renamed field plus a
-   generated migration that must guess between a rename and a drop-and-add.
+   tables, and when they differ one must give way. The change: migrations
+   are written as SQL, and a command turns their result into a file of
+   data; a type that disagrees with it is a compile error naming the
+   column. The effect: a build needs no database, and renaming `grams` to
+   `weight` is a migration, then a compile error at `Parcel` until its
+   field is renamed. The other answer is the program as truth (persistent,
+   Prisma): the type is changed and the migration is generated, which must
+   guess between a rename and a drop-and-add.
 
-2. **Are pipe queries (C) a goal now, or after a first real service?**
-   *Recommend: after.* The problem: C is the pleasantest design and the
-   only one that checks filters and joins and runs them in tests, but it
-   is the largest stage, needs a language decision (a field as a value),
-   and every library of its kind is remembered for what it couldn't yet
-   say. The change if "now": T4 moves ahead of T3, and the field-as-value
-   question becomes a design note next. What "after" does: T1 to T3 give
-   a service everything in §0's table but checked filters and joins, in
-   about 16 to 24 lane-hours **[guess]**, and the first service's actual
-   queries then say what C must cover. Example: `heavyOf` stays a line of
-   SQL whose column names are checked when it first runs, until T4.
+2. **Is a failed database a `Fail`?** *Recommend yes.* The problem: a
+   function can throw one kind of error, and if the database's errors are
+   that kind, a service can't throw its own refusals (a 404, "none left")
+   in the same function; it returns them instead, and a refusal returned
+   from a transaction saves what was written before it. The change: a
+   database that is down or refuses a statement ends the request as a
+   `Fail`, and throwing is left to the program. A clash (a name already
+   taken) is neither: it stays a value. The effect: a refusal can be thrown
+   anywhere, always undoes the transaction, and routes need no wrapping;
+   the types no longer say which kind of failure it was, so a program that
+   must tell them apart uses the lower-level call, which gives the error as
+   a value.
+
+No longer asked: whether pipe queries (C) come before a first real service.
+The main reason for "before" was checked filters, and the probe has simple
+ones without them, so C stays the last stage. Joins, order and telling ids
+apart in a condition are what it would still add.
 
 Not asked, because the answers change nothing built next: whether D is
 ever built (recommended never), and how the fake is written.
@@ -635,18 +665,15 @@ ever built (recommended never), and how the fake is written.
   equation` **[run]**. A method named `eq` on any type can't be called on
   a definition by dot. The message could say a method of that name exists.
 - `[auto eq: Eq a]` says `Eq` is a namespace; it could suggest `DecEq`.
-- A false `byDecision` statement over a library's `fits` function reports
-  only "is false" (§3). Already checked-text.md's finding 3.
 - postgres.md §13 listed as recalled: timestamps hold microseconds, and
   the codes 23505 and 40001. Read tonight; both right **[web]**.
 
 ## 10. What I couldn't verify
 
 - None of §2's code ran as written. pipes.sw is C's shape on a model, with
-  `?` places and no client; B's table functions exist only as model.sw's
-  insert.
-- That a mark can state a theorem about the type it marks (§3 step 3).
-  schema.sw states it by hand.
+  `?` places and no client; the probe is B's, with tools and loans. Neither
+  met a Postgres: the savepoint round an insert, the lock and the
+  constraint's name are taken on trust by the fake.
 - The size of every stage, and the day for the fake's invariant proof.
 - The libraries' quotations came through summarising fetches, and several
   complaints are years old (Slick 2015 and 2017, doobie 2015); I did not
