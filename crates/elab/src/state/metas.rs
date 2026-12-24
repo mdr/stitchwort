@@ -201,8 +201,11 @@ pub(crate) struct MetasMark {
 }
 
 impl MetaStore {
+    /// `m`'s solution. `None` too for one of a declaration that is done,
+    /// whose unknowns are gone: an open goal's context is shown after, and
+    /// may still hold one (the call of a proof lifted from the body).
     pub fn meta_solution(&self, m: usize) -> Option<Value> {
-        self.metas.borrow()[m].solution.clone()
+        self.metas.borrow().get(m)?.solution.clone()
     }
 
     pub fn new_meta(&self, span: Span) -> usize {

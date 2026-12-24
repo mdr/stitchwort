@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `b ≤ 5` here
+   ╭─[ reject/if-or-second-argument-missing.sw:8:71 ]
+   │
+ 8 │ def secondMissing (a b x: Nat): Nat := if a > 5 || x == 3 then 0 else two a b
+   │                                                                       ───┬───  
+   │                                                                          ╰───── it involves values that aren't known here, and computing it doesn't settle it
+   │ 
+   │ Note: establish it first, with `if h: … then … else …` or `match h: … with`
+───╯
