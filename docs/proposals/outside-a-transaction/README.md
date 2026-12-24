@@ -12,5 +12,8 @@ Checked with batch 46's compiler and library. `keepsAmong` here is the paper's `
 | `workshop-loose.diff.txt` | `finished` without its transaction, still proved | checks |
 | `workshop-whole.diff.txt` | every request one transaction | checks |
 | `workshop-call.diff.txt` | a call to another service between a read and a transaction | checks |
+| `may-fail.sw.txt` | §6: chapter 14's file, then a `Sql.pieces` whose pieces may also answer with a `Fail` (`faulty`, `keepsFailing`); the workshop's handlers keep the rule under it; a handler that saves after a caught `Fail` is proved not to, and one that does so inside a transaction is proved to | checks |
+| `workshop-may-fail.diff.txt` | chapter 14's theorem about every request, stated with `keepsFailing` | checks |
+| `race-may-fail.diff.txt` | the same for the race's | checks |
 
 The workshop's copies leave out its settings and `main`.

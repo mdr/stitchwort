@@ -5,7 +5,8 @@
 `Sql.everyMixtureKeeps`; the sentences of §1 are corrected. The rest is the paper as written. **[run]** means checked with batch 46's compiler and
 library, in the probes of [outside-a-transaction/](outside-a-transaction/); **[read]** means read in our
 code or papers; **[web]** means read in that project's own documentation (links at the end); **[sketch]**
-means neither. The reasoning is mine unless a decision number is given.
+means neither. The reasoning is mine unless a decision number is given. §5 and §6 were added after the
+review ([SW-8129-keeps-review](../reviews/SW-8129-keeps-review.md)).
 
 **In short.** A theorem about a handler is proved on a model that nobody else touches. If the handler does
 two things to the database outside a transaction, somebody else can come between them, and the theorem
@@ -111,12 +112,13 @@ transaction **[run: `workshop-call.diff.txt`]**:
       Sql.transaction (() => match (jobById id).first.fetch with …)            -- reads again, decides, writes
 ```
 
-Its theorem checks, for every price the other service may answer. This is the honest program, and only this
+Its theorem checks, for one call and any price. This is the honest program, and only this
 option lets you prove something about the whole of it.
 
 - **Still possible that shouldn't be.** A theorem stated the old way, with `Sql.onModel`, still checks:
   tests need `onModel`, so it stays. A handler nobody proves anything about is not looked at. A handler
-  that catches a `Fail` and writes on is not covered, because the model never fails (true today as well).
+  that catches a `Fail` outside a transaction and writes on is not covered, because the model never fails
+  (true today as well; §6).
   Others that break the rule (a hand-typed `update`) are outside it, as now.
 - **What gets longer.** Only proofs about handlers with several separate operations, by about a line for
   each gap.
@@ -237,6 +239,80 @@ fine, and restating them removes it. *What it should do:* let a reader of the au
 theorem makes. No warning while writing code, and nothing refused. *Recommended: yes, after 1. If 1 is no,
 this line becomes the main remedy, and it should then count the operations too.*
 
+## 5. The order the database promises
+
+Added after the review of `Sql.keeps`. The law about every mixture needs two things of PostgreSQL: that
+transactions behave as if run one at a time, and that in this order each request's own come in the order it
+did them.
+
+- **The first is promised.** "any concurrent execution of a set of Serializable transactions is guaranteed
+  to produce the same effect as running them one at a time in some order" **[web 1]**.
+- **The second is not, in so many words.** "Some order" is all that page says. It does say, of Repeatable
+  Read, that a transaction sees "data committed before the transaction began", and that Serializable "works
+  exactly the same" but for watching for conflicts **[web 1]**. So a later piece finds what an earlier one
+  saved.
+- **Why we believe it, on one server [sketch].** PostgreSQL's notes on its method say that a cycle of
+  dependencies always has two neighbouring read-write conflicts in it, and that it breaks those. All other
+  dependencies "are consistent with the commit order, because the first transaction must have committed
+  before the second starts" **[web 9]**. "Ended before the other began" is a dependency of that same kind.
+  Add it for every such pair, and the argument that no cycle is left reads as before; so there is an order
+  that respects it too. This is my reasoning, not a published statement I found. It leans on a new
+  transaction seeing everything already committed, which is not so of one sent to a replica.
+
+## 6. Pieces that may fail (SW-8142)
+
+**The problem.** The model never answers with a `Fail`, so what a handler does after it catches one is in no
+proof. For now the documentation says so, and says to let the `Fail` end the request.
+
+**The change.** Each piece may also fail. There are two ways: nothing was saved, or it was saved and nobody
+knows. The second is for a lone write *and* for a transaction whose `COMMIT` lost its answer.
+
+```
+type Sql.Pieces db a =
+  | Last left answer | Then left rest                                          -- as now
+  | MayFail (well: Sql.Pieces db a) (failed: Text → Sql.Pieces db a)           -- it goes well, or the program is told why not
+```
+
+`Sql.pieces` answers each operation both ways. After a failure inside a transaction every later operation
+there fails too, and the transaction ends with nothing saved, as `Sql.overPostgres` has it.
+`Sql.Pieces.Keeps` asks for both: `| MayFail well failed => well.Keeps … ∧ ∀ (why: Text) => (failed why).Keeps …`.
+
+**What it does [run: `may-fail.sw.txt`].** The review's handler, which marks a job done after a failed read,
+is proved to break the rule. The same code inside a transaction is proved to keep it.
+
+**Do the two services' proofs go through? Yes, both [run].** No new lemma and no new reasoning. A
+handler that lets a `Fail` end the request leaves the state it found or the state it saved, and the proof
+has both facts already:
+
+```
+| Ok (id, after) =>
+  let kept := bookCharged …                        -- all there was before
+  (kept, (why => (before, (_ => kept))))           -- it went well; it failed, not saved; it failed, saved
+| Err clash => (before, (why => before))
+```
+
+| The theorem about every request | now | with failures |
+|---|---|---|
+| the workshop, 5 routes | 33 lines | 44 |
+| the race, 8 routes | 82 lines | 104 |
+
+**What it costs an ordinary handler.** A read, or a write that clashed, costs `(before, (why => before))` for
+`before`. A saved write costs a line or two. A transaction costs a pair for its start, one for each operation
+in it and one for its end, nested, and this is the ugly part: somebody writing it has to count brackets.
+And one good property goes. A handler of one operation would no longer have the proof it has for
+`rule (Sql.onModel …).fst`.
+
+**Not tried [sketch].** The law about every mixture needs a turn to say also how the piece went, and one more
+case in its induction. A write whose connection was lost may reach the database later than the program's next
+piece. For a rule that is covered, because each piece is proved from any state that keeps the rule. For
+`Sql.keepsAnswering` the property must also allow a failed answer. A conflict that is tried again is not
+visible, so nothing is needed for it.
+
+**What I would do.** Build it as a second statement beside `Sql.keeps`, for handlers that do catch a `Fail`
+and go on, and leave the ordinary proofs alone. Making it the only statement is the stronger promise, since
+nobody has to remember the advice; but I would first look for a helper or a tactic that closes the failing
+branches from `before` and `kept`, so that the brackets are not the user's work.
+
 ## Sources
 
 Read 24 December 2026. 1: PostgreSQL, "Transaction Isolation",
@@ -247,4 +323,5 @@ Database", <https://typelevel.org/doobie/docs/03-Connecting.html>. 5: Django, "D
 <https://docs.djangoproject.com/en/stable/topics/db/transactions/>. 6: `Ecto.Repo`,
 <https://ecto.hexdocs.pm/Ecto.Repo.html>. 7: Slick, "Database I/O Actions",
 <https://scala-slick.org/doc/stable/dbio.html>. 8: Rails, `ActiveRecord::Transactions`,
-<https://api.rubyonrails.org/classes/ActiveRecord/Transactions/ClassMethods.html>.
+<https://api.rubyonrails.org/classes/ActiveRecord/Transactions/ClassMethods.html>. 9: PostgreSQL's source, `README-SSI`,
+<https://github.com/postgres/postgres/blob/master/src/backend/storage/lmgr/README-SSI>.
