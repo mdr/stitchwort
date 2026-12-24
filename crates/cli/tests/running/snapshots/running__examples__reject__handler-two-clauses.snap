@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DUPLICATE] Error: two clauses for `ask`
+    ╭─[ reject/handler-two-clauses.sw:13:7 ]
+    │
+ 12 │     | ask 0, k => k 1
+    │       ─┬─  
+    │        ╰─── the first
+ 13 │     | ask (Succ n), k => k n
+    │       ─┬─  
+    │        ╰─── the second
+    │ 
+    │ Note: an operation has one clause, which takes every argument it may be given; to tell them apart, `match` inside it: `| ask x, k => match x with | … => … | … => …`
+────╯

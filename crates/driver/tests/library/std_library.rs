@@ -1099,8 +1099,9 @@ fn no_library_file_declares_a_decision_procedure() {
         // `List.decSubset` (SW-5735), which decides `∀ x => List.Mem x xs →
         // List.Mem x ys`, declared beside `List.Mem` in std/List/Toolkit.sw
         // as `List.decMem` is; `Set.decSubset` (std/Set/Spec.sw),
-        // `NonEmptyList.decMem` and `BiMap.decEq` (SW-6140), each deciding a
-        // proposition about its own file's type.
+        // `NonEmptyList.decMem` and `BiMap.decEq` (SW-6140), and
+        // `Sql.Shape.decWhole` (SW-8113), each deciding a proposition about
+        // its own file's type.
         // The compiler's own `%` names (a derived equality's `T.%decide`) are
         // no file's declaration, and `auto` takes them only as instances.
         // Sorted: they come in the order their files load, which moves
@@ -1135,7 +1136,8 @@ fn no_library_file_declares_a_decision_procedure() {
                 "Std.NonEmptyList.decEq",
                 "Std.NonEmptyList.decMem",
                 "Std.Set.decEq",
-                "Std.Set.decSubset"
+                "Std.Set.decSubset",
+                "Std.Sql.Shape.decWhole"
             ],
             "every `Decidable` procedure stays in the core (D58), so `auto` never \
          depends on what is loaded"
@@ -1241,6 +1243,11 @@ fn every_decision_procedure_is_loaded_with_the_propositions_it_decides() {
             "Std.Bag.decEq",
             "Bag/Bag.sw",
             "import Std (Bag)\ndef p (a b: Bag Nat): Prop := a = b\n",
+        ),
+        (
+            "Std.Sql.Shape.decWhole",
+            "Sql/Sql.sw",
+            "import Std (Sql)\ndef p (again: Nat → Nat): Prop := Sql.Shape.Whole Nat again\n",
         ),
     ];
     let mut missing = Vec::new();

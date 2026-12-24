@@ -7,7 +7,7 @@ expression: output
     │
  13 │     (Sql.Shape.of ((job pence: Nat) => { job, pence }) |> .with (.job) |> .with (.pence) |> .with (.pence))
     │                                        ───────┬──────  
-    │                                               ╰──────── this has type `_a → Charge`, which isn't a record
+    │                                               ╰──────── this has type `_a → _row`, which isn't a record
     │ 
     │ Note: a function is expected here: write `x => { … }`, or, if a call around this one is given one value too many, leave that value out
 ────╯

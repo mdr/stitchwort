@@ -27,7 +27,6 @@ import Sql.Mark (Begin)
 --|     Sql.table "couriers"
 --|       (.couriers)
 --|       (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
---|       (whole := courier => byComputing)
 --|       (key := (.id))
 --|
 --|   def names: {Sql Depot, Fail} List Text := Couriers.table.all.fetch.map .name
