@@ -70,12 +70,22 @@ pub(super) fn run_tasks(g: &Unifier<'_>, mut work: Vec<Task>) -> Result<bool> {
         // the rest are out of line, so that this frame stays small.
         let same = match task {
             Task::Values(level, a, b) => {
-                if !open_calls(g, level, (&a, &b), &mut work)? {
-                    if let Some(t) = &traced {
-                        t.known_different();
+                match open_calls(g, level, (&a, &b), &mut work)? {
+                    Opened::Compare => {}
+                    Opened::Different => {
+                        if let Some(t) = &traced {
+                            t.known_different();
+                        }
+                        record_different(g, &work);
+                        return Ok(false);
                     }
-                    record_different(g, &work);
-                    return Ok(false);
+                    Opened::Aside => {
+                        if let Some(t) = &mut traced {
+                            t.known_late();
+                            t.pushed(work.len());
+                        }
+                        continue;
+                    }
                 }
                 let proofs = proof_counts::on() && both_proofs(g, &a, &b)?;
                 if proofs && !flexible_head(g, &a) && !flexible_head(g, &b) {
@@ -163,6 +173,13 @@ impl RunTrace {
         self.shown = Some((a.clone(), b.clone(), before));
     }
 
+    /// A pair known to have failed late, its parts put aside again.
+    #[cold]
+    #[inline(never)]
+    fn known_late(&self) {
+        crate::trace::resolved(self.depth, "stuck before: its parts put aside again");
+    }
+
     /// The pair [`RunTrace::comparing`] kept, compared: equal by a rule
     /// (`stepped`) or not, and `same` in the end, with the work list now
     /// `after` long.
@@ -199,22 +216,44 @@ impl RunTrace {
 }
 
 /// [`run`] before comparing `a` and `b`, if they're calls whose comparison
-/// is remembered: `false` if they're known to differ; otherwise the pair is
-/// noted as open, below the tasks it adds.
+/// is remembered: whether they're known to differ, or to have failed late
+/// (then the parts they put aside are put aside again, and the pair is
+/// done); otherwise the pair is noted as open, below the tasks it adds.
 #[inline(never)]
 pub(super) fn open_calls(
     g: &Unifier<'_>,
     level: usize,
     (a, b): (&Value, &Value),
     work: &mut Vec<Task>,
-) -> Result<bool> {
+) -> Result<Opened> {
     if let Some(at) = call_key(g, level, a, b)? {
         if known_different(g, &at, a, b)? {
-            return Ok(false);
+            return Ok(Opened::Different);
+        }
+        if let Some(aside) = known_late(g, &at, a, b)? {
+            let trail = g.store.meta_trail.borrow().len();
+            let open = open_on(work);
+            for (level, x, y) in aside.iter() {
+                work.insert(
+                    0,
+                    Task::Later(*level, x.clone(), y.clone(), trail, open.clone()),
+                );
+            }
+            return Ok(Opened::Aside);
         }
         work.push(Task::Open(at, a.clone(), b.clone()));
     }
-    Ok(true)
+    Ok(Opened::Compare)
+}
+
+/// What [`open_calls`] found.
+pub(super) enum Opened {
+    /// Not known: to be compared.
+    Compare,
+    /// Known to differ.
+    Different,
+    /// Known to have failed late: its parts are put aside again.
+    Aside,
 }
 
 /// [`run`] after the outermost layers of `a` and `b` didn't unify: they're
@@ -236,7 +275,8 @@ pub(super) fn values_differ(
         true
     } else if blocked(g, &a)? || blocked(g, &b)? {
         let trail = g.store.meta_trail.borrow().len();
-        work.insert(0, Task::Later(level, a, b, trail));
+        let open = open_on(work);
+        work.insert(0, Task::Later(level, a, b, trail, open));
         true
     } else {
         note_unfilled(g, &a, &b)?;
@@ -253,11 +293,15 @@ pub(super) fn other_task(g: &Unifier<'_>, task: Task, work: &mut Vec<Task>) -> R
         Task::Fill(level, s1, s2, watched) => fill_arguments(g, level, (&s1, &s2), &watched)?,
         // Put aside, and nothing solved since: they differ, unless the
         // comparison may wait on them.
-        Task::Later(level, a, b, trail) if g.store.meta_trail.borrow().len() <= trail => {
+        Task::Later(level, a, b, trail, open) if g.store.meta_trail.borrow().len() <= trail => {
             note_unfilled(g, &a, &b)?;
-            sets_aside(g, level, &a, &b)?
+            let waits = sets_aside(g, level, &a, &b)?;
+            if !waits && !open.is_empty() {
+                record_late(g, (level, a, b), &open, work);
+            }
+            waits
         }
-        Task::Later(level, a, b, _) => {
+        Task::Later(level, a, b, _, _) => {
             work.push(Task::Values(
                 level,
                 afresh(g, level, &a)?,
@@ -342,8 +386,10 @@ pub(super) enum Task {
     Proof(usize, Value, Value),
     /// With the binder's proof mark, for the fresh variable.
     Codomains(usize, Closure, Closure, ProofMark),
-    /// A pair put aside ([`run`]), with the length of the trail then.
-    Later(usize, Value, Value, usize),
+    /// A pair put aside ([`run`]), with the length of the trail then and
+    /// the pairs of calls whose comparison was open ("Pairs that failed
+    /// late" below).
+    Later(usize, Value, Value, usize, Rc<[OpenCalls]>),
     /// Below the parts of a pair of calls of one definition still being
     /// compared: if the comparison fails while this is on the list, so did
     /// that pair ([`CallMemo`]).
@@ -389,3 +435,21 @@ pub(super) enum Task {
 // comparison at once, as that failure did, rather than answering `false`
 // for the pair alone (which [`run`] could still put aside as blocked). The
 // record ends with the outermost comparison.
+//
+// Pairs that failed late (SW-7990). A part that differs while one side is
+// stuck on an unknown is put aside (`Task::Later`) and fails only when the
+// rest of its run is done and has solved nothing. By then every
+// `Task::Open` above it has been taken off the list, so the pairs of calls
+// it was part of were never recorded, and each was compared in full every
+// time it was met: once in the arguments of the calls around it and once
+// more in their unfoldings, at every level (two handler trees over a stuck
+// `match` took 110 million steps to be found different). So a part put
+// aside keeps the pairs open at that moment, and when it fails for good
+// each of those that has solved nothing since it was opened is recorded
+// as failing late, with the parts put aside while it was open. Such a
+// pair met again isn't compared: its parts are put aside again, at the
+// bottom of the run that met it, which is all that comparing it would
+// leave behind (the rest of it unified solving nothing, as the record
+// requires). They fail when that run ends if nothing has been solved,
+// and are compared afresh if something has, exactly as if the pair had
+// been compared again; the pairs open around them are recorded in turn.
