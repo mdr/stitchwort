@@ -282,7 +282,8 @@ pub(crate) struct Run {
     /// type in scope is closed by it ([`no_values`]).
     last: bool,
     /// Whether a case had such a variable in scope, in a try that isn't
-    /// the last: the last try is worth making.
+    /// the last, or a step in `t` was left to it ([`left_to_last_try`]): the
+    /// last try is worth making.
     saw_empty: Cell<bool>,
     /// The names of the `∨` hypotheses split on the way to this case (a
     /// copy keeps the name), never split again.
@@ -323,6 +324,18 @@ impl Run {
     fn limit(&self) -> usize {
         if self.thrifty { THRIFTY_CASES } else { CASES }
     }
+}
+
+/// Whether a way of proving that is tried only where every other fails has
+/// to wait here: inside `cases`' `t`, tried in each case, where a failure
+/// tells `cases` to go on splitting. It is then told that its last try,
+/// which takes such steps, is worth making.
+pub(crate) fn left_to_last_try(cx: &Ctx) -> bool {
+    let run = cx.cases.as_ref().filter(|run| !run.last);
+    if let Some(run) = run {
+        run.saw_empty.set(true);
+    }
+    run.is_some()
 }
 
 #[derive(Default)]

@@ -1,7 +1,7 @@
 -- Chapter 13: a service that remembers. A lending desk for a tool library:
 -- POST /tools adds a tool, GET /tools/{id} shows it, POST /tools/{id}/loans
 -- lends one of it.
-import Std (Decidable, Disk, Env, Fail, Files, Http, IO, Json, SafeNat, Secret, State, Throw)
+import Std (Disk, Env, Fail, Files, Http, IO, Json, SafeNat, Secret, State, Throw)
 import Std.FileError (NotFound)
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
 import Std.Http.Method (Get, Head, Post)
@@ -165,12 +165,7 @@ test "a damaged file stops the service, and is left as it was" :=
 
 -- begin read-back-facts
 --| A tool is read back from its JSON, the check of its `ok` passing again.
-theorem Tool.faithful: Json.IsFaithful Tool := {
-  whole = byComputing,
-  fits = (scope tool => byComputing),
-  back = (match
-    | { name, owned, lent, ok } => Decidable.elimEq _ _ _ _ (_ => byComputing) (over => (over ok).impossible))
-}
+theorem Tool.faithful: Json.IsFaithful Tool := { whole = byComputing, fits = (scope tool => byComputing), back = cases }
 
 --| A desk is, since its tools are.
 theorem Desk.faithful: Json.IsFaithful Desk :=

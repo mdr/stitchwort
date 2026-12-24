@@ -269,6 +269,10 @@ pub struct Ctx<'e> {
     /// of `Nat.pow 2 (Succ k) ≠ 0 ∧ 1 < 2` are decided as written too, and
     /// no decision that settles today changes (`auto.rs`).
     pub(crate) parts_as_written: bool,
+    /// Set while `rewrite repeatedly` tries a rule: one that fails is
+    /// skipped, so a way that `rewrite` tries only after every other fails
+    /// isn't tried (`Carrying::KeepingIf`, `rewrite.rs`).
+    pub(crate) failure_skips_rule: bool,
     /// The levels of the unnamed guards' facts in scope (`if c` in a proof
     /// arm), bound as `_`: the goal lists them under the context
     /// (display only).
@@ -484,6 +488,7 @@ impl Saved {
             by_computing_field: None,
             auto_beside: None,
             parts_as_written: false,
+            failure_skips_rule: false,
             guard_facts: Vec::new(),
             guard_written: Vec::new(),
             guard_copies: Rc::from([]),
