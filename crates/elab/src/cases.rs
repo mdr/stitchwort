@@ -284,6 +284,9 @@ pub(crate) struct Run {
     /// The atoms split on, as shown, in the order first split, and whether
     /// each was first split as a fallback.
     atoms: RefCell<Vec<(String, bool)>>,
+    /// Whether one of them is a call, which a `let` can name, and not a
+    /// variable or an `∨`.
+    split_named: Cell<bool>,
     /// How the closed cases were closed.
     closed: RefCell<Closed>,
     /// Set once the budget is exceeded: every case after that fails at once.
@@ -870,6 +873,7 @@ fn attempt_once(
         span,
         cases: Cell::new(1),
         atoms: RefCell::new(Vec::new()),
+        split_named: Cell::new(false),
         split_int: Cell::new(false),
         split_call: RefCell::new(None),
         closed: RefCell::new(Closed::default()),
@@ -1038,6 +1042,12 @@ fn budget_error(run: &Run) -> Diagnostic {
         return d.with_generic_note(
             "name fewer values to split, prove a fact that decides some of the cases at once \
              and use it in `t`, or split by hand with `match`",
+        );
+    }
+    if !run.split_named.get() {
+        return d.with_generic_note(
+            "prove a fact that decides some of the cases at once and give it as `cases then t`, \
+             or split by hand with `match`",
         );
     }
     d.with_generic_note(
@@ -5765,7 +5775,10 @@ fn split_match(
             Value::Neutral(Head::Var(..), spine) if spine.is_empty() => {
                 Some(atom_type(cx, &cx.quote_folded(&atom.value)?, atom.d)?)
             }
-            _ => None,
+            _ => {
+                run.split_named.set(true);
+                None
+            }
         };
         run.atom_types.borrow_mut().push(ty);
         if g.env.registry().loaded_data(Builtin::Int) == Some(atom.d) {

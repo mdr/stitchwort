@@ -431,6 +431,9 @@ pub(crate) struct Decl {
     /// purpose: the attempt that wanted the equation is undone before the
     /// `match` reads it.
     pub(crate) equation_wanted: RefCell<Vec<Span>>,
+    /// What `equation_wanted` held where a `match` checks its arms again
+    /// with its equation, which notes what that try wants afresh.
+    pub(crate) equation_wanted_aside: RefCell<Vec<Span>>,
     /// For each unnamed generalised `match` (by its span and its first
     /// unnamed scrutinee's) whose arms made an `[auto]` argument that
     /// wanted its equation (effectful-let-facts.md (c3)), and for each goal
@@ -691,6 +694,7 @@ impl Decl {
             coverage_only,
             only_tested,
             equation_wanted,
+            equation_wanted_aside,
             auto_equation,
             auto_equation_failed,
             if_retry_failed,
@@ -790,6 +794,10 @@ impl Decl {
             ("coverage_only", coverage_only.get() == 0),
             ("only_tested", only_tested.get() == 0),
             ("equation_wanted", equation_wanted.borrow().is_empty()),
+            (
+                "equation_wanted_aside",
+                equation_wanted_aside.borrow().is_empty(),
+            ),
             ("auto_equation", auto_equation.borrow().is_empty()),
             (
                 "auto_equation_failed",

@@ -320,12 +320,11 @@ fn facts_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let first = search.run(cx, expected);
     let (found, search) = match first {
         Ok(Some(found)) => (found, search),
-        Err(e) if crate::undo::fatal(&e) => return Err(e),
-        failed => {
-            let error = match failed {
-                Err(e) => e,
-                _ => search.error(cx, call),
-            };
+        // Not a search that found nothing: its code may tell the caller
+        // something `E-FACTS` doesn't.
+        Err(e) => return Err(e),
+        Ok(None) => {
+            let error = search.error(cx, call);
             match second_search(cx, call, expected, search, &before_items)? {
                 Some(found) => found,
                 None => return Err(error),
@@ -356,6 +355,13 @@ fn facts_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
 /// - In a `cases`' `t`, a failure tells `cases` to go on splitting. This is
 ///   left to its last tries ([`crate::cases::left_to_last_try`]), made only
 ///   where all the others failed, so what they prove keeps its proof.
+/// - With `then t` the error is `t`'s own, which can tell a plain `if` that
+///   its branch wants a fact of the test (`check::wants_test_fact`): the `if`
+///   is then checked again as a `match`, another term. Nor does a chain of
+///   `byFacts then (byFacts then …)` try each `t` twice.
+/// - In the arms of a `match` that will be checked again with its equation
+///   if they fail ([`Ctx::equation_retry_due`]), it waits for that, so the
+///   `match` is the same term as before.
 /// - Where the goal holds an unknown, the caller waits for it, or tries
 ///   another way that settles it. Nor may the search fix an unknown that
 ///   isn't its own.
@@ -369,7 +375,8 @@ fn second_search<'a>(
     before_items: &Snapshot,
 ) -> Result<Option<((Term, Txt), Search<'a>)>> {
     let more = failed.could_wait || !case_facts(cx).is_empty();
-    if !more || crate::cases::left_to_last_try(cx) {
+    if !more || call.body.is_some() || cx.equation_retry_due() || crate::cases::left_to_last_try(cx)
+    {
         return Ok(None);
     }
     let snapshot = Snapshot::take(cx);

@@ -906,7 +906,7 @@ fn hole_of(cx: &Ctx, expected: &Value, named: Option<Value>, error: bool) -> Ter
     guard_facts.extend(crate::cases::case_equations(cx).unwrap_or_default());
     let (mut context, mut hidden) = scope_entries(cx, &shown_names, &cx.env, &cx.types);
     let superseded = drop_superseded(cx, expected, &mut context, &mut hidden);
-    drop_split_leftovers(cx, expected, None, &mut context, &mut hidden);
+    drop_split_leftovers(cx, expected, None, &guard_facts, &mut context, &mut hidden);
     let context = dependency_order(&g, cx.level(), context);
     let prop = match force(&g, expected.clone()) {
         Ok(Value::Neutral(Head::Meta(_), _)) | Err(_) => None,
@@ -998,6 +998,7 @@ fn arm_goal(cx: &Ctx, expected: &Value, shown_names: &[Name]) -> Option<Box<ArmG
         cx,
         &shown,
         view.computed.as_ref(),
+        &[],
         &mut context,
         &mut hidden,
     );
@@ -1202,11 +1203,13 @@ fn drop_superseded(
 /// nor any hypothesis that stays depends on, as in the catch-all arm after
 /// text literals, other than a proof that says more than the split did. They stay in `hidden`, as for [`drop_superseded`].
 /// `also` is a second value shown with the goal (what it computes to), which
-/// keeps the cells it mentions.
+/// keeps the cells it mentions, and `facts` the levels of the unnamed facts
+/// listed under the context, which keep theirs.
 fn drop_split_leftovers(
     cx: &Ctx,
     expected: &Value,
     also: Option<&Value>,
+    facts: &[usize],
     context: &mut Vec<Entry>,
     hidden: &mut Vec<(usize, Value)>,
 ) {
@@ -1231,6 +1234,12 @@ fn drop_split_leftovers(
     // What the goal computes to is shown too, so the cells it mentions stay.
     if let Some(also) = also {
         match read(also) {
+            Some(l) => mentioned.extend(l),
+            None => return,
+        }
+    }
+    for (_, ty) in hidden.iter().filter(|(l, _)| facts.contains(l)) {
+        match read(ty) {
             Some(l) => mentioned.extend(l),
             None => return,
         }
@@ -1991,7 +2000,7 @@ impl Elaborator {
         let (mut context, mut hidden) = scope_entries(cx, &names, env, types);
         drop_superseded(cx, ty, &mut context, &mut hidden);
         if let Some(v) = &view {
-            drop_split_leftovers(cx, ty, v.computed.as_ref(), &mut context, &mut hidden);
+            drop_split_leftovers(cx, ty, v.computed.as_ref(), &[], &mut context, &mut hidden);
         }
         let context = dependency_order(&cx.g(), cx.level(), context);
         goals.probe.pending = Some(ProbePending {

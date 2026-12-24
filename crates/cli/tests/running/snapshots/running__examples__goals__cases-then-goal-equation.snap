@@ -28,3 +28,18 @@ expression: output
    │ 
    │ Note: 1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it
 ───╯
+[GOAL] Goal: in `call`
+    ╭─[ goals/cases-then-goal-equation.sw:12:20 ]
+    │
+ 12 │   cases found then ?
+    │                    ┬  
+    │                    ╰── find: Nat → Option Nat
+    │                        q: Nat → Prop
+    │                        n: Nat
+    │                        value✝: Nat
+    │                        found: Option Nat := find n
+    │                        _: find n = Some value✝
+    │                        ⊢ q n
+    │ 
+    │ Note: 1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it
+────╯

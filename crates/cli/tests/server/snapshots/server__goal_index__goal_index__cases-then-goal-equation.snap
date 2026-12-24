@@ -101,5 +101,62 @@ expression: json
       80
     ],
     "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "facts": [
+        "_: find n = Some value✝"
+      ],
+      "hypotheses": [
+        {
+          "name": "find",
+          "type": "Nat → Option Nat"
+        },
+        {
+          "name": "q",
+          "type": "Nat → Prop"
+        },
+        {
+          "name": "n",
+          "type": "Nat"
+        },
+        {
+          "name": "value✝",
+          "type": "Nat"
+        },
+        {
+          "name": "found",
+          "type": "Option Nat",
+          "value": "find n"
+        }
+      ],
+      "target": "q n"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "find: Nat → Option Nat\nq: Nat → Prop\nn: Nat\nvalue✝: Nat\nfound: Option Nat := find n\n_: find n = Some value✝\n⊢ q n",
+        "range": [
+          11,
+          19,
+          11,
+          20
+        ]
+      }
+    ],
+    "message": "in `call`",
+    "notes": [
+      "1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it"
+    ],
+    "range": [
+      11,
+      19,
+      11,
+      20
+    ],
+    "severity": "goal"
   }
 ]
