@@ -18,10 +18,21 @@ type Sql.Schema.Table = {
   checks: List Text := []
 }
 
+--| A migration a schema was made by: its number, its file's name, and
+--| the hash of its text as the database computes it (SHA-256 of the
+--| UTF-8 bytes, in hex).
+type Sql.Schema.Migration = { number: Nat, file: Text, hash: Text }
+
 --| A database's tables, as data. A program's table values are compared
 --| with it by [`Sql.Table.faults`]; where a schema comes from (written by
 --| hand, or by a tool from the migrations) is not this library's to say.
-type Sql.Schema = { tables: List Sql.Schema.Table }
+--| `migrations` are the files a tool made it from, for [`Sql.verify`] to
+--| compare with what a live database says it has run; a schema written
+--| by hand has none, and then nothing is compared.
+type Sql.Schema = {
+  tables: List Sql.Schema.Table,
+  migrations: List Sql.Schema.Migration := []
+}
 
 --| How one column of a table value differs from the schema's table.
 def Sql.Schema.Table.fieldFaults (shape: Sql.Schema.Table) (field: Sql.Field row): List Text :=
