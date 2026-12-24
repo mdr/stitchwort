@@ -207,16 +207,17 @@ fn args(name: &str, p: &Program, n: u64) -> Vec<Value> {
 
 /// A closed signature map is a constant of the machine, computed once
 /// (stage 4f, `stitchwort_rt::hoist`): `searchedIn`'s `Each.each` is wrapped
-/// in a `translate` from `{Each}` to `{Each, Fail}` for every element, and
+/// in a `translate` from `{Each}` to `{Fail, Each}` for every element, and
 /// its map is a global constant, the same one each time; so is the map of
-/// the `translate` around `Fail.fail` in its branch that fails. In
-/// `askedChecked`, the `translate` of the whole `map` and the failing
-/// branch's have a constant each.
+/// the `translate` around `Fail.fail` in its branch that fails, and that of
+/// the one from `{Fail, Each}`, the row as it is sorted, to the
+/// `{Each, Fail}` its handler of `Each` takes. In `askedChecked`, whose
+/// innermost handler takes `Fail` first, only the failing branch has one.
 #[test]
 fn closed_signature_maps_are_constants() {
     with_stack(STACK, || {
         let (session, _) = example("effect-runtime.sw");
-        for name in ["searchedIn", "askedChecked"] {
+        for (name, expected) in [("searchedIn", 3), ("askedChecked", 1)] {
             let export = Export::new(&session, name);
             // The lifted parts of a map constant (`.%<id>`, `Cx::lift` in
             // `opt`) are named after it, so they contain "[map " too; they
@@ -227,7 +228,7 @@ fn closed_signature_maps_are_constants() {
                 .iter()
                 .filter(|g| g.name.contains("[map ") && !g.name.contains(".%"))
                 .collect();
-            assert_eq!(maps.len(), 2, "{name}");
+            assert_eq!(maps.len(), expected, "{name}");
             assert!(
                 maps.iter()
                     .all(|g| matches!(g.kind, GlobalKind::Constant { .. })),
