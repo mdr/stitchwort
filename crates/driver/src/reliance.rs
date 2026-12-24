@@ -268,6 +268,17 @@ impl Session {
                 }
             }
         }
+        // The instance generated for a marked type goes by the type's name,
+        // and one that waits for the type's own error says nothing the error
+        // line doesn't.
+        let has = &errors.has;
+        (errors.waiting).retain(|w| {
+            !(has.iter()).any(|h| {
+                h.declaration == w.name && h.file == w.needs.file && {
+                    (h.line, h.column) == (w.needs.line, w.needs.column)
+                }
+            })
+        });
         // What waits for a declaration with an error that stands in for its
         // statement (D3527): it was checked as far as computing through the
         // stand-in, so it is blocked on it, not failed.

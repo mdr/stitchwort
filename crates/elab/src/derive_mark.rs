@@ -590,8 +590,12 @@ fn without_instance(
     let asked = match (interfaces::prerequisites(cx, wanted, value)?, value) {
         (Some(asked), _) => asked,
         // No instance for its head to say what it asks for: a type it is
-        // applied to that doesn't convert is said first.
-        (None, Value::Data(_, args)) if wanted == interface => {
+        // applied to that doesn't convert is said first. Not for a library
+        // type, which can't be marked: whatever it holds (a pair's `Nat`),
+        // it is what has to change.
+        (None, Value::Data(d, args))
+            if wanted == interface && !cx.e.data_key(*d).starts_with("Std.") =>
+        {
             args.iter().map(|arg| (interface, arg.clone())).collect()
         }
         _ => Vec::new(),

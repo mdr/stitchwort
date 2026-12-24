@@ -404,6 +404,108 @@ pub(crate) fn constructor_receiver_note(
     )))
 }
 
+/// `e`, the error of `expr`, with a note if `expr` calls a method of a type
+/// alias that hides one of the type it stands for
+/// ([`other_method_note`]).
+pub(crate) fn with_other_method(cx: &Ctx, expr: &Expr, e: Diagnostic) -> Diagnostic {
+    let (head, args) = crate::check::spine(expr);
+    match head {
+        Expr::Field(recv, field, _) => {
+            with_other_method_of(cx, recv, field, &args, Some(expr.span()), e)
+        }
+        // `routes.find` written with a local is one name.
+        Expr::Var(name) => {
+            let Some((local, method)) = name.text.rsplit_once('.') else {
+                return e;
+            };
+            if cx.lookup(&name.text).is_some() || cx.lookup(local).is_none() {
+                return e;
+            }
+            let part = |text: &str| AstName {
+                text: text.into(),
+                span: name.span,
+            };
+            let recv = Expr::Var(part(local));
+            with_other_method_of(cx, &recv, &part(method), &args, Some(expr.span()), e)
+        }
+        _ => e,
+    }
+}
+
+/// [`with_other_method`] for `recv.field args`, which is all of `whole` where
+/// that is given.
+#[inline(never)]
+fn with_other_method_of(
+    cx: &Ctx,
+    recv: &Expr,
+    field: &AstName,
+    args: &[Arg],
+    whole: Option<Span>,
+    e: Diagnostic,
+) -> Diagnostic {
+    // About one whole argument, or the call: not something inside an
+    // argument, nor an error with a cause of its own (an unknown name). A
+    // mismatch has no kind.
+    let about = e.labels.first().is_some_and(|l| {
+        whole == Some(l.span)
+            || (args.iter()).any(
+                |a| matches!(a, Arg::Explicit(a) | Arg::NamedExplicit(_, a) if a.span() == l.span),
+            )
+    });
+    if e.kind != Kind::Other || !about || e.has_method_note() {
+        return e;
+    }
+    match other_method_note(cx, recv, field) {
+        Ok(Some(note)) => e.with_method_note(note),
+        _ => e,
+    }
+}
+
+/// Where `recv.field` is a function of a type alias, and the type the alias
+/// stands for has one of that name too (`Http.Routes.find`, where an
+/// `Http.Routes e` is a list of routes): which it is, and how to write the
+/// other.
+fn other_method_note(cx: &Ctx, recv: &Expr, field: &AstName) -> Result<Option<String>> {
+    let Some(ty) = receiver_type(cx, recv, 8)? else {
+        return Ok(None);
+    };
+    let Some((owner @ TyHead::Def(alias), f)) = find_quietly(cx, recv, field, ty) else {
+        return Ok(None);
+    };
+    let g = cx.g();
+    if !is_alias(&g, alias) {
+        return Ok(None);
+    }
+    let Some(body) = stitchwort_core::value::body_seen(&g, alias) else {
+        return Ok(None);
+    };
+    let arity = g.def(alias).arity();
+    let env: Vec<Value> = (0..arity)
+        .map(|k| Value::var_unmarked(cx.level() + k))
+        .collect();
+    for behind in heads(&g, Ty::Term(Term::peel_lams_rc(body, arity), env))? {
+        let key = format!("{}.{}", namespace(cx, behind), field.text);
+        let Some((Global::Def(other), _)) = cx.e.scope.get(&key) else {
+            continue;
+        };
+        if other == f || receiver_place(cx, &params(&g, other), behind)?.is_none() {
+            continue;
+        }
+        let this = format!("{}.{}", namespace(cx, owner), field.text);
+        let (this, other) = (scope::display(&this), scope::display(&key));
+        let receiver = match dotted(recv) {
+            Some((name, _)) if !name.contains('%') && name != SECTION => name,
+            _ => "(…)".to_string(),
+        };
+        return Ok(Some(format!(
+            "`.{}` here is `{this}`, not `{other}`: a type's own functions come before those \
+             of the type it stands for. For the other, write `{other} {receiver} …`",
+            field.text
+        )));
+    }
+    Ok(None)
+}
+
 /// How to show the receiver in messages.
 fn shown(recv: &Expr) -> String {
     match recv {
@@ -437,7 +539,8 @@ pub(crate) fn infer_dot(
     args: &[Arg],
 ) -> Result<(Term, Value)> {
     probe_members(cx, recv, field);
-    match dot_or_block(cx, recv, field, args)? {
+    let done = dot_or_block(cx, recv, field, args);
+    match done.map_err(|e| with_other_method_of(cx, recv, field, args, None, e))? {
         Dotted::Done(term, ty) => Ok((term, ty)),
         Dotted::Blocked(blocked) => queue_call(cx, recv, field, args, Route::Dot, blocked),
     }
@@ -3480,7 +3583,8 @@ pub(crate) fn infer_call(
     args: &[Arg],
 ) -> Result<(Term, Value)> {
     probe_members(cx, recv, field);
-    match call_or_block(cx, recv, field, id, args)? {
+    let done = call_or_block(cx, recv, field, id, args);
+    match done.map_err(|e| with_other_method_of(cx, recv, field, args, None, e))? {
         Dotted::Done(term, ty) => Ok((term, ty)),
         Dotted::Blocked(blocked) => queue_call(cx, recv, field, args, Route::Call, blocked),
     }

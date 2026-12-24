@@ -3970,6 +3970,14 @@ impl Elaborator {
                         self.wildcard_failed(import);
                         continue;
                     }
+                    if let Some(d) = self.import_hidden_by_own(import) {
+                        diagnostics.push(d);
+                        self.scope
+                            .import_failed
+                            .extend(import.items.iter().map(|i| i.local().text.clone()));
+                        self.wildcard_failed(import);
+                        continue;
+                    }
                     let mut d = error(
                         "E-IMPORT-UNKNOWN",
                         import.path.span,
@@ -4247,6 +4255,36 @@ impl Elaborator {
     pub(crate) fn import_namespace(&self, path: &ast::Name) -> Option<String> {
         import_target(&CheckingLevels(self, false), &path.text, self.root())
             .filter(|k| k == STD || self.scope.is_namespace(k))
+    }
+
+    /// The error for `import` where its path is a namespace of the project
+    /// that something this namespace declares hides: with an `ability Routing`
+    /// here, `Routing.Base` is looked for inside the ability.
+    fn import_hidden_by_own(&self, import: &Import) -> Option<Diagnostic> {
+        let path = &import.path.text;
+        let (first, rest) = path.split_once('.')?;
+        if !self.session.project.is_namespace(path) {
+            return None;
+        }
+        let found = import_target(&CheckingLevels(self, false), path, self.root())?;
+        let own = found.strip_suffix(rest)?.strip_suffix('.')?;
+        if own == first || !own.starts_with(self.root()) {
+            return None;
+        }
+        let d = error(
+            "E-IMPORT-UNKNOWN",
+            import.path.span,
+            format!("`{own}` hides the namespace `{path}` here"),
+        );
+        // Nothing is stored for a name that only others start with.
+        let d = match self.scope.stored(own) {
+            Some((_, span)) => d.with_label(*span, format!("`{first}` is declared here")),
+            None => d,
+        };
+        Some(d.with_note(format!(
+            "an import's path starts from this namespace's own names, so `{path}` is looked for \
+             inside `{own}`: give that another name, or declare it in another namespace"
+        )))
     }
 
     /// Records that `import`, if it's a `(..)`, failed with an error of its
