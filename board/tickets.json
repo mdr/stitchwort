@@ -76203,7 +76203,9 @@
       "body": "From SW-7876's lane; the notes are SW-7655's. Example: examples/reject/counterexample-many-records.sw.\n\nUp to twelve facts, those joined to the goal first, then a count of the rest; --full-goals lists all. Model result: Fable, worked, 34 min with SW-7961 (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "fa5593895b"
+      ]
     },
     {
       "id": 7903,
@@ -76573,7 +76575,9 @@
       "body": "From SW-7887's review (probes in /private/tmp/claude-550/s/318779087158/scratchpad/keep-7887). 1: rewrite ok then ? still shows the whole if, as do match's arms and rewrite at h; a plain if shows if True = True (s01.sw). 2: messages after it show { holds = True, sound = ... transported along ... }.sound, and a note advises the rewrite just done (f02.sw swapped; check/ctx.rs about line 1527); rewrite ok, ok on one if gives E-REWRITE-MOTIVE mentioning x' (j01.sw). The lane's snapshot rewrite-if-branch-false records both.\n\nReviewed 24 Dec: nothing false or misleading; merge after fixes. One program accepted before (rewrite repeatedly [e (rewrite ok), g], with an unused-rule warning) was refused: sent back so that the new step is a fallback and nothing accepted is refused; also the failure path that doubled per nested if (26.7 s at nine).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "f053a955be"
+      ]
     },
     {
       "id": 7926,
@@ -76588,7 +76592,9 @@
       "body": "From SW-7887's review (h01.sw in /private/tmp/claude-550/s/318779087158/scratchpad/keep-7887). failure_skips_rule stays on while the rule's own proof is elaborated: set it only around the replacement.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "f053a955be"
+      ]
     },
     {
       "id": 7927,
@@ -76603,7 +76609,9 @@
       "body": "From SW-7887's review (f03.sw nestOk in /private/tmp/claude-550/s/318779087158/scratchpad/keep-7887): needs rewrite ok, ok; kept_if doesn't go into the branches.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "f053a955be"
+      ]
     },
     {
       "id": 7928,
@@ -77157,7 +77165,9 @@
       "body": "SW-7951: needed to prove a sorted query returns only the owner's rows.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "fa5593895b"
+      ]
     },
     {
       "id": 7962,
@@ -77259,7 +77269,9 @@
       "body": "SW-7941's laws hold for any row but can't be used on ledger.sw or desk.sw: the unifier computes both sides of respond request = respondUnchecked ?routes request before comparing them, and row order puts a conversion between equal lists. docs/proposals/proving-a-service.md. Rows as a type's argument are ruled out (D4186, D1160).\n\nLibrary and docs only: getChangesNothing on ledger.sw, lookingWritesNothing on the guide's desk. Of four suspected causes only row order was real. The desk's routes are now a named list over two operations. Model result: Fable, worked, 27 min (est. 75).\n\nThe guide's desk goes back to how it was: a program isn't reshaped for a proof (Matt's rule). SW-7986 is the language gap.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "76088a331e"
+      ]
     },
     {
       "id": 7968,
@@ -77275,7 +77287,9 @@
       "body": "From SW-7941: needed for '201 only from this route' on a route with a query or body.\n\nHttp.Path now carries the proof that it refuses only with 400, so authors supply nothing. docs/guide/examples/notes.sw proves that only a POST is ever answered 201. Model result: Fable, worked, 19 min (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "76088a331e"
+      ]
     },
     {
       "id": 7969,
@@ -77355,7 +77369,9 @@
       "body": "After SW-7963. Pure: a row of the server's texts and type numbers to a record or an error naming the column; the round trip proved; change and set under rule 8 of docs/reviews/serializable-rerun.md; a theorem tying Table.clashing to insertTaken.\n\nA table reads its rows back (law: what is written is read back); a column's getter that reads another field is caught when the file is checked; values a database can't hold are refused before sending; change and set ask for their clash first. Model result: Fable, worked, 24 min (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "673c04b710"
+      ]
     },
     {
       "id": 7974,
