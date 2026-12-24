@@ -941,7 +941,8 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 AsWritten::No => true,
                 AsWritten::Unknown => false,
             };
-            if let Some(proof) = from_facts(cx, &goal)? {
+            let mut cut_short = false;
+            if let Some(proof) = from_facts(cx, &goal, &mut cut_short)? {
                 return Ok(proof);
             }
             let latest_first: Vec<usize> = (0..cx.level()).rev().collect();
@@ -1038,8 +1039,18 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 ),
             }
             .with_kind(Kind::StuckGoal);
+            // Not inside `cases`, which takes the failure as a sign to split
+            // further and has `arithmetic` of its own.
+            let written_out = cut_short
+                && depth == 0
+                && cx.cases.is_none()
+                && crate::omega::proves_written_out(cx, &goal, cx.span)?;
             let mut error = match how {
                 Some((_, note)) => error.with_note(note),
+                None if written_out => error.with_note(format!(
+                    "`arithmetic` proves it: `auto` stops at a smaller limit. Prove it first, \
+                     `let ok: {shown} := arithmetic`"
+                )),
                 None => error.with_generic_note(if spliced.is_some() {
                     "for a text made while the program runs, test it there, with `if h: … then … \
                      else …`, and say what happens when it fails"
@@ -2057,8 +2068,9 @@ const FACT_LEMMAS: &[(&str, usize)] = &[("Std.Nat.nonzeroOfSuccLe", 2), ("Std.Na
 /// A proof of a goal that computing doesn't decide, from the facts in scope:
 /// `d ≠ 0` from a fact `Succ k ≤ d` (`0 < d`, `1 ≤ d`, `2 ≤ d`, …) or from
 /// `Nat.toInt d ≠ 0`'s `d ≠ 0`, or, in a module that loads `arithmetic`'s library,
-/// an arithmetic goal `arithmetic` proves from them within a small budget.
-fn from_facts(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
+/// an arithmetic goal `arithmetic` proves from them within a small budget
+/// (`cut_short` is set where it gave up at that).
+fn from_facts(cx: &mut Ctx, goal: &Value, cut_short: &mut bool) -> Result<Option<Term>> {
     if let Some(proof) = attempt(cx, |cx| nonzero_from_positive(cx, goal))? {
         return Ok(Some(proof));
     }
@@ -2066,7 +2078,7 @@ fn from_facts(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
         return Ok(Some(proof));
     }
     if cx.e.arithmetic_for_auto() {
-        return crate::omega::prove_for_auto(cx, goal, cx.span);
+        return crate::omega::prove_for_auto(cx, goal, cx.span, cut_short);
     }
     Ok(None)
 }

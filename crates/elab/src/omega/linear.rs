@@ -407,6 +407,12 @@ pub(super) fn linear_once(
         if matches!(refuted, Err(search::Failure::Depth)) {
             lib.too_deep.set(true);
         }
+        if matches!(
+            refuted,
+            Err(search::Failure::Depth | search::Failure::Budget)
+        ) {
+            lib.cut_short.set(true);
+        }
         // The rows cost no evaluation steps, and each case split searches
         // again: with the records' facts, they count towards the limit that
         // try has ([`super::with_records`]).
@@ -456,6 +462,7 @@ pub(super) fn linear_once(
             if quoted.len() > stated {
                 match again(&problem) {
                     Err(search::Failure::Budget | search::Failure::Depth) => {
+                        lib.cut_short.set(true);
                         quoted.truncate(stated);
                     }
                     // Proved, or a model that agrees with the arms' facts.
