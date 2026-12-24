@@ -6763,6 +6763,7 @@ impl Elaborator {
         // constructors a split leaves out.
         let default_missing = if others.is_empty() {
             let chars = self.decl.char_patterns.borrow();
+            let bytes = self.decl.byte_patterns.borrow();
             let as_chars: Option<Vec<String>> = by_key
                 .values()
                 .map(|rs| match &*rows[rs[0]].pats[j] {
@@ -6784,6 +6785,29 @@ impl Elaborator {
                             list_numbers(items.into_iter(), n),
                             escape_char(example)
                         ),
+                    )
+                }
+                // The values of number patterns on a `Byte`: the example is
+                // a byte too. With all 256 written there is none to offer;
+                // the case is still missing, since coverage doesn't read the
+                // record's proof that the value is under 256.
+                None if by_key.values().all(
+                    |rs| matches!(&*rows[rs[0]].pats[j], Pattern::Num(_, s) if bytes.contains(s)),
+                ) =>
+                {
+                    let listed = list_numbers(by_key.keys().map(|k| k.to_string()), by_key.len());
+                    let example = (0u32..=u32::from(u8::MAX))
+                        .map(BigUint::from)
+                        .find(|k| !by_key.contains_key(&k));
+                    (
+                        "bytes",
+                        match example {
+                            Some(example) => format!("{listed}, such as {example}"),
+                            None => format!(
+                                "{listed}: all 256 are written, but the last arm must still \
+                                 be a variable or `_`"
+                            ),
+                        },
                     )
                 }
                 None => {
@@ -7616,6 +7640,7 @@ impl Elaborator {
         let data = (self.kernel.env.registry())
             .loaded_data(Builtin::Byte)
             .expect("the column's type is `Byte`");
+        self.decl.byte_patterns.borrow_mut().insert(span);
         Ok(CtorPattern {
             data,
             ctor: 0,

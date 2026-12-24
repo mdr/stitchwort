@@ -3228,6 +3228,26 @@ impl Append {
                 .with_note("give one side a type: `(xs: List Nat) ++ ys`");
         }
         let other = cx.show(&self.ty);
+        // Another type declared with the library's `Bytes`' name (a
+        // program's own `Bytes`): the library's is named in full.
+        let g = cx.g();
+        if let Ok(Value::Data(d, _)) = force(&g, self.ty.clone())
+            && let Some(bytes) = g.env.registry().loaded_data(Builtin::Bytes)
+            && d != bytes
+            && g.data(d).name() == g.data(bytes).name()
+        {
+            let library = g.data(bytes).path().to_string();
+            return cx
+                .error(
+                    "E-TYPE-MISMATCH",
+                    format!("`++` joins two texts, two lists or two `{library}`"),
+                    format!(
+                        "this is {} `{other}`, another type than the library's `{library}`",
+                        crate::article(&other)
+                    ),
+                )
+                .with_note("`++` isn't an interface: a type of your own needs its own function");
+        }
         cx.error(
             "E-TYPE-MISMATCH",
             "`++` joins two texts, two lists or two `Bytes`",

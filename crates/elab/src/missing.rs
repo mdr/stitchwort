@@ -721,12 +721,13 @@ impl Elaborator {
                 _ => "_".to_string(),
             };
         }
-        // A `Byte` whose value is a known number is the number pattern that
-        // matches it; split any other way, it shows as its record's cell.
-        if reg.loaded_data(Builtin::Byte) == Some(d)
-            && let Some(Shape::Num(n)) = fields.first().and_then(|value| shapes.get(value))
-        {
-            return n.to_string();
+        // A `Byte` is a number pattern or `_`, never its record's cell,
+        // wherever it sits (a list, a tuple, a field, an argument).
+        if reg.loaded_data(Builtin::Byte) == Some(d) {
+            return match fields.first().and_then(|value| shapes.get(value)) {
+                Some(Shape::Num(n)) => n.to_string(),
+                _ => "_".to_string(),
+            };
         }
         // A text is shown as a literal when every character is known, and
         // as `_` when not: a case a text pattern's characters leave out is
