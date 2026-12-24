@@ -397,7 +397,7 @@ Addresses.zone.call addresses postcode          -- {Http.Client} Result Zone Htt
 | Gap | Today | What is needed |
 |---|---|---|
 | A route doesn't know what it answers with | a handler returns `Http.Response`; the type of a 200's body is in no value | `Http.Endpoint a b` holds the method, the path and `b`'s codec; `Route.serving` takes a handler `a → {…} b` and writes the 200 (or the endpoint's own success status) |
-| `.request` prints only part of what it holds | the held request's headers and body, by design; its query is left out, so a call would lose it **[run, probe]** | an endpoint is made only from a path with no `.request`: a field of the path says so, checked when compiled, as `Http.Routes.hidden` is |
+| `.request` prints only part of what it holds | the held request's headers and body, by design; its query is left out, as `Http.Request.to`'s doc says, so a call would lose it **[run, probe]** | an endpoint is made only from a path with no `.request`: a field of the path says so, checked when compiled, as `Http.Routes.hidden` is |
 | Reading a refusal back | `ApiError.toResponse` only | its `code`, for `Refused`; small |
 | Headers both sides agree on (a token) | not in `Path` | a header hole, later; until then the client adds headers to the call and the server reads them with `.request`, outside the shared definition |
 | The refusals a route may make | nowhere: a `code` is a text, and the client matches it as one (§1.2) | later, if wanted: an endpoint lists its codes. Not proposed now |
