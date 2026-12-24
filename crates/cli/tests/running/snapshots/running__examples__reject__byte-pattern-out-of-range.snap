@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-BYTE-LITERAL] Error: 256 is above 255, so it can't match a `Byte`
+   ╭─[ reject/byte-pattern-out-of-range.sw:7:5 ]
+   │
+ 7 │   | 256 => True
+   │     ─┬─  
+   │      ╰─── 256 is above 255, so it can't match a `Byte`
+   │ 
+   │ Note: a `Byte` is a number from 0 to 255
+───╯

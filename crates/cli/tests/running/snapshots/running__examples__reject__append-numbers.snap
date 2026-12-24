@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: `++` joins two texts or two lists
+[E-TYPE-MISMATCH] Error: `++` joins two texts, two lists or two `Bytes`
    ╭─[ reject/append-numbers.sw:3:17 ]
    │
  3 │ def bad: Nat := 1 ++ 2

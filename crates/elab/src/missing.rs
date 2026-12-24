@@ -637,8 +637,9 @@ impl Elaborator {
     }
 
     /// Takes out of `shapes` what the column at `level` has been split into,
-    /// so that it shows as `_`: its own shape, and a `Char` around it (its
-    /// code is the column a character's numbers are in). Returns them.
+    /// so that it shows as `_`: its own shape, and a `Char` or a `Byte`
+    /// around it (its code, or value, is the column a character's or a
+    /// byte's numbers are in). Returns them.
     fn hide_gap(
         &self,
         level: Option<usize>,
@@ -648,8 +649,13 @@ impl Elaborator {
             return Vec::new();
         };
         let mk_char = self.ev().env.registry().ctor(Builtin::MkChar);
+        let byte = self.ev().env.registry().loaded_data(Builtin::Byte);
         let wrapper = shapes.iter().find_map(|(l, shape)| match shape {
-            Shape::Ctor { d, c, base } if *base == level && mk_char == Some((*d, *c)) => Some(*l),
+            Shape::Ctor { d, c, base }
+                if *base == level && (mk_char == Some((*d, *c)) || byte == Some(*d)) =>
+            {
+                Some(*l)
+            }
             _ => None,
         });
         [Some(level), wrapper]
@@ -714,6 +720,13 @@ impl Elaborator {
                     ),
                 _ => "_".to_string(),
             };
+        }
+        // A `Byte` whose value is a known number is the number pattern that
+        // matches it; split any other way, it shows as its record's cell.
+        if reg.loaded_data(Builtin::Byte) == Some(d)
+            && let Some(Shape::Num(n)) = fields.first().and_then(|value| shapes.get(value))
+        {
+            return n.to_string();
         }
         // A text is shown as a literal when every character is known, and
         // as `_` when not: a case a text pattern's characters leave out is

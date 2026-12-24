@@ -3104,8 +3104,8 @@ pub(super) fn is_int_range(cx: &mut Ctx, a: &Expr, b: &Expr) -> Result<bool> {
     Ok(found)
 }
 
-/// `a ++ b`: `textAppend` for texts, `append` for lists, chosen by the type of
-/// `a`. What in `a` can't say its type yet (a record literal, a `.field`, a
+/// `a ++ b`: `textAppend` for texts, `append` for lists, `Bytes.append` for
+/// `Bytes`, chosen by the type of `a`. What in `a` can't say its type yet (a record literal, a `.field`, a
 /// number) waits in the queue, so `a` is always inferred first and `b`
 /// checked against it. While that type is an unknown, the choice waits for
 /// it as a number group's operator does (stage 7, D2126): `1 ++ 2` is
@@ -3143,6 +3143,9 @@ impl Append {
     pub(super) fn joined(&self, cx: &Ctx) -> Result<Term> {
         let text = builtin_data(cx, Builtin::Text)?;
         let list = builtin_data(cx, Builtin::List)?;
+        // Not bound yet in the core's files before core/Bytes.sw, which
+        // join texts and lists.
+        let bytes = cx.g().env.registry().loaded_data(Builtin::Bytes);
         let head = match force(&cx.g(), self.ty.clone())? {
             Value::Data(d, _) if d == text => {
                 let id = builtin_def(cx, Builtin::TextAppend)?;
@@ -3155,27 +3158,32 @@ impl Append {
                 cx.e.note_operator(self.at, id);
                 Term::app_icit(Term::Def(id), elem, Icit::Implicit)
             }
+            Value::Data(d, _) if Some(d) == bytes => {
+                let id = builtin_def(cx, Builtin::BytesAppend)?;
+                cx.e.note_operator(self.at, id);
+                Term::Def(id)
+            }
             _ => return Err(self.error(cx)),
         };
         Ok(Term::app(Term::app(head, self.a.clone()), self.b.clone()))
     }
 
-    /// What they are isn't a text or a list, or (while their type is an
-    /// unknown, the error if it stays one) nothing says which.
+    /// What they are isn't a text, a list or a `Bytes`, or (while their type
+    /// is an unknown, the error if it stays one) nothing says which.
     pub(super) fn error(&self, cx: &Ctx) -> Diagnostic {
         if let Ok(Value::Neutral(Head::Meta(_), _)) = force(&cx.g(), self.ty.clone()) {
             return cx
                 .error(
                     "E-TYPE-MISMATCH",
-                    "`++` joins two texts or two lists",
-                    "nothing here says whether this joins texts or lists",
+                    "`++` joins two texts, two lists or two `Bytes`",
+                    "nothing here says whether this joins texts, lists or `Bytes`",
                 )
                 .with_note("give one side a type: `(xs: List Nat) ++ ys`");
         }
         let other = cx.show(&self.ty);
         cx.error(
             "E-TYPE-MISMATCH",
-            "`++` joins two texts or two lists",
+            "`++` joins two texts, two lists or two `Bytes`",
             format!("this is {} `{}`", crate::article(&other), other),
         )
     }

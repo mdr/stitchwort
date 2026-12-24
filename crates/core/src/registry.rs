@@ -112,7 +112,6 @@ const LIBRARY: &[Builtin] = &[
     Builtin::BytesDrop,
     Builtin::BytesSlice,
     Builtin::BytesUncons,
-    Builtin::BytesAppend,
     Builtin::BytesConcat,
     Builtin::BytesStartsWith,
     Builtin::BytesFind,
@@ -531,8 +530,10 @@ builtins! {
     ArrayReplicate = "Array.replicate": Def,
     // `Bytes` (std/Bytes/Bytes.sw): a piece of a shared buffer at run time,
     // its operations natives bound by content hash
-    // (crates/rt/src/natives.rs). The type and its equality are in the
-    // core (core/Bytes.sw, core/BytesInstances.sw), the rest in the library
+    // (crates/rt/src/natives.rs). The type, its equality and `append`
+    // (which `++` on two `Bytes` calls, whatever the program imports) are in
+    // the core (core/Bytes.sw, core/BytesInstances.sw), the rest in the
+    // library
     Bytes = "Bytes": Data,
     BytesLength = "Bytes.length": Def,
     BytesGet = "Bytes.get": Def,

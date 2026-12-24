@@ -1259,6 +1259,9 @@ enum NumberKind {
     /// The library's `Fin n`: a number pattern is `FZero` or `FSucc`
     /// (docs/proposals/fin-literals.md).
     Fin,
+    /// The core's `Byte`: a number pattern is the record pattern `{ value =
+    /// k, small = _ }` ([`Elaborator::byte_pattern`]).
+    Byte,
     /// Some other type, or not known.
     Other,
 }
@@ -6080,7 +6083,9 @@ impl Elaborator {
                 // A column of numbers (with variables and `_`) is compared with
                 // numbers. One with a `Zero` or `Succ` pattern is split into
                 // those constructors, and numbers in it count down as it's split.
-                // A column of `Int`s is split by sign first (see `pattern_ctor`).
+                // A column of `Int`s is split by sign first (see `pattern_ctor`),
+                // and one of `Byte`s into its record, whose `value` column is
+                // then compared with numbers.
                 if matches!(**pattern, Pattern::Num(..))
                     && !self.options.numbers_as_succ
                     && !rows.iter().any(|r| {
@@ -6088,7 +6093,7 @@ impl Elaborator {
                     })
                     && !matches!(
                         self.number_kind(types[j].as_ref())?,
-                        NumberKind::Int | NumberKind::Fin
+                        NumberKind::Int | NumberKind::Fin | NumberKind::Byte
                     )
                 {
                     return self.compile_numbers(rows, depth, columns, types, j, span);
@@ -6830,6 +6835,9 @@ impl Elaborator {
             Pattern::Num(n, span) if self.number_kind(ty)? == NumberKind::Fin => {
                 self.fin_pattern(n, ty, *span).map(Some)
             }
+            Pattern::Num(n, span) if self.number_kind(ty)? == NumberKind::Byte => {
+                self.byte_pattern(n, *span).map(Some)
+            }
             Pattern::Record { fields, rest, span } => Ok(Some(match pattern {
                 Cow::Borrowed(Pattern::Record { fields, .. }) => {
                     self.record_pattern(fields, *rest, *span, ty)?
@@ -7242,6 +7250,11 @@ impl Elaborator {
             {
                 NumberKind::Fin
             }
+            Value::Data(d, params)
+                if params.is_empty() && Some(d) == g.env.registry().loaded_data(Builtin::Byte) =>
+            {
+                NumberKind::Byte
+            }
             _ => NumberKind::Other,
         })
     }
@@ -7331,6 +7344,33 @@ impl Elaborator {
             .with_note(format!("a `Fin {n}` is a number below {n}")));
         }
         Ok(())
+    }
+
+    /// The constructor pattern for the number pattern `k` on a `Byte`: its
+    /// record's constructor around `k` on the `value` field and `_` on the
+    /// proof that it is small, as `'L'` is `MkChar 76 _`. Refused when `k`
+    /// is above 255, which no byte's value is.
+    fn byte_pattern<'a>(&self, k: &BigUint, span: Span) -> Result<CtorPattern<'a>> {
+        if *k > BigUint::from(u8::MAX) {
+            return Err(error(
+                "E-BYTE-LITERAL",
+                span,
+                format!("{k} is above 255, so it can't match a `Byte`"),
+            )
+            .with_note("a `Byte` is a number from 0 to 255"));
+        }
+        let data = (self.kernel.env.registry())
+            .loaded_data(Builtin::Byte)
+            .expect("the column's type is `Byte`");
+        Ok(CtorPattern {
+            data,
+            ctor: 0,
+            args: vec![
+                Cow::Owned(Pattern::Num(k.clone(), span)),
+                Cow::Owned(Pattern::Wildcard(span)),
+            ],
+            span,
+        })
     }
 
     /// The constructor pattern for the `Int` literal `k` or `-k`.
