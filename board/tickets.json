@@ -1,5 +1,5 @@
 {
-  "next": 8004,
+  "next": 8009,
   "tickets": [
     {
       "id": 47,
@@ -77476,7 +77476,7 @@
     {
       "id": 7979,
       "title": "A connection to Postgres: sign in, run statements, transactions that run again, close; over Net.connect, tried on a real server",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77608,7 +77608,7 @@
     {
       "id": 7987,
       "title": "Sql: checked text, for queries the pipes can't say: the statement is read against the schema when the program is checked",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77674,7 +77674,7 @@
     {
       "id": 7991,
       "title": "Sql: fold Ordered into Sorted, and build Choice and Shape one on the other",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77740,7 +77740,7 @@
     {
       "id": 7995,
       "title": "task test:postgres: the library's queries and writes, generated, give the model's answers on a real PostgreSQL",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77748,7 +77748,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "The trust list's first line ('each statement means what the model says', docs/proposals/sql-ability.md) tested, not assumed. Its own task: no lane, verifier or tier runs it unasked. Seeds: SW-7974's 41 statements, SW-7979's conformance command.",
+      "body": "The trust list's first line ('each statement means what the model says', docs/proposals/sql-ability.md) tested, not assumed. Its own task: no lane, verifier or tier runs it unasked. Seeds: SW-7974's 41 statements, SW-7979's conformance command.\n\ntask test:postgres: a throwaway PostgreSQL, C and ICU en-US databases, 477 comparisons each at the defaults in 40 to 59 s; larger seeds by hand. Six differences found, kept as known cases: SW-8005. The library has no order on text at all. Model result: Fable, worked, 15 min (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77836,7 +77836,7 @@
     {
       "id": 8001,
       "title": "Migrations: numbered SQL files are the truth; a command runs them on an empty Postgres and writes the schema the compiler compares with the types",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77844,7 +77844,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/typed-database.md section 3. Matt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4206: SQL files.",
+      "body": "docs/proposals/typed-database.md section 3. Matt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4206: SQL files.\n\nSql.Migrate: the schema file written from the migrations, renames named at compile time, a live runner with file hashes, an advisory lock and a transaction per file; tried on PostgreSQL 18.7 (docs/reviews/sql-migrations). A second runner stops rather than waits. Model result: Fable, worked, 18 min (est. 75).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77877,6 +77877,86 @@
       ],
       "epic": "microservice",
       "body": "Described in docs/proposals/sql-library.md ('Tidied before the ability is built on it'): deliverRecorded would go from 15 lines to about 5 (estimated). Also setRow/Keeps lemmas for change and delete.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8004,
+      "title": "Sql: an insert whose key the database makes, answering the new row, with a meaning a proof can use",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/sql-ability.md, question 3 (orchestrator's call: the caller supplies the number in the first version, generated keys next).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8005,
+      "title": "Six places where Std.Sql's model and PostgreSQL differ: a change of an absent row, a column set twice, values past what a column holds, a refusal with no steps",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Found by task test:postgres (SW-7995); docs/reviews/postgres-conformance/agreement.sw, the cases named known:. The first is wrong in meaning (the server says Taken where the model saves); the rest are server errors where the model answers.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8006,
+      "title": "Std.Sql can't order by, or compare, a text column: which order, the server's locale or by code point?",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "No Sql.Ranked Text instance, on purpose. A service will want names in order. PostgreSQL's order depends on the database's collation; collate \"C\" gives code point order, which a model can say. Found by SW-7995.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8007,
+      "title": "SHA-256 of a text for programs, once SW-8000's natives are in; Sql.Migrate then hashes its files itself",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "Found by SW-8001: the runner borrows the database's sha256.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8008,
+      "title": "On connecting, compare the live database with Schema.current, before the service listens",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "typed-database.md section 3, step 4; Sql.Migrate.catalogue and Catalogue.read (SW-8001) are the parts. Trust list item 3 of sql-ability.md. SW-7999 stage 2 plans a comparison: use this.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
