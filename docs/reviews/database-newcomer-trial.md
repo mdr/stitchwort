@@ -68,6 +68,9 @@ The theorem isn't wrong: it is about one request at a time on the model. Chapter
 trusted", and says that serializable transactions cover the rest. It doesn't say that this holds only if
 each handler that reads and then writes is one transaction.
 
+Since then (SW-8129) the service's theorem is stated with `Sql.keeps`, and the proof of the handler without its
+transaction is refused. The diff above is against the proofs as they were.
+
 What would remove it: a hint, or a line in `audit`, for a route that performs more than one database
 operation outside a transaction. Failing that, a sentence in chapter 14 beside the theorem.
 

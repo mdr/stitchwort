@@ -1,6 +1,8 @@
 # What a theorem promises when a handler uses no transaction (SW-8129)
 
-24 December 2026. A paper; nothing here is built. **[run]** means checked with batch 46's compiler and
+24 December 2026. Since built, on a provisional yes to question 1 (D4215): `Sql.keeps`, in
+`std/Sql/Keeps.sw`, with `Sql.keepsAnswering` for the second property, and the law about every mixture,
+`Sql.everyMixtureKeeps`; the sentences of §1 are corrected. The rest is the paper as written. **[run]** means checked with batch 46's compiler and
 library, in the probes of [outside-a-transaction/](outside-a-transaction/); **[read]** means read in our
 code or papers; **[web]** means read in that project's own documentation (links at the end); **[sketch]**
 means neither. The reasoning is mine unless a decision number is given.

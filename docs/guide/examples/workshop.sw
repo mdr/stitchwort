@@ -287,16 +287,16 @@ theorem bookCharged ∀ (shop after: Shop) (bike owner: Text) (id: Nat)
 
 -- begin every-request
 --| Whatever is asked of the service, every finished job still has its
---| charge. Proof idea: the law of whole services
---| (`Http.Routes.everyRespond`) asks one proof for each route; a route
---| that only reads leaves the shop as it was, and the two that write lean
---| on the two theorems above.
+--| charge, with other requests using the database too. Proof idea: the
+--| law of whole services (`Http.Routes.everyRespond`) asks one proof for
+--| each route; a route that only reads leaves the shop as it was, and the
+--| two that write lean on the two theorems above.
 theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Request) (before: shop.Charged):
-    ((Sql.onModel shop way (() => Fail.toResult (() => Throw.toResult (() => respond request)))).fst).Charged :=
+    Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult (() => respond request))) :=
   Http.Routes.everyRespond _ request
     (answer =>
       let service: () → {Throw ApiError, Fail, Sql Shop} Response := () => answer ()
-      ((Sql.onModel shop way (() => Fail.toResult (() => Throw.toResult service))).fst).Charged)
+      Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult service)))
     before
     (allowed => before)
     (
@@ -325,6 +325,17 @@ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Reque
       ()
     )
 -- end every-request
+
+-- begin every-mixture
+--| However many requests come, and however the things they do to the
+--| database fall between one another, every finished job has its charge.
+theorem everyMixtureKeepsCharged ∀ (shop: Shop) (turns: List (Sql.Turn Request)) (before: shop.Charged):
+    (Sql.mixed
+      (request => () => Fail.toResult (() => Throw.toResult (() => respond request)))
+      shop
+      turns).now.Charged :=
+  Sql.everyMixtureKeeps Shop.Charged _ shop turns (request way now => everyRequestKeepsCharged now way request) before
+-- end every-mixture
 
 -- begin settings
 type Settings = { database: Postgres.Settings, port: Nat }
