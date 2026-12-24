@@ -1,5 +1,5 @@
 {
-  "next": 7896,
+  "next": 7898,
   "tickets": [
     {
       "id": 47,
@@ -73326,7 +73326,7 @@
     {
       "id": 7725,
       "title": "E-AUTO-FALSE on a header literal doesn't say which rule failed: a capital, a colon, a control character",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -73335,7 +73335,7 @@
       "epic": "microservice",
       "body": "From SW-7706: withHeader \"Cache-Control\" says only that Http.Header.fine is false. Same family as the message for a false named condition.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74778,7 +74778,7 @@
         "kind:bug",
         "impact:high"
       ],
-      "body": "SW-7762's lane found the cause: auto_wants_equation (crates/elab/src/matching.rs) skips an obligation whose context holds an unsolved unknown (context_open), and the earlier condition's own [auto] proof is one until the declaration ends. Older than SW-7755. Repro: def orAfterTest (xs: List Nat) (a b x: Nat): Nat := if a >= xs.length then 0 else if xs.getLt a == x then 0 else if b >= xs.length || x == 3 then 0 else xs.getLt b. Likely fix: don't count an outstanding [auto] proof as open. Hashes may move; term-generating, so a fresh review.\n\nFinished at f2ab29032d, under review: an unknown that stands for a proof still to come no longer stops an if or match being checked with its equation. No existing hash moves. Model result: Fable then Opus, worked, 64 min for the last leg (mostly builds).\n\nReview: fix first. Ignored unknowns are all proofs, but the search judges a goal holding an unsolved proof as unprovable, so three accepted programs are refused; and one missing bound is blamed on an earlier read. Back with the author.\n\nBoth must-fixes in at 024fb7f49c and 441719d642: an [auto] argument is judged as the queue will search for it; a retry's error names the call that failed. 95 probe runs: nothing main accepts is refused. A short second look asked for. Batch check must run scan_tests:: and undo::tests::. Model result so far: Opus, needed fixes, about 30 min of work in the second round.\n\nSecond look: fix first. An [auto] argument that is data was given a value too early by the if test (Tag 3 example). Back with the author.",
+      "body": "SW-7762's lane found the cause: auto_wants_equation (crates/elab/src/matching.rs) skips an obligation whose context holds an unsolved unknown (context_open), and the earlier condition's own [auto] proof is one until the declaration ends. Older than SW-7755. Repro: def orAfterTest (xs: List Nat) (a b x: Nat): Nat := if a >= xs.length then 0 else if xs.getLt a == x then 0 else if b >= xs.length || x == 3 then 0 else xs.getLt b. Likely fix: don't count an outstanding [auto] proof as open. Hashes may move; term-generating, so a fresh review.\n\nFinished at f2ab29032d, under review: an unknown that stands for a proof still to come no longer stops an if or match being checked with its equation. No existing hash moves. Model result: Fable then Opus, worked, 64 min for the last leg (mostly builds).\n\nReview: fix first. Ignored unknowns are all proofs, but the search judges a goal holding an unsolved proof as unprovable, so three accepted programs are refused; and one missing bound is blamed on an earlier read. Back with the author.\n\nBoth must-fixes in at 024fb7f49c and 441719d642: an [auto] argument is judged as the queue will search for it; a retry's error names the call that failed. 95 probe runs: nothing main accepts is refused. A short second look asked for. Batch check must run scan_tests:: and undo::tests::. Model result so far: Opus, needed fixes, about 30 min of work in the second round.\n\nSecond look: fix first. An [auto] argument that is data was given a value too early by the if test (Tag 3 example). Back with the author.\n\nRound 3 at 706860d0d2, merged with SW-7875 at 888dd69329, for batch 22: 130 probe runs, nothing main accepts is refused; two [auto] arguments on one call blame the right one. Model result: Opus, needed fixes twice (each found by a separate review), then worked.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75251,7 +75251,7 @@
     {
       "id": 7845,
       "title": "NoSuchTool.refuse in an else gives 'expected Response, but this has type {Throw ApiError} _' without saying what is wrong; Refusal.refuse NoSuchTool checks",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -75267,7 +75267,7 @@
     {
       "id": 7846,
       "title": "search with a bare word says 'a hole on its own': say to quote it ('\"header\"'), and that a name with a dot matched nothing as a pattern",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -75283,7 +75283,7 @@
     {
       "id": 7847,
       "title": "Http.Routes {State Nat} is a parse error worded as a record update",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -75783,7 +75783,7 @@
         "kind:bug",
         "impact:medium"
       ],
-      "body": "From SW-7759's lane; main too.\n\nDone at 5202ffc51d, read and accepted: derived instances name their type exactly, and where a type is written a type's name wins over other types' constructors (orchestrator's call: only errors become accepted). Being joined with SW-7759. Model result: Sonnet, worked, 56 min (est. 35; 13+ queuing).",
+      "body": "From SW-7759's lane; main too.\n\nDone at 5202ffc51d, read and accepted: derived instances name their type exactly, and where a type is written a type's name wins over other types' constructors (orchestrator's call: only errors become accepted). Being joined with SW-7759. Model result: Sonnet, worked, 56 min (est. 35; 13+ queuing).\n\nJoined with SW-7759 at df4f1ffad5 (13/13, json test included): for batch 22; hashes and clippy left to its check.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75939,7 +75939,7 @@
         "kind:bug",
         "impact:medium"
       ],
-      "body": "fuzz::the_formatter_never_panics_and_is_idempotent, case 34426 of the standard seed since batch 19's new examples shifted the inputs. Old: batch 15's compiler does it too. Repro: scratchpad g19/f.sw: a guard 'if cell.row\"\"\"<newline>  \"\"\" == other.row && … =>' stays on one line at the first run and breaks at && at the second.\n\nAt d46b55f03f, read and merged for batch 21: a text block is measured where it will be written.",
+      "body": "fuzz::the_formatter_never_panics_and_is_idempotent, case 34426 of the standard seed since batch 19's new examples shifted the inputs. Old: batch 15's compiler does it too. Repro: scratchpad g19/f.sw: a guard 'if cell.row\"\"\"<newline>  \"\"\" == other.row && … =>' stays on one line at the first run and breaks at && at the second.\n\nAt d46b55f03f, read and merged for batch 21: a text block is measured where it will be written.\n\nConfirmed: 183 crate tests, standard fuzz seed and seed 1 pass. Self-hosted formatter: text blocks are outside its slices. Model result: Sonnet, worked, about 30 min of work (60 by the clock).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75962,7 +75962,7 @@
     {
       "id": 7891,
       "title": "A constructor named as a library type (| Text (text: Text)) gives E-MUTUAL-CONSTRUCTOR: say that Text means the constructor here and Std.Text the type",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -76032,6 +76032,36 @@
         "impact:low"
       ],
       "body": "From SW-7875. Also: when a theorem's statement holds a ?, its body's goal isn't listed (the old compiler listed one).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7896,
+      "title": "Formatter bug on a text block with several ${…} holes glued to a name: 'the output doesn't parse: expected ${'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "body": "From SW-7889's extra seeds: FUZZ_SEED=2 FUZZ_CASE=30296; batches 16 and 19 have it too. Reduced: theorem … := rewrite lcg.unfold, lcg.unfol\"\"\" … \"\"\"d then …",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7897,
+      "title": "cost_audit: two tests look for functions the optimiser now inlines (addSmall, recPing), and declared_times_bound_the_calls_counted takes nearly 8 GB",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "body": "Found 24 Dec by a too-wide filter in batch 21: a_bind_with_a_fact_runs_as_bind_on_every_backend ('addSmall isn't in the program'), a_time_that_charges_no_copy_makes_none_on_the_machine ('recPing isn't a function of the lowered program: it was inlined'). Heavy set, not run since the rolling check stopped on 23 Dec. For the third: compare its memory with an older build before calling it a regression.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
