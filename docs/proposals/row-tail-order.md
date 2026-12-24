@@ -18,10 +18,11 @@ routes inside it, and a theorem over `_` for the routes.
   `Emit, Fail, State, Throw`.
 - The routes' row is `{Throw, Fail | ?e}`. Each time a handler performs
   an ability the row doesn't list, `align` calls `extend`, which solves
-  the unknown tail as that ability and a new unknown: `?e := {State Nat
-  | ?r}`, later `?r := {Emit Text | ?r2}`. The trace shows it:
-  `solved ?12 := {State Nat, Emit Text | _}`. So the tail is in the order
-  of first use.
+  the unknown tail as that ability and a new unknown. The trace shows
+  it: `solved ?0 := {State _ | _}`, then `solved ?5 := {Emit _ | _}`,
+  and the row unknown of the call round the list takes what they made,
+  `solved ?12 := {State Nat, Emit Text | _}`. So the tail is in the
+  order of first use.
 - In the theorem the tail meets a closed row first (`solve_tail`), and is
   what that row has left, in that row's order: `solved ?0 := {Emit Text,
   State Nat}`.
@@ -45,13 +46,17 @@ handlers have to be checked again once it is.
 ## Options
 
 **A. Check the call again with the tail known (recommended).** The row
-unknown here belongs to one call: `Http.Routes.respond […] request`
-makes `?e` for its implicit row argument, and every handler in the list
-adds to it. After the call's arguments are checked, look at what `?e`
+unknowns here all sit inside one call, `Http.Routes.respond […]
+request`: the first route's (`?0` above), extended as its handler is
+checked, and the call's own (`?12`), which is made equal to it when the
+list is checked. Which of them the second check has to solve from the
+start, and so which call is the one to check again (the outermost whose
+arguments hold them all, by this trace), is for the build to settle.
+After that call's arguments are checked, look at what its row unknown
 became. If two or more abilities were added by `extend` and they aren't
 in sorted order, take the elaborator back to before the call (the
 snapshot `check::infer::with_own_row` already uses for a lambda whose
-row turned out to lack something) and check the call again with `?e`
+row turned out to lack something) and check the call again with the row
 solved from the start as those abilities, sorted, and a new unknown.
 `RowNeeds::row` already builds exactly that row, sorted, with new
 unknowns for the abilities' arguments. If the second check fails, keep
