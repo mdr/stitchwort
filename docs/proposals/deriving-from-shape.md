@@ -948,21 +948,42 @@ faithful codec, and `Map` of one whose keys are read back from their text
 it by hand for a recursive union (`Tree`), 30 lines that a mark could
 generate. Stage 4's remaining work is that generation.
 
-The text law is stated, not proved:
+**The text law, as built (SW-7807, 24 Dec 2026).** It is proved, in
+`Json/ParseToText.sw` (strings in `Json/ReadString.sw`, numbers in
+`Json/ReadNumber.sw`), with the two conditions it was stated with and no
+other:
 
 ```
 theorem Json.parseToText ∀ (json: Json) (apart: Json.keysApart json) (shallow: Json.depth json ≤ Json.maxDepth):
     Json.parse json.toText = Ok json
 ```
 
-(`Json.keysApart`, every object's keys different, and `Json.depth`, how
-deeply arrays and objects nest, are not defined yet.) Both conditions
-are needed: `{"a":null,"a":null}` is refused by the
-reader (a key a second time), and 129 arrays inside one another are
-refused as too deep; so `decodeText (encodeText x) = Ok x` is false for a
-free-form `Json` field holding either. For a marked type with no `Json`
-or `Map` field the first holds by the mark's checks; depth is bounded
-only for a type that does not hold itself.
+`Json.keysApart` says every object's keys are different, at any depth, and
+`Json.depth` is how deeply arrays and objects nest. Both conditions are
+needed: `{"a":null,"a":null}` is refused by the reader (a key a second
+time), and 129 arrays inside one another are refused as too deep. Nothing
+is asked of strings or numbers, which may have any count of digits since
+SW-7828. `Json.parseWithinToText` is the same for a limit of the caller's
+own.
+
+For a type (`Json/Faithful.sw`):
+
+```
+theorem Json.Faithful.decodeEncodeText ∀ [a: Type] [auto codec: Json.Codec a]
+    (faithful: Json.Faithful a codec) (x: a)
+    (apart: Json.keysApart (Json.encode x)) (shallow: Json.depth (Json.encode x) ≤ Json.maxDepth):
+    Json.decodeText (Json.encodeText x) = Ok x
+```
+
+The conditions stay, about the value's JSON, because they fail for some
+types: a free-form `Json` field may hold either counterexample, and a type
+that holds itself can be too deep. For a record of numbers, text and
+options they hold by computing (`Json.Tests.parcelDecodeText`). What
+remains is to prove them once from the *shape*: the first for every shape
+that passes the mark's checks and has no free-form JSON (a map's keys are
+apart by `Json.FaithfulKey.textsApart`), the second for every shape that
+does not refer to itself, whose depth is then a number computed from the
+shape. That would leave a service's ordinary types with no condition.
 
 ### 5.7 Keeping the promise
 

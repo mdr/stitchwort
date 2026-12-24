@@ -631,9 +631,9 @@ theorem Json.inOrderOfFound ∀ (scope: Described.Scope) (before: List (Text, De
 --| type's description (`back`). Neither is promised by a `Json.Codec`
 --| instance as such, which is any shape and two functions; both are closed
 --| facts about one type, proved from its definition
---| (`Json.Tests.parcelDecodeEncode` is an example). About JSON values, not
---| their text: [`Json.encodeText`] and [`Json.decodeText`] have no such law
---| yet.
+--| (`Json.Tests.parcelDecodeEncode` is an example). About JSON values; for
+--| their text, [`Json.encodeText`] and [`Json.decodeText`], see
+--| [`Json.decodeTextOfDecode`].
 theorem Json.decodeEncode ∀ [a: Type] [auto codec: Json.Codec a]
     (x: a) (fits: Json.fits Described.Scope.empty (Json.shapeOf a) (Json.dataOf x))
     (back: Json.valueOf (Json.dataOf x) = Ok x):
