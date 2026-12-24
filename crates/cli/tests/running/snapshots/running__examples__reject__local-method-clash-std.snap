@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-EXTENSION-CLASH] Error: `List` already has a `length`
+[E-EXTENSION-CLASH] Error: `List` already has `length`
    ╭─[ reject/local-method-clash-std.sw:6:7 ]
    │
  6 │   def List.length (ys: List Nat): Nat := k

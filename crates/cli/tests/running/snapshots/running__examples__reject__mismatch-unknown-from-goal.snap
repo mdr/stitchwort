@@ -1,0 +1,18 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mismatch-unknown-from-goal.sw:17:48 ]
+    │
+ 17 │ def one: Route (Nat → Text) := Route.on parcel byText
+    │                                                ───┬──  
+    │                                                   ╰──── expected `Nat → Nat → Text`, but this has type `Text → Nat → Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mismatch-unknown-from-goal.sw:19:59 ]
+    │
+ 19 │ def listed: List (Route (Nat → Text)) := [Route.on parcel byText]
+    │                                                           ───┬──  
+    │                                                              ╰──── expected `Nat → Nat → Text`, but this has type `Text → Nat → Text`
+────╯

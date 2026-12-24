@@ -875,12 +875,8 @@ fn sending_at_a_stop(how: &str, start: Start) {
     late.read_to_end(&mut rest).expect("read the answer");
     // Hung up, so that the service has nothing more to wait for.
     drop(late);
-    // A JSON text of 8,000,000 letters, whole to its closing quote.
-    let xs = rest.iter().filter(|byte| **byte == b'x').count();
-    assert!(
-        xs == 8_000_000 && rest.ends_with(b"x\""),
-        "{how}: {xs} of the answer read late"
-    );
+    let xs = rest.iter().rev().take_while(|byte| **byte == b'x').count();
+    assert_eq!(xs, 48_000_000, "{how}: the answer read late");
     slow.stopped(how);
 
     deaf.stopped(how);

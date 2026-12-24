@@ -110,6 +110,59 @@ type Postgres.Settings = {
   maxBytes: Nat := 268435456 -- the rows one write's answers may hold in all
 }
 
+--| The settings a service reads from its environment, the variables
+--| named `prefix` and an underscore before each of:
+--|
+--| | variable | is | when it isn't set |
+--| |---|---|---|
+--| | `HOST` | the server's name or address | `127.0.0.1` |
+--| | `PORT` | its port, a number up to 65535 | `5432` |
+--| | `USER` | who to sign in as | a `Fail`: there is no safe guess |
+--| | `NAME` | the database | the user's name |
+--| | `PASSWORD` | the password, kept as a [`Secret`] | none is sent |
+--|
+--| So `Postgres.Settings.fromEnv "SHOP_DB"` reads `SHOP_DB_HOST`,
+--| `SHOP_DB_PORT`, `SHOP_DB_USER`, `SHOP_DB_NAME` and `SHOP_DB_PASSWORD`.
+--| A variable that is set and can't be right (a port that isn't a number,
+--| an empty host, user or name) is a `Fail` that names the variable and,
+--| but for the password, shows what it held. The password is never shown.
+--|
+--| A password is used by SCRAM-SHA-256 only ([`Postgres.SignInWith`]'s
+--| `Password`), which never sends it. Everything else has the record's
+--| defaults; a service that wants another time limit, or a password sent
+--| in the clear over a private link, updates the record it is given, or
+--| builds one by hand.
+--|
+--| ```
+--| import Std (Env, Fail, Postgres)
+--|
+--| def database (): {Env, Fail} Postgres.Settings := Postgres.Settings.fromEnv "SHOP_DB"
+--|
+--| test "only the user must be given" :=
+--|   let read := Env.fixed [("SHOP_DB_USER", "shop")] (() => Fail.toResult database)
+--|   read.map (settings => (settings.address.host, settings.address.port, settings.database))
+--|     == Ok ("127.0.0.1", 5432, "shop")
+--| ```
+def Postgres.Settings.fromEnv (prefix: Text): {Env, Fail} Postgres.Settings :=
+  let filled := (name written: Text) =>
+    if written.isEmpty then Fail.fail "${prefix}_${name} is set and empty" else written
+  let host := filled "HOST" (Env.getOr "${prefix}_HOST" "127.0.0.1")
+  let port :=
+    let written := Env.getOr "${prefix}_PORT" "5432"
+    (written.toNat.filter (n => n ≤ 65535)).orFail "${prefix}_PORT: expected a number up to 65535, got '${written}'"
+  let user :=
+    filled "USER"
+      ((Env.get "${prefix}_USER").orFail "${prefix}_USER is not set: it says who to sign in to the database as")
+  let database := filled "NAME" (Env.getOr "${prefix}_NAME" user)
+  {
+    address = { host, port },
+    user,
+    database,
+    signIn = match Secret.fromEnv "${prefix}_PASSWORD" with
+      | Some password => Password password
+      | None => NoPasswordSent
+  }
+
 --| Why a connection was closed under a write.
 type Postgres.Lost =
   | HungUp -- the server closed the connection

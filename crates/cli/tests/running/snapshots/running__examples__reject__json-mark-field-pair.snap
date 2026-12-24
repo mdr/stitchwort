@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `Route` is marked `@[json]`, and its field `stops` holds a `(Nat, Nat)`, which has no `Json.Codec`
+   ╭─[ reject/json-mark-field-pair.sw:7:23 ]
+   │
+ 7 │ type Route = { stops: List (Nat, Nat) }
+   │                       ───────┬───────  
+   │                              ╰───────── `(Nat, Nat)` doesn't convert
+   │ 
+   │ Note: `(Nat, Nat)` is the library's and has no `Json.Codec`, and a program can't give it one: hold it in a type of your own (`type Reading = new (Nat, Nat)`) and give that type its instance of `Json.Codec` by hand
+───╯

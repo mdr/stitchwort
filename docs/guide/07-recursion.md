@@ -415,7 +415,7 @@ For laws about `head` and `tail`, `Stream.bisim` proves two streams equal from a
 
 ## `Partial`: functions that may not finish
 
-Some functions have no known reason to finish, such as the Collatz sequence. Mark them `Partial`. `Partial` is written in the type like an ability ([chapter 8](08-abilities.md)), and everything that calls a partial function must say `Partial` too:
+Some functions have no known reason to finish, such as the Collatz sequence. Mark them `Partial`. `Partial` is written in the type like an ability ([chapter 8](08-abilities.md)), and everything that calls a partial function must say `Partial` too. It is part of the language, so unlike `IO` it needs no import:
 
 <!-- snippet: partial.sw -->
 ```stitchwort

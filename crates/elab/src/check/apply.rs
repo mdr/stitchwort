@@ -291,12 +291,19 @@ pub(super) fn apply_args_once(
 ) -> Result<(Term, Value)> {
     let mut first_error = None;
     let settled = cx.e.decl.settled.borrow().len();
+    let called = called_definition(&head.0);
     match apply_args_postponing(cx, head, args, supply, &mut first_error, named_head) {
         Err(e) if !crate::undo::fatal(&e) => {
             if cx.e.decl.settled.borrow().len() > settled {
                 settled_call_failed(cx, settled);
             }
-            Err(first_error.map_or(e, |first| *first))
+            let e = first_error.map_or(e, |first| *first);
+            Err(match called {
+                Some((called, before)) => {
+                    crate::field_value::part_made_argument(cx, called, before, args, e)
+                }
+                None => e,
+            })
         }
         result => result,
     }
@@ -689,7 +696,11 @@ pub(super) fn lambda_arg<'a>(
         // The one check that does otherwise is of a divergence case's body
         // in the prelude, which infers by its own rule (`check_special`),
         // and is left to it.
+        //
+        // Nor where an argument around this one is checked again if it
+        // fails: failing is what has it checked with the type known.
         let unknown = value.section_name().is_none()
+            && !cx.e.decl.checked_again.get()
             && !cx.e.divergence_case_body()
             && matches!(
                 force(&cx.g(), dom.clone())?,
@@ -733,8 +744,10 @@ pub(super) fn lambda_arg<'a>(
     let trial = &cx.e.decl.in_place_trial;
     trial.set(trial.get() + usize::from(again));
     // Held if it fails, so a retry inside waits for the check after it.
-    let (checked, _) = holes_retry_as(cx, HolesRetry::Deferred, |cx| {
-        check_arg(cx, &term, value, &dom)
+    let (checked, _) = checked_again(cx, true, |cx| {
+        holes_retry_as(cx, HolesRetry::Deferred, |cx| {
+            check_arg(cx, &term, value, &dom)
+        })
     });
     let trial = &cx.e.decl.in_place_trial;
     trial.set(trial.get() - usize::from(again));
@@ -848,8 +861,11 @@ pub(super) fn explicit_arg<'a>(
         return Ok((applied, None));
     }
     let (checked, deferred) = if ready.snapshot.is_some() {
-        holes_retry_as(cx, HolesRetry::Deferred, |cx| {
-            check_arg(cx, &ready.term, value, &ready.dom)
+        let again = held_if_it_fails(cx, value, &ready.dom)?;
+        checked_again(cx, again, |cx| {
+            holes_retry_as(cx, HolesRetry::Deferred, |cx| {
+                check_arg(cx, &ready.term, value, &ready.dom)
+            })
         })
     } else {
         (check_arg(cx, &ready.term, value, &ready.dom), false)
@@ -860,6 +876,28 @@ pub(super) fn explicit_arg<'a>(
         Err(e) => explicit_arg_failed(cx, ready, value, (e, deferred), held, first_error)
             .map(|applied| (applied, None)),
     }
+}
+
+/// `f` run where a failure isn't an error yet, if `again`
+/// ([`Decl::checked_again`](crate::state::Decl::checked_again)).
+pub(super) fn checked_again<T>(cx: &mut Ctx, again: bool, f: impl FnOnce(&mut Ctx) -> T) -> T {
+    let flag = &cx.e.decl.checked_again;
+    let around = flag.replace(flag.get() || again);
+    let result = f(cx);
+    cx.e.decl.checked_again.set(around);
+    result
+}
+
+/// Whether the argument `value`, about to be checked in place against
+/// `dom` with a snapshot taken, is held for after the expected type if it
+/// fails, as [`explicit_arg_failed`] decides: whether `dom` has unknowns.
+/// Asked only where the answer matters ([`lambda_arg`]): `value` has a
+/// lambda in it, and nothing around it is checked again already.
+#[inline(never)]
+fn held_if_it_fails(cx: &Ctx, value: &Expr, dom: &Value) -> Result<bool> {
+    Ok(!cx.e.decl.checked_again.get()
+        && crate::numbers::has_lambda(value)
+        && crate::interfaces::has_unsolved(cx, dom)?)
 }
 
 /// What [`explicit_arg_ready`] made of an explicit argument.
@@ -1307,10 +1345,10 @@ pub(super) fn by_arguments_in_place(
     dom: &Value,
 ) -> Result<Option<(Term, Value)>> {
     let snapshot = crate::undo::Snapshot::take(cx);
-    let inferred = (|| {
+    let inferred = checked_again(cx, true, |cx| {
         let (arg, found) = infer(cx, value)?;
         insert(cx, arg, found)
-    })();
+    });
     let (arg, found) = match inferred {
         Ok(inferred) => inferred,
         Err(e) if crate::undo::fatal(&e) => return Err(e),
@@ -2191,6 +2229,22 @@ pub(super) fn explicit_arguments(term: &Term) -> usize {
         term = f.strip_loc();
     }
     given
+}
+
+/// The definition an application calls, if it is one, and how many explicit
+/// arguments it is already given.
+#[inline(never)]
+fn called_definition(term: &Term) -> Option<(stitchwort_core::DefId, usize)> {
+    let mut term = term.strip_loc();
+    let mut given = 0;
+    while let Term::App(f, _, icit) = term {
+        given += usize::from(*icit == Icit::Explicit);
+        term = f.strip_loc();
+    }
+    match term {
+        Term::Def(id) => Some((*id, given)),
+        _ => None,
+    }
 }
 
 /// The note for an unbracketed negative argument, `n -1`, where the function

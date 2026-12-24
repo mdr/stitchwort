@@ -1,7 +1,6 @@
 -- expect-error: E-MARK-FIELD
--- `@[json.text]` and `@[json.digits]` are for a field that is the number
--- itself. Inside a list only the bounded type is a way out, and the note
--- says so.
+-- A plain number inside a field's type is refused as one alone is, and the
+-- note says what to write: the bounded type, or an attribute on the field.
 import Std (Int, List)
 
 @[json]

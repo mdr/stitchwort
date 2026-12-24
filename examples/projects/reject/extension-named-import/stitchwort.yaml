@@ -1,4 +1,5 @@
 # expect-error: E-UNKNOWN-FIELD
 # Importing names from P.Spec doesn't bring its functions on other
-# namespaces' types: only `(..)` does.
+# namespaces' types: only `(..)` or the function's own name
+# (`import P.Spec (Grid.probe)`) does.
 sources: [src]

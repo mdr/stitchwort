@@ -144,6 +144,8 @@ def main(): {IO} ExitStatus :=
   status
 ```
 
+The program's own arguments go after `--`; what comes before it is for `stitchwort run`:
+
 <!-- output: run exit-status.sw -- clean -->
 ```text
 exit status 0

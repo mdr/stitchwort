@@ -1,8 +1,8 @@
 -- The program `tests/running/net.rs` runs for what a stop finds a program in
 -- the middle of: sending an answer nobody takes, a handler that computes for
 -- longer than the stop allows, and a connection that is never answered.
-import Std (Duration, Fail, Http, IO, Nat, Net, Text, Throw)
-import Std.Http (ApiError, Hole, Path, Route)
+import Std (Bytes, Duration, Fail, Http, IO, List, Nat, Net, Text, Throw)
+import Std.Http (ApiError, Hole, Path, Route, Status)
 import Std.Http.Method (Get)
 
 -- Computes for far longer than any limit here, given a large enough `left`.
@@ -10,9 +10,13 @@ def busy: (left total: Nat) → Nat
   | 0, total => total
   | Succ left, total => busy left ((total * 31 + left) % 1000003)
 
+-- 48,000,000 bytes: more than a connection holds unread, where the system
+-- lets its buffers grow to 32 MB and more.
+def big: Http.Response :=
+  { Http.Response.empty Status.ok | body = Bytes.concat (List.replicate 48 (Text.repeat "x" 1000000).utf8) }
+
 def routes: Http.Routes e := [
-  -- More than a connection holds unread.
-  Route.fixed Get (Path.from "big") (() => Http.ok (Text.repeat "x" 8000000)),
+  Route.fixed Get (Path.from "big") (() => big),
   Route.on Get (Path.from "busy" |> .hole (Hole.nat "count")) (count => Http.ok "${busy count 0}")
 ]
 
