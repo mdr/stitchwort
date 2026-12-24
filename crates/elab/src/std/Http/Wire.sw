@@ -279,7 +279,7 @@ type Http.Wire.Chunks =
 --| extensions and trailers are refused. The chunks are pieces of the
 --| input, joined once at the end. Reading on from a `Wait`, with more bytes
 --| after its `bytes`, gives what reading the whole from the start gives
---| (tested, [`Http.Wire.Tests.agreesAlong`]; not proved).
+--| ([`Http.Wire.chunksResumed`]).
 @[tailrec]
 def Http.Wire.chunks (left: Nat) (pieces: List Bytes) (bytes: Bytes): Http.Wire.Chunks
     decreasing bytes.length
@@ -554,31 +554,12 @@ def Http.Reader.answer (reader: Http.Reader) (stepped: Option (Http.Reading, Htt
 --|
 --| Until then the answers are [`Http.read`]'s: asked after each piece
 --| arrives, the reader gives the requests that `Http.read` gives from all
---| the bytes at once, one after another, neither sooner nor later (tested
---| over generated requests, [`Http.Wire.Tests.agreesAlong`]; not proved). That the answers don't depend
---| on how the bytes between two askings were cut is proved
---| ([`Http.Reader.feedFeedAlike`], [`Http.Reader.nextAlike`]).
+--| the bytes at once, one after another, neither sooner nor later
+--| ([`Http.Reader.readingsAgree`]). Nor do they depend on how the bytes
+--| between two askings were cut ([`Http.Reader.feedFeedAlike`],
+--| [`Http.Reader.nextAlike`]).
 def Http.Reader.next (reader: Http.Reader): (Http.Reading, Http.Reader) :=
   Http.Reader.answer reader (Http.Reader.step reader.limits reader.stage reader.need reader.size (() => reader.joined))
-
---| Joining pieces with one more at the end is joining them and appending
---| it.
-theorem Bytes.concatListsSnoc ∀ (pieces: List Bytes) (last: Bytes):
-    Bytes.concatLists (List.append pieces [last]) = List.append (Bytes.concatLists pieces) last.toList :=
-  match pieces with
-    | [] => List.appendNil last.toList
-    | [piece, ..rest] =>
-      rewrite Bytes.concatListsSnoc rest last then
-        Eq.flipped (List.appendAssoc piece.toList (Bytes.concatLists rest) last.toList)
-
---| Joining pieces with one more at the end is joining them and appending
---| it.
-theorem Bytes.concatSnoc ∀ (pieces: List Bytes) (last: Bytes):
-    Bytes.concat (List.append pieces [last]) = (Bytes.concat pieces).append last :=
-  Bytes.toListInjective
-    (Bytes.concat (List.append pieces [last]))
-    ((Bytes.concat pieces).append last)
-    (Bytes.concatListsSnoc pieces last)
 
 --| One more piece puts its bytes at the end of what a reader holds.
 theorem Http.Reader.joinPiece ∀ (unread: Bytes) (pieces: List Bytes) (piece: Bytes):
@@ -743,8 +724,8 @@ theorem Http.Reader.answerAlike ∀ (a b: Http.Reader)
 --| Two readers that differ only in how their bytes are cut into pieces
 --| answer the same, and the readers they leave differ only so. With
 --| [`Http.Reader.feedFeedAlike`]: between one asking and the next, how the
---| bytes arrived doesn't matter. (That asking part-way through changes
---| nothing either is tested, [`Http.Wire.Tests.agreesAlong`], not proved.)
+--| bytes arrived doesn't matter. That asking part-way through changes
+--| nothing either is [`Http.Reader.readingsAgree`].
 theorem Http.Reader.nextAlike ∀ (a b: Http.Reader)
     (alike: Http.Reader.Alike a b):
     a.next.fst = b.next.fst ∧ Http.Reader.Alike a.next.snd b.next.snd :=

@@ -36,6 +36,11 @@ theorem Nat.mulRightCancelBool ∀ [a b c: Nat] (nz: c ≠ 0): (a * c == b * c) 
   if same: a = b then rewrite same, DecEq.refl (b * c), DecEq.refl b
   else rewrite DecEq.falseOfNe same, DecEq.falseOfNe (e => same (Nat.mulRightCancel a b c nz e))
 
+--| A test of equality that fails, fails the other way round too.
+theorem DecEq.falseFlipped ∀ [auto eq: DecEq a] (x y: a) (h: (x == y) = False): (y == x) = False := match e: y == x with
+  | False => byComputing
+  | True => (DecEq.soundFalse x y h (DecEq.sound e).flipped).impossible
+
 --| A value is never `!=` to itself.
 theorem DecEq.neSelf ∀ [auto eq: DecEq a] (x: a): ((x != x): Bool) = False := match e: ((x != x): Bool) with
   | True => (DecEq.neTrue e byComputing).impossible

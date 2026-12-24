@@ -22,6 +22,11 @@ theorem List.sumFrom ∀ [auto add: Add a] (xs: List a) (z: a): List.foldLeft xs
 theorem List.sumCons ∀ [auto add: Add a] (x: a) (xs: List a): List.sum [x, ..xs] = x + List.sum xs :=
   Eq.trans (Eq.cong (t => List.foldLeft xs t Add.add) (add.zeroAdd x)) (List.sumFrom xs x)
 
+--| The sum of `count` copies of `value` is `count * value`.
+theorem List.sumReplicate ∀ (count value: Nat): (List.replicate count value).sum = count * value := match count with
+  | Zero => byComputing
+  | Succ n => rewrite List.sumCons value (List.replicate n value), List.sumReplicate n value then arithmetic
+
 theorem List.sumAppend ∀ [auto add: Add a] (xs ys: List a): List.sum (List.append xs ys) = List.sum xs + List.sum ys :=
   match xs with
     | [] => Eq.flipped (add.zeroAdd (List.sum ys))

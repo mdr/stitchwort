@@ -181,6 +181,21 @@ theorem Nat.modZero ∀ (n: Nat): n % 0 = n := match n with | Zero | Succ _ => b
 --| `(n / d) * d <= n`: the quotient never overshoots.
 theorem Nat.divMulLe ∀ (n d: Nat): (n / d) * d ≤ n := Nat.divFuelLe n n d
 
+--| At most `d` shares of `n / d` fit in `n`.
+theorem Nat.mulDivLe ∀ (k n d: Nat) (within: k ≤ d): k * (n / d) ≤ n :=
+  Nat.leTrans
+    (k * (n / d))
+    (d * (n / d))
+    n
+    (Nat.leMulRight k d (n / d) within)
+    (rewrite Nat.mulComm d (n / d) then Nat.divMulLe n d)
+
+--| A sum split into `more + 1` equal shares, the remainder dropped: all
+--| the shares but one fit in the sum, so the last, which takes what is
+--| left, is not below zero.
+theorem Nat.sharesFit ∀ (pence more: Nat): more * (pence / Succ more) ≤ pence :=
+  Nat.mulDivLe more pence (Succ more) (Nat.leSucc more)
+
 theorem Nat.divModEq ∀ (n d: Nat): n = (n / d) * d + n % d :=
   Eq.flipped (Nat.addSubCancel ((n / d) * d) n (Nat.divMulLe n d))
 
