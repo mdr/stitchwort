@@ -73189,7 +73189,9 @@
       "body": "Found by SW-7669: ++ is wired to Text and List, so it is Bytes.append a b; a Byte is matched through byte.value.",
       "created": "2026-12-23",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "90c7f64ab2"
+      ]
     },
     {
       "id": 7717,
@@ -77093,22 +77095,24 @@
     {
       "id": 7957,
       "title": "Reaching a ? gives exit 1 from run and exit 2 from a built executable",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
-      "body": "docs/reviews/handler-runtime-audit.md finding 3 (SW-7940).",
+      "body": "docs/reviews/handler-runtime-audit.md finding 3 (SW-7940).\n\nOrchestrator's call: status 1 everywhere, as D3777 gives run. Mention to Matt: visible to users.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "44fdd68d1e"
+      ]
     },
     {
       "id": 7958,
       "title": "The effect fuzzer also runs with STITCHWORT_DIRECT=0, built executables and --optimize, and State and Throw from std; the audit's programs become tests",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77118,7 +77122,9 @@
       "body": "docs/reviews/handler-runtime-audit.md (SW-7940), gen.py.txt and its table of which test takes which program.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "44fdd68d1e"
+      ]
     },
     {
       "id": 7959,
@@ -77138,7 +77144,7 @@
     {
       "id": 7960,
       "title": "run --js loses what was printed when it is stopped by SIGTERM",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77149,7 +77155,9 @@
       "body": "docs/reviews/handler-runtime-audit.md finding 2 (SW-7940): prints, then loops; the other runners keep the line.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "44fdd68d1e"
+      ]
     },
     {
       "id": 7961,
