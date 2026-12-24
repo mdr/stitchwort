@@ -1,4 +1,4 @@
-PostgreSQL 18.6 on aarch64-apple-darwin25.6.0, compiled by clang version 21.1.8, 64-bit
+PostgreSQL 18.6 on x86_64-pc-linux-gnu, compiled by clang version 21.1.8, 64-bit
 a loan of a book that isn't there: refused: Missing "loans" "book" "books"
 a book removed while a loan points at it: refused: StillUsed "books" "loans" "book"
 a loan whose number is taken and whose book isn't there: refused: Taken "loans"
@@ -29,3 +29,29 @@ read outside a transaction: failed: the database's answer doesn't read: loans.id
 a loan after them all: answered saved
 loans from 90 on as psql reads them (id|book):
   93|2
+a unique bike, declared:
+  note: the schema names no migrations: whether all have run was not checked
+  PostgreSQL: Taken "jobs"; the model: Taken "jobs"
+a unique index that takes RED for red:
+  refused to start: stop: jobs: the unique index one_bike compares by the collation nocase, which is nondeterministic: it takes texts for equal that the model holds apart, so it refuses rows the model saves
+  refused to start: note: the schema names no migrations: whether all have run was not checked
+the same, accepted by name:
+  note: accepted: jobs: the unique index one_bike compares by the collation nocase, which is nondeterministic: it takes texts for equal that the model holds apart, so it refuses rows the model saves
+  note: the schema names no migrations: whether all have run was not checked
+  PostgreSQL: Fail, the database failed inside a transaction, and nothing of it was saved: a new row of jobs was refused by a rule of the database's that the program doesn't declare, for no row there shares a declared key with it (the unique and exclusion constraints on it are jobs_pkey, one_bike). Declare a unique column with `withUnique`; keep any other rule in a transaction that reads before it writes, and drop it from the database; the model: saved
+a unique bike that includes the owner, declared as a key of both:
+  refused to start: stop: jobs: the schema says (bike, owner) is unique, and the database doesn't keep it so: a second row the model refuses would be saved
+  refused to start: stop: jobs: the database keeps (bike) unique, and the schema doesn't say so: a row the model saves would be refused
+  refused to start: note: the schema names no migrations: whether all have run was not checked
+a unique bike the program doesn't declare, its tables not given:
+  note: the program's tables were not compared with the schema, so a unique column that a table value leaves out is only found when an insert it refuses fails: give them to `Sql.overPostgres`, as `tables := [Jobs.table.described, …]`
+  note: the schema names no migrations: whether all have run was not checked
+  PostgreSQL: Fail, the database failed inside a transaction, and nothing of it was saved: a new row of jobs was refused by a rule of the database's that the program doesn't declare, for no row there shares a declared key with it (the unique and exclusion constraints on it are jobs_pkey, one_bike). Declare a unique column with `withUnique`; keep any other rule in a transaction that reads before it writes, and drop it from the database; the model: saved
+an exclusion constraint, accepted by name:
+  note: accepted: jobs: the constraint one_bike: EXCLUDE USING btree (bike WITH =)
+  note: the schema names no migrations: whether all have run was not checked
+  PostgreSQL: Fail, the database failed inside a transaction, and nothing of it was saved: a new row of jobs was refused by a rule of the database's that the program doesn't declare, for no row there shares a declared key with it (the unique and exclusion constraints on it are jobs_pkey, one_bike). Declare a unique column with `withUnique`; keep any other rule in a transaction that reads before it writes, and drop it from the database; the model: saved
+a number already used, of a database that makes them:
+  note: the program's tables were not compared with the schema, so a unique column that a table value leaves out is only found when an insert it refuses fails: give them to `Sql.overPostgres`, as `tables := [Jobs.table.described, …]`
+  note: the schema names no migrations: whether all have run was not checked
+  PostgreSQL: Err (Taken "jobs"); the model: Ok 2
