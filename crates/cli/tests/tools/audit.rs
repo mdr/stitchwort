@@ -148,7 +148,9 @@ fn vacuous_hypotheses_warn_and_fail_only_with_strict() {
 /// hypotheses shows they can hold together: the warning becomes a pass.
 #[test]
 fn a_witness_answers_the_vacuity_warning() {
-    let rare = "theorem rare (n: Nat) (h: n = 123456789): n + 1 = 123456790 := arithmetic\n";
+    // The hypothesis fixes `n` by its square: the search tries the numbers a
+    // statement writes and their neighbours, so `n = 123456789` would hold.
+    let rare = "theorem rare (n: Nat) (h: n * n = 15241578750190521): n + 0 = n := arithmetic\n";
     let (code, out) = audit_file("no-witness", rare, &["--strict"]);
     assert_eq!(code, 1, "{out}");
     assert!(
@@ -156,7 +158,7 @@ fn a_witness_answers_the_vacuity_warning() {
         "{out}"
     );
     let witnessed = format!(
-        "{rare}\ntheorem rareExample: 123456789 + 1 = 123456790 := rare 123456789 byComputing\n"
+        "{rare}\ntheorem rareExample: 123456789 + 0 = 123456789 := rare 123456789 byComputing\n"
     );
     let (code, out) = audit_file("witness", &witnessed, &["--strict", "--verbose"]);
     assert_eq!(code, 0, "{out}");
@@ -185,8 +187,8 @@ fn a_nickname_does_not_hide_the_warned_theorems_binders() {
 /// arguments, isn't a witness.
 #[test]
 fn a_theorem_that_only_mentions_the_warned_one_is_no_witness() {
-    let source = "theorem rare (n: Nat) (h: n = 123456789): n + 1 = 123456790 := arithmetic\n\n\
-                  theorem usesRare (n: Nat) (h: n = 123456789): n + 1 = 123456790 := rare n h\n";
+    let source = "theorem rare (n: Nat) (h: n * n = 15241578750190521): n + 0 = n := arithmetic\n\n\
+                  theorem usesRare (n: Nat) (h: n * n = 15241578750190521): n + 0 = n := rare n h\n";
     let (_, out) = audit_file("mention", source, &[]);
     assert!(out.starts_with("! rare\n"), "{out}");
     assert!(out.contains("! usesRare\n"), "{out}");
@@ -798,4 +800,142 @@ fn a_list_of_a_type_named_nat_is_not_a_list_of_std_nat() {
     // The counterexample is in the diagnostic, on stderr.
     let out = String::from_utf8(output.stderr).unwrap();
     assert!(out.contains("ys = [0, 0, 0, 0, 0, 0, 0]"), "{out}");
+}
+
+// What `main` trusts beyond the kernel (SW-7606).
+
+/// A program that prints, reads the clock and a file, and adds. A handler
+/// counts for every operation it has an arm for, so the clock's three and
+/// the disk's four are all listed.
+const TOUCHES: &str = "import Std (Clock, Files, Instant)\n\n\
+    def main(): {IO} () :=\n  \
+    let now := Clock.real (() => Clock.now ())\n  \
+    let found := Files.onDisk (() => Files.read \"a.txt\".toPath)\n  \
+    IO.print \"${now.toMicros + 1} ${found.isOk}\"\n";
+
+#[test]
+fn a_program_s_operations_and_natives_are_named_in_short() {
+    let (code, out) = audit_file("trust", TOUCHES, &[]);
+    assert_eq!(code, 0, "{out}");
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(
+        lines[0],
+        "What `main` trusts beyond the kernel (each explained by `--trust`):"
+    );
+    assert_eq!(lines[1], "  outside itself, it can do 8 things:");
+    assert_eq!(
+        lines[2],
+        "    IO.print, clock.now, clock.elapsed, clock.pause, file.read, file.write, file.list, file.info"
+    );
+    assert!(
+        lines[3].ends_with(" definitions run as the runtime's own code, not as written:"),
+        "{out}"
+    );
+    assert!(out.contains("Nat.add"), "{out}");
+    assert!(lines.iter().all(|line| line.len() <= 100), "{out}");
+    assert_eq!(
+        lines.last().copied(),
+        Some("audited 0 theorems: 0 failed, 0 with warnings, 0 passed")
+    );
+}
+
+#[test]
+fn trust_explains_each_operation_and_native() {
+    let (code, out) = audit_file("trust-detail", TOUCHES, &["--trust"]);
+    assert_eq!(code, 0, "{out}");
+    let squeezed: Vec<String> = (out.lines())
+        .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect();
+    for line in [
+        "IO.print writes a line to standard output (in `main`)",
+        "clock.now reads the date and time (in `Clock.real`)",
+        "file.read reads a file (in `Files.onDisk`)",
+        "arithmetic on whole numbers",
+    ] {
+        assert!(
+            squeezed.iter().any(|l| l == line),
+            "no line {line:?} in:\n{out}"
+        );
+    }
+    // Each native is named by the definition it stands for, with its place.
+    assert!(
+        out.lines()
+            .any(|l| l.trim_start().starts_with("Nat.add ") && l.contains(".sw:")),
+        "{out}"
+    );
+    // What the program doesn't reach isn't listed.
+    assert!(
+        !out.contains("net.listen") && !out.contains("env.get"),
+        "{out}"
+    );
+}
+
+#[test]
+fn a_program_that_touches_nothing_says_so_and_a_library_says_nothing() {
+    let (_, out) = audit_file("trust-pure", "def main(): () := ()\n", &[]);
+    assert!(
+        out.contains("outside itself, it can do nothing: it performs no operation of `IO`"),
+        "{out}"
+    );
+    let (_, out) = audit_file("trust-library", CLEAN, &["--trust"]);
+    assert_eq!(
+        out,
+        "audited 1 theorem: 0 failed, 0 with warnings, 1 passed\n"
+    );
+}
+
+#[test]
+fn json_lists_what_main_trusts() {
+    let (code, out) = audit_file("trust-json", TOUCHES, &["--json"]);
+    assert_eq!(code, 0, "{out}");
+    let json: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let trust = &json["trust"][0];
+    let names: Vec<&str> = (trust["operations"].as_array().unwrap().iter())
+        .map(|op| op["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names[..2], ["IO.print", "clock.now"]);
+    assert!(
+        names.contains(&"file.read") && !names.contains(&"net.listen"),
+        "{names:?}"
+    );
+    assert_eq!(trust["operations"][1]["does"], "reads the date and time");
+    assert_eq!(trust["operations"][1]["by"], "Clock.real");
+    assert!(
+        (trust["natives"].as_array().unwrap().iter()).any(|n| n["name"] == "Nat.add"),
+        "{out}"
+    );
+}
+
+/// The guide's service: what its owner is told it can touch.
+#[test]
+fn the_guide_s_service_can_listen_print_and_read_its_port_and_nothing_else() {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let output = stitchwort(
+        &repo,
+        &["audit", "docs/guide/examples/quotes.sw", "--no-search"],
+    );
+    let out = String::from_utf8(output.stdout).unwrap();
+    let lines: Vec<&str> = out.lines().collect();
+    let at = (lines.iter())
+        .position(|l| l.contains("outside itself"))
+        .unwrap_or_else(|| panic!("{out}"));
+    let until = (lines.iter())
+        .position(|l| l.contains("definitions run as"))
+        .unwrap_or_else(|| panic!("{out}"));
+    let line = &lines[at..until].join(" ");
+    for name in [
+        "IO.print",
+        "clock.elapsed",
+        "net.listen",
+        "net.accept",
+        "net.send",
+        "stop.heed",
+        // `PORT`, which `main` reads before it listens.
+        "env.get",
+    ] {
+        assert!(line.contains(name), "{line}");
+    }
+    for name in ["file.", "IO.readLine", "IO.args"] {
+        assert!(!line.contains(name), "{line}");
+    }
 }

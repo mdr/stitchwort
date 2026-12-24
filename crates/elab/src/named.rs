@@ -93,14 +93,14 @@ pub(crate) fn signature(cx: &Ctx, ty: &Value) -> Result<Signature> {
             continue;
         }
         match force(&g, ty.clone())? {
-            Value::Pi(x, icit, dom, cod, _) => {
+            Value::Pi(x, icit, dom, cod, binder) => {
                 params.push(Param {
                     name: x,
                     icit,
                     ty: Some((*dom).clone()),
                     default: false,
                 });
-                ty = cod.apply(&g, Value::var(level))?;
+                ty = cod.open(&g, level, binder)?;
                 level += 1;
             }
             Value::Neutral(Head::Meta(_), _) => {
@@ -716,7 +716,7 @@ fn bind_missing(
         cx.bind_hidden((*name).clone(), dom.clone());
         let applied = (
             Term::app(term.shift(&g, 1, 0)?, Term::Var(0)),
-            cod.apply(&g, Value::var(at))?,
+            cod.apply(&g, cx.env[at].clone())?,
         );
         let (body, body_ty, _) = bind_missing(cx, applied, &slots[i + 1..], base, true)?;
         let body_ty = cx.quote_folded(&body_ty)?;
@@ -890,13 +890,13 @@ pub(crate) fn dependencies(cx: &Ctx, ty: &Value) -> Result<Vec<Vec<usize>>> {
             ty = value;
             continue;
         }
-        let Value::Pi(_, _, dom, cod, _) = force(&g, ty.clone())? else {
+        let Value::Pi(_, _, dom, cod, binder) = force(&g, ty.clone())? else {
             return Ok(out);
         };
         let i = out.len();
         let dom = quote_or_written(&g, base + i, &dom)?.0;
         out.push((0..i).filter(|j| dom.mentions(i - 1 - j)).collect());
-        ty = cod.apply(&g, Value::var(base + i))?;
+        ty = cod.open(&g, base + i, binder)?;
     }
 }
 

@@ -3510,6 +3510,9 @@ impl Elaborator {
                     k.starts_with("Std.")
                         && short(k) == name.text
                         && parent(k).is_some_and(|p| p.contains('.'))
+                        // A local definition (`f.go`) is in the table only
+                        // once its file has loaded, and no import brings it.
+                        && !self.tables.helper_keys.contains_key(k.as_str())
                         && self.suggests_bare(k)
                 })
                 .collect();
@@ -4745,6 +4748,29 @@ const MEANING_TABLE: &[(&str, &[&str], &[&str])] = &[
         &["isAlphaNum", "isAlnum", "isAlphanumeric"],
         &["isAsciiAlphanumeric"],
     ),
+    // Case is ASCII's only: the library has no Unicode case conversion.
+    (
+        "Char",
+        &[
+            "toUpper",
+            "toUpperCase",
+            "toUppercase",
+            "upper",
+            "uppercase",
+        ],
+        &["toAsciiUpper"],
+    ),
+    (
+        "Char",
+        &[
+            "toLower",
+            "toLowerCase",
+            "toLowercase",
+            "lower",
+            "lowercase",
+        ],
+        &["toAsciiLower"],
+    ),
     ("Char", &["ord", "code", "toInt", "toCode"], &["toNat"]),
     ("Char", &["chr", "ofNat"], &["fromNat"]),
     ("List", &["size", "len", "count"], &["length"]),
@@ -4772,6 +4798,28 @@ const MEANING_TABLE: &[(&str, &[&str], &[&str])] = &[
     ("List", &["empty", "null", "isNull"], &["isEmpty"]),
     ("List", &["push", "add", "concatenate"], &["append"]),
     ("Text", &["size", "len"], &["length"]),
+    (
+        "Text",
+        &[
+            "toUpper",
+            "toUpperCase",
+            "toUppercase",
+            "upper",
+            "uppercase",
+        ],
+        &["toAsciiUpper"],
+    ),
+    (
+        "Text",
+        &[
+            "toLower",
+            "toLowerCase",
+            "toLowercase",
+            "lower",
+            "lowercase",
+        ],
+        &["toAsciiLower"],
+    ),
     ("Text", &["includes", "has"], &["contains"]),
     ("Text", &["strip"], &["trim"]),
     ("Text", &["parseInt"], &["toInt", "toNat"]),
@@ -4951,7 +4999,7 @@ fn other_systems_word(word: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{edit_distance, near_miss};
+    use super::{edit_distance, meaning_suggestions, near_miss};
 
     #[test]
     fn edit_distance_counts_an_adjacent_transposition_once() {
@@ -4966,6 +5014,24 @@ mod tests {
         assert_eq!(edit_distance("kitten", "sitting"), 3);
         assert_eq!(edit_distance("", "ab"), 2);
         assert_eq!(edit_distance("same", "same"), 0);
+    }
+
+    #[test]
+    fn case_conversion_by_another_name_is_the_ascii_one() {
+        for (namespace, written, meant) in [
+            ("Std.Text", "toUpper", "toAsciiUpper"),
+            ("Std.Text", "toLowerCase", "toAsciiLower"),
+            ("Std.Char", "toUpper", "toAsciiUpper"),
+            ("Char", "toLower", "toAsciiLower"),
+        ] {
+            assert_eq!(
+                meaning_suggestions(namespace, written, |_| true),
+                [meant],
+                "{namespace}.{written}"
+            );
+        }
+        // Only a name that is declared is suggested.
+        assert!(meaning_suggestions("Std.Text", "toUpper", |_| false).is_empty());
     }
 
     #[test]

@@ -32,14 +32,33 @@ pub fn doing(what: Option<String>) {
 }
 
 /// What the program last said it was doing, if it hasn't finished it: one
-/// line, with anything that would start another left out. For the thread
-/// that ends a program at its limit, not for a signal handler: it takes a
-/// lock.
+/// line, with anything that would start another left out (the control
+/// characters, and the line and paragraph separators U+2028 and U+2029).
+/// Marks that change the direction of text are the library's to write out
+/// before it says what it is doing (`Http.Serve.doing`), by the rule its
+/// other lines use. For the thread that ends a program at its limit, not for a signal
+/// handler: it takes a lock.
 pub fn still_doing() -> Option<String> {
     let doing = DOING.lock().unwrap_or_else(PoisonError::into_inner);
-    doing
-        .as_ref()
-        .map(|what| what.chars().filter(|c| !c.is_control()).collect())
+    doing.as_ref().map(|what| {
+        what.chars()
+            .filter(|c| !c.is_control() && !matches!(c, '\u{2028}' | '\u{2029}'))
+            .collect()
+    })
+}
+
+/// How long after the limit a program asked for it is ended. The library
+/// plans its stop to the limit itself (`Http.Serve.stopEnd`): a request
+/// answered at the last moment is followed by the service's last line and
+/// `main` returning, which take a moment more. Without this the catcher
+/// and the program race there, and a stop that was clean can end with the
+/// signal's status in place of the program's own.
+pub const MARGIN: Duration = Duration::from_millis(250);
+
+/// When to end a program that was asked to stop and given `limit`: that
+/// long from the asking, and [`MARGIN`] more.
+pub fn end_after(limit: Duration) -> Duration {
+    limit.saturating_add(MARGIN)
 }
 
 /// From now on the first signal asks the program to stop: a byte goes to
@@ -77,6 +96,18 @@ mod tests {
 
     use super::*;
 
+    /// A program that keeps to the limit it asked for is never ended at
+    /// it: the catcher waits longer, by enough for `main` to return.
+    #[test]
+    fn the_program_is_ended_a_margin_after_its_own_limit() {
+        for limit in [Duration::ZERO, Duration::from_secs(8), Duration::MAX] {
+            assert!(end_after(limit) >= limit);
+        }
+        let limit = Duration::from_secs(8);
+        assert!(end_after(limit) - limit >= Duration::from_millis(100));
+        assert!(end_after(limit) - limit <= Duration::from_secs(1));
+    }
+
     /// One test, since the registration is the process's.
     #[test]
     fn the_first_signal_asks_and_the_second_ends() {
@@ -103,7 +134,9 @@ mod tests {
 
         // What the program is doing is kept until it says otherwise or ends.
         assert_eq!(still_doing(), None);
-        doing(Some("GET /zones/{id: Nat}\nnot a second line".into()));
+        doing(Some(
+            "GET /zones/{id: Nat}\nnot a second\u{2028} line\u{2029}".into(),
+        ));
         assert_eq!(
             still_doing().as_deref(),
             Some("GET /zones/{id: Nat}not a second line")

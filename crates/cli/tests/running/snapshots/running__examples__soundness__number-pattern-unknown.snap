@@ -9,5 +9,11 @@ expression: output
    │                                        ─────┬─────  
    │                                             ╰─────── `hit x` and `False` aren't equal
    │ 
-   │ Note: `byComputing` proves `a = b` only when both sides compute to the same value
+   │ Note 1: this statement is false; a counterexample:
+   │           x = 404
+   │         `hit x = False` is false at those values:
+   │           left:  True
+   │           right: False
+   │ 
+   │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
 ───╯

@@ -190,8 +190,8 @@ pub(crate) fn open_argument(
     };
     let mut ty = stitchwort_core::value::eval(g, &[], g.def(info.def).ty())?;
     let mut level = 0;
-    while let Value::Pi(_, _, _, cod, _) = force(g, ty.clone())? {
-        ty = cod.apply(g, Value::var(level))?;
+    while let Value::Pi(_, _, _, cod, binder) = force(g, ty.clone())? {
+        ty = cod.open(g, level, binder)?;
         level += 1;
     }
     let Value::Data(_, args) = force(g, ty)? else {
@@ -200,7 +200,7 @@ pub(crate) fn open_argument(
     let Some(lambda) = args.first() else {
         return Ok(None);
     };
-    let opened = stitchwort_core::value::apply(g, lambda.clone(), Value::var(level))?;
+    let opened = stitchwort_core::value::apply(g, lambda.clone(), Value::var_unmarked(level))?;
     let Value::Data(d, args) = force(g, opened)? else {
         return Ok(None);
     };
@@ -406,7 +406,7 @@ impl Elaborator {
                     )));
                 }
             }
-            env.push(Value::var(k));
+            env.push(Value::var_unmarked(k));
         }
         Ok(())
     }
@@ -529,7 +529,7 @@ impl Elaborator {
         let mut supers = Vec::new();
         let n_params = data.params().len();
         let auto_params: Vec<bool> = data.auto_params().to_vec();
-        let mut env: Vec<Value> = (0..n_params).map(Value::var).collect();
+        let mut env: Vec<Value> = (0..n_params).map(Value::var_unmarked).collect();
         for (i, (_, ty)) in fields.iter().enumerate() {
             // Earlier fields aren't needed: a superclass's type doesn't
             // mention them.
@@ -670,10 +670,10 @@ impl Elaborator {
         // The parameters, as variables.
         let mut params: Vec<(Name, Icit, Value)> = Vec::new();
         let mut ty = def.ty_value().clone();
-        while let Value::Pi(x, icit, dom, cod, _) = force(g, ty.clone())? {
+        while let Value::Pi(x, icit, dom, cod, binder) = force(g, ty.clone())? {
             let level = params.len();
             params.push((x, icit, (*dom).clone()));
-            ty = cod.apply(g, Value::var(level))?;
+            ty = cod.open(g, level, binder)?;
         }
         let names: Vec<Name> = params.iter().map(|(x, _, _)| x.clone()).collect();
         let show = |v: &Value| pretty::value_for_message_in(g, self, &names, v);
@@ -771,7 +771,10 @@ impl Elaborator {
         let (head, args) = match force(g, arg.clone())? {
             Value::Data(d, args) if !former => (d, args),
             Value::Lam(..) if former => {
-                match force(g, stitchwort_core::value::apply(g, arg, Value::var(open))?)? {
+                match force(
+                    g,
+                    stitchwort_core::value::apply(g, arg, Value::var_unmarked(open))?,
+                )? {
                     Value::Data(d, args) => (d, args),
                     _ => return Err(former_error()),
                 }
@@ -1098,13 +1101,13 @@ impl Elaborator {
         let mut names = Vec::new();
         let mut icits = Vec::new();
         let mut ty = g.def(id).ty_value().clone();
-        while let Value::Pi(x, icit, dom, cod, _) = force(g, ty.clone())? {
+        while let Value::Pi(x, icit, dom, cod, binder) = force(g, ty.clone())? {
             let level = env.len();
-            env.push(Value::var(level));
+            env.push(Value::var_marked(level, binder));
             types.push((*dom).clone());
             names.push(x);
             icits.push(icit);
-            ty = cod.apply(g, Value::var(level))?;
+            ty = cod.open(g, level, binder)?;
         }
         let inst_args: Vec<Value> = match force(g, ty)? {
             Value::Data(_, args) => args.to_vec(),
@@ -1382,7 +1385,7 @@ impl Elaborator {
         let mut value = stitchwort_core::value::eval(g, &[], ty)?;
         let mut level = 0;
         let mut names = Vec::new();
-        while let Value::Pi(x, icit, dom, cod, _) = force(g, value.clone())? {
+        while let Value::Pi(x, icit, dom, cod, binder) = force(g, value.clone())? {
             if icit == Icit::Auto
                 && let Value::Data(i, args) = force(g, (*dom).clone())?
                 && self.is_interface(i)
@@ -1390,7 +1393,7 @@ impl Elaborator {
                 asked.push((x.clone(), i, args[0].clone()));
             }
             names.push(x);
-            value = cod.apply(g, Value::var(level))?;
+            value = cod.open(g, level, binder)?;
             level += 1;
         }
         for (x, i, a) in &asked {
@@ -1457,7 +1460,7 @@ impl Elaborator {
         Ok(match result.spine().0.strip_loc() {
             Term::Data(i, _) => self.is_interface(*i),
             Term::Def(_) => {
-                let env: Vec<Value> = (0..level).map(Value::var).collect();
+                let env: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
                 matches!(
                     force(g, stitchwort_core::value::eval(g, &env, result)?)?,
                     Value::Data(i, _) if self.is_interface(i)
@@ -1688,7 +1691,7 @@ fn attempt_here(cx: &mut Ctx, ob: &Obligation, interface: DataId, arg: &Value) -
     let former = is_type_former(&g.data(interface).params()[0].1);
     let (head, args) = match &target {
         Value::Lam(..) if former => {
-            let open = Value::var(cx.level());
+            let open = Value::var_unmarked(cx.level());
             match force(&g, stitchwort_core::value::apply(&g, target.clone(), open)?)? {
                 Value::Data(d, args) => (d, args),
                 Value::Neutral(Head::Meta(m), _) => {
@@ -3246,7 +3249,7 @@ impl Elaborator {
     /// field is a definition, applied or not: what [`method_call`] projects.
     fn projected(&self, dict: &Term, field: usize, depth: usize) -> Result<Option<Term>> {
         let g = &self.ev();
-        let env: Vec<Value> = (0..depth).map(Value::var).collect();
+        let env: Vec<Value> = (0..depth).map(Value::var_unmarked).collect();
         let found = force(g, stitchwort_core::value::eval(g, &env, dict)?)?;
         let found = unfold_folded(g, &found)?.unwrap_or(found);
         Ok(match found {

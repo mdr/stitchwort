@@ -1312,6 +1312,12 @@ pub(super) fn infer_other_global_app(
                 format!("`{}` is an ability, not a type or a value", name.text),
                 "abilities go in a function type's row: `-> {State s} …`",
             )
+            .with_note(format!(
+                "an ability isn't a type, so it can't be a type's argument, and neither can a \
+                 row of them: abilities go on a function's arrow, `A → {{{0}}} B`, so write the \
+                 function that performs `{0}` and give it that type",
+                name.text
+            ))
             .with_kind(Kind::Ability)),
         Global::Op(a, i) if args.is_empty() => {
             let (term, ty) = effects::op_value(cx, *a, *i)?;
@@ -1603,14 +1609,14 @@ pub(super) fn note_parameter_metas(cx: &mut Ctx, ty: &Value) -> Result<()> {
     let g = cx.g();
     let mut level = cx.level();
     let mut rest = force(&g, ty.clone())?;
-    while let Value::Pi(name, _, dom, cod, _) = rest {
+    while let Value::Pi(name, _, dom, cod, binder) = rest {
         if let Value::Neutral(Head::Meta(m), _) = force(&g, (*dom).clone())? {
             cx.e.attempt
                 .parameter_metas
                 .borrow_mut()
                 .insert(m, name.to_string());
         }
-        rest = force(&g, cod.apply(&g, Value::var(level))?)?;
+        rest = force(&g, cod.open(&g, level, binder)?)?;
         level += 1;
     }
     Ok(())
@@ -1657,9 +1663,9 @@ pub(crate) fn unpin_parameter_types(cx: &Ctx, level: usize) -> Result<()> {
         // context's, as the lambda's own were.
         let mut opened = cx.level();
         let mut rest = force(&g, ty.clone())?;
-        while let Value::Pi(_, _, dom, cod, _) = rest {
+        while let Value::Pi(_, _, dom, cod, binder) = rest {
             unpin(&dom)?;
-            rest = force(&g, cod.apply(&g, Value::var(opened))?)?;
+            rest = force(&g, cod.open(&g, opened, binder)?)?;
             opened += 1;
         }
     }
@@ -2488,7 +2494,7 @@ pub(super) fn infer_j(
     cx.bind(&y_name.text, (*ty).clone());
     cx.bind(
         &p_name.text,
-        Value::Eq(ty.clone(), x.clone(), Rc::new(Value::var(level)).into()),
+        Value::Eq(ty.clone(), x.clone(), Rc::new(cx.env[level].clone()).into()),
     );
     let result = check_type(cx, body);
     cx.reset(mark);

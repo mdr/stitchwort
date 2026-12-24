@@ -169,7 +169,7 @@ pub(super) fn eta_function(g: &Ev, level: usize, value: &Value) -> Result<bool> 
     let mut body = force_solved(g, value.clone())?;
     let mut depth = 0;
     while let Value::Lam(_, _, closure, _) = body {
-        body = force_solved(g, closure.apply(g, Value::var(level + depth))?)?;
+        body = force_solved(g, closure.apply(g, Value::var_unmarked(level + depth))?)?;
         depth += 1;
     }
     // An unknown at the head (`x => ?f x`) is no known function.
@@ -213,7 +213,7 @@ pub(super) fn eta_function(g: &Ev, level: usize, value: &Value) -> Result<bool> 
     };
     // As bare, the function counts only if it isn't itself a lambda once
     // unfolded: `x y => Flip r x y` is `Flip r`, which unfolds to one.
-    let env: Vec<Value> = (0..level).map(Value::var).collect();
+    let env: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
     Ok(!matches!(
         force(g, eval(g, &env, &contracted)?)?,
         Value::Lam(..)

@@ -141,7 +141,7 @@ impl Elaborator {
                 cx.bind_hidden(x.clone(), ty);
             }
             for (k, ty) in fields.iter().enumerate() {
-                let env: Vec<Value> = (0..np + k).map(Value::var).collect();
+                let env: Vec<Value> = (0..np + k).map(Value::var_unmarked).collect();
                 let prop = force(&cx.g(), eval(&cx.g(), &env, ty)?)?;
                 match crate::auto::decide(&mut cx, &prop, 0) {
                     Ok(_) => {}
@@ -217,7 +217,7 @@ impl Elaborator {
             let g = &self.ev();
             for (k, field) in fields.iter().enumerate() {
                 let env: Vec<Value> = (0..np)
-                    .map(Value::var)
+                    .map(Value::var_unmarked)
                     .chain((0..k).map(|_| unused()))
                     .collect();
                 let prop = quote_internal(g, np, &eval(g, &env, field)?)?;

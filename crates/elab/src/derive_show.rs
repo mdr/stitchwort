@@ -189,7 +189,7 @@ impl Elaborator {
                         )));
                     }
                     let env: Vec<Value> = (0..np)
-                        .map(Value::var)
+                        .map(Value::var_unmarked)
                         .chain((0..i).map(|_| unused()))
                         .collect();
                     let value = force(g, eval(g, &env, ty)?)?;
@@ -288,7 +288,7 @@ impl Elaborator {
                 if *is_type {
                     cx.bind_hidden(
                         format!("%show{j}").as_str().into(),
-                        Value::Data(show, vec![Value::var(j)].into()),
+                        Value::Data(show, vec![Value::var_unmarked(j)].into()),
                     );
                 }
             }

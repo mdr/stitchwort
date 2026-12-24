@@ -83,6 +83,10 @@ premise, `Intro`/`Elim` for the two directions).
 
 ### Batch A: Array (`Array/Array.sw`), 5 lemmas, about 30 min
 
+**Done (SW-6716, 24 Dec 2026):** all five are in `Array/Array.sw` under the
+names below, `Array.getOrMap` in the general form. The day's copies are
+still in `aoc/`.
+
 Std has `Array.getPush` and `Array.getPushLast` on `get`, and `getOrSet`,
 `getOrModify`, `getOrTabulate` on `getOr`, but nothing on `getOr` of
 `push` or `map`, and no extensionality by `getOr`. 2026 day 4 proved them.
@@ -96,6 +100,13 @@ Std has `Array.getPush` and `Array.getPushLast` on `get`, and `getOrSet`,
 | `scaledGetOr` Transform.sw:160 | `i < array.size → (array.map (v => v * c)).getOr i Mod.zero = array.getOr i Mod.zero * c` | `Array.getOrMap`, generalised to any `f`: `(array.map f).getOr i (f d) = f (array.getOr i d)` | 1 | `Vec.getOrMap` (Vec.sw:503) has exactly this shape; `Array.getMap` (Array.sw:377) on `get` | 6 |
 
 ### Batch B: Nat and Mod (`Nat/Bits.sw`, `Nat/Arith.sw`, `Mod/Ring.sw`, `Mod/Mod.sw`), 9 lemmas, about 45 min
+
+**Done (SW-6716, 24 Dec 2026):** eight are in std. Changes from the table:
+`Mod.mulLeftComm` isn't added, since `CommutativeRing.mulLeftComm` proves it
+for `Mod n` as it stands; `powZeroSucc` is `Mod.zeroPowSucc`, beside
+`Mod.onePow`; the `* k` form of `Mod.powModOrder` is `Mod.powModOrderMul`;
+`Nat.modZeroOfModAddSame` needs no `0 < period`. The day's copies are still
+in `aoc/`.
 
 All from 2026 day 4's transform proofs. This batch touches `Nat/Bits.sw`,
 as SW-2172 does, so the two run one after the other or as one lane.
@@ -113,6 +124,13 @@ as SW-2172 does, so the two run one after the other or as one lane.
 | `valueBelow` Correct.sw:86 | `count < n → (Mod.ofNat count: Mod n).value = count` | `Mod.valueOfNatSmall` | 1 | `Mod.valueOfNat` (Mod/Mod.sw:47) with `Nat.modSmall` | 2 |
 
 ### Batch C: List, Option, Bag, Vec (`List/Membership.sw`, `List/Positions.sw`, `Option/Lemmas.sw`, `Bag/Bag.sw`, `Vec/Vec.sw`), 10 lemmas, about 45 min
+
+**Done (SW-6716, 24 Dec 2026):** nine are in std. Changes from the table:
+`memSnocElim` is the `↔`, `List.memSnoc`; `List.memTailOfNe` needs no
+`DecEq`; `Vec.mapFailOk` is stated without `h` and `xs`
+(`Fail.toResult (() => v.map f) = Ok (v.map k)`); `List.getOrBetweenSorted`
+isn't added, being `List.sortedGetOrLe` twice. The days' copies are still in
+`aoc/`.
 
 This batch could ride with SW-2170 (same List files) and SW-2174.
 

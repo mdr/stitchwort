@@ -109,7 +109,15 @@ pub struct Operation {
     /// Dotted, starting with a word that is ours (`clock.`, `env.`), so a
     /// later source of operations can't collide.
     pub name: &'static str,
-    pub native: fn(&mut HostState, Wire) -> Wire,
+    /// What it does, for somebody deciding whether to run a program that
+    /// can reach it (`stitchwort audit --trust`): a verb phrase with the
+    /// program as its subject, no capital and no full stop.
+    pub does: &'static str,
+    /// Its body, or `None` where this build can't perform it (sockets
+    /// anywhere but Unix, a wait in a browser). The row is there all the
+    /// same, so that every build can name the operation and say what it
+    /// does.
+    pub native: Option<fn(&mut HostState, Wire) -> Wire>,
     /// For the JavaScript runner: a function from the argument to the
     /// answer, with `null` for `Absent`, a `bigint`, a string, an array of
     /// these, or a `Uint8Array` for `Bytes`. `None` if that runner can't
@@ -124,13 +132,42 @@ pub struct Operation {
     pub waits: bool,
 }
 
+/// A body where there are sockets, and none elsewhere.
+#[cfg(unix)]
+macro_rules! on_unix {
+    ($body:expr) => {
+        Some($body)
+    };
+}
+#[cfg(not(unix))]
+macro_rules! on_unix {
+    ($body:expr) => {
+        None
+    };
+}
+
+/// A body everywhere but in a browser.
+#[cfg(not(target_arch = "wasm32"))]
+macro_rules! not_in_a_browser {
+    ($body:expr) => {
+        Some($body)
+    };
+}
+#[cfg(target_arch = "wasm32")]
+macro_rules! not_in_a_browser {
+    ($body:expr) => {
+        None
+    };
+}
+
 /// Every host operation. A new one is a row here and a wrapper in the
 /// library; the `host_table` test checks each name the library uses is one.
 pub const TABLE: &[Operation] = &[
     // Microseconds since the start of 1970, as finely as the host tells it.
     Operation {
         name: "clock.now",
-        native: |_, _| Wire::Number(unix_micros().into()),
+        does: "reads the date and time",
+        native: Some(|_, _| Wire::Number(unix_micros().into())),
         js: Some("() => BigInt(Date.now()) * 1000n"),
         waits: false,
     },
@@ -139,19 +176,19 @@ pub const TABLE: &[Operation] = &[
     // saying when.
     Operation {
         name: "clock.elapsed",
-        native: |state, _| Wire::Number(state.elapsed.micros().into()),
+        does: "reads how long the program has been running",
+        native: Some(|state, _| Wire::Number(state.elapsed.micros().into())),
         // The first reading is kept, so that this one counts from it too.
         js: Some(
             "(() => { let start; return () => { const now = process.hrtime.bigint(); start ??= now; return (now - start) / 1000n; }; })()",
         ),
         waits: false,
     },
-    // Not in the playground, which can't wait: there the name is no
-    // operation.
-    #[cfg(not(target_arch = "wasm32"))]
+    // Not in the playground, which can't wait.
     Operation {
         name: "clock.pause",
-        native: pause,
+        does: "waits for a length of time",
+        native: not_in_a_browser!(pause),
         js: Some(
             "(micros) => { if (typeof micros === \"bigint\" && micros > 0n) { const most = 86400000n; const millis = micros / 1000n + (micros % 1000n === 0n ? 0n : 1n); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(millis > most ? most : millis)); } return null; }",
         ),
@@ -162,10 +199,11 @@ pub const TABLE: &[Operation] = &[
     // `process.env`: the one rule every runner can keep.
     Operation {
         name: "env.get",
-        native: |_, name| match name {
+        does: "reads an environment variable",
+        native: Some(|_, name| match name {
             Wire::Words(name) => variable(&name).map_or(Wire::Absent, Wire::Words),
             _ => Wire::Absent,
-        },
+        }),
         js: Some(
             "(name) => (typeof name === \"string\" && typeof process.env[name] === \"string\" ? process.env[name] : null)",
         ),
@@ -179,25 +217,29 @@ pub const TABLE: &[Operation] = &[
     // by its path can wait; nothing depends on what was printed before it.)
     Operation {
         name: "file.read",
-        native: |_, argument| crate::files::read_operation(argument),
+        does: "reads a file",
+        native: Some(|_, argument| crate::files::read_operation(argument)),
         js: Some("__files.read"),
         waits: false,
     },
     Operation {
         name: "file.write",
-        native: |_, argument| crate::files::write_operation(argument),
+        does: "writes a file",
+        native: Some(|_, argument| crate::files::write_operation(argument)),
         js: Some("__files.write"),
         waits: false,
     },
     Operation {
         name: "file.list",
-        native: |_, argument| crate::files::list_operation(argument),
+        does: "lists what a folder holds",
+        native: Some(|_, argument| crate::files::list_operation(argument)),
         js: Some("__files.list"),
         waits: false,
     },
     Operation {
         name: "file.info",
-        native: |_, argument| crate::files::info_operation(argument),
+        does: "asks whether a path is a file or a folder, and how big",
+        native: Some(|_, argument| crate::files::info_operation(argument)),
         js: Some("__files.info"),
         waits: false,
     },
@@ -206,98 +248,118 @@ pub const TABLE: &[Operation] = &[
     // nothing but return its argument.
     Operation {
         name: "wire.echo",
-        native: |_, wire| wire,
+        does: "gives its argument back, for tests of the runners",
+        native: Some(|_, wire| wire),
         js: Some("(wire) => wire"),
         waits: false,
     },
     // Listening sockets (`super::net`, docs/proposals/net.md §2), where
     // there are sockets: on Unix, so not in the playground, and not under
-    // Node. Elsewhere the names are no operation, and a program that asks
-    // for one stops as for any other name the runner doesn't have.
-    #[cfg(unix)]
+    // Node. Elsewhere a program that asks for one stops.
     Operation {
         name: "net.listen",
-        native: |state, argument| state.net.listen(argument),
+        does: "starts listening for connections on a port",
+        native: on_unix!(|state, argument| state.net.listen(argument)),
         js: None,
         waits: false,
     },
-    #[cfg(unix)]
     Operation {
         name: "net.accept",
-        native: |state, argument| state.net.accept(argument),
+        does: "waits for the next caller on a port it listens on",
+        native: on_unix!(|state, argument| state.net.accept(argument)),
         js: None,
         waits: true,
     },
-    #[cfg(unix)]
     Operation {
         name: "net.receive",
-        native: |state, argument| state.net.receive(argument),
+        does: "reads what a caller has sent on a connection",
+        native: on_unix!(|state, argument| state.net.receive(argument)),
         js: None,
         waits: true,
     },
-    #[cfg(unix)]
     Operation {
         name: "net.send",
-        native: |state, argument| state.net.send(argument),
+        does: "sends bytes to a caller on a connection",
+        native: on_unix!(|state, argument| state.net.send(argument)),
         js: None,
         waits: true,
     },
-    #[cfg(unix)]
     Operation {
         name: "net.finish",
-        native: |state, argument| state.net.finish(argument),
+        does: "tells a caller it will send no more",
+        native: on_unix!(|state, argument| state.net.finish(argument)),
         js: None,
         waits: false,
     },
-    #[cfg(unix)]
     Operation {
         name: "net.close",
-        native: |state, argument| state.net.close(argument),
+        does: "closes a connection",
+        native: on_unix!(|state, argument| state.net.close(argument)),
         js: None,
         waits: false,
     },
-    #[cfg(unix)]
     Operation {
         name: "net.stopListening",
-        native: |state, argument| state.net.stop_listening(argument),
+        does: "stops listening on a port",
+        native: on_unix!(|state, argument| state.net.stop_listening(argument)),
         js: None,
         waits: false,
     },
     // A clean stop: the first signal asks the program to stop, and ends it
     // only after this long (docs/proposals/running-a-service.md §3.2).
-    #[cfg(unix)]
     Operation {
         name: "stop.heed",
-        native: |state, argument| state.net.heed(argument),
+        does: "asks to finish its work when told to stop (SIGTERM, Ctrl-C), not be ended at once",
+        native: on_unix!(|state, argument| state.net.heed(argument)),
         js: None,
         waits: false,
     },
     // `Words` is what the program is in the middle of, anything else that
     // it has finished: said on the error stream if the stop's limit ends
     // the program meanwhile.
-    #[cfg(unix)]
     Operation {
         name: "stop.doing",
-        native: |_, argument| {
+        does: "notes what it is in the middle of, to say so if it is ended while stopping",
+        native: on_unix!(|_, argument| {
             super::stop::doing(match argument {
                 Wire::Words(what) => Some(what),
                 _ => None,
             });
             Wire::Absent
-        },
+        }),
         js: None,
         waits: false,
     },
-    #[cfg(unix)]
     Operation {
         name: "stop.asked",
-        native: |state, argument| state.net.asked(argument),
+        does: "asks whether it has been told to stop",
+        native: on_unix!(|state, argument| state.net.asked(argument)),
         js: None,
         waits: false,
     },
 ];
 
-/// The operation called `name`, if this runner has it.
+/// `IO`'s operations other than `host`, by name, each with what it does,
+/// as [`Operation::does`] says it. `IO` is declared in the library
+/// (`core/IO.sw`); a test in the driver checks that this lists each of its
+/// operations.
+pub const IO_OPERATIONS: &[(&str, &str)] = &[
+    ("print", "writes a line to standard output"),
+    ("readLine", "reads a line of standard input"),
+    ("readAll", "reads all of standard input"),
+    (
+        "console",
+        "asks whether it is run at a terminal, and the terminal's size",
+    ),
+    ("keysMode", "takes the keyboard key by key, without echo"),
+    ("readBytes", "reads bytes of standard input"),
+    ("write", "writes to standard output"),
+    ("randomSeed", "takes a random number from the system"),
+    ("args", "reads its command-line arguments"),
+    ("printError", "writes a line to standard error"),
+];
+
+/// The operation called `name`, whether or not this build can perform it.
 pub fn operation(name: &str) -> Option<&'static Operation> {
     TABLE.iter().find(|op| op.name == name)
 }
@@ -309,9 +371,9 @@ pub fn waits(name: &str) -> bool {
 }
 
 /// Performs the operation called `name` on `argument`: its answer, or
-/// `None` if there is no such operation.
+/// `None` if there is no such operation, or this build can't perform it.
 pub fn perform(state: &mut HostState, name: &str, argument: Wire) -> Option<Wire> {
-    Some((operation(name)?.native)(state, argument))
+    Some((operation(name)?.native?)(state, argument))
 }
 
 /// Where the time comes from. A native build asks the operating system; the
@@ -366,6 +428,51 @@ mod tests {
             assert!(op.name.contains('.'), "{}", op.name);
             assert!(TABLE[..i].iter().all(|other| other.name != op.name));
         }
+    }
+
+    /// `audit` prints each operation's line after "the program": it reads
+    /// as the rest of that sentence.
+    #[test]
+    fn every_operation_says_what_it_does() {
+        for op in TABLE {
+            let first = op.does.split(' ').next().unwrap_or("");
+            assert!(
+                first.len() > 2 && first.ends_with('s'),
+                "{}: {:?}",
+                op.name,
+                op.does
+            );
+            assert!(
+                op.does.starts_with(|c: char| c.is_ascii_lowercase()),
+                "{}",
+                op.name
+            );
+            assert!(!op.does.ends_with('.'), "{}", op.name);
+        }
+        for (name, does) in IO_OPERATIONS {
+            assert!(!name.contains('.') && does.ends_with(|c: char| c.is_ascii_alphabetic()));
+        }
+    }
+
+    /// `IO_OPERATIONS` lists the operations the library's `IO` declares,
+    /// but for `host`, in its order: one added there without a line here
+    /// would be listed by `audit` with no word on what it does.
+    #[test]
+    fn io_s_operations_each_have_a_line() {
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std/core/IO.sw");
+        let source = std::fs::read_to_string(path).expect("read IO.sw");
+        let declared: Vec<&str> = source
+            .lines()
+            .skip_while(|line| *line != "ability IO where")
+            .skip(1)
+            .take_while(|line| line.starts_with("  "))
+            .filter_map(|line| line.trim().split_once(':').map(|(name, _)| name))
+            .filter(|name| *name != "host")
+            .collect();
+        let listed: Vec<&str> = IO_OPERATIONS.iter().map(|(name, _)| *name).collect();
+        assert!(declared.len() >= 10, "{declared:?}");
+        assert_eq!(declared, listed);
     }
 
     /// Every name the library passes to `IO.host` is an operation here: a
@@ -486,6 +593,16 @@ mod tests {
         let mut rest = String::new();
         caller.read_to_string(&mut rest).expect("read to the end");
         assert_eq!(rest, "pong");
+    }
+
+    /// The rows don't depend on the build; only whether each has a body
+    /// does, and on Unix each has.
+    #[cfg(unix)]
+    #[test]
+    fn every_row_has_a_body_where_there_are_sockets() {
+        for op in TABLE {
+            assert!(op.native.is_some(), "{}", op.name);
+        }
     }
 
     #[test]

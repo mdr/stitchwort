@@ -3006,10 +3006,10 @@ impl Search<'_, '_> {
             Err(e) if fatal(&e) => return Err(e),
             Err(_) => return Ok(false),
         };
-        let Value::Pi(_, _, _, cod, _) = force(&g, ty)? else {
+        let Value::Pi(_, _, _, cod, binder) = force(&g, ty)? else {
             return Ok(false);
         };
-        let p = cod.apply(&g, Value::var(level))?;
+        let p = cod.open(&g, level, binder)?;
         let p = crate::check::quote_unfolded(&g, level + 1, &p)?;
         Ok(!crate::matching::occurs(
             &self.lhs_term.borrow().shift(&g, 1, 0)?,
@@ -4859,15 +4859,15 @@ mod tests {
         let mut cx = Ctx::new(&e, span());
         // `x: Type0` and `p: x`: the variable `p` has type `x`.
         cx.bind_hidden("x".into(), Value::Sort(Sort::Type(0)));
-        cx.bind_hidden("p".into(), Value::var(0));
+        cx.bind_hidden("p".into(), Value::var_unmarked(0));
         let p = Term::Var(0);
         let mut kcx = kernel_context(&cx).unwrap();
-        assert!(has_carrier(&mut cx, &mut kcx, &p, &Value::var(0)).unwrap());
+        assert!(has_carrier(&mut cx, &mut kcx, &p, &Value::var_unmarked(0)).unwrap());
         assert!(!has_carrier(&mut cx, &mut kcx, &p, &Value::Sort(Sort::Type(0))).unwrap());
         // A type with an unsolved metavariable in it is solved by the check.
         let m = cx.metas().new_meta(span());
         let spine = vec![stitchwort_core::value::Elim::App(
-            Value::var(0),
+            Value::var_unmarked(0),
             Icit::Explicit,
         )];
         let unknown = Value::Neutral(stitchwort_core::value::Head::Meta(m), spine.into());

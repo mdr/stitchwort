@@ -977,7 +977,7 @@ fn left_needs_any(
             continue;
         }
         let mut env = cx.env.clone();
-        env[slot] = Value::var(level);
+        env[slot] = Value::var_unmarked(level);
         let renamed = eval(&g, &env, lhs_term)?;
         if !conv(&g, level + 1, &lhs, &renamed)? {
             return Ok(true);

@@ -1,0 +1,24 @@
+-- Refused with today's compiler (SW-7860), though it is safe: the callback is
+-- called from a local helper. With `say "asked"` written in the handler's clause
+-- instead, or the helper made a top-level definition, it is accepted.
+--
+--   [E-PARTIAL] a computation that might not finish can't run here
+import Std (IO, Fail)
+
+ability Ask where
+  ask: () → {Ask} Nat
+
+def Ask.telling (say: Text → {e} ()) (prog: () → {Ask | e} a): {e} a :=
+  let told := (count: Nat) =>
+    say "asked"
+    count
+  let run: Nat → {e} a :=
+    handle prog() with
+      | return result => _ => result
+      | Ask.ask _, resume => count =>
+        resume count (told (count + 1))
+  run 0
+
+def forever (n: Nat): {Ask, IO, Partial} () := forever (n + Ask.ask ())
+
+def main(): {IO, Partial} () := Ask.telling (line => IO.print line) (() => forever 0)

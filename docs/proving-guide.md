@@ -1074,6 +1074,38 @@ for in a proof.
 Each of these cost a lane time more than once (SW-4198; all checked on a
 scratch file on 19 Nov 2026).
 
+- **A `match` with a proof in an arm takes every variable in scope**
+  (SW-7794). A proof written in a computing definition's body, most often
+  one `auto` finds (`Http.Wire.no 400 "…"`'s `200 ≤ code ∧ code ≤ 599`,
+  an index's bound), becomes a theorem of its own that takes every
+  variable in scope, used or not, so that rewriting the proof doesn't
+  change the definition's hash (docs/proposals/importer-needs.md §3.2).
+  The `match` whose arm holds it has to pass them, so it takes them too.
+  Two calls of that `match` that differ only in a variable its arms never
+  use then don't compute equal while its test is unknown, and the error
+  shows two sides that print the same (`(match xs.get (b - b) with …)` and
+  `(match xs.get (b - b) with …)` aren't equal). Split the test first; each
+  arm then computes:
+
+  ```
+  def code (n: Nat) [auto final: 200 ≤ n]: Nat := n
+
+  def look (searched: Nat) (xs: List Nat): Nat :=
+    match xs.get (searched - searched) with
+      | None => code 400
+      | Some blank => blank
+
+  theorem lookSame (xs: List Nat) (a b: Nat) (h: a - a = b - b): look a xs = look b xs :=
+    rewrite h then
+      match found: xs.get (b - b) with
+        | None => byComputing
+        | Some blank => byComputing
+  ```
+
+  `rewrite h` alone proves it when the arm is `400` and not `code 400`. It
+  is rare: 11 of std's 2,784 lifted matches, 8 of them in `Http/Wire.sw`
+  (23 Dec 2026).
+
 - **A lemma's proof is sealed** (D3722). No declaration sees how a theorem
   was proved, only its statement: `byComputing`, `rewrite` and unification
   never compute through a lemma's proof, and `unfolding` can't name a
@@ -1521,6 +1553,20 @@ Each was run on the example named; the output is quoted, shortened.
     An unnamed `match` is given it too, but only when its arms fail: it
     is often a case split for the arms' own sake (SW-1721,
     `examples/reject/match-not-found-unnamed.sw`).
+    **Decisions that depend on each other are nested, not matched
+    together.** `match e1, e2 with` looks for both expressions before
+    deciding either. A program that tests `e2` only after `e1` came out one
+    way (`let Some x := e1 else …` and then `let Some y := e2 else …`, or a
+    `match` inside an arm) has `e2` inside an arm of its first decision,
+    which the search never reads: a hypothesis about the program shows `e2`
+    only once `e1` is decided. So the one `match` refines for `e1` alone,
+    the impossible cases aren't dropped (`E-NONEXHAUSTIVE` for `Some _,
+    None`), and the warning names `e2` and says to nest: `match e1 with |
+    Some x => match e2 with | Some y => …`, one `match` for each decision,
+    in the program's order (SW-7751,
+    `examples/reject/match-two-decisions-at-once.sw`; `quoteNeverOver` in
+    `docs/guide/examples/quotes.sw`). Expressions the hypotheses show side
+    by side (`f a = Some 1 ∧ g b = Some 2`) can share a `match`.
   - `E-REWRITE-MOTIVE`: replacing the term makes the goal ill-typed, usually
     because an `auto` proof (the `i < xs.length` in `xs.getLt i`) is about
     it. Rewrite a larger term (`xs.getLt i`), or use `calc`
