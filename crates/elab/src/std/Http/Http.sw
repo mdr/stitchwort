@@ -115,8 +115,23 @@ def Http.Status.conflict: Http.Status := Http.Status.of 409
 --| 422.
 def Http.Status.unprocessable: Http.Status := Http.Status.of 422
 
+--| 429.
+def Http.Status.tooManyRequests: Http.Status := Http.Status.of 429
+
 --| 500.
 def Http.Status.internalError: Http.Status := Http.Status.of 500
+
+--| 501.
+def Http.Status.notImplemented: Http.Status := Http.Status.of 501
+
+--| 502: a server this one asked gave an answer it couldn't use.
+def Http.Status.badGateway: Http.Status := Http.Status.of 502
+
+--| 503: the service can't answer now, as when something it calls is down.
+def Http.Status.serviceUnavailable: Http.Status := Http.Status.of 503
+
+--| 504: a server this one asked didn't answer in time.
+def Http.Status.gatewayTimeout: Http.Status := Http.Status.of 504
 
 --| Whether the character with this code may be in a header's name: a
 --| lower-case letter, a digit or one of ``!#$%&'*+-.^_`|~`` (RFC 9110

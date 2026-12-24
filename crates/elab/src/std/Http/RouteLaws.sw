@@ -29,20 +29,19 @@ import Http.Fit (Fits, Refused, NoFit)
 --| holding the service's body with `answer ()` where the routes were, and
 --| then the fact about that thunk
 --| ([`Http.Tests.countingGetChangesNothing`] has one). The type on the
---| `let` is needed: the service's row and the routes' are the same
---| abilities kept in different orders, and the thunk is where the one
---| becomes the other, as it does inside the service.
+--| `let` is needed: it is what says the routes perform the service's
+--| abilities.
 --|
---| **Each route's goal** is then about its handler moved between those two
---| orders as the service moves it. A lemma about a handler, stated apart
---| (`… Http.answer (_ => add by) request …` for a handler `add` with a
---| written row), has the handler moved once and the goal has it moved
---| three times, so where the handler decides something (an `if`, a
---| `match` on what it read) the lemma doesn't fit, and the mismatch shows
---| the moves as `(add by as {…})`. Prove the route's goal in place, with a
---| `match` on each thing the handler decides, or prove one fact about what
---| any request may do and the rules from that. A handler with no decision
---| in it computes, and a lemma about it fits.
+--| **Each route's goal** is about its handler as the service answers it,
+--| so a lemma about a handler stated apart (`… Http.answer (_ => add by)
+--| request …` for a handler `add` with a written row) is its route's proof.
+--| That rests on the two rows being one list: abilities that only stop
+--| (`Throw`, `Fail`) sort first in a written row, where the routes' row
+--| has them. A service whose row holds another such ability sorting
+--| before them (`Abort`) has its handlers moved between two orders, and
+--| there a lemma about a handler that decides something (an `if`, a
+--| `match` on what it read) doesn't fit: the mismatch shows the moves as
+--| `(add by as {…})`, and the route's goal is proved in place.
 --|
 --| With it, `_` for the routes finds the list inside the service, in
 --| whatever order its handlers perform their abilities. The exception is a
@@ -314,8 +313,10 @@ theorem Http.Route.skips ∀ (route: Http.Route e)
 --| `answer =>`, then a `let service` of the type
 --| `() → {Throw Http.ApiError, Fail, State Nat} Http.Response` that is
 --| `() => answer ()`, then the theorem's statement with `(_ => service ())`
---| where it has `respond`. The type on the `let` is written out: without
---| it the routes (`_`) aren't found.
+--| where it has `respond`. The type on the `let` is written out: it is
+--| what says the routes perform the service's abilities. Without it
+--| nothing does, `holds` is read as a property of routes that perform
+--| none, and the routes (`_`) aren't found.
 --| [`Http.Tests.countingGetChangesNothing`] is one, checked.
 --|
 --| A `HEAD` answered by a `Get` route is covered by `Keeps`, which asks

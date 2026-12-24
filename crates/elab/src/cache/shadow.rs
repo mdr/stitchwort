@@ -176,7 +176,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every list's key: a change to what a list holds, or to what
 /// the recorder records, bumps it.
-const SHADOW_FORMAT: u32 = 14;
+const SHADOW_FORMAT: u32 = 15;
 
 /// The prefix of a list's unit.
 pub const UNIT_PREFIX: &str = "sh.";
@@ -1088,7 +1088,11 @@ impl Elaborator {
                 a.ops.len().to_string(),
             ]);
             parts.extend(a.ops.iter().cloned());
-            parts.extend([a.order.0.to_string(), a.order.1.clone()]);
+            parts.extend([
+                a.order.resumes.to_string(),
+                a.order.outside_library.to_string(),
+                a.order.path.clone(),
+            ]);
             answers.push(parts);
         }
         answers.sort();

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-IMPORT-UNKNOWN] Error: `Partial` is part of the language and needs no import
+   ╭─[ reject/import-partial.sw:4:17 ]
+   │
+ 4 │ import Std (IO, Partial)
+   │                 ───┬───  
+   │                    ╰───── `Partial` is part of the language and needs no import
+   │ 
+   │ Note: leave it out of the import: `Partial` is written in a row with nothing imported for it, as in `def main(): {IO, Partial} ()`
+───╯

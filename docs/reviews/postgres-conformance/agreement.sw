@@ -56,44 +56,29 @@ type Depot = {
   events: List Event
 }
 
-def Parcels.id: Sql.Column Parcel Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Parcels.tracking: Sql.Column Parcel Text :=
-  { name = "tracking", get = .tracking, put = r x => { r | tracking = x } }
-def Parcels.owner: Sql.Column Parcel Text := { name = "owner", get = .owner, put = r x => { r | owner = x } }
-def Parcels.grams: Sql.Column Parcel Nat := { name = "grams", get = .grams, put = r x => { r | grams = x } }
-def Parcels.courier: Sql.Column Parcel (Option Nat) :=
-  { name = "courier", get = .courier, put = r x => { r | courier = x } }
-def Parcels.delivered: Sql.Column Parcel Bool :=
-  { name = "delivered", get = .delivered, put = r x => { r | delivered = x } }
-def Couriers.id: Sql.Column Courier Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Couriers.name: Sql.Column Courier Text := { name = "name", get = .name, put = r x => { r | name = x } }
-def Events.id: Sql.Column Event Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Events.parcel: Sql.Column Event Nat := { name = "parcel", get = .parcel, put = r x => { r | parcel = x } }
-def Events.kind: Sql.Column Event Text := { name = "kind", get = .kind, put = r x => { r | kind = x } }
-
 def Depot.carriedBy: Sql.Link Depot Parcel Courier := {
   table = "parcels",
-  column = Parcels.courier.field,
+  column = Sql.field (.courier),
   rows = .parcels,
   target = "couriers",
-  key = Couriers.id.field,
+  key = Sql.field (.id),
   targetRows = .couriers
 }
 
 def Depot.eventOf: Sql.Link Depot Event Parcel := {
   table = "events",
-  column = Events.parcel.field,
+  column = Sql.field (.parcel),
   rows = .events,
   target = "parcels",
-  key = Parcels.id.field,
+  key = Sql.field (.id),
   targetRows = .parcels
 }
 
 def Couriers.table: Sql.Table Depot Courier := {
   name = "couriers",
-  shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with Couriers.id |> .with Couriers.name,
+  shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name),
   whole = courier => byComputing,
-  key = Couriers.id.unique,
+  key = Sql.unique (.id),
   referredBy = [Depot.carriedBy.back],
   rows = .couriers,
   put = depot rows => { depot | couriers = rows },
@@ -104,15 +89,15 @@ def Parcels.table: Sql.Table Depot Parcel := {
   name = "parcels",
   shape = Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
     { id, tracking, owner, grams, courier, delivered })
-    |> .with Parcels.id
-    |> .with Parcels.tracking
-    |> .with Parcels.owner
-    |> .with Parcels.grams
-    |> .with Parcels.courier
-    |> .with Parcels.delivered,
+    |> .with (.id)
+    |> .with (.tracking)
+    |> .with (.owner)
+    |> .with (.grams)
+    |> .with (.courier)
+    |> .with (.delivered),
   whole = parcel => byComputing,
-  key = Parcels.id.unique,
-  unique = [Parcels.tracking.unique],
+  key = Sql.unique (.id),
+  unique = [Sql.unique (.tracking)],
   references = [Depot.carriedBy.out],
   referredBy = [Depot.eventOf.back],
   rows = .parcels,
@@ -123,11 +108,11 @@ def Parcels.table: Sql.Table Depot Parcel := {
 def Events.table: Sql.Table Depot Event := {
   name = "events",
   shape = Sql.Shape.of ((id parcel: Nat) (kind: Text) => { id, parcel, kind })
-    |> .with Events.id
-    |> .with Events.parcel
-    |> .with Events.kind,
+    |> .with (.id)
+    |> .with (.parcel)
+    |> .with (.kind),
   whole = event => byComputing,
-  key = Events.id.unique,
+  key = Sql.unique (.id),
   references = [Depot.eventOf.out],
   rows = .events,
   put = depot rows => { depot | events = rows },
@@ -273,87 +258,85 @@ def big: Depot := {
 def parcels: Sql.Query Depot Parcel := Parcels.table.all
 def couriers: Sql.Query Depot Courier := Couriers.table.all
 def events: Sql.Query Depot Event := Events.table.all
-def ownedBy (owner: Text): Sql.Query Depot Parcel := parcels.where (Parcels.owner.is owner)
+def ownedBy (owner: Text): Sql.Query Depot Parcel := parcels.whereIs (.owner) owner
 
 def label (id: Nat): Sql.Rows Depot (Text, Text) :=
-  parcels.where (Parcels.id.is id)
+  parcels.whereIs (.id) id
     |> .join couriers Depot.carriedBy.toTarget
     |> .select
       (Sql.Choice.of ((tracking courier: Text) => (tracking, courier))
-        |> .with Parcels.tracking.ofLeft
-        |> .with Couriers.name.ofRight)
+        |> .with (Sql.ofLeft (.tracking))
+        |> .with (Sql.ofRight (.name)))
 
 def loads (total: Sql.Total (Sql.Joined Courier (Option Parcel)) Nat): Sql.Groups Depot Nat Nat :=
-  couriers.leftJoin parcels Depot.carriedBy.fromTarget |> .groupBy Couriers.id.ofLeft total
+  couriers.leftJoin parcels Depot.carriedBy.fromTarget |> .groupBy (Sql.ofLeft (.id)) total
 
 def carried (grams: Nat) (name: Text):
     Sql.Ordered Depot (Sql.Joined Parcel (Option Courier)) (Sql.Joined Parcel (Option Courier)) :=
-  parcels.where (Parcels.grams.atLeast grams)
-    |> .leftJoin (couriers.where (Couriers.name.is name)) Depot.carriedBy.toTarget
-    |> .orderBy Parcels.id.ofLeft.ascending
+  parcels.where (.grams) (Sql.atLeast grams)
+    |> .leftJoin (couriers.whereIs (.name) name) Depot.carriedBy.toTarget
+    |> .ordered (Sql.ofLeft (.id)).ascending
 
 def fixedOn (state: Depot): List Case := [
   ofRows "a parcel with its courier's name" state (label 1),
   ofRows "and no row while it has none" state (label 2),
   ofOrdered "every parcel with its courier if any" state
-    (parcels.leftJoin couriers Depot.carriedBy.toTarget |> .orderBy Parcels.id.ofLeft.ascending),
+    (parcels.leftJoin couriers Depot.carriedBy.toTarget |> .ordered (Sql.ofLeft (.id)).ascending),
   ofQuery "parcels with no event" state (parcels.whereNone events Depot.eventOf.fromTarget),
   ofOrdered "an owner's events, newest first" state
-    (events.whereAny (ownedBy "bob") Depot.eventOf.toTarget |> .orderBy Events.id.descending),
-  ofOrdered "each courier's load, counted" state (loads Parcels.id.ifAny.counted |> .orderBy Sql.byKey.ascending),
-  ofOrdered "each courier's load, count(*)" state (loads Sql.count |> .orderBy Sql.byKey.ascending),
+    (events.whereAny (ownedBy "bob") Depot.eventOf.toTarget |> .ordered (Sql.descending (.id))),
+  ofOrdered "each courier's load, counted" state (loads (Sql.ifAny (.id)).counted |> .ordered Sql.byKey.ascending),
+  ofOrdered "each courier's load, count(*)" state (loads Sql.count |> .ordered Sql.byKey.ascending),
   ofGroups "owners over a weight" state
-    (parcels.groupBy Parcels.owner.expr Parcels.grams.expr.sum |> .having (Sql.atLeast 1000)),
+    (parcels.groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum |> .having (Sql.atLeast 1000)),
   ofOrdered "the three heaviest" state
-    (parcels.orderBy Parcels.grams.descending |> .thenBy Parcels.id.ascending |> .limit 3),
-  ofOrdered "the three heaviest, ties left open" state (parcels.orderBy Parcels.grams.descending |> .limit 1),
-  ofOne "an owner still waits" state (ownedBy "ada" |> .where (Parcels.delivered.is False) |> .any),
-  ofOne "an owner doesn't" state (ownedBy "bob" |> .where (Parcels.delivered.is False) |> .any),
-  ofOne "a sum of no rows" state (ownedBy "zed" |> .total Parcels.grams.expr.sum),
-  ofOne "a sum" state (ownedBy "bob" |> .total Parcels.grams.expr.sum),
-  ofOne "a sum or zero of no rows" state (ownedBy "zed" |> .total Parcels.grams.expr.sumOrZero),
+    (parcels.ordered (Sql.descending (.grams)) |> .thenBy (Sql.ascending (.id)) |> .limit 3),
+  ofOrdered "the three heaviest, ties left open" state (parcels.ordered (Sql.descending (.grams)) |> .limit 1),
+  ofOne "an owner still waits" state (ownedBy "ada" |> .whereIs (.delivered) False |> .any),
+  ofOne "an owner doesn't" state (ownedBy "bob" |> .whereIs (.delivered) False |> .any),
+  ofOne "a sum of no rows" state (ownedBy "zed" |> .total (Sql.the (.grams)).sum),
+  ofOne "a sum" state (ownedBy "bob" |> .total (Sql.the (.grams)).sum),
+  ofOne "a sum or zero of no rows" state (ownedBy "zed" |> .total (Sql.the (.grams)).sumOrZero),
   ofOne "a count of no rows" state (ownedBy "zed" |> .total Sql.count),
-  ofOne "the least of no rows" state (ownedBy "zed" |> .total Parcels.grams.expr.least),
-  ofOne "the least" state (ownedBy "ada" |> .total Parcels.grams.expr.least),
-  ofOne "the greatest" state (ownedBy "ada" |> .total Parcels.grams.expr.greatest),
+  ofOne "the least of no rows" state (ownedBy "zed" |> .total (Sql.the (.grams)).least),
+  ofOne "the least" state (ownedBy "ada" |> .total (Sql.the (.grams)).least),
+  ofOne "the greatest" state (ownedBy "ada" |> .total (Sql.the (.grams)).greatest),
   ofOrdered "groups by a column with nulls, nulls first" state
-    (parcels.groupBy Parcels.courier.expr Sql.count |> .orderBy Sql.byKey.descending),
+    (parcels.groupBy (Sql.the (.courier)) Sql.count |> .ordered Sql.byKey.descending),
   ofOrdered "by a column with nulls, descending" state
-    (parcels.orderBy Parcels.courier.descending
-      |> .thenBy Parcels.id.descending
-      |> .select (Sql.Choice.of ((id: Nat) => id) |> .with Parcels.id.expr)),
+    (parcels.ordered (Sql.descending (.courier))
+      |> .thenBy (Sql.descending (.id))
+      |> .select (Sql.Choice.of ((id: Nat) => id) |> .with (Sql.the (.id)))),
   ofOrdered "a left join to a narrowed table" state (carried 10 "Swift"),
   ofOrdered "and with every parcel" state (carried 1 "Swift"),
   ofOrdered "groups with a bound, by total" state
-    (loads Parcels.id.ifAny.counted
+    (loads (Sql.ifAny (.id)).counted
       |> .having (Sql.atMost 1)
-      |> .orderBy Sql.byTotal.descending
+      |> .ordered Sql.byTotal.descending
       |> .thenBy Sql.byKey.ascending),
   ofQuery "parcels with no courier there" state (parcels.whereNone couriers Depot.carriedBy.toTarget),
   ofOrdered "a table joined to itself" state
-    (parcels.join parcels { left = Parcels.grams.field, right = Parcels.grams.field }
-      |> .orderBy Parcels.id.ofLeft.ascending
-      |> .thenBy Parcels.id.ofRight.descending),
+    (parcels.join parcels { left = Sql.field (.grams), right = Sql.field (.grams) }
+      |> .ordered (Sql.ofLeft (.id)).ascending
+      |> .thenBy (Sql.ofRight (.id)).descending),
   ofQuery "exists over the same table" state
-    (events.whereAny (events.where (Events.kind.is "delivered")) {
-      left = Events.id.field,
-      right = Events.parcel.field
-    }),
+    (events.whereAny (events.whereIs (.kind) "delivered") { left = Sql.field (.id), right = Sql.field (.parcel) }),
   ofOrdered "a value of the null side, descending, limited" state
     (parcels.leftJoin couriers Depot.carriedBy.toTarget
-      |> .orderBy Couriers.id.ifAny.descending
-      |> .thenBy Parcels.id.ofLeft.ascending
+      |> .ordered (Sql.ifAny (.id)).descending
+      |> .thenBy (Sql.ofLeft (.id)).ascending
       |> .limit 4
-      |> .select (Sql.Choice.of ((courier: Option Nat) => courier) |> .with Couriers.id.ifAny)),
+      |> .select (Sql.Choice.of ((courier: Option Nat) => courier) |> .with (Sql.ifAny (.id)))),
   ofOrdered "an owner's parcels over a weight, lightest first" state
     (ownedBy "ada"
-      |> .where (Parcels.grams.atLeast 10)
-      |> .orderBy Parcels.grams.ascending
-      |> .thenBy Parcels.id.ascending
+      |> .where (.grams) (Sql.atLeast 10)
+      |> .orderBy (.grams)
+      |> .thenBy (Sql.ascending (.id))
       |> .limit 1)
 ]
 
-def pairs: List (Nat, Option Nat) := [(1, None), (2, Some 1), (3, Some 1), (4, Some 9), (5, None)]
+def pairs: List Sql.Example.Pair :=
+  [{ a = 1, b = None }, { a = 2, b = Some 1 }, { a = 3, b = Some 1 }, { a = 4, b = Some 9 }, { a = 5, b = None }]
 
 -- `pairs` is not a state its own table allows (`b` is unique there): the
 -- hand comparison's rows, kept, in a table of the database without the
@@ -365,33 +348,39 @@ def pairsTables: List Text := ["drop table if exists pairs, sub", "create table 
 def fixedPairs: List Case :=
   let all := Sql.Example.table.all
   let sub := { Sql.Example.table | name = "sub" }.all
-  let a := Sql.Example.a
-  let b := Sql.Example.b
-  let up: Sql.On (Nat, Option Nat) (Nat, Option Nat) := { left = b.field, right = a.field }
-  let down: Sql.On (Nat, Option Nat) (Nat, Option Nat) := { left = a.field, right = b.field }
+  let up: Sql.On Sql.Example.Pair Sql.Example.Pair :=
+    { left = Sql.field Sql.Example.b, right = Sql.field Sql.Example.a }
+  let down: Sql.On Sql.Example.Pair Sql.Example.Pair :=
+    { left = Sql.field Sql.Example.a, right = Sql.field Sql.Example.b }
   [
-    ofOrdered "pairs: joined to itself" pairs (all.join all up |> .orderBy a.ofLeft.ascending),
+    ofOrdered "pairs: joined to itself" pairs (all.join all up |> .ordered (Sql.ofLeft Sql.Example.a).ascending),
     ofOrdered "pairs: left-joined to itself, narrowed" pairs
-      (all.leftJoin (all.where (a.atMost 1)) up |> .orderBy a.ofLeft.descending),
-    ofOrdered "pairs: exists over itself" pairs (all.whereAny all down |> .orderBy a.ascending),
-    ofOrdered "pairs: not exists over itself" pairs (all.whereNone all up |> .orderBy a.ascending),
-    ofOrdered "pairs: exists, the table called sub" pairs (sub.whereAny sub down |> .orderBy a.ascending),
-    ofOrdered "pairs: not exists of an exists" pairs (sub.whereNone (sub.whereAny sub down) up |> .orderBy a.ascending),
-    ofOrdered "pairs: groups by a null key" pairs (all.groupBy b.expr a.expr.sum |> .orderBy Sql.byKey.ascending),
+      (all.leftJoin (all.where Sql.Example.a (Sql.atMost 1)) up |> .ordered (Sql.ofLeft Sql.Example.a).descending),
+    ofOrdered "pairs: exists over itself" pairs (all.whereAny all down |> .orderBy Sql.Example.a),
+    ofOrdered "pairs: not exists over itself" pairs (all.whereNone all up |> .orderBy Sql.Example.a),
+    ofOrdered "pairs: exists, the table called sub" pairs (sub.whereAny sub down |> .orderBy Sql.Example.a),
+    ofOrdered "pairs: not exists of an exists" pairs
+      (sub.whereNone (sub.whereAny sub down) up |> .orderBy Sql.Example.a),
+    ofOrdered "pairs: groups by a null key" pairs
+      (all.groupBy (Sql.the Sql.Example.b) (Sql.the Sql.Example.a).sum |> .ordered Sql.byKey.ascending),
     ofOrdered "pairs: sums of nulls, bounded" pairs
-      (all.groupBy a.expr b.expr.sum |> .having (Sql.atMost 5) |> .orderBy Sql.byKey.descending),
-    ofOne "pairs: nulls aren't counted" pairs (all.total b.expr.counted),
-    ofOne "pairs: a sum of only nulls" pairs (all.where b.isNull |> .total b.expr.sum),
+      (all.groupBy (Sql.the Sql.Example.a) (Sql.the Sql.Example.b).sum
+        |> .having (Sql.atMost 5)
+        |> .ordered Sql.byKey.descending),
+    ofOne "pairs: nulls aren't counted" pairs (all.total (Sql.the Sql.Example.b).counted),
+    ofOne "pairs: a sum of only nulls" pairs (all.where Sql.Example.b Sql.isNull |> .total (Sql.the Sql.Example.b).sum),
     ofOrdered "pairs: by a total with nulls, descending, limited" pairs
-      (all.groupBy a.expr b.expr.greatest
-        |> .orderBy Sql.byTotal.descending
+      (all.groupBy (Sql.the Sql.Example.a) (Sql.the Sql.Example.b).greatest
+        |> .ordered Sql.byTotal.descending
         |> .thenBy Sql.byKey.ascending
         |> .limit 3),
-    ofOne "pairs: any of none" pairs (all.where (a.atLeast 99) |> .any),
+    ofOne "pairs: any of none" pairs (all.where Sql.Example.a (Sql.atLeast 99) |> .any),
     ofOrdered "pairs: count(*) over a left join" pairs
-      (all.leftJoin all down |> .groupBy a.ofLeft Sql.count |> .orderBy Sql.byKey.ascending),
+      (all.leftJoin all down |> .groupBy (Sql.ofLeft Sql.Example.a) Sql.count |> .ordered Sql.byKey.ascending),
     ofOrdered "pairs: counted over a left join" pairs
-      (all.leftJoin all down |> .groupBy a.ofLeft a.ifAny.counted |> .orderBy Sql.byKey.ascending)
+      (all.leftJoin all down
+        |> .groupBy (Sql.ofLeft Sql.Example.a) (Sql.ifAny Sql.Example.a).counted
+        |> .ordered Sql.byKey.ascending)
   ]
 
 -- Generated models, queries and writes
@@ -454,23 +443,23 @@ def genDepot (): {State Nat} Depot :=
 def someIds: List Nat := [0, 1, 2, 3, 5, largest]
 
 def parcelLeaf (depot: Depot): {State Nat} Sql.Condition Parcel := match Random.drawBelow 17 with
-  | 0 => Parcels.id.is (pick someIds 1)
-  | 1 => Parcels.id.atLeast (pick someIds 1)
-  | 2 => Parcels.id.atMost (pick someIds 1)
-  | 3 => Parcels.grams.is (pick weights 0)
-  | 4 => Parcels.grams.atLeast (pick [largest + 1, ..weights] 0)
-  | 5 => Parcels.grams.atMost (pick [largest + 1, ..weights] 0)
-  | 6 => Parcels.courier.is (Some (pick courierIds 7))
-  | 7 => Parcels.courier.is None
-  | 8 => Parcels.courier.isNull
-  | 9 => Parcels.courier.notNull
-  | 10 => Parcels.courier.atLeast (Some (pick [largest + 1, ..courierIds] 7))
-  | 11 => Parcels.courier.atMost None
-  | 12 => Parcels.delivered.is (Random.drawChance 2)
-  | 13 => Parcels.owner.is (pick (["zero\u{0}byte", ..texts] ++ depot.parcels.map .owner) "")
-  | 14 => Parcels.owner.byCodePoint.atLeast (pick (telling ++ unheld ++ depot.parcels.map .owner) "")
-  | 15 => Parcels.owner.byCodePoint.atMost (pick (telling ++ unheld ++ depot.parcels.map .owner) "")
-  | _ => Parcels.tracking.is (pick (depot.parcels.map .tracking) "T1ada")
+  | 0 => (Sql.is (pick someIds 1)).on (.id)
+  | 1 => (Sql.atLeast (pick someIds 1)).on (.id)
+  | 2 => (Sql.atMost (pick someIds 1)).on (.id)
+  | 3 => (Sql.is (pick weights 0)).on (.grams)
+  | 4 => (Sql.atLeast (pick [largest + 1, ..weights] 0)).on (.grams)
+  | 5 => (Sql.atMost (pick [largest + 1, ..weights] 0)).on (.grams)
+  | 6 => (Sql.is (Some (pick courierIds 7))).on (.courier)
+  | 7 => (Sql.is None).on (.courier)
+  | 8 => (Sql.isNull.on (.courier))
+  | 9 => (Sql.notNull.on (.courier))
+  | 10 => (Sql.atLeast (Some (pick [largest + 1, ..courierIds] 7))).on (.courier)
+  | 11 => (Sql.atMost None).on (.courier)
+  | 12 => (Sql.is (Random.drawChance 2)).on (.delivered)
+  | 13 => (Sql.is (pick (["zero\u{0}byte", ..texts] ++ depot.parcels.map .owner) "")).on (.owner)
+  | 14 => (Sql.byCodePoint (.owner)).atLeast (pick (telling ++ unheld ++ depot.parcels.map .owner) "")
+  | 15 => (Sql.byCodePoint (.owner)).atMost (pick (telling ++ unheld ++ depot.parcels.map .owner) "")
+  | _ => (Sql.is (pick (depot.parcels.map .tracking) "T1ada")).on (.tracking)
 
 def parcelCondition (depot: Depot): (depth: Nat) → {State Nat} Sql.Condition Parcel
   | Zero => parcelLeaf depot
@@ -483,63 +472,62 @@ def parcelCondition (depot: Depot): (depth: Nat) → {State Nat} Sql.Condition P
       | _ => parcelLeaf depot
 
 def courierCondition (): {State Nat} Sql.Condition Courier := match Random.drawBelow 5 with
-  | 0 => Couriers.id.is (pick courierIds 7)
-  | 1 => Couriers.id.atLeast (pick courierIds 7)
-  | 2 => Couriers.name.is (pick texts "")
-  | 3 => (Couriers.name.is (pick texts "")).not
-  | _ => Couriers.id.atMost largest
+  | 0 => (Sql.is (pick courierIds 7)).on (.id)
+  | 1 => (Sql.atLeast (pick courierIds 7)).on (.id)
+  | 2 => (Sql.is (pick texts "")).on (.name)
+  | 3 => ((Sql.is (pick texts "")).on (.name)).not
+  | _ => (Sql.atMost largest).on (.id)
 
 def eventCondition (): {State Nat} Sql.Condition Event := match Random.drawBelow 4 with
-  | 0 => Events.kind.is (pick ["delivered", "sorted", "it's \"here\""] "")
-  | 1 => Events.parcel.atMost (pick someIds 1)
-  | 2 => Events.id.atLeast (pick someIds 1)
-  | _ => (Events.kind.is "delivered").not
+  | 0 => (Sql.is (pick ["delivered", "sorted", "it's \"here\""] "")).on (.kind)
+  | 1 => (Sql.atMost (pick someIds 1)).on (.parcel)
+  | 2 => (Sql.atLeast (pick someIds 1)).on (.id)
+  | _ => ((Sql.is "delivered").on (.kind)).not
 
 def parcelOrder (): {State Nat} Sql.Order Parcel := match Random.drawBelow 10 with
-  | 8 => Parcels.owner.byCodePoint.ascending
-  | 9 => Parcels.owner.byCodePoint.descending
-  | 0 => Parcels.grams.ascending
-  | 1 => Parcels.grams.descending
-  | 2 => Parcels.courier.ascending
-  | 3 => Parcels.courier.descending
-  | 4 => Parcels.delivered.ascending
-  | 5 => Parcels.delivered.descending
-  | 6 => Parcels.id.ascending
-  | _ => Parcels.id.descending
+  | 8 => (Sql.byCodePoint (.owner)).ascending
+  | 9 => (Sql.byCodePoint (.owner)).descending
+  | 0 => (Sql.ascending (.grams))
+  | 1 => (Sql.descending (.grams))
+  | 2 => (Sql.ascending (.courier))
+  | 3 => (Sql.descending (.courier))
+  | 4 => (Sql.ascending (.delivered))
+  | 5 => (Sql.descending (.delivered))
+  | 6 => (Sql.ascending (.id))
+  | _ => (Sql.descending (.id))
 
 --| The order, perhaps with more orders after it, perhaps limited: ties
 --| are left open as often as not.
 def finished (sorted: Sql.Ordered Depot Parcel out): {State Nat} Sql.Ordered Depot Parcel out :=
   let second := if Random.drawChance 2 then sorted.thenBy (parcelOrder ()) else sorted
-  let keyed := if Random.drawChance 2 then second.thenBy Parcels.id.ascending else second
+  let keyed := if Random.drawChance 2 then second.thenBy (Sql.ascending (.id)) else second
   if Random.drawChance 2 then keyed.limit (pick [0, 1, 2, 3, 5, largest + 1] 1) else keyed
 
 def genQuery (depot: Depot) (number: Nat): {State Nat} Case :=
-  let narrowed := parcels.where (parcelCondition depot 2)
+  let narrowed := parcels.whereThat (parcelCondition depot 2)
   let name := (kind: Text) => "generated ${number}, ${kind}"
   match Random.drawBelow 20 with
     | 0 => ofQuery (name "where") depot narrowed
-    | 1 => ofQuery (name "where twice") depot (narrowed.where (parcelCondition depot 1))
-    | 2 => ofOrdered (name "sorted") depot (finished (narrowed.orderBy (parcelOrder ())))
-    | 3 => ofOrdered (name "sorted, every row") depot (finished (parcels.orderBy (parcelOrder ())))
+    | 1 => ofQuery (name "where twice") depot (narrowed.whereThat (parcelCondition depot 1))
+    | 2 => ofOrdered (name "sorted") depot (finished (narrowed.ordered (parcelOrder ())))
+    | 3 => ofOrdered (name "sorted, every row") depot (finished (parcels.ordered (parcelOrder ())))
     | 4 =>
-      let ordered :=
-        if Random.drawChance 2 then narrowed.orderBy Parcels.grams.ascending
-        else narrowed.orderBy Parcels.courier.ascending
-      let keyed := if Random.drawChance 2 then ordered.thenBy Parcels.id.ascending else ordered
+      let ordered := if Random.drawChance 2 then narrowed.orderBy (.grams) else narrowed.orderBy (.courier)
+      let keyed := if Random.drawChance 2 then ordered.thenBy (Sql.ascending (.id)) else ordered
       ofOrdered (name "ordered") depot (if Random.drawChance 2 then keyed.limit (Random.drawBelow 5) else keyed)
-    | 5 => ofFrom (name "join") depot (narrowed.join (couriers.where (courierCondition ())) Depot.carriedBy.toTarget)
+    | 5 =>
+      ofFrom (name "join") depot (narrowed.join (couriers.whereThat (courierCondition ())) Depot.carriedBy.toTarget)
     | 6 =>
       ofFrom
         (name "left join")
         depot
-        (narrowed.leftJoin (couriers.where (courierCondition ())) Depot.carriedBy.toTarget)
+        (narrowed.leftJoin (couriers.whereThat (courierCondition ())) Depot.carriedBy.toTarget)
     | 7 =>
       let joined := narrowed.leftJoin couriers Depot.carriedBy.toTarget
       let sorted :=
-        if Random.drawChance 2 then joined.orderBy Couriers.id.ifAny.descending
-        else joined.orderBy Couriers.id.ifAny.ascending
-      let keyed := if Random.drawChance 2 then sorted.thenBy Parcels.id.ofLeft.ascending else sorted
+        if Random.drawChance 2 then joined.ordered (Sql.ifAny (.id)).descending
+        else joined.ordered (Sql.ifAny (.id)).ascending
+      let keyed := if Random.drawChance 2 then sorted.thenBy (Sql.ofLeft (.id)).ascending else sorted
       ofOrdered
         (name "left join, by the null side")
         depot
@@ -550,68 +538,70 @@ def genQuery (depot: Depot) (number: Nat): {State Nat} Case :=
         ofOrdered
           (name "loads, counted")
           depot
-          (joined.groupBy Couriers.id.ofLeft Parcels.id.ifAny.counted |> .orderBy Sql.byKey.ascending)
+          (joined.groupBy (Sql.ofLeft (.id)) (Sql.ifAny (.id)).counted |> .ordered Sql.byKey.ascending)
       else
         ofGroups
           (name "loads, count(*), bounded")
           depot
-          (joined.groupBy Couriers.id.ofLeft Sql.count |> .having (Sql.atMost (Random.drawBelow 3).toInt))
+          (joined.groupBy (Sql.ofLeft (.id)) Sql.count |> .having (Sql.atMost (Random.drawBelow 3).toInt))
     | 9 =>
       ofQuery
         (name "exists events")
         depot
-        (narrowed.whereAny (events.where (eventCondition ())) Depot.eventOf.fromTarget)
+        (narrowed.whereAny (events.whereThat (eventCondition ())) Depot.eventOf.fromTarget)
     | 10 =>
       ofQuery
         (name "not exists events")
         depot
-        (narrowed.whereNone (events.where (eventCondition ())) Depot.eventOf.fromTarget)
+        (narrowed.whereNone (events.whereThat (eventCondition ())) Depot.eventOf.fromTarget)
     | 11 =>
       ofQuery
         (name "not exists courier")
         depot
-        (narrowed.whereNone (couriers.where (courierCondition ())) Depot.carriedBy.toTarget)
+        (narrowed.whereNone (couriers.whereThat (courierCondition ())) Depot.carriedBy.toTarget)
     | 12 =>
       ofOrdered
         (name "events of some parcels")
         depot
-        (events.where (eventCondition ()) |> .whereAny narrowed Depot.eventOf.toTarget |> .orderBy Events.id.descending)
+        (events.whereThat (eventCondition ())
+          |> .whereAny narrowed Depot.eventOf.toTarget
+          |> .ordered (Sql.descending (.id)))
     | 13 =>
       (match Random.drawBelow 6 with
         | 0 => ofOne (name "count") depot (narrowed.total Sql.count)
-        | 1 => ofOne (name "sum") depot (narrowed.total Parcels.grams.expr.sum)
-        | 2 => ofOne (name "sum or zero") depot (narrowed.total Parcels.grams.expr.sumOrZero)
-        | 3 => ofOne (name "least") depot (narrowed.total Parcels.grams.expr.least)
-        | 4 => ofOne (name "greatest of a column with nulls") depot (narrowed.total Parcels.courier.expr.greatest)
-        | _ => ofOne (name "counted, a column with nulls") depot (narrowed.total Parcels.courier.expr.counted))
+        | 1 => ofOne (name "sum") depot (narrowed.total (Sql.the (.grams)).sum)
+        | 2 => ofOne (name "sum or zero") depot (narrowed.total (Sql.the (.grams)).sumOrZero)
+        | 3 => ofOne (name "least") depot (narrowed.total (Sql.the (.grams)).least)
+        | 4 => ofOne (name "greatest of a column with nulls") depot (narrowed.total (Sql.the (.courier)).greatest)
+        | _ => ofOne (name "counted, a column with nulls") depot (narrowed.total (Sql.the (.courier)).counted))
     | 14 =>
       (match Random.drawBelow 3 with
-        | 0 => ofGroups (name "by owner, count") depot (narrowed.groupBy Parcels.owner.expr Sql.count)
+        | 0 => ofGroups (name "by owner, count") depot (narrowed.groupBy (Sql.the (.owner)) Sql.count)
         | 1 =>
           ofGroups
             (name "by owner, sum, bounded")
             depot
-            (narrowed.groupBy Parcels.owner.expr Parcels.grams.expr.sum |> .having (Sql.atLeast (pick weights 0).toInt))
+            (narrowed.groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum |> .having (Sql.atLeast (pick weights 0).toInt))
         | _ =>
-          ofGroups (name "by tracking, least") depot (narrowed.groupBy Parcels.tracking.expr Parcels.grams.expr.least))
+          ofGroups (name "by tracking, least") depot (narrowed.groupBy (Sql.the (.tracking)) (Sql.the (.grams)).least))
     | 15 =>
       (match Random.drawBelow 3 with
         | 0 =>
           ofOrdered
             (name "by courier, count, nulls first")
             depot
-            (narrowed.groupBy Parcels.courier.expr Sql.count |> .orderBy Sql.byKey.descending)
+            (narrowed.groupBy (Sql.the (.courier)) Sql.count |> .ordered Sql.byKey.descending)
         | 1 =>
           ofOrdered
             (name "by delivered, least")
             depot
-            (narrowed.groupBy Parcels.delivered.expr Parcels.grams.expr.least |> .orderBy Sql.byKey.ascending)
+            (narrowed.groupBy (Sql.the (.delivered)) (Sql.the (.grams)).least |> .ordered Sql.byKey.ascending)
         | _ =>
           ofOrdered
             (name "by courier, by total, limited")
             depot
-            (narrowed.groupBy Parcels.courier.expr Sql.count
-              |> .orderBy Sql.byTotal.descending
+            (narrowed.groupBy (Sql.the (.courier)) Sql.count
+              |> .ordered Sql.byTotal.descending
               |> .thenBy Sql.byKey.ascending
               |> .limit (Random.drawBelow 4)))
     | 16 => ofOne (name "any") depot narrowed.any
@@ -621,22 +611,22 @@ def genQuery (depot: Depot) (number: Nat): {State Nat} Case :=
         depot
         (narrowed.select
           (Sql.Choice.of ((owner: Text) (courier: Option Nat) => (owner, courier))
-            |> .with Parcels.owner.expr
-            |> .with Parcels.courier.expr))
+            |> .with (Sql.the (.owner))
+            |> .with (Sql.the (.courier))))
     | 18 =>
       ofOrdered
         (name "joined to itself on weight")
         depot
-        (narrowed.join parcels { left = Parcels.grams.field, right = Parcels.grams.field }
-          |> .orderBy Parcels.id.ofLeft.ascending
-          |> .thenBy Parcels.id.ofRight.descending)
+        (narrowed.join parcels { left = Sql.field (.grams), right = Sql.field (.grams) }
+          |> .ordered (Sql.ofLeft (.id)).ascending
+          |> .thenBy (Sql.ofRight (.id)).descending)
     | _ =>
       ofOrdered
         (name "one value, sorted by others")
         depot
         (finished
-          (narrowed.orderBy (parcelOrder ())
-            |> .select (Sql.Choice.of ((grams: Nat) => grams) |> .with Parcels.grams.expr)))
+          (narrowed.ordered (parcelOrder ())
+            |> .select (Sql.Choice.of ((grams: Nat) => grams) |> .with (Sql.the (.grams)))))
 
 def genParcel (depot: Depot): {State Nat} Parcel :=
   newParcel
@@ -648,24 +638,24 @@ def genParcel (depot: Depot): {State Nat} Parcel :=
     (Random.drawChance 2)
 
 def genChange (depot: Depot): {State Nat} Sql.Change Parcel := match Random.drawBelow 6 with
-  | 0 => Parcels.delivered.to (Random.drawChance 2)
-  | 1 => Parcels.grams.to (pick [largest + 1, ..weights] 0)
-  | 2 => Parcels.courier.to (pick [None, Some 7, Some 8, Some 99] None)
-  | 3 => Parcels.tracking.to (pick (depot.parcels.map .tracking ++ ["new"]) "new")
-  | 4 => Parcels.id.to (pick [1, 2, 9, largest] 9)
-  | _ => Parcels.owner.to (pick texts "")
+  | 0 => Sql.to (.delivered) (Random.drawChance 2)
+  | 1 => Sql.to (.grams) (pick [largest + 1, ..weights] 0)
+  | 2 => Sql.to (.courier) (pick [None, Some 7, Some 8, Some 99] None)
+  | 3 => Sql.to (.tracking) (pick (depot.parcels.map .tracking ++ ["new"]) "new")
+  | 4 => Sql.to (.id) (pick [1, 2, 9, largest] 9)
+  | _ => Sql.to (.owner) (pick texts "")
 
 def genSimpleWrite (depot: Depot): {State Nat} (Text, Sql.Write Depot) := match Random.drawBelow 10 with
   | 0 => ("insert a parcel", Parcels.table.insert (genParcel depot))
   | 1 => ("insert a parcel", Parcels.table.insert (genParcel depot))
   | 2 => ("insert a courier", Couriers.table.insert (newCourier (pick [7, 8, 9, 10] 9) (pick texts "")))
   | 3 => ("insert an event", Events.table.insert (newEvent (pick [1, 2, 50] 50) (pick [1, 2, 3, 99] 1) (pick texts "")))
-  | 4 => ("set one column", Parcels.table.set [genChange depot] (parcelCondition depot 1))
-  | 5 => ("set two columns", Parcels.table.set [genChange depot, genChange depot] (parcelCondition depot 1))
+  | 4 => ("set one column", Parcels.table.setThat [genChange depot] (parcelCondition depot 1))
+  | 5 => ("set two columns", Parcels.table.setThat [genChange depot, genChange depot] (parcelCondition depot 1))
   | 6 => ("change a parcel", Parcels.table.change (genParcel depot))
-  | 7 => ("delete parcels", Parcels.table.delete (parcelCondition depot 1))
-  | 8 => ("delete couriers", Couriers.table.delete (courierCondition ()))
-  | _ => ("delete events", Events.table.delete (eventCondition ()))
+  | 7 => ("delete parcels", Parcels.table.deleteThat (parcelCondition depot 1))
+  | 8 => ("delete couriers", Couriers.table.deleteThat (courierCondition ()))
+  | _ => ("delete events", Events.table.deleteThat (eventCondition ()))
 
 def genWrite (depot: Depot) (number: Nat): {State Nat} (Text, Sql.Write Depot) :=
   let (first, write) := genSimpleWrite depot
@@ -679,33 +669,34 @@ def genWrite (depot: Depot) (number: Nat): {State Nat} (Text, Sql.Write Depot) :
 
 def edges (state: Depot): List Case := [
   ofQuery "edge: a zero byte in a condition's text" state (ownedBy "zero\u{0}byte"),
-  ofQuery "edge: a number past bigint in a condition" state (parcels.where (Parcels.grams.atLeast (largest + 1))),
+  ofQuery "edge: a number past bigint in a condition" state (parcels.where (.grams) (Sql.atLeast (largest + 1))),
   ofGroups "edge: a bound past bigint on a sum" state
-    (parcels.groupBy Parcels.owner.expr Parcels.grams.expr.sum |> .having (Sql.atLeast (largest.toInt + 1))),
-  ofQuery "edge: not a zero byte" state (parcels.where (Parcels.owner.is "zero\u{0}byte").not),
+    (parcels.groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum |> .having (Sql.atLeast (largest.toInt + 1))),
+  ofQuery "edge: not a zero byte" state (parcels.where (.owner) (Sql.is "zero\u{0}byte").not),
   ofQuery "edge: at most a number past bigint, and not a courier past it" state
-    (parcels.where ((Parcels.grams.atMost (largest + 1)).and (Parcels.courier.atLeast (Some (largest + 1))).not)),
+    (parcels.whereThat
+      (((Sql.atMost (largest + 1)).on (.grams)).and ((Sql.atLeast (Some (largest + 1))).on (.courier)).not)),
   ofGroups "edge: a bound past bigint from above" state
-    (parcels.groupBy Parcels.owner.expr Parcels.grams.expr.sum |> .having (Sql.atMost (largest.toInt + 1))),
-  ofOrdered "edge: a limit past bigint" state (parcels.orderBy Parcels.id.ascending |> .limit (largest + 1)),
+    (parcels.groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum |> .having (Sql.atMost (largest.toInt + 1))),
+  ofOrdered "edge: a limit past bigint" state (parcels.orderBy (.id) |> .limit (largest + 1)),
   ofOrdered "edge: by the courier's name if any, nulls last" state
-    (parcels.leftJoin couriers Depot.carriedBy.toTarget |> .orderBy Couriers.name.ifAny.byCodePoint.ascending),
+    (parcels.leftJoin couriers Depot.carriedBy.toTarget |> .ordered (Sql.ifAny (.name)).byCodePoint.ascending),
   ofOrdered "edge: by the courier's name if any, nulls first" state
-    (parcels.leftJoin couriers Depot.carriedBy.toTarget |> .orderBy Couriers.name.ifAny.byCodePoint.descending),
+    (parcels.leftJoin couriers Depot.carriedBy.toTarget |> .ordered (Sql.ifAny (.name)).byCodePoint.descending),
   ofOrdered "edge: groups by a name that may be null, nulls last" state
     (parcels.leftJoin couriers Depot.carriedBy.toTarget
-      |> .groupBy Couriers.name.ifAny Sql.count
-      |> .orderBy Sql.byKey.byCodePoint.ascending),
+      |> .groupBy (Sql.ifAny (.name)) Sql.count
+      |> .ordered Sql.byKey.byCodePoint.ascending),
   ofOrdered "edge: groups by a name that may be null, nulls first" state
     (parcels.leftJoin couriers Depot.carriedBy.toTarget
-      |> .groupBy Couriers.name.ifAny Sql.count
-      |> .orderBy Sql.byKey.byCodePoint.descending),
+      |> .groupBy (Sql.ifAny (.name)) Sql.count
+      |> .ordered Sql.byKey.byCodePoint.descending),
   ofOrdered "edge: owners in order, each with its parcels" state
-    (parcels.groupBy Parcels.owner.expr Sql.count |> .orderBy Sql.byKey.byCodePoint.ascending),
+    (parcels.groupBy (Sql.the (.owner)) Sql.count |> .ordered Sql.byKey.byCodePoint.ascending),
   ofQuery "edge: text with a quote and a backslash" state (ownedBy "o'brien\\"),
-  ofQuery "edge: equal to null is never true" state (parcels.where (Parcels.courier.is None)),
-  ofQuery "edge: nor is its opposite" state (parcels.where (Parcels.courier.is None).not),
-  ofQuery "edge: but 'is not true' is" state (parcels.where (Parcels.courier.is None).notTrue)
+  ofQuery "edge: equal to null is never true" state (parcels.whereIs (.courier) None),
+  ofQuery "edge: nor is its opposite" state (parcels.where (.courier) (Sql.is None).not),
+  ofQuery "edge: but 'is not true' is" state (parcels.whereThat ((Sql.is None).on (.courier)).notTrue)
 ]
 
 def fixedWrites: List (Text, Sql.Write Depot) := [
@@ -718,42 +709,42 @@ def fixedWrites: List (Text, Sql.Write Depot) := [
     Parcels.table.insert (newParcel 1 "SW9" "cy" 5 (Some 99) False)
   ),
   ("a parcel changed to a courier that isn't there", Parcels.table.change (newParcel 2 "SW2" "bo" 20 (Some 99) False)),
-  ("a courier with parcels renumbered", Couriers.table.set [Couriers.id.to 70] (Couriers.id.is 7)),
+  ("a courier with parcels renumbered", Couriers.table.set [Sql.to (.id) 70] (.id) (Sql.is 7)),
   ("a parcel with a zero byte", Parcels.table.insert (newParcel 6 "SW\u{0}6" "cy" 5 None False)),
   ("a parcel heavier than bigint", Parcels.table.insert (newParcel 6 "SW6" "cy" (largest + 1) None False)),
   ("a parcel at bigint's top", Parcels.table.insert (newParcel largest "SW6" "cy" largest None False)),
   (
     "delivered, with its event",
-    Parcels.table.set [Parcels.delivered.to True] (Parcels.id.is 4)
+    Parcels.table.set [Sql.to (.delivered) True] (.id) (Sql.is 4)
       |> .then (Events.table.insert (newEvent 5 4 "delivered"))
   ),
   (
     "delivered, but the parcel isn't there",
-    Parcels.table.set [Parcels.delivered.to True] (Parcels.id.is 9)
+    Parcels.table.set [Sql.to (.delivered) True] (.id) (Sql.is 9)
       |> .then (Events.table.insert (newEvent 5 9 "delivered"))
   ),
   (
     "an insert, then one that clashes: neither",
     Couriers.table.insert (newCourier 10 "Tortoise") |> .then (Couriers.table.insert (newCourier 7 "Swift"))
   ),
-  ("a courier with parcels deleted", Couriers.table.delete (Couriers.id.is 7)),
-  ("a courier with none deleted", Couriers.table.delete (Couriers.id.is 9)),
-  ("a parcel with events deleted", Parcels.table.delete (Parcels.id.is 3)),
-  ("a parcel without deleted", Parcels.table.delete (Parcels.id.is 4)),
-  ("every event deleted", Events.table.delete (Events.id.atLeast 0)),
-  ("a tracking set to one that is taken", Parcels.table.set [Parcels.tracking.to "SW1"] (Parcels.id.is 2)),
-  ("a tracking set to its own", Parcels.table.set [Parcels.tracking.to "SW1"] (Parcels.id.is 1)),
-  ("one tracking set on two rows", Parcels.table.set [Parcels.tracking.to "SW9"] (Parcels.owner.is "ada")),
-  ("one tracking set on no rows", Parcels.table.set [Parcels.tracking.to "SW1"] (Parcels.owner.is "zed")),
-  ("a key moved from under its events", Parcels.table.set [Parcels.id.to 30] (Parcels.id.is 3)),
-  ("a key moved, with no events", Parcels.table.set [Parcels.id.to 40] (Parcels.id.is 4)),
-  ("a key moved onto another", Parcels.table.set [Parcels.id.to 1] (Parcels.id.is 4)),
-  ("a courier set to one that isn't there", Parcels.table.set [Parcels.courier.to (Some 99)] (Parcels.id.is 1)),
-  ("a weight set past bigint", Parcels.table.set [Parcels.grams.to (largest + 1)] (Parcels.id.is 1)),
+  ("a courier with parcels deleted", Couriers.table.delete (.id) (Sql.is 7)),
+  ("a courier with none deleted", Couriers.table.delete (.id) (Sql.is 9)),
+  ("a parcel with events deleted", Parcels.table.delete (.id) (Sql.is 3)),
+  ("a parcel without deleted", Parcels.table.delete (.id) (Sql.is 4)),
+  ("every event deleted", Events.table.delete (.id) (Sql.atLeast 0)),
+  ("a tracking set to one that is taken", Parcels.table.set [Sql.to (.tracking) "SW1"] (.id) (Sql.is 2)),
+  ("a tracking set to its own", Parcels.table.set [Sql.to (.tracking) "SW1"] (.id) (Sql.is 1)),
+  ("one tracking set on two rows", Parcels.table.set [Sql.to (.tracking) "SW9"] (.owner) (Sql.is "ada")),
+  ("one tracking set on no rows", Parcels.table.set [Sql.to (.tracking) "SW1"] (.owner) (Sql.is "zed")),
+  ("a key moved from under its events", Parcels.table.set [Sql.to (.id) 30] (.id) (Sql.is 3)),
+  ("a key moved, with no events", Parcels.table.set [Sql.to (.id) 40] (.id) (Sql.is 4)),
+  ("a key moved onto another", Parcels.table.set [Sql.to (.id) 1] (.id) (Sql.is 4)),
+  ("a courier set to one that isn't there", Parcels.table.set [Sql.to (.courier) (Some 99)] (.id) (Sql.is 1)),
+  ("a weight set past bigint", Parcels.table.set [Sql.to (.grams) (largest + 1)] (.id) (Sql.is 1)),
   ("a parcel changed", Parcels.table.change (newParcel 2 "SW2" "o'brien" 0 (Some 9) False)),
   ("a parcel changed to a tracking that is taken", Parcels.table.change (newParcel 2 "SW1" "ada" 20 None True)),
   ("a parcel that isn't there changed", Parcels.table.change (newParcel 60 "SW60" "ada" 20 None True)),
-  ("one column set twice", Parcels.table.set [Parcels.grams.to 1, Parcels.grams.to 2] (Parcels.id.is 1)),
+  ("one column set twice", Parcels.table.set [Sql.to (.grams) 1, Sql.to (.grams) 2] (.id) (Sql.is 1)),
   (
     "a parcel that isn't there changed to a tracking that is taken",
     Parcels.table.change (newParcel 60 "SW1" "ada" 20 None True)
@@ -769,11 +760,11 @@ def heavy: Depot := {
 
 def heavyCases: List Case := [
   ofOrdered "bigint's top, read back and sorted" heavy
-    (parcels.orderBy Parcels.grams.descending |> .thenBy Parcels.id.ascending),
-  ofOne "the greatest at bigint's top" heavy (parcels.total Parcels.grams.expr.greatest),
+    (parcels.ordered (Sql.descending (.grams)) |> .thenBy (Sql.ascending (.id))),
+  ofOne "the greatest at bigint's top" heavy (parcels.total (Sql.the (.grams)).greatest),
   -- A sum is sent cast to bigint, and the library says that one past it is the database's error.
-  { ofOne "a sum past bigint is an error" heavy (parcels.total Parcels.grams.expr.sum) | orError = Some "22003" },
-  { ofGroups "and so is a group's" heavy (parcels.groupBy Parcels.owner.expr Parcels.grams.expr.sum) |
+  { ofOne "a sum past bigint is an error" heavy (parcels.total (Sql.the (.grams)).sum) | orError = Some "22003" },
+  { ofGroups "and so is a group's" heavy (parcels.groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum) |
     orError = Some "22003"
   }
 ]
@@ -785,21 +776,15 @@ type Note = { id: Nat, label: Text, weight: Nat }
 type Tag = { note: Nat, word: Text }
 type Ledger = { notes: List Note, tags: List Tag }
 
-def Notes.id: Sql.Column Note Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Notes.label: Sql.Column Note Text := { name = "label", get = .label, put = r x => { r | label = x } }
-def Notes.weight: Sql.Column Note Nat := { name = "weight", get = .weight, put = r x => { r | weight = x } }
-def Tags.note: Sql.Column Tag Nat := { name = "note", get = .note, put = r x => { r | note = x } }
-def Tags.word: Sql.Column Tag Text := { name = "word", get = .word, put = r x => { r | word = x } }
-
 def Notes.table: Sql.Table Ledger Note := {
   name = "notes",
   shape = Sql.Shape.of ((id: Nat) (label: Text) (weight: Nat) => { id, label, weight })
-    |> .with Notes.id
-    |> .with Notes.label
-    |> .with Notes.weight,
+    |> .with (.id)
+    |> .with (.label)
+    |> .with (.weight),
   whole = note => byComputing,
-  key = Notes.id.unique,
-  unique = [Notes.label.unique],
+  key = Sql.unique (.id),
+  unique = [Sql.unique (.label)],
   rows = .notes,
   put = ledger rows => { ledger | notes = rows },
   stored = ledger rows => byComputing
@@ -807,15 +792,15 @@ def Notes.table: Sql.Table Ledger Note := {
 
 def Tags.table: Sql.Table Ledger Tag := {
   name = "tags",
-  shape = Sql.Shape.of ((note: Nat) (word: Text) => { note, word }) |> .with Tags.note |> .with Tags.word,
+  shape = Sql.Shape.of ((note: Nat) (word: Text) => { note, word }) |> .with (.note) |> .with (.word),
   whole = tag => byComputing,
-  key = Tags.note.unique,
+  key = Sql.unique (.note),
   rows = .tags,
   put = ledger rows => { ledger | tags = rows },
   stored = ledger rows => byComputing
 }
 
-def Notes.made: Sql.Made Ledger Note := Notes.table.makes Notes.id
+def Notes.made: Sql.Made Ledger Note := Notes.table.makes (.id)
 
 def madeTables: List Text := ["drop table if exists notes, tags",
   "create table notes (id bigint generated always as identity primary key, label text not null unique, weight bigint not null)",
@@ -852,23 +837,23 @@ def words: Depot := {
 }
 
 def wordCases: List Case :=
-  let owner := Parcels.owner.byCodePoint
+  let owner := Sql.byCodePoint (.owner)
   [
-    ofOrdered "words: by code point" words (parcels.orderBy owner.ascending),
+    ofOrdered "words: by code point" words (parcels.ordered owner.ascending),
     ofOrdered "words: by code point, the last first" words
-      (parcels.orderBy owner.descending |> .thenBy Parcels.id.ascending),
+      (parcels.ordered owner.descending |> .thenBy (Sql.ascending (.id))),
     ofOrdered "words: the first five" words
-      (parcels.orderBy owner.ascending |> .thenBy Parcels.id.descending |> .limit 5),
+      (parcels.ordered owner.ascending |> .thenBy (Sql.descending (.id)) |> .limit 5),
     ofOrdered "words: each owner's parcels, owners in order" words
-      (parcels.groupBy Parcels.owner.expr Sql.count |> .orderBy Sql.byKey.byCodePoint.descending),
+      (parcels.groupBy (Sql.the (.owner)) Sql.count |> .ordered Sql.byKey.byCodePoint.descending),
     ofOne "words: the first of all" words (parcels.total owner.least),
     ofOne "words: the last of all" words (parcels.total owner.greatest),
     ofOne "words: the first of none" words (ownedBy "nobody" |> .total owner.least),
     ofGroups "words: the first tracking of each owner" words
-      (parcels.groupBy Parcels.owner.expr Parcels.tracking.byCodePoint.least),
-    for text in telling ++ unheld => ofQuery "words: at least ${[text]}" words (parcels.where (owner.atLeast text)),
-    for text in telling ++ unheld => ofQuery "words: at most ${[text]}" words (parcels.where (owner.atMost text)),
-    for text in unheld => ofQuery "words: not at least ${[text]}" words (parcels.where (owner.atLeast text).not)
+      (parcels.groupBy (Sql.the (.owner)) (Sql.byCodePoint (.tracking)).least),
+    for text in telling ++ unheld => ofQuery "words: at least ${[text]}" words (parcels.whereThat (owner.atLeast text)),
+    for text in telling ++ unheld => ofQuery "words: at most ${[text]}" words (parcels.whereThat (owner.atMost text)),
+    for text in unheld => ofQuery "words: not at least ${[text]}" words (parcels.whereThat (owner.atLeast text).not)
   ]
 
 -- Running
