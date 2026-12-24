@@ -6,7 +6,7 @@
 //! first occurrence binds, each later one becomes a hidden binder, and the
 //! arm's condition starts with the equations, so it is the guard written
 //! by hand (§2.1). Where a pattern can't fail (`let`, a lambda, a `for`
-//! generator without `some`, a `match induct` case) it is
+//! generator without `some`, a `match induct` case, a handler clause) it is
 //! `E-PATTERN-REPEAT` (D3948), as it is, for now, in an arm with a named
 //! condition, an absurd arm, or inside one alternative of an or-pattern
 //! (§2.5, §2.8). Names bound outside the arm (a header's parameters, an
@@ -33,6 +33,9 @@ pub(crate) enum RepeatPlace {
     For,
     /// A `match induct` case's binders.
     Induct,
+    /// A handler clause's argument, when it is taken apart, and its
+    /// continuation.
+    HandlerClause,
 }
 
 /// `E-PATTERN-REPEAT` at the first name in `patterns` (left to right,
@@ -177,6 +180,13 @@ fn repeated(first: &Name, again: &Name, place: RepeatPlace) -> Unsupported {
             format!(
                 "the second `{x}` would hide the first; each binder names a different part of \
                  the case, so give each its own name"
+            ),
+        ),
+        RepeatPlace::HandlerClause => (
+            format!("`{x}` is written twice in this handler clause"),
+            format!(
+                "a clause's argument has to match every value, so a repeat can't compare two \
+                 parts, and one `{x}` would hide the other; give each its own name"
             ),
         ),
     };

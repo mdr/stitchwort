@@ -7,7 +7,7 @@ use crate::tree::{Element, Leaf, Node, NodeKind};
 
 use super::access::required;
 use super::decls::name;
-use super::repeats::{RepeatPlace, equate_repeats, no_repeated_name};
+use super::repeats::{RepeatPlace, equate_repeats, no_repeat, no_repeated_name};
 use super::{Lower, Lowering, Unsupported};
 
 impl<'f> Lower<'f> {
@@ -140,11 +140,21 @@ impl<'f> Lower<'f> {
         let op = required(op.and_then(name), kind, "its operation")?;
         let mut parts = node.children().skip(2);
         let arg = required(parts.next(), kind, "its argument")?;
+        let arg = self.pattern(arg)?;
         let k = as_leaf(node.after(&Tok::Comma)).and_then(binder_name);
+        let k = required(k, kind, "its continuation")?;
+        // In `| op n, n => …` the continuation hides the argument, which
+        // `L-SHADOW` reports.
+        if !matches!(arg, Pattern::Var(_)) {
+            no_repeat(
+                &[arg.clone(), Pattern::Var(k.clone())],
+                RepeatPlace::HandlerClause,
+            )?;
+        }
         Ok(Clause::Op {
             op,
-            arg: self.pattern(arg)?,
-            k: required(k, kind, "its continuation")?,
+            arg,
+            k,
             body: self.expr(body)?,
         })
     }

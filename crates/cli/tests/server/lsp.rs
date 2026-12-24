@@ -778,6 +778,34 @@ fn hover_shows_the_parameters_by_name() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A name bound by the pattern of a handler clause's argument
+/// (docs/proposals/handler-clause-patterns.md): hover gives its type, and go
+/// to definition on a use leads to the pattern.
+#[test]
+fn a_name_in_a_handler_clause_s_pattern_has_a_type_and_a_definition() {
+    let dir = temp_dir("clause-pattern");
+    let file = dir.join("one.sw");
+    let text = "ability Ask where\n  ask: (Text, Nat) → {Ask} Nat\n\ndef run (prog: () → {Ask} Nat): Nat := handle prog() with\n  | return x => x\n  | ask (_, count), k => k count\n";
+    std::fs::write(&file, text).unwrap();
+    let uri = uri(&file);
+    let mut client = Client::start();
+    client.open(&uri, text);
+    assert_eq!(client.diagnostics(&uri, 1), Vec::<Value>::new());
+    for column in [12, 27] {
+        let hover = client.at("textDocument/hover", &uri, 5, column);
+        let shown = hover["contents"]["value"].as_str().unwrap();
+        assert_eq!(shown, "```stitchwort\nNat\n```\nlocal `count`");
+    }
+    let definition = client.at("textDocument/definition", &uri, 5, 27);
+    assert_eq!(
+        definition["range"]["start"],
+        serde_json::json!({ "line": 5, "character": 12 }),
+        "{definition}"
+    );
+    client.shutdown();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Hover on a library theorem prints its statement as the check index does:
 /// the `==` inside `Bool.toNat` is the decision applied to its sides, not
 /// an unreduced lambda applied to them (SW-7054).

@@ -1,7 +1,14 @@
 # Patterns in a handler clause's argument (SW-7602)
 
-**Status:** design note, 24 December 2026 (a paper lane; nothing is built).
-Six questions for Matt are in [§8](#8-questions-for-matt).
+**Status:** step 1 of [§7](#7-plan-and-estimate) is built (24 December
+2026): a clause's argument may be a pattern that can't fail, in `handle` and
+`match reify`. The rest waits for D4195: patterns that can fail and several
+clauses for one operation (question 2), and repeated names (question 3).
+Until question 3 is answered, a name written twice in a clause that takes its
+argument apart is refused (`E-PATTERN-REPEAT`), and `| ask n, n => …` checks
+as before. In `match reify` the pattern is a `let` too, not a nested pattern
+of the `match` as §4 has it, so both forms mean the same. §2 describes the
+compiler before step 1.
 
 Claims are marked **[source]** (read in the code at `fee023aa33`),
 **[ran]** (a release binary built from a lane branched from that commit;
@@ -161,10 +168,14 @@ kernel, the runtime and `docs/core.md` are untouched.
   the path they take today, unchanged. The build proves this with the
   hash snapshots, and adds a test that the sugared clause and its
   hand-written `let` or `match` check to the same term.
-- **Speed:** the same as the hand-written form. The build should confirm
-  that a clause like `| op (a, b), resume => resume (f a b)` is still
-  classed as resuming in tail position, as its hand-written form is
-  **[not checked here]**.
+- **Speed:** the same as the hand-written form, which for a handler with
+  state isn't the fastest one **[ran]**. `| op (a, b), resume => state =>
+  resume v s'` puts the `let` outside `state =>`, and the runtime's state
+  loop (`crates/rt/src/fusion.rs`, `StateFusion::clause`) only sees a
+  clause that is a function of the state at once, so the handler is "left:
+  no clause of it resumes last". `| op p, resume => state => let (a, b) :=
+  p …` is a loop. The hand-written `let` before `state =>` was already
+  left so before this change.
 
 ## 5. Design questions
 
