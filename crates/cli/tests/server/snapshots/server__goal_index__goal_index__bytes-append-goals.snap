@@ -1,0 +1,329 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "x",
+          "type": "Bytes"
+        }
+      ],
+      "lemma": "theorem emptyRightGoal1 (x: Bytes): x ++ Bytes.empty = x := ?",
+      "target": "x ++ Bytes.empty = x"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "x: Bytes\n⊢ x ++ Bytes.empty = x",
+        "range": [
+          6,
+          57,
+          6,
+          58
+        ]
+      }
+    ],
+    "message": "in `emptyRight`",
+    "notes": [],
+    "range": [
+      6,
+      57,
+      6,
+      58
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "counterexample": {
+      "bindings": [
+        {
+          "name": "x",
+          "value": "<1 byte: 00>"
+        },
+        {
+          "name": "y",
+          "value": "\"\".utf8"
+        }
+      ],
+      "types": [],
+      "verdict": "false"
+    },
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "x",
+          "type": "Bytes"
+        },
+        {
+          "name": "y",
+          "type": "Bytes"
+        }
+      ],
+      "lemma": "theorem byNameGoal1 (x: Bytes) (y: Bytes): x ++ y = y := ?",
+      "target": "x ++ y = y"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "x: Bytes\ny: Bytes\n⊢ x ++ y = y",
+        "range": [
+          8,
+          55,
+          8,
+          56
+        ]
+      }
+    ],
+    "message": "in `byName`",
+    "notes": [
+      "this statement is false; a counterexample:\n  x = <1 byte: 00>\n  y = \"\".utf8\n`x ++ y = y` is false at those values:\n  left:  <1 byte: 00>\n  right: \"\".utf8\n  first difference at [0]: right ends, left has 00 (left has 1 byte, right has 0 bytes)"
+    ],
+    "range": [
+      8,
+      55,
+      8,
+      56
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "x",
+          "type": "Bytes"
+        },
+        {
+          "name": "y",
+          "type": "Bytes"
+        },
+        {
+          "name": "z",
+          "type": "Bytes"
+        }
+      ],
+      "lemma": "theorem nestedLeftGoal1 (x: Bytes) (y: Bytes) (z: Bytes): (x ++ y) ++ z = x ++ y ++ z := ?",
+      "target": "(x ++ y) ++ z = x ++ y ++ z"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "x: Bytes\ny: Bytes\nz: Bytes\n⊢ (x ++ y) ++ z = x ++ y ++ z",
+        "range": [
+          10,
+          70,
+          10,
+          71
+        ]
+      }
+    ],
+    "message": "in `nestedLeft`",
+    "notes": [],
+    "range": [
+      10,
+      70,
+      10,
+      71
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "x",
+          "type": "Bytes"
+        },
+        {
+          "name": "y",
+          "type": "Bytes"
+        }
+      ],
+      "lemma": "theorem lengthsGoal1 (x: Bytes) (y: Bytes): (x ++ y).length = x.length + y.length := ?",
+      "target": "(x ++ y).length = x.length + y.length"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "x: Bytes\ny: Bytes\n⊢ (x ++ y).length = x.length + y.length",
+        "range": [
+          12,
+          73,
+          12,
+          74
+        ]
+      }
+    ],
+    "message": "in `lengths`",
+    "notes": [],
+    "range": [
+      12,
+      73,
+      12,
+      74
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "x",
+          "type": "Bytes"
+        },
+        {
+          "name": "y",
+          "type": "Bytes"
+        }
+      ],
+      "lemma": "theorem listsGoal1 (x: Bytes) (y: Bytes): (x ++ y).toList = x.toList ++ y.toList := ?",
+      "target": "(x ++ y).toList = x.toList ++ y.toList"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "x: Bytes\ny: Bytes\n⊢ (x ++ y).toList = x.toList ++ y.toList",
+        "range": [
+          14,
+          72,
+          14,
+          73
+        ]
+      }
+    ],
+    "message": "in `lists`",
+    "notes": [],
+    "range": [
+      14,
+      72,
+      14,
+      73
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "x",
+          "type": "Bytes"
+        }
+      ],
+      "lemma": "theorem partialGoal1 (x: Bytes): Bytes.append x = Bytes.append x := ?",
+      "target": "Bytes.append x = Bytes.append x"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "x: Bytes\n⊢ Bytes.append x = Bytes.append x",
+        "range": [
+          16,
+          65,
+          16,
+          66
+        ]
+      }
+    ],
+    "message": "in `partial`",
+    "notes": [],
+    "range": [
+      16,
+      65,
+      16,
+      66
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [],
+      "lemma": "theorem bareGoal1: Bytes.append = Bytes.append := ?",
+      "target": "Bytes.append = Bytes.append"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "⊢ Bytes.append = Bytes.append",
+        "range": [
+          18,
+          45,
+          18,
+          46
+        ]
+      }
+    ],
+    "message": "in `bare`",
+    "notes": [],
+    "range": [
+      18,
+      45,
+      18,
+      46
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "x",
+          "type": "Bytes"
+        },
+        {
+          "name": "ys",
+          "type": "List Bytes"
+        }
+      ],
+      "lemma": "theorem mappedGoal1 (x: Bytes) (ys: List Bytes): ys.map (Bytes.append x) = ys.map (y => x ++ y) := ?",
+      "target": "ys.map (Bytes.append x) = ys.map (y => x ++ y)"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "x: Bytes\nys: List Bytes\n⊢ ys.map (Bytes.append x) = ys.map (y => x ++ y)",
+        "range": [
+          20,
+          96,
+          20,
+          97
+        ]
+      }
+    ],
+    "message": "in `mapped`",
+    "notes": [],
+    "range": [
+      20,
+      96,
+      20,
+      97
+    ],
+    "severity": "goal"
+  }
+]
