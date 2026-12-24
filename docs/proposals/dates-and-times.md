@@ -261,6 +261,15 @@ database fills (`default now()`) is like a key it numbers, which the library has
 the insert); its meaning would be "some moment the model doesn't choose". Later; until then a table that declares such
 a column must write it.
 
+**As built** (SW-8146, on a provisional yes to D4216): the values are `Moment` and `Day`, and the text and its law are in
+`std/Sql/Times.sw`. `Sql.Plain`'s `back` is about every value, and the text of a year outside 1 to 9999 isn't read, so
+such a value is written `outside 1-9999` and its number. A query or a write of the library's never sends that, since the
+value doesn't fit; a statement written by hand (`Sql.Written`) isn't asked whether its values fit, and there PostgreSQL
+refuses the text. No statement needed a cast: every value stands beside its column. The settings are asked for
+on every connection (`show timezone`, `show datestyle`), beside `transaction_isolation`, not taken from what the server
+reported at sign-in. A `date` that refers to a `timestamptz`, which PostgreSQL allows, is refused by `Sql.link`: no value
+of the one kind equals one of the other in the model. A schema file imports only the kinds it uses.
+
 ## 5. JSON and text
 
 **Written.** An `Instant`: `2026-12-24T14:08:01Z`, always `Z`, with a fraction of three or six digits only when needed

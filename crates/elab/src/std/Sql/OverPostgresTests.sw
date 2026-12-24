@@ -50,11 +50,16 @@ def Sql.Tests.booking (): {Sql (), Fail} Text := match Throw.toResult (() => Sql
   | Ok seat => "saved: seat ${seat}"
   | Err why => "declined: ${why}"
 
+--| A server that says how the connection is set.
+def Sql.Tests.set (level zone style: Text): Net.Exchange :=
+  Postgres.Tests.hears Sql.Door.asked
+    ([[level], [zone], [style]].map Postgres.Tests.gave ++ [Postgres.Tests.ready Idle])
+
 --| What every new connection is asked before it is used, and a server
---| that passes: serializable, and no tables, as the schema of these
+--| that passes: serializable, its times in UTC and ISO's form, and no tables, as the schema of these
 --| tests says.
 def Sql.Tests.checked: List Net.Exchange := [
-  Postgres.Tests.hears ["show transaction_isolation"] [Postgres.Tests.gave ["serializable"], Postgres.Tests.ready Idle],
+  Sql.Tests.set "serializable" "UTC" "ISO, MDY",
   Postgres.Tests.hears
     (Sql.Migrate.catalogueQueries ++ Sql.Verify.queries)
     ((Sql.Migrate.catalogueQueries ++ Sql.Verify.queries).map (_ => Postgres.Tests.gave [])
@@ -661,13 +666,7 @@ test "Sql.overPostgres: an accepted stop lets the handler start, and reaches the
     == ((["accepted: ${Sql.Tests.behind}"], "started"), [])
 
 test "Sql.overPostgres: a connection that is not serializable is refused and closed" :=
-  Sql.Tests.starting { tables = [] } [] [
-    Postgres.Tests.hears ["show transaction_isolation"] [
-      Postgres.Tests.gave ["read committed"],
-      Postgres.Tests.ready Idle
-    ],
-    Postgres.Tests.goodbye
-  ]
+  Sql.Tests.starting { tables = [] } [] [Sql.Tests.set "read committed" "UTC" "ISO, MDY", Postgres.Tests.goodbye]
     == (
       (
         [],
@@ -675,6 +674,26 @@ test "Sql.overPostgres: a connection that is not serializable is refused and clo
       ),
       []
     )
+
+test "Sql.overPostgres: a connection whose times are not in UTC and ISO's form is refused and closed" :=
+  [("Europe/Paris", "ISO, MDY"), ("UTC", "SQL, DMY")].map ((zone, style) =>
+    Sql.Tests.starting { tables = [] } [] [Sql.Tests.set "serializable" zone style, Postgres.Tests.goodbye])
+    == [
+      (
+        (
+          [],
+          "failed: the connection's TimeZone is Europe/Paris, though it was asked to be UTC, the only one the library reads dates and times in: the database, or a pooler in front of it, sets TimeZone itself"
+        ),
+        []
+      ),
+      (
+        (
+          [],
+          "failed: the connection's DateStyle is SQL, DMY, though it was asked to be ISO, the only one the library reads dates and times in: the database, or a pooler in front of it, sets DateStyle itself"
+        ),
+        []
+      )
+    ]
 
 test "Sql.overPostgres: no tries is read as one" :=
   Sql.Tests.talk 0

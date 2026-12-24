@@ -815,7 +815,7 @@ Three things are outside the theorems altogether. One is code that catches a `Fa
 
 ## What isn't there
 
-- No dates or times. A column holds text, whole numbers or a truth value, and nothing else: no decimals, no `uuid`, no `json` either. `schema` leaves a column of another type out of the schema file and says so. The service can then neither read nor write it. If the column must be given (its own `not null`, or its domain's) and has no default, no row could be added to its table: `schema` still writes the file, but fails and says why, and the service refuses to start. Until there is a type for times, keep one as a whole number in a `bigint`, such as seconds since 1970.
+- No time zones. A column holds text, whole numbers, truth values, moments (`timestamptz`, an `Instant`) or days (`date`, a `Date`), of the years 1 to 9999 and in UTC, and nothing else: no decimals, no `uuid`, no `json`, and no `timestamp` without a zone, which doesn't say what moment it is. `schema` leaves a column of another type out of the schema file and says so. The service can then neither read nor write it. If the column must be given (its own `not null`, or its domain's) and has no default, no row could be added to its table: `schema` still writes the file, but fails and says why, and the service refuses to start.
 - No warning for a handler that reads and writes outside a transaction, unless a theorem about it is stated with `Sql.keeps` ([Handlers](#handlers)).
 - No join of more than two tables with the pipes: write the SQL.
 - No count of the rows an update or a delete changed.
