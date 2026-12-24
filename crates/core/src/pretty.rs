@@ -5206,10 +5206,11 @@ fn has_hidden_argument(term: &Term) -> bool {
 
 /// Whether `term` is a proof read off a decision written out as a record,
 /// `{ holds = …, sound = …, complete = … }.sound e`, by the field or by its
-/// accessor: one the compiler made where a `rewrite`, `match` or `cases`
-/// replaced an `if`'s test, never one a program writes. The printer shows it
-/// as `…`, as a proof left out elsewhere is: which proof it is changes
-/// nothing (docs/core.md, "Proof irrelevance").
+/// accessor. The compiler makes one where a `rewrite`, `match` or `cases`
+/// replaces an `if`'s test; a program can write one too, and it is treated
+/// alike. The printer shows it as `…` where it prints what a term computes
+/// to, as a proof left out elsewhere is: which proof it is changes nothing
+/// (docs/core.md, "Proof irrelevance").
 pub fn made_decision_proof(g: &Ev, term: &Term) -> bool {
     let decidable = g.env.registry().data(Builtin::Decidable);
     let written_out =
