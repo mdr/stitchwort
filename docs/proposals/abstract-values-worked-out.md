@@ -4,7 +4,8 @@
 follows `abstract-types.md` (D3867, D3868) and finding 1 of
 `computing-through-abstract.md`. Two questions for Matt in §8. The branch below it,
 `lane/SW-8038` at `a494b1631f`, holds a check built the other way (a walk over every
-body); it is kept as a record and is not for merging.
+body); it is kept as a record and is not for merging. Rule A has since been built
+(`lane/SW-8038-source`); §9 says what that showed and narrows the rule.
 
 How claims are marked: **[run]** tried today, on a compiler of main before the fix
 (`before`) or on the branch's (`after3`), probes in the lane's scratch folder;
@@ -251,6 +252,89 @@ away; what is refused is a call whose implicit argument can only be a hidden val
 with a message saying so. The other way to close it is to seal the home's instances
 as its `def`s are, which is a change to D3868 and makes `==` on an abstract type
 stuck in proofs outside. **Recommendation: C, as a second lane after A.**
+
+## 9. What the compiler fills in by itself (added after A was built)
+
+A, built as in §7, refuses one ordinary project, `docs/reviews/library-loans`: its
+author's lemma `openOfMeans` states `(Sql.is book).on (.book)`, can't be used
+again, and the message talks of a `Genuine` the author never saw. **[run]** here
+means `final-A` (the rule) against `base-45` (main without it).
+
+**Which fillings show a constructor.** Each row is a lemma stated outside the home and
+then used there [run]:
+
+| The statement holds | What is in it | With A |
+|---|---|---|
+| a field section, `(.owner: FieldOf Parcel Text).at = "owner"`, or `ownerColumn: Column (.owner)` | the raw constructor, `Genuine.Checked` | **refused** |
+| a field's default, `({ seat = 1 }: Ticket).seat = 1` with `pass := Token` | the name `Ticket.pass%default` | used |
+| a parameter's default, `Pass.useOr n` | folded too [inferred: A passes it] | used |
+| an instance (`Entry.entry`), a derived `==`, an `auto` proof, `Secret.of t`, `Bag.fromList [1, 2]` | names of functions and instances | used |
+
+A text literal is used too; `Text` and `Bytes` aren't abstract [checked]. So of
+what was tried the section is alone: it is the one place that writes the term
+directly (`field_value.rs`, `stamp`) [checked].
+
+**Is leaving the section's stamp out sound?** Yes, for a statement made outside. Its
+stamp is for the steps, getter and setter of the section written there, and anyone
+can already have that one: `(.owner: FieldOf Parcel Text).genuine` checks with A
+[run]. Putting it on other steps is a type mismatch [run]. A stamp copied from a lemma
+over any `Box a` is the same field's for each `a` [run on `base-45`].
+`Genuine.then` is sealed, and joins only stamps one already has [checked]. But only
+the checker's comparison of types guards this: the constructor carries no index, so
+the kernel would take it for any steps [inferred].
+
+It is **not** sound for every statement. With a stand-in, `abstract type Stamp
+(n: Nat) = | Checked`, and `grab` as in §1, on `base-45` [run]:
+
+```
+theorem Stamp.oneShown: … (Checked: Stamp 1) …            -- in the home
+theorem Stamp.anyShown ∀ (n: Nat): … (Checked: Stamp n) …  -- in the home
+def a: Stamp 2 := grab Stamp.oneShown                      -- refused: type mismatch
+def b: Stamp 2 := grab (Stamp.anyShown 2)                  -- checks: a forged stamp
+```
+
+A home lemma that takes a stamp apart (`stamp = Checked`), used on `Stamp.one`,
+gives a stamp for 1 and is refused for 2 [run]. std has no lemma of either kind about
+`Genuine` [checked].
+
+**How to draw the line.**
+
+- *By the type* (`Genuine` is exempt): lets `b` through the day the home states such
+  a lemma by hand. No.
+- *By a mark on the term*: sound, but the mark must survive every copy and
+  comparison. More than is needed.
+- *By folding the stamp into a call*, `made steps get put`: worse. The checker then
+  copies the function itself, and `grab` gives a stamp for any index [run].
+- *By who declares the statement*: hide only declarations **of the home**. An author
+  outside can't write the constructor, so what an outside statement shows was put
+  there by the compiler. `b` stays refused, and so does a hand-written
+  `Genuine.Checked` that a home lemma states.
+
+**If Matt wants the rule**, it is the last: *a declaration in an abstract type's home
+whose statement shows the representation can be named only there; a statement made
+elsewhere is never hidden.* It is one more condition where the statement is looked
+at (`shown_outside`), with the home test that exists (`sealing_home`) [inferred, not
+built]. It relies on D4212 being "no": if proofs outside may use such lemmas, an
+outside theorem can show the representation because its author chose to.
+
+**The message** is then met only at a name of the home's, and should say whose lemma
+it is and what to do: "`Pass.shown` is for use inside `Home` only: its statement
+says what a `Pass` is made of (`Token`). Use a lemma stated with `Pass`'s functions,
+or add one in `Home`." It should never name a type the author didn't write. If the
+rule stayed as built, it would have to say: "`openOfMeans` states the field `.book`
+directly; name the condition with a `def` and state the lemma with that".
+
+**What it leaves open.** Source 2 inside an outside statement: a theorem about
+`inside byComputing` (§2) holds `Token` as its implicit argument, and A as built
+refuses to name that theorem [run]; the narrower rule would allow it [inferred]. The
+program can already take the key directly, so nothing new leaks, but only C closes
+it: **the narrower rule makes C more needed.** And a parameter's default can be
+copied, with A too [run]: from an outside lemma `Pass.useOr n = Pass.useOr n`,
+`grab` hands out the `Token` the home gave only to its own function. That is a value
+the home made, but didn't offer; a ticket of its own.
+
+**For the review to attack:** that the compiler, source 2 and the home's own
+statements are the only ways a constructor gets into an outside statement.
 
 ## Sources
 
