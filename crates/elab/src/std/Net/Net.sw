@@ -74,9 +74,11 @@
 --| `TooMany` until one ends.
 --|
 --| **Runners.** `stitchwort run`, `--native` and a built executable have
---| sockets, on Unix. Under `--js` and in the playground a program that
---| reaches `Net.real`'s first operation stops with "this runner can't
---| perform `net.listen`" (or `net.connect`).
+--| sockets, on Unix. `--js` refuses a program that reaches [`Net.real`] or
+--| [`Net.listenOnly`] before it runs (`E-JS-HOST`, which lists the socket
+--| operations the program reaches). In the playground it stops at its
+--| first one, with "this runner can't perform `net.listen`" (or
+--| `net.connect`).
 -- docs/proposals/net.md. The host side is crates/rt/src/host/net.rs.
 
 --| An open connection: what `accept` and `connect` give, and `receive`,
