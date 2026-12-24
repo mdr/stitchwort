@@ -3,7 +3,7 @@
 -- and by name (the system holds a caller in the listener's queue until
 -- `accept` takes it, so one program can be both ends), then asks for each
 -- failure that needs no other machine. It reaches nothing but this one.
-import Std (Bytes, Duration, Host, IO, Listener, Net, Socket)
+import Std (Bytes, Duration, Host, IO, List, Listener, Net, Socket)
 import Std.Net.Interface (Loopback)
 import Std.Net.Received (Arrived, Closed, TimedOut)
 
@@ -59,6 +59,10 @@ def session (): {Net, IO} () := match Net.listen (Loopback, 0) with
     converse listening.listener "127.0.0.1" port
     converse listening.listener "localhost" port
     IO.print "no time: ${outcome (Net.connect ({ host = "127.0.0.1", port }, Duration.ofSeconds 0))}"
+    let hurried :=
+      (List.replicate 40 ()).map (_ => outcome (Net.connect ({ host = "localhost", port }, Duration.ofSeconds 0)))
+    IO.print "no time, by name, forty times: ${(hurried.filter (said => said == "TimedOut")).length} TimedOut"
+    converse listening.listener "localhost" port
     Net.stopListening listening.listener
     IO.print "nobody listening: ${outcome (Net.connect ({ host = "127.0.0.1", port }, limit))}"
     IO.print "no such name: ${outcome (Net.connect ({ host = "nowhere.invalid", port = 80 }, limit))}"

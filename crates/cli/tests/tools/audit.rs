@@ -937,7 +937,9 @@ fn the_guide_s_service_can_listen_print_and_read_its_port_and_nothing_else() {
     ] {
         assert!(line.contains(name), "{line}");
     }
-    for name in ["file.", "IO.readLine", "IO.args"] {
+    // Nor connect: `Http.serve` runs on `Net.listenOnly`, so a service
+    // that only answers isn't said to be able to call out.
+    for name in ["file.", "IO.readLine", "IO.args", "net.connect"] {
         assert!(!line.contains(name), "{line}");
     }
 }

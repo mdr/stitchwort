@@ -410,7 +410,7 @@ type Socket = new Host.Handle
 type Listener = new Host.Handle
 
 ability Net where
-  connect: (Text, Nat) → {Net} Result Socket Text             -- a host and a port
+  connect: (Text, Nat) → {Net} Result Socket Text             -- a host and a port (as built it takes a time limit too: net.md §10)
   send: (Socket, Bytes) → {Net} Result () Text
   receive: Socket → {Net} Result (Option Bytes) Text          -- waits; None when the other end has closed
   listen: Nat → {Net} Result Listener Text                    -- a port on localhost
