@@ -13,6 +13,10 @@ num-integer.workspace = true
 smallvec.workspace = true
 # The thread's real stack bounds, for a native run (`native_abi`).
 libc.workspace = true
+# The `Crypto` natives (`src/crypto.rs`).
+sha2.workspace = true
+hmac.workspace = true
+subtle.workspace = true
 
 [build-dependencies]
 # `src/fingerprint.rs`'s hash, shared with the driver's build script.

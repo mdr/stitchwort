@@ -1,0 +1,29 @@
+-- What showing the sign-in's values prints (made-up password "hunter2").
+namespace Shown
+
+import Std (Base64, Bytes, Clock, Crypto, Entropy, IO, Instant, List, Nat, Net, Option, Postgres, Result, Secret, Text)
+import Std.Postgres.SignInWith (Password)
+import Std.Postgres.Auth (Sasl, SaslContinue)
+import Std.Postgres.Backend (Authentication)
+
+def hex (bytes: Bytes): Text :=
+  let digit := (n: Nat) => "0123456789abcdef".slice n (n + 1)
+  Text.concat (bytes.toNats.map (byte => digit (byte / 16) ++ digit (byte % 16)))
+
+def main (): {IO} () :=
+  let settings := Postgres.Tests.Scram.desk "hunter2"
+  IO.print "settings: ${settings}"
+  match Postgres.Scram.Nonce.ofText "AAECAwQFBgcICQoLDA0ODxAR" with
+    | None => IO.print "no nonce"
+    | Some nonce =>
+      let signIn := Postgres.SignIn.proving (Secret.of "hunter2") False nonce 1000000
+      IO.print "signIn: ${signIn}"
+      let (_, begun) := signIn.hear (Authentication (Sasl ["SCRAM-SHA-256"]))
+      IO.print "begun: ${begun}"
+      let (step, proving) := begun.hear (Authentication (SaslContinue "r=AAECAwQFBgcICQoLDA0ODxARxyz,s=c2FsdA==,i=4096".utf8))
+      IO.print "step: ${step}"
+      IO.print "proving: ${proving}"
+      let salted := Crypto.pbkdf2HmacSha256 "hunter2".utf8 "salt".utf8 4096
+      let shown := "${step}${proving}"
+      IO.print "salted password's bytes shown: ${shown.contains "${salted}"}"
+      IO.print "password shown: ${shown.contains "hunter2"}"

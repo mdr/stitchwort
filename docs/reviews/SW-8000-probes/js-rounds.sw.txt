@@ -1,0 +1,7 @@
+namespace JsRounds
+
+import Std (Bytes, Crypto, IO, List, Nat, Option, Text)
+
+def main (): {IO} () :=
+  let n := ((IO.readLine ()).flatMap (line => line.trim.toNat)).getOr 0
+  IO.print "${(Crypto.pbkdf2HmacSha256 "hunter2".utf8 "salt and pepper".utf8 n).length}"
