@@ -647,7 +647,7 @@ def spent: Sql.Ordered Shop (Sql.Group Text Int) (Sql.Group Text Int) :=
 
 To group by two columns, as in jobs per mechanic per day, give `groupByAll` both: `.groupByAll (Sql.the .mechanic, Sql.dayOf .taken) Sql.count`. A group's `key` is then the pair, and `Sql.byKey.first` and `Sql.byKey.second` put the groups in order.
 
-It groups by one key, and has no `having`. For more, fetch the rows and count them in the handler, or write the SQL, if the next part's list allows it.
+`.having (Sql.atLeast 2)` after `groupBy` keeps the groups whose total passes a test. For more than groups and a total of each, fetch the rows and count them in the handler, or write the SQL, if the next part's list allows it.
 
 These queries run on the model like any other:
 
@@ -741,7 +741,7 @@ def newest: {Sql Shop, Fail} Response :=
 - `where`: a column compared with a column or a parameter, `is null`, `is not null`, `and`, `or`, `not` and brackets;
 - `group by` any number of columns, `union`, `order by`, `limit $n`, `for update`, and `with name as (…)`.
 
-So there is no value in the text, not even `'UTC'` or `10`: each is a parameter. There is no cast, no arithmetic, no `sum` or other function, no subquery, no `having`, and no write. Totals for each room and day, for one, can't be asked for: not with the pipes, which group by one key, and not in text, which can't take the day of a moment. Fetch the rows and count them.
+So there is no value in the text, not even `'UTC'` or `10`: each is a parameter. There is no cast, no arithmetic, no `sum` or other function, no subquery, no `having`, and no write. Groups and totals are for the pipes: `groupBy`, `groupByAll` and `having`. What neither can say, fetch the rows and work out.
 
 **What is lost.** On a database the text is what runs. The model can't run SQL, so `meaning` gives it a function to answer with instead: what you say the text means. Nothing compares the two. A wrong join in the text passes every test, so try the text on a database. Without a `meaning` the fetch fails on the model, and says which text has none.
 

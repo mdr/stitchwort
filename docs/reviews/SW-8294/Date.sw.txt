@@ -1,0 +1,15 @@
+import Std (Bool, Date, Fail, List, Nat, Sql, Text, Throw)
+
+@[sql]
+type Loan = { id: Nat, ends: Date }
+type Shed = { loans: List Loan }
+def Loans.table: Sql.Table Shed Loan := Sql.table .loans (key := .id)
+
+def endingFrom (day: Date): Sql.Query Shed Loan := Loans.table.all |> .where .ends (Sql.atLeast day)
+
+def handler (day: Date): {Sql Shed, Fail, Throw Text} Bool := Sql.transaction (() => (endingFrom day).any.fetch)
+
+theorem keeps ∀ (rule: Shed → Prop) (shed: Shed) (way: Sql.Way) (day: Date) (before: rule shed):
+    Sql.keeps rule shed way (Sql.outcome (() => handler day)) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same => rewrite same then before
