@@ -273,7 +273,8 @@ def Sql.Expr.dayOf [auto dated: Sql.Dated a b] (expr: Sql.Expr row a): Sql.Expr 
 --| midnight: `instant.date` in a program. To group by
 --| (`.groupBy (Sql.dayOf (.placed)) Sql.count`), to order by
 --| (`(Sql.dayOf (.placed)).ascending`), to choose, and to ask for
---| (`.whereThat ((Sql.dayOf (.placed)).passes (Sql.is day))`).
+--| (`.whereThat ((Sql.dayOf (.placed)).passes (Sql.is day))`). With
+--| another key, as in "per room per day", [`Sql.From.groupByAll`].
 --|
 --| The database can't be asked for the days of another time zone yet. The
 --| rows of one such day can be: they are those from its first moment up
