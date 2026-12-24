@@ -294,7 +294,7 @@ const ALLOWED: &[Allowed] = &[
         file: "crates/elab/src/check/compare.rs",
         rule: Rule::Text,
         needle: "",
-        count: 2,
+        count: 1,
         reason: "note de-duplication; shaping",
     },
     Allowed {
