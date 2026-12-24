@@ -1,5 +1,5 @@
 {
-  "next": 8039,
+  "next": 8040,
   "tickets": [
     {
       "id": 47,
@@ -78041,7 +78041,7 @@
     {
       "id": 8011,
       "title": "The editor checks a library file without its tests, as check --std did before SW-7977",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -78049,7 +78049,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "crates/driver/src/live.rs and at.rs use check_library_targets. Also: core files' tests aren't checked by check --std core/X.sw.",
+      "body": "crates/driver/src/live.rs and at.rs use check_library_targets. Also: core files' tests aren't checked by check --std core/X.sw.\n\ngoal --at works inside a library file's test. The editor part isn't done: the language server never checks a library file at all (SW-7977's note was inexact). Model result: Fable, worked, premise wrong for half.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78411,8 +78411,8 @@
     {
       "id": 8034,
       "title": "A match inside a record update that also has a proof field is refused with E-MATCH-MOTIVE, worded as if in a type declaration",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -78427,8 +78427,8 @@
     {
       "id": 8035,
       "title": "W-MATCH-NOT-FOUND where the expression is in a hypothesis not yet introduced: say so",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -78459,8 +78459,8 @@
     {
       "id": 8037,
       "title": "A failed theorem's one-line 'left:' note puts a long list of texts on one line of up to 8,000 characters: give it SW-7997's form, and say it once",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -78484,6 +78484,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "docs/proposals/computing-through-abstract.md, finding 1: if a home theorem's statement shows the constructor, def grab [pass: Pass] (same: Pass.use pass 0 = Pass.use pass 0): Pass := pass, then grab Pass.shown checks outside the home. Fix sketched there; must not refuse ordinary programs (a Bag solved from a lemma's statement), nor proofs.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8039,
+      "title": "Design: the editor checks an open library file on save (today the server never checks one, and reads the library's text once per process)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8011. Route suggested: check --std FILE equivalent on save, std text re-read; the with-tests variant bypasses the check cache, so not per edit. Also probe stitchwort/contextAt on a std file opened from a --std-dir checkout: it seems to check it as a standalone program.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
