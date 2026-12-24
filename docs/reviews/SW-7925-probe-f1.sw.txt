@@ -1,0 +1,24 @@
+import Std (Nat)
+
+type Span = { low: Nat, high: Nat, ok: low ≤ high }
+
+def nest (low high: Nat): Option Span :=
+  if ok: low ≤ high then (if again: low ≤ high then Some { low, high, ok = again } else None) else None
+
+-- open goal past a nested if
+theorem hole ∀ (low high: Nat) (ok: low ≤ high): nest low high = None := rewrite ok then ?
+
+-- wrong body
+theorem wrong ∀ (low high: Nat) (ok: low ≤ high): nest low high = None := rewrite ok
+
+-- the user's own True
+def mine (n: Nat): Nat := if True then n else 7
+theorem own ∀ (n: Nat): mine n = 8 := ?
+
+def mine2 (n: Nat) (b: Bool): Nat := if h: b then n else 7
+theorem own2 ∀ (n: Nat) (b: Bool): (if h: True then n else 7) = (if b then 1 else 2) := ?
+
+-- a decision written by the program
+def dec (n: Nat): Decidable (n = n) := { holds = True, sound = e => byComputing, complete = h => byComputing }
+theorem shown ∀ (n: Nat) (p: n = n → Nat) (e: (True: Bool) = True): p ((dec n).sound e) = 0 := ?
+theorem shown2 ∀ (n: Nat) (p: n = n → Nat) (e: (True: Bool) = True): p (({ holds = True, sound = e => byComputing, complete = h => byComputing }: Decidable (n = n)).sound e) = 0 := ?
