@@ -142,6 +142,23 @@ theorem Decidable.ifNotAndIntro ∀ [p: Prop] (d: Decidable p) (no: ¬p → Bool
     Decidable.elim d (x => False) no = True :=
   match d with | { holds = False, sound = s, complete = c } => b
 
+-- `if h: p then True else no h` as `p || no h`, where the branch uses the
+-- refutation the `if` gives it: `arithmetic` reads its being `False` with
+-- these.
+
+--| `if h: p then True else no h` is `False` only if the test is.
+theorem Decidable.ifOrFalseTest ∀ [p: Prop] (d: Decidable p) (no: ¬p → Bool)
+    (h: Decidable.elim d (x => True) no = False):
+    d.holds = False :=
+  match d with | { holds = False, sound = s, complete = c } => byComputing
+
+--| `if h: p then True else no h` is `False` only if its branch is, given
+--| the refutation of `p` from the test.
+theorem Decidable.ifOrFalseBranch ∀ [p: Prop] (d: Decidable p) (no: ¬p → Bool)
+    (h: Decidable.elim d (x => True) no = False):
+    no (Decidable.refute d (Decidable.ifOrFalseTest d no h)) = False :=
+  match d with | { holds = False, sound = s, complete = c } => h
+
 theorem Bool.ifThenElseCong ∀ [a: Type] (c: Bool) (t1 t2 e1 e2: Unit → a)
     (sameThen: ∀ (u: Unit) => t1 u = t2 u)
     (sameElse: ∀ (u: Unit) => e1 u = e2 u):

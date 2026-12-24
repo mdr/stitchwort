@@ -168,6 +168,36 @@ theorem Mod.onePow ∀ [n: Nat] (e: Nat): Mod.pow (Mod.one: Mod n) e = Mod.one :
       _ = Mod.pow Mod.one e := Mod.oneMul (Mod.pow (Mod.one: Mod n) e)
       _ = Mod.one := Mod.onePow e
 
+--| Every power of 0 but the zeroth is 0.
+theorem Mod.zeroPowSucc ∀ [n: Nat] (e: Nat): Mod.pow (Mod.zero: Mod n) (e + 1) = Mod.zero :=
+  Eq.trans (Mod.powSucc Mod.zero e) (Mod.zeroMul (Mod.pow Mod.zero e))
+
+--| When `base ^ order` is 1, an exponent counts only by its remainder by
+--| `order`: with `order` 4, `base ^ 6 = base ^ 2`.
+--|
+--| Proof idea: `e` is `order * (e / order) + e % order`, and the power of the
+--| first part is a power of `base ^ order`, which is 1.
+theorem Mod.powModOrder ∀ [n: Nat]
+    (base: Mod n) (order e: Nat)
+    (full: Mod.pow base order = Mod.one):
+    Mod.pow base (e % order) = Mod.pow base e :=
+  let turns := e / order
+  Eq.flipped
+    (calc Mod.pow base e
+      _ = Mod.pow base (e / order * order + e % order) := Eq.cong (Mod.pow base) (Nat.divModEq e order)
+      _ = Mod.pow base (order * turns + e % order) :=
+        Eq.cong (Mod.pow base) (algebra: e / order * order + e % order = order * turns + e % order)
+      _ = Mod.pow (Mod.pow base order) turns * Mod.pow base (e % order) :=
+        rewrite Mod.powAdd base (order * turns) (e % order), Mod.powMul base order turns
+      _ = Mod.pow base (e % order) := rewrite full, Mod.onePow turns then algebra)
+
+--| [`Mod.powModOrder`] under a multiple: `base ^ (e % order * k) = base ^ (e * k)`.
+theorem Mod.powModOrderMul ∀ [n: Nat]
+    (base: Mod n) (order e k: Nat)
+    (full: Mod.pow base order = Mod.one):
+    Mod.pow base (e % order * k) = Mod.pow base (e * k) :=
+  rewrite Mod.powMul base (e % order) k, Mod.powMul base e k, Mod.powModOrder base order e full
+
 --| Wrapping a power is the power of the wrapped number (Lean's `Nat.cast_pow`).
 theorem Mod.ofNatPow ∀ [n: Nat] (x e: Nat): (Mod.ofNat (Nat.pow x e): Mod n) = Mod.pow (Mod.ofNat x) e := match e with
   | Zero => Eq.flipped (Mod.powZero (Mod.ofNat x: Mod n))

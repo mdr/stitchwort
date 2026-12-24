@@ -1091,6 +1091,13 @@ enum Command {
         /// Print a line for every theorem, not only those with findings
         #[arg(long)]
         verbose: bool,
+        /// Explain what the program's `main` trusts beyond the kernel, in
+        /// place of the two or three lines that name it: each operation it
+        /// can perform outside itself (`IO`'s, and the host's behind
+        /// `IO.host`) with what the operation does, and each definition
+        /// the runtime runs as code of its own
+        #[arg(long)]
+        trust: bool,
         /// Report proof coverage instead of auditing: each written
         /// definition (not a theorem, type, instance or test) of the named
         /// namespaces (the project's, outside the library, if none; `Std`
@@ -2419,6 +2426,7 @@ fn run(mut cli: Cli) -> ExitCode {
             cache,
         } => {
             let log = log.or_else(|| std::env::var_os("STITCHWORT_SEARCH_LOG").map(PathBuf::from));
+            stitchwort_driver::check_cache::on_first_library_miss(note_library_check);
             if let Some(namespace) = duplicates {
                 if at.is_some() || (query.is_some() && file.is_some()) {
                     eprintln!("error: --duplicates takes no query and no --at, only a file");
@@ -2628,6 +2636,7 @@ fn run(mut cli: Cli) -> ExitCode {
             no_search,
             counterexample_budget,
             verbose,
+            trust,
             coverage,
             project,
             cache,
@@ -2640,6 +2649,7 @@ fn run(mut cli: Cli) -> ExitCode {
                 no_search,
                 counterexample_budget,
                 verbose,
+                trust,
                 coverage,
             },
             project.as_deref(),
@@ -4128,6 +4138,20 @@ fn print_progress_note(note: &str) {
     if first {
         eprintln!("note: {note}");
     }
+}
+
+/// Says, before a `search` that finds the library not yet checked in its
+/// cache directory, what the wait is for. `search` loads every library
+/// file, where `check` loads only those a program uses, so the first search
+/// in a folder checks most of the library from source: a minute or more,
+/// against a second or two once the entries are there. They are found again
+/// only by the build that wrote them, in the directory it wrote them to.
+fn note_library_check(cache_dir: &Path) {
+    eprintln!(
+        "note: checking the standard library before searching it: this can take a minute or more, \
+         once for this folder and this build of stitchwort (the result is kept in {})",
+        cache_dir.display()
+    );
 }
 
 /// After `check --carry-over`: how many units came from entries carried over
@@ -6723,7 +6747,17 @@ struct AuditArgs {
     no_search: bool,
     counterexample_budget: Option<u64>,
     verbose: bool,
+    trust: bool,
     coverage: bool,
+}
+
+/// What the loaded program's `main` trusts beyond the kernel
+/// (`stitchwort_driver::trust`), if it has a `main` that can be run: a
+/// library has nothing to list, and a `main` with errors is the audit's
+/// other findings' to report.
+fn trust_of(session: &mut Session) -> Option<stitchwort_driver::trust::Trust> {
+    let main = session.main().ok()?;
+    session.trust(&main).ok()
 }
 
 /// Whether `target` names the standard library or a namespace of it.
@@ -6801,6 +6835,7 @@ fn audit(
             search,
         };
         let mut audits = Vec::new();
+        let mut trusts = Vec::new();
         let mut errors = 0;
         // Each file gets its own session, as for `check`.
         for file in files {
@@ -6822,9 +6857,14 @@ fn audit(
                 Ok(found) => audits.extend(found),
                 Err(code) => return code,
             }
+            if names.is_empty()
+                && let Some(trust) = trust_of(&mut session)
+            {
+                trusts.push((file.to_string(), trust));
+            }
             drop(session);
         }
-        return print_audit(&audits, &options.allowed, errors, args);
+        return print_audit(&audits, &trusts, &options.allowed, errors, args);
     }
     let std_only = !targets.is_empty() && targets.iter().all(|t| is_std_target(t));
     // The library's own tests count towards its coverage.
@@ -6940,7 +6980,7 @@ fn audit(
     };
     let errors = session.errors().has.len().max(usize::from(!loaded));
     discard(session);
-    print_audit(&audits, &options.allowed, errors, args)
+    print_audit(&audits, &[], &options.allowed, errors, args)
 }
 
 /// For `audit FILE [NAME...]` where the file (or every file) is a source
@@ -7087,6 +7127,7 @@ fn audit_loaded(
 /// Prints `audit`'s findings, as text or JSON, and gives its exit status.
 fn print_audit(
     audits: &[stitchwort_driver::audit::TheoremAudit],
+    trusts: &[(String, stitchwort_driver::trust::Trust)],
     allowed: &BTreeSet<String>,
     errors: usize,
     args: &AuditArgs,
@@ -7122,6 +7163,12 @@ fn print_audit(
             "allowed_axioms": allowed,
             "searched": !args.no_search,
             "theorems": audits,
+            "trust": trusts.iter().map(|(file, trust)| serde_json::json!({
+                "file": file,
+                "operations": trust.operations,
+                "unnamed": trust.unnamed,
+                "natives": trust.natives,
+            })).collect::<Vec<_>>(),
             "summary": {
                 "theorems": total,
                 "generated": generated,
@@ -7167,6 +7214,19 @@ fn print_audit(
                 }
             }
         }
+    }
+    for (file, trust) in trusts {
+        if trusts.len() > 1 {
+            println!("{file}:");
+        }
+        print!(
+            "{}",
+            if args.trust {
+                trust.detail()
+            } else {
+                trust.summary()
+            }
+        );
     }
     let s = if total == 1 { "" } else { "s" };
     let separated = if generated > 0 {

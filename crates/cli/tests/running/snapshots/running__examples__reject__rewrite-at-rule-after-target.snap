@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: a `rewrite`'s rules all come before `at`, and one hypothesis after it: `rewrite p, q at h then …`
+   ╭─[ reject/rewrite-at-rule-after-target.sw:8:39 ]
+   │
+ 8 │   rewrite Nat.addAssoc start at closes, h
+   │                              ─┬       ┬  
+   │                               ╰────────── this `at` starts the hypothesis to rewrite
+   │                                       │  
+   │                                       ╰── here
+   │ 
+   │ Note: if `at` here is a variable passed to the rule, write it in brackets, `(at)`, or give the variable another name
+───╯

@@ -1,0 +1,31 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `i < xs.length` here
+   ╭─[ reject/statement-side-under-or-needs-earlier.sw:8:79 ]
+   │
+ 8 │ def needsEarlierFalse (xs: List Nat) (i x: Nat) (h: i >= xs.length ∨ (x < 3 ∧ xs.getLt i = x)): Nat := 0
+   │                                                                               ───────┬──────  
+   │                                                                                      ╰──────── knowing that an earlier side, `xs.length ≤ i`, is false would settle it, but each side is a proposition on its own
+   │ 
+   │ Note: state what this side needs as its premise, `… → …`: the sides of an `∨` can't be hypotheses of their own, which would say that each holds
+───╯
+[E-AUTO-STUCK] Error: can't decide `i < xs.length` here
+    ╭─[ reject/statement-side-under-or-needs-earlier.sw:10:80 ]
+    │
+ 10 │ def needsNearestUnderOr (xs: List Nat) (i x: Nat) (h: x < 3 ∨ (i < xs.length ∧ xs.getLt i = x)): Nat := 0
+    │                                                                                ───────┬──────  
+    │                                                                                       ╰──────── the side before it, `i < xs.length`, would settle it, but each side is a proposition on its own
+    │ 
+    │ Note: state what this side needs as its premise, `… → …`: the sides of an `∨` can't be hypotheses of their own, which would say that each holds
+────╯
+[E-AUTO-STUCK] Error: can't decide `i < xs.length` here
+    ╭─[ reject/statement-side-under-or-needs-earlier.sw:12:66 ]
+    │
+ 12 │ def allAnd (xs: List Nat) (i x: Nat) (h: i < xs.length ∧ x < 3 ∧ xs.getLt i = x): Nat := 0
+    │                                                                  ───────┬──────  
+    │                                                                         ╰──────── an earlier side, `i < xs.length`, would settle it, but each side is a proposition on its own
+    │ 
+    │ Note: state each side as a hypothesis of its own, `(h: …) (k: …)`, or as `… → …`
+────╯

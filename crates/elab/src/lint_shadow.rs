@@ -9,7 +9,9 @@
 //! does not count either: it restates a program's function or a statement's
 //! variables, named as those are (D3815). A `let` and a pattern binder in a
 //! proof still do, and so does a lambda in a program, `Spec` definition or
-//! test; a local `def`'s body is a program body too.
+//! test; a local `def`'s body is a program body too. A `match induct` case
+//! binder named as a variable the call is passed does not count: see
+//! `call_variables`.
 
 use stitchwort_core::collections::HashMap;
 use stitchwort_syntax::ast::{Clause, Decl, Expr, MatchKind, Name, Pattern};
@@ -385,9 +387,16 @@ impl Elaborator {
             }
             Expr::Induct { call, alts, .. } => {
                 out.push(Work::Expr(call, scope, proof));
+                // A case names the call's arguments as that case has them, so
+                // one called as the variable passed is that variable there.
+                let passed = call_variables(call);
                 for alt in alts {
-                    let names: Vec<&Name> = alt.binders.iter().collect();
-                    let inner = self.bind(scopes, scope, &names, "match arm", found);
+                    let names: Vec<(&Name, bool)> = alt
+                        .binders
+                        .iter()
+                        .map(|n| (n, passed.contains(&n.text.as_str())))
+                        .collect();
+                    let inner = self.bind_exempt(scopes, scope, &names, "match arm", found);
                     out.push(Work::Expr(&alt.body, inner, proof));
                 }
             }
@@ -449,6 +458,37 @@ fn head_variable(mut expr: &Expr) -> Option<&str> {
             Expr::App(f, _) => f,
             Expr::Bracketed(e, _) | Expr::Field(e, ..) => e,
             _ => return None,
+        };
+    }
+}
+
+/// The variables a call is passed whole, its receiver included: `xs` and
+/// `n` in `f xs (n)` and in `xs.take n`. A `match induct` case that binds
+/// one of these names stands for that argument in the case, as an arm's
+/// `| Succ k` does for the `k` it matches, and is not a shadow.
+fn call_variables(mut call: &Expr) -> Vec<&str> {
+    fn variable(mut expr: &Expr) -> Option<&str> {
+        loop {
+            expr = match expr {
+                Expr::Var(n) => return Some(&n.text),
+                Expr::Bracketed(e, _) => e,
+                _ => return None,
+            };
+        }
+    }
+    let mut out = Vec::new();
+    loop {
+        call = match call {
+            Expr::Bracketed(e, _) => e,
+            Expr::App(f, a) => {
+                out.extend(variable(a));
+                f
+            }
+            Expr::Field(e, ..) => {
+                out.extend(variable(e));
+                return out;
+            }
+            _ => return out,
         };
     }
 }
