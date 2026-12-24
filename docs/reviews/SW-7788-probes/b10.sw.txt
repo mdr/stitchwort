@@ -1,0 +1,6 @@
+namespace B10
+
+import Std (FieldOf)
+
+type Shape = | Circle { id: Nat, r: Nat } | Square { id: Nat, side: Nat }
+def sid: FieldOf Shape Nat := .id

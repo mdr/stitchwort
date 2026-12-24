@@ -1,0 +1,23 @@
+namespace C1
+
+import Std (FieldOf)
+
+type W = { grams: Nat }
+type Parcel = { owner: Text, sender: Text, w: W, active: Bool }
+def parcel: Parcel := { owner = "ada", sender = "bob", w = { grams = 1 }, active = True }
+def heading (field: FieldOf Parcel a): Text := field.at
+def read (field: FieldOf r a) (record: r): a := field.get record
+def nameOf (field: FieldOf r a): Text := field.at
+
+test "containers" := ([.owner, .sender]: List (FieldOf Parcel Text)).map .at == ["owner", "sender"]
+  ∧ (match (Some (.owner): Option (FieldOf Parcel Text)) with | Some f => f.at | None => "") == "owner"
+  ∧ ((.owner, .w.grams): (FieldOf Parcel Text, FieldOf Parcel Nat)).snd.at == "w.grams"
+def pick (b: Bool): FieldOf Parcel Text := if b then .owner else .sender
+def pick2 (b: Bool): FieldOf Parcel Text := match b with | True => .owner | False => .sender
+def viaLet: Text := (let f: FieldOf Parcel Text := .owner; f.at)
+test "branches" := (pick True).at == "owner" ∧ (pick2 False).at == "sender" ∧ (.owner: FieldOf Parcel Text).at == "owner" ∧ viaLet == "owner"
+type AnyField (r: Type): Type 1 = | Any [a: Type] (f: FieldOf r a)
+def anys: List (AnyField Parcel) := [Any (.owner), Any (.w.grams), Any (.active)]
+test "piped" := (parcel |> .owner) == "ada" ∧ (parcel |> read (.sender) _) == "bob" ∧ ([parcel].map (read (.w.grams))) == [1]
+def optional: Option (FieldOf Parcel Text) := .owner
+def inList: List (FieldOf Parcel Text) := [.owner, .sender, .w.grams]

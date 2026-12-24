@@ -1,0 +1,8 @@
+namespace Sealed
+
+import Std (FieldOf, Nat)
+
+abstract type T = { n: Nat, tag: Text }
+
+def T.make (n: Nat): T := { n = n * 2, tag = "even" }
+def T.inside: FieldOf T Nat := .n
