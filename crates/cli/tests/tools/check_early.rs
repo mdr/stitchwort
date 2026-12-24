@@ -116,3 +116,58 @@ fn a_signal_that_stops_a_check_says_so_and_exits_three() {
         "no line saying a signal stopped it:\n{stderr}"
     );
 }
+
+/// A check that is stopped prints the errors it has found, in the file it is
+/// checking and in others, though it would have printed them at its end; a
+/// worker of a parallel check finds them, and never prints any itself
+/// (SW-8137).
+#[cfg(unix)]
+#[test]
+fn a_check_that_is_stopped_prints_the_errors_found_so_far() {
+    use nix::sys::signal::{Signal, kill};
+    use nix::unistd::Pid;
+    use std::io::{BufRead, BufReader, Read};
+
+    let first = "namespace First\n\ntheorem wrong: 1 = 2 := byComputing\n";
+    let second = "namespace Second\n\nimport Std (Eq, Nat)\n\n\
+                  theorem wrongToo: 3 = 4 := byComputing\n\n\
+                  def count: Nat → Nat → Nat\n  | Zero, sum => sum\n  \
+                  | Succ n, sum => count n (sum + 1)\n\n\
+                  theorem slow: count 2000000000 0 = 2000000000 := byComputing\n";
+    let dir = project(
+        "found",
+        &[
+            ("stitchwort.yaml", "sources: [src]\n"),
+            ("src/First.sw", first),
+            ("src/Second.sw", second),
+        ],
+    );
+    let mut child = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["check", "--jobs", "2"])
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn stitchwort");
+    // The first note that `slow` is taking long: by then the two errors are
+    // found, unless the other worker hasn't got to `First` yet.
+    let mut stderr = BufReader::new(child.stderr.take().unwrap());
+    let mut seen = String::new();
+    while !seen.contains("still checking `Second.slow`") {
+        let read = stderr.read_line(&mut seen).expect("read stderr");
+        assert_ne!(read, 0, "the check ended by itself:\n{seen}");
+    }
+    kill(Pid::from_raw(child.id() as i32), Signal::SIGTERM).expect("send SIGTERM");
+    stderr.read_to_string(&mut seen).expect("read stderr");
+    let status = child.wait().expect("wait for stitchwort");
+    assert_eq!(status.code(), Some(3), "{seen}");
+    for line in [
+        "proj/src/First.sw:3:25",
+        "proj/src/Second.sw:5:28",
+        "2 errors found before the check was stopped",
+        "check stopped early: stopped by SIGTERM, while checking Second.slow",
+    ] {
+        assert!(seen.contains(line), "no `{line}` in:\n{seen}");
+    }
+}
