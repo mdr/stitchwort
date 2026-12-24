@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-FALSE] Error: `faults 10000 = []` is false, so `byDecision` can't be called
+    ╭─[ reject/auto-false-texts-many.sw:11:44 ]
+    │
+ 11 │ def all: Checked := { rows = 10000, fits = byDecision }
+    │                                            ─────┬────  
+    │                                                 ╰────── this needs a proof that can't exist
+    │ 
+    │ Note: `faults 10000` is a list of 10000 texts:
+    │         "row 0 has no owner"
+    │         "row 1 has no owner"
+    │         "row 2 has no owner"
+    │         "row 3 has no owner"
+    │         "row 4 has no owner"
+    │         "row 5 has no owner"
+    │         "row 6 has no owner"
+    │         "row 7 has no owner"
+    │         "row 8 has no owner"
+    │         "row 9 has no owner"
+    │         "row 10 has no owner"
+    │         "row 11 has no owner"
+    │         … and 9988 more
+────╯
