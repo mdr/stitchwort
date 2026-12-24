@@ -564,6 +564,16 @@ def Http.Test.post [auto codec: Json.Codec a] (target: Text)
 def Http.Test.postText (target: Text) [auto served: Http.Target.served target = True] (body: Text): Http.Request :=
   Http.Test.request Post target body.utf8
 
+--| A PUT to `target` with `value` as its JSON body.
+def Http.Test.put [auto codec: Json.Codec a] (target: Text)
+    [auto served: Http.Target.served target = True] (value: a):
+    Http.Request :=
+  Http.Test.request Put target (Json.encodeText value).utf8
+
+--| A DELETE of `target`: `Http.Test.delete "/loans/1"`.
+def Http.Test.delete (target: Text) [auto served: Http.Target.served target = True]: Http.Request :=
+  Http.Test.request Http.Method.Delete target Bytes.empty
+
 --| A refusal's response has the refusal's status.
 theorem Http.ApiError.toResponseStatus ∀ (error: Http.ApiError): error.toResponse.status = error.status := byComputing
 
@@ -712,9 +722,15 @@ test "Http: a failure is a 500 that doesn't say why, and the reason is beside it
   (outcome.response.status.code, Http.Tests.bodyText outcome.response, outcome.failure)
     == (500, "{\"code\":\"internal\",\"message\":\"something went wrong\"}", Some "the rate table is empty")
 test "Http: statuses of the other routes" :=
-  [Http.Test.get "/nowhere", Http.Test.request Http.Method.Delete "/quotes/7" Bytes.empty, Http.Test.get "/quotes"].map
-    (request => (Http.answer Http.Tests.routes request).status.code)
+  [Http.Test.get "/nowhere", Http.Test.delete "/quotes/7", Http.Test.get "/quotes"].map (request =>
+    (Http.answer Http.Tests.routes request).status.code)
     == [404, 204, 404]
+test "Http: a test's PUT and DELETE carry their method, address and body" :=
+  let put := Http.Test.put "/quotes/7?dry" ({ postcode = "IV27 4AA", grams = 1000 }: Http.Tests.Ask)
+  let delete := Http.Test.delete "/quotes/7"
+  (put.method.name, put.path, put.query, put.body.toText)
+    == ("PUT", ["quotes", "7"], [("dry", "")], Some "{\"postcode\":\"IV27 4AA\",\"grams\":1000}")
+    ∧ (delete.method.name, delete.path, delete.body.toList) == ("DELETE", ["quotes", "7"], [])
 test "Http: a test request's path and query" :=
   let request := (Http.Test.get "/echo?unit=kg&deep&x=1=2").withHeader "x-user" "ada"
   (request.path, request.query, request.headers.get "x-user")
