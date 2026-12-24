@@ -300,11 +300,13 @@ fn rewrite_twin(
     };
     // `value = twin` is used backwards and `twin = value` forwards: either
     // way the twin is replaced by the first run's value.
-    let reverse = if cx.conv_now(&left, &Value::var(value))?
-        && cx.conv_now(&right, &Value::var(twin))?
+    let reverse = if cx.conv_now(&left, &Value::var_unmarked(value))?
+        && cx.conv_now(&right, &Value::var_unmarked(twin))?
     {
         true
-    } else if cx.conv_now(&left, &Value::var(twin))? && cx.conv_now(&right, &Value::var(value))? {
+    } else if cx.conv_now(&left, &Value::var_unmarked(twin))?
+        && cx.conv_now(&right, &Value::var_unmarked(value))?
+    {
         false
     } else {
         return Ok(None);

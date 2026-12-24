@@ -1494,8 +1494,8 @@ fn erased_type(e: &Elaborator, draft: &Draft, ty: &Value) -> Result<bool> {
     let (mut at, mut result) = (draft.env.len(), ty.clone());
     loop {
         match force(g, result)? {
-            Value::Pi(_, _, _, codomain, _) => {
-                result = codomain.apply(g, Value::var(at))?;
+            Value::Pi(_, _, _, codomain, binder) => {
+                result = codomain.open(g, at, binder)?;
                 at += 1;
             }
             Value::Sort(_) | Value::Eq(..) => return Ok(true),

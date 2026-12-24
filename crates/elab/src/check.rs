@@ -822,8 +822,12 @@ mod tests {
         // `a: Type0`, `ok: n = n`, `n: Type0`, proving `Type0 = Type0`.
         let cx = Ctx::from_parts(
             &e,
-            (0..3).map(Value::var).collect(),
-            vec![type0(), eq(Value::var(2), Value::var(2)), type0()],
+            (0..3).map(Value::var_unmarked).collect(),
+            vec![
+                type0(),
+                eq(Value::var_unmarked(2), Value::var_unmarked(2)),
+                type0(),
+            ],
             vec!["a".into(), "ok".into(), "n".into()],
             span(),
         );
@@ -839,7 +843,7 @@ mod tests {
         let e = Elaborator::new();
         let cx = Ctx::from_parts(
             &e,
-            vec![Value::var(0)],
+            vec![Value::var_unmarked(0)],
             vec![Value::Sort(Sort::Type(0))],
             vec!["b".into()],
             span(),
@@ -848,7 +852,7 @@ mod tests {
         let Term::Meta(m) = *meta.spine().0 else {
             panic!("an unknown")
         };
-        cx.metas().set_meta_instance(m, Value::var(0));
+        cx.metas().set_meta_instance(m, Value::var_unmarked(0));
         assert_eq!(cx.show(&cx.eval(&meta).expect("evaluates")), "b");
     }
 

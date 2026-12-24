@@ -1939,7 +1939,7 @@ fn alias_fits(
             }
             let all = params(&g, f);
             let depth = all.iter().position(|p| p.icit == Icit::Explicit)?;
-            let env: Vec<Value> = (0..depth).map(|j| Value::var(level + j)).collect();
+            let env: Vec<Value> = (0..depth).map(|j| Value::var_unmarked(level + j)).collect();
             let hs = heads(&g, Ty::Term(all[depth].ty.clone(), env)).ok()?;
             (hs.first() == Some(&TyHead::Def(alias)) && hs.iter().any(|h| tried.contains(h)))
                 .then(|| (alias, f, depth, owner.to_string(), member.to_string(), seen))
@@ -2433,7 +2433,7 @@ fn elsewhere_taking(
                 }
                 let all = params(&g, f);
                 let depth = all.iter().position(|p| p.icit == Icit::Explicit)?;
-                let env: Vec<Value> = (0..depth).map(|j| Value::var(level + j)).collect();
+                let env: Vec<Value> = (0..depth).map(|j| Value::var_unmarked(level + j)).collect();
                 let hs = heads(&g, Ty::Term(all[depth].ty.clone(), env)).ok()?;
                 if !hs.iter().any(|h| tried.contains(h)) {
                     return None;
@@ -2525,7 +2525,7 @@ fn in_scope_taking(cx: &Ctx, field: &AstName, tried: &[TyHead]) -> Option<Option
         .enumerate()
         .filter(|(_, p)| p.icit == Icit::Explicit);
     for (k, (depth, p)) in explicit.enumerate() {
-        let env: Vec<Value> = (0..depth).map(|j| Value::var(level + j)).collect();
+        let env: Vec<Value> = (0..depth).map(|j| Value::var_unmarked(level + j)).collect();
         let takes = heads(&g, Ty::Term(p.ty.clone(), env))
             .is_ok_and(|hs| hs.iter().any(|h| tried.contains(h)));
         if takes {
@@ -2567,7 +2567,7 @@ fn receiver_place(cx: &Ctx, params: &[Param], owner: TyHead) -> Result<Option<(u
         return Ok(None);
     };
     let level = cx.level();
-    let env: Vec<Value> = (0..depth).map(|k| Value::var(level + k)).collect();
+    let env: Vec<Value> = (0..depth).map(|k| Value::var_unmarked(level + k)).collect();
     let fits = heads(&cx.g(), Ty::Term(params[depth].ty.clone(), env))?.contains(&owner);
     Ok(fits.then_some((depth, 0)))
 }
@@ -2603,7 +2603,7 @@ pub(crate) fn receiver_not_first(cx: &Ctx, f: DefId, span: Span) -> Result<Optio
         if p.icit != Icit::Explicit {
             continue;
         }
-        let env: Vec<Value> = (0..depth).map(|k| Value::var(level + k)).collect();
+        let env: Vec<Value> = (0..depth).map(|k| Value::var_unmarked(level + k)).collect();
         let found = heads(&g, Ty::Term(p.ty.clone(), env))?
             .into_iter()
             .any(|h| scope::display(&namespace(cx, h)) == scope::display(owner_key));
@@ -2945,7 +2945,7 @@ fn no_receiver(
         if p.icit != Icit::Explicit {
             continue;
         }
-        let env: Vec<Value> = (0..depth).map(|k| Value::var(level + k)).collect();
+        let env: Vec<Value> = (0..depth).map(|k| Value::var_unmarked(level + k)).collect();
         let fits = !placed
             && value.is_some()
             && heads(&g, Ty::Term(p.ty.clone(), env)).is_ok_and(|h| h.contains(&owner));
@@ -3233,14 +3233,14 @@ fn call_result(cx: &Ctx, expr: &Expr, depth: usize, shadow: &[String]) -> Result
         let mut left = explicit;
         loop {
             match force(&g, ty)? {
-                Value::Pi(_, icit, _, cod, _) => {
+                Value::Pi(_, icit, _, cod, binder) => {
                     if !icit.is_implicit() {
                         if left == 0 {
                             return Ok(None);
                         }
                         left -= 1;
                     }
-                    ty = cod.apply(&g, Value::var(level))?;
+                    ty = cod.open(&g, level, binder)?;
                     level += 1;
                 }
                 other if left == 0 && explicit > 0 => {
@@ -3296,7 +3296,7 @@ fn call_result(cx: &Ctx, expr: &Expr, depth: usize, shadow: &[String]) -> Result
                 }
                 left -= 1;
             }
-            env.push(Value::var(level));
+            env.push(Value::var_unmarked(level));
             level += 1;
             let cod = cod.clone();
             term = cod;
@@ -3317,7 +3317,7 @@ fn call_result(cx: &Ctx, expr: &Expr, depth: usize, shadow: &[String]) -> Result
     let mut first = None;
     loop {
         match force(&g, ty)? {
-            Value::Pi(_, icit, dom, cod, _) => {
+            Value::Pi(_, icit, dom, cod, binder) => {
                 if !icit.is_implicit() {
                     if explicit == 0 {
                         return Ok(None);
@@ -3327,7 +3327,7 @@ fn call_result(cx: &Ctx, expr: &Expr, depth: usize, shadow: &[String]) -> Result
                         first = Some((*dom).clone());
                     }
                 }
-                ty = cod.apply(&g, Value::var(level))?;
+                ty = cod.open(&g, level, binder)?;
                 level += 1;
             }
             other if explicit == 0 => {

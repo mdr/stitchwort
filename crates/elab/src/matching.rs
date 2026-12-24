@@ -6397,7 +6397,7 @@ mod tests {
         }
         let spine = levels
             .iter()
-            .map(|l| Elim::App(Value::var(*l), Icit::Explicit))
+            .map(|l| Elim::App(Value::var_unmarked(*l), Icit::Explicit))
             .collect();
         (m, Value::Neutral(Head::Meta(m), spine))
     }

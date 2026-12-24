@@ -56,7 +56,7 @@ fn meta(g: &Unifier<'_>, levels: &[usize]) -> (usize, Value) {
     let m = g.store.new_meta(span());
     let spine = levels
         .iter()
-        .map(|l| Elim::App(Value::var(*l), Icit::Explicit))
+        .map(|l| Elim::App(Value::var_unmarked(*l), Icit::Explicit))
         .collect();
     (m, Value::Neutral(Head::Meta(m), spine))
 }
@@ -402,7 +402,7 @@ fn calls_of_a_proof_are_equal_by_rule_i() {
     assert!(g.meta_solution(n).is_none());
     let (n, n_value) = meta(g, &[2]);
     let a = call(p.pick, n_value, proof(0));
-    assert!(unify(g, 3, &a, &call(p.pick, Value::var(2), proof(0))).unwrap());
+    assert!(unify(g, 3, &a, &call(p.pick, Value::var_unmarked(2), proof(0))).unwrap());
     assert!(g.meta_solution(n).is_none());
     for f in [p.pick, p.pick2] {
         let (a, b) = (call(f, z(), proof(0)), call(f, z(), proof(1)));
@@ -417,14 +417,14 @@ fn an_argument_after_a_j_is_unified() {
     let g = &fresh.unifier();
     let spine = |last: usize| {
         let elims = vec![
-            Elim::App(Value::var(0), Icit::Explicit),
+            Elim::App(Value::var_unmarked(0), Icit::Explicit),
             Elim::J {
-                motive: Box::new(Value::var(1)),
-                base: Box::new(Value::var(2)),
+                motive: Box::new(Value::var_unmarked(1)),
+                base: Box::new(Value::var_unmarked(2)),
                 result: ProofMark::Unknown,
                 ends: None,
             },
-            Elim::App(Value::var(last), Icit::Explicit),
+            Elim::App(Value::var_unmarked(last), Icit::Explicit),
         ];
         Value::Neutral(Head::Def(p.ignores), elims.into())
     };
@@ -437,12 +437,12 @@ fn solves_a_pattern() {
     let g = &fresh.unifier();
     // ?m x0 x1 = x1, so ?m = a b => b
     let (m, lhs) = meta(g, &[0, 1]);
-    assert!(unify(g, 2, &lhs, &Value::var(1)).unwrap());
+    assert!(unify(g, 2, &lhs, &Value::var_unmarked(1)).unwrap());
     let solution = g.meta_solution(m).expect("solved");
     let applied = apply_icit(
         g,
-        apply_icit(g, solution, Value::var(5), Icit::Explicit).unwrap(),
-        Value::var(7),
+        apply_icit(g, solution, Value::var_unmarked(5), Icit::Explicit).unwrap(),
+        Value::var_unmarked(7),
         Icit::Explicit,
     )
     .unwrap();
@@ -492,7 +492,7 @@ fn with_first() -> (Fresh, stitchwort_core::DefId) {
 
 /// `first x_a x_b`, glued, with `level` variables in scope.
 fn first_of(g: &Ev, id: stitchwort_core::DefId, level: usize, a: usize, b: usize) -> Value {
-    let env: Vec<Value> = (0..level).map(Value::var).collect();
+    let env: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
     let call = Term::app(
         Term::app(Term::Def(id), Term::Var(level - 1 - a)),
         Term::Var(level - 1 - b),
@@ -529,7 +529,7 @@ fn an_unknown_only_in_a_dropped_argument_is_unfolded_away() {
     let (n, _) = meta(g, &[]);
     let (m, lhs) = meta(g, &[0]);
     let call = Term::app(Term::app(Term::Def(id), Term::Var(0)), Term::Meta(n));
-    let call = eval(g, &[Value::var(0)], &call).unwrap();
+    let call = eval(g, &[Value::var_unmarked(0)], &call).unwrap();
     assert!(unify(g, 1, &lhs, &call).unwrap());
     let solution = quote_as_written(g, 0, &g.meta_solution(m).expect("solved")).unwrap();
     assert!(
@@ -552,7 +552,7 @@ fn a_call_whose_arguments_are_out_of_scope_is_written_unfolded() {
     let (m, lhs) = meta(g, &[0]);
     assert!(unify(g, 2, &lhs, &first_of(g, id, 2, 0, 1)).unwrap());
     let solution = g.meta_solution(m).expect("solved");
-    let applied = apply_icit(g, solution, Value::var(5), Icit::Explicit).unwrap();
+    let applied = apply_icit(g, solution, Value::var_unmarked(5), Icit::Explicit).unwrap();
     assert!(is_var(g, &applied, 5));
 }
 
@@ -574,7 +574,7 @@ fn refuses_a_circular_solution() {
     let g = &fresh.unifier();
     // ?m x0 = (?m x0 = x0) has no finite solution.
     let (m, lhs) = meta(g, &[0]);
-    assert!(!unify(g, 1, &lhs, &eq(lhs.clone(), Value::var(0))).unwrap());
+    assert!(!unify(g, 1, &lhs, &eq(lhs.clone(), Value::var_unmarked(0))).unwrap());
     assert!(g.meta_solution(m).is_none());
 }
 
@@ -595,7 +595,7 @@ fn an_unknown_against_a_pair_of_its_own_field_is_circular() {
         0,
         [
             stitchwort_core::value::project(fixture.t2, 0, unknown.clone()),
-            Value::var(0),
+            Value::var_unmarked(0),
         ]
         .into(),
     );
@@ -610,7 +610,7 @@ fn refuses_a_solution_mentioning_a_variable_out_of_scope() {
     let g = &fresh.unifier();
     // ?m only receives x0, so it can't be x1.
     let (m, lhs) = meta(g, &[0]);
-    assert!(!unify(g, 2, &lhs, &Value::var(1)).unwrap());
+    assert!(!unify(g, 2, &lhs, &Value::var_unmarked(1)).unwrap());
     assert!(g.meta_solution(m).is_none());
 }
 
@@ -620,7 +620,7 @@ fn refuses_a_spine_that_repeats_a_variable() {
     let g = &fresh.unifier();
     // ?m x0 x0 = x0 has two solutions (a b => a and a b => b), so neither is chosen.
     let (m, lhs) = meta(g, &[0, 0]);
-    assert!(!unify(g, 1, &lhs, &Value::var(0)).unwrap());
+    assert!(!unify(g, 1, &lhs, &Value::var_unmarked(0)).unwrap());
     assert!(g.meta_solution(m).is_none());
 }
 
@@ -657,14 +657,14 @@ fn a_variable_in_scope_and_given_as_an_argument_is_read_as_the_argument() {
     // `a b => a` and `a b => b`, the argument's.
     let (m, lhs) = meta_applied_past_scope(g, &[0, 0], 1, ty());
     // Only as a last resort: the plain comparison chooses neither.
-    assert!(!unify(g, 1, &lhs, &Value::var(0)).unwrap());
+    assert!(!unify(g, 1, &lhs, &Value::var_unmarked(0)).unwrap());
     assert!(g.meta_solution(m).is_none());
-    assert!(reading(g, 1, &lhs, &Value::var(0)));
+    assert!(reading(g, 1, &lhs, &Value::var_unmarked(0)));
     let solution = g.meta_solution(m).expect("solved");
     let applied = apply_icit(
         g,
-        apply_icit(g, solution, Value::var(5), Icit::Explicit).unwrap(),
-        Value::var(7),
+        apply_icit(g, solution, Value::var_unmarked(5), Icit::Explicit).unwrap(),
+        Value::var_unmarked(7),
         Icit::Explicit,
     )
     .unwrap();
@@ -672,8 +672,8 @@ fn a_variable_in_scope_and_given_as_an_argument_is_read_as_the_argument() {
     // With a variable that isn't repeated before it in the scope and
     // after it among the arguments: ?m x0 x1 | x1 x2 = x1 x0 x2.
     let (m, lhs) = meta_applied_past_scope(g, &[0, 1, 1, 2], 2, ty());
-    let rhs = [0, 2].into_iter().fold(Value::var(1), |f, l| {
-        apply_icit(g, f, Value::var(l), Icit::Explicit).unwrap()
+    let rhs = [0, 2].into_iter().fold(Value::var_unmarked(1), |f, l| {
+        apply_icit(g, f, Value::var_unmarked(l), Icit::Explicit).unwrap()
     });
     assert!(reading(g, 3, &lhs, &rhs));
     assert!(g.meta_solution(m).is_some());
@@ -698,14 +698,14 @@ fn a_variable_repeated_otherwise_is_still_refused() {
         (&[0, 0, 0], 2),
     ] {
         let (m, lhs) = meta_applied_past_scope(g, levels, scope, ty());
-        assert!(!reading(g, 1, &lhs, &Value::var(0)));
+        assert!(!reading(g, 1, &lhs, &Value::var_unmarked(0)));
         assert!(g.meta_solution(m).is_none());
     }
     // An argument that isn't a variable is no pattern, in scope or not.
     let (m, lhs) = meta_with_a_term(g);
     g.store.set_meta_type(m, ty(), 1);
     g.store.set_meta_scope(m, [0].into());
-    assert!(!reading(g, 1, &lhs, &Value::var(0)));
+    assert!(!reading(g, 1, &lhs, &Value::var_unmarked(0)));
     assert!(g.meta_solution(m).is_none());
 }
 
@@ -715,19 +715,19 @@ fn the_argument_is_not_read_where_the_solution_might_be_ill_typed() {
     let g = &fresh.unifier();
     // The unknown's type mentions the variable: `rhs`'s type may too,
     // other than through the argument.
-    let (m, lhs) = meta_applied_past_scope(g, &[0, 0], 1, Value::var(0));
-    assert!(!reading(g, 1, &lhs, &Value::var(0)));
+    let (m, lhs) = meta_applied_past_scope(g, &[0, 0], 1, Value::var_unmarked(0));
+    assert!(!reading(g, 1, &lhs, &Value::var_unmarked(0)));
     assert!(g.meta_solution(m).is_none());
     // The other side mentions x1, in scope after x0: its type may
     // mention x0 (`h: P x0`). ?m x0 x1 | x0 = x1.
     let (m, lhs) = meta_applied_past_scope(g, &[0, 1, 0], 2, ty());
-    assert!(!reading(g, 2, &lhs, &Value::var(1)));
+    assert!(!reading(g, 2, &lhs, &Value::var_unmarked(1)));
     assert!(g.meta_solution(m).is_none());
     // The other side mentions an unknown, which may depend on x0 either
     // way. ?m x0 | x0 = (x0 = ?n x0).
     let (m, lhs) = meta_applied_past_scope(g, &[0, 0], 1, ty());
     let (n, other) = meta(g, &[0]);
-    assert!(!reading(g, 1, &lhs, &eq(Value::var(0), other)));
+    assert!(!reading(g, 1, &lhs, &eq(Value::var_unmarked(0), other)));
     assert!(g.meta_solution(m).is_none());
     assert!(g.meta_solution(n).is_none());
 }
@@ -740,14 +740,14 @@ fn the_argument_is_not_read_out_of_the_context_the_unknown_was_made_in() {
     // since applied to x2: ?m x0 x2 | x2 = x2. The recorded type's x1
     // is the spine's x2, which the levels don't show.
     let (m, lhs) = meta(g, &[0, 2, 2]);
-    g.store.set_meta_type(m, Value::var(1), 2);
+    g.store.set_meta_type(m, Value::var_unmarked(1), 2);
     g.store.set_meta_scope(m, [0, 1].into());
-    assert!(!reading(g, 3, &lhs, &Value::var(2)));
+    assert!(!reading(g, 3, &lhs, &Value::var_unmarked(2)));
     assert!(g.meta_solution(m).is_none());
     // And with no scope recorded.
     let (m, lhs) = meta(g, &[0, 0]);
     g.store.set_meta_type(m, ty(), 1);
-    assert!(!reading(g, 1, &lhs, &Value::var(0)));
+    assert!(!reading(g, 1, &lhs, &Value::var_unmarked(0)));
     assert!(g.meta_solution(m).is_none());
 }
 
@@ -755,8 +755,11 @@ fn the_argument_is_not_read_out_of_the_context_the_unknown_was_made_in() {
 fn meta_with_a_term(g: &Unifier<'_>) -> (usize, Value) {
     let m = g.store.new_meta(span());
     let spine = [
-        Elim::App(Value::var(0), Icit::Explicit),
-        Elim::App(eq(Value::var(0), Value::var(0)), Icit::Explicit),
+        Elim::App(Value::var_unmarked(0), Icit::Explicit),
+        Elim::App(
+            eq(Value::var_unmarked(0), Value::var_unmarked(0)),
+            Icit::Explicit,
+        ),
     ]
     .into_iter()
     .collect();
@@ -771,12 +774,12 @@ fn solves_an_ignorable_argument_that_is_not_a_variable() {
     // argument (SW-323): ?m x0 (x0 = x0) = x0 is solved by `a b => a`.
     let (m, lhs) = meta_with_a_term(g);
     g.store.set_meta_ignorable(m, Rc::from([false, true]));
-    assert!(unify(g, 1, &lhs, &Value::var(0)).unwrap());
+    assert!(unify(g, 1, &lhs, &Value::var_unmarked(0)).unwrap());
     let solution = g.meta_solution(m).expect("solved");
     let applied = apply_icit(
         g,
-        apply_icit(g, solution, Value::var(5), Icit::Explicit).unwrap(),
-        Value::var(7),
+        apply_icit(g, solution, Value::var_unmarked(5), Icit::Explicit).unwrap(),
+        Value::var_unmarked(7),
         Icit::Explicit,
     )
     .unwrap();
@@ -806,11 +809,11 @@ fn refuses_an_argument_that_is_not_a_variable_unless_ignorable() {
     let fresh = Fresh::default();
     let g = &fresh.unifier();
     let (m, lhs) = meta_with_a_term(g);
-    assert!(!unify(g, 1, &lhs, &Value::var(0)).unwrap());
+    assert!(!unify(g, 1, &lhs, &Value::var_unmarked(0)).unwrap());
     assert!(g.meta_solution(m).is_none());
     let (m, lhs) = meta_with_a_term(g);
     g.store.set_meta_ignorable(m, Rc::from([true, false]));
-    assert!(!unify(g, 1, &lhs, &Value::var(0)).unwrap());
+    assert!(!unify(g, 1, &lhs, &Value::var_unmarked(0)).unwrap());
     assert!(g.meta_solution(m).is_none());
 }
 
@@ -823,8 +826,8 @@ fn the_same_metavariable_needs_matching_arguments() {
         Value::Neutral(head, _) => Value::Neutral(
             *head,
             vec![
-                Elim::App(Value::var(1), Icit::Explicit),
-                Elim::App(Value::var(0), Icit::Explicit),
+                Elim::App(Value::var_unmarked(1), Icit::Explicit),
+                Elim::App(Value::var_unmarked(0), Icit::Explicit),
             ]
             .into(),
         ),
@@ -870,7 +873,7 @@ fn zonk_substitutes_and_normalises_a_solution() {
     let fresh = Fresh::default();
     let g = &fresh.unifier();
     let (m, lhs) = meta(g, &[0]);
-    assert!(unify(g, 1, &lhs, &Value::var(0)).unwrap());
+    assert!(unify(g, 1, &lhs, &Value::var_unmarked(0)).unwrap());
     // ?m x0 with ?m = a => a zonks to x0.
     let term = Term::app(Term::Meta(m), Term::Var(0));
     let zonked = zonk(g, 1, &term).expect("solved");
@@ -885,7 +888,9 @@ fn a_solution_is_written_back_from_a_deep_value() {
     let (fresh, p) = proofs();
     let g = &fresh.unifier();
     let depth = 200;
-    let succs = (0..depth).fold(Value::var(0), |n, _| Value::Ctor(p.n, 1, [n].into()));
+    let succs = (0..depth).fold(Value::var_unmarked(0), |n, _| {
+        Value::Ctor(p.n, 1, [n].into())
+    });
     let zero = Value::Ctor(p.n, 0, Vec::new().into());
     let rhs = Value::Ctor(p.t2, 0, [zero, succs].into());
     let (m, lhs) = meta(g, &[0]);
@@ -915,7 +920,7 @@ fn zonk_goes_down_a_deep_term_only_where_it_changes() {
     let fresh = Fresh::default();
     let g = &fresh.unifier();
     let (m, lhs) = meta(g, &[0]);
-    assert!(unify(g, 1, &lhs, &Value::var(0)).unwrap());
+    assert!(unify(g, 1, &lhs, &Value::var_unmarked(0)).unwrap());
     let solved = Term::app(Term::Meta(m), Term::Var(0));
     let wrap = |t: Term, n: usize| (0..n).fold(t, |t, _| Term::app(Term::Var(0), t));
     let zonked = zonk(g, 1, &wrap(solved.clone(), 100)).expect("solved");
@@ -1085,7 +1090,7 @@ fn refuses_to_unify_things_that_differ_anywhere() {
         );
     }
     // Eta: `x => f x` unifies with `f`, but `x y => f y x` doesn't.
-    let f = Value::var(0);
+    let f = Value::var_unmarked(0);
     let eta = eval(
         g,
         std::slice::from_ref(&f),
@@ -1110,19 +1115,19 @@ fn refuses_to_unify_things_that_differ_anywhere() {
 fn spines_must_match_in_length_and_elements() {
     let fresh = Fresh::default();
     let g = &fresh.unifier();
-    let x = Value::var(0);
+    let x = Value::var_unmarked(0);
     let applied = |args: Vec<usize>| {
         Value::Neutral(
             Head::Var(0, Apart::NONE, ProofMark::Unknown),
             args.into_iter()
-                .map(|l| Elim::App(Value::var(l), Icit::Explicit))
+                .map(|l| Elim::App(Value::var_unmarked(l), Icit::Explicit))
                 .collect(),
         )
     };
     assert!(unify(g, 3, &applied(vec![1, 2]), &applied(vec![1, 2])).unwrap());
     assert!(!unify(g, 3, &applied(vec![1, 2]), &applied(vec![2, 1])).unwrap());
     assert!(!unify(g, 3, &applied(vec![1]), &applied(vec![1, 2])).unwrap());
-    assert!(!unify(g, 3, &x, &Value::var(1)).unwrap());
+    assert!(!unify(g, 3, &x, &Value::var_unmarked(1)).unwrap());
     let stuck = |motive: Value| {
         Value::Neutral(
             Head::Var(0, Apart::NONE, ProofMark::Unknown),
@@ -1145,13 +1150,13 @@ fn solutions_can_contain_binders() {
     let g = &fresh.unifier();
     // ?m x0 = (y => x0), so ?m = a => y => a.
     let (m, lhs) = meta(g, &[0]);
-    let rhs = eval(g, &[Value::var(0)], &lam(Term::Var(1))).unwrap();
+    let rhs = eval(g, &[Value::var_unmarked(0)], &lam(Term::Var(1))).unwrap();
     assert!(unify(g, 1, &lhs, &rhs).unwrap());
     let solution = g.meta_solution(m).expect("solved");
     let applied = apply_icit(
         g,
-        apply_icit(g, solution, Value::var(5), Icit::Explicit).unwrap(),
-        Value::var(9),
+        apply_icit(g, solution, Value::var_unmarked(5), Icit::Explicit).unwrap(),
+        Value::var_unmarked(9),
         Icit::Explicit,
     )
     .unwrap();
@@ -1160,7 +1165,7 @@ fn solutions_can_contain_binders() {
     let (n, lhs) = meta(g, &[0]);
     let rhs = eval(
         g,
-        &[Value::var(0)],
+        &[Value::var_unmarked(0)],
         &pi(Icit::Explicit, sort(0), Term::Var(1)),
     )
     .unwrap();
@@ -1205,7 +1210,7 @@ fn zonk_works_under_binders() {
     );
     // ?id x0 = x0, used inside a case branch with two fields.
     let (id, id_applied) = meta(g, &[0]);
-    assert!(unify(g, 1, &id_applied, &Value::var(0)).unwrap());
+    assert!(unify(g, 1, &id_applied, &Value::var_unmarked(0)).unwrap());
     let branch = Term::Case(
         0,
         stitchwort_core::DataId(0),
@@ -1386,7 +1391,7 @@ fn a_rigid_proof_field_is_equal_by_rule_i() {
     let t = &t;
     let code = stitchwort_core::native::nat_value(97u32.into());
     let nil = Value::Ctor(t.list, 0, Vec::new().into());
-    let lhs = cons(t, mk_char(t, code, Value::var(0)), nil);
+    let lhs = cons(t, mk_char(t, code, Value::var_unmarked(0)), nil);
     assert!(unify(g, 1, &lhs, &compact("a")).unwrap());
     assert!(unify(g, 1, &lhs, &expanded(t, "a")).unwrap());
     assert!(unify(g, 1, &compact("a"), &lhs).unwrap());
@@ -1433,7 +1438,7 @@ fn identical_functions_unify_without_solving_anything() {
             "x".into(),
             Icit::Explicit,
             Closure {
-                env: vec![Value::var(unused), Value::var(3)].into(),
+                env: vec![Value::var_unmarked(unused), Value::var_unmarked(3)].into(),
                 body: body(),
             },
             ProofMark::Unknown,
@@ -1468,7 +1473,7 @@ fn matching_last_arguments_refuses_values_of_different_types() {
         let left = Value::Neutral(
             Head::Meta(p),
             vec![
-                Elim::App(Value::var(0), Icit::Explicit),
+                Elim::App(Value::var_unmarked(0), Icit::Explicit),
                 Elim::App(ty(), Icit::Explicit),
             ]
             .into(),
@@ -1514,7 +1519,7 @@ fn matching_last_arguments_that_solves_the_head_with_a_non_function_fails() {
     let left = Value::Neutral(
         Head::Meta(m),
         vec![
-            Elim::App(Value::var(0), Icit::Explicit),
+            Elim::App(Value::var_unmarked(0), Icit::Explicit),
             Elim::App(ty(), Icit::Explicit),
         ]
         .into(),
@@ -1659,8 +1664,8 @@ fn a_sum_is_read_again_once_its_unknown_is_solved() {
         let g = &e.unifier();
         let add = g.env.registry().def(Builtin::Add).expect("Nat.add");
         let (m, unknown) = meta(g, &[]);
-        let inner = nat_add::call(add, Value::var(1), unknown);
-        let sum = nat_add::call(add, Value::var(0), inner);
+        let inner = nat_add::call(add, Value::var_unmarked(1), unknown);
+        let sum = nat_add::call(add, Value::var_unmarked(0), inner);
         // One outermost comparison's record, as `run` keeps it.
         let _memo = Scoped::set(&g.attempt.call_memo, Some(CallMemo::default()));
         assert!(reread_sum(g, &sum).unwrap().is_none());
@@ -1674,7 +1679,7 @@ fn a_sum_is_read_again_once_its_unknown_is_solved() {
             .expect("read once `?m` is solved");
         let (k, base) = native::view(g, &read).unwrap();
         assert_eq!(k, BigUint::from(2u32));
-        let expected = nat_add::call(add, Value::var(0), Value::var(1));
+        let expected = nat_add::call(add, Value::var_unmarked(0), Value::var_unmarked(1));
         assert!(stitchwort_core::value::conv(g, 2, &base.expect("x + y"), &expected).unwrap());
         undo_since(g, trail);
         assert!(reread_sum(g, &sum).unwrap().is_none());
@@ -1697,7 +1702,7 @@ pub(crate) fn with_a_huge_call(test: impl FnOnce(&Elaborator, DefId, Value) + Se
         let call = [nat(40), nat(3), Term::Var(0)]
             .into_iter()
             .fold(Term::Def(past), Term::app);
-        let call = stitchwort_core::value::eval(g, &[Value::var(0)], &call).unwrap();
+        let call = stitchwort_core::value::eval(g, &[Value::var_unmarked(0)], &call).unwrap();
         assert!(matches!(&call, Value::Call(id, ..) if *id == past));
         test(e, past, call);
     });
@@ -1720,7 +1725,7 @@ fn a_solution_is_not_computed_to_a_huge_number() {
         let solved = budget.limited_words(HUGE_CALL_WORDS, || unify(g, 1, &unknown, &call));
         assert_eq!(solved, Ok(Some(true)), "it computed the number");
         let solution = g.meta_solution(m).unwrap();
-        let applied = stitchwort_core::value::apply(g, solution, Value::var(0));
+        let applied = stitchwort_core::value::apply(g, solution, Value::var_unmarked(0));
         assert!(matches!(applied, Ok(Value::Call(id, ..)) if id == past));
     });
 }

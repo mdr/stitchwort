@@ -1088,7 +1088,7 @@ impl<'e> Ctx<'e> {
             let Some(Some(def)) = self.lets.get(l) else {
                 return Vec::new();
             };
-            let env: Vec<Value> = (0..l).map(Value::var).collect();
+            let env: Vec<Value> = (0..l).map(Value::var_unmarked).collect();
             cheaply(&g, || {
                 let ty = eval(&g, &env, &def.ty)?;
                 let proof =
@@ -1110,7 +1110,7 @@ impl<'e> Ctx<'e> {
             let Some(Some(def)) = self.lets.get(l) else {
                 continue;
             };
-            let env: Vec<Value> = (0..l).map(Value::var).collect();
+            let env: Vec<Value> = (0..l).map(Value::var_unmarked).collect();
             for normal in forms(l, &|| eval(&g, &env, &def.value)) {
                 if worth_folding(&g, &normal) {
                     around.push((l, l, Rc::new(normal)));

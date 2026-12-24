@@ -590,7 +590,7 @@ impl Search<'_> {
         let witness = fresh(cx, if shown == "_" { "x" } else { &shown });
         let x = cx.level();
         cx.bind(&witness, a.clone());
-        let fact_ty = stitchwort_core::value::apply(&g, p.clone(), Value::var(x))?;
+        let fact_ty = stitchwort_core::value::apply(&g, p.clone(), cx.env[x].clone())?;
         let fact = fresh(cx, &format!("{witness}Fact"));
         cx.bind(&fact, fact_ty);
         wraps.push(Wrap::Exists {
@@ -1436,7 +1436,7 @@ impl Search<'_> {
             } else {
                 (fact_term, turned)
             };
-            let x_name = cx.show(&Value::var(x));
+            let x_name = cx.show(&Value::var_unmarked(x));
             let rule = if var_on_right {
                 Txt::s("<- ").then(fact.text.clone())
             } else {
@@ -1475,7 +1475,7 @@ impl Search<'_> {
             self.changed();
             for (f, ty_term) in moved {
                 let new_ty = replaced(cx, n, &ty_term, x, t.clone())?;
-                let x_value = Value::var(x);
+                let x_value = cx.env[x].clone();
                 let motive = motive_from(cx, n, x, &a, &x_value, &ty_term)?;
                 let proof = Term::transport(
                     Rc::new(motive),
@@ -1880,10 +1880,9 @@ fn motive_from(
     from: &Value,
     body: &Term,
 ) -> Result<Term> {
-    let n = cx.level();
     let mark = cx.mark();
     let built = (|| -> Result<Term> {
-        let z = Value::var(n);
+        let z = cx.fresh_var(&a);
         cx.bind_hidden("z".into(), a.clone());
         cx.bind_hidden(
             "q".into(),
@@ -2050,9 +2049,9 @@ pub(crate) fn is_fact(cx: &Ctx, ty: &Value) -> Result<bool> {
     let mut k = cx.level();
     // The types of the variables the walk added, from level `cx.level()`.
     let mut binders: Vec<Value> = Vec::new();
-    while let Value::Pi(_, _, dom, cod, _) = conclusion {
+    while let Value::Pi(_, _, dom, cod, binder) = conclusion {
         binders.push((**dom.rc()).clone());
-        conclusion = force(&g, cod.apply(&g, Value::var(k))?)?;
+        conclusion = force(&g, cod.open(&g, k, binder)?)?;
         k += 1;
     }
     Ok(match conclusion {
@@ -2155,8 +2154,8 @@ fn conclusion_key(cx: &Ctx, ty: &Value) -> Result<Option<Key>> {
     let g = cx.g();
     let mut ty = force(&g, ty.clone())?;
     let mut k = cx.level();
-    while let Value::Pi(_, _, _, cod, _) = ty {
-        ty = force(&g, cod.apply(&g, Value::var(k))?)?;
+    while let Value::Pi(_, _, _, cod, binder) = ty {
+        ty = force(&g, cod.open(&g, k, binder)?)?;
         k += 1;
         if k > cx.level() + 64 {
             return Ok(None);
