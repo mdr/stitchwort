@@ -29,8 +29,8 @@ The tables, columns and `Schema.current` are those of
 ```
 def parcelById (id: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .where (Parcels.id.is id)
 
-def parcelsOf (owner: Text): Sql.Ordered Depot Parcel :=
-  Parcels.table.all |> .where (Parcels.owner.is owner) |> .orderBy Parcels.grams
+def parcelsOf (owner: Text): Sql.Ordered Depot Parcel Parcel :=
+  Parcels.table.all |> .where (Parcels.owner.is owner) |> .orderBy Parcels.grams.ascending
 
 def deliver (id: Nat): Sql.Write Depot :=
   Parcels.table.set [Parcels.delivered.to True] (Parcels.id.is id)

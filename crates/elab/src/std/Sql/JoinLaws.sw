@@ -84,41 +84,42 @@ theorem Sql.Query.whereNoneSound ∀ (query: Sql.Query db a) (others: Sql.Query 
   Both both.left ((List.anyReadsFalse (others.rows state) (on.matches l)).forward none)
 
 --| The model's whole order is one a database may give.
-theorem Sql.Sorted.wholeAllowed ∀ (sorted: Sql.Sorted db row out) (state: db):
-    sorted.AllowsWhole state (sorted.whole state) :=
+theorem Sql.Ordered.wholeAllowed ∀ (ordered: Sql.Ordered db row out) (state: db):
+    ordered.AllowsWhole state (ordered.whole state) :=
   Both
-    (List.sortOnPerm (sorted.rows state) sorted.rank)
+    (List.sortOnPerm (ordered.rows state) ordered.rank)
     (List.sortBySorted
-      (first second => Ord.compare (sorted.rank first) (sorted.rank second))
-      (first second => Ord.leTotal (sorted.rank first) (sorted.rank second))
-      (sorted.rows state))
+      (first second => Ord.compare (ordered.rank first) (ordered.rank second))
+      (first second => Ord.leTotal (ordered.rank first) (ordered.rank second))
+      (ordered.rows state))
 
 --| What `run` gives is an answer a database may give.
-theorem Sql.Sorted.runAllowed ∀ (sorted: Sql.Sorted db row out) (state: db): sorted.Allows state (sorted.run state) :=
-  Witness (sorted.whole state) (Both (sorted.wholeAllowed state) byComputing)
+theorem Sql.Ordered.runAllowed ∀ (ordered: Sql.Ordered db row out) (state: db):
+    ordered.Allows state (ordered.run state) :=
+  Witness (ordered.whole state) (Both (ordered.wholeAllowed state) byComputing)
 
 --| What a limit leaves is read from rows of the whole.
-theorem Sql.Sorted.cutFrom ∀ (sorted: Sql.Sorted db row out) (whole: List row) (shown: out)
-    (given: shown ∈ sorted.cut whole):
-    ∃ (r ∈ whole) => sorted.shown r = shown :=
-  match limit: sorted.count with
+theorem Sql.Ordered.cutFrom ∀ (ordered: Sql.Ordered db row out) (whole: List row) (shown: out)
+    (given: shown ∈ ordered.cut whole):
+    ∃ (r ∈ whole) => ordered.shown r = shown :=
+  match limit: ordered.count with
     | None =>
-      match List.memMapElim sorted.shown shown whole given with
+      match List.memMapElim ordered.shown shown whole given with
         | Witness r (Both inWhole same) => (r, inWhole, same)
     | Some count =>
-      match List.memMapElim sorted.shown shown (whole.take count) given with
+      match List.memMapElim ordered.shown shown (whole.take count) given with
         | Witness r (Both inTaken same) => (r, List.memTake whole r count inTaken, same)
 
---| Everything in any answer a database may give to a sorted query, with
+--| Everything in any answer a database may give to a ordered query, with
 --| or without a limit, is read from one of its rows on the model.
-theorem Sql.Sorted.allowedFrom ∀ [auto eq: DecEq row] (sorted: Sql.Sorted db row out) (state: db) (answer: List out)
-    (allowed: sorted.Allows state answer) (shown: out)
+theorem Sql.Ordered.allowedFrom ∀ [auto eq: DecEq row] (ordered: Sql.Ordered db row out) (state: db) (answer: List out)
+    (allowed: ordered.Allows state answer) (shown: out)
     (given: shown ∈ answer):
-    ∃ (r ∈ sorted.rows state) => sorted.shown r = shown :=
+    ∃ (r ∈ ordered.rows state) => ordered.shown r = shown :=
   match allowed with
     | Witness whole (Both isWhole cut) =>
-      match sorted.cutFrom whole shown (rewrite <- cut then given) with
-        | (r, inWhole, same) => (r, List.memPerm whole (sorted.rows state) isWhole.left r inWhole, same)
+      match ordered.cutFrom whole shown (rewrite <- cut then given) with
+        | (r, inWhole, same) => (r, List.memPerm whole (ordered.rows state) isWhole.left r inWhole, same)
 
 --| Adding a row to the groups adds one row to them.
 theorem Sql.Members.addLength ∀ [auto eq: DecEq k] (get: row → k) (new: row) (groups: List (Sql.Members k row)):
@@ -148,26 +149,27 @@ theorem Sql.Members.keepAll ∀ [auto eq: DecEq k] (get: row → k) (rows: List 
     | [first, ..rest] => rewrite Sql.Members.addLength get first (Sql.Members.of get rest), Sql.Members.keepAll get rest
 
 --| The counts of the groups add up to the count of all the rows.
-theorem Sql.From.countsAddUp ∀ [auto eq: DecEq k] (from: Sql.From db row) (key: Sql.Expr row k) (state: db):
+theorem Sql.From.countsAddUp ∀ [auto eq: DecEq k] [auto stored: Sql.Stored k] (from: Sql.From db row)
+    (key: Sql.Expr row k) (state: db):
     List.sum (((from.groupBy key Sql.count).rows state).map (group => group.total)) = (from.rows state).length :=
   Eq.trans
     (List.sumMap ((from.groupBy key Sql.count).rows state) (group => group.total))
     (Eq.trans
-      (List.sumByMap (Sql.Members.of key.get (from.rows state)) (group => group.total) (group =>
+      (List.sumByMap (Sql.Members.of key.column.get (from.rows state)) (group => group.total) (group =>
         { key = group.key, total = group.members.length }))
-      (Sql.Members.keepAll key.get (from.rows state)))
+      (Sql.Members.keepAll key.column.get (from.rows state)))
 
 --| A group's total is the total of its rows: some group of the rows put
 --| together by key has this key and these rows.
-theorem Sql.From.groupMeans ∀ [auto eq: DecEq k] (from: Sql.From db row) (key: Sql.Expr row k) (total: Sql.Total row t)
-    (state: db) (group: Sql.Group k t)
+theorem Sql.From.groupMeans ∀ [auto eq: DecEq k] [auto stored: Sql.Stored k] (from: Sql.From db row)
+    (key: Sql.Expr row k) (total: Sql.Total row t) (state: db) (group: Sql.Group k t)
     (found: group ∈ (from.groupBy key total).rows state):
-    ∃ (members ∈ Sql.Members.of key.get (from.rows state)) => group
+    ∃ (members ∈ Sql.Members.of key.column.get (from.rows state)) => group
       = { key = members.key, total = total.of members.members } :=
   match List.memMapElim
     (members => { key = members.key, total = total.of members.members })
     group
-    (Sql.Members.of key.get (from.rows state))
+    (Sql.Members.of key.column.get (from.rows state))
     found with
     | Witness members (Both member same) => (members, member, same.flipped)
 
@@ -227,12 +229,6 @@ theorem Sql.Link.findsOne ∀ (link: Sql.Link db from to) (state: db) (r: from)
       (target => link.key.write target == link.column.write r)
       (target => rewrite points)
   rewrite same then Sql.Unique.oneWith link.key (link.column.write r) (link.targetRows state) points kept some
-
---| What a left join's right side says of a left row: a right row that
---| goes with it, or `None` only when no right row does.
-def Sql.On.Says (on: Sql.On a b) (rights: List b) (l: a): (right: Option b) → Prop
-  | Some r => (r ∈ rights) ∧ (on.matches l r = True)
-  | None => rights.any (on.matches l) = False
 
 --| What is found for a left row: the row itself with a right row that
 --| goes with it, or with `None` only when no right row does.
@@ -312,3 +308,23 @@ theorem Sql.Members.haveKey ∀ [auto eq: DecEq k] (get: row → k) (rows: List 
   match rows with
     | [] => group inNone => inNone.impossible
     | [first, ..rest] => Sql.Members.addHaveKey get first (Sql.Members.of get rest) (Sql.Members.haveKey get rest)
+
+--| Every row of any answer to an ordered query that answers whole rows
+--| (no `select` after the order) is one of its rows on the model. With
+--| [`Sql.Query.whereSound`] that says what every row shown satisfies.
+--| `plain` is `r => byComputing`.
+theorem Sql.Ordered.allowedRows ∀ [auto eq: DecEq row] (ordered: Sql.Ordered db row row) (state: db) (answer: List row)
+    (plain: ∀ (r: row) => ordered.shown r = r)
+    (allowed: ordered.Allows state answer) (r: row)
+    (given: r ∈ answer):
+    r ∈ ordered.rows state :=
+  match ordered.allowedFrom state answer allowed r given with
+    | (source, inRows, same) => rewrite <- same, plain source then inRows
+
+--| An answer without a limit is the whole rows in order, each as the
+--| answer has it: each row may come before the next.
+theorem Sql.Ordered.allowedSorted ∀ (ordered: Sql.Ordered db row out) (state: db) (answer: List out)
+    (unlimited: ordered.count = None) (allowed: ordered.Allows state answer):
+    ∃ (whole: List row) => List.Sorted ordered.inOrder whole ∧ answer = whole.map ordered.shown :=
+  match allowed with
+    | Witness whole (Both isWhole cut) => Witness whole (Both isWhole.right (rewrite unlimited at cut then cut))

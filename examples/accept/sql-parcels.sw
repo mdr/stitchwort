@@ -153,12 +153,12 @@ theorem eventsFit: Events.table.faults Schema.current = [] := byDecision
 
 def parcelById (id: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .where (Parcels.id.is id)
 
-def parcelsOf (owner: Text) (atLeast: Nat): Sql.Ordered Depot Parcel :=
+def parcelsOf (owner: Text) (atLeast: Nat): Sql.Ordered Depot Parcel Parcel :=
   Parcels.table.all
     |> .where (Parcels.owner.is owner)
     |> .where (Parcels.grams.atLeast atLeast)
-    |> .orderBy Parcels.grams
-    |> .thenBy Parcels.id
+    |> .orderBy Parcels.grams.ascending
+    |> .thenBy Parcels.id.ascending
 
 def book (parcel: Parcel): Sql.Write Depot := Parcels.table.insert parcel
 
@@ -294,7 +294,7 @@ theorem shownAreTheirs ∀ (owner: Text) (atLeast: Nat) (depot: Depot) (answer: 
     (shown: parcel ∈ answer):
     parcel.owner = owner :=
   let theirs := Parcels.table.all |> .where (Parcels.owner.is owner)
-  let inQuery := Sql.Ordered.allowedFrom (parcelsOf owner atLeast) depot answer allowed parcel shown
+  let inQuery := Sql.Ordered.allowedRows (parcelsOf owner atLeast) depot answer (r => byComputing) allowed parcel shown
   let heavy := Sql.Query.whereSound theirs (Parcels.grams.atLeast atLeast) depot parcel inQuery
   Sql.Column.isSound Parcels.owner owner parcel
     (Sql.Query.whereSound Parcels.table.all (Parcels.owner.is owner) depot parcel heavy.left).right
@@ -382,9 +382,9 @@ def labelOf (id: Nat): Sql.Rows Depot Label :=
   parcelById id
     |> .join Couriers.table.all Depot.carriedBy.toTarget
     |> .select
-      (Sql.choose ((tracking courier: Text) => { tracking, courier })
-        |> .of Parcels.tracking.ofLeft
-        |> .of Couriers.name.ofRight)
+      (Sql.Choice.of ((tracking courier: Text) => { tracking, courier })
+        |> .with Parcels.tracking.ofLeft
+        |> .with Couriers.name.ofRight)
 
 --| Every parcel, with its courier if it has one.
 def manifest: Sql.From Depot (Sql.Joined Parcel (Option Courier)) :=
@@ -394,25 +394,25 @@ def manifest: Sql.From Depot (Sql.Joined Parcel (Option Courier)) :=
 def untouched: Sql.Query Depot Parcel := Parcels.table.all |> .whereNone Events.table.all Depot.eventOf.fromTarget
 
 --| What happened to an owner's parcels, newest first.
-def historyOf (owner: Text): Sql.Sorted Depot Event Event :=
+def historyOf (owner: Text): Sql.Ordered Depot Event Event :=
   Events.table.all
     |> .whereAny (Parcels.table.all |> .where (Parcels.owner.is owner)) Depot.eventOf.toTarget
-    |> .sortBy Events.id.descending
+    |> .orderBy Events.id.descending
 
 --| How many parcels each courier carries, a courier with none included.
-def loads: Sql.Sorted Depot (Sql.Group Nat Nat) (Sql.Group Nat Nat) :=
+def loads: Sql.Ordered Depot (Sql.Group Nat Nat) (Sql.Group Nat Nat) :=
   Couriers.table.all
     |> .leftJoin Parcels.table.all Depot.carriedBy.fromTarget
     |> .groupBy Couriers.id.ofLeft Parcels.id.ifAny.counted
-    |> .sortBy Sql.byKey.ascending
+    |> .orderBy Sql.byKey.ascending
 
 --| The owners whose parcels weigh `grams` or more together.
 def heavyOwners (grams: Int): Sql.Groups Depot Text (Option Int) :=
   Parcels.table.all |> .groupBy Parcels.owner.expr Parcels.grams.expr.sum |> .having (Sql.atLeast grams)
 
 --| The three heaviest parcels.
-def heaviest: Sql.Sorted Depot Parcel Parcel :=
-  Parcels.table.all |> .sortBy Parcels.grams.descending |> .thenBy Parcels.id.ascending |> .limit 3
+def heaviest: Sql.Ordered Depot Parcel Parcel :=
+  Parcels.table.all |> .orderBy Parcels.grams.descending |> .thenBy Parcels.id.ascending |> .limit 3
 
 --| Whether an owner still waits for a parcel.
 def waits (owner: Text): Sql.Rows Depot Bool :=
@@ -482,7 +482,7 @@ theorem historyIsTheirs ∀ (owner: Text) (depot: Depot) (answer: List Event)
     (shown: event ∈ answer):
     ∃ (parcel ∈ depot.parcels) => parcel.owner = owner ∧ parcel.id = event.parcel :=
   let theirs := Parcels.table.all |> .where (Parcels.owner.is owner)
-  match Sql.Sorted.allowedFrom (historyOf owner) depot answer allowed event shown with
+  match Sql.Ordered.allowedFrom (historyOf owner) depot answer allowed event shown with
     | (row, inRows, same) =>
       let isRow: row = event := same
       match (Sql.Query.whereAnyMeans Events.table.all theirs Depot.eventOf.toTarget depot row).forward inRows with

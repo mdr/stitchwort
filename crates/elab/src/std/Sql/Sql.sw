@@ -31,8 +31,8 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra)
 --|     stored = depot rows => byComputing
 --|   }
 --|
---|   def named (name: Text): Sql.Ordered Depot Courier :=
---|     Couriers.table.all |> .where (Couriers.name.is name) |> .orderBy Couriers.id
+--|   def named (name: Text): Sql.Ordered Depot Courier Courier :=
+--|     Couriers.table.all |> .where (Couriers.name.is name) |> .orderBy Couriers.id.ascending
 --|
 --|   def depot: Depot := { couriers = [{ id = 8, name = "Hare" }, { id = 7, name = "Swift" }] }
 --|
@@ -65,7 +65,7 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra)
 --|   about a query is stated for every allowed answer. `run` gives one of
 --|   them, for tests.
 --| - *Ties.* With `orderBy`, rows equal in every ordering column may come
---|   either way round ([`Sql.Ordered.Allows`]), so a `limit` may cut
+--|   either way round (`Sql.Ordered.Allows`), so a `limit` may cut
 --|   either of them.
 --| - *Nulls.* A column that may be null is an `Option`. A comparison with
 --|   a null is unknown, and `where` keeps only rows whose condition is
@@ -76,9 +76,16 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra)
 --|   database judges at a statement's end; a refusal is a value,
 --|   [`Sql.Clash`], and a refused `then` saves nothing.
 --|
+--| **The other files.** `Sql/Join.sw`: joins of two queries, `whereAny`
+--| and `whereNone` along a link, chosen columns (`Sql.Choice`), and
+--| order with a limit (`Sql.Ordered`, from `orderBy`). `Sql/Totals.sw`:
+--| counts, sums, least and greatest, overall and for each group.
+--| `Sql/Schema.sw`: a table compared with the database's schema.
+--| `Sql/Laws.sw` and `Sql/JoinLaws.sw`: the theorems.
+--|
 --| The theorems to lean on by name are in `Sql/Laws.sw`:
 --| [`Sql.Query.whereSound`], [`Sql.Query.whereMeans`],
---| [`Sql.Ordered.allowedFrom`], [`Sql.Table.insertSaved`],
+--| `Sql.Ordered.allowedFrom`, [`Sql.Table.insertSaved`],
 --| [`Sql.Table.insertTaken`], [`Sql.Write.thenSaved`],
 --| [`Sql.Write.refusedLeaves`] and [`Sql.Unique.keptApart`].
 -- docs/proposals/sql-library.md is the design; database-approaches.md
@@ -713,70 +720,6 @@ def Sql.Query.pieces (query: Sql.Query db row): List Sql.Piece :=
 --| What is sent.
 def Sql.Query.statement (query: Sql.Query db row): Sql.Statement := Sql.Statement.of query.pieces
 
---| A query whose rows are asked for in an order, and perhaps only the
---| first few. `rank` is each row's place: the ranks of its ordering
---| columns, first column first.
-type Sql.Ordered (db: Type) (row: Type) = {
-  query: Sql.Query db row,
-  by: List Text,
-  rank: row → List (Nat, Int),
-  count: Option Nat
-}
-
---| The rows in the column's ascending order, nulls last.
-def Sql.Query.orderBy [auto ranked: Sql.Ranked a] (query: Sql.Query db row) (column: Sql.Column row a):
-    Sql.Ordered db row :=
-  { query, by = [column.name], rank = r => [ranked.rank (column.get r)], count = None }
-
---| Rows that the earlier columns leave tied, in this column's ascending
---| order.
-def Sql.Ordered.thenBy [auto ranked: Sql.Ranked a] (ordered: Sql.Ordered db row) (column: Sql.Column row a):
-    Sql.Ordered db row :=
-  { ordered | by = ordered.by ++ [column.name], rank = r => ordered.rank r ++ [ranked.rank (column.get r)] }
-
---| At most the first `count` rows.
-def Sql.Ordered.limit (ordered: Sql.Ordered db row) (count: Nat): Sql.Ordered db row := { ordered | count = Some count }
-
---| Whether `first` may come before `second`.
-def Sql.Ordered.inOrder (ordered: Sql.Ordered db row) (first second: row): Bool :=
-  Ordering.isLessEq (Ord.compare (ordered.rank first) (ordered.rank second))
-
---| A whole answer before any limit: the query's rows, each before the
---| next in the order. Rows tied on every ordering column may come either
---| way round.
-def Sql.Ordered.AllowsWhole (ordered: Sql.Ordered db row) (state: db) (whole: List row): Prop :=
-  List.Perm whole (ordered.query.rows state) ∧ List.Sorted ordered.inOrder whole
-
---| The answers a database may give: a whole answer, or with a limit the
---| first rows of one.
-def Sql.Ordered.Allows (ordered: Sql.Ordered db row) (state: db) (answer: List row): Prop := match ordered.count with
-  | None => ordered.AllowsWhole state answer
-  | Some count => ∃ (whole: List row) => ordered.AllowsWhole state whole ∧ answer = whole.take count
-
---| The whole answer the model gives: ties in the model's order.
-def Sql.Ordered.whole (ordered: Sql.Ordered db row) (state: db): List row :=
-  (ordered.query.rows state).sortOn ordered.rank
-
---| One allowed answer, for tests. Ties come in the model's order, which
---| no database promises: order by a key as well to leave none.
-def Sql.Ordered.run (ordered: Sql.Ordered db row) (state: db): List row := match ordered.count with
-  | None => ordered.whole state
-  | Some count => (ordered.whole state).take count
-
---| Read a database's answer, as [`Sql.Query.answer`] does, keeping the
---| rows' order.
-def Sql.Ordered.answer (ordered: Sql.Ordered db row) (heading: List (Text, Nat)) (rows: List (List (Option Text))):
-    Result (List row) Sql.Unread :=
-  ordered.query.answer heading rows
-
---| What is sent: the query, `order by`, and the limit as a value.
-def Sql.Ordered.statement (ordered: Sql.Ordered db row): Sql.Statement :=
-  let order := [Raw " order by ${(ordered.by.map Sql.name).joinWith ", "}"]
-  let limit := match ordered.count with
-    | None => []
-    | Some count => [Raw " limit ", Hole (Whole count.toInt)]
-  Sql.Statement.of (ordered.query.pieces ++ order ++ limit)
-
 --| A statement of a write, and how its refusal shows. With `noRow`, the
 --| statement returns a row when it did its work, and no row means the
 --| write is refused with that clash: the clash is asked for, not caught
@@ -1070,13 +1013,6 @@ test "Sql: and, or with unknown" :=
 
 test "Sql: nulls are distinct in a unique column, values are not" :=
   Sql.Example.table.sound [(1, None), (2, None), (3, Some 5)] ∧ !(Sql.Example.table.sound [(1, Some 5), (2, Some 5)])
-
-test "Sql: order is ascending with nulls last, and a limit takes the first" :=
-  let ordered := Sql.Example.table.all |> .orderBy Sql.Example.b |> .thenBy Sql.Example.a
-  ordered.run [(1, None), (2, Some 9), (3, Some 4)] == [(3, Some 4), (2, Some 9), (1, None)]
-    ∧ (ordered.limit 1).run [(1, None), (2, Some 9), (3, Some 4)] == [(3, Some 4)]
-    ∧ (ordered.limit 1).statement
-      == { text = "select \"a\", \"b\" from \"pairs\" order by \"b\", \"a\" limit $1", values = [Whole 1] }
 
 test "Sql: an insert is saved or refused with its cause" :=
   (Sql.Example.table.insert (2, Some 5)).apply [(1, Some 4)] == Ok [(2, Some 5), (1, Some 4)]

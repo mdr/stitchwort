@@ -86,45 +86,6 @@ theorem Sql.Query.allowedLength ∀ (query: Sql.Query db row) (state: db)
     answer.length = (query.rows state).length :=
   List.permLength answer (query.rows state) allowed
 
---| The model's whole answer is one a database may give.
-theorem Sql.Ordered.wholeAllowed ∀ (ordered: Sql.Ordered db row) (state: db):
-    ordered.AllowsWhole state (ordered.whole state) :=
-  Both
-    (List.sortOnPerm (ordered.query.rows state) ordered.rank)
-    (List.sortBySorted
-      (first second => Ord.compare (ordered.rank first) (ordered.rank second))
-      (first second => Ord.leTotal (ordered.rank first) (ordered.rank second))
-      (ordered.query.rows state))
-
---| What `run` gives is an answer a database may give.
-theorem Sql.Ordered.runAllowed ∀ (ordered: Sql.Ordered db row) (state: db): ordered.Allows state (ordered.run state) :=
-  match limit: ordered.count with
-    | None => ordered.wholeAllowed state
-    | Some count => Witness (ordered.whole state) (Both (ordered.wholeAllowed state) byComputing)
-
---| Every row of any answer a database may give to an ordered query, with
---| or without a limit, is one of its query's rows on the model. With
---| [`Sql.Query.whereSound`] that says what every row shown satisfies.
-theorem Sql.Ordered.allowedFrom ∀ [auto eq: DecEq row] (ordered: Sql.Ordered db row) (state: db) (answer: List row)
-    (allowed: ordered.Allows state answer) (r: row)
-    (given: r ∈ answer):
-    r ∈ ordered.query.rows state :=
-  match limit: ordered.count, allowed with
-    | None, whole => List.memPerm answer (ordered.query.rows state) whole.left r given
-    | Some count, Witness whole (Both isWhole cut) =>
-      List.memPerm whole
-        (ordered.query.rows state)
-        isWhole.left
-        r
-        (List.memTake whole r count (rewrite <- cut then given))
-
---| An answer without a limit is in order: each row may come before the
---| next.
-theorem Sql.Ordered.allowedSorted ∀ (ordered: Sql.Ordered db row) (state: db) (answer: List row)
-    (unlimited: ordered.count = None) (allowed: ordered.Allows state answer):
-    List.Sorted ordered.inOrder answer :=
-  match limit: ordered.count, allowed with | None, whole => whole.right
-
 --| A write that was refused leaves the model as it was.
 theorem Sql.Write.refusedLeaves ∀ (write: Sql.Write db) (state: db) (clash: Sql.Clash)
     (refused: write.apply state = Err clash):
