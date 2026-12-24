@@ -707,6 +707,33 @@ fn use_browser_host() {
 #[cfg(not(target_arch = "wasm32"))]
 fn use_browser_host() {}
 
+/// The refusal of a program that can reach a host operation it is no use
+/// without (`net.listen`) and that this build has no body for (`has`), so
+/// that it is told before it starts and not after what it printed first.
+/// Other operations a browser lacks (a wait, a file) stop the run only if
+/// they are performed: a program may hold them in a branch it doesn't take.
+fn needs_what_is_missing(
+    session: &Session,
+    main: &Main,
+    has: impl Fn(&stitchwort_rt::host::table::Operation) -> bool,
+) -> Option<Diagnostic> {
+    let needed = session.needs(main, has)?;
+    let op = needed.operation;
+    Some(
+        Diagnostic::error("E-WEB-HOST", "this program can't run in the playground")
+            .with_label(
+                main.span,
+                format!(
+                    "this reaches `{}`, which can perform `{}`: it {}, which a browser can't do",
+                    needed.by, op.name, op.does
+                ),
+            )
+            .with_note(
+                "run it on your own machine with `stitchwort run`; its tests run here, and so does a `main` that gives it scripted callers",
+            ),
+    )
+}
+
 /// [`run_in`] for a `main` that's already found.
 fn run_main_in(
     session: Session,
@@ -716,6 +743,9 @@ fn run_main_in(
     max_past_end: usize,
     print: &mut dyn FnMut(&[u8]),
 ) -> Ran {
+    if let Some(refusal) = needs_what_is_missing(&session, main, |op| op.native.is_some()) {
+        return Err(rendered(&session, &[refusal]));
+    }
     use_browser_host();
     let mut output = Capped {
         print,
@@ -1384,6 +1414,34 @@ mod tests {
             out.contains("before") && out.contains("this runner can't perform `net.connect`"),
             "{out}"
         );
+    }
+
+    /// A service is refused before it prints anything, by what it can
+    /// reach, where its runner has no sockets (here pretended: this test
+    /// runs where there are); a program that only reaches an operation it
+    /// can do without is left to run.
+    #[test]
+    fn a_program_that_must_listen_is_refused_before_it_starts() {
+        let service = "import Std (IO, Net)\ndef main(): {IO} () :=\n  IO.print \"before\"\n  Net.real (() =>\n    match Net.listen (Net.Interface.Loopback, 0) with\n      | Ok _ => IO.print \"listening\"\n      | Err _ => IO.print \"refused\")\n";
+        let mut session = load(service).unwrap_or_else(|failed| panic!("{failed}"));
+        let main = session.main().expect("a main");
+        let no_sockets = |op: &stitchwort_rt::host::table::Operation| !op.name.starts_with("net.");
+        let refusal = needs_what_is_missing(&session, &main, no_sockets).expect("a refusal");
+        assert_eq!(refusal.code, "E-WEB-HOST");
+        let label = &refusal.labels[0].message;
+        assert!(
+            label.contains("`Net.real`")
+                && label.contains("`net.listen`")
+                && label.contains("starts listening for connections on a port"),
+            "{label}"
+        );
+        // With sockets, as here, nothing is refused.
+        assert!(needs_what_is_missing(&session, &main, |op| op.native.is_some()).is_none());
+        // A wait is not vital: the program is left to run.
+        let waits = "import Std (Clock, IO)\ndef main(): {IO} () := Clock.real (() => IO.print \"${(Clock.now ()).toSeconds == 5}\")\n";
+        let mut session = load(waits).unwrap_or_else(|failed| panic!("{failed}"));
+        let main = session.main().expect("a main");
+        assert!(needs_what_is_missing(&session, &main, |op| op.name != "clock.pause").is_none());
     }
 
     #[test]
