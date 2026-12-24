@@ -2,7 +2,7 @@
 //! fires, and what it comes to (SW-6293, stage 0 of
 //! docs/proposals/error-retry-cost.md).
 //!
-//! A retry is elaborating something again after it failed. Sixteen sites do:
+//! A retry is elaborating something again after it failed. Seventeen sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
@@ -20,6 +20,7 @@
 //! | `propagate_failed` | an application elaborated without the propagation that failed (`propagate_failed`) |
 //! | `after_arguments` | an application inferred and then compared, after propagation matched its type only by the arguments of two calls (`after_arguments_failed`) |
 //! | `by_variables` | an application propagated again with variable propagation off (`propagate`'s `by_variables` arm) |
+//! | `match_carried` | a `match` whose scrutinees overlap, checked again without the hypotheses it only carries along (`check_match_as_match`, SW-7730) |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
 //! rescues (the second succeeded) and fails-again (it failed too); for
@@ -64,9 +65,10 @@ pub(crate) enum Site {
     PropagateFailed,
     AfterArguments,
     ByVariables,
+    MatchCarried,
 }
 
-const N: usize = 16;
+const N: usize = 17;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -85,6 +87,7 @@ const NAMES: [&str; N] = [
     "propagate_failed",
     "after_arguments",
     "by_variables",
+    "match_carried",
 ];
 
 #[derive(Clone, Copy, Default)]
