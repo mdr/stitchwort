@@ -153,8 +153,9 @@ theorem carelessBreaks: ¬(Sql.keepsThroughFailures Shop.Charged oneJob Kept "no
       Fail.toResult (() => careless 1))) :=
   (_, onwards) => match onwards oneJob "" oneJobCharged _ (Inl byComputing) byComputing with | (_, none, _) => none
 
---| The same inside a transaction. When something in a transaction has
---| failed, nothing of it is saved, whatever its body does next.
+--| The same inside a transaction. When the database has failed in a
+--| transaction, or gave rows that don't read, nothing of it is saved and it
+--| ends in a `Fail`, whatever its body does next.
 def carefully (id: Nat): {Sql Shop, Fail, Throw Text} Text := Sql.transaction (() => careless id)
 
 theorem carefullyKeeps ∀ (shop: Shop) (way: Sql.Way) (why: Text) (id: Nat) (before: shop.Charged):

@@ -297,22 +297,42 @@ most of them nested pairs inside transactions. Two observations removed them all
   loses the database at every point of three transactions, one of which catches the failure and two of which
   have another inside: outside it is a `Fail` each time.
 
-**Trusted beside what `Sql.mixed` trusts.** That a failed piece was saved whole or not at all, and at most
-once. `Sql.overPostgres` doesn't send one again when it can't know whether it was saved **[read]**.
+**Trusted beside what `Sql.mixed` trusts:**
 
-**Could it be the only statement? Yes, as far as I can see.** I stated every theorem that uses
-`Sql.keeps` so far (chapter 14, the race, the three examples) this way too, with the changes in the table, and
-all check **[run]**. Two things would be lost:
+- A failed piece was saved whole or not at all, and at most once. `Sql.overPostgres` doesn't send one again
+  when it can't know whether it was saved **[read]**.
+- A transaction in which anything failed is seen from outside as one `Fail`, as if at its beginning. This
+  holds by how `Sql.overPostgres` is written, and is tested, not proved.
+- A piece that lands late does so as if the whole of it ran at that moment. This is PostgreSQL's promise about
+  a serial order, taken to cover a transaction whose `COMMIT` lost its answer.
 
-- The statement has a parameter more, and somebody reading it for the first time has to be told what `why`
-  is.
-- `Sql.keepsAnswering` is not free. A failure that ends the program gives an answer too, and the property has
-  to be shown of it: a pair, with `byComputing` in the simple case.
+**The second was false when this was built.** The review
+([SW-8142-review](../reviews/SW-8142-review.md)) found it: when a row didn't read, for example a negative
+number in a `Nat` column, the library's `fetch` failed and the database's handler was not told. A body could
+catch that and be saved. Since SW-8181 `fetch` says so with a mark, `Spoil`, and the handler rolls the
+transaction back **[run on PostgreSQL: `docs/reviews/sql-over-postgres/refused.sh`]**.
 
-In return nobody has to remember the advice about catching a `Fail`: a handler that catches one, goes on and
-breaks the rule can't be proved.
-I recommend it, under the name `Sql.keeps`. It is not switched here.
+**Not covered: a program that can tell the model from a database.** Two are proved to keep every rule, and
+break one on PostgreSQL **[run: `told-apart.sw.txt`]**:
 
+- One fetches an SQL text with no meaning beside it. The model only fails there, and a database answers, so no
+  proof sees what the program does with the rows. `Sql.keeps` has the same gap.
+- One performs `Sql.ask` itself and looks whether it was given `Known` or `Cells`. The library's own functions
+  never show a program the difference.
+
+**The names (the orchestrator's provisional call).** `Sql.keeps` stays the plain statement, and
+`Sql.keepsThroughFailures` stands beside it, for a program that catches a `Fail` from the database outside a
+transaction and goes on. Each doc says when to use which. The stronger one could be the only one: every
+theorem that uses `Sql.keeps` so far (chapter 14, the race, the examples) checks when stated with it
+**[run]**, and a handler that catches a `Fail` from the database, goes on and breaks the rule would then not
+be proved by oversight. The review's reasons for keeping both:
+
+- The plain statement can be read. `Sql.Pieces` has two shapes, and `Sql.keeps` unfolds to "the rule at every
+  gap and at the end". `Sql.Attempts` has four, and its meaning rests on an argument about transactions. The
+  plain one is what to teach from and to audit against.
+- `Sql.keepsAnswering` costs nothing more. Through failures it is a pair, and what it says must allow the
+  answer given after a failure.
+- `why: Text` would be in every theorem, for the many handlers that catch nothing.
 
 ## Sources
 

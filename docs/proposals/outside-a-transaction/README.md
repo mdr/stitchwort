@@ -15,5 +15,6 @@ Checked with batch 46's compiler and library; those of §6 with batch 47's compi
 | `workshop-failures.diff.txt` | §6: chapter 14's two theorems, only the statements changed to `Sql.keepsThroughFailures` | checks |
 | `race-failures.diff.txt` | the same for the race's | checks |
 | `gaps-failures.diff.txt` | the same for `examples/accept/sql-keeps.sw` and `sql-keeps-race.sw`, whose handlers have gaps | checks |
+| `told-apart.sw.txt` | §6: two programs that can tell the model from a database, proved to keep every rule; run on PostgreSQL by the review's `docs/reviews/SW-8142/unread.sh.txt` in place of `unread.sw`, they answered "blotted" and "smudged" and left jobs 98 and 99 | checks |
 
 The workshop's copies leave out its settings and `main`.

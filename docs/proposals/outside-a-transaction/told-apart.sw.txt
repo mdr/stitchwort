@@ -1,0 +1,77 @@
+-- Two programs that can tell the model from a database, so that what is
+-- proved of them on the model isn't so on PostgreSQL: both are proved to
+-- keep every rule, and both save a job. The first uses the rows of an SQL
+-- text with no meaning, the second performs `Sql.ask` itself.
+import Std (Bool, Clock, Entropy, Fail, IO, List, Nat, Net, Option, Postgres, Result, Sql, Text, Throw, byDecision)
+
+type Job = { id: Nat, pence: Nat }
+type Shop = { jobs: List Job }
+
+def Jobs.table: Sql.Table Shop Job :=
+  Sql.table "jobs"
+    (.jobs)
+    (Sql.Shape.of (id pence => { id, pence }) |> .with (.id) |> .with (.pence))
+    (whole := job => byComputing)
+    (key := (.id))
+
+def schema: Sql.Schema := {
+  tables = [
+    {
+      name = "jobs",
+      columns = [
+        { name = "id", kind = Sql.Kind.IntegerKind, nullable = False },
+        { name = "pence", kind = Sql.Kind.IntegerKind, nullable = False }
+      ],
+      key = ["id"],
+      unique = [],
+      references = []
+    }
+  ]
+}
+
+def blot: Sql.Write Shop := Jobs.table.insert { id = 99, pence = 0 }
+
+def smudge: Sql.Write Shop := Jobs.table.insert { id = 98, pence = 0 }
+
+def ids: Sql.Checked schema () Nat := {
+  written = Sql.written "select id from jobs" (Sql.Shape.of (id => id) |> .column "id" (id => id)),
+  fits = byDecision
+}
+
+--| WRONG: saves the blot when a text with no meaning answers. On the model it never does.
+def unmeant: {Sql Shop, Fail} Text := match Fail.toResult (() => ids.fetch ()) with
+  | Ok _ =>
+    let _ := blot.save
+    "blotted"
+  | Err _ => "no answer"
+
+theorem unmeantKeeps ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (why: Text) (before: rule shop):
+    Sql.keepsThroughFailures rule shop way why (() => Fail.toResult (() => unmeant)) := before
+
+theorem unmeantKeepsPlain ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (before: rule shop):
+    Sql.keeps rule shop way (() => Fail.toResult (() => unmeant)) := before
+
+--| WRONG: looks at the library's own operation, whose answer says whether this is a database.
+def raw: {Sql Shop, Fail} Text := match Sql.ask { text = "select 1", values = [] } with
+  | Sql.Answer.Cells _ _ =>
+    let _ := smudge.save
+    "smudged"
+  | _ => "the model"
+
+theorem rawKeeps ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (why: Text) (before: rule shop):
+    Sql.keepsThroughFailures rule shop way why (() => Fail.toResult (() => raw)) := before
+
+def run (settings: Postgres.Settings): {Net, Clock, Entropy, IO} () :=
+  match Fail.toResult (() => Sql.overPostgres settings schema (() => unmeant)) with
+    | Err why => IO.print "failed: ${why}"
+    | Ok said => IO.print "answered: ${said}"
+  match Fail.toResult (() => Sql.overPostgres settings schema (() => raw)) with
+    | Err why => IO.print "failed: ${why}"
+    | Ok said => IO.print "answered: ${said}"
+
+def main (): {IO, Fail, Partial} () := match IO.args () with
+  | [port] if port.toNat.isSome => Net.real (() =>
+    Entropy.system (() =>
+      Clock.real (() =>
+        run { address = { host = "127.0.0.1", port = port.toNat.getOr 0 }, user = "desk", database = "desk" })))
+  | _ => IO.print "usage: PORT"

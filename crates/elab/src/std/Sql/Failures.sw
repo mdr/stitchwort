@@ -71,6 +71,14 @@ type Sql.Attempts (db: Type) (a: Type) =
 --| after the failure, so it has no transaction open and its next operation
 --| is another piece: it is a `Last` or a `Then`, and the state in it is
 --| not looked at, since a failure doesn't say what state it left.
+--|
+--| The third case is never reached, and only makes the function total.
+--| [`Sql.attempts`] resumes the failed program with the database used and
+--| no transaction open. From there [`Sql.Attempts.World.attempt`] gives a
+--| `Then` for every operation and every `Begin`, a `Commit`, `TakeBack` or
+--| `Spoil` leaves it so, and a return is a `Last`. (A type with only those
+--| two shapes would move this case to where that type is made, not remove
+--| it: the failed program is resumed as an `Attempts` like any other.)
 def Sql.Attempts.orFails (well failed: Sql.Attempts db a): Sql.Attempts db a := match failed with
   | Last _ answer => OrEnds well answer
   | Then _ rest => OrGoesOn well rest
@@ -170,8 +178,20 @@ def Sql.Attempts.Keeps (attempts: Sql.Attempts db a) (rule: db → Prop)
 --| `now` may hold what the failed piece saved, or not, and that may change
 --| again at any later gap.
 --|
---| A `Fail` caught inside a [`Sql.transaction`] asks nothing: nothing of
---| that transaction is saved, and it ends with a `Fail` of its own.
+--| A `Fail` from the database caught inside a [`Sql.transaction`] asks
+--| nothing: nothing of that transaction is saved, and it ends with a
+--| `Fail` of its own. That is so of a read whose answer doesn't read too
+--| ([`Sql.unreadable`]).
+--|
+--| **The proof is of `rule` and of nothing else.** A program that saves
+--| again after a failure may save twice, since the first may have been
+--| saved. If the rule doesn't say "charged once", that it holds doesn't
+--| either: a key that the second save would repeat is what prevents it.
+--|
+--| **Which to use.** Use this one for a program that catches a `Fail` from
+--| the database outside a transaction and then uses the database again; for
+--| any other, [`Sql.keeps`] is simpler and its proof is the same. What
+--| both leave to trust is listed at [`Sql.mixedWithFailures`].
 --|
 --| As for `Sql.keeps`, `prog` performs [`Sql`] only, and what is said of
 --| another ability is said of the stand-in that handles it.
@@ -285,10 +305,26 @@ def Sql.Attempts.Mixture.turn (mixture: Sql.Attempts.Mixture request db a) (serv
 --| model, any of whose pieces may fail, and may be saved all the same, at
 --| once or later.
 --|
---| What it takes on trust is what `Sql.mixed` does, and one thing more: an
---| operation or a transaction that failed was saved whole or not at all,
---| and at most once. [`Sql.overPostgres`] never sends one again after an
---| answer to its `COMMIT`, or to a lone write, was lost.
+--| **What is trusted**, not proved, for a real service to behave as some
+--| list of turns: what [`Sql.mixed`] takes on trust, and
+--|
+--| - that an operation or a transaction that failed was saved whole or not
+--|   at all, and at most once. [`Sql.overPostgres`] never sends one again
+--|   after an answer to its `COMMIT`, or to a lone write, was lost;
+--| - that a transaction in which anything failed is seen from outside as
+--|   one `Fail`, as if it had failed at its beginning. It is so by how
+--|   `Sql.overPostgres` is written: a broken transaction answers everything
+--|   with a failure, its `Commit` and `TakeBack` included. It is tested
+--|   (Sql/OverPostgresTests.sw), not proved;
+--| - that a piece which lands late does so as if the whole of it ran at
+--|   that moment. That is PostgreSQL's promise about serializable
+--|   transactions, taken to cover one whose `COMMIT` lost its answer.
+--|
+--| Two kinds of program are not covered, because they can tell the model
+--| from a database: one that uses the rows of an SQL text with no meaning
+--| ([`Sql.Checked.fetch`], which on the model only fails), and one that
+--| performs the operations of [`Sql`] itself and looks at the
+--| [`Sql.Answer`] it is given.
 def Sql.mixedWithFailures (serve: request → () → {Sql db} a) (start: db) (turns: List (Sql.Attempts.Turn request)):
     Sql.Attempts.Mixture request db a :=
   turns.foldLeft { now = start, open = [], lost = [], answered = [] } (mixture turn => mixture.turn serve turn)

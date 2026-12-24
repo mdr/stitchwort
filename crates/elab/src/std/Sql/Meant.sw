@@ -5,7 +5,9 @@ import Sql.Way (Kept, Reversed)
 --| rows. A database answers it. The model can't: a text says nothing of
 --| what it means there, so on the model this is a `Fail` that says so,
 --| never an empty answer. To run it on the model too, give it a meaning
---| ([`Sql.Checked.meaning`]).
+--| ([`Sql.Checked.meaning`]). Do so if you prove anything about the
+--| program: a theorem such as [`Sql.keeps`] never sees the rows, so it
+--| says nothing of what the program does once it has them.
 --|
 --|   import Std (Fail, Sql, byDecision)
 --|   import Std.Sql.Kind (TextKind)
