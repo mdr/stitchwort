@@ -671,3 +671,14 @@ test "Sql.overPostgres: no tries is read as one" :=
     ]
     Sql.Tests.booking
     == ("saved: seat 1", [])
+
+test "Sql.overPostgres: a notes function that fails stops the handler with its reason, and the connection is closed" :=
+  Clock.fixed (Instant.ofSeconds 0) (() =>
+    Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ [Postgres.Tests.goodbye]] (() =>
+      Fail.toResult (() =>
+        Sql.overPostgres Postgres.Tests.desk
+          { tables = [] }
+          [db := ()]
+          (notes := lines => Fail.fail "no log to write to")
+          (() => "started"))))
+    == (Err "no log to write to", [])

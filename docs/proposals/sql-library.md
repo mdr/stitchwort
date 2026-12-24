@@ -831,7 +831,12 @@ handler (`docs/reviews/SW-8020-probes/`): savepoints nested three deep,
 errors inside nested transactions, a killed backend, rows that don't fit
 their types. Only scripted, never on a real server: a lost `COMMIT`, a
 connection that goes silent, a deadlock (40P01), a connection that is not
-serializable, an add (SW-8010), and three tries used up.
+serializable, and three tries used up. Adds have been run since
+(`added.sh`, `added-output.txt`): alone, inside a transaction with a write
+that uses the number, refused by a unique constraint, with a later step
+refused by the database, and with a later step refused before it is sent;
+the tables read afterwards hold only what was saved, and `Sql.onModel`
+gives the same lines both ways round, the numbers aside.
 
 | The program does | The server hears |
 |---|---|
