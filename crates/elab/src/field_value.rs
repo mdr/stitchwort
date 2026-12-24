@@ -326,7 +326,7 @@ impl Build<'_> {
             ],
             span: self.span,
         };
-        let computing = || self.var("byComputing");
+        let computing = || self.var(crate::check::BY_COMPUTING);
         // Without eta, `{ r | f = r.f }` is `r` only once `r` is taken
         // apart.
         let get_put = if found.eta {

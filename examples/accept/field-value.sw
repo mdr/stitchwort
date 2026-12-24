@@ -67,6 +67,11 @@ def label: FieldOf Chain Text := .label
 
 test "a field of a record that holds its own type" := (label.put { label = "a", rest = None } "b").label == "b"
 
+-- A local variable called `byComputing` doesn't reach the field's proofs.
+def ownerBeside (byComputing: Nat): FieldOf Parcel Text := .owner
+
+test "beside a local called byComputing" := (ownerBeside 1).at == "owner"
+
 -- Where a function is expected, a section is the function it always was.
 test "a section is still a function elsewhere" :=
   [parcel].map .owner == ["ada"] ∧ [parcel].map (.weight.grams) == [1200]

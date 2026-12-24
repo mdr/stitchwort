@@ -1931,16 +1931,10 @@ pub(super) fn check_value_against(
             cx.in_lambda(|cx| typed_lambda(cx, name, Icit::Explicit, ann, body, dom, cod))
         }
         (Expr::Lam(names, _, span), _) => lambda_at_non_function(cx, expr, names, *span, &expected),
-        (Expr::Var(name), Value::Eq(_, a, b))
-            if name.text == "byComputing" && cx.lookup("byComputing").is_none() =>
-        {
+        (Expr::Var(name), Value::Eq(_, a, b)) if by_computing(cx, name) => {
             rfl_against_equation(cx, name, (a, b), &expected)
         }
-        (Expr::Var(name), _)
-            if name.text == "byComputing" && cx.lookup("byComputing").is_none() =>
-        {
-            rfl_against_other(cx, name, &expected)
-        }
+        (Expr::Var(name), _) if by_computing(cx, name) => rfl_against_other(cx, name, &expected),
         (Expr::List(items, span), Value::Data(d, params)) if is_non_empty_list(cx, *d) => {
             warn_range_in_brackets(cx, items);
             non_empty_literal(cx, items, *span, *d, &params[0])
@@ -2774,6 +2768,17 @@ pub(super) fn rfl_against_other(cx: &mut Ctx, name: &AstName, expected: &Value) 
         )),
         None => error,
     })
+}
+
+/// The built-in `byComputing` as the compiler writes it in code it
+/// generates at a use site (`field_value.rs`). Users can't write the name,
+/// so a local variable called `byComputing` never captures it.
+pub(crate) const BY_COMPUTING: &str = "%byComputing";
+
+/// Whether `name` is the built-in `byComputing`: written where no local
+/// variable has that name, or the compiler's own [`BY_COMPUTING`].
+fn by_computing(cx: &Ctx, name: &AstName) -> bool {
+    name.text == BY_COMPUTING || (name.text == "byComputing" && cx.lookup("byComputing").is_none())
 }
 
 /// Whether `value` is `byComputing` alone, so that checking it is
