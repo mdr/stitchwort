@@ -2495,9 +2495,10 @@ fn emit_apply_any(
     let zero = b.ins().iconst(types::I64, 0);
     b.ins().return_(&[zero, zero, zero]);
 
-    // The machine failed in `sw_apply_prepare`: the function value, the
-    // over-application's rest (the plan's only values then) and the
-    // closure released.
+    // The machine failed in `sw_apply_prepare`: the function value and the
+    // closure released, and as many of the plan's values as it says it
+    // still holds (none: a failed step has dropped what it was given, and
+    // sets `rest` to say so).
     b.switch_to_block(unprepared);
     b.set_cold_block(unprepared);
     let drops = b.block_params(unprepared)[0];

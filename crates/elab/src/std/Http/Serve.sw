@@ -300,6 +300,71 @@ def Http.serveWith (port: Nat := 8080) (respond: Http.Request → {Throw Http.Ap
     {IO, Fail, Partial | e} () :=
   Http.serveNaming (_ => "a request") port respond reach settings
 
+--| What a scripted run of a service left behind ([`Http.Test.scripted`]):
+--| the lines the server said, how it ended (`Ok` once the callers ran
+--| out), the callers it accepted and the peers it connected to, each with
+--| what it was sent, and how long the run took on the test's clock. The
+--| server gives each caller a second after its answer to hang up, so a
+--| run takes a second for each caller besides what its waits cost.
+type Http.Test.Served = {
+  lines: List Text,
+  ended: Result () Text,
+  callers: List Net.Caller,
+  called: List Net.Caller,
+  elapsed: Duration
+}
+
+--| The first line of what each caller was sent: `HTTP/1.1 200 OK`.
+def Http.Test.Served.statuses (served: Http.Test.Served): List Text :=
+  served.callers.map (caller => ((caller.heard.splitOnce "\r\n").map .fst).getOr caller.heard)
+
+--| [`Http.serveWith`] for a test: the same loop, on the test's clock, its
+--| lines kept instead of printed. It is run inside [`Http.Test.scripted`],
+--| with the handlers `main` puts round `Http.serveWith` put round it.
+def Http.Test.serve
+    (respond: Http.Request → {Throw Http.ApiError, Fail | e} Http.Response) (settings: Http.Serve.Settings := {}):
+    {Net, Clock, Emit Text, Fail, Partial | e} () :=
+  Http.serveOver
+    {
+      now = () => Clock.now (),
+      elapsed = () => Clock.elapsed (),
+      pause = duration => Clock.pause duration,
+      say = line => Emit.emit line
+    }
+    Net.Interface.Loopback
+    8080
+    settings
+    (request => Http.outcome respond request)
+
+--| Runs a whole service on a scripted network and a clock that starts at
+--| zero and moves only when the service waits ([`Net.scriptedTimed`]).
+--| `peers` are met in order, one at each `accept` and each `connect`: a
+--| caller of the service, then whatever the service calls for that
+--| caller's request. `faults` are the network's ([`Net.Faults`]).
+--|
+--| ```
+--| import Std (Fail, Http, Net, Throw)
+--| import Std.Net.Step (Says)
+--|
+--| def respond (request: Http.Request): {Throw Http.ApiError, Fail} Http.Response :=
+--|   Http.ok "hello"
+--|
+--| test "a caller is answered, and the server stops when the callers run out" :=
+--|   let ran := Http.Test.scripted [[Says "GET / HTTP/1.1\r\nHost: a\r\n\r\n".utf8]] (() => Http.Test.serve respond)
+--|   ran.statuses == ["HTTP/1.1 200 OK"] ∧ ran.ended == Ok ()
+--| ```
+--|
+--| A service whose `main` is `Stock.overNet (() => Http.serveWith
+--| respond)` is tested as `Http.Test.scripted peers (() => Stock.overNet
+--| (() => Http.Test.serve respond))`.
+def Http.Test.scripted (peers: List (List Net.Step))
+    (faults: Net.Faults := Net.Faults.none) (service: () → {Net, Clock, Emit Text, Fail, Partial} ()):
+    {Partial} Http.Test.Served :=
+  let (((lines, ended), after), elapsed) := Clock.fixed (Instant.ofSeconds 0) (() =>
+    let ran := Net.scriptedTimed faults peers (() => Emit.toListIn (() => Fail.toResult service))
+    (ran, Clock.elapsed ()))
+  { lines, ended, callers = after.filter (.connectedTo == None), called = after.filter (.connectedTo != None), elapsed }
+
 --| What the host is told the program is in the middle of (host operation
 --| `stop.doing`): `name`, with any character that changes the direction of
 --| text written out ([`Text.showingDirection`]), as in the line for a 500.
@@ -475,6 +540,17 @@ def Http.Tests.Serve.logged (callers: List (List Net.Step)): {Partial} List Text
             {}
             (request => Http.outcome logging request)))))
   ran.fst.fst
+
+test "Http.Test.scripted: a service is run to its end, and its callers, lines and seconds are what is left" :=
+  let ran :=
+    Http.Test.scripted [[Net.Step.Says Http.Tests.Serve.hello.utf8], [Net.Step.Says Http.Tests.Serve.hello.utf8]] (() =>
+      Http.Test.serve Http.Tests.Serve.respond)
+  ran.statuses == ["HTTP/1.1 200 OK", "HTTP/1.1 200 OK"]
+    ∧ (ran.callers.head.map .heard) == Some Http.Tests.Serve.hi
+    ∧ ran.called == []
+    ∧ ran.ended == Ok ()
+    ∧ ran.lines.head == Some "listening on 127.0.0.1:8080"
+    ∧ ran.elapsed == Duration.ofSeconds 2
 
 test "Http.serveWith: a responder that prints is accepted; with no sockets the server fails at once, saying why" :=
   match Http.Tests.Serve.withoutSockets() with

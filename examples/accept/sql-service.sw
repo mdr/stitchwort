@@ -2,8 +2,15 @@
 -- handlers read, decide and write through `fetch`, `save` and
 -- `Sql.transaction`; the tests answer them from a `Depot` value, with no
 -- database; and the theorems are about the handlers as written, and about
--- every request the service can be sent. The tables are those of
--- sql-parcels.sw.
+-- every request the service can be sent. sql-parcels.sw goes through the
+-- library piece by piece; this is a service made of it.
+--
+-- A parcel's number is made by the database (`made` in its table, `id
+-- bigint generated always as identity` in the database): booking is an
+-- add, which gives no number and is answered the one the row got. What a
+-- database promises of it is only that no parcel had it, so the model
+-- makes a different number each way round, and what is proved of a
+-- booking is proved for every number it may be given.
 --
 -- `main` sends the tests' requests to a real PostgreSQL through
 -- `Sql.overPostgres` and compares the answers with the model's:
@@ -16,6 +23,7 @@
 -- runs it; with no port it only says how it is run.
 import Std (
   Bool,
+  Void,
   Clock,
   Entropy,
   Exists,
@@ -36,6 +44,7 @@ import Std (
 )
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
 import Std.Http.Method (Get, Post)
+import Std.Sql.Clash (Taken)
 import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)
 import Std.Sql.Way (Kept, Reversed)
 
@@ -48,90 +57,52 @@ type Parcel = {
   delivered: Bool
 }
 type Courier = { id: Nat, name: Text }
-type Event = { id: Nat, parcel: Nat, kind: Text }
+-- A parcel is delivered once: its delivery is keyed by the parcel.
+type Event = { parcel: Nat, kind: Text }
 type Depot = {
   parcels: List Parcel,
   couriers: List Courier,
   events: List Event
 }
 
-def Parcels.id: Sql.Column Parcel Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Parcels.tracking: Sql.Column Parcel Text :=
-  { name = "tracking", get = .tracking, put = r x => { r | tracking = x } }
-def Parcels.owner: Sql.Column Parcel Text := { name = "owner", get = .owner, put = r x => { r | owner = x } }
-def Parcels.grams: Sql.Column Parcel Nat := { name = "grams", get = .grams, put = r x => { r | grams = x } }
-def Parcels.courier: Sql.Column Parcel (Option Nat) :=
-  { name = "courier", get = .courier, put = r x => { r | courier = x } }
-def Parcels.delivered: Sql.Column Parcel Bool :=
-  { name = "delivered", get = .delivered, put = r x => { r | delivered = x } }
-def Couriers.id: Sql.Column Courier Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Couriers.name: Sql.Column Courier Text := { name = "name", get = .name, put = r x => { r | name = x } }
-def Events.id: Sql.Column Event Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Events.parcel: Sql.Column Event Nat := { name = "parcel", get = .parcel, put = r x => { r | parcel = x } }
-def Events.kind: Sql.Column Event Text := { name = "kind", get = .kind, put = r x => { r | kind = x } }
+def Depot.carriedBy: Sql.Link Depot Parcel Courier :=
+  Sql.link "parcels" (.parcels) (.courier) "couriers" (.couriers) (.id)
 
-def Depot.carriedBy: Sql.Link Depot Parcel Courier := {
-  table = "parcels",
-  column = Parcels.courier.field,
-  rows = .parcels,
-  target = "couriers",
-  key = Couriers.id.field,
-  targetRows = .couriers
-}
+def Depot.eventOf: Sql.Link Depot Event Parcel := Sql.link "events" (.events) (.parcel) "parcels" (.parcels) (.id)
 
-def Depot.eventOf: Sql.Link Depot Event Parcel := {
-  table = "events",
-  column = Events.parcel.field,
-  rows = .events,
-  target = "parcels",
-  key = Parcels.id.field,
-  targetRows = .parcels
-}
+def Couriers.table: Sql.Table Depot Courier :=
+  Sql.table "couriers"
+    (.couriers)
+    (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
+    (whole := courier => byComputing)
+    (key := (.id))
+    |> .withReferrer Depot.carriedBy
 
-def Couriers.table: Sql.Table Depot Courier := {
-  name = "couriers",
-  shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with Couriers.id |> .with Couriers.name,
-  whole = courier => byComputing,
-  key = Couriers.id.unique,
-  referredBy = [Depot.carriedBy.back],
-  rows = .couriers,
-  put = depot rows => { depot | couriers = rows },
-  stored = depot rows => byComputing
-}
+def Parcels.table: Sql.Table Depot Parcel :=
+  Sql.table "parcels"
+    (.parcels)
+    (Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
+      { id, tracking, owner, grams, courier, delivered })
+      |> .with (.id)
+      |> .with (.tracking)
+      |> .with (.owner)
+      |> .with (.grams)
+      |> .with (.courier)
+      |> .with (.delivered))
+    (whole := parcel => byComputing)
+    (key := (.id))
+    |> .withMade (.id)
+    |> .withUnique (.tracking)
+    |> .withReference Depot.carriedBy
+    |> .withReferrer Depot.eventOf
 
-def Parcels.table: Sql.Table Depot Parcel := {
-  name = "parcels",
-  shape = Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
-    { id, tracking, owner, grams, courier, delivered })
-    |> .with Parcels.id
-    |> .with Parcels.tracking
-    |> .with Parcels.owner
-    |> .with Parcels.grams
-    |> .with Parcels.courier
-    |> .with Parcels.delivered,
-  whole = parcel => byComputing,
-  key = Parcels.id.unique,
-  unique = [Parcels.tracking.unique],
-  references = [Depot.carriedBy.out],
-  referredBy = [Depot.eventOf.back],
-  rows = .parcels,
-  put = depot rows => { depot | parcels = rows },
-  stored = depot rows => byComputing
-}
-
-def Events.table: Sql.Table Depot Event := {
-  name = "events",
-  shape = Sql.Shape.of ((id parcel: Nat) (kind: Text) => { id, parcel, kind })
-    |> .with Events.id
-    |> .with Events.parcel
-    |> .with Events.kind,
-  whole = event => byComputing,
-  key = Events.id.unique,
-  references = [Depot.eventOf.out],
-  rows = .events,
-  put = depot rows => { depot | events = rows },
-  stored = depot rows => byComputing
-}
+def Events.table: Sql.Table Depot Event :=
+  Sql.table "events"
+    (.events)
+    (Sql.Shape.of ((parcel: Nat) (kind: Text) => { parcel, kind }) |> .with (.parcel) |> .with (.kind))
+    (whole := event => byComputing)
+    (key := (.parcel))
+    |> .withReference Depot.eventOf
 
 -- The database's tables, as data. Here by hand; a tool may write it from
 -- the migrations later.
@@ -150,7 +121,7 @@ def Schema.current: Sql.Schema := {
     {
       name = "parcels",
       columns = [
-        { name = "id", kind = IntegerKind, nullable = False },
+        { name = "id", kind = IntegerKind, nullable = False, made = True },
         { name = "tracking", kind = TextKind, nullable = False },
         { name = "owner", kind = TextKind, nullable = False },
         { name = "grams", kind = IntegerKind, nullable = False },
@@ -164,11 +135,10 @@ def Schema.current: Sql.Schema := {
     {
       name = "events",
       columns = [
-        { name = "id", kind = IntegerKind, nullable = False },
         { name = "parcel", kind = IntegerKind, nullable = False },
         { name = "kind", kind = TextKind, nullable = False }
       ],
-      key = ["id"],
+      key = ["parcel"],
       unique = [],
       references = [{ column = "parcel", target = "parcels", key = "id" }]
     }
@@ -183,16 +153,16 @@ theorem eventsFit: Events.table.faults Schema.current = [] := byDecision
 
 -- ── The service ──────────────────────────────────────────────────────────
 
-def parcelById (id: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .where (Parcels.id.is id)
+def parcelById (id: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .whereIs (.id) id
 
 def parcelsOf (owner: Text): Sql.Ordered Depot Parcel Parcel :=
-  Parcels.table.all |> .where (Parcels.owner.is owner) |> .orderBy Parcels.grams.ascending
+  Parcels.table.all |> .whereIs (.owner) owner |> .orderBy (.grams)
 
-def carriedBy (courier: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .where (Parcels.courier.is (Some courier))
+def carriedBy (courier: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .whereIs (.courier) (Some courier)
 
 --| The grams each courier carries, by courier, parcels with no courier last.
 def gramsByCourier: Sql.Ordered Depot (Sql.Group (Option Nat) Int) (Sql.Group (Option Nat) Int) :=
-  Parcels.table.all.groupBy Parcels.courier.expr Parcels.grams.expr.sumOrZero |> .orderBy Sql.byKey.ascending
+  Parcels.table.all.groupBy (Sql.the (.courier)) (Sql.the (.grams)).sumOrZero |> .ordered Sql.byKey.ascending
 
 type Top = { owner: Text, tracking: Text, grams: Nat }
 
@@ -216,20 +186,22 @@ def heaviestText: Sql.Checked Schema.current Nat Top := {
 
 -- What the text means, in the author's words: the model answers with this,
 -- and the theorems about `tops` lean on it. Nothing checks it against the
--- text; `stitchwort audit` is to list it as trusted.
+-- text, so `stitchwort audit` lists it as trusted, for `main` and under
+-- each theorem that rests on it.
 def heaviest: Sql.Meant Schema.current Depot Nat Top := heaviestText.meaning (places way depot =>
   (way.arrange depot.parcels).filter (parcel => (depot.parcels.filter (.before parcel)).length < places)
     |> .map (parcel => { owner = parcel.owner, tracking = parcel.tracking, grams = parcel.grams }))
 
 def deliver (id: Nat): Sql.Write Depot :=
-  Parcels.table.set [Parcels.delivered.to True] (Parcels.id.is id)
-    |> .then (Events.table.insert { id, parcel = id, kind = "delivered" })
+  Parcels.table.set [Sql.to (.delivered) True] (.id) (Sql.is id)
+    |> .then (Events.table.insert { parcel = id, kind = "delivered" })
 
 @[json]
-type Booking = { id: SafeNat, tracking: Text, owner: Text, grams: SafeNat }
+type Booking = { tracking: Text, owner: Text, grams: SafeNat }
 
-def Booking.parcel (booking: Booking): Parcel := {
-  id = booking.id.toNat,
+--| The parcel as it is booked, whatever number it is given.
+def Booking.parcel (booking: Booking) (id: Nat): Parcel := {
+  id,
   tracking = booking.tracking,
   owner = booking.owner,
   grams = booking.grams.toNat,
@@ -239,11 +211,14 @@ def Booking.parcel (booking: Booking): Parcel := {
 
 def Paths.parcel: Path Nat := Path.from "parcels" |> .hole (Hole.nat "id")
 
---| One statement, outside any transaction: the clash is the database's answer.
-def book (booking: Booking): {Sql Depot, Fail, Throw ApiError} Response :=
-  match (Parcels.table.insert booking.parcel).save with
-    | Ok _ => Http.created booking.tracking
-    | Err _ => Http.refuse Status.conflict "taken" "a parcel has that number or that tracking code"
+--| The booking as an add: the parcel without its number.
+def Booking.add (booking: Booking): Sql.Add Depot := Parcels.table.add booking.parcel
+
+--| One statement, outside any transaction: the clash is the database's
+--| answer, and so is the parcel's number.
+def book (booking: Booking): {Sql Depot, Fail, Throw ApiError} Response := match booking.add.save with
+  | Ok _ => Http.created booking.tracking
+  | Err _ => Http.refuse Status.conflict "taken" "a parcel has that tracking code"
 
 --| Reads, decides and writes, as one transaction.
 def delivered (id: Nat): {Sql Depot, Fail, Throw ApiError} Response := Sql.transaction (() =>
@@ -297,13 +272,33 @@ def served (way: Sql.Way) (requests: List Request): (Depot, List (Nat, Text)) :=
     let response := Http.answer respond request
     (response.status.code, response.body.toText.getOr "")))
 
-def booking (id: SafeNat) (tracking: Text): Request :=
-  Http.Test.post "/parcels" ({ id, tracking, owner = "cy", grams = 5 }: Booking)
+def cy (tracking: Text): Booking := { tracking, owner = "cy", grams = 5 }
+
+def booking (tracking: Text): Request := Http.Test.post "/parcels" (cy tracking)
 
 def deliver2: Request := Http.Test.request Post "/parcels/2/delivery" "".utf8
 
 test "booked, and a code already taken is a 409" :=
-  (served Kept [booking 4 "SW4", booking 5 "SW1"]).snd.map .fst == [201, 409]
+  (served Kept [booking "SW4", booking "SW1"]).snd.map .fst == [201, 409]
+    ∧ (served Reversed [booking "SW4", booking "SW1"]).snd.map .fst == [201, 409]
+
+test "what a booking sends: the parcel without its number, which the database answers" :=
+  (cy "SW4").add.steps.map (.statement.text)
+    == ["insert into \"parcels\" (\"tracking\", \"owner\", \"grams\", \"courier\", \"delivered\") values ($1, $2, $3, $4, $5) on conflict do nothing returning \"id\""]
+
+test "booked on the model: the parcel has the number answered, whichever it is" :=
+  let check := (gap: Nat) =>
+    match (cy "SW4").add.run gap depot with
+      | Err _ => False
+      | Ok (number, after) =>
+        after.parcels.any (p => p.id == number && p.tracking == "SW4") && !(depot.parcels.any (p => p.id == number))
+  check 0 ∧ check 1
+
+test "the two ways round make different numbers: a test that names one passes only one way" :=
+  ((cy "SW4").add.run Kept.gap depot).map (.fst) != ((cy "SW4").add.run Reversed.gap depot).map (.fst)
+
+test "a code in use: refused, whichever number would have been made" :=
+  (cy "SW1").add.run 0 depot == Err (Taken "parcels") ∧ (cy "SW1").add.run 1 depot == Err (Taken "parcels")
 
 test "delivered once with its event, then a 409, and a 404 for no parcel" :=
   let (after, answers) := served Kept [deliver2, deliver2, Http.Test.request Post "/parcels/9/delivery" "".utf8]
@@ -337,8 +332,8 @@ test "what a delivery sends" :=
     == ["begin",
       "select \"id\", \"tracking\", \"owner\", \"grams\", \"courier\", \"delivered\" from \"parcels\" where \"id\" = $1",
       "update \"parcels\" set \"delivered\" = $1 where \"id\" = $2",
-      "select 1 from \"events\" where \"id\" = $1 limit $2", "select 1 from \"parcels\" where \"id\" = $1",
-      "insert into \"events\" (\"id\", \"parcel\", \"kind\") values ($1, $2, $3) on conflict do nothing returning \"id\"",
+      "select 1 from \"events\" where \"parcel\" = $1 limit $2", "select 1 from \"parcels\" where \"id\" = $1",
+      "insert into \"events\" (\"parcel\", \"kind\") values ($1, $2) on conflict do nothing returning \"parcel\"",
       "commit"]
 
 -- ── What the author is sure of ───────────────────────────────────────────
@@ -359,8 +354,11 @@ theorem shownAreTheirs ∀ (owner: Text) (depot: Depot) (way: Sql.Way) (answer: 
       (rewrite <- Result.okInjective answered then allowed)
       parcel
       given
-  Sql.Column.isSound Parcels.owner owner parcel
-    (Sql.Query.whereSound Parcels.table.all (Parcels.owner.is owner) depot parcel inQuery).right
+  Sql.isSound
+    (.owner)
+    owner
+    parcel
+    (Sql.Query.whereSound Parcels.table.all ((Sql.is owner).on (.owner)) depot parcel inQuery).right
 
 --| A list with something in it isn't shorter than one.
 theorem noneBefore ∀ (xs: List a) (x: a) (member: x ∈ xs) (short: xs.length < 1): Void := match xs with
@@ -403,8 +401,7 @@ theorem deliverRecorded ∀ (depot after: Depot) (id: Nat) (before: depot.Record
   (rewrite (deliver id).savedIs depot after done then
     (p member wasDelivered =>
       match List.memMapIf _ _ _ p member with
-        | (old, _, Inl (isIt, same)) =>
-          (_, Inl byComputing, rewrite same then (Sql.Column.isSound Parcels.id id old isIt).flipped)
+        | (old, _, Inl (isIt, same)) => (_, Inl byComputing, rewrite same then (Sql.isSound (.id) id old isIt).flipped)
         | (old, wasThere, Inr (_, same)) =>
           match before old wasThere (rewrite <- same then wasDelivered) with
             | (e, eMember, eIsIts) => (e, Inr eMember, rewrite same then eIsIts)))
@@ -423,7 +420,7 @@ theorem deliveredKeepsRecorded ∀ (depot: Depot) (way: Sql.Way) (id: Nat) (befo
   match Sql.Closed.aroundIs with
     | Witness closed same =>
       rewrite same then
-        match found: way.arrange ((parcelById id).rows depot) with
+        match found: (parcelById id).reading.means way depot with
           | [] => before
           | [parcel, ..rest] =>
             match saved: (deliver id).apply depot with
@@ -432,16 +429,29 @@ theorem deliveredKeepsRecorded ∀ (depot: Depot) (way: Sql.Way) (id: Nat) (befo
 
 -- ── The whole service ────────────────────────────────────────────────────
 
---| A booking keeps the rule: the new parcel isn't delivered.
-theorem bookRecorded ∀ (depot after: Depot) (booking: Booking) (before: depot.Recorded)
-    (done: (Parcels.table.insert booking.parcel).apply depot = Ok after):
+--| The model's own answer to a booking is one a database may give, so
+--| what is proved of every allowed outcome is true of the tests above.
+theorem bookRunsAllowed ∀ (booking: Booking) (gap: Nat) (depot: Depot):
+    booking.add.Allows depot (booking.add.run gap depot) :=
+  booking.add.runAllowed gap depot
+
+--| The number a booking is answered is no earlier parcel's, whatever the
+--| database chose.
+theorem bookedIsNew ∀ (depot after: Depot) (booking: Booking) (number: Nat)
+    (booked: booking.add.Allows depot (Ok (number, after))) (earlier: Parcel)
+    (there: earlier ∈ depot.parcels):
+    earlier.id ≠ number :=
+  (Parcels.table.makes (.id)).insertNew booking.parcel depot after number booked earlier there
+
+--| A booking keeps the rule, whichever number the database makes: the
+--| new parcel isn't delivered.
+theorem bookRecorded ∀ (depot after: Depot) (booking: Booking) (number: Nat)
+    (before: depot.Recorded) (booked: booking.add.Allows depot (Ok (number, after))):
     after.Recorded :=
-  (rewrite (Parcels.table.insert booking.parcel).savedIs depot after done then
+  (rewrite booking.add.savedIs depot number after booked then
     (p member wasDelivered =>
       match member with
-        | Inl same =>
-          let bad: booking.parcel.delivered = True := rewrite same then wasDelivered
-          (Bool.falseNotTrue bad).impossible
+        | Inl isNew => Void.impossible (Bool.falseNotTrue (rewrite <- isNew at wasDelivered then wasDelivered))
         | Inr old => before p old wasDelivered))
 
 --| Whatever is asked of the service, every delivered parcel still has its
@@ -478,8 +488,10 @@ theorem everyRequestKeepsRecorded ∀ (depot: Depot) (way: Sql.Way) (request: Re
     (
       Http.Route.onKeeps _ _ _ _ _
         (booking =>
-          match saved: (Parcels.table.insert booking.parcel).apply depot with
-            | Ok after => bookRecorded depot after booking before saved
+          match ran: booking.add.run way.gap depot with
+            | Ok (number, after) =>
+              let allowed := booking.add.runAllowed way.gap depot
+              bookRecorded depot after booking number before (rewrite ran at allowed then allowed)
             | Err clash => before)
         (error refused => before),
       Http.Route.onKeeps _ _ _ _ _
@@ -487,7 +499,7 @@ theorem everyRequestKeepsRecorded ∀ (depot: Depot) (way: Sql.Way) (request: Re
           match Sql.Closed.aroundIs with
             | Witness closed same =>
               rewrite same then
-                match found: way.arrange ((parcelById id).rows depot) with
+                match found: (parcelById id).reading.means way depot with
                   | [] => before
                   | [parcel, ..rest] =>
                     match saved: (deliver id).apply depot with
@@ -506,14 +518,14 @@ theorem everyRequestKeepsRecorded ∀ (depot: Depot) (way: Sql.Way) (request: Re
 --| What one part of the service may ask of its storage, in its own words.
 ability Store where
   find: Nat → {Store} Option Parcel
-  add: Parcel → {Store} Result () Sql.Clash
+  add: (Nat → Parcel) → {Store} Result Nat Sql.Clash
 
 --| The storage as queries and writes on the depot.
 def Store.inDepot (prog: () → {Store, Sql Depot, Fail | e} a): {Sql Depot, Fail | e} a :=
   handle prog() with
     | return result => result
     | Store.find id, resume => resume (parcelById id).fetch.head
-    | Store.add parcel, resume => resume (Parcels.table.insert parcel).save
+    | Store.add make, resume => resume (Parcels.table.add make).save
 
 def ownerOf (id: Nat): {Store} Option Text := (Store.find id).map .owner
 
@@ -531,14 +543,14 @@ theorem findMeans ∀ (depot: Depot) (way: Sql.Way) (id: Nat):
 def tables: List Postgres.Query :=
   ["drop table if exists events, parcels, couriers",
         "create table couriers (id bigint primary key, name text not null)",
-        "create table parcels (id bigint primary key, tracking text not null unique, owner text not null, grams bigint not null, courier bigint references couriers (id), delivered boolean not null)",
-        "create table events (id bigint primary key, parcel bigint not null references parcels (id), kind text not null)"].map
+        "create table parcels (id bigint generated always as identity primary key, tracking text not null unique, owner text not null, grams bigint not null, courier bigint references couriers (id), delivered boolean not null)",
+        "create table events (parcel bigint primary key references parcels (id), kind text not null)"].map
       Postgres.Query.plain
 
 --| What the trial sends: every route, its refusals among them.
 def trial: List Request := [
-  booking 4 "SW4",
-  booking 5 "SW1",
+  booking "SW4",
+  booking "SW1",
   deliver2,
   deliver2,
   Http.Test.request Post "/parcels/9/delivery" "".utf8,
@@ -549,9 +561,11 @@ def trial: List Request := [
 ]
 
 --| Fills the tables with `depot`'s rows, then answers the trial's requests.
+--| The parcels are added in the order of their numbers, to tables just
+--| made, so the database numbers them as `depot` does.
 def onDatabase (): {Sql Depot, Net, Clock, Fail} List (Nat, Text) :=
   let _ := depot.couriers.map (courier => (Couriers.table.insert courier).save)
-  let _ := depot.parcels.map (parcel => (Parcels.table.insert parcel).save)
+  let _ := depot.parcels.map (parcel => (Parcels.table.add (id => { parcel | id })).save)
   trial.map (request =>
     let response := Http.answer respond request
     (response.status.code, response.body.toText.getOr ""))

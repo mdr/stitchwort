@@ -27,6 +27,8 @@ use stitchwort_core::collections::HashMap;
 use stitchwort_core::globals::Def;
 use stitchwort_core::{DataId, DefId, QuotForm, Term};
 
+use crate::meanings::Marks;
+
 /// A reusable walk, with the axiom set of every declaration it has finished.
 ///
 /// Its results are only valid for the `Globals` it was filled from: an
@@ -34,7 +36,20 @@ use stitchwort_core::{DataId, DefId, QuotForm, Term};
 /// project's theorems.
 #[derive(Default)]
 pub struct AxiomWalk {
-    finished: HashMap<Node, BTreeSet<&'static str>>,
+    finished: HashMap<Node, BTreeSet<Leaned>>,
+    /// The SQL library's declarations that mark a meaning, found at the
+    /// first walk.
+    marks: Option<Marks>,
+}
+
+/// Something a declaration leans on that the kernel doesn't vouch for,
+/// gathered by one walk.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Leaned {
+    Axiom(&'static str),
+    /// A definition that gives a meaning to a SQL text
+    /// ([`crate::meanings`]).
+    Meaning(DefId),
 }
 
 impl AxiomWalk {
@@ -45,15 +60,38 @@ impl AxiomWalk {
     /// The names of the axioms `root` depends on, sorted, walking only what
     /// earlier calls haven't.
     pub fn axioms(&mut self, globals: &Ev, root: DefId) -> BTreeSet<&'static str> {
+        (self.leaned(globals, root).iter())
+            .filter_map(|leaned| match leaned {
+                Leaned::Axiom(name) => Some(*name),
+                Leaned::Meaning(_) => None,
+            })
+            .collect()
+    }
+
+    /// The definitions `root` depends on that give a meaning to a SQL text,
+    /// in declaration order: what a theorem about a program on the model
+    /// rests on beside the kernel, since nothing checks a meaning against
+    /// its text.
+    pub fn meanings(&mut self, globals: &Ev, root: DefId) -> Vec<DefId> {
+        (self.leaned(globals, root).iter())
+            .filter_map(|leaned| match leaned {
+                Leaned::Meaning(id) => Some(*id),
+                Leaned::Axiom(_) => None,
+            })
+            .collect()
+    }
+
+    /// The SQL library's marks in the environment the walk was filled from.
+    pub fn marks(&mut self, globals: &Ev) -> Marks {
+        *self.marks.get_or_insert_with(|| Marks::of(globals))
+    }
+
+    fn leaned(&mut self, globals: &Ev, root: DefId) -> &BTreeSet<Leaned> {
         let root = Node::Def(root);
-        if let Some(found) = self.finished.get(&root) {
-            return found.clone();
+        if !self.finished.contains_key(&root) {
+            self.walk(globals, root);
         }
-        self.walk(globals, root);
-        self.finished
-            .get(&root)
-            .cloned()
-            .expect("the walk finished the root")
+        (self.finished.get(&root)).expect("the walk finished the root")
     }
 
     /// Walks what is reachable from `root` and isn't finished yet, assigning
@@ -62,7 +100,8 @@ impl AxiomWalk {
     fn walk(&mut self, globals: &Ev, root: Node) {
         let defs = globals.env.defs().len();
         let count = defs + globals.env.datas().len();
-        let mut tarjan = Tarjan::new(count);
+        let marks = self.marks(globals);
+        let mut tarjan = Tarjan::new(count, marks);
         let root = index(defs, root);
         tarjan.discover(globals, defs, root);
         let mut frames: Vec<(usize, usize)> = vec![(root, 0)];
@@ -126,14 +165,15 @@ struct Tarjan {
     /// The successors and own axioms of each node, scanned when it is first
     /// reached. `None` until then.
     edges: Vec<Option<Vec<usize>>>,
-    own: Vec<Option<BTreeSet<&'static str>>>,
+    own: Vec<Option<BTreeSet<Leaned>>>,
+    marks: Marks,
     component: Vec<Option<usize>>,
-    component_results: Vec<BTreeSet<&'static str>>,
+    component_results: Vec<BTreeSet<Leaned>>,
     next_order: u32,
 }
 
 impl Tarjan {
-    fn new(count: usize) -> Self {
+    fn new(count: usize, marks: Marks) -> Self {
         Self {
             order: vec![None; count],
             low: vec![0; count],
@@ -141,6 +181,7 @@ impl Tarjan {
             stack: Vec::new(),
             edges: vec![None; count],
             own: vec![None; count],
+            marks,
             component: vec![None; count],
             component_results: Vec::new(),
             next_order: 0,
@@ -148,7 +189,7 @@ impl Tarjan {
     }
 
     fn discover(&mut self, globals: &Ev, defs: usize, i: usize) {
-        let (found, successors) = scan(globals, node(defs, i));
+        let (found, successors) = scan(globals, self.marks, node(defs, i));
         self.own[i] = Some(found);
         self.edges[i] = Some(
             successors
@@ -164,12 +205,7 @@ impl Tarjan {
     }
 
     /// Pops `v`'s component, if it is one's root, and gives it its axioms.
-    fn finish(
-        &mut self,
-        v: usize,
-        defs: usize,
-        finished: &mut HashMap<Node, BTreeSet<&'static str>>,
-    ) {
+    fn finish(&mut self, v: usize, defs: usize, finished: &mut HashMap<Node, BTreeSet<Leaned>>) {
         if self.low[v] != self.order[v].expect("a discovered node has an order") {
             return;
         }
@@ -288,7 +324,7 @@ fn from_scratch(globals: &Ev, root: DefId) -> BTreeSet<&'static str> {
 }
 
 /// A node's own axioms and the declarations it refers to, from its terms.
-fn scan(globals: &Ev, node: Node) -> (BTreeSet<&'static str>, Vec<Node>) {
+fn scan(globals: &Ev, marks: Marks, node: Node) -> (BTreeSet<Leaned>, Vec<Node>) {
     let mut found = BTreeSet::new();
     let mut successors = Vec::new();
     let mut terms: Vec<&Term> = Vec::new();
@@ -297,6 +333,9 @@ fn scan(globals: &Ev, node: Node) -> (BTreeSet<&'static str>, Vec<Node>) {
             let def = globals.def(id);
             terms.push(def.ty());
             terms.extend(walked_body(def).map(|b| &**b));
+            if marks.gives(id, terms.iter().copied()) {
+                found.insert(Leaned::Meaning(id));
+            }
         }
         Node::Data(id) => {
             let data = globals.data(id);
@@ -312,7 +351,7 @@ fn scan(globals: &Ev, node: Node) -> (BTreeSet<&'static str>, Vec<Node>) {
         for (sub, _) in term.subterms() {
             match sub {
                 Term::Quot(QuotForm::Sound, _, _, _) => {
-                    found.insert("Quot.sound");
+                    found.insert(Leaned::Axiom("Quot.sound"));
                 }
                 Term::Def(id) => successors.push(Node::Def(*id)),
                 Term::Data(id, _)

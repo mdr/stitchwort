@@ -224,6 +224,28 @@ with a step limit (`tools`, `slow_failures::`).
   `let <-` and `if`); and why the first way fails at all for a `match`
   that passes in a definition of its own.
 
+### SW-8043: a `match` read by `<-` is checked once (24 Dec 2026)
+
+Checking, not running: evaluation steps of one declaration, from `check
+--timings=all`; `batch-40` at `45f9911a91` against the lane.
+
+- **`item` of `slow_failures/arm-of-many-cases.sw.txt`: 23,412,028 steps
+  to 8,912,838**, and 47 retries to none; the same with one arm fewer,
+  8,563,336 to 3,423,353; a small parser of two nested `let p <- match`
+  (the `examples/reject/arrow-match-*` files' program, without their
+  mistakes), 52 retries to none.
+  *Why it was slow.* `let p <- match tokens with …` is `Result.map` on the
+  `match`, whose type `Result _a Fault` holds an unknown made where
+  `tokens` is in scope, so it may depend on `tokens`. In an arm `tokens`
+  is a pattern, and comparing `_a [x, ..xs]` with the arm's type solves
+  nothing: every arm failed, and the block passed only when a retry
+  around it inferred the `match`'s type. *The change.* A `match` on
+  variables whose expected type holds such an unknown is first checked
+  with the unknown made not to depend on them, as the type of a `match`
+  with no expected type is; the old way follows only if that fails or
+  leaves the unknown unsolved (`matching::apart_from_matched`). The step
+  limit of `slow_failures::an_arm_of_many_cases…` is now 15 million.
+
 ## 23 Dec 2026
 
 ### SW-7582: a `State` loop that may not finish is plain code; 16,232 instructions a step to 194 (23 Dec 2026)

@@ -227,6 +227,11 @@ pub(crate) struct Decl {
     /// Whether a lint hint's trial of a rewritten form is running
     /// (`lint_fact_hints`): a shape inside it isn't tried again.
     pub(crate) in_hint_trial: Cell<bool>,
+    /// Whether an arm that failed is being elaborated again with no type
+    /// expected, to see whether its own type is another than the one an
+    /// earlier arm gave the `match` (`note_arm_type`): an arm inside it
+    /// isn't tried again that way.
+    pub(crate) in_arm_probe: Cell<bool>,
     /// While `logic::condition` tries the `Bool` reading of a condition `a
     /// && b`: the address of `a`, and the conjunction that reading decides
     /// with its decision, once `logic::as_bool` has found them. A guard.
@@ -620,6 +625,7 @@ impl Decl {
             type_names,
             step_lines,
             in_hint_trial,
+            in_arm_probe,
             conjunction,
             app_expected,
             written_expected,
@@ -714,6 +720,7 @@ impl Decl {
             ("type_names", type_names.borrow().is_empty()),
             ("step_lines", step_lines.borrow().is_empty()),
             ("in_hint_trial", !in_hint_trial.get()),
+            ("in_arm_probe", !in_arm_probe.get()),
             ("conjunction", conjunction.borrow().is_none()),
             ("app_expected", app_expected.borrow().is_none()),
             ("written_expected", written_expected.borrow().is_none()),

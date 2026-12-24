@@ -9,6 +9,17 @@
 -- this file checks, and the lemma `bumpGrows` fits its route. Without the
 -- `let`, as below: "the call's own type … also does not match the expected
 -- type". To see it: copy to a `.sw` file and run `stitchwort check` on it.
+--
+-- Why (SW-8068): the routes are `_`, so their row `e` is unknown while the
+-- property is checked, and nothing in `Tally.run count (() => Http.answer (_
+-- => answer ()) request)` says `answer` performs `Tally`: `Tally.run` takes
+-- any thunk, a pure one too. The unknown is settled as no abilities
+-- (`[rows] row settled empty` under STITCHWORT_TRACE_ROWS; in the unifier's
+-- trace `solved ?2 := Empty`, and the thunk's body is `Effect.doneD` of a
+-- plain value). The property is then about routes that perform nothing, and
+-- the list inside `respond`, a `Http.Routes {Tally}`, can't be them. The
+-- `let` with the row written out is what says `answer` runs inside the
+-- service's abilities. Writing the routes out in place of `_` works too.
 import Std (Fail, Http, Throw)
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
 import Std.Http.Method (Get, Post)
