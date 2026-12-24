@@ -100,13 +100,13 @@ theorem Sql.Sorted.runAllowed ∀ (sorted: Sql.Sorted db row out) (state: db): s
 --| What a limit leaves is read from rows of the whole.
 theorem Sql.Sorted.cutFrom ∀ (sorted: Sql.Sorted db row out) (whole: List row) (shown: out)
     (given: shown ∈ sorted.cut whole):
-    ∃ (r ∈ whole) => sorted.read r = shown :=
+    ∃ (r ∈ whole) => sorted.shown r = shown :=
   match limit: sorted.count with
     | None =>
-      match List.memMapElim sorted.read shown whole given with
+      match List.memMapElim sorted.shown shown whole given with
         | Witness r (Both inWhole same) => (r, inWhole, same)
     | Some count =>
-      match List.memMapElim sorted.read shown (whole.take count) given with
+      match List.memMapElim sorted.shown shown (whole.take count) given with
         | Witness r (Both inTaken same) => (r, List.memTake whole r count inTaken, same)
 
 --| Everything in any answer a database may give to a sorted query, with
@@ -114,7 +114,7 @@ theorem Sql.Sorted.cutFrom ∀ (sorted: Sql.Sorted db row out) (whole: List row)
 theorem Sql.Sorted.allowedFrom ∀ [auto eq: DecEq row] (sorted: Sql.Sorted db row out) (state: db) (answer: List out)
     (allowed: sorted.Allows state answer) (shown: out)
     (given: shown ∈ answer):
-    ∃ (r ∈ sorted.rows state) => sorted.read r = shown :=
+    ∃ (r ∈ sorted.rows state) => sorted.shown r = shown :=
   match allowed with
     | Witness whole (Both isWhole cut) =>
       match sorted.cutFrom whole shown (rewrite <- cut then given) with
@@ -148,7 +148,7 @@ theorem Sql.Members.keepAll ∀ [auto eq: DecEq k] (get: row → k) (rows: List 
     | [first, ..rest] => rewrite Sql.Members.addLength get first (Sql.Members.of get rest), Sql.Members.keepAll get rest
 
 --| The counts of the groups add up to the count of all the rows.
-theorem Sql.From.countsAddUp ∀ [auto eq: DecEq k] (from: Sql.From db row) (key: Sql.Cell row k) (state: db):
+theorem Sql.From.countsAddUp ∀ [auto eq: DecEq k] (from: Sql.From db row) (key: Sql.Expr row k) (state: db):
     List.sum (((from.groupBy key Sql.count).rows state).map (group => group.total)) = (from.rows state).length :=
   Eq.trans
     (List.sumMap ((from.groupBy key Sql.count).rows state) (group => group.total))
@@ -159,7 +159,7 @@ theorem Sql.From.countsAddUp ∀ [auto eq: DecEq k] (from: Sql.From db row) (key
 
 --| A group's total is the total of its rows: some group of the rows put
 --| together by key has this key and these rows.
-theorem Sql.From.groupMeans ∀ [auto eq: DecEq k] (from: Sql.From db row) (key: Sql.Cell row k) (total: Sql.Total row t)
+theorem Sql.From.groupMeans ∀ [auto eq: DecEq k] (from: Sql.From db row) (key: Sql.Expr row k) (total: Sql.Total row t)
     (state: db) (group: Sql.Group k t)
     (found: group ∈ (from.groupBy key total).rows state):
     ∃ (members ∈ Sql.Members.of key.get (from.rows state)) => group

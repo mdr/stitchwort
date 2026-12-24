@@ -1,5 +1,6 @@
 import Sql.Piece (Raw, Hole)
 import Sql.Value (Whole)
+import Sql.Wrong (NoColumn, Extra)
 
 -- Totals over a query's or a join's rows: counts, sums, the least and
 -- the greatest, overall or for each value of a key, with a bound on the
@@ -21,53 +22,76 @@ instance Sql.Numeric.option [auto numeric: Sql.Numeric a]: Sql.Numeric (Option a
 }
 
 --| One value worked out from many rows, with its SQL: a count, a sum, a
---| least or a greatest.
-type Sql.Total (row: Type) (a: Type) = { text: Text, of: List row → a }
+--| least or a greatest. `read` reads its cell in an answer.
+type Sql.Total (row: Type) (a: Type) = {
+  text: Text,
+  of: List row → a,
+  read: Sql.Cell → Result a Sql.Wrong
+}
 
 --| How many rows: `count(*)`. Never null: no rows count 0. Over a left
 --| join it counts a left row with no right row as one row; to count the
---| right rows, count one of their columns ([`Sql.Cell.counted`]).
-def Sql.count: Sql.Total row Nat := { text = "count(*)", of = .length }
+--| right rows, count one of their columns ([`Sql.Expr.counted`]).
+def Sql.count: Sql.Total row Nat := { text = "count(*)", of = .length, read = Sql.Stored.cell }
 
 --| How many rows have a value here that is not null: `count(column)`.
 --| Of a left join's right side (`column.ifAny.counted`) it is how many
 --| right rows there are, 0 for a left row with none.
-def Sql.Cell.counted [auto stored: Sql.Stored a] (cell: Sql.Cell row a): Sql.Total row Nat :=
-  { text = "count(${cell.text})", of = rows => rows.count (r => !((stored.write (cell.get r)).isNull)) }
+def Sql.Expr.counted [auto stored: Sql.Stored a] (expr: Sql.Expr row a): Sql.Total row Nat := {
+  text = "count(${expr.text})",
+  of = rows => rows.count (r => !((stored.write (expr.get r)).isNull)),
+  read = Sql.Stored.cell
+}
 
 --| The values that are not null.
-def Sql.Cell.amounts [auto numeric: Sql.Numeric a] (cell: Sql.Cell row a) (rows: List row): List Int :=
-  rows.filterMap (numeric.amount ∘ cell.get)
+def Sql.Expr.amounts [auto numeric: Sql.Numeric a] (expr: Sql.Expr row a) (rows: List row): List Int :=
+  rows.filterMap (numeric.amount ∘ expr.get)
 
 --| The sum of the values that are not null, and `None` when there are
 --| none: SQL's sum of no rows is null, not 0. PostgreSQL's sum of a
 --| `bigint` column is a `numeric`; what is sent casts it back, so a sum
 --| past `bigint`'s range is the database's error, not a wrong number.
-def Sql.Cell.sum [auto numeric: Sql.Numeric a] (cell: Sql.Cell row a): Sql.Total row (Option Int) := {
-  text = "cast(sum(${cell.text}) as bigint)",
+def Sql.Expr.sum [auto numeric: Sql.Numeric a] (expr: Sql.Expr row a): Sql.Total row (Option Int) := {
+  text = "cast(sum(${expr.text}) as bigint)",
   of = rows =>
-    match cell.amounts rows with
+    match expr.amounts rows with
       | [] => None
-      | [first, ..rest] => Some (List.sum [first, ..rest])
+      | [first, ..rest] => Some (List.sum [first, ..rest]),
+  read = Sql.Stored.cell
 }
 
 --| The sum of the values that are not null, 0 when there are none: sent
 --| as `coalesce(sum(…), 0)`, so the database answers 0 too.
-def Sql.Cell.sumOrZero [auto numeric: Sql.Numeric a] (cell: Sql.Cell row a): Sql.Total row Int :=
-  { text = "cast(coalesce(sum(${cell.text}), 0) as bigint)", of = rows => List.sum (cell.amounts rows) }
+def Sql.Expr.sumOrZero [auto numeric: Sql.Numeric a] (expr: Sql.Expr row a): Sql.Total row Int := {
+  text = "cast(coalesce(sum(${expr.text}), 0) as bigint)",
+  of = rows => List.sum (expr.amounts rows),
+  read = Sql.Stored.cell
+}
 
 --| The least value that is not null, `None` when there are none.
-def Sql.Cell.least [auto numeric: Sql.Numeric a] (cell: Sql.Cell row a): Sql.Total row (Option Int) :=
-  { text = "min(${cell.text})", of = rows => (cell.amounts rows).minimum }
+def Sql.Expr.least [auto numeric: Sql.Numeric a] (expr: Sql.Expr row a): Sql.Total row (Option Int) :=
+  { text = "min(${expr.text})", of = rows => (expr.amounts rows).minimum, read = Sql.Stored.cell }
 
 --| The greatest value that is not null, `None` when there are none.
-def Sql.Cell.greatest [auto numeric: Sql.Numeric a] (cell: Sql.Cell row a): Sql.Total row (Option Int) :=
-  { text = "max(${cell.text})", of = rows => (cell.amounts rows).maximum }
+def Sql.Expr.greatest [auto numeric: Sql.Numeric a] (expr: Sql.Expr row a): Sql.Total row (Option Int) :=
+  { text = "max(${expr.text})", of = rows => (expr.amounts rows).maximum, read = Sql.Stored.cell }
+
+--| The one cell of a total's answer, read.
+def Sql.Total.only (total: Sql.Total row a) (table: Text): (cells: List Sql.Cell) → Result a Sql.Unread
+  | [] => Err { table, column = total.text, wrong = NoColumn }
+  | [cell] =>
+    match total.read cell with
+      | Ok x => Ok x
+      | Err wrong => Err { table, column = total.text, wrong }
+  | [_, extra, .._] => Err { table, column = extra.name, wrong = Extra }
 
 --| The total over all the rows: one answer, always, also when there are
 --| no rows.
-def Sql.From.total (from: Sql.From db row) (total: Sql.Total row a): Sql.Rows db a :=
-  { pieces = Sql.selectPieces [total.text] from.source, rows = state => [total.of (from.rows state)] }
+def Sql.From.total (from: Sql.From db row) (total: Sql.Total row a): Sql.Rows db a := {
+  pieces = Sql.selectPieces [total.text] from.source,
+  rows = state => [total.of (from.rows state)],
+  read = Sql.Total.only total from.name
+}
 
 --| The total over all the query's rows.
 def Sql.Query.total (query: Sql.Query db row) (total: Sql.Total row a): Sql.Rows db a := query.asFrom.total total
@@ -95,32 +119,40 @@ def Sql.Members.of [auto eq: DecEq k] (get: row → k): (rows: List row) → Lis
   | [first, ..rest] => Sql.Members.add get first (Sql.Members.of get rest)
 
 --| A total for each value of a key: `group by`. `bounds` holds the
---| `having` conditions on the total.
+--| `having` conditions on the total, `name` is for messages, and `read`
+--| makes a group of the two cells a database sends for one.
 type Sql.Groups (db: Type) (k: Type) (t: Type) = {
+  name: Text,
   key: Text,
   total: Text,
   source: List Sql.Piece,
   bounds: List (List Sql.Piece),
-  rows: db → List (Sql.Group k t)
+  rows: db → List (Sql.Group k t),
+  read: List Sql.Cell → Result (Sql.Group k t) Sql.Unread
 }
 
 --| The total of the rows with each value of `key`. A group is never
 --| empty: a key that no row has is not answered, so "zero included"
 --| needs the rows to be there, from a left join. Rows whose key is null
 --| are one group, as in SQL.
-def Sql.From.groupBy [auto eq: DecEq k] (from: Sql.From db row) (key: Sql.Cell row k) (total: Sql.Total row t):
+def Sql.From.groupBy [auto eq: DecEq k] (from: Sql.From db row) (key: Sql.Expr row k) (total: Sql.Total row t):
     Sql.Groups db k t :=
   {
+    name = from.name,
     key = key.text,
     total = total.text,
     source = from.source,
     bounds = [],
     rows = state =>
-      (Sql.Members.of key.get (from.rows state)).map (group => { key = group.key, total = total.of group.members })
+      (Sql.Members.of key.get (from.rows state)).map (group => { key = group.key, total = total.of group.members }),
+    read = cells =>
+      match key.take from.name cells with
+        | Err unread => Err unread
+        | Ok (value, rest) => (total.only from.name rest).map (amount => { key = value, total = amount })
   }
 
 --| The total of the query's rows with each value of `key`.
-def Sql.Query.groupBy [auto eq: DecEq k] (query: Sql.Query db row) (key: Sql.Cell row k) (total: Sql.Total row t):
+def Sql.Query.groupBy [auto eq: DecEq k] (query: Sql.Query db row) (key: Sql.Expr row k) (total: Sql.Total row t):
     Sql.Groups db k t :=
   query.asFrom.groupBy key total
 
@@ -154,7 +186,7 @@ def Sql.Groups.tail (groups: Sql.Groups db k t): List Sql.Piece :=
 
 --| The groups as a finished select, in no order.
 def Sql.Groups.listed (groups: Sql.Groups db k t): Sql.Rows db (Sql.Group k t) :=
-  { pieces = Sql.selectPieces [groups.key, groups.total] groups.tail, rows = groups.rows }
+  { pieces = Sql.selectPieces [groups.key, groups.total] groups.tail, rows = groups.rows, read = groups.read }
 
 --| The answers a database may give: the groups in any order.
 def Sql.Groups.Allows (groups: Sql.Groups db k t) (state: db) (answer: List (Sql.Group k t)): Prop :=
@@ -168,52 +200,56 @@ def Sql.Groups.statement (groups: Sql.Groups db k t): Sql.Statement := groups.li
 
 --| A group's key, to order groups by: `.sortBy Sql.byKey.ascending`.
 --| Sent as the answer's first column.
-def Sql.byKey: Sql.Cell (Sql.Group k t) k := { text = "1", get = .key }
+def Sql.byKey [auto stored: Sql.Stored k]: Sql.Expr (Sql.Group k t) k :=
+  { name = "1", text = "1", get = .key, read = Sql.Stored.cell }
 
 --| A group's total, to order groups by: `.sortBy Sql.byTotal.descending`.
 --| Sent as the answer's second column.
-def Sql.byTotal: Sql.Cell (Sql.Group k t) t := { text = "2", get = .total }
+def Sql.byTotal [auto stored: Sql.Stored t]: Sql.Expr (Sql.Group k t) t :=
+  { name = "2", text = "2", get = .total, read = Sql.Stored.cell }
 
 --| The groups in the given order.
 def Sql.Groups.sortBy (groups: Sql.Groups db k t) (order: Sql.Order (Sql.Group k t)):
     Sql.Sorted db (Sql.Group k t) (Sql.Group k t) :=
   {
+    name = groups.name,
     columns = [groups.key, groups.total],
     source = groups.tail,
     rows = groups.rows,
     by = [order.text],
     rank = group => [order.rank group],
     count = None,
-    read = group => group
+    shown = group => group,
+    read = groups.read
   }
 
 test "Sql: a count of no rows is 0, a sum of none is null, and sumOrZero says 0" :=
   let none := Sql.Example.table.all.where (Sql.Example.a.atLeast 99)
   (none.total Sql.count).run Sql.Example.rows == [0]
-    ∧ (none.total Sql.Example.a.cell.sum).run Sql.Example.rows == [None]
-    ∧ (none.total Sql.Example.a.cell.sumOrZero).run Sql.Example.rows == [0]
-    ∧ (none.total Sql.Example.a.cell.least).run Sql.Example.rows == [None]
-    ∧ (none.total Sql.Example.a.cell.sum).statement
+    ∧ (none.total Sql.Example.a.expr.sum).run Sql.Example.rows == [None]
+    ∧ (none.total Sql.Example.a.expr.sumOrZero).run Sql.Example.rows == [0]
+    ∧ (none.total Sql.Example.a.expr.least).run Sql.Example.rows == [None]
+    ∧ (none.total Sql.Example.a.expr.sum).statement
       == { text = "select cast(sum(\"a\") as bigint) from \"pairs\" where \"a\" >= $1", values = [Whole 99] }
 
 test "Sql: totals pass over nulls" :=
   let all := Sql.Example.table.all
   (all.total Sql.count).run Sql.Example.rows == [5]
-    ∧ (all.total Sql.Example.b.cell.counted).run Sql.Example.rows == [3]
-    ∧ (all.total Sql.Example.b.cell.sum).run Sql.Example.rows == [Some 11]
-    ∧ (all.total Sql.Example.b.cell.least).run Sql.Example.rows == [Some 1]
-    ∧ (all.total Sql.Example.b.cell.greatest).run Sql.Example.rows == [Some 9]
-    ∧ (all.where Sql.Example.b.isNull |> .total Sql.Example.b.cell.sum).run Sql.Example.rows == [None]
+    ∧ (all.total Sql.Example.b.expr.counted).run Sql.Example.rows == [3]
+    ∧ (all.total Sql.Example.b.expr.sum).run Sql.Example.rows == [Some 11]
+    ∧ (all.total Sql.Example.b.expr.least).run Sql.Example.rows == [Some 1]
+    ∧ (all.total Sql.Example.b.expr.greatest).run Sql.Example.rows == [Some 9]
+    ∧ (all.where Sql.Example.b.isNull |> .total Sql.Example.b.expr.sum).run Sql.Example.rows == [None]
 
 test "Sql: rows with a null key are one group" :=
-  let groups := Sql.Example.table.all.groupBy Sql.Example.b.cell Sql.Example.a.cell.sum |> .sortBy Sql.byKey.ascending
+  let groups := Sql.Example.table.all.groupBy Sql.Example.b.expr Sql.Example.a.expr.sum |> .sortBy Sql.byKey.ascending
   groups.run Sql.Example.rows
     == [{ key = Some 1, total = Some 5 }, { key = Some 9, total = Some 4 }, { key = None, total = Some 6 }]
     ∧ groups.statement.text == "select \"b\", cast(sum(\"a\") as bigint) from \"pairs\" group by \"b\" order by 1"
 
 test "Sql: a bound on a total, a null total being within none" :=
   let groups :=
-    Sql.Example.table.all.groupBy Sql.Example.a.cell Sql.Example.b.cell.sum
+    Sql.Example.table.all.groupBy Sql.Example.a.expr Sql.Example.b.expr.sum
       |> .having (Sql.atMost 5)
       |> .sortBy Sql.byKey.descending
   groups.run Sql.Example.rows == [{ key = 3, total = Some 1 }, { key = 2, total = Some 1 }]
@@ -234,9 +270,27 @@ test "Sql: over a left join, count(*) counts the row with no right row and a cou
 
 test "Sql: groups ordered by their total, nulls first when descending" :=
   let groups :=
-    Sql.Example.table.all.groupBy Sql.Example.a.cell Sql.Example.b.cell.greatest
+    Sql.Example.table.all.groupBy Sql.Example.a.expr Sql.Example.b.expr.greatest
       |> .sortBy Sql.byTotal.descending
       |> .thenBy Sql.byKey.ascending
       |> .limit 3
   (groups.run Sql.Example.rows).map .key == [1, 5, 4]
     ∧ groups.statement.text == "select \"a\", max(\"b\") from \"pairs\" group by \"a\" order by 2 desc, 1 limit $1"
+
+test "Sql: a total's cell is read by its type, whatever its column is called" :=
+  let all := Sql.Example.table.all
+  (all.total Sql.count).read [{ name = "count", number = 20, text = Some "5" }] == Ok 5
+    ∧ (all.total Sql.Example.b.expr.sum).read [{ name = "sum", number = 20, text = None }] == Ok None
+    ∧ (all.total Sql.Example.b.expr.sum).read [{ name = "sum", number = 20, text = Some "11" }] == Ok (Some 11)
+    ∧ (all.total Sql.Example.b.expr.sum).read [{ name = "sum", number = 1700, text = Some "11" }]
+      == Err {
+        table = "pairs",
+        column = "cast(sum(\"b\") as bigint)",
+        wrong = Sql.Wrong.Typed Sql.Kind.IntegerKind 1700
+      }
+    ∧ all.any.read [{ name = "exists", number = 16, text = Some "t" }] == Ok True
+
+test "Sql: a group is read as its key, then its total" :=
+  let groups := Sql.Example.table.all.groupBy Sql.Example.b.expr Sql.Example.a.expr.sum
+  groups.read [{ name = "b", number = 20, text = None }, { name = "sum", number = 20, text = Some "6" }]
+    == Ok { key = None, total = Some 6 }

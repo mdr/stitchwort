@@ -6,7 +6,7 @@
 -- parcel has its event. No database is involved: `Depot` is the model.
 
 import Std (Bool, DecEq, Eq, Exists, Int, List, Nat, Option, Result, Sql, Text, byDecision)
-import Std.Sql.Clash (Taken, Missing, StillUsed)
+import Std.Sql.Clash (Taken, Missing, StillUsed, CantHold)
 import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)
 
 type Parcel = {
@@ -60,7 +60,8 @@ def Depot.eventOf: Sql.Link Depot Event Parcel := {
 
 def Couriers.table: Sql.Table Depot Courier := {
   name = "couriers",
-  columns = [Couriers.id.field, Couriers.name.field],
+  shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with Couriers.id |> .with Couriers.name,
+  whole = courier => byComputing,
   key = Couriers.id.unique,
   referredBy = [Depot.carriedBy.back],
   rows = .couriers,
@@ -70,14 +71,15 @@ def Couriers.table: Sql.Table Depot Courier := {
 
 def Parcels.table: Sql.Table Depot Parcel := {
   name = "parcels",
-  columns = [
-    Parcels.id.field,
-    Parcels.tracking.field,
-    Parcels.owner.field,
-    Parcels.grams.field,
-    Parcels.courier.field,
-    Parcels.delivered.field
-  ],
+  shape = Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
+    { id, tracking, owner, grams, courier, delivered })
+    |> .with Parcels.id
+    |> .with Parcels.tracking
+    |> .with Parcels.owner
+    |> .with Parcels.grams
+    |> .with Parcels.courier
+    |> .with Parcels.delivered,
+  whole = parcel => byComputing,
   key = Parcels.id.unique,
   unique = [Parcels.tracking.unique],
   references = [Depot.carriedBy.out],
@@ -89,7 +91,11 @@ def Parcels.table: Sql.Table Depot Parcel := {
 
 def Events.table: Sql.Table Depot Event := {
   name = "events",
-  columns = [Events.id.field, Events.parcel.field, Events.kind.field],
+  shape = Sql.Shape.of ((id parcel: Nat) (kind: Text) => { id, parcel, kind })
+    |> .with Events.id
+    |> .with Events.parcel
+    |> .with Events.kind,
+  whole = event => byComputing,
   key = Events.id.unique,
   references = [Depot.eventOf.out],
   rows = .events,
@@ -219,17 +225,46 @@ test "what an insert sends" :=
   (book (parcel4 "SW4" None)).steps.map .statement.text
     == ["insert into \"parcels\" (\"id\", \"tracking\", \"owner\", \"grams\", \"courier\", \"delivered\") values ($1, $2, $3, $4, $5, $6) on conflict do nothing returning \"id\""]
 
+-- What a database sends for a query: each column's name and type number,
+-- and each row's values as text, or null.
+def heading: List (Text, Nat) :=
+  [("id", 20), ("tracking", 25), ("owner", 25), ("grams", 20), ("courier", 20), ("delivered", 16)]
+
+test "a row from the database becomes a parcel" :=
+  (parcelById 3).answer heading [[Some "3", Some "SW3", Some "bob", Some "500", None, Some "f"]]
+    == Ok [{ id = 3, tracking = "SW3", owner = "bob", grams = 500, courier = None, delivered = False }]
+
+test "a row that doesn't fit says where and what, never the value" :=
+  ((parcelById 3).answer heading [[Some "3", Some "SW3", None, Some "500", None, Some "f"]]).mapError .words
+    == Err "parcels.owner: a null, and the type here is not an Option"
+    ∧ ((parcelById 3).answer heading [[Some "3", Some "SW3", Some "bob", Some "-500", None, Some "f"]]).mapError .words
+      == Err "parcels.grams: a negative number, and the type here is Nat"
+
+test "a tracking code a database can't hold is refused, and nothing is sent" :=
+  (book (parcel4 "SW\u{0}4" None)).apply depot == Err (CantHold "parcels" "tracking")
+    ∧ (book (parcel4 "SW\u{0}4" None)).steps == []
+
+-- Changing a whole parcel can break the tracking code's uniqueness, and
+-- the database's error for that ends the transaction; so the read that
+-- finds a clash is sent first.
+test "a change asks who is in its way before it updates" :=
+  let moved := parcel4 "SW1" None |> (parcel => { parcel | id = 2 })
+  ((Parcels.table.change moved).steps.map .atRows) == [Some (1, Taken "parcels"), None]
+    ∧ ((Parcels.table.blocking moved).run depot).map .id == [1]
+    ∧ (Parcels.table.change moved).apply depot == Err (Taken "parcels")
+
 -- A description gone stale: the tracking column misspelt and no longer
--- unique, the courier never null, and the events' reference forgotten.
+-- unique, and the events' reference forgotten.
 def Parcels.stale: Sql.Table Depot Parcel := { Parcels.table |
-  columns = [
-    Parcels.id.field,
-    { Parcels.tracking.field | name = "traking" },
-    Parcels.owner.field,
-    Parcels.grams.field,
-    { Parcels.courier.field | nullable = False },
-    Parcels.delivered.field
-  ],
+  shape = Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
+    { id, tracking, owner, grams, courier, delivered })
+    |> .with Parcels.id
+    |> .with { Parcels.tracking | name = "traking" }
+    |> .with Parcels.owner
+    |> .with Parcels.grams
+    |> .with Parcels.courier
+    |> .with Parcels.delivered,
+  whole = parcel => byComputing,
   unique = [],
   referredBy = []
 }
@@ -237,7 +272,6 @@ def Parcels.stale: Sql.Table Depot Parcel := { Parcels.table |
 test "a stale description's faults, in words" :=
   Parcels.stale.faults Schema.current
     == ["parcels has no column traking in the schema",
-      "parcels.courier may be null in the schema, so its type here must be an Option",
       "the schema's column parcels.tracking is not among the table's columns",
       "parcels (tracking) is unique in the schema and not here",
       "events.parcel refers to parcels in the schema and is not in its referredBy"]
@@ -283,6 +317,19 @@ theorem bookingKeepsCodes ∀ (depot after: Depot) (parcel: Parcel)
     (booked: (book parcel).apply depot = Ok after):
     Parcels.table.sound after = True :=
   (Sql.Table.insertSaved Parcels.table depot after parcel booked).right
+
+--| Whatever parcel is booked, the row a database sends back for it reads
+--| as that parcel: no column is read into the wrong field.
+theorem parcelReadBack ∀ (parcel: Parcel): Parcels.table.read (Parcels.table.columns.map (.cell parcel)) = Ok parcel :=
+  Parcels.table.readWritten parcel
+
+--| A booking refused as taken has a cause one can read: some parcel
+--| there shares the new one's id or tracking code.
+theorem refusedBookingHasACause ∀ (depot: Depot) (parcel: Parcel) (name: Text)
+    (sound: Parcels.table.sound depot = True)
+    (refused: (book parcel).apply depot = Err (Taken name)):
+    ∃ (other ∈ (Parcels.table.clashing parcel).rows depot) => other ∈ depot.parcels :=
+  Parcels.table.insertTakenFound depot parcel name sound refused
 
 --| Every delivered parcel has its event. No constraint in a database can
 --| say this: it is kept only if every write keeps it.
@@ -335,7 +382,7 @@ def labelOf (id: Nat): Sql.Rows Depot Label :=
   parcelById id
     |> .join Couriers.table.all Depot.carriedBy.toTarget
     |> .select
-      (Sql.shape ((tracking courier: Text) => { tracking, courier })
+      (Sql.choose ((tracking courier: Text) => { tracking, courier })
         |> .of Parcels.tracking.ofLeft
         |> .of Couriers.name.ofRight)
 
@@ -361,7 +408,7 @@ def loads: Sql.Sorted Depot (Sql.Group Nat Nat) (Sql.Group Nat Nat) :=
 
 --| The owners whose parcels weigh `grams` or more together.
 def heavyOwners (grams: Int): Sql.Groups Depot Text (Option Int) :=
-  Parcels.table.all |> .groupBy Parcels.owner.cell Parcels.grams.cell.sum |> .having (Sql.atLeast grams)
+  Parcels.table.all |> .groupBy Parcels.owner.expr Parcels.grams.expr.sum |> .having (Sql.atLeast grams)
 
 --| The three heaviest parcels.
 def heaviest: Sql.Sorted Depot Parcel Parcel :=
@@ -465,6 +512,6 @@ theorem carriedOnce ∀ (depot: Depot) (parcel: Parcel) (courier: Nat)
 
 --| Counting parcels courier by courier counts each parcel once.
 theorem countsCoverParcels ∀ (depot: Depot):
-    List.sum (((Parcels.table.all.groupBy Parcels.courier.cell Sql.count).rows depot).map (group => group.total))
+    List.sum (((Parcels.table.all.groupBy Parcels.courier.expr Sql.count).rows depot).map (group => group.total))
       = depot.parcels.length :=
-  Sql.From.countsAddUp Parcels.table.all.asFrom Parcels.courier.cell depot
+  Sql.From.countsAddUp Parcels.table.all.asFrom Parcels.courier.expr depot
