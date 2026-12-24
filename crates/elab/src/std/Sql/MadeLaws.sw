@@ -82,3 +82,13 @@ theorem Sql.Add.thenRefused ∀ (add: Sql.Add db) (next: Nat → Sql.Write db) (
       match added: add.apply key state with
         | Err first => Inl (Witness key (Both fresh both))
         | Ok middle => Inr (Witness key (Witness middle (Both (Both fresh byComputing) both)))
+
+--| A write and an add together are saved only if each was: the write on
+--| the state before, and the add on what the write left, where its
+--| number was no row's.
+theorem Sql.Write.thenAddSaved ∀ (write: Sql.Write db) (add: Sql.Add db) (state after: db)
+    (key: Nat) (allowed: (write.thenAdd add).Allows state (Ok (key, after))):
+    ∃ (middle: db) => write.apply state = Ok middle ∧ add.Allows middle (Ok (key, after)) :=
+  let fresh: (write.thenAdd add).fresh state key = True := allowed.left
+  let saved: (write.apply state).flatMap (add.apply key) = Ok after := allowed.right
+  match did: write.apply state with | Ok middle => Witness middle (Both byComputing (Both fresh saved))

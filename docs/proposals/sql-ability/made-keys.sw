@@ -67,7 +67,7 @@ def onModel (start: db) (way: Sql.Way) (prog: () → {Db db | e} a): {e} (db, a)
       | Db.mark mark, resume => world => resume () (world.marked mark)
   go { now = start, kept = [], way }
 
--- A handler for a real database sends `add.steps` (nothing to send means
+-- A handler for a real database sends `add.before`, then `add.steps` (nothing to send means
 -- the add was refused before sending, as a write is), reads the one row
 -- back with `add.read` (no row: the step's `noRow` clash), then sends
 -- `add.rest number`, all in one transaction, and answers the number.

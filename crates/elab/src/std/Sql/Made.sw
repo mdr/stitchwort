@@ -38,7 +38,8 @@ def Sql.Made.above (made: Sql.Made db row) (state: db): Nat := (made.table.rows 
 --| order transactions commit. `apply` is the write once the number is
 --| known.
 --|
---| `refused` is a refusal known before anything is sent (a value a
+--| `before` is sent first (the writes joined on in front,
+--| [`Sql.Write.thenAdd`]). `refused` is a refusal known before anything is sent (a value a
 --| database can't hold), and then there are no steps. `steps` is the
 --| insert, which returns the number, or no row when it
 --| clashed; `read` reads the row it returns; `rest` is what is sent
@@ -46,6 +47,7 @@ def Sql.Made.above (made: Sql.Made db row) (state: db): Nat := (made.table.rows 
 --| with `aboveFresh` its law, for the model to choose from when run.
 type Sql.Add (db: Type) = {
   refused: Option Sql.Clash,
+  before: List Sql.Step := [],
   steps: List Sql.Step,
   read: List Sql.Cell → Result Nat Sql.Unread,
   rest: Nat → List Sql.Step,
@@ -75,6 +77,30 @@ def Sql.Add.run (add: Sql.Add db) (gap: Nat) (state: db): Result (Nat, db) Sql.C
 def Sql.Add.then (add: Sql.Add db) (next: Nat → Sql.Write db): Sql.Add db := { add |
   rest = key => add.rest key ++ (next key).steps,
   apply = key state => (add.apply key state).flatMap (next key).apply
+}
+
+--| A write, then an add, in one transaction: the write's steps are sent
+--| before the add's, and the new number is one no row has once the
+--| write is done. `Statuses.table.delete old |> .thenAdd
+--| (Parcels.table.add make)`.
+def Sql.Write.thenAdd (write: Sql.Write db) (add: Sql.Add db): Sql.Add db := { add |
+  refused = match write.refused with
+    | Some clash => Some clash
+    | None => add.refused,
+  before = write.steps ++ add.before,
+  fresh = state key =>
+    match write.apply state with
+      | Ok middle => add.fresh middle key
+      | Err _ => True,
+  apply = key state => (write.apply state).flatMap (add.apply key),
+  above = state =>
+    match write.apply state with
+      | Ok middle => add.above middle
+      | Err _ => 0,
+  aboveFresh = state gap =>
+    match did: write.apply state with
+      | Ok middle => add.aboveFresh middle gap
+      | Err _ => byComputing
 }
 
 --| The row as it is saved: `make`'s, with the made number in its column.
@@ -225,3 +251,10 @@ test "Sql: a made column is compared with the schema both ways" :=
     ∧ (Sql.Example.table.faults (schema True)).map (.startsWith "pairs.a is numbered by the database in the schema")
       == [True]
     ∧ (Sql.Example.numbered.faults (schema False)).map (.startsWith "pairs.a is `made` here and not numbered") == [True]
+
+test "Sql: a write then an add: the write's steps go first, and the number is fresh after it" :=
+  let both := Sql.Example.numbered.delete (Sql.Example.a.is 1) |> .thenAdd (Sql.Example.numbered.add (a => (a, None)))
+  both.before.map (.statement.text) == ["delete from \"pairs\" where \"a\" = $1"]
+    ∧ both.steps.length == 1
+    ∧ both.run 0 [(1, None), (2, None)] == Ok (3, [(3, None), (2, None)])
+    ∧ both.run 1 [(1, None), (2, None)] == Ok (4, [(4, None), (2, None)])
