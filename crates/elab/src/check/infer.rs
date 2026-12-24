@@ -741,7 +741,7 @@ pub(super) fn infer_typed_lambda(
     let (dom, _) = check_type(cx, ann)?;
     annotation_metas_may_ignore(cx, metas_from);
     let dom = cx.eval(&dom)?;
-    let (row, row_value) = inferred_row(cx)?;
+    let row = inferred_row(cx)?;
     let mark = cx.mark();
     cx.bind(&name.text, dom.clone());
     // A body that may perform abilities is checked against a
@@ -749,7 +749,7 @@ pub(super) fn infer_typed_lambda(
     let inferred = effects::may_perform(cx, body).and_then(|performs| {
         if performs {
             let result = cx.fresh_meta();
-            let cod = cx.eval(&inferred_comp(cx, &row_value, result)?)?;
+            let cod = cx.eval(&inferred_comp(cx, &row, result)?)?;
             let term = check(cx, body, &cod)?;
             Ok((term, cx.quote_folded(&cod)?, true))
         } else {
@@ -761,7 +761,7 @@ pub(super) fn infer_typed_lambda(
     cx.reset(mark);
     let (body, cod, performs) = inferred?;
     if performs {
-        settle_inferred_row(cx, &row, &row_value)?;
+        settle_inferred_row(cx, &row)?;
     }
     let x: Name = name.text.as_str().into();
     let lam = Term::Lam(x.clone(), icit, Rc::new(body), ProofMark::Unknown);
@@ -1367,11 +1367,11 @@ pub(super) struct FreshFunctionType {
 
 /// [`fresh_function_type`], for a lambda with body `body` if given: if the
 /// body may perform abilities (with the parameters in scope), the result
-/// is `CompIn row ?b`.
+/// is a computation in that row ([`inferred_comp`]).
 pub(super) fn fresh_function_type_in(
     cx: &mut Ctx,
     names: &[Name],
-    body: Option<(&Expr, &Value)>,
+    body: Option<(&Expr, &InferredRow)>,
 ) -> Result<FreshFunctionType> {
     let Some((name, rest)) = names.split_first() else {
         let result = cx.fresh_meta();
@@ -1419,31 +1419,66 @@ pub(super) fn fresh_function_type_in(
     })
 }
 
+/// The row of a lambda's result, for its body to work out
+/// ([`inferred_row`]). Each unknown is kept as a term, which only means
+/// something outside the lambda's parameters, and as a value, for use under
+/// them.
+pub(super) struct InferredRow {
+    row: (Term, Value),
+    /// Whether the result may be partial, also unknown: only in a definition
+    /// whose own rows may be (it binds a divergence index).
+    divergence: Option<(Term, Value)>,
+}
+
 /// A row unknown for the result of a lambda whose body may perform
 /// abilities, made outside its parameters, as a row doesn't depend on
 /// their values.
-pub(super) fn inferred_row(cx: &Ctx) -> Result<(Term, Value)> {
-    let row = crate::rows::fresh_row(cx);
-    let value = cx.eval(&row)?;
-    Ok((row, value))
+///
+/// Where a row variable `e` in scope may stand for a partial row, a body
+/// that runs a computation in `e` may be partial just when `e` is, so
+/// whether the lambda is gets an unknown too, as a written `{e}` gets the
+/// signature's index (docs/proposals/partial-stage-3.md §2.2). Elsewhere
+/// the lambda's row is total.
+pub(super) fn inferred_row(cx: &Ctx) -> Result<InferredRow> {
+    let evaluated = |unknown: Term| -> Result<(Term, Value)> {
+        let value = cx.eval(&unknown)?;
+        Ok((unknown, value))
+    };
+    let row = evaluated(crate::rows::fresh_row(cx))?;
+    let divergence = effects::divergence_in_scope(cx)?
+        .map(|ty| evaluated(cx.fresh_meta_of(&ty)))
+        .transpose()?;
+    Ok(InferredRow { row, divergence })
 }
 
-/// `CompIn row result`.
-pub(super) fn inferred_comp(cx: &Ctx, row: &Value, result: Term) -> Result<Term> {
-    let comp_in = builtin_def(cx, Builtin::CompIn)?;
-    Ok(Term::app(
-        Term::app(Term::Def(comp_in), cx.quote_or_written(row)?),
-        result,
-    ))
+/// `CompIn row result`, or `CompD divergence row result` for a row that may
+/// be partial.
+pub(super) fn inferred_comp(cx: &Ctx, inferred: &InferredRow, result: Term) -> Result<Term> {
+    let comp = match &inferred.divergence {
+        Some((_, divergence)) => Term::app(
+            Term::Def(builtin_def(cx, Builtin::CompD)?),
+            cx.quote_or_written(divergence)?,
+        ),
+        None => Term::Def(builtin_def(cx, Builtin::CompIn)?),
+    };
+    let comp = Term::app(comp, cx.quote_or_written(&inferred.row.1)?);
+    Ok(Term::app(comp, result))
 }
 
-/// After a lambda's body was checked against a result in `row`: the row
+/// After a lambda's body was checked against a result in `inferred`: the row
 /// is closed at the abilities the body performs, and noted, so that a row
-/// still unknown is the empty one if nothing else settles it.
-pub(super) fn settle_inferred_row(cx: &Ctx, row: &Term, value: &Value) -> Result<()> {
-    effects::close_inferred_row(cx, value)?;
+/// still unknown is the empty one if nothing else settles it. Whether it's
+/// partial is settled and noted likewise.
+pub(super) fn settle_inferred_row(cx: &Ctx, inferred: &InferredRow) -> Result<()> {
+    let (row, row_value) = &inferred.row;
+    effects::close_inferred_row(cx, row_value)?;
     let row_type = Value::Data(builtin_data(cx, Builtin::Row)?, Vec::new().into());
     crate::rows::note_row_meta(cx, &row_type, row);
+    if let Some((divergence, value)) = &inferred.divergence {
+        effects::close_inferred_divergence(cx, row_value, value)?;
+        let ty = Value::Data(builtin_data(cx, Builtin::Divergence)?, Vec::new().into());
+        crate::rows::note_row_meta(cx, &ty, divergence);
+    }
     Ok(())
 }
 
@@ -1467,9 +1502,9 @@ pub(super) fn infer_lambda_given(
     names: &[Name],
     given: &[Value],
 ) -> Result<(Term, Value)> {
-    let (row, row_value) = inferred_row(cx)?;
+    let row = inferred_row(cx)?;
     let body = match lambda {
-        Expr::Lam(..) => Some((curried_lambda(lambda).1, &row_value)),
+        Expr::Lam(..) => Some((curried_lambda(lambda).1, &row)),
         _ => None,
     };
     let fresh = fresh_function_type_in(cx, &names[given.len()..], body)?;
@@ -1491,7 +1526,7 @@ pub(super) fn infer_lambda_given(
     let ty = cx.eval(&written)?;
     let term = check(cx, lambda, &ty)?;
     if fresh.result_performs {
-        settle_inferred_row(cx, &row, &row_value)?;
+        settle_inferred_row(cx, &row)?;
     }
     note_parameter_metas(cx, &ty)?;
     // Annotated for the kernel, which doesn't infer a lambda's type.
@@ -1527,7 +1562,7 @@ pub(super) fn infer_section(cx: &mut Ctx, section: &Expr) -> Result<(Term, Value
         unreachable!("a section is a lambda")
     };
     let name: Name = names[0].text.as_str().into();
-    let (row, row_value) = inferred_row(cx)?;
+    let row = inferred_row(cx)?;
     let dom = cx.fresh_meta();
     note_param_origin(
         cx,
@@ -1543,7 +1578,7 @@ pub(super) fn infer_section(cx: &mut Ctx, section: &Expr) -> Result<(Term, Value
     let performs = performs?;
     let result = cx.fresh_meta();
     let cod = match performs {
-        true => inferred_comp(cx, &row_value, result)?,
+        true => inferred_comp(cx, &row, result)?,
         false => result,
     };
     let ty = Term::Pi(
@@ -1556,7 +1591,7 @@ pub(super) fn infer_section(cx: &mut Ctx, section: &Expr) -> Result<(Term, Value
     let ty = cx.eval(&ty)?;
     let term = check(cx, section, &ty)?;
     if performs {
-        settle_inferred_row(cx, &row, &row_value)?;
+        settle_inferred_row(cx, &row)?;
     }
     note_parameter_metas(cx, &ty)?;
     let ann = Term::Ann(Rc::new(term), Rc::new(cx.quote_folded(&ty)?));

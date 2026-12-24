@@ -1,0 +1,25 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARTIAL] Error: a computation that might not finish can't run here
+    ╭─[ reject/partial-local-helper-total.sw:23:22 ]
+    │
+ 23 │ def answer: Never := Ask.telling (_ => ()) (() => forever 0)
+    │                      ───────────────────┬──────────────────  
+    │                                         ╰──────────────────── `Ask.telling` is partial here because a function it's given is
+    │ 
+    │ Note: code whose type doesn't say `Partial` must finish, so it can't run anything that might not; if this is a function's body, add `Partial` to its type (`-> {Partial} …`); if it is a callback, the function taking it must allow a partial callback
+────╯
+[E-PARTIAL] Error: a computation that might not finish can't run here
+    ╭─[ reject/partial-local-helper-total.sw:27:36 ]
+    │
+ 27 │ theorem straight: Void := noNever (Ask.telling (_ => ()) (() => forever 0))
+    │                                    ───────────────────┬──────────────────  
+    │                                                       ╰──────────────────── `Ask.telling` is partial here because a function it's given is
+    │ 
+    │ Note 1: this statement is false:
+    │         `Void` is false
+    │ 
+    │ Note 2: code whose type doesn't say `Partial` must finish, so it can't run anything that might not; if this is a function's body, add `Partial` to its type (`-> {Partial} …`); if it is a callback, the function taking it must allow a partial callback
+────╯
