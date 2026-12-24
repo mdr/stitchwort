@@ -1,5 +1,5 @@
 {
-  "next": 7829,
+  "next": 7832,
   "tickets": [
     {
       "id": 47,
@@ -55861,8 +55861,8 @@
     {
       "id": 6716,
       "title": "[Sonnet] Std batches from SW-6712 (docs/reviews/std-candidates-2026-12.md): A (Array.getOr lemmas, 2026 day 4), B (Nat/Mod lemmas, 2026 day 4), C (List: memTailOfNe, memSnocElim, …), D (Parse.NatWritten, Parse.runsNatWritten); also List.memSort, List.distinctSnocIntro; SW-2170's getMapRange rows are covered by List.getMapRangeFrom",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:proof"
@@ -55870,7 +55870,7 @@
       "epic": "std-library",
       "body": "",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -69817,8 +69817,8 @@
     {
       "id": 7505,
       "title": "[DeepSeek] Std: move List.sumByLeMem and List.sumByLtMem to List/Sum.sw, Nat.lexLessTrans beside Nat.LexLess",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:cleanup"
@@ -69826,7 +69826,7 @@
       "epic": "performance",
       "body": "From SW-7485; they are in Graph/Search.sw.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74365,7 +74365,7 @@
     {
       "id": 7788,
       "title": "A field as a value: its name and its getter together, so a column or a form field can't be paired with the wrong getter",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74373,7 +74373,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/typed-database.md section 7: only pipe queries (design C) need it. A design note first.",
+      "body": "docs/proposals/typed-database.md section 7: only pipe queries (design C) need it. A design note first.\n\nPaper done (lane/SW-7788, 39fc58c172, docs/proposals/field-values.md): a library function Field.of works today but names each field by hand; it recommends that a getter section such as .weight.grams is read as a field where one is expected. Its question for Matt is held until pipe queries or forms are scheduled. Model result: Fable, worked, 10 min (est. 30).",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -74450,7 +74450,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/service-words.md section 2.\n\nStage 1 built on lane/SW-7793-build (566fd978ba, da7fc987a7, 357ae319fc): Json.decodeAll with four laws, and a 400 whose details.problems lists every problem with the body's layout, at most 20. Waits for D4194, except 566fd978ba (Json.brief writes only the start), which merges at once. Model result: Fable, worked, 15 min (est. 45). A missing field's at becomes the field's own path in that list (orchestrator's call).",
+      "body": "docs/proposals/service-words.md section 2.\n\nStage 1 built on lane/SW-7793-build (566fd978ba, da7fc987a7, 357ae319fc): Json.decodeAll with four laws, and a 400 whose details.problems lists every problem with the body's layout, at most 20. Waits for D4194, except 566fd978ba (Json.brief writes only the start), which merges at once. Model result: Fable, worked, 15 min (est. 45). A missing field's at becomes the field's own path in that list (orchestrator's call).\n\nBranch finished at 1f56455039: a missing field's at is the field's own path, direction marks escaped, main merged. Chapter 12's change is in every-refusal.md, As built. Waits for D4194.",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -74909,8 +74909,8 @@
     {
       "id": 7823,
       "title": "Text.toUpper and Char.toUpper are missing from the library",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature",
@@ -74947,7 +74947,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Step 1 of docs/proposals/openapi.md (SW-7818). Requests only; answers wait for D4196.",
+      "body": "Step 1 of docs/proposals/openapi.md (SW-7818). Requests only; answers wait for D4196.\n\nBuilt and read (lane/SW-7825, dd019f4e28): Http.OpenApi.document; accepts and answers unchanged. Next batch; prelude hashes to record. Model result: Fable, worked, 12 min (est. 35).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -74995,6 +74995,53 @@
       ],
       "epic": "microservice",
       "body": "SW-7637 found that only Json.Reader.digits is slow (113 s for a million digits); Text.toNat takes about 1 s. Removes the refusal SW-7777 added and the digits condition in SW-7721's round trip.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7829,
+      "title": "OpenAPI document: two types with one name share an entry under components (the first wins, silently), and routes differing only in a hole's name become two paths",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7825. Described.Shape holds a type's short name only; a shape with its namespace would fix the first. OpenAPI treats /a/{id} and /a/{name} as one template.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7830,
+      "title": "A second service written by a newcomer: one that keeps data between requests, reads settings and a secret, and saves to a file",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "After SW-7769's first trial. Different in kind from the guide's quotes service. Findings become tickets.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7831,
+      "title": "E-AUTO-FALSE on a failed lookup prints the whole lookup expression; a library function has no way to give its own words for a failed auto condition",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "From SW-7788's paper. Related to D4189 (a type's own words for a refused value).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
