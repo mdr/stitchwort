@@ -1,5 +1,5 @@
 {
-  "next": 8087,
+  "next": 8091,
   "tickets": [
     {
       "id": 47,
@@ -74987,8 +74987,8 @@
     {
       "id": 7826,
       "title": "audit's list of what a program can touch counts every operation a handler has an arm for, so a program that only reads a file is listed with file.write",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -77986,7 +77986,7 @@
     {
       "id": 8007,
       "title": "SHA-256 of a text for programs, once SW-8000's natives are in; Sql.Migrate then hashes its files itself",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77997,7 +77997,10 @@
       "body": "Found by SW-8001: the runner borrows the database's sha256.\n\nSql.Migrate.hashed is pure, through Crypto.sha256Hex; recorded hashes unchanged, checked three ways. Model result: Fable, worked.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "30da94ebc8",
+        "b04c8103c8"
+      ]
     },
     {
       "id": 8008,
@@ -78216,7 +78219,7 @@
     {
       "id": 8021,
       "title": "Std.Sql takes fields where it takes columns: .orderBy (.id), .where (.owner) (Sql.is owner), no column declarations",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -78224,7 +78227,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "After SW-7788 merges and SW-8009 is done. docs/proposals/field-values/sql-columns.sw. How the condition reads is D4210, provisional.",
+      "body": "After SW-7788 merges and SW-8009 is done. docs/proposals/field-values/sql-columns.sw. How the condition reads is D4210, provisional.\n\nServices declare no columns: sql-service 11 to 0, the loans service 10 to 0. Tests are Sql.Test values, and Sql.Test.on is the one place a test meets a field. Model result: Fable, worked, 64 min (est. 90).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78264,15 +78267,15 @@
     {
       "id": 8024,
       "title": "One write that makes several numbers: Sql.Add db a with one then, so add.then, write.thenAdd and a chain are one operation",
-      "status": "next",
-      "agent": "",
+      "status": "backlog",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature",
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Sketch in docs/proposals/sql-library.md, 'The made column is the table's own' (SW-8009).",
+      "body": "Sketch in docs/proposals/sql-library.md, 'The made column is the table's own' (SW-8009).\n\nModelled, not built (orchestrator's call): one then for all makes existing programs longer and weakens savedIs. A variant that keeps every law (thenAdd answers both numbers) waits for a program that makes two numbers in one write; a transaction with two adds does it today. docs/proposals/sql-library/one-add.md.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78328,7 +78331,7 @@
     {
       "id": 8028,
       "title": "Text equality follows a nondeterministic collation if the database has one: check the collation when connecting",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78336,7 +78339,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "is and group by on text use the database's own equality; the model's is exact. Sql.verify could stop on a column with a nondeterministic collation. Found by SW-8006.",
+      "body": "is and group by on text use the database's own equality; the model's is exact. Sql.verify could stop on a column with a nondeterministic collation. Found by SW-8006.\n\nSql.verify stops on a schema column under a nondeterministic collation; a database's default can't be one (PostgreSQL 18's manual). Run on a real server. Model result: Fable, worked, 21 min for the three (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78392,7 +78395,7 @@
     {
       "id": 8032,
       "title": "A std helper that runs a service's respond over a scripted network, and Http.Status names for 503 and its neighbours",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78400,7 +78403,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Guide chapter 12's calling-service.sw needs a 15-line host record. Found by SW-7989.",
+      "body": "Guide chapter 12's calling-service.sw needs a 15-line host record. Found by SW-7989.\n\nDone with SW-8028 on lane/SW-8028. Model result: Fable, worked.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78499,7 +78502,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "docs/proposals/computing-through-abstract.md, finding 1: if a home theorem's statement shows the constructor, def grab [pass: Pass] (same: Pass.use pass 0 = Pass.use pass 0): Pass := pass, then grab Pass.shown checks outside the home. Fix sketched there; must not refuse ordinary programs (a Bag solved from a lemma's statement), nor proofs.\n\nFirst round: every route that built a hidden value is refused, 0 firings in std, 62 examples and six AoC days. Being narrowed: a field read of a home's own value must stay allowed. Then a review here.",
+      "body": "docs/proposals/computing-through-abstract.md, finding 1: if a home theorem's statement shows the constructor, def grab [pass: Pass] (same: Pass.use pass 0 = Pass.use pass 0): Pass := pass, then grab Pass.shown checks outside the home. Fix sketched there; must not refuse ordinary programs (a Bag solved from a lemma's statement), nor proofs.\n\nFirst round: every route that built a hidden value is refused, 0 firings in std, 62 examples and six AoC days. Being narrowed: a field read of a home's own value must stay allowed. Then a review here.\n\nSecond round read the callee's body to decide, so a body's change could refuse callers elsewhere: turned back (orchestrator's call). Rule: by the parameter's type and marks alone; a program's own function over an index the home states with a hidden constructor is refused, with a remedy in the message. If it isn't simple to explain, a paper first.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78571,7 +78574,7 @@
     {
       "id": 8043,
       "title": "let p <- match … with no stated type fails its first try in every arm, then passes on a retry; with a real error in the code the message blames an implicit instead",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78582,7 +78585,10 @@
       "body": "Found by SW-7996. 'Ok (Count window at, after)' is reported as 'expected _a, but this has type (Option _a2, List Token)'. The retries nest (pure_first in propagate_failed in pure_first): about four tries per level of nested let <- and if.\n\nA match on variables is first checked with its type's unknowns not depending on them, undone if that fails. The full Sql.Written.item cut: 23.4M to 8.9M steps, 47 retries to 0. Hashes over examples, projects and std to be checked with batch 43. Model result: Fable, worked, 67 min (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "30da94ebc8",
+        "a4bee4a5b4"
+      ]
     },
     {
       "id": 8044,
@@ -78702,8 +78708,8 @@
     {
       "id": 8051,
       "title": "Guide chapter: a service with a database, from tables to a proved rule (every request is a step)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:docs",
@@ -78718,7 +78724,7 @@
     {
       "id": 8052,
       "title": "Native code crashes (SIGSEGV, exit 139, nothing printed) where the machine says 'ran out of resources'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -78729,7 +78735,10 @@
       "body": "Found by SW-8000's review, already on main. let slow := Crypto.pbkdf2HmacSha256 p p, then [1].map slow, then [Nat.pow 2 (n + 67)].map slow under run --native; the same with Text.repeat \"ab\" on batch 39's compiler. Probe: docs/reviews/SW-8000-probes/native-crash.sw.txt (input 3). Should: print what was printed before, then 'ran out of resources'.\n\nCause: sw_apply_prepare left the apply plan's rest unset when a native applied as a function value ran out of steps, and compiled code then released that many values. One line in crates/rt/src/native_abi.rs. Never a wrong result. Model result: Fable, worked, 55 min (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "17383684fe",
+        "d4cf948c0b"
+      ]
     },
     {
       "id": 8053,
@@ -78794,7 +78803,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-7969's warnings lane, which makes it warn (W-NO-EFFECT). call_performs judges a computed head by whether the head expression performs. Moves terms. Check the same call as a let's value and as an argument, in test bodies, proof blocks, interface methods and local methods.",
+      "body": "Found by SW-7969's warnings lane, which makes it warn (W-NO-EFFECT). call_performs judges a computed head by whether the head expression performs. Moves terms. Check the same call as a let's value and as an argument, in test bodies, proof blocks, interface methods and local methods.\n\nWider than a dropped line: let chosen := (if c then loud else quiet) 2 ran nothing at the let and then ran at each use, twice in one string; a named call runs once, at the let. Orchestrator's call: the fix makes both the same, as docs/syntax.md says. Being finished on Overmind; then a separate review.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78874,7 +78883,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-8021: [auto plain: field.steps.length = 1] at .with (.id), Sql.to (.owner) \"eve\" in a list. It should wait as the section does; then Std.Sql can refuse .weight.grams as a column. Probe docs/proposals/field-values/sql-places.sw on lane/SW-8021.\n\nAn automatic proof waits for what its proposition mentions, then is searched once more. named-if-literals: four hashes moved (first elaboration now succeeds). Separate review running. Model result: Fable, worked, 40 min (est. 60).",
+      "body": "Found by SW-8021: [auto plain: field.steps.length = 1] at .with (.id), Sql.to (.owner) \"eve\" in a list. It should wait as the section does; then Std.Sql can refuse .weight.grams as a column. Probe docs/proposals/field-values/sql-places.sw on lane/SW-8021.\n\nAn automatic proof waits for what its proposition mentions, then is searched once more. named-if-literals: four hashes moved (first elaboration now succeeds). Separate review running. Model result: Fable, worked, 40 min (est. 60).\n\nReviewed (docs/reviews/SW-8061-proof-waits-review.md): merge; three small edits asked for first (a bound by construction, two flags undone with the search, comments).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78914,7 +78923,7 @@
     {
       "id": 8064,
       "title": "audit --trust lists the meanings given to SQL text (Sql.Checked.meaning, or a Sql.Meant built by hand)",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78925,7 +78934,9 @@
       "body": "D4209 (provisional) says the audit lists them. crates/driver/src/trust.rs, found as reached.unnamed finds callers of IO.host.\n\naudit lists the meanings main reaches and those each theorem rests on; --trust gives file, line and text; JSON meanings. Model result: Fable, worked, 30 min (est. 35).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "7e735a109d"
+      ]
     },
     {
       "id": 8065,
@@ -78978,7 +78989,7 @@
     {
       "id": 8068,
       "title": "everyRespond's plain form is refused even with rows in one order: second cause not traced",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -79058,7 +79069,7 @@
     {
       "id": 8073,
       "title": "A program run by Sql.overPostgres can't use Entropy itself (E-DUPLICATE): name it in the program's row as Net and Clock are",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -79069,7 +79080,10 @@
       "body": "Found by SW-8000. A service that makes session tokens or ids meets it at once.\n\nOne row names Entropy beside Net and Clock; no written row in either service changed. Model result: Fable, worked, 20 min for this and SW-8007 (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "30da94ebc8",
+        "e80b6be168"
+      ]
     },
     {
       "id": 8074,
@@ -79138,8 +79152,8 @@
     {
       "id": 8078,
       "title": "audit finds the meanings given to SQL text by the full names of three definitions in Std.Sql: a registration a rename can't silently empty",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -79170,7 +79184,7 @@
     {
       "id": 8080,
       "title": "Sql.Migrate's apply has no scripted test: it runs only in run.sh against a real server",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -79178,7 +79192,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Found by SW-8007.",
+      "body": "Found by SW-8007.\n\nDone with SW-8028 on lane/SW-8028. Model result: Fable, worked.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -79275,6 +79289,70 @@
       ],
       "epic": "effects-native",
       "body": "Found by SW-8052.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8087,
+      "title": "A let's value is written into a call in place of its variable when the body takes the first way: weights.sum is in the term twice",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by the review of SW-8061 (finding 1); batch 41 does it too. First: does the program compute it twice?",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8088,
+      "title": "In [1, 2].map (k => hyp (.owner) 1 \"eve\") the automatic argument takes the lambda's own k, its type still open, as the proof",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Found by the review of SW-8061, on both compilers: refused with 'expected 1 = 1, but this has type Nat'. An unknown type shouldn't be solved to the proposition by an unrelated variable.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8089,
+      "title": "A computed call whose ability the enclosing function lacks is dropped with a warning, where a named call is an error (E-ABILITY)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8056. Making it an error refuses programs that check today, with a warning: Matt's call before building.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8090,
+      "title": "check --warnings FILE fails with 'required arguments were not provided: --std': say it goes with --std, or let it work",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8028.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
