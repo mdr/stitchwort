@@ -7,13 +7,16 @@ import Described.Written (Bounded, Digits, Quoted)
 --| OpenAPI 3.1 document (https://spec.openapis.org/oas/v3.1.0.html), which
 --| documentation pages and client generators read.
 --|
---|   import Std (Http)
+--|   import Std (Http, Json)
+--|   import Std.Http.Method (Get)
 --|
---|   def described: Json := Http.OpenApi.document "Quotes" "1" routes
+--|   def routes: Http.Routes e :=
+--|     [Http.Route.on Get (Http.Path.from "zones" |> .hole (Http.Hole.nat "id")) (id => Http.ok "zone ${id}")]
+--|
+--|   def described: Json := Http.OpenApi.document "Zones" "1" routes
 --|
 --|   test "what the service takes" :=
---|     Http.OpenApi.operations described == ["POST /quotes", "GET /zones/{id}", "HEAD /zones/{id}"]
---|       ∧ Http.OpenApi.undefined described == []
+--|     Http.OpenApi.operations described == ["GET /zones/{id}", "HEAD /zones/{id}"] ∧ Http.OpenApi.undefined described == []
 --|
 --| `described.toText` is the document, for a file or for a route of the
 --| service's own; nothing serves it unless the service says so.
