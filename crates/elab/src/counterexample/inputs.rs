@@ -679,7 +679,9 @@ impl<'g> Inputs<'g> {
         let mut made = 0;
         let mut sizes = vec![0; plans.len()];
         let mut stop = false;
-        let mut splits = |from: usize, left: usize| self.sums_to(plans, from, left, sums);
+        let mut splits = |at: usize, size: usize, left: usize| {
+            !self.tier(plans[at], size).is_empty() && self.sums_to(plans, at + 1, left, sums)
+        };
         compositions(
             total,
             plans.len(),
@@ -1541,13 +1543,15 @@ fn list_items(term: &Term) -> Option<Vec<Term>> {
 }
 
 /// Calls `each` with every way of writing `total` as `parts` sizes, in
-/// order, until it says to stop. Whether it was told to stop.
+/// order, until it says to stop. Whether it was told to stop. Part `i` is
+/// given `size`, with `left` for the parts after it, only where
+/// `splits(i, size, left)`.
 fn compositions(
     total: usize,
     parts: usize,
     sizes: &mut Vec<usize>,
     from: usize,
-    splits: &mut dyn FnMut(usize, usize) -> bool,
+    splits: &mut dyn FnMut(usize, usize, usize) -> bool,
     each: &mut dyn FnMut(&[usize]) -> bool,
 ) -> bool {
     if from + 1 >= parts {
@@ -1558,7 +1562,7 @@ fn compositions(
         return each(sizes);
     }
     for size in 0..=total {
-        if !splits(from + 1, total - size) {
+        if !splits(from, size, total - size) {
             continue;
         }
         sizes[from] = size;
@@ -1576,7 +1580,7 @@ mod tests {
     fn all(total: usize, parts: usize) -> Vec<Vec<usize>> {
         let mut found = Vec::new();
         let mut sizes = vec![0; parts];
-        compositions(total, parts, &mut sizes, 0, &mut |_, _| true, &mut |s| {
+        compositions(total, parts, &mut sizes, 0, &mut |_, _, _| true, &mut |s| {
             found.push(s.to_vec());
             true
         });
@@ -1595,7 +1599,7 @@ mod tests {
     fn splitting_stops_when_told() {
         let mut seen = 0;
         let mut sizes = vec![0; 2];
-        let finished = compositions(5, 2, &mut sizes, 0, &mut |_, _| true, &mut |_| {
+        let finished = compositions(5, 2, &mut sizes, 0, &mut |_, _, _| true, &mut |_| {
             seen += 1;
             seen < 3
         });
