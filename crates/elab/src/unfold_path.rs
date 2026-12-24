@@ -315,7 +315,7 @@ impl Walk<'_, '_, '_, '_> {
             let cx = self.cx.borrow();
             let g = cx.g();
             let mut env = cx.env.clone();
-            env.extend((0..under).map(|k| Value::var(self.level + k)));
+            env.extend((0..under).map(|k| Value::var_unmarked(self.level + k)));
             let Value::Call(opened_id, spine, _) = eval(&g, &env, &call)? else {
                 return Ok(call);
             };

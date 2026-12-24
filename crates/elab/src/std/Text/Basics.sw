@@ -113,8 +113,8 @@ def Text.trimEnd (text: Text): Text :=
 --| The characters in the opposite order: `"abc".reverse` is `"cba"`.
 def Text.reverse (text: Text): Text := MkText (List.reverseOnto (Text.toList text) [])
 
---| `f` on each character, in order: `"abc".map Char.toUpper` upper-cases it. `f` may perform
---| abilities, which run in character order.
+--| `f` on each character, in order: `"abc".map Char.toAsciiUpper` upper-cases it. `f` may
+--| perform abilities, which run in character order.
 def Text.map (text: Text) (f: Char → {e} Char): {e} Text := MkText (List.map (Text.toList text) f)
 
 --| The characters satisfying `p`, in order. `p` may perform abilities, which run in character order.

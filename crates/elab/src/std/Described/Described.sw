@@ -129,16 +129,6 @@ def Described.readItems (read: Described.Data → Result a Described.Refusal):
   | _, [] => Ok []
   | index, [item, ..rest] => Described.consItem index (read item) (Described.readItems read (index + 1) rest)
 
---| A list's items are read back from their data, from any place on, by a
---| reader that reads back each item's.
-theorem Described.readItemsMap ∀ (toData: a → Described.Data) (fromData: Described.Data → Result a Described.Refusal)
-    (index: Nat) (xs: List a)
-    (back: ∀ (x: a) => fromData (toData x) = Ok x):
-    Described.readItems fromData index (xs.map toData) = Ok xs :=
-  match xs with
-    | [] => byComputing
-    | [x, ..rest] => rewrite back x, Described.readItemsMap toData fromData (index + 1) rest back
-
 --| The named records and unions a shape is inside, innermost first: what an
 --| `SRef` may name.
 type Described.Scope = { enclosing: List (Text, Described.Shape) }

@@ -143,10 +143,10 @@ fn declared_row(cx: &Ctx, id: stitchwort_core::DefId) -> Option<crate::effects::
         if let Some((row, _)) = crate::effects::comp_parts_at(cx, level, &ty).ok()? {
             return Some(row);
         }
-        let Value::Pi(_, _, _, cod, _) = force(&cx.g(), ty).ok()? else {
+        let Value::Pi(_, _, _, cod, binder) = force(&cx.g(), ty).ok()? else {
             return None;
         };
-        ty = cod.apply(&cx.g(), Value::var(level)).ok()?;
+        ty = cod.open(&cx.g(), level, binder).ok()?;
         level += 1;
     }
 }

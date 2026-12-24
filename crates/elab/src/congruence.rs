@@ -795,7 +795,7 @@ fn validate_statement(
                 ltel[j].name
             )));
         }
-        let env: Vec<Value> = (0..i).map(Value::var).collect();
+        let env: Vec<Value> = (0..i).map(Value::var_unmarked).collect();
         let a = eval(g, &env, &moved)?;
         let b = eval(g, &env, &ftel[i].ty)?;
         if !stitchwort_core::value::conv(g, i, &a, &b)? {

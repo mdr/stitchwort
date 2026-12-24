@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: `Now` is an ability, not a type or a value
+    ╭─[ reject/ability-as-type-argument.sw:11:24 ]
+    │
+ 11 │ def handlers: Handlers Now := { run = () => Now.now () }
+    │                        ─┬─  
+    │                         ╰─── abilities go in a function type's row: `-> {State s} …`
+    │ 
+    │ Note: an ability isn't a type, so it can't be a type's argument, and neither can a row of them: abilities go on a function's arrow, `A → {Now} B`, so write the function that performs `Now` and give it that type
+────╯

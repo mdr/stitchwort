@@ -52,18 +52,6 @@ test "Json.fits: a bounded number over 2^53 − 1 is not read back; the others a
   ]
     == [True, False, False, True, False, False, True, True]
 
-test "Json.fits: a number in quotes of over 1,000 digits is not read back; one in digits is" :=
-  let longest := 10.pow 1000 - 1
-  let longer := 10.pow 1000
-  [
-    (Json.Tests.fits (SNat Quoted) (DNat longest), Json.Tests.readBack (SNat Quoted) (DNat longest)),
-    (Json.Tests.fits (SNat Quoted) (DNat longer), Json.Tests.readBack (SNat Quoted) (DNat longer)),
-    (Json.Tests.fits (SInt Quoted) (DInt (-longest.toInt)), Json.Tests.readBack (SInt Quoted) (DInt (-longest.toInt))),
-    (Json.Tests.fits (SInt Quoted) (DInt (-longer.toInt)), Json.Tests.readBack (SInt Quoted) (DInt (-longer.toInt))),
-    (Json.Tests.fits (SNat Digits) (DNat longer), Json.Tests.readBack (SNat Digits) (DNat longer))
-  ]
-    == [(True, True), (False, False), (True, True), (False, False), (True, True)]
-
 test "Json.fits: a reference inside an option must name a record or union" :=
   let inList := Described.Scope.empty.inside (SRecord "Outer" [])
   [
@@ -141,3 +129,14 @@ theorem Json.Tests.treeDecodeEncode ∀ (tree: Json.Tests.Tree): Json.decode (Js
 theorem Json.Tests.treesDecodeEncode ∀ (trees: List (Option Json.Tests.Tree)):
     Json.decode (Json.encode trees) = Ok trees :=
   (Json.faithfulList (Json.faithfulOption Json.Tests.treeFaithful)).decodeEncode trees
+
+-- `Json.wholeIsByPower` proves this for every number; the test runs the
+-- compiled program, whose text and number operations are native.
+test "Json: a number with a fraction is whole as the power of ten says, over digits, signs and places" :=
+  let sizes := [0, 1, 7, 10, 90, 100, 105, 1200, 12000, 12005, 7000000, 9007199254740991, 9007199254740992,
+    90071992547409910, 90071992547409920000, 90071992547409910000, 123456789012345678901234567890000000000,
+    100000000000000000000000000000000000000000]
+  let numbers := sizes.flatMap (size =>
+    [size.toInt, size.toInt.neg].flatMap (digits => (List.range 1 44).map (places => (digits, places))))
+  numbers.all ((digits, places) =>
+    Json.Number.whole { digits, exponent = places.toInt.neg } == Json.wholeByPower digits places)

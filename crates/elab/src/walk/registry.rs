@@ -605,7 +605,7 @@ pub(super) fn fit_type(
                         }
                     }
                     if let [level] = found[..] {
-                        let var = Value::var(level);
+                        let var = Value::var_unmarked(level);
                         if crate::undo::unify(cx, &v, &var)? {
                             v = var;
                         }

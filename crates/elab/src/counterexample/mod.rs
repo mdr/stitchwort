@@ -633,7 +633,7 @@ impl Elaborator {
                 slots.push(Slot::Proof);
                 let level = cx.level();
                 cx.bind(&x, dom);
-                cod.apply(g, Value::var(level))
+                cod.apply(g, cx.env[level].clone())
             } else if icit == Icit::Auto
                 && crate::interfaces::interface_goal(self, &dom)
                     .map_err(failed)?
@@ -665,7 +665,7 @@ impl Elaborator {
                 });
                 let level = cx.level();
                 cx.bind(&x, dom);
-                cod.apply(g, Value::var(level))
+                cod.apply(g, cx.env[level].clone())
             };
             ty = force(g, next.map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
         }
@@ -1549,7 +1549,7 @@ mod statement_tests {
             let nat = Value::Data(nat, Vec::new().into());
             let cx = Ctx::from_parts(
                 e,
-                vec![Value::var(0)],
+                vec![Value::var_unmarked(0)],
                 vec![nat],
                 vec!["e".into()],
                 Span::NOWHERE,

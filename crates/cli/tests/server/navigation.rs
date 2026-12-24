@@ -88,6 +88,31 @@ fn a_file_to_a_file() {
     assert!(json.contains(r#""binder":{"name":"xs","file":0,"range":[0,7,0,9]}"#));
 }
 
+/// What `@[json]` generates for a type isn't in the source, so it isn't in
+/// the index: an outline or a symbol search lists the type alone.
+#[test]
+fn what_a_mark_generates_stays_out_of_the_index() {
+    let dir = project(
+        "mark",
+        &[(
+            "one.sw",
+            "import Std (Json, Text)\n\n@[json]\ntype Parcel = { postcode: Text }\n\ndef sample: Text := Json.encodeText ({ postcode = \"EH1\" }: Parcel)\n",
+        )],
+    );
+    let output = stitchwort(&dir, &["check", "--index", "out.json", "one.sw"]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let json = std::fs::read_to_string(dir.join("out.json")).unwrap();
+    assert!(json.contains(r#""name":"Main.Parcel""#), "{json}");
+    assert!(
+        !json.contains("%json") && !json.contains("%instJson"),
+        "{json}"
+    );
+}
+
 /// A name written twice in an arm's patterns compares the two
 /// (docs/proposals/equality-patterns.md): the later occurrence is a use of
 /// the first binder, so go to definition and rename reach the first.

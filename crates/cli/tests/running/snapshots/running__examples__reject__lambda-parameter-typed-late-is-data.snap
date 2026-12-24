@@ -1,0 +1,18 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/lambda-parameter-typed-late-is-data.sw:13:50 ]
+    │
+ 13 │   app (n => app (m => (let y: q n → q m := (z => z); (byComputing: Nat = Nat))) 2) 1
+    │                                                  ┬  
+    │                                                  ╰── expected `q m`, but this has type `q n`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/lambda-parameter-typed-late-is-data.sw:17:39 ]
+    │
+ 17 │   appP (h => app (n => (let y: q n := x; (byComputing: Nat = Nat))) 3) k
+    │                                       ┬  
+    │                                       ╰── expected `q n`, but this has type `q 1`
+────╯

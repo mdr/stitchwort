@@ -9,9 +9,11 @@
 --| permissions. Checking and testing never do: in a test,
 --| [`Files.simulate`] runs the same code against a [`Disk`] held in memory.
 --|
+--|   import Std (Disk, FileError, Files, Path)
+--|
 --|   def shout (path: Path): {Files} (Result () FileError) := match Files.read path with
 --|     | Err error => Err error
---|     | Ok text => Files.write (path, text.toUpper)
+--|     | Ok text => Files.write (path, text.toAsciiUpper)
 --|
 --|   test "shout a missing file" :=
 --|     (Files.simulate Disk.empty (() => shout "a.txt".toPath)).snd == Err (NotFound "a.txt".toPath)
@@ -351,13 +353,20 @@ def Files.infoAnswer (path: Path): (answer: Host.Wire) → Result FileInfo FileE
 --| Runs `prog` on the real disk, with the program's own permissions:
 --| what `main` wraps its body in.
 --|
+--|   import Std (Fail, Files, IO)
+--|
 --|   def main(): {IO, Fail} () := Files.onDisk (() =>
 --|     let notes := (Files.read "notes.txt".toPath).mapError .show |> .orFail
 --|     IO.print notes)
 --|
 --| Symbolic links are followed. A write replaces the file whole, or creates
---| it, and never creates a folder. Where there is no disk (a browser, and
---| under [`IO.simulate`]) every operation is an [`OtherError`].
+--| it, and never creates a folder. The text goes to a file beside it named
+--| `.NAME.PID-N.tmp`, which then takes its place, so a program ended in the
+--| middle of a write leaves the old file whole. Ended by Ctrl-C or SIGTERM
+--| it removes that temporary file; killed outright (`kill -9`, a power cut),
+--| or ended by any signal under `--js`, it can leave it there. Where there
+--| is no disk (a browser, and under [`IO.simulate`]) every operation is an
+--| [`OtherError`].
 def Files.onDisk (prog: () → {Files, IO | e} a): {IO | e} a :=
   handle prog() with
     | return result => result

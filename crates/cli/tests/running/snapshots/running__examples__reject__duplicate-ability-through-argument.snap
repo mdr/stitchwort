@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DUPLICATE] Error: `Log` appears twice in this row
+    ╭─[ reject/duplicate-ability-through-argument.sw:12:26 ]
+    │
+ 12 │ ╭─▶ def both(): {Log} Nat := announced (() =>
+    ┆ ┆   
+ 14 │ ├─▶   1)
+    │ │          
+    │ ╰────────── here
+    │     
+    │     Note 1: a row has each ability at most once
+    │     
+    │     Note 2: a row variable (`e` in `{Log | e}`) can't stand for a row that has `Log` already: a function that performs `Log` itself and adds what its argument performs to the same row was given an argument that performs `Log` too
+    │     
+    │     Note 3: give that argument an ability of its own in place of `Log` and handle it round the call, or call a function whose argument may perform `Log`
+────╯

@@ -217,6 +217,21 @@ impl<'t> Parser<'t> {
             }
             if self.peek() != Some(&Tok::Pipe) {
                 let mut diagnostic = self.unexpected("`|` and the fields to update");
+                // `Routes {Now}`: braces round names that start with a
+                // capital are a row of abilities, written where one can't go.
+                let inside = &self.tokens[start as usize + 1..self.pos];
+                if self.peek() == Some(&Tok::RBrace)
+                    && !inside.is_empty()
+                    && inside
+                        .iter()
+                        .all(|token| matches!(token.tok, Tok::Upper(_) | Tok::Comma))
+                {
+                    diagnostic = diagnostic.with_note(
+                        "if this is a row of abilities: a row can't be a type's argument. \
+                         Abilities go on a function's arrow, `A → {…} B`, so write the \
+                         function that performs them and give it that type",
+                    );
+                }
                 if block {
                     diagnostic = diagnostic.with_note(
                         "braces make a record or a record update; a proof block is written by \

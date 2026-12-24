@@ -183,6 +183,13 @@ theorem List.replicateLengthOfAll ∀ [auto eq: DecEq a] (x: a) (xs: List a)
       let same: y = x := DecEq.sound (Bool.andLeft all)
       rewrite same then Eq.cong (later => [x, ..later]) (List.replicateLengthOfAll x rest (Bool.andRight all))
 
+--| `count` copies of `x`, each put through `f`, are `count` copies of `f x`.
+theorem List.mapReplicate ∀ (count: Nat) (x: a) (f: a → b):
+    (List.replicate count x).map f = List.replicate count (f x) :=
+  match count with
+    | Zero => byComputing
+    | Succ k => Eq.cong (Cons (f x)) (List.mapReplicate k x f)
+
 --| `m + n` copies of `x` are `m` copies and then `n` copies:
 --| `replicate (m + n) x = replicate m x ++ replicate n x`.
 theorem List.replicateAdd ∀ (x: a) (m n: Nat): List.replicate (m + n) x = List.replicate m x ++ List.replicate n x :=

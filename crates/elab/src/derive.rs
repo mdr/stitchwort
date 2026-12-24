@@ -560,7 +560,7 @@ impl Elaborator {
             .iter()
             .map(|&r| Member {
                 data: r,
-                args: (0..np).map(Value::var).collect(),
+                args: (0..np).map(Value::var_unmarked).collect(),
                 origin: String::new(),
                 owner: r,
                 prefix: "%".into(),
@@ -739,7 +739,7 @@ impl Elaborator {
         } else {
             vec![Member {
                 data: d,
-                args: (0..np).map(Value::var).collect(),
+                args: (0..np).map(Value::var_unmarked).collect(),
                 origin: String::new(),
                 owner: d,
                 prefix: "%".into(),
@@ -781,7 +781,7 @@ impl Elaborator {
                         }
                         // The field's type with the parameters and the
                         // fields before it as variables.
-                        let env: Vec<Value> = (0..np + i).map(Value::var).collect();
+                        let env: Vec<Value> = (0..np + i).map(Value::var_unmarked).collect();
                         let value = force(g, eval(g, &env, ty)?)?;
                         let Value::Eq(carrier, _, _) = value else {
                             return Ok(Err(format!(
@@ -824,7 +824,7 @@ impl Elaborator {
                     // The field's type with the parameters as variables
                     // `0..np`.
                     let env: Vec<Value> = (0..np)
-                        .map(Value::var)
+                        .map(Value::var_unmarked)
                         .chain((0..i).map(|_| unused()))
                         .collect();
                     let value = force(g, eval(g, &env, ty)?)?;
@@ -915,7 +915,7 @@ impl Elaborator {
                             .args
                             .iter()
                             .cloned()
-                            .chain((0..i).map(|j| Value::var(np + j)))
+                            .chain((0..i).map(|j| Value::var_unmarked(np + j)))
                             .collect();
                         let Value::Eq(carrier, _, _) = force(g, eval(g, &env, ty)?)? else {
                             return in_container(&format!(
@@ -1025,7 +1025,7 @@ impl Elaborator {
                 if *is_type && !from_ord[j] {
                     cx.bind_hidden(
                         format!("%dict{j}").as_str().into(),
-                        Value::Data(interface, vec![Value::var(j)].into()),
+                        Value::Data(interface, vec![Value::var_unmarked(j)].into()),
                     );
                 }
             }
@@ -1287,7 +1287,7 @@ impl Elaborator {
         // of the field family's `get`, as `pack` is, made a run of them
         // 1.8 times slower (SW-7299; docs/proposals/derived-linear.md).
         let env: Vec<Value> = (0..np)
-            .map(Value::var)
+            .map(Value::var_unmarked)
             .chain((0..k).map(|_| unused()))
             .collect();
         let field = eval(g, &env, &ctor.fields[k].1)?;
@@ -1478,7 +1478,7 @@ impl Elaborator {
         let mut fields = Vec::with_capacity(n);
         for k in 0..n {
             let env: Vec<Value> = (0..np)
-                .map(Value::var)
+                .map(Value::var_unmarked)
                 .chain((0..k).map(|_| unused()))
                 .collect();
             fields.push(eval(g, &env, &ctor.fields[k].1)?);
@@ -1701,7 +1701,7 @@ impl Elaborator {
             let mut fields = Vec::with_capacity(n);
             for (k, (_, ty)) in ctor.fields.iter().enumerate() {
                 let env: Vec<Value> = (0..np)
-                    .map(Value::var)
+                    .map(Value::var_unmarked)
                     .chain((0..k).map(|_| unused()))
                     .collect();
                 fields.push(eval(g, &env, ty)?);
@@ -1898,7 +1898,7 @@ impl Elaborator {
                 let mut reads = Vec::new();
                 for k in (0..n).filter(|&k| Self::read_by_tag(ctor, k)) {
                     let env: Vec<Value> = (0..np)
-                        .map(Value::var)
+                        .map(Value::var_unmarked)
                         .chain((0..k).map(|_| unused()))
                         .collect();
                     let field = eval(g, &env, &ctor.fields[k].1)?;
@@ -2082,8 +2082,8 @@ impl Elaborator {
         // by the calls: evaluating a call of an `at` that is a cast would
         // unfold it, where one that matches on `s` stays a call.
         let env: Vec<Value> = (0..np)
-            .map(Value::var)
-            .chain((0..k).map(|j| Value::var(np + 2 + j)))
+            .map(Value::var_unmarked)
+            .chain((0..k).map(|j| Value::var_unmarked(np + 2 + j)))
             .collect();
         let mut field_ty = quote_internal(g, np + 2 + k, &eval(g, &env, &ctor.fields[k].1)?)?;
         for (j, &at) in earlier.iter().enumerate().rev() {
@@ -2505,7 +2505,7 @@ impl Elaborator {
                 .args
                 .iter()
                 .cloned()
-                .chain((0..i).map(|j| Value::var(np + j)))
+                .chain((0..i).map(|j| Value::var_unmarked(np + j)))
                 .collect();
             Ok(quote_internal(
                 g,
@@ -3416,6 +3416,7 @@ fn type_named_std(span: stitchwort_syntax::Span) -> Diagnostic {
     .with_note("choose another name for the type")
 }
 
+/// What `STITCHWORT_TRACE_DERIVE` prints for a failed derivation.
 fn derive_failure_report(
     data: &str,
     what: &str,

@@ -37,7 +37,7 @@ import Json.Whole (Whole, Fraction, TooBig)
 --| The promise that values of `a` can be written as JSON and read back: an
 --| instance holds the description of `a` that [`Json.encode`] and
 --| [`Json.decode`] work from. The library gives instances for text,
---| booleans, `SafeNat`, `SafeInt`, lists, options, maps with text keys and
+--| booleans, `SafeNat`, `SafeInt`, lists, options, maps with text or number keys and
 --| `Json`. A function has none, and neither has a plain `Nat` or `Int`
 --| ([`Json.digits`] says why).
 --|
@@ -203,14 +203,9 @@ def Json.toNat (written: Described.Written) (json: Json): Result Described.Data 
     if exponent == 0 then Ok (DNat value) else Json.mismatch "a whole number written out in full" json
   | Digits, JNumber _ => Json.mismatch "a whole number of 0 or more" json
   | Quoted, JText text =>
-    -- Asked first: reading a number costs more than its length, and the
-    -- text may be as long as the whole body.
-    if text.length > Json.maxDigits then
-      Json.mismatch "a whole number of at most ${Json.maxDigits} digits in quotes" json
-    else
-      match text.toNat with
-        | Some value => if value.toText == text then Ok (DNat value) else Json.mismatch "a whole number in quotes" json
-        | None => Json.mismatch "a whole number in quotes" json
+    match text.toNat with
+      | Some value => if value.toText == text then Ok (DNat value) else Json.mismatch "a whole number in quotes" json
+      | None => Json.mismatch "a whole number in quotes" json
   | Quoted, _ => Json.mismatch "a whole number in quotes" json
   | _, _ => Json.mismatch "a whole number" json
 
@@ -225,13 +220,9 @@ def Json.toInt (written: Described.Written) (json: Json): Result Described.Data 
   | Digits, JNumber number =>
     if number.exponent == 0 then Ok (DInt number.digits) else Json.mismatch "a whole number written out in full" json
   | Quoted, JText text =>
-    -- One more than a `Nat`'s, for the sign.
-    if text.length > Json.maxDigits + 1 then
-      Json.mismatch "a whole number of at most ${Json.maxDigits} digits in quotes" json
-    else
-      match text.toInt with
-        | Some value => if value.toText == text then Ok (DInt value) else Json.mismatch "a whole number in quotes" json
-        | None => Json.mismatch "a whole number in quotes" json
+    match text.toInt with
+      | Some value => if value.toText == text then Ok (DInt value) else Json.mismatch "a whole number in quotes" json
+      | None => Json.mismatch "a whole number in quotes" json
   | Quoted, _ => Json.mismatch "a whole number in quotes" json
   | _, _ => Json.mismatch "a whole number" json
 
@@ -474,9 +465,11 @@ instance List.instJsonCodec [auto codec: Json.Codec a]: Json.Codec (List a) :=
 instance Option.instJsonCodec [auto codec: Json.Codec a]: Json.Codec (Option a) :=
   { described = Described.option codec.described }
 
---| A type that can be an object's key: text, or a type that is text
---| underneath. `toText` writes a key and `fromText` reads it back, or says
---| why it can't.
+--| A type that can be an object's key: text, a number (written as its
+--| digits), or a type that is one of those underneath. `toText` writes a key and `fromText` reads it back, or says
+--| why it can't. An instance should read back every key it writes
+--| ([`Json.FaithfulKey`]): then no two keys share a text, and a map is read
+--| back from its JSON ([`Json.faithfulMap`]).
 interface Json.Key (k: Type) = {
   toText: k → Text,
   fromText: Text → Result k Text
@@ -484,9 +477,68 @@ interface Json.Key (k: Type) = {
 
 instance Text.instJsonKey: Json.Key Text := { toText = text => text, fromText = text => Ok text }
 
---| A map is a JSON object, its entries in key order, where its keys are
---| text ([`Json.Key`]). A map with other keys has no JSON form: use a list
---| of entries.
+--| Why a text isn't a number key.
+def Json.Key.notNumber (kind text: Text): Text :=
+  "the key \"${text.showingDirection}\" isn't ${kind} written the one way a key is: digits alone, with no zero in front, no plus sign and no spaces"
+
+--| The number a key's text writes, if it writes it the one way
+--| [`Nat.toText`] does: `"7"` is 7, and `"07"`, `"+7"` and `" 7"` are
+--| refused, so that no two keys of an object are one number.
+def Json.Key.readNat (text: Text): Result Nat Text :=
+  text.toNat.flatMap (number => if number.toText == text then Some number else None)
+    |> .toResult (Json.Key.notNumber "a whole number from 0 up" text)
+
+--| The whole number a key's text writes, if it writes it the one way
+--| [`Int.toText`] does: `"-7"` is -7, and `"-0"`, `"-07"` and `"+7"` are
+--| refused.
+def Json.Key.readInt (text: Text): Result Int Text :=
+  text.toInt.flatMap (number => if number.toText == text then Some number else None)
+    |> .toResult (Json.Key.notNumber "a whole number" text)
+
+--| A `Nat` as an object's key is its digits: `{"7": …}`. A key is text in
+--| JSON, so every reader keeps all of its digits, and a plain `Nat` of any
+--| size is as exact here as a `SafeNat`. (As a value a plain `Nat` has no
+--| JSON form of its own, [`Json.digits`]: that rule is about JSON numbers,
+--| which some readers round.) Reading takes exactly what writing gives
+--| ([`Json.Key.readNat`], [`Json.faithfulKeyNat`]).
+--|
+--| For a key type of a program's own that wraps a number, write its
+--| instance from this one:
+--|
+--| ```stitchwort
+--|   type ToolId = { value: Nat }
+--|
+--|   instance ToolId.jsonKey: Json.Key ToolId :=
+--|     { toText = id => id.value.toText, fromText = text => (Json.Key.readNat text).map (value => { value }) }
+--| ```
+instance Nat.instJsonKey: Json.Key Nat := { toText = Nat.toText, fromText = Json.Key.readNat }
+
+--| An `Int` as an object's key is its digits, with a minus sign below zero:
+--| `{"-7": …}`; see [`Nat.instJsonKey`].
+instance Int.instJsonKey: Json.Key Int := { toText = Int.toText, fromText = Json.Key.readInt }
+
+--| A `SafeNat` as an object's key is its digits; see [`Nat.instJsonKey`].
+--| A key whose number is past a `SafeNat`'s bound is refused.
+instance SafeNat.instJsonKey: Json.Key SafeNat := {
+  toText = (.value.toText),
+  fromText = text =>
+    (Json.Key.readNat text).flatMap (number =>
+      (SafeNat.ofNat number).toResult
+        "the key \"${text.showingDirection}\" is past 9007199254740991, the most a SafeNat holds")
+}
+
+--| A `SafeInt` as an object's key is its digits; see [`SafeNat.instJsonKey`].
+instance SafeInt.instJsonKey: Json.Key SafeInt := {
+  toText = (.value.toText),
+  fromText = text =>
+    (Json.Key.readInt text).flatMap (number =>
+      (SafeInt.ofInt number).toResult
+        "the key \"${text.showingDirection}\" is outside ±9007199254740991, the most a SafeInt holds")
+}
+
+--| A map is a JSON object, its entries in key order, where its keys can be
+--| written as text ([`Json.Key`]: text, and numbers as their digits). A map
+--| with other keys has no JSON form: use a list of entries.
 instance Map.instJsonCodec [auto key: Json.Key k] [auto codec: Json.Codec v]: Json.Codec (Map k v [ord := o]) :=
   { described = Described.map codec.described key.toText key.fromText [ord := o] }
 

@@ -1,0 +1,70 @@
+-- Nine programs the compiler refuses (SW-7855). Add this whole file, or one
+-- of them, to the end of quotes.sw and run `stitchwort check` on it. Under
+-- each is its message, without the picture of the source.
+
+-- 1. a route handler that performs `Net` itself, served over `Net` (SW-7738)
+def dialling (request: Http.Request): {Net, Throw ApiError, Fail} Response :=
+  let _ := Net.askedToStop ()
+  Http.noContent
+
+def still: Http.Serve.Host e :=
+  { now = () => Instant.ofSeconds 0, elapsed = () => Duration.ofSeconds 0, pause = _ => (), say = _ => () }
+
+def m1(): {Net, Fail, Partial} () :=
+  Http.serveOver still Net.Interface.Loopback 8099 {} (request => Http.outcome dialling request)
+--   [E-DUPLICATE] Error: `Net` appears twice in this row
+--   Note 1: a row has each ability at most once
+--   Note 2: a row variable (`e` in `{A | e}`) can't stand for a signature that already contains `A`
+
+-- 2. the client's handler typed as if its program used no `Net` of its own
+def Client.narrow (prog: () → {Client | e} a): {Dial, Net, Clock | e} a :=
+  handle prog() with
+    | return result => result
+    | Client.send call, resume => resume (exchange call)
+
+def m2(): {Dial, Net, Clock, Fail, Partial} () := Client.narrow (() =>
+  Http.serveOver still Net.Interface.Loopback 8099 {} (request => Http.outcome overHttp request))
+--   [E-DUPLICATE] Error: `Net` appears twice in this row
+--   (and the two notes of 1)
+
+-- 3. the real client inside a route: the server performs `IO` too. Accepted
+--    with lane/SW-7768's `Http.serveWith`.
+def inside (request: Http.Request): {IO, Throw ApiError, Fail} Response := Client.real (() => overHttp request)
+
+def m3(): {IO, Fail, Partial} () := Http.serveWith (port := 8099) inside
+--   [E-DUPLICATE] Error: `IO` appears twice in this row
+--   (and the two notes of 1)
+
+-- 4. a service that refuses with its own type, under the paper's handler
+def m4 (ask: Ask): {Client, Throw ApiError} Quote := Rates.overHttp (() => priced ask)
+--   [E-TYPE-MISMATCH] Error: `Throw` is used with different arguments: `Refusal` and `ApiError`
+
+-- 5. a typed call that throws its problem, in a handler that refuses
+def Endpoint.fetch (endpoint: Endpoint a b) (to: Origin) (holes: a): {Client, Throw Problem} b :=
+  (endpoint.call to holes).orThrow
+
+def m5 (ask: Ask): {Client, Throw Problem, Throw ApiError} Rate := Rates.rate.fetch ratesAt ask.postcode
+--   [E-DUPLICATE] Error: `Throw` appears twice in this row
+--   Note: a row has each ability at most once
+
+-- 6. the server answers with something the endpoint doesn't promise
+def m6: Http.Routes e := [Endpoint.serve Rates.rate (postcode => 7)]
+--   [E-TYPE-MISMATCH] Error: type mismatch
+--   expected `Rate`, but this has type `Nat`
+
+-- 7. the client asks with the wrong thing in the address
+def m7(): {Client} Result Rate Problem := Rates.rate.call ratesAt 7
+--   [E-TYPE-MISMATCH] Error: type mismatch
+--   expected `Text`, but this has type `Nat`
+
+-- 8. the client reads a field the answer no longer has
+def m8(): {Client} Option Nat := (Rates.rate.call ratesAt "IV1").toOption.map (.pence)
+--   [E-UNKNOWN-FIELD] Error: `Rate` has no field or function `pence`
+--   Note 1: its fields are `zone`, `pencePer100g`, `ok`
+
+-- 9. a kind of failure forgotten
+def m9 (problem: Problem): Status := match problem with
+  | Unaddressed => Status.unprocessable
+  | Refused _ _ => Status.of 502
+  | Misread _ => Status.of 502
+--   [E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `Failed _`

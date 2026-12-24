@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/row-mismatch-shown-as-row.sw:13:37 ]
+    │
+ 13 │ def handlers: List (Handlers e) := [handler (() => Now.now ())]
+    │                                     ────────────┬────────────  
+    │                                                 ╰────────────── expected `Handlers e`, but this has type `Handlers {Now | _}`
+    │ 
+    │ Note: this performs `Now`: its row is `{Now | _}`, where `e` is expected. A row variable stands for whatever row its user chooses, so a value that performs an ability of its own doesn't fit it, and a row can't be written in its place. Abilities go on a function's arrow: write a function that performs `Now` (`A → {Now} B`) where this value is used
+────╯

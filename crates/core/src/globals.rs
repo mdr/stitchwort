@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use stitchwort_syntax::Span;
 
-use crate::term::{DataId, DefId, Name, Sort, Term};
+use crate::term::{DataId, DefId, Name, ProofMark, Sort, Term};
 use crate::value::Value;
 
 /// Where a declaration is in its admission (docs/proposals/kernel-admission.md).
@@ -800,6 +800,20 @@ pub struct FieldValidator {
     pub ctor: usize,
     pub field: usize,
     pub decision: Term,
+}
+
+impl Ctor {
+    /// A variable for each field, from level `base`, each with the mark of
+    /// its field's sort: the fields of this constructor as a pattern's.
+    pub fn field_vars(&self, base: usize) -> Vec<Value> {
+        (0..self.fields.len())
+            .map(|i| {
+                let mark = (self.field_sorts.get(i))
+                    .map_or(ProofMark::Unknown, |s| ProofMark::of_sort(*s));
+                Value::var_marked(base + i, mark)
+            })
+            .collect()
+    }
 }
 
 pub struct Ctor {

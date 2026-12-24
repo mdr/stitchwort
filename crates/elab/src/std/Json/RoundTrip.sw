@@ -1,7 +1,7 @@
 import Described.Data (DNat, DInt, DText, DBool, DList, DCase)
 import Described.Written (Bounded, Digits, Quoted)
 import Described.Shape (SNat, SInt, SText, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
-import Json.Whole (Whole)
+import Json.Whole (Whole, Fraction)
 
 -- What is written as JSON is read back: `Json.decodeEncode`, and the fact
 -- about data under it, `Json.toDataOfData`. Both are about JSON values;
@@ -11,14 +11,10 @@ import Json.Whole (Whole)
 -- checked against it value by value, or proved to pass it for every value.
 
 --| Whether a number of this size is written as `written` says and read
---| back: a `Bounded` one must be within 2^53 − 1, and a `Quoted` one have at
---| most [`Json.maxDigits`] digits, which is as long a text as the codec
---| reads a number from (an `Int` that is not negative is read from one
---| digit more, which this does not count on). One in `Digits` is any size.
+--| back: a `Bounded` one must be within 2^53 − 1, the others are any size.
 def Json.withinBound: (written: Described.Written) → (size: Nat) → Bool
   | Bounded, size => Nat.leq size 9007199254740991
-  | Quoted, size => Nat.digitCount size <= Json.maxDigits
-  | Digits, _ => True
+  | _, _ => True
 
 --| Whether none of the fields is written under the name `key`.
 def Json.unnamed (key: Text) (fields: List Described.Field): Bool := !(fields.any (.name == key))
@@ -131,6 +127,126 @@ theorem Json.wholeOfInt ∀ (digits: Int)
               | True => arithmetic
               | False => byComputing
 
+--| A number with `places` digits after the point as a whole number, by the
+--| power of ten: whole if `10 ^ places` divides the digits, and then their
+--| quotient by it. What [`Json.Number.whole`] gives for a negative exponent
+--| ([`Json.wholeIsByPower`]), where it asks the digits' text and works no
+--| power out.
+def Json.wholeByPower (digits: Int) (places: Nat): Json.Whole :=
+  let size := digits.natAbs
+  if size == 0 then Whole 0
+  else if places ≥ size.toText.length then Fraction
+  else if size % 10.pow places == 0 then Json.Whole.bounded digits.isNeg (size / 10.pow places)
+  else Fraction
+
+--| With a negative exponent, [`Json.Number.whole`] gives what the power of
+--| ten says, for every number of digits and every number of places. The
+--| digits' text, split `places` from the end, is the quotient's text and
+--| the low digits ([`Nat.toTextSplitAt`]); the low digits are all `0`
+--| exactly when the remainder is 0 ([`Nat.lowDigitsAllZero`]); and the
+--| quotient's text reads back as the quotient ([`Text.toNatToText`]).
+theorem Json.wholeIsByPower ∀ (digits: Int) (before: Nat):
+    Json.Number.whole { digits, exponent = NegSucc before } = Json.wholeByPower digits (before + 1) :=
+  match zero: digits.natAbs == 0 with
+    | True => byComputing
+    | False =>
+      match short: before + 1 ≥ digits.natAbs.toText.length with
+        | True => byComputing
+        | False =>
+          let within: before + 1 < digits.natAbs.toText.length := arithmetic
+          let size := digits.natAbs
+          let quotient := size / Nat.pow 10 (before + 1)
+          let cut := size.toText.length - (before + 1)
+          let split := Nat.toTextSplitAt (before + 1) size within
+          let front: size.toText.toList.take cut = quotient.toText.toList := Eq.cong .fst split
+          let back: size.toText.toList.drop cut = (Nat.lowDigits (before + 1) size).map Nat.digitChar :=
+            Eq.cong .snd split
+          rewrite front, back, Nat.lowDigitsAllZero (before + 1) size, Text.toNatToText quotient
+
+--| What [`Json.Whole.bounded`] finds of a size over 0 with the sign of
+--| `digits`: the number of that size and sign, within ±(2^53 − 1).
+theorem Json.boundedGives ∀ (digits: Int) (size: Nat) (number: Int)
+    (positive: 0 < size)
+    (found: Json.Whole.bounded digits.isNeg size = Whole number):
+    number.natAbs = size ∧ number.isNeg = digits.isNeg ∧ size ≤ 9007199254740991 :=
+  cases
+
+--| A number within ±(2^53 − 1) is what [`Json.Whole.bounded`] gives for its
+--| sign and size.
+theorem Json.boundedOf ∀ (number: Int)
+    (within: number.natAbs ≤ 9007199254740991):
+    Json.Whole.bounded number.isNeg number.natAbs = Whole number :=
+  cases
+
+--| If the power of ten finds a whole number, the digits are that number
+--| times the power, and it is within ±(2^53 − 1).
+theorem Json.wholeByPowerGives ∀ (digits number: Int) (places: Nat)
+    (found: Json.wholeByPower digits places = Whole number):
+    digits = number * (Nat.pow 10 places).toInt ∧ number.natAbs ≤ 9007199254740991 :=
+  let power := Nat.pow 10 places
+  match zero: digits.natAbs == 0 with
+    | True =>
+      let none: digits = 0 := Int.natAbsZero digits arithmetic
+      let same: number = 0 := cases
+      rewrite none, same then Both algebra byComputing
+    | False =>
+      match short: places ≥ digits.natAbs.toText.length with
+        | False =>
+          match exact: digits.natAbs % Nat.pow 10 places == 0 with
+            | True =>
+              let quotient := digits.natAbs / power
+              let product: digits.natAbs = quotient * power := arithmetic [Nat.divModEq digits.natAbs power]
+              let positive: 0 < quotient := match none: digits.natAbs / power with
+                | Zero => arithmetic
+                | Succ _ => arithmetic
+              let (size, sign, within) := Json.boundedGives digits quotient number positive found
+              let sameSign: digits.isNeg = (number * power.toInt).isNeg :=
+                rewrite Int.isNegMulPos number power (Nat.powSuccPos 9 places), sign
+              let sameSize: digits.natAbs = (number * power.toInt).natAbs :=
+                rewrite Int.natAbsMul number power.toInt, size then product
+              Both (Int.eqOfSignSize digits (number * power.toInt) sameSign sameSize) (rewrite size then within)
+
+--| A number within ±(2^53 − 1), times a power of ten, is found whole again
+--| by that power.
+theorem Json.wholeByPowerOf ∀ (number: Int) (places: Nat)
+    (within: number.natAbs ≤ 9007199254740991):
+    Json.wholeByPower (number * (Nat.pow 10 places).toInt) places = Whole number :=
+  let power := Nat.pow 10 places
+  let positive: 0 < power := Nat.powSuccPos 9 places
+  match zero: number.natAbs == 0 with
+    | True =>
+      let none: number = 0 := Int.natAbsZero number arithmetic
+      rewrite none, Int.zeroMul power.toInt
+    | False =>
+      let size := number.natAbs * power
+      let atLeast: power ≤ size := arithmetic [Nat.leMulLeft 1 number.natAbs power arithmetic]
+      let digitCount: places < Nat.digitCount size :=
+        Nat.powTenLt places (Nat.digitCount size) size atLeast (Nat.ltPowTenDigits size)
+      let nonzero: (size == 0) = False := arithmetic
+      let long: (places ≥ size.toText.length) = False := arithmetic [Nat.toTextLength size]
+      let remainder: size % power = 0 := Nat.modUnique size power number.natAbs 0 positive algebra
+      let quotient: size / power = number.natAbs := Nat.divUnique size power number.natAbs 0 positive algebra
+      rewrite Int.natAbsMul number power.toInt,
+          nonzero,
+          long,
+          remainder,
+          quotient,
+          Int.isNegMulPos number power positive then
+        Json.boundedOf number within
+
+--| A number with digits after the point is read as the whole number
+--| `number` exactly when it is `number`, its digits being `number` times
+--| the power of ten, and `number` is within ±(2^53 − 1). So `1200.0` is
+--| read as 1200, and no number is read as another.
+theorem Json.wholeWithPlacesIff ∀ (digits number: Int) (before: Nat):
+    Json.Number.whole { digits, exponent = NegSucc before } = Whole number
+      ↔ digits = number * (Nat.pow 10 (before + 1)).toInt ∧ number.natAbs ≤ 9007199254740991 :=
+  rewrite Json.wholeIsByPower digits before then
+    {
+      forward = Json.wholeByPowerGives digits number (before + 1),
+      backward = ((is, within) => rewrite is then Json.wholeByPowerOf number (before + 1) within)
+    }
+
 --| A `Nat` written as `written` says is read back.
 theorem Json.toNatOfNat ∀ (scope: Described.Scope) (written: Described.Written)
     (number: Nat) (bounded: Json.withinBound written number):
@@ -138,9 +254,7 @@ theorem Json.toNatOfNat ∀ (scope: Described.Scope) (written: Described.Written
   match written with
     | Bounded => rewrite Json.wholeOfInt (OfNat number) bounded
     | Digits => byComputing
-    | Quoted =>
-      let short: (Json.maxDigits < number.toText.length) = False := rewrite Nat.toTextLength number then arithmetic
-      rewrite short, Text.toNatToText number, DecEq.refl number.toText
+    | Quoted => rewrite Text.toNatToText number, DecEq.refl number.toText
 
 --| An `Int` written as `written` says is read back.
 theorem Json.toIntOfInt ∀ (scope: Described.Scope) (written: Described.Written)
@@ -149,16 +263,7 @@ theorem Json.toIntOfInt ∀ (scope: Described.Scope) (written: Described.Written
   match written with
     | Bounded => rewrite Json.wholeOfInt number bounded
     | Digits => byComputing
-    | Quoted =>
-      match number with
-        | OfNat size =>
-          let short: (Json.maxDigits + 1 < (OfNat size).toText.length) = False :=
-            rewrite Nat.toTextLength size then arithmetic
-          rewrite short, Text.toIntToText (OfNat size), DecEq.refl (OfNat size).toText
-        | NegSucc less =>
-          let short: (Json.maxDigits + 1 < (NegSucc less).toText.length) = False :=
-            rewrite Nat.toTextLength (Succ less) then arithmetic
-          rewrite short, Text.toIntToText (NegSucc less), DecEq.refl (NegSucc less).toText
+    | Quoted => rewrite Text.toIntToText number, DecEq.refl number.toText
 
 --| JSON read as a value of the record or union a reference names is read
 --| as `Some` of it where an option of the reference is expected.

@@ -1,0 +1,34 @@
+a plain select: 1 rows
+the tables: 0 rows; 0 rows; 0 rows; 0 rows; 0 rows
+the recorded run: Ok 1 name Ok 3 ["saw", "axe"] 22012 [] division by zero
+the tables, again: 0 rows; 0 rows; 0 rows; 0 rows; 0 rows
+the five tasks: True name Ok 3 Ok 1 True Ok 5 True, ["saw"], 1 out, 1 loans
+a missing reference: tool
+a refusal inside a transaction: True, 1 out, 1 loans
+a scope dropped inside another: True, 1 out, 1 loans
+errors outside a transaction: 42601 [] syntax error at or near "selct"
+    42P01 [] relation "nowhere" does not exist
+    22012 [] division by zero
+    23502 [] null value in column "name" of relation "tools" violates not-null constraint
+    23514 [tools_check] new row for relation "tools" violates check constraint "tools_check"
+    23505 [tools_name_key] duplicate key value violates unique constraint "tools_name_key"
+    23503 [loans_tool_fkey] insert or update on table "loans" violates foreign key constraint "loans_tool_fkey"
+    22003 [] value "99999999999999999999" is out of range for type bigint
+    22P02 [] invalid input syntax for type bigint: "one"
+    22003 [] value "3000000000" is out of range for type integer
+    22021 [] invalid byte sequence for encoding "UTF8": 0x00
+    42601 [] cannot insert multiple commands into a prepared statement
+    row [] column total has type number 1700, which has no cell
+    row [] column at has type number 1184, which has no cell
+    0 rows
+    1 out, 1 loans
+an error inside a transaction, swallowed: failed: the transaction wasn't saved: error 25P02
+after it: 1 out, 1 loans
+COMMIT in a failed block: 0 rows; 42601 [] syntax error at or near "selct"; 0 rows; 1 rows
+a constraint checked at the end: 0 rows; 23505 [later_n_key] duplicate key value violates unique constraint "later_n_key"; Err "the transaction wasn't saved: error 23505 (later_n_key)"; 1 rows
+null filters: 0 rows, 1 rows, 1
+a notice between rows: 4 rows
+stopped (fast) in a transaction: failed: the transaction wasn't saved: the connection was lost (08006)
+after it: 1 out, 1 loans
+stopped (immediate) in a transaction: failed: the transaction wasn't saved: the connection was lost (08006)
+after it: 1 out, 1 loans
