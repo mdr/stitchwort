@@ -77312,7 +77312,7 @@
     {
       "id": 7969,
       "title": "A default parameter is lost when its function is given a total row: 'still waiting for start' at every call that omits it",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -77320,7 +77320,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by the review of SW-7923; older than it for a lone function. docs/reviews/SW-7923-probes/reject/a5-default-alone.sw, a6-default-first-member.sw, a2-defaults.sw.",
+      "body": "Found by the review of SW-7923; older than it for a lone function. docs/reviews/SW-7923-probes/reject/a5-default-alone.sw, a6-default-first-member.sw, a2-defaults.sw.\n\nFixed on lane/SW-7969 (09ad316d88) with SW-7994. Each changes a term for a shape that checks today, to the one another spelling of the same call already gives; review running on Overmind before the merge.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77728,7 +77728,7 @@
     {
       "id": 7994,
       "title": "A method call that leaves out a last default argument doesn't count as applied when a tuple pattern binds it",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -77778,8 +77778,8 @@
     {
       "id": 7997,
       "title": "A failed faults = [] by decision shows its list cut to the first characters: show a short list of texts whole",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -77862,8 +77862,8 @@
     {
       "id": 8002,
       "title": "A write left as _ isn't inferred from its saved hypothesis, which has already computed to a hidden match",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -77973,7 +77973,9 @@
       "body": "typed-database.md section 3, step 4; Sql.Migrate.catalogue and Catalogue.read (SW-8001) are the parts. Trust list item 3 of sql-ability.md. SW-7999 stage 2 plans a comparison: use this.\n\nSql.verify: stops where a library statement could be answered otherwise than the model says, notes for the rest; 13 to 16 ms, one or two round trips; run on PostgreSQL 18.7. Model result: Fable, worked, 13 min (est. 35).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "d5122a3b27"
+      ]
     },
     {
       "id": 8009,
