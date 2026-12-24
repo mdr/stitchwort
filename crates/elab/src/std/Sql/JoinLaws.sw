@@ -386,12 +386,11 @@ theorem Sql.From.allowedAll ∀ [auto eq: DecEq row] (from: Sql.From db row) (st
   List.memPerm (from.rows state) answer (List.permSym answer (from.rows state) allowed) r found
 
 --| Two rows that go together on a pair of columns hold the same value
---| there: for a link, `Sql.Column.matchesSound Loans.reader Readers.id
---| loan reader together`, where `together` is
+--| there: for a link, `Sql.matchesSound (.reader) (.id) loan reader
+--| together`, where `together` is
 --| `Library.borrower.toTarget.matches loan reader = True`.
-theorem Sql.Column.matchesSound ∀ [auto stored: Sql.Stored a] (from: Sql.Column left a) (to: Sql.Column right a)
-    (l: left) (r: right)
-    (together: Sql.On.matches { left = from.field, right = to.field } l r = True):
+theorem Sql.matchesSound ∀ [auto stored: Sql.Stored a] (from: FieldOf left a) (to: FieldOf right a) (l: left) (r: right)
+    (together: Sql.On.matches { left = Sql.field from, right = Sql.field to } l r = True):
     to.get r = from.get l :=
   let same: stored.write (to.get r) = stored.write (from.get l) := DecEq.sound (Bool.andRight together)
   let read := stored.back (to.get r)
@@ -400,11 +399,10 @@ theorem Sql.Column.matchesSound ∀ [auto stored: Sql.Stored a] (from: Sql.Colum
 --| Two rows that hold the same value in a pair of columns go together,
 --| when the value is not null (`present` is `byComputing` for a column
 --| that is not an `Option`).
-theorem Sql.Column.matchesFinds ∀ [auto stored: Sql.Stored a] (from: Sql.Column left a) (to: Sql.Column right a)
-    (l: left) (r: right)
+theorem Sql.matchesFinds ∀ [auto stored: Sql.Stored a] (from: FieldOf left a) (to: FieldOf right a) (l: left) (r: right)
     (present: (stored.write (from.get l)).isNull = False)
     (same: to.get r = from.get l):
-    Sql.On.matches { left = from.field, right = to.field } l r = True :=
+    Sql.On.matches { left = Sql.field from, right = Sql.field to } l r = True :=
   rewrite same, present then DecEq.refl (stored.write (from.get l))
 
 -- What is written is read back, for each reader beside a table's

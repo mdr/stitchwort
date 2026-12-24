@@ -55,44 +55,29 @@ type Depot = {
   events: List Event
 }
 
-def Parcels.id: Sql.Column Parcel Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Parcels.tracking: Sql.Column Parcel Text :=
-  { name = "tracking", get = .tracking, put = r x => { r | tracking = x } }
-def Parcels.owner: Sql.Column Parcel Text := { name = "owner", get = .owner, put = r x => { r | owner = x } }
-def Parcels.grams: Sql.Column Parcel Nat := { name = "grams", get = .grams, put = r x => { r | grams = x } }
-def Parcels.courier: Sql.Column Parcel (Option Nat) :=
-  { name = "courier", get = .courier, put = r x => { r | courier = x } }
-def Parcels.delivered: Sql.Column Parcel Bool :=
-  { name = "delivered", get = .delivered, put = r x => { r | delivered = x } }
-def Couriers.id: Sql.Column Courier Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Couriers.name: Sql.Column Courier Text := { name = "name", get = .name, put = r x => { r | name = x } }
-def Events.id: Sql.Column Event Nat := { name = "id", get = .id, put = r x => { r | id = x } }
-def Events.parcel: Sql.Column Event Nat := { name = "parcel", get = .parcel, put = r x => { r | parcel = x } }
-def Events.kind: Sql.Column Event Text := { name = "kind", get = .kind, put = r x => { r | kind = x } }
-
 def Depot.carriedBy: Sql.Link Depot Parcel Courier := {
   table = "parcels",
-  column = Parcels.courier.field,
+  column = Sql.field (.courier),
   rows = .parcels,
   target = "couriers",
-  key = Couriers.id.field,
+  key = Sql.field (.id),
   targetRows = .couriers
 }
 
 def Depot.eventOf: Sql.Link Depot Event Parcel := {
   table = "events",
-  column = Events.parcel.field,
+  column = Sql.field (.parcel),
   rows = .events,
   target = "parcels",
-  key = Parcels.id.field,
+  key = Sql.field (.id),
   targetRows = .parcels
 }
 
 def Couriers.table: Sql.Table Depot Courier := {
   name = "couriers",
-  shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with Couriers.id |> .with Couriers.name,
+  shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name),
   whole = courier => byComputing,
-  key = Couriers.id.unique,
+  key = Sql.unique (.id),
   referredBy = [Depot.carriedBy.back],
   rows = .couriers,
   put = depot rows => { depot | couriers = rows },
@@ -103,15 +88,15 @@ def Parcels.table: Sql.Table Depot Parcel := {
   name = "parcels",
   shape = Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
     { id, tracking, owner, grams, courier, delivered })
-    |> .with Parcels.id
-    |> .with Parcels.tracking
-    |> .with Parcels.owner
-    |> .with Parcels.grams
-    |> .with Parcels.courier
-    |> .with Parcels.delivered,
+    |> .with (.id)
+    |> .with (.tracking)
+    |> .with (.owner)
+    |> .with (.grams)
+    |> .with (.courier)
+    |> .with (.delivered),
   whole = parcel => byComputing,
-  key = Parcels.id.unique,
-  unique = [Parcels.tracking.unique],
+  key = Sql.unique (.id),
+  unique = [Sql.unique (.tracking)],
   references = [Depot.carriedBy.out],
   referredBy = [Depot.eventOf.back],
   rows = .parcels,
@@ -122,11 +107,11 @@ def Parcels.table: Sql.Table Depot Parcel := {
 def Events.table: Sql.Table Depot Event := {
   name = "events",
   shape = Sql.Shape.of ((id parcel: Nat) (kind: Text) => { id, parcel, kind })
-    |> .with Events.id
-    |> .with Events.parcel
-    |> .with Events.kind,
+    |> .with (.id)
+    |> .with (.parcel)
+    |> .with (.kind),
   whole = event => byComputing,
-  key = Events.id.unique,
+  key = Sql.unique (.id),
   references = [Depot.eventOf.out],
   rows = .events,
   put = depot rows => { depot | events = rows },
@@ -183,16 +168,16 @@ theorem eventsFit: Events.table.faults Schema.current = [] := byDecision
 
 -- ── The service ──────────────────────────────────────────────────────────
 
-def parcelById (id: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .where (Parcels.id.is id)
+def parcelById (id: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .whereIs (.id) id
 
 def parcelsOf (owner: Text): Sql.Ordered Depot Parcel Parcel :=
-  Parcels.table.all |> .where (Parcels.owner.is owner) |> .orderBy Parcels.grams.ascending
+  Parcels.table.all |> .whereIs (.owner) owner |> .orderBy (.grams)
 
-def carriedBy (courier: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .where (Parcels.courier.is (Some courier))
+def carriedBy (courier: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .whereIs (.courier) (Some courier)
 
 --| The grams each courier carries, by courier, parcels with no courier last.
 def gramsByCourier: Sql.Ordered Depot (Sql.Group (Option Nat) Int) (Sql.Group (Option Nat) Int) :=
-  Parcels.table.all.groupBy Parcels.courier.expr Parcels.grams.expr.sumOrZero |> .orderBy Sql.byKey.ascending
+  Parcels.table.all.groupBy (Sql.the (.courier)) (Sql.the (.grams)).sumOrZero |> .ordered Sql.byKey.ascending
 
 type Top = { owner: Text, tracking: Text, grams: Nat }
 
@@ -223,7 +208,7 @@ def heaviest: Sql.Meant Schema.current Depot Nat Top := heaviestText.meaning (pl
     |> .map (parcel => { owner = parcel.owner, tracking = parcel.tracking, grams = parcel.grams }))
 
 def deliver (id: Nat): Sql.Write Depot :=
-  Parcels.table.set [Parcels.delivered.to True] (Parcels.id.is id)
+  Parcels.table.set [Sql.to (.delivered) True] ((Sql.is id).on (.id))
     |> .then (Events.table.insert { id, parcel = id, kind = "delivered" })
 
 @[json]
@@ -360,8 +345,11 @@ theorem shownAreTheirs ∀ (owner: Text) (depot: Depot) (way: Sql.Way) (answer: 
       (rewrite <- Result.okInjective answered then allowed)
       parcel
       given
-  Sql.Column.isSound Parcels.owner owner parcel
-    (Sql.Query.whereSound Parcels.table.all (Parcels.owner.is owner) depot parcel inQuery).right
+  Sql.isSound
+    (.owner)
+    owner
+    parcel
+    (Sql.Query.whereSound Parcels.table.all ((Sql.is owner).on (.owner)) depot parcel inQuery).right
 
 --| A list with something in it isn't shorter than one.
 theorem noneBefore ∀ (xs: List a) (x: a) (member: x ∈ xs) (short: xs.length < 1): Void := match xs with
@@ -404,8 +392,7 @@ theorem deliverRecorded ∀ (depot after: Depot) (id: Nat) (before: depot.Record
   (rewrite (deliver id).savedIs depot after done then
     (p member wasDelivered =>
       match List.memMapIf _ _ _ p member with
-        | (old, _, Inl (isIt, same)) =>
-          (_, Inl byComputing, rewrite same then (Sql.Column.isSound Parcels.id id old isIt).flipped)
+        | (old, _, Inl (isIt, same)) => (_, Inl byComputing, rewrite same then (Sql.isSound (.id) id old isIt).flipped)
         | (old, wasThere, Inr (_, same)) =>
           match before old wasThere (rewrite <- same then wasDelivered) with
             | (e, eMember, eIsIts) => (e, Inr eMember, rewrite same then eIsIts)))
