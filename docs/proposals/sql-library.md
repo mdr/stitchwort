@@ -15,7 +15,11 @@ def Parcels.owner: Sql.Column Parcel Text := { name = "owner", get = .owner, put
 
 def Parcels.table: Sql.Table Depot Parcel := {
   name = "parcels",
-  columns = [Parcels.id.field, Parcels.tracking.field, Parcels.owner.field, …],
+  shape = Sql.Shape.of ((id: Nat) (tracking: Text) (owner: Text) … => { id, tracking, owner, … })
+    |> .with Parcels.id
+    |> .with Parcels.tracking
+    |> .with Parcels.owner …,
+  whole = parcel => byComputing,             -- a record made from its own columns is itself
   key = Parcels.id.unique,
   unique = [Parcels.tracking.unique],
   references = [Depot.carriedBy.out],        -- parcels.courier → couriers.id
@@ -50,7 +54,14 @@ theorem parcelsFit: Parcels.table.faults Schema.current = [] := byDecision
 | `Sql.Link db from to` | One foreign key, written once; `.out` goes in the holder's `references`, `.back` in the target's `referredBy`. |
 | `Sql.Query`, `Sql.Ordered` | `table.all`, `.where`; then `.orderBy`, `.thenBy`, `.limit`. Two types, so `where` after `limit` (a subquery in SQL) is a type error. `.statement` is what is sent, `.rows`/`.run` the model's answer, `.Allows state answer` every answer a database may give. |
 | `Sql.Write db` | `table.insert row`, `table.change row` (by key), `table.set [column.to x] condition`, `table.delete condition`, and `first.then second` (one transaction). `.apply: db → Result db Sql.Clash`; `.leaves` is the state afterwards, unchanged if refused. `.steps` is what is sent: each a statement, and for an insert the clash that "no row came back" means. |
-| `Sql.Clash` | `Taken table`, `Missing table column target`, `StillUsed table by column`. |
+| `Sql.Clash` | `Taken table`, `Missing table column target`, `StillUsed table by column`, `CantHold table column`. |
+| `Sql.Plain a`, `Sql.Stored a` | `Plain`: a type of a column that is never null (`Text`, `Nat`, `Int`, `Bool`), with `write`, `read`, `fits` and its two laws. `Stored`: a `Plain` type or an `Option` of one, with the law `read (write x).sent = Ok x`. |
+| `Sql.Shape row f`, `Sql.Shape.of`, `.with` | How a record is made from its columns, with no blank record: a constructor function, then each column in order. |
+| `Sql.Cell`, `Sql.Cell.zip` | One column of a row a database sent: name, type number, text or null. `zip` pairs a heading with a row of optional texts (the wire's rows). |
+| `table.read cells`, `query.answer heading rows` | A row, or a whole answer, into records; or a `Sql.Unread` (`table`, `column`, `wrong`), whose `.words` never holds the value. |
+| `Sql.Wrong` | `NoColumn`, `Named found`, `Typed expected number`, `IsNull`, `Negative`, `Unreadable`, `Extra`. |
+| `Sql.Step` | A statement and how its refusal shows: `noRow` (no row back means the clash) or `atRows` (a read sent first; that many rows back mean the clash). |
+| `table.blocking new`, `table.setGuards` | The reads a `change` and a `set` send before their update. |
 | `table.clashing row` | The query for the rows in the way of an insert: those sharing its key or a unique column's value. |
 | `Sql.Statement` | `text` with `$1`, `$2`, … and `values` apart. Names are double-quoted with quotes doubled; a value is never put in the text. |
 | `Sql.Schema`, `table.faults schema` | The database's tables as data, and the list in words of how a table value differs. |
@@ -63,7 +74,47 @@ The theorems (in `Laws.sw`): `Column.isSound`, `Condition.notSound`,
 still distinct); `Table.settleTaken`, `settleMissing`, `settleUsed`,
 `insertTaken` (a refusal is said only when it is so); `Write.thenSaved`,
 `thenRefused`, `refusedLeaves`, `savedLeaves`; `Unique.keptApart`,
-`clashOfSame`.
+`clashOfSame`. Added with reading and the guards: `Column.readWritten`
+and `Table.readWritten` (reading what is written gives the record back);
+`Table.insertTakenFound` (after `Taken`, `clashing` finds a row),
+`Table.insertSucceeds` (nothing clashing, references present: saved),
+`Table.changeTakenFound` (after `Taken`, `blocking` finds a row), with
+`Unique.sharesOfClash`, `clashOfShares`, `clashFlip`, `clashVia`,
+`brokenBy`, `Table.blockingOfClash`.
+
+## Reading rows
+
+A row arrives as, for each column, its name, its type number and a text
+or null (postgres.md section 4). `table.read` takes the cells in the
+table's column order, which is the order its own `select` lists them, and
+checks each cell's name and type number before reading its text; so a
+renamed, missing, extra or retyped column is said in its own words, with
+the table and column, and the value is never in the message.
+
+How the record is built was the choice. Three ways were weighed:
+
+| | Lines a table costs | Mistakes caught when the file is checked |
+|---|---|---|
+| `Sql.Shape.of make |> .with column …` and `whole` (chosen) | one for the constructor, one a column, one for `whole` | a column missing, twice, out of order or of the wrong type (the constructor's type); a column whose `get` reads another field of the same type (`whole` fails, naming the field) |
+| a `make: List Sql.Value → Option row` on the table | about the same, with positions written as list patterns | none of the above: every one is a test's to find |
+| `Described`, as the JSON mark uses | none, if the mark wrote it | field order and types, by construction; but column names become field names, shapes with no column meaning (lists, unions) need refusing somewhere, and it gives no `get`/`put`, so conditions still need hand-written columns, unchecked against it |
+
+`whole` also closes the gap the first step listed: a column named
+`"tracking"` that reads `.owner` no longer checks. D4204's answer changes
+only how a column is written (`.with .owner`); the shape stays.
+
+`Option (Option a)` has no `Sql.Stored`, since `Some None` and `None`
+would both be a null and the law would be false.
+
+## Values a database can't hold
+
+A `Text` with the character U+0000, and a `Nat` or `Int` outside
+`bigint`, are refused by the library before anything is sent: `insert`,
+`change` and `set` answer `CantHold table column` with no steps. The
+model says the same, so the theorems are unchanged in form
+(`insertSaved` holds as before; `insertSucceeds` asks that the row fits).
+A value in a condition (`column.is x`) is not checked: there the server
+refuses the statement, an error and not a `Sql.Clash`.
 
 ## How the model stays honest
 
@@ -103,24 +154,36 @@ still distinct); `Table.settleTaken`, `settleMissing`, `settleUsed`,
   inserted or modified" (sql-createtable, "Non-Deferred Uniqueness
   Constraints", read 24 Dec 2026), so a `set` that moves several rows'
   key values past each other may be refused there and saved in the
-  model. No theorem here promises that a write succeeds, only what holds
-  if it did; `change` and `set` still learn a clash from the error.
+  model.
+- **A change and a set ask first too.** An update that breaks a key
+  raises an error that ends the transaction, so nothing after it can be
+  trusted. `change` sends `blocking` first (other rows sharing one of the
+  new row's unique values) and a row back means `Taken`;
+  `changeTakenFound` says the model's `Taken` always has such a row.
+  `set` sends two reads when it gives a single-column key a value: two or
+  more rows to change, or a row outside the condition already holding
+  the value. A `set` on part of a several-column key has no guard: its
+  clash is the database's error, and no `Sql.Clash` to rest on. The
+  guards for `set` are tested, not proved.
 - **Not modelled, so not offered:** text ordering and comparison,
   descending order, `on delete cascade`, deferred constraints, defaults
   and generated keys, number ranges (`Nat` is written as `bigint`).
 
 `run` answers in the model's order, so a test that compares an unordered
 `run` with a list leans on an order no database promises; the docs say to
-sort or to order the query. An abstract result type would close that and
-is the next thing to try if tests go wrong this way.
+sort or to order the query. An abstract answer (asked `.are [..]`, not
+compared with `==`) was tried and dropped: a failing test then says only
+"evaluated to False", where a list shows both sides and the first
+difference.
 
 ## Left for later steps, and the room for them
 
 - **Joins and totals.** A query's row type is a parameter, so a join is a
   `Sql.Query db (a, b)`; columns then need a side (`column.left`), which
   is where a table qualifier goes. `Allows` already speaks of bags of rows.
-- **The `Sql` ability and reading rows.** `Sql.Stored` gains `read:
-  Sql.Value → Option a`; a statement is already text and values. A
+- **The `Sql` ability.** A statement is already text and values, an
+  answer is read by `query.answer`, and a step says how its refusal
+  shows. A
   serializable transaction run again on conflict (D4203) takes a
   `Sql.Write`, or a function to one.
 - **Checked SQL text** (D4202) would produce the same `Sql.Query` /
@@ -133,10 +196,11 @@ is the next thing to try if tests go wrong this way.
 
 ## What a compiler change would have helped
 
-- A field as a value (D4204): the 11 column lines, and the one mistake
-  the library can't catch (a column named `"tracking"` reading `.owner`
-  of the same type). A wrong getter is caught only when a theorem or test
-  mentions the column.
+- A field as a value (D4204): the 11 column lines. (A column reading
+  the wrong field is now caught by the table's `whole`.)
+- The constructor lambda's parameters need their types written
+  (`(id: Nat) (name: Text) => …`): `Sql.Shape.of`'s argument is checked
+  before the `.with` calls say what it is.
 - A proof field with a default (`stored`), so a table needn't say it.
 - `x ∈ xs` through a permutation needs `DecEq` on the row
   (`List.memPerm`), so `allowedFrom` asks for it.
