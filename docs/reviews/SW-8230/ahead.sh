@@ -31,6 +31,9 @@ for change; do
   ask POST bookings '{"id":3,"starts":50,"ends":60}'
   ask PUT bookings '{"id":2,"starts":31,"ends":41}'
   ask DELETE bookings/1
+  case $change in *pointing_here*)
+    echo "bookings and notes afterwards: $(sql -d "$db" -c "select (select string_agg(id::text, ', ' order by id) from bookings) || '; ' || coalesce((select string_agg(n::text, ' ' order by id) from notes n), 'none')")" ;;
+  esac
   echo "said by the old copy as it connected again:"
   cat "$work/err" "$work/out" | grep -v '^.*200 \|409 ' | sort -u | sed 's/^/  /'
   unserve

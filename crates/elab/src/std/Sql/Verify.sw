@@ -55,15 +55,14 @@ import Postgres.Status (Idle)
 --| they brought one of these, which are not looked for otherwise
 --| ([`Sql.Verify.reaching`]):
 --|
---| - a reference to one of the schema's tables from a table the schema
---|   doesn't have: a delete could be refused;
 --| - a table that inherits from one of them: its rows would be read too;
 --| - on one of them, a generated column, or one of a domain type, either
 --|   of which can refuse a row.
 --|
 --| | A later migration made | The old copy |
 --| |---|---|
---| | a new table or view, that doesn't refer to the schema's tables | goes on |
+--| | a new table or view | goes on |
+--| | a new table that refers to one of the schema's | goes on, with a note: a delete, or a change of a key, that a row there is in the way of fails; with `on delete cascade` or `set null` it changes that row, which the program doesn't know |
 --| | a new column that may be null, has a default, or is numbered by the database | goes on: it names its columns in every statement |
 --| | a new index that is not unique; a changed default | goes on, and neither is noted |
 --| | a new check | goes on, with a note: a write that breaks it fails |
@@ -72,7 +71,7 @@ import Postgres.Status (Idle)
 --| | a new column that may be null, has no default and refers to a new table | goes on: it leaves the column null |
 --| | a new unique, partial unique or exclusion constraint, or any other new reference from the table | stops: it refuses rows the model saves |
 --| | the key, a unique constraint or a reference taken away or changed | stops: it saves rows the model refuses |
---| | a reference, a child table, a generated column, a domain (the list above) | stops |
+--| | a child table, a generated column, a domain (the list above) | stops |
 --| | another type for a column of the schema | stops, unless it is the type the library writes for the kind (`integer` made `bigint`) |
 --| | a column that may now be null, or may no longer be | stops |
 --| | a column or a table dropped or renamed | stops |
@@ -374,25 +373,40 @@ def Sql.Verify.later (written recorded: List Sql.Schema.Migration): List Sql.Sch
 --| What a later migration can add beside the schema's tables that
 --| reaches the statements of a program that knows nothing of it, and that
 --| [`Sql.Verify.Seen.against`] doesn't look at. Each row is a table, what
---| it is, and two names.
+--| it is, two names, and what a reference does at a delete and at a
+--| change of the key (`pg_constraint.confdeltype`, `confupdtype`).
 def Sql.Verify.reaching: Text :=
-  "select f.relname, 'reference', case when n.nspname = 'public' then r.relname::text else n.nspname || '.' || r.relname end, con.conname from pg_constraint con join pg_class r on r.oid = con.conrelid join pg_namespace n on n.oid = r.relnamespace join pg_class f on f.oid = con.confrelid join pg_namespace m on m.oid = f.relnamespace where m.nspname = 'public' and con.contype = 'f' union all select p.relname, 'child', c.relname, '' from pg_inherits i join pg_class c on c.oid = i.inhrelid join pg_class p on p.oid = i.inhparent join pg_namespace n on n.oid = p.relnamespace where n.nspname = 'public' and p.relkind = 'r' union all select c.relname, case when a.attgenerated <> '' then 'generated' else 'domain' end, a.attname, format_type(a.atttypid, null) from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and (a.attgenerated <> '' or t.typtype = 'd') order by 1, 2, 3, 4"
+  "select f.relname, 'reference', case when n.nspname = 'public' then r.relname::text else n.nspname || '.' || r.relname end, con.conname, con.confdeltype::text, con.confupdtype::text from pg_constraint con join pg_class r on r.oid = con.conrelid join pg_namespace n on n.oid = r.relnamespace join pg_class f on f.oid = con.confrelid join pg_namespace m on m.oid = f.relnamespace where m.nspname = 'public' and con.contype = 'f' union all select p.relname, 'child', c.relname, '', '', '' from pg_inherits i join pg_class c on c.oid = i.inhrelid join pg_class p on p.oid = i.inhparent join pg_namespace n on n.oid = p.relnamespace where n.nspname = 'public' and p.relkind = 'r' union all select c.relname, case when a.attgenerated <> '' then 'generated' else 'domain' end, a.attname, format_type(a.atttypid, null), '', '' from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and (a.attgenerated <> '' or t.typtype = 'd') order by 1, 2, 3, 4"
+
+--| What a write to a row does when a row of `from`, a table the program
+--| doesn't know, refers to it, by the letter PostgreSQL keeps for the
+--| reference's action. `cascades` says it for a cascade.
+def Sql.Verify.atReferred (action from cascades: Text): Text := match action with
+  | "c" => "${cascades}, which nobody asked this program for"
+  | "n" => "sets the column in the row of ${from} to null, which nobody asked this program for"
+  | "d" => "sets the column in the row of ${from} to its default, which nobody asked this program for"
+  | _ => "fails (a 500) and saves nothing"
 
 --| The rows of [`Sql.Verify.reaching`] in words, those about the
---| schema's tables that the schema itself doesn't have.
-def Sql.Verify.reached (schema: Sql.Schema) (rows: List (List (Option Text))): List Text :=
-  rows.flatMap (match
-    | [Some name, Some what, Some one, Some other] =>
+--| schema's tables that the schema itself doesn't have. A reference is a
+--| note: it can only make a delete or a change of a key fail aloud, as a
+--| check can, or reach rows the program never reads.
+def Sql.Verify.reached (schema: Sql.Schema) (rows: List (List (Option Text))): Sql.Verify.Report := {
+  notes = rows.flatMap (match
+    | [Some name, Some "reference", Some one, Some constraint, Some deleting, Some changing] => [
+      if schema.tables.any (.name == name)
+        && !(schema.tables.any
+          (.name
+            == one)) => "${one} refers to ${name} (${constraint}), and is not in the schema: where a row of ${one} points at a row of ${name}, a delete of that row ${Sql.Verify.atReferred deleting one "deletes the row of ${one} too"}, and a change of its key ${Sql.Verify.atReferred changing one "changes the row of ${one} too"}"
+    ]
+    | _ => []),
+  stops = rows.flatMap (match
+    | [Some name, Some what, Some one, Some other, .._] =>
       (match schema.tables.find (.name == name) with
         | None => []
         | Some table =>
           let known := table.columns.any (.name == one)
-          if what == "reference" then
-            [
-              if !(schema.tables.any
-                (.name
-                  == one)) => "${one} refers to ${name} (${other}), and is not in the schema: where a row of it points, a delete or a change of the key that the model saves would be refused"
-            ]
+          if what == "reference" then []
           else if what == "child" then
             ["${one} inherits from ${name}, and is not in the schema: a read of ${name} would give its rows too"]
           else if known then []
@@ -405,6 +419,7 @@ def Sql.Verify.reached (schema: Sql.Schema) (rows: List (List (Option Text))): L
               "${name}.${one} is of the domain ${other}, and is not in the schema: a check of the domain's could refuse every insert"
             ])
     | _ => [])
+}
 
 --| The stops of [`Sql.Verify.Seen.against`] that a program doesn't meet
 --| when a later migration made them: a reference to a table it doesn't
@@ -446,18 +461,20 @@ def Sql.Verify.record (report: Sql.Verify.Report) (unmet: List Text) (schema: Sq
             match after.run [Postgres.Query.plain Sql.Verify.reaching] with
               | (Err failure, last) => (Err failure.describe, last)
               | (Ok answers, last) =>
-                (match Sql.Verify.reached schema (answers.flatMap .rows) with
+                let brought := Sql.Verify.reached schema (answers.flatMap .rows)
+                (match brought.stops with
                   | [] => (
                     Ok {
                       stops = others,
                       notes = later.map (one =>
                         "the database is ahead of this program: ${one.file} has been run on it, and this program goes on beside what it changed")
                         ++ unmet.map (line => "${line}, and this program leaves the column null")
+                        ++ brought.notes
                         ++ report.notes
                     },
                     last
                   )
-                  | reasons => (Ok { refused | notes = reasons ++ report.notes }, last))
+                  | reasons => (Ok { refused | notes = reasons ++ brought.notes ++ report.notes }, last))
 
 --| Compare the database `connection` reaches with `schema`: its tables,
 --| and the migrations the schema was written from (`schema.migrations`;
@@ -619,12 +636,16 @@ test "Sql.verify: a database ahead by migrations that reach no statement of the 
   let refused :=
     "the database is ahead of this program: 0002_toys.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)"
   let refers :=
-    "toys refers to pets (toys_pet), and is not in the schema: where a row of it points, a delete or a change of the key that the model saves would be refused"
-  let reference := ["pets", "reference", "toys", "toys_pet"]
+    "toys refers to pets (toys_pet), and is not in the schema: where a row of toys points at a row of pets, a delete of that row fails (a 500) and saves nothing, and a change of its key fails (a 500) and saves nothing"
+  let reference := ["pets", "reference", "toys", "toys_pet", "a", "a"]
+  let inherits := "cats inherits from pets, and is not in the schema: a read of pets would give its rows too"
+  let child := ["pets", "child", "cats", "", "", ""]
   Sql.Verify.Tests.aheadBy [made, toys] (Some []) [] == ("note: ${goesOn}", [])
-    ∧ Sql.Verify.Tests.aheadBy [made, toys] (Some [reference]) [] == ("stop: ${refused}\nnote: ${refers}", [])
-    ∧ Sql.Verify.Tests.aheadBy [made, toys] (Some [reference]) [refused]
-      == ("note: accepted: ${refused}\nnote: ${refers}", [])
+    ∧ Sql.Verify.Tests.aheadBy [made, toys] (Some [reference]) [] == ("note: ${goesOn}\nnote: ${refers}", [])
+    ∧ Sql.Verify.Tests.aheadBy [made, toys] (Some [child, reference]) []
+      == ("stop: ${refused}\nnote: ${inherits}\nnote: ${refers}", [])
+    ∧ Sql.Verify.Tests.aheadBy [made, toys] (Some [child]) [refused]
+      == ("note: accepted: ${refused}\nnote: ${inherits}", [])
     -- The program's own file ran with another text, so nothing more is asked.
     ∧ (Sql.Verify.Tests.aheadBy [["1", "0001_pets.sql", "zz"], toys] None []).fst.startsWith
       "stop: ${refused}\nstop: 0001_pets.sql was run on the database with another text"
@@ -654,8 +675,23 @@ test "Sql.Verify.later: a migration between the program's own is not one that ca
   let of := (number: Nat) => ({ number, file = "${number}.sql", hash = "" }: Sql.Schema.Migration)
   Sql.Verify.later [of 1, of 3] [of 1, of 2, of 3, of 4] == [of 4]
 
+test "Sql.Verify.reached: a reference from a table the schema doesn't have is a note that says what a delete and a change of the key do" :=
+  let said := (from deleting changing: Text) =>
+    Sql.Verify.reached Sql.Verify.Tests.pets [["pets", "reference", from, "to_pet", deleting, changing].map Some]
+  let begins :=
+    "toys refers to pets (to_pet), and is not in the schema: where a row of toys points at a row of pets, a delete of that row"
+  let line := (rest: Text) => ({ stops = [], notes = ["${begins} ${rest}"] }: Sql.Verify.Report)
+  said "toys" "r" "a" == line "fails (a 500) and saves nothing, and a change of its key fails (a 500) and saves nothing"
+    ∧ said "toys" "c" "c"
+      == line
+          "deletes the row of toys too, which nobody asked this program for, and a change of its key changes the row of toys too, which nobody asked this program for"
+    ∧ said "toys" "n" "d"
+      == line
+          "sets the column in the row of toys to null, which nobody asked this program for, and a change of its key sets the column in the row of toys to its default, which nobody asked this program for"
+    ∧ said "pets" "a" "a" == { stops = [], notes = [] }
+
 test "Sql.Verify.reached: what a later migration can bring that refuses or adds rows, and only on the schema's tables" :=
-  let said := (row: List Text) => Sql.Verify.reached Sql.Verify.Tests.pets [row.map Some]
+  let said := (row: List Text) => (Sql.Verify.reached Sql.Verify.Tests.pets [(row ++ ["", ""]).map Some]).stops
   said ["pets", "child", "cats", ""]
     == ["cats inherits from pets, and is not in the schema: a read of pets would give its rows too"]
     ∧ said ["pets", "generated", "size", "bigint"]
