@@ -1,5 +1,5 @@
 {
-  "next": 7916,
+  "next": 7920,
   "tickets": [
     {
       "id": 47,
@@ -75141,7 +75141,7 @@
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "From SW-7769's lane. @[json] type Bill = { pence: SafeNat } without the import. On Overmind's queue.",
+      "body": "From SW-7769's lane. @[json] type Bill = { pence: SafeNat } without the import. On Overmind's queue.\n\nFixed at f68f3f9ba8 on lane/SW-7836, for batch 25: an unknown name in a marked type's parameter, and a marked type waiting for a failed one, are reported once. All unknown names of a declaration at once: not built; a few hours, by elaborating again with a placeholder for each unknown name. Model result: Sonnet, worked.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -76058,7 +76058,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-7714 / SW-7694: docs/reviews/second-service/tools.sw line 194 without its annotation. Design A (arms first) doesn't help a service's load function.\n\nReproduced on batch 22 (37715e1734): read text |> match with Some/None arms checks in a Nat function and is E-UNSOLVED in a {Fail} Nat one. Lane started 24 Dec, expected 50 min.",
+      "body": "From SW-7714 / SW-7694: docs/reviews/second-service/tools.sw line 194 without its annotation. Design A (arms first) doesn't help a service's load function.\n\nReproduced on batch 22 (37715e1734): read text |> match with Some/None arms checks in a Nat function and is E-UNSOLVED in a {Fail} Nat one. Lane started 24 Dec, expected 50 min.\n\nFixed at 3fe90ce609 on lane/SW-7894, read and accepted for batch 25: with abilities the pipe became a let whose value the match waited on; where only the arms can say its type they are read first, decided once, no second try. No existing hash moved. Left: let found := read text, then found |> match (an unknown from before the pipe) still waits. Model result: Opus, worked, 63 min (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -76253,7 +76253,7 @@
         "kind:test",
         "impact:medium"
       ],
-      "body": "Gaps listed by the review of SW-7726 (docs/reviews/SW-7726-derived-equality.md), not added by the lane.",
+      "body": "Gaps listed by the review of SW-7726 (docs/reviews/SW-7726-derived-equality.md), not added by the lane.\n\nRunners' agreement at 96458b2f04; the other four shapes wait for SW-7918, which they found. Model result: Sonnet, worked.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -76353,8 +76353,8 @@
     {
       "id": 7914,
       "title": "A helper with no written type that matches on Fail.toResult (() => … Ask.ask () …) is refused at its call: expected Nat, but this has type _ 1",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "kind:bug",
@@ -76377,6 +76377,66 @@
       ],
       "epic": "microservice",
       "body": "Found by batch 24: examples/reject/counterexample-service-shows-anothers-parcel.sw. SW-7718 built the shortcut for types that can't be compared; it should apply wherever the hypothesis fixes the value. The example's comment about parcels not being comparable is out of date too.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7916,
+      "title": "match some whose arm performs reports its type mismatch twice",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "body": "From SW-7894's lane; there before it, also when the value's type is known.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7917,
+      "title": "if (x |> match | Some n => n < 3 | None => Fail.fail …) is refused as Prop where Bool is expected",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "From SW-7894's lane; there before it. The condition of an if in code with abilities, piped into a match.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7918,
+      "title": "Two records that hold each other, one with a proof field, declare a derived helper twice (%%mk%P%1)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "Found by SW-7907's tests: type Folder = { size: Nat, ok: size = size, files: List File }, type File = { bytes: Nat, parent: Option Folder }. check and test pass; hash_stability's no_helper_twice fails. Probably older than SW-7726, and probably keeps the file out of the cache. Likely derive_record_ext in derive_ext.rs.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7919,
+      "title": "Report every unknown name of a declaration, not only the first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "From SW-7836. Way recommended there: put an error placeholder where the name is and elaborate again, reporting only further unknown names and nothing that follows from a placeholder. A few hours.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
