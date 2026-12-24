@@ -41,14 +41,14 @@ theorem Postgres.Wire.cutEmpty ∀ (limits: Postgres.Limits) (bytes: Bytes)
 --| A type byte this client doesn't know: nonsense, at once.
 theorem Postgres.Wire.cutUnknown ∀ (limits: Postgres.Limits) (bytes: Bytes)
     (some: (bytes.length < 1) = False)
-    (unknown: Postgres.Wire.isKnown (Postgres.Wire.toNumber (bytes.take 1)) = False):
-    Postgres.Wire.cut limits bytes = Broken (UnknownType (Postgres.Wire.toNumber (bytes.take 1))) :=
+    (unknown: Postgres.Wire.isKnown ((bytes.take 1).toNatBigEndian) = False):
+    Postgres.Wire.cut limits bytes = Broken (UnknownType ((bytes.take 1).toNatBigEndian)) :=
   rewrite some, unknown
 
 --| A known type and fewer than five bytes: wait for the length.
 theorem Postgres.Wire.cutHeadless ∀ (limits: Postgres.Limits) (bytes: Bytes)
     (some: (bytes.length < 1) = False)
-    (known: Postgres.Wire.isKnown (Postgres.Wire.toNumber (bytes.take 1)) = True)
+    (known: Postgres.Wire.isKnown ((bytes.take 1).toNatBigEndian) = True)
     (headless: (bytes.length < 5) = True):
     Postgres.Wire.cut limits bytes = Short 5 :=
   rewrite some, known, headless
@@ -57,41 +57,41 @@ theorem Postgres.Wire.cutHeadless ∀ (limits: Postgres.Limits) (bytes: Bytes)
 --| of the body is waited for.
 theorem Postgres.Wire.cutBadLength ∀ (limits: Postgres.Limits) (bytes: Bytes)
     (some: (bytes.length < 1) = False)
-    (known: Postgres.Wire.isKnown (Postgres.Wire.toNumber (bytes.take 1)) = True)
+    (known: Postgres.Wire.isKnown ((bytes.take 1).toNatBigEndian) = True)
     (headed: (bytes.length < 5) = False)
-    (bad: (Postgres.Wire.toNumber (bytes.slice 1 5) < 4
-      ∨ limits.of (Postgres.Wire.toNumber (bytes.take 1)) < Postgres.Wire.toNumber (bytes.slice 1 5))
+    (bad: ((bytes.slice 1 5).toNatBigEndian < 4
+      ∨ limits.of ((bytes.take 1).toNatBigEndian) < (bytes.slice 1 5).toNatBigEndian)
       = True):
     Postgres.Wire.cut limits bytes
-      = Broken (BadLength (Postgres.Wire.toNumber (bytes.take 1)) (Postgres.Wire.toNumber (bytes.slice 1 5))) :=
+      = Broken (BadLength ((bytes.take 1).toNatBigEndian) ((bytes.slice 1 5).toNatBigEndian)) :=
   rewrite some, known, headed, bad
 
 --| A good length and fewer bytes than it counts: wait for them all.
 theorem Postgres.Wire.cutShort ∀ (limits: Postgres.Limits) (bytes: Bytes)
     (some: (bytes.length < 1) = False)
-    (known: Postgres.Wire.isKnown (Postgres.Wire.toNumber (bytes.take 1)) = True)
+    (known: Postgres.Wire.isKnown ((bytes.take 1).toNatBigEndian) = True)
     (headed: (bytes.length < 5) = False)
-    (sized: (Postgres.Wire.toNumber (bytes.slice 1 5) < 4
-      ∨ limits.of (Postgres.Wire.toNumber (bytes.take 1)) < Postgres.Wire.toNumber (bytes.slice 1 5))
+    (sized: ((bytes.slice 1 5).toNatBigEndian < 4
+      ∨ limits.of ((bytes.take 1).toNatBigEndian) < (bytes.slice 1 5).toNatBigEndian)
       = False)
-    (short: (bytes.length < Postgres.Wire.toNumber (bytes.slice 1 5) + 1) = True):
-    Postgres.Wire.cut limits bytes = Short (Postgres.Wire.toNumber (bytes.slice 1 5) + 1) :=
+    (short: (bytes.length < (bytes.slice 1 5).toNatBigEndian + 1) = True):
+    Postgres.Wire.cut limits bytes = Short ((bytes.slice 1 5).toNatBigEndian + 1) :=
   rewrite some, known, headed, sized, short
 
 --| A good length and all its bytes: the message, and what follows it.
 theorem Postgres.Wire.cutWhole ∀ (limits: Postgres.Limits) (bytes: Bytes)
     (some: (bytes.length < 1) = False)
-    (known: Postgres.Wire.isKnown (Postgres.Wire.toNumber (bytes.take 1)) = True)
+    (known: Postgres.Wire.isKnown ((bytes.take 1).toNatBigEndian) = True)
     (headed: (bytes.length < 5) = False)
-    (sized: (Postgres.Wire.toNumber (bytes.slice 1 5) < 4
-      ∨ limits.of (Postgres.Wire.toNumber (bytes.take 1)) < Postgres.Wire.toNumber (bytes.slice 1 5))
+    (sized: ((bytes.slice 1 5).toNatBigEndian < 4
+      ∨ limits.of ((bytes.take 1).toNatBigEndian) < (bytes.slice 1 5).toNatBigEndian)
       = False)
-    (arrived: (bytes.length < Postgres.Wire.toNumber (bytes.slice 1 5) + 1) = False):
+    (arrived: (bytes.length < (bytes.slice 1 5).toNatBigEndian + 1) = False):
     Postgres.Wire.cut limits bytes
       = Whole
-        (Postgres.Wire.toNumber (bytes.take 1))
-        (bytes.slice 5 (Postgres.Wire.toNumber (bytes.slice 1 5) + 1))
-        (bytes.drop (Postgres.Wire.toNumber (bytes.slice 1 5) + 1)) :=
+        ((bytes.take 1).toNatBigEndian)
+        (bytes.slice 5 ((bytes.slice 1 5).toNatBigEndian + 1))
+        (bytes.drop ((bytes.slice 1 5).toNatBigEndian + 1)) :=
   rewrite some, known, headed, sized, arrived
 
 --| Bytes that reach a count reach it still with more after them.
@@ -137,40 +137,39 @@ theorem Postgres.Wire.cutAppend ∀ (limits: Postgres.Limits) (bytes more: Bytes
     | False =>
       let tag := Postgres.Wire.tagAppend bytes more none
       let some := Postgres.Wire.reachedAppend bytes more 1 none
-      match known: Postgres.Wire.isKnown (Postgres.Wire.toNumber (bytes.take 1)) with
+      match known: Postgres.Wire.isKnown ((bytes.take 1).toNatBigEndian) with
         | False =>
-          let unknown: Postgres.Wire.isKnown (Postgres.Wire.toNumber ((bytes.append more).take 1)) = False :=
+          let unknown: Postgres.Wire.isKnown (((bytes.append more).take 1).toNatBigEndian) = False :=
             rewrite tag then known
           rewrite Postgres.Wire.cutUnknown limits (bytes.append more) some unknown, tag
         | True =>
-          let knownMore: Postgres.Wire.isKnown (Postgres.Wire.toNumber ((bytes.append more).take 1)) = True :=
+          let knownMore: Postgres.Wire.isKnown (((bytes.append more).take 1).toNatBigEndian) = True :=
             rewrite tag then known
           match headless: bytes.length < 5 with
             | False =>
               let head := Postgres.Wire.headAppend bytes more headless
               let headed := Postgres.Wire.reachedAppend bytes more 5 headless
-              match bad: (Postgres.Wire.toNumber (bytes.slice 1 5) < 4
-                ∨ limits.of (Postgres.Wire.toNumber (bytes.take 1)) < Postgres.Wire.toNumber (bytes.slice 1 5)) with
+              match bad: ((bytes.slice 1 5).toNatBigEndian < 4
+                ∨ limits.of ((bytes.take 1).toNatBigEndian) < (bytes.slice 1 5).toNatBigEndian) with
                 | True =>
-                  let badMore: (Postgres.Wire.toNumber ((bytes.append more).slice 1 5) < 4
-                    ∨ limits.of (Postgres.Wire.toNumber ((bytes.append more).take 1))
-                      < Postgres.Wire.toNumber ((bytes.append more).slice 1 5))
+                  let badMore: (((bytes.append more).slice 1 5).toNatBigEndian < 4
+                    ∨ limits.of (((bytes.append more).take 1).toNatBigEndian)
+                      < ((bytes.append more).slice 1 5).toNatBigEndian)
                     = True :=
                     rewrite tag, head then bad
                   rewrite Postgres.Wire.cutBadLength limits (bytes.append more) some knownMore headed badMore, tag, head
                 | False =>
-                  let sizedMore: (Postgres.Wire.toNumber ((bytes.append more).slice 1 5) < 4
-                    ∨ limits.of (Postgres.Wire.toNumber ((bytes.append more).take 1))
-                      < Postgres.Wire.toNumber ((bytes.append more).slice 1 5))
+                  let sizedMore: (((bytes.append more).slice 1 5).toNatBigEndian < 4
+                    ∨ limits.of (((bytes.append more).take 1).toNatBigEndian)
+                      < ((bytes.append more).slice 1 5).toNatBigEndian)
                     = False :=
                     rewrite tag, head then bad
-                  match short: bytes.length < Postgres.Wire.toNumber (bytes.slice 1 5) + 1 with
+                  match short: bytes.length < (bytes.slice 1 5).toNatBigEndian + 1 with
                     | False =>
-                      let arrivedMore: ((bytes.append more).length
-                        < Postgres.Wire.toNumber ((bytes.append more).slice 1 5) + 1)
+                      let arrivedMore: ((bytes.append more).length < ((bytes.append more).slice 1 5).toNatBigEndian + 1)
                         = False :=
                         rewrite head then
-                          Postgres.Wire.reachedAppend bytes more (Postgres.Wire.toNumber (bytes.slice 1 5) + 1) short
+                          Postgres.Wire.reachedAppend bytes more ((bytes.slice 1 5).toNatBigEndian + 1) short
                       rewrite Postgres.Wire.cutWhole limits
                             (bytes.append more)
                             some
@@ -180,11 +179,8 @@ theorem Postgres.Wire.cutAppend ∀ (limits: Postgres.Limits) (bytes more: Bytes
                             arrivedMore,
                           tag,
                           head,
-                          Postgres.Wire.bodyAppend bytes more
-                            (Postgres.Wire.toNumber (bytes.slice 1 5) + 1)
-                            headless
-                            short,
-                          Bytes.dropAppendWithin bytes more (Postgres.Wire.toNumber (bytes.slice 1 5) + 1) (arithmetic)
+                          Postgres.Wire.bodyAppend bytes more ((bytes.slice 1 5).toNatBigEndian + 1) headless short,
+                          Bytes.dropAppendWithin bytes more ((bytes.slice 1 5).toNatBigEndian + 1) (arithmetic)
 
 --| How many bytes a waiting cut waits for; 0 for one that isn't waiting.
 def Postgres.Cut.need: Postgres.Cut → Nat
@@ -211,10 +207,10 @@ theorem Postgres.Wire.cutWaits ∀ (limits: Postgres.Limits) (bytes more: Bytes)
     | False, waiting =>
       let tag := Postgres.Wire.tagAppend bytes more none
       let some := Postgres.Wire.reachedAppend bytes more 1 none
-      match known: Postgres.Wire.isKnown (Postgres.Wire.toNumber (bytes.take 1)), waiting with
+      match known: Postgres.Wire.isKnown ((bytes.take 1).toNatBigEndian), waiting with
         | False, waiting => cases
         | True, waiting =>
-          let knownMore: Postgres.Wire.isKnown (Postgres.Wire.toNumber ((bytes.append more).take 1)) = True :=
+          let knownMore: Postgres.Wire.isKnown (((bytes.append more).take 1).toNatBigEndian) = True :=
             rewrite tag then known
           match headless: bytes.length < 5, waiting with
             | True, waiting =>
@@ -224,22 +220,20 @@ theorem Postgres.Wire.cutWaits ∀ (limits: Postgres.Limits) (bytes more: Bytes)
             | False, waiting =>
               let head := Postgres.Wire.headAppend bytes more headless
               let headed := Postgres.Wire.reachedAppend bytes more 5 headless
-              match bad: (Postgres.Wire.toNumber (bytes.slice 1 5) < 4
-                ∨ limits.of (Postgres.Wire.toNumber (bytes.take 1))
-                  < Postgres.Wire.toNumber (bytes.slice 1 5)), waiting with
+              match bad: ((bytes.slice 1 5).toNatBigEndian < 4
+                ∨ limits.of ((bytes.take 1).toNatBigEndian) < (bytes.slice 1 5).toNatBigEndian), waiting with
                 | True, waiting => cases
                 | False, waiting =>
-                  let sizedMore: (Postgres.Wire.toNumber ((bytes.append more).slice 1 5) < 4
-                    ∨ limits.of (Postgres.Wire.toNumber ((bytes.append more).take 1))
-                      < Postgres.Wire.toNumber ((bytes.append more).slice 1 5))
+                  let sizedMore: (((bytes.append more).slice 1 5).toNatBigEndian < 4
+                    ∨ limits.of (((bytes.append more).take 1).toNatBigEndian)
+                      < ((bytes.append more).slice 1 5).toNatBigEndian)
                     = False :=
                     rewrite tag, head then bad
-                  match short: bytes.length < Postgres.Wire.toNumber (bytes.slice 1 5) + 1, waiting with
+                  match short: bytes.length < (bytes.slice 1 5).toNatBigEndian + 1, waiting with
                     | False, waiting => cases
                     | True, waiting =>
-                      let same: Postgres.Wire.toNumber (bytes.slice 1 5) + 1 = need := Eq.cong Postgres.Cut.need waiting
-                      let shortMore: (bytes.append more).length
-                        < Postgres.Wire.toNumber ((bytes.append more).slice 1 5) + 1 :=
+                      let same: (bytes.slice 1 5).toNatBigEndian + 1 = need := Eq.cong Postgres.Cut.need waiting
+                      let shortMore: (bytes.append more).length < ((bytes.append more).slice 1 5).toNatBigEndian + 1 :=
                         rewrite head then arithmetic
                       rewrite Postgres.Wire.cutShort limits
                             (bytes.append more)
@@ -400,33 +394,22 @@ theorem Postgres.Reader.nextAgrees ∀ (limits: Postgres.Limits) (reader: Postgr
 -- What is written is read back
 
 --| A number under 256 is read back from its one byte.
-theorem Postgres.Wire.toNumberByte ∀ (n: Nat) (small: n < 256): Postgres.Wire.toNumber (Postgres.Wire.number 1 n) = n :=
-  arithmetic [Nat.modSmall n 256 small, Nat.modSmall (n % 256) 256 (Nat.modLt n 256)]
+theorem Postgres.Wire.toNumberByte ∀ (n: Nat) (small: n < 256): (Bytes.bigEndian 1 n).toNatBigEndian = n :=
+  Bytes.toNatBigEndianBigEndian 1 n small
 
 --| A number under 2^32 is read back from its four bytes.
-theorem Postgres.Wire.toNumberInt32 ∀ (n: Nat)
-    (small: n < 4294967296):
-    Postgres.Wire.toNumber (Postgres.Wire.int32 n) = n :=
-  arithmetic [
-    Nat.divModEq n 256,
-    Nat.divModEq (n / 256) 256,
-    Nat.divModEq (n / 256 / 256) 256,
-    Nat.modSmall (n / 256 / 256 / 256) 256 (arithmetic),
-    Nat.modSmall (n % 256) 256 (Nat.modLt n 256),
-    Nat.modSmall (n / 256 % 256) 256 (Nat.modLt (n / 256) 256),
-    Nat.modSmall (n / 256 / 256 % 256) 256 (Nat.modLt (n / 256 / 256) 256),
-    Nat.modSmall (n / 256 / 256 / 256 % 256) 256 (Nat.modLt (n / 256 / 256 / 256) 256)
-  ]
+theorem Postgres.Wire.toNumberInt32 ∀ (n: Nat) (small: n < 4294967296): (Postgres.Wire.int32 n).toNatBigEndian = n :=
+  Bytes.toNatBigEndianBigEndian 4 n small
 
 --| A message is its type byte, then its length, then its body.
 theorem Postgres.Wire.framedParts ∀ (tag: Nat) (body: Bytes):
     Postgres.Wire.framed tag body
-      = ((Postgres.Wire.number 1 tag).append (Postgres.Wire.int32 (body.length + 4))).append body :=
+      = ((Bytes.bigEndian 1 tag).append (Postgres.Wire.int32 (body.length + 4))).append body :=
   Bytes.toListInjective
     (Postgres.Wire.framed tag body)
-    (((Postgres.Wire.number 1 tag).append (Postgres.Wire.int32 (body.length + 4))).append body)
+    (((Bytes.bigEndian 1 tag).append (Postgres.Wire.int32 (body.length + 4))).append body)
     (Eq.cong
-      (tail => [Byte.wrap (tag % 256), ..List.append (Postgres.Wire.int32 (body.length + 4)).toList tail])
+      (tail => [Byte.wrap tag, ..List.append (Postgres.Wire.int32 (body.length + 4)).toList tail])
       (List.appendNil body.toList))
 
 --| What is written is read back: a message of a known type whose length
@@ -443,7 +426,7 @@ theorem Postgres.Wire.cutFramed ∀ (limits: Postgres.Limits) (tag: Nat) (body m
     (fits: body.length + 4 ≤ limits.of tag)
     (small: body.length + 4 < 4294967296):
     Postgres.Wire.cut limits ((Postgres.Wire.framed tag body).append more) = Whole tag body more :=
-  let first := Postgres.Wire.number 1 tag
+  let first := Bytes.bigEndian 1 tag
   let length := Postgres.Wire.int32 (body.length + 4)
   let head := first.append length
   let whole := (head.append body).append more
@@ -457,14 +440,14 @@ theorem Postgres.Wire.cutFramed ∀ (limits: Postgres.Limits) (tag: Nat) (body m
         Bytes.appendAssoc first length (body.append more),
         Bytes.dropAppendLength first (length.append (body.append more)) then
       Bytes.takeAppendLength length (body.append more)
-  let tagged: Postgres.Wire.toNumber (whole.take 1) = tag := rewrite typed then Postgres.Wire.toNumberByte tag byte
-  let counted: Postgres.Wire.toNumber (whole.slice 1 5) = body.length + 4 :=
+  let tagged: (whole.take 1).toNatBigEndian = tag := rewrite typed then Postgres.Wire.toNumberByte tag byte
+  let counted: (whole.slice 1 5).toNatBigEndian = body.length + 4 :=
     rewrite lengthed then Postgres.Wire.toNumberInt32 (body.length + 4) small
   let some: (whole.length < 1) = False := Nat.leqFalseOfLess 1 (Succ whole.length) (arithmetic)
   let headed: (whole.length < 5) = False := Nat.leqFalseOfLess 5 (Succ whole.length) (arithmetic)
-  let knownTag: Postgres.Wire.isKnown (Postgres.Wire.toNumber (whole.take 1)) = True := rewrite tagged then known
-  let sized: (Postgres.Wire.toNumber (whole.slice 1 5) < 4
-    ∨ limits.of (Postgres.Wire.toNumber (whole.take 1)) < Postgres.Wire.toNumber (whole.slice 1 5))
+  let knownTag: Postgres.Wire.isKnown ((whole.take 1).toNatBigEndian) = True := rewrite tagged then known
+  let sized: ((whole.slice 1 5).toNatBigEndian < 4
+    ∨ limits.of ((whole.take 1).toNatBigEndian) < (whole.slice 1 5).toNatBigEndian)
     = False :=
     rewrite tagged, counted then
       Bool.orFalseIntro
@@ -472,7 +455,7 @@ theorem Postgres.Wire.cutFramed ∀ (limits: Postgres.Limits) (tag: Nat) (body m
         (limits.of tag < body.length + 4)
         (Nat.leqFalseOfLess 4 (Succ (body.length + 4)) (arithmetic))
         (Nat.leqFalseOfLess (body.length + 4) (Succ (limits.of tag)) (arithmetic))
-  let arrived: (whole.length < Postgres.Wire.toNumber (whole.slice 1 5) + 1) = False :=
+  let arrived: (whole.length < (whole.slice 1 5).toNatBigEndian + 1) = False :=
     rewrite counted then Nat.leqFalseOfLess (body.length + 4 + 1) (Succ whole.length) (arithmetic)
   let bodied: whole.slice 5 (body.length + 4 + 1) = body :=
     rewrite Bytes.appendAssoc head body more, Bytes.dropAppendLength head (body.append more) then

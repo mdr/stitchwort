@@ -428,4 +428,4 @@ Main.test "a statement back" 8262501e74ba3f8d0b825eec15e61e1b28a9fcba373881485bc
 Main.test "lines back" e41ac51ff7dd395ac7992ec0de33ec69390d61a50abf355e79cc84201987752a
 Main.test "the default" bba486bc057f7995ec506924c9d0b02cbe170bf1a4ab1c92c9f602e4ee79976b
 Main.test "a proof is checked again" b2bbb9520dc5be0e9a19d1e6c3741558fe3495a9dccabc486d0f0939a783dd48
-Main.test "the outline" 52425f848d92b625e4441e2a594debd2d35cff7cfc1b593cb072ff832201a026
+Main.test "the outline" b18bb74823dd30f7f4eb303a676202d4939ef022292b8f9e6f446f58b6fbf567

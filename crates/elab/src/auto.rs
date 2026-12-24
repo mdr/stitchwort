@@ -73,7 +73,8 @@
 //! instance's argument not found yet, or the placeholder of a queued check
 //! (a getter section waiting for its record's type). The search is still
 //! run at once, and a proof found is kept, as it holds whatever the unknown
-//! turns out to be. One that fails as stuck (`Kind::StuckGoal`) while its
+//! turns out to be. One that fails as stuck (`Kind::StuckGoal`), or that no
+//! procedure decides (`Kind::NoInstance`), while its
 //! proposition mentions such an unknown waits instead, as an instance does
 //! (a proof only: data the search finds, a decision or an `[auto k: Nat]`,
 //! doesn't wait, since which value is found is part of the program):
@@ -514,7 +515,10 @@ impl Elaborator {
                         // Nat]`) which value is found matters, and the
                         // construct that asked may find it another way
                         // from this failure (an `if`'s test, checked again).
-                        if e.kind == Kind::StuckGoal
+                        // No procedure's statement fits: one may, once the
+                        // unknown is settled.
+                        let undecided = matches!(e.kind, Kind::StuckGoal | Kind::NoInstance);
+                        if undecided
                             && !again
                             && let Some(m) = own
                             && ob.is_proof(&cx)
@@ -914,6 +918,9 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
         // type's home, which computes to an equation only inside it.
         Err(e) if !crate::undo::fatal(&e) => match closed_sealed(cx, &goal, &written)? {
             Some(settled) => return settled,
+            None if e.kind == Kind::NoInstance => {
+                return Err(record_made_again(cx, &goal, &e)?.unwrap_or(e));
+            }
             None => return Err(e),
         },
         Err(e) => return Err(e),
@@ -1411,6 +1418,16 @@ fn false_goal(
 /// error that isn't about resources (an ill-typed evaluation would be a
 /// mistake in the terms built here) are the caller's.
 fn false_part(cx: &mut Ctx, test: &Value) -> Result<Vec<String>> {
+    Ok(within_allowance(cx, |cx| false_part_notes(cx, test))?.unwrap_or_default())
+}
+
+/// What `read` finds to say in a message, on an allowance of its own
+/// ([`NOTE_WORK`]), or `None` where it runs out of that or fails. Out of
+/// what is the whole check's, or a cancelled check, is the caller's.
+fn within_allowance<T>(
+    cx: &mut Ctx,
+    read: impl FnOnce(&mut Ctx) -> Result<T>,
+) -> Result<Option<T>> {
     let limits = stitchwort_core::budget::Limits {
         work: NOTE_WORK,
         size: NOTE_WORK,
@@ -1418,14 +1435,197 @@ fn false_part(cx: &mut Ctx, test: &Value) -> Result<Vec<String>> {
         ..cx.e.options.limits
     };
     let saved = cx.e.kernel.machine.budget.start_attempt(limits);
-    let notes = false_part_notes(cx, test);
+    let found = read(cx);
     let passed_on = cx.e.kernel.machine.budget.restore_attempt(saved);
-    match notes {
-        Ok(notes) => Ok(notes),
-        Err(e) if own_allowance(&e) && !passed_on => Ok(Vec::new()),
+    match found {
+        Ok(found) => Ok(Some(found)),
+        Err(e) if own_allowance(&e) && !passed_on => Ok(None),
         Err(e) if crate::undo::fatal(&e) => Err(e),
-        Err(_) => Ok(Vec::new()),
+        Err(_) => Ok(None),
     }
+}
+
+/// What is made from every record `from` of type `ty`, where it isn't seen to
+/// be that record.
+struct MadeAgain {
+    /// The record's type.
+    ty: String,
+    /// The variable standing for the record made from, as it is shown.
+    from: String,
+    made: Made,
+}
+
+/// How far what is made computes.
+enum Made {
+    /// To a record: each field of it that isn't given the other's field of
+    /// the same name.
+    Fields(Vec<Given>),
+    /// To no record, such as an `if` on a field; as it is shown.
+    Stuck(String),
+}
+
+/// A field, and the column it is given.
+struct Given {
+    field: String,
+    /// The other record's field, where it is given one of those.
+    other: Option<String>,
+    shown: String,
+}
+
+/// `error`, for a proposition that nothing decides, made to say what differs
+/// where `goal` is what a table asks of its columns ([`Builtin::SqlShapeWhole`]):
+/// that a row made again from them is the row. It compares the row made, field
+/// by field, with the row it is made from; two columns of one type given in the
+/// wrong order are the usual mistake. Only the words change: a caller that
+/// takes a failure as information reads the kind. `None` for any other goal,
+/// and where nothing is seen to differ.
+pub(crate) fn record_made_again(
+    cx: &mut Ctx,
+    goal: &Value,
+    error: &Diagnostic,
+) -> Result<Option<Diagnostic>> {
+    /// The most fields a message names.
+    const NAMED: usize = 3;
+    let whole = cx.g().env.registry().loaded_data(Builtin::SqlShapeWhole);
+    let (row, again) = match goal {
+        Value::Data(d, args) if Some(*d) == whole => match &args[..] {
+            [row, again] => (row.clone(), again.clone()),
+            _ => return Ok(None),
+        },
+        _ => return Ok(None),
+    };
+    let mark = cx.mark();
+    // What comparing the fields settles is undone: this only words a message.
+    let mut made = None;
+    let compared = attempt(cx, |cx| {
+        made = within_allowance(cx, |cx| made_again(cx, &row, again))?.flatten();
+        Ok(None::<()>)
+    });
+    cx.reset(mark);
+    compared?;
+    let Some(MadeAgain { ty, from, made }) = made else {
+        return Ok(None);
+    };
+    let label = match &cx.auto_call {
+        Some(Wanted::Call(call)) => format!("so `{call}` can't be called"),
+        Some(Wanted::Field(field)) => format!("so `{field}` can't be filled"),
+        None => "the compiler needs a proof of this".to_string(),
+    };
+    let differ = match made {
+        Made::Fields(differ) => differ,
+        Made::Stuck(shown) => {
+            let shown = crate::shown::cut_to(&shown, 2 * COMPUTED_SHOWN);
+            let given = match &cx.auto_call {
+                Some(Wanted::Field(field)) => format!("{field} = {{ same = … }}"),
+                _ => "[whole := { same = … }]".to_string(),
+            };
+            return Ok(Some(
+                cx.error(
+                    error.code,
+                    format!("computing doesn't show that `{shown}` is `{from}`, for every `{ty}` `{from}`"),
+                    label,
+                )
+                .with_kind(error.kind)
+                .with_note(format!(
+                    "if it is, prove it in a theorem of its own and give that, as `{given}`"
+                )),
+            ));
+        }
+    };
+    let given = |g: &Given| {
+        let shown = g.other.as_ref().unwrap_or(&g.shown);
+        format!(
+            "`{}` is given `{}`",
+            g.field,
+            crate::shown::cut_to(shown, COMPUTED_SHOWN)
+        )
+    };
+    let mut parts: Vec<String> = differ.iter().take(NAMED).map(given).collect();
+    if differ.len() > NAMED {
+        parts.push(format!("{} more fields differ", differ.len() - NAMED));
+    }
+    let last = parts.pop().unwrap_or_default();
+    let all = match parts.is_empty() {
+        true => last,
+        false => format!("{}, and {last}", parts.join(", ")),
+    };
+    let article = crate::article(&ty);
+    let mut better = cx
+        .error(
+            error.code,
+            format!(
+                "{article} `{ty}` made again from its own columns isn't the same `{ty}`: {all}"
+            ),
+            label,
+        )
+        .with_kind(error.kind);
+    if differ.iter().any(|g| g.other.is_none()) {
+        better = better.with_note(format!("`{from}` is the `{ty}` it is made from"));
+    }
+    // Each field that differs is given another of them.
+    let moved = differ.len() > 1
+        && (differ.iter()).all(|g| {
+            (g.other.as_ref()).is_some_and(|other| differ.iter().any(|d| d.field == *other))
+        });
+    Ok(Some(match moved {
+        true => better.with_note(
+            "the columns are in the wrong order: they are given, with `.with`, in the order of the \
+             parameters of the function given to `Sql.Shape.of`",
+        ),
+        false => better.with_note("each field must be given its own column, as it is"),
+    }))
+}
+
+/// [`record_made_again`]'s comparison of what `again` makes from a `row` with
+/// that row, or `None` where the row is no record or no field is seen to
+/// differ. Leaves the variable standing for the row bound.
+fn made_again(cx: &mut Ctx, row: &Value, again: Value) -> Result<Option<MadeAgain>> {
+    let g = &cx.u();
+    let Value::Data(record, _) = force(g, row.clone())? else {
+        return Ok(None);
+    };
+    let data = g.data(record);
+    if !data.record() || !data.eta() {
+        return Ok(None);
+    }
+    let ty = cx.show(row);
+    let from = cx.fresh_var(row);
+    cx.bind("row", row.clone());
+    let made = match force(g, stitchwort_core::value::apply(g, again, from.clone())?)? {
+        Value::Ctor(d, _, fields) if d == record => fields,
+        made => {
+            let made = Made::Stuck(cx.show(&made));
+            let from = cx.show(&from);
+            return Ok(Some(MadeAgain { ty, from, made }));
+        }
+    };
+    let names: Vec<String> = (data.ctors()[0].fields.iter())
+        .map(|(name, _)| name.to_string())
+        .collect();
+    let own = |i: usize| stitchwort_core::value::project(record, i, from.clone());
+    let mut differ = Vec::new();
+    for (i, value) in made.iter().enumerate() {
+        if cx.unify(value, &own(i))? {
+            continue;
+        }
+        let mut other = None;
+        for (j, name) in names.iter().enumerate() {
+            if j != i && cx.unify(value, &own(j))? {
+                other = Some(name.clone());
+                break;
+            }
+        }
+        differ.push(Given {
+            field: names[i].clone(),
+            other,
+            shown: cx.show_as_written(value),
+        });
+    }
+    Ok((!differ.is_empty()).then(|| MadeAgain {
+        ty,
+        from: cx.show(&from),
+        made: Made::Fields(differ),
+    }))
 }
 
 /// The most evaluation steps, and nodes read back, [`false_part`] spends.

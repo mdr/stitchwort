@@ -134,7 +134,8 @@ pub(super) fn truncated_subtraction_note(
     quoted: &[Quoted],
 ) -> Option<(String, Vec<usize>)> {
     let subtractions = plain_subtractions(cx, quoter);
-    let is_op_atom = |t: &NTerm| matches!(t, NTerm::V(i) if subtractions.iter().any(|o| o.t == *i));
+    let is_op_atom =
+        |t: &NTerm| matches!(t.0[..], [Part::V(i)] if subtractions.iter().any(|o| o.t == i));
     let ordered = |op: &Op| {
         let (a, b) = (render(cx, quoter, &op.a), render(cx, quoter, &op.b));
         quoted.iter().any(|q| {
@@ -345,7 +346,18 @@ pub(super) fn atom_name(cx: &Ctx, quoter: &Quoter, i: usize) -> String {
         return format!("{} / {}", arg(&division.quoted), division.divisor);
     }
     let Some(op) = quoter.ops.iter().find(|o| o.t == i) else {
-        return cx.show(&quoter.atoms[i].value);
+        let value = &quoter.atoms[i].value;
+        return match summed(cx, value) {
+            Some(xs) => {
+                let xs = cx.show(&xs);
+                if xs.contains(' ') {
+                    format!("({xs}).sum")
+                } else {
+                    format!("{xs}.sum")
+                }
+            }
+            None => cx.show(value),
+        };
     };
     match op.kind {
         OpKind::Sub => match remainder(cx, quoter, op) {
@@ -357,15 +369,52 @@ pub(super) fn atom_name(cx: &Ctx, quoter: &Quoter, i: usize) -> String {
     }
 }
 
+/// The list `xs` when `value` is `xs.foldLeft 0 Nat.add`, or `Int`'s, which
+/// `xs.sum` unfolds to. The `0` and the `+` are there as themselves or as
+/// fields of the `Add` instance, by how far the goal was computed.
+fn summed(cx: &Ctx, value: &Value) -> Option<Value> {
+    let g = cx.g();
+    let Value::Neutral(Head::Def(id), spine) = value else {
+        return None;
+    };
+    if &**g.def(*id).path() != "Std.List.foldLeft" {
+        return None;
+    }
+    let mut args = Vec::new();
+    for elim in spine.iter() {
+        match elim {
+            Elim::App(v, Icit::Explicit) => args.push(v),
+            Elim::App(..) => {}
+            Elim::J { .. } | Elim::Proj(..) => return None,
+        }
+    }
+    let [xs, from, step] = args[..] else {
+        return None;
+    };
+    let registry = g.env.registry();
+    let adds = match force(&g, step.clone()).ok()? {
+        Value::Neutral(Head::Def(add), s) if s.is_empty() => {
+            registry.is_def(Builtin::Add, add) || registry.is_def(Builtin::IntAdd, add)
+        }
+        _ => false,
+    };
+    let from = match force(&g, from.clone()).ok()? {
+        // An `Int`'s `0` is `Int.OfNat 0`.
+        Value::Ctor(d, c, fields) if builtin_ctor(cx, Builtin::OfNat).ok() == Some((d, c)) => {
+            fields.first()?.clone()
+        }
+        from => from,
+    };
+    let (k, rest) = stitchwort_core::native::view(&g, &from).ok()?;
+    (adds && rest.is_none() && k == BigUint::default()).then(|| xs.clone())
+}
+
 /// `k` when the subtraction `op` is `x - x / k * k`, which `x % k` computes to.
 pub(super) fn remainder<'q>(cx: &Ctx, quoter: &'q Quoter, op: &Op) -> Option<&'q BigUint> {
-    let NTerm::MulRight(q, k) = &op.b else {
+    let [Part::V(q), Part::MulRight(k)] = &op.b.0[..] else {
         return None;
     };
-    let NTerm::V(q) = **q else {
-        return None;
-    };
-    let division = quoter.divisions.iter().find(|d| d.q == q)?;
+    let division = quoter.divisions.iter().find(|d| d.q == *q)?;
     let same_numerator = render(cx, quoter, &division.quoted) == render(cx, quoter, &op.a);
     (division.divisor == *k && same_numerator).then_some(&division.divisor)
 }
@@ -373,81 +422,130 @@ pub(super) fn remainder<'q>(cx: &Ctx, quoter: &'q Quoter, op: &Op) -> Option<&'q
 /// A quoted term as a message shows it: `k * x`, `x + 1`, atoms as the
 /// compiler prints them.
 pub(super) fn render(cx: &Ctx, quoter: &Quoter, t: &NTerm) -> String {
-    let inner = |t: &NTerm| -> String {
-        let s = render(cx, quoter, t);
-        if matches!(t, NTerm::Lit(_) | NTerm::V(_)) && !s.contains(' ') {
-            s
-        } else {
-            format!("({s})")
-        }
-    };
-    match t {
-        NTerm::V(i) => atom_name(cx, quoter, *i),
-        NTerm::Lit(k) => k.to_string(),
-        NTerm::Add(a, b) => {
-            let right = if matches!(**b, NTerm::Add(..) | NTerm::Succ(_)) {
-                format!("({})", render(cx, quoter, b))
-            } else {
-                render(cx, quoter, b)
-            };
-            let left = match &**a {
-                NTerm::V(_) => inner(a),
-                _ => render(cx, quoter, a),
-            };
-            format!("{left} + {right}")
-        }
-        NTerm::Succ(a) => match &**a {
-            NTerm::V(_) => format!("{} + 1", inner(a)),
-            _ => format!("{} + 1", render(cx, quoter, a)),
-        },
-        NTerm::MulLeft(k, a) => format!("{k} * {}", inner(a)),
-        NTerm::MulRight(a, k) => format!("{} * {k}", inner(a)),
-    }
-}
-
-/// `a <= b`, or `a' < b` when `a` is `a' + 1`.
-pub(super) fn render_le(cx: &Ctx, quoter: &Quoter, a: &NTerm, b: &NTerm) -> String {
-    match a {
-        NTerm::Succ(p) => format!("{} < {}", render(cx, quoter, p), render(cx, quoter, b)),
-        _ => format!("{} ≤ {}", render(cx, quoter, a), render(cx, quoter, b)),
-    }
+    render_parts(cx, quoter, &t.0)
 }
 
 /// A quoted `Int` term as a message shows it: `x - y` for `x + Int.neg y`,
 /// `-3` for `NegSucc 2`, `n.toInt` for `OfNat n`.
 pub(super) fn render_int(cx: &Ctx, quoter: &Quoter, t: &ITerm) -> String {
-    let inner = |t: &ITerm| -> String {
-        let s = render_int(cx, quoter, t);
-        if s.contains(' ') { format!("({s})") } else { s }
-    };
-    // A `Nat` as an `Int`: a number as itself, anything else with `.toInt`.
-    let nat = |t: &NTerm| -> String {
-        let s = render(cx, quoter, t);
-        match t {
-            NTerm::Lit(_) => s,
-            _ if s.contains(' ') => format!("({s}).toInt"),
-            _ => format!("{s}.toInt"),
+    render_parts(cx, quoter, &t.0)
+}
+
+/// An operand as a message shows it, for the operation around it.
+struct Rendered<'p> {
+    text: String,
+    /// The operation it is, or the atom or number.
+    part: &'p Part,
+    /// If it is negative, what a sum subtracts instead of adding it.
+    minus: Option<String>,
+}
+
+impl Rendered<'_> {
+    /// As the operand of a `Nat` operation that binds tighter than `+`.
+    fn factor(&self) -> String {
+        if matches!(self.part, Part::Lit(_) | Part::V(_)) {
+            return self.bracketed();
         }
-    };
-    match t {
-        ITerm::V(i) => atom_name(cx, quoter, *i),
-        ITerm::OfNat(t) => nat(t),
-        ITerm::NegSucc(NTerm::Lit(k)) => format!("-{}", k + 1u32),
-        ITerm::NegSucc(t) => format!("-({} + 1)", nat(t)),
-        ITerm::Add(a, b) => {
-            let left = render_int(cx, quoter, a);
-            match &**b {
-                ITerm::Neg(b) => format!("{left} - {}", inner(b)),
-                ITerm::NegSucc(NTerm::Lit(k)) => format!("{left} - {}", k + 1u32),
-                ITerm::Add(..) => format!("{left} + ({})", render_int(cx, quoter, b)),
-                _ => format!("{left} + {}", render_int(cx, quoter, b)),
+        format!("({})", self.text)
+    }
+
+    /// In brackets if it is more than a word.
+    fn bracketed(&self) -> String {
+        if self.text.contains(' ') {
+            format!("({})", self.text)
+        } else {
+            self.text.clone()
+        }
+    }
+
+    /// A `Nat` as an `Int`: a number as itself, anything else with `.toInt`.
+    fn to_int(&self) -> String {
+        match self.part {
+            Part::Lit(_) => self.text.clone(),
+            _ => format!("{}.toInt", self.bracketed()),
+        }
+    }
+}
+
+fn render_parts(cx: &Ctx, quoter: &Quoter, parts: &[Part]) -> String {
+    let mut done: Vec<Rendered> = Vec::new();
+    for part in parts {
+        let mut operand = || done.pop().expect("an operation comes after its operands");
+        let mut minus = None;
+        let text = match part {
+            Part::V(i) | Part::IntV(i) => atom_name(cx, quoter, *i),
+            Part::Lit(k) => k.to_string(),
+            Part::Add => {
+                let (b, a) = (operand(), operand());
+                let right = match b.part {
+                    Part::Add | Part::Succ => format!("({})", b.text),
+                    _ => b.text,
+                };
+                let left = match a.part {
+                    Part::V(_) => a.factor(),
+                    _ => a.text,
+                };
+                format!("{left} + {right}")
             }
+            Part::Succ => {
+                let a = operand();
+                match a.part {
+                    Part::V(_) => format!("{} + 1", a.factor()),
+                    _ => format!("{} + 1", a.text),
+                }
+            }
+            Part::MulLeft(k) => format!("{k} * {}", operand().factor()),
+            Part::MulRight(k) => format!("{} * {k}", operand().factor()),
+            Part::OfNat => operand().to_int(),
+            Part::NegSucc => {
+                let a = operand();
+                if let Part::Lit(k) = a.part {
+                    let k = (k + 1u32).to_string();
+                    let text = format!("-{k}");
+                    minus = Some(k);
+                    text
+                } else {
+                    format!("-({} + 1)", a.to_int())
+                }
+            }
+            Part::IntAdd => {
+                let (b, a) = (operand(), operand());
+                match (b.minus, b.part) {
+                    (Some(b), _) => format!("{} - {b}", a.text),
+                    (None, Part::IntAdd) => format!("{} + ({})", a.text, b.text),
+                    (None, _) => format!("{} + {}", a.text, b.text),
+                }
+            }
+            Part::Neg => {
+                let a = operand().bracketed();
+                let text = format!("-{a}");
+                minus = Some(a);
+                text
+            }
+            Part::IntMulLeft(k) => format!("{k} * {}", operand().bracketed()),
+            Part::IntMulRight(k) if *k < 0 => format!("{} * ({k})", operand().bracketed()),
+            Part::IntMulRight(k) => format!("{} * {k}", operand().bracketed()),
+            Part::SubNat => {
+                let (b, a) = (operand(), operand());
+                format!("{} - {}", a.to_int(), b.to_int())
+            }
+        };
+        done.push(Rendered { text, part, minus });
+    }
+    done.pop().expect("a quoted term is one expression").text
+}
+
+/// `a <= b`, or `a' < b` when `a` is `a' + 1`.
+pub(super) fn render_le(cx: &Ctx, quoter: &Quoter, a: &NTerm, b: &NTerm) -> String {
+    match a.0.split_last() {
+        Some((Part::Succ, p)) => {
+            format!(
+                "{} < {}",
+                render_parts(cx, quoter, p),
+                render(cx, quoter, b)
+            )
         }
-        ITerm::Neg(a) => format!("-{}", inner(a)),
-        ITerm::MulLeft(k, a) => format!("{k} * {}", inner(a)),
-        ITerm::MulRight(a, k) if *k < 0 => format!("{} * ({k})", inner(a)),
-        ITerm::MulRight(a, k) => format!("{} * {k}", inner(a)),
-        ITerm::SubNat(a, b) => format!("{} - {}", nat(a), nat(b)),
+        _ => format!("{} ≤ {}", render(cx, quoter, a), render(cx, quoter, b)),
     }
 }
 

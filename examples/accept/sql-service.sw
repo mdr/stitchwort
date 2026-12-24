@@ -74,7 +74,6 @@ def Couriers.table: Sql.Table Depot Courier :=
   Sql.table "couriers"
     (.couriers)
     (Sql.Shape.of (id name => { id, name }) |> .with (.id) |> .with (.name))
-    (whole := courier => byComputing)
     (key := (.id))
     |> .withReferrer Depot.carriedBy
 
@@ -88,7 +87,6 @@ def Parcels.table: Sql.Table Depot Parcel :=
       |> .with (.grams)
       |> .with (.courier)
       |> .with (.delivered))
-    (whole := parcel => byComputing)
     (key := (.id))
     |> .withMade (.id)
     |> .withUnique (.tracking)
@@ -99,7 +97,6 @@ def Events.table: Sql.Table Depot Event :=
   Sql.table "events"
     (.events)
     (Sql.Shape.of (parcel kind => { parcel, kind }) |> .with (.parcel) |> .with (.kind))
-    (whole := event => byComputing)
     (key := (.parcel))
     |> .withReference Depot.eventOf
 
@@ -468,10 +465,9 @@ theorem everyRequestKeepsRecorded ∀ (depot: Depot) (way: Sql.Way) (request: Re
     (
       Http.Route.onKeeps _ _ _ _ _
         (booking =>
-          match ran: booking.add.run way.gap depot with
+          match ran: booking.add.onModel way depot with
             | Ok (number, after) =>
-              let allowed := booking.add.runAllowed way.gap depot
-              bookRecorded depot after booking number before (rewrite ran at allowed then allowed)
+              bookRecorded depot after booking number before (Sql.Add.onModelSaved _ way depot after number ran)
             | Err clash => before)
         (error refused => before),
       Http.Route.onKeeps _ _ _ _ _

@@ -21,7 +21,6 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --|   def Couriers.table: Sql.Table Depot Courier :=
 --|     Sql.table "couriers" (.couriers)
 --|       (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
---|       (whole := courier => byComputing)
 --|       (key := (.id))
 --|
 --|   def named (name: Text): Sql.Ordered Depot Courier Courier :=
@@ -44,9 +43,9 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| field's, and it is read and replaced as the field is ([`FieldOf`]). A
 --| [`Sql.Table`], made with [`Sql.table`], says where its rows are in
 --| the model (the model's field), how a record is made from its columns
---| (the shape, with `whole` the check that making a record from its own
---| columns gives it back, which a shape that lists two in the wrong
---| order fails), and its key; pipes add unique constraints, a made
+--| (the shape; that making a record from its own columns gives it back is
+--| checked, so a shape that lists two in the wrong order is refused), and
+--| its key; pipes add unique constraints, a made
 --| column and references. Build a query from `table.all`
 --| with `where`, `whereIs`, `orderBy`, `thenBy` and `limit`. A condition
 --| is a test of one value ([`Sql.Test`]: `Sql.is x`, `Sql.atLeast x`,
@@ -798,18 +797,34 @@ def Sql.Link.back (link: Sql.Link db from to): Sql.Referrer db := {
   intact = state => (link.rows state).all (link.present state)
 }
 
+--| That a row made again from its own columns is the row, for every row:
+--| `again` is the `again` of a table's [`Sql.Shape`]. [`Sql.table`] and the
+--| record [`Sql.Table`] ask for it, and it is found by computing
+--| ([`Sql.Shape.decWhole`]).
+type Sql.Shape.Whole (row: Type) (again: row → row): Prop = {
+  same: ∀ (r: row) => again r = r
+}
+
+--| Finds a [`Sql.Shape.Whole`] by comparing what the shape makes with the row
+--| it is made from. So one is found for every shape whose columns are the
+--| record's fields in the function's order, and for no other.
+instance Sql.Shape.decWhole: Decidable (Sql.Shape.Whole row (r => r)) :=
+  { holds = True, sound = yes => { same = r => byComputing }, complete = given => byComputing }
+
 --| A table of a database modelled as `db`: its name and columns, its key,
 --| its other unique constraints, the references it holds and those that
 --| point at it, the column whose numbers the database makes (`made`, if
 --| it has one: an identity column), and where its rows are in the model. `stored` says the
---| model keeps what is put.
+--| model keeps what is put. `whole` says that the shape's columns are the
+--| whole row. It is left out, and found by computing; one that takes more
+--| is given, as `whole = { same = r => … }`.
 --|
 --| The model's rows are a list, but its order means nothing: no query
 --| promises it ([`Sql.Query.Allows`]).
 type Sql.Table (db: Type) (row: Type) = {
   name: Text,
   shape: Sql.Shape row row,
-  whole: ∀ (r: row) => shape.again r = r,
+  whole: Sql.Shape.Whole row shape.again,
   key: Sql.Unique row,
   unique: List (Sql.Unique row) := [],
   references: List (Sql.Reference db row) := [],
@@ -857,16 +872,17 @@ def Sql.link [auto stored: Sql.Stored a] [auto storedKey: Sql.Stored b] (table: 
   { table, column = Sql.field column, rows = rows.get, target, key = Sql.field key, targetRows = targetRows.get }
 
 --| A table whose rows are a field of the model, with one column for its
---| key: `Sql.table "jobs" (.jobs) shape (whole := job => byComputing) (key
---| := (.id))`. The field says where the rows are, how they are replaced,
---| and that the model keeps what is put, so none of the three is written.
---| `whole` is the proof that the shape's columns are the whole row, always
---| `r => byComputing`. More is added with pipes: [`Sql.Table.withUnique`],
---| [`Sql.Table.withMade`], [`Sql.Table.withReference`],
---| [`Sql.Table.withReferrer`]. A model that is no record, or a key of
---| several columns, is written as the record `Sql.Table` itself.
+--| key: `Sql.table "jobs" (.jobs) shape (key := (.id))`. The field says
+--| where the rows are, how they are replaced, and that the model keeps
+--| what is put, so none of the three is written. `whole` is the proof
+--| that the shape's columns are the whole row. It is found by computing;
+--| one that takes more is given, as `[whole := { same = r => … }]`. More
+--| is added with pipes: [`Sql.Table.withUnique`], [`Sql.Table.withMade`],
+--| [`Sql.Table.withReference`], [`Sql.Table.withReferrer`]. A model that
+--| is no record, or a key of several columns, is written as the record
+--| `Sql.Table` itself.
 def Sql.table [auto stored: Sql.Stored k] (name: Text) (rows: FieldOf db (List row)) (shape: Sql.Shape row row)
-    (whole: ∀ (r: row) => shape.again r = r) (key: FieldOf row k):
+    [auto whole: Sql.Shape.Whole row shape.again] (key: FieldOf row k):
     Sql.Table db row :=
   { name, shape, whole, key = Sql.unique key, rows = rows.get, put = rows.put, stored = rows.putGet }
 
@@ -903,7 +919,7 @@ def Sql.Table.read (table: Sql.Table db row) (cells: List Sql.Cell): Result row 
 --| sends back for what an insert wrote gives the record.
 theorem Sql.Table.readWritten ∀ (table: Sql.Table db row) (r: row): table.read (table.columns.map (.cell r)) = Ok r :=
   let law := table.shape.law table.name r []
-  rewrite List.appendNil (table.shape.fields.map (.cell r)) at law then (rewrite law, table.whole r)
+  rewrite List.appendNil (table.shape.fields.map (.cell r)) at law then (rewrite law, table.whole.same r)
 
 --| The key and the unique constraints.
 def Sql.Table.uniques (table: Sql.Table db row): List (Sql.Unique row) := [table.key, ..table.unique]
@@ -1049,6 +1065,11 @@ def Sql.Step.of (pieces: List Sql.Piece): Sql.Step := { statement = Sql.Statemen
 --| database can't hold. Then there are no steps, and whoever runs the
 --| write looks here first, sends nothing and answers the clash; a write
 --| with no steps and no `refused` is saved with nothing to do.
+--|
+--| Nothing checks that `apply` says what the `steps` do. In the writes the
+--| library makes, and joins, it does; in one made by hand it is the
+--| author's word, and every theorem about a program that saves it leans on
+--| that.
 type Sql.Write (db: Type) = {
   steps: List Sql.Step,
   apply: db → Result db Sql.Clash,
@@ -1503,7 +1524,6 @@ def Sql.Example.b: FieldOf Sql.Example.Pair (Option Nat) := .b
 def Sql.Example.table: Sql.Table (List Sql.Example.Pair) Sql.Example.Pair := {
   name = "pairs",
   shape = Sql.Shape.of ((a: Nat) (b: Option Nat) => { a, b }) |> .with (.a) |> .with (.b),
-  whole = r => byComputing,
   key = Sql.unique (.a),
   unique = [Sql.unique (.b)],
   rows = rows => rows,

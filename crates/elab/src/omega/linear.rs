@@ -311,7 +311,7 @@ pub(super) fn linear_once(
         };
         quoted.push(Quoted {
             fact,
-            t: Some(NTerm::V(op.t)),
+            t: Some(NTerm::var(op.t)),
             sides: Sides::Nat(op.a, op.b),
         });
     }
@@ -342,9 +342,9 @@ pub(super) fn linear_once(
                 origin: format!("`{name} {} {}`", cx.show(x), cx.show(y)),
             };
             let sides = if *int {
-                Sides::Int(ITerm::V(*i), ITerm::V(*j))
+                Sides::Int(ITerm::var(*i), ITerm::var(*j))
             } else {
-                Sides::Nat(NTerm::V(*i), NTerm::V(*j))
+                Sides::Nat(NTerm::var(*i), NTerm::var(*j))
             };
             quoted.push(Quoted {
                 fact,
@@ -410,6 +410,19 @@ pub(super) fn linear_once(
         // try has ([`super::with_records`]).
         if lib.record_fields.get() {
             (cx.g().machine.budget).spend(made.get() as u64 * STEPS_PER_ROW)?;
+        }
+        // A harder search only after the first has failed, so that every
+        // proof it finds stays as it is; out of depth, only once chains have
+        // failed too ([`super::prove_with_chains`]).
+        let rational = match &refuted {
+            Err(search::Failure::Rational(_)) => true,
+            Err(search::Failure::Depth) => limits.chains,
+            _ => false,
+        };
+        let mut refuted = refuted;
+        if rational && !quoter.divisions.is_empty() {
+            let made = std::cell::Cell::new(0);
+            refuted = search::refute_counted(&problem, limits.settling(), &made).or(refuted);
         }
         match refuted {
             Ok(cert) => {

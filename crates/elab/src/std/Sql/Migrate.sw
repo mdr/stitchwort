@@ -243,14 +243,23 @@ def Sql.Migrate.recordTable: Text := "stitchwort_migrations"
 def Sql.Migrate.neverNull: Text :=
   "(a.attnotnull or (with recursive under(needed, base) as (select t.typnotnull, t.typbasetype union all select b.typnotnull, b.typbasetype from under join pg_type b on b.oid = under.base) select bool_or(needed) from under))"
 
+--| In SQL, the statements after which the type `t` of the column `a` lets
+--| it be null: one for the type, if it is a domain with a `not null` of
+--| its own, and one for each such domain it is made from. Null if there is
+--| none.
+def Sql.Migrate.neverNullBy: Text :=
+  "(with recursive under(oid, needed, base) as (select t.oid, t.typnotnull, t.typbasetype union all select b.oid, b.typnotnull, b.typbasetype from under join pg_type b on b.oid = under.base) select string_agg('alter domain ' || format_type(oid, null) || ' drop not null', '; ' order by oid) from under where needed)"
+
 --| The queries that read the catalogue of the schema `public`: tables
 --| and other relations; columns in their order; constraints with their
---| columns; unique indexes; triggers. A column with no default of its own
+--| columns; unique indexes; triggers. Whether a column is never null is
+--| `true`, `false`, or, where its type makes it so, what would undo that
+--| ([`Sql.Migrate.neverNullBy`]). A column with no default of its own
 --| has its type's, if that has one, as a domain can. Each is sorted by name, so the
 --| answer doesn't depend on the order things were made in.
 def Sql.Migrate.catalogueQueries: List Text := [
   "select c.relname, c.relkind::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p', 'f') and c.relname <> 'stitchwort_migrations' order by c.relname",
-  "select c.relname, a.attname, a.atttypid::text, format_type(a.atttypid, a.atttypmod), ${Sql.Migrate.neverNull}::text, a.attidentity::text, coalesce((select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d where d.adrelid = a.attrelid and d.adnum = a.attnum), t.typdefault, '') from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and c.relname <> 'stitchwort_migrations' order by c.relname, a.attnum",
+  "select c.relname, a.attname, a.atttypid::text, format_type(a.atttypid, a.atttypmod), coalesce(${Sql.Migrate.neverNullBy}, a.attnotnull::text), a.attidentity::text, coalesce((select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d where d.adrelid = a.attrelid and d.adnum = a.attnum), t.typdefault, '') from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and c.relname <> 'stitchwort_migrations' order by c.relname, a.attnum",
   "select r.relname, con.conname, con.contype::text, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.conkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.conrelid and a.attnum = k.num), ''), coalesce(f.relname, ''), coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.confkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.confrelid and a.attnum = k.num), ''), con.confdeltype::text, con.confupdtype::text, con.condeferrable::text, pg_get_constraintdef(con.oid) from pg_constraint con join pg_class r on r.oid = con.conrelid join pg_namespace n on n.oid = r.relnamespace left join pg_class f on f.oid = con.confrelid where n.nspname = 'public' and r.relname <> 'stitchwort_migrations' order by r.relname, con.contype, 4, con.conname",
   "select r.relname, i.relname, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(ix.indkey::int2[]) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = ix.indrelid and a.attnum = k.num), ''), (ix.indpred is not null or ix.indexprs is not null)::text, exists (select 1 from pg_constraint con where con.conindid = ix.indexrelid)::text, ix.indnullsnotdistinct::text, ix.indisvalid::text from pg_index ix join pg_class i on i.oid = ix.indexrelid join pg_class r on r.oid = ix.indrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and ix.indisunique and r.relname <> 'stitchwort_migrations' order by r.relname, 3, i.relname",
   "select r.relname, t.tgname from pg_trigger t join pg_class r on r.oid = t.tgrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and not t.tgisinternal and r.relname <> 'stitchwort_migrations' order by r.relname, t.tgname"
@@ -259,11 +268,13 @@ def Sql.Migrate.catalogueQueries: List Text := [
 --| A schema read from a catalogue, and what the catalogue holds that the
 --| schema can't say, in words. `unmet` names the columns, as
 --| `table.column`, that the schema leaves out and a new row must give
---| ([`Sql.Migrate.Catalogue.unmet`]).
+--| ([`Sql.Migrate.Catalogue.unmet`]), and `byDomain` those of them that a
+--| domain keeps from being null, each with the statements that change it.
 type Sql.Migrate.Read = {
   schema: Sql.Schema,
   unsaid: List Text,
-  unmet: List Text
+  unmet: List Text,
+  byDomain: List (Text, Text)
 }
 
 --| The kind of a column whose type has this number, if the library has
@@ -354,7 +365,7 @@ def Sql.Migrate.numbered (table column: Text): (numbering: List (Option Text)) �
 --| all the same: it may not be null, and its last two cells (its
 --| identity and its default's text) say that nothing fills it in.
 def Sql.Migrate.mustBeGiven (notNull: Text): (numbering: List (Option Text)) → Bool := matches
-  | [Some "", Some ""] => notNull == "true"
+  | [Some "", Some ""] => notNull != "false"
 
 --| The columns, as `table.column`, that the library has no kind for and
 --| a new row must give. The library's inserts can't name such a column,
@@ -365,6 +376,14 @@ def Sql.Migrate.Catalogue.unmet (catalogue: Sql.Migrate.Catalogue): List Text :=
       [if (Sql.Migrate.kindOf number).isNone && Sql.Migrate.mustBeGiven notNull numbering => "${table}.${column}"]
     | _ => [])
 
+--| The columns of [`Sql.Migrate.Catalogue.unmet`] that a domain keeps from
+--| being null, each with the statements that change the domain.
+def Sql.Migrate.Catalogue.byDomain (catalogue: Sql.Migrate.Catalogue): List (Text, Text) :=
+  catalogue.columns.filterMap (match
+    | [Some table, Some column, _, _, Some notNull, .._] =>
+      if "${table}.${column}" ∈ catalogue.unmet ∧ notNull ≠ "true" then Some ("${table}.${column}", notNull) else None
+    | _ => None)
+
 --| One table of the schema, and what the catalogue says of it that the
 --| schema can't.
 def Sql.Migrate.Catalogue.table (catalogue: Sql.Migrate.Catalogue) (name: Text): (Sql.Schema.Table, List Text) :=
@@ -373,7 +392,7 @@ def Sql.Migrate.Catalogue.table (catalogue: Sql.Migrate.Catalogue) (name: Text):
     | [_, Some column, Some number, Some shown, Some notNull, ..numbering] =>
       (match Sql.Migrate.kindOf number with
         | Some kind => (
-          Some { name = column, kind, nullable = notNull != "true", made = Sql.Migrate.isMade numbering },
+          Some { name = column, kind, nullable = notNull == "false", made = Sql.Migrate.isMade numbering },
           [
             if shown
               != kind.catalogued => "${name}.${column} is ${shown}, read as ${kind.name}: what ${shown} holds less than ${kind.name} is not in the schema",
@@ -433,7 +452,8 @@ def Sql.Migrate.Catalogue.read (catalogue: Sql.Migrate.Catalogue): Sql.Migrate.R
   {
     schema = { tables = tables.map .fst },
     unsaid = relations.flatMap .snd ++ tables.flatMap .snd,
-    unmet = catalogue.unmet
+    unmet = catalogue.unmet,
+    byDomain = catalogue.byDomain
   }
 
 --| A text as a Stitchwort text literal.
@@ -862,8 +882,27 @@ def Sql.Migrate.written (host port user folder: Text) (rest: List Text):
 def Sql.Migrate.Read.refusals (read: Sql.Migrate.Read): Option Text := match read.unmet with
   | [] => None
   | columns =>
+    let needed :=
+      read.byDomain.map (column => "; what keeps ${column.fst} from being null is its type, a domain: `${column.snd}`")
     Some
-      "${columns.joinWith ", "}: must be given, has no default, and has a type the library has no kind for, so every insert the library sends to that table would be refused. Give the column a default, or let it be null"
+      "${columns.joinWith ", "}: must be given, has no default, and has a type the library has no kind for, so every insert the library sends to that table would be refused. Give the column a default, or let it be null${Text.concat needed}"
+
+--| `schema`'s last step: `text`, the schema file, is written to `out`, and
+--| what the schema can't say is printed. With `-` for `out` the text goes
+--| to standard output and everything else to standard error, so standard
+--| output is the file byte for byte.
+def Sql.Migrate.deliver (out text: Text) (read: Sql.Migrate.Read): {Files, IO} Result () Text :=
+  let piped := out == "-"
+  let say: Text → {IO} () := line => if piped then IO.printError line else IO.print line
+  read.unsaid.forEach (note => say "not in the schema file's data: ${note}")
+  match if piped then Ok (IO.write text) else Files.write (out.toPath, text) with
+    | Ok _ =>
+      let tables := "${read.schema.tables.length} ${if read.schema.tables.length == 1 then "table" else "tables"}"
+      say "wrote ${if piped then "to standard output" else out}: ${tables}"
+      (match read.refusals with
+        | None => Ok ()
+        | Some why => Err why)
+    | Err error => Err "${error}"
 
 --| The command a project runs, as a program's `main` gives it its
 --| arguments:
@@ -872,13 +911,16 @@ def Sql.Migrate.Read.refusals (read: Sql.Migrate.Read): Option Text := match rea
 --|   file `OUT` from the migrations in the folder `MIGRATIONS`, on an
 --|   empty database it makes and drops on the server. It fails, with the
 --|   file written, when the schema leaves out a column that every new row
---|   must give;
+--|   must give. With `-` for `OUT` the file's text is printed, and nothing
+--|   else: the rest of what it says goes to standard error (a file named
+--|   `-` is `./-`);
 --| - `schema --check HOST PORT USER MIGRATIONS OUT [NAMESPACE]` writes
 --|   nothing, and fails when `OUT` is not, byte for byte, what `schema`
 --|   would write: a migration was added or edited and the schema file
 --|   not written again. It is for a build script. A column every new row
 --|   must give is printed again here, and is not a failure: the table may
---|   be one the program only reads;
+--|   be one the program only reads. `-` is refused: it needs a file to
+--|   compare with;
 --| - `apply HOST PORT USER DATABASE MIGRATIONS` runs on `DATABASE` the
 --|   migrations it hasn't run.
 --|
@@ -887,6 +929,8 @@ def Sql.Migrate.Read.refusals (read: Sql.Migrate.Read): Option Text := match rea
 --| number, an empty name) is refused by name before anything is reached,
 --| and a failure tells all the server said ([`Sql.Migrate.inFull`]).
 def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO} Result () Text := match arguments with
+  | ["schema", "--check", _, _, _, _, "-", .._] =>
+    Err "OUT is '-': `--check` compares a file with what the migrations give, so it needs the file's name"
   | ["schema", "--check", host, port, user, folder, out, ..rest] =>
     let (read, text) <- Sql.Migrate.written host port user folder rest
     (match Files.read out.toPath with
@@ -901,15 +945,7 @@ def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO}
             "${out} is not what the migrations in ${folder} give: a migration was added or changed since it was written. Write it again with `schema`")
   | ["schema", host, port, user, folder, out, ..rest] =>
     let (read, text) <- Sql.Migrate.written host port user folder rest
-    read.unsaid.forEach (note => IO.print "not in the schema file's data: ${note}")
-    match Files.write (out.toPath, text) with
-      | Ok _ =>
-        IO.print
-          "wrote ${out}: ${read.schema.tables.length} ${if read.schema.tables.length == 1 then "table" else "tables"}"
-        (match read.refusals with
-          | None => Ok ()
-          | Some why => Err why)
-      | Err error => Err "${error}"
+    Sql.Migrate.deliver out text read
   | ["apply", host, port, user, database, folder] =>
     let settings <- Sql.Migrate.settings host port user database
     let folder <- Sql.Migrate.given "MIGRATIONS" folder
@@ -929,7 +965,7 @@ def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO}
           | Err why => Err why)
   | _ =>
     Err
-        "usage: schema [--check] HOST PORT USER MIGRATIONS OUT [NAMESPACE], or: apply HOST PORT USER DATABASE MIGRATIONS"
+        "usage: schema [--check] HOST PORT USER MIGRATIONS OUT [NAMESPACE] (OUT is a file, or `-` for standard output), or: apply HOST PORT USER DATABASE MIGRATIONS"
 
 test "Sql.Migrate: a file's number is its name's first part" :=
   Sql.Migration.numbered "0002_sender.sql" == Some 2
@@ -1086,6 +1122,25 @@ test "Sql.Migrate: a column left out that a row must give is said to stop every 
     ∧ read.refusals.isSome
     ∧ Sql.Migrate.instead "1114"
       == " (it doesn't say which moment it is, only what a clock showed: make it `timestamptz`, an `Instant`)"
+
+test "Sql.Migrate: a column that its domain keeps from being null is said to need the domain changed, and no other" :=
+  let column := (name notNull made filled: Text) => ["sales", name, "16390", "wanted", notNull, made, filled].map Some
+  let read := Sql.Migrate.Catalogue.read {
+    relations = [[Some "sales", Some "r"]],
+    columns = [
+      column "paid" "alter domain needed drop not null" "" "",
+      column "owed" "true" "" "",
+      column "given" "alter domain needed drop not null" "" "0",
+      ["sales", "count", "20", "bigint", "whole", "", ""].map Some
+    ],
+    constraints = [],
+    indexes = [],
+    triggers = []
+  }
+  read.refusals
+    == Some
+        "sales.paid, sales.owed: must be given, has no default, and has a type the library has no kind for, so every insert the library sends to that table would be refused. Give the column a default, or let it be null; what keeps sales.paid from being null is its type, a domain: `alter domain needed drop not null`"
+    ∧ read.schema.tables.flatMap (.columns) == [{ name = "count", kind = IntegerKind, nullable = False }]
 
 test "Sql.Migrate: columns of moments and days are in the schema file, which imports the kinds it uses" :=
   let read := Sql.Migrate.Catalogue.read {

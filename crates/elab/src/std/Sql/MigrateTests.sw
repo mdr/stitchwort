@@ -273,6 +273,20 @@ test "Sql.Migrate.command: an argument that can't be right is refused by name, b
       == Some "NAMESPACE is '--check': `--check` goes straight after `schema`"
     ∧ said ["schema", "127.0.0.1", "5432", "race", "migrations", "Schema.sw", "Race.Schema", "more"]
       == Some "'more' is one argument too many: NAMESPACE is the last"
+    ∧ said ["schema", "--check", "127.0.0.1", "5432", "race", "migrations", "-"]
+      == Some "OUT is '-': `--check` compares a file with what the migrations give, so it needs the file's name"
+
+test "Sql.Migrate.command: schema with `-` for the file prints the file's text and nothing else" :=
+  let read: Sql.Migrate.Read :=
+    { schema = { tables = [], migrations = [] }, unsaid = ["a trigger"], unmet = ["seats.at"], byDomain = [] }
+  let text := read.source None ["Made by a test."]
+  let given := (out: Text) =>
+    let (printed, (disk, outcome)) :=
+      IO.simulate [] (() => Files.simulate Disk.empty (() => Sql.Migrate.deliver out text read))
+    (printed, disk.files.toList, outcome == (read.refusals.map Err).getOr (Ok ()))
+  given "-" == ([text], [], True)
+    ∧ given "Schema.sw"
+      == (["not in the schema file's data: a trigger", "wrote Schema.sw: 0 tables"], [("Schema.sw".toPath, text)], True)
 
 test "Sql.Migrate.apply: with another runner at work nothing is asked but the lock" :=
   Postgres.Tests.talk

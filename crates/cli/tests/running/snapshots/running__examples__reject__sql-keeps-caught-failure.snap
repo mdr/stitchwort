@@ -3,9 +3,9 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-TYPE-MISMATCH] Error: type mismatch
-    ╭─[ reject/sql-keeps-caught-failure.sw:41:3 ]
+    ╭─[ reject/sql-keeps-caught-failure.sw:39:3 ]
     │
- 41 │   before
+ 39 │   before
     │   ───┬──  
     │      ╰──── this has the `found` type below
     │ 

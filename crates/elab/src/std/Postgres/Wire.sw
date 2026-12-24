@@ -52,23 +52,14 @@ import Postgres.Reading (More, Message, Refused)
 
 -- Numbers and strings
 
---| `n` in `width` bytes, most significant first; the low `width` bytes of
---| a number that needs more.
-def Postgres.Wire.bigEndian: (width: Nat) → (n: Nat) → List Nat
-  | Zero, _ => []
-  | Succ fewer, n => Postgres.Wire.bigEndian fewer (n / 256) ++ [n % 256]
+--| `n` as four bytes: the protocol's Int32, read as unsigned. A larger
+--| number would lose its high bytes, so each caller bounds what it writes:
+--| a length by [`Postgres.Wire.longestSent`].
+def Postgres.Wire.int32 (n: Nat): Bytes := Bytes.bigEndian (width := 4) n
 
---| `n` as `width` bytes, most significant first.
-def Postgres.Wire.number (width n: Nat): Bytes := Bytes.fromNats (Postgres.Wire.bigEndian width n)
-
---| `n` as four bytes: the protocol's Int32, read as unsigned.
-def Postgres.Wire.int32 (n: Nat): Bytes := Postgres.Wire.number 4 n
-
---| `n` as two bytes: the protocol's Int16, read as unsigned.
-def Postgres.Wire.int16 (n: Nat): Bytes := Postgres.Wire.number 2 n
-
---| The number whose bytes these are, most significant first.
-def Postgres.Wire.toNumber (bytes: Bytes): Nat := bytes.foldLeft 0 (sofar byte => sofar * 256 + byte.value)
+--| `n` as two bytes: the protocol's Int16, read as unsigned, with the same
+--| care: a count of values is at most 65,535.
+def Postgres.Wire.int16 (n: Nat): Bytes := Bytes.bigEndian (width := 2) n
 
 --| One zero byte: what ends a String.
 def Postgres.Wire.zero: Bytes := Bytes.fromNats [0]
@@ -86,7 +77,7 @@ def Postgres.Wire.cutString (bytes: Bytes): Option (Text, Bytes) :=
 --| A message: its type byte, its length (which counts itself and not the
 --| type byte), and its body.
 def Postgres.Wire.framed (tag: Nat) (body: Bytes): Bytes :=
-  Bytes.concat [Postgres.Wire.number 1 tag, Postgres.Wire.int32 (body.length + 4), body]
+  Bytes.concat [Bytes.bigEndian (width := 1) tag, Postgres.Wire.int32 (body.length + 4), body]
 
 -- What the client sends
 
@@ -272,7 +263,7 @@ type Postgres.Backend =
 def Postgres.Wire.values: (count: Nat) → (values: List (Option Bytes)) → (bytes: Bytes) → Option (List (Option Bytes))
   | Zero, values, bytes => if bytes.isEmpty then Some values.reverse else None
   | Succ fewer, values, bytes =>
-    let length := Postgres.Wire.toNumber (bytes.take 4)
+    let length := (bytes.take 4).toNatBigEndian
     let after := bytes.drop 4
     if bytes.length < 4 then None
     else if length == 4294967295 then Postgres.Wire.values fewer [None, ..values] after
@@ -293,10 +284,10 @@ def Postgres.Wire.columns: (count: Nat)
     match Postgres.Wire.cutString bytes with
       | None => None
       | Some (name, after) =>
-        if after.length < 18 ∨ Postgres.Wire.toNumber (after.slice 16 18) ≠ 0 then None
+        if after.length < 18 ∨ (after.slice 16 18).toNatBigEndian ≠ 0 then None
         else
           Postgres.Wire.columns fewer
-            [{ name, typeNumber = Postgres.Wire.toNumber (after.slice 6 10) }, ..columns]
+            [{ name, typeNumber = (after.slice 6 10).toNatBigEndian }, ..columns]
             (after.drop 18)
 
 --| An error's fields: a code byte and a String each, ended by a zero
@@ -335,7 +326,7 @@ def Postgres.Auth.decode (body: Bytes): Option Postgres.Auth :=
   let data := body.drop 4
   if body.length < 4 then None
   else
-    match Postgres.Wire.toNumber (body.take 4) with
+    match (body.take 4).toNatBigEndian with
       | 0 => if data.isEmpty then Some Accepted else None
       | 3 => if data.isEmpty then Some Cleartext else None
       | 10 => (Postgres.Wire.names (data.length + 1) [] data).map Sasl
@@ -351,16 +342,15 @@ def Postgres.Backend.decode (tag: Nat) (body: Bytes): Option Postgres.Backend :=
   | 83 => (Postgres.Wire.cutString body).flatMap ((name, after) =>
     (Postgres.Wire.cutString after).flatMap ((value, rest) =>
       if rest.isEmpty then Some (ParameterStatus name value) else None))
-  | 75 => if body.length < 8 then None else Some (BackendKeyData (Postgres.Wire.toNumber (body.take 4)) (body.drop 4))
+  | 75 => if body.length < 8 then None else Some (BackendKeyData ((body.take 4).toNatBigEndian) (body.drop 4))
   | 49 => if body.isEmpty then Some ParseComplete else None
   | 50 => if body.isEmpty then Some BindComplete else None
   | 110 => if body.isEmpty then Some NoData else None
   | 84 =>
     if body.length < 2 then None
-    else (Postgres.Wire.columns (Postgres.Wire.toNumber (body.take 2)) [] (body.drop 2)).map RowDescription
+    else (Postgres.Wire.columns ((body.take 2).toNatBigEndian) [] (body.drop 2)).map RowDescription
   | 68 =>
-    if body.length < 2 then None
-    else (Postgres.Wire.values (Postgres.Wire.toNumber (body.take 2)) [] (body.drop 2)).map DataRow
+    if body.length < 2 then None else (Postgres.Wire.values ((body.take 2).toNatBigEndian) [] (body.drop 2)).map DataRow
   | 67 =>
     (Postgres.Wire.cutString body).flatMap ((word, rest) => if rest.isEmpty then Some (CommandComplete word) else None)
   | 73 => if body.isEmpty then Some EmptyQuery else None
@@ -420,11 +410,11 @@ type Postgres.Cut =
 def Postgres.Wire.cut (limits: Postgres.Limits) (bytes: Bytes): Postgres.Cut :=
   if bytes.length < 1 then Short 1
   else
-    let tag := Postgres.Wire.toNumber (bytes.take 1)
+    let tag := (bytes.take 1).toNatBigEndian
     if ¬Postgres.Wire.isKnown tag then Broken (UnknownType tag)
     else if bytes.length < 5 then Short 5
     else
-      let length := Postgres.Wire.toNumber (bytes.slice 1 5)
+      let length := (bytes.slice 1 5).toNatBigEndian
       if length < 4 ∨ limits.of tag < length then Broken (BadLength tag length)
       else if bytes.length < length + 1 then Short (length + 1)
       else Whole tag (bytes.slice 5 (length + 1)) (bytes.drop (length + 1))

@@ -1,6 +1,6 @@
 import Sql.Answer (Cells)
 import Sql.Value (Flag)
-import Sql.Mark (Begin, Commit, TakeBack, Spoil)
+import Sql.Mark (Begin, Commit, TakeBack, Spoil, Unmeant)
 import Postgres.Status (InTransaction)
 import Postgres.Failure (Lost, OutOfTurn)
 import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
@@ -544,6 +544,7 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
                     | (Err why, after) => resume (Err why) (Sql.Live.idle after))
           | Sql.mark mark, resume => live =>
             match mark, live.broken with
+              | Unmeant _, _ => resume (Ok ()) live
               | Spoil _, Some _ => resume (Ok ()) live
               | Spoil why, None =>
                 if live.depth == 0 then resume (Ok ()) live

@@ -10,8 +10,7 @@ expression: output
  16 │ ├─▶       |> .with (.bike))
     │ │                             
     │ ╰───────────────────────────── this has type `Sql.Shape _row ((owner: Text) → (done: Bool) → _)`: a function where `Sql.table` needs a record
-    │ 
- 18 │         (key := (.id))
+ 17 │         (key := (.id))
     │                   ─┬  
     │                    ╰── the record this is a field of
     │     

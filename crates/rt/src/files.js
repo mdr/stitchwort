@@ -8,6 +8,7 @@
     // `text::MAX_LEN` and `text::TOO_LONG`.
     const MAX_TEXT = 4294967295n;
     const TOO_LONG = "more than 2^32 - 1 bytes, more than a text can hold";
+    const NOT_REGULAR = "not a regular file, so it isn't read";
     // What Rust's standard library says of such a path, before it asks the
     // system; Node's own refusal is worded otherwise.
     const NUL = "file name contained an unexpected NUL byte";
@@ -43,21 +44,45 @@
     // `FileKind` as a number.
     const kind = (stats) => (stats === null ? 2n : stats.isFile() ? 0n : stats.isDirectory() ? 1n : 2n);
 
+    // All of a file that says it is empty, as one of `/proc` does, or null
+    // if it holds more than a text can. `readFileSync` stops at the size of
+    // a file that has one, but would read this one for as long as it gives
+    // bytes.
+    const readUnsized = (fd) => {
+      const chunks = [];
+      let total = 0;
+      for (;;) {
+        const chunk = Buffer.allocUnsafe(65536);
+        const count = __fs.readSync(fd, chunk, 0, chunk.length, null);
+        if (count === 0) return Buffer.concat(chunks, total);
+        chunks.push(chunk.subarray(0, count));
+        total += count;
+        if (total > MAX_TEXT) return null;
+      }
+    };
+
     const read = (argument) => {
       if (typeof argument !== "string") return null;
       if (argument.includes("\0")) return [OTHER, NUL];
-      const path = place(argument);
-      // Checked before the file is read, so a huge one is never held in
-      // memory.
-      const before = stat(path);
-      if (before !== null && before.isFile() && before.size > MAX_TEXT) return [OTHER, TOO_LONG];
       let bytes;
+      let fd = null;
       try {
-        bytes = __fs.readFileSync(path);
+        // Not blocking: opening a pipe would wait for somebody to write.
+        // And a terminal opened never becomes this process's own.
+        fd = __fs.openSync(place(argument), C.O_RDONLY | (C.O_NONBLOCK ?? 0) | (C.O_NOCTTY ?? 0));
+        // Asked of what was opened, not of the path.
+        const stats = __fs.fstatSync(fd, { bigint: true });
+        if (stats.isDirectory()) return [NOT_A_FILE];
+        if (!stats.isFile()) return [OTHER, NOT_REGULAR];
+        if (stats.size > MAX_TEXT) return [OTHER, TOO_LONG];
+        bytes = stats.size === 0n ? readUnsized(fd) : __fs.readFileSync(fd);
+        if (bytes === null) return [OTHER, TOO_LONG];
       } catch (e) {
-        const failed = failure(e);
-        if (failed[0] === OTHER && kind(stat(path)) === 1n) return [NOT_A_FILE];
-        return failed;
+        return failure(e);
+      } finally {
+        if (fd !== null) {
+          try { __fs.closeSync(fd); } catch (e) {}
+        }
       }
       let text;
       try {

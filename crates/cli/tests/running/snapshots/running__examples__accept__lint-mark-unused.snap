@@ -1,0 +1,37 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-MARK-UNUSED] Hint: `json.digits` does nothing on `inside`
+    ╭─[ accept/lint-mark-unused.sw:10:43 ]
+    │
+ 10 │ type Folder = { @[json.text] size: Nat, @[json.digits] inside: List Folder }
+    │                                           ─────┬─────          ─────┬─────  
+    │                                                ╰──────────────────────────── changes nothing
+    │                                                                     │       
+    │                                                                     ╰─────── its numbers are in `Folder`, whose own fields say how they are written
+    │ 
+    │ Note: remove it: each number in `Folder` has a form already, from the mark or the type of the field that holds it
+────╯
+[L-MARK-UNUSED] Hint: `json.digits` does nothing on `parts`
+    ╭─[ accept/lint-mark-unused.sw:19:5 ]
+    │
+ 19 │   @[json.digits] parts: List Part,
+    │     ─────┬─────         ────┬────  
+    │          ╰───────────────────────── changes nothing
+    │                             │      
+    │                             ╰────── its numbers are in `Part`, whose own fields say how they are written
+    │ 
+    │ Note: remove it: each number in `Part` has a form already, from the mark or the type of the field that holds it
+────╯
+[L-MARK-UNUSED] Hint: `json.text` does nothing on `whole`
+    ╭─[ accept/lint-mark-unused.sw:26:14 ]
+    │
+ 26 │   | Inner (@[json.text] whole: Option Whole)
+    │              ────┬────         ──────┬─────  
+    │                  ╰─────────────────────────── changes nothing
+    │                                      │       
+    │                                      ╰─────── its numbers are in `Whole`, whose own fields say how they are written
+    │ 
+    │ Note: remove it: each number in `Whole` has a form already, from the mark or the type of the field that holds it
+────╯

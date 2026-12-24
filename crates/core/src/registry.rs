@@ -126,6 +126,7 @@ const LIBRARY: &[Builtin] = &[
     Builtin::SqlMeaning,
     Builtin::SqlMeant,
     Builtin::SqlChecked,
+    Builtin::SqlShapeWhole,
     Builtin::SafeNat,
     Builtin::SafeInt,
     Builtin::Map,
@@ -675,6 +676,9 @@ builtins! {
     SqlMeaning = "Sql.Checked.meaning": Def,
     SqlMeant = "Sql.Meant": Data,
     SqlChecked = "Sql.Checked": Data,
+    // What a table asks of its columns, for the message where they fail it
+    // (crates/elab/src/auto.rs, `record_made_again`)
+    SqlShapeWhole = "Sql.Shape.Whole": Data,
 }
 
 /// The definitions the runtimes replace with natives of their own (bound by

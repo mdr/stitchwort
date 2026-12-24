@@ -394,7 +394,18 @@ test "Json.outline: a type's JSON form on one line" :=
     == ["{weight: SafeNat, note?: Text, fragile?: Bool}",
       "{parcel: {weight: SafeNat, note?: Text, fragile?: Bool}, others: [{weight: SafeNat, note?: Text, fragile?: Bool}], limit: {grams: Nat}}",
       "Dot | Circle {radius: SafeNat} | Polygon {points: [SafeInt], closed: Bool}",
-      "Leaf {weight: SafeNat} | Node {label: Text, children: [Tree]}", "{Text: [Json?]}", "\"Nat\""]
+      "Tree = Leaf {weight: SafeNat} | Node {label: Text, children: [Tree]}", "{Text: [Json?]}", "\"Nat\""]
+
+test "Json.outline: a name for a type inside itself is written where that type begins, in the middle too" :=
+  let step := SRecord "Step" [{ name = "then", shape = SList (SOption (SRef "Step")) }]
+  let far := SRecord "Far" [{ name = "back", shape = SRef "Step" }, { name = "again", shape = SRef "Far" }]
+  [
+    Json.outlineOf (SList (SOption step)),
+    Json.outlineOf (SRecord "Plan" [{ name = "first", shape = step }, { name = "rest", shape = SList step }]),
+    Json.outlineOf (SRecord "Step" [{ name = "far", shape = SOption far }, { name = "inner", shape = step }])
+  ]
+    == ["[(Step = {then: [Step?]})?]", "{first: (Step = {then: [Step?]}), rest: [Step = {then: [Step?]}]}",
+      "Step = {far?: (Far = {back: Step, again: Far}), inner: (Step = {then: [Step?]})}"]
 
 test "Json: a number in quotes is read whatever its length" :=
   let long := "9".repeat (1001)
