@@ -549,6 +549,25 @@ fn proofs_about_long_values_check() {
     assert_eq!(codes, ["E-TYPE-MISMATCH"]);
 }
 
+/// The counterexample search reads a hypothesis's side, and matches a value
+/// against it, with work lists: here a list of 10,001 items, each a level of
+/// nesting, whose last is the variable the hypothesis gives (SW-8192).
+#[test]
+fn a_counterexample_is_taken_from_a_long_list_without_using_the_stack() {
+    let mut session = Session::new();
+    let source = format!(
+        "{LISTS}\n\
+         def endsIn (x : Nat) : Nat -> List Nat\n  \
+           | Zero   => [x]\n  \
+           | Succ n => Cons 1 (endsIn x n)\n\n\
+         theorem wrong (x : Nat) (h : allOnes 10000 = endsIn x 10000) : x = 2 := byComputing\n"
+    );
+    let diagnostics = session.load("search.sw", &source).unwrap_err();
+    assert_eq!(diagnostics::error_codes(&diagnostics), ["E-REFL"]);
+    let notes = diagnostics[0].notes.join("\n");
+    assert!(notes.contains("a counterexample:\n  x = 1"), "{notes}");
+}
+
 /// The adversarial `let` (docs/proposals/let.md §A.5, "Compile-time cost"),
 /// through the elaborator: 20 nested `let`s on an unknown, each the previous
 /// one used twice, in a type that is compared (and, for the false claim,
