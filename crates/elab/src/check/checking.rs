@@ -2748,14 +2748,67 @@ pub(super) fn rfl_against_other(cx: &mut Ctx, name: &AstName, expected: &Value) 
         );
         return compare(cx, Term::Refl, &eq, expected);
     }
-    Err(cx.error(
+    let error = cx.error(
         "E-TYPE-MISMATCH",
         "type mismatch",
         format!(
             "`byComputing` proves an equation or `Unit`, but the expected type is `{}`",
             cx.show(expected)
         ),
-    ))
+    );
+    Err(match by_decision_note(cx, expected)? {
+        Some(note) => error.with_note(note),
+        None => error,
+    })
+}
+
+/// How [`by_decision_note`]'s note starts: a record literal recognises the
+/// note by it, to add that the field can be left out.
+pub(crate) const NO_VARIABLES: &str = "this statement has no variables";
+
+/// The note pointing from `byComputing` to `byDecision`, where `expected`
+/// is a proposition that mentions no variable: the kind of statement
+/// `byDecision` is for, whether or not it has a checker.
+fn by_decision_note(cx: &Ctx, expected: &Value) -> Result<Option<String>> {
+    if !proof_expected(cx, expected)? {
+        return Ok(None);
+    }
+    let term = cx.quote_folded(expected)?;
+    if crate::goals::levels_in(&term, cx.level()).is_none_or(|levels| !levels.is_empty()) {
+        return Ok(None);
+    }
+    // As this file can write it: its own `byDecision` hides the library's.
+    let name = if cx.lookup("byDecision").is_some() {
+        "`Std.byDecision`"
+    } else {
+        match cx.e.resolve_short("byDecision", false) {
+            scope::Resolved::Found {
+                key: "Std.byDecision",
+                ..
+            } => "`byDecision`",
+            scope::Resolved::Missing => "`byDecision` (`import Std (byDecision)`)",
+            _ => "`Std.byDecision`",
+        }
+    };
+    Ok(Some(format!(
+        "{NO_VARIABLES}, so if its kind can be checked by running it (a comparison, a \
+         membership, `∧`, `∨`, `¬`), it is proved by {name}"
+    )))
+}
+
+/// `error`, from checking the value written for the proof field `field` of
+/// a record literal: where the value is `byComputing` and the error points
+/// to `byDecision`, the field can also be left out, since a proof field
+/// left out is found as `byDecision` finds it.
+pub(crate) fn left_out_note(error: Diagnostic, value: &Expr, field: &str) -> Diagnostic {
+    let by_computing = matches!(value, Expr::Var(name) if name.text == "byComputing");
+    if by_computing && error.notes.iter().any(|n| n.starts_with(NO_VARIABLES)) {
+        error.with_note(format!(
+            "or leave `{field}` out: a proof field left out of a record is found the same way"
+        ))
+    } else {
+        error
+    }
 }
 
 /// The list literal `expr`, with `items`, checked against `expected`, the

@@ -3951,7 +3951,7 @@ theorem freeReady ∀ (kinds: Text → Tok) (trails: Bool) (first: Text) (edge: 
 
 #### `byDecision`
 
-`byDecision` (`import Std (byDecision)`) proves a closed proposition with a decision procedure, by running it: `def byDecision [p: Prop] [auto h: p]: p := h`, so it is an `[auto h: P]` argument under a name, and its proof is the one `auto` writes, `d.sound byComputing`, which the kernel runs again (nothing new is trusted). It is Lean's `by decide`:
+`byDecision` (`import Std (byDecision)`) proves a closed proposition with a decision procedure, by running it: `def byDecision [p: Prop] [auto h: p]: p := h`, so it is an `[auto h: P]` argument under a name, and its proof is the one `auto` writes, `d.sound byComputing`, which the kernel runs again (nothing new is trusted). `byComputing` written for a proposition that isn't an equation or `Unit` is `E-TYPE-MISMATCH`; where that proposition has no variables, a note names `byDecision` (with its import, unless the file has it), and where it is the value of a record literal's proof field, a second note says the field can be left out (`examples/reject/by-computing-closed-proposition.sw`). It is Lean's `by decide`:
 
 ```
 theorem enterIn: Enter ∈ keys := byDecision

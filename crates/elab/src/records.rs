@@ -1623,7 +1623,9 @@ fn literal(
     for (i, (field, field_ty)) in ctor.fields.iter().enumerate() {
         let ty = eval(&g, &env, field_ty)?;
         let term = match fields.iter().find(|(n, _)| *n.text == **field) {
-            Some((_, expr)) => check(cx, expr, &ty)?,
+            Some((_, expr)) => {
+                check(cx, expr, &ty).map_err(|e| crate::check::left_out_note(e, expr, field))?
+            }
             None if !supers.contains(&i) => {
                 find_left_out_proof(cx, g.data(d).name().as_ref(), field, &ty)?
             }
