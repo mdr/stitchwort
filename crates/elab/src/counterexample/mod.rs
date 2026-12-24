@@ -32,6 +32,7 @@
 
 mod inputs;
 
+use std::cell::Cell;
 use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
@@ -138,6 +139,53 @@ fn statement_part(cx: &Ctx, value: &Value) -> Result<Term, String> {
             "the statement's normal form has more than {STATEMENT_NODES} nodes"
         )),
         Err(e) => Err(stitchwort_syntax::Diagnostic::from(e).into_data().message),
+    }
+}
+
+/// The evaluation steps a search may spend making its inputs (deciding how a
+/// type's values are made, and the proof fields of each), for each input it
+/// may try ([`Budget::inputs`]), all of them together: two million on a
+/// failing proof. The search is for a note on an error, so it may not cost
+/// what a declaration may. A proof field that takes long to compute
+/// (`ok: slow 30000000 = True`) uses them up; the search then goes on with
+/// the inputs it has (SW-7876).
+const MAKING_STEPS: u64 = 1000;
+
+/// What a search has left of its [`MAKING_STEPS`].
+struct Making<'e> {
+    e: &'e Elaborator,
+    left: Cell<u64>,
+}
+
+impl<'e> Making<'e> {
+    fn new(e: &'e Elaborator, budget: Budget) -> Self {
+        let steps = MAKING_STEPS * budget.inputs as u64;
+        Making {
+            e,
+            left: Cell::new(e.options.limits.work.min(steps)),
+        }
+    }
+
+    /// Runs `f`, which makes inputs, within what is left.
+    fn run<T>(&self, f: impl FnOnce() -> T) -> T {
+        let budget = &self.e.kernel.machine.budget;
+        // Where the check itself ran out is what its report names.
+        let ran_out_in = budget.take_ran_out_in();
+        let _op = budget.operation(Limits {
+            work: self.left.get(),
+            ..self.e.options.limits
+        });
+        let made = f();
+        self.left.set(match budget.exhausted() {
+            Some(ResourceError::Work) => 0,
+            _ => budget.work_left(),
+        });
+        budget.set_ran_out_in(ran_out_in);
+        made
+    }
+
+    fn used_up(&self) -> bool {
+        self.left.get() == 0
     }
 }
 
@@ -727,25 +775,27 @@ impl Elaborator {
         let mut inputs =
             Inputs::new(g, 4 * budget.inputs).with_constants(checker.constants.clone());
         let mut plans = Vec::new();
-        {
-            let _op = g.machine.budget.operation(self.options.limits);
+        let making = Making::new(self, budget);
+        let planned = making.run(|| {
             for (name, ty) in checker.generated.iter().map(|&p| &checker.params[p]) {
                 match inputs.plan(ty) {
                     Some(plan) => plans.push(plan),
                     None => {
                         log.out_of_scope = Some(format!("no inputs for `{name}`"));
-                        return None;
+                        return false;
                     }
                 }
             }
+            true
+        });
+        if !planned {
+            return None;
         }
         let inputs = inputs;
         // Phase 1: every input up to a size, in at most two fifths of the
         // time.
-        let (enumerated, largest, exhaustive) = {
-            let _op = g.machine.budget.operation(self.options.limits);
-            inputs.enumerate(&plans, budget.inputs.div_ceil(2))
-        };
+        let (enumerated, largest, exhaustive) =
+            making.run(|| inputs.enumerate(&plans, budget.inputs.div_ceil(2)));
         log.inputs = enumerated.len();
         log.enumerated_size = largest;
         log.exhaustive = exhaustive;
@@ -783,13 +833,15 @@ impl Elaborator {
             )));
             let before = log.tried;
             let mut drawn_so_far = 0;
-            while drawn_so_far < more && !clock::past(started, budget.millis * 4 / 5) {
+            while drawn_so_far < more
+                && !making.used_up()
+                && !clock::past(started, budget.millis * 4 / 5)
+            {
                 // Drawing them counts toward the same time as running them:
                 // past it, the batch would run none of them anyway (SW-900).
                 // Each with the size it was drawn at.
                 let chunk = RANDOM_CHUNK.min(more - drawn_so_far);
-                let (random, drawn): (Vec<Vec<Term>>, Vec<usize>) = {
-                    let _op = g.machine.budget.operation(self.options.limits);
+                let (random, drawn): (Vec<Vec<Term>>, Vec<usize>) = making.run(|| {
                     (drawn_so_far..drawn_so_far + chunk)
                         .take_while(|_| !clock::past(started, budget.millis * 4 / 5))
                         .filter_map(|i| {
@@ -801,7 +853,7 @@ impl Elaborator {
                             Some((inputs.random_tuple(&plans, size, &mut rng)?, size))
                         })
                         .unzip()
-                };
+                });
                 drawn_so_far += chunk;
                 // A random input counts at its own size, but no more than it
                 // was drawn at: a number at an edge is large, but no sign
@@ -846,10 +898,7 @@ impl Elaborator {
                     log.timed_out = true;
                     break;
                 }
-                let candidates = {
-                    let _op = g.machine.budget.operation(self.options.limits);
-                    inputs.shrink_tuple(&plans, &input)
-                };
+                let candidates = making.run(|| inputs.shrink_tuple(&plans, &input));
                 let batch = self.run_batch(
                     checker,
                     &candidates,

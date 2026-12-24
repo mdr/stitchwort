@@ -531,9 +531,10 @@ Import what you use: std's theorems live in namespaces that need an import
   (`Fail.isItsResult` likewise) says the same as an equation, so `rewrite
   Throw.isItsResult (() => caller token)` turns the call into its result
   and a `match` on `Throw.toResult (() => caller token)` splits it; use
-  `match reify` when a hypothesis mentions the call too, since a
-  hypothesis rewritten with `rewrite … at h` can't then be matched on
-  beside it (SW-7730). **It splits on the first operation only.** That is
+  `match reify` when a hypothesis mentions the call too, or rewrite the
+  hypothesis as well (`rewrite … at h then`); the `match` on the result
+  then refines `h` in each alternative, named among the scrutinees or
+  not. **It splits on the first operation only.** That is
   everything for a helper that can only stop. A helper that is answered
   and goes on (it reads the state, then decides) needs the handler's
   sequencing law, as `State.runThen` is for `State.run`; and an open row
@@ -584,7 +585,10 @@ Import what you use: std's theorems live in namespaces that need an import
 - **`arithmetic`** proves `<=`, `<`, `=` on `Nat` and `Int` (and contradictions)
   from every arithmetic fact in scope: parameters, pattern variables, a
   plain `if`'s condition and a `match`'s equation in a `decreasing`
-  definition (neither needs a name), and `let`s. Pass other facts as
+  definition (neither needs a name), and `let`s; and, when those aren't
+  enough, from the proof fields of the records in scope (`weight.ok` of a
+  `weight: Weight`, `n.fits` of a `SafeNat`), so don't write `let ok :=
+  weight.ok` or `arithmetic [weight.ok]` for it. Pass other facts as
   `arithmetic [lemma a b]`. It knows `-`, `max`, `min`, multiplication by a literal, and `x / k`
   by a literal only by its two bounds (`(x / k) * k ≤ x ≤ (x / k) * k + k -
   1`); `x * y`, `x % k`, `List.length xs` and calls are atoms it knows

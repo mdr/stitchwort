@@ -948,21 +948,79 @@ faithful codec, and `Map` of one whose keys are read back from their text
 it by hand for a recursive union (`Tree`), 30 lines that a mark could
 generate. Stage 4's remaining work is that generation.
 
-The text law is stated, not proved:
+**The text law, as built (SW-7807, 24 Dec 2026).** It is proved, in
+`Json/ParseToText.sw` (strings in `Json/ReadString.sw`, numbers in
+`Json/ReadNumber.sw`), with the two conditions it was stated with and no
+other:
 
 ```
 theorem Json.parseToText ∀ (json: Json) (apart: Json.keysApart json) (shallow: Json.depth json ≤ Json.maxDepth):
     Json.parse json.toText = Ok json
 ```
 
-(`Json.keysApart`, every object's keys different, and `Json.depth`, how
-deeply arrays and objects nest, are not defined yet.) Both conditions
-are needed: `{"a":null,"a":null}` is refused by the
-reader (a key a second time), and 129 arrays inside one another are
-refused as too deep; so `decodeText (encodeText x) = Ok x` is false for a
-free-form `Json` field holding either. For a marked type with no `Json`
-or `Map` field the first holds by the mark's checks; depth is bounded
-only for a type that does not hold itself.
+`Json.keysApart` says every object's keys are different, at any depth, and
+`Json.depth` is how deeply arrays and objects nest. Both conditions are
+needed: `{"a":null,"a":null}` is refused by the reader (a key a second
+time), and 129 arrays inside one another are refused as too deep. Nothing
+is asked of strings or numbers, which may have any count of digits since
+SW-7828. `Json.parseWithinToText` is the same for a limit of the caller's
+own.
+
+For a type (`Json/Faithful.sw`):
+
+```
+theorem Json.Faithful.decodeEncodeText ∀ [a: Type] [auto codec: Json.Codec a]
+    (faithful: Json.Faithful a codec) (x: a)
+    (apart: Json.keysApart (Json.encode x)) (shallow: Json.depth (Json.encode x) ≤ Json.maxDepth):
+    Json.decodeText (Json.encodeText x) = Ok x
+```
+
+**With no condition on the value (SW-7884, 24 Dec 2026).** Both conditions
+are proved from the type's shape (`Json/FromShape.sw`), so for most types
+the law asks nothing of the value:
+
+```
+theorem Json.Faithful.textReadBack ∀ [a: Type] [auto codec: Json.Codec a]
+    (faithful: Json.Faithful a codec) (x: a) (mapless: Json.mapless [] (Json.shapeOf a))
+    (keys: Json.shapeKeysApart (Json.shapeOf a)) (nests: Json.nestsWithin Json.maxDepth (Json.shapeOf a)):
+    Json.decodeText (Json.encodeText x) = Ok x
+```
+
+The three checks are `byComputing` in a user's proof:
+
+- `Json.mapless []`: no map is in the shape. A type may refer to itself.
+- `Json.shapeKeysApart`: fields have different names, none is the union's
+  tag key (both of which the mark refuses), and there is no free-form
+  `Json`. A type may refer to itself.
+- `Json.nestsWithin depth`: a list, a map, a record and a union each add one
+  to the deepest thing in them, and an option adds nothing, but for an
+  option of an option, which is written in an array and adds one. No depth
+  is enough for a type that refers to itself or holds free-form `Json`.
+
+A map's keys are data, not shape, and matter only for text: a JSON value
+with a key twice is decoded, and its text is refused. So a type with a map
+has a second notion, `Json.FaithfulAsText` (`Json/FaithfulAsText.sw`): a
+`Json.Faithful`, and `keys`, that every map in a value's data has its keys
+written as different texts. `Json.Faithful` stays as it was, and a codec
+that writes one key twice still is faithful, only not as text
+(`Json.Tests.twiceNotAsText`). The library's codecs each have both. A map's
+second follows from `Json.FaithfulKey`, which the text and number keys
+have, and which a program's own key type proves for itself (one field, that
+a key is read back from its text) until that is a law of `Json.Key`
+(SW-7832). A type with no map has the second from the first
+(`Json.Faithful.asText`).
+
+| The type | What proves it | What is left on the value |
+|---|---|---|
+| No map in it | `Json.Faithful.textReadBack`; `Json.textReadBack` from `decodeEncode` alone | nothing |
+| Holds a map | `Json.FaithfulAsText.textReadBack` | nothing |
+| Holds itself | `Json.FaithfulAsText.textReadBackShallow` | its JSON is within `Json.maxDepth` |
+| Holds free-form `Json` | `Json.Faithful.decodeEncodeText` | both conditions |
+
+`Json.IsFaithful a` states faithfulness for a marked type, whose codec has
+no name to write. The lending desk proves it for its file
+(`Desk.fileReadBack` in `docs/guide/examples/desk.sw`), with a dozen lines
+for `Json.IsFaithful` that the mark could generate.
 
 ### 5.7 Keeping the promise
 

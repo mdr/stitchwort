@@ -1,0 +1,11 @@
+namespace Probe
+import Std (Bool, Nat, List)
+
+def take (xs: List Nat) [auto ok: (!(xs.length > 1 && xs.all (n => n < 10))) = True]: Nat := xs.length
+def use: Nat := take [1, 2, 3]
+
+def other (xs: List Nat) [auto ok: (xs.length > 5 || (xs.all (n => n < 10) && False)) = True]: Nat := xs.length
+def use2: Nat := other [1, 2, 3]
+
+def under (xs: List Nat) [auto ok: ([xs.all (n => n < 2)].all (b => b)) = True]: Nat := xs.length
+def use3: Nat := under [1, 2, 3]

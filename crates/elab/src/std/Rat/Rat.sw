@@ -165,8 +165,8 @@ theorem Rat.denMultiple ∀ (x y: Rat)
 --| and both are positive, so they are equal; then the numerators are, by
 --| cancelling the denominator.
 theorem Rat.eqOfCross ∀ (x y: Rat) (cross: x.num * y.den.toInt = y.num * x.den.toInt): x = y :=
-  let positiveX: 0 < x.den.toInt := arithmetic [x.denPos]
-  let positiveY: 0 < y.den.toInt := arithmetic [y.denPos]
+  let positiveX: 0 < x.den.toInt := arithmetic
+  let positiveY: 0 < y.den.toInt := arithmetic
   let forward := Rat.denMultiple x y cross
   let backward := Rat.denMultiple y x cross.flipped
   match forward, backward with
@@ -540,8 +540,8 @@ theorem Rat.compareTrans ∀ (x y z: Rat)
     Int.lessOfCompare (x.num * y.den.toInt) (y.num * x.den.toInt) first
   let q: y.num * z.den.toInt < z.num * y.den.toInt :=
     Int.lessOfCompare (y.num * z.den.toInt) (z.num * y.den.toInt) second
-  let positiveX: 0 < x.den.toInt := arithmetic [x.denPos]
-  let positiveY: 0 < y.den.toInt := arithmetic [y.denPos]
+  let positiveX: 0 < x.den.toInt := arithmetic
+  let positiveY: 0 < y.den.toInt := arithmetic
   let gapQ := Int.mulNonneg x.den.toInt (z.num * y.den.toInt - y.num * z.den.toInt - 1) arithmetic arithmetic
   let gapP := Int.mulNonneg z.den.toInt (y.num * x.den.toInt - x.num * y.den.toInt) arithmetic arithmetic
   let expand: z.num * x.den.toInt * y.den.toInt - x.num * z.den.toInt * y.den.toInt

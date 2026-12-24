@@ -2331,7 +2331,7 @@ impl Elaborator {
         let data = self.kernel.data(member.data);
         if member.is_root() {
             let ty_name = self.relative_to_root(data.name());
-            let this = s.this(&ty_name, data);
+            let this = s.this(&self.exact_type(member.data), data);
             (member.data, ty_name, this)
         } else {
             let np = self.kernel.data(member.owner).params().len();

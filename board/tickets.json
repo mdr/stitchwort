@@ -1,5 +1,5 @@
 {
-  "next": 7868,
+  "next": 7900,
   "tickets": [
     {
       "id": 47,
@@ -15506,7 +15506,7 @@
     {
       "id": 3255,
       "title": "[Sonnet] docs/guide/08-abilities.md is stale: says a handler can't go around partial code, but Fail.toResult round a {IO, Fail, Partial} loop recovers the failure (SW-3234 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -15514,9 +15514,9 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: still stale at docs/guide/08-abilities.md:363 (\"A handler still can't go around partial code\").\n\nTriage (D3799, 2026-11-29): Stale claim; fix text. Size S. Evidence: docs/guide/08-abilities.md:377 still says 'A handler still can't go around partial code'",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: still stale at docs/guide/08-abilities.md:363 (\"A handler still can't go around partial code\").\n\nTriage (D3799, 2026-11-29): Stale claim; fix text. Size S. Evidence: docs/guide/08-abilities.md:377 still says 'A handler still can't go around partial code'\n\nFixed by SW-7863 (d851084c1f): chapter 8 now says a handler can go round partial code and its result is then partial; syntax.md and core.md agree.",
       "created": "2026-11-14",
-      "updated": "2026-11-29",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -71467,7 +71467,7 @@
     {
       "id": 7607,
       "title": "The playground refuses file operations only when they run, not before the program starts",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -72187,15 +72187,15 @@
     {
       "id": 7655,
       "title": "arithmetic doesn't use a record's proof field until it is named (let ok := weight.ok), and shows a counterexample the type rules out",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement"
       ],
-      "body": "Found by SW-7653: a Weight with a proved bound; the model printed is one a Weight can't have.",
+      "body": "Found by SW-7653: a Weight with a proved bound; the model printed is one a Weight can't have.\n\nSW-7655 and SW-7790 finished at d4e2e12287; under review. arithmetic reads records' proof fields only after failing without them; a body with a named proposition over bare literals is elaborated once more. Guide patch for chapter 12: scratchpad lane-7655/guide-12.patch. Model result: Fable then Opus, worked, 71 min for the last leg (34 queueing).\n\nReview: SW-7790 may merge; SW-7655 fix first: its second try can run out of steps fatally (two accepted proofs refused), and it read an abstract type's hidden fields. Back with the author.\n\nFixes at c15df2ac19, read and accepted for batch 19: the second try and the hint each keep to a fixed allowance and never fail a declaration; abstract types' fields aren't read outside their home; both-goes-fail gives the error that says what is false.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -73142,9 +73142,9 @@
       "labels": [
         "kind:improvement"
       ],
-      "body": "A small bundle: SW-7713, SW-7712, SW-7698.",
+      "body": "A small bundle: SW-7713, SW-7712, SW-7698.\n\nTaken over on Speedwell at 02:57: Sonnet checks the review's fixes (47c4d3f27d), merges main and hands over.\n\nFinished at 79d7ab79fc, accepted for batch 21: notes that only explain an error work within an allowance of their own, and the wrong note on e |> match is gone. Model result: Fable then Sonnet, worked, 78 min by the clock, 35 of them queuing (est. 40).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -73326,7 +73326,7 @@
     {
       "id": 7725,
       "title": "E-AUTO-FALSE on a header literal doesn't say which rule failed: a capital, a colon, a control character",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -73335,7 +73335,7 @@
       "epic": "microservice",
       "body": "From SW-7706: withHeader \"Cache-Control\" says only that Http.Header.fine is false. Same family as the message for a false named condition.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -73348,7 +73348,7 @@
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "From SW-7706: Http.Status and Http.Header each write about 20 lines of ext and DecEq by hand.\n\nWaits for D4187: D179 (accepted) refused proof fields that aren't equations, because the kernel had no proof irrelevance then. It has now (SW-4674); a theorem that two Weights with equal grams are equal checks byComputing. Design ready, about 45 min: planner accepts any Prop field, the Hedberg loop goes, Ord and the extensionality lemmas share it.\n\nD4187: yes (Matt, 23 Dec 2026: 'yes, that's fine'). On Overmind.\n\nReview (docs/reviews/SW-7726-derived-equality.md, on lane/SW-7726-review): merge after small fixes. == never decides less than equality of the data; runners agree. A T.ext written by hand in another namespace than its type now clashes (E-EXTENSION-CLASH); none in aoc, rogue or tools/fmt.",
+      "body": "From SW-7706: Http.Status and Http.Header each write about 20 lines of ext and DecEq by hand.\n\nWaits for D4187: D179 (accepted) refused proof fields that aren't equations, because the kernel had no proof irrelevance then. It has now (SW-4674); a theorem that two Weights with equal grams are equal checks byComputing. Design ready, about 45 min: planner accepts any Prop field, the Hedberg loop goes, Ord and the extensionality lemmas share it.\n\nD4187: yes (Matt, 23 Dec 2026: 'yes, that's fine'). On Overmind.\n\nReview (docs/reviews/SW-7726-derived-equality.md, on lane/SW-7726-review): merge after small fixes. == never decides less than equality of the data; runners agree. A T.ext written by hand in another namespace than its type now clashes (E-EXTENSION-CLASH); none in aoc, rogue or tools/fmt.\n\nTaken over from Overmind, silent since 00:56: merge, review fixes and first uses, on lane/SW-7726b.",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -73405,15 +73405,15 @@
     {
       "id": 7730,
       "title": "A hypothesis rewritten with 'rewrite … at h then' can't be matched on: E-MATCH-MOTIVE",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "Reproducer docs/proposals/proving-through-handlers/stuck/rewritten-hypothesis.sw.",
+      "body": "Reproducer docs/proposals/proving-through-handlers/stuck/rewritten-hypothesis.sw.\n\nSW-7730 and SW-7740 finished at a30ea3fda2; second review under way. Both act only where cases or match would have failed. SW-7775 (its reproducers no longer fail) and SW-7731 not done; saved patch in scratchpad keep-7731. Model result: Fable then Opus, worked, 70 min for the last leg (25 queueing).\n\nSecond review: terms sound; fix first. The last try closed goals with an unsolved unknown, so two programs main accepts were refused; and two notes about nested matches went to the wrong match. Back with the author.\n\nThree fixes at 86548f7eef, plus a third refused program the review hadn't named; read and merged for batch 18, whose check runs its hashes and scan/undo tests. Model result: Opus, worked, 45 min for the fixes.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": [
         "c770048d70"
       ]
@@ -73429,7 +73429,7 @@
       ],
       "body": "Reproducer docs/proposals/proving-through-handlers/stuck/only-unauthorized.sw.\n\nCause (SW-7730's lane): not the pattern but cases' choice of split. A stuck call of computation type is split as data before anything it is stuck on inside. Design: split it as data only when nothing inside can be split, last-resort splits included; it reorders splits for every cases proof through a handler, so std and AoC need rechecking. The other way, a prefix pattern as one test with a specification, changes text-patterns.md 4.2 and is Matt's.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -73563,7 +73563,7 @@
     {
       "id": 7740,
       "title": "cases builds an ill-typed term (E-TYPE-MISMATCH) on a helper with {Throw Refusal} under State.run and Throw.toResult",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73573,7 +73573,7 @@
       "epic": "microservice",
       "body": "From SW-7728: `expected Effect.PlusRes …, but this has type Nat`, on the first theorem; the second, by match reify, works.\n\n```\nimport Std (List, Option, Result, State, Text, Throw)\n\ntype Refusal = | NoToken | UnknownToken\n\ndef caller (headers: List (Text, Text)): {Throw Refusal} Text :=\n  let Some (\"Bearer \" ++ token) := headers.lookup \"authorization\" else Throw.throw NoToken\n  if token == \"s3cret\" then \"ada\" else Throw.throw UnknownToken\n\ndef visit (count: Nat) (headers: List (Text, Text)): (Nat, Result Text Refusal) :=\n  State.run count (() =>\n    Throw.toResult (() =>\n      let name := caller headers\n      State.modify (n => n + 1)\n      \"hello ${name}\"))\n\ntheorem refusedVisitsDontCount ∀ (count: Nat) (headers: List (Text, Text)) (refusal: Refusal)\n    (refused: (visit count headers).snd = Err refusal):\n    (visit count headers).fst = count :=\n  cases\n\ntheorem refusedVisitsDontCountBySplit ∀ (count: Nat) (headers: List (Text, Text)) (refusal: Refusal)\n    (refused: (visit count headers).snd = Err refusal):\n    (visit count headers).fst = count :=\n  match reify (() => caller headers) with\n    | return name => cases\n    | Throw.raise thrown, _ => byComputing\n```\n\nReviewed (lane/SW-7730-review, 083a94a70d): not yet. no_values gives a bare Case inside a term, so proofs that check today fail with E-MALFORMED; back with its author.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": [
         "c770048d70"
       ]
@@ -73899,9 +73899,9 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "After SW-7747's cut. Pieces and sizes: a placeholder item per marked type, a hook in check_component, a generator fed from the checked type, groups of marked types, generated names out of the index, the check cache's reliance. About 4 h.",
+      "body": "After SW-7747's cut. Pieces and sizes: a placeholder item per marked type, a hook in check_component, a generator fed from the checked type, groups of marked types, generated names out of the index, the check cache's reliance. About 4 h.\n\nStage 1 finished at 39597a8943, under review: the parser leaves one placeholder for a marked type and the instance is written from the checked type; nothing marked today is newly refused, no hash moves. Four faults of the first version fixed. Model result: Fable then Opus, worked, 99 min for the last leg (38 queueing).\n\nReview: fix first. A field with a default that holds its own type (List Folder := []) was refused; three small ones. Then B: an instance of another interface that converts a marked type. Back with the author.\n\nStage 1's review fixes at 01deb74807, read and merged for batch 20: the generated parts are ordered by what they use, defaults on fields of the type itself work, errors name the mark. Part B (an instance of another interface that converts a marked type) on lane/SW-7759b. Model result: Opus, needed one fix, then worked.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74045,7 +74045,7 @@
     {
       "id": 7768,
       "title": "A handler that prints, IO.print in a route, can't be served: E-DUPLICATE, IO appears twice in this row",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74061,7 +74061,7 @@
     {
       "id": 7769,
       "title": "Trial: somebody who has only the guide writes a service of their own; what stops them, what misleads them",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74171,7 +74171,7 @@
       "epic": "microservice",
       "body": "Finding 2 of SW-7730's lane; cause in SW-7740.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74208,7 +74208,7 @@
     {
       "id": 7778,
       "title": "A failed test on a response prints its body as thousands of characters of byte records: show Bytes that read as text as text",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74218,13 +74218,13 @@
       "epic": "microservice",
       "body": "docs/reviews/service-newcomer-trial.md, obstacle 6.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
       "id": 7779,
       "title": "Words sent to a client: 1000.5 is refused as 'found 10005e-1', a query as 'round isn't a Nat'",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74234,13 +74234,13 @@
       "epic": "microservice",
       "body": "Obstacle 10 of the newcomer trial.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
       "id": 7780,
       "title": "Guide chapter 12: a query parameter, a refusal with details, a constant of a proved type, and a theorem about a handler that refuses with if (cases)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74250,7 +74250,7 @@
       "epic": "microservice",
       "body": "Obstacles 1, 2, 5, 9 of the newcomer trial.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74312,7 +74312,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Obstacles 4 and 9, mistake 5 of the newcomer trial. The mismatch between rows goes to SW-7768's lane; goals are left.\n\nOne lemma check still fails (toResultMapGoal1); Sonnet stopped with two ways on, now with Opus.",
+      "body": "Obstacles 4 and 9, mistake 5 of the newcomer trial. The mismatch between rows goes to SW-7768's lane; goals are left.\n\nOne lemma check still fails (toResultMapGoal1); Sonnet stopped with two ways on, now with Opus.\n\nFinished at 6adf2b8217: a call the compiler ran first is shown where it was written; 252 goals offer a lemma, up from 242. Clashes with main in pretty.rs, so back to the author to merge. Model result: Opus, worked, about 45 min of work (89 by the clock, queuing).\n\nReady at 35f89689ef, merged for batch 22: 263 goals offer a lemma (253 on main); a goal shows a call where it was written. Model result: Opus, worked; last round 27 min of work, 70 queuing.",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -74397,7 +74397,7 @@
     {
       "id": 7790,
       "title": "An [auto] proof argument fails inside a test's body: SafeNat.ofBounded grams light, under let grams := 1200 and if light: …, 'involves values that aren't known here'; the same in a def works",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74406,7 +74406,7 @@
       ],
       "body": "",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74655,15 +74655,15 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "After SW-7759 stage 1. Library half done in SW-7721 (Json/RoundTrip.sw, Json/Faithful.sw); a hand-written proof for a recursive type took about 30 lines.",
+      "body": "After SW-7759 stage 1. Library half done in SW-7721 (Json/RoundTrip.sw, Json/Faithful.sw); a hand-written proof for a recursive type took about 30 lines.\n\nFrom SW-7884: generating a Json.IsFaithful proof with @[json] would spare a service about 18 lines (the lending desk's Tool.faithful and Desk.faithful).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
       "id": 7807,
       "title": "JSON text round trip: Json.parse json.toText = Ok json, for distinct keys and depth within the reader's limit",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74671,7 +74671,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/deriving-from-shape.md §5.6; false without the two conditions (SW-7721's counterexamples). On Overmind, in three stages.\n\nStage (b), numbers, done on origin/lane/SW-7807 (c7e08b5fda, 26 theorems). Its weakening of SW-7721's statements for quoted numbers isn't taken: the limit on quoted numbers was removed before merging. Stage (c) started; the digit condition goes if SW-7828 removes the limit.",
+      "body": "docs/proposals/deriving-from-shape.md §5.6; false without the two conditions (SW-7721's counterexamples). On Overmind, in three stages.\n\nStage (b), numbers, done on origin/lane/SW-7807 (c7e08b5fda, 26 theorems). Its weakening of SW-7721's statements for quoted numbers isn't taken: the limit on quoted numbers was removed before merging. Stage (c) started; the digit condition goes if SW-7828 removes the limit.\n\nTaken over on Speedwell at 02:57 (Overmind silent since 00:56): Opus, stage (c), from c7e08b5fda. The digit condition goes; SW-7721's statements stay as on main.\n\nDone at a5aabb232e, statements read and accepted for batch 19: Json.parseToText (parse undoes toText for distinct keys and depth within the limit, nothing else asked), and Json.Faithful.decodeEncodeText for a type with a faithful codec. No axioms but Quot.sound; no change to parser or printer. Model result: Fable then Opus, worked, 16 min for stage (c) (est. 75).",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -74778,7 +74778,7 @@
         "kind:bug",
         "impact:high"
       ],
-      "body": "SW-7762's lane found the cause: auto_wants_equation (crates/elab/src/matching.rs) skips an obligation whose context holds an unsolved unknown (context_open), and the earlier condition's own [auto] proof is one until the declaration ends. Older than SW-7755. Repro: def orAfterTest (xs: List Nat) (a b x: Nat): Nat := if a >= xs.length then 0 else if xs.getLt a == x then 0 else if b >= xs.length || x == 3 then 0 else xs.getLt b. Likely fix: don't count an outstanding [auto] proof as open. Hashes may move; term-generating, so a fresh review.",
+      "body": "SW-7762's lane found the cause: auto_wants_equation (crates/elab/src/matching.rs) skips an obligation whose context holds an unsolved unknown (context_open), and the earlier condition's own [auto] proof is one until the declaration ends. Older than SW-7755. Repro: def orAfterTest (xs: List Nat) (a b x: Nat): Nat := if a >= xs.length then 0 else if xs.getLt a == x then 0 else if b >= xs.length || x == 3 then 0 else xs.getLt b. Likely fix: don't count an outstanding [auto] proof as open. Hashes may move; term-generating, so a fresh review.\n\nFinished at f2ab29032d, under review: an unknown that stands for a proof still to come no longer stops an if or match being checked with its equation. No existing hash moves. Model result: Fable then Opus, worked, 64 min for the last leg (mostly builds).\n\nReview: fix first. Ignored unknowns are all proofs, but the search judges a goal holding an unsolved proof as unprovable, so three accepted programs are refused; and one missing bound is blamed on an earlier read. Back with the author.\n\nBoth must-fixes in at 024fb7f49c and 441719d642: an [auto] argument is judged as the queue will search for it; a retry's error names the call that failed. 95 probe runs: nothing main accepts is refused. A short second look asked for. Batch check must run scan_tests:: and undo::tests::. Model result so far: Opus, needed fixes, about 30 min of work in the second round.\n\nSecond look: fix first. An [auto] argument that is data was given a value too early by the if test (Tag 3 example). Back with the author.\n\nRound 3 at 706860d0d2, merged with SW-7875 at 888dd69329, for batch 22: 130 probe runs, nothing main accepts is refused; two [auto] arguments on one call blame the right one. Model result: Opus, needed fixes twice (each found by a separate review), then worked.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -74863,7 +74863,7 @@
     {
       "id": 7820,
       "title": "Library tests that fail on main: Float loads Text, a list of Decidable names in another order, two local helpers missing from the index, a stale soundness snapshot",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -75187,7 +75187,7 @@
     {
       "id": 7841,
       "title": "Guide: a chapter on a service that remembers: state between requests, a file, settings and a key from the environment",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75251,7 +75251,7 @@
     {
       "id": 7845,
       "title": "NoSuchTool.refuse in an else gives 'expected Response, but this has type {Throw ApiError} _' without saying what is wrong; Refusal.refuse NoSuchTool checks",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -75267,7 +75267,7 @@
     {
       "id": 7846,
       "title": "search with a bare word says 'a hole on its own': say to quote it ('\"header\"'), and that a name with a dot matched nothing as a pattern",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -75283,7 +75283,7 @@
     {
       "id": 7847,
       "title": "Http.Routes {State Nat} is a parse error worded as a record update",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -75299,7 +75299,7 @@
     {
       "id": 7848,
       "title": "Host code review's small fixes: a temporary left by a signal in mid-write, direction marks in the still-answering line, and a program that finishes at its stop limit ends with 143",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -75345,7 +75345,7 @@
     {
       "id": 7851,
       "title": "Experiment: the typed database paper's design written as a working program over a pretend database, to find what doesn't fit before anything is built",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -75361,7 +75361,7 @@
     {
       "id": 7852,
       "title": "Prove Json.Number.whole right for a number with a fraction: whole exactly when the digits past the point are zeros, and equal to the old power-of-ten formula",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75407,7 +75407,7 @@
     {
       "id": 7855,
       "title": "Experiment: the HTTP client paper's design written as a working program over a pretend network, to find what doesn't fit before anything is built",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -75438,7 +75438,7 @@
     {
       "id": 7857,
       "title": "Correct the typed database and Postgres papers from the experiment: refusals and failures inside a transaction, one Throw to a row, the schema check that names a column",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -75454,7 +75454,7 @@
     {
       "id": 7858,
       "title": "Correct the HTTP client paper from the experiment, and Path.request drops a path's query without a word",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -75486,7 +75486,7 @@
     {
       "id": 7860,
       "title": "Experiment: the Postgres conversation as a working program over a scripted network, joined to the typed database layer above it, to find what doesn't fit before anything is built",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -75517,7 +75517,7 @@
     {
       "id": 7862,
       "title": "Correct the Postgres and typed database papers from the session experiment, and check its bytes against a real Postgres",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -75525,7 +75525,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-7860.",
+      "body": "From SW-7860.\n\nDone at 815be8cb6a: against PostgreSQL 18.7 every rule the design leans on holds; one mistake in the client found and mended (EmptyQueryResponse). A real run's bytes are a test. Papers corrected (12). Not tried: a password, two connections at once, a connection dead while idle. Model result: Opus, worked, 6 min (est. 40).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75533,14 +75533,14 @@
     {
       "id": 7863,
       "title": "E-PARTIAL refuses a handler that calls a callback from a local let helper, round a program that may run for ever; a top-level definition is accepted, and the message doesn't say so",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
-      "body": "Reproducer: docs/reviews/postgres-session-probe/local-helper-row.sw.txt (SW-7860).",
+      "body": "Reproducer: docs/reviews/postgres-session-probe/local-helper-row.sw.txt (SW-7860).\n\nFixed at d851084c1f, under review: an unannotated local helper gets an index of its own for whether e may be partial. Kernel unchanged. Guide chapter 8, syntax.md and core.md corrected (closes SW-3255). Two examples' hashes move. Model result: Opus, worked, 46 min (est. 45).\n\nReview: merge. No way found to a total value or proof resting on partial code; a wrong choice by the elaborator is a term the kernel refuses. 18,630 library hashes identical. Merged for batch 19 with its documentation corrections.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75548,7 +75548,7 @@
     {
       "id": 7864,
       "title": "Net: a scripted peer that answers what it hears, for testing clients (database, HTTP)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -75556,7 +75556,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-7860; Net.scripted's peers speak without waiting. The HTTP client's experiment (SW-7855) would use it too. When a client is scheduled.",
+      "body": "From SW-7860; Net.scripted's peers speak without waiting. The HTTP client's experiment (SW-7855) would use it too. When a client is scheduled.\n\nDone at a7f22efb39, read and accepted for batch 20: Net.expecting (a list of what to hear and what to answer; both sides shown when the client departs from it) and Net.answering (a peer as a function of what it has heard). Model result: Sonnet, worked, 5 min of agent time (est. 40).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75580,14 +75580,14 @@
     {
       "id": 7866,
       "title": "A failing == test in a program that performs Partial says only 'evaluated to False', without the two sides",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "From SW-7860. A failed test elsewhere shows both sides and the first difference.",
+      "body": "From SW-7860. A failed test elsewhere shows both sides and the first difference.\n\nDone at efc2c3f9b7, read and merged for batch 18: each side is computed again only after the test has failed, for a bounded number of steps. A partial test that is a match still says only 'evaluated to False'. Model result: Sonnet, worked, 40 min (est. 35).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75603,6 +75603,495 @@
         "impact:low"
       ],
       "body": "The parts of SW-7853 that don't depend on its closer. Also correct item 2 of docs/reviews/SW-7842-set-then-get.md: noticing contradictory constructors doesn't fix rows 3 and 4 of its table.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7868,
+      "title": "cases on a Text-keyed match fails with a bare E-MATCH-MOTIVE",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "From SW-7730's lane (c.sw in its scratch folder); take with SW-7775, whose own reproducers no longer show the bare mismatch.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7869,
+      "title": "match h: 3 ≤ 5 with | True => uses h at type True = True, and E-AUTO-STUCK's note suggests that very form",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "From SW-7790's lane: tiny 3 h still fails.\n\nDone at f47fa9ff43 (on SW-7655): in the second try, a named match's equation over literals says its proposition, so match h: 3 ≤ 5 passes a bound. No term moves. Model result: Opus, worked.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7870,
+      "title": "Formatter bug: a match inside a text's ${…} with text arms gives 'formatter bug … doesn't lex' (file left unchanged)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "def t: Text := \"${match 1 with | 1 => \"a\" | _ => \"b\"}\"  From SW-7862; batch 15 and 16 compilers. Check both formatters.\n\nDone at 35df736d5e, merged for batch 18: a ${…} stays on one line whatever it holds; no formatted file moves; tools/fmt refuses such sources still. Follow-up on the branch: the lexer's error in the message, and the twin's README. Model result: Sonnet, worked, 35 min (est. 30).\n\nFollow-up at 6a5b811e49 accepted: the message carries the lexer's error and place; the twin's README has a command in place of a list.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7871,
+      "title": "Database: sum over a bigint column is numeric, so the first typed stage needs a decimal type or a cast; and a real-server run with two connections and for update",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7862. When the database is scheduled.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7872,
+      "title": "An unnamed match on b >= n || x == 3 isn't retried with its equation, though the same if is: xs.getLt b refused in the False arm",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "From SW-7814: auto_wants_equation retries only when the goal mentions the matched expression itself.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7873,
+      "title": "STITCHWORT_TRACE_AUTO: list each if or match not retried with its equation, and the unknown that stopped it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7814: it cost a full build to add one by hand.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7874,
+      "title": "Hint: the tactic after cases then was never used, because every case was impossible (it can hide a typo or a broken proof)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7730's second review: cases then nonexistentLemma n with an Empty in scope checks. main does the same when a hypothesis closes the goal.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7875,
+      "title": "Panic at metas.rs:205, index out of bounds, for an open goal [ok := ?] in an else-if chain",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "body": "From SW-7814 review; batch 16 compiler panics on g1.sw:\nimport Std (List, Nat)\n\ndef need (n: Nat) [auto ok: n <= 5]: Nat := n\n\ndef og1 (xs: List Nat) (a b x: Nat): Nat :=\n  if b > 5 || x == 3 then 0\n  else if xs.getLt a [ok := ?] == 2 then 0\n  else need b\nAlso E-MATCH-MOTIVE there is no definition to lift it into, for match h: xs.getLt a [ok := ?] == 2 with. Probes: scratchpad keep-opengoal.\n\nFixed at 5978d88be9, read and merged for batch 21: a ? for a proof under a Bool test or in a scrutinee gives its goal, with the test's fact listed, and a lemma is offered only if it checks. Model result: Opus, worked, about 60 min of work (105 by the clock with SW-7814's second review and 35 queuing).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7876,
+      "title": "A false arithmetic goal beside a record whose proof type is slow to compute, or beside 60 records, runs past 60 s: probably the counterexample search, which has no limit there",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "From SW-7655's review: auto1.sw and big6.sw in scratchpad keep-slowcheck; main too. Confirm the cause first.\n\nAt 778ee57751, read and merged for batch 21: the counterexample search makes its inputs within its own allowance and skips sizes no value has.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7877,
+      "title": "A body elaborated a second time settles every let's literals, not only those a named condition uses, so the error can blame an unrelated line",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7790's review: q1.sw, q4.sw in scratchpad keep-slowcheck. main refuses these as well.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7878,
+      "title": "A way to list a file's own declarations with their steps, however quick (--timings shows only the slowest)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "Two reviewers of 24 Dec wanted a small probe's steps.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7879,
+      "title": "type Shape = | Circle (circle: Circle) beside type Circle: the derived == gives an internal error",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "From SW-7759's lane; main too.\n\nDone at 5202ffc51d, read and accepted: derived instances name their type exactly, and where a type is written a type's name wins over other types' constructors (orchestrator's call: only errors become accepted). Being joined with SW-7759. Model result: Sonnet, worked, 56 min (est. 35; 13+ queuing).\n\nJoined with SW-7759 at df4f1ffad5 (13/13, json test included): for batch 22; hashes and clippy left to its check.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7880,
+      "title": "An instance that uses Json.encodeText on a type marked in the same file, without naming Json.Codec, is checked too early: E-INSTANCE-NONE",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7759's lane; main too.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7881,
+      "title": "Renaming a field of a marked type is refused with a list of %json% names; it should say that the JSON key would change",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7759's lane; main too. The rename could add @[json.name] with the old key.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7882,
+      "title": "A failed partial test that is a match says only 'evaluated to False'; a total one shows the sides of the arm that ran",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "Left by SW-7866: the arm probe runs the whole match in one go and would need stepping.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7883,
+      "title": "A handler's local helper that both performs an ability and calls something in e is refused (E-ABILITY): say \"a\" then Ask.ask ()",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7863's lane: the likeliest next obstacle for people who write handlers. Also let f := .map say with say in {e} ('its row variable isn't part of the enclosing function's abilities'), and the note on a body that needs e total, which blames 'a field of a data type, say' whatever the cause.\n\nBoth on lane/SW-7883, under review: 94d67b9470 (SW-7886) and b296f1c763 (SW-7883). let f := .map say left out: it means changing when a call's row is settled (docs/proposals/row-settling-order.md); writing the lambda works. Model result: Opus, worked, about 40 min of work (74 by the clock, est. 60).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7884,
+      "title": "JSON text round trip with no conditions for ordinary types: keys apart and depth bounded, proved once from a type's shape",
+      "status": "done",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7807; plan in docs/proposals/deriving-from-shape.md section 5.6. For shapes with no free-form Json that don't refer to themselves.\n\nStage at a8e4738397: for a faithful codec, decodeText (encodeText x) = Ok x with only two checks on the type's shape, by computing; Desk.fileReadBack states it for the lending desk. Json.Faithful had gained a fourth part, which narrowed it: sent back to keep it as on main and put the part beside it. Model result so far: Opus, worked, 14 min (est. 40).\n\nAccepted at 2ab7f6fa30 for batch 20: Json.Faithful unchanged; Json.FaithfulAsText beside it for types with a map; most types need only checks on their shape, by computing. Model result: Opus, worked after one change, 22 min (est. 40).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7885,
+      "title": "arithmetic in the last arm of a match on number patterns isn't told what the earlier patterns excluded",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "From SW-7807: match code with | 0 | … | 92 => … | _ => …; stringEscapedCode has a pattern of 93 nested Succs because of it.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7886,
+      "title": "A local helper with no written type is refused in a definition that says Partial itself ({Partial | e} or {Partial}); E-PARTIAL's own note leads people there",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7863's review: def g (say: Nat → {Partial | e} Nat) (n: Nat): {Partial | e} Nat := let h := (k: Nat) => say k; spin (h n). Writing h's type is the way round. divergence_in_scope finds no index there, so the helper gets a total row. Same pass: a second label on the partial call inside the helper (`h` is Partial now hides spin k). When fixed, drop the limit in docs/syntax.md. Probes: scratchpad lane-7863r.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7887,
+      "title": "A record with a proof field is awkward to prove things about: rewrite and a named match both fail where the goal depends on the decision, and no message points to Decidable.elimEq",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7884's lane (the lending desk's Tool, with lent ≤ owned).\n\nRepro: def Tool.read … := if ok: lent ≤ owned then Some { owned, lent, ok } else None; readBack by rewrite ok (E-REWRITE-MOTIVE), match e: … (E-MATCH-MOTIVE), cases (E-MATCH-MOTIVE), byComputing (E-REFL). Only Decidable.elimEq works and no message names it. Best: rewrite ok and cases take the step themselves when a branch uses the test's own proof. Comes up for every @[json] record with a proof field.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7888,
+      "title": "Or-patterns over two scrutinees: | [], _ | _, [] => is refused with '3 patterns, but the match has 2 scrutinees'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7884's lane. At least the message should say how to write it, and docs/syntax.md have a line.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7889,
+      "title": "Formatter: a second run changes a comprehension whose guard holds a multi-line string (found by the fuzzer)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "fuzz::the_formatter_never_panics_and_is_idempotent, case 34426 of the standard seed since batch 19's new examples shifted the inputs. Old: batch 15's compiler does it too. Repro: scratchpad g19/f.sw: a guard 'if cell.row\"\"\"<newline>  \"\"\" == other.row && … =>' stays on one line at the first run and breaks at && at the second.\n\nAt d46b55f03f, read and merged for batch 21: a text block is measured where it will be written.\n\nConfirmed: 183 crate tests, standard fuzz seed and seed 1 pass. Self-hosted formatter: text blocks are outside its slices. Model result: Sonnet, worked, about 30 min of work (60 by the clock).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7890,
+      "title": "[auto ok: e = 9 ∨ e = 7] isn't found under a guard that gives e = 7",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7814's second review; both compilers refuse it.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7891,
+      "title": "A constructor named as a library type (| Text (text: Text)) gives E-MUTUAL-CONSTRUCTOR: say that Text means the constructor here and Std.Text the type",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7879. Also Nat elsewhere in a file with a constructor Nat. Only the message: making the short name work could change what an accepted program means.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7892,
+      "title": "The commit hook's stitchwort check skips new examples when its binary looks older than std",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7879's lane: it said so and passed; harmless with the batch check, but a lane may take it for a check.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7893,
+      "title": "match h: n = 5 with | True => f h: h is n == 5, not n = 5, so the note's advice (match h: … with) doesn't hold for equalities",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "From SW-7869. Also: matching n again under h: n ≤ 5 leaves m ≤ 4, so the bound can't be found; the same under if h:.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7894,
+      "title": "In a definition with {Fail}, e |> match also waits for the type and fails (E-INSTANCE-UNKNOWN-TYPE) where the same code without abilities checks",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7714 / SW-7694: docs/reviews/second-service/tools.sw line 194 without its annotation. Design A (arms first) doesn't help a service's load function.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7895,
+      "title": "Goals print a ≥ xs.length as xs.length ≤ a, and b > 5 as 6 ≤ b; and a ? for data under a plain Bool if doesn't list the test's fact",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7875. Also: when a theorem's statement holds a ?, its body's goal isn't listed (the old compiler listed one).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7896,
+      "title": "Formatter bug on a text block with several ${…} holes glued to a name: 'the output doesn't parse: expected ${'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "body": "From SW-7889's extra seeds: FUZZ_SEED=2 FUZZ_CASE=30296; batches 16 and 19 have it too. Reduced: theorem … := rewrite lcg.unfold, lcg.unfol\"\"\" … \"\"\"d then …",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7897,
+      "title": "cost_audit: two tests look for functions the optimiser now inlines (addSmall, recPing), and declared_times_bound_the_calls_counted takes nearly 8 GB",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "body": "Found 24 Dec by a too-wide filter in batch 21: a_bind_with_a_fact_runs_as_bind_on_every_backend ('addSmall isn't in the program'), a_time_that_charges_no_copy_makes_none_on_the_machine ('recPing isn't a function of the lowered program: it was inlined'). Heavy set, not run since the rolling check stopped on 23 Dec. For the third: compare its memory with an older build before calling it a regression.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7898,
+      "title": "let f := .map say, with say in {e}, is refused: the section's row is settled as empty before it is checked",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7883: needs docs/proposals/row-settling-order.md's question answered; existing terms could move. The lambda (ys: List Nat) => ys.map say works.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7899,
+      "title": "A mismatch between a computation and Done of it no longer says why they differ: 'computation and Effect.runPure computation aren't equal'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7784 (examples/reject/effect-pass-equation.sw): the text now follows the statement as written; a note should say one side is a computation and the other its result.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []

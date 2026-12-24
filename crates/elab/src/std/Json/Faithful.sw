@@ -11,7 +11,8 @@ import Described.Shape (SOption, SRef)
 def Json.isRef: (shape: Described.Shape) → Bool := matches | SRef _
 
 --| A codec that reads back every value it writes
---| ([`Json.Faithful.decodeEncode`]). `fits` holds inside any shapes, so
+--| ([`Json.Faithful.decodeEncode`], and from its text
+--| [`Json.Faithful.decodeEncodeText`]). `fits` holds inside any shapes, so
 --| that the codec's values fit as the fields of another type and inside
 --| themselves; `whole` says the type's own shape is no bare reference,
 --| which means the same shape wherever it stands.
@@ -27,6 +28,31 @@ theorem Json.Faithful.decodeEncode ∀ [a: Type] [auto codec: Json.Codec a]
     (faithful: Json.Faithful a codec) (x: a):
     Json.decode (Json.encode x) = Ok x :=
   Json.decodeEncode x (faithful.fits Described.Scope.empty x) (faithful.back x)
+
+--| What is written as JSON text is read back: for a value that decoding its
+--| JSON gives back (`back`, which [`Json.decodeEncode`] and
+--| [`Json.Faithful.decodeEncode`] prove), [`Json.decodeText`] undoes
+--| [`Json.encodeText`], if the text reader takes that JSON's text. It does
+--| unless an object in it has a key twice, or its arrays and objects nest
+--| more than [`Json.maxDepth`] deep ([`Json.parseToText`]).
+theorem Json.decodeTextOfDecode ∀ [a: Type] [auto codec: Json.Codec a] (x: a)
+    (back: Json.decode (Json.encode x) = Ok x) (apart: Json.keysApart (Json.encode x))
+    (shallow: Json.depth (Json.encode x) ≤ Json.maxDepth):
+    Json.decodeText (Json.encodeText x) = Ok x :=
+  rewrite Json.parseToText (Json.encode x) apart shallow then back
+
+--| A value of a type whose codec is faithful is read back from its JSON
+--| text: encoded, written, parsed and decoded, it is itself. The two
+--| conditions are about the value's JSON, and are
+--| [`Json.parseToText`]'s. A record of numbers, text and options meets both
+--| by computing (`Json.Tests.parcelDecodeText`); a type that holds itself
+--| can be too deep, and free-form `Json` can break either.
+theorem Json.Faithful.decodeEncodeText ∀ [a: Type] [auto codec: Json.Codec a]
+    (faithful: Json.Faithful a codec)
+    (x: a) (apart: Json.keysApart (Json.encode x))
+    (shallow: Json.depth (Json.encode x) ≤ Json.maxDepth):
+    Json.decodeText (Json.encodeText x) = Ok x :=
+  Json.decodeTextOfDecode x (faithful.decodeEncode x) apart shallow
 
 --| A shape that is no reference stands for itself in any scope.
 theorem Json.resolveWhole ∀ (scope: Described.Scope) (shape: Described.Shape)

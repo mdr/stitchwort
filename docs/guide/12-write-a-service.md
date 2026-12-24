@@ -156,7 +156,7 @@ A route is a method, a path and a handler. A path's type says what its holes hol
 
 The library answers what no route does: 404 for an address no route has, 405 (with an `allow` header, and the methods in `details`) for a method the address doesn't take, 400 for a body or a query that doesn't read.
 
-The `e` in `Http.Routes e` stands for whatever else your handlers perform; these perform nothing else, so it is left open.
+These handlers only answer and refuse, and the `e` in `Http.Routes e` is left as it is: it can't be filled in with an ability (`Http.Routes {Log}` isn't something you can write). Handlers that perform an ability of their own are written as a function instead, and served with `Http.serveWith`: see "Handlers that do more" below.
 
 ### Tests, with no network
 
@@ -318,6 +318,8 @@ test "what a request logs" :=
 
 The routes are written inside a function from a request to a response, and `Log` goes on that function's arrow beside the two abilities every service has: `Throw ApiError` for refusals and `Fail`. `Http.Routes.respond routes request` finds the route and runs its handler. A test handles `Log` round `Http.answer`, here by collecting the lines, so it can check what a request logged as well as what it was answered.
 
+The function is the only place for `Log`. A named list can't hold these routes: in `def routes: Http.Routes e := […]` the handler that logs is refused where it stands ("expected `Route e`, but this has type `Route {Log | _}`"), and there is no `Http.Routes {Log}` to write in its place, since a row of abilities can't be a type's argument. Abilities go on a function's arrow, so the routes go inside a function.
+
 `main` handles `Log` too, round the server, with a handler that prints:
 
 <!-- snippet: logging-service.sw#main -->
@@ -333,7 +335,7 @@ def Log.print (prog: () → {Log, IO | e} r): {IO | e} r :=
 def main(): {IO, Fail, Partial} () := Log.print (() => Http.serveWith respond)
 ```
 
-`Http.serveWith respond` is the server of `Http.serve` for a service written as a function, which is the form to use when handlers perform an ability of your own; `Http.serve routes` is for a plain list. The example is [examples/logging-service.sw](examples/logging-service.sw):
+`Http.serveWith respond` is the server of `Http.serve` for a service written as a function, which is the form to use when handlers perform an ability of your own; `Http.serve routes` is for a plain list. Its handlers may also perform `IO` directly: with `IO` on `respond`'s arrow, a handler can call `IO.print` and nothing needs handling. The example is [examples/logging-service.sw](examples/logging-service.sw):
 
 ```sh
 $ stitchwort run logging-service.sw
@@ -350,15 +352,13 @@ A test checks the requests you thought of. A theorem covers all of them.
 <!-- snippet: quotes.sw#never-over -->
 ```stitchwort
 --| No quote is over £47.50, whatever is asked for.
-theorem Tariff.neverOver ∀ (zone: Zone) (weight: Weight): Tariff.pence zone weight ≤ 4750 :=
-  let ok := weight.ok
-  match zone with
-    | Mainland => arithmetic
-    | Highlands => arithmetic
-    | Offshore => arithmetic
+theorem Tariff.neverOver ∀ (zone: Zone) (weight: Weight): Tariff.pence zone weight ≤ 4750 := match zone with
+  | Mainland => arithmetic
+  | Highlands => arithmetic
+  | Offshore => arithmetic
 ```
 
-For every zone and every weight that can exist, the price is at most £47.50. `weight.ok` is the weight's own proof that it is at most 30 kg; `arithmetic` does the rest for each zone. Change a rate so that it breaks and the file stops compiling.
+For every zone and every weight that can exist, the price is at most £47.50. A `Weight` in scope brings its own proof that it is at most 30 kg, the `ok` field, and `arithmetic` reads it and does the rest for each zone. Change a rate so that it breaks and the file stops compiling.
 
 That was about the rule. The same can be said of the handler, refusals and all:
 
@@ -428,5 +428,5 @@ The second list is the natives: definitions of numbers, text and bytes that the 
 - One connection at a time. A slow request holds up the next.
 - No keep-alive: each connection carries one request, then closes.
 - No sign-in and no logging built in: the server prints a line when it starts and one for each 500, and anything more is an ability of your own, as above.
-- A handler can't call `IO.print` itself: the server performs `IO`, and a row holds an ability once, so it is refused (`E-DUPLICATE`). Give the handler an ability of your own and handle it round the server, as the logging service does.
+- A handler in a list given to `Http.serve` can't call `IO.print`, which the server performs itself (`E-DUPLICATE`), and a list with a name can't hold a handler that performs any ability of its own. Write the service as a function and serve it with `Http.serveWith`, as the logging service does.
 - No TLS: put it behind a proxy that has it.

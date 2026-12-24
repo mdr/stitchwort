@@ -68,6 +68,10 @@ const FLOAT_EDGES: [f64; 8] = [
 /// The values of one type of one size.
 type Tier = Rc<Vec<Term>>;
 
+/// For some plans, whether those from the `.0`th on have values whose sizes
+/// add up to `.1` ([`Inputs::sums_to`]), where it has been worked out.
+type Sums = HashMap<(usize, usize), bool>;
+
 /// How large an input is (SW-903).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Size {
@@ -608,10 +612,16 @@ impl<'g> Inputs<'g> {
                 ..
             } => {
                 let mut values = Vec::new();
-                self.products(&vec![*elem; *n], size, cap, &mut |parts| {
-                    values.push(vec_term(*vec, *layout, parts));
-                    values.len() < cap
-                });
+                self.products(
+                    &vec![*elem; *n],
+                    size,
+                    cap,
+                    &mut Sums::default(),
+                    &mut |parts| {
+                        values.push(vec_term(*vec, *layout, parts));
+                        values.len() < cap
+                    },
+                );
                 values
             }
             Plan::Map { head, list } => self
@@ -630,7 +640,7 @@ impl<'g> Inputs<'g> {
                             values.push(v);
                         }
                     } else if size > 0 {
-                        self.products(&fields, size - 1, cap, &mut |parts| {
+                        self.products(&fields, size - 1, cap, &mut Sums::default(), &mut |parts| {
                             if let Some(v) = self.build(plan, c, parts) {
                                 values.push(v);
                             }
@@ -652,49 +662,139 @@ impl<'g> Inputs<'g> {
     /// Calls `each` with every tuple of values of `plans` whose sizes add up
     /// to `total`, in order (the first plan's smallest first), until it says
     /// to stop or `limit` tuples have been made. Whether it stopped.
+    ///
+    /// Only the ways of splitting `total` that some tuple has are followed
+    /// (`sums`, which is for these `plans`), so the time is in the tuples
+    /// made: of sixty records with no value of size 0, the ways of sharing
+    /// out a total under sixty are more than could ever be tried, and none
+    /// of them gives a tuple.
     fn products(
         &self,
         plans: &[usize],
         total: usize,
         limit: usize,
+        sums: &mut Sums,
         each: &mut dyn FnMut(Vec<Term>) -> bool,
     ) -> bool {
         let mut made = 0;
         let mut sizes = vec![0; plans.len()];
         let mut stop = false;
-        compositions(total, plans.len(), &mut sizes, 0, &mut |sizes| {
-            let tiers: Vec<Tier> = plans
-                .iter()
-                .zip(sizes)
-                .map(|(p, s)| self.tier(*p, *s))
-                .collect();
-            if tiers.iter().any(|t| t.is_empty()) {
-                return true;
-            }
-            // Every combination, the last plan's value changing fastest.
-            let mut at = vec![0; tiers.len()];
-            loop {
-                let tuple = at.iter().zip(&tiers).map(|(i, t)| t[*i].clone()).collect();
-                made += 1;
-                if !each(tuple) || made >= limit {
-                    stop = true;
-                    return false;
+        let mut splits = |at: usize, size: usize, left: usize| {
+            !self.tier(plans[at], size).is_empty() && self.sums_to(plans, at + 1, left, sums)
+        };
+        compositions(
+            total,
+            plans.len(),
+            &mut sizes,
+            0,
+            &mut splits,
+            &mut |sizes| {
+                let tiers: Vec<Tier> = plans
+                    .iter()
+                    .zip(sizes)
+                    .map(|(p, s)| self.tier(*p, *s))
+                    .collect();
+                if tiers.iter().any(|t| t.is_empty()) {
+                    return true;
                 }
-                let mut k = tiers.len();
+                // Every combination, the last plan's value changing fastest.
+                let mut at = vec![0; tiers.len()];
                 loop {
-                    if k == 0 {
-                        return true;
+                    let tuple = at.iter().zip(&tiers).map(|(i, t)| t[*i].clone()).collect();
+                    made += 1;
+                    if !each(tuple) || made >= limit {
+                        stop = true;
+                        return false;
                     }
-                    k -= 1;
-                    at[k] += 1;
-                    if at[k] < tiers[k].len() {
-                        break;
+                    let mut k = tiers.len();
+                    loop {
+                        if k == 0 {
+                            return true;
+                        }
+                        k -= 1;
+                        at[k] += 1;
+                        if at[k] < tiers[k].len() {
+                            break;
+                        }
+                        at[k] = 0;
                     }
-                    at[k] = 0;
+                }
+            },
+        );
+        stop
+    }
+
+    /// Whether some values of the plans from `from` on have sizes that add up
+    /// to `left`. It makes no tier that following the splits in order
+    /// wouldn't.
+    ///
+    /// Depth: one frame for each plan.
+    fn sums_to(&self, plans: &[usize], from: usize, left: usize, known: &mut Sums) -> bool {
+        let Some(plan) = plans.get(from) else {
+            return left == 0;
+        };
+        if let Some(known) = known.get(&(from, left)) {
+            return *known;
+        }
+        let sizes = if from + 1 == plans.len() {
+            left..=left
+        } else {
+            0..=left
+        };
+        let found = sizes.into_iter().any(|size| {
+            !self.tier(*plan, size).is_empty() && self.sums_to(plans, from + 1, left - size, known)
+        });
+        known.insert((from, left), found);
+        found
+    }
+
+    /// A total size that no tuple of values of `plans` is under, from their
+    /// constructors alone: a record of data is at least 1, whatever its
+    /// proof fields allow. [`Inputs::enumerate`] starts here, so that its
+    /// "nothing for some sizes in a row" isn't the empty sizes before the
+    /// first value of many records.
+    fn least_total(&self, plans: &[usize]) -> usize {
+        // The least size known of each plan, lowered until nothing changes:
+        // a recursive type's is that of its smallest base case.
+        let mut least: Vec<Option<usize>> = vec![None; self.plans.len()];
+        let sum = |least: &[Option<usize>], parts: &[usize]| {
+            parts
+                .iter()
+                .try_fold(0usize, |total, p| Some(total.saturating_add(least[*p]?)))
+        };
+        loop {
+            let mut changed = false;
+            for (at, plan) in self.plans.iter().enumerate() {
+                let size = match plan {
+                    Plan::Pending | Plan::Failed => None,
+                    Plan::Nat
+                    | Plan::Int { .. }
+                    | Plan::Char { .. }
+                    | Plan::Float { .. }
+                    | Plan::Fin { .. } => Some(0),
+                    Plan::Vec { elem, n, .. } if *n > 0 => {
+                        least[*elem].map(|size| size.saturating_mul(*n))
+                    }
+                    Plan::Vec { .. } => Some(0),
+                    Plan::Map { list, .. } => least[*list],
+                    Plan::Data { ctors, .. } => (0..ctors.len())
+                        .filter_map(|c| match self.data_fields(at, c).as_slice() {
+                            [] => Some(0),
+                            fields => sum(&least, fields).map(|size| size.saturating_add(1)),
+                        })
+                        .min(),
+                };
+                if size != least[at] {
+                    least[at] = size;
+                    changed = true;
                 }
             }
-        });
-        stop
+            if !changed {
+                break;
+            }
+        }
+        // A type with no finite value has none to enumerate at any size.
+        sum(&least, plans).unwrap_or(0)
     }
 
     /// Up to `max` tuples of inputs for `plans`, smallest total size first;
@@ -707,9 +807,10 @@ impl<'g> Inputs<'g> {
         let mut out = Vec::new();
         let mut empty_sizes = 0;
         let mut largest = 0;
-        for total in 0..=MAX_SIZE {
+        let mut sums = Sums::default();
+        for total in self.least_total(plans)..=MAX_SIZE {
             let before = out.len();
-            let stopped = self.products(plans, total, max - out.len(), &mut |tuple| {
+            let stopped = self.products(plans, total, max - out.len(), &mut sums, &mut |tuple| {
                 out.push(tuple);
                 out.len() < max
             });
@@ -725,7 +826,9 @@ impl<'g> Inputs<'g> {
                 0
             };
             if empty_sizes > 8 {
-                let all = !plans.iter().any(|p| self.more_at_random(*p));
+                // Out of steps, sizes are empty that needn't be.
+                let all = self.g.machine.budget.exhausted().is_none()
+                    && !plans.iter().any(|p| self.more_at_random(*p));
                 return (out, largest, all);
             }
         }
@@ -1440,12 +1543,15 @@ fn list_items(term: &Term) -> Option<Vec<Term>> {
 }
 
 /// Calls `each` with every way of writing `total` as `parts` sizes, in
-/// order, until it says to stop. Whether it was told to stop.
+/// order, until it says to stop. Whether it was told to stop. Part `i` is
+/// given `size`, with `left` for the parts after it, only where
+/// `splits(i, size, left)`.
 fn compositions(
     total: usize,
     parts: usize,
     sizes: &mut Vec<usize>,
     from: usize,
+    splits: &mut dyn FnMut(usize, usize, usize) -> bool,
     each: &mut dyn FnMut(&[usize]) -> bool,
 ) -> bool {
     if from + 1 >= parts {
@@ -1456,8 +1562,11 @@ fn compositions(
         return each(sizes);
     }
     for size in 0..=total {
+        if !splits(from, size, total - size) {
+            continue;
+        }
         sizes[from] = size;
-        if !compositions(total - size, parts, sizes, from + 1, each) {
+        if !compositions(total - size, parts, sizes, from + 1, splits, each) {
             return false;
         }
     }
@@ -1471,7 +1580,7 @@ mod tests {
     fn all(total: usize, parts: usize) -> Vec<Vec<usize>> {
         let mut found = Vec::new();
         let mut sizes = vec![0; parts];
-        compositions(total, parts, &mut sizes, 0, &mut |s| {
+        compositions(total, parts, &mut sizes, 0, &mut |_, _, _| true, &mut |s| {
             found.push(s.to_vec());
             true
         });
@@ -1490,7 +1599,7 @@ mod tests {
     fn splitting_stops_when_told() {
         let mut seen = 0;
         let mut sizes = vec![0; 2];
-        let finished = compositions(5, 2, &mut sizes, 0, &mut |_| {
+        let finished = compositions(5, 2, &mut sizes, 0, &mut |_, _, _| true, &mut |_| {
             seen += 1;
             seen < 3
         });

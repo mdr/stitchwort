@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `allowed limit ("hello " ++ name.toText)` here
+    ╭─[ reject/auto-stuck-text-not-why.sw:13:49 ]
+    │
+ 13 │ def greeting (limit: Nat) (name: Text): Text := tag limit "hello ${name}"
+    │                                                 ────────────┬────────────  
+    │                                                             ╰────────────── it involves values that aren't known here, and computing it doesn't settle it
+    │ 
+    │ Note 1: establish it first, with `if h: … then … else …` or `match h: … with`
+    │ 
+    │ Note 2: computing it gives `4 ≤ limit`
+────╯

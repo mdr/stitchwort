@@ -10,11 +10,11 @@ expression: output
     │                                                                                         ╰─────────── this has the `found` type below
     │ 
     │ Note 1: expected: ∀ (start: Parse.Mark Char) => Parse.Fits Char Parse.Invariant.any start.rest → Parse.ReadsAt start (x => Parse.nat ()) _first
-    │            found: Parse.ReadsIn Parse.Invariant.any (arg => Parse.text "ab") (read u => read = ['a', 'b'])
+    │            found: Parse.ReadsIn Parse.Invariant.any (_ => Parse.text "ab") (read u => read = ['a', 'b'])
     │ 
     │ Note 2: `_first` is `Parse.readsThen`'s implicit `first`, not worked out
     │ 
-    │ Note 3: `Parse.ReadsIn Parse.Invariant.any (arg => Parse.text "ab") (read u => read = ['a', 'b'])` is `∀ (start: Parse.Mark Char) => Parse.Fits Char { holds = items => Unit, kept = read rest h => Trivial } start.rest → ∀ (total: Nat) (state: Parse.State Char) (value: ()) (after: Parse.Mark Char) => state.at = start → … ∧ … → … → …`
+    │ Note 3: `Parse.ReadsIn Parse.Invariant.any (_ => Parse.text "ab") (read u => read = ['a', 'b'])` is `∀ (start: Parse.Mark Char) => Parse.Fits Char { holds = items => Unit, kept = read rest h => Trivial } start.rest → ∀ (total: Nat) (state: Parse.State Char) (value: ()) (after: Parse.Mark Char) => state.at = start → … ∧ … → … → …`
     │ 
     │ Note 4: `t` was taken as `Char` from the expected type
 ────╯

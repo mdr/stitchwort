@@ -99,9 +99,9 @@ impl Elaborator {
                 ..
             } => Some(d),
             // A type's name may be a constructor's too (a new type's
-            // always is): the type is meant.
+            // always is, and another type's may be): the type is meant.
             crate::scope::Resolved::Ambiguous(keys, _) => {
-                let (key, _) = self.type_and_constructor(&keys)?;
+                let key = self.only_type(&keys)?;
                 match self.scope.stored(key) {
                     Some((Global::Data(d), _)) => Some(*d),
                     _ => None,

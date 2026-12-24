@@ -41,6 +41,21 @@ instance Option.instDecEq [auto decEq: DecEq a]: DecEq (Option a) := { decide = 
 instance Result.instDecEq [auto decEqA: DecEq a] [auto decEqE: DecEq e]: DecEq (Result a e) :=
   { decide = Result.decEq (x y => DecEq.decide x y) (x y => DecEq.decide x y) }
 
+--| Compares values of `a` by a key, given that the key tells values apart:
+--| `==` for a type whose values are told apart by one thing they hold or
+--| compute, in a line. An abstract type's home writes
+--| `instance Voter.instDecEq: DecEq Voter := DecEq.byKey (.value) Voter.ext`.
+--| The test is the key's own, so `x == y` computes to `key x == key y`.
+--| [`Ord.byKey`] is its partner for the order, and takes the same proof.
+def DecEq.byKey [auto decEq: DecEq b] (key: a → b) (inj: ∀ (x y: a) => key x = key y → x = y): DecEq a := {
+  decide = x y =>
+    {
+      holds = (decEq.decide (key x) (key y)).holds,
+      sound = h => inj x y ((decEq.decide (key x) (key y)).sound h),
+      complete = e => (decEq.decide (key x) (key y)).complete (Eq.cong key e)
+    }
+}
+
 --| Proofs of an equation in a type with decidable equality are unique
 --| ([`Decidable.uniqueEq`], a case of [`Prop.irrel`]).
 theorem DecEq.uniqueEq ∀ [auto decEq: DecEq a] [x y: a] (p q: x = y): p = q := Prop.irrel (x = y) p q

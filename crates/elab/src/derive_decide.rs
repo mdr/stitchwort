@@ -255,6 +255,7 @@ impl Elaborator {
     fn decidable_source(&self, d: DataId) -> DecidableSource {
         let data = self.kernel.data(d);
         let ty_name = self.relative_to_root(data.name());
+        let ty_exact = self.exact_type(d);
         let span = data.span();
         let n = |text: &str| ast::Name {
             text: text.to_string(),
@@ -310,7 +311,7 @@ impl Elaborator {
         // §7.5): `T p [ord := q]`.
         let applied = |name: &dyn Fn(usize) -> String| {
             apps(
-                var(&ty_name),
+                var(&ty_exact),
                 (0..np)
                     .map(|j| {
                         if data.auto_params().get(j) == Some(&true) {

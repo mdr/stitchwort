@@ -2488,21 +2488,32 @@ pub(crate) fn has_unsolved(cx: &Ctx, v: &Value) -> Result<bool> {
 
 /// [`has_unsolved`], with no bound on big-number work.
 fn meets_unsolved(cx: &Ctx, v: &Value) -> Result<bool> {
+    Ok(unsolved_besides(cx, v, &|_| false)?.is_some())
+}
+
+/// An unknown that `v` mentions, that nothing has solved and that `besides`
+/// doesn't take, if any.
+pub(crate) fn unsolved_besides(
+    cx: &Ctx,
+    v: &Value,
+    besides: &dyn Fn(usize) -> bool,
+) -> Result<Option<usize>> {
     let g = cx.g();
     // The erased placeholder (`ELIDED`) is no unknown, and no index into
     // the store.
-    let unsolved = |m: usize| m != ELIDED && g.meta_solution(m).is_none();
+    let unsolved = |m: usize| m != ELIDED && g.meta_solution(m).is_none() && !besides(m);
     let met = crate::check::within_read_steps(&g, || {
         stitchwort_core::value::normal_form_meets(&g, cx.level(), v, SCAN_LIMIT, &unsolved)
     })?;
     match met.flatten() {
-        Some(met) => Ok(met.is_some()),
+        Some(met) => Ok(met),
         None => {
             let term = cx.quote_folded(v)?;
             let term = cx.e.zonk_keeping(&term, cx.level(), &|_| true)?;
-            Ok(term
-                .subterms()
-                .any(|(t, _)| matches!(t, Term::Meta(m) if unsolved(*m))))
+            Ok(term.subterms().find_map(|(t, _)| match t {
+                Term::Meta(m) if unsolved(*m) => Some(*m),
+                _ => None,
+            }))
         }
     }
 }

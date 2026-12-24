@@ -645,7 +645,7 @@ total so far 3
 error: expected a whole number, got 'x'
 ```
 
-A handler still can't go around partial code, so `Fail.toResult` can't catch a failure from inside `sumLines`: only `main` can leave it unhandled.
+A handler can go round partial code, and its result is then partial too: `Fail.toResult (() => sumLines 0)` catches the failure, and its type is `{IO, Partial} Result Nat Text`, because the handler finishes only if the loop does. So a handler can't make a loop count as finishing: a function whose type doesn't say `Partial`, or a theorem, still can't use the result (`E-PARTIAL`). The same goes for a handler of your own, written once for every row as `prog: () → {Ask | e} a` with the result `{e} a`: it's partial exactly when `e` is, and so are the local helpers in it that call something in `e`.
 
 To test code that performs `IO`, handle it: `IO.simulate` runs a computation against a list of input lines and returns what it printed ([chapter 9](09-testing.md)).
 
@@ -669,7 +669,7 @@ def main(): {IO} () := Clock.real (() => Env.real (() => IO.print (greeting ()))
 
 In the playground there is no environment, so every variable reads as not set.
 
-`Clock.now` is the time of day, which the machine's owner can set, so it may jump either way. To measure how long something took, or whether a time limit has passed, take two readings of `Clock.elapsed ()`, a `Duration` that only goes forward. `Clock.pause (Duration.ofMillis 200)` waits (under `--js`, whole milliseconds, rounded up). Under `Clock.fixed` and `Clock.ticking` a pause returns at once and moves `elapsed` on by its length, so a test of code that waits takes no time. The playground can't wait: there `Clock.pause` stops the run with "this runner can't perform `clock.pause`".
+`Clock.now` is the time of day, which the machine's owner can set, so it may jump either way. To measure how long something took, or whether a time limit has passed, take two readings of `Clock.elapsed ()`, a `Duration` that only goes forward. `Clock.pause (Duration.ofMillis 200)` waits (under `--js`, whole milliseconds, rounded up). Under `Clock.fixed` and `Clock.ticking` a pause returns at once and moves `elapsed` on by its length, so a test of code that waits takes no time. The playground can't wait: there `Clock.pause` stops the run with "this runner can't perform `clock.pause`, which waits for a length of time".
 
 ### The network
 
@@ -722,6 +722,8 @@ def main(): {IO} () := Net.real (() =>
       serve listening.listener 3
     | Err _ => IO.print "can't listen")
 ```
+
+To test a client, whose peer must hear before it answers, `Net.expecting` takes what each connection should hear and what to say to it, as `[[Net.Exchange.text "PING\n" "PONG\n"]]`, however the program's writes are cut, and gives back where the program said something else, to compare with `[]`. A peer that decides for itself is a function from the bytes heard so far to its steps, given to `Net.answering`.
 
 `Net.scriptedWith` does the same with failures: a `listen` or `send` that answers an error, or `accept`s that fail before a caller gets through, or (`stopAfter`) the program asked to stop while it serves a caller. No time passes in either, so a silent caller times out at every `receive`. A loop that keeps a limit on a whole request, by reading `Clock.elapsed`, is tested with `Net.scriptedTimed` inside `Clock.fixed`: there each `receive` moves the clock on by as long as it waited, and a caller's `Waits length` step is a silence of that length, so a caller who says a byte every two seconds runs into a three-second limit.
 

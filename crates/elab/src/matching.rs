@@ -645,10 +645,116 @@ fn check_match_as_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term>
     // statement has arms checked against it too (`Ctx::statement`).
     let arms = (cx.statement.as_ref()).is_some_and(|s| s.at == expr.span());
     let statement_arms = std::mem::replace(&mut cx.statement_arms, arms);
-    let result = lifted(cx, scrutinees, alts, span, kind, goal, base);
+    let before = crate::undo::Snapshot::take(cx);
+    // Whether an error is about this `match`, not one inside an alternative.
+    let own = |e: &Diagnostic| e.primary_span() == Some(span);
+    let result = match lifted(cx, scrutinees, alts, span, kind, goal, base) {
+        Err(e) if e.kind == Kind::ScrutineesOverlap && own(&e) => {
+            match without_carried(cx, scrutinees, alts) {
+                Some((scrutinees, alts, carried)) => {
+                    before.restore(cx);
+                    cx.reset(mark);
+                    cx.statement_arms = arms;
+                    // The second attempt's own error is the one to read (a
+                    // wrong arm, a missing one), unless it is the same
+                    // refusal of this `match` again.
+                    let fired =
+                        crate::retries::fire(crate::retries::Site::MatchCarried, Some(span), &e);
+                    let second = lifted(cx, &scrutinees, &alts, span, kind, goal, base);
+                    fired.outcome(&second);
+                    match second {
+                        Err(again) if again.kind == Kind::ScrutineesOverlap && own(&again) => {
+                            Err(e)
+                        }
+                        // A missing case is worded by the columns checked:
+                        // say which the source has besides, and offer no
+                        // arm to paste, which would be a column short.
+                        Err(mut again)
+                            if own(&again)
+                                && again.detail.as_ref().is_some_and(|d| d.missing.is_some()) =>
+                        {
+                            again.detail_mut().missing = None;
+                            Err(again.with_note(format!(
+                                "this `match` was checked without {carried}, which it only carries \
+                                 along (generalising the other scrutinees refines it in each \
+                                 alternative already): the alternative to add has `_` there too"
+                            )))
+                        }
+                        second => second,
+                    }
+                }
+                None => Err(e),
+            }
+        }
+        result => result,
+    };
     cx.statement_arms = statement_arms;
     cx.reset(mark);
     result
+}
+
+/// A `match` whose scrutinees overlap, without the ones that are only
+/// carried along: a `let`-bound local (as `rewrite … at h then` rebinds
+/// `h`) whose pattern in every alternative is `_` or its own name. Such a
+/// column tests nothing, and generalising the other scrutinees already
+/// gives the name its refined type in the alternatives, as it does every
+/// hypothesis in scope; as a scrutinee it is the `let`'s value, an
+/// expression whose type mentions the others, which isn't generalised
+/// (SW-7730). With their names, for a note. `None` if no scrutinee is
+/// one, or none would be left.
+fn without_carried(
+    cx: &Ctx,
+    scrutinees: &[Scrutinee],
+    alts: &[Alt],
+) -> Option<(Vec<Scrutinee>, Vec<Alt>, String)> {
+    let carried: Vec<bool> = (scrutinees.iter().enumerate())
+        .map(|(column, s)| {
+            let Expr::Var(x) = &s.expr else {
+                return false;
+            };
+            s.name.is_none()
+                && (cx.lookup(&x.text)).is_some_and(|l| cx.lets[l].is_some())
+                && alts.iter().all(|alt| match alt.patterns.get(column) {
+                    Some(Pattern::Wildcard(_)) => true,
+                    // Its own name, which no other pattern of the
+                    // alternative binds to something else.
+                    Some(Pattern::Var(name)) => {
+                        name.text == x.text
+                            && (alt.patterns.iter().enumerate()).all(|(other, p)| {
+                                let mut bound = Vec::new();
+                                crate::autobind::pattern_vars(p, &mut bound);
+                                other == column || !bound.contains(&x.text.to_string())
+                            })
+                    }
+                    _ => false,
+                })
+        })
+        .collect();
+    if !carried.contains(&true) || !carried.contains(&false) {
+        return None;
+    }
+    let keep = |column: &usize| !carried[*column];
+    let names: Vec<String> = (scrutinees.iter().zip(&carried))
+        .filter(|(_, carried)| **carried)
+        .map(|(s, _)| match &s.expr {
+            Expr::Var(x) => format!("`{}`", x.text),
+            _ => unreachable!("a carried scrutinee is a name"),
+        })
+        .collect();
+    let scrutinees = (scrutinees.iter().enumerate())
+        .filter(|(column, _)| keep(column))
+        .map(|(_, s)| s.clone())
+        .collect();
+    let alts = (alts.iter())
+        .map(|alt| Alt {
+            patterns: (alt.patterns.iter().enumerate())
+                .filter(|(column, _)| keep(column))
+                .map(|(_, p)| p.clone())
+                .collect(),
+            ..alt.clone()
+        })
+        .collect();
+    Some((scrutinees, alts, names.join(", ")))
 }
 
 /// A result the parser wrote into a clause lambda: `Some e` and the last
@@ -799,6 +905,7 @@ fn lifted(
             columns.push(Column::Var(Some(level), x.clone()));
             continue;
         }
+        let before = crate::Elaborator::before_proposition(cx);
         let snapshot = crate::undo::Snapshot::take(cx);
         let (term, ty) = infer(cx, &s.expr)?;
         let (term, ty) = insert(cx, term, ty)?;
@@ -808,9 +915,14 @@ fn lifted(
             stitchwort_core::value::force(&g, ty.clone())?,
             Value::Sort(stitchwort_core::Sort::Prop)
         );
+        let mut stated = None;
         let (term, ty) = if decided {
             snapshot.restore(cx);
-            let term = crate::logic::bool_operand(cx, &s.expr, "match")?;
+            let (term, prop) = crate::logic::stated_operand(cx, &s.expr, "match")?;
+            if s.name.is_some() {
+                stated = prop;
+                crate::Elaborator::settle_proposition(cx, &before)?;
+            }
             let bool_ty = Value::Data(
                 crate::check::builtin_data(cx, stitchwort_core::registry::Builtin::Bool)?,
                 Vec::new().into(),
@@ -873,6 +985,7 @@ fn lifted(
             alias,
             on_path: true,
             hidden_equation: false,
+            stated,
         });
     }
     cx.statement_arms = statement_arms;
@@ -925,6 +1038,9 @@ struct Scrut {
     span: stitchwort_syntax::Span,
     /// The `let` it names, if it's one by name.
     alias: Option<usize>,
+    /// The proposition a named one states, where it is matched as the
+    /// `Bool` that decides it ([`crate::check::Stated`]).
+    stated: Option<Term>,
     /// Whether it is looked for inside calls on the path to it
     /// ([`crate::unfold_path`]): not for a computation `match reify` made,
     /// whose arms' goals then show the handlers' insides rather than
@@ -1203,6 +1319,7 @@ fn one_scrutinee(
         alias: None,
         on_path,
         hidden_equation: false,
+        stated: None,
     }])
 }
 
@@ -1309,6 +1426,7 @@ fn guard_bound(
             alias: None,
             on_path: true,
             hidden_equation: false,
+            stated: None,
         }];
         let mut read = Read::default();
         if blocker(cx, &exprs, goal, base, None, &mut read)?.is_some() || read.too_large.is_some() {
@@ -2055,7 +2173,30 @@ impl crate::queue::Check for WaitingMatch {
         // Still waiting at the end on an unknown no check of the queue
         // fills: what finishing reports for it (a lambda parameter's type).
         let m = blocker?;
-        (!e.attempt.store.mirrors.is_unfilled(m)).then(|| e.unsolved_error(m))
+        if e.attempt.store.mirrors.is_unfilled(m) {
+            return None;
+        }
+        let error = e.unsolved_error(m);
+        // An unknown in what the `match` is on, which its arms would have
+        // settled (`| Ok request => price request`) had they been read.
+        // Only for a written `match e with`: a clause lambda, `e |> match …`,
+        // is already the other way round (and may still wait, under an
+        // ability row).
+        let matched = matches!(self.kind, MatchKind::Match)
+            && (self.exprs.iter()).any(|s| {
+                [&s.term, &s.ty_term]
+                    .iter()
+                    .any(|t| first_meta(t, &|x| x == m).is_some())
+            });
+        Some(if matched {
+            error.with_note(
+                "a `match` reads its arms only once it knows the type of what it matches, so \
+                 the arms can't say what this is; written the other way round, `e |> match` \
+                 with the arms after it, they are read first and may",
+            )
+        } else {
+            error
+        })
     }
 
     fn display(&self, _cx: &Ctx) -> Option<String> {
@@ -2364,6 +2505,7 @@ fn generalised_read(
                     "one scrutinee of this `match` is part of another, which this version \
                      can't generalise",
                 )
+                .with_kind(Kind::ScrutineesOverlap)
                 .with_label(a.span, "this is part of")
                 .with_label(b.span, "this"));
             }
@@ -2373,6 +2515,7 @@ fn generalised_read(
                     "the type of one scrutinee of this `match` mentions another, which this \
                      version can't generalise",
                 )
+                .with_kind(Kind::ScrutineesOverlap)
                 .with_label(b.span, "this one's type mentions")
                 .with_label(a.span, "this one")
                 .with_note(
@@ -3371,11 +3514,12 @@ fn obligation_metas(cx: &Ctx) -> HashSet<usize> {
 /// `normals` as its occurrence test computed them) and can't be proved now,
 /// if there is one.
 /// Only an obligation still unsolved, not an interface's instance, and with
-/// no unknown left in its goal or in the types of its context is judged:
+/// its goal and the types of its context settled
+/// ([`crate::Elaborator::settle`]), is judged:
 /// one whose proof may yet change by the end of the declaration is left to
 /// it, as today. The goal is searched as written first, and computed only
 /// within [`crate::check::READ_STEPS`] and only for a scrutinee whose normal
-/// form the `match` has. Each proof is tried and undone, so nothing here
+/// form the `match` has. The proofs are all undone at the end, so nothing here
 /// shows in the terms, and an error here only means the test didn't fire.
 ///
 /// With `named` (the arms were checked with every scrutinee named), a call
@@ -3394,6 +3538,29 @@ fn auto_wants_equation(
         .filter(|ob| matches!(ob.meta.spine().0, Term::Meta(m) if !before.contains(m)))
         .cloned()
         .collect();
+    let before = crate::undo::Snapshot::take(cx);
+    let found = made_wants_equation(cx, exprs, spans, (base, normals), named, made);
+    if !matches!(&found, Err(e) if crate::undo::fatal(e)) {
+        before.restore(cx);
+    }
+    found
+}
+
+/// [`auto_wants_equation`] of the obligations `made`, in order, keeping each
+/// proof found: the next may be about a term that holds it. Data found isn't
+/// kept: a later line may fix another value.
+fn made_wants_equation(
+    cx: &mut Ctx,
+    exprs: &[Scrut],
+    spans: &[stitchwort_syntax::Span],
+    (base, normals): (usize, &[Option<Term>]),
+    named: bool,
+    made: Vec<crate::auto::Obligation>,
+) -> Result<Option<stitchwort_syntax::Span>> {
+    let Some(made) = or_skip(cx, cx.e.judgeable(made, false))? else {
+        return Ok(None);
+    };
+    let mut tried = HashSet::default();
     for ob in made {
         let level = ob.env.len();
         let call_span = ob.span;
@@ -3401,15 +3568,12 @@ fn auto_wants_equation(
         if level < base || !matches!(or_skip(cx, instance)?, Some(None)) {
             continue;
         }
-        let types = ob.types.clone();
-        let mut ocx = Ctx::from_parts(cx.e, ob.env, ob.types, ob.names, ob.span);
-        ocx.set_written_scope(ob.written, ob.scope);
-        ocx.auto_call = ob.call;
+        let mut ocx = ob.context(cx.e);
         let g = ocx.g();
         let open = (|| -> Result<bool> {
             let placeholder = stitchwort_core::value::force(&g, ocx.eval(&ob.meta)?)?;
             Ok(!matches!(placeholder, Value::Neutral(Head::Meta(_), _))
-                || crate::interfaces::has_unsolved(&ocx, &ob.goal)?)
+                || !cx.e.settle(&ocx, [&ob.goal], &mut tried)?)
         })();
         if or_skip(&ocx, open)? != Some(false) {
             continue;
@@ -3457,22 +3621,18 @@ fn auto_wants_equation(
         if !mentioned {
             continue;
         }
-        let context_open = types.iter().try_fold(false, |open, ty| -> Result<bool> {
-            Ok(open || crate::interfaces::has_unsolved(&ocx, ty)?)
-        });
-        if or_skip(&ocx, context_open)? != Some(false) {
+        let settled = cx.e.settle(&ocx, ocx.types.iter(), &mut tried);
+        if or_skip(&ocx, settled)? != Some(true) {
             continue;
         }
-        let tried = crate::undo::Snapshot::take(&ocx);
         // Marked first, so that an error the proof ends in doesn't suggest
         // naming the `match`.
         if named {
             (cx.e.decl.auto_equation_failed.borrow_mut()).insert(call_span, None);
         }
-        let proved = crate::auto::prove(&mut ocx, &ob.goal, 0);
-        tried.restore(&mut ocx);
-        match proved {
-            Ok(_) => {
+        let kept = ob.is_proof(&ocx);
+        match ob.prove_in(&mut ocx, kept) {
+            Ok(None) => {
                 if named {
                     cx.e.decl
                         .auto_equation_failed
@@ -3481,7 +3641,7 @@ fn auto_wants_equation(
                 }
             }
             Err(e) if crate::undo::fatal(&e) => return Err(e),
-            Err(e) => {
+            Ok(Some(e)) | Err(e) => {
                 crate::undo::recovered(&ocx);
                 if named {
                     (cx.e.decl.auto_equation_failed.borrow_mut()).insert(call_span, Some(e));
@@ -3721,6 +3881,8 @@ struct Arms<'a> {
     /// How many of `Ctx::unread_scrutinees` were noted before this
     /// `match`'s.
     unread: usize,
+    /// How many of `Ctx::stated` were noted before this `match`'s.
+    stated: usize,
     /// What `arm_display::note_scrutinees` noted.
     shown: usize,
     /// How many proofs `Decl::taken_proofs` held before this `match`'s.
@@ -3743,6 +3905,7 @@ fn check_arms(cx: &mut Ctx, arms: &Arms) -> Result<Term> {
         });
         cx.scrutinees.truncate(arms.known);
         cx.unread_scrutinees.truncate(arms.unread);
+        cx.stated.truncate(arms.stated);
         body
     })
 }
@@ -3825,6 +3988,17 @@ fn enter_arms<'a>(
                 (base, s.term.clone(), s.span, base + i, equation)
             }),
     );
+    let stated = cx.stated.len();
+    for &(i, equation) in &equations {
+        if let Some(prop) = &exprs[i].stated {
+            cx.stated.push(crate::check::Stated {
+                prop: prop.clone(),
+                base,
+                matched: base + i,
+                equation,
+            });
+        }
+    }
     let shown =
         crate::arm_display::note_scrutinees(cx, exprs.iter().map(|s| &s.term), base, &equations);
     // While the alternatives are checked, a goal shown writes each proof
@@ -3862,6 +4036,7 @@ fn enter_arms<'a>(
         compiled,
         known,
         unread,
+        stated,
         shown,
         taken_before,
         saved_statement,

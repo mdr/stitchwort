@@ -173,6 +173,7 @@ impl Elaborator {
     fn index_source(&self, d: DataId, ord: bool, finite: bool) -> Vec<Definition> {
         let data = self.kernel.data(d);
         let ty_name = self.relative_to_root(data.name());
+        let ty_exact = self.exact_type(d);
         let s = Src { span: data.span() };
         let ctors: Vec<String> = data
             .ctors()
@@ -180,7 +181,7 @@ impl Elaborator {
             .map(|c| format!("{ty_name}.{}", c.name))
             .collect();
         let n = ctors.len();
-        let this = || s.var(&ty_name);
+        let this = || s.var(&ty_exact);
         let name = |m: &str| format!("{ty_name}.{m}");
         let number = |k: usize| Expr::Num(BigUint::from(k), s.span);
         let nat = || s.var("Std.Nat");
