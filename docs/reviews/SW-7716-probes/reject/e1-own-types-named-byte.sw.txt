@@ -1,0 +1,23 @@
+-- expect-error: E-TYPE-MISMATCH
+-- A program's own types named `Byte` and `Bytes` get neither the number
+-- patterns nor `++`; nor does a `Bytes` take a number pattern, or a `++`
+-- pattern.
+namespace Probe
+
+type Byte = { value: Nat, small: value < 256 }
+
+type Bytes = { toList: List Byte }
+
+def own (b: Byte): Nat := match b with
+  | 10 => 1
+  | _ => 0
+
+def join (a b: Bytes): Bytes := a ++ b
+
+def onBytes (bytes: Std.Bytes): Nat := match bytes with
+  | 10 => 1
+  | _ => 0
+
+def prefix (bytes: Std.Bytes): Nat := match bytes with
+  | first ++ rest => 1
+  | _ => 0

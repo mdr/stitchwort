@@ -1,0 +1,24 @@
+namespace Probe
+
+import Std (Host, IO)
+
+ability Tell where
+  tell: Nat → {Tell} ()
+
+def toIO (prog: () → {Tell, IO} a): {IO} a :=
+  handle prog() with
+    | return x => x
+    | Tell.tell n, k =>
+      IO.print "told ${n}"
+      k ()
+
+-- A signal arrives during the pause (a host operation), inside a handler.
+-- Everything printed before the pause was printed by the reference meaning;
+-- nothing after it.
+def main(): {IO} () :=
+  IO.print "before"
+  toIO (() =>
+    Tell.tell 1
+    let _ := IO.host ("clock.pause", Host.Wire.Number 30000000)
+    Tell.tell 2)
+  IO.print "after"

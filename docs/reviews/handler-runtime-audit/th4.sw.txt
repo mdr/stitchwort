@@ -1,0 +1,116 @@
+namespace Probe
+
+import Std (Array, Fail, List, State, Throw, Abort, Option, Result)
+
+ability Tell where
+  tell: Nat → {Tell} ()
+
+def tells (prog: () → {Tell | e} a): {e} (a, List Nat) :=
+  handle prog() with
+    | return x => (x, [])
+    | Tell.tell n, k =>
+      let (x, rest) := k ()
+      (x, [n, ..rest])
+
+def count (prog: () → {Tell | e} a): {e} (a, Nat) :=
+  let run: Nat → {e} (a, Nat) :=
+    handle prog() with
+      | return x => st => (x, st)
+      | Tell.tell n, k => st => k () (st * 10 + n)
+  run 0
+
+def double (prog: () → {Tell | e} a): {Tell | e} a :=
+  handle prog() with
+    | return x => x
+    | Tell.tell n, k =>
+      Tell.tell n
+      Tell.tell (n + 100)
+      k ()
+
+def swallow (prog: () → {Tell | e} a): {e} a :=
+  handle prog() with
+    | return x => x
+    | Tell.tell n, k => k ()
+
+def showR (r: Result Nat Text): Text := match r with
+  | Ok n => "ok ${n}"
+  | Err m => "err ${m}"
+
+def t (n: Nat): {Tell} Nat :=
+  Tell.tell n
+  n
+
+def mk (base: Nat): {Tell} (Nat → {Tell} Nat) :=
+  Tell.tell base
+  n => t (base + n)
+
+def twice (f: () → {e} Nat): {e} Nat := f () + f ()
+
+def never (f: () → {e} Nat): {e} Nat := 5
+
+def add3 (a: Nat) (b: Nat) (c: Nat): {Tell} Nat :=
+  Tell.tell (a * 100 + b * 10 + c)
+  a + b + c
+
+def applyAll (fs: List (Nat → {e} Nat)) (x: Nat): {e} List Nat := fs.map (f => f x)
+
+def stateFail (n: Nat): {State Nat, Fail} Nat :=
+  State.put (n + 1)
+  State.modify (s => s * 2)
+  if n > 3 then Fail.fail "over ${State.get ()}" else State.get ()
+
+def catches (n: Nat): {State Nat, Fail} Nat :=
+  let r := Fail.toResult (() => stateFail n)
+  let after := State.get ()
+  State.put (after + 100)
+  match r with
+    | Ok v => v + after
+    | Err m => Fail.fail "${m} after ${after}"
+
+def throws (n: Nat): {Tell, Throw Nat} Nat :=
+  Tell.tell n
+  if n % 2 == 1 then Throw.throw n else n
+
+def nested (n: Nat): {Tell, Throw Nat} Nat :=
+  Throw.catch (e1 => (t (e1 + 10); Throw.throw (e1 + 1)))
+    (() => Throw.catch (e2 => (t (e2 + 20); if e2 > 4 then Throw.throw (e2 * 2) else e2))
+      (() => Throw.catch (e3 => (t (e3 + 30); throws (e3 + 2))) (() => throws n + throws (n + 1))))
+
+def showN (r: Result Nat Nat): Text := match r with
+  | Ok n => "ok ${n}"
+  | Err m => "err ${m}"
+
+def countdown: Nat → {Tell, State Nat} Nat
+  | 0 => State.get ()
+  | Succ n =>
+    State.modify (s => s + n)
+    if n % 3 == 0 then Tell.tell n else ()
+    countdown n
+
+def nonTail: Nat → {Tell, State Nat} Nat
+  | 0 => State.get ()
+  | Succ n =>
+    State.modify (s => s + 1)
+    let r := nonTail n
+    if n % 4 == 0 then Tell.tell r else ()
+    r + State.get ()
+
+theorem f3: State.run 0 (() => showR (Fail.toResult (() => catches 5))) = (112, "err over 12 after 12") := byComputing
+
+theorem f4: State.run 0 (() => showR (Fail.toResult (() => catches 1 + catches 2 + catches 7 + catches 1)))
+    = (116, "err over 16 after 16") :=
+  byComputing
+
+theorem n1: tells (() => showN (Throw.toResult (() => nested 2))) = ("err 11", [2, 3, 33, 5, 25, 20]) := byComputing
+
+theorem n2: showN (Throw.toResult (() => (count (() => nested 1)).snd)) = "ok 4153" := byComputing
+
+theorem r1: State.run 1 (() => count (() => countdown 10)) = (46, (46, 9630)) := byComputing
+
+theorem r2: tells (() => State.run 1 (() => nonTail 9)) = ((10, 100), [10, 50, 90]) := byComputing
+
+theorem c4: tells (() => twice (() => t 4)) = (8, [4, 4]) := byComputing
+
+theorem c6: tells (() => applyAll [t, n => n + 1, mk 5, n => t n + t n, add3 1 2] 3)
+    = ([3, 4, 8, 6, 6], [5, 3, 8, 3, 3, 123]) :=
+  byComputing

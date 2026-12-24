@@ -1,0 +1,130 @@
+namespace Probe
+
+import Std (Array, List, Option, State, Throw)
+
+ability Tell where
+  tell: Nat → {Tell} ()
+
+ability Ask where
+  ask: Nat → {Ask} Nat
+  peek: () → {Ask} Nat
+
+ability Choose where
+  choose: () → {Choose} Bool
+
+def tells (prog: () → {Tell | e} a): {e} (a, List Nat) :=
+  handle prog() with
+    | return x => (x, [])
+    | Tell.tell n, k =>
+      let (x, rest) := k ()
+      (x, [n, ..rest])
+
+def count (prog: () → {Tell | e} a): {e} (a, Nat) :=
+  let run: Nat → {e} (a, Nat) :=
+    handle prog() with
+      | return x => st => (x, st)
+      | Tell.tell n, k => st => k () ((st * 7 + n) % 100003)
+  run 0
+
+def arrTells (prog: () → {Tell | e} a): {e} (a, List Nat) :=
+  let run: (Array Nat, Nat) → {e} (a, List Nat) :=
+    handle prog() with
+      | return x => (arr, i) => (x, arr.toList)
+      | Tell.tell n, k => (arr, i) => k () (arr.set (i % 4) ((arr.get (i % 4)).getOrElse 0 + n + i), i + 1)
+  run (Array.replicate 4 0, 0)
+
+def constAsk (prog: () → {Ask | e} a): {e} a :=
+  handle prog() with
+    | return x => x
+    | Ask.ask n, k => k (n + 1)
+    | Ask.peek u, k => k 5
+
+def pairAsk (prog: () → {Ask | e} a): {e} (a, Nat, Nat) :=
+  let run: (Nat, Nat) → {e} (a, Nat, Nat) :=
+    handle prog() with
+      | return x => (asked, peeked) => (x, asked, peeked)
+      | Ask.ask n, k => (asked, peeked) => k (asked + peeked) ((asked + n) % 1009, peeked)
+      | Ask.peek u, k => (asked, peeked) => k asked (asked, peeked + 1)
+  run (1, 0)
+
+def scaleAsk (prog: () → {Ask | e} a): {Ask | e} a :=
+  handle prog() with
+    | return x => x
+    | Ask.ask n, k => k (Ask.ask (n + 1) * 3 % 1009)
+    | Ask.peek u, k => k (Ask.peek () + Ask.ask 2)
+
+def allResults (prog: () → {Choose | e} a): {e} List a :=
+  handle prog() with
+    | return x => [x]
+    | Choose.choose u, k => List.append (k True) (k False)
+
+def reversed (prog: () → {Choose | e} a): {e} List a :=
+  handle prog() with
+    | return x => [x]
+    | Choose.choose u, k =>
+      let second := k False
+      List.append (k True) second
+
+def always (prog: () → {Choose | e} a): {e} a :=
+  handle prog() with
+    | return x => x
+    | Choose.choose u, k => k True
+
+def flip (prog: () → {Choose | e} a): {e} a :=
+  let run: Bool → {e} a :=
+    handle prog() with
+      | return x => b => x
+      | Choose.choose u, k => b => k b (not b)
+  run False
+
+def double (prog: () → {Tell | e} a): {Tell | e} a :=
+  handle prog() with
+    | return x => x
+    | Tell.tell n, k =>
+      Tell.tell (n + 1)
+      let r := k ()
+      Tell.tell n
+      r
+
+def stateRun (prog: () → {State Nat | e} a): {e} (Nat, a) := State.run 3 prog
+
+def thrown (prog: () → {Throw Nat | e} a): {e} Option a := Throw.toOption prog
+
+
+def f0: Nat → {Tell, Ask, Choose, State Nat, Throw Nat} Nat
+  | 0 =>
+    State.modify (s => (s * 3 + 0) % 1009)
+    State.modify (s => (s * 3 + 0) % 1009)
+    8
+  | Succ n =>
+    let rec0 := f0 n
+    if rec0 % 4 == 1 then Throw.throw rec0 else ()
+    let v1 := double (() =>
+      let v2 := (n * 3 + rec0) % 1009
+      let v3: Nat → {Tell, Ask, Choose, State Nat, Throw Nat} Nat := v4 =>
+        Tell.tell rec0
+        v4
+      let v5 := n + 2
+      State.get ())
+    State.put rec0
+    let v6 := Ask.peek ()
+    n
+
+def f1: Nat → {Tell, Ask, Choose, State Nat, Throw Nat} Nat
+  | 0 =>
+    let v8 := Ask.ask 0
+    if v8 % 2 == 0 then Tell.tell v8 else State.put v8
+    8
+  | Succ n =>
+    let rec0 := f1 n
+    let v7 := State.get ()
+    if rec0 % 4 == 1 then Throw.throw rec0 else ()
+    4
+
+def main(): {IO} () :=
+  IO.print "l0 ${constAsk (() => thrown (() => stateRun (() => count (() => flip (() => f1 2)))))}"
+  IO.print "l1 ${arrTells (() => stateRun (() => pairAsk (() => flip (() => thrown (() => f1 1)))))}"
+  IO.print "l2 ${constAsk (() => stateRun (() => tells (() => thrown (() => always (() => f1 0)))))}"
+  IO.print "l3 ${tells (() => constAsk (() => stateRun (() => reversed (() => thrown (() => f1 1)))))}"
+  IO.print "l4 ${constAsk (() => thrown (() => count (() => stateRun (() => allResults (() => scaleAsk (() => f1 3))))))}"
+  IO.print "l5 ${tells (() => pairAsk (() => stateRun (() => thrown (() => always (() => f1 1)))))}"

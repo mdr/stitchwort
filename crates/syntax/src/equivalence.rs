@@ -7,7 +7,7 @@
 //! ([`Decl::Equation`]'s `arm`), which the old syntax never set, and the
 //! hint's list of redundant brackets, which depends on the spacing of the
 //! text (`f(x)` against `f (x)`) and leaves no trace in the declarations.
-//! Nor does it matter how a marked type is spaced: [`Module::marked`] keeps
+//! Nor does it matter how a type with attributes is spaced: [`Module::attributed`] keeps
 //! its source and where it starts, and the type itself is a declaration.
 
 use crate::SourceMap;
@@ -16,13 +16,13 @@ use crate::parser::{DEFAULT_STACK, parse_module_within};
 use crate::source::{HIDE_SPANS, SPANS_FROM};
 
 /// `module` printed without spans, arm markers, redundant-bracket notes or
-/// the source kept for marks:
+/// the source kept for types with attributes:
 /// two modules mean the same to everything after the parser when these are
 /// equal.
 pub fn shape(module: &Module) -> String {
     let mut module = module.clone();
     module.redundant_brackets.clear();
-    module.marked.clear();
+    module.attributed.clear();
     for decl in &mut module.decls {
         if let Decl::Equation { arm, .. } = decl {
             *arm = None;

@@ -1930,21 +1930,51 @@ pub struct Module {
     /// brackets leave no trace in the expressions, so the lowering notes
     /// them for the hint `redundant-brackets`.
     pub redundant_brackets: Vec<Span>,
-    /// The types with a mark (`@[json]`), each with what generating its
-    /// instance needs ([`crate::marks`]); only a parse for checking fills
-    /// it, and `decls` then has a placeholder for each instance.
-    pub marked: Vec<crate::marks::Marked>,
-    /// The types whose mark was refused while parsing, each at its mark:
-    /// what holds one isn't told that it has no mark.
-    pub refused_marks: Vec<Name>,
+    /// The types with an attribute, on the type, a constructor or a field,
+    /// each with its source. What an attribute means is the elaborator's to
+    /// say; one that asks for generated code (`@[json]`) needs the source.
+    pub attributed: Vec<Attributed>,
+}
+
+/// A type declaration with attributes, and its source.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Attributed {
+    /// Which of the module's declarations it is.
+    pub decl: usize,
+    /// The declaration as written, from its first attribute's name.
+    pub text: String,
+    /// Where `text` starts in the file.
+    pub base: u32,
 }
 
 impl Module {
-    /// Whether `decl` is the placeholder for a mark's instance, which the
-    /// file doesn't write.
-    pub fn is_placeholder(&self, decl: &Decl) -> bool {
-        matches!(decl, Decl::Signature { name, instance: true, .. }
-            if self.marked.iter().any(|marked| marked.instance_name() == name.text))
+    /// Notes the types with attributes ([`Module::attributed`]). `text` is
+    /// the file's source.
+    pub fn note_attributed(&mut self, text: &str) {
+        self.attributed = (self.decls.iter().enumerate())
+            .filter_map(|(i, decl)| {
+                let Decl::Data { attrs, ctors, .. } = decl else {
+                    return None;
+                };
+                let inside = (ctors.iter())
+                    .any(|c| !c.attrs.is_empty() || c.fields.iter().any(|f| !f.attrs.is_empty()));
+                if attrs.is_empty() && !inside {
+                    return None;
+                }
+                let end = decl.span().end;
+                let base = (attrs.iter().map(|a| a.span.start))
+                    .chain([decl.span().start])
+                    .min()
+                    .unwrap_or(0);
+                Some(Attributed {
+                    decl: i,
+                    text: (text.get(base as usize..end as usize))
+                        .unwrap_or_default()
+                        .to_string(),
+                    base,
+                })
+            })
+            .collect();
     }
 }
 

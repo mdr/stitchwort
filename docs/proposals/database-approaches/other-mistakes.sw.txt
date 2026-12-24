@@ -1,0 +1,210 @@
+-- Typical mistakes in pipes.sw (approach 3), repository.sw (approach 6) and
+-- events.sw (approach 7), each added to the end of its file (or made by the
+-- change described) and run with `stitchwort check`, 24 December 2026. What
+-- follows each is the compiler's output, blank lines removed.
+
+-- pipes.sw, added at the end:
+--   def m1 (owner: Text): Query Depot Parcel := Parcels.table.all |> .where (Parcels.ownr.is owner)
+--   def m2: Query Depot Parcel := Parcels.table.all |> .where (Parcels.courier.is 7)
+--   def m3: Query Depot Parcel := Parcels.table.all |> .where (Parcels.grams.is "heavy")
+--   def m4: Query Depot Parcel := Parcels.table.all |> .where (Couriers.id.is 7)
+--   def m5: Col Parcel Text := { table = "parcels", name = "ownr", get = .tracking, put = r x => { r | owner = x } }
+--   def m6: List Text := (everyParcel.run depot).map (pair => pair.snd.name)
+-- m5 is accepted: a column value written wrongly is not caught.
+
+-- [E-UNKNOWN-NAME] Error: unknown name `Parcels.ownr`
+--      ╭─[ m-pipes.sw:326:74 ]
+--  326 │ def m1 (owner: Text): Query Depot Parcel := Parcels.table.all |> .where (Parcels.ownr.is owner)
+--      │                                                                          ──────┬─────  
+--      │                                                                                ╰─────── not in scope
+-- ─────╯
+-- [E-TYPE-MISMATCH] Error: type mismatch
+--      ╭─[ m-pipes.sw:327:79 ]
+--  327 │ def m2: Query Depot Parcel := Parcels.table.all |> .where (Parcels.courier.is 7)
+--      │                                                                               ┬  
+--      │                                                                               ╰── expected `Option Nat`, but this has type `Nat`
+--      │ Note: a numeral is a number type's (`Nat`, `Int`, `Fin`, `Rat`, …) or a `CommutativeRing` type's
+-- ─────╯
+-- [E-TYPE-MISMATCH] Error: type mismatch
+--      ╭─[ m-pipes.sw:328:77 ]
+--  328 │ def m3: Query Depot Parcel := Parcels.table.all |> .where (Parcels.grams.is "heavy")
+--      │                                                                             ───┬───  
+--      │                                                                                ╰───── expected `Nat`, but this has type `Text`
+-- ─────╯
+-- [E-TYPE-MISMATCH] Error: type mismatch
+--      ╭─[ m-pipes.sw:329:60 ]
+--  329 │ def m4: Query Depot Parcel := Parcels.table.all |> .where (Couriers.id.is 7)
+--      │                                                            ────────┬───────  
+--      │                                                                    ╰───────── expected `Cond Parcel`, but this has type `Cond Courier`
+-- ─────╯
+-- [E-UNKNOWN-FIELD] Error: `Option` has no field or function `name`
+--      ╭─[ m-pipes.sw:331:68 ]
+--  331 │ def m6: List Text := (everyParcel.run depot).map (pair => pair.snd.name)
+--      │                                                                    ──┬─  
+--      │                                                                      ╰─── looked in `Option`
+-- ─────╯
+-- 5 errors: in `Probe.m1`, `Probe.m2`, `Probe.m3` and 2 more
+-- 8 lint hints, not shown: `stitchwort lint` lists them
+-- DONE exit 1 peak 129 MB after 2s
+
+-- repository.sw, with the line `events = [{ parcel = id, kind = "delivered" }, ..depot.events]`
+-- removed from `Depot.deliver` (the theorem then fails), and at the end:
+--   def m1 (depot: Depot) (owner: Text): List Parcel := depot.parcels.filter (p => p.ownr == owner)
+--   def m2 (depot: Depot) (p: Parcel): List Courier := depot.couriers.filter (c => p.courier == c.id)
+
+-- [E-TYPE-MISMATCH] Error: type mismatch
+--      ╭─[ m-repo.sw:120:53 ]
+--  120 │                       | (e, eMember, eIsIts) => (e, Inr eMember, rewrite <- unchanged then eIsIts)))
+--      │                                                     ─────┬─────  
+--      │                                                          ╰─────── expected `e ∈ depot.events`, but this has type `_p ∨ e ∈ depot.events`
+--      │ Note 1: `_p` is `Or`'s type parameter `p`, not worked out
+--      │ Note 2: the rule replaced 2 occurrences of `after`; to rewrite only some of them, state the equation for that part and rewrite by it
+-- ─────╯
+-- [E-UNKNOWN-FIELD] Error: `Probe.Parcel` has no field or function `ownr`
+--      ╭─[ m-repo.sw:156:82 ]
+--  156 │ def m1 (depot: Depot) (owner: Text): List Parcel := depot.parcels.filter (p => p.ownr == owner)
+--      │                                                                                  ──┬─  
+--      │                                                                                    ╰─── looked in `Probe.Parcel`
+--      │ Note 1: did you mean `owner`?
+--      │ Note 2: its fields are `id`, `tracking`, `owner`, `grams`, `courier`, `delivered`
+-- ─────╯
+-- [E-TYPE-MISMATCH] Error: type mismatch
+--      ╭─[ m-repo.sw:157:93 ]
+--  157 │ def m2 (depot: Depot) (p: Parcel): List Courier := depot.couriers.filter (c => p.courier == c.id)
+--      │                                                                                ────┬────    ──┬─  
+--      │                                                                                    ╰────────────── this comparison is on `Option Nat` because of this
+--      │                                                                                               │   
+--      │                                                                                               ╰─── expected `Option Nat`, but this has type `Nat`
+-- ─────╯
+-- 3 errors: in `Probe.Depot.deliverRecorded`, `Probe.m1` and `Probe.m2`
+-- 10 lint hints, not shown: `stitchwort lint` lists them
+-- DONE exit 1 peak 75 MB after 1s
+
+-- events.sw, with the `CourierJoined` arm removed from `Depot.apply`, and at the end:
+--   def m2 (depot: Depot): Depot := depot.apply (Delivered "SW1")
+
+-- [E-NONEXHAUSTIVE] Error: missing case: no arm matches `CourierJoined _ _`
+-- | CourierJoined _ _ => ?
+--     ╭─[ m-events.sw:34:3 ]
+--  34 │ ╭─▶   | Booked booking => { depot | parcels = [booking.parcel, ..depot.parcels] }
+--  35 │ ├─▶   | Delivered id => { depot | parcels = depot.parcels.map (p => p.deliveredIf id) }
+--     │ │                                                                                         
+--     │ ╰───────────────────────────────────────────────────────────────────────────────────────── missing case: no arm matches `CourierJoined _ _`
+-- ────╯
+-- try: add `| CourierJoined id1 name => ?`
+-- [E-TYPE-MISMATCH] Error: type mismatch
+--      ╭─[ m-events.sw:128:56 ]
+--  128 │ def m2 (depot: Depot): Depot := depot.apply (Delivered "SW1")
+--      │                                                        ──┬──  
+--      │                                                          ╰──── expected `Nat`, but this has type `Text`
+-- ─────╯
+--     ╭─[ m-events.sw:86:28 ]
+--  86 │ theorem deliveredHasEvent: ∀ (log: List Event) (p: Parcel) (member: p ∈ (Depot.after log).parcels)
+--     │                            ┬  
+--     │                            ╰── write these variables before the colon
+--     │ Note: `theorem f (n: Nat): P n` says the same as `theorem f: ∀ (n: Nat) => P n` and has the same hash; a proof by arms becomes `:= match n with`. The quick fix "Move ∀ variables before the colon" does it, and `stitchwort sweep theorem-binders` does it for a folder
+-- ────╯
+-- 2 errors: in `Probe.Depot.apply` and `Probe.m2`
+-- 1 declaration can't be checked until an error is fixed:
+--   Probe.deliveredHasEvent  needs `apply` (m-events.sw:34:3)
+-- 12 declarations rely on a declaration with an error, checked assuming its statement
+-- 6 lint hints, not shown: `stitchwort lint` lists them
+-- DONE exit 1 peak 76 MB after 1s
+
+-- events.sw, with `Booking.parcel` giving `delivered = b.grams == 0`: a
+-- booking that arrives delivered, with no event. The theorem is refused
+-- with a counterexample.
+
+-- [E-CASES] Error: `cases` couldn't close the case it reached by the splits older = [], owner✝¹ = MkText chars✝¹ (fallback), tracking✝¹ = MkText chars✝ (fallback), booking = { id = id✝¹, tracking = MkText chars✝, owner = MkText chars✝¹, grams = 0, courier = None } (fallback), p = { id = id✝¹, tracking = MkText chars✝, owner = MkText chars✝¹, grams = 0, courier = None, delivered = True } (fallback), 
+--     ╭─[ m-events2.sw:91:94 ]
+--  91 │   | [Booked booking, ..older], p, Inl isNew, delivered => rewrite <- isNew at delivered then cases
+--     │                                                                                              ──┬──  
+--     │                                                                                                ╰──── this `cases`
+--     │ Note 1: this statement is false; a counterexample:
+--     │           log = [Booked { id = 0, tracking = "", owner = "", grams = 0, courier = None }]
+--     │           p = { id = 0, tracking = "", owner = "", grams = 0, courier = None, delivered = True }
+--     │         `p ∈ (Depot.after log).parcels` holds
+--     │         `p.delivered` holds
+--     │         `Delivered p.id ∈ log` is false
+--     │ Note 2: `grams✝` is replaced by `0`: an equation `cases` took apart says they are equal
+--     │ Note 3: `delivered✝` is replaced by `True`: an equation `cases` took apart says they are equal
+--     │ Note 4: `courier✝` is replaced by `courier✝¹`: an equation `cases` took apart says they are equal
+--     │ Note 5: `grams✝` is replaced by `0`: an equation `cases` took apart says they are equal
+--     │ Note 6: `owner✝` is replaced by `MkText chars✝¹`: an equation `cases` took apart says they are equal
+--     │ Note 7: `tracking✝` is replaced by `MkText chars✝`: an equation `cases` took apart says they are equal
+--     │ Note 8: `id✝` is replaced by `id✝¹`: an equation `cases` took apart says they are equal
+--     │ Note 9: goal: Booked { id = id✝¹, tracking = MkText chars✝, owner = MkText chars✝¹, grams = 0, courier = None } = Delivered id✝¹ ∨ Void
+--     │ Note 10: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+--     │ Note 11: it split `owner✝¹`, `tracking✝¹`, `booking`, `p`, `courier✝¹` as a fallback, though the goal wasn't stuck on them
+--     │ Note 12: the goal's decision procedure says it is false
+--     │ Note 13: 9 other cases couldn't be closed either
+-- ────╯
+-- [L-THEOREM-BINDERS] Warning: the statement of `deliveredHasEvent` starts with `∀`
+--     ╭─[ m-events2.sw:87:28 ]
+--  87 │ theorem deliveredHasEvent: ∀ (log: List Event) (p: Parcel) (member: p ∈ (Depot.after log).parcels)
+--     │                            ┬  
+--     │                            ╰── write these variables before the colon
+--     │ Note: `theorem f (n: Nat): P n` says the same as `theorem f: ∀ (n: Nat) => P n` and has the same hash; a proof by arms becomes `:= match n with`. The quick fix "Move ∀ variables before the colon" does it, and `stitchwort sweep theorem-binders` does it for a folder
+-- ────╯
+-- 1 error: in `Probe.deliveredHasEvent`
+-- 7 lint hints, not shown: `stitchwort lint` lists them
+-- DONE exit 1 peak 81 MB after 2s
+
+-- repository.sw, a transaction whose body also prints (added at the end):
+--   def chatty (parcel: Parcel): {Store, IO} Result () Refusal := (IO.print "booking"; Store.book parcel)
+--   def m4: (Result () Refusal, Depot) := Store.together depot (() => chatty (parcel4 "SW4" None))
+
+-- [E-ABILITY] Error: this may perform `IO`, which isn't allowed here
+--      ╭─[ m-tx.sw:215:67 ]
+--  215 │ def m4: (Result () Refusal, Depot) := Store.together depot (() => chatty (parcel4 "SW4" None))
+--      │                                                                   ─────────────┬────────────  
+--      │                                                                                ╰────────────── `IO` isn't in the abilities of the enclosing function or handler
+--      │ Note: add `IO` to the function's type (`-> {IO …} …`), or handle it
+-- ─────╯
+-- 1 error: in `Probe.m4`
+-- 14 lint hints, not shown: `stitchwort lint` lists them
+-- DONE exit 1 peak 76 MB after 0s
+
+-- modes.sw (one record over a type function), added at the end:
+--   def m1: Text := Parcels.columns.gramz.atLeast 100
+--   def m2: Text := Parcels.columns.owner.atLeast 100
+--   def m3: Text := Parcels.columns.courier.atLeast 100
+--   def m4: Nat := tea.courier + 1
+--   @[json] type Marked (f: Type → Type) = { owner: f Text }
+
+-- [E-UNKNOWN-FIELD] Error: `Probe.ParcelOf` has no field or function `gramz`
+--     ╭─[ modes.sw:28:33 ]
+--  28 │ def m1: Text := Parcels.columns.gramz.atLeast 100
+--     │                                 ──┬──  
+--     │                                   ╰──── looked in `Probe.ParcelOf`
+--     │ Note 1: did you mean `grams`?
+--     │ Note 2: its fields are `owner`, `grams`, `courier`
+-- ────╯
+-- [E-TYPE-MISMATCH] Error: `Parcels.columns.owner` doesn't fit `Probe.Expr.atLeast`'s parameter
+--     ╭─[ modes.sw:29:17 ]
+--  29 │ def m2: Text := Parcels.columns.owner.atLeast 100
+--     │                 ──────────┬──────────  
+--     │                           ╰──────────── `Probe.Expr.atLeast` expects `Expr Nat` here, but this has type `Expr Text`
+-- ────╯
+-- [E-TYPE-MISMATCH] Error: `Parcels.columns.courier` doesn't fit `Probe.Expr.atLeast`'s parameter
+--     ╭─[ modes.sw:30:17 ]
+--  30 │ def m3: Text := Parcels.columns.courier.atLeast 100
+--     │                 ───────────┬───────────  
+--     │                            ╰───────────── `Probe.Expr.atLeast` expects `Expr Nat` here, but this has type `Expr (Option Nat)`
+-- ────╯
+-- [E-TYPE-MISMATCH] Error: type mismatch
+--     ╭─[ modes.sw:31:16 ]
+--  31 │ def m4: Nat := tea.courier + 1
+--     │                ─────┬─────  
+--     │                     ╰─────── expected `Nat`, but this has type `Same (Option Nat)`
+--     │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+-- ────╯
+-- [E-MARK-FIELD] Error: `Marked` is marked `@[json]`, and its field `owner` holds a `f Text`, which has no `Json.Codec`
+--     ╭─[ modes.sw:33:41 ]
+--  33 │ type Marked (f: Type → Type) = { owner: f Text }
+--     │                                         ───┬──  
+--     │                                            ╰──── `f Text` doesn't convert
+--     │ Note: only marked types convert: give `f Text` an instance of `Json.Codec`, or the field another type
+-- ────╯
+-- 5 errors: in `Probe.Marked`, `Probe.m1`, `Probe.m2` and 2 more
+-- DONE exit 1 peak 115 MB after 0s

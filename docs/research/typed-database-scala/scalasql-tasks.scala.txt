@@ -1,0 +1,77 @@
+//> using scala 3.7.1
+//> using dep com.lihaoyi::scalasql:0.3.2
+//> using dep org.xerial:sqlite-jdbc:3.43.0.0
+import scalasql.*, SqliteDialect.*
+import java.time.LocalDateTime
+
+case class Courier[T[_]](id: T[Int], name: T[String])
+object Courier extends Table[Courier]
+
+case class Parcel[T[_]](
+    id: T[Int],
+    trackingCode: T[String],
+    courierId: T[Option[Int]],
+    weightGrams: T[Int],
+    createdAt: T[LocalDateTime]
+)
+object Parcel extends Table[Parcel]
+
+case class Event[T[_]](id: T[Int], parcelId: T[Int], kind: T[String], at: T[LocalDateTime])
+object Event extends Table[Event]
+
+// a reusable filter and a reusable query
+def heavy(p: Parcel[Expr]): Expr[Boolean] = p.weightGrams > 500
+def heavyParcels: scalasql.query.Select[Parcel[Expr], Parcel[Sc]] = Parcel.select.filter(heavy)
+
+@main def run(): Unit =
+  val dbClient = new DbClient.Connection(java.sql.DriverManager.getConnection("jdbc:sqlite::memory:"))
+  val now = LocalDateTime.parse("2026-01-02T03:04:05")
+  dbClient.transaction { db =>
+    db.updateRaw("CREATE TABLE courier (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)")
+    db.updateRaw("CREATE TABLE parcel (id INTEGER PRIMARY KEY AUTOINCREMENT, tracking_code TEXT NOT NULL UNIQUE, courier_id INTEGER REFERENCES courier(id), weight_grams INTEGER NOT NULL, created_at TIMESTAMP NOT NULL)")
+    db.updateRaw("CREATE TABLE event (id INTEGER PRIMARY KEY AUTOINCREMENT, parcel_id INTEGER NOT NULL REFERENCES parcel(id), kind TEXT NOT NULL, at TIMESTAMP NOT NULL)")
+    db.run(Courier.insert.columns(_.name := "Swift"))
+    db.run(Parcel.insert.batched(_.trackingCode, _.courierId, _.weightGrams, _.createdAt)(
+      ("A1", Some(1), 700, now), ("B2", None, 300, now.plusDays(1)), ("C3", Some(1), 900, now.plusDays(2))))
+    db.run(Event.insert.batched(_.parcelId, _.kind, _.at)((1, "created", now), (1, "shipped", now.plusHours(1)), (2, "created", now)))
+  }
+
+  dbClient.transaction { db =>
+    // 1
+    val q1 = Parcel.select.filter(_.id === 1).single
+    println("1: " + db.renderSql(q1)); val r1: Parcel[Sc] = db.run(q1); println(r1)
+    // 2
+    val q2 = Parcel.select.filter(_.weightGrams > 500).sortBy(_.createdAt).desc.take(10)
+    println("2: " + db.renderSql(q2)); val r2: Seq[Parcel[Sc]] = db.run(q2); println(r2)
+    // 3 inner
+    val q3a = Parcel.select.join(Courier)(_.courierId === _.id)
+    println("3a: " + db.renderSql(q3a)); val r3a: Seq[(Parcel[Sc], Courier[Sc])] = db.run(q3a); println(r3a)
+    // 3 left
+    val q3b: scalasql.query.Select[(Parcel[Expr], scalasql.core.JoinNullable[Courier[Expr]]), (Parcel[Sc], Option[Courier[Sc]])] =
+      Parcel.select.leftJoin(Courier)(_.courierId === _.id)
+    println("3b: " + db.renderSql(q3b)); val r3b: Seq[(Parcel[Sc], Option[Courier[Sc]])] = db.run(q3b); println(r3b)
+    val q3c = q3b.map { case (p, c) => (p.trackingCode, c.map(_.name)) }
+    println("3c: " + db.renderSql(q3c)); val r3c: Seq[(String, Option[String])] = db.run(q3c); println(r3c)
+    // 4
+    val q4 = Event.select.groupBy(_.parcelId)(_.size)
+    println("4: " + db.renderSql(q4)); val r4: Seq[(Int, Int)] = db.run(q4); println(r4)
+    // composition: reusable query inside another query
+    val q7 = Event.select.filter(e => heavyParcels.map(_.id).contains(e.parcelId)).size
+    println("7: " + db.renderSql(q7)); println(db.run(q7))
+    // 5 ON CONFLICT
+    val q5 = Parcel.insert
+      .columns(_.trackingCode := "A1", _.courierId := Option.empty[Int], _.weightGrams := 10, _.createdAt := now)
+      .onConflictIgnore(_.trackingCode)
+    println("5: " + db.renderSql(q5)); val r5: Int = db.run(q5); println(r5)
+    // 5 without ON CONFLICT: exception
+    try db.run(Parcel.insert.columns(_.trackingCode := "A1", _.weightGrams := 10, _.createdAt := now))
+    catch case e: Exception => println("5b: " + e.getClass.getName + ": " + e.getMessage)
+  }
+  // 6
+  dbClient.transaction { db =>
+    val u = Parcel.update(_.id === 1).set(_.weightGrams := 750)
+    println("6a: " + db.renderSql(u)); val n: Int = db.run(u); println(n)
+    val i = Event.insert.columns(_.parcelId := 1, _.kind := "reweighed", _.at := now)
+    println("6b: " + db.renderSql(i)); println(db.run(i))
+  }
+  println(dbClient.transaction(_.run(Event.select.size)))

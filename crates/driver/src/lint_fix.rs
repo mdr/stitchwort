@@ -26,7 +26,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use stitchwort_elab::lint::{FixClass, Level, Lint};
 use stitchwort_syntax::ast::Decl;
-use stitchwort_syntax::{DEFAULT_STACK, SourceMap, Span, parse_module_as_written};
+use stitchwort_syntax::{DEFAULT_STACK, SourceMap, Span, parse_module_within};
 
 use crate::at::{offset_at, position_at};
 use crate::fixes::{self, FixKind};
@@ -507,7 +507,7 @@ struct Unit {
 /// parse.
 fn units(text: &str) -> Option<Vec<Unit>> {
     let file = SourceMap::new().add("fix.sw", text);
-    let module = parse_module_as_written(file, text, DEFAULT_STACK).ok()?;
+    let module = parse_module_within(file, text, DEFAULT_STACK).ok()?;
     let mut out: Vec<Unit> = Vec::new();
     let range = |s: Span| (s.start as usize, s.end as usize);
     for decl in &module.decls {
@@ -1054,7 +1054,7 @@ fn edited_text_parses(text: &str, c: &Candidate) -> bool {
         out.replace_range(start..end, new);
     }
     let file = SourceMap::new().add("fix.sw", &out);
-    parse_module_as_written(file, &out, DEFAULT_STACK).is_ok()
+    parse_module_within(file, &out, DEFAULT_STACK).is_ok()
 }
 
 /// What a fix touched but `apply` left unformatted because it wasn't

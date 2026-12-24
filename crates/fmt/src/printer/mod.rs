@@ -20,8 +20,7 @@ mod rules;
 
 use stitchwort_syntax::tree::NodeKind;
 use stitchwort_syntax::{
-    DEFAULT_STACK, Diagnostic, FileId, Lexed, SourceMap, Tok, lex_with_trivia,
-    parse_module_as_written,
+    DEFAULT_STACK, Diagnostic, FileId, Lexed, SourceMap, Tok, lex_with_trivia, parse_module_within,
 };
 
 use crate::{Error, check};
@@ -157,7 +156,7 @@ fn print_file_seeing(
     see: &mut dyn FnMut(&engine::Doc, &str),
 ) -> Result<PrintedFile, Error> {
     lex_with_trivia(file, text).map_err(|d| Error::Refused(vec![d]))?;
-    parse_module_as_written(file, text, DEFAULT_STACK).map_err(Error::Refused)?;
+    parse_module_within(file, text, DEFAULT_STACK).map_err(Error::Refused)?;
     let tidied = crate::passes::run(file, text, passes);
     let merged_groups = passes
         .iter()
@@ -305,9 +304,9 @@ fn check_file(file: FileId, original: &str, before: &str, after: &str) -> Result
         check::same_comments(&a, &b).map_err(|e| format!("comments: {e}"))?;
     }
     compare(file, before, after, || {
-        let a = parse_module_as_written(file, original, DEFAULT_STACK)
+        let a = parse_module_within(file, original, DEFAULT_STACK)
             .map_err(|_| "the input doesn't parse".to_string())?;
-        let b = parse_module_as_written(file, after, DEFAULT_STACK).map_err(|errors| {
+        let b = parse_module_within(file, after, DEFAULT_STACK).map_err(|errors| {
             errors.first().map_or(String::new(), |d| {
                 format!("the output doesn't parse: {}", d.message)
             })

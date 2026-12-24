@@ -345,11 +345,7 @@ pub(crate) enum FieldProblem {
 /// The error for a proof field of the type `ty`, marked with `mark`, whose
 /// fact can't be decided: `d` is the search's error, in the function that
 /// reads a value, where the fact is decided again.
-pub(crate) fn mark_proof_error(
-    mark: &stitchwort_syntax::marks::Mark,
-    ty: &str,
-    d: &Diagnostic,
-) -> Diagnostic {
+pub(crate) fn mark_proof_error(mark: &crate::marks::Mark, ty: &str, d: &Diagnostic) -> Diagnostic {
     let mut out = Diagnostic::error(
         "E-MARK-FIELD",
         format!(
@@ -372,7 +368,7 @@ pub(crate) fn mark_proof_error(
 /// `ty`, marked with `mark`: its type, written at `span`, needs an instance
 /// for `wanted`, which has none.
 pub(crate) fn mark_field_error(
-    mark: &stitchwort_syntax::marks::Mark,
+    mark: &crate::marks::Mark,
     ty: &str,
     field: &str,
     wanted: &str,
@@ -642,7 +638,7 @@ impl Elaborator {
     /// type's representation (§4.6) and keeps it. A type with none is
     /// resolved by the JS backend when an export reaches it (D612).
     pub(crate) fn data_attributes(&mut self, decl: &Decl, d: DataId) -> Result<()> {
-        let is_mark = |a: &Attribute| stitchwort_syntax::marks::Mark::of(&a.name.text).is_some();
+        let is_mark = |a: &Attribute| crate::marks::Mark::of(&a.name.text).is_some();
         let Decl::Data {
             attrs,
             ctors,
@@ -660,7 +656,7 @@ impl Elaborator {
             return self.js_attributes(decl, d);
         }
         // A mark's attributes are read where its instance is generated
-        // (`stitchwort_syntax::marks`); here only that each is where it may
+        // (`marks.rs`); here only that each is where it may
         // be. They say nothing about JavaScript, so the type's form there
         // is decided without them.
         let mut rest = decl.clone();

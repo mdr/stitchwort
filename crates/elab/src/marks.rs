@@ -2,23 +2,22 @@
 //! interface (`Std.Json.Codec`), holding the type's description
 //! (`Std.Described`; docs/proposals/deriving-from-shape.md §5, stage 2).
 //!
-//! The instance is written here as source, in two steps. When a file is
-//! parsed to be checked, [`expand`] notes each marked type
-//! ([`Module::marked`]) and leaves a placeholder for its instance after it:
-//! the instance's signature, without equations. The elaborator orders the
+//! The parser knows nothing of marks: it keeps each type that has
+//! attributes, with its source (`Module::attributed`). Before a module's
+//! declarations are collected, [`read`] looks those attributes up in
+//! [`MARKS`], and for each marked type makes a placeholder for its
+//! instance: the instance's signature, without equations. A mark that
+//! can't be used is refused there (`E-MARK`). The module orders the
 //! placeholder as the instance it stands for, and at its turn, with the
 //! type checked, asks [`generate`] for the definitions and checks them as
-//! any definitions (`stitchwort_elab`, `derive_mark.rs`); the kernel sees
-//! nothing new. What needs the checked type comes from there: which fields
-//! are proofs, and that each field has a codec, which it asks before
-//! generating.
+//! any definitions (`derive_mark.rs`); the kernel sees nothing new. What
+//! needs the checked type comes from there: which fields are proofs, and
+//! that each field has a codec, which it asks before generating.
 //!
-//! [`MARKS`] is the one place that names a format. A library's own mark
-//! (`attribute row derives Sql.Row`, not built) would add a row to it:
-//! [`expand`] is where a mark is recognised on a type, so a table filled
-//! from a library's declarations has to be known by then, or the
-//! recognising has to move to where the elaborator notes the placeholders
-//! (`note_marked` in its `module.rs`).
+//! [`MARKS`] is the one place that names a format, and a row of it is
+//! plain data. A library's own mark (`attribute row derives Sql.Row`, not
+//! built) would add a row to it; [`read`] runs before the module's imports
+//! are resolved, so a row that a library declares has to be found by then.
 //!
 //! For `@[json] type T (a: Type) = …` the declarations are, each under
 //! `[a: _] -> [auto %json%a: Std.Json.Codec a] ->`,
@@ -49,11 +48,14 @@
 //! field, so an error in it points at what the user wrote.
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use num_bigint::BigUint;
 
-use crate::ast::{Attribute, Binder, Bracket, CtorDecl, Decl, Expr, Module, Name, NodeId, Pattern};
-use crate::{Diagnostic, Span};
+use stitchwort_syntax::ast::{
+    Attribute, Attributed, Binder, Bracket, CtorDecl, Decl, Expr, Module, Name, NodeId, Pattern,
+};
+use stitchwort_syntax::{Diagnostic, Span};
 
 /// A mark: an attribute on a type that asks for an instance of a format's
 /// interface, and the attributes that go with it.
@@ -142,8 +144,8 @@ fn attr<'a>(attrs: &'a [Attribute], name: &str) -> Option<&'a Attribute> {
     attrs.iter().find(|a| a.name.text == name)
 }
 
-/// A marked type, kept from the parse for the elaborator, which generates
-/// the type's instance once the type is checked ([`generate`]).
+/// A marked type, with what generating its instance needs once the type
+/// is checked ([`generate`]).
 #[derive(Clone, Debug)]
 pub struct Marked {
     pub mark: &'static Mark,
@@ -165,11 +167,6 @@ impl Marked {
             Decl::Data { name, .. } => name,
             _ => unreachable!("a mark is on a data type"),
         }
-    }
-
-    /// The name of the placeholder for the type's instance.
-    pub fn instance_name(&self) -> String {
-        self.mark.instance_name(&self.name().text)
     }
 }
 
@@ -348,88 +345,102 @@ fn nameless_cycle(gens: &[Gen]) -> Vec<(usize, Diagnostic)> {
     errors
 }
 
-/// Notes each marked type of `module` in [`Module::marked`], with a
-/// placeholder for its instance after it among the declarations: a
-/// signature without equations, which the elaborator fills in at its turn
-/// in the module's order ([`generate`]). `text` is the file's source.
-/// Returns the errors found in how a mark is used.
-pub fn expand(module: &mut Module, text: &str) -> Vec<Diagnostic> {
-    let mut errors = Vec::new();
-    let mut out = Vec::with_capacity(module.decls.len());
-    for decl in std::mem::take(&mut module.decls) {
-        let mut placeholder = None;
-        if let Decl::Data {
+/// What the marks on a file's types ask for.
+#[derive(Default)]
+pub struct Reading {
+    /// For each marked type, a placeholder for its instance: a signature
+    /// without equations, which the module orders as the instance it stands
+    /// for and fills in at its turn ([`generate`]).
+    pub placeholders: Vec<Placeholder>,
+    /// The types whose mark is refused, each at its mark: what holds one
+    /// isn't told that it has no mark.
+    pub refused: Vec<Name>,
+    /// The errors in how a mark is used, each with its declaration's place
+    /// among the file's.
+    pub errors: Vec<(usize, Diagnostic)>,
+}
+
+/// The placeholder for a marked type's instance.
+pub struct Placeholder {
+    /// The marked type's declaration, by its place among the file's.
+    pub ty: usize,
+    pub signature: Decl,
+    pub marked: Rc<Marked>,
+}
+
+/// Looks up the attributes on the types of `module` in the table of marks.
+pub fn read(module: &Module) -> Reading {
+    let mut reading = Reading::default();
+    for Attributed {
+        decl: i,
+        text,
+        base,
+    } in &module.attributed
+    {
+        let decl = &module.decls[*i];
+        let Decl::Data {
             attrs, ctors, name, ..
-        } = &decl
-        {
-            for mark in MARKS {
-                if let Some(at) = attr(attrs, mark.name) {
-                    let from = attrs
-                        .iter()
-                        .map(|a| a.span.start)
-                        .chain([decl.span().start])
-                        .min()
-                        .unwrap_or(0);
-                    let marked = Marked {
-                        mark,
-                        decl: decl.clone(),
-                        at: at.span,
-                        text: text
-                            .get(from as usize..decl.span().end as usize)
-                            .unwrap_or_default()
-                            .to_string(),
-                        base: from,
-                    };
-                    let alone = [Member {
-                        marked: &marked,
-                        fields: Vec::new(),
-                    }];
-                    match Gen::new(&alone, 0).map(|mut g| g.instance_signature()) {
-                        Ok(signature) => {
-                            placeholder = Some(signature);
-                            module.marked.push(marked);
-                        }
-                        Err(error) => {
-                            module.refused_marks.push(Name {
-                                text: name.text.clone(),
-                                span: at.span,
-                            });
-                            errors.push(*error);
-                        }
+        } = decl
+        else {
+            continue;
+        };
+        for mark in MARKS {
+            if let Some(at) = attr(attrs, mark.name) {
+                let marked = Marked {
+                    mark,
+                    decl: decl.clone(),
+                    at: at.span,
+                    text: text.clone(),
+                    base: *base,
+                };
+                let alone = [Member {
+                    marked: &marked,
+                    fields: Vec::new(),
+                }];
+                match Gen::new(&alone, 0).map(|mut g| g.instance_signature()) {
+                    Ok(signature) => reading.placeholders.push(Placeholder {
+                        ty: *i,
+                        signature,
+                        marked: Rc::new(marked),
+                    }),
+                    Err(error) => {
+                        reading.refused.push(Name {
+                            text: name.text.clone(),
+                            span: at.span,
+                        });
+                        reading.errors.push((*i, *error));
                     }
-                    continue;
                 }
-                let inside = ctors
-                    .iter()
-                    .flat_map(|c| c.attrs.iter().chain(c.fields.iter().flat_map(|f| &f.attrs)));
-                let stray = attrs
-                    .iter()
-                    .chain(inside)
-                    .find(|a| Mark::of(&a.name.text).is_some_and(|m| std::ptr::eq(m, mark)));
-                if let Some(stray) = stray {
-                    errors.push(
-                        Diagnostic::error(
-                            "E-MARK",
-                            format!(
-                                "`{}` means nothing here: `{}` isn't marked `@[{}]`",
-                                stray.name.text, name.text, mark.name
-                            ),
-                        )
-                        .with_label(stray.span, "says how the type's form is written")
-                        .with_label(name.span, format!("not marked `@[{}]`", mark.name))
-                        .with_note(format!(
-                            "write `@[{}]` before `type {}`, or remove `{}`",
-                            mark.name, name.text, stray.name.text
-                        )),
-                    );
-                }
+                continue;
+            }
+            let inside = ctors
+                .iter()
+                .flat_map(|c| c.attrs.iter().chain(c.fields.iter().flat_map(|f| &f.attrs)));
+            let stray = attrs
+                .iter()
+                .chain(inside)
+                .find(|a| Mark::of(&a.name.text).is_some_and(|m| std::ptr::eq(m, mark)));
+            if let Some(stray) = stray {
+                reading.errors.push((
+                    *i,
+                    Diagnostic::error(
+                        "E-MARK",
+                        format!(
+                            "`{}` means nothing here: `{}` isn't marked `@[{}]`",
+                            stray.name.text, name.text, mark.name
+                        ),
+                    )
+                    .with_label(stray.span, "says how the type's form is written")
+                    .with_label(name.span, format!("not marked `@[{}]`", mark.name))
+                    .with_note(format!(
+                        "write `@[{}]` before `type {}`, or remove `{}`",
+                        mark.name, name.text, stray.name.text
+                    )),
+                ));
             }
         }
-        out.push(decl);
-        out.extend(placeholder);
     }
-    module.decls = out;
-    errors
+    reading
 }
 
 type Res<T> = Result<T, Box<Diagnostic>>;
@@ -874,7 +885,7 @@ impl<'a> Gen<'a> {
                     self.ok(self.list(Vec::new())),
                 );
                 let next = Expr::Binary(
-                    crate::ast::BinOp::Add,
+                    stitchwort_syntax::ast::BinOp::Add,
                     Box::new(Expr::Var(index.clone())),
                     Box::new(Expr::Num(BigUint::from(1u8), self.span)),
                     self.span,

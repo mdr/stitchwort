@@ -1,0 +1,89 @@
+namespace Probe
+
+import Std (Array, Fail, List, State, Throw, Option, Result)
+
+ability Desk where
+  note: (Nat, Nat) → {Desk} ()
+  total: Nat → {Desk} Nat
+  pick: (Nat, Nat) → {Desk} Nat
+
+-- argument taken apart first, then the state function (SW-7920's shape)
+def apart (prog: () → {Desk | e} a): {e} (a, Nat) :=
+  let run: Nat → {e} (a, Nat) :=
+    handle prog() with
+      | return x => st => (x, st)
+      | Desk.note (a, b), k => st => k () (st * 10 + a + b)
+      | Desk.total n, k =>
+        let m := n * 2
+        st => k (st + m) st
+      | Desk.pick (a, b), k => st => k (if st % 2 == 0 then a else b) (st + 1)
+  run 0
+
+-- state a pair taken apart; one clause resumes twice, one never, one after work
+def forked (prog: () → {Desk | e} Nat): {e} (Nat, Nat, Nat) :=
+  let run: (Nat, Nat) → {e} (Nat, Nat, Nat) :=
+    handle prog() with
+      | return x => (s, t) => (x, s, t)
+      | Desk.note (a, b), k => (s, t) => k () (s + a, t + b)
+      | Desk.total n, k => (s, t) => if n == 0 then (999, s, t) else k (s + t) (s, t + n)
+      | Desk.pick (a, b), k => (s, t) =>
+        let (x, s1, t1) := k a (s + 1, t)
+        let (y, s2, t2) := k b (s1, t1 + 1)
+        (x * 1000 + y, s2, t2)
+  run (0, 0)
+
+-- the resumed function is used after it comes back, and under a lambda
+def after (prog: () → {Desk | e} a): {e} (a, Nat) :=
+  let run: Nat → {e} (a, Nat) :=
+    handle prog() with
+      | return x => st => (x, st)
+      | Desk.note (a, b), k => st =>
+        let (x, s2) := k () (st + a)
+        (x, s2 * 10 + b)
+      | Desk.total n, k =>
+        let rest := k n
+        st => rest (st + n)
+      | Desk.pick (a, b), k => st => (v => k v (st + 1)) (a + b + st)
+  run 0
+
+def work (n: Nat): {Desk} Nat :=
+  Desk.note (1, 2)
+  let a := Desk.total n
+  let b := Desk.pick (a + 1, 7)
+  Desk.note (b, a)
+  let c := Desk.pick (3, b)
+  if c == 3 then Desk.total 0 else a * 100 + b * 10 + c + Desk.total 4
+
+def loop: Nat → {Desk} Nat
+  | 0 => Desk.total 1
+  | Succ n =>
+    Desk.note (n, 1)
+    let p := Desk.pick (n, 2)
+    p + loop n
+
+def inner (n: Nat): {State Nat} Nat :=
+  State.modify (s => s + n)
+  let (innerEnd, got) := State.run (State.get () * 2) (() =>
+    State.modify (s => s + 1)
+    State.get () + n)
+  State.put (State.get () + innerEnd * 100)
+  got
+
+def underFail (n: Nat): {Fail} (Nat, Nat) :=
+  let start := Fail.need (if n > 0 then Some (n * 3) else None) "zero"
+  State.run start (() =>
+    State.modify (s => s + 1)
+    if State.get () > 10 then Fail.fail "big ${State.get ()}" else State.get ())
+
+def showP (r: Result (Nat, Nat) Text): Text := match r with
+  | Ok p => "ok ${p}"
+  | Err m => "err ${m}"
+
+def main(): {IO} () :=
+  IO.print "d1 ${apart (() => work 1)} ${apart (() => work 4)}"
+  IO.print "d2 ${forked (() => work 1)} ${forked (() => work 4)}"
+  IO.print "d3 ${after (() => work 1)} ${after (() => work 4)}"
+  IO.print "d4 ${apart (() => loop 50)} ${after (() => loop 50)} ${forked (() => loop 6)}"
+  IO.print "d5 ${apart (() => (after (() => work 2), forked (() => loop 3)))}"
+  IO.print "s1 ${State.run 5 (() => inner 2)} ${State.run 5 (() => inner 2 + inner 3)}"
+  IO.print "s2 ${[0, 1, 3, 4].map (n => showP (Fail.toResult (() => underFail n)))}"

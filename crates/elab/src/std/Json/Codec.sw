@@ -43,6 +43,10 @@ import Json.Whole (Whole, Fraction, TooBig)
 --|
 --| A program's own type has one where it gives one. For a record:
 --|
+--|   import Std (Described, Json, SafeNat)
+--|   import Std.Described.Data (DCase)
+--|   import Std.Described.Shape (SRecord)
+--|
 --|   type Booking = { postcode: Text, grams: SafeNat }
 --|
 --|   instance Booking.json: Json.Codec Booking := {

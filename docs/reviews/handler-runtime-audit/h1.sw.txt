@@ -1,0 +1,12 @@
+namespace Probe
+
+-- An unused answer of a host operation no runner has: the operation is still
+-- performed, so the reference meaning is: stdout "before" only, then the error
+-- "this runner can't perform `probe.none`" on stderr and a failing exit. A
+-- runner that prints "after" dropped the call.
+import Std (Host, IO)
+
+def main(): {IO} () :=
+  IO.print "before"
+  let _ := IO.host ("probe.none", Host.Wire.Number 1)
+  IO.print "after"

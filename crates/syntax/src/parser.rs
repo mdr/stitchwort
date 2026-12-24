@@ -55,8 +55,8 @@ use declarations::misplaced_attributes;
 pub(crate) use entry::parse_with_tree;
 pub use entry::{
     parse_expression, parse_expression_tree, parse_expression_within, parse_module,
-    parse_module_and_tree, parse_module_as_written, parse_module_recovering, parse_module_within,
-    parse_namespace_line, parse_result_type_within, parse_tree,
+    parse_module_and_tree, parse_module_recovering, parse_module_within, parse_namespace_line,
+    parse_result_type_within, parse_tree,
 };
 pub(crate) use failed_names::{failed_names_in, failed_names_of};
 

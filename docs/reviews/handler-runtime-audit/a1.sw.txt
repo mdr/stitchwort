@@ -1,0 +1,87 @@
+namespace Probe
+
+import Std (Fail, List, State, Throw, Abort)
+
+ability Choose where
+  choose: () → {Choose} Bool
+
+ability Ask where
+  ask: Nat → {Ask} Nat
+
+ability Tell where
+  tell: Nat → {Tell} ()
+
+-- resume twice
+def allResults (prog: () → {Choose | e} a): {e} List a :=
+  handle prog() with
+    | return x => [x]
+    | Choose.choose u, k => List.append (k True) (k False)
+
+-- resume never
+def firstNone (prog: () → {Choose | e} Nat): {e} Nat :=
+  handle prog() with
+    | return x => x
+    | Choose.choose u, k => 99
+
+-- collect tells; outputs in order
+def tells (prog: () → {Tell | e} a): {e} (a, List Nat) :=
+  handle prog() with
+    | return x => (x, [])
+    | Tell.tell n, k =>
+      let (x, rest) := k ()
+      (x, [n, ..rest])
+
+-- tells with state function (count)
+def sumTells (prog: () → {Tell | e} a): {e} (a, Nat) :=
+  let run: Nat → {e} (a, Nat) :=
+    handle prog() with
+      | return x => st => (x, st)
+      | Tell.tell n, k => st => k () (st * 10 + n)
+  run 0
+
+-- ask handler that performs Ask itself (goes to the outer handler)
+def scaleAsk (prog: () → {Ask | e} a): {Ask | e} a :=
+  handle prog() with
+    | return x => x
+    | Ask.ask n, k => k (Ask.ask (n + 1) * 10)
+
+def constAsk (c: Nat) (prog: () → {Ask | e} a): {e} a :=
+  handle prog() with
+    | return x => x
+    | Ask.ask n, k => k (n + c)
+
+def twoChoices(): {Choose, Tell} Nat :=
+  let a := Choose.choose ()
+  Tell.tell (if a then 1 else 2)
+  let b := Choose.choose ()
+  Tell.tell (if b then 3 else 4)
+  (if a then 10 else 20) + (if b then 1 else 2)
+
+def stateChoice(): {State Nat, Choose} Nat :=
+  let b := Choose.choose ()
+  if b then State.put 1 else ()
+  State.modify (n => n + 5)
+  State.get ()
+
+def deep: Nat → {Tell, Ask} Nat
+  | 0 => Ask.ask 0
+  | Succ n =>
+    Tell.tell n
+    let r := deep n
+    Tell.tell (r + n)
+    r + 1
+
+def main(): {IO} () :=
+  IO.print "t1 ${tells (() => allResults twoChoices)}"
+  IO.print "t2 ${allResults (() => tells twoChoices)}"
+  IO.print "t3 ${sumTells (() => allResults twoChoices)}"
+  IO.print "t4 ${allResults (() => sumTells twoChoices)}"
+  IO.print "t5 ${allResults (() => State.run 0 stateChoice)}"
+  IO.print "t6 ${State.run 0 (() => allResults stateChoice)}"
+  IO.print "t7 ${tells (() => firstNone twoChoices)}"
+  IO.print "t8 ${firstNone (() => (sumTells twoChoices).snd)}"
+  IO.print "t9 ${constAsk 1 (() => scaleAsk (() => Ask.ask 5 + Ask.ask 7))}"
+  IO.print "t10 ${constAsk 1 (() => scaleAsk (() => scaleAsk (() => Ask.ask 5)))}"
+  IO.print "t11 ${constAsk 3 (() => tells (() => deep 4))}"
+  IO.print "t12 ${sumTells (() => constAsk 3 (() => deep 4))}"
+  IO.print "t13 ${tells (() => constAsk 3 (() => scaleAsk (() => deep 3)))}"

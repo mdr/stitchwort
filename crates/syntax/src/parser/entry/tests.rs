@@ -21,7 +21,7 @@ fn lowered_with_marks(
         lexed.bars,
         groups,
     );
-    let module = lowered_module(&tree, text, file, DEFAULT_STACK, &mut errors, true);
+    let module = lowered_module(&tree, text, file, DEFAULT_STACK, &mut errors);
     (module, errors)
 }
 
@@ -64,4 +64,34 @@ fn a_result_type_with_parts_left_over_fails_its_declaration() {
         errors[0].message
     );
     assert!(module.decls.is_empty(), "{:?}", module.decls);
+}
+
+/// What an attribute on a type means is not the parser's to say: a mark
+/// (`@[json]`) adds no declaration, and one that can't be used is no parse
+/// error. The type is kept with its source, from its first attribute's name.
+#[test]
+fn a_type_with_attributes_is_kept_as_written() {
+    let text = "def one: Nat := 1\n\n@[json]\ninterface Shown (a: Type) = { shown: a -> Text }\n\n\
+                type Parcel = { @[json.name \"post_code\"] postcode: Text }\n\ntype Plain = { n: Nat }\n";
+    let file = SourceMap::new().next_id();
+    let (module, errors) = parse_module_recovering(file, text, DEFAULT_STACK);
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(module.decls.len(), 5, "{:?}", module.decls);
+    let kept: Vec<(usize, &str)> = (module.attributed.iter())
+        .map(|a| (a.decl, a.text.as_str()))
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            (2, "json]\ninterface Shown (a: Type) = { shown: a -> Text }"),
+            (
+                3,
+                "type Parcel = { @[json.name \"post_code\"] postcode: Text }"
+            ),
+        ]
+    );
+    assert_eq!(
+        module.attributed[0].base as usize,
+        text.find("json]").unwrap()
+    );
 }

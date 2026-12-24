@@ -1,0 +1,532 @@
+PostgreSQL 18.7 on aarch64-apple-darwin25.6.0, compiled by clang version 21.1.8, 64-bit
+
+== 1. the last seat, read committed
+  A> begin isolation level read committed    -> BEGIN
+  B> begin isolation level read committed    -> BEGIN
+  A> select seats from events where id = 1    -> [('1',)]
+  B> select seats from events where id = 1    -> [('1',)]
+  A> select count(*) from bookings where event = 1    -> [('0',)]
+  B> select count(*) from bookings where event = 1    -> [('0',)]
+  A> insert into bookings (event, who) values (1, 'ada')    -> INSERT 0 1
+  B> insert into bookings (event, who) values (1, 'bob')    -> INSERT 0 1
+  A> commit    -> COMMIT
+  B> commit    -> COMMIT
+  => bookings for 1 seat: [('ada',), ('bob',)]
+
+== 1. the last seat, serializable
+  A> begin isolation level serializable    -> BEGIN
+  B> begin isolation level serializable    -> BEGIN
+  A> select seats from events where id = 1    -> [('1',)]
+  B> select seats from events where id = 1    -> [('1',)]
+  A> select count(*) from bookings where event = 1    -> [('0',)]
+  B> select count(*) from bookings where event = 1    -> [('0',)]
+  A> insert into bookings (event, who) values (1, 'ada')    -> INSERT 0 1
+  B> insert into bookings (event, who) values (1, 'bob')    -> INSERT 0 1
+  A> commit    -> COMMIT
+  B> commit
+      !! 40001 could not serialize access due to read/write dependencies among transactions   [block: I]
+  -- 40001 arrived on B's COMMIT
+  -- B runs its body again
+  B> begin isolation level serializable    -> BEGIN
+  B> select seats from events where id = 1    -> [('1',)]
+  B> select count(*) from bookings where event = 1    -> [('1',)]
+  B> commit    -> COMMIT
+  -- B's second run refuses: no seats left
+  => bookings for 1 seat: [('ada',)]
+
+== 1. the last seat, serializable, A commits before B writes
+  A> begin isolation level serializable    -> BEGIN
+  B> begin isolation level serializable    -> BEGIN
+  A> select seats from events where id = 1    -> [('1',)]
+  B> select seats from events where id = 1    -> [('1',)]
+  A> select count(*) from bookings where event = 1    -> [('0',)]
+  B> select count(*) from bookings where event = 1    -> [('0',)]
+  A> insert into bookings (event, who) values (1, 'ada')    -> INSERT 0 1
+  A> commit    -> COMMIT
+  B> insert into bookings (event, who) values (1, 'bob')
+      !! 40001 could not serialize access due to read/write dependencies among transactions   [block: E]
+  -- 40001 arrived on B's a statement
+  -- B runs its body again
+  B> begin isolation level serializable    -> BEGIN
+  B> select seats from events where id = 1    -> [('1',)]
+  B> select count(*) from bookings where event = 1    -> [('1',)]
+  B> commit    -> COMMIT
+  -- B's second run refuses: no seats left
+  => bookings for 1 seat: [('ada',)]
+
+== 1. the last seat, read committed, for update
+  A> begin isolation level read committed    -> BEGIN
+  B> begin isolation level read committed    -> BEGIN
+  A> select seats from events where id = 1 for update    -> [('1',)]
+  B> select seats from events where id = 1 for update    ... WAITS
+  A> select count(*) from bookings where event = 1    -> [('0',)]
+  A> insert into bookings (event, who) values (1, 'ada')    -> INSERT 0 1
+  A> commit    -> COMMIT
+  B> (the waiting) select seats from events where id = 1 for update    -> [('1',)]
+  B> select count(*) from bookings where event = 1    -> [('1',)]
+  -- B refuses: no seats left
+  B> commit    -> COMMIT
+  => bookings for 1 seat: [('ada',)]
+
+== 1. the last seat, serializable, for update
+  A> begin isolation level serializable    -> BEGIN
+  B> begin isolation level serializable    -> BEGIN
+  A> select seats from events where id = 1 for update    -> [('1',)]
+  B> select seats from events where id = 1 for update    ... WAITS
+  A> select count(*) from bookings where event = 1    -> [('0',)]
+  A> insert into bookings (event, who) values (1, 'ada')    -> INSERT 0 1
+  A> commit    -> COMMIT
+  B> (the waiting) select seats from events where id = 1 for update    -> [('1',)]
+  B> select count(*) from bookings where event = 1    -> [('0',)]
+  B> insert into bookings (event, who) values (1, 'bob')
+      !! 40001 could not serialize access due to read/write dependencies among transactions   [block: E]
+  -- 40001 arrived on B's statement: insert into bookings (event, who) values (1, 'bob')
+  -- B runs its body again
+  B> begin isolation level serializable    -> BEGIN
+  B> select seats from events where id = 1 for update    -> [('1',)]
+  B> select count(*) from bookings where event = 1    -> [('1',)]
+  B> commit    -> COMMIT
+  -- B's second run refuses: no seats left
+  => bookings for 1 seat: [('ada',)]
+
+== 2. one code twice, read committed, no constraint
+  A> begin isolation level read committed    -> BEGIN
+  B> begin isolation level read committed    -> BEGIN
+  A> select who from vouchers where code = 'XMAS'    -> SELECT 0
+  B> select who from vouchers where code = 'XMAS'    -> SELECT 0
+  A> insert into vouchers values ('XMAS', 'ada')    -> INSERT 0 1
+  B> insert into vouchers values ('XMAS', 'bob')    ... answered at once
+  A> commit    -> COMMIT
+  B> (the waiting) insert into vouchers values ('XMAS', 'bob')    -> INSERT 0 1
+  B> commit    -> COMMIT
+  => holders of XMAS: [('ada',), ('bob',)]
+
+== 2. one code twice, serializable, no constraint
+  A> begin isolation level serializable    -> BEGIN
+  B> begin isolation level serializable    -> BEGIN
+  A> select who from vouchers where code = 'XMAS'    -> SELECT 0
+  B> select who from vouchers where code = 'XMAS'    -> SELECT 0
+  A> insert into vouchers values ('XMAS', 'ada')    -> INSERT 0 1
+  B> insert into vouchers values ('XMAS', 'bob')    ... answered at once
+  A> commit    -> COMMIT
+  B> (the waiting) insert into vouchers values ('XMAS', 'bob')    -> INSERT 0 1
+  B> commit
+      !! 40001 could not serialize access due to read/write dependencies among transactions   [block: I]
+  -- 40001 arrived on B's COMMIT
+  -- B runs its body again
+  B> begin isolation level serializable    -> BEGIN
+  B> select who from vouchers where code = 'XMAS'    -> [('ada',)]
+  B> commit    -> COMMIT
+  -- B's second run refuses: the code is taken
+  => holders of XMAS: [('ada',)]
+
+== 2. one code twice, read committed, a unique index
+  A> begin isolation level read committed    -> BEGIN
+  B> begin isolation level read committed    -> BEGIN
+  A> select who from vouchers where code = 'XMAS'    -> SELECT 0
+  B> select who from vouchers where code = 'XMAS'    -> SELECT 0
+  A> insert into vouchers values ('XMAS', 'ada')    -> INSERT 0 1
+  B> insert into vouchers values ('XMAS', 'bob')    ... WAITS
+  A> commit    -> COMMIT
+  B> (the waiting) insert into vouchers values ('XMAS', 'bob')
+      !! 23505 duplicate key value violates unique constraint "vouchers_code_key"   [block: E]
+  -- 23505 arrived on B's a statement (the insert)
+  -- not a code to run again on: the body is told, or the insert has a savepoint round it
+  => holders of XMAS: [('ada',)]
+
+== 2. one code twice, serializable, a unique index
+  A> begin isolation level serializable    -> BEGIN
+  B> begin isolation level serializable    -> BEGIN
+  A> select who from vouchers where code = 'XMAS'    -> SELECT 0
+  B> select who from vouchers where code = 'XMAS'    -> SELECT 0
+  A> insert into vouchers values ('XMAS', 'ada')    -> INSERT 0 1
+  B> insert into vouchers values ('XMAS', 'bob')    ... WAITS
+  A> commit    -> COMMIT
+  B> (the waiting) insert into vouchers values ('XMAS', 'bob')
+      !! 40001 could not serialize access due to read/write dependencies among transactions   [block: E]
+  -- 40001 arrived on B's a statement (the insert)
+  -- B runs its body again
+  B> begin isolation level serializable    -> BEGIN
+  B> select who from vouchers where code = 'XMAS'    -> [('ada',)]
+  B> commit    -> COMMIT
+  -- B's second run refuses: the code is taken
+  => holders of XMAS: [('ada',)]
+
+== 3. somebody stays on call, read committed
+  A> begin isolation level read committed    -> BEGIN
+  B> begin isolation level read committed    -> BEGIN
+  A> select name from doctors where on_call    -> [('ada',), ('bob',)]
+  B> select name from doctors where on_call    -> [('ada',), ('bob',)]
+  A> update doctors set on_call = false where name = 'ada'    -> UPDATE 1
+  B> update doctors set on_call = false where name = 'bob'    -> UPDATE 1
+  A> commit    -> COMMIT
+  B> commit    -> COMMIT
+  => on call: []
+
+== 3. somebody stays on call, serializable
+  A> begin isolation level serializable    -> BEGIN
+  B> begin isolation level serializable    -> BEGIN
+  A> select name from doctors where on_call    -> [('ada',), ('bob',)]
+  B> select name from doctors where on_call    -> [('ada',), ('bob',)]
+  A> update doctors set on_call = false where name = 'ada'    -> UPDATE 1
+  B> update doctors set on_call = false where name = 'bob'    -> UPDATE 1
+  A> commit    -> COMMIT
+  B> commit
+      !! 40001 could not serialize access due to read/write dependencies among transactions   [block: I]
+  -- 40001 arrived on B's COMMIT
+  -- B runs its body again
+  B> begin isolation level serializable    -> BEGIN
+  B> select name from doctors where on_call    -> [('bob',)]
+  B> commit    -> COMMIT
+  -- B's second run refuses: nobody else is on call
+  => on call: [('bob',)]
+
+== 3. somebody stays on call, read committed, for update
+  A> begin isolation level read committed    -> BEGIN
+  B> begin isolation level read committed    -> BEGIN
+  A> select name from doctors where on_call for update    -> [('ada',), ('bob',)]
+  B> select name from doctors where on_call for update    ... WAITS
+  A> update doctors set on_call = false where name = 'ada'    -> UPDATE 1
+  A> commit    -> COMMIT
+  B> (the waiting) select name from doctors where on_call for update    -> [('bob',)]
+  -- B refuses: nobody else is on call
+  B> commit    -> COMMIT
+  => on call: [('bob',)]
+
+== 3. somebody stays on call, serializable, for update
+  A> begin isolation level serializable    -> BEGIN
+  B> begin isolation level serializable    -> BEGIN
+  A> select name from doctors where on_call for update    -> [('ada',), ('bob',)]
+  B> select name from doctors where on_call for update    ... WAITS
+  A> update doctors set on_call = false where name = 'ada'    -> UPDATE 1
+  A> commit    -> COMMIT
+  B> (the waiting) select name from doctors where on_call for update
+      !! 40001 could not serialize access due to concurrent update   [block: E]
+  -- 40001 arrived on B's statement: select name from doctors where on_call for update
+  -- B runs its body again
+  B> begin isolation level serializable    -> BEGIN
+  B> select name from doctors where on_call for update    -> [('bob',)]
+  B> commit    -> COMMIT
+  -- B's second run refuses: nobody else is on call
+  => on call: [('bob',)]
+
+== 4. a read-only report, read committed, the report plain
+  receipt> begin isolation level read committed    -> BEGIN
+  receipt> select batch from control    -> [('1',)]
+  receipt> insert into receipts (batch, amount) values (1, 100)    -> INSERT 0 1
+  close> begin isolation level read committed    -> BEGIN
+  close> update control set batch = batch + 1    -> UPDATE 1
+  close> commit    -> COMMIT
+  report> begin isolation level read committed    -> BEGIN
+  report> select batch from control    -> [('2',)]
+  report> select coalesce(sum(amount), 0) from receipts where batch = 1    -> [('10',)]
+  report> commit    -> COMMIT
+  receipt> commit    -> COMMIT
+  => the report said batch 1 was closed with [('10',)]; batch 1 now holds [('110',)]
+
+== 4. a read-only report, repeatable read, the report plain
+  receipt> begin isolation level repeatable read    -> BEGIN
+  receipt> select batch from control    -> [('1',)]
+  receipt> insert into receipts (batch, amount) values (1, 100)    -> INSERT 0 1
+  close> begin isolation level repeatable read    -> BEGIN
+  close> update control set batch = batch + 1    -> UPDATE 1
+  close> commit    -> COMMIT
+  report> begin isolation level repeatable read    -> BEGIN
+  report> select batch from control    -> [('2',)]
+  report> select coalesce(sum(amount), 0) from receipts where batch = 1    -> [('10',)]
+  report> commit    -> COMMIT
+  receipt> commit    -> COMMIT
+  => the report said batch 1 was closed with [('10',)]; batch 1 now holds [('110',)]
+
+== 4. a read-only report, serializable, the report plain
+  receipt> begin isolation level serializable    -> BEGIN
+  receipt> select batch from control    -> [('1',)]
+  receipt> insert into receipts (batch, amount) values (1, 100)    -> INSERT 0 1
+  close> begin isolation level serializable    -> BEGIN
+  close> update control set batch = batch + 1    -> UPDATE 1
+  close> commit    -> COMMIT
+  report> begin isolation level serializable    -> BEGIN
+  report> select batch from control    -> [('2',)]
+  report> select coalesce(sum(amount), 0) from receipts where batch = 1    -> [('10',)]
+  report> commit    -> COMMIT
+  receipt> commit
+      !! 40001 could not serialize access due to read/write dependencies among transactions   [block: I]
+  -- 40001 arrived on receipt's COMMIT
+  -- the receipt's body again:
+  receipt> begin isolation level serializable    -> BEGIN
+  receipt> select batch from control    -> [('2',)]
+  receipt> insert into receipts (batch, amount) values (2, 100)    -> INSERT 0 1
+  receipt> commit    -> COMMIT
+  => the report said batch 1 was closed with [('10',)]; batch 1 now holds [('10',)]
+
+== 4. a read-only report, serializable, the report read only
+  receipt> begin isolation level serializable    -> BEGIN
+  receipt> select batch from control    -> [('1',)]
+  receipt> insert into receipts (batch, amount) values (1, 100)    -> INSERT 0 1
+  close> begin isolation level serializable    -> BEGIN
+  close> update control set batch = batch + 1    -> UPDATE 1
+  close> commit    -> COMMIT
+  report> begin isolation level serializable read only    -> BEGIN
+  report> select batch from control    -> [('2',)]
+  report> select coalesce(sum(amount), 0) from receipts where batch = 1    -> [('10',)]
+  report> commit    -> COMMIT
+  receipt> commit
+      !! 40001 could not serialize access due to read/write dependencies among transactions   [block: I]
+  -- 40001 arrived on receipt's COMMIT
+  -- the receipt's body again:
+  receipt> begin isolation level serializable    -> BEGIN
+  receipt> select batch from control    -> [('2',)]
+  receipt> insert into receipts (batch, amount) values (2, 100)    -> INSERT 0 1
+  receipt> commit    -> COMMIT
+  => the report said batch 1 was closed with [('10',)]; batch 1 now holds [('10',)]
+
+== 4. a read-only report, serializable, the report read only, the receipt commits before the report reads receipts
+  receipt> begin isolation level serializable    -> BEGIN
+  receipt> select batch from control    -> [('1',)]
+  receipt> insert into receipts (batch, amount) values (1, 100)    -> INSERT 0 1
+  close> begin isolation level serializable    -> BEGIN
+  close> update control set batch = batch + 1    -> UPDATE 1
+  close> commit    -> COMMIT
+  report> begin isolation level serializable read only    -> BEGIN
+  report> select batch from control    -> [('2',)]
+  receipt> commit    -> COMMIT
+  report> select coalesce(sum(amount), 0) from receipts where batch = 1
+      !! 40001 could not serialize access due to read/write dependencies among transactions   [block: E]
+  -- 40001 arrived on report's a statement (its second read)
+  -- the report's body again:
+  report> begin isolation level serializable    -> BEGIN
+  report> select batch from control    -> [('2',)]
+  report> select coalesce(sum(amount), 0) from receipts where batch = 1    -> [('110',)]
+  report> commit    -> COMMIT
+  => the report said batch 1 was closed with [('110',)]; batch 1 now holds [('110',)]
+
+== 4. a read-only report, serializable, the report deferrable
+  receipt> begin isolation level serializable    -> BEGIN
+  receipt> select batch from control    -> [('1',)]
+  receipt> insert into receipts (batch, amount) values (1, 100)    -> INSERT 0 1
+  close> begin isolation level serializable    -> BEGIN
+  close> update control set batch = batch + 1    -> UPDATE 1
+  close> commit    -> COMMIT
+  report> begin isolation level serializable read only deferrable    -> BEGIN
+  report> select batch from control    ... WAITS
+  receipt> commit    -> COMMIT
+  report> (the waiting) select batch from control    -> [('2',)]
+  report> select coalesce(sum(amount), 0) from receipts where batch = 1    -> [('110',)]
+  report> commit    -> COMMIT
+  => the report said batch 1 was closed with [('110',)]; batch 1 now holds [('110',)]
+
+== 5. a deadlock, read committed
+  A> begin isolation level read committed    -> BEGIN
+  B> begin isolation level read committed    -> BEGIN
+  A> update accounts set pence = pence - 10 where id = 1    -> UPDATE 1
+  B> update accounts set pence = pence - 10 where id = 2    -> UPDATE 1
+  A> update accounts set pence = pence + 10 where id = 2    ... WAITS
+  B> update accounts set pence = pence + 10 where id = 1    ... WAITS
+  B> (the waiting) update accounts set pence = pence + 10 where id = 1    -> UPDATE 1
+  -- B was let through
+  B> commit    -> COMMIT
+  A> (the waiting) update accounts set pence = pence + 10 where id = 2
+      !! 40P01 deadlock detected   [block: E]
+  -- 40P01 arrived on A's statement
+  -- A runs its body again
+  A> begin isolation level read committed    -> BEGIN
+  A> update accounts set pence = pence - 10 where id = 1    -> UPDATE 1
+  A> update accounts set pence = pence + 10 where id = 2    -> UPDATE 1
+  A> commit    -> COMMIT
+  -- A's second run: moved
+  => accounts: [('1', '100'), ('2', '100')]
+
+== 5. a deadlock, serializable
+  A> begin isolation level serializable    -> BEGIN
+  B> begin isolation level serializable    -> BEGIN
+  A> update accounts set pence = pence - 10 where id = 1    -> UPDATE 1
+  B> update accounts set pence = pence - 10 where id = 2    -> UPDATE 1
+  A> update accounts set pence = pence + 10 where id = 2    ... WAITS
+  B> update accounts set pence = pence + 10 where id = 1    ... WAITS
+  B> (the waiting) update accounts set pence = pence + 10 where id = 1    -> UPDATE 1
+  -- B was let through
+  B> commit    -> COMMIT
+  A> (the waiting) update accounts set pence = pence + 10 where id = 2
+      !! 40P01 deadlock detected   [block: E]
+  -- 40P01 arrived on A's statement
+  -- A runs its body again
+  A> begin isolation level serializable    -> BEGIN
+  A> update accounts set pence = pence - 10 where id = 1    -> UPDATE 1
+  A> update accounts set pence = pence + 10 where id = 2    -> UPDATE 1
+  A> commit    -> COMMIT
+  -- A's second run: moved
+  => accounts: [('1', '100'), ('2', '100')]
+
+== 6. the connection lost at COMMIT; the relay swallowed COMMIT
+  A> begin isolation level serializable    -> BEGIN
+  A> select seats from events where id = 1    -> [('2',)]
+  A> select count(*) from bookings where event = 1    -> [('0',)]
+  A> insert into bookings (event, who) values (1, 'ada')    -> INSERT 0 1
+  A> commit
+      !! no answer: the connection closed
+  => bookings: []
+
+== 6. the connection lost at COMMIT; the relay passed COMMIT on
+  A> begin isolation level serializable    -> BEGIN
+  A> select seats from events where id = 1    -> [('2',)]
+  A> select count(*) from bookings where event = 1    -> [('0',)]
+  A> insert into bookings (event, who) values (1, 'ada')    -> INSERT 0 1
+  A> commit
+      !! no answer: the connection closed
+  => bookings: [('ada',)]
+
+== 6. the connection lost at COMMIT; the relay passed COMMIT on; the body is run again blindly
+  A> begin isolation level serializable    -> BEGIN
+  A> select seats from events where id = 1    -> [('2',)]
+  A> select count(*) from bookings where event = 1    -> [('0',)]
+  A> insert into bookings (event, who) values (1, 'ada')    -> INSERT 0 1
+  A> commit
+      !! no answer: the connection closed
+  => bookings: [('ada',)]
+  A'> begin isolation level serializable    -> BEGIN
+  A'> select seats from events where id = 1    -> [('2',)]
+  A'> select count(*) from bookings where event = 1    -> [('1',)]
+  A'> insert into bookings (event, who) values (1, 'ada')    -> INSERT 0 1
+  -- the body again: booked
+  A'> commit    -> COMMIT
+  => bookings: [('ada',), ('ada',)]
+
+== 7. 200 rounds of two bookings, read committed, statements alternating, 0 bookings there already over 4 events
+  => the count's plan: Filter: (event = 1)
+  => {'committed': 400, 'runs': 400, 'most tries': 1, 'same event: 40001 on a statement': 0, 'same event: 40001 at COMMIT': 0, 'other event: 40001 on a statement': 0, 'other event: 40001 at COMMIT': 0, 'rounds on the same event': 42}
+  => statements sent, rollbacks included: 2000 for 400 bookings saved (400 asked for; 5 each when nothing is run again)
+
+== 7. 200 rounds of two bookings, serializable, one after the other, 0 bookings there already over 4 events
+  => the count's plan: Filter: (event = 1)
+  => {'committed': 400, 'runs': 400, 'most tries': 1, 'same event: 40001 on a statement': 0, 'same event: 40001 at COMMIT': 0, 'other event: 40001 on a statement': 0, 'other event: 40001 at COMMIT': 0, 'rounds on the same event': 42}
+  => statements sent, rollbacks included: 2000 for 400 bookings saved (400 asked for; 5 each when nothing is run again)
+
+== 7. 200 rounds of two bookings, serializable, statements alternating, 0 bookings there already over 4 events
+  => the count's plan: Index Cond: (event = 1)
+  => {'committed': 400, 'runs': 600, 'most tries': 2, 'same event: 40001 on a statement': 0, 'same event: 40001 at COMMIT': 42, 'other event: 40001 on a statement': 0, 'other event: 40001 at COMMIT': 158, 'rounds on the same event': 42}
+  => statements sent, rollbacks included: 3200 for 400 bookings saved (400 asked for; 5 each when nothing is run again)
+
+== 7. 200 rounds of two bookings, serializable, statements alternating, 20000 bookings there already over 4 events
+  => the count's plan: Index Cond: (event = 1)
+  => {'committed': 400, 'runs': 600, 'most tries': 2, 'same event: 40001 on a statement': 0, 'same event: 40001 at COMMIT': 42, 'other event: 40001 on a statement': 0, 'other event: 40001 at COMMIT': 158, 'rounds on the same event': 42}
+  => statements sent, rollbacks included: 3200 for 400 bookings saved (400 asked for; 5 each when nothing is run again)
+
+== 7. 200 rounds of two bookings, serializable, statements alternating, 20000 bookings there already over 2000 events
+  => the count's plan: Index Cond: (event = 500)
+  => {'committed': 400, 'runs': 442, 'most tries': 2, 'same event: 40001 on a statement': 0, 'same event: 40001 at COMMIT': 42, 'other event: 40001 on a statement': 0, 'other event: 40001 at COMMIT': 0, 'rounds on the same event': 42}
+  => statements sent, rollbacks included: 2252 for 400 bookings saved (400 asked for; 5 each when nothing is run again)
+
+== 8. a refusal on what was read, serializable; the refusing transaction ends with ROLLBACK
+  receipt> begin isolation level serializable    -> BEGIN
+  receipt> select batch from control    -> [('1',)]
+  receipt> insert into receipts (batch, amount) values (1, 100)    -> INSERT 0 1
+  close> begin isolation level serializable    -> BEGIN
+  close> update control set batch = batch + 1    -> UPDATE 1
+  close> commit    -> COMMIT
+  report> begin isolation level serializable    -> BEGIN
+  report> select batch from control    -> [('2',)]
+  report> select coalesce(sum(amount), 0) from receipts where batch = 1    -> [('10',)]
+  -- the report refuses: batch 1 is closed with 10, under the 50 needed
+  report> rollback    -> ROLLBACK
+  receipt> commit
+      !! 40001 could not serialize access due to read/write dependencies among transactions   [block: I]
+  -- 40001 arrived on the receipt's COMMIT; its body again:
+  receipt> begin isolation level serializable    -> BEGIN
+  receipt> select batch from control    -> [('2',)]
+  receipt> insert into receipts (batch, amount) values (2, 100)    -> INSERT 0 1
+  receipt> commit    -> COMMIT
+  => refused because closed batch 1 held 10; closed batch 1 holds 10: the refusal was RIGHT
+
+== 8. a refusal on what was read, serializable; the refusing transaction ends with COMMIT
+  receipt> begin isolation level serializable    -> BEGIN
+  receipt> select batch from control    -> [('1',)]
+  receipt> insert into receipts (batch, amount) values (1, 100)    -> INSERT 0 1
+  close> begin isolation level serializable    -> BEGIN
+  close> update control set batch = batch + 1    -> UPDATE 1
+  close> commit    -> COMMIT
+  report> begin isolation level serializable    -> BEGIN
+  report> select batch from control    -> [('2',)]
+  report> select coalesce(sum(amount), 0) from receipts where batch = 1    -> [('10',)]
+  -- the report refuses: batch 1 is closed with 10, under the 50 needed
+  report> commit    -> COMMIT
+  receipt> commit
+      !! 40001 could not serialize access due to read/write dependencies among transactions   [block: I]
+  -- 40001 arrived on the receipt's COMMIT; its body again:
+  receipt> begin isolation level serializable    -> BEGIN
+  receipt> select batch from control    -> [('2',)]
+  receipt> insert into receipts (batch, amount) values (2, 100)    -> INSERT 0 1
+  receipt> commit    -> COMMIT
+  => refused because closed batch 1 held 10; closed batch 1 holds 10: the refusal was RIGHT
+
+== 8. a refusal on what was read, serializable; the refusing transaction ends with ROLLBACK TO, then COMMIT
+  receipt> begin isolation level serializable    -> BEGIN
+  receipt> select batch from control    -> [('1',)]
+  receipt> insert into receipts (batch, amount) values (1, 100)    -> INSERT 0 1
+  close> begin isolation level serializable    -> BEGIN
+  close> update control set batch = batch + 1    -> UPDATE 1
+  close> commit    -> COMMIT
+  report> begin isolation level serializable    -> BEGIN
+  report> savepoint body    -> SAVEPOINT
+  report> select batch from control    -> [('2',)]
+  report> select coalesce(sum(amount), 0) from receipts where batch = 1    -> [('10',)]
+  -- the report refuses: batch 1 is closed with 10, under the 50 needed
+  report> rollback to savepoint body    -> ROLLBACK
+  report> commit    -> COMMIT
+  receipt> commit
+      !! 40001 could not serialize access due to read/write dependencies among transactions   [block: I]
+  -- 40001 arrived on the receipt's COMMIT; its body again:
+  receipt> begin isolation level serializable    -> BEGIN
+  receipt> select batch from control    -> [('2',)]
+  receipt> insert into receipts (batch, amount) values (2, 100)    -> INSERT 0 1
+  receipt> commit    -> COMMIT
+  => refused because closed batch 1 held 10; closed batch 1 holds 10: the refusal was RIGHT
+
+== 9. after 40001 on a statement: ROLLBACK TO a savepoint and go on?
+  A> begin isolation level serializable    -> BEGIN
+  B> begin isolation level serializable    -> BEGIN
+  B> savepoint part    -> SAVEPOINT
+  A> select count(*) from bookings where event = 1    -> [('0',)]
+  B> select count(*) from bookings where event = 1    -> [('0',)]
+  A> insert into bookings (event, who) values (1, 'ada')    -> INSERT 0 1
+  A> commit    -> COMMIT
+  B> insert into bookings (event, who) values (1, 'bob')
+      !! 40001 could not serialize access due to read/write dependencies among transactions   [block: E]
+  B> rollback to savepoint part    -> ROLLBACK
+  B> select count(*) from bookings where event = 1    -> [('0',)]
+  B> insert into bookings (event, who) values (1, 'bob')
+      !! 40001 could not serialize access due to read/write dependencies among transactions   [block: E]
+  B> commit    -> ROLLBACK
+  => bookings for 1 seat: [('ada',)]
+
+== 10. one code twice, serializable, a unique index, nobody looks first; B inserts with a plain insert in a savepoint
+  A> begin isolation level serializable    -> BEGIN
+  B> begin isolation level serializable    -> BEGIN
+  B> select count(*) from vouchers    -> [('0',)]
+  A> insert into vouchers values ('XMAS', 'ada')    -> INSERT 0 1
+  B> savepoint clash    -> SAVEPOINT
+  B> insert into vouchers values ('XMAS', 'bob')    ... WAITS
+  A> commit    -> COMMIT
+  B> (the waiting) insert into vouchers values ('XMAS', 'bob')
+      !! 23505 duplicate key value violates unique constraint "vouchers_code_key"   [block: E]
+  B> rollback to savepoint clash    -> ROLLBACK
+  -- B is told the code is taken, and looks:
+  B> select who from vouchers where code = 'XMAS'    -> SELECT 0
+  -- taken, by a row B cannot see: in no order of A and B does that happen
+  B> commit    -> COMMIT
+
+== 10. one code twice, serializable, a unique index, nobody looks first; B inserts with on conflict do nothing
+  A> begin isolation level serializable    -> BEGIN
+  B> begin isolation level serializable    -> BEGIN
+  B> select count(*) from vouchers    -> [('0',)]
+  A> insert into vouchers values ('XMAS', 'ada')    -> INSERT 0 1
+  B> insert into vouchers values ('XMAS', 'bob') on conflict do nothing returning who    ... WAITS
+  A> commit    -> COMMIT
+  B> (the waiting) insert into vouchers values ('XMAS', 'bob') on conflict do nothing returning who
+      !! 40001 could not serialize access due to concurrent update   [block: E]
+  -- B's body again:
+  B> begin isolation level serializable    -> BEGIN
+  B> select count(*) from vouchers    -> [('1',)]
+  B> insert into vouchers values ('XMAS', 'bob') on conflict do nothing returning who    -> INSERT 0 0
+  -- no row came back, so the code is taken: True
+  B> select who from vouchers where code = 'XMAS'    -> [('ada',)]
+  B> commit    -> COMMIT

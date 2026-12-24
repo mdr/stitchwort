@@ -2,6 +2,8 @@ import Http.Reading (More, Complete, Refused)
 
 --| `Http.serve`: a service on a port.
 --|
+--|   -- … the program's own `routes`
+--|
 --|   def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes
 --|
 --| It listens, and then for ever: takes one connection, reads one request
@@ -115,6 +117,9 @@ def Http.Serve.why: (error: Net.Error) → Text
   | Net.Error.TooSlow => "the caller didn't take the bytes in time"
   | Net.Error.Stale => "the connection is closed"
   | Net.Error.TooMany => "too many connections are open"
+  | Net.Error.NoSuchName => "no address was found for the name"
+  | Net.Error.Refused => "nothing is listening there"
+  | Net.Error.TimedOut => "no connection was made in time"
   | Net.Error.Other why => why
 
 --| The address an interface listens at.
@@ -277,7 +282,7 @@ def Http.serveOver (host: Http.Serve.Host r) (reach: Net.Interface) (port: Nat)
 --|
 --| ```
 --| def respond (request: Http.Request): {Throw Http.ApiError, Fail, Log} Http.Response :=
---|   Http.Routes.respond [...] request
+--|   Http.Routes.respond […] request
 --|
 --| def main(): {IO, Fail, Partial} () := Log.print (() => Http.serveWith respond)
 --| ```

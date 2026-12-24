@@ -829,8 +829,83 @@ fn rewrite_goal_inner(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Ter
             }
         };
     }
+    if !steps.last().is_some_and(|step| step.kept_if) {
+        return close_rewrite(cx, body.as_deref(), rules, &goal, steps);
+    }
+    // The last rule took an `if` to its branch, and the branch may hold an
+    // `if` on the same test (`if a: p then (if b: p then … else …) else …`),
+    // which the step left as it was. Where the rest fails on that, the rule
+    // is applied to each such `if` in turn, as writing it again would, so
+    // that one `rewrite` reaches what one `match` or `cases` does. Only
+    // then: a proof that checks without it is unchanged.
+    let before = Snapshot::take(cx);
+    let failed = match close_rewrite(cx, body.as_deref(), rules, &goal, steps.clone()) {
+        Err(e) if !fatal(&e) => e,
+        closed => return closed,
+    };
+    // With no `if` left on the rule's test, the failure and what it noted
+    // stand: nothing is run again, so a chain of such steps that fails costs
+    // what it did.
+    let test = &steps.last().expect("a step").sides.0;
+    if !holds_if_on(cx, &goal, test)? {
+        return Err(failed);
+    }
+    before.restore(cx);
+    let rule = rules.last().expect("a step's rule");
+    let taken = steps.len();
+    while steps.len() < taken + NESTED_IFS {
+        let attempt = Snapshot::take(cx);
+        let found = rewrite_once(
+            cx,
+            rule,
+            rules.len(),
+            Place::Goal,
+            &goal,
+            None,
+            body.as_deref(),
+            &mut remaining,
+            &mut stats,
+            None,
+        );
+        match found {
+            Ok(found) if !found.is_empty() && found.iter().all(|step| step.kept_if) => {
+                cx.e.take_rule();
+                goal = found.last().expect("not empty").goal.clone();
+                steps.extend(found);
+            }
+            Err(e) if fatal(&e) => return Err(e),
+            Ok(_) | Err(_) => {
+                attempt.restore(cx);
+                break;
+            }
+        }
+    }
+    if steps.len() == taken {
+        return Err(failed);
+    }
     close_rewrite(cx, body.as_deref(), rules, &goal, steps)
 }
+
+/// Whether `goal`, as it computes, holds an `if` on a decision
+/// ([`crate::carry::elim_helper`]) whose test is `test`.
+fn holds_if_on(cx: &Ctx, goal: &Value, test: &Value) -> Result<bool> {
+    let g = cx.g();
+    let Some(helper) = crate::carry::elim_helper(&g) else {
+        return Ok(false);
+    };
+    let test = cx.quote_unfolded(test)?;
+    let goal = cx.quote_unfolded(goal)?;
+    Ok(goal.subterms().any(|(t, under)| {
+        let (head, args) = t.spine_icit();
+        matches!(head.strip_loc(), Term::Def(id) if *id == helper)
+            && args.len() == 7
+            && crate::matching::same_shifted(&test, args[5].0, under, 0)
+    }))
+}
+
+/// How many `if`s inside one another, on one test, a rule of `rewrite` takes
+/// to their branches after the first.
+const NESTED_IFS: usize = 8;
 
 /// The rest of a goal `rewrite` once its rules have run: `body` (or
 /// `byComputing` without one) checked against the goal they left, carried
@@ -1063,6 +1138,7 @@ fn pending_metas(term: &Term) -> Vec<usize> {
 }
 
 /// One rule's rewrite of the goal (or of a target's type).
+#[derive(Clone)]
 struct Step {
     /// `x _ => G[x]`.
     motive: Term,
@@ -1087,6 +1163,8 @@ struct Step {
     open: bool,
     /// The rule as written after `rewrite` (`<- h`), when it is a name.
     rule_text: Option<String>,
+    /// Whether the step took an `if` to its branch ([`Carrying::KeepingIf`]).
+    kept_if: bool,
 }
 
 /// What the searches did, for [`report`].
@@ -1234,6 +1312,21 @@ pub(super) fn flip_mismatch(cx: &Ctx, proof: &Piped, dom: &Value) -> Diagnostic 
 /// Explicit arguments left off the end are unknowns, as if written `_`
 /// (`rewrite Nat.addComm` is `rewrite Nat.addComm _ _`).
 fn elaborate_rule(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Result<Equation> {
+    // A `rewrite` inside the rule's own proof (`e (rewrite ok)`) is no rule
+    // of the `rewrite repeatedly` this one may be listed in: it is inside a
+    // rule's proof instead, where the list says whether it takes an `if` to
+    // its branch ([`if_step_barred`]).
+    let skips = std::mem::replace(&mut cx.failure_skips_rule, false);
+    let inside = cx.in_rule_proof;
+    cx.in_rule_proof = inside || skips;
+    let equation = elaborate_rule_proof(cx, rule, place);
+    cx.failure_skips_rule = skips;
+    cx.in_rule_proof = inside;
+    equation
+}
+
+/// [`elaborate_rule`]'s work.
+fn elaborate_rule_proof(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Result<Equation> {
     if rule.unfold {
         return repeatedly::unfold_equation(cx, rule);
     }
@@ -2345,6 +2438,7 @@ fn replace_occurrences_as(
         && !cx.failure_skips_rule
         && !has_unknowns(shape)
         && !equation.open(&reading.quote(cx, &equation.lhs)?)
+        && !if_step_barred(cx)
     {
         let attempt = Snapshot::take(cx);
         let mut again = before;
@@ -2471,6 +2565,19 @@ fn holds_if(cx: &Ctx, shape: Shape) -> bool {
     };
     crate::carry::elim_helper(&cx.g())
         .is_some_and(|helper| crate::lift::defs(searched).any(|id| id == helper))
+}
+
+/// Whether a `rewrite` that could take an `if` to its branch here must not,
+/// because it is inside the proof of a rule of a `rewrite repeatedly` run
+/// for the first time: a rule whose proof fails is skipped, and a list that
+/// checks that way must go on checking that way. It notes that it was held,
+/// so that a list that fails is run again with the step.
+fn if_step_barred(cx: &Ctx) -> bool {
+    let barred = cx.in_rule_proof && !cx.rule_proofs_take_ifs;
+    if barred {
+        cx.e.attempt.held_if_step.set(true);
+    }
+    barred
 }
 
 /// Whether the terms `shape` keeps in the motive hold an unknown.
@@ -2733,6 +2840,7 @@ fn replace_occurrences_carrying(
             sides: Box::new((equation.lhs.clone(), equation.rhs.clone())),
             occurrences: found.matched,
             open,
+            kept_if: matches!(carrying, Carrying::KeepingIf),
             rule_text: match &rule.proof {
                 Expr::Var(name) => Some(format!(
                     "{}{}",
@@ -4027,6 +4135,58 @@ fn mentions_recent(term: &Term, under: usize, recent: usize) -> bool {
     })
 }
 
+/// Whether the occurrences replaced in a motive's `body` (its variable `x'`)
+/// are all inside proofs the compiler made of a decision's
+/// (`crate::carry::without_made_proofs`): what an `if` taken to its branch
+/// by an earlier step leaves of its test.
+fn only_in_made_proofs(cx: &Ctx, body: &Term) -> bool {
+    crate::carry::without_made_proofs(&cx.g(), body, cx.level() + 2)
+        .is_ok_and(|shown| !shown.mentions(1))
+}
+
+/// The refusal of a rule whose left side is only left where
+/// [`only_in_made_proofs`] says: there is nothing for it to rewrite, and
+/// replacing it inside those proofs would not type-check.
+fn nothing_left(cx: &Ctx, rule_span: Span, place: Place, lhs: &Value) -> Diagnostic {
+    // After a `match` or `cases` on the test, the rule's own left side is
+    // the constructor the arm is about (`ok: True = True`).
+    let decided = matches!(
+        force(&cx.g(), lhs.clone()),
+        Ok(Value::Ctor(..) | Value::Nat(_))
+    );
+    let lhs = shown(cx, lhs);
+    let (message, label, note) = match decided {
+        true => (
+            format!(
+                "`rewrite` has nothing to replace in {}: the rule's left side is `{lhs}` here",
+                place.the()
+            ),
+            "the test this rule is about is already decided here".to_string(),
+            format!(
+                "a `match` or `cases` above put `{lhs}` for the test and took the `if` on it to \
+                 its branch, so no test is left for a rule to replace"
+            ),
+        ),
+        false => (
+            format!(
+                "`rewrite` has no `{lhs}` left to replace in {}",
+                place.the()
+            ),
+            format!("the `if` on `{lhs}` is already at its branch"),
+            format!(
+                "an earlier step replaced `{lhs}` and took the `if` on it to its branch; what is \
+                 left of it is inside the proof that branch was given, which changes nothing {} \
+                 says",
+                place.the()
+            ),
+        ),
+    };
+    Diagnostic::error("E-REWRITE-MOTIVE", message)
+        .with_label(rule_span, label)
+        .with_note(note)
+        .with_note("drop this rule")
+}
+
 /// Checks that `x _ => body` is a motive: the body is a type with `x` of
 /// the equation's type and `_ : rhs = x` in scope (`rhs` is the side `J`
 /// starts from). The kernel would reject a `J` whose motive isn't, but here
@@ -4086,6 +4246,7 @@ fn check_motive(
     match kernel::check_type(&mut kcx, body) {
         Ok(_) => Ok(Motive::Checked),
         Err(e) if fatal(&e) => Err(e),
+        Err(_) if only_in_made_proofs(cx, body) => Err(nothing_left(cx, rule_span, place, lhs)),
         Err(e) => Err(Diagnostic::error(
             "E-REWRITE-MOTIVE",
             format!(

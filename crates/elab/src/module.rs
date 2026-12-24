@@ -293,9 +293,10 @@ pub(crate) struct ModuleState {
     /// filed under it.
     pub shadow_hit: Option<crate::cache::Key>,
     /// The items that stand for the instances marks ask for (`@[json]`),
-    /// each a placeholder the parser left (`derive_mark.rs`).
+    /// each a placeholder made from the type's attributes (`marks::read`,
+    /// `derive_mark.rs`).
     pub marked: HashMap<usize, MarkedItem>,
-    /// The types whose mark the parser refused, each at its mark.
+    /// The types whose mark is refused, each at its mark.
     pub refused_marks: Vec<ast::Name>,
 }
 
@@ -313,7 +314,7 @@ struct MayUse {
 /// A placeholder for the instance a mark asks for.
 #[derive(Clone)]
 pub(crate) struct MarkedItem {
-    pub marked: Rc<stitchwort_syntax::marks::Marked>,
+    pub marked: Rc<crate::marks::Marked>,
     /// The item that declares the marked type.
     pub ty: usize,
 }
@@ -590,8 +591,13 @@ impl Elaborator {
         if !std::mem::take(&mut self.unit.skip_navigation_walk) {
             self.walk_for_navigation(&files.iter().map(|f| f.module).collect::<Vec<_>>());
         }
-        let (items, decl_spans) = self.collect(files, &mut diagnostics);
-        self.note_marked(files, &items);
+        // What the attributes on each file's types ask for. The placeholders
+        // are items of the module that no file declares, so they are kept
+        // here for as long as the items are.
+        let marks: Vec<crate::marks::Reading> =
+            files.iter().map(|f| crate::marks::read(f.module)).collect();
+        let (items, decl_spans) = self.collect(files, &marks, &mut diagnostics);
+        self.note_marked(files, &marks, &items);
         // Claimed again by now, if this follows a failed replay. Not by a
         // library file the replay loaded (`elaborate_namespace(None, ..)`):
         // the namespace whose replay failed hasn't claimed its names yet.
@@ -1734,6 +1740,7 @@ impl Elaborator {
     fn collect<'m>(
         &mut self,
         files: &[SourceUnit<'m>],
+        marks: &'m [crate::marks::Reading],
         diagnostics: &mut Vec<(usize, Diagnostic)>,
     ) -> (Vec<Item<'m>>, Vec<Span>) {
         let mut items = Vec::new();
@@ -1745,7 +1752,22 @@ impl Elaborator {
             let decls: &'m [Decl] = &unit.module.decls;
             let base = decl_spans.len();
             file_starts.push(base);
-            decl_spans.extend(decls.iter().map(Decl::span));
+            // A placeholder's position is the one after its type's, as if
+            // it were written there. `shift[i]` is how many come before
+            // declaration `i`.
+            let placeholders = &marks[file].placeholders;
+            let mut shift = Vec::with_capacity(decls.len());
+            for (local, decl) in decls.iter().enumerate() {
+                shift.push(decl_spans.len() - base - local);
+                decl_spans.push(decl.span());
+                decl_spans.extend(
+                    (placeholders.iter().filter(|p| p.ty == local)).map(|p| p.signature.span()),
+                );
+            }
+            diagnostics.extend(
+                (marks[file].errors.iter())
+                    .map(|(local, d)| (base + local + shift[*local], d.clone())),
+            );
             let mut i = 0;
             while i < decls.len() {
                 let equations_for = |name: &str, from: usize| {
@@ -1758,7 +1780,7 @@ impl Elaborator {
                     j
                 };
                 let local = i;
-                let position = base + local;
+                let position = base + local + shift[local];
                 let (decl, equations) = match &decls[i] {
                     Decl::Signature { name, .. } => {
                         let end = equations_for(&name.text, i + 1);
@@ -1853,6 +1875,36 @@ impl Elaborator {
                     equations,
                     position,
                 });
+                for (n, placeholder) in (placeholders.iter().filter(|p| p.ty == local)).enumerate()
+                {
+                    let decl = &placeholder.signature;
+                    let Decl::Signature { name, .. } = decl else {
+                        unreachable!("a placeholder is a signature")
+                    };
+                    self.unit.module.items.push(ItemInfo {
+                        name: name.text.clone(),
+                        span: name.span,
+                        position: position + 1 + n,
+                        file,
+                        kind: Kind::Def,
+                        synonym: false,
+                        deps: Vec::new(),
+                        component: 0,
+                        status: Status::Waiting,
+                        decides: false,
+                        function: false,
+                        instance: true,
+                        interface: None,
+                        head: None,
+                        ran_out: false,
+                        reading: crate::reading::written_reading(decl),
+                    });
+                    items.push(Item {
+                        decl,
+                        equations: &decls[..0],
+                        position: position + 1 + n,
+                    });
+                }
             }
         }
         // Names without a qualifier, then each file's imports of the library's,
@@ -1874,9 +1926,10 @@ impl Elaborator {
                     let (d, fatal) = *d;
                     // Two marked types of one name: the types' error says so.
                     if fatal
-                        && files[self.unit.module.items[index].file]
-                            .module
-                            .is_placeholder(item.decl)
+                        && (marks[self.unit.module.items[index].file]
+                            .placeholders
+                            .iter())
+                        .any(|p| std::ptr::eq(&p.signature, item.decl))
                     {
                         left_out.insert(index);
                         continue;
@@ -2777,30 +2830,29 @@ impl Elaborator {
     }
 
     /// Notes which of `items` are placeholders for the instances marks ask
-    /// for, by the list the parser left with each file.
-    fn note_marked(&mut self, files: &[SourceUnit], items: &[Item]) {
-        if files.iter().all(|f| f.module.marked.is_empty()) {
-            return;
-        }
-        self.unit.module.refused_marks = (files.iter())
-            .flat_map(|f| f.module.refused_marks.iter().cloned())
+    /// for, each with its type's item, and the types whose mark is refused.
+    fn note_marked(
+        &mut self,
+        files: &[SourceUnit],
+        marks: &[crate::marks::Reading],
+        items: &[Item],
+    ) {
+        self.unit.module.refused_marks = (marks.iter())
+            .flat_map(|reading| reading.refused.iter().cloned())
             .collect();
         for (i, item) in items.iter().enumerate() {
-            let Decl::Signature { name, .. } = item.decl else {
-                continue;
-            };
             let file = self.unit.module.items[i].file;
-            let Some(marked) = (files[file].module.marked.iter())
-                .find(|marked| marked.instance_name() == name.text)
+            let Some(placeholder) =
+                (marks[file].placeholders.iter()).find(|p| std::ptr::eq(&p.signature, item.decl))
             else {
                 continue;
             };
-            let ty = items.iter().enumerate().position(|(j, other)| {
-                self.unit.module.items[j].file == file
-                    && matches!(other.decl, Decl::Data { name, .. } if name.text == marked.name().text)
-            });
-            if let Some(ty) = ty {
-                let marked = Rc::new(marked.clone());
+            let declares = &files[file].module.decls[placeholder.ty];
+            if let Some(ty) = items
+                .iter()
+                .position(|other| std::ptr::eq(other.decl, declares))
+            {
+                let marked = placeholder.marked.clone();
                 (self.unit.module.marked).insert(i, MarkedItem { marked, ty });
             }
         }

@@ -378,6 +378,40 @@ theorem quoteNeverOver ∀ (ask: Ask) (given: Quote)
 
 `Throw.toResult` runs the handler and gives `Ok` with its quote or `Err` with its refusal, so the statement reads: whenever `quote` answers, the answer is at most £47.50. The proof follows the handler's three decisions, one `match` inside the other as the handler makes them, each with only the arm in which it went on: a weight, a zone, and `False` for the `if`. The postcode is only looked at once the weight is accepted, so there is nothing to decide about it until then, and a single `match` on both wouldn't find the second. Where it refused, `answered` would say that an `Err` equals an `Ok`, and the compiler drops those arms itself; where it answered, the quote is `Tariff.pence zone weight`, and the first theorem finishes it. (When you split with `if heavy: … then … else …` instead, the refusing branch is still yours to close, and `cases` closes it.) Chapter 10 has the tools.
 
+Both theorems are about one function. A fact about the service says something of every route at once, and of the answers no route gives:
+
+<!-- snippet: quotes.sw#every-answer -->
+```stitchwort
+--| Whatever is asked, the answer says it is JSON: each route's, a
+--| refusal's, and the 404 and 405 for an address or a method the service
+--| doesn't have.
+theorem everyAnswerIsJson ∀ (request: Http.Request):
+    (routes.answer request).headers.get "content-type" = Some "application/json" :=
+  Http.Routes.everyAnswer routes request
+    (answer => (answer ()).headers.get "content-type" = Some "application/json")
+    byComputing
+    (allowed => byComputing)
+    (
+      Http.Route.onKeeps _ _ _ _ _
+        (ask =>
+          match reify (() => quote ask) with
+            | return _ => byComputing
+            | Throw.raise refusal, _ => byComputing)
+        (error bad => byComputing),
+      Http.Route.onKeeps _ _ _ _ _
+        (found =>
+          match reify (() => zoneRate found.fst found.snd) with
+            | return _ => byComputing
+            | Throw.raise refusal, _ => byComputing)
+        (error bad => byComputing),
+      ()
+    )
+```
+
+`Http.Routes.everyAnswer` walks the list of routes as it is written. It takes the routes, the request, and the property as a function of the answer (a thunk, `answer ()`, because routes may perform abilities). Then come the proofs: that the property holds of the library's 404, of its 405 whatever methods it lists, and one proof for each route in order, with `()` to end them. `Http.Route.onKeeps` is the proof for a route made with `Route.on` (`Http.Route.fixedKeeps` for `Route.fixed`): its first function is given whatever the path's holes held and proves the property of the handler's answer, and its second proves it of the 400 for a query or a body that doesn't read. Inside the first, the goal is about `Http.ok (quote ask)` as the service runs it, and `match reify` says the two things `quote` can do: return, or refuse. Add a route and the theorem stops compiling until the new route has its proof.
+
+Where a theorem is about some requests only, a route whose method can't be the request's is dismissed in a line: with `looking: request.method = Get` in scope, a `Post` route's proof is `Http.Route.skips _ _ _ (rewrite looking)`. A theorem that depends on what a refusal's status is has it: `bad` says the refusal is a 400, all a path refuses with, and [examples/notes.sw](examples/notes.sw) uses it to prove that nothing but a POST is ever answered 201, in a service with a query parameter, bodies and routes under a prefix. A service whose handlers keep state can have such a fact too, stated round the handlers that run it: chapter 13 says how far that goes today.
+
 ## Describing the service to other tools
 
 The routes are a list of values, so a function can read them. `Http.OpenApi.document` reads them into an [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0.html) document, the description that documentation pages and client generators take:
@@ -403,9 +437,10 @@ Before running somebody's service, or your own a year on, you can ask what it is
 <!-- output: audit quotes.sw --no-search -->
 ```
 What `main` trusts beyond the kernel (each explained by `--trust`):
-  outside itself, it can do 15 things:
-    IO.print, clock.now, clock.elapsed, clock.pause, env.get, net.listen, net.accept, net.receive,
-    net.send, net.finish, net.close, net.stopListening, stop.heed, stop.doing, stop.asked
+  outside itself, it can do 16 things:
+    IO.print, clock.now, clock.elapsed, clock.pause, env.get, net.listen, net.accept, net.connect,
+    net.receive, net.send, net.finish, net.close, net.stopListening, stop.heed, stop.doing,
+    stop.asked
   52 definitions run as the runtime's own code, not as written:
     Bytes.append, Bytes.concat, Bytes.decEq, Bytes.drop, Bytes.find, Bytes.get, Bytes.length,
     Bytes.slice, Bytes.startsWith, Bytes.take, Bytes.toText, Effect.bind, Effect.bindD,
@@ -415,10 +450,10 @@ What `main` trusts beyond the kernel (each explained by `--trust`):
     Text.compare, Text.concat, Text.contains, Text.decEq, Text.drop, Text.fromList, Text.join,
     Text.length, Text.repeat, Text.splitList, Text.take, Text.toInt, Text.toList, Text.toNat,
     Text.trim, Text.utf8
-audited 2 theorems and 37 generated lemmas: 0 failed, 0 with warnings, 39 passed
+audited 3 theorems and 37 generated lemmas: 0 failed, 0 with warnings, 40 passed
 ```
 
-The first list is every operation the program can perform outside itself. It prints, reads the clock, reads the environment (`env.get`, for `PORT`), and listens on a port. There is no `file.read`, so this service can't read a file, whatever a request says: the list is found from the code `main` reaches, not from a run. `--trust` explains each one, as in `net.listen  starts listening for connections on a port (in \`Net.real\`)`.
+The first list is every operation the program can perform outside itself. It prints, reads the clock, reads the environment (`env.get`, for `PORT`), and listens on a port. `net.connect` is there though this service calls nobody: `Http.serve` puts the real network on with `Net.real`, and a handler counts for every operation it could perform, so the list says a service on the network may connect out as well as listen. There is no `file.read`, so this service can't read a file, whatever a request says: the list is found from the code `main` reaches, not from a run. `--trust` explains each one, as in `net.listen  starts listening for connections on a port (in \`Net.real\`)`.
 
 The second list is the natives: definitions of numbers, text and bytes that the runtime runs as its own code, for speed. Your proofs are about the definitions as written; that the runtime's code agrees with them is tested, not proved, which is why they are named here.
 

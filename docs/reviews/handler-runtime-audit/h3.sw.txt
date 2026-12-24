@@ -1,0 +1,33 @@
+namespace Probe
+
+-- Host calls in a computation resumed twice: an operation before the choice
+-- is performed once, one after it once per branch, each answer read by its
+-- own request. Reference meaning, in this order:
+--   pre 1
+--   post 11
+--   post 12
+--   post 21
+--   post 22
+--   [111, 112, 121, 122]
+import Std (Host, IO, List)
+
+ability Choose where
+  choose: () → {Choose} Bool
+
+def allResults (prog: () → {Choose | e} a): {e} List a :=
+  handle prog() with
+    | return x => [x]
+    | Choose.choose u, k => List.append (k True) (k False)
+
+def echo (n: Nat): {IO} Nat := (IO.host ("wire.echo", Host.Wire.Number (OfNat n))).asNat
+
+def work(): {Choose, IO} Nat :=
+  let p := echo 1
+  IO.print "pre ${p}"
+  let a := if Choose.choose () then 1 else 2
+  let b := if Choose.choose () then 1 else 2
+  let q := echo (a * 10 + b)
+  IO.print "post ${q}"
+  p * 100 + q
+
+def main(): {IO} () := IO.print "${allResults work}"

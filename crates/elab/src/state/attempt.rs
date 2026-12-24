@@ -174,6 +174,11 @@ pub(crate) struct Attempt {
     pub(crate) calls_as_written: Cell<bool>,
     /// While `unify::unify_abstracting` runs. Set by a guard.
     pub(crate) abstracting: Cell<bool>,
+    /// Whether a `rewrite` inside the proof of a rule of `rewrite
+    /// repeatedly` was kept from taking an `if` to its branch
+    /// ([`crate::check::Ctx::in_rule_proof`]): the list is then worth
+    /// running again with that step, if it fails.
+    pub(crate) held_if_step: Cell<bool>,
     /// While `unify::unify_reading_arguments` runs. Set by a guard.
     pub(crate) reading_arguments: Cell<bool>,
     /// Whether `unify::solve` has solved an unknown by
@@ -309,6 +314,7 @@ impl Attempt {
             solving_arguments: _,
             calls_as_written: _,
             abstracting: _,
+            held_if_step: _,
             reading_arguments: _,
             read_an_argument: _,
             argument_checks: _,
@@ -372,6 +378,7 @@ impl Attempt {
             solving_arguments: _,
             calls_as_written: _,
             abstracting: _,
+            held_if_step: _,
             reading_arguments: _,
             read_an_argument: _,
             argument_checks: _,
@@ -451,6 +458,7 @@ impl Attempt {
             solving_arguments: _,
             calls_as_written: _,
             abstracting: _,
+            held_if_step: _,
             reading_arguments: _,
             read_an_argument: _,
             argument_checks: _,
@@ -519,6 +527,7 @@ impl Attempt {
             solving_arguments: _,
             calls_as_written: _,
             abstracting: _,
+            held_if_step: _,
             reading_arguments: _,
             read_an_argument: _,
             argument_checks: _,

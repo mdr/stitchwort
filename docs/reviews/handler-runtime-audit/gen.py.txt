@@ -1,0 +1,161 @@
+"""gen.py SEED COUNT DIR: random small handler programs over Tell, Ask, Choose,
+std's State Nat and Throw Nat; each file prints one line per handler order."""
+import random, sys
+ROW = "{Tell, Ask, Choose, State Nat, Throw Nat}"
+PRE = '''namespace Probe
+
+import Std (Array, List, Option, State, Throw)
+
+ability Tell where
+  tell: Nat → {Tell} ()
+
+ability Ask where
+  ask: Nat → {Ask} Nat
+  peek: () → {Ask} Nat
+
+ability Choose where
+  choose: () → {Choose} Bool
+
+def tells (prog: () → {Tell | e} a): {e} (a, List Nat) :=
+  handle prog() with
+    | return x => (x, [])
+    | Tell.tell n, k =>
+      let (x, rest) := k ()
+      (x, [n, ..rest])
+
+def count (prog: () → {Tell | e} a): {e} (a, Nat) :=
+  let run: Nat → {e} (a, Nat) :=
+    handle prog() with
+      | return x => st => (x, st)
+      | Tell.tell n, k => st => k () ((st * 7 + n) % 100003)
+  run 0
+
+def arrTells (prog: () → {Tell | e} a): {e} (a, List Nat) :=
+  let run: (Array Nat, Nat) → {e} (a, List Nat) :=
+    handle prog() with
+      | return x => (arr, i) => (x, arr.toList)
+      | Tell.tell n, k => (arr, i) => k () (arr.set (i % 4) ((arr.get (i % 4)).getOrElse 0 + n + i), i + 1)
+  run (Array.replicate 4 0, 0)
+
+def constAsk (prog: () → {Ask | e} a): {e} a :=
+  handle prog() with
+    | return x => x
+    | Ask.ask n, k => k (n + 1)
+    | Ask.peek u, k => k 5
+
+def pairAsk (prog: () → {Ask | e} a): {e} (a, Nat, Nat) :=
+  let run: (Nat, Nat) → {e} (a, Nat, Nat) :=
+    handle prog() with
+      | return x => (asked, peeked) => (x, asked, peeked)
+      | Ask.ask n, k => (asked, peeked) => k (asked + peeked) ((asked + n) % 1009, peeked)
+      | Ask.peek u, k => (asked, peeked) => k asked (asked, peeked + 1)
+  run (1, 0)
+
+def scaleAsk (prog: () → {Ask | e} a): {Ask | e} a :=
+  handle prog() with
+    | return x => x
+    | Ask.ask n, k => k (Ask.ask (n + 1) * 3 % 1009)
+    | Ask.peek u, k => k (Ask.peek () + Ask.ask 2)
+
+def allResults (prog: () → {Choose | e} a): {e} List a :=
+  handle prog() with
+    | return x => [x]
+    | Choose.choose u, k => List.append (k True) (k False)
+
+def reversed (prog: () → {Choose | e} a): {e} List a :=
+  handle prog() with
+    | return x => [x]
+    | Choose.choose u, k =>
+      let second := k False
+      List.append (k True) second
+
+def always (prog: () → {Choose | e} a): {e} a :=
+  handle prog() with
+    | return x => x
+    | Choose.choose u, k => k True
+
+def flip (prog: () → {Choose | e} a): {e} a :=
+  let run: Bool → {e} a :=
+    handle prog() with
+      | return x => b => x
+      | Choose.choose u, k => b => k b (not b)
+  run False
+
+def double (prog: () → {Tell | e} a): {Tell | e} a :=
+  handle prog() with
+    | return x => x
+    | Tell.tell n, k =>
+      Tell.tell (n + 1)
+      let r := k ()
+      Tell.tell n
+      r
+
+def stateRun (prog: () → {State Nat | e} a): {e} (Nat, a) := State.run 3 prog
+
+def thrown (prog: () → {Throw Nat | e} a): {e} Option a := Throw.toOption prog
+
+'''
+H = {"Tell": ["tells", "count", "arrTells"], "Ask": ["constAsk", "pairAsk"], "Choose": ["allResults", "reversed", "always", "flip"], "State": ["stateRun"], "Throw": ["thrown"]}
+class G:
+    def __init__(s, r): s.r = r; s.n = 0
+    def var(s, vs): return s.r.choice(vs)
+    def fresh(s): s.n += 1; return f"v{s.n}"
+    def atom(s, vs): return s.var(vs) if s.r.random() < 0.7 else str(s.r.randint(0, 9))
+    def expr(s, vs, fns, clos, depth):
+        r = s.r; a, b = s.atom(vs), s.atom(vs)
+        c = r.randint(0, 13)
+        if c == 0: return f"({a} * 3 + {b}) % 1009"
+        if c == 1: return f"Ask.ask {a}"
+        if c == 2: return "Ask.peek ()"
+        if c == 3: return "State.get ()"
+        if c == 4: return f"(if Choose.choose () then {a} else {b})"
+        if c == 5 and clos: return f"{r.choice(clos)} {a}"
+        if c == 6 and fns: return f"{r.choice(fns)} ({a} % 3)"
+        if c == 7 and depth < 2: return f"Throw.catch (err => (Tell.tell err; err + {b})) (() =>\n{s.block(vs, fns, clos, depth + 1, 3)})"
+        if c == 8 and depth < 2: return f"{r.choice(['double', 'scaleAsk', 'always', 'flip'])} (() =>\n{s.block(vs, fns, clos, depth + 1, 3)})"
+        if c == 9 and depth < 2: return f"(State.run {a} (() =>\n{s.block(vs, fns, clos, depth + 1, 3)})).fst"
+        if c == 10: return f"(if {a} % 3 == 0 then Throw.throw {b} else {a})"
+        if c == 11 and depth < 2: return f"(Throw.toOption [err := Nat] (() =>\n{s.block(vs, fns, clos, depth + 1, 3)})).getOrElse {b}"
+        if c == 12 and depth < 2: return f"(tells (() =>\n{s.block(vs, fns, clos, depth + 1, 3)})).snd.length"
+        return f"{a} + {b}"
+    def block(s, vs, fns, clos, depth, size):
+        r = s.r; ind = "  " * (depth + 2); vs = list(vs); clos = list(clos); out = []
+        for _ in range(r.randint(1, size)):
+            c = r.randint(0, 9)
+            a = s.atom(vs)
+            if c <= 3:
+                v = s.fresh(); out.append(f"{ind}let {v} := {s.expr(vs, fns, clos, depth)}"); vs.append(v)
+            elif c == 4: out.append(f"{ind}Tell.tell {a}")
+            elif c == 5: out.append(f"{ind}State.put {a}")
+            elif c == 6: out.append(f"{ind}State.modify (s => (s * 3 + {a}) % 1009)")
+            elif c == 7: out.append(f"{ind}if {a} % 4 == 1 then Throw.throw {s.atom(vs)} else ()")
+            elif c == 8:
+                f = s.fresh(); x = s.fresh()
+                out.append(f"{ind}let {f}: Nat → {ROW} Nat := {x} =>\n{s.block(vs + [x], fns, clos, depth + 1, 2)}"); clos.append(f)
+            else:
+                v = s.fresh(); out.append(f"{ind}let {v} := {s.expr(vs, fns, clos, depth)}"); vs.append(v)
+                out.append(f"{ind}if {v} % 2 == 0 then Tell.tell {v} else State.put {v}")
+        out.append(f"{ind}{s.expr(vs, fns, clos, depth) if r.random() < 0.5 else s.atom(vs)}")
+        return "\n".join(out)
+def program(seed):
+    r = random.Random(seed); g = G(r); out = [PRE]; fns = []
+    for i in range(r.randint(1, 3)):
+        name = f"f{i}"
+        rec = r.random() < 0.6
+        where = r.random() < 0.5
+        body = g.block(['n', 'rec0'] if rec and where else ['n'], fns, [], 0, 5)
+        if rec and where: body = f"    let rec0 := {name} n\n" + body
+        elif rec: body = body + f" + {name} n"
+        out.append(f"def {name}: Nat → {ROW} Nat\n  | 0 =>\n{g.block(['0'], fns, [], 0, 2)}\n  | Succ n =>\n{body}\n")
+        fns.append(name)
+    out.append("def main(): {IO} () :=")
+    for line in range(6):
+        order = ["Tell", "Ask", "Choose", "State", "Throw"]; r.shuffle(order)
+        e = f"{fns[-1]} {r.randint(0, 3)}"
+        if r.random() < 0.3: e = f"scaleAsk (() => {e})"
+        for ab in order: e = f"{r.choice(H[ab])} (() => {e})"
+        out.append(f"  IO.print \"l{line} ${{{e}}}\"")
+    return "\n".join(out) + "\n"
+seed, n, d = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+for i in range(n):
+    open(f"{d}/g{seed + i}.sw", "w").write(program(seed + i))

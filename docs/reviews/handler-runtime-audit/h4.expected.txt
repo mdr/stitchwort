@@ -1,0 +1,7 @@
+ask 3
+ask 4
+mid 34
+ask 9
+real 349
+(["ask 3", "ask 4", "mid 0", "ask 9", "words: none"], 0)
+words: deep ünï ✓

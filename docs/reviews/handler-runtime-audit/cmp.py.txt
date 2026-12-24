@@ -1,0 +1,45 @@
+"""cmp.py FILE.sw...: run each file on every runner, print where they differ."""
+import os, subprocess, sys, hashlib
+S = "/private/tmp/claude-550/s/318779087158/scratchpad"
+L = S + "/lane-7940"
+SW = S + "/ver-batch28/stitchwort"
+STD = "/Users/agent/repos/mdr/stitchwort/.claude/worktrees/SW-7940/crates/elab/src/std"
+RUNNERS = os.environ.get("RUNNERS", "ref m0 mach nat js bld opt").split()
+SECS = os.environ.get("SECS", "60")
+def capped(name, sh):
+    log = f"{L}/w/{name}.log"
+    r = subprocess.run(["zsh", S + "/capped-ns.sh", "1500", SECS, log, "/bin/sh", "-c", sh], capture_output=True, text=True, cwd=L + "/w")
+    return r.returncode
+def one(f):
+    base = os.path.basename(f)[:-3]
+    res = {}
+    for r in RUNNERS:
+        out, err = f"{L}/w/{base}.{r}.out", f"{L}/w/{base}.{r}.err"
+        if r in ("bld", "opt"):
+            exe = f"{L}/w/{base}.{r}.exe"
+            flag = "--optimize" if r == "opt" else "--native"
+            c = capped(base + "." + r + ".b", f"exec {SW} build {flag} --std-dir {STD} -o {exe} {f} > {err}.b 2>&1")
+            if c != 0:
+                res[r] = (f"BUILD-FAIL {c}", open(err + ".b", errors="replace").read()[-600:]); continue
+            c = capped(base + "." + r, f"exec {exe} > {out} 2> {err} < /dev/null")
+        else:
+            flag = {"ref": "--reference", "mach": "--machine", "nat": "--native", "js": "--js", "m0": "--machine", "n0": "--native"}[r]
+            env = "STITCHWORT_DIRECT=0 " if r in ("m0", "n0") else ""
+            c = capped(base + "." + r, f"{env}exec {SW} run {flag} --std-dir {STD} {f} > {out} 2> {err} < /dev/null")
+        res[r] = (c, open(out, errors="replace").read())
+    return res
+bad = 0
+for f in sys.argv[1:]:
+    res = one(f)
+    keys = {}
+    for r, v in res.items(): keys.setdefault(v, []).append(r)
+    if len(keys) == 1:
+        v = next(iter(keys))
+        print(f"SAME {os.path.basename(f)} exit {v[0]} {hashlib.md5(v[1].encode()).hexdigest()[:8]} lines {v[1].count(chr(10))}", flush=True)
+        if os.environ.get("SHOW"): print(v[1])
+    else:
+        bad += 1
+        print(f"DIFF {os.path.basename(f)}", flush=True)
+        for v, rs in keys.items():
+            print(f"  --- {' '.join(rs)}: exit {v[0]}\n" + "\n".join("    " + l for l in v[1].splitlines()[:60]), flush=True)
+print("DONE-CMP bad", bad)
