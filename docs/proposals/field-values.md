@@ -221,3 +221,57 @@ and a field value of `.steps` (`E-RECORD-UPDATE`), another field's stamp
 (`E-TYPE-MISMATCH`), the constructor by hand and a `match` on a stamp
 (`E-ABSTRACT`). No theorem of the library shows the stamp's constructor,
 so the unifier has nothing to fill one in from (that note's finding 1).
+
+## 9. Std.Sql taking fields: the places (SW-8021, before the library changes)
+
+[`parcel-service-with-fields.sw.txt`](field-values/parcel-service-with-fields.sw.txt)
+is the parcel service written the new way, a page to read.
+[`sql-places.sw`](field-values/sql-places.sw) has every place the library
+takes a column, on a cut-down copy of its types, **[run]**: the shape's
+`.with (.id)`, a link's two columns, keys and uniqueness, the made
+column (`made = Some (.id)`), `.where`, `.whereIs`, `.orderBy`, a join's
+sides (`Sql.ofLeft (.name)`), totals, changes, a condition alone in a
+theorem's statement, and a law applied to a field
+(`isSound (.owner) owner parcel holds`). All of them give the section a
+record to be a field of, some only after waiting for a later argument or
+the expected type. A statement about a condition still computes through
+the field on a variable row (`holds` is `False = True` in the `Some` case
+with no rewriting).
+
+- **A condition is read in one place.** `Sql.Test a` is a test of one
+  value (`Sql.is x`, `Sql.atLeast x`, `Sql.isNull`, `test.not`), and
+  `test.on field` is the `Sql.Condition row`. `.where field test`,
+  `.whereIs field x` and a table's `set` and `delete` all go through
+  `on`, so D4210's other reading (`Sql.is (.owner) owner`) is a change to
+  that one function's name and argument order.
+- **What needs more than the field.**
+  1. *A one-step condition can't be asked for.* The sketch gave each
+     function `[auto plain: field.steps.length = 1]`. Where the section
+     waits for its record (the shape's `.with (.id)`, `Sql.to (.owner)
+     "eve"` in a list of changes) the automatic argument is decided before
+     the section is, and is `E-AUTO-STUCK`
+     ([`sql-places-one-step.sw.txt`](field-values/sql-places-one-step.sw.txt)).
+     So the library asks no condition: a column's name is its field's
+     steps joined with `.`, which for a record's own field is the field's
+     name, and for `.weight.grams` is `weight.grams`, a name no table
+     has, so the database refuses the statement. A nested record
+     isn't `Sql.Stored`, so no table's shape can hold one today. The gap
+     in the compiler (an automatic argument that mentions a waiting
+     section should wait too) is worth its own ticket.
+  2. *A column of a joined table* is not a field of the join's row: a
+     left join's right side is an `Option`. It stays a function round the
+     field, `Sql.ofLeft (.due)`, `Sql.ofRight (.name)`, `Sql.ifAny
+     (.name)`.
+  3. *An order that isn't one field ascending* keeps `Sql.Order`:
+     `.orderBy (.grams)` for the common case, `.orderByThe
+     (Sql.descending (.grams))` and `.orderByThe Sql.byKey.ascending` for
+     the rest.
+  4. *A column whose name isn't the field's.* Neither service has one
+     (all 21 declared columns are named as their fields). Nothing is
+     built for it: a condition is made from the field alone, with no
+     table to ask, so a table's list of other names couldn't reach it. It
+     wants a mark on the field, once declared marks exist.
+- **The measure.** Column declarations: the parcel service 14 lines (11
+  columns), the trial's service 11 lines (10 columns), `sql-parcels.sw`
+  its own; all to none. Other lines change in place, one for one.
+

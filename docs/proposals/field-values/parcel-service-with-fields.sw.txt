@@ -1,0 +1,90 @@
+-- SW-8021: the parcel service (examples/accept/sql-service.sw) with fields
+-- for columns. A page to read, not checked: the library doesn't take
+-- fields yet. Every place it shows is checked on a cut-down copy of the
+-- library's types in sql-places.sw beside it.
+--
+-- Gone: the eleven column declarations, fourteen lines.
+--   def Parcels.id: Sql.Column Parcel Nat := { name = "id", get = .id, put = r x => { r | id = x } }
+--   … one per column of each table.
+
+def Depot.carriedBy: Sql.Link Depot Parcel Courier := {
+  table = "parcels",
+  column = Sql.field (.courier),          -- was Parcels.courier.field
+  rows = .parcels,
+  target = "couriers",
+  key = Sql.field (.id),                  -- was Couriers.id.field
+  targetRows = .couriers
+}
+
+def Parcels.table: Sql.Table Depot Parcel := {
+  name = "parcels",
+  shape = Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
+    { id, tracking, owner, grams, courier, delivered })
+    |> .with (.id)                        -- was .with Parcels.id
+    |> .with (.tracking)
+    |> .with (.owner)
+    |> .with (.grams)
+    |> .with (.courier)
+    |> .with (.delivered),
+  whole = parcel => byComputing,
+  key = Sql.unique (.id),                 -- was Parcels.id.unique
+  unique = [Sql.unique (.tracking)],
+  references = [Depot.carriedBy.out],
+  referredBy = [Depot.eventOf.back],
+  rows = .parcels,
+  put = depot rows => { depot | parcels = rows },
+  stored = depot rows => byComputing
+}
+
+-- Queries: the field, then the test of it.
+def parcelById (id: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .whereIs (.id) id
+
+def parcelsOf (owner: Text): Sql.Ordered Depot Parcel Parcel :=
+  Parcels.table.all |> .whereIs (.owner) owner |> .orderBy (.grams)
+--  was: |> .where (Parcels.owner.is owner) |> .orderBy Parcels.grams.ascending
+
+def carriedBy (courier: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .whereIs (.courier) (Some courier)
+
+-- Any other test: `.where field test`. A test is of one value and knows
+-- nothing of rows: `Sql.is x`, `Sql.atLeast x`, `Sql.atMost x`,
+-- `Sql.isNull`, `Sql.notNull`, and `test.not`.
+def heavy (least: Nat): Sql.Query Depot Parcel :=
+  Parcels.table.all |> .where (.grams) (Sql.atLeast least) |> .where (.courier) Sql.isNull
+
+-- Greatest first, and an order by something that isn't one field of the
+-- row, keep `Sql.Order`:
+--   |> .orderBy (.grams)                              ascending, the common case
+--   |> .orderByThe (Sql.descending (.grams))          was Parcels.grams.descending
+--   |> .orderByThe Sql.byKey.ascending                as now
+--   |> .orderByThe (Sql.ofLeft (.due)).ascending      was Loans.due.ofLeft.ascending
+
+-- Totals.
+def gramsByCourier: Sql.Ordered Depot (Sql.Group (Option Nat) Int) (Sql.Group (Option Nat) Int) :=
+  Parcels.table.all.groupBy (.courier) (Sql.sumOrZero (.grams)) |> .orderByThe Sql.byKey.ascending
+--  was: .groupBy Parcels.courier.expr Parcels.grams.expr.sumOrZero
+
+-- Changes.
+def deliver (id: Nat): Sql.Write Depot :=
+  Parcels.table.set [Sql.to (.delivered) True] (.id) (Sql.is id)
+    |> .then (Events.table.insert { id, parcel = id, kind = "delivered" })
+--  was: Parcels.table.set [Parcels.delivered.to True] (Parcels.id.is id)
+
+-- A condition standing alone (a statement, or two columns at once) is a
+-- test put on a field, `test.on field`, the one place a condition is read:
+--   theorem openMeans ∀ (loan: Loan) (holds: (Sql.isNull.on (.returned)).holds loan = True): loan.returned = None
+--   def stillOut (loan: Nat): Sql.Condition Loan := (Sql.is loan).on (.id) |> .and (Sql.isNull.on (.returned))
+--   … |> .whereThat (stillOut loan)
+
+-- Statements change only in how the column is written:
+theorem parcelsOfOwned ∀ (owner: Text) (depot: Depot) (parcel: Parcel)
+    (inQuery: parcel ∈ (Parcels.table.all |> .whereIs (.owner) owner).rows depot):
+    parcel.owner = owner :=
+  Sql.isSound (.owner) owner parcel (…)   -- was Sql.Column.isSound Parcels.owner owner parcel (…)
+
+-- Joins (the trial's service, Village/Desk.sw): the side is said by a
+-- function round the field, since a left join's right side is an Option
+-- and no field chain reaches into it.
+--   Loans.table.all.join Readers.table.all Library.borrower.toTarget
+--     |> .orderByThe (Sql.ofLeft (.due)).ascending
+--     |> .select (Sql.Shape.of (…) |> .with (Sql.ofLeft (.id)) |> .with (Sql.ofRight (.name)))
+--   Sql.ifAny (.name), Sql.ifAnyValue (.note)          was Readers.name.ifAny
