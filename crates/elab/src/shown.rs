@@ -187,6 +187,79 @@ pub fn cut_to(text: &str, limit: usize) -> String {
     cut
 }
 
+/// The most texts of a list that a note shows one to a line
+/// ([`texts_lines`]); the rest are counted.
+pub const TEXTS_SHOWN: usize = 12;
+
+/// The most characters of one such text that are shown: room for a message
+/// that quotes the SQL statement it is about.
+const TEXT_SHOWN: usize = 1000;
+
+/// No further text is shown once those shown have this many characters.
+const TEXTS_CHARS: usize = 4000;
+
+/// A list of `count` texts, of which `shown` are the first as they print,
+/// for a note: a count, then the texts one to a line, each up to
+/// [`TEXT_SHOWN`] characters, until they come to [`TEXTS_CHARS`] in all,
+/// and how many more there are. A check that lists what is wrong in words
+/// (`table.faults schema = []`) fails with its list as the only account of
+/// why, so the list is shown whole where it is of modest size. `None` for
+/// an empty list, and for one that fits in `line` characters as a list is
+/// written.
+pub fn texts_lines(count: usize, shown: &[String], line: usize) -> Option<String> {
+    let full = stitchwort_core::pretty::full_terms();
+    // `["a", "b"]`: two characters more for each text, brackets or `, `.
+    let on_one_line: usize = shown.iter().map(|t| t.chars().count() + 2).sum();
+    if count == 0 || (count == shown.len() && on_one_line <= line) {
+        return None;
+    }
+    let mut out = format!(
+        "a list of {count} text{}:",
+        if count == 1 { "" } else { "s" }
+    );
+    let (mut lines, mut used) = (0, 0);
+    for text in shown {
+        if used >= TEXTS_CHARS && !full {
+            break;
+        }
+        let text = cut_to(text, TEXT_SHOWN);
+        used += text.chars().count();
+        lines += 1;
+        out.push_str("\n  ");
+        out.push_str(&text);
+    }
+    if count > lines {
+        out.push_str(&format!("\n  … and {} more", count - lines));
+    }
+    Some(out)
+}
+
+/// [`texts_lines`] for a value read back: `term`, if it is a list whose
+/// first [`TEXTS_SHOWN`] elements are texts written out.
+pub fn texts_listed(g: &Ev, term: &Term, line: usize) -> Option<String> {
+    let is_list = |d: DataId| g.env.registry().is_data(Builtin::List, d);
+    let full = stitchwort_core::pretty::full_terms();
+    let (mut shown, mut count) = (Vec::new(), 0usize);
+    let mut rest = term.strip_loc();
+    loop {
+        match rest {
+            Term::Ctor(d, 0, _) if is_list(*d) => break,
+            Term::Ctor(d, 1, args) if is_list(*d) && args.len() == 2 => {
+                if full || count < TEXTS_SHOWN {
+                    if !is_text(g, &args[0]) {
+                        return None;
+                    }
+                    shown.push(stitchwort_core::pretty::term(g, &[], &args[0]));
+                }
+                count += 1;
+                rest = args[1].strip_loc();
+            }
+            _ => return None,
+        }
+    }
+    texts_lines(count, &shown, line)
+}
+
 /// Whether `term` is a text written out: every character known.
 pub fn is_text(g: &Ev, term: &Term) -> bool {
     text_chars(g, term).is_some()
