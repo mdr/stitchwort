@@ -541,6 +541,8 @@ def Http.Test.target (target: Text): (List Text, List (Text, Text)) :=
 --| (`[Http.Test.get "/a", Http.Test.get "/b"].map routes.answer`), not a
 --| list of targets, whose `target` in the function is not yet known
 --| (`E-AUTO-STUCK`).
+--| For an address made when the test runs, [`Http.Test.to`] makes the
+--| request from a path.
 def Http.Test.request (method: Http.Method) (target: Text)
     [auto served: Http.Target.served target = True] (body: Bytes):
     Http.Request :=

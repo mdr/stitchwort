@@ -378,6 +378,32 @@ The document is a `Json`: `document.toText` writes it, to a file from a small pr
 
 It says what the routes know: each address and method (with `HEAD` beside `GET`), `id` as a whole number because its hole is `Hole.nat`, the body of `POST /quotes` as an object with a `postcode` and `grams` up to 9007199254740991 because `Ask` is marked `@[json]` and `grams` is a `SafeNat`, and the refusals the library gives itself (400 for a body that doesn't read, 500 for a handler that fails). It doesn't say what a handler answers or refuses with: `quote`'s `Quote` has become a `Response` by the time the route sees it. `Http.OpenApi.undefined` lists the types the document refers to and doesn't define, which is none.
 
+## What it can touch
+
+Before running somebody's service, or your own a year on, you can ask what it is able to do to the machine. `stitchwort audit` checks a file's theorems, and for a file with a `main` it also lists what the program trusts that no proof covers:
+
+<!-- output: audit quotes.sw --no-search -->
+```
+What `main` trusts beyond the kernel (each explained by `--trust`):
+  outside itself, it can do 14 things:
+    IO.print, clock.now, clock.elapsed, clock.pause, net.listen, net.accept, net.receive, net.send,
+    net.finish, net.close, net.stopListening, stop.heed, stop.doing, stop.asked
+  50 definitions run as the runtime's own code, not as written:
+    Bytes.append, Bytes.concat, Bytes.decEq, Bytes.drop, Bytes.find, Bytes.get, Bytes.length,
+    Bytes.slice, Bytes.startsWith, Bytes.take, Bytes.toText, Effect.bind, Effect.bindD,
+    Effect.foldComp, Effect.foldD, Effect.lift, Effect.mapSig, Effect.now, Effect.pfix,
+    Effect.runPure, Effect.translate, Int.decEq, Int.natAbs, Int.neg, Int.sub, Int.toText, Nat.add,
+    Nat.divFuel, Nat.equal, Nat.leq, Nat.mul, Nat.sub, Nat.toInt, Nat.toText, Text.append,
+    Text.compare, Text.concat, Text.contains, Text.decEq, Text.drop, Text.fromList, Text.join,
+    Text.length, Text.splitList, Text.take, Text.toInt, Text.toList, Text.toNat, Text.trim,
+    Text.utf8
+audited 2 theorems and 35 generated lemmas: 0 failed, 0 with warnings, 37 passed
+```
+
+The first list is every operation the program can perform outside itself. It prints, reads the clock, and listens on a port. There is no `file.read` and no `env.get`, so this service can't read a file or the environment, whatever a request says: the list is found from the code `main` reaches, not from a run. `--trust` explains each one, as in `net.listen  starts listening for connections on a port (in \`Net.real\`)`.
+
+The second list is the natives: definitions of numbers, text and bytes that the runtime runs as its own code, for speed. Your proofs are about the definitions as written; that the runtime's code agrees with them is tested, not proved, which is why they are named here.
+
 ## What it can't do yet
 
 - No database and no HTTP client: a handler can compute, and that is all.
