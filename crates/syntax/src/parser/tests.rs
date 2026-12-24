@@ -179,6 +179,17 @@ fn a_row_outside_a_result_type_says_it_is_read_as_a_record() {
     ] {
         assert_eq!(body_error(row).1, ROW_AS_RECORD, "{row}");
     }
+    // As a type's argument it is called a row.
+    for row in [
+        "f (x: Routes {State Nat}) := x",
+        "f (x: Routes {Fail, Partial}) := x",
+    ] {
+        assert_eq!(
+            body_error(row).1,
+            "a row of abilities can't be a type's argument",
+            "{row}"
+        );
+    }
     // A record update left without its `|` keeps its own message.
     assert_eq!(
         body_error("{ P }").1,
