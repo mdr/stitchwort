@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MUTUAL-CONSTRUCTOR] Error: can't read a field of `Menu` in the declaration of `Item`, which is defined together with it
+   ╭─[ reject/group-field-read-parameters.sw:9:38 ]
+   │
+ 9 │   | Sub (menu: Menu n) (titled: menu.title = "x")
+   │                                      ──┬──  
+   │                                        ╰──── `Menu` isn't finished here
+   │ 
+   │ Note 1: the fields of data types defined together can mention the types, like `Menu`, but not what is inside their values: `Menu` has no fields until all of them are finished
+   │ 
+   │ Note 2: state this after the types instead: declare them without it, then a type that holds the value beside the fact, as in `type Checked = { value: Menu, fact: … }`
+───╯

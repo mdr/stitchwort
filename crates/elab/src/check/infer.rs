@@ -2192,7 +2192,7 @@ pub(crate) fn tuple_target_note(cx: &Ctx, value: &Value, note: TupleNote) -> Opt
     let g = cx.g();
     let shown = cx.show(value);
     match value {
-        Value::Data(d, _) if g.data(*d).record() => {
+        Value::Data(d, _) if g.data(*d).record() && !g.data(*d).ctors().is_empty() => {
             let fields = g.data(*d).ctors()[0]
                 .fields
                 .iter()
