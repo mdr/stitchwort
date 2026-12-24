@@ -70,6 +70,10 @@ Fix (small, the orchestrator's call):
   write goes there (the temporary file beside it), so the link survives.
 - Add both cases to the host tests, under `#[cfg(unix)]`.
 
+Decided since (SW-8205): a write to a pipe goes on waiting until somebody
+reads it, as in every Unix program, because an error in place of the wait
+would make `cat p & prog` fail now and then, whenever the write came first.
+
 ### H3. A test writes into `crates/cli/`, and the result is committed
 - `crates/cli/out.txt` (contents `written é`) is committed in `64cc7881c`.
 - The cause is `crates/cli/tests/running/build.rs:144`: `run_executable`

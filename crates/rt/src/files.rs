@@ -103,8 +103,10 @@ pub fn read(path: &Path) -> Result<String, Failure> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        // Without this, opening a pipe waits until somebody writes to it.
-        options.custom_flags(libc::O_NONBLOCK);
+        // Without the first, opening a pipe waits until somebody writes to
+        // it. Without the second, a terminal's path could make that
+        // terminal this process's own, whose hang-up would then end it.
+        options.custom_flags(libc::O_NONBLOCK | libc::O_NOCTTY);
     }
     let file = options.open(path).map_err(|e| failure(&e))?;
     // Asked of what was opened, not of the path, which may by now name
