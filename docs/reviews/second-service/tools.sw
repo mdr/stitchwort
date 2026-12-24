@@ -112,6 +112,37 @@ theorem Tool.noneLeftNotLent ∀ (tool: Tool) (none: tool.left = 0): tool.lendOn
   let ok := tool.ok
   cases
 
+--| A loan given back can't be given back again.
+theorem Desk.backOnce ∀ (desk after: Desk) (id: Nat)
+    (given: desk.giveBack id = Ok after):
+    after.giveBack id = Err AlreadyBack :=
+  match found: desk.loan id with
+    | Some loan =>
+      match back: loan.back with
+        | False =>
+          match zero: id == 0 with
+            | False =>
+              let read := List.getSetFound desk.loans (id - 1) { loan | back = True } loan found
+              cases
+
+--| Giving a loan back leaves every other loan as it was.
+theorem Desk.backKeepsOthers ∀ (desk after: Desk) (id other: Nat)
+    (given: desk.giveBack id = Ok after)
+    (differ: other ≠ id):
+    after.loan other = desk.loan other :=
+  match found: desk.loan id with
+    | Some loan =>
+      match back: loan.back with
+        | False =>
+          match zero: id == 0 with
+            | False =>
+              match otherZero: other == 0 with
+                | True => cases
+                | False =>
+                  let apart: other - 1 ≠ id - 1 := arithmetic
+                  let kept := List.getSetOther desk.loans (id - 1) { loan | back = True } (other - 1) apart
+                  cases
+
 -- What crosses the wire.
 
 @[json]
