@@ -52,6 +52,13 @@ context (a binder the unifier opened) keeps the mark it was opened with.
 ## What it should do
 
 - The three programs above check.
+- A constructor's written result may name another proof for a type's proof
+  parameter: `| Mk (h2: p): T p h2 0` in `type T (p: Prop) (h: p): Nat →
+  Type`, since `T p h2` is `T p h`
+  (`examples/accept/proof-parameter-in-constructor-result.sw`). It was
+  refused, because the parameter it was compared with had no mark.
+- A parameter typed late as data is still compared by value
+  (`examples/reject/lambda-parameter-typed-late-is-data.sw`).
 - Soundness is as it was. The mark is read from the variable's own type by
   the function `Ctx::bind` uses, so it is the mark the variable would have
   been given had its type been known at the binding; and the kernel checks

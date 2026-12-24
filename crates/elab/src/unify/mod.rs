@@ -60,7 +60,7 @@ pub(crate) struct Unifier<'a> {
     /// where there are none to read (the unit tests).
     pub(crate) instances: Option<&'a crate::state::Instances>,
     /// The types of the context's variables, by level, when the unifier was
-    /// made from a context ([`crate::check::Ctx::u`]): where a variable's
+    /// made from a context ([`crate::check::Ctx::u_typed`]): where a variable's
     /// mark is read from once its own says "unknown" ([`is_proof`]).
     pub(crate) types: Option<&'a [Value]>,
 }
@@ -149,6 +149,15 @@ pub(crate) fn is_proof(g: &Unifier<'_>, v: &Value) -> Result<ProofMark> {
 /// Nothing is kept, so a solution taken back leaves no stale mark. Unknown
 /// for a variable above the context (a binder opened here, which has its
 /// binder's mark already) and where the unifier has no context.
+///
+/// The values compared must be the context's own. An unmarked variable
+/// below the context's length that isn't the context's (one kept from a
+/// binding since left, or from a walk that counts from 0) is read by the
+/// type at its level. Rule I needs both sides to be proofs, so one side
+/// misread changes nothing when the other really is a proof; with both
+/// misread, two different values are called equal, which the kernel
+/// refuses if it reaches a term, and which can pick another candidate if
+/// it doesn't.
 fn late_mark(g: &Unifier<'_>, level: usize) -> Result<ProofMark> {
     let Some(types) = g.types else {
         return Ok(ProofMark::Unknown);
