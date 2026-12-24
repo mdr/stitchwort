@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `a.grams + b.grams ≤ 59999`
+   ╭─[ reject/arithmetic-record-field-model.sw:8:65 ]
+   │
+ 8 │ theorem tooStrong ∀ (a b: Weight): a.grams + b.grams < 60000 := arithmetic
+   │                                                                 ─────┬────  
+   │                                                                      ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: facts: `1 ≤ a.grams` (a.ok), `a.grams ≤ 30000` (a.ok), `1 ≤ b.grams` (b.ok), `b.grams ≤ 30000` (b.ok)
+   │ 
+   │ Note 2: atoms: `a.grams`, `b.grams`
+   │ 
+   │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): a.grams = 30000, b.grams = 30000
+───╯

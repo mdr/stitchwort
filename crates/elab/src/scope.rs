@@ -1532,6 +1532,23 @@ impl Elaborator {
         }
     }
 
+    /// The type whose constructor `written` names, hidden or not: a
+    /// constructor's name, or a `new` type's, which is its constructor's too.
+    pub(crate) fn ctor_data_named(&self, written: &str) -> Option<DataId> {
+        let global = match self.resolve_any(written) {
+            Resolved::Found { global, .. } => global,
+            Resolved::Ambiguous(keys, _) if self.new_type_pair(&keys) => {
+                let (_, ctor_key) = self.type_and_constructor(&keys)?;
+                self.scope.stored(ctor_key)?.0
+            }
+            _ => return None,
+        };
+        match global {
+            Global::Ctor(d, _) => Some(d),
+            _ => None,
+        }
+    }
+
     /// The abstract type whose representation `global` is, if the
     /// declaration being elaborated is outside its home: one of its
     /// constructors, or one of its fields (`abstract_types.rs`); with what
@@ -1978,6 +1995,21 @@ impl Elaborator {
         (!hidden.is_empty()).then(|| (key.to_string(), level, hidden))
     }
 
+    /// The note for `x`, a constructor where a field's type was written,
+    /// when it is also the name of a library type: which `x` means here,
+    /// and how the type is written.
+    pub(crate) fn constructor_hides_type_note(&self, x: &str) -> Option<String> {
+        let (key, _, hidden) = self.hidden_meanings(x)?;
+        let (library, _) = hidden.iter().find(|(k, _)| {
+            k.starts_with("Std.") && matches!(self.scope.get(k), Some((Global::Data(_), _)))
+        })?;
+        Some(format!(
+            "`{x}` here means the constructor `{}`, declared in this file; for the type, \
+             write `{library}`",
+            display(&key)
+        ))
+    }
+
     /// `d`, with a note saying what the short name `x` means here when that
     /// hides another meaning at a later level, and how to reach the hidden
     /// one: for an error whose cause may be that the other was meant.
@@ -2018,8 +2050,11 @@ impl Elaborator {
             how(&key, level),
             hidden_list.join(" and ")
         ));
+        // A name shown as `x` itself is written by its whole key
+        // (`Std.Nat`): `x` is what means something else here.
         let write: Vec<String> = (hidden.iter())
-            .map(|(k, _)| format!("`{}`", display(k)))
+            .map(|(k, _)| if display(k) == x { k } else { display(k) })
+            .map(|k| format!("`{k}`"))
             .collect();
         d = d.with_note(format!(
             "to mean the hidden one, write {} in full, or narrow an import list so that only one import brings `{x}`",
@@ -2505,6 +2540,12 @@ impl Elaborator {
         }
     }
 
+    /// Data type `d` as the compiler writes it in a declaration it
+    /// generates: by its key, which no name of the program's can catch.
+    pub(crate) fn exact_type(&self, d: stitchwort_core::DataId) -> String {
+        format!("{EXACT_KEY}{}", self.data_key(d))
+    }
+
     /// The key of `member` (a constructor, an operation, or a generated
     /// name) of the type or ability whose key is `owner`.
     pub(crate) fn member_key(owner: &str, member: &str) -> String {
@@ -2690,14 +2731,17 @@ impl Elaborator {
     pub(crate) fn named(&self, written: &str) -> Option<&(Global, Span)> {
         match self.resolve(written) {
             Resolved::Found { key, rest, .. } if rest.is_empty() => self.scope.stored(key),
-            // A type and its constructor of the same name, where a type is
-            // written: the type. A `new` type's name anywhere else is its
-            // constructor (docs/proposals/microtypes-2.md §4 (a)).
+            // Where a type is written, a type and constructors of its name
+            // mean the type: no constructor can be one. A `new` type's name
+            // anywhere else is its constructor
+            // (docs/proposals/microtypes-2.md §4 (a)).
             Resolved::Ambiguous(keys, _) => {
-                let (type_key, ctor_key) = self.type_and_constructor(&keys)?;
-                if self.decl.type_names.borrow().iter().any(|n| n == written) {
+                if self.decl.type_names.borrow().iter().any(|n| n == written)
+                    && let Some(type_key) = self.only_type(&keys)
+                {
                     return self.scope.stored(type_key);
                 }
+                let (type_key, ctor_key) = self.type_and_constructor(&keys)?;
                 match self.scope.stored(type_key) {
                     Some((Global::Data(d), _)) if self.kernel.data(*d).new_type() => {
                         self.scope.stored(ctor_key)
@@ -3052,10 +3096,33 @@ impl Elaborator {
         }
     }
 
+    /// The data type among `keys`, if there is one and every other is a
+    /// constructor or an operation.
+    pub(crate) fn only_type<'a>(&self, keys: &'a [String]) -> Option<&'a str> {
+        let mut types = keys
+            .iter()
+            .filter(|k| matches!(self.scope.get(k), Some((Global::Data(_), _))));
+        let (type_key, None) = (types.next()?, types.next()) else {
+            return None;
+        };
+        let member = |k: &String| match self.scope.get(k) {
+            Some((Global::Ctor(..) | Global::Op(..), _)) => true,
+            // Not checked yet: what is named under a type is its member.
+            Some((Global::Unchecked(_), _)) => parent(k).is_some(),
+            _ => false,
+        };
+        (keys.iter())
+            .all(|k| k == type_key || member(k))
+            .then_some(type_key)
+    }
+
     /// The type and constructor among `keys`, if exactly two candidates are
     /// a type and one of its constructors with the same name: `type YUp =
     /// | YUp`. The type first.
-    fn type_and_constructor<'a>(&self, keys: &'a [String]) -> Option<(&'a str, &'a str)> {
+    pub(crate) fn type_and_constructor<'a>(
+        &self,
+        keys: &'a [String],
+    ) -> Option<(&'a str, &'a str)> {
         let [a, b] = keys else {
             return None;
         };
@@ -3510,6 +3577,9 @@ impl Elaborator {
                     k.starts_with("Std.")
                         && short(k) == name.text
                         && parent(k).is_some_and(|p| p.contains('.'))
+                        // A local definition (`f.go`) is in the table only
+                        // once its file has loaded, and no import brings it.
+                        && !self.tables.helper_keys.contains_key(k.as_str())
                         && self.suggests_bare(k)
                 })
                 .collect();
@@ -4745,6 +4815,29 @@ const MEANING_TABLE: &[(&str, &[&str], &[&str])] = &[
         &["isAlphaNum", "isAlnum", "isAlphanumeric"],
         &["isAsciiAlphanumeric"],
     ),
+    // Case is ASCII's only: the library has no Unicode case conversion.
+    (
+        "Char",
+        &[
+            "toUpper",
+            "toUpperCase",
+            "toUppercase",
+            "upper",
+            "uppercase",
+        ],
+        &["toAsciiUpper"],
+    ),
+    (
+        "Char",
+        &[
+            "toLower",
+            "toLowerCase",
+            "toLowercase",
+            "lower",
+            "lowercase",
+        ],
+        &["toAsciiLower"],
+    ),
     ("Char", &["ord", "code", "toInt", "toCode"], &["toNat"]),
     ("Char", &["chr", "ofNat"], &["fromNat"]),
     ("List", &["size", "len", "count"], &["length"]),
@@ -4772,6 +4865,28 @@ const MEANING_TABLE: &[(&str, &[&str], &[&str])] = &[
     ("List", &["empty", "null", "isNull"], &["isEmpty"]),
     ("List", &["push", "add", "concatenate"], &["append"]),
     ("Text", &["size", "len"], &["length"]),
+    (
+        "Text",
+        &[
+            "toUpper",
+            "toUpperCase",
+            "toUppercase",
+            "upper",
+            "uppercase",
+        ],
+        &["toAsciiUpper"],
+    ),
+    (
+        "Text",
+        &[
+            "toLower",
+            "toLowerCase",
+            "toLowercase",
+            "lower",
+            "lowercase",
+        ],
+        &["toAsciiLower"],
+    ),
     ("Text", &["includes", "has"], &["contains"]),
     ("Text", &["strip"], &["trim"]),
     ("Text", &["parseInt"], &["toInt", "toNat"]),
@@ -4951,7 +5066,7 @@ fn other_systems_word(word: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{edit_distance, near_miss};
+    use super::{edit_distance, meaning_suggestions, near_miss};
 
     #[test]
     fn edit_distance_counts_an_adjacent_transposition_once() {
@@ -4966,6 +5081,24 @@ mod tests {
         assert_eq!(edit_distance("kitten", "sitting"), 3);
         assert_eq!(edit_distance("", "ab"), 2);
         assert_eq!(edit_distance("same", "same"), 0);
+    }
+
+    #[test]
+    fn case_conversion_by_another_name_is_the_ascii_one() {
+        for (namespace, written, meant) in [
+            ("Std.Text", "toUpper", "toAsciiUpper"),
+            ("Std.Text", "toLowerCase", "toAsciiLower"),
+            ("Std.Char", "toUpper", "toAsciiUpper"),
+            ("Char", "toLower", "toAsciiLower"),
+        ] {
+            assert_eq!(
+                meaning_suggestions(namespace, written, |_| true),
+                [meant],
+                "{namespace}.{written}"
+            );
+        }
+        // Only a name that is declared is suggested.
+        assert!(meaning_suggestions("Std.Text", "toUpper", |_| false).is_empty());
     }
 
     #[test]

@@ -122,7 +122,7 @@ pub(super) const BLOCKED_DEPTH: usize = 3;
 /// `v` read back and evaluated again, with every solution so far put in:
 /// a computation stuck on an unknown solved since takes its steps.
 pub(super) fn afresh(g: &Unifier<'_>, level: usize, v: &Value) -> Result<Value> {
-    let env: Vec<Value> = (0..level).map(Value::var).collect();
+    let env: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
     eval(g, &env, &crate::check::quote_folded(g, level, v)?)
 }
 

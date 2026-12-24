@@ -1,0 +1,31 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `i < xs.length` here
+   ╭─[ reject/named-condition-earlier-side-needed.sw:9:83 ]
+   │
+ 9 │ def firstNeeded (xs: List Nat) (i x: Nat): Nat := if h: i < xs.length && x < 3 && xs.getLt i == x then 1 else 0
+   │                                                                                   ───────┬───────  
+   │                                                                                          ╰───────── an earlier side, `i < xs.length`, would settle it, but each side of a named condition is a proposition on its own
+   │ 
+   │ Note: leave out the name, where no branch uses it (each side then knows the ones before it), or test one side at a time, each in an `if` of its own, which keeps the names
+───╯
+[E-AUTO-STUCK] Error: can't decide `j < xs.length` here
+    ╭─[ reject/named-condition-earlier-side-needed.sw:11:84 ]
+    │
+ 11 │ def bothNeeded (xs: List Nat) (i j x: Nat): Nat := if h: i < xs.length && j < i && xs.getLt j == x then 1 else 0
+    │                                                                                    ───────┬───────  
+    │                                                                                           ╰───────── what the sides before it say, together, would settle it, but each side of a named condition is a proposition on its own
+    │ 
+    │ Note: leave out the name, where no branch uses it (each side then knows the ones before it), or test one side at a time, each in an `if` of its own, which keeps the names
+────╯
+[E-AUTO-STUCK] Error: can't decide `i < xs.length` here
+    ╭─[ reject/named-condition-earlier-side-needed.sw:13:85 ]
+    │
+ 13 │ def afterAnother (xs: List Nat) (i x: Nat): Nat := if h: x < 3 || i >= xs.length || xs.getLt i == x then 1 else 0
+    │                                                                                     ───────┬───────  
+    │                                                                                            ╰───────── knowing that the side before it, `xs.length ≤ i`, is false would settle it, but each side of a named condition is a proposition on its own
+    │ 
+    │ Note: leave out the name, where no branch uses it (`if … xs.length ≤ i || …`: each side then knows the ones before it), or test one side at a time, each in an `if` of its own, which keeps the names
+────╯

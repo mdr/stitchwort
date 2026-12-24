@@ -439,6 +439,20 @@ fn exit_codes_say_found_none_or_refused() {
         (report["error"]["message"].as_str().unwrap()).contains("is a hole on its own"),
         "{report}"
     );
+    // A word on its own is a hole too: the message says to quote it.
+    let (code, report) = json(&dir, &["header"]);
+    assert_eq!(code, 2, "{report}");
+    assert_eq!(
+        report["error"]["message"],
+        "`header` on its own is a hole, which would match everything"
+    );
+    // A dotted name that no type mentions says how it was searched.
+    let (code, report) = json(&dir, &["Http.serve"]);
+    assert_eq!(code, 1, "{report}");
+    assert!(
+        (report["warnings"].to_string()).contains("was searched as a pattern"),
+        "{report}"
+    );
     // One that computes to a hole says so (SW-942): `List.drop _ 0` is `_`.
     let (code, report) = json(&dir, &["List.drop _ 0"]);
     assert_eq!(code, 2, "{report}");

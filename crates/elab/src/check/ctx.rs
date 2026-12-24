@@ -25,17 +25,22 @@ impl<'e> Ctx<'e> {
             tree_start: 0,
             scrutinees: Vec::new(),
             unread_scrutinees: Vec::new(),
+            stated: Vec::new(),
             reify_display: None,
             cases: None,
             auto_call: None,
+            by_computing_field: None,
             auto_beside: None,
             parts_as_written: false,
+            failure_skips_rule: false,
             guard_facts: Vec::new(),
+            partial_helpers: Vec::new(),
             guard_written: Vec::new(),
             guard_copies: Rc::from([]),
             guard_splits: Rc::from([]),
             statement: None,
             statement_arms: false,
+            pipe_began: None,
             kept_matches: false,
             statement_params: Vec::new(),
             fn_depth: None,
@@ -78,17 +83,22 @@ impl<'e> Ctx<'e> {
             tree_start: 0,
             scrutinees: Vec::new(),
             unread_scrutinees: Vec::new(),
+            stated: Vec::new(),
             reify_display: None,
             cases: None,
             auto_call: None,
+            by_computing_field: None,
             auto_beside: None,
             parts_as_written: false,
+            failure_skips_rule: false,
             guard_facts: Vec::new(),
+            partial_helpers: Vec::new(),
             guard_written: Vec::new(),
             guard_copies: Rc::from([]),
             guard_splits: Rc::from([]),
             statement: None,
             statement_arms: false,
+            pipe_began: None,
             kept_matches: false,
             statement_params: Vec::new(),
             fn_depth: None,
@@ -161,6 +171,18 @@ impl<'e> Ctx<'e> {
         self.e.unifier()
     }
 
+    /// [`Ctx::u`] with this context's types to hand, so that a variable
+    /// bound before its type was known is still read as a proof once the
+    /// type is a proposition (docs/proposals/late-proof-marks.md). It
+    /// borrows the context, where [`Ctx::u`] can be kept across a binding;
+    /// the values compared must be this context's.
+    pub(crate) fn u_typed(&self) -> crate::unify::Unifier<'_> {
+        crate::unify::Unifier {
+            types: Some(&self.types.0),
+            ..self.e.unifier()
+        }
+    }
+
     pub fn level(&self) -> usize {
         self.env.len()
     }
@@ -204,6 +226,7 @@ impl<'e> Ctx<'e> {
         self.kinds.0.truncate(mark.level);
         self.lets.0.truncate(mark.level);
         self.guard_facts.retain(|&l| l < mark.level);
+        self.partial_helpers.retain(|(l, _)| *l < mark.level);
         self.guard_written.retain(|(l, _)| *l < mark.level);
         let scan = self.dictionary_scan.get_mut();
         if mark.level < scan.len {
@@ -365,6 +388,40 @@ impl<'e> Ctx<'e> {
             reach,
             goal: refined.goal,
         })
+    }
+
+    /// In the branch of a named `match h: p` just entered for the variable
+    /// `x`, `h: p` as the source states `p`, where that is the same type as
+    /// the equation `h` was bound with (the `True` branch's, for a decision
+    /// that computes to `p`'s own test). `match h: 3 ≤ 5` matches the `Bool`
+    /// `Nat.leq 3 5`, which computes, so `h` would be `True = True`, which no
+    /// longer says what `k` is to a function that takes `n ≤ k`; over a
+    /// variable (`n ≤ 5`) the test stays, and with it the numbers (SW-7869).
+    ///
+    /// Only in a body's second attempt
+    /// (`Elaborator::propositions_retried`), so a `match` that checks with
+    /// the equation keeps it.
+    pub(crate) fn restate(&mut self, x: usize) -> Result<()> {
+        let Some(s) = self.stated.iter().rev().find(|s| s.matched == x) else {
+            return Ok(());
+        };
+        if !self.e.decl.settle_propositions.get() {
+            self.e.decl.proposition_waited.set(true);
+            return Ok(());
+        }
+        let (equation, g, level) = (s.equation, self.g(), self.level());
+        let prop = self.eval(&s.prop.shift(&g, level - s.base, 0)?)?;
+        let same = super::within_read_steps(&g, || {
+            stitchwort_core::value::conv(&g, level, &self.types[equation], &prop)
+        })?;
+        if same == Some(true) {
+            self.types.0[equation] = prop;
+            if let Some(reach) = self.reach.get_mut(equation) {
+                *reach = VarReach::Unknown;
+            }
+            self.change_wholesale();
+        }
+        Ok(())
     }
 
     /// Binds variable 0, hidden, with the closed type `ty`, which holds no
@@ -1088,7 +1145,7 @@ impl<'e> Ctx<'e> {
             let Some(Some(def)) = self.lets.get(l) else {
                 return Vec::new();
             };
-            let env: Vec<Value> = (0..l).map(Value::var).collect();
+            let env: Vec<Value> = (0..l).map(Value::var_unmarked).collect();
             cheaply(&g, || {
                 let ty = eval(&g, &env, &def.ty)?;
                 let proof =
@@ -1110,7 +1167,7 @@ impl<'e> Ctx<'e> {
             let Some(Some(def)) = self.lets.get(l) else {
                 continue;
             };
-            let env: Vec<Value> = (0..l).map(Value::var).collect();
+            let env: Vec<Value> = (0..l).map(Value::var_unmarked).collect();
             for normal in forms(l, &|| eval(&g, &env, &def.value)) {
                 if worth_folding(&g, &normal) {
                     around.push((l, l, Rc::new(normal)));
@@ -1132,7 +1189,7 @@ impl<'e> Ctx<'e> {
     #[track_caller]
     #[must_use = "`false` means the two can't be made equal"]
     pub fn unify(&self, a: &Value, b: &Value) -> Result<bool> {
-        Ok(unify(&self.u(), self.level(), a, b)?)
+        Ok(unify(&self.u_typed(), self.level(), a, b)?)
     }
 
     /// [`Ctx::unify`] where the two are expected to be made equal (an

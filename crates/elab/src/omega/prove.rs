@@ -67,6 +67,10 @@ pub(super) enum BoolForm {
     /// or `if h: p then False else no h` (`false`): `p`, the decision, and
     /// the other branch.
     IfAnd(bool, Value, Value, Value),
+    /// `if h: p then True else no h` whose branch uses the refutation: `p`,
+    /// the decision, and `no`. Read only where it is `False`, which says
+    /// that `p` is false, and then that the branch is.
+    IfOr(Value, Value, Value),
 }
 
 /// `branch`, a function of a proof of `ty`, applied, if its body as written
@@ -167,10 +171,11 @@ pub(super) fn bool_form(cx: &Ctx, lib: &Lib, l: &Value) -> Result<Option<BoolFor
                 None => BoolForm::IfAnd(true, dite.prop, dite.decision, dite.yes),
             }));
         }
-        if is(cx, &then, lib.tru)?
-            && let Some(otherwise) = otherwise
-        {
-            return Ok(Some(BoolForm::Or(dite.test, otherwise)));
+        if is(cx, &then, lib.tru)? {
+            return Ok(Some(match otherwise {
+                Some(otherwise) => BoolForm::Or(dite.test, otherwise),
+                None => BoolForm::IfOr(dite.prop, dite.decision, dite.no),
+            }));
         }
         if is(cx, &then, lib.fls)? {
             return Ok(Some(BoolForm::IfAnd(

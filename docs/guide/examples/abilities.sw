@@ -64,6 +64,19 @@ def counting (start: Nat) (prog: () → {Counter | e} a): {e} a :=
 test "numbered" := counting 1 (() => label ["tea", "milk"]) == ["1. tea", "2. milk"]
 -- end state
 
+-- begin clause-pattern
+ability Courier where
+  quote: (Text, Nat) → {Courier} Option Nat
+
+def pretendCourier (prog: () → {Courier | e} a): {e} a :=
+  handle prog() with
+    | return result => result
+    | quote (town, weight), resume => resume (if town == "Rockall" then None else Some (weight * 2))
+
+test "a quote" := pretendCourier (() => quote ("Leeds", 21)) == Some 42
+test "no service" := pretendCourier (() => quote ("Rockall", 21)) == None
+-- end clause-pattern
+
 -- begin std-state
 def labelWithState (names: List Text): {State Nat} List Text :=
   names.map (name => "${State.update (n => (n, n + 1))}. ${name}")
@@ -247,25 +260,22 @@ type Expr =
   | Add (left: Expr) (right: Expr)
   | Mul (left: Expr) (right: Expr)
 
-def lexToken(): {Parse Char} Parse.Located Token :=
-  Parse.spaces()
-  Parse.located (() =>
-    Parse.oneOf [
-      () => Num nat(),
-      () => Name (Parse.takeWhile1 "a name" Char.isAsciiLetter),
-      () =>
-        char '+'
-        Plus,
-      () =>
-        char '*'
-        Times,
-      () =>
-        char '('
-        Open,
-      () =>
-        char ')'
-        Close
-    ])
+def token(): {Parse Char} Token := Parse.oneOf [
+  () => Num nat(),
+  () => Name (Parse.takeWhile1 "a name" Char.isAsciiLetter),
+  () =>
+    char '+'
+    Plus,
+  () =>
+    char '*'
+    Times,
+  () =>
+    char '('
+    Open,
+  () =>
+    char ')'
+    Close
+]
 
 def operandOf (token: Parse.Located Token): Option Expr :=
   token
@@ -295,10 +305,11 @@ def expression(): {Parse (Parse.Located Token)} Expr := Parse.recursive (self =>
     symbol "'+'" Plus
     (left right => Add left right)))
 
-def parseExpression (input: Text): {Fail} Expr := Parse.tokens input (() => Parse.many lexToken) expression
+def parseExpression (input: Text): {Fail} Expr := Parse.tokens input (() => Parse.lexer Parse.spaces token) expression
 
 test "lex, then parse" :=
   toResult (() => parseExpression "1 + 2 * (x + 3)") == Ok (Add (Lit 1) (Mul (Lit 2) (Add (Var "x") (Lit 3))))
+test "spaces around the tokens" := toResult (() => parseExpression " 1 + 2 ") == Ok (Add (Lit 1) (Lit 2))
 test "a bad token" :=
   toResult (() => parseExpression "1 + * 2") == Err "line 1, column 5: expected an operand or '(', got '*'"
 test "the end of the input" :=
@@ -306,7 +317,7 @@ test "the end of the input" :=
     == Err "line 1, column 7: expected '*', '+' or ')', got the end of the input"
 test "a character no token starts with" :=
   toResult (() => parseExpression "1 + ?")
-    == Err "line 1, column 5: expected a number, a name, '+', '*', '(' or ')', got '?'"
+    == Err "line 1, column 5: expected a number, a name, '+', '*', '(', ')' or the end of the line, got '?'"
 -- end lex-parse
 
 -- begin effects-parameter

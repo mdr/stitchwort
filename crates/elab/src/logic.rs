@@ -416,6 +416,21 @@ pub(crate) fn bool_operand(cx: &mut Ctx, expr: &Expr, what: &str) -> Result<Term
     condition_bool(cx, expr, condition)
 }
 
+/// [`bool_operand`], with the proposition `expr` states, if it was read as
+/// one.
+pub(crate) fn stated_operand(
+    cx: &mut Ctx,
+    expr: &Expr,
+    what: &str,
+) -> Result<(Term, Option<Term>)> {
+    let condition = condition(cx, expr, what)?;
+    let prop = match &condition {
+        Condition::Decided { prop, .. } | Condition::Waiting { prop, .. } => Some(prop.clone()),
+        Condition::Bool(_) | Condition::Conjunction { .. } => None,
+    };
+    Ok((condition_bool(cx, expr, condition)?, prop))
+}
+
 /// [`bool_operand`] of the condition `expr` reads as.
 fn condition_bool(cx: &mut Ctx, expr: &Expr, condition: Condition) -> Result<Term> {
     let term = match condition {
@@ -557,6 +572,7 @@ pub(crate) fn short_circuit(
                     and,
                     named: false,
                     negated: Some(cx.eval(&outcome)?),
+                    outer: Vec::new(),
                 });
                 for ob in (cx.e.attempt.obligations.borrow_mut().iter_mut()).skip(before) {
                     ob.beside.get_or_insert_with(|| Rc::clone(&beside));
@@ -732,14 +748,26 @@ pub(crate) fn as_prop(cx: &mut Ctx, logic: Logic) -> Result<Term> {
             // asks `auto` for is proved without the left, and the message,
             // if that fails, says so where the left would have settled it.
             if needs_proofs(cx, before)? {
+                let and = matches!(logic, Logic::And(..));
                 let beside = Rc::new(crate::auto::Beside {
                     left: cx.eval(&a)?,
-                    and: matches!(logic, Logic::And(..)),
+                    and,
                     named: false,
                     negated: None,
+                    outer: Vec::new(),
                 });
                 for ob in (cx.e.attempt.obligations.borrow_mut().iter_mut()).skip(before) {
-                    ob.beside.get_or_insert_with(|| Rc::clone(&beside));
+                    // Asked in the right side of an `∧` or `∨` inside this
+                    // right side: this left is one more before it.
+                    ob.beside = Some(match ob.beside.take() {
+                        Some(inner) if inner.negated.is_none() => {
+                            let mut inner = (*inner).clone();
+                            inner.outer.push((beside.left.clone(), and));
+                            Rc::new(inner)
+                        }
+                        Some(inner) => inner,
+                        None => Rc::clone(&beside),
+                    });
                 }
             }
             let d = builtin_data(

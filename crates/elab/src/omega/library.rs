@@ -15,6 +15,13 @@ pub(super) struct Extra {
 
 /// The definitions and constructors the proof is made of.
 pub(super) struct Lib {
+    /// Whether the proof fields of the records in scope are read as facts
+    /// (`linear.rs`, `read_records`). Off at first: `arithmetic` as written
+    /// turns it on only once the goal has failed without them
+    /// ([`super::prove_reading_records`]), so a proof that didn't need them
+    /// is the same term at the same cost; `cases` and `auto`, which try
+    /// `arithmetic` on goals they expect to fail, leave it off.
+    pub(super) record_fields: std::cell::Cell<bool>,
     pub(super) prove: DefId,
     pub(super) prove_eq: DefId,
     pub(super) prove_int_eq: DefId,
@@ -49,6 +56,9 @@ pub(super) struct Lib {
     if_and: [DefId; 3],
     /// `Decidable.ifNotAndTest`, `ifNotAndBranch` and `ifNotAndIntro`.
     if_not_and: [DefId; 3],
+    /// `Decidable.ifOrFalseTest` and `ifOrFalseBranch`, for
+    /// [`BoolForm::IfOr`](super::prove::BoolForm::IfOr).
+    pub(super) if_or_false: [DefId; 2],
     pub(super) to_bool_of_not: DefId,
     pub(super) and_fst: DefId,
     pub(super) and_snd: DefId,
@@ -298,7 +308,7 @@ impl Ranges {
                 else {
                     return Ok(None);
                 };
-                let probe = Value::var(cx.level());
+                let probe = Value::var_unmarked(cx.level());
                 let Value::Eq(_, l, x) = force(&cx.g(), apply(&cx.g(), pred.clone(), probe)?)?
                 else {
                     return Ok(None);
@@ -461,6 +471,7 @@ impl Lib {
             _ => Err(missing(key)),
         };
         Ok(Lib {
+            record_fields: std::cell::Cell::new(false),
             prove: def("Std.Omega.prove")?,
             prove_eq: def("Std.Omega.proveEq")?,
             prove_int_eq: def("Std.Omega.proveIntEq")?,
@@ -510,6 +521,10 @@ impl Lib {
                 def("Std.Decidable.ifNotAndTest")?,
                 def("Std.Decidable.ifNotAndBranch")?,
                 def("Std.Decidable.ifNotAndIntro")?,
+            ],
+            if_or_false: [
+                def("Std.Decidable.ifOrFalseTest")?,
+                def("Std.Decidable.ifOrFalseBranch")?,
             ],
             to_bool_of_not: cx
                 .g()

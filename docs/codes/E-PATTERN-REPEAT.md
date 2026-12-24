@@ -5,7 +5,8 @@ generator, a name written twice matches only when the parts are equal
 (docs/proposals/equality-patterns.md). Where a pattern can't fail, there is
 nothing to compare against, and the second name would only hide the first:
 one `let` or `for` pattern (without `some`), one lambda's parameters or
-pattern, or one `match induct` case's binders. Give each its own name, or
+pattern, one `match induct` case's binders, or one handler clause that takes
+its argument apart (`| op (a, b), k`, where `k` counts too). Give each its own name, or
 use `match` to say what happens when they differ. For now a repeat is also
 refused in an arm whose condition is named (`if h: c`: write the equation
 into the named condition, `if h: a = a2 ∧ c`), in an absurd arm (`| p, ()`,

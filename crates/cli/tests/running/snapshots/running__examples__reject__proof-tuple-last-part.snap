@@ -9,5 +9,7 @@ expression: output
    │                                                        ─────┬─────  
    │                                                             ╰─────── `byComputing` proves an equation or `Unit`, but the expected type is `2 < 7 ∧ 49 = 49`
    │ 
-   │ Note: the last of these 2 parts must prove all of `2 < 7 ∧ 49 = 49`
+   │ Note 1: this statement has no variables, so if its kind can be checked by running it (a comparison, a membership, `∧`, `∨`, `¬`), it is proved by `byDecision` (`import Std (byDecision)`)
+   │ 
+   │ Note 2: the last of these 2 parts must prove all of `2 < 7 ∧ 49 = 49`
 ───╯

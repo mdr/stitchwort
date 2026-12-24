@@ -204,7 +204,56 @@ Outside `Counts`, building a `Tally` from its fields, reading or updating `yes`,
 1 error: in `Voting.yesOf`
 ```
 
-The home's functions are sealed outside it as well: they compute on values, not on variables. `byComputing` still proves a fact about a value with no variables in it, such as `(count [True, False, True]).yeses = 2`, but a proof about a variable `tally` can't unfold `Tally.vote`: it uses the home's lemmas, such as `Tally.yesesVote`, and a missing lemma is added in the home. So the home can change the representation, keeping its lemmas true, without breaking any proof outside it. An abstract type gets no derived `==`, `show` or ordering either: the home declares the instances it wants, written with its functions. The home may declare ordinary types and abilities too, which are as public as anywhere; only the functions it writes about them are sealed with the rest. The details are in [syntax.md](../syntax.md#abstract-types).
+The home's functions are sealed outside it as well: they compute on values, not on variables. `byComputing` still proves a fact about a value with no variables in it, such as `(count [True, False, True]).yeses = 2`, but a proof about a variable `tally` can't unfold `Tally.vote`: it uses the home's lemmas, such as `Tally.yesesVote`, and a missing lemma is added in the home. So the home can change the representation, keeping its lemmas true, without breaking any proof outside it. An abstract type gets no derived `==`, `show` or ordering either: the home declares the instances it wants, written with its functions. `==` and the ordering are a line each, from a key that tells the values apart and the proof that it does (for a `new` type, its `value` and the generated `ext`):
+
+<!-- snippet: ../../../examples/accept/deceq-by-key.sw@Voter,Voter.instDecEq,Voter.instOrd -->
+```stitchwort
+abstract type Voter = new Nat
+
+instance Voter.instDecEq: DecEq Voter := DecEq.byKey (.value) Voter.ext
+
+instance Voter.instOrd: Ord Voter := Ord.byKey (.value) Voter.ext
+```
+
+The home may declare ordinary types and abilities too, which are as public as anywhere; only the functions it writes about them are sealed with the rest. The details are in [syntax.md](../syntax.md#abstract-types).
+
+### A type that is never shown
+
+A password, a token or a signing key should not turn up in a log line because the record holding it was printed. Declared with `new`, a wrapper still gives its contents away: `key.value` reads them anywhere, and it prints as what it wraps. Declared `abstract type … = new Text`, it gives nothing away that its home does not choose to: nothing outside reads `.value`, and since an abstract type gets no derived `==`, `show` or ordering, it prints only as its home says.
+
+<!-- snippet: secret.sw#api-key -->
+```stitchwort
+--| A customer's API key. It prints as `<api key>`, has no
+--| `==`, and outside `Keys` only `ApiKey.reveal` reads it.
+abstract type ApiKey = new Text
+
+def ApiKey.of (text: Text): ApiKey := ApiKey text
+
+def ApiKey.reveal (key: ApiKey): Text := key.value
+
+instance ApiKey.instShow: Show ApiKey := Show.fromText (_ => "<api key>")
+```
+
+Outside `Keys`, `key.value` is `E-ABSTRACT`, as `tally.yes` was above, and `key == other` is `E-INSTANCE-NONE`: there is no `==` to compare keys with. A record holding an `ApiKey` prints the key as `<api key>`, and has no derived `==` of its own.
+
+The standard library has this type ready for the commonest case: `Secret` (`import Std (Secret)`) prints as `***`, has no `==`, no ordering and no JSON form, and is read in one way, `secret.reveal`, so searching a program for `reveal` finds every place a secret leaves its wrapper. `Secret.of text` makes one, and `Secret.fromEnv "NAME"` reads an environment variable straight into one, so its value is never plain text in the program.
+
+<!-- snippet: secret.sw#secret -->
+```stitchwort
+type Settings = { port: Nat, signingKey: Secret, partner: ApiKey }
+
+def Settings.read (): {Env} Option Settings :=
+  (Secret.fromEnv "SIGNING_KEY").map (signingKey => { port = 8080, signingKey, partner = ApiKey.of "pk_live_7f3a9" })
+
+test "printed settings show neither" :=
+  Env.fixed [("SIGNING_KEY", "hunter2")] (() => "${Settings.read ()}")
+    == "Some { port = 8080, signingKey = ***, partner = <api key> }"
+
+test "the one way to read each" :=
+  Env.fixed [("SIGNING_KEY", "hunter2")] (() => (Settings.read ()).map (.signingKey.reveal)) == Some "hunter2"
+```
+
+A `Secret` is a habit the compiler helps with, not a vault. Text that `reveal` gave is ordinary text again; a password typed as `Text` is not a secret, and nothing notices; and `secret.reveal == offered` stops at the first character that differs, so its timing says how much of a guess was right (a comparison that does not is not in the library yet). Std keeps to the same rule for what it prints itself: a printed request or response shows `***` for the value of `authorization`, `proxy-authorization`, `cookie` and `set-cookie`.
 
 ## The standard library
 
@@ -233,7 +282,7 @@ test "every order" := [1, 2, 3].permutations.length == 6 ∧ [1, 2].permutations
 test "maximum of an empty list" := ([]: List Nat).maximum == None
 ```
 
-`xs.slice from until` is the elements from index `from` up to, not including, `until`, as `Text.slice` is for texts. Others worth knowing: `count`, `all`, `any`, `flatMap`, `concatMap`, `scanLeft` (the running results, start first, as a `NonEmptyList`: `.tail` leaves the start out, `.last` is the final result), `partition`, `span`, `takeWhile`, `dropWhile`, `chunksOf`, `windows` (sliding windows), `transpose`, `permutations` (every order of the list: `[1, 2, 3].permutations` has all 6, `n!` for `n` elements, proved by `lengthPermutations` and `memPermutations`), `reverse`, `sortOn`, `sortBy`, `sortDescending` and `sortOnDescending` (biggest first, ties keeping their order), `maxBy`, `minBy` (which take the first on a tie; `maxAllBy` and `minAllBy` give every tied element, and `maxUniqueBy` and `minUniqueBy` give the one winner, or `None` when two tie), `occurrences`, `getOr`, `replicate`, `maximumOf` and `minimumOf` (the largest and smallest value of a function over the list; a `NonEmptyList` also has `minMaxOf`, both in one pass), `findMap` (the first `Some` a function gives) and `somes` (the values inside the `Some`s). `Option.flatten` joins two layers of `Option`, and `f.uncurry` turns a function of two arguments into one of a pair (`pairs.sumBy distanceTo.uncurry`). `map`'s function may also perform abilities ([chapter 8](08-abilities.md)). `xs.only` is `Some x` when the list is exactly `[x]` and `None` for any other length, so a search that must find one thing reads `candidates |> .only |> .orFail "no single candidate"` (`NonEmptyList.only` is the same).
+`xs.slice from until` is the elements from index `from` up to, not including, `until`, as `Text.slice` is for texts. A list has no `.tail`: the list without its first item is `xs.drop 1`, which is `[]` for an empty list. Others worth knowing: `count`, `all`, `any`, `flatMap`, `concatMap`, `scanLeft` (the running results, start first, as a `NonEmptyList`: `.tail` leaves the start out, `.last` is the final result), `partition`, `span`, `takeWhile`, `dropWhile`, `chunksOf`, `windows` (sliding windows), `transpose`, `permutations` (every order of the list: `[1, 2, 3].permutations` has all 6, `n!` for `n` elements, proved by `lengthPermutations` and `memPermutations`), `reverse`, `sortOn`, `sortBy`, `sortDescending` and `sortOnDescending` (biggest first, ties keeping their order), `maxBy`, `minBy` (which take the first on a tie; `maxAllBy` and `minAllBy` give every tied element, and `maxUniqueBy` and `minUniqueBy` give the one winner, or `None` when two tie), `occurrences`, `getOr`, `replicate`, `maximumOf` and `minimumOf` (the largest and smallest value of a function over the list; a `NonEmptyList` also has `minMaxOf`, both in one pass), `findMap` (the first `Some` a function gives) and `somes` (the values inside the `Some`s). `Option.flatten` joins two layers of `Option`, and `f.uncurry` turns a function of two arguments into one of a pair (`pairs.sumBy distanceTo.uncurry`). `map`'s function may also perform abilities ([chapter 8](08-abilities.md)). `xs.only` is `Some x` when the list is exactly `[x]` and `None` for any other length, so a search that must find one thing reads `candidates |> .only |> .orFail "no single candidate"` (`NonEmptyList.only` is the same).
 
 ### Ranges
 
@@ -710,5 +759,7 @@ test "the form, to pin in a test" :=
 ```
 
 A record is an object with a key per field, and a type with constructors an object whose `tag` key says which constructor it is. `@[json.name "…"]` gives a field or a constructor another name in JSON, and `@[json.tag "…"]` the tag's key. An `Option` field is left out when it is `None`, a field with a default may be missing (so an `Option` field with a default writes its `None` as `null`), and keys the type doesn't know are skipped, so a service can add a field without breaking its readers. `Weight`'s proof field isn't written: reading a weight checks `0 < grams.value ∧ grams.value ≤ 30000` again and refuses a value that fails it, so a `Parcel` read from the network is as trustworthy as one built in the program. A decode error says where: `error.message` is `parcel.post_code: expected text, found 7`. `Json.outline Parcel` is the type's JSON form as text, to pin in a test so a change to what the service speaks shows up in review.
+
+Marked types may hold themselves and each other, directly and in `List` and `Option`: a `Folder` with a `List File` and a `File` with an `Option Folder` are both just marked.
 
 Only marked types convert. A field whose type isn't marked (and has no `Json.Codec` written by hand) is an error at the field, `E-MARK-FIELD`, which names the type. A plain `Nat` or `Int` is refused too, because it can be any size and most JSON readers keep numbers as floats, exact only up to 2^53: use `SafeNat` or `SafeInt`, which stay inside that, or say how the field is written, `@[json.text]` (as `"18446744073709551616"`) or `@[json.digits]` (as a number with every digit). The full rules are in `docs/syntax.md`, "Attributes".

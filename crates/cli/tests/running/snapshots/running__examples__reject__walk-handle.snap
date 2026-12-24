@@ -9,5 +9,5 @@ expression: output
     │   ────┬────  
     │       ╰────── in `answered`
     │ 
-    │ Note: the goal there is Parse.Gives Parse.Invariant.any (arg => answered ()) (n => n = 0)
+    │ Note: the goal there is Parse.Gives Parse.Invariant.any (_ => answered ()) (n => n = 0)
 ────╯

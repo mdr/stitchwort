@@ -1,0 +1,21 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARTIAL] Error: a partial function can't be used where a total one is expected
+    ╭─[ reject/partial-local-helper-stored.sw:21:46 ]
+    │
+ 15 │   Job.run (MkJob helper) 3
+    │                  ───┬──  
+    │                     ╰──── `viaHelper`'s body needs its row to be total here
+    │ 
+ 21 │ def partialJob(): {Partial} Nat := viaHelper spin
+    │                                              ──┬─  
+    │                                                ╰─── this might not finish: its type says `Partial`
+    │ 
+    │ Note 1: a function whose type doesn't say `Partial` must finish; a row variable in a signature, `{e}` or `{… | e}`, may stand for a partial row, but not where the body needs it total or it's an argument of a data type
+    │ 
+    │ Note 2: to accept partial functions, write `Partial` in the row: `{Partial | e}`
+    │ 
+    │ Note 3: `viaHelper` takes only total callbacks: its body puts a callback where only total code can go (a field of a data type, say), so its row variable stands for total rows only
+────╯

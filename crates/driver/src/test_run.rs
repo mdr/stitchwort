@@ -920,20 +920,31 @@ impl Session {
     /// steps `main`: each stretch between two ticks is one operation, with
     /// its own resource limits, and there's no tick limit.
     pub(crate) fn run_partial(&self, term: &Term) -> Result<Value, ResourceError> {
+        let value = self.run_partial_within(term, usize::MAX)?;
+        Ok(value.expect("no run takes `usize::MAX` ticks"))
+    }
+
+    /// [`Session::run_partial`], giving up (`None`) after `ticks` ticks.
+    pub(crate) fn run_partial_within(
+        &self,
+        term: &Term,
+        ticks: usize,
+    ) -> Result<Option<Value>, ResourceError> {
         let g = &self.elab.ev();
         let _erasing = g.machine.erasure.running();
         let mut machine = {
             let _op = g.machine.budget.operation(self.elab.options.limits);
             Machine::start(g, force(g, eval(g, &[], term)?)?)
         };
-        loop {
+        for _ in 0..ticks {
             let _op = g.machine.budget.operation(self.elab.options.limits);
             match machine.step(g)? {
-                Obs::Now(v) => return force(g, v),
+                Obs::Now(v) => return force(g, v).map(Some),
                 Obs::Later(rest) => machine = rest,
                 Obs::Call(..) => unreachable!("a test performs nothing"),
             }
         }
+        Ok(None)
     }
 }
 

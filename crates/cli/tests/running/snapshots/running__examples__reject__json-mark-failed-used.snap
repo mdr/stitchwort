@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `Parcel` is marked `@[json]`, and its field `weight` holds a `Weight`, which has no `Json.Codec`
+   ╭─[ reject/json-mark-failed-used.sw:9:25 ]
+   │
+ 9 │ type Parcel = { weight: Weight }
+   │                         ───┬──  
+   │                            ╰──── `Weight` doesn't convert
+   │ 
+   │ Note: only marked types convert: mark `Weight` with `@[json]` where it is declared, or give it an instance of `Json.Codec` by hand
+───╯

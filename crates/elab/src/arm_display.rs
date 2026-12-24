@@ -460,7 +460,7 @@ fn replay(cx: &Ctx, path: &Split, skip: &[usize], start: State) -> Option<State>
             // What the split decided can mention its fields, so they are
             // in scope for each substitution.
             let mut scope = env.clone();
-            scope.extend((0..node.fields.len()).map(|i| Value::var(node.base + i)));
+            scope.extend((0..node.fields.len()).map(|i| Value::var_unmarked(node.base + i)));
             let split = std::iter::once((node.x, &node.value))
                 .chain(node.solved.get(cx).iter().map(|(l, v)| (*l, v)));
             for (x, value) in split {
@@ -478,7 +478,11 @@ fn replay(cx: &Ctx, path: &Split, skip: &[usize], start: State) -> Option<State>
         }
         for (i, ty) in node.fields.iter().enumerate() {
             let value = (node.field_values.as_ref()).and_then(|values| values.get(i));
-            env.push(value.cloned().unwrap_or_else(|| Value::var(node.base + i)));
+            env.push(
+                value
+                    .cloned()
+                    .unwrap_or_else(|| Value::var_unmarked(node.base + i)),
+            );
             types.push(ty.clone());
         }
     }
@@ -635,7 +639,7 @@ fn peeled(cx: &Ctx, leaf: &Value, shown: &Value, bound: usize, hole: &Value) -> 
             return None;
         };
         domains.push((l, (**a).clone(), (**b).clone()));
-        let arg = Value::var(l);
+        let arg = Value::var_unmarked(l);
         let (next_leaf, next_shown) = (ac.apply(&g, arg.clone()).ok()?, bc.apply(&g, arg).ok()?);
         (leaf, shown) = (next_leaf, next_shown);
     }

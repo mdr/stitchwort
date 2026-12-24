@@ -244,6 +244,9 @@ pub struct Ctx<'e> {
     /// [`READ_STEPS`], for rewriting a goal along a named one's
     /// ([`Ctx::refined_again`]).
     pub(crate) unread_scrutinees: Vec<(usize, Term, Span, usize, Option<usize>)>,
+    /// The propositions the scrutinees of the named `match`es whose
+    /// alternatives are being checked state ([`Stated`]).
+    pub(crate) stated: Vec<Stated>,
     /// How to show the goal of a `?` that is a `match reify`'s `return`
     /// clause (`reify.rs`); display only.
     pub(crate) reify_display: Option<ReifyDisplay>,
@@ -253,6 +256,10 @@ pub struct Ctx<'e> {
     /// The call whose automatic argument is being proved, named in an
     /// `E-AUTO-FALSE` message (`auto.rs`).
     pub(crate) auto_call: Option<crate::auto::Wanted>,
+    /// The record literal's field whose written value, `byComputing` alone,
+    /// is being checked: its error may say the field can be left out
+    /// (`rfl_against_other`).
+    pub(crate) by_computing_field: Option<String>,
     /// The left side of the `∧` or `∨` whose right side asked for the
     /// automatic argument being proved, for `E-AUTO-STUCK` (`auto.rs`).
     pub(crate) auto_beside: Option<Rc<crate::auto::Beside>>,
@@ -262,10 +269,17 @@ pub struct Ctx<'e> {
     /// of `Nat.pow 2 (Succ k) ≠ 0 ∧ 1 < 2` are decided as written too, and
     /// no decision that settles today changes (`auto.rs`).
     pub(crate) parts_as_written: bool,
+    /// Set while `rewrite repeatedly` tries a rule: one that fails is
+    /// skipped, so a way that `rewrite` tries only after every other fails
+    /// isn't tried (`Carrying::KeepingIf`, `rewrite.rs`).
+    pub(crate) failure_skips_rule: bool,
     /// The levels of the unnamed guards' facts in scope (`if c` in a proof
     /// arm), bound as `_`: the goal lists them under the context
     /// (display only).
     pub(crate) guard_facts: Vec<usize>,
+    /// The levels of the local helpers in scope that are partial with no
+    /// type written, each with what in its body is (messages only).
+    pub(crate) partial_helpers: Vec<(usize, Span)>,
     /// For some of [`Ctx::guard_facts`], the fact's type as written (a term
     /// in the context before its level), which the goal prints as it does a
     /// hypothesis's.
@@ -290,6 +304,10 @@ pub struct Ctx<'e> {
     /// against the statement ([`Ctx::statement`]), so each arm's right-hand
     /// side is checked against the statement too.
     pub(crate) statement_arms: bool,
+    /// Set by a pipe into a lambda in computation mode just before it checks
+    /// the `let` it stands for, and taken by that `let`: where the pipe
+    /// began ([`crate::pipe::Began`]).
+    pub(crate) pipe_began: Option<crate::pipe::Began>,
     /// Whether a pattern `let` on a proof, in a proof, stays a `match`
     /// rather than binding projections (`patlet.rs`): set while the `match`
     /// it falls back to is checked, so the `let`s inside aren't each tried
@@ -315,6 +333,19 @@ pub struct Ctx<'e> {
     /// (the last of `scope` and `types`) added ([`Ctx::extends`]).
     last_bind: Option<(u64, u64)>,
     pub span: Span,
+}
+
+/// The proposition a named scrutinee states (`3 ≤ 5` of `match h: 3 ≤ 5`),
+/// matched as the `Bool` that decides it, for [`Ctx::restate`].
+#[derive(Clone)]
+pub(crate) struct Stated {
+    /// As elaborated, with the `base` variables in scope at the `match`.
+    pub(crate) prop: Term,
+    pub(crate) base: usize,
+    /// The level of the variable standing for the scrutinee.
+    pub(crate) matched: usize,
+    /// The level of its equation `h`.
+    pub(crate) equation: usize,
 }
 
 /// [`Ctx::statement`].
@@ -455,17 +486,24 @@ impl Saved {
             tree_start: c.tree_start,
             scrutinees: c.scrutinees.clone(),
             unread_scrutinees: c.unread_scrutinees.clone(),
+            // Read only as a `match`'s own branches are entered, never in a
+            // check resumed inside one.
+            stated: Vec::new(),
             reify_display: c.reify_display.clone(),
             cases: c.cases.clone(),
             auto_call: None,
+            by_computing_field: None,
             auto_beside: None,
             parts_as_written: false,
+            failure_skips_rule: false,
             guard_facts: Vec::new(),
+            partial_helpers: Vec::new(),
             guard_written: Vec::new(),
             guard_copies: Rc::from([]),
             guard_splits: Rc::from([]),
             statement: None,
             statement_arms: false,
+            pipe_began: None,
             kept_matches: false,
             statement_params: Vec::new(),
             fn_depth: c.fn_depth,
@@ -822,8 +860,12 @@ mod tests {
         // `a: Type0`, `ok: n = n`, `n: Type0`, proving `Type0 = Type0`.
         let cx = Ctx::from_parts(
             &e,
-            (0..3).map(Value::var).collect(),
-            vec![type0(), eq(Value::var(2), Value::var(2)), type0()],
+            (0..3).map(Value::var_unmarked).collect(),
+            vec![
+                type0(),
+                eq(Value::var_unmarked(2), Value::var_unmarked(2)),
+                type0(),
+            ],
             vec!["a".into(), "ok".into(), "n".into()],
             span(),
         );
@@ -839,7 +881,7 @@ mod tests {
         let e = Elaborator::new();
         let cx = Ctx::from_parts(
             &e,
-            vec![Value::var(0)],
+            vec![Value::var_unmarked(0)],
             vec![Value::Sort(Sort::Type(0))],
             vec!["b".into()],
             span(),
@@ -848,7 +890,7 @@ mod tests {
         let Term::Meta(m) = *meta.spine().0 else {
             panic!("an unknown")
         };
-        cx.metas().set_meta_instance(m, Value::var(0));
+        cx.metas().set_meta_instance(m, Value::var_unmarked(0));
         assert_eq!(cx.show(&cx.eval(&meta).expect("evaluates")), "b");
     }
 
@@ -952,7 +994,7 @@ mod tests {
         let source = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/check.rs"));
         let line = source
             .lines()
-            .position(|l| l.contains("Ok(unify(&self.u(), self.level(), a, b)?)"))
+            .position(|l| l.contains("Ok(unify(&self.u_typed(), self.level(), a, b)?)"))
             .map(|i| i + 1)
             .expect("the wrapper's forwarding line");
         let wrapper = format!("{this_file}:{line}");

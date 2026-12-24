@@ -188,12 +188,23 @@ fn the_index_holds_exactly_the_names_an_eager_load_makes() {
             .filter(|k| !candidates.contains(k.as_str()))
             .collect();
         assert!(missing.is_empty(), "promised but not declared: {missing:?}");
+        let local = session.elab.local_definition_keys();
+        assert!(
+            local.contains(&"Std.Http.Test.overBytes.go".to_string()),
+            "{local:?}"
+        );
+        let under_a_local = |k: &str| {
+            local.iter().any(|helper| {
+                k.strip_prefix(helper.as_str())
+                    .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+            })
+        };
         let unpromised: Vec<&String> = keys
             .difference(&promised)
             .filter(|k| {
                 !k.rsplit('.').next().is_some_and(|last| {
                     last.starts_with('%') || ["time", "failTime", "unfold"].contains(&last)
-                })
+                }) && !under_a_local(k)
             })
             .collect();
         assert!(
@@ -639,6 +650,34 @@ fn a_library_file_may_use_dot_notation_on_a_loaded_file() {
         .unwrap();
 }
 
+#[test]
+fn a_library_file_may_bind_the_result_of_its_own_function() {
+    // SW-7693: `let h <- Nat.halfX n` reads an `Option` directly, with no
+    // `Monad` instance, so `A.sw` doesn't need `Monad`'s file. The index
+    // said so, but checking the file itself couldn't see the type of its
+    // own function's result and asked for the file, which wasn't loaded.
+    let files = [
+        (
+            "A.sw",
+            "def Nat.halfX (n: Nat): Option Nat := if n == 0 then None else Some (n / 2)\n\
+             def Nat.quarterX (n: Nat): Option Nat :=\n  let h <- Nat.halfX n\n  Nat.halfX h\n",
+        ),
+        ("Monad.sw", "type Monad = | Marker\n"),
+        (
+            "Option.sw",
+            "def Option.flatMap (option: Option a) (f: a → Option b): Option b := match option with\n  \
+             | None => None\n  | Some value => f value\n",
+        ),
+    ];
+    let mut session = Session::with_library_files(&files, false, false).unwrap();
+    session
+        .load(
+            "t.sw",
+            "import Std (Nat)\ndef x : Option Nat := Nat.quarterX 8\n",
+        )
+        .unwrap();
+}
+
 /// Library files for dot notation by namespace (SW-234): `Clock` is a type
 /// declared in one file, with functions in it and in another.
 const DOT_FILES: &[(&str, &str)] = &[
@@ -1019,7 +1058,9 @@ fn no_library_file_declares_a_decision_procedure() {
         // proposition about its own file's type.
         // The compiler's own `%` names (a derived equality's `T.%decide`) are
         // no file's declaration, and `auto` takes them only as instances.
-        let procedures: Vec<String> = session
+        // Sorted: they come in the order their files load, which moves
+        // whenever a file's needs do and is nothing this test is about.
+        let mut procedures: Vec<String> = session
             .elab
             .library_decision_procedures()
             .into_iter()
@@ -1029,26 +1070,27 @@ fn no_library_file_declares_a_decision_procedure() {
                     .is_some_and(|last| last.starts_with('%'))
             })
             .collect();
+        procedures.sort();
         assert_eq!(
             procedures,
             [
-                "Std.Nat.decPowSuccNotZero",
-                "Std.List.decMem",
-                "Std.List.decSubset",
-                "Std.List.decDistinct",
-                "Std.List.decLeHead",
-                "Std.List.decSorted",
-                "Std.NonEmptyList.decEq",
-                "Std.Float.decEqFrom",
+                "Std.Bag.decEq",
+                "Std.BiMap.decEq",
                 "Std.Float.decEq",
+                "Std.Float.decEqFrom",
                 "Std.Float.decLessEq",
                 "Std.Float.decLessThan",
-                "Std.NonEmptyList.decMem",
+                "Std.List.decDistinct",
+                "Std.List.decLeHead",
+                "Std.List.decMem",
+                "Std.List.decSorted",
+                "Std.List.decSubset",
                 "Std.Map.decEq",
+                "Std.Nat.decPowSuccNotZero",
+                "Std.NonEmptyList.decEq",
+                "Std.NonEmptyList.decMem",
                 "Std.Set.decEq",
-                "Std.Set.decSubset",
-                "Std.Bag.decEq",
-                "Std.BiMap.decEq"
+                "Std.Set.decSubset"
             ],
             "every `Decidable` procedure stays in the core (D58), so `auto` never \
          depends on what is loaded"

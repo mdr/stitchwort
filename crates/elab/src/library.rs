@@ -1384,6 +1384,21 @@ impl Elaborator {
         self.scope.keys().cloned().collect()
     }
 
+    /// The keys of the local definitions made so far (`f.go` for a `def go`
+    /// inside `def f`). No index promises them: a file's are in the name
+    /// table only once it has loaded, `f.go` is read as `f` and a field until
+    /// then, and nothing offers them by name.
+    #[doc(hidden)]
+    pub fn local_definition_keys(&self) -> Vec<String> {
+        self.scope
+            .keys()
+            .filter(|key| {
+                matches!(self.scope.get(key), Some((Global::Def(id), _)) if self.is_local_helper(id))
+            })
+            .cloned()
+            .collect()
+    }
+
     /// The keys that name a library file's declaration that isn't loaded.
     #[doc(hidden)]
     pub fn pending_keys(&self) -> Vec<String> {
@@ -1413,7 +1428,7 @@ impl Elaborator {
             let mut level = 0;
             while let Value::Pi(_, _, _, cod, _) = &ty {
                 let Ok(next) = cod
-                    .apply(g, Value::var(level))
+                    .apply(g, Value::var_unmarked(level))
                     .and_then(|v| stitchwort_core::value::force(g, v))
                 else {
                     break;
@@ -1618,16 +1633,17 @@ impl Elaborator {
                     at = inner;
                 }
                 // A library function `f x y`: its declaration's written
-                // result type, as for a method below. A definition of
-                // the module itself is `module.rs`'s to read.
+                // result type, as for a method below. That includes a
+                // function of the library file being checked, which the
+                // index read the same way when it worked out the file's
+                // edges: the two must agree on what a `let p <- e` needs
+                // (`Construct::Bind`). A program's own definition is in
+                // no library file, and is `module.rs`'s to read.
                 Receiver::Call(name, applied) => {
-                    let Resolved::Found {
-                        global, rest, key, ..
-                    } = self.resolve(&name.text)
-                    else {
+                    let Resolved::Found { rest, key, .. } = self.resolve(&name.text) else {
                         return None;
                     };
-                    if !rest.is_empty() || matches!(global, Global::Unchecked(_)) {
+                    if !rest.is_empty() {
                         return None;
                     }
                     let file = &index.files[index.owner(key)?];

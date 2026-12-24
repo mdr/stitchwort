@@ -145,7 +145,7 @@ impl Elaborator {
                 for k in 0..np {
                     let param_ty = &self.kernel.data(d).params()[k].1;
                     types.push(eval(&self.ev(), &env, param_ty)?);
-                    env.push(Value::var(k));
+                    env.push(Value::var_unmarked(k));
                 }
                 let fields = self.kernel.data(d).ctors()[c].fields.len();
                 for i in 0..fields {
@@ -165,7 +165,7 @@ impl Elaborator {
                         pending.push(ty.clone());
                     }
                     types.push(ty);
-                    env.push(Value::var(env.len()));
+                    env.push(Value::var_unmarked(env.len()));
                 }
             }
         }
@@ -1623,7 +1623,13 @@ fn literal(
     for (i, (field, field_ty)) in ctor.fields.iter().enumerate() {
         let ty = eval(&g, &env, field_ty)?;
         let term = match fields.iter().find(|(n, _)| *n.text == **field) {
-            Some((_, expr)) => check(cx, expr, &ty)?,
+            Some((_, expr)) => {
+                cx.by_computing_field =
+                    crate::check::bare_by_computing(expr).then(|| field.to_string());
+                let checked = check(cx, expr, &ty);
+                cx.by_computing_field = None;
+                checked?
+            }
             None if !supers.contains(&i) => {
                 find_left_out_proof(cx, g.data(d).name().as_ref(), field, &ty)?
             }

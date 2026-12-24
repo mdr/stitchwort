@@ -770,6 +770,15 @@ fn give_frame<F: ErrorFrame + 'static>(
     }
 }
 
+/// Where the queue and the unknowns were before a proposition was elaborated
+/// ([`Elaborator::before_proposition`]).
+pub(crate) struct BeforeProposition {
+    queued: usize,
+    metas: usize,
+    /// Kept only while propositions are settled.
+    snapshot: Option<crate::undo::Snapshot>,
+}
+
 impl Elaborator {
     /// `e`, the error of `item`, through the frames it was made inside,
     /// innermost first, except those still running: their constructs map it
@@ -883,6 +892,29 @@ pub(crate) fn decimal_waits_on(cx: &Ctx, m: usize) -> Result<bool> {
 pub(crate) fn waiting_since(cx: &Ctx, before: usize) -> bool {
     let q = &cx.e.attempt.queue;
     (before..q.len()).any(|i| !matches!(q.state(i), State::Done))
+}
+
+/// The unknowns the number literals queued since the queue had `before`
+/// items wait on, each its literal's type, which is all that settling it
+/// solves; `None` if anything but a literal queued since still waits.
+pub(crate) fn literals_waiting_since(cx: &Ctx, before: usize) -> Result<Option<Vec<usize>>> {
+    let g = cx.g();
+    let q = &cx.e.attempt.queue;
+    let mut on = Vec::new();
+    for i in before..q.len() {
+        if matches!(q.state(i), State::Done) {
+            continue;
+        }
+        let head = match q.waiting(i) {
+            Some(needs) if q.check(i).literal().is_some() => head_meta(&g, &needs)?,
+            _ => None,
+        };
+        let Some(m) = head else {
+            return Ok(None);
+        };
+        on.push(m);
+    }
+    Ok(Some(on))
 }
 
 pub(crate) fn pending(cx: &Ctx) -> Result<HashSet<usize>> {
@@ -1170,7 +1202,7 @@ pub(crate) fn compare_waiting(
         return Ok(false);
     }
     let snapshot = crate::undo::Snapshot::take(cx);
-    match crate::unify::unify_waiting(&cx.u(), cx.level(), found, expected, &pending)? {
+    match crate::unify::unify_waiting(&cx.u_typed(), cx.level(), found, expected, &pending)? {
         Answer::Yes => Ok(true),
         Answer::No => {
             snapshot.restore(cx);
@@ -1259,12 +1291,17 @@ impl Check for Comparison {
             return Ok(Resumed::Holds);
         }
         let pending = pending(cx)?;
-        let still =
-            match crate::unify::unify_waiting(&cx.u(), cx.level(), found, expected, &pending)? {
-                Answer::Yes => return Ok(Resumed::Holds),
-                Answer::No => return Err(self.failure.error(cx, found, expected)?),
-                Answer::Blocked(pairs) => pairs,
-            };
+        let still = match crate::unify::unify_waiting(
+            &cx.u_typed(),
+            cx.level(),
+            found,
+            expected,
+            &pending,
+        )? {
+            Answer::Yes => return Ok(Resumed::Holds),
+            Answer::No => return Err(self.failure.error(cx, found, expected)?),
+            Answer::Blocked(pairs) => pairs,
+        };
         let again = Comparison {
             pairs: still,
             blockers: Vec::new(),
@@ -1975,6 +2012,96 @@ impl Elaborator {
         Ok(any)
     }
 
+    /// How far the queue and the unknowns had got before a proposition was
+    /// elaborated, for [`Elaborator::settle_proposition`].
+    pub(crate) fn before_proposition(cx: &Ctx) -> BeforeProposition {
+        BeforeProposition {
+            queued: cx.e.attempt.queue.len(),
+            metas: cx.metas().metas.borrow().len(),
+            snapshot: (cx.e.decl.settle_propositions.get())
+                .then(|| crate::undo::Snapshot::take(cx)),
+        }
+    }
+
+    /// An annotation's type, `T` of `(e: T)` or `let x: T := …`, settled if
+    /// it is a proposition ([`Elaborator::settle_proposition`]).
+    pub(crate) fn settled_annotation(cx: &mut Ctx, ann: &Expr) -> Result<Term> {
+        let before = Self::before_proposition(cx);
+        let (ty, sort) = crate::check::check_type(cx, ann)?;
+        if sort == stitchwort_core::Sort::Prop {
+            Self::settle_proposition(cx, &before)?;
+        }
+        Ok(ty)
+    }
+
+    /// The value of a `let` with no annotation, inferred. Where propositions
+    /// are settled ([`Elaborator::settle_proposition`]), so is what it left
+    /// waiting: `grams` of `let grams := 1200` is a `Nat` before `if h: grams
+    /// ≤ 30000` asks for its order. Not a function's, whose literals wait for
+    /// what it is applied to.
+    pub(crate) fn settled_let(cx: &mut Ctx, value: &Expr) -> Result<(Term, Value)> {
+        let before = Self::before_proposition(cx);
+        let (term, ty) = crate::check::infer(cx, value)?;
+        let (term, ty) = crate::check::insert(cx, term, ty)?;
+        if !matches!(value, Expr::Lam(..) | Expr::TypedLam(..)) {
+            Self::settle_own(cx, &before)?;
+        }
+        Ok((term, ty))
+    }
+
+    /// The proposition of an `if h: p` or an annotation `(proof: p)`, which
+    /// what comes next has a proof of: the checks and dictionaries of its
+    /// own are settled, as a `rewrite` rule's are
+    /// ([`Elaborator::settle_rule`]), before its type is computed. Found
+    /// only at the end of the declaration, the dictionary of `1200 ≤ 30000`
+    /// would leave a proof of it computed to `True = True`, which no longer
+    /// says what `k` is to a function that takes `n ≤ k` (SW-7790).
+    ///
+    /// Only in a body's second attempt ([`Elaborator::propositions_retried`]):
+    /// in the first, its literals may still take their type from where the
+    /// proof is used (`if h: 3 ≤ 5 then f h`, with `f` on `Int`), and what is
+    /// left to settle is noted, as a reason to try again.
+    pub(crate) fn settle_proposition(cx: &Ctx, before: &BeforeProposition) -> Result<()> {
+        let e = cx.e;
+        let own = |ob: &crate::auto::Obligation| matches!(ob.meta.spine().0, Term::Meta(m) if *m >= before.metas);
+        if before.snapshot.is_none()
+            && ((before.queued..e.attempt.queue.len())
+                .any(|i| e.attempt.queue.waiting(i).is_some())
+                || e.attempt.obligations.borrow().iter().any(own))
+        {
+            e.decl.proposition_waited.set(true);
+        }
+        Self::settle_own(cx, before)
+    }
+
+    /// Settles the checks and dictionaries made since `before`, where a
+    /// body's second attempt does. Unlike a rule, they may share an unknown
+    /// with what is around them (`if h: 0 < n` in a lambda whose `n` has no
+    /// type yet), so where one might, no default is applied and the
+    /// literals wait, as other literals do.
+    fn settle_own(cx: &Ctx, before: &BeforeProposition) -> Result<()> {
+        let BeforeProposition {
+            queued,
+            metas,
+            snapshot: Some(snapshot),
+        } = before
+        else {
+            return Ok(());
+        };
+        let e = cx.e;
+        e.resume_from(*queued)?;
+        let waits = (*queued..e.attempt.queue.len()).any(|i| e.attempt.queue.waiting(i).is_some());
+        if waits
+            && snapshot.solved_since(cx).iter().all(|m| m >= metas)
+            && (e.outside_blocker(cx, *queued, *metas, cx.level())?).is_none()
+        {
+            Self::settle_closed(cx, *queued, Some((*metas, cx.level())))?;
+        } else {
+            e.solve_rule_instances(*metas)?;
+        }
+        Ok(())
+    }
+
     /// The dictionaries a rule's operators need whose types are now known
     /// (`m + 1` on a number whose type only a waiting literal said: its
     /// `Add`), found as `check::compare` finds them: only the rule's own
@@ -2002,6 +2129,24 @@ impl Elaborator {
     /// it is read back with, has a literal waiting on such an unknown.
     #[cfg(any(debug_assertions, feature = "invariants"))]
     fn assert_rule_closed(&self, cx: &Ctx, from: usize, metas: usize, level: usize) -> Result<()> {
+        invariant!(
+            self.outside_blocker(cx, from, metas, level)?.is_none(),
+            "a rewrite rule's default would settle an unknown from outside it (invariant 7)"
+        );
+        Ok(())
+    }
+
+    /// The first unknown that a check queued since `from`, one with a
+    /// default, waits on and that isn't the elaboration's own, begun at
+    /// unknown `metas` with `level` variables in scope: made before it, or
+    /// one an earlier check waits on or an earlier variable's type mentions.
+    fn outside_blocker(
+        &self,
+        cx: &Ctx,
+        from: usize,
+        metas: usize,
+        level: usize,
+    ) -> Result<Option<usize>> {
         let g = &self.ev();
         let blocker = |i: usize| -> Result<Option<usize>> {
             match self.attempt.queue.waiting(i) {
@@ -2026,14 +2171,13 @@ impl Elaborator {
             if self.attempt.queue.check(i).default_priority().is_none() {
                 continue;
             }
-            if let Some(m) = blocker(i)? {
-                invariant!(
-                    m >= metas && !outside.contains(&m),
-                    "a rewrite rule's default would settle an unknown from outside it (invariant 7)"
-                );
+            if let Some(m) = blocker(i)?
+                && (m < metas || outside.contains(&m))
+            {
+                return Ok(Some(m));
             }
         }
-        Ok(())
+        Ok(None)
     }
 
     /// Ladder step 3: the first default that applies, by priority and then

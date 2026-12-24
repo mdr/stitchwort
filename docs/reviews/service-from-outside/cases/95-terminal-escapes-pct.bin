@@ -1,0 +1,3 @@
+GET /zones/%1b%5b2J%1b%5b31mPWNED%07%0d%0aFAKE%20LOG%20LINE HTTP/1.1
+Host: x
+

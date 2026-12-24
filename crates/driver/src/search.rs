@@ -438,6 +438,20 @@ fn is_name(text: &str) -> bool {
         })
 }
 
+/// `error`, the pattern `text` not elaborating, reworded where `text` is a
+/// word on its own: it was read as a hole, and the word was probably meant
+/// to be looked for in names.
+fn bare_word(mut error: Diagnostic, text: &str, holes: &[String]) -> Diagnostic {
+    let word = is_name(text) && is_hole_name(text) && holes.is_empty();
+    if word && error.kind == stitchwort_syntax::Kind::HoleAlone {
+        error.message = format!("`{text}` on its own is a hole, which would match everything");
+        error.notes = vec![format!(
+            "to search for `{text}` in names, quote it: `search '\"{text}\"'`"
+        )];
+    }
+    error
+}
+
 /// A name that would be a named hole if nothing else means it: one
 /// lowercase segment.
 fn is_hole_name(text: &str) -> bool {
@@ -479,6 +493,11 @@ pub struct Report {
     pub total: usize,
     pub budget: Budget,
     pub warnings: Vec<String>,
+    /// Those of `warnings` the text output leaves out, because the reader
+    /// can do nothing about them (comparisons with the library's own
+    /// declarations that ran out of steps). The JSON has them all.
+    #[serde(skip)]
+    pub unprinted: Vec<String>,
 }
 
 #[derive(Serialize, Debug)]
@@ -830,7 +849,8 @@ impl Session {
                 }
             }
             if readings.is_empty() {
-                return Err(first_error.expect("the pattern as written was tried"));
+                let error = first_error.expect("the pattern as written was tried");
+                return Err(bare_word(error, text, &query.holes));
             }
         }
         let g = &self.elab.ev();
@@ -863,6 +883,19 @@ impl Session {
         (found.stats.internal_error_items)
             .sort_by_cached_key(|(i, m)| (i.path(g).to_string(), m.clone()));
         let tier = pattern.then_some(found.tier);
+        // A dotted name on its own is searched as one a type mentions: if
+        // none does, the reader may have meant a name to look for.
+        if found.hits.is_empty()
+            && let [name] = &query.mentions[..]
+            && query.names.is_empty()
+            && !pattern
+            && name.contains('.')
+        {
+            warnings.push(format!(
+                "`{name}` was searched as a pattern, for declarations whose type mentions it; \
+                 to search for it in names, quote it: `search '\"{name}\"'`"
+            ));
+        }
         match tier {
             Some(SearchTier::Relaxed) => warnings.push(
                 "nothing that names everything the pattern names matched, so every declaration was compared (the relaxed pass): read these as weaker".to_string(),
@@ -872,8 +905,12 @@ impl Session {
             ),
             _ => {}
         }
-        if let Some(w) = out_of_budget_warning(&self.elab.ev(), &found.stats) {
-            warnings.push(w);
+        let mut unprinted = Vec::new();
+        if let Some(ran_out) = out_of_budget_warning(&self.elab.ev(), &found.stats) {
+            if ran_out.library_only {
+                unprinted.push(ran_out.text.clone());
+            }
+            warnings.push(ran_out.text);
         }
         if found.stats.internal_errors > 0 {
             warnings.push(format!(
@@ -915,6 +952,7 @@ impl Session {
                 internal_errors: found.stats.internal_errors,
             },
             warnings,
+            unprinted,
         })
     }
 
@@ -1389,7 +1427,7 @@ pub(crate) fn partial_helpers(g: &Ev) -> BTreeSet<String> {
 pub(crate) fn out_of_budget_warning(
     g: &Ev,
     stats: &stitchwort_elab::search::Stats,
-) -> Option<String> {
+) -> Option<RanOut> {
     if stats.out_of_budget == 0 {
         return None;
     }
@@ -1406,11 +1444,24 @@ pub(crate) fn out_of_budget_warning(
         n => format!(" and {n} more"),
     };
     let n = stats.out_of_budget;
-    Some(format!(
-        "{n} comparison{} ran out of steps (with {}{more}): those may match and weren't listed",
-        if n == 1 { "" } else { "s" },
-        shown.join(", ")
-    ))
+    Some(RanOut {
+        text: format!(
+            "{n} comparison{} ran out of steps (with {}{more}): those may match and weren't listed",
+            if n == 1 { "" } else { "s" },
+            shown.join(", ")
+        ),
+        library_only: names.iter().all(|name| name.starts_with("Std.")),
+    })
+}
+
+/// [`out_of_budget_warning`]'s warning.
+pub(crate) struct RanOut {
+    pub text: String,
+    /// Every declaration it names is the library's. The steps a comparison
+    /// gets are fixed and the statements aren't the reader's to change, so
+    /// there is nothing to do about it: the text output leaves it out, where
+    /// one that names a declaration of the reader's own is printed.
+    pub library_only: bool,
 }
 
 /// The import that brings `item` into scope: `import Std (List)` for

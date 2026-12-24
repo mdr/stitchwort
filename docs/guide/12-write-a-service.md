@@ -39,7 +39,7 @@ The answer is JSON, so the text arrives in quotes. The rest of the chapter is a 
 
 ## A service that prices parcels
 
-`POST /quotes` takes a postcode and a weight and answers a price; `GET /zones/2` answers a delivery zone's rate. The whole program is [examples/quotes.sw](examples/quotes.sw), about 80 lines without its tests; every piece below is quoted from it.
+`POST /quotes` takes a postcode and a weight and answers a price; `GET /zones/2` answers a delivery zone's rate and what a kilogram costs there, and `GET /zones/2?grams=250` what 250 g does. The whole program is [examples/quotes.sw](examples/quotes.sw), about 80 lines without its tests; every piece below is quoted from it.
 
 ### The types that cross the wire
 
@@ -52,7 +52,15 @@ type Ask = { postcode: Text, grams: SafeNat }
 type Quote = { @[json.digits] pence: Nat }
 
 @[json]
-type ZoneRate = { name: Text, @[json.digits] pencePer100g: Nat }
+type ZoneRate = {
+  name: Text,
+  @[json.digits] pencePer100g: Nat,
+  @[json.digits] grams: Nat,
+  @[json.digits] pence: Nat
+}
+
+@[json]
+type Limits = { minGrams: SafeNat, maxGrams: SafeNat }
 ```
 
 `@[json]` gives a type its JSON form, written from the declaration: a record is an object with a key for each field. There is no conversion code to write, and a body that isn't an `Ask` is refused before your code runs, with a message that names the field.
@@ -69,6 +77,9 @@ The rules are ordinary functions and types, with no HTTP in them.
 type Weight = { grams: Nat, ok: 0 < grams ∧ grams ≤ 30000 }
 
 def Weight.parse (grams: Nat): Option Weight := if h: 0 < grams ∧ grams ≤ 30000 then Some { grams, ok = h } else None
+
+--| The parcel a zone's price is shown for when none is asked about.
+def Weight.kilo: Weight := { grams = 1000 }
 
 type Zone = | Mainland | Highlands | Offshore
 
@@ -98,24 +109,34 @@ def Zone.rate: Zone → Nat
 def Tariff.pence (zone: Zone) (weight: Weight): Nat := 250 + zone.rate * (weight.grams / 100)
 ```
 
-A `Weight` carries the proof that it is in range (chapter 10, "Dependent types"), and `Weight.parse` is where a number becomes one. So `Tariff.pence` can't be handed a weight nobody checked: there is no such value.
+A `Weight` carries the proof that it is in range (chapter 10, "Dependent types"), and `Weight.parse` is where a number becomes one. So `Tariff.pence` can't be handed a weight nobody checked: there is no such value. `Weight.kilo` is a weight written down: its `ok` is left out, because with the numbers known the compiler decides `0 < 1000 ∧ 1000 ≤ 30000` itself (and `{ grams = 0 }` doesn't compile).
 
 ### Refusing
 
 <!-- snippet: quotes.sw#handlers -->
 ```stitchwort
+def weighed (grams: Nat): {Throw ApiError} Weight :=
+  let Some weight := Weight.parse grams
+    else Http.refuseWith Status.unprocessable "weight_refused" "a parcel weighs between 1 g and 30 kg"
+      (Json.encode ({ minGrams = 1, maxGrams = 30000 }: Limits))
+  weight
+
 def quote (ask: Ask): {Throw ApiError} Quote :=
-  let Some weight := Weight.parse ask.grams.toNat
-    else Http.refuse Status.unprocessable "weight_refused" "a parcel weighs between 1 g and 30 kg"
+  let weight := weighed ask.grams.toNat
   let Some zone := Zone.of ask.postcode else Http.refuse Status.unprocessable "no_delivery" "we don't deliver there"
+  if zone == Offshore ∧ weight.grams > 10000 then
+    Http.refuse Status.unprocessable "too_heavy_offshore" "the boat takes parcels of up to 10 kg"
   { pence = Tariff.pence zone weight }
 
-def zoneRate (id: Nat): {Throw ApiError} ZoneRate :=
+def zoneRate (id: Nat) (grams: Option Nat): {Throw ApiError} ZoneRate :=
   let Some zone := Zone.numbered id else Http.refuse Status.notFound "no_such_zone" "zones are numbered 1 to 3"
-  { name = zone.name, pencePer100g = zone.rate }
+  let weight := match grams with
+    | Some grams => weighed grams
+    | None => Weight.kilo
+  { name = zone.name, pencePer100g = zone.rate, grams = weight.grams, pence = Tariff.pence zone weight }
 ```
 
-A handler answers or refuses. `Http.refuse status code message` stops with an `ApiError` (it is a `Throw`, from chapter 8), and the function's type says so: `{Throw ApiError} Quote`. `let Some weight := … else …` takes the value when there is one and otherwise runs the `else`, which must leave.
+A handler answers or refuses. `Http.refuse status code message` stops with an `ApiError` (it is a `Throw`, from chapter 8), and the function's type says so: `{Throw ApiError} Quote`. `let Some zone := … else …` takes the value when there is one and otherwise runs the `else`, which must leave; an `if` whose branch refuses needs no `else`. `Http.refuseWith` is `Http.refuse` with details for a program to read: any JSON, here a marked type's, from `Json.encode`.
 
 Every refusal, yours or the library's, reaches the client in one shape: the status, and a body of `code` and `message` (and `details`, when the refusal has any). Clients can rely on `code`; `message` is for a person.
 
@@ -123,19 +144,19 @@ Every refusal, yours or the library's, reaches the client in one shape: the stat
 
 <!-- snippet: quotes.sw#routes -->
 ```stitchwort
-def Paths.zone: Path Nat := Path.from "zones" |> .hole (Hole.nat "id")
+def Paths.zone: Path (Nat, Option Nat) := Path.from "zones" |> .hole (Hole.nat "id") |> .query (Hole.nat "grams")
 
 def routes: Http.Routes e := [
   Route.on Post (Path.from "quotes" |> .body Ask) (ask => Http.ok (quote ask)),
-  Route.on Get Paths.zone (id => Http.ok (zoneRate id))
+  Route.on Get Paths.zone ((id, grams) => Http.ok (zoneRate id grams))
 ]
 ```
 
-A route is a method, a path and a handler. A path's type says what its holes hold (`Path Nat`), and the handler takes exactly that; `.body Ask` reads the body as an `Ask`. The list is a value: `routes.describe` lists it, and `Paths.zone.link 2` is `/zones/2`, made from the same path the route reads, so a link can't go stale.
+A route is a method, a path and a handler. A path's type says what its holes hold, in order, and the handler takes exactly that: `.hole` is a segment of the address, `.query` a query parameter, which may be absent and so is an `Option`, and `.body Ask` reads the body as an `Ask`. The list is a value: `routes.describe` lists it, and `Paths.zone.link (2, Some 250)` is `/zones/2?grams=250`, made from the same path the route reads, so a link can't go stale. [Chapter 8](08-abilities.md#routes) has the rest: fixed paths, holes of your own types, the request's headers, routes nested under a prefix.
 
-The library answers what no route does: 404 for an address no route has, 405 (with `allow`) for a method the address doesn't take, 400 for a body or a query that doesn't read.
+The library answers what no route does: 404 for an address no route has, 405 (with an `allow` header, and the methods in `details`) for a method the address doesn't take, 400 for a body or a query that doesn't read.
 
-The `e` in `Http.Routes e` stands for whatever else your handlers perform; these perform nothing else, so it is left open.
+These handlers only answer and refuse, and the `e` in `Http.Routes e` is left as it is: it can't be filled in with an ability (`Http.Routes {Log}` isn't something you can write). Handlers that perform an ability of their own are written as a function instead, and served with `Http.serveWith`: see "Handlers that do more" below.
 
 ### Tests, with no network
 
@@ -146,25 +167,34 @@ test "a quote" :=
     == Http.ok ({ pence = 320 }: Quote)
 
 test "a zone by its number" :=
-  routes.answer (Http.Test.get "/zones/2") == Http.ok ({ name = "Highlands", pencePer100g = 7 }: ZoneRate)
+  routes.answer (Http.Test.get "/zones/2")
+    == Http.ok ({ name = "Highlands", pencePer100g = 7, grams = 1000, pence = 320 }: ZoneRate)
+
+test "a zone and a weight" :=
+  routes.answer (Http.Test.get "/zones/3?grams=250")
+    == Http.ok ({ name = "Offshore", pencePer100g = 15, grams = 250, pence = 280 }: ZoneRate)
 
 test "each way of going wrong has its status" :=
   [
     Http.Test.post "/quotes" ({ postcode = "IV27 4AA", grams = 5000000 }: Ask),
     Http.Test.post "/quotes" ({ postcode = "ROCKALL", grams = 10 }: Ask),
+    Http.Test.post "/quotes" ({ postcode = "ZE1 0AA", grams = 12000 }: Ask),
     Http.Test.postText "/quotes" "{\"postcode\":\"IV27 4AA\",\"grams\":\"heavy\"}",
     Http.Test.postText "/quotes" "{\"postcode\":",
     Http.Test.get "/zones/9",
     Http.Test.get "/zones/seven",
+    Http.Test.get "/zones/2?grams=0",
+    Http.Test.get "/zones/2?grams=heavy",
     Http.Test.get "/nowhere",
     Http.Test.get "/quotes"
   ].map
     (request => (routes.answer request).status.code)
-    == [422, 422, 400, 400, 404, 404, 404, 405]
+    == [422, 422, 422, 400, 400, 404, 404, 422, 400, 404, 405]
 
-test "the routes, listed" := routes.describe == ["POST /quotes body: Ask", "GET /zones/{id: Nat}"]
+test "the routes, listed" := routes.describe == ["POST /quotes body: Ask", "GET /zones/{id: Nat} ?grams: Nat"]
 
-test "a link to a zone" := Paths.zone.link 2 == "/zones/2"
+test "links to a zone" :=
+  [Paths.zone.link (2, None), Paths.zone.link (2, Some 250)] == ["/zones/2", "/zones/2?grams=250"]
 ```
 
 `routes.answer request` runs one request through the routes, in memory. It always gives a response: a refusal becomes its status and body, and a handler that fails (`Fail`) becomes a 500 that doesn't say why. Run them with `stitchwort test quotes.sw`; nothing listens and nothing is mocked.
@@ -173,17 +203,22 @@ test "a link to a zone" := Paths.zone.link 2 == "/zones/2"
 
 <!-- snippet: quotes.sw#main -->
 ```stitchwort
-def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes
+--| The port to listen on: the environment's `PORT`, or 8080 without one.
+def port (): {Env, Fail} Nat :=
+  let text := Env.getOr "PORT" "8080"
+  (text.toNat.filter (n => n ≤ 65535)).orFail "PORT: expected a number up to 65535, got '${text}'"
+
+def main(): {IO, Fail, Partial} () := Env.real (() => Http.serve (port := port ()) routes)
 ```
 
-That is the server. `Http.serve` listens, then takes one connection at a time: it reads a request, answers it as `routes.answer` does, and closes the connection. It won't compile if a route can never answer because an earlier one takes all its addresses. `Fail` is in the row because the port may be taken; `Partial` because the loop runs until it is told to stop.
+That is the server. The port comes from outside, since whoever deploys a service chooses it: `port` reads the environment variable `PORT` and falls back to 8080; `Env.real` gives `main` the real environment (a test gives a list, `Env.fixed [("PORT", "9000")]`). A `PORT` that isn't a port stops the service before it listens, saying why: `PORT=http stitchwort run quotes.sw` prints `error: PORT: expected a number up to 65535, got 'http'`. Other settings are read the same way, each in a line or two; there is no settings framework to learn. `Http.serve` listens, then takes one connection at a time: it reads a request, answers it as `routes.answer` does, and closes the connection. It won't compile if a route can never answer because an earlier one takes all its addresses. `Fail` is in the row because the port may be taken; `Partial` because the loop runs until it is told to stop.
 
 ```sh
 $ stitchwort run quotes.sw
 listening on 127.0.0.1:8080
 ```
 
-It listens on this machine only. In a container, where the caller is another machine, write `Http.serve (port := 8080) routes (reach := Net.Interface.Everywhere)` (and `import Std (Net)`).
+It listens on this machine only. In a container, where the caller is another machine, write `Http.serve (port := port ()) routes (reach := Net.Interface.Everywhere)` (and `import Std (Net)`).
 
 In another terminal:
 
@@ -191,14 +226,16 @@ In another terminal:
 $ curl -i localhost:8080/zones/2
 HTTP/1.1 200 OK
 content-type: application/json
-content-length: 37
+date: Wed, 23 Dec 2026 23:50:00 GMT
+content-length: 62
 connection: close
 
-{"name":"Highlands","pencePer100g":7}
+{"name":"Highlands","pencePer100g":7,"grams":1000,"pence":320}
 
 $ curl -i localhost:8080/quotes -d '{"postcode":"IV27 4AA","grams":1000}'
 HTTP/1.1 200 OK
 content-type: application/json
+date: Wed, 23 Dec 2026 23:50:00 GMT
 content-length: 13
 connection: close
 
@@ -207,27 +244,20 @@ connection: close
 $ curl -i localhost:8080/quotes -d '{"postcode":"IV27 4AA","grams":0}'
 HTTP/1.1 422 Unprocessable Content
 content-type: application/json
-content-length: 75
+date: Wed, 23 Dec 2026 23:50:00 GMT
+content-length: 117
 connection: close
 
-{"code":"weight_refused","message":"a parcel weighs between 1 g and 30 kg"}
+{"code":"weight_refused","message":"a parcel weighs between 1 g and 30 kg","details":{"minGrams":1,"maxGrams":30000}}
 
 $ curl -i localhost:8080/quotes -d '{"postcode":"IV27 4AA"}'
 HTTP/1.1 400 Bad Request
 content-type: application/json
+date: Wed, 23 Dec 2026 23:50:00 GMT
 content-length: 55
 connection: close
 
 {"code":"bad_body","message":"missing field \"grams\""}
-
-$ curl -i -X DELETE localhost:8080/quotes
-HTTP/1.1 405 Method Not Allowed
-content-type: application/json
-allow: POST
-content-length: 94
-connection: close
-
-{"code":"method_not_allowed","message":"this address takes POST","details":{"allow":["POST"]}}
 ```
 
 To ship it, build an executable (chapter 11): one file, with nothing to install beside it.
@@ -240,30 +270,14 @@ listening on 127.0.0.1:8080
 $ curl localhost:8080/quotes -d '{"postcode":"IV27 4AA","grams":1000}'
 {"pence":320}
 $ kill 4711
+stopped
 $ wait 4711; echo $?
 0
 ```
 
-`kill` sends SIGTERM, as a container's runtime does when it stops a service, and Ctrl-C sends SIGINT. On the first of either the server takes no more connections, finishes the request in hand and returns, so `main` ends and the program exits with status 0. A second signal, or 8 seconds, ends it at once.
+`kill` sends SIGTERM, as a container's runtime does when it stops a service, and Ctrl-C sends SIGINT. The hang-up and quit signals (SIGHUP and SIGQUIT) stop it cleanly as well. On the first of any of these the server takes no more connections, finishes the request in hand, prints `stopped` and returns, so `main` ends and the program exits with status 0. A second signal, or 8 seconds, ends it at once.
 
-The answers `curl` showed are held by tests too. `Http.Test.overBytes` takes the bytes of a request and gives the bytes of the answer, through the same reader and writer the server uses. Here is the first; the example file has one for each answer above:
-
-<!-- snippet: quotes.sw#bytes -->
-```stitchwort
---| What the server writes back for these bytes of a request.
-def answered (request: Text): Option Text := (Http.Test.overBytes routes.answer request.utf8).toText
-
---| The request `curl` sends for a POST of `body` to `/quotes`.
-def posted (body: Text): Text :=
-  "POST /quotes HTTP/1.1\r\nHost: localhost:8080\r\nConnection: close\r\nContent-Length: ${body.utf8.length}\r\n\r\n${body}"
-
-test "a zone, as bytes" :=
-  answered "GET /zones/2 HTTP/1.1\r\nHost: localhost:8080\r\nConnection: close\r\n\r\n"
-    == Some
-        "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 37\r\nconnection: close\r\n\r\n{\"name\":\"Highlands\",\"pencePer100g\":7}"
-```
-
-The reader is strict. A request whose end two programs could read differently (two lengths, a length beside `Transfer-Encoding`, a line that ends without a carriage return) is refused with a 400, so the service can sit behind a proxy without the two disagreeing about where a request stops.
+The answers `curl` showed are held by tests too, byte for byte: the example file ends with one for each, through `Http.Test.overBytes`, which runs a request's bytes through the same reader and writer the server uses (chapter 8). The reader is strict: a request whose end two programs could read differently is refused with a 400, so the service can sit behind a proxy.
 
 The server prints one line when it starts, and one for each 500: the method, the path and the failure's message, which the client isn't told. This service has no handler that fails, so it never prints the second.
 
@@ -304,6 +318,8 @@ test "what a request logs" :=
 
 The routes are written inside a function from a request to a response, and `Log` goes on that function's arrow beside the two abilities every service has: `Throw ApiError` for refusals and `Fail`. `Http.Routes.respond routes request` finds the route and runs its handler. A test handles `Log` round `Http.answer`, here by collecting the lines, so it can check what a request logged as well as what it was answered.
 
+The function is the only place for `Log`. A named list can't hold these routes: in `def routes: Http.Routes e := […]` the handler that logs is refused where it stands ("expected `Route e`, but this has type `Route {Log | _}`"), and there is no `Http.Routes {Log}` to write in its place, since a row of abilities can't be a type's argument. Abilities go on a function's arrow, so the routes go inside a function.
+
 `main` handles `Log` too, round the server, with a handler that prints:
 
 <!-- snippet: logging-service.sw#main -->
@@ -319,7 +335,7 @@ def Log.print (prog: () → {Log, IO | e} r): {IO | e} r :=
 def main(): {IO, Fail, Partial} () := Log.print (() => Http.serveWith respond)
 ```
 
-`Http.serveWith respond` is the server of `Http.serve` for a service written as a function, which is the form to use when handlers perform an ability of your own; `Http.serve routes` is for a plain list. The example is [examples/logging-service.sw](examples/logging-service.sw):
+`Http.serveWith respond` is the server of `Http.serve` for a service written as a function, which is the form to use when handlers perform an ability of your own; `Http.serve routes` is for a plain list. Its handlers may also perform `IO` directly: with `IO` on `respond`'s arrow, a handler can call `IO.print` and nothing needs handling. The example is [examples/logging-service.sw](examples/logging-service.sw):
 
 ```sh
 $ stitchwort run logging-service.sw
@@ -336,15 +352,13 @@ A test checks the requests you thought of. A theorem covers all of them.
 <!-- snippet: quotes.sw#never-over -->
 ```stitchwort
 --| No quote is over £47.50, whatever is asked for.
-theorem Tariff.neverOver ∀ (zone: Zone) (weight: Weight): Tariff.pence zone weight ≤ 4750 :=
-  let ok := weight.ok
-  match zone with
-    | Mainland => arithmetic
-    | Highlands => arithmetic
-    | Offshore => arithmetic
+theorem Tariff.neverOver ∀ (zone: Zone) (weight: Weight): Tariff.pence zone weight ≤ 4750 := match zone with
+  | Mainland => arithmetic
+  | Highlands => arithmetic
+  | Offshore => arithmetic
 ```
 
-For every zone and every weight that can exist, the price is at most £47.50. `weight.ok` is the weight's own proof that it is at most 30 kg; `arithmetic` does the rest for each zone. Change a rate so that it breaks and the file stops compiling.
+For every zone and every weight that can exist, the price is at most £47.50. A `Weight` in scope brings its own proof that it is at most 30 kg, the `ok` field, and `arithmetic` reads it and does the rest for each zone. Change a rate so that it breaks and the file stops compiling.
 
 That was about the rule. The same can be said of the handler, refusals and all:
 
@@ -357,16 +371,62 @@ theorem quoteNeverOver ∀ (ask: Ask) (given: Quote)
   match Weight.parse ask.grams.toNat with
     | Some weight =>
       match Zone.of ask.postcode with
-        | Some zone => rewrite <- Result.okInjective answered then Tariff.neverOver zone weight
+        | Some zone =>
+          match zone == Offshore ∧ weight.grams > 10000 with
+            | False => rewrite <- Result.okInjective answered then Tariff.neverOver zone weight
 ```
 
-`Throw.toResult` runs the handler and gives `Ok` with its quote or `Err` with its refusal, so the statement reads: whenever `quote` answers, the answer is at most £47.50. The proof follows the handler's two decisions. Where it refused, `answered` would say that an `Err` equals an `Ok`, and the compiler drops those cases itself; where it answered, the quote is `Tariff.pence zone weight`, and the first theorem finishes it. Chapter 10 has the tools.
+`Throw.toResult` runs the handler and gives `Ok` with its quote or `Err` with its refusal, so the statement reads: whenever `quote` answers, the answer is at most £47.50. The proof follows the handler's three decisions, one `match` inside the other as the handler makes them, each with only the arm in which it went on: a weight, a zone, and `False` for the `if`. The postcode is only looked at once the weight is accepted, so there is nothing to decide about it until then, and a single `match` on both wouldn't find the second. Where it refused, `answered` would say that an `Err` equals an `Ok`, and the compiler drops those arms itself; where it answered, the quote is `Tariff.pence zone weight`, and the first theorem finishes it. (When you split with `if heavy: … then … else …` instead, the refusing branch is still yours to close, and `cases` closes it.) Chapter 10 has the tools.
+
+## Describing the service to other tools
+
+The routes are a list of values, so a function can read them. `Http.OpenApi.document` reads them into an [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0.html) document, the description that documentation pages and client generators take:
+
+<!-- snippet: quotes.sw#described -->
+```stitchwort
+test "the service, described for other tools" :=
+  let document := Http.OpenApi.document "Quotes" "1" routes
+  Http.OpenApi.operations document == ["POST /quotes", "GET /zones/{id}", "HEAD /zones/{id}"]
+    ∧ Http.OpenApi.undefined document == []
+```
+
+The document is a `Json`: `document.toText` writes it, to a file from a small program of its own, or from a route if you want the service to answer with it. Nothing serves it unless you say so, and a service that never calls the function doesn't load it.
+
+It says what the routes know: each address and method (with `HEAD` beside `GET`), `id` as a whole number because its hole is `Hole.nat`, the body of `POST /quotes` as an object with a `postcode` and `grams` up to 9007199254740991 because `Ask` is marked `@[json]` and `grams` is a `SafeNat`, and the refusals the library gives itself (400 for a body that doesn't read, 500 for a handler that fails). It doesn't say what a handler answers or refuses with: `quote`'s `Quote` has become a `Response` by the time the route sees it. `Http.OpenApi.undefined` lists the types the document refers to and doesn't define, which is none.
+
+Two body types that share a short name but differ in content (an `Ask` in each of two namespaces) each get their own entry in the document: the first keeps the name and the later one is `Ask2` wherever it is referred to. `Http.OpenApi.renamed routes` lists them.
+
+## What it can touch
+
+Before running somebody's service, or your own a year on, you can ask what it is able to do to the machine. `stitchwort audit` checks a file's theorems, and for a file with a `main` it also lists what the program trusts that no proof covers:
+
+<!-- output: audit quotes.sw --no-search -->
+```
+What `main` trusts beyond the kernel (each explained by `--trust`):
+  outside itself, it can do 15 things:
+    IO.print, clock.now, clock.elapsed, clock.pause, env.get, net.listen, net.accept, net.receive,
+    net.send, net.finish, net.close, net.stopListening, stop.heed, stop.doing, stop.asked
+  52 definitions run as the runtime's own code, not as written:
+    Bytes.append, Bytes.concat, Bytes.decEq, Bytes.drop, Bytes.find, Bytes.get, Bytes.length,
+    Bytes.slice, Bytes.startsWith, Bytes.take, Bytes.toText, Effect.bind, Effect.bindD,
+    Effect.foldComp, Effect.foldD, Effect.lift, Effect.mapSig, Effect.now, Effect.pfix,
+    Effect.runPure, Effect.translate, Int.decEq, Int.less, Int.natAbs, Int.neg, Int.sub, Int.toText,
+    Nat.add, Nat.divFuel, Nat.equal, Nat.leq, Nat.mul, Nat.sub, Nat.toInt, Nat.toText, Text.append,
+    Text.compare, Text.concat, Text.contains, Text.decEq, Text.drop, Text.fromList, Text.join,
+    Text.length, Text.repeat, Text.splitList, Text.take, Text.toInt, Text.toList, Text.toNat,
+    Text.trim, Text.utf8
+audited 2 theorems and 37 generated lemmas: 0 failed, 0 with warnings, 39 passed
+```
+
+The first list is every operation the program can perform outside itself. It prints, reads the clock, reads the environment (`env.get`, for `PORT`), and listens on a port. There is no `file.read`, so this service can't read a file, whatever a request says: the list is found from the code `main` reaches, not from a run. `--trust` explains each one, as in `net.listen  starts listening for connections on a port (in \`Net.real\`)`.
+
+The second list is the natives: definitions of numbers, text and bytes that the runtime runs as its own code, for speed. Your proofs are about the definitions as written; that the runtime's code agrees with them is tested, not proved, which is why they are named here.
 
 ## What it can't do yet
 
-- No database and no HTTP client: a handler can compute, and that is all.
+- There is no database and no HTTP client yet. A service can keep state between requests and save it to a file, as [chapter 13](13-a-service-that-remembers.md) does.
 - One connection at a time. A slow request holds up the next.
 - No keep-alive: each connection carries one request, then closes.
 - No sign-in and no logging built in: the server prints a line when it starts and one for each 500, and anything more is an ability of your own, as above.
-- A handler can't call `IO.print` itself: the server performs `IO`, and a row holds an ability once, so it is refused (`E-DUPLICATE`). Give the handler an ability of your own and handle it round the server, as the logging service does.
+- A handler in a list given to `Http.serve` can't call `IO.print`, which the server performs itself (`E-DUPLICATE`), and a list with a name can't hold a handler that performs any ability of its own. Write the service as a function and serve it with `Http.serveWith`, as the logging service does.
 - No TLS: put it behind a proxy that has it.

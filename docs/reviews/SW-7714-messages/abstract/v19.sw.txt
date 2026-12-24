@@ -1,0 +1,7 @@
+namespace V19
+import Counts (Tally, Voter, Count, Mark)
+import Std (Nat)
+def ok: Count → Nat
+  | { opened = whole, tally = _, .. } => 1
+def ok2 (v: Voter): Voter := match v with
+  | w => w

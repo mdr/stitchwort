@@ -440,3 +440,11 @@ theorem Int.compareScaled ∀ (a b c e p q: Int)
     let same: a = b := arithmetic
     let sameOther: c = e := arithmetic
     rewrite same, sameOther, Int.compareSelf b, Int.compareSelf e
+
+--| A number times a positive one keeps its sign.
+theorem Int.isNegMulPos ∀ (x: Int) (n: Nat) (positive: 0 < n): (x * n.toInt).isNeg = x.isNeg := match x, n with
+  | OfNat _, Succ _ => byComputing
+  | NegSucc _, Succ _ => byComputing
+
+--| Two integers of the same sign and size are the same.
+theorem Int.eqOfSignSize ∀ (x y: Int) (sign: x.isNeg = y.isNeg) (size: x.natAbs = y.natAbs): x = y := cases

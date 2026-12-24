@@ -1,0 +1,17 @@
+namespace Counts
+import Std (Nat, Bool)
+
+abstract type Tally = { yes: Nat, no: Nat }
+abstract type Voter = new Nat
+abstract type Mark = | Cross | Tick (weight: Nat)
+
+def Tally.empty: Tally := { yes = 0, no = 0 }
+def Voter.numbered (n: Nat): Voter := Voter n
+def Mark.tick (n: Nat): Mark := Tick n
+
+type Count = { tally: Tally, opened: Voter, mark: Mark }
+def Count.start: Count := { tally = Tally.empty, opened = Voter.numbered 0, mark = Mark.tick 1 }
+
+-- Inside the home, all of these are fine.
+def Voter.number: Voter → Nat
+  | Voter n => n

@@ -1,0 +1,366 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "facts": [
+        "_: (xs.length <= a || x == 3) = False"
+      ],
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem guardedGoal1 (xs: List Nat) (a: Nat) (x: Nat) (h: (xs.length <= a || x == 3) = False): a < xs.length := ?",
+      "target": "a < xs.length"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\na: Nat\nx: Nat\n_: (xs.length <= a || x == 3) = False\n⊢ a < xs.length",
+        "range": [
+          9,
+          104,
+          9,
+          105
+        ]
+      }
+    ],
+    "message": "in `guarded`",
+    "notes": [],
+    "range": [
+      9,
+      104,
+      9,
+      105
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "facts": [
+        "_: (6 <= b || x == 3) = False"
+      ],
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "b",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem inTestGoal1 (xs: List Nat) (a: Nat) (b: Nat) (x: Nat) (h: (6 <= b || x == 3) = False): a < xs.length := ?",
+      "target": "a < xs.length"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\na: Nat\nb: Nat\nx: Nat\n_: (6 <= b || x == 3) = False\n⊢ a < xs.length",
+        "range": [
+          13,
+          28,
+          13,
+          29
+        ]
+      }
+    ],
+    "message": "in `inTest`",
+    "notes": [],
+    "range": [
+      13,
+      28,
+      13,
+      29
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "facts": [
+        "_: (xs.length <= a || x == 3) = False"
+      ],
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "ys",
+          "type": "List Nat"
+        },
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "b",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem twoInAChainGoal1 (xs: List Nat) (ys: List Nat) (a: Nat) (b: Nat) (x: Nat) (h: (xs.length <= a || x == 3) = False): a < xs.length := ?",
+      "target": "a < xs.length"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\nys: List Nat\na: Nat\nb: Nat\nx: Nat\n_: (xs.length <= a || x == 3) = False\n⊢ a < xs.length",
+        "range": [
+          18,
+          28,
+          18,
+          29
+        ]
+      }
+    ],
+    "message": "in `twoInAChain`",
+    "notes": [],
+    "range": [
+      18,
+      28,
+      18,
+      29
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "facts": [
+        "_: (xs.length <= a || x == 3) = False",
+        "_: (xs.getLt a == x) = False",
+        "_: (ys.length <= b || x == 4) = False"
+      ],
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "ys",
+          "type": "List Nat"
+        },
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "b",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem twoInAChainGoal2 (xs: List Nat) (ys: List Nat) (a: Nat) (b: Nat) (x: Nat) (h: (xs.length <= a || x == 3) = False) (h2: (xs.getLt a == x) = False) (h3: (ys.length <= b || x == 4) = False): b < ys.length := ?",
+      "target": "b < ys.length"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\nys: List Nat\na: Nat\nb: Nat\nx: Nat\n_: (xs.length <= a || x == 3) = False\n_: (xs.getLt a == x) = False\n_: (ys.length <= b || x == 4) = False\n⊢ b < ys.length",
+        "range": [
+          20,
+          25,
+          20,
+          26
+        ]
+      }
+    ],
+    "message": "in `twoInAChain`",
+    "notes": [],
+    "range": [
+      20,
+      25,
+      20,
+      26
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "facts": [
+        "_: (xs.length <= a || k == 3) = False"
+      ],
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        },
+        {
+          "name": "k",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem inLocalGoal1 (xs: List Nat) (a: Nat) (x: Nat) (k: Nat) (h: (xs.length <= a || k == 3) = False): a < xs.length := ?",
+      "target": "a < xs.length"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\na: Nat\nx: Nat\nk: Nat\n_: (xs.length <= a || k == 3) = False\n⊢ a < xs.length",
+        "range": [
+          25,
+          30,
+          25,
+          31
+        ]
+      }
+    ],
+    "message": "in `inLocal`",
+    "notes": [],
+    "range": [
+      25,
+      30,
+      25,
+      31
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "facts": [
+        "_: (xs.length <= a || k == 3) = False",
+        "_: (xs.getLt a == k) = False"
+      ],
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        },
+        {
+          "name": "k",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem inLocalGoal2 (xs: List Nat) (a: Nat) (x: Nat) (k: Nat) (h: (xs.length <= a || k == 3) = False) (h2: (xs.getLt a == k) = False): k ≤ 5 := ?",
+      "target": "k ≤ 5"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\na: Nat\nx: Nat\nk: Nat\n_: (xs.length <= a || k == 3) = False\n_: (xs.getLt a == k) = False\n⊢ k ≤ 5",
+        "range": [
+          26,
+          24,
+          26,
+          25
+        ]
+      }
+    ],
+    "message": "in `inLocal`",
+    "notes": [],
+    "range": [
+      26,
+      24,
+      26,
+      25
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "facts": [
+        "_: (xs.length <= i || i == 3) = False"
+      ],
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "indices",
+          "type": "List Nat"
+        },
+        {
+          "name": "i",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem inLambdaGoal1 (xs: List Nat) (indices: List Nat) (i: Nat) (h: (xs.length <= i || i == 3) = False): i < xs.length := ?",
+      "target": "i < xs.length"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\nindices: List Nat\ni: Nat\n_: (xs.length <= i || i == 3) = False\n⊢ i < xs.length",
+        "range": [
+          30,
+          78,
+          30,
+          79
+        ]
+      }
+    ],
+    "message": "in `inLambda`",
+    "notes": [],
+    "range": [
+      30,
+      78,
+      30,
+      79
+    ],
+    "severity": "goal"
+  }
+]

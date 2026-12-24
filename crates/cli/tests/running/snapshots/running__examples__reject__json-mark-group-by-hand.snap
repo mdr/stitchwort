@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `Folder` is marked `@[json]`, and its field `link` holds a `Link`, which needs this one's `Json.Codec`
+   ╭─[ reject/json-mark-group-by-hand.sw:8:35 ]
+   │
+ 8 │ type Folder = { name: Text, link: Option Link }
+   │                                   ─────┬─────  
+   │                                        ╰─────── `Link` can't convert before `Folder` does
+   │ 
+   │ Note: `Link`'s instance of `Json.Codec` is checked after `Folder`'s, which it uses. Mark `Link` with `@[json]` too, and the two are made together, or give `Folder` its instance by hand
+───╯

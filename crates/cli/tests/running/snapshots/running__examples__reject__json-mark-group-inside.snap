@@ -1,0 +1,28 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `Folder` can't be marked `@[json]`: its field `files` holds `File` in a way the mark can't follow
+   ╭─[ reject/json-mark-group-inside.sw:8:36 ]
+   │
+ 7 │ @[json]
+   │   ──┬─  
+   │     ╰─── marked here
+ 8 │ type Folder = { name: Text, files: (Text, File) }
+   │                                    ──────┬─────  
+   │                                          ╰─────── `File`, which holds `Folder`, inside another type
+   │ 
+   │ Note: marked types may hold each other directly, with the same parameters, and in `List` and `Option`; for anything else give `Folder` an instance of `Json.Codec` by hand
+───╯
+[E-MARK-FIELD] Error: `File` can't be marked `@[json]`: its field `archive` holds `Folder` in a way the mark can't follow
+    ╭─[ reject/json-mark-group-inside.sw:11:24 ]
+    │
+ 10 │ @[json]
+    │   ──┬─  
+    │     ╰─── marked here
+ 11 │ type File = { archive: List Folder }
+    │                        ─────┬─────  
+    │                             ╰─────── `Folder`, which holds `File`, inside another type
+    │ 
+    │ Note: marked types may hold each other directly, with the same parameters, and in `List` and `Option`; for anything else give `File` an instance of `Json.Codec` by hand
+────╯

@@ -207,7 +207,7 @@ impl Elaborator {
                     )));
                 }
                 let env: Vec<Value> = (0..np)
-                    .map(Value::var)
+                    .map(Value::var_unmarked)
                     .chain((0..i).map(|_| unused()))
                     .collect();
                 let value = force(g, eval(g, &env, ty)?)?;
@@ -238,7 +238,7 @@ impl Elaborator {
                 if *is_type {
                     cx.bind_hidden(
                         format!("%finite{j}").as_str().into(),
-                        Value::Data(finite, vec![Value::var(j)].into()),
+                        Value::Data(finite, vec![Value::var_unmarked(j)].into()),
                     );
                 }
             }
@@ -360,7 +360,7 @@ impl Elaborator {
             args.extend(dicts.iter().map(|&j| by_name(&dict(j))));
             s.app(s.var(name), args)
         };
-        let this = s.this(&ty_name, data);
+        let this = s.this(&self.exact_type(d), data);
         let list_of_this = || s.app(s.var("Std.List"), vec![this.clone()]);
         let member = |m: &str| format!("{ty_name}.%{m}");
         let part = |c: usize, j: usize| {

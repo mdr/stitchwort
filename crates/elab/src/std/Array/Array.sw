@@ -371,6 +371,16 @@ theorem Array.getPushLast ∀ (array: Array a) (v: a): (array.push v).get array.
 theorem Array.popPush ∀ (array: Array a) (v: a): (array.push v).pop = Some (array, v) :=
   rewrite List.reverseSnoc array.toList v, List.reverseReverse array.toList, Array.fromListToList array
 
+--| Reading below the old size after a push reads the array.
+theorem Array.getOrPush ∀ (array: Array a) (v: a) (i: Nat) (d: a)
+    (h: i < array.size):
+    (array.push v).getOr i d = array.getOr i d :=
+  rewrite Array.getOrGet (array.push v) i d, Array.getPush array v i h, Array.getOrGet array i d
+
+--| Reading at the old size after a push reads what was pushed.
+theorem Array.getOrPushLast ∀ (array: Array a) (v d: a): (array.push v).getOr array.size d = v :=
+  rewrite Array.getOrGet (array.push v) array.size d, Array.getPushLast array v
+
 --| `modify` keeps the size.
 theorem Array.sizeModify ∀ (array: Array a) (i: Nat) (f: a → a): (array.modify i f).size = array.size :=
   match h: array.get i with
@@ -421,6 +431,29 @@ theorem Array.foldLeftToList ∀ (array: Array a) (initial: b) (f: b → a → b
 --| `filter` is the list's.
 theorem Array.toListFilter ∀ (array: Array a) (p: a → Bool): (array.filter p).toList = List.filter array.toList p :=
   byComputing
+
+--| Reading a mapped array with a mapped fallback is mapping what is read,
+--| at any index: past the end both sides are `f d`.
+theorem Array.getOrMap ∀ (array: Array a) (i: Nat) (d: a) (f: a → b):
+    (array.map f).getOr i (f d) = f (array.getOr i d) :=
+  List.getOrMap array.toList i d f
+
+--| Arrays of one size that read the same at every index inside, with some
+--| fallback `d`, are equal: [`Array.ext`] without `Option`.
+theorem Array.extGetOr ∀ (d: a) (first second: Array a)
+    (sameSize: first.size = second.size)
+    (same: ∀ (i: Nat) => i < first.size → first.getOr i d = second.getOr i d):
+    first = second :=
+  Array.toListInjective first second (List.extGetOr d first.toList second.toList sameSize same)
+
+--| A fold over `items` whose every step keeps the array's size ends with
+--| the size it started with.
+theorem Array.sizeFoldLeftKeeps ∀ (items: List b) (start: Array a) (step: Array a → b → Array a)
+    (keeps: ∀ (array: Array a) (item: b) => (step array item).size = array.size):
+    (items.foldLeft start step).size = start.size :=
+  match items with
+    | [] => byComputing
+    | [item, ..rest] => Eq.trans (Array.sizeFoldLeftKeeps rest (step start item) step keeps) (keeps start item)
 
 --| Reversing keeps the size.
 theorem Array.sizeReverse ∀ (array: Array a): array.reverse.size = array.size := List.lengthReverse array.toList

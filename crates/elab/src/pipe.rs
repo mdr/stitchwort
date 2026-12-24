@@ -13,7 +13,7 @@
 use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
-use stitchwort_core::value::Closure;
+use stitchwort_core::value::{Closure, Head};
 use stitchwort_core::{Icit, Name, Term, Value};
 use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::{Expr, MatchKind, Scrutinee};
@@ -41,6 +41,129 @@ pub(crate) fn as_call(value: Expr, f: &Expr) -> Expr {
         call = Expr::App(Box::new(call), Box::new(arg.clone()));
     }
     call
+}
+
+/// What there was when a pipe began, before its value was elaborated: how
+/// many unknowns, solutions, queued checks and row comparisons put aside.
+#[derive(Clone, Copy)]
+pub(crate) struct Began {
+    metas: usize,
+    trail: usize,
+    queued: usize,
+    rows: usize,
+}
+
+impl Began {
+    pub(crate) fn now(cx: &Ctx) -> Began {
+        Began {
+            metas: cx.metas().metas.borrow().len(),
+            trail: cx.metas().meta_trail.borrow().len(),
+            queued: crate::queue::queued(cx),
+            rows: cx.e.attempt.row_constraints.borrow().len(),
+        }
+    }
+}
+
+/// Whether `body`, of a pipe that `began` there with a value of type `ty`
+/// named `name`, is a `match` on that value and nothing but its arms can say
+/// what an unknown in `ty` is. A `match` that waited for that unknown would
+/// wait for ever, so reading the arms first changes nothing that checks.
+///
+/// The unknown is one the value made, and nothing else can come to know it:
+/// - no unknown from before the pipe has a solution that mentions it (a row
+///   from outside that `State.get ()` performs in);
+/// - nothing the value put aside still waits, a check or a row comparison,
+///   except number literals, each for its own type (the `1` of `(1, read
+///   text)`), which isn't the unknown;
+/// - it isn't a row's or a divergence's, which is set where nothing says it;
+/// - no obligation that could solve it mentions it. One for an interface at
+///   the unknown itself (`Json ?a`, for `Json.decodeText text`) can't: it
+///   waits until the type is known.
+#[inline(never)]
+pub(crate) fn only_arms_say(
+    cx: &Ctx,
+    began: &Began,
+    name: &str,
+    body: &Expr,
+    ty: &Value,
+) -> Result<bool> {
+    match only_arms_say_in(cx, began, name, body, ty) {
+        // Something too large to look for the unknown in: not known to be so.
+        Err(e) if crate::undo::recoverable(cx, &e) => {
+            crate::undo::recovered(cx);
+            Ok(false)
+        }
+        result => result,
+    }
+}
+
+fn only_arms_say_in(cx: &Ctx, began: &Began, name: &str, body: &Expr, ty: &Value) -> Result<bool> {
+    let Expr::Match {
+        scrutinees,
+        kind:
+            MatchKind::Match | MatchKind::Clause | MatchKind::ClauseSome | MatchKind::ClauseMatches,
+        ..
+    } = strip_brackets(body)
+    else {
+        return Ok(false);
+    };
+    let [
+        Scrutinee {
+            name: None,
+            expr: Expr::Var(matched),
+        },
+    ] = scrutinees.as_slice()
+    else {
+        return Ok(false);
+    };
+    if matched.text != name {
+        return Ok(false);
+    }
+    let g = cx.g();
+    let unknowns = |depth: usize, v: &Value| -> Result<Vec<usize>> {
+        let term = crate::check::quote_folded(&g, depth, v)?;
+        let term = cx.e.zonk_keeping(&term, depth, &|_| true)?;
+        Ok((term.subterms())
+            .filter_map(|(t, _)| match t {
+                Term::Meta(m) => Some(*m),
+                _ => None,
+            })
+            .collect())
+    };
+    let mut own = unknowns(cx.level(), ty)?;
+    own.retain(|&m| m >= began.metas && g.meta_solution(m).is_none() && !cx.metas().meta_frozen(m));
+    if own.is_empty() || cx.e.attempt.row_constraints.borrow().len() > began.rows {
+        return Ok(false);
+    }
+    let Some(literals) = crate::queue::literals_waiting_since(cx, began.queued)? else {
+        return Ok(false);
+    };
+    let rows = crate::rows::unsolved_rows(cx)?;
+    own.retain(|m| !literals.contains(m) && !rows.contains(m));
+    let outside: Vec<Value> = cx.metas().meta_trail.borrow()[began.trail..]
+        .iter()
+        .filter(|(m, _)| *m < began.metas)
+        .filter_map(|(m, _)| g.meta_solution(*m))
+        .collect();
+    for solution in outside {
+        let known = unknowns(0, &solution)?;
+        own.retain(|m| !known.contains(m));
+    }
+    for ob in cx.e.attempt.obligations.borrow().iter() {
+        if own.is_empty() {
+            return Ok(false);
+        }
+        let waits_on = match crate::interfaces::interface_goal(cx.e, &ob.goal)? {
+            Some((_, at)) => match stitchwort_core::value::force(&g, at)? {
+                Value::Neutral(Head::Meta(m), _) => Some(m),
+                _ => None,
+            },
+            None => None,
+        };
+        let mentioned = unknowns(ob.env.len(), &ob.goal)?;
+        own.retain(|m| waits_on == Some(*m) || !mentioned.contains(m));
+    }
+    Ok(!own.is_empty())
 }
 
 /// A note on `e`, the error from `expr` checked against `expected`, where

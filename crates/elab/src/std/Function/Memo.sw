@@ -16,6 +16,8 @@ import Effect.AlwaysTreeOf (AlwaysCall)
 --| out (from the cache, or by running the step again there).
 --|
 --| ```
+--| import Std (Memo, Recall)
+--|
 --| def fibonacciStep (n: Nat): {Recall Nat Nat} Nat := match n with
 --|   | 0 => 0
 --|   | 1 => 1

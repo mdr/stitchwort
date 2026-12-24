@@ -32,6 +32,7 @@
 
 mod inputs;
 
+use std::cell::Cell;
 use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
@@ -141,6 +142,53 @@ fn statement_part(cx: &Ctx, value: &Value) -> Result<Term, String> {
     }
 }
 
+/// The evaluation steps a search may spend making its inputs (deciding how a
+/// type's values are made, and the proof fields of each), for each input it
+/// may try ([`Budget::inputs`]), all of them together: two million on a
+/// failing proof. The search is for a note on an error, so it may not cost
+/// what a declaration may. A proof field that takes long to compute
+/// (`ok: slow 30000000 = True`) uses them up; the search then goes on with
+/// the inputs it has (SW-7876).
+const MAKING_STEPS: u64 = 1000;
+
+/// What a search has left of its [`MAKING_STEPS`].
+struct Making<'e> {
+    e: &'e Elaborator,
+    left: Cell<u64>,
+}
+
+impl<'e> Making<'e> {
+    fn new(e: &'e Elaborator, budget: Budget) -> Self {
+        let steps = MAKING_STEPS * budget.inputs as u64;
+        Making {
+            e,
+            left: Cell::new(e.options.limits.work.min(steps)),
+        }
+    }
+
+    /// Runs `f`, which makes inputs, within what is left.
+    fn run<T>(&self, f: impl FnOnce() -> T) -> T {
+        let budget = &self.e.kernel.machine.budget;
+        // Where the check itself ran out is what its report names.
+        let ran_out_in = budget.take_ran_out_in();
+        let _op = budget.operation(Limits {
+            work: self.left.get(),
+            ..self.e.options.limits
+        });
+        let made = f();
+        self.left.set(match budget.exhausted() {
+            Some(ResourceError::Work) => 0,
+            _ => budget.work_left(),
+        });
+        budget.set_ran_out_in(ran_out_in);
+        made
+    }
+
+    fn used_up(&self) -> bool {
+        self.left.get() == 0
+    }
+}
+
 /// The most rounds of shrinking (§5.5).
 const SHRINK_ROUNDS: usize = 200;
 
@@ -238,13 +286,17 @@ enum Step {
     Assumed { prop: Term },
 }
 
-/// A hypothesis `e = C x y` nothing decides, with `x` and `y` data
-/// parameters nothing before it mentions: instead of making `x` and `y` and
+/// A hypothesis `e = C x y` (or `C x y = e`), with `x` and `y` data
+/// parameters `e` doesn't mention: instead of making `x` and `y` and
 /// comparing, the search runs `e`, and takes them from its value. So a
 /// statement about what a service answered, `(shown: shownTo world user id =
 /// Ok parcel)`, is tried on the parcel it did answer with, whether or not
 /// parcels can be compared.
 struct Derived {
+    /// Whether something decides the hypothesis: the checker then still
+    /// checks it, and the search can do without this
+    /// ([`Checker::make_all`]).
+    decided: bool,
     /// The hypothesis's index, which an input it doesn't hold for is
     /// counted against.
     index: usize,
@@ -264,8 +316,10 @@ enum Binder {
     Proof,
 }
 
-/// The right side of a [`Derived`] hypothesis.
+/// The side of a [`Derived`] hypothesis that gives parameters.
 enum Pattern {
+    /// Anything: a part the hypothesis's decision checks.
+    Any,
     /// Data parameter `i`.
     Var(usize),
     Ctor(stitchwort_core::DataId, usize, Vec<Pattern>),
@@ -308,6 +362,37 @@ struct Checker {
     sides: Option<(Term, Term)>,
     /// What each of the statement's binders stands for, in order.
     slots: Vec<Slot>,
+}
+
+impl Checker {
+    /// Whether some parameter is taken from a hypothesis that could be
+    /// checked instead.
+    fn takes_by_choice(&self) -> bool {
+        self.derived.iter().any(|d| d.decided)
+    }
+
+    /// Makes every parameter it can as an input, taking from a hypothesis
+    /// only what nothing could check.
+    fn make_all(&mut self) {
+        self.derived.retain(|d| !d.decided);
+        let mut taken = Vec::new();
+        for derived in &self.derived {
+            derived.pattern.parameters(&mut taken);
+        }
+        self.generated = (0..self.params.len())
+            .filter(|p| !taken.contains(p))
+            .collect();
+    }
+}
+
+impl Pattern {
+    fn parameters(&self, out: &mut Vec<usize>) {
+        match self {
+            Pattern::Any => {}
+            Pattern::Var(p) => out.push(*p),
+            Pattern::Ctor(_, _, fields) => fields.iter().for_each(|f| f.parameters(out)),
+        }
+    }
 }
 
 /// How a batch of inputs ran.
@@ -470,7 +555,7 @@ impl Elaborator {
             theorem,
             ..SearchLog::default()
         };
-        let checker = match built {
+        let mut checker = match built {
             Ok(checker) => checker,
             Err(why) => {
                 log.out_of_scope = Some(why);
@@ -488,6 +573,18 @@ impl Elaborator {
         let timed = clock::now().filter(|_| !self.options.untimed_counterexamples);
         // A panic in the runtime says nothing of what it was searching.
         let searched = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let note = self.run_search(&checker, budget, timed, &mut log);
+            if note.is_some() || !checker.takes_by_choice() || log.out_of_steps == 0 {
+                return note;
+            }
+            // A side parameters were to be taken from gave no answer on the
+            // reference evaluator: the search is made as if it gave none,
+            // with every input run on the fast runtime.
+            checker.make_all();
+            log = SearchLog {
+                theorem: std::mem::take(&mut log.theorem),
+                ..SearchLog::default()
+            };
             self.run_search(&checker, budget, timed, &mut log)
         }));
         let note = match searched {
@@ -544,12 +641,10 @@ impl Elaborator {
         let mut steps = Vec::new();
         let mut params = Vec::new();
         let mut slots = Vec::new();
-        // What the context binds, and each hypothesis so far with the
-        // number of binders it is under.
+        // What the context binds, and each hypothesis so far.
         let mut binders: Vec<Binder> = Vec::new();
-        let mut hypotheses_so_far: Vec<(Term, usize)> = Vec::new();
+        let mut hypotheses_so_far: Vec<Term> = Vec::new();
         let mut derived: Vec<Derived> = Vec::new();
-        let mut taken: Vec<usize> = Vec::new();
         let mut type_params = Vec::new();
         let mut shown_hypotheses = Vec::new();
         // The statement as written, for showing its parts: its binders'
@@ -594,46 +689,46 @@ impl Elaborator {
                     crate::bind::decide(cx, &prop).and_then(|d| d.term(cx))
                 })
                 .map_err(failed)?;
+                let decided = decision.is_some();
+                let taking = derivation(&prop, &binders, &derived, decided);
                 let step = match decision {
                     Some(decision) => Step::Hypothesis {
                         index,
                         prop: prop.clone(),
                         decision,
                     },
-                    // Nothing decides it: its right side's parameters are
-                    // taken from its left side's value, if it has that form.
-                    None => match derivation(&prop, &binders, &hypotheses_so_far, &taken) {
-                        Some((left, pattern, bound)) => {
-                            taken.extend(bound);
-                            derived.push(Derived {
-                                index,
-                                left,
-                                binders: binders.clone(),
-                                pattern,
-                            });
-                            Step::Assumed { prop: prop.clone() }
-                        }
-                        None => {
-                            let why = crate::bind::decide(&mut cx, &prop)
-                                .and_then(|d| d.term(&cx))
-                                .err()
-                                .map_or_else(String::new, |e| e.into_data().message);
-                            return Err(format!("nothing decides `{}`: {why}", cx.show(&dom)));
-                        }
-                    },
+                    // Nothing decides it: it holds only by its parameters
+                    // being taken from its other side, if it has that form.
+                    None if taking.is_some() => Step::Assumed { prop: prop.clone() },
+                    None => {
+                        let why = crate::bind::decide(&mut cx, &prop)
+                            .and_then(|d| d.term(&cx))
+                            .err()
+                            .map_or_else(String::new, |e| e.into_data().message);
+                        return Err(format!("nothing decides `{}`: {why}", cx.show(&dom)));
+                    }
                 };
+                if let Some((left, pattern)) = taking {
+                    derived.push(Derived {
+                        decided,
+                        index,
+                        left,
+                        binders: binders.clone(),
+                        pattern,
+                    });
+                }
                 shown_hypotheses.push(if erased.len() == written_binders.len() {
                     shown_written(position - 1, &written_binders[position - 1].1)
                 } else {
                     cx.show(&dom)
                 });
-                hypotheses_so_far.push((prop, binders.len()));
+                hypotheses_so_far.push(prop);
                 binders.push(Binder::Proof);
                 steps.push(step);
                 slots.push(Slot::Proof);
                 let level = cx.level();
                 cx.bind(&x, dom);
-                cod.apply(g, Value::var(level))
+                cod.apply(g, cx.env[level].clone())
             } else if icit == Icit::Auto
                 && crate::interfaces::interface_goal(self, &dom)
                     .map_err(failed)?
@@ -665,7 +760,7 @@ impl Elaborator {
                 });
                 let level = cx.level();
                 cx.bind(&x, dom);
-                cod.apply(g, Value::var(level))
+                cod.apply(g, cx.env[level].clone())
             };
             ty = force(g, next.map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
         }
@@ -687,13 +782,14 @@ impl Elaborator {
             .and_then(|d| d.term(&cx))
             .map_err(|e| format!("nothing decides the conclusion: {}", e.message))?;
         let hypotheses = shown_hypotheses.len();
-        let constants = {
-            let parts = hypotheses_so_far.iter().map(|(prop, _)| prop);
-            self.constants(parts.chain([&conclusion]))
-        };
+        let constants = { self.constants(hypotheses_so_far.iter().chain([&conclusion])) };
         let term = assemble(&cx, steps, conclusion, decided, hypotheses).map_err(failed)?;
         drop(cx);
         let term = self.finish(&term, 0).map_err(failed)?;
+        let mut taken = Vec::new();
+        for derived in &derived {
+            derived.pattern.parameters(&mut taken);
+        }
         let generated = (0..params.len()).filter(|p| !taken.contains(p)).collect();
         Ok(Checker {
             term,
@@ -727,25 +823,36 @@ impl Elaborator {
         let mut inputs =
             Inputs::new(g, 4 * budget.inputs).with_constants(checker.constants.clone());
         let mut plans = Vec::new();
-        {
-            let _op = g.machine.budget.operation(self.options.limits);
+        let mut taken = Vec::new();
+        let making = Making::new(self, budget);
+        let planned = making.run(|| {
             for (name, ty) in checker.generated.iter().map(|&p| &checker.params[p]) {
                 match inputs.plan(ty) {
                     Some(plan) => plans.push(plan),
                     None => {
                         log.out_of_scope = Some(format!("no inputs for `{name}`"));
-                        return None;
+                        return false;
                     }
                 }
             }
+            // For their sizes; a type with no inputs counts as size 0.
+            for (p, (_, ty)) in checker.params.iter().enumerate() {
+                if !checker.generated.contains(&p)
+                    && let Some(plan) = inputs.plan(ty)
+                {
+                    taken.push((p, plan));
+                }
+            }
+            true
+        });
+        if !planned {
+            return None;
         }
         let inputs = inputs;
         // Phase 1: every input up to a size, in at most two fifths of the
         // time.
-        let (enumerated, largest, exhaustive) = {
-            let _op = g.machine.budget.operation(self.options.limits);
-            inputs.enumerate(&plans, budget.inputs.div_ceil(2))
-        };
+        let (enumerated, largest, exhaustive) =
+            making.run(|| inputs.enumerate(&plans, budget.inputs.div_ceil(2)));
         log.inputs = enumerated.len();
         log.enumerated_size = largest;
         log.exhaustive = exhaustive;
@@ -763,9 +870,22 @@ impl Elaborator {
         } else {
             Runner::Reference
         });
-        let mut found = first
-            .found
-            .map(|i| (enumerated[i].clone(), first.fast, Phase::Enumerated));
+        let mut found = first.found.map(|i| {
+            let i = if checker.derived.is_empty() {
+                i
+            } else {
+                let size = |input: &[Term]| inputs.size_tuple(&plans, input).total;
+                let whole = |input: &[Term], full: &[Term]| {
+                    taken.iter().fold(size(input), |total, &(p, plan)| {
+                        let its = inputs.size_tuple(&[plan], std::slice::from_ref(&full[p]));
+                        total.saturating_add(its.total)
+                    })
+                };
+                let past = || clock::past(started, budget.millis * 2 / 5);
+                self.smallest_whole(checker, &enumerated, i, &size, &whole, &past)
+            };
+            (enumerated[i].clone(), first.fast, Phase::Enumerated)
+        });
         // Phase 2: random inputs, in chunks drawn as they are needed, the
         // sizes sweeping from 1 to `RANDOM_SIZE` again and again, until
         // four fifths of the time.
@@ -783,13 +903,15 @@ impl Elaborator {
             )));
             let before = log.tried;
             let mut drawn_so_far = 0;
-            while drawn_so_far < more && !clock::past(started, budget.millis * 4 / 5) {
+            while drawn_so_far < more
+                && !making.used_up()
+                && !clock::past(started, budget.millis * 4 / 5)
+            {
                 // Drawing them counts toward the same time as running them:
                 // past it, the batch would run none of them anyway (SW-900).
                 // Each with the size it was drawn at.
                 let chunk = RANDOM_CHUNK.min(more - drawn_so_far);
-                let (random, drawn): (Vec<Vec<Term>>, Vec<usize>) = {
-                    let _op = g.machine.budget.operation(self.options.limits);
+                let (random, drawn): (Vec<Vec<Term>>, Vec<usize>) = making.run(|| {
                     (drawn_so_far..drawn_so_far + chunk)
                         .take_while(|_| !clock::past(started, budget.millis * 4 / 5))
                         .filter_map(|i| {
@@ -801,7 +923,7 @@ impl Elaborator {
                             Some((inputs.random_tuple(&plans, size, &mut rng)?, size))
                         })
                         .unzip()
-                };
+                });
                 drawn_so_far += chunk;
                 // A random input counts at its own size, but no more than it
                 // was drawn at: a number at an edge is large, but no sign
@@ -831,8 +953,8 @@ impl Elaborator {
             log.random = log.tried - before;
         }
         // Nothing discarded: the hypotheses held for every input tried, so
-        // for as large ones as were made (SW-903).
-        if log.discarded == 0 {
+        // for as large ones as were made (SW-903), if they were all run.
+        if log.discarded == 0 && !log.timed_out {
             log.held_size = log.enumerated_size.max(log.random_size);
             log.held_shape = log.tried_shape;
         }
@@ -846,10 +968,7 @@ impl Elaborator {
                     log.timed_out = true;
                     break;
                 }
-                let candidates = {
-                    let _op = g.machine.budget.operation(self.options.limits);
-                    inputs.shrink_tuple(&plans, &input)
-                };
+                let candidates = making.run(|| inputs.shrink_tuple(&plans, &input));
                 let batch = self.run_batch(
                     checker,
                     &candidates,
@@ -914,7 +1033,10 @@ impl Elaborator {
     ) -> Option<Batch> {
         let g = &self.ev();
         let falsified = checker.hypotheses as u64 + 1;
-        let out_of_steps_limit = if self.options.untimed_counterexamples {
+        let out_of_steps_limit = if checker.takes_by_choice() {
+            // One is enough to make the inputs the other way.
+            1
+        } else if self.options.untimed_counterexamples {
             UNTIMED_OUT_OF_STEPS
         } else {
             OUT_OF_STEPS
@@ -996,10 +1118,50 @@ impl Elaborator {
         })
     }
 
+    /// The inputs are in order of `size`, which leaves out the parameters
+    /// taken from hypotheses: with `b = c`, `(a, b) = (0, 1)` comes before
+    /// `(1, 0)`, but `c` makes it the larger. So, given the first
+    /// counterexample, `inputs[first]`, the one whose `whole` size, with
+    /// those parameters, is smallest: the inputs after it are run while
+    /// their size leaves room for a smaller whole, until `past`, and for as
+    /// many steps as one input may take.
+    fn smallest_whole(
+        &self,
+        checker: &Checker,
+        inputs: &[Vec<Term>],
+        first: usize,
+        size: &dyn Fn(&[Term]) -> usize,
+        whole: &dyn Fn(&[Term], &[Term]) -> usize,
+        past: &dyn Fn() -> bool,
+    ) -> usize {
+        let falsified = checker.hypotheses as u64 + 1;
+        let budget = &self.kernel.machine.budget;
+        let before = budget.total_work();
+        let mut best = (first, usize::MAX);
+        for (i, input) in inputs.iter().enumerate().skip(first) {
+            let spent = budget.total_work() - before;
+            if size(input) >= best.1 || spent >= REFERENCE_STEPS || past() {
+                break;
+            }
+            let full = match self.complete(checker, input) {
+                Ok(Completed::Full(full)) => full,
+                Ok(_) => continue,
+                Err(()) => break,
+            };
+            let its = whole(input, &full);
+            if its < best.1
+                && self.run_reference(checker, &full, REFERENCE_STEPS) == Ok(Some(falsified))
+            {
+                best = (i, its);
+            }
+        }
+        best.0
+    }
+
     /// Every data parameter's value, from the ones drawn (`input`, the
     /// checker's `generated`) and the left sides of its derived hypotheses,
     /// each run on the reference evaluator within [`REFERENCE_STEPS`] and
-    /// matched against its right side. `Err` if the check was cancelled.
+    /// matched against its pattern. `Err` if the check was cancelled.
     fn complete(&self, checker: &Checker, input: &[Term]) -> Result<Completed, ()> {
         if checker.derived.is_empty() {
             return Ok(Completed::Full(input.to_vec()));
@@ -1025,8 +1187,20 @@ impl Elaborator {
                 ..self.options.limits
             });
             let counted = g.machine.budget.count_number_words(true);
-            let matched = eval(g, &[], &call)
-                .and_then(|value| pattern_match(g, &derived.pattern, value, &mut full));
+            let mut run = || {
+                eval(g, &[], &call)
+                    .and_then(|value| pattern_match(g, &derived.pattern, value, &mut full))
+            };
+            let matched = match run() {
+                // A definition by well-founded recursion computes only with
+                // proofs erased, as a program runs. A value with a proof in
+                // it isn't data then, so it's still no answer.
+                Ok(None) => {
+                    let _erasing = g.machine.erasure.running();
+                    run()
+                }
+                matched => matched,
+            };
             g.machine.budget.count_number_words(counted);
             match matched {
                 Ok(Some(true)) => {}
@@ -1290,66 +1464,116 @@ impl Elaborator {
 const MAX_CONSTANTS: usize = 16;
 const MAX_CONSTANT_DEFS: usize = 64;
 
-/// For a hypothesis `prop` nothing decides, under `binders`: if it is `e =
-/// pattern`, the pattern made of constructors and data parameters, each
-/// once, that `e`, the hypotheses before it (`earlier`, each with the
-/// number of binders it is under) and no earlier derivation (`taken`)
-/// mention, then `e` as a function of the binders, the pattern, and the
-/// parameters it gives.
+/// For a hypothesis `prop` under `binders`, if one of its sides is made of
+/// constructors and data parameters that the other side doesn't mention:
+/// the other side, as a function of the binders, and the pattern of this
+/// one. The right side is tried first.
+///
+/// A parameter that an earlier derivation (`earlier`) gives, or computes
+/// with, isn't one this can give. If the hypothesis is `decided`, such a
+/// parameter, and any other part of the side, matches anything, as the
+/// decision is still run, and the pattern gives at least one parameter;
+/// else the pattern must be the whole side.
 fn derivation(
     prop: &Term,
     binders: &[Binder],
-    earlier: &[(Term, usize)],
-    taken: &[usize],
-) -> Option<(Term, Pattern, Vec<usize>)> {
+    earlier: &[Derived],
+    decided: bool,
+) -> Option<(Term, Pattern)> {
     let Term::Eq(_, left, right) = prop.strip_loc() else {
         return None;
     };
     let depth = binders.len();
-    // Each parameter the pattern binds, with its level.
-    let mut bound: Vec<(usize, usize)> = Vec::new();
-    let pattern = pattern_of(right, binders, &mut bound)?;
-    for &(p, level) in &bound {
-        let mentioned = left.mentions(depth - 1 - level)
-            || (earlier.iter()).any(|(t, under)| level < *under && t.mentions(under - 1 - level));
-        if mentioned || taken.contains(&p) {
-            return None;
+    [(left, right), (right, left)]
+        .into_iter()
+        .find_map(|(computed, side)| {
+            let mut bound = Vec::new();
+            let free = |p: usize, level: usize| {
+                !computed.mentions(depth - 1 - level)
+                    && !earlier.iter().any(|d| {
+                        let mut given = Vec::new();
+                        d.pattern.parameters(&mut given);
+                        given.contains(&p) || d.computes_with(level)
+                    })
+            };
+            let pattern = pattern_of(side, binders, &free, decided, &mut bound)?;
+            // One the two sides' constructors refute (`n + 1 = 0`) holds for
+            // no `n`: made and refuted, each `n` tried counts, where taking
+            // `n` would leave nothing to try.
+            if decided && (bound.is_empty() || clashes(&pattern, computed)) {
+                return None;
+            }
+            let computed = (0..depth).fold((**computed).clone(), |body, _| {
+                Term::Lam(
+                    "_".into(),
+                    Icit::Explicit,
+                    Rc::new(body),
+                    ProofMark::Unknown,
+                )
+            });
+            Some((computed, pattern))
+        })
+}
+
+/// Whether `term`'s own constructors rule out `pattern`.
+fn clashes(pattern: &Pattern, term: &Term) -> bool {
+    match (pattern, term.strip_loc()) {
+        (Pattern::Ctor(_, c, fields), Term::Ctor(_, at, arguments)) => {
+            c != at
+                || fields
+                    .iter()
+                    .zip(arguments)
+                    .any(|(field, argument)| clashes(field, argument))
         }
+        (Pattern::Ctor(_, c, _), Term::Nat(n)) => (*c == 0) != (**n == BigUint::from(0u32)),
+        _ => false,
     }
-    let left = (0..depth).fold((**left).clone(), |body, _| {
-        Term::Lam(
-            "_".into(),
-            Icit::Explicit,
-            Rc::new(body),
-            ProofMark::Unknown,
-        )
-    });
-    Some((left, pattern, bound.into_iter().map(|(p, _)| p).collect()))
+}
+
+impl Derived {
+    /// Whether `left` uses the binder at `level`.
+    fn computes_with(&self, level: usize) -> bool {
+        let mut body = &self.left;
+        for _ in &self.binders {
+            let Term::Lam(_, _, inner, _) = body else {
+                return true;
+            };
+            body = inner;
+        }
+        level < self.binders.len() && body.mentions(self.binders.len() - 1 - level)
+    }
 }
 
 /// `term`, under `binders`, as a [`Pattern`]; `bound` gets each parameter
-/// in it, with its level. `None` if it has anything else in it, or a
-/// parameter twice.
-fn pattern_of(term: &Term, binders: &[Binder], bound: &mut Vec<(usize, usize)>) -> Option<Pattern> {
+/// in it, one that `free` (given it and its level) allows and that isn't in
+/// it twice. Anything else in it is [`Pattern::Any`] if `partial`, else
+/// there is no pattern.
+fn pattern_of(
+    term: &Term,
+    binders: &[Binder],
+    free: &dyn Fn(usize, usize) -> bool,
+    partial: bool,
+    bound: &mut Vec<usize>,
+) -> Option<Pattern> {
+    let other = partial.then_some(Pattern::Any);
     match term.strip_loc() {
         Term::Var(ix) => {
             let level = binders.len().checked_sub(1 + ix)?;
-            let Binder::Data(p) = binders[level] else {
-                return None;
-            };
-            if bound.iter().any(|(q, _)| *q == p) {
-                return None;
+            match binders[level] {
+                Binder::Data(p) if !bound.contains(&p) && free(p, level) => {
+                    bound.push(p);
+                    Some(Pattern::Var(p))
+                }
+                _ => other,
             }
-            bound.push((p, level));
-            Some(Pattern::Var(p))
         }
         Term::Ctor(d, c, fields) => {
             let fields = (fields.iter())
-                .map(|field| pattern_of(field, binders, bound))
+                .map(|field| pattern_of(field, binders, free, partial, bound))
                 .collect::<Option<Vec<Pattern>>>()?;
             Some(Pattern::Ctor(*d, *c, fields))
         }
-        _ => None,
+        _ => other,
     }
 }
 
@@ -1363,6 +1587,7 @@ fn pattern_match(
     full: &mut [Option<Term>],
 ) -> Result<Option<bool>, ResourceError> {
     match pattern {
+        Pattern::Any => Ok(Some(true)),
         Pattern::Var(p) => {
             let term = quote_internal(g, 0, &value)?;
             if !is_data(&term) {
@@ -1372,8 +1597,20 @@ fn pattern_match(
             Ok(Some(true))
         }
         Pattern::Ctor(d, c, fields) => {
-            let Value::Ctor(found, at, arguments) = force(g, value)? else {
-                return Ok(None);
+            let (found, at, arguments) = match force(g, value)? {
+                Value::Ctor(found, at, arguments) => (found, at, arguments),
+                // A number against `Zero` or `Succ n`.
+                Value::Nat(n) if *n == BigUint::from(0u32) => return Ok(Some(*c == 0)),
+                Value::Nat(n) => {
+                    return match fields.as_slice() {
+                        [before] if *c == 1 => {
+                            let less = Value::Nat(Rc::new(n.as_ref().clone() - 1u32));
+                            pattern_match(g, before, less, full)
+                        }
+                        _ => Ok(Some(false)),
+                    };
+                }
+                _ => return Ok(None),
             };
             if found != *d || (at == *c && arguments.len() != fields.len()) {
                 return Ok(None);
@@ -1549,7 +1786,7 @@ mod statement_tests {
             let nat = Value::Data(nat, Vec::new().into());
             let cx = Ctx::from_parts(
                 e,
-                vec![Value::var(0)],
+                vec![Value::var_unmarked(0)],
                 vec![nat],
                 vec!["e".into()],
                 Span::NOWHERE,

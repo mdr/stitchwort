@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: this may perform abilities that aren't allowed here
+    ╭─[ reject/partial-local-helper-open-row.sw:13:14 ]
+    │
+ 13 │       | 0 => helper 1
+    │              ────┬───  
+    │                  ╰───── which abilities it may perform couldn't be worked out
+    │ 
+    │ Note: if this calls a local helper with no type, write the helper's type: `let helper: Nat → {Partial} Nat := …`
+────╯
+[E-ABILITY] Error: this may perform abilities that aren't allowed here
+    ╭─[ reject/partial-local-helper-open-row.sw:19:22 ]
+    │
+ 19 │   let later := () => helper 1 2
+    │                      ─────┬────  
+    │                           ╰────── which abilities it may perform couldn't be worked out
+    │ 
+    │ Note: if this calls a local helper with no type, write the helper's type: `let helper: Nat → {Partial} Nat := …`
+────╯

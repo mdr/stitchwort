@@ -85,6 +85,12 @@ def Room.of (width height: Nat): Option Room := if width ≠ 0 ∧ height ≠ 0 
 test "a room needs a width" := (Room.of (width := 0) (height := 5)).isNone
 -- end proof-fields
 
+-- begin proof-fields-equal
+test "rooms are compared by their data" := standard == { width = 101, height = 103 }
+
+test "a different room" := standard ≠ { width = 101, height = 7 }
+-- end proof-fields-equal
+
 -- begin named-construction
 type Event =
   | Meeting { title: Text, minutes: Nat := 30, room: Text }

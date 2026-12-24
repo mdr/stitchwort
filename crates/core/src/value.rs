@@ -1123,6 +1123,17 @@ impl Closure {
         run(g, enter(self, arg))
     }
 
+    /// A function type's codomain at the variable `level` for its binder,
+    /// which carries the binder's `mark` (the `Pi`'s own).
+    pub fn open(
+        &self,
+        g: &Ev,
+        level: usize,
+        mark: impl std::borrow::Borrow<ProofMark>,
+    ) -> Result<Value> {
+        self.apply(g, Value::var_marked(level, *mark.borrow()))
+    }
+
     /// Like `apply`, but only computes the argument if the body uses it. For
     /// the result type of an application: `f a : B a` needs the value of `a`
     /// only when `B` depends on it, and computing it may be expensive.
@@ -1156,6 +1167,19 @@ pub const DUMMY_LEVEL: usize = usize::MAX - 2;
 impl Value {
     /// The variable at `level`, not known to be a proof or not.
     pub fn var(level: usize) -> Value {
+        Value::var_marked(level, ProofMark::Unknown)
+    }
+
+    /// [`Value::var`] under the name the elaborator uses for it (its
+    /// `clippy.toml` refuses `Value::var` there): a variable deliberately
+    /// left without a mark, because nothing compares it with a proof (a
+    /// type evaluated only to be read back, a type parameter) or because
+    /// its type isn't to hand. A variable of the context is `cx.env[level]`,
+    /// one for a function type's binder [`Closure::open`], a constructor's
+    /// fields [`crate::globals::Ctor::field_vars`]: an unmarked proof is
+    /// compared structurally, so two proofs of one proposition look
+    /// different (rule I reads only marks; SW-7702, SW-7732).
+    pub fn var_unmarked(level: usize) -> Value {
         Value::var_marked(level, ProofMark::Unknown)
     }
 

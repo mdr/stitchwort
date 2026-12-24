@@ -1,0 +1,5 @@
+POST /quotes HTTP/1.1
+Host: x
+Content-Length: 56
+
+{"postcode":"ROCKALL","postcode":"EH1 1AA","grams":1000}

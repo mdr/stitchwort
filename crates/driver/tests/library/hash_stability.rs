@@ -370,12 +370,11 @@ fn lines(session: &Session, first_data: usize, first_def: usize) -> String {
 }
 
 /// No helper is made twice under one name: a `match` or lifted proof admitted
-/// early keeps its name when the body is retried. (Tests all hash under
-/// `Main.test`.)
+/// early keeps its name when the body is retried.
 fn no_helper_twice(name: &str, lines: &str) {
     let mut names: Vec<&str> = lines
         .lines()
-        .filter_map(|l| l.split_whitespace().next())
+        .filter_map(|l| Some(l.rsplit_once(' ')?.0))
         .filter(|n| n.contains(".%"))
         .collect();
     names.sort_unstable();
@@ -475,6 +474,104 @@ fn own_lines(text: &str) -> String {
         panic!("doesn't load: {errors:#?}");
     }
     lines(&session, d, f)
+}
+
+/// A body checked again after the kernel refused the helper of a `match` in
+/// it (here `h2` is only `h3`'s statement once its literals are settled, in
+/// the second go) leaves nothing of the first go: one helper, not two of
+/// the same name (SW-7655).
+#[test]
+fn a_body_checked_again_leaves_no_helper_of_the_first_go() {
+    let own = own_lines(
+        "def pick (b: Bool): Nat := if b then 1 else 0
+theorem written ∀ (n: Nat) (c: Char) (h2: 0 < pick (c == 'a')): 0 < 1 := match n with
+  | 0 if g: c == 'a' =>
+    let h3: 0 < pick (c == 'a') := h2
+    let k: 0 < 1 := h3
+    k
+  | _ => byComputing
+",
+    );
+    no_helper_twice("written", &own);
+    assert!(own.contains("Main.written.%match1 "), "{own}");
+}
+
+/// So does a body run again as a whole: a test first tried as a plain `Bool`
+/// that is then checked as one that may fail or as partial (its `match`es
+/// were admitted early in the first run), and a body checked again with its
+/// row total. A `match` made again with a catch-all arm's facts leaves no
+/// refused helper either, which would keep its namespace out of the check
+/// cache (SW-7900).
+#[test]
+fn a_body_run_again_leaves_no_helper_of_the_earlier_run() {
+    let text = "import Std (Bool, Char, Fail, Nat, auto)
+import Std.Effect (Effects)
+def risky (n: Nat): {Fail} Nat := match n with
+  | 0 => Fail.fail \"zero\"
+  | Succ k => k
+def slow: Nat → {Partial} Nat
+  | 0 => 0
+  | n => slow (n - 1)
+test \"falls\" :=
+  def go (k: Nat): Nat := match k with
+    | 0 => 0
+    | Succ j => go j
+  let a := match 3 + 4 with
+    | 0 => 1
+    | Succ j => j
+  let b := risky a
+  go b + a == 6
+test \"runs on\" :=
+  def go (k: Nat): Nat := match k with
+    | 0 => 0
+    | Succ j => go j
+  let a := match 3 + 4 with
+    | 0 => 1
+    | Succ j => j
+  let b := slow a
+  go b + a == 6
+def pick (b: Bool): Nat := if b then 1 else 0
+type Job (e: Effects): Type = | MkJob (run: () → {Fail | e} Nat)
+def runJob (job: Job e): {e} Nat := Fail.orElse 0 (Job.run job)
+def viaJob (n: Nat) (c: Char) (h2: 0 < pick (c == 'a')) (f: () → {Fail | e} Nat): {e} Nat :=
+  let a := match n + 1 with
+    | 0 => 4
+    | Succ j => j
+  let p: 0 < 1 := match n with
+    | 0 if g: c == 'a' =>
+      let h3: 0 < pick (c == 'a') := h2
+      let k: 0 < 1 := h3
+      k
+    | _ => byComputing
+  let r := runJob (MkJob f)
+  r + (match a with
+    | 0 => 1
+    | Succ q => q)
+def oneArm (c: Unit) (n: Nat): Nat := match n with
+  | 3 => 0
+  | _ =>
+    (let p: n ≠ 3 := (match c with
+       | Trivial => auto);
+     1)
+";
+    let mut session = Session::eager();
+    let first = session.elab.kernel.env.defs().len();
+    if let Err(errors) = session.load("logic.sw", text) {
+        panic!("doesn't load: {errors:#?}");
+    }
+    let own = &session.elab.kernel.env.defs()[first..];
+    let unfinished: Vec<&str> = (own.iter())
+        .filter(|d| d.state() != stitchwort_core::globals::State::Final)
+        .map(|d| d.path().as_ref())
+        .collect();
+    assert!(unfinished.is_empty(), "left over: {unfinished:?}");
+    let mut names: Vec<&str> = own.iter().map(|d| d.name().as_ref()).collect();
+    names.sort_unstable();
+    let twice: Vec<&str> = (names.windows(2))
+        .filter(|w| w[0] == w[1])
+        .map(|w| w[0])
+        .collect();
+    assert!(twice.is_empty(), "declared twice: {twice:?}");
 }
 
 /// A proof inside a computing definition is lifted to a theorem the

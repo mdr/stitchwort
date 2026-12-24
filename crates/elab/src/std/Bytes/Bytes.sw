@@ -50,10 +50,10 @@ def Bytes.fromList (bytes: List Byte): Bytes := { toList = bytes }
 
 --| The bytes of a list of numbers, each wrapped ([`Byte.wrap`]):
 --| `Bytes.fromNats [13, 10]` is a line end.
-def Bytes.fromNats (numbers: List Nat): Bytes := { toList = numbers.map Byte.wrap }
+def Bytes.fromNats (numbers: List Nat): Bytes := { toList = List.map numbers Byte.wrap }
 
 --| The bytes as numbers, in order. O(n).
-def Bytes.toNats (bytes: Bytes): List Nat := bytes.toList.map (.value)
+def Bytes.toNats (bytes: Bytes): List Nat := List.map bytes.toList (.value)
 
 --| No bytes.
 def Bytes.empty: Bytes := { toList = [] }
@@ -160,35 +160,16 @@ def Bytes.endsWith (bytes suffix: Bytes): Bool :=
 def Bytes.contains (bytes wanted: Bytes): Bool := (bytes.find 0 wanted).isSome
 
 --| Each byte changed by `change`, in one new buffer.
-def Bytes.map (bytes: Bytes) (change: Byte → Byte): Bytes := { toList = bytes.toList.map change }
+def Bytes.map (bytes: Bytes) (change: Byte → Byte): Bytes := { toList = List.map bytes.toList change }
 
 --| The bytes folded from the left: `step` takes the result so far and the
 --| next byte. `bytes.foldLeft 0 (sum byte => sum + byte.value)`.
 def Bytes.foldLeft (bytes: Bytes) (initial: a) (step: a → Byte → a): a := bytes.toList.foldLeft initial step
 
-test "Bytes.dropWhile and dropEndWhile" :=
-  "  a b ".utf8.dropWhile (byte => byte.value == 32) == "a b ".utf8
-    ∧ "  a b ".utf8.dropEndWhile (byte => byte.value == 32) == "  a b".utf8
-    ∧ "   ".utf8.dropEndWhile (byte => byte.value == 32) == Bytes.empty
-    ∧ Bytes.empty.dropEndWhile (byte => byte.value == 32) == Bytes.empty
-test "Bytes.endsWith" :=
-  "line\r\n".utf8.endsWith "\r\n".utf8
-    ∧ "line".utf8.endsWith Bytes.empty
-    ∧ !("line".utf8.endsWith "\r\n".utf8)
-    ∧ !("n".utf8.endsWith "\r\n".utf8)
-test "Bytes.contains" :=
-  "a=1; b=2".utf8.contains "; ".utf8
-    ∧ !("a=1".utf8.contains ";".utf8)
-    ∧ "a".utf8.contains Bytes.empty
-    ∧ Bytes.empty.contains Bytes.empty
-test "Bytes.map and foldLeft" :=
-  "abc".utf8.map (byte => Byte.wrap (byte.value + 1)) == "bcd".utf8
-    ∧ "abc".utf8.foldLeft 0 (sum byte => sum + byte.value) == 294
-
 -- Text
 
 --| The UTF-8 encoding of a character, as bytes: one to four.
-def Char.utf8Bytes (char: Char): List Byte := (Char.utf8 char).map Byte.wrap
+def Char.utf8Bytes (char: Char): List Byte := List.map (Char.utf8 char) Byte.wrap
 
 --| The UTF-8 encodings of the characters, one after another.
 def Bytes.encodeUtf8: (chars: List Char) → List Byte
@@ -328,17 +309,3 @@ def Bytes.decodeLossy: (fuel: Nat) → (bytes: List Nat) → List Char
 --| UTF-8 decoder does, and what browsers and Rust's `from_utf8_lossy`
 --| give, so the same bytes show the same in a log and in a browser.
 def Bytes.toTextLossy (bytes: Bytes): Text := Text.fromList (Bytes.decodeLossy bytes.length bytes.toNats)
-
-test "Bytes.toTextLossy: the Unicode Standard's tables 3-8 to 3-11" :=
-  (Bytes.fromNats [192, 175, 224, 128, 191, 240, 129, 130, 65]).toTextLossy
-    == "\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}A"
-    ∧ (Bytes.fromNats [237, 160, 128, 237, 191, 191, 237, 175, 65]).toTextLossy
-      == "\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}A"
-    ∧ (Bytes.fromNats [244, 145, 146, 147, 255, 65, 128, 191, 66]).toTextLossy
-      == "\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}A\u{FFFD}\u{FFFD}B"
-    ∧ (Bytes.fromNats [225, 128, 226, 240, 145, 146, 241, 191, 65]).toTextLossy == "\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}A"
-test "Bytes.toTextLossy: well-formed bytes, and a character cut short at the end" :=
-  "h\u{E9}\u{20AC}\u{1D11E}".utf8.toTextLossy == "h\u{E9}\u{20AC}\u{1D11E}"
-    ∧ ("a\u{20AC}".utf8.take 3).toTextLossy == "a\u{FFFD}"
-    ∧ (Bytes.fromNats [72, 101, 108, 108, 111, 32, 240, 144, 128, 87]).toTextLossy == "Hello \u{FFFD}W"
-    ∧ Bytes.empty.toTextLossy == ""

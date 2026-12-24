@@ -298,6 +298,27 @@ then the narrower one" that tests (D1183) and `main` (stage 2) already use.
   body handles it at line 7"), and a caller who passes a partial callback
   gets that sentence in the error.
 
+> **Update, 24 Dec 2026 (SW-7863): a local lambda with no written type.** In
+> a definition whose signature binds an index, such a lambda's result gets an
+> unknown index beside its unknown row (`CompD ?d ?e t`), settled when its
+> body is checked: `d` if the body runs something in `e`, `Total` if it runs
+> nothing that may be partial. Before, the result was always `CompIn ?e t`, so a
+> helper that called a callback in `e` sent the whole definition to the
+> second check above, and it took only total callbacks.
+>
+> Where no index is in scope (a definition that says `Partial` itself), the
+> lambda's row starts total. If its body turns out to run something partial,
+> the body is checked again in a partial row (SW-7886). In the same way a body
+> that calls something in `e` first, which makes its row exactly `{e}`, and
+> then performs `Ask`, is checked again in `{Ask | ?r}`, so that the row is
+> `{Ask | e}` in either order (SW-7883). Only a body that failed is checked
+> again, once for each computation in it whose row the lambda's lacked part of
+> (`check::infer::with_own_row`). A row found to be partial there is closed, as
+> one with abilities is: an unknown left in it could depend on a variable that
+> a `match` later replaces. Where an index is in scope the row of a partial
+> lambda stays open, for uses that need it wider, and such a helper called in
+> a `match` arm needs its type written.
+
 The alternative is to make it an error and add syntax to say "`e` is total".
 Every option for that syntax is a new word in rows, and no program needs it.
 

@@ -664,9 +664,7 @@ fn walk_at(
                         body
                     }
                     stitchwort_syntax::ast::Clause::Op { arg, k, body, .. } => {
-                        if let stitchwort_syntax::ast::Pattern::Var(x) = arg {
-                            bound.push(x.text.clone());
-                        }
+                        pattern_vars(arg, bound);
                         bound.push(k.text.clone());
                         body
                     }

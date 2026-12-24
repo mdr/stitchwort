@@ -9,7 +9,9 @@ use stitchwort_core::hash::ContentHash;
 use stitchwort_core::value::{eval, force};
 use stitchwort_core::{Limits, ResourceError, Term, Value};
 use stitchwort_elab::project::{FileModeContext, SourceUnit};
-use stitchwort_elab::shown::{SHOWN_SIDE, SHOWN_SIDE_NODES, cut_to, first_difference, text_lines};
+use stitchwort_elab::shown::{
+    SHOWN_SIDE, SHOWN_SIDE_NODES, ShownParts, cut_to, first_difference_shown, text_lines,
+};
 use stitchwort_elab::{Elaborator, LibraryIndex, prelude};
 use stitchwort_syntax::ast::{Expr, Module};
 use stitchwort_syntax::{
@@ -2587,6 +2589,20 @@ pub use crate::test_run::modes;
 /// The most characters of a part of a test shown to say where it failed.
 const SHOWN_PART: usize = 100;
 
+/// The most ticks a part of a partial test is stepped for when explaining its
+/// failure. The run that failed finished every part the explanation asks for,
+/// so this only bounds how long explaining can take.
+const PROBE_TICKS: usize = 1_000_000;
+
+/// What a test's probe terms compute.
+#[derive(Clone, Copy, Default)]
+struct Parts {
+    /// A partial computation of the value, to be stepped.
+    partial: bool,
+    /// A `Result` of the value, rather than the value.
+    outcomes: bool,
+}
+
 impl Session {
     /// Why `test` failed, if it did and that can be told (D601): walks down
     /// its probe to the first false operand of each `&&`, then shows the sides
@@ -2601,12 +2617,16 @@ impl Session {
         if outcome != Outcome::Failed {
             return None;
         }
-        // A test that may fail has each part as a `Result` of it (D4044).
-        let may_fail = self.elab.test_may_fail(test.def).unwrap_or(false);
+        // A test that may fail has each part as a `Result` of it (D4044), and
+        // one that runs partial code (D1183) as a partial computation of
+        // such a `Result`.
+        let partial = self.elab.is_partial(test.def).ok()?;
+        let outcomes = partial || self.elab.test_may_fail(test.def).unwrap_or(false);
+        let parts = Parts { partial, outcomes };
         let mut probe = test.probe.as_ref()?;
         while let ProbeKind::And(a, b) = &probe.kind {
             // `a && b` is false when `a` is, and otherwise when `b` is.
-            match self.holds(a, may_fail) {
+            match self.holds(a, parts) {
                 Some(true) => probe = b,
                 Some(false) => probe = a,
                 None => break,
@@ -2617,7 +2637,7 @@ impl Session {
         {
             return Some(Failure {
                 part: self.part(at),
-                comparison: Some(self.compare(op, &left, &right, false)),
+                comparison: Some(self.compare(op, &left, &right, Parts::default())),
                 notes: test.hidden_imports.clone(),
             });
         }
@@ -2627,7 +2647,7 @@ impl Session {
             self.part(probe.span)
         };
         let comparison = match &probe.kind {
-            ProbeKind::Compare { op, left, right } => Some(self.compare(op, left, right, may_fail)),
+            ProbeKind::Compare { op, left, right } => Some(self.compare(op, left, right, parts)),
             _ => None,
         };
         if part.is_none() && comparison.is_none() {
@@ -2668,16 +2688,28 @@ impl Session {
         Some((op, at, side(&sides[0])?, side(&sides[1])?))
     }
 
+    /// The value of a probe's `term`, stepped if it is a partial
+    /// computation, for at most [`PROBE_TICKS`] ticks: `None` past that, or
+    /// out of resources. A total term is computed in the caller's operation.
+    fn probe_value(&self, term: &Term, parts: Parts) -> Option<Value> {
+        let g = &self.elab.ev();
+        if parts.partial {
+            self.run_partial_within(term, PROBE_TICKS).ok()?
+        } else {
+            eval(g, &[], term).ok()
+        }
+    }
+
     /// Whether the operand `probe` is `True`, if it can be told; in a test
-    /// that may fail, its truth is a `Result Bool Text`, which holds if it
-    /// is `Ok True`.
-    fn holds(&self, probe: &stitchwort_elab::Probe, may_fail: bool) -> Option<bool> {
+    /// whose parts are `Result`s, its truth is a `Result Bool Text`, which
+    /// holds if it is `Ok True`.
+    fn holds(&self, probe: &stitchwort_elab::Probe, parts: Parts) -> Option<bool> {
         let g = &self.elab.ev();
         let term = probe.truth.as_ref()?;
         let _op = g.machine.budget.operation(self.elab.options.limits);
         let _erasing = g.machine.erasure.running();
-        let mut value = eval(g, &[], term).and_then(|v| force(g, v)).ok()?;
-        if may_fail {
+        let mut value = force(g, self.probe_value(term, parts)?).ok()?;
+        if parts.outcomes {
             // `Result` is `Ok | Err`.
             value = match value {
                 Value::Ctor(_, 0, fields) => force(g, fields[0].clone()).ok()?,
@@ -2823,11 +2855,10 @@ impl Session {
         })
     }
 
-    /// The values of the sides of a comparison.
-    /// The comparison's sides, shown. In a test that may fail (`may_fail`),
-    /// each is a `Result` of the side (D4044): an `Ok` is shown as its value,
-    /// an `Err` as `failed: ` and its message.
-    fn compare(&self, op: &'static str, left: &Term, right: &Term, may_fail: bool) -> Comparison {
+    /// The comparison's sides, shown. Where `parts` says each is a `Result`
+    /// of the side (D4044), an `Ok` is shown as its value, an `Err` as
+    /// `failed: ` and its message.
+    fn compare(&self, op: &'static str, left: &Term, right: &Term, parts: Parts) -> Comparison {
         let g = &self.elab.ev();
         // Each side is shown in an operation of its own, with a small limit
         // on the size of the value: a value too big to show is a marker, and
@@ -2837,13 +2868,18 @@ impl Session {
             size: SHOWN_SIDE_NODES,
             ..self.elab.options.limits
         };
-        let show = |term: &Term| -> (String, Option<Term>) {
+        // The value read back is boxed, so that the parts shown by their own
+        // `Show`, which are found by where they are in it, stay put.
+        let show = |term: &Term| -> (String, Option<(Box<Term>, ShownParts)>) {
+            // A partial side is stepped under the usual limits, before the
+            // smaller one for showing it.
+            let stepped = parts.partial.then(|| self.probe_value(term, parts));
             let _op = g.machine.budget.operation(limits);
             let _erasing = g.machine.erasure.running();
-            let Ok(mut v) = eval(g, &[], term) else {
+            let Some(mut v) = stepped.unwrap_or_else(|| self.probe_value(term, parts)) else {
                 return ("…".to_string(), None);
             };
-            if may_fail {
+            if parts.outcomes {
                 // `Result` is `Ok | Err`.
                 match force(g, v) {
                     Ok(Value::Ctor(_, 0, fields)) => v = fields[0].clone(),
@@ -2860,26 +2896,34 @@ impl Session {
             #[allow(clippy::disallowed_methods)]
             let read = stitchwort_core::value::quote(g, 0, &v);
             match read {
-                Ok(t) => (
-                    cut_to(&stitchwort_core::pretty::term(g, &[], &t), SHOWN_SIDE),
-                    Some(t),
-                ),
+                Ok(t) => {
+                    let t = Box::new(t);
+                    let parts = self.elab.shown_parts(g, &t);
+                    let shown =
+                        stitchwort_core::pretty::term_shown(g, &[], &t, &|part| parts.get(part));
+                    (cut_to(&shown, SHOWN_SIDE), Some((t, parts)))
+                }
                 Err(_) => ("… (too large to show)".to_string(), None),
             }
         };
         let (left, left_term) = show(left);
         let (right, right_term) = show(right);
-        let difference = match (op, &left_term, &right_term) {
-            ("==" | "=", Some(l), Some(r)) => first_difference(g, l, r),
+        let lines = |term: &Option<(Box<Term>, ShownParts)>| {
+            (term.as_ref()).and_then(|(t, _)| text_lines(g, t, SHOWN_SIDE))
+        };
+        let (left_lines, right_lines) = (lines(&left_term), lines(&right_term));
+        let difference = match (op, left_term, right_term) {
+            ("==" | "=", Some((l, left_parts)), Some((r, right_parts))) => {
+                first_difference_shown(g, &left_parts.and(right_parts), &l, &r)
+            }
             _ => None,
         };
-        let lines = |term: &Option<Term>| term.as_ref().and_then(|t| text_lines(g, t, SHOWN_SIDE));
         Comparison {
             op,
             left,
             right,
-            left_lines: lines(&left_term),
-            right_lines: lines(&right_term),
+            left_lines,
+            right_lines,
             difference,
         }
     }
