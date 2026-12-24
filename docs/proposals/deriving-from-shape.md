@@ -943,7 +943,8 @@ is asked of depth (the value codec has no fuel).
 and `back` for all of a type's values, so that a type's proof is made of
 its fields': it is proved for `Text`, `Bool`, `SafeNat`, `SafeInt`, the
 `Nat` and `Int` forms of any size, `Json`, and `List` and `Option` of a
-faithful codec; `Map`'s is not proved. `Json/Tests/RoundTrip.sw` proves
+faithful codec, and `Map` of one whose keys are read back from their text
+(`Json.FaithfulKey`, SW-7817). `Json/Tests/RoundTrip.sw` proves
 it by hand for a recursive union (`Tree`), 30 lines that a mark could
 generate. Stage 4's remaining work is that generation.
 

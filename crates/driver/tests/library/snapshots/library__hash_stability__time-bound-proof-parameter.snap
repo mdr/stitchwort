@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.pad 7a23d73c24f4150b5f5d8118e1d8d0b2a1c69ce22b182547d9c53131176c2f4d
+Main.pad.time 097b1da5e3effb27d901a63670642758472fc888e551d61a859a0f7714a739de
+Main.padTime 1dbec6dbc61bde76d76476a6d4ae7a6b6f8591c0d8de9cae353512958d6745b3
+Main.padBound bbea047a49458e1a64d8bc335b95caec6312387be0f892ddd7c6043106ee7db8

@@ -232,7 +232,7 @@ fn var(depth: usize, level: usize) -> Term {
 }
 
 fn vars(range: std::ops::Range<usize>) -> Vec<Value> {
-    range.map(Value::var).collect()
+    range.map(Value::var_unmarked).collect()
 }
 
 fn implicit(args: Vec<Term>) -> Vec<(Term, Icit)> {
@@ -726,7 +726,7 @@ impl Elaborator {
             let env: Vec<Value> = params
                 .iter()
                 .cloned()
-                .chain((0..i).map(|k| Value::var(base + k)))
+                .chain((0..i).map(|k| Value::var_unmarked(base + k)))
                 .collect();
             out.push(Some(self.inst(st, &shape, &env, &preds, &me)?));
         }
@@ -821,8 +821,8 @@ impl Elaborator {
         }
         let index_env = |k: usize| -> Vec<Value> {
             (0..np)
-                .map(Value::var)
-                .chain((0..k).map(|j| Value::var(np + preds.len() + j)))
+                .map(Value::var_unmarked)
+                .chain((0..k).map(|j| Value::var_unmarked(np + preds.len() + j)))
                 .collect()
         };
         for k in (0..ni).rev() {
@@ -875,7 +875,7 @@ impl Elaborator {
                 let env: Vec<Value> = params_v
                     .iter()
                     .cloned()
-                    .chain((0..i).map(|k| Value::var(depth0 + k)))
+                    .chain((0..i).map(|k| Value::var_unmarked(depth0 + k)))
                     .collect();
                 let pred = self.inst(st, shape, &env, &pred_of_param, &me)?;
                 parts.push(self.apply_pred(st, &pred, var(depth, depth0 + i), depth, None)?);
@@ -1057,7 +1057,7 @@ impl Elaborator {
                     };
                     let env: Vec<Value> = vars(0..np)
                         .into_iter()
-                        .chain((0..i).map(|k| Value::var(depth0 + k)))
+                        .chain((0..i).map(|k| Value::var_unmarked(depth0 + k)))
                         .collect();
                     let pred = self.inst(st, &shape, &env, &[], &Me::Motive)?;
                     if pred.involves_motive() {
@@ -1126,7 +1126,7 @@ impl Elaborator {
         for k in (0..data.indices().len()).rev() {
             let env: Vec<Value> = vars(0..np)
                 .into_iter()
-                .chain((0..k).map(|j| Value::var(first + j)))
+                .chain((0..k).map(|j| Value::var_unmarked(first + j)))
                 .collect();
             let value = eval(g, &env, &data.indices()[k].1)?;
             let dom = quote_folded(g, first + k, &value)?;
@@ -1268,10 +1268,10 @@ impl Elaborator {
                     let t = quote_internal(g, depth, v)?;
                     let mut env: Vec<Value> = vec![stitchwort_core::value::unused(); depth];
                     for (j, slot) in env.iter_mut().enumerate().take(np) {
-                        *slot = Value::var(j);
+                        *slot = Value::var_unmarked(j);
                     }
                     for (k, l) in f.field_levels.iter().enumerate() {
-                        env[*l] = Value::var(np + k);
+                        env[*l] = Value::var_unmarked(np + k);
                     }
                     Ok(eval(g, &env, &t)?)
                 };
@@ -1340,7 +1340,7 @@ impl Elaborator {
                 .params
                 .iter()
                 .cloned()
-                .chain((0..k).map(|j| Value::var(first_index + j)))
+                .chain((0..k).map(|j| Value::var_unmarked(first_index + j)))
                 .collect();
             let value = eval(g, &env, &e.indices()[k].1)?;
             ty = pi(
@@ -1786,11 +1786,11 @@ impl Elaborator {
         let reindex = |t: &Term, from: usize, to: usize| -> R<Term> {
             let mut env = vec![stitchwort_core::value::unused(); from];
             for (j, slot) in env.iter_mut().enumerate().take(np) {
-                *slot = Value::var(j);
+                *slot = Value::var_unmarked(j);
             }
             for &k in &kept {
                 if np + k < from {
-                    env[np + k] = Value::var(new_level(k));
+                    env[np + k] = Value::var_unmarked(new_level(k));
                 }
             }
             let v = eval(g, &env, t)?;
@@ -1947,7 +1947,7 @@ impl Elaborator {
                 };
                 let env: Vec<Value> = vars(0..np)
                     .into_iter()
-                    .chain((0..i).map(|k| Value::var(depth0 + k)))
+                    .chain((0..i).map(|k| Value::var_unmarked(depth0 + k)))
                     .collect();
                 let pred = self.inst(st, &shape, &env, &[], &Me::Motive)?;
                 parts.push(self.apply_pred(
@@ -1993,7 +1993,7 @@ impl Elaborator {
         for k in (0..ni).rev() {
             let env: Vec<Value> = vars(0..np)
                 .into_iter()
-                .chain((0..k).map(|j| Value::var(depth + j)))
+                .chain((0..k).map(|j| Value::var_unmarked(depth + j)))
                 .collect();
             let value = eval(g, &env, &data.indices()[k].1)?;
             ty = pi(
@@ -2134,7 +2134,7 @@ impl Elaborator {
                     };
                     let env: Vec<Value> = vars(0..np)
                         .into_iter()
-                        .chain((0..i).map(|k| Value::var(depth0 + k)))
+                        .chain((0..i).map(|k| Value::var_unmarked(depth0 + k)))
                         .collect();
                     let pred = self.inst(st, &shape, &env, &[], &Me::Motive)?;
                     let at = Here {
@@ -2149,7 +2149,7 @@ impl Elaborator {
                 let g = &self.ev();
                 let env: Vec<Value> = vars(0..np)
                     .into_iter()
-                    .chain((0..nf).map(|k| Value::var(depth0 + k)))
+                    .chain((0..nf).map(|k| Value::var_unmarked(depth0 + k)))
                     .collect();
                 let mut args = Vec::new();
                 for t in &g.data(d).ctors()[c].result {
@@ -2327,7 +2327,7 @@ impl Elaborator {
         for k in (0..ni).rev() {
             let env: Vec<Value> = vars(0..st.np)
                 .into_iter()
-                .chain((0..k).map(|j| Value::var(depth + j)))
+                .chain((0..k).map(|j| Value::var_unmarked(depth + j)))
                 .collect();
             let value = eval(g, &env, &data.indices()[k].1)?;
             ty = pi(
@@ -2390,7 +2390,7 @@ impl Elaborator {
                 Some(shape) => {
                     let env: Vec<Value> = vars(0..np)
                         .into_iter()
-                        .chain((0..i).map(|k| Value::var(depth + k)))
+                        .chain((0..i).map(|k| Value::var_unmarked(depth + k)))
                         .collect();
                     Some(self.inst(st, &shape, &env, &[], &Me::Motive)?)
                 }
@@ -2409,7 +2409,7 @@ impl Elaborator {
         // motive (result indices) (C fields)
         let env: Vec<Value> = vars(0..np)
             .into_iter()
-            .chain((0..nf).map(|k| Value::var(depth + k)))
+            .chain((0..nf).map(|k| Value::var_unmarked(depth + k)))
             .collect();
         let mut args = Vec::new();
         for t in &ctor.result {
@@ -2434,7 +2434,7 @@ impl Elaborator {
         for k in (0..nf).rev() {
             let env: Vec<Value> = vars(0..np)
                 .into_iter()
-                .chain((0..k).map(|j| Value::var(depth + j)))
+                .chain((0..k).map(|j| Value::var_unmarked(depth + j)))
                 .collect();
             let value = eval(g, &env, &ctor.fields[k].1)?;
             ty = pi(
@@ -2585,7 +2585,9 @@ impl Elaborator {
                 data: *data,
                 params: params.clone(),
                 preds: preds.clone(),
-                indices: (0..ne_i).map(|k| Value::var(first_index + k)).collect(),
+                indices: (0..ne_i)
+                    .map(|k| Value::var_unmarked(first_index + k))
+                    .collect(),
             };
             self.apply_pred(st, &p, var(depth, x), depth, Some(motive))
         };
@@ -2731,7 +2733,7 @@ impl Elaborator {
             if let Some(shape) = st.shapes[c][i].clone() {
                 let env: Vec<Value> = vars(0..np)
                     .into_iter()
-                    .chain((0..i).map(|k| Value::var(depth + k)))
+                    .chain((0..i).map(|k| Value::var_unmarked(depth + k)))
                     .collect();
                 preds.push((i, self.inst(st, &shape, &env, &[], &Me::Motive)?));
             }

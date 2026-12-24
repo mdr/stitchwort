@@ -461,14 +461,14 @@ pub(super) fn settle_from_expected(
     let mut leading = true;
     let mut result = force(&g, ty.clone())?;
     let mut level = base;
-    while let Value::Pi(_, icit, dom, cod, _) = result {
+    while let Value::Pi(_, icit, dom, cod, binder) = result {
         leading = leading && icit.is_implicit();
         if leading {
             let sort = force(&g, (*dom).clone())?;
             let is_type = icit == Icit::Implicit && matches!(sort, Value::Sort(_));
             types.push(is_type.then_some(sort));
         }
-        result = cod.apply(&g, Value::var(level))?;
+        result = cod.open(&g, level, binder)?;
         level += 1;
     }
     let implicit = types.len();
@@ -2009,12 +2009,12 @@ pub(super) fn explicit_parameter_count(cx: &Ctx, ty: &Value) -> Result<Option<us
     let mut function = false;
     loop {
         match force(&g, ty)? {
-            Value::Pi(_, icit, _, cod, _) => {
+            Value::Pi(_, icit, _, cod, binder) => {
                 function = true;
                 if icit == Icit::Explicit {
                     wanted += 1;
                 }
-                ty = cod.apply(&g, Value::var(level))?;
+                ty = cod.open(&g, level, binder)?;
                 level += 1;
             }
             _ => return Ok(function.then_some(wanted)),

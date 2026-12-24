@@ -144,8 +144,8 @@ impl Elaborator {
         let mut level = 0;
         loop {
             match force(g, ty)? {
-                Value::Pi(_, _, _, cod, _) if level < n => {
-                    ty = cod.apply(g, Value::var(level))?;
+                Value::Pi(_, _, _, cod, binder) if level < n => {
+                    ty = cod.open(g, level, binder)?;
                     level += 1;
                 }
                 Value::Neutral(Head::Def(d), spine) => return Ok(d == delay && spine.len() == 3),
@@ -173,11 +173,11 @@ impl Elaborator {
         let (mut ty, mut level, mut seen) = (g.def(id).ty_value().clone(), 0, 0);
         loop {
             match force(g, ty)? {
-                Value::Pi(_, icit, _, cod, _) if icit.is_implicit() || seen < explicit => {
+                Value::Pi(_, icit, _, cod, binder) if icit.is_implicit() || seen < explicit => {
                     if !icit.is_implicit() {
                         seen += 1;
                     }
-                    ty = cod.apply(g, Value::var(level))?;
+                    ty = cod.open(g, level, binder)?;
                     level += 1;
                 }
                 _ => return Ok(level),
@@ -529,8 +529,12 @@ impl Elaborator {
             ans: {
                 let mut ans = Value::Neutral(Head::Def(response), Spine::new());
                 for (i, p) in fixed_params.iter().enumerate() {
-                    ans =
-                        stitchwort_core::value::apply_icit(&self.ev(), ans, Value::var(i), p.icit)?;
+                    ans = stitchwort_core::value::apply_icit(
+                        &self.ev(),
+                        ans,
+                        Value::var_unmarked(i),
+                        p.icit,
+                    )?;
                 }
                 ans
             },
@@ -709,7 +713,7 @@ impl Elaborator {
         let mut params = Vec::new();
         let mut ty = g.def(id).ty_value().clone();
         for level in 0..n {
-            let Value::Pi(x, icit, dom, cod, _) = force(g, ty)? else {
+            let Value::Pi(x, icit, dom, cod, binder) = force(g, ty)? else {
                 unreachable!("`entry_params` counted these")
             };
             params.push(Param {
@@ -717,7 +721,7 @@ impl Elaborator {
                 icit,
                 ty: quote_internal(g, level, &dom)?,
             });
-            ty = cod.apply(g, Value::var(level))?;
+            ty = cod.open(g, level, binder)?;
         }
         let Value::Neutral(_, spine) = force(g, ty)? else {
             unreachable!("a partial member's result is a `Delay`")
@@ -750,8 +754,8 @@ impl Elaborator {
         loop {
             match force(g, ty)? {
                 Value::Sort(_) => return Ok(true),
-                Value::Pi(_, _, _, cod, _) => {
-                    ty = cod.apply(g, Value::var(level))?;
+                Value::Pi(_, _, _, cod, binder) => {
+                    ty = cod.open(g, level, binder)?;
                     level += 1;
                 }
                 Value::Data(d, _) => return Ok(matches!(g.data(d).sort(), Sort::Type(i) if i > 0)),
@@ -791,7 +795,7 @@ impl Elaborator {
                     }
                     (false, Some(_)) => {}
                 }
-                env.push(Value::var(i));
+                env.push(Value::var_unmarked(i));
             }
             counts.push(count.unwrap_or(m.params.len()));
         }
@@ -807,7 +811,7 @@ impl Elaborator {
                 let b = eval(g, &env, &m.params[i].ty)?;
                 same = infos[0].params[i].icit == m.params[i].icit
                     && stitchwort_core::value::conv(g, i, &a, &b)?;
-                env.push(Value::var(i));
+                env.push(Value::var_unmarked(i));
             }
             if !same {
                 return Err(nonuniform_error(
@@ -848,7 +852,7 @@ impl Elaborator {
                      parameters, since each recursive call runs with the same ones",
                 ));
             }
-            let env: Vec<Value> = (0..m.params.len()).map(Value::var).collect();
+            let env: Vec<Value> = (0..m.params.len()).map(Value::var_unmarked).collect();
             let ops = eval(g, &env, &m.ops)?;
             let res = eval(g, &env, &m.res)?;
             match &shared {

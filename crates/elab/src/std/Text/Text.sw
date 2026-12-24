@@ -84,7 +84,8 @@ def Char.toAsciiUpper (char: Char): Char :=
   else char
 
 --| The text with ASCII letters made upper case: `"héllo".toAsciiUpper` is `"HéLLO"`.
---| Only `a` to `z` change, so it is not Unicode case conversion.
+--| Only `a` to `z` change, so it is not Unicode case conversion, which the
+--| library doesn't have: there is no `toUpper`.
 def Text.toAsciiUpper (text: Text): Text := MkText (text.toList.map Char.toAsciiUpper)
 
 test "Text.toAsciiUpper" :=
@@ -103,7 +104,8 @@ def Char.toAsciiLower (char: Char): Char :=
   else char
 
 --| The text with ASCII letters made lower case: `"HÉLLO".toAsciiLower` is `"hÉllo"`.
---| Only `A` to `Z` change, so it is not Unicode case conversion.
+--| Only `A` to `Z` change, so it is not Unicode case conversion, which the
+--| library doesn't have: there is no `toLower`.
 def Text.toAsciiLower (text: Text): Text := MkText (text.toList.map Char.toAsciiLower)
 
 test "Text.toAsciiLower" :=

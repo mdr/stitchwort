@@ -205,7 +205,8 @@ def Net.real (prog: () → {Net, IO | e} a): {IO | e} a :=
       resume ()
 
 --| Asks for a clean stop. As it is, a signal that ends a program (SIGTERM,
---| which `docker stop` and `kill` send, or SIGINT, Ctrl-C) ends it at
+--| which `docker stop` and `kill` send, or SIGINT, Ctrl-C; SIGHUP, a
+--| terminal closing, and SIGQUIT, Ctrl-\, count too) ends it at
 --| once, whatever it was doing. After this the first one asks instead:
 --| every `accept` from then on answers `Err Stopping`, at once if it was
 --| waiting, and a `Clock.pause` ends early. A serving loop that leaves on

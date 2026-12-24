@@ -149,6 +149,12 @@ theorem Option.orElseSome ∀ (v: a) (y: Option a): Option.orElse (Some v) y = S
 
 theorem Option.noneOrElse ∀ (y: Option a): Option.orElse None y = y := byComputing
 
+--| Every option is `None` or `Some` of something: the case split as a
+--| proposition, for when a `match` on the option itself is awkward.
+theorem Option.noneOrSome ∀ (o: Option a): o = None ∨ ∃ (x: a) => o = Some x := match o with
+  | None => Inl byComputing
+  | Some x => Inr (x, byComputing)
+
 --| `getOr` on a `Some` gives the value, whatever the fallback.
 theorem Option.getOrSome ∀ (x fallback: a): Option.getOr (Some x) fallback = x := byComputing
 

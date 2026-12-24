@@ -2884,8 +2884,8 @@ fn result_head_unrecorded(cx: &Ctx, id: DefId) -> Result<Option<DataId>> {
     // until forced.
     let mut ty = force(&g, g.def(id).ty_value().clone())?;
     let mut level = 0;
-    while let Value::Pi(_, _, _, cod, _) = &ty {
-        ty = force(&g, cod.apply(&g, Value::var(level))?)?;
+    while let Value::Pi(_, _, _, cod, binder) = &ty {
+        ty = force(&g, cod.open(&g, level, binder)?)?;
         level += 1;
     }
     let head = match ty {

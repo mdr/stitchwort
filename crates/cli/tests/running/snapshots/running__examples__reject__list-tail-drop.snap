@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `List` has no shared field `tail`
+   ╭─[ reject/list-tail-drop.sw:4:49 ]
+   │
+ 4 │ def rest (points: List Nat): List Nat := points.tail
+   │                                                 ──┬─  
+   │                                                   ╰─── looked in `List`
+   │ 
+   │ Note 1: only `Cons` has `tail`; match on `points` to read it: `| Cons { tail, .. } => …`
+   │ 
+   │ Note 2: for the list without its first item, write `.drop 1`, which is `[]` for an empty list
+───╯

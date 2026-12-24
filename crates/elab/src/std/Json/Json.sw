@@ -13,7 +13,7 @@ import Json.Whole (Whole, Fraction, TooBig)
 --|
 --| `Json.encode` and `Json.decode` work for a type with a `Json.Codec`
 --| instance, which holds the type's description (`Described`): text,
---| booleans, `SafeNat`, `SafeInt`, lists, options, maps with text keys, `Json`
+--| booleans, `SafeNat`, `SafeInt`, lists, options, maps with text or number keys, `Json`
 --| itself, and a program's own types where it gives them an instance (see
 --| `Json.Codec`). A plain `Nat` or `Int` has none, because a reader that
 --| keeps numbers as 64-bit floats rounds one above 2^53 − 1 without an
@@ -29,10 +29,7 @@ import Json.Whole (Whole, Fraction, TooBig)
 --|   7493 §2.1 forbids it): a `Text` holds only Unicode scalar values;
 --| - a byte order mark at the start (§8.1 lets a parser ignore one);
 --| - arrays and objects nested more than [`Json.maxDepth`] deep (§9 lets a
---|   parser set a limit);
---| - a number with more than [`Json.maxDigits`] digits in a row (§9 lets a
---|   parser limit range and precision): building a number costs more than
---|   its length, so a million digits would cost minutes.
+--|   parser set a limit).
 --|
 --| It has no limit on a text's size or a string's length.
 
@@ -93,8 +90,13 @@ def Json.Number.whole (number: Json.Number): Json.Whole :=
         let places := before + 1
         if places ≥ count then Fraction
         else
-          let unit := 10.pow places
-          if size % unit == 0 then Json.Whole.bounded number.digits.isNeg (size / unit) else Fraction
+          -- Whole if the last `places` digits are zeros, and then the
+          -- digits before them: asked of the digits' text, since ten to
+          -- the `places` costs the square of `places` to work out, and a
+          -- stranger chooses how long a fraction is.
+          let MkPair front back := size.toText.toList.splitAt (count - places)
+          if back.all (== '0') then Json.Whole.bounded number.digits.isNeg ((Text.fromList front).toNat.getOrElse 0)
+          else Fraction
 
 --| The whole number of this sign and size, if it is within the bounds.
 def Json.Whole.bounded (negative: Bool) (size: Nat): Json.Whole :=
@@ -168,10 +170,61 @@ def Json.writeFieldsOnto (rest: List Char): (fields: List (Text, Json)) → List
 --| they are. [`Json.parse`] reads it back to the same value.
 def Json.toText (json: Json): Text := Text.fromList (Json.writeOnto [] json)
 
+--| The start of the value's text ([`Json.toText`]), written from the
+--| front so that a large value costs no more than a small one: all of the
+--| text if it has at most `most` characters, and otherwise at least `most`
+--| characters of which the first `most` are the text's. A number is
+--| written whole.
+@[noReceiver]
+def Json.start (most: Nat) (json: Json): List Char :=
+  if most == 0 then []
+  else
+    match json with
+      | JText text => ['"', ..Json.quoteOnto [] (text.toList.take most)]
+      | JList [] => ['[', ']']
+      | JList [item, ..items] =>
+        let first := Json.start (most - 1) item
+        ['[', ..first ++ Json.startItems (most - 1 - first.length) items]
+      | JObject [] => ['{', '}']
+      | JObject [(key, value), ..fields] =>
+        let first := Json.startField (most - 1) key value
+        ['{', ..first ++ Json.startFields (most - 1 - first.length) fields]
+      | other => Json.writeOnto [] other
+
+--| The start of an entry's text, `"key":value`, as [`Json.start`] gives a value's.
+@[noReceiver]
+def Json.startField (most: Nat) (key: Text) (value: Json): List Char :=
+  let name := ['"', ..Json.quoteOnto [':'] (key.toList.take most)]
+  name ++ Json.start (most - name.length) value
+
+--| The start of a list's text after its first item, closing bracket
+--| included, as [`Json.start`] gives a value's.
+@[noReceiver]
+def Json.startItems (most: Nat): (items: List Json) → List Char
+  | [] => [']']
+  | [item, ..items] =>
+    if most == 0 then []
+    else
+      let next := [',', ..Json.start (most - 1) item]
+      next ++ Json.startItems (most - next.length) items
+
+--| The start of an object's text after its first entry, closing brace
+--| included, as [`Json.start`] gives a value's.
+@[noReceiver]
+def Json.startFields (most: Nat): (fields: List (Text, Json)) → List Char
+  | [] => ['}']
+  | [(key, value), ..fields] =>
+    if most == 0 then []
+    else
+      let next := [',', ..Json.startField (most - 1) key value]
+      next ++ Json.startFields (most - next.length) fields
+
 --| The value's text, cut short with `…` if it is long: for error messages.
+--| Only the start of the value is written out ([`Json.start`]), so a
+--| megabyte of JSON in the wrong place costs what forty characters do.
 def Json.brief (json: Json): Text :=
-  let text := json.toText
-  if text.length > 40 then text.take 40 ++ "…" else text
+  let start := Json.start 41 json
+  if start.length > 40 then Text.fromList (start.take 40) ++ "…" else Text.fromList start
 
 -- Errors
 
@@ -223,6 +276,24 @@ test "Json: a string's quote, backslash and control characters are escaped, and 
   Json.quote "a\"b\\c\n\t\u{8}\u{c}\r\u{1}\u{1f}/é\u{1F600}\u{7f}"
     == "\"a\\\"b\\\\c\\n\\t\\b\\f\\r\\u0001\\u001f/é\u{1F600}\u{7f}\""
 
+--| A number with a fraction as a whole number, by the power of ten: what
+--| [`Json.Number.whole`] gives without working the power out.
+def Json.Tests.wholeByPower (digits: Int) (places: Nat): Json.Whole :=
+  let size := digits.natAbs
+  if size == 0 then Whole 0
+  else if places ≥ size.toText.length then Fraction
+  else if size % 10.pow places == 0 then Json.Whole.bounded digits.isNeg (size / 10.pow places)
+  else Fraction
+
+test "Json: a number with a fraction is whole as the power of ten says, over digits, signs and places" :=
+  let sizes := [0, 1, 7, 10, 90, 100, 105, 1200, 12000, 12005, 7000000, 9007199254740991, 9007199254740992,
+    90071992547409910, 90071992547409920000, 90071992547409910000, 123456789012345678901234567890000000000,
+    100000000000000000000000000000000000000000]
+  let numbers := sizes.flatMap (size =>
+    [size.toInt, size.toInt.neg].flatMap (digits => (List.range 1 44).map (places => (digits, places))))
+  numbers.all ((digits, places) =>
+    Json.Number.whole { digits, exponent = places.toInt.neg } == Json.Tests.wholeByPower digits places)
+
 test "Json: whole numbers, from the digits and the exponent" :=
   [
         { digits = 1200, exponent = 0 },
@@ -259,3 +330,37 @@ test "Json: an error's path" :=
       ].map .message
     == ["parcel.weight: expected a whole number, found \"ten\"", "items[2].name: expected text, found 3",
       "[0]: expected text, found 3", "expected an object, found 3", "line 1, column 9: expected ':', found '1'"]
+
+--| What [`Json.brief`] must equal: the whole text written out, then cut.
+def Json.Tests.briefWhole (json: Json): Text :=
+  let text := json.toText
+  if text.length > 40 then text.take 40 ++ "…" else text
+
+test "Json.brief: the same as cutting the whole text, for values short, long, nested and just at the limit" :=
+  let long := Text.repeat "é\"\n" 30
+  let values := [
+    JNull,
+    JBool True,
+    Json.int 7,
+    JText "",
+    JText "short",
+    JText long,
+    JText (Text.repeat "x" 38),
+    JText (Text.repeat "x" 39),
+    JText (Text.repeat "x" 40),
+    JList [],
+    JObject [],
+    JList (List.replicate 19 (Json.int 1)),
+    JList (List.replicate 20 (Json.int 1)),
+    JList (List.replicate 21 (Json.int 1)),
+    JList [JText long, Json.int 1],
+    JList [JList [JList [JText long]], JNull],
+    JObject [("a", Json.int 1), ("b", JList [JText "x", JNull])],
+    JObject [(long, Json.int 1)],
+    JObject [("key", JText long), ("other", JNull)],
+    JObject [("k", JObject [("k", JObject [("k", JList (List.replicate 30 (JBool False)))])])],
+    JObject (List.replicate 12 ("ab", Json.int 12))
+  ]
+  values.map Json.brief == values.map Json.Tests.briefWhole
+test "Json.start: a list of a hundred thousand items is not written out" :=
+  (Json.start 41 (JList (List.replicate 100000 (JText (Text.repeat "y" 100))))).length < 200

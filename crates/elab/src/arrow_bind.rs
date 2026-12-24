@@ -165,7 +165,7 @@ fn field_definition(e: &Elaborator, instance: DefId, index: usize) -> Option<Def
     let mut level = 0;
     let mut ty: &Term = g.def(instance).ty();
     while let Term::Pi(_, icit, _, cod, _) = ty.strip_loc() {
-        found = apply_icit(&g, found, Value::var(level), *icit).ok()?;
+        found = apply_icit(&g, found, Value::var_unmarked(level), *icit).ok()?;
         level += 1;
         ty = cod;
     }
@@ -178,7 +178,7 @@ fn field_definition(e: &Elaborator, instance: DefId, index: usize) -> Option<Def
     while let Value::Lam(_, icit, body, _) = &field
         && icit.is_implicit()
     {
-        field = force(&g, body.apply(&g, Value::var(level)).ok()?).ok()?;
+        field = force(&g, body.apply(&g, Value::var_unmarked(level)).ok()?).ok()?;
         level += 1;
     }
     // An eta-expanded definition, `xs k => List.flatMap xs k`, is the
@@ -187,7 +187,7 @@ fn field_definition(e: &Elaborator, instance: DefId, index: usize) -> Option<Def
     while let Value::Lam(_, icit, body, _) = &field
         && !icit.is_implicit()
     {
-        field = force(&g, body.apply(&g, Value::var(level)).ok()?).ok()?;
+        field = force(&g, body.apply(&g, Value::var_unmarked(level)).ok()?).ok()?;
         passed.push(level);
         level += 1;
     }

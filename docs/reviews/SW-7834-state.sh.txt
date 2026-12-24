@@ -1,0 +1,8 @@
+# usage: state.sh DIR   prints the fixture's state, for comparing runners
+cd "$1" || exit 1
+chmod 755 closed rofolder; chmod 644 noperm.txt
+find . | LC_ALL=C sort | while IFS= read -r f; do
+  if [ -L "$f" ]; then printf '%s -> %s\n' "$f" "$(readlink "$f")" | cat -v
+  elif [ -f "$f" ]; then printf '%s %s %s %s\n' "$f" "$(/usr/bin/stat -f '%Lp' "$f")" "$(wc -c < "$f" | tr -d ' ')" "$(head -c 64 "$f" | od -An -c | tr -s ' ' | head -1)" | cat -v
+  else printf '%s/\n' "$f" | cat -v; fi
+done

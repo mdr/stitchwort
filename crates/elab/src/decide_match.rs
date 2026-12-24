@@ -412,9 +412,7 @@ fn decide_tree(cx: &mut Ctx, tree: &Term, depth: usize) -> Result<Option<Term>> 
                 let ctor = &data.ctors()[c];
                 let mark = cx.mark();
                 let base = cx.level();
-                let fields: Vec<Value> = (0..ctor.fields.len())
-                    .map(|i| Value::var(base + i))
-                    .collect();
+                let fields = ctor.field_vars(base);
                 let value = Value::Ctor(*d, c, fields.clone().into());
                 let mut env = crate::kernel::substitute_folded(&g, &cx.env, x, &value, &cx.env)?;
                 env[x] = value.clone();

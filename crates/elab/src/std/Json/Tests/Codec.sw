@@ -396,12 +396,11 @@ test "Json.outline: a type's JSON form on one line" :=
       "Dot | Circle {radius: SafeNat} | Polygon {points: [SafeInt], closed: Bool}",
       "Leaf {weight: SafeNat} | Node {label: Text, children: [Tree]}", "{Text: [Json?]}", "\"Nat\""]
 
-test "Json: a number in quotes is read whatever its length, past what the text reader takes of bare digits" :=
-  let long := "9".repeat (Json.maxDigits + 1)
-  Json.toNat Described.Written.Quoted (JText long) == Ok (Described.Data.DNat (Nat.pow 10 (Json.maxDigits + 1) - 1))
+test "Json: a number in quotes is read whatever its length" :=
+  let long := "9".repeat (1001)
+  Json.toNat Described.Written.Quoted (JText long) == Ok (Described.Data.DNat (Nat.pow 10 (1001) - 1))
     ∧ Json.toInt Described.Written.Quoted (JText ("-" ++ long))
-      == Ok (Described.Data.DInt (Nat.pow 10 (Json.maxDigits + 1) - 1).toInt.neg)
-    ∧ (Json.parse long).isErr
+      == Ok (Described.Data.DInt (Nat.pow 10 (1001) - 1).toInt.neg)
 
 test "Json.Error.message: a direction mark in the text that was read is written out" :=
   [(Json.parse "{\"a\u{202e}b\":1,\"a\u{202e}b\":2}").mapError (.message), (Json.parse "\u{202e}").mapError (.message)]

@@ -345,6 +345,16 @@ def Http.Response.json (response: Http.Response) (a: Type) [auto codec: Json.Cod
 --| doesn't change; `message` is for people; `details` is whatever helps,
 --| and is left out of the body when nothing does (when it is `{}` or
 --| `null`).
+--|
+--| The body holds `message` and `details` exactly as given: a client that
+--| reads the JSON gets the same text back, whatever characters are in it,
+--| so a message in Arabic or Hebrew keeps its direction marks. A message
+--| that quotes the caller therefore quotes whatever the caller sent. Where
+--| that would mislead a person reading it (a mark that reverses the text
+--| after it), write the quoted part out:
+--| `"no such user ${name.showingDirection}"` ([`Text.showingDirection`]),
+--| as the library does for what its own messages quote
+--| ([`Json.Error.message`]).
 type Http.ApiError = {
   status: Http.Status,
   code: Text,
@@ -554,6 +564,16 @@ def Http.Test.post [auto codec: Json.Codec a] (target: Text)
 def Http.Test.postText (target: Text) [auto served: Http.Target.served target = True] (body: Text): Http.Request :=
   Http.Test.request Post target body.utf8
 
+--| A PUT to `target` with `value` as its JSON body.
+def Http.Test.put [auto codec: Json.Codec a] (target: Text)
+    [auto served: Http.Target.served target = True] (value: a):
+    Http.Request :=
+  Http.Test.request Put target (Json.encodeText value).utf8
+
+--| A DELETE of `target`: `Http.Test.delete "/loans/1"`.
+def Http.Test.delete (target: Text) [auto served: Http.Target.served target = True]: Http.Request :=
+  Http.Test.request Http.Method.Delete target Bytes.empty
+
 --| A refusal's response has the refusal's status.
 theorem Http.ApiError.toResponseStatus ∀ (error: Http.ApiError): error.toResponse.status = error.status := byComputing
 
@@ -667,6 +687,26 @@ test "Http: a refusal has its status and the one body" :=
       422,
       "{\"code\":\"weight_refused\",\"message\":\"too heavy\",\"details\":{\"postcode\":\"IV27 4AA\",\"grams\":40000}}"
     )
+test "Http: a refusal's message is read back as the handler wrote it, a direction mark too" :=
+  let said := "no such user ada\u{202e}nimda \u{200f}"
+  let response := Http.answer (_ => Http.refuse Http.Status.notFound "no_such_user" said) (Http.Test.get "/users/ada")
+  (response.json Json).map (body => body.field "message") == Ok (Some (JText said))
+test "Http: a handler writes out the direction marks in what it quotes, and the client reads that" :=
+  let name := "ada\u{202e}nimda"
+  let response :=
+    Http.answer
+      (_ => Http.refuse Http.Status.notFound "no_such_user" "no such user ${name.showingDirection}")
+      (Http.Test.get "/users/ada")
+  (response.json Json).map (body => body.field "message") == Ok (Some (JText "no such user ada\\u{202e}nimda"))
+test "Http: the library's own refusal writes out a direction mark in the body it quotes" :=
+  let response :=
+    Http.answer Http.Tests.routes (Http.Test.postText "/quotes" "{\"postcode\":\"IV27\",\"grams\":\"ten\u{202e}\"}")
+  (
+    response.status.code,
+    (Http.Tests.bodyText response).any Char.changesDirection,
+    (Http.Tests.bodyText response).contains "u{202e}"
+  )
+    == (400, False, True)
 test "Http: a body that isn't the type, isn't JSON, isn't UTF-8" :=
   [
     Http.Test.postText "/quotes" "{\"postcode\":\"IV27 4AA\",\"grams\":\"heavy\"}",
@@ -682,9 +722,15 @@ test "Http: a failure is a 500 that doesn't say why, and the reason is beside it
   (outcome.response.status.code, Http.Tests.bodyText outcome.response, outcome.failure)
     == (500, "{\"code\":\"internal\",\"message\":\"something went wrong\"}", Some "the rate table is empty")
 test "Http: statuses of the other routes" :=
-  [Http.Test.get "/nowhere", Http.Test.request Http.Method.Delete "/quotes/7" Bytes.empty, Http.Test.get "/quotes"].map
-    (request => (Http.answer Http.Tests.routes request).status.code)
+  [Http.Test.get "/nowhere", Http.Test.delete "/quotes/7", Http.Test.get "/quotes"].map (request =>
+    (Http.answer Http.Tests.routes request).status.code)
     == [404, 204, 404]
+test "Http: a test's PUT and DELETE carry their method, address and body" :=
+  let put := Http.Test.put "/quotes/7?dry" ({ postcode = "IV27 4AA", grams = 1000 }: Http.Tests.Ask)
+  let delete := Http.Test.delete "/quotes/7"
+  (put.method.name, put.path, put.query, put.body.toText)
+    == ("PUT", ["quotes", "7"], [("dry", "")], Some "{\"postcode\":\"IV27 4AA\",\"grams\":1000}")
+    ∧ (delete.method.name, delete.path, delete.body.toList) == ("DELETE", ["quotes", "7"], [])
 test "Http: a test request's path and query" :=
   let request := (Http.Test.get "/echo?unit=kg&deep&x=1=2").withHeader "x-user" "ada"
   (request.path, request.query, request.headers.get "x-user")
