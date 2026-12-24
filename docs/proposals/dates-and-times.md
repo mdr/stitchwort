@@ -152,6 +152,12 @@ year, month) divided out in turn, so that `arithmetic` settles each step. The ca
 rest take 7.0 million steps, about 1 s. `Date.read` gives an `Option`, as `Text.toNat` does, and `Date.ofCivil` takes
 the three numbers one by one, so the law reads `Date.ofCivil date.year date.month date.day = Some date`.
 
+**As built** (SW-8144, `std/Instant/`): `Instant` and `Duration` left `Clock/Clock.sw` for a file of their own, which
+Clock uses. D-b's `Int` is in. The laws are `Instant.ofPartsParts` (day and time of day make the moment again),
+`Instant.partsOf` (the other way), `Instant.lessIsMicros`, `Instant.readText`, and two more, `Instant.readAhead` and
+`Instant.readBehind`: the same digits with an offset name the moment that much earlier or later. The year as written
+has to be 1 to 9999 too, so `0000-12-31T23:30:00-01:00` is refused although it is a moment of year 1 in UTC.
+
 ### 2.4 What a closed date costs the checker [run]
 
 Steps for one declaration, from `check --timings`; `1 + 1 = 2` by computing is 732, so that much is overhead.
@@ -283,6 +289,13 @@ in the library, as `SafeNat` has, so a field of either type in a marked record c
 are `{"type":"string","format":"date-time"}` and `"format":"date"`; a description's text shape has no place for a
 format today, and gets one. Http's `date` header uses the same calendar function, which moves from `Http.Date` to
 `Date`; reading HTTP dates waits for a feature that needs it.
+
+**As built** (SW-8145, on a provisional yes to D-c): the two instances are in `Json/Codec.sw`, made by
+`Json.Codec.formatted`, and a description's shape has `SFormatted "date-time"` beside `SText`. Writing can't refuse (a
+codec's `encode` always gives JSON), so a moment outside the years 1 to 9999 is written with the year's own digits and
+refused when read. For the same reason the round trip is a law with a range, `Json.decodeEncodeInstant` and
+`Json.decodeEncodeDate`, and not `Json.Faithful`, which is about every value. The codecs that write a number instead
+aren't built.
 
 ## 6. What other libraries do, and regret
 

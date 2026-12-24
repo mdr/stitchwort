@@ -1,6 +1,6 @@
 import Http.Method (Head)
 import Http.Segment (Fixed, Typed)
-import Described.Shape (SNat, SInt, SText, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
+import Described.Shape (SNat, SInt, SText, SFormatted, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
 import Described.Written (Bounded, Digits, Quoted)
 
 --| A description of a service for other tools, from its routes: an
@@ -30,7 +30,8 @@ import Described.Written (Bounded, Digits, Quoted)
 --| - each request body's schema, from its type's JSON shape, under
 --|   `components`: a record is an object, a union one object for each
 --|   constructor told apart by its tag, a `SafeNat` a whole number up to
---|   9007199254740991;
+--|   9007199254740991, an `Instant` a string whose `format` is `date-time`
+--|   and a `Date` one whose `format` is `date`;
 --| - the refusals the library itself gives: 400 where a route reads a body
 --|   or a query, and 500 for a handler that fails, both with the body every
 --|   refusal has ([`Http.ApiError`]).
@@ -209,6 +210,7 @@ def Http.OpenApi.schemaIn (scope: Http.OpenApi.Scope): (shape: Described.Shape) 
   | SNat written => Http.OpenApi.whole written False
   | SInt written => Http.OpenApi.whole written True
   | SText => JObject [("type", JText "string")]
+  | SFormatted format => JObject [("type", JText "string"), ("format", JText format)]
   | SBool => JObject [("type", JText "boolean")]
   | SList item => JObject [("type", JText "array"), ("items", Http.OpenApi.schemaIn scope item)]
   | SOption item =>
@@ -612,6 +614,10 @@ test "OpenApi: every reference a document writes is defined in it" :=
 test "OpenApi: a record's fields, a map, a union by its tag, and a type inside itself" :=
   (JObject (Http.OpenApi.schemas Http.Tests.OpenApi.order)).toText
     == "{\"Order\":{\"type\":\"object\",\"properties\":{\"note\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"gift\":{\"anyOf\":[{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"boolean\"},{\"type\":\"null\"}]},\"minItems\":1,\"maxItems\":1},{\"type\":\"null\"}]},\"extra\":{\"anyOf\":[{},{\"type\":\"null\"}]},\"count\":{\"type\":\"integer\",\"minimum\":0},\"prices\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\",\"pattern\":\"^(0|-?[1-9][0-9]*)$\"}},\"tree\":{\"$ref\":\"#/components/schemas/Tree\"},\"balance\":{\"type\":\"integer\",\"minimum\":-9007199254740991,\"maximum\":9007199254740991}},\"required\":[\"prices\",\"tree\",\"balance\"]},\"Tree\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"Leaf\"}},\"required\":[\"kind\"]},{\"type\":\"object\",\"properties\":{\"kind\":{\"const\":\"Node\"},\"label\":{\"type\":\"string\"},\"children\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/components/schemas/Tree\"}}},\"required\":[\"kind\",\"label\",\"children\"]}]}}"
+
+test "OpenApi: a moment and a day are strings with a format" :=
+  [Json.shapeOf Instant, Json.shapeOf Date].map (shape => (Http.OpenApi.schema shape).toText)
+    == ["{\"type\":\"string\",\"format\":\"date-time\"}", "{\"type\":\"string\",\"format\":\"date\"}"]
 
 test "OpenApi: an option is its item or null, and a list of the one item where the item may be null, as the codec writes it" :=
   [SOption SText, SOption (SOption SText), SOption SAny].map (shape => (Http.OpenApi.schema shape).toText)
