@@ -4355,14 +4355,18 @@ fn comp_check_in_unhinted(
                 None => {
                     let (term, ty) = crate::Elaborator::settled_let(cx, value)?;
                     let ty = settle_let_lambda(cx, value, ty)?;
-                    if let Some(began) = pipe_began
-                        && crate::pipe::only_arms_say(cx, &began, &name.text, body, &ty)?
-                    {
-                        return arms_first(cx, row, t, name, (term, ty), body, as_written);
+                    if let Some((c, ty)) = run_computed_call(cx, value, row, &term, &ty)? {
+                        (c, ty, true)
+                    } else {
+                        if let Some(began) = pipe_began
+                            && crate::pipe::only_arms_say(cx, &began, &name.text, body, &ty)?
+                        {
+                            return arms_first(cx, row, t, name, (term, ty), body, as_written);
+                        }
+                        cause = partial_cause(cx, value);
+                        written = crate::dot::written_of(cx, &term)?;
+                        (term, ty, false)
                     }
-                    cause = partial_cause(cx, value);
-                    written = crate::dot::written_of(cx, &term)?;
-                    (term, ty, false)
                 }
             };
             cx.e.note_let_binder(cx, name, &ty);
@@ -4400,9 +4404,13 @@ fn comp_check_in_unhinted(
                 let (term, ty) =
                     infer(cx, first).map_err(|d| crate::rewrite::note_statement(d, first))?;
                 let (term, ty) = insert(cx, term, ty)?;
-                missing = crate::no_effect::missing_arguments(cx, first, &ty)?;
-                crate::no_effect::check_value(cx, first, &term, &ty)?;
-                (term, ty, false)
+                if let Some((c, ty)) = run_computed_call(cx, first, row, &term, &ty)? {
+                    (c, ty, true)
+                } else {
+                    missing = crate::no_effect::missing_arguments(cx, first, &ty)?;
+                    crate::no_effect::check_value(cx, first, &term, &ty)?;
+                    (term, ty, false)
+                }
             };
             sequence_with_fact(cx, row, t, "_", term, ty, effectful, |cx| {
                 let checked = comp_check_in(cx, rest, row, t, as_written);
@@ -4600,6 +4608,21 @@ fn comp_check_in_unhinted(
             }
             if let Some(c) = unknown_row_value(cx, expr, row, t)? {
                 return Ok(c);
+            }
+            // A call of a computed function, where a computation returning
+            // a `t` is wanted: run, if it is one ([`run_computed_call`]).
+            if computed_call(expr) {
+                let ran = |cx: &mut Ctx| -> Result<Term> {
+                    let (term, found) = infer(cx, expr)?;
+                    let (term, found) = insert(cx, term, found)?;
+                    match run_computed_call(cx, expr, row, &term, &found)? {
+                        Some((c, ty)) if cx.unify(&ty, t)? => Ok(c),
+                        _ => Err(cx.mismatch(t, &found)),
+                    }
+                };
+                if let Some(c) = crate::undo::attempt(cx, ran)? {
+                    return Ok(c);
+                }
             }
             let v = match check(cx, expr, t) {
                 Ok(v) => v,
@@ -5190,6 +5213,53 @@ fn run_scrutinees(
     })
 }
 
+/// Whether `expr` is a call whose function isn't a name: worked out by an
+/// `if`, a `match`, a field or any other expression, and then applied or
+/// piped into. [`may_perform`] judges a call before it is elaborated, by
+/// the type its function's name has, so it can't judge these.
+fn computed_call(expr: &Expr) -> bool {
+    let mut e = expr;
+    while let Expr::Bracketed(inner, _) | Expr::Interpolated(inner, _) = e {
+        e = inner;
+    }
+    let mut head = match e {
+        Expr::App(f, _) | Expr::Pipe(_, f) => &**f,
+        _ => return false,
+    };
+    while let Expr::App(f, _) | Expr::Bracketed(f, _) = head {
+        head = f;
+    }
+    !matches!(head, Expr::Var(_))
+}
+
+/// The rule for a call whose function is computed ([`computed_call`]) and
+/// that was elaborated as a plain value, `term` of type `ty`, because
+/// nothing said it performs: it performs exactly when its type is a
+/// computation type, and then it is run, moved into `row`, as a call of a
+/// named function is. Its computation and result type then; `None`, with
+/// nothing changed, if its type isn't a computation or the computation
+/// can't run in `row` (it performs an ability the row hasn't), when it
+/// stays the value it was.
+fn run_computed_call(
+    cx: &mut Ctx,
+    expr: &Expr,
+    row: &Row,
+    term: &Term,
+    ty: &Value,
+) -> Result<Option<(Term, Value)>> {
+    if !computed_call(expr) {
+        return Ok(None);
+    }
+    let forced = force(&cx.g(), ty.clone())?;
+    let Some((from, t)) = comp_parts(cx, &forced)? else {
+        return Ok(None);
+    };
+    let saved = std::mem::replace(&mut cx.span, expr.span());
+    let moved = crate::undo::attempt(cx, |cx| lift(cx, term.clone(), from, row, &t));
+    cx.span = saved;
+    Ok(moved?.map(|c| (c, t)))
+}
+
 /// Elaborates `expr` as a computation in `row`, inferring its result type.
 pub fn comp_infer(cx: &mut Ctx, expr: &Expr, row: &Row) -> Result<(Term, Value)> {
     cx.g().machine.budget.nesting(crate::check::PASS)?;
@@ -5223,6 +5293,9 @@ pub fn comp_infer(cx: &mut Ctx, expr: &Expr, row: &Row) -> Result<(Term, Value)>
         _ => {
             let (term, ty) = infer(cx, expr)?;
             let (term, ty) = insert(cx, term, ty)?;
+            if let Some(ran) = run_computed_call(cx, expr, row, &term, &ty)? {
+                return Ok(ran);
+            }
             Ok((done(cx, row, &ty, term)?, ty))
         }
     }

@@ -2,7 +2,7 @@
 
 Every line of a block but the last, and the first part of a sequence `a; b`, is run for its effects and its value is dropped. One that performs no effects does nothing: a function named but not called, a call missing an argument, a sum, or a `map` written as if it changed the list. Call the function, or remove the line; a `()` line and a `handle` never warn.
 
-A line can also make a computation without running it, when the function it calls is worked out by an expression: in `(if quiet then Box.hello else Box.note) box` the call isn't taken for one that performs, so the line only builds what the chosen function would do and drops it. The note then says "its value is a computation that is never run". Put the call in the branches (`if quiet then box.hello else box.note`), or name the function first with `let`.
+A call whose function is worked out by an expression, such as `(if quiet then Box.hello else Box.note) box`, runs as a call of a named function does when what it returns is a computation. Where that computation can't run, because it performs an ability the enclosing function doesn't have (the line above in a function without `IO`), the line only makes the computation and drops it, and the note says "its value is a computation that is never run". Add the ability to the function's type, or remove the line.
 
 ```sw broken
 import Std (Nat, Parse)
