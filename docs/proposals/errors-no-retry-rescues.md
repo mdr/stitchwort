@@ -49,12 +49,12 @@ scope.
 | Type mismatch | everything | Yes, often: it is what the retries are for |
 | An ability a pure context can't perform | the row | Already skipped: `pure_first` returns `Kind::Ability` at once (SW-439) |
 
-**Evidence.** I traced every retry over thirteen library namespaces and a
-third of the accepted examples (`STITCHWORT_RETRY_METRICS=trace`, each
-fire paired with its outcome). `pure_first` and `propagate_failed` rescued
-34 times: 31 after a type mismatch and 3 after `E-CASES`. They fired 3
-times after a record-field error and never rescued it; they never fired
-after an unknown name, an unknown field or a pattern error. That is what
+**Evidence.** I traced every retry over thirteen library namespaces and
+413 accepted examples, a third of them (`STITCHWORT_RETRY_METRICS=trace`,
+each fire paired with its outcome). `pure_first` and `propagate_failed`
+rescued 54 times: 48 after a type mismatch and 6 after `E-CASES`. They
+fired 3 times after a record-field error and never rescued it; they never
+fired after an unknown name, an unknown field or a pattern error. That is what
 the table predicts, but a sample of accepted code can't show a rescue is
 impossible, only that nothing here relies on one.
 
@@ -120,7 +120,7 @@ state. It is a design of its own, not a small build.
      remembering failures.
    - `local_retries` runs the whole body again after each round of
      admitted helpers: a threefold multiplier on both measured failures.
-     It rescued 21 times in the sample, so it earns its place; whether a
+     It rescued 42 times in the sample, so it earns its place; whether a
      round can be skipped when what was admitted can't matter to the
      failing expression needs its own argument.
 
