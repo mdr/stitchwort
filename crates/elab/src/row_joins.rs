@@ -33,7 +33,8 @@
 //! that was too narrow.
 //!
 //! The rows are noted too where a lambda's body performs what the row
-//! expected of it lacks ([`note_row`]).
+//! expected of it lacks ([`note_row`]), so a lambda after a function with
+//! fewer abilities is joined as another function is (SW-8194).
 //!
 //! Two functions are joined where their parameters' types and their
 //! results are equal and no unknown is left in either. A row inside a
@@ -329,7 +330,23 @@ fn take_item(
             None => Taken::Refused,
         }));
     }
-    Ok(None)
+    // A lambda's body: the row refused must be the item's own.
+    let Some((held, Some(more))) = rows_outward(cx, level, clash, inner)? else {
+        return Ok(None);
+    };
+    let (binders, row, result) = parts(cx, level, ty)?;
+    let deep = level + binders.len();
+    let row = row.unwrap_or_else(Row::empty);
+    if !effects::row_within(cx, deep, &row, &held)? || !effects::row_within(cx, deep, &held, &row)?
+    {
+        return Ok(None);
+    }
+    let (row, unsaid) = more.onto(cx, deep, &row)?;
+    let term = function(cx, deep, binders, &row, result)?;
+    if mentions_unknown(&term) {
+        return Ok(None);
+    }
+    Ok(Some(Taken::Wider(0, Found { term, unsaid })))
 }
 
 fn take_field(
