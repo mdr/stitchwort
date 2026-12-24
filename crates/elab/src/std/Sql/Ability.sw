@@ -32,7 +32,7 @@ import Sql.Wrong (NoColumn)
 --|   def hire (courier: Courier): {Sql Depot, Fail, Throw Text} List Text := Sql.transaction (() =>
 --|     match (Couriers.table.insert courier).save with
 --|       | Err _ => Throw.throw "taken"
---|       | Ok _ => (Couriers.table.all |> .orderBy Couriers.id).fetch.map .name)
+--|       | Ok _ => (Couriers.table.all |> .orderBy Couriers.id.ascending).fetch.map .name)
 --|
 --|   def depot: Depot := { couriers = [{ id = 7, name = "Swift" }] }
 --|
@@ -132,17 +132,6 @@ def Sql.Reading.unordered (statement: Sql.Statement) (name: Text)
 def Sql.Query.reading (query: Sql.Query db row): Sql.Reading db (List row) :=
   Sql.Reading.unordered query.statement query.table query.rows query.read
 
---| The ordered query as a read: tied rows come the model's way round.
-def Sql.Ordered.reading (ordered: Sql.Ordered db row): Sql.Reading db (List row) := {
-  statement = ordered.statement,
-  means = way state =>
-    let whole := (way.arrange (ordered.query.rows state)).sortOn ordered.rank
-    match ordered.count with
-      | None => whole
-      | Some count => whole.take count,
-  read = ordered.answer
-}
-
 --| A join, or anything else to choose from, as a read of all its rows.
 def Sql.From.reading (from: Sql.From db row): Sql.Reading db (List row) :=
   Sql.Reading.unordered from.statement from.name from.rows from.read
@@ -151,11 +140,11 @@ def Sql.From.reading (from: Sql.From db row): Sql.Reading db (List row) :=
 def Sql.Rows.reading (rows: Sql.Rows db row): Sql.Reading db (List row) :=
   Sql.Reading.unordered rows.statement "the answer" rows.rows rows.read
 
---| The sorted rows as a read: tied rows come the model's way round.
-def Sql.Sorted.reading (sorted: Sql.Sorted db row out): Sql.Reading db (List out) := {
-  statement = sorted.statement,
-  means = way state => sorted.cut ((way.arrange (sorted.rows state)).sortOn sorted.rank),
-  read = Sql.Reading.rowsRead sorted.name sorted.read
+--| The ordered rows as a read: tied rows come the model's way round.
+def Sql.Ordered.reading (ordered: Sql.Ordered db row out): Sql.Reading db (List out) := {
+  statement = ordered.statement,
+  means = way state => ordered.cut ((way.arrange (ordered.rows state)).sortOn ordered.rank),
+  read = Sql.Reading.rowsRead ordered.name ordered.read
 }
 
 --| The groups as a read.
@@ -166,9 +155,6 @@ def Sql.Groups.reading (groups: Sql.Groups db k t): Sql.Reading db (List (Sql.Gr
 --| sort them, before leaning on it.
 def Sql.Query.fetch (query: Sql.Query db row): {Sql db, Fail} List row := query.reading.fetch
 
---| The rows in the query's order; tied rows either way round.
-def Sql.Ordered.fetch (ordered: Sql.Ordered db row): {Sql db, Fail} List row := ordered.reading.fetch
-
 --| All the rows of a join, in an order that means nothing.
 def Sql.From.fetch (from: Sql.From db row): {Sql db, Fail} List row := from.reading.fetch
 
@@ -177,7 +163,7 @@ def Sql.From.fetch (from: Sql.From db row): {Sql db, Fail} List row := from.read
 def Sql.Rows.fetch (rows: Sql.Rows db row): {Sql db, Fail} List row := rows.reading.fetch
 
 --| The rows in their order, cut to the limit; tied rows either way round.
-def Sql.Sorted.fetch (sorted: Sql.Sorted db row out): {Sql db, Fail} List out := sorted.reading.fetch
+def Sql.Ordered.fetch (ordered: Sql.Ordered db row out): {Sql db, Fail} List out := ordered.reading.fetch
 
 --| The groups, in an order that means nothing.
 def Sql.Groups.fetch (groups: Sql.Groups db k t): {Sql db, Fail} List (Sql.Group k t) := groups.reading.fetch

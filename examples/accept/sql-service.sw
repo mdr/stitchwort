@@ -156,14 +156,14 @@ theorem eventsFit: Events.table.faults Schema.current = [] := byDecision
 
 def parcelById (id: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .where (Parcels.id.is id)
 
-def parcelsOf (owner: Text): Sql.Ordered Depot Parcel :=
-  Parcels.table.all |> .where (Parcels.owner.is owner) |> .orderBy Parcels.grams
+def parcelsOf (owner: Text): Sql.Ordered Depot Parcel Parcel :=
+  Parcels.table.all |> .where (Parcels.owner.is owner) |> .orderBy Parcels.grams.ascending
 
 def carriedBy (courier: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .where (Parcels.courier.is (Some courier))
 
 --| The grams each courier carries, by courier, parcels with no courier last.
-def gramsByCourier: Sql.Sorted Depot (Sql.Group (Option Nat) Int) (Sql.Group (Option Nat) Int) :=
-  Parcels.table.all.groupBy Parcels.courier.expr Parcels.grams.expr.sumOrZero |> .sortBy Sql.byKey.ascending
+def gramsByCourier: Sql.Ordered Depot (Sql.Group (Option Nat) Int) (Sql.Group (Option Nat) Int) :=
+  Parcels.table.all.groupBy Parcels.courier.expr Parcels.grams.expr.sumOrZero |> .orderBy Sql.byKey.ascending
 
 def deliver (id: Nat): Sql.Write Depot :=
   Parcels.table.set [Parcels.delivered.to True] (Parcels.id.is id)
@@ -282,10 +282,11 @@ theorem shownAreTheirs ∀ (owner: Text) (depot: Depot) (way: Sql.Way) (answer: 
     parcel.owner = owner :=
   let allowed := Sql.Ordered.fetchAllowed (parcelsOf owner) way depot
   let inQuery :=
-    Sql.Ordered.allowedFrom
+    Sql.Ordered.allowedRows
       (parcelsOf owner)
       depot
       answer
+      (r => byComputing)
       (rewrite <- Result.okInjective answered then allowed)
       parcel
       given

@@ -35,38 +35,19 @@ theorem Sql.Groups.fetchAllowed ∀ (groups: Sql.Groups db k t) (way: Sql.Way) (
     groups.Allows state (groups.reading.means way state) :=
   way.arrangePerm (groups.rows state)
 
---| Whichever way the model breaks an ordered query's ties, it is an
---| answer a database may give ([`Sql.Ordered.allowedFrom`],
---| [`Sql.Ordered.allowedSorted`]). Proof idea: sorting the arranged rows
---| gives a sorted permutation of the query's rows, which is a whole
---| answer; a limit takes its first rows.
-theorem Sql.Ordered.fetchAllowed ∀ (ordered: Sql.Ordered db row) (way: Sql.Way) (state: db):
+--| Whichever way the model breaks the ties of ordered rows, it is an
+--| answer a database may give ([`Sql.Ordered.allowedFrom`]).
+theorem Sql.Ordered.fetchAllowed ∀ (ordered: Sql.Ordered db row out) (way: Sql.Way) (state: db):
     ordered.Allows state (ordered.reading.means way state) :=
-  let arranged := way.arrange (ordered.query.rows state)
-  let whole: ordered.AllowsWhole state (arranged.sortOn ordered.rank) :=
-    Both
-      (List.permTrans _ _ _ (List.sortOnPerm arranged ordered.rank) (way.arrangePerm (ordered.query.rows state)))
-      (List.sortBySorted
-        (first second => Ord.compare (ordered.rank first) (ordered.rank second))
-        (first second => Ord.leTotal (ordered.rank first) (ordered.rank second))
-        arranged)
-  match limit: ordered.count with
-    | None => whole
-    | Some count => Witness (arranged.sortOn ordered.rank) (Both whole byComputing)
-
---| Whichever way the model breaks the ties of sorted rows, it is an
---| answer a database may give ([`Sql.Sorted.allowedFrom`]).
-theorem Sql.Sorted.fetchAllowed ∀ (sorted: Sql.Sorted db row out) (way: Sql.Way) (state: db):
-    sorted.Allows state (sorted.reading.means way state) :=
-  let arranged := way.arrange (sorted.rows state)
+  let arranged := way.arrange (ordered.rows state)
   Witness
-    (arranged.sortOn sorted.rank)
+    (arranged.sortOn ordered.rank)
     (Both
       (Both
-        (List.permTrans _ _ _ (List.sortOnPerm arranged sorted.rank) (way.arrangePerm (sorted.rows state)))
+        (List.permTrans _ _ _ (List.sortOnPerm arranged ordered.rank) (way.arrangePerm (ordered.rows state)))
         (List.sortBySorted
-          (first second => Ord.compare (sorted.rank first) (sorted.rank second))
-          (first second => Ord.leTotal (sorted.rank first) (sorted.rank second))
+          (first second => Ord.compare (ordered.rank first) (ordered.rank second))
+          (first second => Ord.leTotal (ordered.rank first) (ordered.rank second))
           arranged))
       byComputing)
 
@@ -141,11 +122,11 @@ test "Sql: an unordered fetch comes the model's way round, and an ordered one do
   (Sql.onModel Sql.Example.rows Kept (() => Fail.toResult (() => all.fetch.map .fst))).snd == Ok [1, 2, 3, 4, 5]
     ∧ (Sql.onModel Sql.Example.rows Reversed (() => Fail.toResult (() => all.fetch.map .fst))).snd == Ok [5, 4, 3, 2, 1]
     ∧ (Sql.onModel Sql.Example.rows Reversed (() =>
-      Fail.toResult (() => (all.orderBy Sql.Example.a).fetch.map .fst))).snd
+      Fail.toResult (() => (all.orderBy Sql.Example.a.ascending).fetch.map .fst))).snd
       == Ok [1, 2, 3, 4, 5]
 
 test "Sql: tied rows of an order come either way round" :=
-  let tied := Sql.Example.table.all |> .where (Sql.Example.b.is (Some 1)) |> .orderBy Sql.Example.b
+  let tied := Sql.Example.table.all |> .where (Sql.Example.b.is (Some 1)) |> .orderBy Sql.Example.b.ascending
   (Sql.onModel Sql.Example.rows Kept (() => Fail.toResult (() => tied.fetch.map .fst))).snd == Ok [2, 3]
     ∧ (Sql.onModel Sql.Example.rows Reversed (() => Fail.toResult (() => tied.fetch.map .fst))).snd == Ok [3, 2]
 
@@ -155,9 +136,9 @@ test "Sql: a join, chosen columns, a total and groups are fetched" :=
     Fail.toResult (() =>
       (
         (all.join all Sql.Example.above).fetch.map (pair => (pair.left.fst, pair.right.fst)),
-        (all.select (Sql.choose ((a: Nat) => a) |> .of Sql.Example.a.expr)).fetch,
+        (all.select (Sql.Choice.of ((a: Nat) => a) |> .with Sql.Example.a.expr)).fetch,
         (all.total Sql.count).fetch,
-        (all.sortBy Sql.Example.a.descending |> .limit 2).fetch.map .fst,
+        (all.orderBy Sql.Example.a.descending |> .limit 2).fetch.map .fst,
         (all.groupBy Sql.Example.b.expr Sql.count).fetch.length
       )))
   outcome.snd == Ok ([(2, 1), (3, 1)], [1, 2, 3, 4, 5], [5], [5, 4], 3)
