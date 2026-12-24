@@ -1,5 +1,5 @@
 {
-  "next": 7821,
+  "next": 7825,
   "tickets": [
     {
       "id": 47,
@@ -71921,7 +71921,7 @@
         "kind:perf"
       ],
       "epic": "microservice",
-      "body": "Found by SW-7636; the probe also built the text by appending, so measure it alone. Matters before Std.Json reads untrusted numbers.",
+      "body": "Found by SW-7636; the probe also built the text by appending, so measure it alone. Matters before Std.Json reads untrusted numbers.\n\nOption B: Text.toNat stays as it is (cost theorems in Text/Time.sw and an AoC proof rest on its body); a reader by halves with a theorem that it equals toNat, used by the JSON codec's quoted numbers. Measured: a million digits in 0.4 s against 113.",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -74871,6 +74871,67 @@
         "impact:medium"
       ],
       "body": "Found by batch 12's check (24 Dec 2026).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7821,
+      "title": "Nat.pow multiplies one step at a time: 10^500000 takes 5.8 s, by squaring a fraction of that",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "body": "SW-7637's measurement. Its cost theorems and proofs by computing would move.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7822,
+      "title": "Std's seven hand-written equality instances could be derived or share one key-based helper",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "Found while building D4187 (derived == for types with checked fields).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7823,
+      "title": "Text.toUpper and Char.toUpper are missing from the library",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "body": "Found by a microservice lane, 23 Dec 2026. Check first whether a lowercase counterpart fixes the shape (ASCII only, or Unicode).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7824,
+      "title": "Elaborator comparisons that still use an untyped context variable: move the rest of cx.u() callers to cx.u_typed()",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7732's lane; includes whether to cache the late mark per level (762 of 2,233 declarations in List/Filter.sw ask, 0.19% more steps). Wait for the review of SW-7732's fixes.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
