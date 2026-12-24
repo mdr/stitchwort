@@ -449,7 +449,7 @@ What `main` trusts beyond the kernel (each explained by `--trust`):
     Text.compare, Text.concat, Text.contains, Text.decEq, Text.drop, Text.fromList, Text.join,
     Text.length, Text.repeat, Text.splitList, Text.take, Text.toInt, Text.toList, Text.toNat,
     Text.trim, Text.utf8
-audited 2 theorems and 37 generated lemmas: 0 failed, 0 with warnings, 39 passed
+audited 3 theorems and 37 generated lemmas: 0 failed, 0 with warnings, 40 passed
 ```
 
 The first list is every operation the program can perform outside itself. It prints, reads the clock, reads the environment (`env.get`, for `PORT`), and listens on a port. There is no `file.read`, so this service can't read a file, whatever a request says: the list is found from the code `main` reaches, not from a run. `--trust` explains each one, as in `net.listen  starts listening for connections on a port (in \`Net.real\`)`.
