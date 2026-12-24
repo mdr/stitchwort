@@ -46,7 +46,7 @@ def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link "charges" (.charges) (.j
 def Jobs.table: Sql.Table Shop Job :=
   Sql.table "jobs"
     (.jobs)
-    (Sql.Shape.of ((id: Nat) (bike owner: Text) (done: Bool) => { id, bike, owner, done })
+    (Sql.Shape.of (id bike owner done => { id, bike, owner, done })
       |> .with (.id)
       |> .with (.bike)
       |> .with (.owner)
@@ -59,7 +59,7 @@ def Jobs.table: Sql.Table Shop Job :=
 def Charges.table: Sql.Table Shop Charge :=
   Sql.table "charges"
     (.charges)
-    (Sql.Shape.of ((job pence: Nat) => { job, pence }) |> .with (.job) |> .with (.pence))
+    (Sql.Shape.of (job pence => { job, pence }) |> .with (.job) |> .with (.pence))
     (whole := charge => byComputing)
     (key := (.job))
     |> .withReference Shop.chargeOf
@@ -192,7 +192,7 @@ type Latest = { owner: Text, bike: Text }
 --| the file is checked.
 def latestText: Sql.Checked Schema.current Nat Latest := {
   written = Sql.written "with ranked as (select owner, bike, row_number() over (partition by owner order by id desc) as place from jobs) select owner, bike from ranked where place <= $1"
-    (Sql.Shape.of ((owner bike: Text) => { owner, bike }) |> .column "owner" .owner |> .column "bike" .bike),
+    (Sql.Shape.of (owner bike => { owner, bike }) |> .column "owner" .owner |> .column "bike" .bike),
   fits = byDecision
 }
 
