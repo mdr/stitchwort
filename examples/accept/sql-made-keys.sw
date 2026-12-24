@@ -12,42 +12,29 @@ type Parcel = { id: Nat, tracking: Text, owner: Text, delivered: Bool }
 type Status = { parcel: Nat, kind: Text }
 type Depot = { parcels: List Parcel, statuses: List Status }
 
-def Depot.statusOf: Sql.Link Depot Status Parcel := {
-  table = "statuses",
-  column = Sql.field (.parcel),
-  rows = .statuses,
-  target = "parcels",
-  key = Sql.field (.id),
-  targetRows = .parcels
-}
+def Depot.statusOf: Sql.Link Depot Status Parcel := Sql.link "statuses" (.statuses) (.parcel) "parcels" (.parcels) (.id)
 
-def Parcels.table: Sql.Table Depot Parcel := {
-  name = "parcels",
-  shape = Sql.Shape.of ((id: Nat) (tracking owner: Text) (delivered: Bool) => { id, tracking, owner, delivered })
-    |> .with (.id)
-    |> .with (.tracking)
-    |> .with (.owner)
-    |> .with (.delivered),
-  whole = parcel => byComputing,
-  key = Sql.unique (.id),
-  unique = [Sql.unique (.tracking)],
-  referredBy = [Depot.statusOf.back],
-  made = Some (Sql.column (.id)),
-  rows = .parcels,
-  put = depot rows => { depot | parcels = rows },
-  stored = depot rows => byComputing
-}
+def Parcels.table: Sql.Table Depot Parcel :=
+  Sql.table "parcels"
+    (.parcels)
+    (Sql.Shape.of ((id: Nat) (tracking owner: Text) (delivered: Bool) => { id, tracking, owner, delivered })
+      |> .with (.id)
+      |> .with (.tracking)
+      |> .with (.owner)
+      |> .with (.delivered))
+    (whole := parcel => byComputing)
+    (key := (.id))
+    |> .withMade (.id)
+    |> .withUnique (.tracking)
+    |> .withReferrer Depot.statusOf
 
-def Statuses.table: Sql.Table Depot Status := {
-  name = "statuses",
-  shape = Sql.Shape.of ((parcel: Nat) (kind: Text) => { parcel, kind }) |> .with (.parcel) |> .with (.kind),
-  whole = status => byComputing,
-  key = Sql.unique (.parcel),
-  references = [Depot.statusOf.out],
-  rows = .statuses,
-  put = depot rows => { depot | statuses = rows },
-  stored = depot rows => byComputing
-}
+def Statuses.table: Sql.Table Depot Status :=
+  Sql.table "statuses"
+    (.statuses)
+    (Sql.Shape.of ((parcel: Nat) (kind: Text) => { parcel, kind }) |> .with (.parcel) |> .with (.kind))
+    (whole := status => byComputing)
+    (key := (.parcel))
+    |> .withReference Depot.statusOf
 
 --| The parcels with their made column, for the laws to name: the table
 --| itself declares `id` as made by the database, `id bigint generated

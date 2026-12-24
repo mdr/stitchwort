@@ -128,7 +128,8 @@ theorem respondSteps ∀ (library: Library) (way: Sql.Way) (today: Nat) (request
                 match (Loans.table.all |> .whereThat (stillOut loan)).any.value library with
                   | False => Inl byComputing
                   | True =>
-                    match saved: (Loans.table.set [Sql.to (.returned) (Some today)] (stillOut loan)).apply library with
+                    match saved: (Loans.table.setThat [Sql.to (.returned) (Some today)] (stillOut loan)).apply
+                        library with
                       | Err clash => Inl byComputing
                       | Ok after =>
                         Inr

@@ -43,41 +43,28 @@ type Shop = { jobs: List Job, charges: List Charge }
 
 -- begin tables
 --| A charge is for a job: `charges.job` refers to `jobs.id`.
-def Shop.chargeOf: Sql.Link Shop Charge Job := {
-  table = "charges",
-  column = Sql.field (.job),
-  rows = .charges,
-  target = "jobs",
-  key = Sql.field (.id),
-  targetRows = .jobs
-}
+def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link "charges" (.charges) (.job) "jobs" (.jobs) (.id)
 
-def Jobs.table: Sql.Table Shop Job := {
-  name = "jobs",
-  shape = Sql.Shape.of ((id: Nat) (bike owner: Text) (done: Bool) => { id, bike, owner, done })
-    |> .with (.id)
-    |> .with (.bike)
-    |> .with (.owner)
-    |> .with (.done),
-  whole = job => byComputing,
-  key = Sql.unique (.id),
-  made = Some (Sql.column (.id)),
-  referredBy = [Shop.chargeOf.back],
-  rows = .jobs,
-  put = shop rows => { shop | jobs = rows },
-  stored = shop rows => byComputing
-}
+def Jobs.table: Sql.Table Shop Job :=
+  Sql.table "jobs"
+    (.jobs)
+    (Sql.Shape.of ((id: Nat) (bike owner: Text) (done: Bool) => { id, bike, owner, done })
+      |> .with (.id)
+      |> .with (.bike)
+      |> .with (.owner)
+      |> .with (.done))
+    (whole := job => byComputing)
+    (key := (.id))
+    |> .withMade (.id)
+    |> .withReferrer Shop.chargeOf
 
-def Charges.table: Sql.Table Shop Charge := {
-  name = "charges",
-  shape = Sql.Shape.of ((job pence: Nat) => { job, pence }) |> .with (.job) |> .with (.pence),
-  whole = charge => byComputing,
-  key = Sql.unique (.job),
-  references = [Shop.chargeOf.out],
-  rows = .charges,
-  put = shop rows => { shop | charges = rows },
-  stored = shop rows => byComputing
-}
+def Charges.table: Sql.Table Shop Charge :=
+  Sql.table "charges"
+    (.charges)
+    (Sql.Shape.of ((job pence: Nat) => { job, pence }) |> .with (.job) |> .with (.pence))
+    (whole := charge => byComputing)
+    (key := (.job))
+    |> .withReference Shop.chargeOf
 -- end tables
 
 -- begin schema
@@ -139,7 +126,7 @@ def book (bike owner: Text): Sql.Add Shop := Jobs.table.add (id => { id, bike, o
 
 --| Marks a job done and records its charge, both or neither.
 def finish (id pence: Nat): Sql.Write Shop :=
-  Jobs.table.set [Sql.to (.done) True] ((Sql.is id).on (.id)) |> .then (Charges.table.insert { job = id, pence })
+  Jobs.table.set [Sql.to (.done) True] (.id) (Sql.is id) |> .then (Charges.table.insert { job = id, pence })
 -- end writes
 
 -- begin model-tests

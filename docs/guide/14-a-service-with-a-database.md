@@ -31,52 +31,41 @@ A row of a table is a record. `Shop` is the model: all the service's tables, eac
 <!-- snippet: workshop.sw#tables -->
 ```stitchwort
 --| A charge is for a job: `charges.job` refers to `jobs.id`.
-def Shop.chargeOf: Sql.Link Shop Charge Job := {
-  table = "charges",
-  column = Sql.field (.job),
-  rows = .charges,
-  target = "jobs",
-  key = Sql.field (.id),
-  targetRows = .jobs
-}
+def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link "charges" (.charges) (.job) "jobs" (.jobs) (.id)
 
-def Jobs.table: Sql.Table Shop Job := {
-  name = "jobs",
-  shape = Sql.Shape.of ((id: Nat) (bike owner: Text) (done: Bool) => { id, bike, owner, done })
-    |> .with (.id)
-    |> .with (.bike)
-    |> .with (.owner)
-    |> .with (.done),
-  whole = job => byComputing,
-  key = Sql.unique (.id),
-  made = Some (Sql.column (.id)),
-  referredBy = [Shop.chargeOf.back],
-  rows = .jobs,
-  put = shop rows => { shop | jobs = rows },
-  stored = shop rows => byComputing
-}
+def Jobs.table: Sql.Table Shop Job :=
+  Sql.table "jobs"
+    (.jobs)
+    (Sql.Shape.of ((id: Nat) (bike owner: Text) (done: Bool) => { id, bike, owner, done })
+      |> .with (.id)
+      |> .with (.bike)
+      |> .with (.owner)
+      |> .with (.done))
+    (whole := job => byComputing)
+    (key := (.id))
+    |> .withMade (.id)
+    |> .withReferrer Shop.chargeOf
 
-def Charges.table: Sql.Table Shop Charge := {
-  name = "charges",
-  shape = Sql.Shape.of ((job pence: Nat) => { job, pence }) |> .with (.job) |> .with (.pence),
-  whole = charge => byComputing,
-  key = Sql.unique (.job),
-  references = [Shop.chargeOf.out],
-  rows = .charges,
-  put = shop rows => { shop | charges = rows },
-  stored = shop rows => byComputing
-}
+def Charges.table: Sql.Table Shop Charge :=
+  Sql.table "charges"
+    (.charges)
+    (Sql.Shape.of ((job pence: Nat) => { job, pence }) |> .with (.job) |> .with (.pence))
+    (whole := charge => byComputing)
+    (key := (.job))
+    |> .withReference Shop.chargeOf
 ```
 
-A `Sql.Table Shop Job` says where the jobs are, in the database and in the model.
+A `Sql.Table Shop Job` says where the jobs are, in the database and in the model. `Sql.table` takes:
 
-- `name` is the table's name in the database.
-- `shape` says how a row is made from its columns and which columns there are. `Sql.Shape.of` takes the function that builds the record, and each `.with (.bike)` adds one column, in the function's order. `.bike` here is the field itself (a `FieldOf Job Text`, [chapter 4](04-functions.md)): the library takes the column's name from it, and how to read and replace it in a row. No column name is written as text. `whole` is the proof that the columns given are the whole record: build a row from its own columns and you have the row. It is always `byComputing`, and it is what fails when a field is left out or two are swapped.
-- `key` is the primary key, and `unique` (not used here) lists other unique columns.
-- `made` says the database numbers this column itself (`generated always as identity`). A row of such a table is added with `table.add`, below.
-- `rows` and `put` say where the table's rows are in the model, and `stored` proves that what is put is what is then read.
+- the table's name in the database;
+- where its rows are in the model, as the model's field: `(.jobs)`. This is the field itself (a `FieldOf Shop (List Job)`, [chapter 4](04-functions.md)), so the library knows how to read the rows and how to replace them;
+- the `shape`: how a row is made from its columns, and which columns there are. `Sql.Shape.of` takes the function that builds the record, and each `.with (.bike)` adds one column, in the function's order. Again `.bike` is the field: the column's name is the field's, and no column name is written as text;
+- `whole`, the proof that the columns given are the whole record: build a row from its own columns and you have the row. It is always `byComputing`, and it is what fails when two columns are swapped;
+- the `key`, the primary key's column.
 
-A foreign key is a `Sql.Link`, a value of its own because two tables name it: the table that refers lists `Shop.chargeOf.out` under `references`, and the table referred to lists `Shop.chargeOf.back` under `referredBy`. With both written, the model refuses what the database would: a charge for a job that isn't there (the clash `Missing`), and deleting a job that has a charge (`StillUsed`).
+The pipes after it add what only some tables have: `.withMade (.id)` says the database numbers this column itself (`generated always as identity`; a row of such a table is added with `table.add`, below), and `.withUnique` adds a unique column (not used here).
+
+A foreign key is a `Sql.Link`, a value of its own because both its tables name it: the table that holds the column says `.withReference`, and the table referred to says `.withReferrer`. That is also why the link is given both tables' names and rows and can't take them from the tables: each table is defined with the link, so the link can't be defined with the tables. With the link on both, the model refuses what the database would: a charge for a job that isn't there (the clash `Missing`), and deleting a job that has a charge (`StillUsed`).
 
 ## The schema
 
@@ -154,10 +143,10 @@ def book (bike owner: Text): Sql.Add Shop := Jobs.table.add (id => { id, bike, o
 
 --| Marks a job done and records its charge, both or neither.
 def finish (id pence: Nat): Sql.Write Shop :=
-  Jobs.table.set [Sql.to (.done) True] ((Sql.is id).on (.id)) |> .then (Charges.table.insert { job = id, pence })
+  Jobs.table.set [Sql.to (.done) True] (.id) (Sql.is id) |> .then (Charges.table.insert { job = id, pence })
 ```
 
-A `Sql.Write` is one or more statements saved together or not at all: `.then` joins two. `set` is an `update`: the list says which columns get which values, and the condition, `(Sql.is id).on (.id)`, says which rows. (A condition on its own is a test put `on` a field. `where` does that for you.)
+A `Sql.Write` is one or more statements saved together or not at all: `.then` joins two. `set` is an `update`: the list says which columns get which values, and the field and test after it say which rows, as they do for `where`. `table.delete (.id) (Sql.is id)` is written the same way.
 
 `book` is a `Sql.Add`, not a `Sql.Write`, because it answers something: the number the database gave the new job. `add` takes the row as a function of that number.
 
@@ -525,7 +514,7 @@ On a database the text is what runs. The model can't run SQL, so `meaning` gives
 <!-- output: audit workshop.sw --no-search -->
 ```
 ✓ everyRequestKeepsCharged
-    rests on the meaning `latest` (workshop.sw:216) gives to the text `latestText`, which nothing checks against the text
+    rests on the meaning `latest` (workshop.sw:203) gives to the text `latestText`, which nothing checks against the text
 What `main` trusts beyond the kernel (each explained by `--trust`):
   outside itself, it can do 17 things:
     IO.print, clock.now, clock.elapsed, clock.pause, env.get, entropy.bytes, net.listen, net.accept,

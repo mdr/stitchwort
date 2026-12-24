@@ -120,7 +120,7 @@ def twoLoans (): {Sql Library, Fail, Throw Text} Text := Sql.transaction (() =>
 
 def trial (): {Sql Library, Fail} List Text :=
   let missing := (Loans.table.insert { id = 2, book = 9 }).save
-  let used := (Books.table.delete ((Sql.is 1).on (.id))).save
+  let used := (Books.table.delete (.id) (Sql.is 1)).save
   let both := (Loans.table.insert { id = 1, book = 9 }).save
   let step := ((Books.table.insert { id = 3 }).then (Loans.table.insert { id = 3, book = 9 })).save
   let inside := match Throw.toResult twoLoans with
@@ -128,10 +128,10 @@ def trial (): {Sql Library, Fail} List Text :=
     | Err why => why
   let slipless := (Slips.table.add (id => { id, book = 9 })).save
   let slip := (Slips.table.add (id => { id, book = 2 })).save
-  let moved := (Loans.table.set [Sql.to (.book) 9] ((Sql.is 1).on (.id))).save
+  let moved := (Loans.table.set [Sql.to (.book) 9] (.id) (Sql.is 1)).save
   let replaced := (Loans.table.change { id = 1, book = 9 }).save
-  let renumbered := (Books.table.set [Sql.to (.id) 50] ((Sql.is 1).on (.id))).save
-  let free := (Books.table.delete ((Sql.is 3).on (.id))).save
+  let renumbered := (Books.table.set [Sql.to (.id) 50] (.id) (Sql.is 1)).save
+  let free := (Books.table.delete (.id) (Sql.is 3)).save
   let books := Books.table.all.fetch
   let loans := Loans.table.all.fetch
   let slips := Slips.table.all.fetch

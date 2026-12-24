@@ -328,3 +328,61 @@ named a column, and the parcel examples, the trial's service
   service (`Village/Tables.sw`) 11 to 0, `sql-parcels.sw` 14 to 0,
   `sql-made-keys.sw` 6 to 0. Other lines change in place, one for one.
 
+
+## 10. Describing a table with fields only (SW-8096)
+
+Four things were tried, each in a small file first.
+
+- **One way to hand over a field.** A record field can't take `(.id)`
+  where its type isn't a `FieldOf`: `key: Sql.Unique row` forgets the
+  column's type, and a field `key: FieldOf row k` would put `k` among
+  the table's type parameters. A function's parameter can, so a table is
+  made by a function: `Sql.table "jobs" (.jobs) shape (whole := job =>
+  byComputing) (key := (.id))`, then `.withUnique (.code)`, `.withMade
+  (.id)`, `.withReference link`, `.withReferrer link`; a link by
+  `Sql.link "charges" (.charges) (.job) "jobs" (.jobs) (.id)`. A program
+  no longer writes `Sql.unique`, `Sql.field` or `Sql.column`. The record
+  `Sql.Table` is unchanged, for a model that is no record (the library's
+  own example table is a list) or a key of several columns, so nothing a
+  table accepted is refused.
+- **Where the rows are.** `rows`, `put` and `stored` together are a field
+  of the model: its getter, its setter and its law `putGet`. So the
+  model's field, `(.jobs)`, replaces the three, and `stored` is no longer
+  written.
+- **A link from its two tables: a cycle.** Each table is defined with the
+  link (the holder checks `Missing`, the target `StillUsed`), so the link
+  can't be defined with either table. The smallest repetition is what the
+  link has now: each table's name and the model's field of its rows, once
+  more than the tables say them.
+- **`whole` without writing it: not as the language is.** An automatic
+  argument doesn't decide a `∀`: for a correct shape the call is refused
+  with E-AUTO-NONE, "no way to decide `∀ (r: Job) => _ ((.id).get r)
+  ((.bike).get r) ((.owner).get r) ((.done).get r) = r`". A default
+  (`whole := r => byComputing`, on the record's field or the function's
+  parameter) is refused where it is declared: "a default must work for
+  any values of the earlier parameters". It would take the compiler
+  trying `r => byComputing` for an automatic `∀ … = …` (a language
+  change, not made here). So `whole` is still written.
+- **`set` and `delete` as `where`.** `table.set changes (.id) (Sql.is
+  id)` and `table.delete (.id) (Sql.is id)`; the forms that take a
+  condition are `setThat` and `deleteThat`, as `whereThat` is, and the
+  laws are about those.
+
+**The messages.** Two columns swapped: the same before and after, at
+`whole`: "`byComputing` can't prove this: `{ job | bike = job.owner,
+owner = job.bike }` and `job` aren't equal". A column left out: before,
+in the record, E-TYPE-MISMATCH at the shape, "expected `Sql.Shape Job
+Job`, but this has type `Sql.Shape Job ((done: Bool) → _)`"; after, in
+the call, E-NOT-A-FIELD at the key, "`.id` can't be a field here: a
+field of `(done: Bool) → _` is expected, which is not a record". The new
+one still names the missing column and is less clear. The cause is the
+order a call is elaborated in: the shape is read before the result type
+`Sql.Table Shop Job` has said what the row is, so the row is taken from
+the shape's unfinished function. Giving the shape a definition of its
+own with its type (`def Jobs.shape: Sql.Shape Job Job := …`) gives the
+old message.
+
+**The measure.** Lines of table and link declarations, before and after:
+the guide's workshop 33 to 20, `sql-service.sw` 58 to 36, `sql-parcels.sw`
+71 to 49, `sql-made-keys.sw` 34 to 21, the trial's `Tables.sw` 53 to 30
+(counted by script, as the formatter leaves them).
