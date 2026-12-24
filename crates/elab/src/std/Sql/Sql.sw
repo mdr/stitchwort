@@ -1234,3 +1234,8 @@ test "Sql: a write that can't be held says so before anything is sent" :=
     ∧ (fine.then unfit).apply [(1, None)] == Err (CantHold "pairs" "a")
     ∧ (Sql.Example.table.change (1, Some past)).refused == Some (CantHold "pairs" "b")
     ∧ (Sql.Example.table.set [Sql.Example.a.to past] (Sql.Example.a.is 1)).refused == Some (CantHold "pairs" "a")
+
+test "Sql: two writes together answer the refusal known before sending, whatever the first would meet" :=
+  let taken := Sql.Example.table.insert (1, None)
+  let unfit := Sql.Example.table.insert (9223372036854775808, None)
+  taken.apply [(1, None)] == Err (Taken "pairs") ∧ (taken.then unfit).apply [(1, None)] == Err (CantHold "pairs" "a")
