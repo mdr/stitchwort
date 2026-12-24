@@ -663,6 +663,40 @@ fn workspace_root() -> PathBuf {
     manifest.parent().unwrap().parent().unwrap().to_path_buf()
 }
 
+/// Which opaque definitions are open is changed only by `MetaStore`'s
+/// methods (`open_only`, `open_also`, `forget_opened_from`), which raise the
+/// metavariable epoch with it: a kept unfolding or read-back of a solution
+/// may have seen other bodies (SW-7623).
+#[test]
+fn definitions_are_opened_only_through_the_metavariable_store() {
+    let root = workspace_root();
+    let mut files = BTreeSet::new();
+    for dir in ["crates/elab/src", "crates/driver/src", "crates/cli/src"] {
+        collect_rs(&root.join(dir), &mut files);
+    }
+    let mut found = Vec::new();
+    for path in &files {
+        let rel = path.strip_prefix(&root).unwrap().to_string_lossy();
+        if is_test_file(&rel) || rel.ends_with("scan_tests.rs") {
+            continue;
+        }
+        let code: String = (fs::read_to_string(path).unwrap().lines())
+            .map(strip_comment)
+            .flat_map(|line| {
+                line.split_whitespace()
+                    .map(str::to_string)
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        for change in ["set(", "insert(", "forget_from("] {
+            if code.contains(&format!(".transparent.{change}")) {
+                found.push(format!("{rel}: transparent.{change}"));
+            }
+        }
+    }
+    assert!(found.is_empty(), "use `MetaStore::open_only`: {found:?}");
+}
+
 #[test]
 fn no_code_or_message_text_decisions() {
     let root = workspace_root();

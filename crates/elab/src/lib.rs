@@ -2311,7 +2311,7 @@ impl Elaborator {
         self.tables.forget_helpers_from(defs);
         self.caches.forget_from(defs);
         (self.present.goal_snapshots.get_mut()).retain(|(_, s)| !s.mentions_from(defs));
-        self.kernel.machine.transparent.forget_from(defs);
+        (self.attempt.store).forget_opened_from(&self.kernel.machine.transparent, defs);
         let decl = &mut self.decl;
         decl.local_helpers.retain(|(_, id, _)| live(id));
         decl.owner_helpers.get_mut().retain(live);
@@ -5974,13 +5974,9 @@ impl Elaborator {
         let (name, span) = (def.name().clone(), def.span());
         let tel = stitchwort_core::erase::def_telescope(&self.ev(), id)?;
         let set = kernel::transparency_set(&self.ev(), id, &[id])?;
-        // A glued call keeps its unfolding for as long as the metavariable
-        // epoch stands; a different set may unfold it differently.
-        self.attempt.store.metas_taken_back();
-        let guard = self.kernel.machine.transparent.set(set);
+        let guard = (self.attempt.store).open_only(&self.kernel.machine.transparent, set);
         let found = self.find_validators(&tel, &name, span);
         drop(guard);
-        self.attempt.store.metas_taken_back();
         self.clear_metas();
         for (i, decision) in found? {
             kernel::add_validator(&mut self.kernel, id, i, decidable, &decision)?;

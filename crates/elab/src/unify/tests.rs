@@ -1083,6 +1083,55 @@ fn a_kept_solution_is_not_read_after_it_changes() {
     assert_eq!(read(again), Some(5));
 }
 
+/// Nor after a definition it calls is opened or sealed: `?m` is solved by
+/// `pick (y => Type 1) (Type 0)`, where `pick := h => h` is opaque, which is
+/// that call while `pick` is sealed and `Type 1` while it is open.
+#[test]
+fn a_kept_solution_is_not_read_after_a_definition_is_opened_or_sealed() {
+    let mut fresh = Fresh::default();
+    let arrow = pi(Icit::Explicit, sort(5), sort(5));
+    let pick = stitchwort_core::check::declare_def(
+        &mut fresh.g,
+        &"pick".into(),
+        &"pick".into(),
+        &pi(Icit::Explicit, arrow.clone(), arrow),
+        false,
+        false,
+        span(),
+    )
+    .expect("declared");
+    stitchwort_core::check::mark_opaque(&mut fresh.g, pick);
+    stitchwort_core::check::define_def(&mut fresh.g, pick, &lam(Term::Var(0))).expect("defined");
+    let g = &fresh.unifier();
+    g.machine.glue.set(true);
+    let m = meta(g, &[0]).0;
+    let call = Term::app(Term::app(Term::Def(pick), lam(sort(1))), sort(0));
+    let solution = eval(g, &[], &lam(call)).unwrap();
+    g.store.solve_meta(m, solution);
+    let open_now = || {
+        let read = zonk(g, 1, &Term::app(Term::Meta(m), Term::Var(0))).expect("solved");
+        assert!(g.store.closed_solution(m, 1).is_some(), "kept");
+        match read {
+            Term::Sort(Sort::Type(1)) => true,
+            Term::App(..) => false,
+            other => panic!("{other:?}"),
+        }
+    };
+    let open = &g.machine.transparent;
+    assert!(!open_now());
+    let guard = g.store.open_only(open, Rc::from([pick]));
+    assert!(open_now());
+    drop(guard);
+    assert!(!open_now());
+    let guard = g.store.open_only(open, Rc::from([]));
+    assert!(!open_now());
+    g.store.open_also(open, pick);
+    assert!(open_now());
+    g.store.forget_opened_from(open, pick.0);
+    assert!(!open_now());
+    drop(guard);
+}
+
 fn closed(g: &Unifier<'_>, t: &Term) -> Value {
     eval(g, &[], t).unwrap()
 }

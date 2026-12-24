@@ -206,7 +206,8 @@ lane:
   last pass was 77% of them at 64.
 - **The change.** A solution that turns out to mention no variable and no
   unknown is the same term everywhere, so it is kept by unknown until any
-  solution is taken back (`MetaStore::closed_solution`). The four sizes now
+  solution is taken back, or an opaque definition is opened or sealed
+  (`MetaStore::closed_solution`, `open_only`). The four sizes now
   take 1.1, 2.4, 5.9 and 16.0 million steps. The terms are the same: the
   IR and JavaScript compared were identical.
 - **Not done.** Checking still grows faster than its lines (2.7 times from

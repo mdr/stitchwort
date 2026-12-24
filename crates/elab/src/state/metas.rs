@@ -14,7 +14,8 @@ use std::rc::Rc;
 
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::globals::{PlaceholderSyntax, PrintLabel};
-use stitchwort_core::{BigUint, Term, Value};
+use stitchwort_core::machine::{Transparency, TransparencyGuard};
+use stitchwort_core::{BigUint, DefId, Term, Value};
 use stitchwort_syntax::Span;
 
 /// A metavariable created by the elaborator. Solutions are closed values
@@ -162,7 +163,7 @@ pub struct MetaStore {
     /// kept unfolding records the count it was computed at, and is
     /// computed again if the count has moved since: it may have used a
     /// solution that's gone.
-    pub meta_epoch: Cell<u64>,
+    pub meta_epoch: Rc<Cell<u64>>,
     /// Whether unknowns print with subscripts that tell apart those with
     /// the same parameter name (`_n`, `_n₂`). Set only while a type
     /// mismatch is worded, where several are compared and its notes name
@@ -182,7 +183,7 @@ impl Default for MetaStore {
             closed_solutions: Default::default(),
             mirrors: Default::default(),
             print_labels: Default::default(),
-            meta_epoch: Cell::new(1),
+            meta_epoch: Rc::new(Cell::new(1)),
             label_subscripts: Cell::new(false),
         }
     }
@@ -419,6 +420,34 @@ impl MetaStore {
         self.meta_epoch.set(self.meta_epoch.get() + 1);
     }
 
+    /// Opens the opaque definitions `set` (sorted), and seals every other,
+    /// until the guard returned is dropped. What was worked out from
+    /// solutions before, or under the guard, may have seen other bodies, so
+    /// both ends count as [`MetaStore::metas_taken_back`]. The elaborator
+    /// changes what is open only through this and the two methods after it
+    /// (`scan_tests` checks).
+    #[must_use]
+    pub(crate) fn open_only(&self, open: &Transparency, set: Rc<[DefId]>) -> Opened {
+        self.metas_taken_back();
+        Opened {
+            guard: Some(open.set(set)),
+            epoch: self.meta_epoch.clone(),
+        }
+    }
+
+    /// Opens `id` too, until the guard in force is dropped.
+    pub(crate) fn open_also(&self, open: &Transparency, id: DefId) {
+        open.insert(id);
+        self.metas_taken_back();
+    }
+
+    /// Takes the definitions numbered `defs` and up, which were forgotten,
+    /// out of the open ones.
+    pub(crate) fn forget_opened_from(&self, open: &Transparency, defs: usize) {
+        open.forget_from(defs);
+        self.metas_taken_back();
+    }
+
     /// Where the store is now, for [`MetaStore::restore`].
     pub(crate) fn mark(&self) -> MetasMark {
         MetasMark {
@@ -527,6 +556,19 @@ impl MetaStore {
         mirrors.clear();
         meta_trail.borrow_mut().clear();
         print_labels.borrow_mut().clear();
+    }
+}
+
+/// While it lives, the definitions [`MetaStore::open_only`] opened are open.
+pub(crate) struct Opened {
+    guard: Option<TransparencyGuard>,
+    epoch: Rc<Cell<u64>>,
+}
+
+impl Drop for Opened {
+    fn drop(&mut self) {
+        drop(self.guard.take());
+        self.epoch.set(self.epoch.get() + 1);
     }
 }
 
