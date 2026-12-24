@@ -830,7 +830,7 @@ fn a_program_s_operations_and_natives_are_named_in_short() {
         lines[3].ends_with(" definitions run as the runtime's own code, not as written:"),
         "{out}"
     );
-    assert!(out.contains("Nat.add"), "{out}");
+    assert!(out.contains("Int.add"), "{out}");
     assert!(lines.iter().all(|line| line.len() <= 100), "{out}");
     assert_eq!(
         lines.last().copied(),
@@ -859,7 +859,7 @@ fn trust_explains_each_operation_and_native() {
     // Each native is named by the definition it stands for, with its place.
     assert!(
         out.lines()
-            .any(|l| l.trim_start().starts_with("Nat.add ") && l.contains(".sw:")),
+            .any(|l| l.trim_start().starts_with("Int.add ") && l.contains(".sw:")),
         "{out}"
     );
     // What the program doesn't reach isn't listed.
@@ -1135,7 +1135,7 @@ fn json_lists_what_main_trusts() {
     assert_eq!(trust["operations"][1]["does"], "reads the date and time");
     assert_eq!(trust["operations"][1]["by"], "Clock.real");
     assert!(
-        (trust["natives"].as_array().unwrap().iter()).any(|n| n["name"] == "Nat.add"),
+        (trust["natives"].as_array().unwrap().iter()).any(|n| n["name"] == "Int.add"),
         "{out}"
     );
 }
