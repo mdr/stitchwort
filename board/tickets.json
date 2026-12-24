@@ -1,5 +1,5 @@
 {
-  "next": 7832,
+  "next": 7838,
   "tickets": [
     {
       "id": 47,
@@ -73760,9 +73760,9 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "SW-7745's report, item 7; quoteNeverOver in docs/guide/examples/quotes.sw.",
+      "body": "SW-7745's report, item 7; quoteNeverOver in docs/guide/examples/quotes.sw.\n\nImproved the message and docs (lane/SW-7751, fd19f47943); no one-match form, since every fix changes how existing programs elaborate. Design note: SW-7835. Model result: Fable, worked, 50 min (est. 60).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74465,9 +74465,9 @@
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "Finding 1 of SW-7763's lane; three places in Http.Reader.lookHeadSought. A pilot first.",
+      "body": "Finding 1 of SW-7763's lane; three places in Http.Reader.lookHeadSought. A pilot first.\n\nCapture change not built: the extra captures come from proofs lifted out of an arm, chosen in SW-6146 so that rewriting a proof never moves its owner's hash; only 11 of 2,784 matches in std are affected. Docs, two messages and an L-SHADOW exemption on lane/SW-7794 (cdb18d346f, f6968872c8). Model result: Fable, worked, 85 min (45 waiting).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74703,7 +74703,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "SW-7777's report: the library's own messages are.",
+      "body": "SW-7777's report: the library's own messages are.\n\nDone (lane/SW-7809, 8c96e85d46): the terminal was already covered; the response must keep the author's text, so this is a doc and three tests. Model result: Fable, worked, with SW-7817, 15 min (est. 60).",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -74771,8 +74771,8 @@
     {
       "id": 7814,
       "title": "In a chain of else-ifs, a later || or && condition loses what it knows when an earlier condition reads a list safely (xs.getLt a == x)",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug",
@@ -74824,7 +74824,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "SW-7807's lane.",
+      "body": "SW-7807's lane.\n\nDone (lane/SW-7809, 2208f9b0b1): Map.fromListToList, Json.FaithfulKey, Json.faithfulMap. No statement or codec changed.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75042,6 +75042,99 @@
         "impact:medium"
       ],
       "body": "From SW-7788's paper. Related to D4189 (a type's own words for a refused value).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7832,
+      "title": "Json.Key has no law: a program's own key type can write two keys as one text, giving an object with a repeated key",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7817. Json.FaithfulKey states the law without enforcing it; a law field on the interface would be Matt's to decide.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7833,
+      "title": "The JSON writer could write direction marks as \\u202e escapes, so raw JSON shown in a terminal can't be reordered",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7809. Parses back to the same text; the round-trip proofs over Json.escapeOnto move.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7834,
+      "title": "Review of host code merged on 23 Dec without one: files under --js, and the clean stop",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Commits 227aa65bf6, a36f58e1dd, efdf35ef0b, 1c7e3c629a.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7835,
+      "title": "Paper: a match on two decisions where the second only appears once the first is decided (deferred scrutinees)",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "Option A of SW-7751; on Overmind. First asks whether cases already answers the friction.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7836,
+      "title": "An unknown type in a marked type is reported twice, and only the first unknown name in a declaration is reported",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "From SW-7769's lane. @[json] type Bill = { pence: SafeNat } without the import. On Overmind's queue.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7837,
+      "title": "An equality that fails between two calls printed alike should say which captured value differs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "From SW-7794 and SW-7763: a match with a proof in an arm takes every variable in scope, so two calls differ in a value the display hides, and the note talks about the same match written again. Say: these two calls differ in a captured value the display hides: searched.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
