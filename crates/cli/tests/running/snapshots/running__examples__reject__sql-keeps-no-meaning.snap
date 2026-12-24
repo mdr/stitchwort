@@ -3,9 +3,9 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-TYPE-MISMATCH] Error: type mismatch
-    ╭─[ reject/sql-keeps-no-meaning.sw:53:3 ]
+    ╭─[ reject/sql-keeps-no-meaning.sw:49:3 ]
     │
- 53 │   before
+ 49 │   before
     │   ───┬──  
     │      ╰──── expected `Sql.NeedsMeaning bikes.written.text`, but this has type `rule shop`
 ────╯

@@ -201,6 +201,51 @@ impl Row {
     }
 }
 
+/// The row with the abilities of `a` and `b`, in a written row's order, in
+/// a type with `level` variables in scope. `None` if no row holds both (an
+/// ability at two types, two row variables, two divergence indices), or if it
+/// holds no more than `a`.
+pub(crate) fn row_of_both(cx: &Ctx, level: usize, a: &Row, b: &Row) -> Result<Option<Row>> {
+    let g = cx.g();
+    let same = |a: &Value, b: &Value| stitchwort_core::value::conv(&g, level, a, b);
+    match (&a.div, &b.div) {
+        (None, None) => {}
+        (Some(x), Some(y)) if same(x, y)? => {}
+        _ => return Ok(None),
+    }
+    let mut row = a.clone();
+    for label in &b.labels {
+        match a.position(label.ability) {
+            Some(at) => {
+                for (x, y) in a.labels[at].args.iter().zip(&label.args) {
+                    if !same(x, y)? {
+                        return Ok(None);
+                    }
+                }
+            }
+            None => row.labels.push(label.clone()),
+        }
+    }
+    match (&a.tail, &b.tail) {
+        (Some(x), Some(y)) if !same(x, y)? => return Ok(None),
+        (None, Some(y)) => row.tail = Some(y.clone()),
+        _ => {}
+    }
+    row.partial |= b.partial;
+    if row.labels.iter().any(|l| l.ability == REC)
+        || (row.labels.len(), row.tail.is_some(), row.partial)
+            == (a.labels.len(), a.tail.is_some(), a.partial)
+    {
+        return Ok(None);
+    }
+    row.labels.sort_by(|x, y| {
+        cx.e.tables.abilities[x.ability]
+            .order
+            .cmp(&cx.e.tables.abilities[y.ability].order)
+    });
+    Ok(Some(row))
+}
+
 // The prelude's machinery, by identity (the built-in registry)
 
 fn data(cx: &Ctx, b: Builtin) -> Result<DataId> {
@@ -4860,6 +4905,7 @@ fn comp_check_in_unhinted(
             if cx.unify(&ty, t)? {
                 Ok(c)
             } else {
+                crate::row_joins::note(cx, t, &ty)?;
                 Err(cx.mismatch(t, &ty))
             }
         }
@@ -5137,8 +5183,9 @@ fn blocked_call(cx: &Ctx, expr: &Expr) -> Result<Option<(usize, Diagnostic)>> {
 /// operand of an operator that isn't a proposition or short-circuiting, a
 /// receiver, a list's items and a tuple's parts; not a lambda's body, a
 /// branch, or an implicit argument.
-// Depth: each call goes one written node in, so the parser's nesting limit
-// bounds it.
+// Depth: each call goes one written node in, so the stack guard of the
+// lowering that made the nodes bounds it (a long `a + b + …` is as deep as it
+// is long, and the parser reads it in a loop).
 fn take_waiting_dot(cx: &Ctx, e: &mut Expr) -> Result<Option<(Expr, usize, Diagnostic)>> {
     if let Some((blocker, error)) = blocked_call(cx, e)? {
         let span = e.span();
@@ -5852,14 +5899,21 @@ pub fn comp_infer(cx: &mut Ctx, expr: &Expr, row: &Row) -> Result<(Term, Value)>
         | Expr::Handle { .. } => {
             let t = cx.fresh_meta();
             let t = cx.eval(&t)?;
-            let c = comp_check(cx, expr, row, &t)?;
-            Ok((c, t))
+            let whole = match expr {
+                Expr::If { .. } | Expr::IfLine { .. } => crate::row_joins::Whole::If,
+                _ => crate::row_joins::Whole::Other,
+            };
+            crate::row_joins::check_joining(cx, expr.span(), whole, t, |cx, t| {
+                comp_check(cx, expr, row, t)
+            })
         }
         Expr::Match { .. } => {
             let t = crate::matching::unknown_type(cx, expr);
             let t = cx.eval(&t)?;
-            let c = comp_check(cx, expr, row, &t)?;
-            Ok((c, t))
+            let whole = crate::row_joins::Whole::Other;
+            crate::row_joins::check_joining(cx, expr.span(), whole, t, |cx, t| {
+                comp_check(cx, expr, row, t)
+            })
         }
         Expr::Binary(BinOp::And | BinOp::Or, ..) if may_perform(cx, expr)? => {
             let t = Value::Data(data(cx, Builtin::Bool)?, Vec::new().into());
@@ -6546,6 +6600,7 @@ fn comp_app_at(
             // literal whose type isn't known yet) is waited for.
             let mismatch = crate::queue::Failure::Mismatch;
             if !crate::queue::compare_waiting(cx, &result_ty, t, mismatch)? {
+                crate::row_joins::note(cx, t, &result_ty)?;
                 let error = cx.mismatch(t, &result_ty);
                 if let Some(first) = bound.first() {
                     cx.reset(first.mark);
@@ -7806,6 +7861,33 @@ fn done_value(cx: &Ctx, c: &Term) -> Result<Option<Term>> {
 
 // Handlers
 
+/// The error for two clauses of one handler for the operation `name`, named
+/// at `first` and `second`, with these patterns for its argument: when one of
+/// them takes the argument apart, the clauses were meant as a `match`'s arms.
+pub(crate) fn two_clauses(
+    name: &str,
+    first: Span,
+    second: Span,
+    arguments: &[&Pattern],
+) -> Diagnostic {
+    let d = Diagnostic::error("E-DUPLICATE", format!("two clauses for `{name}`"))
+        .with_label(second, "the second")
+        .with_label(first, "the first");
+    let apart = |p: &&Pattern| {
+        !matches!(
+            p,
+            Pattern::Var(_) | Pattern::Wildcard(_) | Pattern::Absurd(_)
+        )
+    };
+    if !arguments.iter().any(apart) {
+        return d;
+    }
+    d.with_note(format!(
+        "an operation has one clause, which takes every argument it may be given; to tell them \
+         apart, `match` inside it: `| {name} x, k => match x with | … => … | … => …`"
+    ))
+}
+
 /// `| op p, k => body` for a `p` that isn't a name, `_` or `()`: the
 /// generated name the clause gives its argument, and `let p := x; body` on it.
 /// The `let` comes after `k`, so the clause has the term of one written with
@@ -7900,6 +7982,9 @@ fn handle(cx: &mut Ctx, body: &Expr, clauses: &[Clause], out: &Row, t: &Value) -
             .collect();
         match matching[..] {
             [one] => op_clauses.push(one),
+            [(first, p, ..), (second, q, ..), ..] => {
+                return Err(two_clauses(name, first.span, second.span, &[p, q]));
+            }
             [] => {
                 return Err(cx
                     .error(
@@ -7910,9 +7995,6 @@ fn handle(cx: &mut Ctx, body: &Expr, clauses: &[Clause], out: &Row, t: &Value) -
                     .with_note(
                         "a handler for an ability needs a clause for each of its operations",
                     ));
-            }
-            _ => {
-                return Err(cx.error("E-DUPLICATE", format!("two clauses for `{name}`"), "here"));
             }
         }
     }

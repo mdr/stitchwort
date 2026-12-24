@@ -80,7 +80,6 @@ def Depot.eventOf: Sql.Link Depot Event Parcel := {
 def Couriers.table: Sql.Table Depot Courier := {
   name = "couriers",
   shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name),
-  whole = courier => byComputing,
   key = Sql.unique (.id),
   referredBy = [Depot.carriedBy.back],
   rows = .couriers,
@@ -98,7 +97,6 @@ def Parcels.table: Sql.Table Depot Parcel := {
     |> .with (.grams)
     |> .with (.courier)
     |> .with (.delivered),
-  whole = parcel => byComputing,
   key = Sql.unique (.id),
   unique = [Sql.unique (.tracking)],
   references = [Depot.carriedBy.out],
@@ -114,7 +112,6 @@ def Events.table: Sql.Table Depot Event := {
     |> .with (.id)
     |> .with (.parcel)
     |> .with (.kind),
-  whole = event => byComputing,
   key = Sql.unique (.id),
   references = [Depot.eventOf.out],
   rows = .events,
@@ -812,7 +809,6 @@ def Notes.table: Sql.Table Ledger Note := {
     |> .with (.id)
     |> .with (.label)
     |> .with (.weight),
-  whole = note => byComputing,
   key = Sql.unique (.id),
   unique = [Sql.unique (.label)],
   rows = .notes,
@@ -823,7 +819,6 @@ def Notes.table: Sql.Table Ledger Note := {
 def Tags.table: Sql.Table Ledger Tag := {
   name = "tags",
   shape = Sql.Shape.of ((note: Nat) (word: Text) => { note, word }) |> .with (.note) |> .with (.word),
-  whole = tag => byComputing,
   key = Sql.unique (.note),
   rows = .tags,
   put = ledger rows => { ledger | tags = rows },
@@ -906,7 +901,6 @@ def Visits.table: Sql.Table Diary Visit := {
     |> .with (.day)
     |> .with (.ended)
     |> .with (.due),
-  whole = visit => byComputing,
   key = Sql.unique (.id),
   unique = [Sql.unique (.began)],
   rows = .visits,
@@ -1011,7 +1005,11 @@ def askedDay (diary: Diary): {State Nat} Date :=
     | 3 => genDay ()
     | _ => pick stored (Date.of 1970 1 1)
 
-def visitLeaf (diary: Diary): {State Nat} Sql.Condition Visit := match Random.drawBelow 14 with
+def visitLeaf (diary: Diary): {State Nat} Sql.Condition Visit := match Random.drawBelow 18 with
+  | 14 => (Sql.dayOf (.began)).passes (Sql.is (askedDay diary))
+  | 15 => (Sql.dayOf (.began)).passes (Sql.atMost (askedDay diary))
+  | 16 => (Sql.dayOf (.ended)).passes (Sql.is (Some (askedDay diary)))
+  | 17 => (Sql.dayOf (.ended)).passes (Sql.atLeast (Some (askedDay diary)))
   | 0 => (Sql.is (askedMoment diary)).on (.began)
   | 1 => (Sql.atLeast (askedMoment diary)).on (.began)
   | 2 => (Sql.atMost (askedMoment diary)).on (.began)
@@ -1050,8 +1048,52 @@ def visitOrder (): {State Nat} Sql.Order Visit := match Random.drawBelow 8 with
 def genVisitQuery (diary: Diary) (number: Nat): {State Nat} Case :=
   let narrowed := visits.whereThat (visitCondition diary 2)
   let name := (kind: Text) => "generated visits ${number}, ${kind}"
-  match Random.drawBelow 9 with
+  match Random.drawBelow 16 with
+    | 15 =>
+      ofOrdered
+        (name "the days it began, sorted by the moment")
+        diary
+        (visits.ordered (Sql.ascending (.began))
+          |> .limit (Random.drawBelow 6)
+          |> .select
+            (Sql.Choice.of ((id: Nat) (began: Date) => (id, began))
+              |> .with (Sql.the (.id))
+              |> .with (Sql.dayOf (.began))))
     | 0 => ofQuery (name "where") diary narrowed
+    | 9 =>
+      ofOrdered
+        (name "by the day it began, counted")
+        diary
+        (narrowed.groupBy (Sql.dayOf (.began)) Sql.count |> .ordered Sql.byKey.ascending)
+    | 10 =>
+      ofOrdered
+        (name "by the day it ended, the latest beginning")
+        diary
+        (narrowed.groupBy (Sql.dayOf (.ended)) (Sql.the (.began)).greatest |> .ordered Sql.byTotal.descending)
+    | 11 =>
+      ofGroups
+        (name "by day, the earliest end past a bound")
+        diary
+        (narrowed.groupBy (Sql.the (.day)) (Sql.the (.ended)).least |> .having (Sql.atLeast (askedMoment diary)))
+    | 12 =>
+      match Random.drawBelow 4 with
+        | 0 => ofOne (name "the earliest beginning") diary (narrowed.total (Sql.the (.began)).least)
+        | 1 => ofOne (name "the latest end") diary (narrowed.total (Sql.the (.ended)).greatest)
+        | 2 => ofOne (name "the latest day due") diary (narrowed.total (Sql.the (.due)).greatest)
+        | _ => ofOne (name "the first day one ended on") diary (narrowed.total (Sql.dayOf (.ended)).least)
+    | 13 =>
+      ofOrdered
+        (name "sorted by the day it ended")
+        diary
+        (narrowed.ordered (Sql.dayOf (.ended)).descending |> .thenBy (Sql.ascending (.began)))
+    | 14 =>
+      ofRows
+        (name "the days it began and ended")
+        diary
+        (narrowed.select
+          (Sql.Choice.of ((began: Date) (ended: Option Date) => (began, ended))
+            |> .with (Sql.dayOf (.began))
+            |> .with (Sql.dayOf (.ended))))
     | 1 =>
       let sorted := narrowed.ordered (visitOrder ()) |> .thenBy (visitOrder ())
       ofOrdered (name "sorted") diary (if Random.drawChance 2 then sorted.limit (Random.drawBelow 5) else sorted)
@@ -1127,6 +1169,24 @@ def telltaleCases: List Case := [
     "telltale: is ${moment}"
     telltale
     (visits.whereIs (.began) moment),
+  ofOrdered "telltale: by the day of the moment, counted" telltale
+    (visits.groupBy (Sql.dayOf (.began)) Sql.count |> .ordered Sql.byKey.ascending),
+  ofOrdered "telltale: by the day of a moment that may be null, the earliest" telltale
+    (visits.groupBy (Sql.dayOf (.ended)) (Sql.the (.began)).least |> .ordered Sql.byKey.descending),
+  ofOne "telltale: the earliest" telltale (visits.total (Sql.the (.began)).least),
+  ofOne "telltale: the latest" telltale (visits.total (Sql.the (.began)).greatest),
+  ofOne "telltale: the last day due" telltale (visits.total (Sql.the (.due)).greatest),
+  ofOne "telltale: the first day" telltale (visits.total (Sql.dayOf (.ended)).least),
+  ofOne "telltale: the earliest of no moments" telltale
+    (visits.where (.ended) Sql.isNull |> .total (Sql.the (.ended)).least),
+  for day in telltaleDays ++ unheldDays => ofQuery
+    "telltale: began on ${day}"
+    telltale
+    (visits.whereThat ((Sql.dayOf (.began)).passes (Sql.is day))),
+  for day in telltaleDays => ofQuery
+    "telltale: began on ${day}, by its range"
+    telltale
+    (visits.where (.began) (Sql.atLeast (firstOf day)) |> .where (.began) (Sql.atLeast (firstOf (day.addDays 1))).not),
   -- A microsecond, and a day, either side of what is stored: a coarser order would differ here.
   for moment in telltaleMoments => ofQuery
     "telltale: at least the microsecond after ${moment}"
@@ -1350,11 +1410,20 @@ def Run.strangers (run: Run): {Net, Clock, IO} Run :=
       "strangers: counted in another time zone, at least ${moment}"
       telltale
       (visits.where (.began) (Sql.atLeast moment) |> .total Sql.count)
+  -- The day is UTC's also where the session's is not.
+  let days := [
+    ofOrdered "strangers: by day in another time zone" telltale
+      (visits.groupBy (Sql.dayOf (.began)) Sql.count |> .ordered Sql.byKey.ascending),
+    for day in telltaleDays => ofOne
+      "strangers: began on ${day}, in another time zone"
+      telltale
+      (visits.whereThat ((Sql.dayOf (.began)).passes (Sql.is day)) |> .total Sql.count)
+  ]
   let elsewhere :=
     refused.fillDiary telltale
       |> .plainly ["set timezone = 'Europe/Paris'"]
       |> .read (Case.unread "strangers: a session in Paris" "visits.began")
-      |> .readAll (telltaleMoments.map count)
+      |> .readAll (telltaleMoments.map count ++ days)
       |> .plainly ["set timezone = 'UTC'", "set datestyle = 'SQL, DMY'"]
       |> .read (Case.unread "strangers: a session with another date style" "visits.began")
   elsewhere.plainly ["set datestyle = 'ISO'", "alter table visits alter column began type timestamp"]

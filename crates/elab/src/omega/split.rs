@@ -39,11 +39,11 @@ impl Quoted {
         Some(match self.fact.kind {
             Kind::Le => vec![le_row(a, b, n)?],
             Kind::Eq => vec![le_row(a, b, n)?, le_row(b, a, n)?],
-            Kind::NotLe => vec![le_row(&NTerm::Succ(Box::new(b.clone())), a, n)?],
+            Kind::NotLe => vec![le_row(&b.succ(), a, n)?],
             Kind::Lt | Kind::NotLt => unreachable!("only `Int` facts are `Lt`/`NotLt`"),
             Kind::Ne => Vec::new(),
             Kind::Op(OpKind::Sub) => {
-                let tb = NTerm::Add(Box::new(self.t().clone()), Box::new(b.clone()));
+                let tb = self.t().plus(b);
                 vec![le_row(self.t(), a, n)?, le_row(a, &tb, n)?]
             }
             Kind::Op(OpKind::Max) => vec![le_row(a, self.t(), n)?, le_row(b, self.t(), n)?],
@@ -80,8 +80,8 @@ impl Quoted {
             ),
             Kind::Op(OpKind::Sub) => {
                 let t = self.t();
-                let tb = NTerm::Add(Box::new(t.clone()), Box::new(b.clone()));
-                let zero = NTerm::Lit(BigUint::default());
+                let tb = t.plus(b);
+                let zero = NTerm::lit(BigUint::default());
                 (
                     form_rows(&[Form::Le(b, a), Form::Eq(&tb, a)], n)?,
                     form_rows(&[Form::Lt(a, b), Form::Eq(t, &zero)], n)?,
@@ -143,7 +143,7 @@ impl Quoted {
 
 /// The negated goal `Not (a <= b)`'s row (`Std.Omega.Goal.negRow` of `GLe a b`).
 pub(super) fn neg_goal_row(a: &NTerm, b: &NTerm, n: usize) -> Option<Row> {
-    le_row(&NTerm::Succ(Box::new(b.clone())), a, n)
+    le_row(&b.succ(), a, n)
 }
 
 /// The rows of the goals' negations (`Std.Omega.Goal.negRow`), one per

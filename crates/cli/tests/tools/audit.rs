@@ -1018,6 +1018,60 @@ fn a_program_that_touches_nothing_says_so_and_a_library_says_nothing() {
     );
 }
 
+/// Halves or triples until it reaches 1: nothing shows that it does.
+const COLLATZ: &str = "import Std (IO)\n\n\
+    def steps: Nat → {Partial} Nat\n  \
+    | 0 => 0\n  \
+    | 1 => 0\n  \
+    | n => 1 + steps (if n % 2 == 0 then n / 2 else 3 * n + 1)\n\n";
+
+/// What the reports say of a program that may not end (SW-8110).
+const MAY_NOT_END: &str = "it may not end: the type of `main` says `Partial`";
+
+#[test]
+fn a_main_that_says_partial_is_said_to_maybe_not_end() {
+    let main = "def main(): {IO, Partial} () := IO.print \"${steps 27}\"\n";
+    let program = format!("{COLLATZ}{main}");
+    let (code, short) = audit_file("trust-partial", &program, &[]);
+    assert_eq!(code, 0, "{short}");
+    let line = short.lines().nth(1).unwrap_or_default();
+    assert_eq!(
+        line,
+        format!("  {MAY_NOT_END}, so nothing shows that it does")
+    );
+    // The same under a namespace, whose `main` has another full name.
+    let named = format!("namespace Probe\n\n{program}");
+    let (_, out) = audit_file("trust-partial-named", &named, &[]);
+    assert_eq!(out, short);
+    let (_, out) = audit_file("trust-partial-long", &program, &["--trust"]);
+    assert!(out.contains(&MAY_NOT_END.replacen('i', "I", 1)), "{out}");
+    let (_, out) = audit_file("trust-partial-json", &program, &["--json"]);
+    let json: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(json["trust"][0]["partial"], true, "{out}");
+}
+
+/// Nothing is said of a `main` whose type has no `Partial`, though code
+/// beside it has: one that ran that code would have to say so.
+#[test]
+fn a_main_without_partial_is_not_said_to_maybe_not_end() {
+    let main = "def later: () → {Partial} Nat := () => steps 27\n\n\
+        def main(): {IO} () :=\n  \
+        let kept := [later]\n  \
+        IO.print \"${kept.length}\"\n";
+    let program = format!("{COLLATZ}{main}");
+    for args in [&[][..], &["--trust"]] {
+        let (code, out) = audit_file("trust-ends", &program, args);
+        assert_eq!(code, 0, "{out}");
+        assert!(
+            out.contains("IO.print") && !out.contains("not end"),
+            "{out}"
+        );
+    }
+    let (_, out) = audit_file("trust-ends-json", &program, &["--json"]);
+    let json: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(json["trust"][0]["partial"], false, "{out}");
+}
+
 /// A program with SQL text given a meaning three ways: by `.meaning` of a
 /// named text (`others`), by a record built by hand with its text inside
 /// (`everyone`), and by a definition nothing reaches (`unused`).

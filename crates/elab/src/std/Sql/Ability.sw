@@ -18,7 +18,6 @@ import Sql.Wrong (NoColumn, NotOne)
 --|   def Couriers.table: Sql.Table Depot Courier := {
 --|     name = "couriers",
 --|     shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name),
---|     whole = courier => byComputing,
 --|     key = Sql.unique (.id),
 --|     rows = .couriers,
 --|     put = depot rows => { depot | couriers = rows },

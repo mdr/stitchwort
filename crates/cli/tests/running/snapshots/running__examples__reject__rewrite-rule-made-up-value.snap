@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-ARITHMETIC] Error: `arithmetic` can't prove `x + xs.foldLeft 0 Std.Nat.add + 1 = 2 + ((xs.foldLeft 0 Std.Nat.add) + x)`
+[E-ARITHMETIC] Error: `arithmetic` can't prove `x + xs.sum + 1 = 2 + (xs.sum + x)`
    ╭─[ reject/rewrite-rule-made-up-value.sw:8:43 ]
    │
  8 │   rewrite List.sumCons, List.sumCons then arithmetic
@@ -20,9 +20,9 @@ expression: output
    │ 
    │ Note 2: facts: none in scope
    │ 
-   │ Note 3: atoms: `x`, `xs.foldLeft 0 Std.Nat.add`
+   │ Note 3: atoms: `x`, `xs.sum`
    │ 
-   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): x = 0, xs.foldLeft 0 Std.Nat.add = 0
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): x = 0, xs.sum = 0
    │ 
    │ Note 5: a rule with nothing after its name takes the first place that fits, computing if it must; to rewrite another place, give the rule its arguments
 ───╯

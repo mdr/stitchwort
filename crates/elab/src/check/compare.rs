@@ -1061,6 +1061,7 @@ pub(super) fn compare_failed(
     // The message shows the types as the failed comparison left them, as it
     // always has: repeat it, keeping what it solved before failing.
     cx.unify(found, expected)?;
+    crate::row_joins::note(cx, expected, found)?;
     if let Some(d) = effects::partial_mismatch(cx, found, expected)? {
         return Err(d);
     }
@@ -1257,7 +1258,9 @@ pub(super) fn with_bool_result(ty: &Term, bool_ty: &Term) -> Term {
             name.clone(),
             *icit,
             dom.clone(),
-            // Depth: one level per parameter of a type the user wrote.
+            // Depth: one level per parameter of a function's type, which can
+            // be computed (`arrows 5000`): checking the function against it
+            // stops at the stack guard first, in larger frames.
             Rc::new(with_bool_result(body, bool_ty)),
             *mark,
         ),
@@ -1752,12 +1755,16 @@ pub(super) fn propagate_failed(
     // arguments gave left unknown, where the first failed inside an
     // argument, knowing them (SW-3534). Or both blame one whole argument,
     // and only the second has an unknown in the type it expected, which the
-    // goal said (SW-7687).
+    // goal said (SW-7687). Or the second fails in an argument the first got
+    // past: what is wrong with that one is that the goal isn't known (a
+    // lambda whose parameters have no type yet, before the one with a
+    // `cases` that can't close, SW-8033).
     match old {
         Err(old)
             if !crate::undo::fatal(&old)
                 && (in_same_argument(args, &propagated, &old)
                     || knew_the_unknown(args, &propagated, &old)
+                    || in_earlier_argument(args, &propagated, &old)
                     || by_named && inside_argument(args, &propagated)) =>
         {
             Err(propagated)
@@ -2070,16 +2077,28 @@ pub(super) fn knew_the_unknown(args: &[Arg], first: &Diagnostic, second: &Diagno
 /// Whether the error `e` points inside one of the explicit arguments
 /// `args`.
 pub(super) fn inside_argument(args: &[Arg], e: &Diagnostic) -> bool {
-    let Some(at) = e.labels.first() else {
-        return false;
-    };
-    args.iter().any(|arg| match arg {
+    argument_of(args, e).is_some()
+}
+
+/// Which of the explicit arguments `args` the error `e` points inside.
+fn argument_of(args: &[Arg], e: &Diagnostic) -> Option<usize> {
+    let at = e.labels.first()?.span;
+    args.iter().position(|arg| match arg {
         Arg::Explicit(value) => {
             let whole = value.span();
-            whole.file == at.span.file && whole.start <= at.span.start && at.span.end <= whole.end
+            whole.file == at.file && whole.start <= at.start && at.end <= whole.end
         }
         _ => false,
     })
+}
+
+/// Whether the error `second` is in an argument written before the one
+/// `first` is in.
+fn in_earlier_argument(args: &[Arg], first: &Diagnostic, second: &Diagnostic) -> bool {
+    match (argument_of(args, first), argument_of(args, second)) {
+        (Some(first), Some(second)) => second < first,
+        _ => false,
+    }
 }
 
 /// [`propagate`] for an effectful call (`effects::comp_app`): `head`, a

@@ -53,7 +53,6 @@ def Couriers.table: Sql.Table Depot Courier :=
   Sql.table "couriers"
     (.couriers)
     (Sql.Shape.of (id name => { id, name }) |> .with (.id) |> .with (.name))
-    (whole := courier => byComputing)
     (key := (.id))
     |> .withReferrer Depot.carriedBy
 
@@ -67,7 +66,6 @@ def Parcels.table: Sql.Table Depot Parcel :=
       |> .with (.grams)
       |> .with (.courier)
       |> .with (.delivered))
-    (whole := parcel => byComputing)
     (key := (.id))
     |> .withUnique (.tracking)
     |> .withReference Depot.carriedBy
@@ -77,7 +75,6 @@ def Events.table: Sql.Table Depot Event :=
   Sql.table "events"
     (.events)
     (Sql.Shape.of (id parcel kind => { id, parcel, kind }) |> .with (.id) |> .with (.parcel) |> .with (.kind))
-    (whole := event => byComputing)
     (key := (.id))
     |> .withReference Depot.eventOf
 
@@ -242,7 +239,7 @@ def Parcels.stale: Sql.Table Depot Parcel := { Parcels.table |
     |> .with (.grams)
     |> .with (.courier)
     |> .with (.delivered),
-  whole = parcel => byComputing,
+  whole = { same = parcel => byComputing },
   unique = [],
   referredBy = []
 }
@@ -499,7 +496,6 @@ def Claims.table: Sql.Table Depot Claim := {
     |> .with (.reference)
     |> .with (.owner)
     |> .with (.settled),
-  whole = claim => byComputing,
   key = Sql.unique (.id),
   unique = [Sql.unique (.reference)],
   referredBy = [Depot.stageOf.back],
@@ -512,7 +508,6 @@ def Claims.table: Sql.Table Depot Claim := {
 def Stages.table: Sql.Table Depot Stage := {
   name = "stages",
   shape = Sql.Shape.of (claim kind => { claim, kind }) |> .with (.claim) |> .with (.kind),
-  whole = stage => byComputing,
   key = Sql.unique (.claim),
   references = [Depot.stageOf.out],
   rows = .stages,

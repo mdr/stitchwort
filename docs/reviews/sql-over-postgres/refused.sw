@@ -40,7 +40,6 @@ def Library.slipOf: Sql.Link Library Slip Book := {
 def Books.table: Sql.Table Library Book := {
   name = "books",
   shape = Sql.Shape.of ((id: Nat) => { id }) |> .with (.id),
-  whole = book => byComputing,
   key = Sql.unique (.id),
   referredBy = [Library.loanOf.back, Library.slipOf.back],
   rows = .books,
@@ -51,7 +50,6 @@ def Books.table: Sql.Table Library Book := {
 def Loans.table: Sql.Table Library Loan := {
   name = "loans",
   shape = Sql.Shape.of ((id book: Nat) => { id, book }) |> .with (.id) |> .with (.book),
-  whole = loan => byComputing,
   key = Sql.unique (.id),
   references = [Library.loanOf.out],
   rows = .loans,
@@ -63,7 +61,6 @@ def Loans.table: Sql.Table Library Loan := {
 def Slips.table: Sql.Table Library Slip := {
   name = "slips",
   shape = Sql.Shape.of ((id book: Nat) => { id, book }) |> .with (.id) |> .with (.book),
-  whole = slip => byComputing,
   key = Sql.unique (.id),
   references = [Library.slipOf.out],
   made = Some (Sql.column (.id)),

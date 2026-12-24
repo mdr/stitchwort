@@ -14,7 +14,6 @@ def Sql.Times.Races.table: Sql.Table (List Sql.Times.Race) Sql.Times.Race := {
     |> .with (.id)
     |> .with (.began)
     |> .with (.closes),
-  whole = race => byComputing,
   key = Sql.unique (.id),
   rows = state => state,
   put = _ rows => rows,
@@ -77,6 +76,63 @@ test "Sql: conditions on moments send the text and compare the moments" :=
     ∧ (late.run state).map (.id) == [1]
     ∧ ((races.where (.closes) (Sql.atMost (Some (Date.of 2027 1 1)))).run state).map (.id) == [1]
     ∧ ((races.orderBy (.began)).run state).map (.id) == [2, 1]
+
+--| Four races on two days, both ends of the first day among them.
+def Sql.Times.season: List Sql.Times.Race :=
+  let day := Date.of 2024 2 29
+  [
+    { id = 1, began = Instant.at (day.addDays 1) 0 0 0, closes = None },
+    { id = 2, began = Instant.at day 23 59 59 (microsecond := 999999), closes = Some day },
+    { id = 3, began = Instant.at day 0 0 0, closes = None },
+    { id = 4, began = Instant.at (day.addDays 1) 9 30 0, closes = Some (day.addDays (-1)) }
+  ]
+
+test "Sql: moments grouped by their day in UTC" :=
+  let day := Date.of 2024 2 29
+  let perDay := Sql.Times.Races.table.all.groupBy (Sql.dayOf (.began)) Sql.count |> .ordered Sql.byKey.ascending
+  perDay.run Sql.Times.season == [{ key = day, total = 2 }, { key = day.addDays 1, total = 2 }]
+    ∧ perDay.statement.text
+      == "select (\"began\" at time zone 'UTC')::date as \"day in UTC\", count(*) from \"races\" group by (\"began\" at time zone 'UTC')::date order by 1"
+    ∧ perDay.read [
+      { name = "day in UTC", number = 1082, text = Some "2024-02-29" },
+      { name = "count", number = 20, text = Some "2" }
+    ]
+      == Ok { key = day, total = 2 }
+
+test "Sql: a day chosen beside an order by its moment has a name of its own" :=
+  let days :=
+    Sql.Times.Races.table.all.orderBy (.began)
+      |> .select (Sql.Choice.of ((day: Date) => day) |> .with (Sql.dayOf (.began)))
+  days.statement.text
+    == "select (\"began\" at time zone 'UTC')::date as \"day in UTC\" from \"races\" order by \"began\""
+    ∧ (days.run Sql.Times.season).map .day == [29, 29, 1, 1]
+
+test "Sql: the races of one day, asked by the day and by its range" :=
+  let day := Date.of 2024 2 29
+  let races := Sql.Times.Races.table.all
+  let onDay := races.whereThat ((Sql.dayOf (.began)).passes (Sql.is day))
+  let within :=
+    races.where (.began) (Sql.atLeast (Instant.at day 0 0 0))
+      |> .where (.began) (Sql.atLeast (Instant.at (day.addDays 1) 0 0 0)).not
+  (onDay.run Sql.Times.season).map .id == [2, 3]
+    ∧ within.run Sql.Times.season == onDay.run Sql.Times.season
+    ∧ onDay.statement.text.endsWith "where (\"began\" at time zone 'UTC')::date = $1"
+
+test "Sql: the earliest and the latest, of moments and of days" :=
+  let races := Sql.Times.Races.table.all
+  let none := races.whereIs (.id) 9
+  (races.total (Sql.the (.began)).least).run Sql.Times.season == Some (Instant.at (Date.of 2024 2 29) 0 0 0)
+    ∧ (races.total (Sql.the (.began)).greatest).run Sql.Times.season == Some (Instant.at (Date.of 2024 3 1) 9 30 0)
+    ∧ (races.total (Sql.the (.closes)).least).run Sql.Times.season == Some (Date.of 2024 2 28)
+    ∧ (races.total (Sql.dayOf (.began)).greatest).run Sql.Times.season == Some (Date.of 2024 3 1)
+    ∧ (none.total (Sql.the (.began)).least).run Sql.Times.season == None
+    ∧ (races.total (Sql.the (.began)).least).statement.text == "select min(\"began\") from \"races\""
+
+test "Sql: a bound on the latest moment of a group" :=
+  let after := Instant.at (Date.of 2024 3 1) 9 0 0
+  let late :=
+    Sql.Times.Races.table.all.groupBy (Sql.dayOf (.began)) (Sql.the (.began)).greatest |> .having (Sql.atLeast after)
+  (late.run Sql.Times.season).map .key == [Date.of 2024 3 1] ∧ late.statement.values == [Moment after]
 
 test "Sql: a moment or a day no column can hold is not sent" :=
   let races := Sql.Times.Races.table.all

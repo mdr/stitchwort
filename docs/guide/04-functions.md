@@ -52,6 +52,8 @@ The same goes for a lambda passed to a function that takes a value of any type, 
 
 A list of functions works too. In `let steps := [x => x + 1, y => y * 2]`, what is done with `steps` later settles what the functions take, and `let reads := [(.weight), (.count)]` is a list of functions that each read a field.
 
+The functions in a list needn't perform the same abilities ([chapter 8](08-abilities.md)). With `ask: Nat -> {Ask} Nat` and `log: Nat -> {Log} Nat`, `[ask, log]` is a list of functions that may perform both, whichever comes first, and `if b then ask else log` is such a function.
+
 A lambda bound by `let` with no type written may perform abilities ([chapter 8](08-abilities.md)): its body works out which. `let next := () => ask() + n` has type `() -> {Ask} Nat`, and each call `next()` asks again, so it can be called only where `Ask` is allowed.
 
 ## Type parameters

@@ -68,6 +68,11 @@ pub(crate) enum Question {
     /// or a type whose kind isn't known, such as a std one, may be `ty`
     /// under another name): what an unknown field's hedged note offers.
     EndingOn(String),
+    /// Which project namespaces declare `name`: written with a dot
+    /// (`Items.table`), under a first part that isn't another namespace's
+    /// type; without one, as itself or as a constructor of a type. What an
+    /// unknown name's note offers to import.
+    Declares(String),
 }
 
 impl Question {
@@ -83,6 +88,7 @@ impl Question {
             Question::Uses(_) => 7,
             Question::Extends(_) => 9,
             Question::EndingOn(_) => 10,
+            Question::Declares(_) => 11,
         }
     }
 
@@ -96,7 +102,8 @@ impl Question {
             | Question::Headed(s)
             | Question::Uses(s)
             | Question::Extends(s)
-            | Question::EndingOn(s) => s,
+            | Question::EndingOn(s)
+            | Question::Declares(s) => s,
             Question::Whole => "",
         }
     }
@@ -121,6 +128,7 @@ impl Question {
             // short name; an entry that asked it is a miss.
             9 => Question::Extends(text),
             10 => Question::EndingOn(text),
+            11 => Question::Declares(text),
             _ => return None,
         })
     }
@@ -139,6 +147,7 @@ impl std::fmt::Display for Question {
             Question::EndingOn(t) => write!(f, "which project definitions may be `{t}`"),
             Question::Headed(i) => write!(f, "which project definitions have a type headed `{i}`"),
             Question::Uses(k) => write!(f, "which project namespaces does `{k}` use"),
+            Question::Declares(n) => write!(f, "which project namespaces declare `{n}`"),
         }
     }
 }
@@ -370,7 +379,8 @@ impl ProjectNames {
             Question::Ending(_)
             | Question::Headed(_)
             | Question::Extends(_)
-            | Question::EndingOn(_) => {
+            | Question::EndingOn(_)
+            | Question::Declares(_) => {
                 let found = found(t, question);
                 part(&(found.len() as u64).to_le_bytes());
                 for (ns, key) in &found {
@@ -422,6 +432,20 @@ impl ProjectNames {
         let question = Question::Extends(target.to_string());
         self.record(|| question.clone());
         found(&self.tables, &question)
+    }
+
+    /// The project namespaces that declare `name` ([`Question::Declares`]),
+    /// sorted, each with what it declares: `name`, or `T.name` for a
+    /// constructor of its type `T`.
+    pub(crate) fn declaring(&self, name: &str) -> Vec<(String, String)> {
+        let question = Question::Declares(name.to_string());
+        self.record(|| question.clone());
+        (found(&self.tables, &question).into_iter())
+            .map(|(ns, key)| {
+                let declared = key[ns.len() + 1..].to_string();
+                (ns, declared)
+            })
+            .collect()
     }
 
     /// The project namespaces project namespace `k` uses directly, sorted.
@@ -511,8 +535,8 @@ impl<'a> DocLinkView<'a> {
     }
 }
 
-/// The answer to [`Question::Ending`], [`Question::Headed`] or
-/// [`Question::Extends`], as `(namespace, key)` sorted by key; empty for
+/// The answer to [`Question::Ending`], [`Question::Headed`],
+/// [`Question::Extends`] or [`Question::Declares`], as `(namespace, key)` sorted by key; empty for
 /// any other question.
 fn found(t: &Tables, question: &Question) -> Vec<(String, String)> {
     let last = |s: &str| s.rsplit('.').next().unwrap_or(s).to_string();
@@ -559,6 +583,26 @@ fn found(t: &Tables, question: &Question) -> Vec<(String, String)> {
                 (defs.iter())
                     .filter(|(_, head)| last(head) == *i)
                     .map(move |(k, _)| (ns.clone(), k.clone()))
+            })
+            .collect(),
+        Question::Declares(name) => (t.declared.iter())
+            .flat_map(|(ns, keys)| {
+                let key = format!("{ns}.{name}");
+                if keys.contains_key(&key) {
+                    let extends = matches!(t.extended.get(&key), Some(Some(_)));
+                    return if extends {
+                        vec![]
+                    } else {
+                        vec![(ns.clone(), key)]
+                    };
+                }
+                if name.contains('.') {
+                    return vec![];
+                }
+                (keys.iter())
+                    .filter(|(k, kind)| **kind == KeyKind::Constructor && last(k) == *name)
+                    .map(|(k, _)| (ns.clone(), k.clone()))
+                    .collect()
             })
             .collect(),
         _ => Vec::new(),
@@ -722,6 +766,63 @@ mod tests {
         assert_eq!(p.extends("P.Tiles.List.area"), pairs(&[]));
         // `P.Shapes` declares `Shape`: its `Shape.size` is its own type's.
         assert_eq!(p.extends("P.Shapes.Shape.size"), pairs(&[]));
+    }
+
+    fn owned(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+        (pairs.iter())
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn a_dotted_name_is_found_where_no_other_type_is_extended() {
+        let mut p = names(&["P.Tables", "P.Area", "P.Use"]);
+        let one = |key: &str| HashMap::from_iter([(key.to_string(), KeyKind::Definition)]);
+        p.set_declared(BTreeMap::from([
+            ("P.Tables".to_string(), one("P.Tables.Items.table")),
+            ("P.Area".to_string(), one("P.Area.Shape.area")),
+        ]));
+        p.set_extended(BTreeMap::from([
+            ("P.Tables.Items.table".to_string(), None),
+            (
+                "P.Area.Shape.area".to_string(),
+                Some("P.Shapes.Shape".to_string()),
+            ),
+        ]));
+        assert_eq!(
+            p.declaring("Items.table"),
+            owned(&[("P.Tables", "Items.table")])
+        );
+        assert!(p.declaring("table").is_empty());
+        assert!(p.declaring("Shape.area").is_empty());
+    }
+
+    #[test]
+    fn a_name_without_a_dot_is_found_as_itself_and_as_a_constructor() {
+        let mut p = names(&["P.Doors", "P.Shops", "P.Use"]);
+        let keys = |keys: &[(&str, KeyKind)]| {
+            HashMap::from_iter(keys.iter().map(|(k, kind)| (k.to_string(), *kind)))
+        };
+        p.set_declared(BTreeMap::from([
+            (
+                "P.Doors".to_string(),
+                keys(&[
+                    ("P.Doors.Door", KeyKind::Type),
+                    ("P.Doors.Door.Open", KeyKind::Constructor),
+                    ("P.Doors.Door.width", KeyKind::Field),
+                ]),
+            ),
+            (
+                "P.Shops".to_string(),
+                keys(&[("P.Shops.Open", KeyKind::Definition)]),
+            ),
+        ]));
+        assert_eq!(p.declaring("Door"), owned(&[("P.Doors", "Door")]));
+        assert_eq!(
+            p.declaring("Open"),
+            owned(&[("P.Doors", "Door.Open"), ("P.Shops", "Open")])
+        );
+        assert!(p.declaring("width").is_empty());
     }
 
     #[test]

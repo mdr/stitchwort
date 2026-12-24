@@ -10,11 +10,7 @@ type Job = { id: Nat, pence: Nat }
 type Shop = { jobs: List Job }
 
 def Jobs.table: Sql.Table Shop Job :=
-  Sql.table "jobs"
-    (.jobs)
-    (Sql.Shape.of (id pence => { id, pence }) |> .with (.id) |> .with (.pence))
-    (whole := job => byComputing)
-    (key := (.id))
+  Sql.table "jobs" (.jobs) (Sql.Shape.of (id pence => { id, pence }) |> .with (.id) |> .with (.pence)) (key := (.id))
     |> .withMade (.id)
 
 def job (pence: Nat): Sql.Add Shop := Jobs.table.add (id => { id, pence })

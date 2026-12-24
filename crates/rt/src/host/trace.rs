@@ -5,7 +5,8 @@
 //! text by the time it reaches the host (`Secret.reveal`), and `env.get`'s
 //! answer isn't one yet, so nothing here can tell a password from any other
 //! text. So every argument and answer is described by its shape and size, but
-//! for the few [`asked`] lists: a host, a port, a path and a variable's name.
+//! for the few [`asked`] lists (a host, a port, a path and a variable's name)
+//! and the kind of a failure, from the lists [`answered`] has.
 
 use std::io::Write;
 use std::sync::OnceLock;
@@ -72,6 +73,73 @@ pub fn asked(name: &str, argument: &Wire) -> String {
             _ => size(argument),
         },
         (_, argument) => size(argument),
+    }
+}
+
+/// `FileError`'s kinds by their numbers from 1, as `answer` in
+/// `crate::files` writes them: every failure `file.*` answers. The last has
+/// the system's message beside it, the others nothing.
+const FILE_KINDS: [&str; 6] = [
+    "NotFound",
+    "NotPermitted",
+    "NotAFile",
+    "NotAFolder",
+    "NotText",
+    "OtherError",
+];
+
+/// Every code that `super::net` gives its `failure` (its `system_failure`
+/// included), so every failure `net.*` answers; a test compares the two.
+const NET_KINDS: [&str; 11] = [
+    "NoSuchName",
+    "NotAllowed",
+    "Other",
+    "PeerGone",
+    "PortInUse",
+    "Refused",
+    "Stale",
+    "Stopping",
+    "TimedOut",
+    "TooMany",
+    "TooSlow",
+];
+
+/// The answer of the operation `name` of the table: a failure's kind, if it
+/// is one listed here, with the size of its message; everything else by its
+/// size. Which answers are failures is decided by the operation: another
+/// one's answer of the same shape may be anything, and is only a size.
+pub fn answered(name: &str, answer: &Wire) -> String {
+    let Wire::Items(items) = answer else {
+        return size(answer);
+    };
+    let (kind, message) = match (name, items.as_slice()) {
+        // Nothing here succeeds with a number other than 0 in front.
+        (
+            "file.read" | "file.write" | "file.list" | "file.info",
+            [Wire::Number(kind), rest @ ..],
+        ) => {
+            let kind = usize::try_from(kind)
+                .ok()
+                .and_then(|kind| FILE_KINDS.get(kind.checked_sub(1)?));
+            match (kind, rest) {
+                (Some(&"OtherError"), [Wire::Words(message)]) => (kind, Some(message)),
+                (Some(&"OtherError"), _) => (None, None),
+                (kind, []) => (kind, None),
+                _ => (None, None),
+            }
+        }
+        // None of these succeeds with two texts: they answer handles, a
+        // port, 0 or 1, and bytes.
+        (
+            "net.listen" | "net.accept" | "net.connect" | "net.receive" | "net.send",
+            [Wire::Words(code), Wire::Words(message)],
+        ) => (NET_KINDS.iter().find(|kind| *kind == code), Some(message)),
+        _ => (None, None),
+    };
+    match (kind, message) {
+        (Some(kind), Some(message)) => format!("error {kind}, {}", characters(message)),
+        (Some(kind), None) => format!("error {kind}"),
+        (None, _) => size(answer),
     }
 }
 
@@ -162,6 +230,71 @@ mod tests {
         assert_eq!(said("net.send", send), "[a number, 1 item, a number]");
         let long = said("file.read", words(&"x".repeat(5000)));
         assert!(long.len() < 250 && long.ends_with("… of 5000 characters"));
+    }
+
+    #[test]
+    fn a_failure_shows_its_kind_and_never_its_message() {
+        for (kind, name) in (1..).zip(&FILE_KINDS[..5]) {
+            let answer = Wire::Items(vec![number(kind)]);
+            assert_eq!(answered("file.read", &answer), format!("error {name}"));
+        }
+        let other = Wire::Items(vec![number(6), words(SECRET)]);
+        assert_eq!(
+            answered("file.info", &other),
+            "error OtherError, 7 characters"
+        );
+        let gone = Wire::Items(vec![words("PeerGone"), words(SECRET)]);
+        assert_eq!(answered("net.send", &gone), "error PeerGone, 7 characters");
+    }
+
+    #[test]
+    fn an_answer_that_is_no_listed_failure_shows_as_a_size() {
+        let two = |code: &str| Wire::Items(vec![words(code), words("why")]);
+        let sizes = "[7 characters, 3 characters]";
+        // A kind on no list, and a listed one with something beside it.
+        assert_eq!(answered("net.send", &two(SECRET)), sizes);
+        assert_eq!(answered("net.send", &two("Refuse ")), sizes);
+        for unknown in [0, 7, -1] {
+            let answer = Wire::Items(vec![number(unknown)]);
+            assert_eq!(answered("file.read", &answer), "[a number]");
+        }
+        // A failure's kind with another payload than it has.
+        for answer in [vec![number(1), words(SECRET)], vec![number(6), number(1)]] {
+            let answer = Wire::Items(answer);
+            assert_eq!(answered("file.read", &answer), size(&answer));
+        }
+        // A success, whatever it holds.
+        let read = Wire::Items(vec![number(0), words("Refused")]);
+        assert_eq!(answered("file.read", &read), "[a number, 7 characters]");
+        // A failure's shape from an operation that has none, or has others.
+        for name in ["wire.echo", "env.get", "net.close", "file.read", "new.one"] {
+            assert_eq!(answered(name, &two("Refused")), sizes, "{name}");
+        }
+        for name in ["wire.echo", "net.listen", "new.one"] {
+            let answer = Wire::Items(vec![number(1)]);
+            assert_eq!(answered(name, &answer), "[a number]", "{name}");
+        }
+    }
+
+    /// `net.rs`'s only capitalised one-word texts, its tests apart, are the
+    /// codes of its failures.
+    #[test]
+    fn the_network_s_kinds_are_those_its_code_gives() {
+        let source = include_str!("net.rs");
+        let body = source.split("\nmod tests {").next().expect("a first part");
+        let code = body
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("//"));
+        let mut given: Vec<&str> = code
+            .flat_map(|line| line.split('"').skip(1).step_by(2))
+            .filter(|text| {
+                text.starts_with(|c: char| c.is_ascii_uppercase())
+                    && text.chars().all(|c| c.is_ascii_alphabetic())
+            })
+            .collect();
+        given.sort_unstable();
+        given.dedup();
+        assert_eq!(given, NET_KINDS);
     }
 
     /// Whatever is passed to whichever operation, one not in the table

@@ -8,4 +8,7 @@ expression: output
  4 │ def b(): Nat := f()
    │                 ┬  
    │                 ╰── not in scope
+   │ 
+   │ Note: `Lib` declares `f`: add `import Lib (f)`
 ───╯
+try: add `import Lib (f)`

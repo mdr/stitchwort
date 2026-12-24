@@ -1,6 +1,6 @@
 -- The race's records, the model of its database, and its tables.
 namespace Race
-import Std (List, Nat, Option, Sql, Text)
+import Std (Instant, List, Nat, Option, Sql, Text)
 
 --| A running club. The database numbers the clubs.
 type Club = { id: Nat, name: Text }
@@ -15,8 +15,8 @@ type Runner = {
   category: Text
 }
 
---| A runner's arrival: the time taken, in seconds.
-type Finish = { runner: Nat, seconds: Nat }
+--| A runner's arrival: the time taken, in seconds, and when they crossed the line.
+type Finish = { runner: Nat, seconds: Nat, crossed: Instant }
 
 --| Everything the race's database holds: the model of it.
 type Event = { clubs: List Club, runners: List Runner, finishes: List Finish }
@@ -31,7 +31,6 @@ def Clubs.table: Sql.Table Event Club :=
   Sql.table "clubs"
     (.clubs)
     (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
-    (whole := club => byComputing)
     (key := (.id))
     |> .withMade (.id)
     |> .withUnique (.name)
@@ -48,7 +47,6 @@ def Runners.table: Sql.Table Event Runner :=
       |> .with (.club)
       |> .with (.withdrawn)
       |> .with (.category))
-    (whole := runner => byComputing)
     (key := (.id))
     |> .withMade (.id)
     |> .withUnique (.bib)
@@ -58,7 +56,9 @@ def Runners.table: Sql.Table Event Runner :=
 def Finishes.table: Sql.Table Event Finish :=
   Sql.table "finishes"
     (.finishes)
-    (Sql.Shape.of ((runner seconds: Nat) => { runner, seconds }) |> .with (.runner) |> .with (.seconds))
-    (whole := finish => byComputing)
+    (Sql.Shape.of ((runner seconds: Nat) (crossed: Instant) => { runner, seconds, crossed })
+      |> .with (.runner)
+      |> .with (.seconds)
+      |> .with (.crossed))
     (key := (.runner))
     |> .withReference Event.finishOf

@@ -74,7 +74,6 @@ def Couriers.table: Sql.Table Depot Courier :=
   Sql.table "couriers"
     (.couriers)
     (Sql.Shape.of (id name => { id, name }) |> .with (.id) |> .with (.name))
-    (whole := courier => byComputing)
     (key := (.id))
     |> .withReferrer Depot.carriedBy
 
@@ -88,7 +87,6 @@ def Parcels.table: Sql.Table Depot Parcel :=
       |> .with (.grams)
       |> .with (.courier)
       |> .with (.delivered))
-    (whole := parcel => byComputing)
     (key := (.id))
     |> .withMade (.id)
     |> .withUnique (.tracking)
@@ -99,7 +97,6 @@ def Events.table: Sql.Table Depot Event :=
   Sql.table "events"
     (.events)
     (Sql.Shape.of (parcel kind => { parcel, kind }) |> .with (.parcel) |> .with (.kind))
-    (whole := event => byComputing)
     (key := (.parcel))
     |> .withReference Depot.eventOf
 

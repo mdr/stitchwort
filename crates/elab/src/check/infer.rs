@@ -927,7 +927,10 @@ pub(super) fn infer_if(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     let snapshot = crate::undo::Snapshot::take(cx);
     let ty = cx.fresh_meta();
     let ty = cx.eval(&ty)?;
-    let term = check_if(cx, binder.as_ref(), cond, then, otherwise, &ty, &ty)?;
+    let whole = crate::row_joins::Whole::If;
+    let (term, ty) = crate::row_joins::check_joining(cx, expr.span(), whole, ty, |cx, ty| {
+        check_if(cx, binder.as_ref(), cond, then, otherwise, ty, ty)
+    })?;
     if crate::omega::is_prop(cx, &ty)? != Some(true) {
         return Ok((term, ty));
     }
@@ -2346,7 +2349,20 @@ pub(crate) fn check_type_defaulting(
         return Ok((Term::Loc(span, Rc::new(term)), Sort::Prop));
     }
     let marked = type_names(written, &mut cx.e.decl.type_names.borrow_mut());
-    let inferred = infer(cx, expr);
+    let states = crate::logic::branching_statement(cx, written);
+    let before = states.map(|_| crate::undo::Snapshot::take(cx));
+    let mut inferred = infer(cx, expr);
+    // An arm that nothing decides (`∀ (j: Nat) => …`) after one that made
+    // the `match` a `Bool`: the arms are propositions then.
+    if let (Err(e), Some(before)) = (&inferred, before)
+        && !crate::undo::fatal(e)
+    {
+        before.restore(cx);
+        let prop = Value::Sort(Sort::Prop);
+        if let Some(term) = crate::undo::attempt(cx, |cx| check(cx, expr, &prop))? {
+            inferred = Ok((term, prop));
+        }
+    }
     let kept = cx.e.decl.type_names.borrow().len() - marked;
     cx.e.decl.type_names.borrow_mut().truncate(kept);
     let (term, ty) = match inferred {
@@ -2384,7 +2400,12 @@ pub(crate) fn check_type_defaulting(
             }
         }
         other => match bool_as_prop(cx, expr, &term, &other)? {
-            Some(prop) => Ok((prop, Sort::Prop)),
+            Some(prop) => {
+                if let Some(name) = states {
+                    cx.e.decl.bool_statement.set(Some((name, span)));
+                }
+                Ok((prop, Sort::Prop))
+            }
             None => Err(hidden_note(cx, written, not_a_type(cx, span, &other))),
         },
     }

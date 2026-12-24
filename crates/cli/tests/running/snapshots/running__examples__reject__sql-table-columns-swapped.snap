@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-NONE] Error: a `Job` made again from its own columns isn't the same `Job`: `bike` is given `owner`, and `owner` is given `bike`
+    ╭─[ reject/sql-table-columns-swapped.sw:11:3 ]
+    │
+ 11 │ ╭─▶   Sql.table "jobs"
+    ┆ ┆   
+ 18 │ ├─▶     (key := (.id))
+    │ │                        
+    │ ╰──────────────────────── so `Sql.table` can't be called
+    │     
+    │     Note: the columns are in the wrong order: they are given, with `.with`, in the order of the parameters of the function given to `Sql.Shape.of`
+────╯

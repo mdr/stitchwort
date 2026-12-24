@@ -321,12 +321,15 @@ impl Elaborator {
     /// import: not its own, not one it depends on already, and not one
     /// that depends on it (importing it would make a cycle).
     pub(crate) fn may_import(&self, ns: &str) -> bool {
-        let module = &self.unit.module;
-        let Some(own) = module.namespace.as_deref() else {
-            return false;
-        };
-        let closure = module.closure.as_deref().unwrap_or(&[]);
-        ns != own && !closure.iter().any(|c| c == ns) && !self.reaches(ns, own)
+        let closure = self.unit.module.closure.as_deref().unwrap_or(&[]);
+        !closure.iter().any(|c| c == ns) && self.makes_no_cycle(ns)
+    }
+
+    /// Whether an import from project namespace `ns` could be written in
+    /// the module: `ns` isn't its own, and doesn't depend on it.
+    pub(crate) fn makes_no_cycle(&self, ns: &str) -> bool {
+        (self.unit.module.namespace.as_deref())
+            .is_some_and(|own| ns != own && !self.reaches(ns, own))
     }
 
     /// Whether project namespace `from` uses `to`, directly or not.

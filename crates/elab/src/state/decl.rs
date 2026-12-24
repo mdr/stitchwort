@@ -88,6 +88,12 @@ pub(crate) struct Decl {
     /// checked: a mismatch in the body that shows one says so
     /// (`numbers::explain_header_default`).
     pub(crate) header_literals: RefCell<Vec<crate::numbers::HeaderLiteral>>,
+    /// Set when the declaration's own type has a `match` or an `if` that
+    /// was read as a `Bool`, and so as the proposition that it is `True`,
+    /// though an arm of it states an equation (`logic::branching_statement`):
+    /// a failed proof of it says how to state the equations. Which of the
+    /// two it is, and where.
+    pub(crate) bool_statement: Cell<Option<(&'static str, Span)>>,
     /// For a `let` of a `match` used where a `Bool` test is expected, the
     /// annotation a message suggested at each span, once one was worked out
     /// without unknowns: another attempt at the same body may have the
@@ -337,6 +343,9 @@ pub(crate) struct Decl {
     /// once, where the first check gave it one ability after another
     /// (`effects::RowSeed`). Empty otherwise.
     pub(crate) row_seeds: RefCell<Vec<crate::effects::RowSeed>>,
+    /// The lists, `if`s and `match`es of a body whose items are functions
+    /// with different abilities (`row_joins`).
+    pub(crate) row_joins: RefCell<crate::row_joins::Joins>,
     /// Whether an instance's signature is being elaborated: there, a data
     /// type's `auto` parameter must be written as a variable
     /// (docs/proposals/interfaces.md §7.5).
@@ -612,6 +621,7 @@ impl Decl {
             arm_reach,
             failed_arms,
             header_literals,
+            bool_statement,
             bool_result_hints,
             no_propagation,
             no_hole_propagation,
@@ -662,6 +672,7 @@ impl Decl {
             hole_log,
             total_rows_only,
             row_seeds,
+            row_joins,
             in_instance_signature,
             generating_unsealed,
             leaf_log,
@@ -703,6 +714,7 @@ impl Decl {
             ("arm_reach", arm_reach.borrow().is_empty()),
             ("failed_arms", failed_arms.borrow().is_empty()),
             ("header_literals", header_literals.borrow().is_empty()),
+            ("bool_statement", bool_statement.get().is_none()),
             ("bool_result_hints", bool_result_hints.borrow().is_empty()),
             ("no_propagation", no_propagation.get() == 0),
             ("no_hole_propagation", no_hole_propagation.get() == 0),
@@ -759,6 +771,7 @@ impl Decl {
             ("hole_log", hole_log.borrow().is_none()),
             ("total_rows_only", !total_rows_only.get()),
             ("row_seeds", row_seeds.borrow().is_empty()),
+            ("row_joins", row_joins.borrow().is_unused()),
             ("in_instance_signature", !in_instance_signature.get()),
             ("generating_unsealed", !generating_unsealed.get()),
             ("leaf_log", leaf_log.borrow().is_empty()),
