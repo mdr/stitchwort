@@ -773,8 +773,64 @@ Laws: `Sql.fetchOnModel`, `Sql.saveOnModel` (a read is its meaning, a
 write its `apply`), and for each query type `fetchAllowed` (whichever
 way the model answers is an answer a database may give).
 
-Not here yet: the handler over a PostgreSQL connection, and SQL text as
-a `Reading`.
+Not here yet: SQL text as a `Reading`.
+
+## Step 4: the handler over PostgreSQL (SW-7999)
+
+`Sql.overPostgres settings schema prog` (`Sql/OverPostgres.sw`) performs a
+program's `Sql` operations on a server, over one `Postgres.Connection` that
+it opens, owns and closes. Tests against scripted servers are in
+`Sql/OverPostgresTests.sw`; `examples/accept/sql-service.sw` has a `main`
+that sends the tests' requests to a real server and compares the answers
+with the model's (`docs/reviews/postgres-conformance/run.sh` runs it; its
+part of `output.txt` is from PostgreSQL 18.7).
+
+| The program does | The server hears |
+|---|---|
+| `fetch` outside a transaction | The statement; sent again at a conflict (40001, 40P01), up to `tries` times. |
+| `save` outside a transaction | Nothing for a write refused before sending or with no steps; one statement for one step; for more, `BEGIN ISOLATION LEVEL SERIALIZABLE; SAVEPOINT body` with the first step, each later step in turn until one clashes, then `COMMIT`, or after a clash `ROLLBACK TO SAVEPOINT body; COMMIT`. Sent again at a conflict. |
+| `Sql.transaction body` | `BEGIN …; SAVEPOINT body` with the body's first statement (a body that asks nothing sends nothing), then `COMMIT`; after a throw or a `Fail` in the body, `ROLLBACK TO SAVEPOINT body; COMMIT`, so that what the body read to decide is believed only once committed. At a conflict, at a statement or at either `COMMIT`: `ROLLBACK` if the transaction is still open, and the body again from its beginning. |
+| `save` of several steps inside a transaction | `SAVEPOINT write` with the first step; `RELEASE SAVEPOINT write`, or after a clash `ROLLBACK TO SAVEPOINT write; RELEASE SAVEPOINT write`, with whatever is sent next. |
+| A transaction inside another | `SAVEPOINT nested`, and `RELEASE SAVEPOINT nested` or `ROLLBACK TO SAVEPOINT nested; RELEASE SAVEPOINT nested`, each with whatever is sent next. |
+
+**Running again.** An operation can't take the transaction's body (an
+operation's type can't be polymorphic), so the handler never holds the body.
+It holds the program's continuation from just after `Begin`, in its own
+state, until the transaction's `Commit` or `TakeBack` is answered, and
+there drops it; at a conflict it rolls back and resumes that continuation
+again, with one try fewer. That is sound because nothing past `Commit` has
+run when a conflict is known, and the body's row is closed, so nothing it
+did outside the database happens twice. Whatever the program handles
+between the handler and the transaction is, on a run again, as it was at
+`Begin`, since it is part of the continuation. Every resume is the last
+thing its arm does, so a finished transaction leaves nothing behind.
+
+**One copy of the rules.** What decides lives in `Postgres/Connection.sw`
+and both loops call it: `Postgres.Failure.isConflict`,
+`Postgres.Connection.opening`, `saving`, `declining`, and
+`Postgres.Connection.closing`, which sends an ending and says `Committed`,
+`Again`, `Unsaved why` or `Unanswered why`. `Postgres.Connection.rerunning`
+and the handler differ only in how they run the body again.
+
+**When the database is broken** the handler itself fails with `Fail`, the
+program inside is not resumed, and the connection is closed. A `COMMIT` of
+writes whose answer never came says "nobody knows whether the transaction
+was saved"; a statement outside a transaction that loses the connection says
+the same of itself; every other failure inside a transaction says nothing
+of it was saved. So a service that is to outlive a broken database puts the
+handler inside whatever restarts it; one connection for the service's whole
+life, reconnecting, and a pool are not here.
+
+**A program that leaves a transaction another way.** Through
+`Sql.transaction` it can't: the body's row is closed, and the function
+handles both things the body can do to leave. A program that sends
+`Sql.mark Begin` itself and never ends the transaction keeps it open (the
+handler's state and the server agree on that, so later statements run
+inside it), and when the program ends the handler rolls it back and fails.
+
+Not here yet: comparing the live database with `schema` on connecting
+(SW-8008's `Sql.verify`, called where the handler connects), a key the
+database makes (SW-8010), and SQL text as a `Reading`.
 
 ## A key the database makes (SW-8004)
 
