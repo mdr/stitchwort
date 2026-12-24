@@ -1,5 +1,5 @@
 {
-  "next": 7895,
+  "next": 7896,
   "tickets": [
     {
       "id": 47,
@@ -75723,7 +75723,7 @@
         "kind:bug",
         "impact:high"
       ],
-      "body": "From SW-7814 review; batch 16 compiler panics on g1.sw:\nimport Std (List, Nat)\n\ndef need (n: Nat) [auto ok: n <= 5]: Nat := n\n\ndef og1 (xs: List Nat) (a b x: Nat): Nat :=\n  if b > 5 || x == 3 then 0\n  else if xs.getLt a [ok := ?] == 2 then 0\n  else need b\nAlso E-MATCH-MOTIVE there is no definition to lift it into, for match h: xs.getLt a [ok := ?] == 2 with. Probes: scratchpad keep-opengoal.",
+      "body": "From SW-7814 review; batch 16 compiler panics on g1.sw:\nimport Std (List, Nat)\n\ndef need (n: Nat) [auto ok: n <= 5]: Nat := n\n\ndef og1 (xs: List Nat) (a b x: Nat): Nat :=\n  if b > 5 || x == 3 then 0\n  else if xs.getLt a [ok := ?] == 2 then 0\n  else need b\nAlso E-MATCH-MOTIVE there is no definition to lift it into, for match h: xs.getLt a [ok := ?] == 2 with. Probes: scratchpad keep-opengoal.\n\nFixed at 5978d88be9, read and merged for batch 21: a ? for a proof under a Bool test or in a scrutinee gives its goal, with the test's fact listed, and a lemma is offered only if it checks. Model result: Opus, worked, about 60 min of work (105 by the clock with SW-7814's second review and 35 queuing).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75738,7 +75738,7 @@
         "kind:bug",
         "impact:medium"
       ],
-      "body": "From SW-7655's review: auto1.sw and big6.sw in scratchpad keep-slowcheck; main too. Confirm the cause first.",
+      "body": "From SW-7655's review: auto1.sw and big6.sw in scratchpad keep-slowcheck; main too. Confirm the cause first.\n\nAt 778ee57751, read and merged for batch 21: the counterexample search makes its inputs within its own allowance and skips sizes no value has.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75901,7 +75901,7 @@
     {
       "id": 7887,
       "title": "A record with a proof field is awkward to prove things about: rewrite and a named match both fail where the goal depends on the decision, and no message points to Decidable.elimEq",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -75939,7 +75939,7 @@
         "kind:bug",
         "impact:medium"
       ],
-      "body": "fuzz::the_formatter_never_panics_and_is_idempotent, case 34426 of the standard seed since batch 19's new examples shifted the inputs. Old: batch 15's compiler does it too. Repro: scratchpad g19/f.sw: a guard 'if cell.row\"\"\"<newline>  \"\"\" == other.row && … =>' stays on one line at the first run and breaks at && at the second.",
+      "body": "fuzz::the_formatter_never_panics_and_is_idempotent, case 34426 of the standard seed since batch 19's new examples shifted the inputs. Old: batch 15's compiler does it too. Repro: scratchpad g19/f.sw: a guard 'if cell.row\"\"\"<newline>  \"\"\" == other.row && … =>' stays on one line at the first run and breaks at && at the second.\n\nAt d46b55f03f, read and merged for batch 21: a text block is measured where it will be written.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -76017,6 +76017,21 @@
       ],
       "epic": "microservice",
       "body": "From SW-7714 / SW-7694: docs/reviews/second-service/tools.sw line 194 without its annotation. Design A (arms first) doesn't help a service's load function.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7895,
+      "title": "Goals print a ≥ xs.length as xs.length ≤ a, and b > 5 as 6 ≤ b; and a ? for data under a plain Bool if doesn't list the test's fact",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7875. Also: when a theorem's statement holds a ?, its body's goal isn't listed (the old compiler listed one).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
