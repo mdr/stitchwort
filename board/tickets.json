@@ -1,5 +1,5 @@
 {
-  "next": 8064,
+  "next": 8066,
   "tickets": [
     {
       "id": 47,
@@ -78731,7 +78731,7 @@
     {
       "id": 8054,
       "title": "SQL text through the Sql ability: a checked query as a reading a program can run, with an optional meaning the audit lists",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78843,8 +78843,8 @@
     {
       "id": 8061,
       "title": "An automatic argument that mentions a section still waiting for its record is decided too early: E-AUTO-STUCK",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug",
@@ -78884,6 +78884,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Finding 2 of docs/reviews/SW-7986-row-order-review.md; what an editor mostly sees.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8064,
+      "title": "audit --trust lists the meanings given to SQL text (Sql.Checked.meaning, or a Sql.Meant built by hand)",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "D4209 (provisional) says the audit lists them. crates/driver/src/trust.rs, found as reached.unnamed finds callers of IO.host.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8065,
+      "title": "Idea: a mark that describes a record's columns, as @[json] does for JSON, so a table needs no shape written out",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-8054 and SW-8021. D4171: libraries declare their own marks. Matt's call before building.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
