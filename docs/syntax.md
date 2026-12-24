@@ -3525,6 +3525,25 @@ ls.map (.split ',')                 -- ls.map (l => l.split ',')
 
 Examples: `examples/accept/method-sections.sw`, `examples/accept/section-unknown-receiver.sw`, `examples/reject/section-never-applied.sw`, `examples/reject/section-no-such-function.sw`, `examples/reject/section-on-next-line.sw`, `examples/accept/method-section-partial.sw`, `examples/reject/section-underscore.sw`. Design: [method-sections.md](proposals/method-sections.md), [anonymous-lambdas.md](proposals/anonymous-lambdas.md); examples for the end-of-expression form: `examples/accept/lambda-sections.sw`, `examples/reject/section-twice.sw`.
 
+### A section as a field
+
+Where the expected type is the library's `FieldOf r a` (`import Std (FieldOf)`), a section that only reads fields, `.owner` or `.weight.grams`, is not a function but the field itself: its name, its getter and its setter together (D4204, [field-values.md](proposals/field-values.md)). A library asks for a `FieldOf` where it needs to know which field as well as what it holds: a database's column, a form's input.
+
+```
+def heading (field: FieldOf Parcel a): Text := field.at
+
+heading (.owner)                              -- "owner"
+heading (.weight.grams)                       -- "weight.grams"
+(.owner: FieldOf Parcel Text).put parcel "eve"   -- { parcel | owner = "eve" }
+```
+
+- **What it is.** `.owner` at `FieldOf Parcel Text` is the record `{ steps = [{ place = 0, name = "owner" }], get = .owner, put = r x => { r | owner = x }, … }` with the three proofs that `get` and `put` are of one field (`putGet`, `getPut`, `putPut`), each by computing; it is checked as if written out, so nothing about it is taken on trust but the name and the place, which the compiler reads from the declaration. `.weight.grams` is `FieldOf.then (.weight) (.grams)`. `field.at` is the name as written (`weight.grams`); `field.namesIn shape` gives the names a format uses (`@[json.name "weight_g"]`), by place.
+- **Exactly where a `FieldOf` is expected.** Where a function type is expected, a section is the function it always was (`parcels.map .owner`), and so is one whose expected type isn't known when it is checked: it does not become a field if that type later turns out to be a `FieldOf` (that is the type mismatch it was before, "this is a function, but the expected type is `FieldOf …`"; annotate it, `(.owner: FieldOf Parcel Text)`). A nickname for the type (`def Column (r a: Type): Type := FieldOf r a`) counts as the type. Where the type is a `FieldOf` but its record isn't known yet (`read (.sender) parcel` for `read (field: FieldOf r a) (record: r)`), the section waits for the record, as a section waits for its argument's type.
+- **What can be a field.** A field the record's declaration names, holding data. Not a function called with a dot (`.label` for `def Parcel.label`), a section with arguments or operators (`.owner.append "!"`), a proof field, a name the record doesn't have, or a field of something that isn't a record (a type with constructors, a type variable): each is `E-NOT-A-FIELD`, listing the record's fields where that helps. A field of the wrong type is the ordinary `E-TYPE-MISMATCH` at the section. A field that a later field's type mentions (`size` in `{ size: Nat, small: size < 10 }`) can't be replaced alone, so it is `E-RECORD-UPDATE`, with a note that `.size` is read as a field here.
+- **Only plain fields.** A library that takes a record's own field and not a field of a field says so with a condition, `[auto plain: field.steps.length = 1]`, which a nested field fails when compiled (`E-AUTO-FALSE`).
+
+Examples: `examples/accept/field-value.sw`; `examples/reject/field-value-no-such-field.sw`, `field-value-method.sw`, `field-value-call.sw`, `field-value-wrong-type.sw`, `field-value-dependent.sw`, `field-value-not-a-record.sw`, `field-value-plain-only.sw`. The rule is `crates/elab/src/field_value.rs`.
+
 ### Operator sections
 
 An operator in brackets with one operand left out is a function of that operand (D1193), and an operator alone is a function of two (D1195). Haskell's sections, with `-` excluded.

@@ -1,5 +1,5 @@
 -- Chapter 4: functions.
-import Std (Function, List, Memo, Nat, Option, Recall, Set, Text)
+import Std (FieldOf, Function, List, Memo, Nat, Option, Recall, Set, Text)
 
 -- begin lambdas
 def increment: Nat → Nat := n => n + 1
@@ -119,6 +119,17 @@ test "an operator section" := [1, 5, 2, 8].filter (> 3) == [5, 8]
 test "the argument on the right" := [1, 2].map (10 +) == [11, 12]
 test "a bare operator" := [1, 2, 3].foldLeft 0 (+) == 6
 -- end sections
+
+-- begin fields
+type Pet = { name: Text, legs: Nat }
+
+def column (field: FieldOf Pet a): Text := field.at
+
+def renamed (pet: Pet): Pet := (.name: FieldOf Pet Text).put pet "Rex"
+
+test "a section is the field where one is expected" := column (.name) == "name" ∧ column (.legs) == "legs"
+test "a field can replace what it names" := (renamed { name = "Fido", legs = 4 }).name == "Rex"
+-- end fields
 
 -- begin local
 def sumOfSquares (n: Nat): Nat :=

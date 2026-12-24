@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-A-FIELD] Error: `Parcel` has no field `ownr`
+   ╭─[ reject/field-value-no-such-field.sw:8:36 ]
+   │
+ 8 │ def owner: FieldOf Parcel Text := .ownr
+   │                                    ──┬─  
+   │                                      ╰─── a field is expected here
+   │ 
+   │ Note: the fields of `Parcel`: `owner`, `sender`
+───╯

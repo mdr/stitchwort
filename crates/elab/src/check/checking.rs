@@ -1687,6 +1687,13 @@ pub(super) fn lambda_not_function(
     span: Span,
     expected: &Value,
 ) -> Result<Term> {
+    // A getter section where the library's `FieldOf` is expected is the
+    // field itself (`field_value.rs`).
+    if expr.section_name().is_some()
+        && let Some(term) = crate::field_value::section(cx, expr, expected)?
+    {
+        return Ok(term);
+    }
     let shadowed = lambda_shadow(cx, names, span)?;
     let error = cx.error(
         "E-TYPE-MISMATCH",
