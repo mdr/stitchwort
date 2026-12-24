@@ -243,7 +243,8 @@ enum Last {
 /// Which last tries are worth making after a try.
 #[derive(Default)]
 struct Wants {
-    /// [`Last::Closing`]: a case had a variable of an empty type in scope.
+    /// [`Last::Closing`]: a case had a variable of an empty type in scope,
+    /// or a step in `t` was left to it ([`left_to_last_try`]).
     closing: Cell<bool>,
     /// [`Last::Inside`]: a stuck call of computation type was split.
     inside: Cell<bool>,
@@ -355,6 +356,18 @@ impl Run {
     fn limit(&self) -> usize {
         if self.thrifty { THRIFTY_CASES } else { CASES }
     }
+}
+
+/// Whether a way of proving that is tried only where every other fails has
+/// to wait here: inside `cases`' `t`, tried in each case, where a failure
+/// tells `cases` to go on splitting. It is then told that the first of its
+/// last tries, which all take such steps, is worth making.
+pub(crate) fn left_to_last_try(cx: &Ctx) -> bool {
+    let run = cx.cases.as_ref().filter(|run| run.last == Last::No);
+    if let Some(run) = run {
+        run.wants.closing.set(true);
+    }
+    run.is_some()
 }
 
 #[derive(Default)]

@@ -3,11 +3,11 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-MATCH-MOTIVE] Error: generalising this `match`'s scrutinee makes its type ill-formed
-    ╭─[ reject/match-if-decision-getlt.sw:20:5 ]
+    ╭─[ reject/match-if-decision-getlt.sw:20:3 ]
     │
- 20 │ ╭─▶     match fits: position < xs.length with
+ 20 │ ╭─▶   match fits: position < xs.length with
     ┆ ┆   
- 22 │ ├─▶       | False => byComputing
+ 22 │ ├─▶     | False => { label = 2 }
     │ │                                  
     │ ╰────────────────────────────────── this `match`
     │     

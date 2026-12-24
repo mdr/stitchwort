@@ -1,10 +1,10 @@
 -- expect-error: E-MATCH-MOTIVE
 
--- `f.unfold` shows `if … then xs.getLt position else …`, whose first
--- branch's proof depends on the decision, so a `match` on the condition
--- can't generalise it. The error's note points to `match induct (pick xs
--- position)`, which splits along the function's own cases instead.
-import Std (Eq, List, Nat, Option)
+-- The type's `if` uses the condition's proof in its first branch, so a
+-- `match` on the condition that gives data can't generalise it (one in a
+-- proof can: `examples/accept/match-if-decision-getlt.sw`). The error's note
+-- names the cases of the function the type mentions.
+import Std (List, Nat)
 
 def pick (xs: List Nat) (position: Nat): Nat
     decreasing position
@@ -13,10 +13,10 @@ def pick (xs: List Nat) (position: Nat): Nat
   else if position = 0 then 0
   else pick xs (position - 1)
 
-theorem pickInside ∀ (xs: List Nat) (position: Nat)
-    (inside: position < xs.length):
-    Some (pick xs position) = xs.get position :=
-  rewrite pick.unfold xs position then
-    match fits: position < xs.length with
-      | True => byComputing
-      | False => byComputing
+type Labelled (n: Nat) = { label: Nat }
+
+def labelled (xs: List Nat) (position: Nat):
+    Labelled (if inside: position < xs.length then xs.getLt position else pick xs position) :=
+  match fits: position < xs.length with
+    | True => { label = 1 }
+    | False => { label = 2 }
