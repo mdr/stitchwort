@@ -58,6 +58,9 @@ pub(super) struct Lib {
     pub(super) refute: DefId,
     pub(super) decidable_not: DefId,
     pub(super) not_not_of: DefId,
+    /// `Nat.decEq`, `Int.decEq` and `Bool.decEq`: the decisions of the
+    /// equations a double negation is read through.
+    pub(super) dec_eq: [DefId; 3],
     /// `Decidable.ifAndTest`, `ifAndBranch` and `ifAndIntro`.
     if_and: [DefId; 3],
     /// `Decidable.ifNotAndTest`, `ifNotAndBranch` and `ifNotAndIntro`.
@@ -520,6 +523,11 @@ impl Lib {
                 .ok_or_else(|| missing("Std.Decidable.refute"))?,
             decidable_not: def("Std.Decidable.not")?,
             not_not_of: def("Std.Decidable.notNotOf")?,
+            dec_eq: [
+                def("Std.Nat.decEq")?,
+                def("Std.Int.decEq")?,
+                def("Std.Bool.decEq")?,
+            ],
             if_and: [
                 def("Std.Decidable.ifAndTest")?,
                 def("Std.Decidable.ifAndBranch")?,
