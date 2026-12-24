@@ -15,7 +15,7 @@ type NewLoan = { book: SafeNat, reader: SafeNat }
 type Numbered = { @[json.digits] id: Nat }
 
 --| Today, as days since the start of 1970.
-def today (): {Clock} Nat := (Clock.now ()).toSeconds / 86400
+def today (): {Clock} Nat := (Clock.now ()).date.days.toNat
 
 def Paths.loan: Path Nat := Path.from "loans" |> .hole (Hole.nat "id") |> .at "return"
 

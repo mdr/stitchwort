@@ -281,14 +281,12 @@ def Http.Response.withHeader (response: Http.Response) (name value: Text)
 --| A moment as HTTP writes one, to the second, in GMT (RFC 9110 §5.6.7):
 --| `Sun, 06 Nov 1994 08:49:37 GMT`.
 def Http.Date.text (instant: Instant): Text :=
-  let seconds := instant.toSeconds
-  let date: Date := { days = (seconds / 86400).toInt }
-  let (year, month, day) := date.civil
-  let weekday := "${date.weekday}".take 3
+  let (year, month, day) := instant.date.civil
+  let weekday := "${instant.date.weekday}".take 3
   let name :=
     (["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].get (month - 1)).getOr ""
   let two := (n: Nat) => (Nat.toText n).padLeft 2 '0'
-  "${weekday}, ${two day} ${name} ${year.toText.padLeft 4 '0'} ${two (seconds % 86400 / 3600)}:${two (seconds % 3600 / 60)}:${two (seconds % 60)} GMT"
+  "${weekday}, ${two day} ${name} ${year.toText.padLeft 4 '0'} ${two instant.hour}:${two instant.minute}:${two instant.second} GMT"
 
 --| The response with a `date` header saying `now`, unless it has one
 --| already: what a server adds as it sends (RFC 9110 §6.6.1).
@@ -747,9 +745,9 @@ test "Http: a masked header is still read and compared by its value" :=
   (one.headers.get "cookie", one == two, "${one.headers}" == "${two.headers}") == (Some "a=1", False, True)
 
 test "Http.Date.text: the RFC's example, the first second, a leap day and a year's last second" :=
-  [784111777, 0, 951782400, 1709251199, 4102444799].map (seconds => Http.Date.text (Instant.ofSeconds seconds))
-    == ["Sun, 06 Nov 1994 08:49:37 GMT", "Thu, 01 Jan 1970 00:00:00 GMT", "Tue, 29 Feb 2000 00:00:00 GMT",
-      "Thu, 29 Feb 2024 23:59:59 GMT", "Thu, 31 Dec 2099 23:59:59 GMT"]
+  [784111777, 0, -1, 951782400, 1709251199, 4102444799].map (seconds => Http.Date.text (Instant.ofSeconds seconds))
+    == ["Sun, 06 Nov 1994 08:49:37 GMT", "Thu, 01 Jan 1970 00:00:00 GMT", "Wed, 31 Dec 1969 23:59:59 GMT",
+      "Tue, 29 Feb 2000 00:00:00 GMT", "Thu, 29 Feb 2024 23:59:59 GMT", "Thu, 31 Dec 2099 23:59:59 GMT"]
 
 test "Http: a response is dated once, and one that has a date keeps it" :=
   let dated := (Http.ok "hi").dated (Instant.ofSeconds 784111777)
