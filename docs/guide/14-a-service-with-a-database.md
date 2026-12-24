@@ -473,6 +473,13 @@ The first can be forgotten, so `tables := Tables.all` has it made at the start a
 
 With both checks made, a service never runs statements against tables other than the ones its theorems were about.
 
+**PostgreSQL's own constraints.** The library's tables know keys, unique columns and references. Two other kinds of constraint are beyond them, and are treated differently:
+
+- A *check* (`check (starts < ends)`). The model doesn't know it. The service starts, with one line that lists the checks. A write that breaks one is a `Fail`, so a 500, and nothing of its transaction is saved. No theorem speaks of such a write, since theorems are about a database that doesn't fail. If a caller can cause it, test the condition in the handler first and answer a 422.
+- An *exclusion constraint* (`exclude using gist (…)`, "no two bookings overlap"). The service refuses to start beside one, and `schema` says so when it writes the file. The better cure is to keep the rule in the program: a transaction that reads the bookings in the way before it adds one, with a theorem stated with `Sql.keeps`, and no constraint. The other is to accept the stop by name, `accepted := ["bookings: the constraint no_overlap: EXCLUDE …"]`, copied from the first line of the message. Then a write the constraint refuses is a 500.
+
+An insert is answered `Taken` only when a row does share a key that the table value declares. When PostgreSQL adds no row for any other reason, the insert fails, and the reason lists the table's constraints.
+
 **Migrations.** The tables are made by numbered SQL files; this service has one, [examples/workshop/migrations/0001_workshop.sql](examples/workshop/migrations/0001_workshop.sql), two `create table` statements. They are run by a program of their own, [examples/workshop-migrate.sw](examples/workshop-migrate.sw), a few lines round `Sql.Migrate.command`:
 
 <!-- snippet: workshop-migrate.sw@main -->

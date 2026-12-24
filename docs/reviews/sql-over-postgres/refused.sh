@@ -31,4 +31,22 @@ psql -h 127.0.0.1 -p "$port" -U desk -d desk -q -c "insert into loans values (-5
 "$stitchwort" run "$here/refused.sw" -- "$port" unread
 echo "loans from 90 on as psql reads them (id|book):"
 psql -h 127.0.0.1 -p "$port" -U desk -d desk -At -c "select id, book from loans where id >= 90 order by id" | sed 's/^/  /'
+# Rules the program doesn't declare, for which PostgreSQL also gives an
+# insert no row: never `Taken` (SW-8230). Job 1 is (1, 'red', null).
+undeclared() {
+  echo "$1:"
+  psql -h 127.0.0.1 -p "$port" -U desk -d postgres -q -c "drop database if exists bikes" 2> /dev/null
+  createdb -h 127.0.0.1 -p "$port" -U desk bikes
+  printf '%s;\n' "create table jobs (id bigint primary key, bike text not null, owner text)" "$2" |
+    psql -h 127.0.0.1 -p "$port" -U desk -d bikes -q
+  shift 2
+  "$stitchwort" run "$here/taken.sw" -- "$port" bikes "$@"
+}
+undeclared "a unique bike, declared" "create unique index one_bike on jobs (bike)" bike given red ""
+undeclared "a unique index that takes RED for red" "create collation nocase (provider = icu, locale = 'und-u-ks-level2', deterministic = false); create unique index one_bike on jobs (bike collate nocase)" bike given RED ""
+undeclared "the same, accepted by name" "create collation nocase (provider = icu, locale = 'und-u-ks-level2', deterministic = false); create unique index one_bike on jobs (bike collate nocase)" bike given RED "" "jobs: the unique index one_bike compares by the collation nocase, which is nondeterministic: it takes texts for equal that the model holds apart, so it refuses rows the model saves"
+undeclared "a unique bike that includes the owner, declared as a key of both" "create unique index one_bike on jobs (bike) include (owner)" both given red ada
+undeclared "a unique bike the program doesn't declare, its tables not given" "create unique index one_bike on jobs (bike)" hidden left red ""
+undeclared "an exclusion constraint, accepted by name" "alter table jobs add constraint one_bike exclude (bike with =)" none given red "" "jobs: the constraint one_bike: EXCLUDE USING btree (bike WITH =)"
+undeclared "a number already used, of a database that makes them" "drop table jobs; create table jobs (id bigint generated always as identity primary key, bike text not null, owner text); insert into jobs overriding system value values (1, 'red', null)" numbered left blue ""
 pg_ctl stop -m fast -D "$data" > /dev/null

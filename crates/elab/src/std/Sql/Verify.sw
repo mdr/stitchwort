@@ -40,8 +40,8 @@ import Postgres.Status (Idle)
 --| - on one of the schema's tables: a trigger, a rule, row security, a
 --|   reference that cascades or sets null, a deferrable constraint, an
 --|   exclusion constraint, a reference over several columns, a unique
---|   index that is partial, over an expression, `nulls not distinct` or
---|   invalid. Each can change or hide rows, or refuse a write, where the
+--|   index that is partial, over an expression, `nulls not distinct`,
+--|   invalid, or compares by a nondeterministic collation. Each can change or hide rows, or refuse a write, where the
 --|   model does not;
 --| - a migration the program was built with has not run on the
 --|   database, named by its file; or the database's record of
@@ -54,13 +54,18 @@ import Postgres.Status (Idle)
 --| - a column the schema doesn't have that may be null or has a
 --|   default: the library names its columns in every statement, and
 --|   never reads or writes this one;
---| - a check on one side only: the model knows no checks either way,
---|   and a write a check refuses fails aloud.
+--| - the checks, one line for those the schema has and one for each that
+--|   is on one side only: the model knows no checks either way, and a
+--|   write a check refuses fails aloud (`error 23514`), with nothing of
+--|   it saved. A theorem about a handler is about a database that doesn't
+--|   fail, so none of them speaks of such a write.
 --|
 --| Indexes that are not unique are not read: they change no answer.
 --|
 --| A stop the author has looked at and accepts is passed by naming it,
---| word for word, with [`Sql.Verify.Report.allowing`].
+--| word for word, with [`Sql.Verify.Report.allowing`]. For a unique or an
+--| exclusion constraint the program doesn't declare that is safe: an
+--| insert it refuses is a failure and never `Taken` ([`Sql.Sharing`]).
 --|
 --| **The cost.** One round trip (nine catalogue queries in one write) and,
 --| when the schema names its migrations and the database keeps a record
@@ -71,12 +76,23 @@ import Postgres.Status (Idle)
 --| the others, a line each for the log.
 type Sql.Verify.Report = { stops: List Text, notes: List Text }
 
+--| The line that names a stop: its first.
+def Sql.Verify.named (stop: Text): Text := stop.lines.head.getOr stop
+
+--| Whether the author listed the stop.
+def Sql.Verify.isAccepted (accepted: List Text) (stop: Text): Bool :=
+  stop ∈ accepted || Sql.Verify.named stop ∈ accepted
+
 --| The report with the stops listed in `accepted`, word for word, moved
 --| to the notes: for a difference the author has looked at and takes
---| on themselves (a trigger that only writes an audit table, say).
+--| on themselves (a trigger that only writes an audit table, say). A stop
+--| of several lines, whose others say why, is named by its first.
 def Sql.Verify.Report.allowing (report: Sql.Verify.Report) (accepted: List Text): Sql.Verify.Report := {
-  stops = report.stops.filter (stop => stop ∉ accepted),
-  notes = [for stop in report.stops, if stop ∈ accepted => "accepted: ${stop}"] ++ report.notes
+  stops = report.stops.filter (stop => !(Sql.Verify.isAccepted accepted stop)),
+  notes = [
+    for stop in report.stops, if Sql.Verify.isAccepted accepted stop => "accepted: ${Sql.Verify.named stop}",
+    ..report.notes
+  ]
 }
 
 --| Every line of the report, the stops first.
@@ -92,7 +108,7 @@ def Sql.Schema.compared (schema: Sql.Schema) (tables: List Sql.Described): Sql.V
   stops = tables.flatMap (table => table.faults schema),
   notes = match tables with
     | [] => [
-      if !schema.tables.isEmpty => "the program's tables were not compared with the schema: give them to `Sql.overPostgres`, as `tables := [Jobs.table.described, …]`"
+      if !schema.tables.isEmpty => "the program's tables were not compared with the schema, so a unique column that a table value leaves out is only found when an insert it refuses fails: give them to `Sql.overPostgres`, as `tables := [Jobs.table.described, …]`"
     ]
     | _ =>
       [ for shape in schema.tables,
@@ -259,7 +275,20 @@ def Sql.Verify.Seen.against (seen: Sql.Verify.Seen) (schema: Sql.Schema): Sql.Ve
         (.name == name)) => "${name} is in the database and not in the schema: the library never touches it"
     ]
     | _ => [])
-  { stops = tables.flatMap .stops, notes = tables.flatMap .notes ++ others }
+  -- One line for them all: the service can do nothing about each, and a schema may have many.
+  let checks: List Text :=
+    [ for wanted in schema.tables,
+          check in (seen.catalogue.table wanted.name).fst.checks,
+          if check ∈ wanted.checks =>
+      "${wanted.name} ${check}" ]
+  {
+    stops = tables.flatMap .stops,
+    notes = [
+      ..tables.flatMap .notes,
+      ..others,
+      if !checks.isEmpty => "the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: ${checks.joinWith "; "}"
+    ]
+  }
 
 --| Whether the database is one the schema's migrations have not begun
 --| on: it has none of the schema's tables, and no record of migrations.
@@ -551,6 +580,41 @@ test "Sql.verify: a text column under a nondeterministic collation stops the ser
         | (Err why, after) => ("not read: ${why}", after))
   let unchecked := "note: the schema names no migrations: whether all have run was not checked"
   said [] == ("stop: ${stop}\n${unchecked}", []) ∧ said [stop] == ("note: accepted: ${stop}\n${unchecked}", [])
+
+test "Sql.Verify: an exclusion constraint stops a service with the reason and the cures, and is accepted by its first line; an index under a nondeterministic collation stops it too" :=
+  let constraint := (name kind shown: Text) => ["pets", name, kind, "name", "", "", " ", " ", "false", shown].map Some
+  let seen: Sql.Verify.Seen := {
+    catalogue = {
+      relations = [["pets", "r"].map Some],
+      columns = [["pets", "id", "20", "bigint", "true"].map Some, ["pets", "name", "25", "text", "false"].map Some],
+      constraints = [
+        ["pets", "pets_pkey", "p", "id", "", "", " ", " ", "false", "PRIMARY KEY (id)"].map Some,
+        constraint "one_name" "x" "EXCLUDE USING btree (name WITH =)",
+        constraint "named" "c" "CHECK ((name <> ''))"
+      ],
+      indexes = [["pets", "pets_name", "name", "false", "false", "false", "true", "nocase"].map Some],
+      triggers = []
+    },
+    rules = [],
+    secured = [],
+    given = [],
+    recordKept = False
+  }
+  let wanted: Sql.Schema := {
+    tables = Sql.Verify.Tests.pets.tables.map (table =>
+      { table | unique = [["name"]], checks = ["CHECK ((name <> ''))"] })
+  }
+  let excluded := "pets: the constraint one_name: EXCLUDE USING btree (name WITH =)"
+  let report := seen.against wanted
+  report.stops
+    == [
+      "${excluded}${Sql.Migrate.unknownRule}",
+      "pets: the unique index pets_name compares by the collation nocase, which is nondeterministic: it takes texts for equal that the model holds apart, so it refuses rows the model saves"
+    ]
+    ∧ report.notes
+      == ["the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: pets CHECK ((name <> ''))"]
+    ∧ (report.allowing [excluded]).stops.length == 1
+    ∧ (report.allowing [excluded]).notes.head == Some "accepted: ${excluded}"
 
 test "Sql.Verify: a column the database numbers passes when the schema says so, and stops on one side only" :=
   let seen: Bool → Sql.Verify.Seen := numbered =>
