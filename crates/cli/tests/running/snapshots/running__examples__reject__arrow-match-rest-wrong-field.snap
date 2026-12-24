@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/arrow-match-rest-wrong-field.sw:23:19 ]
+    │
+ 23 │       Ok ({ key = weight, weight = key }, after)
+    │                   ───┬──  
+    │                      ╰──── expected `Nat`, but this has type `Option Nat`
+────╯

@@ -4434,6 +4434,123 @@ impl Elaborator {
         }
     }
 
+    /// Before an attempt at the body of the declaration `key`: forgets the
+    /// last attempt's unknowns, the helpers it declared that weren't kept,
+    /// and what it noted for itself. `others` is how many bad branches'
+    /// errors there were before the first attempt.
+    fn start_body_attempt(&mut self, key: &str, others: usize) {
+        self.clear_metas();
+        self.forget_failed_attempt();
+        *self.decl.owner.borrow_mut() = vec![key.to_string()];
+        self.attempt.local_keys.borrow_mut().clear();
+        self.attempt.branch_errors.borrow_mut().truncate(others);
+        build::start_attempt(self);
+        self.decl.preadmitted.borrow().deferred.set(false);
+    }
+
+    /// Runs `attempt`, the elaboration of a body, which
+    /// [`Self::start_body_attempt`] has prepared; if it left a row in
+    /// another order than a written row has
+    /// ([`effects::rows_out_of_order`]), runs it once more with each such
+    /// row given all its abilities at once, sorted, and that body, if it
+    /// checks, is the answer (SW-7986). The same program then names the
+    /// same row however its lines are ordered, which is what lets a law
+    /// about a service be matched against the service
+    /// (`Http.Routes.everyRespond _ …`).
+    ///
+    /// A body that failed is tried again too: it may have failed only by
+    /// comparing its own row, in the order it performs things, with one of
+    /// a definition whose rows were sorted this way. Not after an error
+    /// that no other way avoids, or one that only says the body isn't
+    /// finished.
+    ///
+    /// The second attempt also counts as failed if a row it seeded ended
+    /// with other abilities than its seed
+    /// ([`effects::seeded_rows_hold_their_seeds`]): the seed reached a row
+    /// it wasn't taken from.
+    ///
+    /// If the second attempt fails, the first is run again as it was and is
+    /// the answer, its terms or its error, so nothing that checks is
+    /// refused and no message changes. Each further attempt has the
+    /// declaration's limits afresh and isn't charged to it: the
+    /// declaration pays for one, as before. A deadline or the stack that
+    /// runs out in one is the declaration's too.
+    ///
+    /// One retry for the whole body, like [`Self::settle_retried`], so calls
+    /// inside calls don't multiply. It is run for each pass of
+    /// [`Self::local_retries`]' loop, inside the body's other retries, so a
+    /// body is checked three times as often as without it, at most.
+    /// Between attempts everything the last
+    /// noted is taken back: its unknowns and helpers
+    /// ([`Self::start_body_attempt`]), its warnings, and what it left for
+    /// the editor and the lints.
+    fn rows_in_order<T>(
+        &mut self,
+        key: &str,
+        others: usize,
+        attempt: &mut impl FnMut(&mut Self) -> Result<T>,
+    ) -> Result<T> {
+        let warnings = self.unit.warnings.len();
+        let lambda_warnings = self.attempt.lambda_warnings.borrow().len();
+        let lint_facts = self.pending_lint_facts();
+        let step_lines = self.decl.step_lines.borrow().len();
+        let refused = self.decl.preadmitted.borrow().marks.refused.len();
+        let first = attempt(self);
+        if !self.decl.row_seeds.borrow().is_empty() {
+            return first;
+        }
+        if let Err(e) = &first
+            && (undo::fatal(e) || e.code == goals::UNFINISHED)
+        {
+            return first;
+        }
+        let seeds = effects::rows_out_of_order(self);
+        let Some(at) = seeds.first().map(|seed| seed.span) else {
+            return first;
+        };
+        drop(first);
+        let mut again = |e: &mut Self| {
+            e.drop_goals_since(0);
+            e.drop_local_types_since(0);
+            e.drop_steps_since(0);
+            e.drop_probe_pending();
+            e.drop_refs_since(0);
+            e.drop_lint_facts_since(lint_facts);
+            e.unit.warnings.truncate(warnings);
+            (e.attempt.lambda_warnings.borrow_mut()).truncate(lambda_warnings);
+            e.decl.step_lines.borrow_mut().truncate(step_lines);
+            (e.decl.preadmitted.borrow_mut().marks.refused).truncate(refused);
+            e.start_body_attempt(key, others);
+            let limits = e.kernel.machine.budget.limits();
+            let saved = e.kernel.machine.budget.start_attempt(limits);
+            let result = attempt(e);
+            // What it passes on (the stack, a deadline) is the declaration's.
+            let _ = e.kernel.machine.budget.restore_attempt(saved);
+            result
+        };
+        let fired = retries::fire_unfailed(retries::Site::RowOrder, at);
+        effects::trace_seeds(self, &seeds);
+        *self.decl.row_seeds.borrow_mut() = seeds;
+        // A seed that reached a row it wasn't taken from leaves that row
+        // wider than the body makes it: such a check isn't kept.
+        let second = again(self).and_then(|second| {
+            if effects::seeded_rows_hold_their_seeds(self) {
+                Ok(second)
+            } else {
+                Err(Diagnostic::error(
+                    "E-INTERNAL",
+                    "a row was given abilities its body doesn't perform",
+                ))
+            }
+        });
+        fired.outcome(&second);
+        self.decl.row_seeds.borrow_mut().clear();
+        match second {
+            Ok(second) => Ok(second),
+            Err(_) => again(self),
+        }
+    }
+
     /// [`Self::with_local_retries`]'s loop. A body that fails where a
     /// test fact is expected and a proof of its reading is given is also
     /// tried again, with the fact built there (`build.rs`).
@@ -4456,17 +4573,11 @@ impl Elaborator {
         let mut previous: Option<Diagnostic> = None;
         loop {
             self.forget_not_found_since(warned);
-            self.clear_metas();
-            self.forget_failed_attempt();
-            *self.decl.owner.borrow_mut() = vec![key.to_string()];
-            self.attempt.local_keys.borrow_mut().clear();
-            self.attempt.branch_errors.borrow_mut().truncate(others);
-            build::start_attempt(self);
-            self.decl.preadmitted.borrow().deferred.set(false);
+            self.start_body_attempt(key, others);
             let fired = (previous.take())
                 .map(|first| retries::fire(retries::Site::LocalRetries, None, &first));
             let defs_before = self.kernel.env.def_count();
-            let result = attempt(self);
+            let result = self.rows_in_order(key, others, attempt);
             if let Some(fired) = fired {
                 fired.outcome(&result);
             }

@@ -384,13 +384,21 @@ impl<'e> Ctx<'e> {
         } else {
             (expected_shown, found_shown, false)
         };
+        // Or only in where a computation was moved to another order of its
+        // row's abilities, which isn't printed either: a call moved there
+        // and back is the call again only once it runs.
+        let moves = (!hidden && expected_shown == found_shown)
+            .then(|| (self.show_moves(expected), self.show_moves(found)))
+            .filter(|(e, f)| e != f);
+        let moved = moves.is_some();
+        let (expected_shown, found_shown) = moves.unwrap_or((expected_shown, found_shown));
         // A long type is shown as declared, and the two sides one above the
         // other with the parts they agree on left out.
         let long = |shown: &str| shown.chars().count() > LONG_MISMATCH;
         // Read back from its value, calls kept: the term itself may hold
         // what elaborating the statement made (`(x => x < h) (n * s)` for
         // `n * s < h`).
-        let written = if !hidden && long(&expected_shown) {
+        let written = if !hidden && !moved && long(&expected_shown) {
             self.goal_as_written(expected).and_then(|goal| {
                 let value = self.eval(&goal).ok()?;
                 stitchwort_core::value::quote_as_written_shown(&self.g(), self.level(), &value)
@@ -405,11 +413,15 @@ impl<'e> Ctx<'e> {
             Some(goal) => self.show_term(goal),
             None => expected_shown,
         };
-        let rows = (!hidden && (long(&expected_shown) || long(&found_shown)))
-            .then(|| self.mismatch_rows(written.as_deref(), expected, found, full_bool))
-            .flatten();
-        let difference = rows
-            .is_some()
+        let rows = if moved {
+            // Whole: leaving out what agrees would leave out the moves.
+            Some(format!("{}{expected_shown}{}{found_shown}", ROWS.0, ROWS.1))
+        } else {
+            (!hidden && (long(&expected_shown) || long(&found_shown)))
+                .then(|| self.mismatch_rows(written.as_deref(), expected, found, full_bool))
+                .flatten()
+        };
+        let difference = (rows.is_some() && !moved)
             .then(|| self.folded_difference(written.as_deref(), expected, found))
             .flatten()
             // An unknown not worked out is no mistake to name: it would
@@ -485,6 +497,8 @@ impl<'e> Ctx<'e> {
                 "the two types differ only in arguments the compiler fills in, shown here in \
                  `[brackets]` (an implicit or instance argument; proofs are never compared)",
             )
+        } else if moved {
+            d.with_note(MOVES_NOTE)
         } else {
             // The printed sides may hide where they differ: the same text,
             // or parts shown as `…`.
@@ -1361,6 +1375,16 @@ pub(super) fn difference_note(found: pretty::Difference) -> String {
         found.left, found.right
     )
 }
+
+/// The note under a mismatch whose sides print the same but for the moves
+/// of computations between rows.
+pub(super) const MOVES_NOTE: &str = "the two types read the same as written; they differ in \
+     where a computation is moved to a row with the same abilities in another order, shown here \
+     as `(… as {…})`. A row keeps its abilities in an order: one written out is sorted, and \
+     `{A | e}` keeps `A` first. A computation that can't run yet (a call on variables, a \
+     `match` on something unknown) moved to another order and back isn't equal to itself by \
+     computing: state both facts with the same moves, about the same function at the same \
+     type, or prove this one by `cases` on what the computation decides";
 
 /// How [`Ctx::mismatch_rows`] begins each row.
 pub(super) const ROWS: (&str, &str) = ("expected: ", "\n   found: ");

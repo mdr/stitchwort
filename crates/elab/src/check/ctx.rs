@@ -1597,6 +1597,17 @@ impl<'e> Ctx<'e> {
         }
     }
 
+    /// [`Ctx::show`], with each move of a computation to another order of
+    /// its row's abilities shown ([`pretty::value_for_message_moves_in`]).
+    pub fn show_moves(&self, value: &Value) -> String {
+        let g = self.g();
+        let names = self.shown_names(false);
+        match self.with_taken_proofs(value) {
+            Some(shown) => pretty::value_for_message_moves_in(&g, self.e, &names, &shown),
+            None => pretty::value_for_message_moves_in(&g, self.e, &names, value),
+        }
+    }
+
     /// [`Ctx::show_hidden`], with `Bool` facts written in full
     /// ([`Ctx::show_full_bool`]).
     pub fn show_hidden_full_bool(&self, value: &Value) -> String {

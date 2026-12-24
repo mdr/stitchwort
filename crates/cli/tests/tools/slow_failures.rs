@@ -52,7 +52,11 @@ const STUCK_TREES_LIMIT: u64 = 40_000_000;
 /// the body of, with every retry, though the `match` had failed already
 /// and was about to be checked another way: over 300 million steps for
 /// `item` on 24 Dec 2026, and 23,411,258 once a failed arm is left alone
-/// for the rest of that try (SW-7996).
+/// for the rest of that try (SW-7996). The arms failed at first because
+/// the `match` is read by `<-`, whose `Result.map` had its type unknown
+/// where `tokens` is in scope: 8,912,838 once the arms are checked with
+/// that unknown kept from depending on `tokens`, which no retry follows
+/// (SW-8043).
 #[test]
 fn an_arm_of_many_cases_that_fails_at_first_checks_within_the_limit() {
     let (checked, stderr) = checked_within(
@@ -67,4 +71,4 @@ fn an_arm_of_many_cases_that_fails_at_first_checks_within_the_limit() {
     assert!(checked, "the file checks:\n{stderr}");
 }
 
-const MANY_CASES_LIMIT: u64 = 60_000_000;
+const MANY_CASES_LIMIT: u64 = 15_000_000;

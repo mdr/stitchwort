@@ -1192,6 +1192,59 @@ fn sigint_keeps_the_output_so_far_machine() {
     a_signal_keeps_the_output_so_far(&["--machine"], nix::sys::signal::Signal::SIGINT);
 }
 
+/// Prints a line, reads a number from standard input (3 in the tests, so
+/// the count isn't known when compiling), then gives `Text.repeat "ab"`,
+/// held as a function value, a count of two to the seventieth: no runner
+/// can make the text, and each says so once it has printed what came
+/// before. Shared with `build.rs`, for the same program built.
+pub(crate) const REPEATS_PAST_MEMORY: &str = "import Std (IO, List, Nat, Text)\n\n\
+     def main(): {IO} () :=\n  \
+       IO.print \"first line\"\n  \
+       let n := match IO.readLine() with\n    \
+         | Some line => line.toNat.getOr 0\n    \
+         | None => 0\n  \
+       let slow := Text.repeat \"ab\"\n  \
+       let small := [1].map slow\n  \
+       IO.print (Nat.toText (small.map .length).sum)\n  \
+       let big := [Nat.pow 2 (n + 67)].map slow\n  \
+       IO.print (Nat.toText (big.map .length).sum)\n";
+
+/// SW-8052: a native given a count past any memory through a function
+/// value ends native code's run as the machine's, out of resources with the
+/// lines before it printed and the same exit status. (On an arm64 Mac the
+/// run died of `SIGSEGV` with nothing printed: the apply stub released as
+/// many values as a word of stack it never set said.)
+#[test]
+fn a_repeat_past_memory_ends_native_code_as_it_ends_the_machine() {
+    if !cfg!(feature = "native") {
+        return;
+    }
+    let path = source_file("repeats-past-memory.sw", REPEATS_PAST_MEMORY);
+    let ran = |flag: &str| {
+        let mut command = common::cli_with("run", &[flag]);
+        command.args(["--cache-dir", CACHE]).arg(&path);
+        let mut child = spawn(
+            command
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped()),
+        );
+        let _ = child.stdin.take().unwrap().write_all(b"3\n");
+        child.wait_with_output().expect("run stitchwort")
+    };
+    let (machine, native) = (ran("--machine"), ran("--native"));
+    assert_eq!(stdout(&machine), "first line\n2\n", "{}", stderr(&machine));
+    assert_eq!(machine.status.code(), Some(2));
+    assert!(
+        stderr(&machine).starts_with("[E-RESOURCE] Error: ran out of resources: "),
+        "{}",
+        stderr(&machine)
+    );
+    assert_eq!(stdout(&native), stdout(&machine), "{}", stderr(&native));
+    assert_eq!(native.status.code(), machine.status.code(), "{native:?}");
+    assert_eq!(stderr(&native), stderr(&machine));
+}
+
 /// SW-5130: native code is kept in the cache directory (`native-code`,
 /// `stitchwort_native::code_cache`), so a second run of an unchanged
 /// program compiles none of it, and runs as the first did.

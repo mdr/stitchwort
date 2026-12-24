@@ -19,6 +19,7 @@ use stitchwort_rt::host::table::IO_OPERATIONS;
 use stitchwort_syntax::Diagnostic;
 
 use crate::driver::Session;
+use crate::meanings::{Marks, Meaning};
 use crate::run::Main;
 
 /// Something a program can do outside itself.
@@ -53,6 +54,9 @@ pub struct Trust {
     pub unnamed: Vec<String>,
     /// The natives it reaches, by name.
     pub natives: Vec<Native>,
+    /// The meanings given to SQL text that it reaches
+    /// ([`crate::meanings`]).
+    pub meanings: Vec<Meaning>,
 }
 
 impl Session {
@@ -99,7 +103,12 @@ impl Session {
             .collect();
         natives.sort_by(|a, b| a.name.cmp(&b.name));
         natives.dedup_by(|a, b| a.name == b.name);
+        let marks = Marks::of(g);
+        let meanings = (marks.reached(g, main.term()).into_iter())
+            .map(|giver| marks.describe(self, g, giver))
+            .collect();
         Ok(Trust {
+            meanings,
             operations,
             unnamed: reached.unnamed.iter().map(|id| name(*id)).collect(),
             natives,
@@ -130,6 +139,14 @@ impl Trust {
             count(self.natives.len(), "definition")
         ));
         wrapped(&mut out, self.natives.iter().map(|n| n.name.as_str()));
+        if !self.meanings.is_empty() {
+            out.push_str(&format!(
+                "  {} to SQL text, which nothing checks against the text:\n",
+                count(self.meanings.len(), "meaning given")
+                    .replace("meaning givens", "meanings given")
+            ));
+            wrapped(&mut out, self.meanings.iter().map(|m| m.name.as_str()));
+        }
         out
     }
 
@@ -137,7 +154,7 @@ impl Trust {
     pub fn detail(&self) -> String {
         let mut out = String::from(
             "What `main` trusts beyond the kernel\n\n\
-             The kernel checks every definition and proof. Two things about a running\n\
+             The kernel checks every definition and proof. These things about a running\n\
              program are outside what it checks.\n\n\
              1. What the program can do outside itself. A program touches the world only\n   \
              through the operations below, and these are the ones `main` can reach\n   \
@@ -182,6 +199,29 @@ impl Trust {
                 out.push_str(&format!("   {kind}\n"));
             }
             out.push_str(&format!("     {:width$}  {}\n", native.name, native.at));
+        }
+        if !self.meanings.is_empty() {
+            out.push_str(
+                "\n3. Meanings given to SQL text. A statement written as SQL text is run by the\n   \
+                 database as written. On the model, where tests and proofs are, it is answered\n   \
+                 by a function its author wrote beside it. Nothing checks the function against\n   \
+                 the text: a theorem about the program holds on a database only as far as they\n   \
+                 agree. Each is named by the definition that gives the meaning:\n",
+            );
+            let width = (self.meanings.iter())
+                .map(|m| m.name.len())
+                .max()
+                .unwrap_or(0);
+            for meaning in &self.meanings {
+                let text = match meaning.text == meaning.name {
+                    true => "of the text written in it".to_string(),
+                    false => format!("of the text `{}`", meaning.text),
+                };
+                out.push_str(&format!(
+                    "     {:width$}  {}  {text}\n",
+                    meaning.name, meaning.at
+                ));
+            }
         }
         out
     }

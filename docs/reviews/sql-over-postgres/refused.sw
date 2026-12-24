@@ -7,7 +7,7 @@
 -- ways. refused.sh runs it, with the tables' foreign keys named by hand,
 -- not as PostgreSQL would name them.
 
-import Std (Bool, Clock, Fail, IO, List, Nat, Net, Option, Postgres, Result, Sql, Text, Throw)
+import Std (Bool, Clock, Entropy, Fail, IO, List, Nat, Net, Option, Postgres, Result, Sql, Text, Throw)
 import Std.Sql.Way (Kept, Reversed)
 
 type Book = { id: Nat }
@@ -160,7 +160,7 @@ def trial (): {Sql Library, Fail} List Text :=
 
 def onModel (way: Sql.Way): Result (List Text) Text := (Sql.onModel start way (() => Fail.toResult trial)).snd
 
-def run (settings: Postgres.Settings): {Net, Clock, IO} () :=
+def run (settings: Postgres.Settings): {Net, Clock, Entropy, IO} () :=
   match Fail.toResult (() => Sql.overPostgres settings schema trial) with
     | Err why => IO.print "failed: ${why}"
     | Ok lines =>
@@ -170,6 +170,7 @@ def run (settings: Postgres.Settings): {Net, Clock, IO} () :=
 
 def main (): {IO, Fail, Partial} () := match IO.args () with
   | [port] if port.toNat.isSome => Net.real (() =>
-    Clock.real (() =>
-      run { address = { host = "127.0.0.1", port = port.toNat.getOr 0 }, user = "desk", database = "desk" }))
+    Entropy.system (() =>
+      Clock.real (() =>
+        run { address = { host = "127.0.0.1", port = port.toNat.getOr 0 }, user = "desk", database = "desk" })))
   | _ => IO.print "usage: PORT"

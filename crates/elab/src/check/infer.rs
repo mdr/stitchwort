@@ -1456,6 +1456,11 @@ pub(super) struct InferredRow {
 /// the row is total, until a body that runs something partial is checked
 /// again ([`with_own_row`]).
 pub(super) fn inferred_row(cx: &Ctx) -> Result<InferredRow> {
+    inferred_row_with(cx, &effects::RowNeeds::default())
+}
+
+/// [`inferred_row`]'s unknowns, before what the row is known to need.
+fn unknown_row(cx: &Ctx) -> Result<InferredRow> {
     let evaluated = |unknown: Term| -> Result<(Term, Value)> {
         let value = cx.eval(&unknown)?;
         Ok((unknown, value))
@@ -1469,7 +1474,7 @@ pub(super) fn inferred_row(cx: &Ctx) -> Result<InferredRow> {
 
 /// [`inferred_row`], holding what `needs` says from the start.
 fn inferred_row_with(cx: &Ctx, needs: &effects::RowNeeds) -> Result<InferredRow> {
-    let mut inferred = inferred_row(cx)?;
+    let mut inferred = unknown_row(cx)?;
     if let Some(row) = needs.row(cx, inferred.row.1.clone())? {
         inferred.row = (cx.quote_folded(&row)?, row);
     }

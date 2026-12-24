@@ -1,0 +1,64 @@
+honest: signed in | left script: 0 | password seen: False
+no mechanisms: sign-in abandoned: the server offers , not SCRAM-SHA-256 | left script: 0 | password seen: False
+lower-case mechanism: sign-in abandoned: the server offers scram-sha-256, not SCRAM-SHA-256 | left script: 0 | password seen: False
+PLUS only: sign-in abandoned: the server offers SCRAM-SHA-256-PLUS, not SCRAM-SHA-256 | left script: 0 | password seen: False
+mechanism with a prefix: sign-in abandoned: the server offers SCRAM-SHA-256x, xSCRAM-SHA-256, not SCRAM-SHA-256 | left script: 0 | password seen: False
+SASL continue before SASL: signing in didn't finish: the server broke the protocol's order: Authentication came while signing in | left script: 0 | password seen: False
+SASL final before SASL: signing in didn't finish: the server broke the protocol's order: Authentication came while signing in | left script: 0 | password seen: False
+MD5: the server asks for method 5, which is not supported yet | left script: 0 | password seen: False
+accepted at once (skips SCRAM): sign-in abandoned: the server let us in without proving it knows the password | left script: 0 | password seen: False
+cleartext asked: sign-in abandoned: the server asks for the password itself, which the settings don't allow sending | left script: 0 | password seen: False
+truncated ask: signing in didn't finish: no whole answer came in time | left script: 0 | password seen: False
+asks twice at once: signing in didn't finish: the server broke the protocol's order: Authentication came while signing in | left script: 1 | password seen: False
+asks then accepted at once: sign-in abandoned: the server didn't prove it knows the password | left script: 1 | password seen: False
+says nothing: signing in didn't finish: no whole answer came in time | left script: 0 | password seen: False
+nonce only starts right: sign-in abandoned: the server's nonce doesn't begin with ours | left script: 0 | password seen: False
+nonce shorter than ours: sign-in abandoned: the server's nonce doesn't begin with ours | left script: 0 | password seen: False
+nonce empty: sign-in abandoned: the server's nonce doesn't begin with ours | left script: 0 | password seen: False
+bad base64 salt: sign-in abandoned: the server's first message isn't as SCRAM has it | left script: 0 | password seen: False
+salt with a space: sign-in abandoned: the server's first message isn't as SCRAM has it | left script: 0 | password seen: False
+count 0: sign-in abandoned: the server's iteration count isn't as SCRAM has it | left script: 0 | password seen: False
+count 00: sign-in abandoned: the server's iteration count isn't as SCRAM has it | left script: 0 | password seen: False
+count empty: sign-in abandoned: the server's iteration count isn't as SCRAM has it | left script: 0 | password seen: False
+count -1: sign-in abandoned: the server's iteration count isn't as SCRAM has it | left script: 0 | password seen: False
+count +5: sign-in abandoned: the server's iteration count isn't as SCRAM has it | left script: 0 | password seen: False
+count in full-width digits: sign-in abandoned: the server's iteration count isn't as SCRAM has it | left script: 0 | password seen: False
+count over the limit: sign-in abandoned: the server names more than 1000000 iterations | left script: 0 | password seen: False
+count of 19 digits: sign-in abandoned: the server names more than 1000000 iterations | left script: 0 | password seen: False
+count 2^64: sign-in abandoned: the server names more than 1000000 iterations | left script: 0 | password seen: False
+m= first: sign-in abandoned: the server's first message isn't as SCRAM has it | left script: 0 | password seen: False
+e= as first: sign-in abandoned: the server's first message isn't as SCRAM has it | left script: 0 | password seen: False
+r twice: sign-in abandoned: the server's first message isn't as SCRAM has it | left script: 0 | password seen: False
+s twice: sign-in abandoned: the server's first message isn't as SCRAM has it | left script: 0 | password seen: False
+reordered: sign-in abandoned: the server's first message isn't as SCRAM has it | left script: 0 | password seen: False
+i missing: sign-in abandoned: the server's first message isn't as SCRAM has it | left script: 0 | password seen: False
+empty: sign-in abandoned: the server's first message isn't as SCRAM has it | left script: 0 | password seen: False
+truncated: sign-in abandoned: the server's first message isn't as SCRAM has it | left script: 0 | password seen: False
+not UTF-8: sign-in abandoned: the server's first message isn't as SCRAM has it | left script: 0 | password seen: False
+asks SASL again instead of first: signing in didn't finish: the server broke the protocol's order: Authentication came while signing in | left script: 0 | password seen: False
+cleartext asked after SCRAM began: signing in didn't finish: the server broke the protocol's order: Authentication came while signing in | left script: 0 | password seen: False
+accepted after our first: sign-in abandoned: the server didn't prove it knows the password | left script: 0 | password seen: False
+final instead of first: signing in didn't finish: the server broke the protocol's order: Authentication came while signing in | left script: 0 | password seen: False
+signature one byte short: sign-in abandoned: the server didn't prove it knows the password | left script: 0 | password seen: False
+signature one byte long: sign-in abandoned: the server didn't prove it knows the password | left script: 0 | password seen: False
+signature empty: sign-in abandoned: the server didn't prove it knows the password | left script: 0 | password seen: False
+signature last bit flipped: sign-in abandoned: the server didn't prove it knows the password | left script: 0 | password seen: False
+final empty: sign-in abandoned: the server's last message isn't as SCRAM has it | left script: 0 | password seen: False
+final with v second: sign-in abandoned: the server's last message isn't as SCRAM has it | left script: 0 | password seen: False
+accepted before final: sign-in abandoned: the server didn't prove it knows the password | left script: 0 | password seen: False
+accepted, then the right final: sign-in abandoned: the server didn't prove it knows the password | left script: 0 | password seen: False
+first message repeated: signing in didn't finish: the server broke the protocol's order: Authentication came while signing in | left script: 0 | password seen: False
+right final twice: signing in didn't finish: the server broke the protocol's order: Authentication came while signing in | left script: 0 | password seen: False
+right final, no 'accepted', then ready: signing in didn't finish: the server broke the protocol's order: ParameterStatus came while signing in | left script: 0 | password seen: False
+right final, then cleartext asked: signing in didn't finish: the server broke the protocol's order: Authentication came while signing in | left script: 0 | password seen: False
+right final, then SASL asked again: signing in didn't finish: the server broke the protocol's order: Authentication came while signing in | left script: 0 | password seen: False
+right final, then error: sign-in refused: error 28P01 | left script: 0 | password seen: False
+right final, then hangs up: signing in didn't finish: no whole answer came in time | left script: 0 | password seen: False
+final truncated: signing in didn't finish: no whole answer came in time | left script: 0 | password seen: False
+nonce exactly ours (server adds nothing): signed in | left script: 0 | password seen: False
+empty salt: signed in | left script: 0 | password seen: False
+count 1: signed in | left script: 0 | password seen: False
+i twice: signed in | left script: 0 | password seen: False
+leading zeros: signed in | left script: 0 | password seen: False
+m= after i: signed in | left script: 0 | password seen: False
+clear allowed: SCRAM begun then accepted unproven: sign-in abandoned: the server didn't prove it knows the password | left script: 0 | password seen: False

@@ -886,6 +886,106 @@ fn a_program_that_touches_nothing_says_so_and_a_library_says_nothing() {
     );
 }
 
+/// A program with SQL text given a meaning three ways: by `.meaning` of a
+/// named text (`others`), by a record built by hand with its text inside
+/// (`everyone`), and by a definition nothing reaches (`unused`).
+const MEANT: &str = r#"import Std (Fail, IO, Sql, byDecision)
+import Std.Sql.Kind (TextKind)
+import Std.Sql.Way (Kept)
+
+def schema: Sql.Schema := {
+  tables = [
+    {
+      name = "seats",
+      columns = [{ name = "who", kind = TextKind, nullable = False }],
+      key = ["who"],
+      unique = [],
+      references = []
+    }
+  ]
+}
+
+def othersText: Sql.Checked schema Text Text := {
+  written = Sql.written "select who from seats where who <> $1" (Sql.Shape.of ((who: Text) => who) |> .column "who" (who => who)),
+  fits = byDecision
+}
+
+def others: Sql.Meant schema (List Text) Text Text :=
+  othersText.meaning (me way seats => way.arrange (seats.filter (who => !(who == me))))
+
+def everyone: Sql.Meant schema (List Text) Text Text := {
+  checked = {
+    written = Sql.written "select who from seats where who = $1" (Sql.Shape.of ((who: Text) => who) |> .column "who" (who => who)),
+    fits = byDecision
+  },
+  means = _ way seats => way.arrange seats
+}
+
+def unused: Sql.Meant schema (List Text) Text Text := othersText.meaning (_ _ seats => seats)
+
+theorem leavesMeOut: (Sql.onModel ["ada", "bob"] Kept (() => Fail.toResult (() => others.fetch "ada"))).snd = Ok ["bob"] :=
+  byComputing
+
+theorem clean (n: Nat): n + 0 = n := arithmetic
+
+def main (): {IO} () :=
+  let seated := Sql.onModel ["ada", "bob"] Kept (() => Fail.toResult (() => others.fetch "ada" ++ everyone.fetch "ada"))
+  IO.print "${seated.snd.isOk}"
+"#;
+
+/// The audit names the meanings `main` reaches, the hand-built one
+/// included, and under each theorem the ones it rests on; what nothing
+/// reaches and a theorem about numbers get no line (SW-8064).
+#[test]
+fn meanings_given_to_sql_text_are_listed_for_main_and_under_theorems() {
+    let (code, out) = audit_file("trust-meanings", MEANT, &[]);
+    assert_eq!(code, 0, "{out}");
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(
+        lines[..2],
+        [
+            "✓ leavesMeOut",
+            "    rests on the meaning `others` (a.sw:22) gives to the text `othersText`, which nothing checks against the text",
+        ]
+    );
+    let at = (lines.iter())
+        .position(|l| l.contains("given to SQL text"))
+        .unwrap_or_else(|| panic!("{out}"));
+    assert_eq!(
+        lines[at..],
+        [
+            "  2 meanings given to SQL text, which nothing checks against the text:",
+            "    others, everyone",
+            "audited 2 theorems: 0 failed, 0 with warnings, 2 passed",
+        ]
+    );
+    let (_, out) = audit_file("trust-meanings-detail", MEANT, &["--trust"]);
+    let from = out
+        .find("3. Meanings given to SQL text.")
+        .unwrap_or_else(|| panic!("{out}"));
+    assert_eq!(
+        &out[from..],
+        "3. Meanings given to SQL text. A statement written as SQL text is run by the\n   \
+         database as written. On the model, where tests and proofs are, it is answered\n   \
+         by a function its author wrote beside it. Nothing checks the function against\n   \
+         the text: a theorem about the program holds on a database only as far as they\n   \
+         agree. Each is named by the definition that gives the meaning:\n     \
+         others    a.sw:22  of the text `othersText`\n     \
+         everyone  a.sw:25  of the text written in it\n\
+         audited 2 theorems: 0 failed, 0 with warnings, 2 passed\n"
+    );
+    let (_, out) = audit_file("trust-meanings-json", MEANT, &["--json"]);
+    let json: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(json["trust"][0]["meanings"][1]["name"], "everyone");
+    let theorems = json["theorems"].as_array().unwrap();
+    let rests = |name: &str| {
+        let theorem = (theorems.iter()).find(|t| t["name"] == name).unwrap();
+        theorem["meanings"].clone()
+    };
+    assert_eq!(rests("leavesMeOut")[0]["text"], "othersText");
+    assert!(rests("clean").is_null(), "{out}");
+}
+
 #[test]
 fn json_lists_what_main_trusts() {
     let (code, out) = audit_file("trust-json", TOUCHES, &["--json"]);

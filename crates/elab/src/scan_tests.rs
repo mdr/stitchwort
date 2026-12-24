@@ -378,7 +378,7 @@ const ALLOWED: &[Allowed] = &[
         file: "crates/elab/src/module.rs",
         rule: Rule::Text,
         needle: "",
-        count: 2,
+        count: 3,
         reason: "note de-duplication and placement; shaping",
     },
     Allowed {

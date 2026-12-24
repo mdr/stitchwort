@@ -1,0 +1,25 @@
+An experiment, not for merging as it is (it names the abilities by text):
+`Fail` and `Throw` sort first in every row, so a written row that has them,
+`{Throw ApiError, Fail, Sql Library}`, is in the order of `{Throw ApiError,
+Fail | e}`, and nothing is moved between a service and its routes.
+
+--- a/crates/elab/src/lib.rs
++++ b/crates/elab/src/lib.rs
+@@ fn ability (where `AbilityInfo::order` is made)
+             order: (
+                 !ability_key.starts_with("Std."),
+-                self.unit
+-                    .path(&scope::display(&ability_key).into())
+-                    .to_string(),
++                {
++                    let path = self
++                        .unit
++                        .path(&scope::display(&ability_key).into())
++                        .to_string();
++                    if path == "Std.Fail" || path == "Std.Throw" {
++                        format!("\u{1}{path}")
++                    } else {
++                        path
++                    }
++                },
+             ),

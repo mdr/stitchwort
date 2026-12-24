@@ -9,7 +9,7 @@
 --
 -- output.txt is what run.sh printed against PostgreSQL 18.7, this
 -- program's part last.
-import Std (Bool, Clock, IO, List, Nat, Net, Option, Postgres, Result, Sql, Text, Throw)
+import Std (Bool, Clock, Entropy, IO, List, Nat, Net, Option, Postgres, Result, Sql, Text, Throw)
 import Std.Postgres.Ended (Saved, Declined, NotSaved, NobodyKnows)
 import Std.Sql.Value (Null, Words, Whole, Flag)
 
@@ -207,11 +207,12 @@ def parcels (connection: Postgres.Connection): {Net, Clock, IO} () :=
   let _ := events.close
   ()
 
-def main (): {IO} () := Net.real (() =>
-  Clock.real (() =>
-    match (IO.args ()).map .toNat with
-      | [Some port] =>
-        (match Postgres.connect { address = { host = "127.0.0.1", port }, user = "desk", database = "desk" } with
-          | Err failure => IO.print "can't connect: ${failure.describe}"
-          | Ok connection => parcels connection)
-      | _ => IO.print "usage: stitchwort run parcels.sw -- PORT"))
+def main (): {IO} () := Entropy.system (() =>
+  Net.real (() =>
+    Clock.real (() =>
+      match (IO.args ()).map .toNat with
+        | [Some port] =>
+          (match Postgres.connect { address = { host = "127.0.0.1", port }, user = "desk", database = "desk" } with
+            | Err failure => IO.print "can't connect: ${failure.describe}"
+            | Ok connection => parcels connection)
+        | _ => IO.print "usage: stitchwort run parcels.sw -- PORT")))
