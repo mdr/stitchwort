@@ -1,6 +1,7 @@
 # An OpenAPI document from `routes`
 
-**Status:** a paper, 24 December 2026. Nothing here is built. Labels:
+**Status:** a paper, 24 December 2026. Step 1 of §3 is built (SW-7825:
+`Http.OpenApi.document` in `std/Http/OpenApi.sw`); the rest is not. Labels:
 **[run]** run for this paper with the batch 12 compiler and main's std;
 **[read]** read in the repo; **[web]** read on the page linked.
 

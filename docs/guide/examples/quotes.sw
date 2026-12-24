@@ -155,3 +155,10 @@ theorem quoteNeverOver ∀ (ask: Ask) (given: Quote)
       match Zone.of ask.postcode with
         | Some zone => rewrite <- Result.okInjective answered then Tariff.neverOver zone weight
 -- end answered-never-over
+
+-- begin described
+test "the service, described for other tools" :=
+  let document := Http.OpenApi.document "Quotes" "1" routes
+  Http.OpenApi.operations document == ["POST /quotes", "GET /zones/{id}", "HEAD /zones/{id}"]
+    ∧ Http.OpenApi.undefined document == []
+-- end described
