@@ -669,7 +669,7 @@ def main(): {IO} () := Clock.real (() => Env.real (() => IO.print (greeting ()))
 
 In the playground there is no environment, so every variable reads as not set.
 
-`Clock.now` is the time of day, which the machine's owner can set, so it may jump either way. To measure how long something took, or whether a time limit has passed, take two readings of `Clock.elapsed ()`, a `Duration` that only goes forward. `Clock.pause (Duration.ofMillis 200)` waits (under `--js`, whole milliseconds, rounded up). Under `Clock.fixed` and `Clock.ticking` a pause returns at once and moves `elapsed` on by its length, so a test of code that waits takes no time. The playground can't wait: there `Clock.pause` stops the run with "this runner can't perform `clock.pause`".
+`Clock.now` is the time of day, which the machine's owner can set, so it may jump either way. To measure how long something took, or whether a time limit has passed, take two readings of `Clock.elapsed ()`, a `Duration` that only goes forward. `Clock.pause (Duration.ofMillis 200)` waits (under `--js`, whole milliseconds, rounded up). Under `Clock.fixed` and `Clock.ticking` a pause returns at once and moves `elapsed` on by its length, so a test of code that waits takes no time. The playground can't wait: there `Clock.pause` stops the run with "this runner can't perform `clock.pause`, which waits for a length of time".
 
 ### The network
 
@@ -679,7 +679,7 @@ A `receive` answers `Arrived bytes` with whatever has come so far, at most 64 Ki
 
 `Net.close` hangs up at once. If the caller has sent bytes the program hasn't received, that can cost the caller the answer just sent, so a server that answers and hangs up calls `Net.finishSending socket` first: it says no more will be sent, the caller sees the end of the answer, and the program goes on receiving until `Closed` (or a time limit), then closes.
 
-`main` puts the real network on with `Net.real`; a test uses `Net.scripted`, which takes what each caller says, in order, and gives back what each one heard, so the loop is tested with no socket and no waiting. A scripted caller with nothing left to say is silent, and when no caller is left `accept` answers `Stopping`, which ends the loop. A network cuts what a caller says wherever it likes, so test a reader with `Net.Step.inPieces 1 bytes` (the same bytes, one at a time) as well as with the whole; and check each caller's `reset` afterwards, which is `True` if the program closed it with bytes still unsaid, when a real caller can lose its answer:
+`main` puts the real network on with `Net.real` (a browser has no sockets, so the playground refuses such a program before it starts, saying which definition listens: `E-WEB-HOST`); a test uses `Net.scripted`, which takes what each caller says, in order, and gives back what each one heard, so the loop is tested with no socket and no waiting. A scripted caller with nothing left to say is silent, and when no caller is left `accept` answers `Stopping`, which ends the loop. A network cuts what a caller says wherever it likes, so test a reader with `Net.Step.inPieces 1 bytes` (the same bytes, one at a time) as well as with the whole; and check each caller's `reset` afterwards, which is `True` if the program closed it with bytes still unsaid, when a real caller can lose its answer:
 
 <!-- snippet: net.sw -->
 ```stitchwort

@@ -15,7 +15,7 @@
 
 use serde::Serialize;
 use stitchwort_core::DefId;
-use stitchwort_rt::host::table::IO_OPERATIONS;
+use stitchwort_rt::host::table::{self, IO_OPERATIONS};
 use stitchwort_syntax::Diagnostic;
 
 use crate::driver::Session;
@@ -103,6 +103,34 @@ impl Session {
             operations,
             unnamed: reached.unnamed.iter().map(|id| name(*id)).collect(),
             natives,
+        })
+    }
+}
+
+/// A vital host operation that a program can reach and its runner can't
+/// perform ([`Session::needs`]).
+#[derive(Clone)]
+pub struct Needed {
+    pub operation: &'static table::Operation,
+    /// The first definition found that performs it.
+    pub by: String,
+}
+
+impl Session {
+    /// For a runner that can't perform every host operation (the
+    /// playground): the first operation the program run from `main` can
+    /// reach that is vital ([`table::Operation::vital`]) and that `has`
+    /// says the runner lacks, so that the program is refused before it
+    /// starts and not half way. `None` too when what it reaches can't be
+    /// found: the run then says why.
+    pub fn needs(&self, main: &Main, has: impl Fn(&table::Operation) -> bool) -> Option<Needed> {
+        let g = &self.elab.ev();
+        let reached =
+            stitchwort_rt::lower::reached(g, self.elab.options.limits, main.term()).ok()?;
+        let (operation, by) = (reached.host.iter()).find(|(op, _)| op.vital && !has(op))?;
+        Some(Needed {
+            operation,
+            by: g.def(*by).name().to_string(),
         })
     }
 }

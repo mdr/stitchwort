@@ -113,7 +113,11 @@ pub struct Operation {
     /// can reach it (`stitchwort audit --trust`): a verb phrase with the
     /// program as its subject, no capital and no full stop.
     pub does: &'static str,
-    pub native: fn(&mut HostState, Wire) -> Wire,
+    /// Its body, or `None` where this build can't perform it (sockets
+    /// anywhere but Unix, a wait in a browser). The row is there all the
+    /// same, so that every build can name the operation and say what it
+    /// does.
+    pub native: Option<fn(&mut HostState, Wire) -> Wire>,
     /// For the JavaScript runner: a function from the argument to the
     /// answer, with `null` for `Absent`, a `bigint`, a string, an array of
     /// these, or a `Uint8Array` for `Bytes`. `None` if that runner can't
@@ -126,18 +130,55 @@ pub struct Operation {
     /// become requests answered later once a program does several things
     /// at a time, and that must never be performed in place.
     pub waits: bool,
+    /// Whether a program that can reach it has nothing useful to do
+    /// without it, as a service that can't listen. A runner that lacks a
+    /// vital operation refuses such a program before it starts; one that
+    /// lacks another runs the program, and stops it if the operation is
+    /// performed. "Can reach" counts a handler for every operation it
+    /// holds, so only an operation that a handler's every use begins with
+    /// may be vital.
+    pub vital: bool,
 }
 
 /// Every host operation. A new one is a row here and a wrapper in the
 /// library; the `host_table` test checks each name the library uses is one.
+/// A body where there are sockets, and none elsewhere.
+#[cfg(unix)]
+macro_rules! on_unix {
+    ($body:expr) => {
+        Some($body)
+    };
+}
+#[cfg(not(unix))]
+macro_rules! on_unix {
+    ($body:expr) => {
+        None
+    };
+}
+
+/// A body everywhere but in a browser.
+#[cfg(not(target_arch = "wasm32"))]
+macro_rules! not_in_a_browser {
+    ($body:expr) => {
+        Some($body)
+    };
+}
+#[cfg(target_arch = "wasm32")]
+macro_rules! not_in_a_browser {
+    ($body:expr) => {
+        None
+    };
+}
+
 pub const TABLE: &[Operation] = &[
     // Microseconds since the start of 1970, as finely as the host tells it.
     Operation {
         name: "clock.now",
         does: "reads the date and time",
-        native: |_, _| Wire::Number(unix_micros().into()),
+        native: Some(|_, _| Wire::Number(unix_micros().into())),
         js: Some("() => BigInt(Date.now()) * 1000n"),
         waits: false,
+        vital: false,
     },
     // Microseconds since the program first asked, on a clock that is never
     // set and never goes back: for time limits, where `clock.now` is for
@@ -145,24 +186,24 @@ pub const TABLE: &[Operation] = &[
     Operation {
         name: "clock.elapsed",
         does: "reads how long the program has been running",
-        native: |state, _| Wire::Number(state.elapsed.micros().into()),
+        native: Some(|state, _| Wire::Number(state.elapsed.micros().into())),
         // The first reading is kept, so that this one counts from it too.
         js: Some(
             "(() => { let start; return () => { const now = process.hrtime.bigint(); start ??= now; return (now - start) / 1000n; }; })()",
         ),
         waits: false,
+        vital: false,
     },
-    // Not in the playground, which can't wait: there the name is no
-    // operation.
-    #[cfg(not(target_arch = "wasm32"))]
+    // Not in the playground, which can't wait.
     Operation {
         name: "clock.pause",
         does: "waits for a length of time",
-        native: pause,
+        native: not_in_a_browser!(pause),
         js: Some(
             "(micros) => { if (typeof micros === \"bigint\" && micros > 0n) { const most = 86400000n; const millis = micros / 1000n + (micros % 1000n === 0n ? 0n : 1n); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(millis > most ? most : millis)); } return null; }",
         ),
         waits: true,
+        vital: false,
     },
     // The value is never put in a message. Each part of one that isn't
     // Unicode reads as U+FFFD, which is what Node has already done to
@@ -170,14 +211,15 @@ pub const TABLE: &[Operation] = &[
     Operation {
         name: "env.get",
         does: "reads an environment variable",
-        native: |_, name| match name {
+        native: Some(|_, name| match name {
             Wire::Words(name) => variable(&name).map_or(Wire::Absent, Wire::Words),
             _ => Wire::Absent,
-        },
+        }),
         js: Some(
             "(name) => (typeof name === \"string\" && typeof process.env[name] === \"string\" ? process.env[name] : null)",
         ),
         waits: false,
+        vital: false,
     },
     // The disk, for `Files.onDisk`: the answers' shapes are in
     // [`crate::files`], and Node's bodies are in [`crate::files::JS`],
@@ -188,30 +230,34 @@ pub const TABLE: &[Operation] = &[
     Operation {
         name: "file.read",
         does: "reads a file",
-        native: |_, argument| crate::files::read_operation(argument),
+        native: Some(|_, argument| crate::files::read_operation(argument)),
         js: Some("__files.read"),
         waits: false,
+        vital: false,
     },
     Operation {
         name: "file.write",
         does: "writes a file",
-        native: |_, argument| crate::files::write_operation(argument),
+        native: Some(|_, argument| crate::files::write_operation(argument)),
         js: Some("__files.write"),
         waits: false,
+        vital: false,
     },
     Operation {
         name: "file.list",
         does: "lists what a folder holds",
-        native: |_, argument| crate::files::list_operation(argument),
+        native: Some(|_, argument| crate::files::list_operation(argument)),
         js: Some("__files.list"),
         waits: false,
+        vital: false,
     },
     Operation {
         name: "file.info",
         does: "asks whether a path is a file or a folder, and how big",
-        native: |_, argument| crate::files::info_operation(argument),
+        native: Some(|_, argument| crate::files::info_operation(argument)),
         js: Some("__files.info"),
         waits: false,
+        vital: false,
     },
     // For tests only: the argument as it arrived, so that each runner's
     // reading and building of a `Host.Wire` can be compared. It must do
@@ -219,104 +265,105 @@ pub const TABLE: &[Operation] = &[
     Operation {
         name: "wire.echo",
         does: "gives its argument back, for tests of the runners",
-        native: |_, wire| wire,
+        native: Some(|_, wire| wire),
         js: Some("(wire) => wire"),
         waits: false,
+        vital: false,
     },
     // Listening sockets (`super::net`, docs/proposals/net.md §2), where
     // there are sockets: on Unix, so not in the playground, and not under
-    // Node. Elsewhere the names are no operation, and a program that asks
-    // for one stops as for any other name the runner doesn't have.
-    #[cfg(unix)]
+    // Node. Elsewhere a program that asks for one stops, and one that can
+    // reach `net.listen` isn't started.
     Operation {
         name: "net.listen",
         does: "starts listening for connections on a port",
-        native: |state, argument| state.net.listen(argument),
+        native: on_unix!(|state, argument| state.net.listen(argument)),
         js: None,
         waits: false,
+        vital: true,
     },
-    #[cfg(unix)]
     Operation {
         name: "net.accept",
         does: "waits for the next caller on a port it listens on",
-        native: |state, argument| state.net.accept(argument),
+        native: on_unix!(|state, argument| state.net.accept(argument)),
         js: None,
         waits: true,
+        vital: false,
     },
-    #[cfg(unix)]
     Operation {
         name: "net.receive",
         does: "reads what a caller has sent on a connection",
-        native: |state, argument| state.net.receive(argument),
+        native: on_unix!(|state, argument| state.net.receive(argument)),
         js: None,
         waits: true,
+        vital: false,
     },
-    #[cfg(unix)]
     Operation {
         name: "net.send",
         does: "sends bytes to a caller on a connection",
-        native: |state, argument| state.net.send(argument),
+        native: on_unix!(|state, argument| state.net.send(argument)),
         js: None,
         waits: true,
+        vital: false,
     },
-    #[cfg(unix)]
     Operation {
         name: "net.finish",
         does: "tells a caller it will send no more",
-        native: |state, argument| state.net.finish(argument),
+        native: on_unix!(|state, argument| state.net.finish(argument)),
         js: None,
         waits: false,
+        vital: false,
     },
-    #[cfg(unix)]
     Operation {
         name: "net.close",
         does: "closes a connection",
-        native: |state, argument| state.net.close(argument),
+        native: on_unix!(|state, argument| state.net.close(argument)),
         js: None,
         waits: false,
+        vital: false,
     },
-    #[cfg(unix)]
     Operation {
         name: "net.stopListening",
         does: "stops listening on a port",
-        native: |state, argument| state.net.stop_listening(argument),
+        native: on_unix!(|state, argument| state.net.stop_listening(argument)),
         js: None,
         waits: false,
+        vital: false,
     },
     // A clean stop: the first signal asks the program to stop, and ends it
     // only after this long (docs/proposals/running-a-service.md §3.2).
-    #[cfg(unix)]
     Operation {
         name: "stop.heed",
         does: "asks to finish its work when told to stop (SIGTERM, Ctrl-C), not be ended at once",
-        native: |state, argument| state.net.heed(argument),
+        native: on_unix!(|state, argument| state.net.heed(argument)),
         js: None,
         waits: false,
+        vital: false,
     },
     // `Words` is what the program is in the middle of, anything else that
     // it has finished: said on the error stream if the stop's limit ends
     // the program meanwhile.
-    #[cfg(unix)]
     Operation {
         name: "stop.doing",
         does: "notes what it is in the middle of, to say so if it is ended while stopping",
-        native: |_, argument| {
+        native: on_unix!(|_, argument| {
             super::stop::doing(match argument {
                 Wire::Words(what) => Some(what),
                 _ => None,
             });
             Wire::Absent
-        },
+        }),
         js: None,
         waits: false,
+        vital: false,
     },
-    #[cfg(unix)]
     Operation {
         name: "stop.asked",
         does: "asks whether it has been told to stop",
-        native: |state, argument| state.net.asked(argument),
+        native: on_unix!(|state, argument| state.net.asked(argument)),
         js: None,
         waits: false,
+        vital: false,
     },
 ];
 
@@ -340,7 +387,7 @@ pub const IO_OPERATIONS: &[(&str, &str)] = &[
     ("printError", "writes a line to standard error"),
 ];
 
-/// The operation called `name`, if this runner has it.
+/// The operation called `name`, whether or not this build can perform it.
 pub fn operation(name: &str) -> Option<&'static Operation> {
     TABLE.iter().find(|op| op.name == name)
 }
@@ -352,9 +399,9 @@ pub fn waits(name: &str) -> bool {
 }
 
 /// Performs the operation called `name` on `argument`: its answer, or
-/// `None` if there is no such operation.
+/// `None` if there is no such operation, or this build can't perform it.
 pub fn perform(state: &mut HostState, name: &str, argument: Wire) -> Option<Wire> {
-    Some((operation(name)?.native)(state, argument))
+    Some((operation(name)?.native?)(state, argument))
 }
 
 /// Where the time comes from. A native build asks the operating system; the
@@ -574,6 +621,20 @@ mod tests {
         let mut rest = String::new();
         caller.read_to_string(&mut rest).expect("read to the end");
         assert_eq!(rest, "pong");
+    }
+
+    /// The rows don't depend on the build; only whether each has a body
+    /// does, and on Unix each has.
+    #[cfg(unix)]
+    #[test]
+    fn every_row_has_a_body_where_there_are_sockets() {
+        for op in TABLE {
+            assert!(op.native.is_some(), "{}", op.name);
+        }
+        let vital: Vec<&str> = (TABLE.iter().filter(|op| op.vital))
+            .map(|op| op.name)
+            .collect();
+        assert_eq!(vital, ["net.listen"]);
     }
 
     #[test]
