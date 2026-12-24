@@ -1,5 +1,5 @@
 {
-  "next": 8066,
+  "next": 8071,
   "tickets": [
     {
       "id": 47,
@@ -77717,7 +77717,7 @@
     {
       "id": 7992,
       "title": "The type of a lambda passed where the expected type is still unknown: take it from later pipes, or say what to write",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77725,7 +77725,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Sql.Shape.of and Sql.choose need their constructor's parameter types written (SW-7973, SW-7974): 'this is a function, but the expected type is _out'.",
+      "body": "Sql.Shape.of and Sql.choose need their constructor's parameter types written (SW-7973, SW-7974): 'this is a function, but the expected type is _out'.\n\nBuilt by inferring the lambda where the expected type is unknown; no hash moved over all examples and projects. Trigger to be decided by kind, not code, before the merge. Model result: Fable, needed fixes (retry decided by an error code), 64 min (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78419,7 +78419,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-8003.",
+      "body": "Found by SW-8003.\n\nNot reproduced by Overmind in some 45 tries; the finder is asked for the failing source.\n\nReproduced from the real source (a record update with plain matches in two fields and named matches in two proof fields); sent to Overmind. Not 'a proof field' alone.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78435,7 +78435,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "match name: e with | None => …, e only in a pending hypothesis; taking it inside the arm fixes it. Found by SW-8003.",
+      "body": "match name: e with | None => …, e only in a pending hypothesis; taking it inside the arm fixes it. Found by SW-8003.\n\nNot reproduced by Overmind in some 45 tries; the finder is asked for the failing source.\n\nReproduced from the real source: another field's match on the same expression, with a lambda in an arm, hides the match. The hypothesis was introduced. Sent to Overmind.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78459,7 +78459,7 @@
     {
       "id": 8037,
       "title": "A failed theorem's one-line 'left:' note puts a long list of texts on one line of up to 8,000 characters: give it SW-7997's form, and say it once",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78467,7 +78467,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-7997: in the theorem form the list appears twice.",
+      "body": "Found by SW-7997: in the theorem form the list appears twice.\n\nModel result: Fable, worked, 55 min with two others not reproduced (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78587,7 +78587,7 @@
     {
       "id": 8045,
       "title": "A lemma used inside Http.Route.onKeeps is refused with 'expected X, found X', both sides printed the same; and how to state a rule over respond is written nowhere",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -78595,7 +78595,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-8030 finding 2: probe-identical-mismatch.sw.txt. everyRespond unifies only with let service: () → {…} Http.Response := () => answer ().",
+      "body": "SW-8030 finding 2: probe-identical-mismatch.sw.txt. everyRespond unifies only with let service: () → {…} Http.Response := () => answer ().\n\nReal mismatch: hidden moves between rows (written rows sorted, the routes' {Throw ApiError, Fail | e} not). Message shows them now. With Fail and Throw sorted first, each route's proof is its handler's lemma (experiment, docs/reviews/SW-8045). Model result: Fable, worked, 49 min (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78667,8 +78667,8 @@
     {
       "id": 8050,
       "title": "cases on a handler keeps a case holding x = Some v and x.isNone = True together, and runs out of steps",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -78916,6 +78916,86 @@
       ],
       "epic": "microservice",
       "body": "Found by SW-8054 and SW-8021. D4171: libraries declare their own marks. Matt's call before building.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8066,
+      "title": "A misfit in a pipeline is reported on the whole of it: Builder.of (a => a + 1) |> .with \"x\" against Builder Nat blames the pipeline, not a + 1",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-7992.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8067,
+      "title": "Rows sort Fail and Throw first, so a handler's lemma fits its route with nothing moved in between",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Orchestrator's call: nothing a user writes changes; terms and hashes do. Experiment docs/reviews/SW-8045/fail-throw-first.patch.txt; needs a marker, not names in text. Note first, own review.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8068,
+      "title": "everyRespond's plain form is refused even with rows in one order: second cause not traced",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "docs/reviews/SW-8045/plain-form-same-order.sw.txt.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8069,
+      "title": "E-REFL should show moves between rows as E-TYPE-MISMATCH now does",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8045.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8070,
+      "title": "Several errors in one declaration for independent parts of a proof (items of a route tuple, parts of ∧)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8045: elaboration stops at the first error; only ? goals are collected. A design change.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
