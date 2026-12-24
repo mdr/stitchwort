@@ -1,5 +1,7 @@
---| The law of [`Bytes.toTextLossy`]: a text's UTF-8 reads back as that
---| text ([`Bytes.utf8LossyRoundTrip`]), with the lemmas it is built from.
+--| The laws of [`Bytes.toTextLossy`]: a text's UTF-8 reads back as that
+--| text ([`Bytes.utf8LossyRoundTrip`]), and bytes that read as text read
+--| the same lossily ([`Bytes.toTextLossyOfToText`]), with the lemmas they
+--| are built from.
 -- A file of its own, so that programs using `Bytes` don't check these
 -- proofs.
 
@@ -292,3 +294,222 @@ theorem Bytes.utf8LossyRoundTrip ∀ (text: Text): text.utf8.toTextLossy = text 
       (Bytes.encodeUtf8 text.toList).length
       (Bytes.encodeUtf8Length text.toList)
   _ = text := Text.fromToList text
+
+-- Bytes the strict decoder accepts
+
+--| A number that is some character's code is a scalar value.
+theorem Char.fromNatScalar ∀ (n: Nat) (char: Char) (found: Char.fromNat n = Some char): Char.isScalar n = True :=
+  if scalar: Char.isScalar n = True then scalar
+  else
+    let none := rewrite Char.fromNat.eq.ifFalse n scalar at found then found
+    Void.impossible (Option.noneNotSome char none)
+
+--| The second byte of three that make a scalar value in its shortest form
+--| is one the lead allows: the code is below the surrogates or above them.
+theorem Bytes.secondOfThreeScalar ∀ (lead second third code: Nat)
+    (sum: code = (lead - 224) * 4096 + (second - 128) * 64 + (third - 128))
+    (leadFrom: 224 ≤ lead)
+    (secondFrom: 128 ≤ second)
+    (secondTo: second ≤ 191)
+    (thirdFrom: 128 ≤ third)
+    (thirdTo: third ≤ 191)
+    (shortest: 2048 ≤ code)
+    (scalar: Char.isScalar code = True):
+    Bytes.secondOfThree lead second = True :=
+  match surrogates: Nat.leq 55296 code with
+    | False => Bytes.secondOfThreeBelow lead second arithmetic arithmetic arithmetic arithmetic
+    | True =>
+      match inside: Nat.leq code 57343 with
+        | False => Bytes.secondOfThreeAbove lead second arithmetic arithmetic arithmetic
+
+--| The second byte of four that make a scalar value in its shortest form
+--| is one the lead allows.
+theorem Bytes.secondOfFourScalar ∀ (lead second third fourth code: Nat)
+    (sum: code = (lead - 240) * 262144 + (second - 128) * 4096 + (third - 128) * 64 + (fourth - 128))
+    (leadFrom: 240 ≤ lead)
+    (secondFrom: 128 ≤ second)
+    (secondTo: second ≤ 191)
+    (thirdFrom: 128 ≤ third)
+    (thirdTo: third ≤ 191)
+    (fourthFrom: 128 ≤ fourth)
+    (fourthTo: fourth ≤ 191)
+    (shortest: 65536 ≤ code)
+    (scalar: Char.isScalar code = True):
+    Bytes.secondOfFour lead second = True :=
+  match surrogates: Nat.leq 55296 code with
+    | False => Bytes.secondOfFourIn lead second arithmetic arithmetic arithmetic arithmetic
+    | True =>
+      match inside: Nat.leq code 57343 with
+        | False => Bytes.secondOfFourIn lead second arithmetic arithmetic arithmetic arithmetic
+
+--| One step of the strict decoder is one step of the lossy one: where the
+--| front of `bytes` is a well-formed character with this code (once the
+--| code is known to be a scalar value), and the strict decoder gave `chars`
+--| from the code and the rest, the lossy decoder gives `chars` too, if it
+--| does for the rest (`next`). The fuel is for the bytes: one for this
+--| character and one for each byte after it.
+theorem Bytes.decodeLossyDecoded ∀ (bytes after: List Nat) (code more: Nat) (chars: List Char) (fuel: Nat)
+    (first: Char.isScalar code = True → Bytes.firstUtf8 bytes = (Some code, Succ more))
+    (dropped: List.drop bytes (Succ more) = after)
+    (strict: Bytes.decoded code (Bytes.decodeUtf8 after) = Some chars)
+    (next: ∀ (tail: List Char) (fuel: Nat) => after.length ≤ fuel
+      → Bytes.decodeUtf8 after = Some tail
+      → Bytes.decodeLossy fuel after = tail)
+    (enough: Succ after.length ≤ fuel):
+    Bytes.decodeLossy fuel bytes = chars :=
+  match scalar: Char.fromNat code with
+    | Some char =>
+      match decodedAfter: Bytes.decodeUtf8 after with
+        | Some tail =>
+          let same := Option.someInjective strict
+          match fuel, enough with
+            | Succ less, fits =>
+              rewrite <- same, first (Char.fromNatScalar code char scalar), scalar, dropped then
+                Eq.cong (Cons char) (next tail less fits byComputing)
+
+--| Where the strict decoder gives characters, the lossy one gives the same,
+--| with fuel for each byte. By the strict decoder's own cases: each character
+--| it accepts is one [`Bytes.firstUtf8`] finds ([`Bytes.decodeLossyDecoded`]),
+--| the second byte's narrower ranges following from the code being a
+--| scalar value in its shortest form.
+theorem Bytes.decodeLossyOfUtf8 ∀ (bytes: List Nat) (chars: List Char) (fuel: Nat)
+    (enough: bytes.length ≤ fuel)
+    (strict: Bytes.decodeUtf8 bytes = Some chars):
+    Bytes.decodeLossy fuel bytes = chars :=
+  match bytes, strict with
+    | [], strict =>
+      rewrite <- Option.someInjective strict then
+        (match fuel with
+          | 0 => byComputing
+          | Succ _ => byComputing)
+    | [lead, ..rest], strict =>
+      match one: Nat.leq (Succ lead) 128 with
+        | True =>
+          Bytes.decodeLossyDecoded
+            [lead, ..rest]
+            rest
+            lead
+            0
+            chars
+            fuel
+            (_ => Bytes.firstUtf8One lead rest one)
+            byComputing
+            strict
+            (tail fuel enough strict => Bytes.decodeLossyOfUtf8 rest tail fuel enough strict)
+            arithmetic
+        | False =>
+          match rest, strict with
+            | [second, ..rest2], strict =>
+              match continues: Bytes.isContinuation second with
+                | True =>
+                  match two: Nat.leq 194 lead && Nat.leq lead 223 with
+                    | True =>
+                      Bytes.decodeLossyDecoded
+                        [lead, second, ..rest2]
+                        rest2
+                        ((lead - 192) * 64 + (second - 128))
+                        1
+                        chars
+                        fuel
+                        (_ => Bytes.firstUtf8Two lead second rest2 one arithmetic arithmetic arithmetic arithmetic)
+                        byComputing
+                        strict
+                        (tail fuel enough strict => Bytes.decodeLossyOfUtf8 rest2 tail fuel enough strict)
+                        arithmetic
+                    | False =>
+                      match rest2, strict with
+                        | [third, ..rest3], strict =>
+                          match continues3: Bytes.isContinuation third with
+                            | True =>
+                              match three: Nat.leq 224 lead && Nat.leq lead 239 with
+                                | True =>
+                                  match shortest: Nat.leq 2048
+                                    ((lead - 224) * 4096 + (second - 128) * 64 + (third - 128)) with
+                                    | True =>
+                                      Bytes.decodeLossyDecoded
+                                        [lead, second, third, ..rest3]
+                                        rest3
+                                        ((lead - 224) * 4096 + (second - 128) * 64 + (third - 128))
+                                        2
+                                        chars
+                                        fuel
+                                        (scalar =>
+                                          Bytes.firstUtf8Three lead second third rest3 one arithmetic arithmetic
+                                            (Bytes.secondOfThreeScalar lead second third
+                                              ((lead - 224) * 4096 + (second - 128) * 64 + (third - 128))
+                                              byComputing
+                                              arithmetic
+                                              arithmetic
+                                              arithmetic
+                                              arithmetic
+                                              arithmetic
+                                              shortest
+                                              scalar)
+                                            arithmetic
+                                            arithmetic)
+                                        byComputing
+                                        strict
+                                        (tail fuel enough strict =>
+                                          Bytes.decodeLossyOfUtf8 rest3 tail fuel enough strict)
+                                        arithmetic
+                                | False =>
+                                  match rest3, strict with
+                                    | [fourth, ..rest4], strict =>
+                                      match continues4: Bytes.isContinuation fourth with
+                                        | True =>
+                                          match four: Nat.leq 240 lead && Nat.leq lead 244 with
+                                            | True =>
+                                              match shortest: Nat.leq 65536
+                                                ((lead - 240) * 262144
+                                                  + (second - 128) * 4096
+                                                  + (third - 128) * 64
+                                                  + (fourth - 128)) with
+                                                | True =>
+                                                  Bytes.decodeLossyDecoded
+                                                    [lead, second, third, fourth, ..rest4]
+                                                    rest4
+                                                    ((lead - 240) * 262144
+                                                      + (second - 128) * 4096
+                                                      + (third - 128) * 64
+                                                      + (fourth - 128))
+                                                    3
+                                                    chars
+                                                    fuel
+                                                    (scalar =>
+                                                      Bytes.firstUtf8Four lead second third fourth rest4 one arithmetic
+                                                          arithmetic arithmetic
+                                                          (Bytes.secondOfFourScalar lead second third fourth
+                                                            ((lead - 240) * 262144
+                                                              + (second - 128) * 4096
+                                                              + (third - 128) * 64
+                                                              + (fourth - 128))
+                                                            byComputing
+                                                            arithmetic
+                                                            arithmetic
+                                                            arithmetic
+                                                            arithmetic
+                                                            arithmetic
+                                                            arithmetic
+                                                            arithmetic
+                                                            shortest
+                                                            scalar)
+                                                          arithmetic
+                                                          arithmetic
+                                                          arithmetic
+                                                          arithmetic)
+                                                    byComputing
+                                                    strict
+                                                    (tail fuel enough strict =>
+                                                      Bytes.decodeLossyOfUtf8 rest4 tail fuel enough strict)
+                                                    arithmetic
+
+--| Bytes that read as text read as the same text lossily:
+--| [`Bytes.toTextLossy`] differs from [`Bytes.toText`] only where that
+--| gives `None`.
+theorem Bytes.toTextLossyOfToText ∀ (bytes: Bytes) (text: Text)
+    (reads: bytes.toText = Some text):
+    bytes.toTextLossy = text :=
+  match strict: Bytes.decodeUtf8 bytes.toNats with
+    | Some chars =>
+      let enough: bytes.toNats.length ≤ bytes.length := arithmetic [List.lengthMap bytes.toList (.value)]
+      rewrite Bytes.decodeLossyOfUtf8 bytes.toNats chars bytes.length enough strict then Option.someInjective reads

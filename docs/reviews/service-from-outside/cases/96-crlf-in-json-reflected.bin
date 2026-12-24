@@ -1,0 +1,5 @@
+POST /quotes HTTP/1.1
+Host: x
+Content-Length: 49
+
+{"postcode":"EH1 1AA","gr\r\nams\u001b[31m":1000}
