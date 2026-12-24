@@ -1,0 +1,15 @@
+# usage: setup.sh DIR   makes the fixture afresh
+d=$1
+chmod -R u+rwx "$d" 2>/dev/null; rm -rf "$d"; mkdir -p "$d/sub" "$d/odd" "$d/closed" "$d/rofolder"
+cd "$d" || exit 1
+printf 'hello\n' > a.txt; : > empty.txt; printf 'full' > empty2.txt; printf 'inner' > sub/inner.txt
+printf 'f\377o' > bad.txt; printf '\357\273\277bom' > bom.txt
+printf 'secret' > noperm.txt; chmod 000 noperm.txt
+printf 'in' > closed/in.txt; chmod 000 closed
+printf 'odd' > "odd/sp ace é😀'\"*?\\.txt"; printf 'nl' > "$(printf 'odd/two\nlines')"; printf 'x' > "$(printf 'odd/bad\377name')" 2>/dev/null
+ln -s a.txt link; ln -s sub sublink; ln -s nowhere-at-all dangling; ln -s loop2 loop1; ln -s loop1 loop2
+printf 'target' > target.txt; ln -s target.txt link2; ln -s made.txt dangling2
+printf 'ro' > readonly.txt; chmod 444 readonly.txt
+printf 'there' > rofolder/there.txt; chmod 555 rofolder
+printf 'mode' > mode640.txt; chmod 640 mode640.txt
+head -c 30000000 /dev/zero | tr '\0' 'a' > big.txt
