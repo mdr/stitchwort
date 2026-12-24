@@ -1,5 +1,5 @@
 {
-  "next": 8011,
+  "next": 8013,
   "tickets": [
     {
       "id": 47,
@@ -77312,7 +77312,7 @@
     {
       "id": 7969,
       "title": "A default parameter is lost when its function is given a total row: 'still waiting for start' at every call that omits it",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -77320,7 +77320,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by the review of SW-7923; older than it for a lone function. docs/reviews/SW-7923-probes/reject/a5-default-alone.sw, a6-default-first-member.sw, a2-defaults.sw.",
+      "body": "Found by the review of SW-7923; older than it for a lone function. docs/reviews/SW-7923-probes/reject/a5-default-alone.sw, a6-default-first-member.sw, a2-defaults.sw.\n\nFixed on lane/SW-7969 (09ad316d88) with SW-7994. Each changes a term for a shape that checks today, to the one another spelling of the same call already gives; review running on Overmind before the merge.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77428,7 +77428,7 @@
     {
       "id": 7976,
       "title": "In a library file, let x <- option fails with an internal error: 'uses std/Monad/Monad.sw, which isn't loaded'",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -77439,12 +77439,14 @@
       "body": "From SW-7965. The loader's reference analysis misses the use.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "6837ec2fbc"
+      ]
     },
     {
       "id": 7977,
       "title": "check --std passes a file whose test body has a type error; only test --std reports it",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -77452,10 +77454,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-7965: Bytes.fromNats [..].append x in a test of Postgres/Tests.sw. See whether check on a program's own file does the same.",
+      "body": "From SW-7965: Bytes.fromNats [..].append x in a test of Postgres/Tests.sw. See whether check on a program's own file does the same.\n\ncheck --std checks the named files' tests (not run); 129 of 129 std files with tests pass. Test bodies stay unlinted (orchestrator's call). Model result: Fable, worked, 60 min with SW-7976 (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "6837ec2fbc"
+      ]
     },
     {
       "id": 7978,
@@ -77724,7 +77728,7 @@
     {
       "id": 7994,
       "title": "A method call that leaves out a last default argument doesn't count as applied when a tuple pattern binds it",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -77774,8 +77778,8 @@
     {
       "id": 7997,
       "title": "A failed faults = [] by decision shows its list cut to the first characters: show a short list of texts whole",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -77858,8 +77862,8 @@
     {
       "id": 8002,
       "title": "A write left as _ isn't inferred from its saved hypothesis, which has already computed to a hidden match",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -77882,7 +77886,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Described in docs/proposals/sql-library.md ('Tidied before the ability is built on it'): deliverRecorded would go from 15 lines to about 5 (estimated). Also setRow/Keeps lemmas for change and delete.",
+      "body": "Described in docs/proposals/sql-library.md ('Tidied before the ability is built on it'): deliverRecorded would go from 15 lines to about 5 (estimated). Also setRow/Keeps lemmas for change and delete.\n\nThe lemmas for change and delete are in (SW-8004's lane); the tactic remains.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77890,7 +77894,7 @@
     {
       "id": 8004,
       "title": "Sql: an insert whose key the database makes, answering the new row, with a meaning a proof can use",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77901,12 +77905,14 @@
       "body": "docs/proposals/sql-ability.md, question 3 (orchestrator's call: the caller supplies the number in the first version, generated keys next).\n\nSql.Made and Sql.Add: the number is one no row has, nothing more promised; two gaps on the model; checked on PostgreSQL 18.7. SW-8003's change and delete lemmas are in too. Model result: Fable, worked, 14 min (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "34c8295cdd"
+      ]
     },
     {
       "id": 8005,
       "title": "Six places where Std.Sql's model and PostgreSQL differ: a change of an absent row, a column set twice, values past what a column holds, a refusal with no steps",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77917,7 +77923,9 @@
       "body": "Found by task test:postgres (SW-7995); docs/reviews/postgres-conformance/agreement.sw, the cases named known:. The first is wrong in meaning (the server says Taken where the model saves); the rest are server errors where the model answers.\n\nAll six fixed; agree.sh 495 comparisons a database, 0 differences. Sql.Write.refused; thenRefused's statement gains the refused case (a law hours old, orchestrator's call).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "2249731800"
+      ]
     },
     {
       "id": 8006,
@@ -77954,7 +77962,7 @@
     {
       "id": 8008,
       "title": "On connecting, compare the live database with Schema.current, before the service listens",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77962,10 +77970,12 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "typed-database.md section 3, step 4; Sql.Migrate.catalogue and Catalogue.read (SW-8001) are the parts. Trust list item 3 of sql-ability.md. SW-7999 stage 2 plans a comparison: use this.",
+      "body": "typed-database.md section 3, step 4; Sql.Migrate.catalogue and Catalogue.read (SW-8001) are the parts. Trust list item 3 of sql-ability.md. SW-7999 stage 2 plans a comparison: use this.\n\nSql.verify: stops where a library statement could be answered otherwise than the model says, notes for the rest; 13 to 16 ms, one or two round trips; run on PostgreSQL 18.7. Model result: Fable, worked, 13 min (est. 35).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "d5122a3b27"
+      ]
     },
     {
       "id": 8009,
@@ -77995,6 +78005,38 @@
       ],
       "epic": "microservice",
       "body": "docs/proposals/sql-ability/made-keys.sw has it written out, about 25 lines. After SW-7999 stage 2.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8011,
+      "title": "The editor checks a library file without its tests, as check --std did before SW-7977",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "crates/driver/src/live.rs and at.rs use check_library_targets. Also: core files' tests aren't checked by check --std core/X.sw.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8012,
+      "title": "The written schema file carries each migration's number, file and hash, so a deployed service checks them without the files",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-8008. Also clearer words for a narrower type and for a database ahead of the program.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
