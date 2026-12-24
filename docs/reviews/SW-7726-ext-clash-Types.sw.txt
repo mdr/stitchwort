@@ -1,0 +1,24 @@
+namespace Probe.Types
+import Std (Nat, Text, DecEq, Decidable, Eq, Ord, Bool)
+
+type Weight = { grams: Nat, ok: 1 ≤ grams ∧ grams ≤ 30000 }
+
+-- a type with its own hand-written lemma and instances in its module
+type Grade = { mark: Nat, ok: mark ≤ 100 ∨ mark = 999 }
+
+theorem Grade.ext ∀ (a b: Grade) (same: a.mark = b.mark): a = b :=
+  match a, b with
+    | { mark = ga, ok = pa }, { mark = gb, ok = pb } =>
+      let step := J (g e => ∀ (q: g ≤ 100 ∨ g = 999) => ({ mark = ga, ok = pa }: Grade) = { mark = g, ok = q }) (q => byComputing) same
+      step pb
+
+instance Grade.instDecEq: DecEq Grade := {
+  decide = a b => Decidable.elim (Nat.decEq a.mark b.mark) (same => Decidable.yes (Grade.ext a b same)) (differ => Decidable.no (same => differ (Eq.cong (.mark) same)))
+}
+
+
+instance Grade.instOrd: Ord Grade := Ord.byKey (.mark) (a b same => Grade.ext a b same)
+
+def grade (mark: Nat) [auto ok: mark ≤ 100 ∨ mark = 999]: Grade := { mark, ok }
+
+test "grades" := grade 3 == grade 3 && grade 3 < grade 4

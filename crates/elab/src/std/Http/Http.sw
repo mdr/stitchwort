@@ -56,7 +56,8 @@ def Http.Method.name: (method: Http.Method) → Text
   | Http.Method.Other token => token
 
 --| The status of a finished response: 200 to 599. The 1xx statuses are a
---| server's own business and aren't values of this type.
+--| server's own business and aren't values of this type. `==` compares the
+--| codes.
 type Http.Status = { code: Nat, final: 200 ≤ code ∧ code ≤ 599 }
 
 --| The status with this code: `Http.Status.of 418`. A literal is checked
@@ -80,12 +81,6 @@ theorem Http.Status.ext ∀ (a b: Http.Status) (same: a.code = b.code): a = b :=
             (Prop.irrel (200 ≤ x ∧ x ≤ 599) p q'))
         same
     step q
-
---| `==` on statuses: equal exactly when their codes are.
-instance Http.Status.instDecEq: DecEq Http.Status := {
-  decide = a b =>
-    if h: a.code = b.code then Decidable.yes (Http.Status.ext a b h) else Decidable.no (e => h (Eq.cong (.code) e))
-}
 
 --| The code: `"${status}"` is `404`.
 instance Http.Status.instShow: Show Http.Status := Show.fromText (status => Nat.toText status.code)
@@ -150,7 +145,8 @@ def Http.Header.fine (name value: Text): Bool :=
     ∧ value.all (char => (32 ≤ char.toNat ∧ char.toNat ≠ 127) ∨ char == '\t')
 
 --| One header: a lower-case name and a value, with the proof that neither
---| can break out of its line ([`Http.Header.fine`]).
+--| can break out of its line ([`Http.Header.fine`]). `==` compares the
+--| names and the values.
 type Http.Header = {
   name: Text,
   value: Text,
@@ -198,15 +194,6 @@ theorem Http.Header.ext ∀ (a b: Http.Header) (sameName: a.name = b.name) (same
             inner q')
           sameName
       step v2 sameValue q
-
---| `==` on headers: equal exactly when their names and values are.
-instance Http.Header.instDecEq: DecEq Http.Header := {
-  decide = a b =>
-    if sameName: a.name = b.name then
-      if sameValue: a.value = b.value then Decidable.yes (Http.Header.ext a b sameName sameValue)
-      else Decidable.no (e => sameValue (Eq.cong (.value) e))
-    else Decidable.no (e => sameName (Eq.cong (.name) e))
-}
 
 --| Whether a header of this name carries what signs a caller in:
 --| `authorization`, `proxy-authorization`, `cookie` and `set-cookie`, in any

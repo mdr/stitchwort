@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-NONE] Error: no `DecEq` instance for `Quote`
+    ╭─[ reject/eqeq-checked-field-data.sw:12:32 ]
+    │
+ 12 │ def same (a b: Quote): Bool := a == b
+    │                                ───┬──  
+    │                                   ╰──── this needs `DecEq Quote`
+    │ 
+    │ Note 1: `==` isn't derived for `Quote`: its field `price` has type `Rate`, which has no `DecEq` instance (when `Quote` was declared)
+    │ 
+    │ Note 2: an instance of `DecEq` for `Quote` can be declared in `Main`
+────╯
