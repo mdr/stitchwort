@@ -1,5 +1,5 @@
 {
-  "next": 7908,
+  "next": 7910,
   "tickets": [
     {
       "id": 47,
@@ -71392,12 +71392,12 @@
       "id": 7602,
       "title": "A handler clause's argument can't be a pattern: | Courier.quote (postcode, weight), resume is refused (E-HANDLER)",
       "status": "doing",
-      "agent": "",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "kind:feature"
       ],
-      "body": "From SW-7600's sample service: an operation takes one argument, so a tuple is taken apart on the next line in every clause. Other clauses take patterns. Syntax, so Matt sees it before it's built; see SW-5918 for repeated names there.\n\nStep 1 (patterns that can't fail) starts on Overmind as a fix under the 18 Oct decision (declaration-syntax.md question 5); step 2 is D4195.",
+      "body": "From SW-7600's sample service: an operation takes one argument, so a tuple is taken apart on the next line in every clause. Other clauses take patterns. Syntax, so Matt sees it before it's built; see SW-5918 for repeated names there.\n\nStep 1 (patterns that can't fail) starts on Overmind as a fix under the 18 Oct decision (declaration-syntax.md question 5); step 2 is D4195.\n\nStep 1 (patterns that can't fail) restarted here on lane/SW-7602, 24 Dec 05:40: Overmind went silent having pushed only the proposal. Expected 60 min.",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -73333,7 +73333,7 @@
         "kind:improvement"
       ],
       "epic": "microservice",
-      "body": "From SW-7706: withHeader \"Cache-Control\" says only that Http.Header.fine is false. Same family as the message for a false named condition.",
+      "body": "From SW-7706: withHeader \"Cache-Control\" says only that Http.Header.fine is false. Same family as the message for a false named condition.\n\nFixed at 4511fc3f39 on lane/SW-7845, diff read, error text only; for batch 24. Model result: Sonnet, worked (five messages in 60 min, est. 60).",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -73899,7 +73899,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "After SW-7747's cut. Pieces and sizes: a placeholder item per marked type, a hook in check_component, a generator fed from the checked type, groups of marked types, generated names out of the index, the check cache's reliance. About 4 h.\n\nStage 1 finished at 39597a8943, under review: the parser leaves one placeholder for a marked type and the instance is written from the checked type; nothing marked today is newly refused, no hash moves. Four faults of the first version fixed. Model result: Fable then Opus, worked, 99 min for the last leg (38 queueing).\n\nReview: fix first. A field with a default that holds its own type (List Folder := []) was refused; three small ones. Then B: an instance of another interface that converts a marked type. Back with the author.\n\nStage 1's review fixes at 01deb74807, read and merged for batch 20: the generated parts are ordered by what they use, defaults on fields of the type itself work, errors name the mark. Part B (an instance of another interface that converts a marked type) on lane/SW-7759b. Model result: Opus, needed one fix, then worked.\n\nPart B at 8cab1a13f9, read and accepted: an instance waits for what its functions may ask for, never closing a circle; Order.Line inside Order. One join with SW-7879 to come. Model result: Opus, worked, 53 min of work (128 by the clock, 75 queuing; est. 70).",
+      "body": "After SW-7747's cut. Pieces and sizes: a placeholder item per marked type, a hook in check_component, a generator fed from the checked type, groups of marked types, generated names out of the index, the check cache's reliance. About 4 h.\n\nStage 1 finished at 39597a8943, under review: the parser leaves one placeholder for a marked type and the instance is written from the checked type; nothing marked today is newly refused, no hash moves. Four faults of the first version fixed. Model result: Fable then Opus, worked, 99 min for the last leg (38 queueing).\n\nReview: fix first. A field with a default that holds its own type (List Folder := []) was refused; three small ones. Then B: an instance of another interface that converts a marked type. Back with the author.\n\nStage 1's review fixes at 01deb74807, read and merged for batch 20: the generated parts are ordered by what they use, defaults on fields of the type itself work, errors name the mark. Part B (an instance of another interface that converts a marked type) on lane/SW-7759b. Model result: Opus, needed one fix, then worked.\n\nPart B at 8cab1a13f9, read and accepted: an instance waits for what its functions may ask for, never closing a circle; Order.Line inside Order. One join with SW-7879 to come. Model result: Opus, worked, 53 min of work (128 by the clock, 75 queuing; est. 70).\n\nJoined with SW-7879 at 8eccccc0cc, for batch 24. Stages 2 and 3 not started.",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -74647,7 +74647,7 @@
     {
       "id": 7806,
       "title": "Pilot: @[json] also writes the proof that a type's values are read back (Json.Faithful); measure what it costs each type to check",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -74655,7 +74655,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "After SW-7759 stage 1. Library half done in SW-7721 (Json/RoundTrip.sw, Json/Faithful.sw); a hand-written proof for a recursive type took about 30 lines.\n\nFrom SW-7884: generating a Json.IsFaithful proof with @[json] would spare a service about 18 lines (the lending desk's Tool.faithful and Desk.faithful).",
+      "body": "After SW-7759 stage 1. Library half done in SW-7721 (Json/RoundTrip.sw, Json/Faithful.sw); a hand-written proof for a recursive type took about 30 lines.\n\nFrom SW-7884: generating a Json.IsFaithful proof with @[json] would spare a service about 18 lines (the lending desk's Tool.faithful and Desk.faithful).\n\nPilot at 9f211f9126, docs only: one fixed form of proof works for nearly every marked type, but under every mark it costs a program that never asks 19 to 66% more checking. Nothing built; asked as D4197 (made only when asked for). Model result: Opus, worked.",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -75112,8 +75112,8 @@
     {
       "id": 7836,
       "title": "An unknown type in a marked type is reported twice, and only the first unknown name in a declaration is reported",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -75259,7 +75259,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Finding 5: a constructor before a dot. From SW-7830 (docs/reviews/second-service.md).",
+      "body": "Finding 5: a constructor before a dot. From SW-7830 (docs/reviews/second-service.md).\n\nFixed at 2464b37c34 on lane/SW-7845, diff read, error text only; for batch 24. Model result: Sonnet, worked (five messages in 60 min, est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75275,7 +75275,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Finding 6. From SW-7830 (docs/reviews/second-service.md).",
+      "body": "Finding 6. From SW-7830 (docs/reviews/second-service.md).\n\nFixed at efbec76558 on lane/SW-7845, diff read, error text only; for batch 24. Model result: Sonnet, worked (five messages in 60 min, est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75291,7 +75291,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "Finding 3; SW-7768 adds a note to it. From SW-7830 (docs/reviews/second-service.md).",
+      "body": "Finding 3; SW-7768 adds a note to it. From SW-7830 (docs/reviews/second-service.md).\n\nFixed at 0409b78f96 on lane/SW-7845, diff read, error text only; for batch 24. Model result: Sonnet, worked (five messages in 60 min, est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75970,7 +75970,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-7879. Also Nat elsewhere in a file with a constructor Nat. Only the message: making the short name work could change what an accepted program means.",
+      "body": "From SW-7879. Also Nat elsewhere in a file with a constructor Nat. Only the message: making the short name work could change what an accepted program means.\n\nFixed at 5f5d0cb357 on lane/SW-7845, diff read, error text only; for batch 24. Model result: Sonnet, worked (five messages in 60 min, est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -76099,8 +76099,8 @@
     {
       "id": 7900,
       "title": "After a rewind, caches such as result_heads keep entries under numbers that are then reused (rewind_globals: equations, induction, decreasing's plain view)",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "kind:bug",
@@ -76159,8 +76159,8 @@
     {
       "id": 7904,
       "title": "check cache: with a parse error in a project, the second run prints 'the read list would have hit, but checking gave another result (a read the recorder missed)'",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "kind:bug",
@@ -76204,14 +76204,46 @@
     {
       "id": 7907,
       "title": "Tests for derived ==, Ord and T.ext with proof fields: a mutual group, a Prop parameter, constructors with different proofs, runners agreeing, a module's own T.ext winning",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:test",
         "impact:medium"
       ],
       "body": "Gaps listed by the review of SW-7726 (docs/reviews/SW-7726-derived-equality.md), not added by the lane.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7908,
+      "title": "In a project namespace, type Shape = | Circle (circle: Circle) above type Circle is refused as ambiguous (E-AMBIGUOUS)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "In main from SW-7879; found by SW-7759's join. Likely the dependency step in crates/elab/src/module.rs compares an item's short name with its full key; only_unchecked_type there should do. Repro: /private/tmp/claude-550/s/318779087158/scratchpad/lane-7759/nsproj.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7909,
+      "title": "A method called on a constructor, NoSuchTool.refuse, isn't run where r.refuse is: whether a call performs is read from its receiver's type, which isn't read off a constructor",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "The cause behind SW-7845, which only improved the message. Fixing it changes which programs are accepted, and could change what one means that passes the computation on unrun: look for such a program first, and ask Matt if there is one.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
