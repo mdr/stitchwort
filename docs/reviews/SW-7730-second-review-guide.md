@@ -46,7 +46,19 @@ the usual tries' can be about an impossible case, or about running out of
 cases inside one (`examples/reject/cases-splits-helper-call.sw` would say
 `E-CASES-BUDGET`).
 
-So a `cases` that succeeded before gives the same term. d62824f0fc didn't
+The last try isn't made where a failure tells the caller something
+(`examples/accept/cases-failure-is-information.sw`):
+
+- The goal holds an unknown that elaboration may still solve. The caller
+  waits for it (`queue::tactic_or_wait`) or tries another way.
+- It is written in the `t` of another `cases then t`, whose failure in a case
+  makes that one go on without it. The outer one is told that a last try is
+  worth making, and in its last try the inner one makes its own. This also
+  covers an unknown that is in `t` but not in the inner goal.
+
+So a `cases` that proved its goal in the usual tries proves it as before. A
+proof whose first way failed on a `cases` and that was then elaborated
+another way may now succeed the first way, with another term. d62824f0fc didn't
 have this: `no_values` ran in the usual tries, last of the closers but before
 the splits and `arithmetic`, and two existing examples got other terms
 (`cases-waits-for`, `facts-refined-earlier-hypothesis`: a `Void` in scope
@@ -65,6 +77,12 @@ a `let`-bound name, with `_` or its own name as the pattern in every
 alternative. Such a column tests nothing, and the arms refer to the name in
 scope, whose type the generalisation refines as it does any hypothesis. The
 result is what the user would get by deleting the column.
+
+Both decisions there, to try again and to put the note about the column on a
+missing case, are made only for an error whose place is this `match` itself:
+one about a `match` inside an alternative is reported as it is
+(`examples/reject/match-carried-inner-missing-arm.sw`,
+`match-carried-inner-overlap.sw`).
 
 ## What the first review asked for
 
@@ -96,6 +114,7 @@ result is what the user would get by deleting the column.
 - `docs/proposals/proving-through-handlers/stuck/rewritten-hypothesis.sw` is
   accepted but for its `?`; `only-unauthorized.sw` still fails (SW-7731).
 
-Worth a look: other tactics that call `cases` and treat its failure as a
-reason to try something else can now see it succeed, so a proof that went
-that way could get another term. None was found in the hashes above.
+After the second review (its probes are in the examples above): the probes
+main accepts are accepted, and `z1`'s `outer` has main's term again. The
+hashes and steps above are from before that fix, which only makes the last
+try rarer.

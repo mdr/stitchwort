@@ -646,8 +646,10 @@ fn check_match_as_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term>
     let arms = (cx.statement.as_ref()).is_some_and(|s| s.at == expr.span());
     let statement_arms = std::mem::replace(&mut cx.statement_arms, arms);
     let before = crate::undo::Snapshot::take(cx);
+    // Whether an error is about this `match`, not one inside an alternative.
+    let own = |e: &Diagnostic| e.primary_span() == Some(span);
     let result = match lifted(cx, scrutinees, alts, span, kind, goal, base) {
-        Err(e) if e.kind == Kind::ScrutineesOverlap => {
+        Err(e) if e.kind == Kind::ScrutineesOverlap && own(&e) => {
             match without_carried(cx, scrutinees, alts) {
                 Some((scrutinees, alts, carried)) => {
                     before.restore(cx);
@@ -655,18 +657,21 @@ fn check_match_as_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term>
                     cx.statement_arms = arms;
                     // The second attempt's own error is the one to read (a
                     // wrong arm, a missing one), unless it is the same
-                    // refusal again.
+                    // refusal of this `match` again.
                     let fired =
                         crate::retries::fire(crate::retries::Site::MatchCarried, Some(span), &e);
                     let second = lifted(cx, &scrutinees, &alts, span, kind, goal, base);
                     fired.outcome(&second);
                     match second {
-                        Err(again) if again.kind == Kind::ScrutineesOverlap => Err(e),
+                        Err(again) if again.kind == Kind::ScrutineesOverlap && own(&again) => {
+                            Err(e)
+                        }
                         // A missing case is worded by the columns checked:
                         // say which the source has besides, and offer no
                         // arm to paste, which would be a column short.
                         Err(mut again)
-                            if again.detail.as_ref().is_some_and(|d| d.missing.is_some()) =>
+                            if own(&again)
+                                && again.detail.as_ref().is_some_and(|d| d.missing.is_some()) =>
                         {
                             again.detail_mut().missing = None;
                             Err(again.with_note(format!(
