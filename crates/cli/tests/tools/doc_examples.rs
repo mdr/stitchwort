@@ -12,25 +12,12 @@
 //!   program would write them: with their own `import`s, and a later block
 //!   may use an earlier one's names. One `stitchwort test` over a project of
 //!   those modules checks them and runs their tests.
-//! - The files in [`NOT_YET`] are left out.
 //!
 //! Each module has its library file's path and its lines at the same line
 //! numbers, so a message points at the doc comment's own line.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-
-/// Library files whose examples don't check yet and are not read: each
-/// needs its imports, or the names it takes from the program marked as left
-/// out (SW-7704's report lists what each needs). Fix a file's examples and
-/// take it off the list; the test fails for a listed file that has no
-/// checked block left, so the list can't outlive its reason.
-const NOT_YET: [&str; 4] = [
-    "Http/Serve.sw",
-    "Json/Codec.sw",
-    "Net/Net.sw",
-    "Parse/Tokens.sw",
-];
 
 fn library() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std")
@@ -263,7 +250,7 @@ fn the_examples_in_the_librarys_doc_comments_check_and_pass_their_tests() {
     // Which library file each module is, for a failing test's report, which
     // names only the namespace.
     let mut modules = Vec::new();
-    let (mut checked_count, mut sketch_count, mut not_yet_count) = (0, 0, 0);
+    let (mut checked_count, mut sketch_count) = (0, 0);
     for file in &files {
         let relative = file
             .strip_prefix(&library)
@@ -273,15 +260,6 @@ fn the_examples_in_the_librarys_doc_comments_check_and_pass_their_tests() {
         let source = std::fs::read_to_string(file).unwrap();
         let found = blocks(&source);
         let checked: Vec<&Block> = found.iter().filter(|b| b.is_checked()).collect();
-        if NOT_YET.contains(&relative.as_str()) {
-            if checked.is_empty() {
-                problems.push(format!(
-                    "std/{relative} has no checked example: take it off `NOT_YET`"
-                ));
-            }
-            not_yet_count += checked.len();
-            continue;
-        }
         sketch_count += found.len() - checked.len();
         if checked.is_empty() {
             continue;
@@ -298,10 +276,7 @@ fn the_examples_in_the_librarys_doc_comments_check_and_pass_their_tests() {
             Err(problem) => problems.push(format!("std/{relative}: {problem}")),
         }
     }
-    println!(
-        "{checked_count} examples checked, {sketch_count} sketches not read, \
-         {not_yet_count} examples in `NOT_YET` files not read"
-    );
+    println!("{checked_count} examples checked, {sketch_count} sketches not read");
     // The extraction still finds them: an empty project would pass.
     assert!(checked_count >= 20, "only {checked_count} examples found");
 
