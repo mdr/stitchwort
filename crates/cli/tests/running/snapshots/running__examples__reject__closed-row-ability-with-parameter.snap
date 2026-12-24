@@ -1,0 +1,31 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: this may perform `IO`, which isn't allowed here
+    ╭─[ reject/closed-row-ability-with-parameter.sw:13:3 ]
+    │
+ 13 │   IO.print "delivering ${id}"
+    │   ─────────────┬─────────────  
+    │                ╰─────────────── `IO` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note: this is inside a lambda passed to a parameter that takes a function in `{Throw r, Db db}`: the lambda may perform those and no others, whatever the enclosing function may; perform `IO` before or after the call, or have the lambda return what to do
+────╯
+[E-ABILITY] Error: this may perform `IO`, which isn't allowed here
+    ╭─[ reject/closed-row-ability-with-parameter.sw:22:3 ]
+    │
+ 22 │   IO.print "delivering ${id}"
+    │   ─────────────┬─────────────  
+    │                ╰─────────────── `IO` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note: this is inside a lambda passed to a parameter that takes a function in `{Throw (r, Nat), Db (List db)}`: the lambda may perform those and no others, whatever the enclosing function may; perform `IO` before or after the call, or have the lambda return what to do
+────╯
+[E-ABILITY] Error: this may perform `IO`, which isn't allowed here
+    ╭─[ reject/closed-row-ability-with-parameter.sw:29:5 ]
+    │
+ 29 │     IO.print "delivering ${n}"
+    │     ─────────────┬────────────  
+    │                  ╰────────────── `IO` isn't in the abilities of the enclosing function or handler
+    │ 
+    │ Note: add `IO` to the function's type (`-> {IO …} …`), or handle it
+────╯
