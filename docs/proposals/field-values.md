@@ -326,5 +326,5 @@ named a column, and the parcel examples, the trial's service
 - **The measure.** Lines of column declarations, before and after: the
   parcel service (`examples/accept/sql-service.sw`) 14 to 0, the trial's
   service (`Village/Tables.sw`) 11 to 0, `sql-parcels.sw` 14 to 0,
-  `sql-made-keys.sw` 6 to 0. Other lines change in place, one for one.
+  `sql-made-keys.sw` (part of `sql-parcels.sw` since SW-8025) 6 to 0. Other lines change in place, one for one.
 
