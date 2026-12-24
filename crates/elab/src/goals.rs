@@ -816,6 +816,12 @@ fn display_goal(cx: &Ctx) -> Option<Value> {
     cx.eval(&term).ok()
 }
 
+/// Whether a variable of this name is the fact of an `if`'s test
+/// (`check::TEST_FACT`).
+fn is_test_fact(name: &str) -> bool {
+    name == crate::check::TEST_FACT
+}
+
 /// `?` checked against `expected`: the hole's frozen metavariable, applied
 /// to the variables in scope (those a case split hasn't replaced), as a
 /// term. Notes the goal.
@@ -870,10 +876,12 @@ fn hole_of(cx: &Ctx, expected: &Value, named: Option<Value>, error: bool) -> Ter
             applied.push((
                 level,
                 cx.types[level].clone(),
-                cx.names[level].starts_with('%'),
+                cx.names[level].starts_with('%') && !is_test_fact(&cx.names[level]),
             ));
         }
     }
+    let mut guard_facts = cx.guard_facts.clone();
+    guard_facts.extend((0..cx.level()).filter(|&l| is_test_fact(&cx.names[l])));
     let (mut context, mut hidden) = scope_entries(cx, &shown_names, &cx.env, &cx.types);
     let superseded = drop_superseded(cx, expected, &mut context, &mut hidden);
     drop_split_leftovers(cx, expected, None, &mut context, &mut hidden);
@@ -923,7 +931,7 @@ fn hole_of(cx: &Ctx, expected: &Value, named: Option<Value>, error: bool) -> Ter
         prop,
         owner_def,
         owner_args,
-        guard_facts: cx.guard_facts.clone(),
+        guard_facts,
         guard_written: cx.guard_written.clone(),
         level: cx.level(),
         applied,
@@ -1478,6 +1486,12 @@ impl Elaborator {
     /// attempt noted.
     pub(crate) fn pending_goals(&self) -> usize {
         self.goals.borrow().pending.len()
+    }
+
+    /// Whether a goal noted after the first `len` is a proposition's.
+    pub(crate) fn proof_goal_since(&self, len: usize) -> bool {
+        let goals = self.goals.borrow();
+        (goals.pending.iter().skip(len)).any(|p| !p.error && p.prop == Some(true))
     }
 
     /// Drops the goals noted after the first `len`: their attempt was
@@ -2227,7 +2241,12 @@ impl Elaborator {
                 })
                 .collect();
             let w = written.as_deref().unwrap_or(&target);
-            any_written
+            // The printed text leaves out the proof another `?` stands for,
+            // so a lemma may be a statement nothing proves well formed
+            // (`xs.getLt a < ys.length`, with nothing bounding `a`): then
+            // one that doesn't check isn't offered.
+            let holds_goal = self.holds_open_proof(p);
+            (any_written || holds_goal)
                 .then_some(w)
                 .filter(|w| self.written_is_the_goal(p, &hypotheses, &all_facts, w, &target, &show))
                 .and_then(|w| {
@@ -2235,6 +2254,9 @@ impl Elaborator {
                         .ok()
                 })
                 .or_else(|| {
+                    if holds_goal {
+                        return None;
+                    }
                     self.lemma_of(p, &computed_hypotheses, &all_facts, &target, &show, true)
                         .ok()
                 })
@@ -2472,6 +2494,26 @@ impl Elaborator {
         Ok((keyword, lemma_rest(hypotheses, facts, target)))
     }
 
+    /// Whether the goal `p`, or a type in its context, holds a proof that
+    /// rests on an open goal: `ys.getLt (xs.getLt a [ok := ?]) [ok := ?]`'s
+    /// second.
+    fn holds_open_proof(&self, p: &Pending) -> bool {
+        if !self.any_assumption() {
+            return false;
+        }
+        let g = &self.ev();
+        let shown = p.context.iter().map(|e| &e.ty);
+        let hidden = p.hidden.iter().map(|(_, ty)| ty);
+        std::iter::once(&p.target)
+            .chain(shown)
+            .chain(hidden)
+            .any(|v| {
+                crate::check::quote_folded(g, p.names.len(), v).is_ok_and(|t| {
+                    crate::lift::defs(&t).any(|id| g.def(id).proof() && self.relies_on_goal(id))
+                })
+            })
+    }
+
     /// Whether the lemma of the goal `p` with its target written as
     /// `written` is the same goal: its statement is elaborated as the
     /// pasted lemma's would be (the hypotheses and facts printed as
@@ -2480,6 +2522,8 @@ impl Elaborator {
     /// the lemma's parameters standing for the goal's variable it was made
     /// from, and printed as `target`, the goal's. Anything that doesn't
     /// parse, elaborate, or compare is no.
+    /// Where the goal rests on another ([`Self::holds_open_proof`]), so is a
+    /// statement with an `[auto]` argument that isn't found.
     /// What the elaboration did is undone.
     fn written_is_the_goal(
         &self,
@@ -2493,6 +2537,7 @@ impl Elaborator {
         if hypotheses.len() != p.context.len() {
             return false;
         }
+        let holds_goal = self.holds_open_proof(p);
         // The goal's variable each fact stands for: the unnamed guards'
         // (an arm's facts, which are no variables, stand for none).
         let guards: Vec<usize> = p
@@ -2515,6 +2560,7 @@ impl Elaborator {
             crate::undo::transaction(cx, |cx| {
                 let metas = cx.metas().metas.borrow().len();
                 let queued = cx.e.attempt.queue.len();
+                let asked = cx.e.obligations_queued();
                 let level = cx.level();
                 for (h, e) in hypotheses.iter().zip(&p.context) {
                     let Some(expr) = parsed(&h.ty) else {
@@ -2546,6 +2592,11 @@ impl Elaborator {
                 // declaration. The hypotheses are bound here, so their
                 // literals are settled with the statement's.
                 Elaborator::settle_rule(cx, queued, metas, level)?;
+                // A bound another `?` proves in the goal may have no proof
+                // from the lemma's hypotheses.
+                if holds_goal && cx.e.unprovable_since(asked, true)?.is_some() {
+                    return Ok(None);
+                }
                 let term = cx.e.zonk(&term, cx.level())?;
                 if term.subterms().any(|(t, _)| matches!(t, Term::Meta(_))) {
                     return Ok(None);
