@@ -1,0 +1,36 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `q ≤ 5`
+    ╭─[ reject/counterexample-slow-proof-field.sw:14:55 ]
+    │
+ 14 │ theorem wrong ∀ (q: Nat) (s: Slow 30000000): q ≤ 5 := arithmetic
+    │                                                       ─────┬────  
+    │                                                            ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: none in scope
+    │ 
+    │ Note 2: atoms: `q`
+    │ 
+    │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): q = 6
+    │ 
+    │ Note 4: `arithmetic` also tried the proof fields of the records in scope, and gave up: that took too much work; name a field it needs (`let ok := weight.ok`) or list it (`arithmetic [weight.ok]`)
+────╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `q ≤ 5`
+    ╭─[ reject/counterexample-slow-proof-field.sw:16:40 ]
+    │
+ 16 │ theorem alsoWrong ∀ (q: Nat): q ≤ 5 := arithmetic
+    │                                        ─────┬────  
+    │                                             ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           q = 6
+    │         `q ≤ 5` is false
+    │ 
+    │ Note 2: facts: none in scope
+    │ 
+    │ Note 3: atoms: `q`
+    │ 
+    │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): q = 6
+────╯
