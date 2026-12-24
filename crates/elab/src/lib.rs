@@ -4632,18 +4632,7 @@ impl Elaborator {
         // The error that made the loop go round again, for the retry counts.
         let mut previous: Option<Diagnostic> = None;
         loop {
-            let mut warnings = self.attempt.lambda_warnings.borrow_mut();
-            let kept = warned.min(warnings.len());
-            let attempts = warnings.split_off(kept);
-            let preadmitted = self.decl.preadmitted.borrow();
-            warnings.extend(attempts.into_iter().filter(|w| {
-                w.code != "W-MATCH-NOT-FOUND"
-                    || w.labels
-                        .first()
-                        .is_none_or(|l| !preadmitted.elaborated_again(l.span))
-            }));
-            drop(preadmitted);
-            drop(warnings);
+            self.forget_not_found_since(warned);
             self.start_body_attempt(key, others);
             let fired = (previous.take())
                 .map(|first| retries::fire(retries::Site::LocalRetries, None, &first));
@@ -4717,6 +4706,23 @@ impl Elaborator {
                 Err(_) => return Err(lift::draft_note(d, Default::default(), owner)),
             }
         }
+    }
+
+    /// Drops the warnings that a `match` didn't find its expression added
+    /// after the first `warned`, in code that is about to be elaborated
+    /// again: it may find it this time, and warns again if not. Those in
+    /// what was admitted early, which isn't elaborated again, are kept.
+    pub(crate) fn forget_not_found_since(&self, warned: usize) {
+        let mut warnings = self.attempt.lambda_warnings.borrow_mut();
+        let kept = warned.min(warnings.len());
+        let attempts = warnings.split_off(kept);
+        let preadmitted = self.decl.preadmitted.borrow();
+        warnings.extend(attempts.into_iter().filter(|w| {
+            w.code != "W-MATCH-NOT-FOUND"
+                || w.labels
+                    .first()
+                    .is_none_or(|l| !preadmitted.elaborated_again(l.span))
+        }));
     }
 
     /// Keeps none of the helpers a whole run at a body declared, which began
