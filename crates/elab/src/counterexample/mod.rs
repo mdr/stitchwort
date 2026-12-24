@@ -319,13 +319,22 @@ enum Binder {
     Proof,
 }
 
-/// The side of a [`Derived`] hypothesis that gives parameters.
-enum Pattern {
+/// The side of a [`Derived`] hypothesis that gives parameters: its parts in
+/// the order a left-to-right walk meets them, a constructor before its
+/// fields. A side can be a list of any length, which nests a level an item,
+/// so it is kept flat and walked with a work list: nested, reading it and
+/// freeing it would each take stack for every item.
+struct Pattern(Vec<Part>);
+
+/// One part of a [`Pattern`].
+enum Part {
     /// Anything: a part the hypothesis's decision checks.
     Any,
     /// Data parameter `i`.
     Var(usize),
-    Ctor(stitchwort_core::DataId, usize, Vec<Pattern>),
+    /// A constructor (its type and index) and how many fields it has, which
+    /// are the parts that follow.
+    Ctor(stitchwort_core::DataId, usize, usize),
 }
 
 /// What [`Elaborator::complete`] made of the inputs drawn.
@@ -390,11 +399,10 @@ impl Checker {
 
 impl Pattern {
     fn parameters(&self, out: &mut Vec<usize>) {
-        match self {
-            Pattern::Any => {}
-            Pattern::Var(p) => out.push(*p),
-            Pattern::Ctor(_, _, fields) => fields.iter().for_each(|f| f.parameters(out)),
-        }
+        out.extend(self.0.iter().filter_map(|part| match part {
+            Part::Var(p) => Some(*p),
+            Part::Any | Part::Ctor(..) => None,
+        }));
     }
 }
 
@@ -1537,19 +1545,26 @@ fn derivation(
 
 /// Whether `term`'s own constructors rule out `pattern`.
 fn clashes(pattern: &Pattern, term: &Term) -> bool {
-    // Depth: the pattern's nesting, which is that of the hypothesis's side
-    // `pattern_of` read it from.
-    match (pattern, term.strip_loc()) {
-        (Pattern::Ctor(_, c, fields), Term::Ctor(_, at, arguments)) => {
-            c != at
-                || fields
-                    .iter()
-                    .zip(arguments)
-                    .any(|(field, argument)| clashes(field, argument))
+    // What each part to come is compared with: `None` inside a part of
+    // `term` that isn't a constructor's.
+    let mut pending = vec![Some(term)];
+    for part in &pattern.0 {
+        let against = pending.pop().flatten().map(Term::strip_loc);
+        let Part::Ctor(_, c, fields) = part else {
+            continue;
+        };
+        match against {
+            Some(Term::Ctor(_, at, arguments)) => {
+                if c != at {
+                    return true;
+                }
+                pending.extend((0..*fields).rev().map(|i| arguments.get(i).map(|a| &**a)));
+            }
+            Some(Term::Nat(n)) if (*c == 0) != (**n == BigUint::from(0u32)) => return true,
+            _ => pending.extend((0..*fields).map(|_| None)),
         }
-        (Pattern::Ctor(_, c, _), Term::Nat(n)) => (*c == 0) != (**n == BigUint::from(0u32)),
-        _ => false,
     }
+    false
 }
 
 impl Derived {
@@ -1577,29 +1592,29 @@ fn pattern_of(
     partial: bool,
     bound: &mut Vec<usize>,
 ) -> Option<Pattern> {
-    // Depth: the nesting of constructors in one side of a hypothesis, which
-    // the checker walked, with larger frames, to accept the statement. A list
-    // literal nests one level an item: 10,000 items are read (SW-7929).
-    let other = partial.then_some(Pattern::Any);
-    match term.strip_loc() {
-        Term::Var(ix) => {
-            let level = binders.len().checked_sub(1 + ix)?;
-            match binders[level] {
-                Binder::Data(p) if !bound.contains(&p) && free(p, level) => {
-                    bound.push(p);
-                    Some(Pattern::Var(p))
+    let mut parts = Vec::new();
+    let mut pending = vec![term];
+    while let Some(term) = pending.pop() {
+        let other = partial.then_some(Part::Any);
+        parts.push(match term.strip_loc() {
+            Term::Var(ix) => {
+                let level = binders.len().checked_sub(1 + ix)?;
+                match binders[level] {
+                    Binder::Data(p) if !bound.contains(&p) && free(p, level) => {
+                        bound.push(p);
+                        Part::Var(p)
+                    }
+                    _ => other?,
                 }
-                _ => other,
             }
-        }
-        Term::Ctor(d, c, fields) => {
-            let fields = (fields.iter())
-                .map(|field| pattern_of(field, binders, free, partial, bound))
-                .collect::<Option<Vec<Pattern>>>()?;
-            Some(Pattern::Ctor(*d, *c, fields))
-        }
-        _ => other,
+            Term::Ctor(d, c, fields) => {
+                pending.extend(fields.iter().rev().map(|field| &**field));
+                Part::Ctor(*d, *c, fields.len())
+            }
+            _ => other?,
+        });
     }
+    Some(Pattern(parts))
 }
 
 /// Matches `value` against `pattern`, putting each parameter's value, read
@@ -1611,48 +1626,42 @@ fn pattern_match(
     value: Value,
     full: &mut [Option<Term>],
 ) -> Result<Option<bool>, ResourceError> {
-    g.machine.budget.nesting("counterexample search")?;
-    match pattern {
-        Pattern::Any => Ok(Some(true)),
-        Pattern::Var(p) => {
-            let term = quote_internal(g, 0, &value)?;
-            if !is_data(&term) {
-                return Ok(None);
+    // The values of the parts to come, the next one last.
+    let mut pending = vec![value];
+    for part in &pattern.0 {
+        let value = pending.pop().expect("a value for each part");
+        match part {
+            Part::Any => {}
+            Part::Var(p) => {
+                let term = quote_internal(g, 0, &value)?;
+                if !is_data(&term) {
+                    return Ok(None);
+                }
+                full[*p] = Some(term);
             }
-            full[*p] = Some(term);
-            Ok(Some(true))
-        }
-        Pattern::Ctor(d, c, fields) => {
-            let (found, at, arguments) = match force(g, value)? {
-                Value::Ctor(found, at, arguments) => (found, at, arguments),
+            Part::Ctor(d, c, fields) => match force(g, value)? {
+                Value::Ctor(found, at, arguments) => {
+                    if found != *d || (at == *c && arguments.len() != *fields) {
+                        return Ok(None);
+                    }
+                    if at != *c {
+                        return Ok(Some(false));
+                    }
+                    pending.extend(arguments.iter().rev().cloned());
+                }
                 // A number against `Zero` or `Succ n`.
-                Value::Nat(n) if *n == BigUint::from(0u32) => return Ok(Some(*c == 0)),
-                Value::Nat(n) => {
-                    return match fields.as_slice() {
-                        [before] if *c == 1 => {
-                            let less = Value::Nat(Rc::new(n.as_ref().clone() - 1u32));
-                            pattern_match(g, before, less, full)
-                        }
-                        _ => Ok(Some(false)),
-                    };
-                }
+                Value::Nat(n) => match (*c, *fields, *n == BigUint::from(0u32)) {
+                    (0, 0, true) => {}
+                    (1, 1, false) => {
+                        pending.push(Value::Nat(Rc::new(n.as_ref().clone() - 1u32)));
+                    }
+                    _ => return Ok(Some(false)),
+                },
                 _ => return Ok(None),
-            };
-            if found != *d || (at == *c && arguments.len() != fields.len()) {
-                return Ok(None);
-            }
-            if at != *c {
-                return Ok(Some(false));
-            }
-            for (field, argument) in fields.iter().zip(arguments.iter()) {
-                match pattern_match(g, field, argument.clone(), full)? {
-                    Some(true) => {}
-                    other => return Ok(other),
-                }
-            }
-            Ok(Some(true))
+            },
         }
     }
+    Ok(Some(true))
 }
 
 /// Whether `term` is a value made of data: constructors, numbers and
