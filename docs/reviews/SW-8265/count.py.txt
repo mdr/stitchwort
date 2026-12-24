@@ -1,0 +1,34 @@
+import re,os,sys,collections
+roots=['aoc/src','tools/fmt','games/rogue','crates/elab/src/std','examples/accept','docs/guide/examples','docs/reviews/library-loans']
+head=re.compile(r'^(?:@\[[^\n]*\]\s*)?(?:private )?(theorem|def)\s+(\S+)')
+print('root | files | cases-uses | then LOCALRULE args | let x := LOCALRULE args then cases/byFacts/arith | then byFacts | then byFacts [..]')
+ex=collections.defaultdict(list)
+for r in roots:
+    c=collections.Counter()
+    for d,_,fs in os.walk(r):
+        if '.stitchwort' in d: continue
+        for f in fs:
+            if not f.endswith('.sw'): continue
+            p=os.path.join(d,f); s=open(p,errors='replace').read(); c['files']+=1
+            # split into declarations
+            starts=[m.start() for m in re.finditer(r'^(?:theorem|def|private theorem|private def)\b',s,re.M)]+[len(s)]
+            for a,b in zip(starts,starts[1:]):
+                t=s[a:b]
+                t='\n'.join(l for l in t.split('\n') if not l.lstrip().startswith('--'))
+                nm=t.split()[1]
+                # local rules: binder names whose type has a ∀ or → , plus those of a named Prop def ending in cap ident
+                rules=set(re.findall(r"\((\w+):\s*(?:\([^()]*\)\s*(?:→|->)|∀|[^()]*?→)",t))
+                named=set(re.findall(r"\((\w+):\s*[\w.]*\.?[A-Z]\w*(?:\s+[\w.]+)*\)",t))
+                c['cases']+=len(re.findall(r'\bcases\b',t))
+                c['tbf']+=len(re.findall(r'cases[^\n]*then\s+byFacts',t)); c['tbfl']+=len(re.findall(r'cases[^\n]*then\s+byFacts\s*\[',t))
+                for m in re.finditer(r'cases(?: [\w., ]+)? then\s+\(?(\w+)((?:\s+(?:[\w.]+|\([^()\n]*\)))+)',t):
+                    if m[1] in rules or m[1] in named:
+                        c['then']+=1; ex[r,'then'].append(f'{p}:{nm}: {m[0]}')
+                if True:
+                    for m in re.finditer(r'let (?:\w+|\([^)]*\)) := (\w+)((?:\s+(?:[\w.]+|\([^()\n]*\)))+)\n',t):
+                        if (m[1] in rules or m[1] in named) and re.search(r'\bcases\b|\bbyFacts\b|\barithmetic\b','\n'.join(t[m.end():].split('\n')[:4])):
+                            c['let']+=1; ex[r,'let'].append(f'{p}:{nm}: {m[0].strip()}')
+    print(r,'|',c['files'],'|',c['cases'],'|',c['then'],'|',c['let'],'|',c['tbf'],'|',c['tbfl'])
+for k,v in ex.items():
+    print('##',k,len(v))
+    for x in v[:9]: print('  ',x[:190])

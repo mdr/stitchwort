@@ -1,0 +1,57 @@
+namespace Village
+
+import Std (Bool, Fail, Http, List, Sql, Throw)
+
+--| The rule with the transaction left sealed.
+theorem sealedCases ∀ (library: Library) (way: Sql.Way) (new: NewLoan) (today: Nat)
+    (request: Http.Request) (before: library.OneLoanEach) (book: Nat):
+    ((Sql.onModel library way (() => Http.answer (_ => lendAnswer new today) request)).fst.openLoans book).length ≤ 1 :=
+  cases
+
+theorem sealedFacts ∀ (library: Library) (way: Sql.Way) (new: NewLoan) (today: Nat)
+    (request: Http.Request) (before: library.OneLoanEach) (book: Nat):
+    ((Sql.onModel library way (() => Http.answer (_ => lendAnswer new today) request)).fst.openLoans book).length ≤ 1 :=
+  cases then byFacts
+
+--| The same of `lend` itself, the statement `Library.OneLoanEach` whole.
+theorem lendWhole ∀ (library: Library) (way: Sql.Way) (book reader today: Nat) (before: library.OneLoanEach):
+    (Sql.onModel library way (() => Fail.toResult (() => Throw.toResult (() => lend book reader today)))).fst.OneLoanEach :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        let known := (Books.table.all |> .whereIs (.id) book).any.value library
+        let member := (Readers.table.all |> .whereIs (.id) reader).any.value library
+        let out := (openOf book).any.value library
+        let lent: Loan := {
+          id = nextNumber ((Loans.table.all |> .total (Sql.the (.id)).greatest).value library),
+          book,
+          reader,
+          lent = today,
+          due = today + loanDays,
+          returned = None
+        }
+        let saving := (Loans.table.insert lent).apply library
+        let rule := after asked => savedLoanKeeps library after lent asked before
+        cases known, member, out, saving then byFacts
+
+--| A return, the same way.
+theorem returnWhole ∀ (library: Library) (way: Sql.Way) (loan today: Nat) (before: library.OneLoanEach):
+    (Sql.onModel library way (() => Fail.toResult (() => Throw.toResult (() => giveBack loan today)))).fst.OneLoanEach :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        let open := (Loans.table.all |> .whereThat (stillOut loan)).any.value library
+        let saving := (Loans.table.setThat [Sql.to (.returned) (Some today)] (stillOut loan)).apply library
+        let rule := after => savedReturnKeeps library after loan today before
+        cases open, saving then byFacts
+
+--| A return that was saved puts no book on two loans.
+theorem savedReturnKeeps ∀ (library after: Library) (loan today: Nat) (before: library.OneLoanEach)
+    (saved: (Loans.table.setThat [Sql.to (.returned) (Some today)] (stillOut loan)).apply library = Ok after):
+    after.OneLoanEach :=
+  rewrite (Sql.Table.setSaved Loans.table library after _ _ saved).left then
+    book =>
+      let fewer := returningShrinks library.loans loan today book
+      let one := before book
+      arithmetic
+
