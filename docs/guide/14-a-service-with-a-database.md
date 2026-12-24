@@ -111,13 +111,17 @@ def Schema.current: Sql.Schema := {
 
 theorem jobsFit: Jobs.table.faults Schema.current = [] := byDecision
 theorem chargesFit: Charges.table.faults Schema.current = [] := byDecision
+
+--| The service's tables, for `main` to give to `Sql.overPostgres`, which
+--| compares them with the schema once more when the service starts.
+def Tables.all: List Sql.Described := [Jobs.table.described, Charges.table.described]
 ```
 
 `Schema.current` is the database's tables as they should be, as plain data: names, kinds, keys. It is a second description of the same tables, and it has two uses.
 
-The first is here. `Jobs.table.faults Schema.current` lists what a table's description says that the schema doesn't, and the two theorems say the list is empty. Rename a column in the schema and the theorem fails when the file is checked, with the list as its message. So the Stitchwort side can't fall behind the schema without the build saying so.
+The first is here. `Jobs.table.faults Schema.current` lists what a table's description says that the schema doesn't, and the two theorems say the list is empty. Rename a column in the schema and the theorem fails when the file is checked, with the list as its message. So the Stitchwort side can't fall behind the schema without the build saying so, as long as each table has its theorem. Nothing in the language asks for one, so the tables are also put in a list, `Tables.all`, which `main` gives to the service's start.
 
-The second use is when the service starts, when the schema is compared with the real database: that is in "The same program on PostgreSQL". There too you will see that this value is normally written by a tool from the migrations, not by hand.
+The second use is when the service starts. The schema is compared with that list and with the real database: that is in "The same program on PostgreSQL". There too you will see that this value is normally written by a tool from the migrations, not by hand.
 
 ## Queries and writes
 
@@ -146,7 +150,7 @@ def finish (id pence: Nat): Sql.Write Shop :=
   Jobs.table.set [Sql.to (.done) True] (.id) (Sql.is id) |> .then (Charges.table.insert { job = id, pence })
 ```
 
-A `Sql.Write` is one or more statements saved together or not at all: `.then` joins two. `set` is an `update`: the list says which columns get which values, and the field and test after it say which rows, as they do for `where`. `table.delete (.id) (Sql.is id)` is written the same way. One that matches no row is saved all the same, having changed nothing.
+A `Sql.Write` is one or more statements saved together or not at all: `.then` joins two. `set` is an `update`: the list says which columns get which values, and the field and test after it say which rows, as they do for `where`. `table.delete (.id) (Sql.is id)` is written the same way. One that matches no row is saved all the same, having changed nothing, as in SQL. When there must be a row, write `setExisting` or `deleteExisting`, which are refused if there is none ([used below](#a-column-that-may-be-null-and-a-unique-one)).
 
 `book` is a `Sql.Add`, not a `Sql.Write`, because it answers something: the number the database gave the new job. `add` takes the row as a function of that number.
 
@@ -444,7 +448,7 @@ def main (): {IO, Fail, Partial} () := Net.real (() =>
     Clock.real (() =>
       Env.real (() =>
         let settings := Settings.read ()
-        Sql.overPostgres settings.database Schema.current (notes := noted) (() =>
+        Sql.overPostgres settings.database Schema.current (tables := Tables.all) (notes := noted) (() =>
           Http.serveWith (port := settings.port) (request => respond request))))))
 ```
 
@@ -461,7 +465,11 @@ stop: the database has none of this program's tables: run the migrations on it, 
 
 That is this chapter's service started on an empty database; [Running it](#running-it) has the command filled in. On a database where only some of the migrations have run, the list names each file that has not.
 
-Differences that can't change what a statement means (an extra table, an extra column that may be null) are *notes*, which `notes := noted` prints. So there are two checks in a chain: the tables fit the schema, proved when the program is compiled; and the schema fits the database, checked when it connects. A service never runs statements against tables other than the ones its theorems were about.
+Differences that can't change what a statement means (an extra table, an extra column that may be null) are *notes*, which `notes := noted` prints. So there are two checks in a chain: the tables fit the schema, proved when the program is compiled; and the schema fits the database, checked when it connects.
+
+The first can be forgotten, so `tables := Tables.all` has it made at the start as well. A listed table that differs from the schema stops the service before it connects, theorem or no theorem. A table of the schema that isn't in the list is a note, and so is giving no list at all.
+
+With both checks made, a service never runs statements against tables other than the ones its theorems were about.
 
 **Migrations.** The tables are made by numbered SQL files; this service has one, [examples/workshop/migrations/0001_workshop.sql](examples/workshop/migrations/0001_workshop.sql), two `create table` statements. They are run by a program of their own, [examples/workshop-migrate.sw](examples/workshop-migrate.sw), a few lines round `Sql.Migrate.command`:
 
@@ -537,7 +545,7 @@ The first file has run, so it is never edited again. What to do now, in order:
    ```
 
    It names no database because it makes an empty one, runs every file on it, reads the tables back and drops it. So the user must be allowed to create databases, and the workshop's own data isn't touched. In a project, add the file's namespace as a last argument: `… src/Workshop/Schema.sw Workshop.Schema`.
-2. Check the program, and fix what no longer fits. `jobsFit` fails and names the column `jobs.mechanic`; once `Job` has the field, so does each place that builds a `Job`. A new table needs its own `faults` theorem, which nothing reminds you to write.
+2. Check the program, and fix what no longer fits. `jobsFit` fails and names the column `jobs.mechanic`; once `Job` has the field, so does each place that builds a `Job`. A new table needs its own `faults` theorem and a place in `Tables.all`. Nothing asks for them when the program is checked; the service's notes at the start name a table of the schema that isn't in the list.
 3. Run the tests: they need no database.
 4. Stop the old service and run the new file on the real database. `apply` skips the first file, which it has recorded:
 
@@ -639,18 +647,16 @@ def hired (hire: Hire): {Sql Shop, Fail, Throw ApiError} Response :=
     | Err _ => Http.refuse Status.conflict "not_hired" "the mechanic could not be added"
 
 --| Gives a job to a mechanic: 404 for no such job, 409 for no such mechanic.
-def given (job mechanic: Nat): {Sql Shop, Fail, Throw ApiError} Response := Sql.transaction (() =>
-  match (jobById job).first.fetch with
-    | None => Http.refuse Status.notFound "no_such_job" "no job has that number"
-    | Some _ =>
-      match (Jobs.table.set [Sql.to (.mechanic) (Some mechanic)] (.id) (Sql.is job)).save with
-        | Ok _ => Http.noContent
-        | Err _ => Http.refuse Status.conflict "no_such_mechanic" "no mechanic has that number")
+def given (job mechanic: Nat): {Sql Shop, Fail, Throw ApiError} Response :=
+  match (Jobs.table.setExisting [Sql.to (.mechanic) (Some mechanic)] (.id) (Sql.is job)).save with
+    | Ok _ => Http.noContent
+    | Err (NoSuchRow _) => Http.refuse Status.notFound "no_such_job" "no job has that number"
+    | Err _ => Http.refuse Status.conflict "no_such_mechanic" "no mechanic has that number"
 ```
 
 A name that somebody has is `Taken "mechanics"`, and `hired` answers it with a 409. There is no need to look for the name first. The database decides, so two requests with one name can't both be saved. `Taken` also stands for a primary key that is taken; it names the table and not the column.
 
-`given` does read first, for another reason. An update or a delete that matches no row is not a clash: it saves nothing and answers `Ok`. To answer 404 for a job that isn't there, ask for the job, in the same transaction. `Http.noContent` is a 204, an answer with no body.
+`given` doesn't read first either. With a plain `set` it would have to: an update or a delete that matches no row answers `Ok`, so a job that isn't there would be a 204. `setExisting` is the same statement, refused with the clash `NoSuchRow` when the database says it changed no row, and that is the 404. `deleteExisting` and `changeExisting` are `delete` and `change` in the same way. In a write of several steps the refusal is the whole write's: nothing of it is saved. The laws are those of the plain writes: `Jobs.table.setExistingSaved` says that one that was saved is a `set` that was saved, and that there was a row, and `setExistingRefused` that `NoSuchRow` is answered only when there was none. `Http.noContent` is a 204, an answer with no body.
 
 The test runs the service on the model, as before (`statuses` is `served` with only the status codes kept):
 
@@ -779,9 +785,9 @@ On a database the text is what runs. The model can't run SQL, so `meaning` gives
 <!-- output: audit workshop.sw --no-search -->
 ```
 ✓ everyRequestKeepsCharged
-    rests on the meaning `latest` (workshop.sw:201) gives to the text `latestText`, which nothing checks against the text
+    rests on the meaning `latest` (workshop.sw:205) gives to the text `latestText`, which nothing checks against the text
 ✓ everyMixtureKeepsCharged
-    rests on the meaning `latest` (workshop.sw:201) gives to the text `latestText`, which nothing checks against the text
+    rests on the meaning `latest` (workshop.sw:205) gives to the text `latestText`, which nothing checks against the text
 What `main` trusts beyond the kernel (each explained by `--trust`):
   outside itself, it can do 17 things:
     IO.print, clock.now, clock.elapsed, clock.pause, env.get, entropy.bytes, net.listen, net.accept,
@@ -818,7 +824,7 @@ Three things are outside the theorems altogether. One is code that catches a `Fa
 - No time zones. A column holds text, whole numbers, truth values, moments (`timestamptz`, an `Instant`) or days (`date`, a `Date`), of the years 1 to 9999 and in UTC, and nothing else: no decimals, no `uuid`, no `json`, and no `timestamp` without a zone, which doesn't say what moment it is. `schema` leaves a column of another type out of the schema file and says so. The service can then neither read nor write it. If the column must be given (its own `not null`, or its domain's) and has no default, no row could be added to its table: `schema` still writes the file, but fails and says why, and the service refuses to start.
 - No warning for a handler that reads and writes outside a transaction, unless a theorem about it is stated with `Sql.keeps` ([Handlers](#handlers)).
 - No join of more than two tables with the pipes: write the SQL.
-- No count of the rows an update or a delete changed.
+- No count of the rows an update or a delete changed, only whether there were any (`setExisting`, `deleteExisting`). For the number, ask for `.total Sql.count` first, in the same transaction.
 - No TLS, as said above.
 - One connection, and one request at a time, as in chapters 12 and 13.
 - A made number is all an add answers, and one add makes one number. Two rows that each need a made number are two adds in one `Sql.transaction`.

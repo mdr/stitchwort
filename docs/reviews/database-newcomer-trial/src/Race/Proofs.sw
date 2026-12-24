@@ -3,7 +3,7 @@ namespace Race.Proofs
 import Race (..)
 import Std (Bool, DecEq, Fail, Http, List, Nat, Option, Result, Sql, Text, Throw, Void, byDecision)
 import Std.Http (ApiError, Request, Response)
-import Std.Sql.Clash (CantHold, IsMade, Missing, NotMade, StillUsed, Taken)
+import Std.Sql.Clash (CantHold, IsMade, Missing, NoSuchRow, NotMade, StillUsed, Taken)
 
 --| Everyone in the results is entered and has not withdrawn. It is about
 --| two tables, so no constraint of the database says it.
@@ -115,7 +115,8 @@ theorem everyRequestKeepsFair ∀ (event: Event) (way: Sql.Way) (request: Reques
                 | StillUsed _ _ _ => before
                 | CantHold _ _ => before
                 | IsMade _ _ => before
-                | NotMade _ => before)
+                | NotMade _ => before
+                | NoSuchRow _ => before)
         (error refused => before),
       Http.Route.onKeeps _ _ _ _ _ (club => before) (error refused => before),
       Http.Route.onKeeps _ _ _ _ _

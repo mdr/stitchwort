@@ -24,7 +24,7 @@ import Std (
 )
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
 import Std.Http.Method (Get, Post)
-import Std.Sql.Clash (Taken)
+import Std.Sql.Clash (NoSuchRow, Taken)
 import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)
 import Std.Sql.Way (Kept, Reversed)
 
@@ -145,6 +145,10 @@ theorem mechanicsFit: Mechanics.table.faults Schema.current = [] := byDecision
 theorem jobsFit: Jobs.table.faults Schema.current = [] := byDecision
 theorem chargesFit: Charges.table.faults Schema.current = [] := byDecision
 
+--| The service's tables, for `main` to give to `Sql.overPostgres`, which
+--| compares them with the schema once more when the service starts.
+def Tables.all: List Sql.Described := [Mechanics.table.described, Jobs.table.described, Charges.table.described]
+
 -- begin waiting
 --| The unfinished jobs nobody has taken on, the oldest first.
 def waiting: Sql.Ordered Shop Job Job :=
@@ -187,13 +191,11 @@ def hired (hire: Hire): {Sql Shop, Fail, Throw ApiError} Response :=
     | Err _ => Http.refuse Status.conflict "not_hired" "the mechanic could not be added"
 
 --| Gives a job to a mechanic: 404 for no such job, 409 for no such mechanic.
-def given (job mechanic: Nat): {Sql Shop, Fail, Throw ApiError} Response := Sql.transaction (() =>
-  match (jobById job).first.fetch with
-    | None => Http.refuse Status.notFound "no_such_job" "no job has that number"
-    | Some _ =>
-      match (Jobs.table.set [Sql.to (.mechanic) (Some mechanic)] (.id) (Sql.is job)).save with
-        | Ok _ => Http.noContent
-        | Err _ => Http.refuse Status.conflict "no_such_mechanic" "no mechanic has that number")
+def given (job mechanic: Nat): {Sql Shop, Fail, Throw ApiError} Response :=
+  match (Jobs.table.setExisting [Sql.to (.mechanic) (Some mechanic)] (.id) (Sql.is job)).save with
+    | Ok _ => Http.noContent
+    | Err (NoSuchRow _) => Http.refuse Status.notFound "no_such_job" "no job has that number"
+    | Err _ => Http.refuse Status.conflict "no_such_mechanic" "no mechanic has that number"
 -- end handlers
 
 def respond (request: Request): {Throw ApiError, Fail, Sql Shop} Response :=
@@ -259,5 +261,5 @@ def main (): {IO, Fail, Partial} () := Net.real (() =>
   Entropy.system (() =>
     Clock.real (() =>
       Env.real (() =>
-        Sql.overPostgres (Postgres.Settings.fromEnv "WORKSHOP_DB") Schema.current (() =>
+        Sql.overPostgres (Postgres.Settings.fromEnv "WORKSHOP_DB") Schema.current (tables := Tables.all) (() =>
           Http.serveWith (port := 8080) (request => respond request))))))

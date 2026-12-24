@@ -1,3 +1,4 @@
+import Sql.Kind (IntegerKind)
 import Sql.Answer (Cells)
 import Sql.Clash (Taken, CantHold, NotMade, Missing, StillUsed)
 import Sql.Way (Kept)
@@ -665,6 +666,77 @@ test "Sql.overPostgres: an accepted stop lets the handler start, and reaches the
   Sql.Tests.starting Sql.Tests.ahead [Sql.Tests.behind] (Sql.Tests.checked ++ [Postgres.Tests.goodbye])
     == ((["accepted: ${Sql.Tests.behind}"], "started"), [])
 
+--| How the handler starts with [`Sql.Tests.shelfSchema`], when the program
+--| gives these tables: the notes, what it gave or how it failed, and
+--| where the scripts were left.
+def Sql.Tests.comparing (accepted: List Text) (tables: List Sql.Described) (script: List (List Net.Exchange)):
+    ((List Text, Text), List Net.Unexpected) :=
+  Entropy.predictable 0 (() =>
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.expecting script (() =>
+        State.run ([]: List Text) (() =>
+          match Fail.toResult (() =>
+            Sql.overPostgres Postgres.Tests.desk Sql.Tests.shelfSchema
+              (accepted := accepted)
+              (tables := tables)
+              [db := ()]
+              (notes := State.put)
+              (() => "started")) with
+            | Ok said => said
+            | Err why => "failed: ${why}"))))
+
+--| The shelf's tables as a later migration left them: a loan has a day it
+--| is due, which the program's [`Sql.Tests.loans`] doesn't know.
+def Sql.Tests.shelfSchema: Sql.Schema := {
+  tables = [
+    {
+      name = "books",
+      columns = [{ name = "id", kind = IntegerKind, nullable = False }],
+      key = ["id"],
+      unique = [],
+      references = []
+    },
+    {
+      name = "loans",
+      columns = [
+        { name = "id", kind = IntegerKind, nullable = False },
+        { name = "book", kind = IntegerKind, nullable = False },
+        { name = "due", kind = IntegerKind, nullable = True }
+      ],
+      key = ["id"],
+      unique = [],
+      references = [{ column = "book", target = "books", key = "id" }]
+    }
+  ]
+}
+
+def Sql.Tests.dueUnread: Text := "the schema's column loans.due is not among the table's columns"
+
+test "Sql.overPostgres: a table behind the schema stops the handler before it connects" :=
+  Sql.Tests.comparing [] [Sql.Tests.books.described, Sql.Tests.loans.described] []
+    == (([], "failed: the program's tables are not what the schema says:\nstop: ${Sql.Tests.dueUnread}"), [])
+
+test "Sql.Schema.compared: tables that fit say nothing, one not given is a note, and so is giving none" :=
+  Sql.Tests.shelfSchema.compared [Sql.Tests.books.described]
+    == {
+      stops = [],
+      notes = ["the schema's table loans is not among the tables given to `Sql.overPostgres`, so nothing compared it with the program's"]
+    }
+    ∧ (Sql.Tests.shelfSchema.compared []).stops.isEmpty
+    ∧ (Sql.Tests.shelfSchema.compared []).notes.length == 1
+    ∧ ({ tables = [] }: Sql.Schema).compared [] == { stops = [], notes = [] }
+    ∧ (Sql.Tests.shelfSchema.compared [Sql.Tests.books.described, Sql.Tests.loans.described]).stops
+      == [Sql.Tests.dueUnread]
+
+test "Sql.overPostgres: a table's difference can be accepted, and is the first note" :=
+  let absent := (name: Text) => "the table ${name} is in the schema and not in the database"
+  let ((notes, said), left) :=
+    Sql.Tests.comparing
+      [Sql.Tests.dueUnread, absent "books", absent "loans"]
+      [Sql.Tests.books.described, Sql.Tests.loans.described]
+      [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ [Postgres.Tests.goodbye]]
+  (notes.take 2, said, left) == (["accepted: ${Sql.Tests.dueUnread}", "accepted: ${absent "books"}"], "started", [])
+
 test "Sql.overPostgres: a connection that is not serializable is refused and closed" :=
   Sql.Tests.starting { tables = [] } [] [Sql.Tests.set "read committed" "UTC" "ISO, MDY", Postgres.Tests.goodbye]
     == (
@@ -892,6 +964,42 @@ test "Sql.overPostgres: inside a transaction a Missing takes back to the write's
         | Ok said => said
         | Err why => why)
     == ("refused: Missing \"loans\" \"book\" \"books\", then saved", [])
+
+--| Loan 77 given back, which must be there.
+def Sql.Tests.givenBack: Sql.Write Sql.Tests.Shelf := Sql.Tests.loans.deleteExisting (.id) (Sql.is 77)
+
+test "Sql.overPostgres: a delete that must find a row is one statement, refused by the server's count of none" :=
+  Sql.Tests.lending
+    [
+      Sql.Tests.asked [] Sql.Tests.givenBack.steps [Postgres.Tests.did "DELETE 1", Postgres.Tests.ready Idle],
+      Sql.Tests.asked [] Sql.Tests.givenBack.steps [Postgres.Tests.did "DELETE 0", Postgres.Tests.ready Idle],
+      Postgres.Tests.goodbye
+    ]
+    (() => "${Sql.Tests.how Sql.Tests.givenBack.save}, then ${Sql.Tests.how Sql.Tests.givenBack.save}")
+    == ("saved, then refused: NoSuchRow \"loans\"", [])
+    ∧ (Sql.Tests.givenBack.steps.map .statement.text) == ["delete from \"loans\" where \"id\" = $1"]
+
+test "Sql.overPostgres: a plain delete of no row is saved, as on the model" :=
+  let gone := Sql.Tests.loans.delete (.id) (Sql.is 77)
+  Sql.Tests.lending
+    [Sql.Tests.asked [] gone.steps [Postgres.Tests.did "DELETE 0", Postgres.Tests.ready Idle], Postgres.Tests.goodbye]
+    (() => Sql.Tests.how gone.save)
+    == ("saved", [])
+
+test "Sql.overPostgres: when a later step must find a row and doesn't, the steps before it are taken back" :=
+  let both := (Sql.Tests.books.insert { id = 9 }).then Sql.Tests.givenBack
+  Sql.Tests.lending
+    [
+      Sql.Tests.asked Sql.Tests.opened
+        (both.steps.take 1)
+        (Sql.Tests.openedSaid ++ [Postgres.Tests.gave ["9"], Postgres.Tests.ready InTransaction]),
+      Sql.Tests.asked [] (both.steps.drop 1) [Postgres.Tests.did "DELETE 0", Postgres.Tests.ready InTransaction],
+      Sql.Tests.declined,
+      Postgres.Tests.goodbye
+    ]
+    (() => Sql.Tests.how both.save)
+    == ("refused: NoSuchRow \"loans\"", [])
+    ∧ both.leaves { books = [], loans = [] } == { books = [], loans = [] }
 
 -- ── SQL text ─────────────────────────────────────────────────────────────
 
