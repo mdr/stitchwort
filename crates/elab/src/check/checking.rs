@@ -2369,10 +2369,12 @@ pub(super) fn hole_against(cx: &mut Ctx, expected: &Value) -> Result<Term> {
     if let Some(log) = cx.e.decl.hole_log.borrow_mut().as_mut() {
         log.push((hole.clone(), cx.level(), expected.clone()));
     }
-    if crate::patlet::proposition(cx, expected)?
-        && let Term::Meta(m) = hole.spine().0
-    {
-        cx.e.attempt.proof_holes.borrow_mut().insert(*m);
+    let proof = crate::patlet::proposition(cx, expected)?;
+    if let Term::Meta(m) = hole.spine().0 {
+        cx.e.attempt.written_holes.borrow_mut().insert(*m);
+        if proof {
+            cx.e.attempt.proof_holes.borrow_mut().insert(*m);
+        }
     }
     Ok(hole)
 }

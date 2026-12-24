@@ -2619,6 +2619,7 @@ impl Elaborator {
             m => {
                 let span = self.attempt.store.metas.borrow()[m].span;
                 let bounded = self.bounded_at(span);
+                let written = self.attempt.written_holes.borrow().contains(&m);
                 let bounded_note;
                 let origin_note;
                 let note = if let Some(name) = bounded {
@@ -2637,11 +2638,17 @@ impl Elaborator {
                     // body, so no argument or body can fill it (SW-2850).
                     "a `_` in a declaration's type must be worked out from the type alone, \
                      since the header is checked before the body: write the type here"
+                } else if written {
+                    "nothing around it says what this is, only what type it has: write it, or \
+                     write `?` here to see what's needed"
                 } else {
                     "supply it explicitly with `f [x := …]`, or add a type annotation"
                 };
-                let unsolved =
-                    Diagnostic::error("E-UNSOLVED", "can't work out an implicit argument");
+                let title = match written {
+                    true => "can't work out what `_` stands for",
+                    false => "can't work out an implicit argument",
+                };
+                let unsolved = Diagnostic::error("E-UNSOLVED", title);
                 // A record literal before it whose type was only chosen at
                 // the end, from its field names: what came after it needed
                 // the type sooner (SW-946).
