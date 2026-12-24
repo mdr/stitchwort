@@ -154,6 +154,20 @@ fn library_namespaces_are_closed_however_they_are_reached() {
     }
 }
 
+/// A type named `Std` would put what the compiler derives for it
+/// (`Std.==`) in the library's namespace: refused as a declaration written
+/// there is, at the type, and not as a failure of the derivation (SW-7748).
+#[test]
+fn a_type_named_std_is_refused_at_the_type() {
+    for source in [
+        "type Std = | S\n",
+        "type Std = { size: Nat }\n",
+        "namespace Mine\n\ntype Std = | S\n",
+    ] {
+        assert_eq!(codes(source), ["E-STD-NAMESPACE"], "{source}");
+    }
+}
+
 /// Qualified names work in every position: expressions, types, patterns,
 /// rows and handler clauses.
 #[test]

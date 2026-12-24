@@ -283,30 +283,30 @@ Main.ApiError.%json%to d781f40adad8d48a049fd2f74954d009af44c15f2c35eed359ae06141
 Main.ApiError.%json%from 1241d4440688ad84899898bcb5a89289e2d83beb0135476fa0bc926f713ac515
 Main.ApiError.%instJson 4eca897b1eb065cee2045dd4f8a5189d72a18fe90c79822695503db20930fc2d
 Main.QuoteRequest.price ee3387560263ea095ebf7d0704041461cfa70bcfcfd4fd6bedfed05ae7721dcf
-Main.quote 17bbc58704f4d2956dfa69ff6c7f95cd645376d430312aca3ecf70ee2afad352
+Main.quote 8fd5c67ad611ccd50eb18473ca87dd1b4b4f9b39936f94376284a93c6e1c8f82
 Main.quote.%match2 9249bba0d1ee98784df770d2092472198c2b3bdb6200831a7fcf524ab7fead8b
-Main.quote.%match1 d0f984ec6a18f647d476fd16c9590c32b21178b6dc2afa45ca54531b8743329b
-Main.quote.eq.err 3573e9e70a0a63b5cd91af51a2a37ded7fe17d92ef52a0c48a67aead7443cfa8
-Main.quote.eq.ok.some d2c30428e3fdf3c02b386bbc9f5a4f025c07553d6496560193c760eedff4ece2
-Main.quote.eq.ok.none 68a169a30dfb5ee142fba9f343322bfc2f629ccd8bf315144b7a2b9034ccf482
-Main.test "a quote" 01be8e0cea4966b94fb5ba61a96e8fbd9d1cc56f02f9d9e921263e104c1f61d6
-Main.test "a quote, with spaces, another order and a key the service doesn't know" 8a9beb6d724c733d54e9c422b3fe7b28776811fb358982655ffd7077765e5c7c
-Main.test "a wrong field is named" f00d9d9eb2b30da40b4fc6d75415e43dd1bf711532bb2fc0a0d83aa89da1e7a7
-Main.test "a missing field is named" 65c6f288e1c32057f3ef091023ac53491928d4f01e3372fe9cb6174607c9cd4d
-Main.test "a body that isn't JSON says where" 50f4d3ab9c339dc3a2464e2045033aa814e1bd62ecf3ba8d70ae3b7cfa6d5687
-Main.test "a number a float can't hold is refused, not rounded" 08c00bc7ed52e0dd8a5d40bd9049a624d624c9ac8e7223dcc15a3c4dca41f0d3
+Main.quote.%match1 2d453321d53b326e0a03e8d78a6dbd5f35a90ccda6f12c6cdfd61181adff0504
+Main.quote.eq.err 9e35b3a7aab40db22f656e92de307d2ea1e36a1be205a24370320d1fa9d46ad6
+Main.quote.eq.ok.some 8c9af57ba8c122f1022f4d35e2a38093c3a644e5f77105ffdef1aee9c8979c58
+Main.quote.eq.ok.none c0710cee01472eae4683634bead786099f73cf10bfbb0f91c5bdfcf4462b4e3b
+Main.test "a quote" 913766b708c71beb77d4c2d4894948fb05fb403229bfcf935992bc25aec48c5d
+Main.test "a quote, with spaces, another order and a key the service doesn't know" f3fe7b3e83237ba0e49bd6e6a1048b66a19622cb86fb177a00721726cdaef3f6
+Main.test "a wrong field is named" d5b14e199812290fb8e922bb0263c128981ee2254d05bfed4f0353fc5ccac280
+Main.test "a missing field is named" 3bbc72fbb2e84ffa8f0b3cef2066f04d1336f0c09f185faaf54cc5677d33eb1f
+Main.test "a body that isn't JSON says where" 10072688c1d22f1da091664d6e85741a273e3afa78dd1decd13ba2fff01c60b7
+Main.test "a number a float can't hold is refused, not rounded" e0dff8205a8b7caad6eaecb628b61a6667e6639d6f6394202eb61ddfdae8c502
 Main.test "the request's JSON form, pinned" 4837cd791b8c2a1b10da75573dc13c5c575a4f9ceae4238158621ed771504501
 Main.ParcelError.toApi bcbb45c3c6b517a69c93a2233967f7040e5ef3f54b6a42c6c0bbe0c6cc390382
 Main.ParcelError.toApi.eq1 5390ce9f069b56f8c332cd06b2bc5e8249c335425d4c07abec57b47e112ef689
 Main.ParcelError.toApi.eq2 29208ddb04c0221ecf8d5bb26df52359529589efcfcdec627c706abd0a2fbfc1
 Main.ParcelError.toApi.eq3 e09bdeffd684c89d8bcb4b813c30f846e3aa803a3bff6720f1fa6667bd32848a
-Main.back f1b50310ad7ab5549497062aaa4d96b47d552e6a3a06ce916fa8326e44f61c32
-Main.test "a booking, read" b0d0dcc318e10ddfc1ba66f6a9fd2200ea6b6dfbcfd960a8c67ebcc193564543
-Main.test "booked, written: a new type is its contents" aacfe020fc224d727bc7f05c6ceac910120e607048f1af52bbf22194bd3709f1
-Main.test "a parcel's view, with and without its optional note" 0ddb92f112ecd0f1445c7a57ac0d0828033caacafac016e029528ce2c71570a7
-Main.test "each error, out and back" 3d5714737e2e4c3041bd7ae489652603f3d456a445b787cb61ee3cea99a8a935
-Main.test "an API error holds free-form details" 185886a55967a20b997ed585333cee7a609254a98be1def5bba1f5164262cbb9
-Main.test "a list of bookings, and the path to a wrong one" bc117e0ba0c17585aaa70f27a93e63098b157aedf9d8352a64097b070f1728f2
+Main.back d144369d061571d086469467b76ead633bdb520355eadea53aa8d46ecf439069
+Main.test "a booking, read" f95dbd699e3cd3fff3c8f5024e44ce6b41d3322127d37d4529c8060bf0929e4c
+Main.test "booked, written: a new type is its contents" a75e22d37f00aa0e98c375bf135d968123b8d9bb4bacc6d35e7d510e9226553c
+Main.test "a parcel's view, with and without its optional note" a0f0ff0f8a1ad8e367154c6459ea973533a81b70f2169814df9b9036089bf681
+Main.test "each error, out and back" cd1d3a05471a8fc5f51ac98c40199d35988a180851676692848ac9735262e603
+Main.test "an API error holds free-form details" fe381f96d8d5d34ec4b3a9c6dcac07408ed568ff9444e434ee125f19adc74612
+Main.test "a list of bookings, and the path to a wrong one" c2a852fbce975f69d5fa2e6af3ac377ba1bfe6a1bfc8785fe5b866fa5c02cbb2
 Main.Booking.toJson dc5a5f1642395e4a59e4047d5c4e62c240b21371c1037e47f323b13c79d0c694
 Main.Booking.fromJson cdefc5af80659f8c3d104c7a0d81c1cddff2e3c1b02b5d402303a6ced3af6a55
 Main.Booking.fromJson.%match4 06fc1b5e21d44a27e134623e2cf2eceb498d5e1b489befc9546cab9d90ca0277

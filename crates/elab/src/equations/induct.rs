@@ -3596,7 +3596,7 @@ fn find_places(
 
 /// Whether types `a` and `b`, at `depth`, are the same by computation.
 fn same_type(g: &Ev, depth: usize, a: &Term, b: &Term) -> R<bool> {
-    let env: Vec<Value> = (0..depth).map(Value::var).collect();
+    let env: Vec<Value> = (0..depth).map(Value::var_unmarked).collect();
     let (a, b) = (eval(g, &env, a)?, eval(g, &env, b)?);
     Ok(stitchwort_core::value::conv(g, depth, &a, &b)?)
 }
@@ -3604,7 +3604,7 @@ fn same_type(g: &Ev, depth: usize, a: &Term, b: &Term) -> R<bool> {
 /// `t`, a term at `depth`, normalised by evaluation and quoted back: a type
 /// read after computation (a field's or an alternative's).
 fn normal_at(g: &Ev, depth: usize, t: &Term) -> R<Term> {
-    let env: Vec<Value> = (0..depth).map(Value::var).collect();
+    let env: Vec<Value> = (0..depth).map(Value::var_unmarked).collect();
     Ok(crate::check::quote_internal(
         g,
         depth,

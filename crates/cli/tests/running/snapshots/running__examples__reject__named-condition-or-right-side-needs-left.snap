@@ -9,5 +9,5 @@ expression: output
    │                                                                       ───────┬───────  
    │                                                                              ╰───────── knowing that the left side, `xs.length ≤ i`, is false would settle it, but each side of a named condition is a proposition on its own
    │ 
-   │ Note: leave out the name (`if xs.length ≤ i || …`: the right side then knows that the left is false), or test one side at a time: `if h: xs.length ≤ i then … else if k: … then … else …`
+   │ Note: leave out the name, where no branch uses it (`if xs.length ≤ i || …`: the right side then knows that the left is false), or test one side at a time, which keeps the name: `if h: xs.length ≤ i then … else if k: … then … else …`
 ───╯

@@ -142,10 +142,33 @@ pub fn generate_program_with(
     }
     let shapes = Shapes::new(g)?;
 
+    let host = g.env.registry().ctor(Builtin::IoHost);
     let used = codegen.set_reach([], &[main], false)?;
     for &id in &used {
         let info = codegen.try_info(id)?;
         let def = g.def(id);
+        // A host operation with no JavaScript beside it (the sockets', so
+        // far) would stop the program half way, at its first
+        // call. So a program is refused before it runs if a definition it
+        // reaches calls `IO.host` and holds such an operation's name.
+        if let Some(body) = def.body()
+            && let Some(name) = unperformable(body, host)
+        {
+            return Err(Diagnostic::error(
+                "E-JS-HOST",
+                "this program can't run under `--js` yet",
+            )
+            .with_label(
+                def.span(),
+                format!(
+                    "`{}` calls the host operation `{name}`, which Node has no code for",
+                    def.name()
+                ),
+            )
+            .with_note(
+                "run it without `--js`: `stitchwort run` and built executables listen on sockets",
+            ));
+        }
         if let Some(prim) = g.env.builtins().primitive(id) {
             let runtime = info.mask.iter().filter(|erased| !**erased).count();
             if info.convention != Convention::Erased && runtime != runtime_arity(prim) {
@@ -209,6 +232,7 @@ pub fn generate_program_with(
     js.push_str(&codegen.hoisted_vars());
     js.push_str(
         &RUNNER
+            .replace("@HOST_SUPPORT@", stitchwort_rt::files::JS)
             .replace("@HOST_OPERATIONS@", &host_operations())
             .replace(
                 "@WIRE_DEPTH@",
@@ -267,6 +291,30 @@ pub fn generate_program_with(
             .replace("@EXIT_RESOURCE@", &EXIT_RESOURCE.to_string())
             .replace("@EXIT_UNREACHABLE@", &EXIT_UNREACHABLE.to_string()),
     })
+}
+
+/// The name of a host operation without JavaScript that `body` holds as a
+/// text, if `body` also builds `IO.host`'s operation (`host`): the name is
+/// a text at run time, so this is the nearest a look at the code comes to
+/// which operations a program calls.
+fn unperformable(body: &Term, host: Option<(DataId, usize)>) -> Option<&'static str> {
+    let (io, index) = host?;
+    let mut calls = false;
+    let mut found = None;
+    for (term, _) in body.subterms() {
+        match term {
+            Term::Ctor(d, c, _) if *d == io && *c == index => calls = true,
+            Term::Chars(chars) => {
+                let name: String = chars.as_slice().iter().collect();
+                let row = stitchwort_rt::host::table::TABLE
+                    .iter()
+                    .find(|op| op.js.is_none() && op.name == name);
+                found = found.or(row.map(|op| op.name));
+            }
+            _ => {}
+        }
+    }
+    found.filter(|_| calls)
 }
 
 /// The entries of the runner's map of `IO.host`'s operations: each one of
@@ -738,7 +786,7 @@ import { execFileSync as __execFileSync } from "node:child_process";
   // (`Bytes`); `waits` says it may wait, so the output is written out
   // first, as before a read. A map, not an object, so that a name such as
   // "constructor" finds nothing.
-  const HOST = new Map([
+@HOST_SUPPORT@  const HOST = new Map([
 @HOST_OPERATIONS@  ]);
   // A `Host.Wire` as plain data, and back. `Items` may nest `room` deep,
   // as on the other runners. An answer that is none of the five is

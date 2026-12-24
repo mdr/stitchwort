@@ -9,5 +9,5 @@ expression: output
    │                                                                    ───────┬───────  
    │                                                                           ╰───────── the left side, `i < xs.length`, would settle it, but each side of a named condition is a proposition on its own
    │ 
-   │ Note: leave out the name (`if i < xs.length && …`: the right side then knows the left, and so does the `then` branch), or nest: `if h: i < xs.length then (if k: … then … else …) else …`
+   │ Note: leave out the name, where no branch uses it (`if i < xs.length && …`: the right side then knows the left, and so does the `then` branch), or nest, which keeps the name: `if h: i < xs.length then (if k: … then … else …) else …`
 ───╯

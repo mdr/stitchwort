@@ -6,7 +6,7 @@
 import Std (Bytes, Duration, Host, IO, Listener, Net, Socket)
 import Std.Net.Interface (Loopback)
 import Std.Net.Received (Arrived, Closed, TimedOut)
-import Std.Net.Step (HangsUp, Resets, Says)
+import Std.Net.Step (HangsUp, Resets, Says, Waits)
 
 def name: (error: Net.Error) → Text
   | Net.Error.PortInUse => "PortInUse"
@@ -31,7 +31,7 @@ def pour (socket: Socket) (piece: Bytes): (turns: Nat) → {Net} Text
       | Ok _ => pour socket piece turns
       | Err error => "send: ${name error}"
 
--- Receives to the caller's end, after `Net.finish`.
+-- Receives to the caller's end, after `Net.finishSending`.
 def drain (socket: Socket) (unread: Nat): (turns: Nat) → {Net} Text
   | 0 => "still coming"
   | Succ turns =>
@@ -58,7 +58,7 @@ def talk (socket: Socket) (heard: Nat): (turns: Nat) → {Net} Text
             | Err error => "send: ${name error}"
             | Ok _ =>
               if first == 70 then
-                Net.finish socket
+                Net.finishSending socket
                 drain socket 0 1000
               else talk socket (heard + bytes.length) turns
       | Ok Closed => "closed after ${heard} bytes"
@@ -105,6 +105,11 @@ def checks (): {Net, IO} () := match Net.listen (Loopback, 0) with
     IO.print "the port once it is given back: ${listened (Net.listen (Loopback, first.port))}"
     IO.print "the wrong shape: ${name (Net.errorOf (IO.host ("net.listen", Host.Wire.Absent)))}"
     IO.print "the wrong shape: ${name (Net.errorOf (IO.host ("net.send", Host.Wire.Items [Host.Wire.Words "1"])))}"
+    match Net.listen (Loopback, 0) with
+      | Err error => IO.print "listen: ${name error}"
+      | Ok second =>
+        Net.close (Socket.fromNumber second.listener.toNumber)
+        IO.print "a listener closed as a socket: ${listened (Net.listen (Loopback, second.port))}"
 
 def real (callers: Nat) (): {Net, IO} () := match Net.listen (Loopback, 0) with
   | Err error => IO.print "listen: ${name error}"
@@ -115,9 +120,15 @@ def real (callers: Nat) (): {Net, IO} () := match Net.listen (Loopback, 0) with
 def main(): {IO} () := match IO.args() with
   | ["scripted"] =>
     let _ :=
-      Net.scripted [[Says "hello".utf8, Says " there".utf8, HangsUp], [Says "x".utf8], [Says "a".utf8, Resets]] (() =>
-        IO.print "port 0"
-        serve (Listener.fromNumber 0) 3)
+      Net.scripted
+        [
+          [Says "hello".utf8, Says " there".utf8, HangsUp],
+          [Says "x".utf8],
+          [Says "a".utf8, Waits (Duration.ofMillis 300), Resets]
+        ]
+        (() =>
+          IO.print "port 0"
+          serve (Listener.fromNumber 0) 3)
     ()
   | ["checks"] => Net.real checks
   | ["hostile"] => Net.real (real 20)

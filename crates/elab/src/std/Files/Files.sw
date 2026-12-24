@@ -1,15 +1,19 @@
 --| `Files`: read and write whole text files, list folders and ask what a
 --| path is. Every operation returns a `Result`, so a missing file is a value
---| the program handles, not a crash. Code that touches the disk says
---| `{Files}` in its row; code that says only `{IO}` can't. `main` may have
---| `Files` beside `IO` (`def main(): {Files, IO} ()`), and then `stitchwort
---| run` and built executables perform it on the real disk, with the program's
---| own permissions. Checking and testing never do: in a test,
+--| the program handles, not a crash. Code whose row is only `{Files}`
+--| touches files and nothing else, and its handler decides which: a pretend
+--| disk, or the real one. (`{IO}` promises nothing: it is everything outside
+--| the program, the disk included.) `main` wraps its body in
+--| [`Files.onDisk`] (`def main(): {IO} () := Files.onDisk (() => …)`),
+--| which performs the operations on the real disk, with the program's own
+--| permissions. Checking and testing never do: in a test,
 --| [`Files.simulate`] runs the same code against a [`Disk`] held in memory.
+--|
+--|   import Std (Disk, FileError, Files, Path)
 --|
 --|   def shout (path: Path): {Files} (Result () FileError) := match Files.read path with
 --|     | Err error => Err error
---|     | Ok text => Files.write (path, text.toUpper)
+--|     | Ok text => Files.write (path, text.toAsciiUpper)
 --|
 --|   test "shout a missing file" :=
 --|     (Files.simulate Disk.empty (() => shout "a.txt".toPath)).snd == Err (NotFound "a.txt".toPath)
@@ -162,9 +166,9 @@ instance FileError.instShow: Show FileError := Show.fromText FileError.show
 -- The ability
 
 --| Reading and writing files, and looking at folders, a whole file at a time.
---| Only a runner performs these for real (`stitchwort run` and built
---| executables); in Stitchwort code, [`Files.simulate`] interprets them on a
---| [`Disk`]. Symbolic links are followed.
+--| [`Files.onDisk`] performs these for real, when a runner runs the program
+--| (`stitchwort run` and built executables); [`Files.simulate`] interprets
+--| them on a [`Disk`]. Symbolic links are followed.
 ability Files where
   read: Path → {Files} Result Text FileError -- the whole file, as UTF-8 text
   write: (Path, Text) → {Files} Result () FileError -- replaces the file whole, or creates it; never creates a folder
@@ -296,6 +300,113 @@ def Files.simulate (disk: Disk) (prog: () → {Files | e} a): {e} (Disk, a) :=
       | Files.list path, k => now => k (now.list path) now
       | Files.info path, k => now => k (now.info path) now
   run disk
+
+-- The real disk
+
+--| A path as the host takes it: [`Path.show`] of [`Path.normal`].
+def Files.hostPath (path: Path): Host.Wire := Host.Wire.Words path.normal.show
+
+--| The error in a host's answer about `path` that isn't a success. One of no
+--| known shape, which is what [`IO.simulate`] and a runner without a disk
+--| give, is an [`OtherError`].
+def Files.hostError (path: Path): (answer: Host.Wire) → FileError
+  | Host.Wire.Items [Host.Wire.Number 1] => NotFound path
+  | Host.Wire.Items [Host.Wire.Number 2] => NotPermitted path
+  | Host.Wire.Items [Host.Wire.Number 3] => NotAFile path
+  | Host.Wire.Items [Host.Wire.Number 4] => NotAFolder path
+  | Host.Wire.Items [Host.Wire.Number 5] => NotText path
+  | Host.Wire.Items [Host.Wire.Number 6, Host.Wire.Words message] => OtherError path message
+  | _ => OtherError path "there is no disk here"
+
+--| What a path is, as the host numbers it.
+def Files.hostKind: (answer: Host.Wire) → FileKind
+  | Host.Wire.Number 0 => File
+  | Host.Wire.Number 1 => Folder
+  | _ => Other
+
+--| A folder's entry in a host's answer; one of no known shape has no name
+--| and is [`Other`].
+def Files.hostEntry: (answer: Host.Wire) → Entry
+  | Host.Wire.Items [Host.Wire.Words name, kind] => { name, kind = Files.hostKind kind }
+  | _ => { name = "", kind = Other }
+
+--| [`Files.read`]'s reply from the host's answer about `path`.
+def Files.readAnswer (path: Path): (answer: Host.Wire) → Result Text FileError
+  | Host.Wire.Items [Host.Wire.Number 0, Host.Wire.Words text] => Ok text
+  | answer => Err (Files.hostError path answer)
+
+--| [`Files.write`]'s reply from the host's answer about `path`.
+def Files.writeAnswer (path: Path): (answer: Host.Wire) → Result () FileError
+  | Host.Wire.Items [Host.Wire.Number 0] => Ok ()
+  | answer => Err (Files.hostError path answer)
+
+--| [`Files.list`]'s reply from the host's answer about `path`.
+def Files.listAnswer (path: Path): (answer: Host.Wire) → Result (List Entry) FileError
+  | Host.Wire.Items [Host.Wire.Number 0, Host.Wire.Items entries] => Ok (entries.map Files.hostEntry)
+  | answer => Err (Files.hostError path answer)
+
+--| [`Files.info`]'s reply from the host's answer about `path`.
+def Files.infoAnswer (path: Path): (answer: Host.Wire) → Result FileInfo FileError
+  | Host.Wire.Items [Host.Wire.Number 0, kind, size] => Ok { kind = Files.hostKind kind, size = size.asNat }
+  | answer => Err (Files.hostError path answer)
+
+--| Runs `prog` on the real disk, with the program's own permissions:
+--| what `main` wraps its body in.
+--|
+--|   import Std (Fail, Files, IO)
+--|
+--|   def main(): {IO, Fail} () := Files.onDisk (() =>
+--|     let notes := (Files.read "notes.txt".toPath).mapError .show |> .orFail
+--|     IO.print notes)
+--|
+--| Symbolic links are followed. A write replaces the file whole, or creates
+--| it, and never creates a folder. Where there is no disk (a browser, and
+--| under [`IO.simulate`]) every operation is an [`OtherError`].
+def Files.onDisk (prog: () → {Files, IO | e} a): {IO | e} a :=
+  handle prog() with
+    | return result => result
+    | Files.read path, resume => resume (Files.readAnswer path (IO.host ("file.read", Files.hostPath path)))
+    | Files.write request, resume =>
+      resume
+        (Files.writeAnswer request.fst
+          (IO.host ("file.write", Host.Wire.Items [Files.hostPath request.fst, Host.Wire.Words request.snd])))
+    | Files.list path, resume => resume (Files.listAnswer path (IO.host ("file.list", Files.hostPath path)))
+    | Files.info path, resume => resume (Files.infoAnswer path (IO.host ("file.info", Files.hostPath path)))
+
+test "Files.onDisk under IO.simulate: there is no disk" :=
+  (IO.simulate [] (() => Files.onDisk (() => Files.read "a.txt".toPath))).snd
+    == Err (OtherError "a.txt".toPath "there is no disk here")
+
+test "Files.hostPath is the path as text, normal" :=
+  Files.hostPath { parts = ["a/b", "", ".", "c"], absolute = True } |> .asText == Some "/a/b/c"
+
+test "a host's answers: each error keeps the operation's path" :=
+  let path := "notes/a.txt".toPath
+  [1, 2, 3, 4, 5].map (kind => Files.readAnswer path (Host.Wire.Items [Host.Wire.Number kind]))
+    == [Err (NotFound path), Err (NotPermitted path), Err (NotAFile path), Err (NotAFolder path), Err (NotText path)]
+
+test "a host's answers: the kinds, and ones of no known shape" :=
+  let path := "notes".toPath
+  [0, 1, 2, 7].map (kind => Files.hostKind (Host.Wire.Number kind)) == [File, Folder, Other, Other]
+    ∧ Files.hostKind Host.Wire.Absent == Other
+    ∧ Files.hostEntry (Host.Wire.Words "a.txt") == { name = "", kind = Other }
+    ∧ Files.infoAnswer path (Host.Wire.Items [Host.Wire.Number 1]) == Err (NotFound path)
+    ∧ Files.listAnswer path (Host.Wire.Items [Host.Wire.Number 4]) == Err (NotAFolder path)
+    ∧ Files.infoAnswer path Host.Wire.Absent == Err (OtherError path "there is no disk here")
+
+test "a host's answers: a listing and what a path is" :=
+  let path := "notes".toPath
+  let entry := (name: Text) (kind: Int) => Host.Wire.Items [Host.Wire.Words name, Host.Wire.Number kind]
+  (
+    Files.listAnswer path (Host.Wire.Items [Host.Wire.Number 0, Host.Wire.Items [entry "a.txt" 0, entry "old" 1]]),
+    Files.infoAnswer path (Host.Wire.Items [Host.Wire.Number 0, Host.Wire.Number 1, Host.Wire.Number 0]),
+    Files.writeAnswer path (Host.Wire.Items [Host.Wire.Number 6, Host.Wire.Words "disk full"])
+  )
+    == (
+      Ok [{ name = "a.txt", kind = File }, { name = "old", kind = Folder }],
+      Ok { kind = Folder, size = 0 },
+      Err (OtherError path "disk full")
+    )
 
 -- Watching a program
 

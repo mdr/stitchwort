@@ -1,5 +1,5 @@
 -- Chapter 8: routes as a list of values.
-import Std (Fail, Http, List, Nat, Option, Result, SafeNat, Text, Throw)
+import Std (Fail, Http, IO, List, Nat, Option, Result, SafeNat, Text, Throw)
 import Std.Http (ApiError, Hole, Path, Response, Route, Status)
 import Std.Http.Method (Get, Post)
 
@@ -45,8 +45,15 @@ test "the listing" :=
 test "links come from the same paths" :=
   [Paths.book.link (Shelf 3, 7), Paths.search.link (Some "war & peace")]
     == ["/shelves/3/books/7", "/books?title=war%20%26%20peace"]
+test "and requests, for holes known only when the test runs" :=
+  [3, 4].map (shelf => Http.answer routes.respond (Http.Test.to Get Paths.book (Shelf shelf, 7)))
+    == [Http.ok "book 7 on shelf 3", Http.ok "book 7 on shelf 4"]
 -- end routes-tests
 
 -- begin routes-hidden
 theorem nothingHidden: Http.Routes.hidden (routes: Http.Routes e) = [] := byComputing
 -- end routes-hidden
+
+-- begin routes-main
+def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes
+-- end routes-main

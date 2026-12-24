@@ -91,13 +91,35 @@ def Json.Reader.string (read chars: List Char): Result (Text, List Char) Json.Re
       Err { left = chars, problem = "${Json.Reader.found chars} in a string, where it must be escaped" }
     else Json.Reader.string [char, ..read] rest
 
---| The digits at the front: the number they write after `value`, how many
---| there were after `count`, and what follows.
+--| How many digits a number is built from one at a time: 18, which keeps
+--| the number within a machine word. A longer run is read whole
+--| ([`Json.Reader.runValue`]).
+def Json.Reader.shortRun: Nat := 18
+
+--| The digits at the front, as far as a short run goes: the number they
+--| write after `value`, how many there were after `count`, and what
+--| follows. At a digit past [`Json.Reader.shortRun`] it stops with that
+--| digit counted and not read, so a count over it says the run is a long
+--| one, to be read another way.
 def Json.Reader.digits (value count: Nat): (chars: List Char) → (Nat, Nat, List Char)
   | [] => (value, count, [])
   | [char, ..rest] =>
-    if char.isAsciiDigit then Json.Reader.digits (value * 10 + (char.toNat - 48)) (count + 1) rest
+    if char.isAsciiDigit then
+      if count < Json.Reader.shortRun then Json.Reader.digits (value * 10 + (char.toNat - 48)) (count + 1) rest
+      else (value, count + 1, [char, ..rest])
     else (value, count, [char, ..rest])
+
+--| The run of ASCII digits at the front of `chars`, and what follows it.
+def Json.Reader.digitRun (chars: List Char): (List Char, List Char) :=
+  let MkPair run rest := chars.span (.isAsciiDigit)
+  (run, rest)
+
+--| The number a run of digits spells; 0 for no digits.
+-- A long run is handed to `Text.toNat` whole, not built up digit by digit
+-- here, which would cost the square of its length: a running program
+-- reads it with the runtime's own reader, about a second for a million
+-- digits, and a number may be as long as the text.
+def Json.Reader.runValue (run: List Char): Nat := (Text.fromList run).toNat.getOrElse 0
 
 --| A number's whole part: `0` alone, or digits that don't start with 0.
 def Json.Reader.wholePart (chars: List Char): Result (Nat, List Char) Json.Reader.Stop := match chars with
@@ -108,21 +130,34 @@ def Json.Reader.wholePart (chars: List Char): Result (Nat, List Char) Json.Reade
       | [] => Ok (0, rest)
   | _ =>
     let (value, count, rest) := Json.Reader.digits 0 0 chars
-    if count == 0 then Json.Reader.expected "a digit" chars else Ok (value, rest)
+    if count == 0 then Json.Reader.expected "a digit" chars
+    else if count > Json.Reader.shortRun then
+      let (run, after) := Json.Reader.digitRun chars
+      Ok (Json.Reader.runValue run, after)
+    else Ok (value, rest)
 
 --| A number's fraction, if it has one: the digits after the point joined
 --| onto `whole`, how many there were, and what follows.
-def Json.Reader.fraction (whole: Nat) (chars: List Char): Result (Nat, Nat, List Char) Json.Reader.Stop :=
+def Json.Reader.fraction (whole: Nat) (wholeChars chars: List Char): Result (Nat, Nat, List Char) Json.Reader.Stop :=
   match chars with
     | ['.', ..rest] =>
       let (value, count, after) := Json.Reader.digits whole 0 rest
-      if count == 0 then Json.Reader.expected "a digit after the point" rest else Ok (value, count, after)
+      if count == 0 then Json.Reader.expected "a digit after the point" rest
+      else if count > Json.Reader.shortRun then
+        let (wholeRun, _) := Json.Reader.digitRun wholeChars
+        let (run, afterRun) := Json.Reader.digitRun rest
+        Ok (Json.Reader.runValue (wholeRun ++ run), run.length, afterRun)
+      else Ok (value, count, after)
     | _ => Ok (whole, 0, chars)
 
 --| The digits of an exponent, at least one.
 def Json.Reader.exponentDigits (chars: List Char): Result (Nat, List Char) Json.Reader.Stop :=
   let (value, count, rest) := Json.Reader.digits 0 0 chars
-  if count == 0 then Json.Reader.expected "a digit in the exponent" chars else Ok (value, rest)
+  if count == 0 then Json.Reader.expected "a digit in the exponent" chars
+  else if count > Json.Reader.shortRun then
+    let (run, after) := Json.Reader.digitRun chars
+    Ok (Json.Reader.runValue run, after)
+  else Ok (value, rest)
 
 --| A number's exponent, 0 if it has none, and what follows.
 def Json.Reader.exponent (chars: List Char): Result (Int, List Char) Json.Reader.Stop := match chars with
@@ -138,13 +173,14 @@ def Json.Reader.signedExponent (chars: List Char): Result (Int, List Char) Json.
 
 --| A number. RFC 8259 §6: an optional minus; `0` or digits not starting
 --| with 0; an optional point with digits after it; an optional exponent. No
---| leading plus, no `.5` or `1.`, no `NaN` or `Infinity`.
+--| leading plus, no `.5` or `1.`, no `NaN` or `Infinity`. A run of digits
+--| (before the point, after it, in the exponent) may be any length.
 def Json.Reader.number (chars: List Char): Result (Json, List Char) Json.Reader.Stop :=
   let (negative, unsigned) := match chars with
     | ['-', ..rest] => (True, rest)
     | _ => (False, chars)
   (Json.Reader.wholePart unsigned).flatMap ((whole, afterWhole) =>
-    (Json.Reader.fraction whole afterWhole).flatMap ((size, places, afterFraction) =>
+    (Json.Reader.fraction whole unsigned afterWhole).flatMap ((size, places, afterFraction) =>
       (Json.Reader.exponent afterFraction).map ((exponent, rest) =>
         let digits := if negative then size.toInt.neg else size.toInt
         (JNumber { digits, exponent = exponent - places.toInt }, rest))))
@@ -245,7 +281,8 @@ def Json.Reader.Stop.error (stop: Json.Reader.Stop) (chars: List Char): Json.Err
 --| takes another.
 def Json.maxDepth: Nat := 128
 
---| [`Json.parse`] with a nesting limit of your own: `[[1]]` is two deep.
+--| [`Json.parse`] with a limit of your own on nesting: `[[1]]` is two
+--| deep.
 def Json.parseWithin (maxDepth: Nat) (text: Text): Result Json Json.Error :=
   let chars := text.toList
   -- Every nested call of the reader has read a character or will read one
@@ -357,6 +394,37 @@ test "Json.parse: nesting up to the limit, and no deeper" :=
     ∧ Json.Reader.problem (Text.fromList (List.replicate 129 '['))
       == "line 1, column 129: arrays and objects nested too deeply"
     ∧ (Json.parse (Text.fromList (List.replicate 128 '[' ++ List.replicate 128 ']'))).isOk
+
+test "Json.parse: a number may have any count of digits, before the point, after it and in the exponent" :=
+  let long := "9".repeat 3000
+  Json.parse long == Ok (JNumber { digits = (Nat.pow 10 3000 - 1).toInt, exponent = 0 })
+    ∧ Json.parse ("-0." ++ long) == Ok (JNumber { digits = (Nat.pow 10 3000 - 1).toInt.neg, exponent = -3000 })
+    ∧ (Json.parse ("1e" ++ long)).isOk
+    ∧ ["123.456e-789", "[1, 1234]", "0.1234", "1e1234", "-1234", "10.010"].map Json.parse
+      == [
+        Ok (JNumber { digits = 123456, exponent = -792 }),
+        Ok (JList [JNumber { digits = 1, exponent = 0 }, JNumber { digits = 1234, exponent = 0 }]),
+        Ok (JNumber { digits = 1234, exponent = -4 }),
+        Ok (JNumber { digits = 1, exponent = 1234 }),
+        Ok (JNumber { digits = -1234, exponent = 0 }),
+        Ok (JNumber { digits = 10010, exponent = -3 })
+      ]
+
+test "Json.parse: a number at the length where it stops being built digit by digit reads the same either side" :=
+  let nines := (count: Nat) => "9".repeat count
+  let value := (count: Nat) => (Nat.pow 10 count - 1).toInt
+  [17, 18, 19, 40].all (count =>
+    Json.parse (nines count) == Ok (JNumber { digits = value count, exponent = 0 })
+      ∧ Json.parse ("-" ++ nines count ++ "." ++ nines 3)
+        == Ok (JNumber { digits = (value (count + 3)).neg, exponent = -3 })
+      ∧ Json.parse ("1." ++ nines count ++ "e" ++ nines count)
+        == Ok
+          (JNumber { digits = (Nat.pow 10 count + Nat.pow 10 count - 1).toInt, exponent = value count - count.toInt })
+      ∧ Json.parse ("0." ++ nines count) == Ok (JNumber { digits = value count, exponent = (count.toInt).neg }))
+    ∧ Json.Reader.problem ("1" ++ nines 30 ++ ".")
+      == "line 1, column 33: expected a digit after the point, found the end"
+    ∧ Json.Reader.problem ("0" ++ nines 30) == "line 1, column 1: a number with a leading zero"
+    ∧ Json.Reader.problem ("1e" ++ nines 30 ++ "x") == "line 1, column 33: expected the end, found 'x'"
 
 test "Json.parse: where the text stops being JSON" :=
   ["", "  ", "[1,]", "[1 2]", "{\"a\" 1}", "{\"a\":1,}", "{a:1}", "[1", "{\"a\":1}\n{\"b\":2}", "[\n  1,\n  tru\n]",

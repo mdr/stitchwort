@@ -109,6 +109,10 @@ pub struct Operation {
     /// Dotted, starting with a word that is ours (`clock.`, `env.`), so a
     /// later source of operations can't collide.
     pub name: &'static str,
+    /// What it does, for somebody deciding whether to run a program that
+    /// can reach it (`stitchwort audit --trust`): a verb phrase with the
+    /// program as its subject, no capital and no full stop.
+    pub does: &'static str,
     pub native: fn(&mut HostState, Wire) -> Wire,
     /// For the JavaScript runner: a function from the argument to the
     /// answer, with `null` for `Absent`, a `bigint`, a string, an array of
@@ -130,6 +134,7 @@ pub const TABLE: &[Operation] = &[
     // Microseconds since the start of 1970, as finely as the host tells it.
     Operation {
         name: "clock.now",
+        does: "reads the date and time",
         native: |_, _| Wire::Number(unix_micros().into()),
         js: Some("() => BigInt(Date.now()) * 1000n"),
         waits: false,
@@ -139,8 +144,12 @@ pub const TABLE: &[Operation] = &[
     // saying when.
     Operation {
         name: "clock.elapsed",
+        does: "reads how long the program has been running",
         native: |state, _| Wire::Number(state.elapsed.micros().into()),
-        js: Some("() => process.hrtime.bigint() / 1000n"),
+        // The first reading is kept, so that this one counts from it too.
+        js: Some(
+            "(() => { let start; return () => { const now = process.hrtime.bigint(); start ??= now; return (now - start) / 1000n; }; })()",
+        ),
         waits: false,
     },
     // Not in the playground, which can't wait: there the name is no
@@ -148,6 +157,7 @@ pub const TABLE: &[Operation] = &[
     #[cfg(not(target_arch = "wasm32"))]
     Operation {
         name: "clock.pause",
+        does: "waits for a length of time",
         native: pause,
         js: Some(
             "(micros) => { if (typeof micros === \"bigint\" && micros > 0n) { const most = 86400000n; const millis = micros / 1000n + (micros % 1000n === 0n ? 0n : 1n); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(millis > most ? most : millis)); } return null; }",
@@ -159,6 +169,7 @@ pub const TABLE: &[Operation] = &[
     // `process.env`: the one rule every runner can keep.
     Operation {
         name: "env.get",
+        does: "reads an environment variable",
         native: |_, name| match name {
             Wire::Words(name) => variable(&name).map_or(Wire::Absent, Wire::Words),
             _ => Wire::Absent,
@@ -168,11 +179,46 @@ pub const TABLE: &[Operation] = &[
         ),
         waits: false,
     },
+    // The disk, for `Files.onDisk`: the answers' shapes are in
+    // [`crate::files`], and Node's bodies are in [`crate::files::JS`],
+    // which the JavaScript runner puts before its table.
+    // They don't count as waiting: a regular file answers at once, and the
+    // program's output was never written out before one. (A read of a pipe
+    // by its path can wait; nothing depends on what was printed before it.)
+    Operation {
+        name: "file.read",
+        does: "reads a file",
+        native: |_, argument| crate::files::read_operation(argument),
+        js: Some("__files.read"),
+        waits: false,
+    },
+    Operation {
+        name: "file.write",
+        does: "writes a file",
+        native: |_, argument| crate::files::write_operation(argument),
+        js: Some("__files.write"),
+        waits: false,
+    },
+    Operation {
+        name: "file.list",
+        does: "lists what a folder holds",
+        native: |_, argument| crate::files::list_operation(argument),
+        js: Some("__files.list"),
+        waits: false,
+    },
+    Operation {
+        name: "file.info",
+        does: "asks whether a path is a file or a folder, and how big",
+        native: |_, argument| crate::files::info_operation(argument),
+        js: Some("__files.info"),
+        waits: false,
+    },
     // For tests only: the argument as it arrived, so that each runner's
     // reading and building of a `Host.Wire` can be compared. It must do
     // nothing but return its argument.
     Operation {
         name: "wire.echo",
+        does: "gives its argument back, for tests of the runners",
         native: |_, wire| wire,
         js: Some("(wire) => wire"),
         waits: false,
@@ -184,6 +230,7 @@ pub const TABLE: &[Operation] = &[
     #[cfg(unix)]
     Operation {
         name: "net.listen",
+        does: "starts listening for connections on a port",
         native: |state, argument| state.net.listen(argument),
         js: None,
         waits: false,
@@ -191,6 +238,7 @@ pub const TABLE: &[Operation] = &[
     #[cfg(unix)]
     Operation {
         name: "net.accept",
+        does: "waits for the next caller on a port it listens on",
         native: |state, argument| state.net.accept(argument),
         js: None,
         waits: true,
@@ -198,6 +246,7 @@ pub const TABLE: &[Operation] = &[
     #[cfg(unix)]
     Operation {
         name: "net.receive",
+        does: "reads what a caller has sent on a connection",
         native: |state, argument| state.net.receive(argument),
         js: None,
         waits: true,
@@ -205,6 +254,7 @@ pub const TABLE: &[Operation] = &[
     #[cfg(unix)]
     Operation {
         name: "net.send",
+        does: "sends bytes to a caller on a connection",
         native: |state, argument| state.net.send(argument),
         js: None,
         waits: true,
@@ -212,6 +262,7 @@ pub const TABLE: &[Operation] = &[
     #[cfg(unix)]
     Operation {
         name: "net.finish",
+        does: "tells a caller it will send no more",
         native: |state, argument| state.net.finish(argument),
         js: None,
         waits: false,
@@ -219,10 +270,74 @@ pub const TABLE: &[Operation] = &[
     #[cfg(unix)]
     Operation {
         name: "net.close",
+        does: "closes a connection",
         native: |state, argument| state.net.close(argument),
         js: None,
         waits: false,
     },
+    #[cfg(unix)]
+    Operation {
+        name: "net.stopListening",
+        does: "stops listening on a port",
+        native: |state, argument| state.net.stop_listening(argument),
+        js: None,
+        waits: false,
+    },
+    // A clean stop: the first signal asks the program to stop, and ends it
+    // only after this long (docs/proposals/running-a-service.md §3.2).
+    #[cfg(unix)]
+    Operation {
+        name: "stop.heed",
+        does: "asks to finish its work when told to stop (SIGTERM, Ctrl-C), not be ended at once",
+        native: |state, argument| state.net.heed(argument),
+        js: None,
+        waits: false,
+    },
+    // `Words` is what the program is in the middle of, anything else that
+    // it has finished: said on the error stream if the stop's limit ends
+    // the program meanwhile.
+    #[cfg(unix)]
+    Operation {
+        name: "stop.doing",
+        does: "notes what it is in the middle of, to say so if it is ended while stopping",
+        native: |_, argument| {
+            super::stop::doing(match argument {
+                Wire::Words(what) => Some(what),
+                _ => None,
+            });
+            Wire::Absent
+        },
+        js: None,
+        waits: false,
+    },
+    #[cfg(unix)]
+    Operation {
+        name: "stop.asked",
+        does: "asks whether it has been told to stop",
+        native: |state, argument| state.net.asked(argument),
+        js: None,
+        waits: false,
+    },
+];
+
+/// `IO`'s operations other than `host`, by name, each with what it does,
+/// as [`Operation::does`] says it. `IO` is declared in the library
+/// (`core/IO.sw`); a test in the driver checks that this lists each of its
+/// operations.
+pub const IO_OPERATIONS: &[(&str, &str)] = &[
+    ("print", "writes a line to standard output"),
+    ("readLine", "reads a line of standard input"),
+    ("readAll", "reads all of standard input"),
+    (
+        "console",
+        "asks whether it is run at a terminal, and the terminal's size",
+    ),
+    ("keysMode", "takes the keyboard key by key, without echo"),
+    ("readBytes", "reads bytes of standard input"),
+    ("write", "writes to standard output"),
+    ("randomSeed", "takes a random number from the system"),
+    ("args", "reads its command-line arguments"),
+    ("printError", "writes a line to standard error"),
 ];
 
 /// The operation called `name`, if this runner has it.
@@ -294,6 +409,51 @@ mod tests {
             assert!(op.name.contains('.'), "{}", op.name);
             assert!(TABLE[..i].iter().all(|other| other.name != op.name));
         }
+    }
+
+    /// `audit` prints each operation's line after "the program": it reads
+    /// as the rest of that sentence.
+    #[test]
+    fn every_operation_says_what_it_does() {
+        for op in TABLE {
+            let first = op.does.split(' ').next().unwrap_or("");
+            assert!(
+                first.len() > 2 && first.ends_with('s'),
+                "{}: {:?}",
+                op.name,
+                op.does
+            );
+            assert!(
+                op.does.starts_with(|c: char| c.is_ascii_lowercase()),
+                "{}",
+                op.name
+            );
+            assert!(!op.does.ends_with('.'), "{}", op.name);
+        }
+        for (name, does) in IO_OPERATIONS {
+            assert!(!name.contains('.') && does.ends_with(|c: char| c.is_ascii_alphabetic()));
+        }
+    }
+
+    /// `IO_OPERATIONS` lists the operations the library's `IO` declares,
+    /// but for `host`, in its order: one added there without a line here
+    /// would be listed by `audit` with no word on what it does.
+    #[test]
+    fn io_s_operations_each_have_a_line() {
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std/core/IO.sw");
+        let source = std::fs::read_to_string(path).expect("read IO.sw");
+        let declared: Vec<&str> = source
+            .lines()
+            .skip_while(|line| *line != "ability IO where")
+            .skip(1)
+            .take_while(|line| line.starts_with("  "))
+            .filter_map(|line| line.trim().split_once(':').map(|(name, _)| name))
+            .filter(|name| *name != "host")
+            .collect();
+        let listed: Vec<&str> = IO_OPERATIONS.iter().map(|(name, _)| *name).collect();
+        assert!(declared.len() >= 10, "{declared:?}");
+        assert_eq!(declared, listed);
     }
 
     /// Every name the library passes to `IO.host` is an operation here: a
@@ -408,7 +568,7 @@ mod tests {
         let pieces = Wire::Items(vec![Wire::Bytes(b"pong".to_vec())]);
         assert_eq!(
             call("net.send", Wire::Items(vec![socket, pieces, limit()])),
-            Some(Wire::Absent)
+            Some(Wire::Number(0.into()))
         );
         drop(state);
         let mut rest = String::new();

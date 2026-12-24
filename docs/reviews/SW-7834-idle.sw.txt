@@ -1,0 +1,8 @@
+namespace Probe
+
+import Std (Clock, Duration, IO)
+
+def main(): {IO} () :=
+  IO.print "idle"
+  Clock.real (() => Clock.pause (Duration.ofSeconds 30))
+  IO.print "woke"

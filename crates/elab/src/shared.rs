@@ -162,10 +162,10 @@ impl Elaborator {
             let level = np + level_of.len();
             let declared = |c: usize| -> Result<Value> {
                 let ctor = &data.ctors()[c];
-                let mut env: Vec<Value> = (0..np).map(Value::var).collect();
+                let mut env: Vec<Value> = (0..np).map(Value::var_unmarked).collect();
                 for (x, _) in &ctor.fields[..positions[c]] {
                     env.push(match index_of(x).and_then(|i| level_of.get(&i)) {
-                        Some(&l) => Value::var(l),
+                        Some(&l) => Value::var_unmarked(l),
                         None => unused(),
                     });
                 }
@@ -236,7 +236,7 @@ impl Elaborator {
             let first = &data.ctors()[0];
             // In the context of the parameters, indices and `r`: the earlier
             // fields as accessors of `r`.
-            let with_r: Vec<Value> = (0..=n).map(Value::var).collect();
+            let with_r: Vec<Value> = (0..=n).map(Value::var_unmarked).collect();
             let mut env: Vec<Value> = with_r[..np].to_vec();
             for (x, _) in &first.fields[..positions[0]] {
                 env.push(match made.get(x) {

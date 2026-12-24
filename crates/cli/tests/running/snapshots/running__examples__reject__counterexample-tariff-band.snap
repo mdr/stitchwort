@@ -1,0 +1,31 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `(match (zone, grams) with …) ≤ 4700`
+    ╭─[ reject/counterexample-tariff-band.sw:35:3 ]
+    │
+ 28 │ ╭─▶       match request with
+    ┆ ┆   
+ 30 │ ├─▶         | (Offshore, grams) => resume (byWeight grams + 1500)
+    │ │                                                                   
+    │ ╰─────────────────────────────────────────────────────────────────── this `match`
+    │ 
+ 35 │       arithmetic
+    │       ─────┬────  
+    │            ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │     
+    │     Note 1: this statement is false; a counterexample:
+    │               zone = Offshore
+    │               grams = 20001
+    │             `grams ≤ 30000` holds
+    │             `quoted zone grams ≤ 4700` is false
+    │     
+    │     Note 2: facts: `grams ≤ 30000` (taken)
+    │     
+    │     Note 3: atoms: `(match (zone, grams) with …)`, `grams`
+    │     
+    │     Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): (match (zone, grams) with …) = 4701, grams = 0
+    │     
+    │     Note 5: `(match …)` is a `match` written inside `tariff`, marked "this `match`" above; the compiler turned it into a function that source can't name. The same `match` written again can be that function, but only if it is alike in every arm and captures the same variables (a `let` or parameter in scope before the copy that the original didn't see makes it another), and the original is in a definition this declaration names; otherwise it is another such function, equal to it only if neither calls the definition it's written in. To state a lemma about it, make it a local `def` in its arm and refer to it as `owner.name`, where `owner` is the definition it is written in (docs/syntax.md, "Proving things about a definition with an inner `match`")
+────╯

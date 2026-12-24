@@ -157,7 +157,7 @@
 </section>
 
 <section data-slug="files" data-title="Files: the disk as an ability">
-  <p><code>Files</code> reads and writes whole files, lists folders and says what a path is. It is an ability of its own, beside <code>IO</code>, so a type says whether code can touch the disk at all. Every operation gives a <code>Result</code>: a missing file is a value to handle, not a crash. A <code>main</code> of type <code>{Files, IO} ()</code> runs on the real disk; a test runs the same code on a pretend one with <code>Files.simulate</code>, and checks what it did. Checking and testing never touch a real file. (The playground has no disk yet, so here only the tests run.)</p>
+  <p><code>Files</code> reads and writes whole files, lists folders and says what a path is. It is an ability of its own, beside <code>IO</code>, so a function whose type says only <code>{Files}</code> touches files and nothing else. Every operation gives a <code>Result</code>: a missing file is a value to handle, not a crash. A <code>main</code> that wraps its body in <code>Files.onDisk</code> runs on the real disk; a test runs the same code on a pretend one with <code>Files.simulate</code>, and checks what it did. Checking and testing never touch a real file. (The playground has no disk yet, so here only the tests run.)</p>
   <pre data-src="42-files.sw"></pre>
 </section>
 
@@ -167,7 +167,7 @@
 </section>
 
 <section data-slug="lex-then-parse" data-title="Lex, then parse">
-  <p>A grammar with operators or brackets is easier in two passes. A lexer is a <code>Parse</code> parser of characters whose tokens are wrapped in <code>Parse.located</code>, which keeps where each was read. A token parser reads a list of those tokens with the same <code>many</code>, <code>oneOf</code>, <code>sepBy</code> and <code>chainLeft</code>; <code>Parse.one</code> takes the next token if a function gives a value for it. <code>Parse.tokens</code> runs both, and when the second fails the message names the line and column of the token, what was expected, and the token as it was written.</p>
+  <p>A grammar with operators or brackets is easier in two passes. A lexer is a <code>Parse</code> parser of characters whose tokens keep where each was read; <code>Parse.lexer</code> makes one from a parser of the spaces between tokens and a parser of one token, and reads the spaces before, between and after them. A token parser reads a list of those tokens with the same <code>many</code>, <code>oneOf</code>, <code>sepBy</code> and <code>chainLeft</code>; <code>Parse.one</code> takes the next token if a function gives a value for it. <code>Parse.tokens</code> runs both, and when the second fails the message names the line and column of the token, what was expected, and the token as it was written.</p>
   <pre data-src="41-lex-then-parse.sw"></pre>
 </section>
 

@@ -136,6 +136,10 @@ pub struct Beside {
     /// the right side nothing: its outcome there, `left = True` or `left =
     /// False`.
     pub negated: Option<Value>,
+    /// The left sides of the `∧`s and `∨`s this one is in the right side
+    /// of, nearest first, each with whether it is an `∧`: for the third
+    /// side of `a ∧ b ∧ c`, whose own left is `b`, this has `a`.
+    pub outer: Vec<(Value, bool)>,
 }
 
 impl Elaborator {
@@ -1434,11 +1438,13 @@ fn refuted_disjunction(cx: &Ctx, ty: &Value) -> Result<Option<[Value; 2]>> {
 
 /// Whether `goal` is proved once `assumption` is a fact in scope. Nothing
 /// it does is kept.
-fn settled_with(cx: &mut Ctx, goal: &Value, assumption: Value) -> Result<bool> {
+fn settled_with(cx: &mut Ctx, goal: &Value, assumptions: &[Value]) -> Result<bool> {
     let snapshot = crate::undo::Snapshot::take(cx);
     let beside = cx.auto_beside.take();
     let mark = cx.mark();
-    cx.bind("_", assumption);
+    for assumption in assumptions {
+        cx.bind("_", assumption.clone());
+    }
     // Not at depth 0, where a stuck goal would ask this again.
     let found = prove(cx, goal, LEVEL);
     cx.reset(mark);
@@ -1466,7 +1472,7 @@ fn how_to_write(cx: &mut Ctx, goal: &Value) -> Result<Option<(String, String)>> 
         return Ok(None);
     };
     if let Some(outcome) = &beside.negated {
-        if !settled_with(cx, goal, outcome.clone())? {
+        if !settled_with(cx, goal, std::slice::from_ref(outcome))? {
             return Ok(None);
         }
         let label = "the left side would settle it, but a negated test is a `Bool`, which tells \
@@ -1475,14 +1481,50 @@ fn how_to_write(cx: &mut Ctx, goal: &Value) -> Result<Option<(String, String)>> 
         return Ok(Some((label.to_string(), note.to_string())));
     }
     if beside.named || beside.and {
-        let assumption = match beside.and {
-            true => beside.left.clone(),
-            false => {
-                let not = cx.eval(&Term::Def(builtin_def(cx, Builtin::Not)?))?;
-                stitchwort_core::value::apply(&cx.g(), not, beside.left.clone())?
+        // What a right side would know of the side `left` before it.
+        let known = |cx: &Ctx, left: &Value, and: bool| -> Result<Value> {
+            if and {
+                return Ok(left.clone());
             }
+            let not = cx.eval(&Term::Def(builtin_def(cx, Builtin::Not)?))?;
+            Ok(stitchwort_core::value::apply(&cx.g(), not, left.clone())?)
         };
-        if settled_with(cx, goal, assumption)? {
+        let assumption = known(cx, &beside.left, beside.and)?;
+        let nearest = settled_with(cx, goal, std::slice::from_ref(&assumption))?;
+        if !nearest && !beside.outer.is_empty() {
+            return earlier_sides(cx, goal, &beside, assumption, &known);
+        }
+        if nearest && !beside.outer.is_empty() {
+            // The condition has sides before `left`, which a suggestion
+            // that began at `left` would drop.
+            let left = cx.show(&beside.left);
+            let (symbol, would) = match beside.and {
+                true => (
+                    "&&",
+                    format!("the side before it, `{left}`, would settle it"),
+                ),
+                false => (
+                    "||",
+                    format!("knowing that the side before it, `{left}`, is false would settle it"),
+                ),
+            };
+            let label = match beside.named {
+                true => format!(
+                    "{would}, but each side of a named condition is a proposition on its own"
+                ),
+                false => format!("{would}, but each side is a proposition on its own"),
+            };
+            let note = match beside.named {
+                true => format!(
+                    "leave out the name, where no branch uses it (`if … {left} {symbol} \
+                     …`: each side then knows the ones before it), or test one side at a time, \
+                     each in an `if` of its own, which keeps the names"
+                ),
+                false => statement_note(&beside).to_string(),
+            };
+            return Ok(Some((label, note)));
+        }
+        if nearest {
             let left = cx.show(&beside.left);
             let (symbol, would) = match beside.and {
                 true => ("∧", format!("the left side, `{left}`, would settle it")),
@@ -1501,14 +1543,14 @@ fn how_to_write(cx: &mut Ctx, goal: &Value) -> Result<Option<(String, String)>> 
             };
             let note = match (beside.named, beside.and) {
                 (true, true) => format!(
-                    "leave out the name (`if {left} && …`: the right side then knows the left, \
-                     and so does the `then` branch), or nest: `if h: {left} then (if k: … then … \
-                     else …) else …`"
+                    "leave out the name, where no branch uses it (`if {left} && …`: the right \
+                     side then knows the left, and so does the `then` branch), or nest, which \
+                     keeps the name: `if h: {left} then (if k: … then … else …) else …`"
                 ),
                 (true, false) => format!(
-                    "leave out the name (`if {left} || …`: the right side then knows that the \
-                     left is false), or test one side at a time: `if h: {left} then … else if k: \
-                     … then … else …`"
+                    "leave out the name, where no branch uses it (`if {left} || …`: the right \
+                     side then knows that the left is false), or test one side at a time, which \
+                     keeps the name: `if h: {left} then … else if k: … then … else …`"
                 ),
                 (false, _) => {
                     format!("state it as two hypotheses, `(h: {left}) (k: …)`, or as `{left} → …`")
@@ -1518,6 +1560,72 @@ fn how_to_write(cx: &mut Ctx, goal: &Value) -> Result<Option<(String, String)>> 
         }
     }
     Ok(None)
+}
+
+/// The note for a statement of several sides, all joined by `∧`, one of
+/// which needs another.
+const SEPARATE_HYPOTHESES: &str =
+    "state each side as a hypothesis of its own, `(h: …) (k: …)`, or as `… → …`";
+
+/// The same where one of the sides is joined by an `∨`: hypotheses of their
+/// own would say that every side holds.
+const AS_IMPLICATION: &str = "state what this side needs as its premise, `… → …`: the sides of an \
+                              `∨` can't be hypotheses of their own, which would say that each holds";
+
+/// The note for a statement (not a named condition) one of whose sides
+/// needs a side before it.
+fn statement_note(beside: &Beside) -> &'static str {
+    match beside.and && beside.outer.iter().all(|(_, and)| *and) {
+        true => SEPARATE_HYPOTHESES,
+        false => AS_IMPLICATION,
+    }
+}
+
+/// [`how_to_write`] where the side just before the goal's (`nearest`, as
+/// the goal's side would know it) doesn't settle it, and the condition has
+/// sides before that one (`beside.outer`): the first of them that would
+/// settle it alone, or else all of them together.
+fn earlier_sides(
+    cx: &mut Ctx,
+    goal: &Value,
+    beside: &Beside,
+    nearest: Value,
+    known: &dyn Fn(&Ctx, &Value, bool) -> Result<Value>,
+) -> Result<Option<(String, String)>> {
+    let mut all = vec![nearest];
+    let mut alone = None;
+    for (left, and) in &beside.outer {
+        let assumption = known(cx, left, *and)?;
+        if alone.is_none() && settled_with(cx, goal, std::slice::from_ref(&assumption))? {
+            alone = Some((left, *and));
+        }
+        all.push(assumption);
+    }
+    let would = match alone {
+        Some((left, true)) => {
+            format!("an earlier side, `{}`, would settle it", cx.show(left))
+        }
+        Some((left, false)) => format!(
+            "knowing that an earlier side, `{}`, is false would settle it",
+            cx.show(left)
+        ),
+        None if settled_with(cx, goal, &all)? => {
+            "what the sides before it say, together, would settle it".to_string()
+        }
+        None => return Ok(None),
+    };
+    let label = match beside.named {
+        true => format!("{would}, but each side of a named condition is a proposition on its own"),
+        false => format!("{would}, but each side is a proposition on its own"),
+    };
+    let note = match beside.named {
+        true => "leave out the name, where no branch uses it (each side then knows the ones \
+                 before it), or test one side at a time, each in an `if` of its own, which keeps \
+                 the names"
+            .to_string(),
+        false => statement_note(beside).to_string(),
+    };
+    Ok(Some((label, note)))
 }
 
 /// Adds to `taking.parts` those of `proof: ty`: if `ty` is a conjunction
@@ -2776,8 +2884,8 @@ fn result_head_unrecorded(cx: &Ctx, id: DefId) -> Result<Option<DataId>> {
     // until forced.
     let mut ty = force(&g, g.def(id).ty_value().clone())?;
     let mut level = 0;
-    while let Value::Pi(_, _, _, cod, _) = &ty {
-        ty = force(&g, cod.apply(&g, Value::var(level))?)?;
+    while let Value::Pi(_, _, _, cod, binder) = &ty {
+        ty = force(&g, cod.open(&g, level, binder)?)?;
         level += 1;
     }
     let head = match ty {

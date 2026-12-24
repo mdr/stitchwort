@@ -91,7 +91,7 @@ Read it from the top: about three fifths of the run is `List.foldLeft`'s own wor
 
 A run that's too slow to wait for can be stopped: Ctrl-C, or `timeout 30 stitchwort run --profile …`, prints the profile so far. `--profile-top N` shows N rows (25 by default; 0 for all). Profiling the machine slows a run by a few percent; samply adds a second or two after a native run to save its profile. `--js` and `--reference` don't take `--profile`. For more than the table, `samply record` on an executable from `stitchwort build` opens the whole profile in a browser, and the repository's `task profile:native` adds callers, runtime call counts and a split by bytecode instruction.
 
-Profiling one part: `run` (and `build`) start any function of type `() → ()` with abilities among `IO`, `Fail`, `Files` and `Partial`, not only `main`. Give a day an entry point per part, which reads the input and prints one answer:
+Profiling one part: `run` (and `build`) start any function of type `() → ()` with abilities among `IO`, `Fail` and `Partial`, not only `main`. Give a day an entry point per part, which reads the input and prints one answer:
 
 ```sw
 def runPart1 (): {IO, Fail} () :=
@@ -433,3 +433,5 @@ def IndexedPrices.lookup (prices: IndexedPrices) (item: Text): Option Nat := pri
 Now `prices.lookup item` reads the stored map, built once when the record is built. Make updates through `IndexedPrices.of` too, so `entries` and `byName` stay in step. The map is built even if nothing is looked up, so for a single pass the `let` form does less work.
 
 More: DESIGN.md §12 (the JavaScript contract), [evaluator-speed.md](../evaluator-speed.md), [fast-runtime.md](../proposals/fast-runtime.md), and [publishing.md](../publishing.md) for publishing the playground.
+
+Next: [chapter 12](12-write-a-service.md) puts the pieces together in an HTTP service, tested without a network, run, built and stopped.

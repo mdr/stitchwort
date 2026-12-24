@@ -1570,6 +1570,18 @@ theorem Map.getFromList ∀ [auto ord: Ord k] (key: k) (xs: List (k, v)):
     Map.get (Map.fromList xs) key = Map.lookupLast key xs :=
   Map.Raw.getFromListFast key xs
 
+--| A map is the map of its own entries: `Map.fromList m.toList = m`, and so
+--| `m.toList.toMap = m`.
+-- Both sides find the same value at every key (`Map.ext`): `toList` has each
+-- key once, in order, so the last pair for a key is the only one.
+theorem Map.fromListToList ∀ [auto ord: Ord k] (m: Map k v): Map.fromList (Map.toList m) = m :=
+  Map.ext (Map.fromList (Map.toList m)) m (key =>
+    calc Map.get (Map.fromList (Map.toList m)) key
+      _ = Map.lookupLast key (Map.toList m) := Map.getFromList key (Map.toList m)
+      _ = Map.Tree.lookupList key (Map.toList m) :=
+        Map.Spec.lookupLastAscending key None (Map.toList m) (Map.toListSorted m)
+      _ = Map.get m key := (Map.getToList m key).flipped)
+
 --| The last pair for a key is in the second list, if it has one.
 theorem Map.lookupLastAppendRight ∀ [auto ord: Ord k] (key: k) (ys: List (k, v)) [found: v]
     (got: Map.lookupLast key ys = Some found) (xs: List (k, v)):

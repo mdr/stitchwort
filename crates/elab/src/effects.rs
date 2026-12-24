@@ -678,7 +678,7 @@ fn stuck_on_solved(cx: &Ctx, ty: &Value, defs: [Option<DefId>; 2]) -> bool {
 /// since takes its steps (as `unify::afresh`).
 fn afresh(cx: &Ctx, level: usize, ty: &Value) -> Result<Value> {
     let g = cx.g();
-    let env: Vec<Value> = (0..level).map(Value::var).collect();
+    let env: Vec<Value> = (0..level).map(Value::var_unmarked).collect();
     let term = crate::check::quote_folded(&g, level, ty)?;
     Ok(force(&g, stitchwort_core::value::eval(&g, &env, &term)?)?)
 }
@@ -1044,16 +1044,26 @@ fn not_allowed(cx: &Ctx, label: &Label) -> Diagnostic {
         return escape(cx);
     }
     let name = ability_name(cx, label);
-    cx.error(
-        "E-ABILITY",
-        format!("{}{name}{}", NOT_ALLOWED.0, NOT_ALLOWED.1),
-        format!("`{name}` isn't in the abilities of the enclosing function or handler"),
-    )
-    .with_kind(Kind::Ability)
-    .with_note(format!(
-        "add `{name}` to the function's type (`-> {{{}}} …`), or handle it",
-        label_written(cx, label)
-    ))
+    let error = cx
+        .error(
+            "E-ABILITY",
+            format!("{}{name}{}", NOT_ALLOWED.0, NOT_ALLOWED.1),
+            format!("`{name}` isn't in the abilities of the enclosing function or handler"),
+        )
+        .with_kind(Kind::Ability)
+        .with_note(format!(
+            "add `{name}` to the function's type (`-> {{{}}} …`), or handle it",
+            label_written(cx, label)
+        ));
+    // The library's `Files`: `main` can't have it in its row, so the likely
+    // fix there is the handler for the real disk.
+    if cx.e.tables.abilities[label.ability].order == (false, "Std.Files".to_string()) {
+        error.with_note(
+            "in `main`, wrap the body in `Files.onDisk`, which performs `Files` on the real disk: `def main(): {IO} () := Files.onDisk (() => …)`",
+        )
+    } else {
+        error
+    }
 }
 
 /// A label as a row writes it, with the arguments it is known to have:
@@ -1704,8 +1714,8 @@ pub(crate) fn note_passed(cx: &Ctx, found: &Value, expected: &Value) {
                     };
                 }
                 match ty {
-                    Value::Pi(_, _, _, cod, _) => {
-                        ty = force(&cx.g(), cod.apply(&cx.g(), Value::var(level))?)?;
+                    Value::Pi(_, _, _, cod, binder) => {
+                        ty = force(&cx.g(), cod.open(&cx.g(), level, binder)?)?;
                         level += 1;
                     }
                     Value::Neutral(Head::Meta(_), _) => return Ok(None),
@@ -1854,7 +1864,7 @@ fn widen(cx: &Ctx, from: &Row, t: &Value, tail: Term, m: Term, term: Term) -> Re
     let level = cx.level();
     let quote_at = |depth: usize, v: &Value| crate::check::quote_folded(&cx.g(), level + depth, v);
     // `t => Plus A (Plus B … t)`.
-    let pre_body = ops_ending(cx, &from.labels, Value::var(level))?;
+    let pre_body = ops_ending(cx, &from.labels, Value::var_unmarked(level))?;
     let pre = Term::Lam(
         "t".into(),
         Icit::Explicit,
@@ -1862,7 +1872,12 @@ fn widen(cx: &Ctx, from: &Row, t: &Value, tail: Term, m: Term, term: Term) -> Re
         ProofMark::Unknown,
     );
     // `t r => PlusRes resA (PlusRes resB … r)`.
-    let pre_res_body = res_ending(cx, &from.labels, Value::var(level), Value::var(level + 1))?;
+    let pre_res_body = res_ending(
+        cx,
+        &from.labels,
+        Value::var_unmarked(level),
+        Value::var_unmarked(level + 1),
+    )?;
     let pre_res = Term::Lam(
         "t".into(),
         Icit::Explicit,
@@ -2569,7 +2584,7 @@ fn ctor_slots(cx: &Ctx, d: DataId, c: usize, params: Option<&[Value]>) -> Result
             params[..data.params().len()].to_vec()
         }
         _ => (0..data.params().len())
-            .map(|i| Value::var(level + i))
+            .map(|i| Value::var_unmarked(level + i))
             .collect(),
     };
     let mut out = Vec::new();
@@ -2580,7 +2595,7 @@ fn ctor_slots(cx: &Ctx, d: DataId, c: usize, params: Option<&[Value]>) -> Result
             explicit: !ctor.implicit.get(k).copied().unwrap_or(false),
             ty,
         });
-        env.push(Value::var(level + data.params().len() + k));
+        env.push(Value::var_unmarked(level + data.params().len() + k));
     }
     Ok(out)
 }
@@ -3603,14 +3618,14 @@ fn performs_after(cx: &Ctx, mut ty: Value, mut explicit: usize) -> Result<bool> 
             return Ok(!(row.is_bare() && cx.e.decl.bare_rows_pure.get()));
         }
         match force(&g, ty)? {
-            Value::Pi(_, icit, _, cod, _) => {
+            Value::Pi(_, icit, _, cod, binder) => {
                 if !icit.is_implicit() {
                     if explicit == 0 {
                         return Ok(false);
                     }
                     explicit -= 1;
                 }
-                ty = cod.apply(&g, Value::var(level))?;
+                ty = cod.open(&g, level, binder)?;
                 level += 1;
             }
             _ => return Ok(false),
@@ -4595,14 +4610,14 @@ fn comp_value(cx: &Ctx, expr: &Expr, comp_only: bool) -> Result<bool> {
             return Ok(!comp_only || matches!(force(&g, ty)?, Value::Data(d, _) if Some(d) == comp));
         }
         match force(&g, ty)? {
-            Value::Pi(_, icit, _, cod, _) => {
+            Value::Pi(_, icit, _, cod, binder) => {
                 if !icit.is_implicit() {
                     if explicit == 0 {
                         return Ok(false);
                     }
                     explicit -= 1;
                 }
-                ty = cod.apply(&g, Value::var(level))?;
+                ty = cod.open(&g, level, binder)?;
                 level += 1;
             }
             _ => return Ok(false),
@@ -6745,7 +6760,7 @@ fn handle(cx: &mut Ctx, body: &Expr, clauses: &[Clause], out: &Row, t: &Value) -
         };
         let x_level = cx.level();
         cx.bind(&x_name, dom.clone());
-        let op_value = Value::Ctor(op_data, i, [Value::var(x_level)].into());
+        let op_value = Value::Ctor(op_data, i, [cx.env[x_level].clone()].into());
         let b = apply(&cx.g(), label_res(cx, &handled)?, op_value)?;
         let k_ty = Value::Pi(
             "y".into(),

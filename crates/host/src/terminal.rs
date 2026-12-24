@@ -310,6 +310,35 @@ pub fn catch_signals() {
     }));
 }
 
+/// Ends the process by `caught`, after writing out what the program
+/// printed, putting the terminal back and cleaning up. Whichever thread
+/// calls it first does it; another waits for the end.
+fn end_by(caught: signal::Signal) -> ! {
+    static ENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if ENDING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        loop {
+            std::thread::park();
+        }
+    }
+    // First, so it lands before the screen is put back.
+    flush_program_output();
+    restore();
+    if let Ok(hook) = ON_SIGNAL.try_lock()
+        && let Some(report) = &*hook
+    {
+        report();
+    }
+    // After the report, which may still want a temporary file.
+    let _held = crate::interrupt::clean_up(caught);
+    // Unblocked in this thread only, with its default action, the
+    // signal ends the process with the status a shell expects.
+    let mut one = SigSet::empty();
+    one.add(caught);
+    let _ = one.thread_unblock();
+    let _ = signal::raise(caught);
+    std::process::exit(128 + caught as i32);
+}
+
 /// [`catch_signals`]'s thread for `set`; `false` if it couldn't be started.
 fn wait_for(set: SigSet) -> bool {
     if set.thread_block().is_err() {
@@ -319,23 +348,36 @@ fn wait_for(set: SigSet) -> bool {
         .name("signals".into())
         .spawn(move || {
             let Ok(caught) = set.wait() else { return };
-            // First, so it lands before the screen is put back.
-            flush_program_output();
-            restore();
-            if let Ok(hook) = ON_SIGNAL.try_lock()
-                && let Some(report) = &*hook
-            {
-                report();
+            // A program that asked for a clean stop
+            // (`stitchwort_rt::host::stop`) has now been told, and has its
+            // time limit to return from `main`, which ends the process with
+            // its own status. The limit passing, or a second signal, ends
+            // it as a signal always has.
+            if let Some(limit) = stitchwort_rt::host::stop::ask() {
+                let timer =
+                    std::thread::Builder::new()
+                        .name("stop-limit".into())
+                        .spawn(move || {
+                            std::thread::sleep(limit);
+                            // An ordinary thread, so it may write: which
+                            // request outlived the limit, in the
+                            // program's own words for it.
+                            if let Some(what) = stitchwort_rt::host::stop::still_doing() {
+                                use std::io::Write as _;
+                                let _ = writeln!(
+                                    io::stderr(),
+                                    "asked to stop {limit:?} ago, and still answering {what}: ended"
+                                );
+                            }
+                            end_by(caught);
+                        });
+                if timer.is_ok()
+                    && let Ok(second) = set.wait()
+                {
+                    end_by(second);
+                }
             }
-            // After the report, which may still want a temporary file.
-            let _held = crate::interrupt::clean_up(caught);
-            // Unblocked in this thread only, with its default action, the
-            // signal ends the process with the status a shell expects.
-            let mut one = SigSet::empty();
-            one.add(caught);
-            let _ = one.thread_unblock();
-            let _ = signal::raise(caught);
-            std::process::exit(128 + caught as i32);
+            end_by(caught);
         });
     if started.is_err() {
         // Without the thread nothing would see the signals: unblock them.

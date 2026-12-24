@@ -1,6 +1,6 @@
 -- `Files` is the ability for the disk, apart from `IO`: a function that
--- says `{Files}` can read and write files but can't print, and one that
--- says `{IO}` can't touch a file. Every operation gives a `Result`.
+-- says only `{Files}` can read and write files and nothing else, and its
+-- handler decides which files. Every operation gives a `Result`.
 import Std (Disk, FileError, Files, Path)
 import Std.FileError (NotFound)
 

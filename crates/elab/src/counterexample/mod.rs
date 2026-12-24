@@ -234,6 +234,53 @@ enum Step {
         prop: Term,
         decision: Term,
     },
+    /// A hypothesis that holds by how an input was made ([`Derived`]).
+    Assumed { prop: Term },
+}
+
+/// A hypothesis `e = C x y` nothing decides, with `x` and `y` data
+/// parameters nothing before it mentions: instead of making `x` and `y` and
+/// comparing, the search runs `e`, and takes them from its value. So a
+/// statement about what a service answered, `(shown: shownTo world user id =
+/// Ok parcel)`, is tried on the parcel it did answer with, whether or not
+/// parcels can be compared.
+struct Derived {
+    /// The hypothesis's index, which an input it doesn't hold for is
+    /// counted against.
+    index: usize,
+    /// `e`, as a function of every binder before the hypothesis.
+    left: Term,
+    /// Those binders.
+    binders: Vec<Binder>,
+    pattern: Pattern,
+}
+
+/// A binder of the statement that the checker's context has.
+#[derive(Clone, Copy)]
+enum Binder {
+    /// Data parameter `i`.
+    Data(usize),
+    /// A hypothesis's proof.
+    Proof,
+}
+
+/// The right side of a [`Derived`] hypothesis.
+enum Pattern {
+    /// Data parameter `i`.
+    Var(usize),
+    Ctor(stitchwort_core::DataId, usize, Vec<Pattern>),
+}
+
+/// What [`Elaborator::complete`] made of the inputs drawn.
+enum Completed {
+    /// Every data parameter's value.
+    Full(Vec<Term>),
+    /// Derived hypothesis `index` doesn't hold: its left side is another
+    /// constructor.
+    Rejected(usize),
+    /// A left side didn't finish, or its value isn't data (it performs
+    /// something no handler in it takes, say).
+    NoAnswer,
 }
 
 /// A statement made runnable.
@@ -242,6 +289,13 @@ struct Checker {
     term: Term,
     /// The data parameters: name and closed type.
     params: Vec<(Name, Value)>,
+    /// Which of them are made as inputs, in order; the others are taken
+    /// from a hypothesis's left side (`derived`).
+    generated: Vec<usize>,
+    derived: Vec<Derived>,
+    /// The numbers the statement and the program it reaches compare
+    /// against, and one either side of each.
+    constants: Vec<BigUint>,
     hypotheses: usize,
     /// The hypotheses as shown, `b <= a`.
     shown_hypotheses: Vec<String>,
@@ -461,7 +515,7 @@ impl Elaborator {
             let g = &self.ev();
             let _op = g.machine.budget.operation(self.options.limits);
             let mut inputs = Inputs::new(g, 4 * MAX_INPUTS);
-            for (name, ty) in &checker.params {
+            for (name, ty) in checker.generated.iter().map(|&p| &checker.params[p]) {
                 if inputs.plan(ty).is_none() {
                     return Err(format!("no inputs for `{name}`"));
                 }
@@ -490,6 +544,12 @@ impl Elaborator {
         let mut steps = Vec::new();
         let mut params = Vec::new();
         let mut slots = Vec::new();
+        // What the context binds, and each hypothesis so far with the
+        // number of binders it is under.
+        let mut binders: Vec<Binder> = Vec::new();
+        let mut hypotheses_so_far: Vec<(Term, usize)> = Vec::new();
+        let mut derived: Vec<Derived> = Vec::new();
+        let mut taken: Vec<usize> = Vec::new();
         let mut type_params = Vec::new();
         let mut shown_hypotheses = Vec::new();
         // The statement as written, for showing its parts: its binders'
@@ -529,23 +589,51 @@ impl Elaborator {
             } else if is_erased {
                 // A hypothesis: decided, and assumed from here on.
                 let prop = statement_part(&cx, &dom)?;
-                let decision = crate::bind::decide(&mut cx, &prop)
-                    .and_then(|d| d.term(&cx))
-                    .map_err(|e| format!("nothing decides `{}`: {}", cx.show(&dom), e.message))?;
+                let index = shown_hypotheses.len();
+                let decision = crate::undo::attempt(&mut cx, |cx| {
+                    crate::bind::decide(cx, &prop).and_then(|d| d.term(cx))
+                })
+                .map_err(failed)?;
+                let step = match decision {
+                    Some(decision) => Step::Hypothesis {
+                        index,
+                        prop: prop.clone(),
+                        decision,
+                    },
+                    // Nothing decides it: its right side's parameters are
+                    // taken from its left side's value, if it has that form.
+                    None => match derivation(&prop, &binders, &hypotheses_so_far, &taken) {
+                        Some((left, pattern, bound)) => {
+                            taken.extend(bound);
+                            derived.push(Derived {
+                                index,
+                                left,
+                                binders: binders.clone(),
+                                pattern,
+                            });
+                            Step::Assumed { prop: prop.clone() }
+                        }
+                        None => {
+                            let why = crate::bind::decide(&mut cx, &prop)
+                                .and_then(|d| d.term(&cx))
+                                .err()
+                                .map_or_else(String::new, |e| e.into_data().message);
+                            return Err(format!("nothing decides `{}`: {why}", cx.show(&dom)));
+                        }
+                    },
+                };
                 shown_hypotheses.push(if erased.len() == written_binders.len() {
                     shown_written(position - 1, &written_binders[position - 1].1)
                 } else {
                     cx.show(&dom)
                 });
-                steps.push(Step::Hypothesis {
-                    index: shown_hypotheses.len() - 1,
-                    prop,
-                    decision,
-                });
+                hypotheses_so_far.push((prop, binders.len()));
+                binders.push(Binder::Proof);
+                steps.push(step);
                 slots.push(Slot::Proof);
                 let level = cx.level();
                 cx.bind(&x, dom);
-                cod.apply(g, Value::var(level))
+                cod.apply(g, cx.env[level].clone())
             } else if icit == Icit::Auto
                 && crate::interfaces::interface_goal(self, &dom)
                     .map_err(failed)?
@@ -569,6 +657,7 @@ impl Elaborator {
                     return Err(format!("the type of `{x}` depends on another parameter"));
                 }
                 slots.push(Slot::Input(params.len()));
+                binders.push(Binder::Data(params.len()));
                 params.push((x.clone(), dom.clone()));
                 steps.push(Step::Data {
                     name: x.clone(),
@@ -576,7 +665,7 @@ impl Elaborator {
                 });
                 let level = cx.level();
                 cx.bind(&x, dom);
-                cod.apply(g, Value::var(level))
+                cod.apply(g, cx.env[level].clone())
             };
             ty = force(g, next.map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
         }
@@ -598,11 +687,19 @@ impl Elaborator {
             .and_then(|d| d.term(&cx))
             .map_err(|e| format!("nothing decides the conclusion: {}", e.message))?;
         let hypotheses = shown_hypotheses.len();
+        let constants = {
+            let parts = hypotheses_so_far.iter().map(|(prop, _)| prop);
+            self.constants(parts.chain([&conclusion]))
+        };
         let term = assemble(&cx, steps, conclusion, decided, hypotheses).map_err(failed)?;
         drop(cx);
         let term = self.finish(&term, 0).map_err(failed)?;
+        let generated = (0..params.len()).filter(|p| !taken.contains(p)).collect();
         Ok(Checker {
             term,
+            generated,
+            derived,
+            constants,
             params,
             hypotheses,
             shown_hypotheses,
@@ -627,11 +724,12 @@ impl Elaborator {
         let g = &self.ev();
         log.hypotheses = checker.shown_hypotheses.clone();
         log.rejected_by = vec![0; checker.hypotheses];
-        let mut inputs = Inputs::new(g, 4 * budget.inputs);
+        let mut inputs =
+            Inputs::new(g, 4 * budget.inputs).with_constants(checker.constants.clone());
         let mut plans = Vec::new();
         {
             let _op = g.machine.budget.operation(self.options.limits);
-            for (name, ty) in &checker.params {
+            for (name, ty) in checker.generated.iter().map(|&p| &checker.params[p]) {
                 match inputs.plan(ty) {
                     Some(plan) => plans.push(plan),
                     None => {
@@ -768,12 +866,19 @@ impl Elaborator {
             }
         }
         let falsified = checker.hypotheses as u64 + 1;
+        // With what the hypotheses' left sides give, which the reference
+        // evaluator computes.
+        let full = match self.complete(checker, &input) {
+            Ok(Completed::Full(full)) => full,
+            _ => return None,
+        };
         // Confirmed by the reference evaluator, the trusted semantics.
         let confirmed = matches!(
-            self.run_reference(checker, &input, CONFIRM_STEPS),
+            self.run_reference(checker, &full, CONFIRM_STEPS),
             Ok(Some(code)) if code == falsified
         );
-        let bindings = self.show_inputs(checker, &inputs, &plans, &input);
+        let bindings = self.show_inputs(checker, &inputs, &plans, &full);
+        let input = full;
         if !confirmed {
             if fast {
                 log.disagreed = true;
@@ -855,7 +960,13 @@ impl Elaborator {
             true
         };
         let fast = match self.options.counterexample_runner {
-            Some(run) if !checker.params.is_empty() && !inputs.is_empty() => {
+            // A derived input is made on the reference evaluator, one at a
+            // time, so its checker runs there too.
+            Some(run)
+                if !checker.params.is_empty()
+                    && !inputs.is_empty()
+                    && checker.derived.is_empty() =>
+            {
                 run(g, self.options.limits, &checker.term, inputs, &mut each)
             }
             _ => false,
@@ -863,7 +974,13 @@ impl Elaborator {
         if !fast {
             for (i, input) in inputs.iter().enumerate() {
                 // Cancelled: no answer.
-                let result = self.run_reference(checker, input, REFERENCE_STEPS).ok()?;
+                let result = match self.complete(checker, input).ok()? {
+                    Completed::Full(full) => {
+                        self.run_reference(checker, &full, REFERENCE_STEPS).ok()?
+                    }
+                    Completed::Rejected(index) => Some(index as u64),
+                    Completed::NoAnswer => None,
+                };
                 if !each(i, result) {
                     break;
                 }
@@ -877,6 +994,98 @@ impl Elaborator {
             fast,
             stopped,
         })
+    }
+
+    /// Every data parameter's value, from the ones drawn (`input`, the
+    /// checker's `generated`) and the left sides of its derived hypotheses,
+    /// each run on the reference evaluator within [`REFERENCE_STEPS`] and
+    /// matched against its right side. `Err` if the check was cancelled.
+    fn complete(&self, checker: &Checker, input: &[Term]) -> Result<Completed, ()> {
+        if checker.derived.is_empty() {
+            return Ok(Completed::Full(input.to_vec()));
+        }
+        let g = &self.ev();
+        let mut full: Vec<Option<Term>> = vec![None; checker.params.len()];
+        for (drawn, &p) in input.iter().zip(&checker.generated) {
+            full[p] = Some(drawn.clone());
+        }
+        for derived in &checker.derived {
+            // A binder with no value yet is one the left side doesn't
+            // mention: a parameter this or a later hypothesis gives, or a
+            // proof, which nothing computes on.
+            let call = derived.binders.iter().fold(derived.left.clone(), |f, b| {
+                let argument = match b {
+                    Binder::Data(p) => full[*p].clone().unwrap_or(Term::Refl),
+                    Binder::Proof => Term::Refl,
+                };
+                Term::app(f, argument)
+            });
+            let _op = g.machine.budget.operation(Limits {
+                work: REFERENCE_STEPS,
+                ..self.options.limits
+            });
+            let counted = g.machine.budget.count_number_words(true);
+            let matched = eval(g, &[], &call)
+                .and_then(|value| pattern_match(g, &derived.pattern, value, &mut full));
+            g.machine.budget.count_number_words(counted);
+            match matched {
+                Ok(Some(true)) => {}
+                Ok(Some(false)) => return Ok(Completed::Rejected(derived.index)),
+                Ok(None) => return Ok(Completed::NoAnswer),
+                Err(ResourceError::Cancelled) => return Err(()),
+                Err(_) => return Ok(Completed::NoAnswer),
+            }
+        }
+        Ok(match full.into_iter().collect::<Option<Vec<Term>>>() {
+            Some(full) => Completed::Full(full),
+            None => Completed::NoAnswer,
+        })
+    }
+
+    /// The numbers over [`RANDOM_SIZE`] written in `parts` and in the
+    /// bodies of the program's definitions they reach (not the library's),
+    /// each with the number before and after it: at most
+    /// [`MAX_CONSTANTS`] of them, from at most [`MAX_CONSTANT_DEFS`]
+    /// definitions, the statement's own first.
+    fn constants<'t>(&self, parts: impl Iterator<Item = &'t Term>) -> Vec<BigUint> {
+        let g = &self.ev();
+        let floor = BigUint::from(RANDOM_SIZE);
+        let mut found: Vec<BigUint> = Vec::new();
+        let mut seen: Vec<DefId> = Vec::new();
+        let mut pending: Vec<Rc<Term>> = parts.map(|t| Rc::new(t.clone())).collect();
+        pending.reverse();
+        while let Some(term) = pending.pop() {
+            for (t, _) in term.subterms() {
+                let mut number = |n: &BigUint| {
+                    if *n > floor && found.len() < MAX_CONSTANTS && !found.contains(n) {
+                        found.push(n.clone());
+                    }
+                };
+                match t {
+                    Term::Nat(n) => number(n),
+                    Term::NumCase(_, arms, _) => arms.iter().for_each(|arm| number(&arm.value)),
+                    Term::Def(id) if seen.len() < MAX_CONSTANT_DEFS && !seen.contains(id) => {
+                        seen.push(*id);
+                        let def = g.def(*id);
+                        if !def.name().starts_with("Std.")
+                            && let Some(body) = def.body()
+                        {
+                            pending.insert(0, Rc::clone(body));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let mut out: Vec<BigUint> = Vec::new();
+        for n in found {
+            for near in [n.clone() - 1u32, n.clone(), n + 1u32] {
+                if !out.contains(&near) {
+                    out.push(near);
+                }
+            }
+        }
+        out
     }
 
     /// `checker` applied to `input` on the reference evaluator, within
@@ -925,14 +1134,17 @@ impl Elaborator {
         checker
             .params
             .iter()
-            .zip(plans.iter().zip(input))
-            .map(|((name, _), (plan, term))| {
-                let shown = if inputs.shown_as_term(*plan) {
+            .zip(input)
+            .enumerate()
+            .map(|(p, ((name, _), term))| {
+                // A derived parameter has no plan: its value as it is.
+                let plan = (checker.generated.iter().position(|&q| q == p)).map(|k| plans[k]);
+                let shown = if let Some(plan) = plan.filter(|plan| inputs.shown_as_term(*plan)) {
                     shown::cut(&stitchwort_core::pretty::term_for_message_in(
                         g,
                         self,
                         &[],
-                        &inputs.shown(*plan, term),
+                        &inputs.shown(plan, term),
                     ))
                 } else {
                     self.show_closed(term)
@@ -1072,6 +1284,114 @@ impl Elaborator {
     }
 }
 
+/// The most numbers [`Elaborator::constants`] collects, and the most
+/// definitions it reads them from: a search is a few thousand inputs, so a
+/// handful of numbers, each drawn often, is what it can use.
+const MAX_CONSTANTS: usize = 16;
+const MAX_CONSTANT_DEFS: usize = 64;
+
+/// For a hypothesis `prop` nothing decides, under `binders`: if it is `e =
+/// pattern`, the pattern made of constructors and data parameters, each
+/// once, that `e`, the hypotheses before it (`earlier`, each with the
+/// number of binders it is under) and no earlier derivation (`taken`)
+/// mention, then `e` as a function of the binders, the pattern, and the
+/// parameters it gives.
+fn derivation(
+    prop: &Term,
+    binders: &[Binder],
+    earlier: &[(Term, usize)],
+    taken: &[usize],
+) -> Option<(Term, Pattern, Vec<usize>)> {
+    let Term::Eq(_, left, right) = prop.strip_loc() else {
+        return None;
+    };
+    let depth = binders.len();
+    // Each parameter the pattern binds, with its level.
+    let mut bound: Vec<(usize, usize)> = Vec::new();
+    let pattern = pattern_of(right, binders, &mut bound)?;
+    for &(p, level) in &bound {
+        let mentioned = left.mentions(depth - 1 - level)
+            || (earlier.iter()).any(|(t, under)| level < *under && t.mentions(under - 1 - level));
+        if mentioned || taken.contains(&p) {
+            return None;
+        }
+    }
+    let left = (0..depth).fold((**left).clone(), |body, _| {
+        Term::Lam(
+            "_".into(),
+            Icit::Explicit,
+            Rc::new(body),
+            ProofMark::Unknown,
+        )
+    });
+    Some((left, pattern, bound.into_iter().map(|(p, _)| p).collect()))
+}
+
+/// `term`, under `binders`, as a [`Pattern`]; `bound` gets each parameter
+/// in it, with its level. `None` if it has anything else in it, or a
+/// parameter twice.
+fn pattern_of(term: &Term, binders: &[Binder], bound: &mut Vec<(usize, usize)>) -> Option<Pattern> {
+    match term.strip_loc() {
+        Term::Var(ix) => {
+            let level = binders.len().checked_sub(1 + ix)?;
+            let Binder::Data(p) = binders[level] else {
+                return None;
+            };
+            if bound.iter().any(|(q, _)| *q == p) {
+                return None;
+            }
+            bound.push((p, level));
+            Some(Pattern::Var(p))
+        }
+        Term::Ctor(d, c, fields) => {
+            let fields = (fields.iter())
+                .map(|field| pattern_of(field, binders, bound))
+                .collect::<Option<Vec<Pattern>>>()?;
+            Some(Pattern::Ctor(*d, *c, fields))
+        }
+        _ => None,
+    }
+}
+
+/// Matches `value` against `pattern`, putting each parameter's value, read
+/// back, in `full`: whether it matches, or `None` if that can't be said
+/// (the value isn't a constructor's, or a parameter's isn't data).
+fn pattern_match(
+    g: &stitchwort_core::Ev,
+    pattern: &Pattern,
+    value: Value,
+    full: &mut [Option<Term>],
+) -> Result<Option<bool>, ResourceError> {
+    match pattern {
+        Pattern::Var(p) => {
+            let term = quote_internal(g, 0, &value)?;
+            if !is_data(&term) {
+                return Ok(None);
+            }
+            full[*p] = Some(term);
+            Ok(Some(true))
+        }
+        Pattern::Ctor(d, c, fields) => {
+            let Value::Ctor(found, at, arguments) = force(g, value)? else {
+                return Ok(None);
+            };
+            if found != *d || (at == *c && arguments.len() != fields.len()) {
+                return Ok(None);
+            }
+            if at != *c {
+                return Ok(Some(false));
+            }
+            for (field, argument) in fields.iter().zip(arguments.iter()) {
+                match pattern_match(g, field, argument.clone(), full)? {
+                    Some(true) => {}
+                    other => return Ok(other),
+                }
+            }
+            Ok(Some(true))
+        }
+    }
+}
+
 /// Whether `term` is a value made of data: constructors, numbers and
 /// text, and proofs inside them (a `Float`'s validity proof is part of how
 /// it prints), with nothing left to compute.
@@ -1157,6 +1477,12 @@ fn assemble(
                     constant(index, later.len()),
                 );
             }
+            // It holds for the inputs the checker is run on, which were
+            // made so; its proof is only ever a proof, which running
+            // doesn't look at.
+            Step::Assumed { prop } => {
+                body = Term::let_("h".into(), prop, Term::Refl, body);
+            }
         }
     }
     Ok(body)
@@ -1223,7 +1549,7 @@ mod statement_tests {
             let nat = Value::Data(nat, Vec::new().into());
             let cx = Ctx::from_parts(
                 e,
-                vec![Value::var(0)],
+                vec![Value::var_unmarked(0)],
                 vec![nat],
                 vec!["e".into()],
                 Span::NOWHERE,

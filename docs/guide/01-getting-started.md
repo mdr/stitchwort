@@ -63,8 +63,8 @@ Greeted 2 people
 | `stitchwort run FILE` | Checks the file, then runs its `main` on the fast runtime, with standard input and output. `--reference` runs it on the type checker's own evaluator, and `--js` compiles it to JavaScript and runs it with Node ([chapter 11](11-running-and-shipping.md)). |
 | `stitchwort fmt FILE…` | Formats files in place, in the house style. `--check` only lists the files that would change. A folder is searched recursively, but hidden folders and symlinked folders are skipped. |
 | `stitchwort axioms FILE NAME...` | Lists the axioms a theorem or definition depends on ([chapter 10](10-proofs.md)). |
-| `stitchwort audit FILE` | Checks that the file's theorems can be trusted: no axiom beyond those allowed, nothing unfinished, and hypotheses some input satisfies ([syntax.md](../syntax.md#auditing-theorems-stitchwort-audit)). |
-| `stitchwort search QUERY` | Searches the library's and the project's theorems and definitions by the shape of their type; `--at FILE:LINE` lists what closes a `?` there ([syntax.md](../syntax.md#lemma-search-stitchwort-search)). |
+| `stitchwort audit FILE` | Checks that the file's theorems can be trusted: no axiom beyond those allowed, nothing unfinished, and hypotheses some input satisfies ([syntax.md](../syntax.md#auditing-theorems-stitchwort-audit)). For a file with a `main` it also says what the program can touch outside itself, and which definitions the runtime runs as its own code (`--trust` explains each). |
+| `stitchwort search QUERY` | Searches the library's and the project's theorems and definitions by the shape of their type; `--at FILE:LINE` lists what closes a `?` there. The first search in a folder checks the whole library, which takes a minute or more; it says so, and later ones take seconds ([syntax.md](../syntax.md#lemma-search-stitchwort-search)). |
 | `stitchwort doc NAME` | What a declaration does: its header, doc comment, examples and theorems about it ([syntax.md](../syntax.md#doc-comments)). |
 | `stitchwort eval FILE EXPR` | Evaluates an expression in the context of a file. |
 | `stitchwort repl [FILE]` | An interactive session. |
@@ -178,7 +178,7 @@ stitchwort run Shop.Report.main        # a function, by its full name (any name,
 stitchwort fmt                         # format every source file
 ```
 
-`run` and `build` take any function whose type is `() → ()` with abilities among `IO`, `Fail`, `Files` and `Partial`, whatever its name; `main` is only the one a file's `run` looks for. Running a function checks only its namespace and what it depends on. That's why tests and proofs usually live in namespaces of their own (`Shop.Tests`, `Aoc.Year2025.Day01.Proofs`): `stitchwort run` doesn't have to check them.
+`run` and `build` take any function whose type is `() → ()` with abilities among `IO`, `Fail` and `Partial`, whatever its name; `main` is only the one a file's `run` looks for. Running a function checks only its namespace and what it depends on. That's why tests and proofs usually live in namespaces of their own (`Shop.Tests`, `Aoc.Year2025.Day01.Proofs`): `stitchwort run` doesn't have to check them.
 
 ## The playground
 

@@ -300,11 +300,28 @@ impl<'t> Parser<'t> {
             {
                 return Err(rewrite_at_without_target(at).into());
             }
+            // `rewrite f at, h`: no hypothesis starts with a comma or a
+            // closing bracket, so this `at` was meant as a variable.
+            if matches!(
+                self.peek(),
+                Some(Tok::Comma | Tok::RParen | Tok::RBracket | Tok::RBrace)
+            ) {
+                return Err(rewrite_at_as_name(at).into());
+            }
             self.modes.rewrite_rule = Some(self.pos);
             self.modes.rewrite_at = false;
             let target = self.append_expr();
             self.modes.rewrite_rule = None;
             target?;
+            // `rewrite f at b, h`: the target ends the rules, so a comma
+            // after it means the `at` was a rule's argument. Inside brackets
+            // the comma may be the enclosing tuple's or list's.
+            if self.peek() == Some(&Tok::Comma)
+                && !self.is_stop(self.pos)
+                && self.depth_before[self.pos] == 0
+            {
+                return Err(rewrite_rule_after_target(at, self.here()).into());
+            }
         }
         Ok(())
     }

@@ -29,8 +29,8 @@ use crate::erasure::{
 use crate::fusion::{Fused, StateFusion};
 use crate::hoist::SigMaps;
 use crate::ir::{
-    Arm, Body, CtorInfo, Expr, FileShapes, Global, GlobalId, GlobalKind, Lambda, LambdaId, Lit,
-    MainRow, MatchKind, PrimOp, Program, Reuse, Shapes, Slot, TypeId, TypeInfo,
+    Arm, Body, CtorInfo, Expr, Global, GlobalId, GlobalKind, Lambda, LambdaId, Lit, MainRow,
+    MatchKind, PrimOp, Program, Reuse, Shapes, Slot, TypeId, TypeInfo,
 };
 use crate::natives::{
     ArrayNative, BytesNative, FinNative, FloatPrim, IntNative, Representation, TextNative,
@@ -48,7 +48,7 @@ fn internal(message: impl Into<String>) -> Diagnostic {
 }
 
 /// Lowers the program that runs `main`: the closed term of type
-/// `{IO, Partial} ()`, with `Fail` and `Files` in the row as `row` says
+/// `{IO, Partial} ()`, with `Fail` in the row as `row` says
 /// ([`MainRow`]), that `stitchwort run` runs (`Main`'s term and row in the
 /// driver), with every definition it uses. Uses at most
 /// `limits.stack` bytes of stack: a definition nested too deeply for that
@@ -59,11 +59,6 @@ fn internal(message: impl Into<String>) -> Diagnostic {
 pub fn lower_main(g: &Ev, limits: Limits, main: &Term, row: MainRow) -> Result<Program> {
     if row.fail && g.env.registry().loaded_data(Builtin::Fail).is_none() {
         return Err(internal("a `main` that may fail, with `Fail` not loaded"));
-    }
-    if row.files && g.env.registry().loaded_data(Builtin::Files).is_none() {
-        return Err(internal(
-            "a `main` that uses files, with `Files` not loaded",
-        ));
     }
     let mut program = lower_program(g, limits, main)?;
     program.main_row = row;
@@ -86,6 +81,122 @@ fn lower_program(g: &Ev, limits: Limits, entry: &Term) -> Result<Program> {
     // The definitions the entry uses are found by scanning it, which sees
     // which of its calls are at the empty row.
     lower_roots(g, limits, Vec::new(), entry)
+}
+
+/// What a program reaches that runs as code of the runtime's own, not as
+/// its checked definitions: what `stitchwort audit` lists.
+#[derive(Default)]
+pub struct Reached {
+    /// The definitions the runtime replaces with native code, each with the
+    /// kind of thing it is, in declaration order.
+    pub natives: Vec<(DefId, &'static str)>,
+    /// The host operations of the table named in a definition that calls
+    /// `IO.host`, each with the first definition that names it, in the
+    /// table's order.
+    pub host: Vec<(&'static crate::host::table::Operation, DefId)>,
+    /// The definitions that call `IO.host` and hold no name of the table:
+    /// the name is worked out when the program runs, so it can't be listed.
+    pub unnamed: Vec<DefId>,
+    /// `IO`'s other operations, by constructor name (`%print`), each with
+    /// the first definition that performs it, or `None` for the entry.
+    pub io: Vec<(String, Option<DefId>)>,
+}
+
+/// What the program whose entry is `entry` reaches ([`Reached`]), found as
+/// lowering finds what to compile: a native or erased definition's body
+/// isn't followed. A host operation's name is a text at run time, so a
+/// definition counts as calling the operations whose names it holds, if it
+/// calls `IO.host` at all.
+pub fn reached(g: &Ev, limits: Limits, entry: &Term) -> Result<Reached> {
+    let _op = g.machine.budget.operation(Limits::stack_only(limits.stack));
+    let cx = Lowerer::new(g)?;
+    let failure = std::cell::RefCell::new(None);
+    let reach = specialise::reachable(&cx.spec, Vec::new(), &[entry], |id| match cx.shape(id) {
+        Ok(shape) => {
+            shape.result_erased || cx.native_op(id).is_some() || cx.fin_natives.contains_key(&id)
+        }
+        Err(e) => {
+            failure.borrow_mut().get_or_insert(e);
+            true
+        }
+    })?;
+    if let Some(e) = failure.into_inner() {
+        return Err(e);
+    }
+    let io = g.env.registry().loaded_data(Builtin::Io);
+    let host = g.env.registry().ctor(Builtin::IoHost).map(|(_, c)| c);
+    let mut found = Reached::default();
+    let scan = |by: Option<DefId>, term: &Term, found: &mut Reached| {
+        let mut calls = false;
+        let mut named = Vec::new();
+        for (t, _) in term.subterms() {
+            match t {
+                Term::Ctor(d, c, _) if Some(*d) == io && Some(*c) == host => calls = true,
+                Term::Ctor(d, c, _) if Some(*d) == io => {
+                    let name = g.data(*d).ctors()[*c].name.to_string();
+                    if found.io.iter().all(|(known, _)| *known != name) {
+                        found.io.push((name, by));
+                    }
+                }
+                Term::Chars(chars) => {
+                    let name: String = chars.as_slice().iter().collect();
+                    named.extend(crate::host::table::operation(&name));
+                }
+                _ => {}
+            }
+        }
+        let Some(by) = by.filter(|_| calls) else {
+            return;
+        };
+        if named.is_empty() {
+            found.unnamed.push(by);
+        }
+        for op in named {
+            if found.host.iter().all(|(known, _)| known.name != op.name) {
+                found.host.push((op, by));
+            }
+        }
+    };
+    scan(None, entry, &mut found);
+    for id in (0..g.env.defs().len()).map(DefId) {
+        if !(reach.used[id.0] || reach.empty[id.0]) {
+            continue;
+        }
+        if cx.shape(id)?.result_erased {
+            continue;
+        }
+        let kind = match cx.native_op(id) {
+            Some(PrimOp::Nat(_)) => Some("arithmetic on whole numbers"),
+            Some(PrimOp::Int(_) | PrimOp::NegSucc | PrimOp::IntEqual) => {
+                Some("arithmetic on integers")
+            }
+            Some(PrimOp::Text(_) | PrimOp::TextEqual) => Some("text"),
+            Some(PrimOp::Float(_)) => Some("floating-point numbers"),
+            Some(PrimOp::Array(_)) => Some("arrays"),
+            Some(PrimOp::Bytes(_)) => Some("bytes"),
+            Some(PrimOp::Delay(_) | PrimOp::Effect(_)) => {
+                Some("running abilities and their handlers")
+            }
+            Some(_) => Some("the runtime's own"),
+            None if cx.fin_natives.contains_key(&id) => Some("bounded numbers"),
+            None => None,
+        };
+        match kind {
+            Some(kind) => found.natives.push((id, kind)),
+            None => {
+                if let Some(body) = g.def(id).run_body() {
+                    scan(Some(id), body, &mut found);
+                }
+            }
+        }
+    }
+    let order = |name: &str| {
+        crate::host::table::TABLE
+            .iter()
+            .position(|op| op.name == name)
+    };
+    found.host.sort_by_key(|(op, _)| order(op.name));
+    Ok(found)
 }
 
 fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Result<Program> {
@@ -369,42 +480,6 @@ fn shapes(g: &Ev) -> Result<Shapes> {
             Some(d) => shape(g, d, 0, 1)?,
             None => u32::MAX,
         },
-        files: match g.env.registry().loaded_data(Builtin::Files) {
-            Some(_) => file_shapes(g)?,
-            None => FileShapes::NONE,
-        },
-    })
-}
-
-/// [`FileShapes`], once `Files`' library file has loaded.
-fn file_shapes(g: &Ev) -> Result<FileShapes> {
-    let missing = |b: Builtin| internal(format!("the library doesn't declare `{}`", b.name()));
-    let ctor = |b: Builtin, fields: usize| -> Result<u32> {
-        let (d, c) = g.env.registry().ctor(b).ok_or_else(|| missing(b))?;
-        shape(g, d, c, fields)
-    };
-    let record = |b: Builtin, fields: usize| -> Result<u32> {
-        let d = g.env.registry().data(b).ok_or_else(|| missing(b))?;
-        shape(g, d, 0, fields)
-    };
-    Ok(FileShapes {
-        read: ctor(Builtin::FilesRead, 1)?,
-        write: ctor(Builtin::FilesWrite, 1)?,
-        list: ctor(Builtin::FilesList, 1)?,
-        info: ctor(Builtin::FilesInfo, 1)?,
-        ok: ctor(Builtin::ResultOk, cells::OK.fields)?,
-        err: ctor(Builtin::ResultErr, cells::ERR.fields)?,
-        file: ctor(Builtin::FileKindFile, cells::FILE.fields)?,
-        folder: ctor(Builtin::FileKindFolder, cells::FOLDER.fields)?,
-        other: ctor(Builtin::FileKindOther, cells::OTHER_KIND.fields)?,
-        entry: record(Builtin::FileEntry, cells::ENTRY.fields)?,
-        info_record: record(Builtin::FileInfo, cells::INFO.fields)?,
-        not_found: ctor(Builtin::FileNotFound, cells::NOT_FOUND.fields)?,
-        not_permitted: ctor(Builtin::FileNotPermitted, cells::NOT_PERMITTED.fields)?,
-        not_a_file: ctor(Builtin::FileNotAFile, cells::NOT_A_FILE.fields)?,
-        not_a_folder: ctor(Builtin::FileNotAFolder, cells::NOT_A_FOLDER.fields)?,
-        not_text: ctor(Builtin::FileNotText, cells::NOT_TEXT.fields)?,
-        other_error: ctor(Builtin::FileOtherError, cells::OTHER_ERROR.fields)?,
     })
 }
 

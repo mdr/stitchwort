@@ -11,6 +11,8 @@ use stitchwort_syntax::{Diagnostic, Span};
 
 #[cfg(unix)]
 pub mod net;
+#[cfg(unix)]
+pub mod stop;
 pub mod table;
 
 /// Why a run stopped early.

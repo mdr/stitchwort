@@ -2748,14 +2748,61 @@ pub(super) fn rfl_against_other(cx: &mut Ctx, name: &AstName, expected: &Value) 
         );
         return compare(cx, Term::Refl, &eq, expected);
     }
-    Err(cx.error(
+    let error = cx.error(
         "E-TYPE-MISMATCH",
         "type mismatch",
         format!(
             "`byComputing` proves an equation or `Unit`, but the expected type is `{}`",
             cx.show(expected)
         ),
-    ))
+    );
+    let Some(note) = by_decision_note(cx, expected)? else {
+        return Err(error);
+    };
+    let error = error.with_note(note);
+    // A proof field left out is found as `byDecision` finds it.
+    Err(match cx.by_computing_field.take() {
+        Some(field) => error.with_note(format!(
+            "or leave `{field}` out: a proof field left out of a record is found the same way"
+        )),
+        None => error,
+    })
+}
+
+/// Whether `value` is `byComputing` alone, so that checking it is
+/// [`rfl_against_equation`] or [`rfl_against_other`] at once.
+pub(crate) fn bare_by_computing(value: &Expr) -> bool {
+    matches!(value, Expr::Var(name) if name.text == "byComputing")
+}
+
+/// The note pointing from `byComputing` to `byDecision`, where `expected`
+/// is a proposition that mentions no variable: the kind of statement
+/// `byDecision` is for, whether or not it has a checker.
+fn by_decision_note(cx: &Ctx, expected: &Value) -> Result<Option<String>> {
+    if !proof_expected(cx, expected)? {
+        return Ok(None);
+    }
+    let term = cx.quote_folded(expected)?;
+    if crate::goals::levels_in(&term, cx.level()).is_none_or(|levels| !levels.is_empty()) {
+        return Ok(None);
+    }
+    // As this file can write it: its own `byDecision` hides the library's.
+    let name = if cx.lookup("byDecision").is_some() {
+        "`Std.byDecision`"
+    } else {
+        match cx.e.resolve_short("byDecision", false) {
+            scope::Resolved::Found {
+                key: "Std.byDecision",
+                ..
+            } => "`byDecision`",
+            scope::Resolved::Missing => "`byDecision` (`import Std (byDecision)`)",
+            _ => "`Std.byDecision`",
+        }
+    };
+    Ok(Some(format!(
+        "this statement has no variables, so if its kind can be checked by running it (a \
+         comparison, a membership, `∧`, `∨`, `¬`), it is proved by {name}"
+    )))
 }
 
 /// The list literal `expr`, with `items`, checked against `expected`, the

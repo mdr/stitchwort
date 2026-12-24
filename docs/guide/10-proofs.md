@@ -47,7 +47,7 @@ theorem doubleFour: double 4 = 9 := byComputing
 1 error: in `doubleFour`
 ```
 
-The last note comes from a **counterexample search**: when a proof fails, the checker also tries the statement itself on inputs, small ones first, then random ones. Here there are no inputs to try, and the statement computes to false, so no proof could work. A search that finds nothing says nothing.
+The last note comes from a **counterexample search**: when a proof fails, the checker also tries the statement itself on inputs, small ones first, then random ones. Here there are no inputs to try, and the statement computes to false, so no proof could work. A search that finds nothing says nothing. The random inputs include the numbers your program compares against, and one either side of each, so a price band that ends at 20,000 is tried at 19,999, 20,000 and 20,001. And a hypothesis that says what a call gave, `(shown: shownTo world user id = Ok parcel)`, is met by running the call and taking `parcel` from its answer, so a statement about what a service answers under its handlers is tried on what it did answer.
 
 A value of a type with one constructor **is its fields**, even when it's unknown: a record, a pair, or any type written with one `|` constructor, as long as it isn't recursive and has a field that isn't a proof. So a function that takes such a value apart computes on an unknown one, and a value equals the one built from its own fields, both by computing:
 
@@ -829,6 +829,31 @@ Where a proof is written out rather than asked for by a parameter (a lemma's pre
 def spaceLeft (used capacity: Nat) (room: used < capacity): Nat := capacity - used
 
 def spaceAfterOne (used capacity: Nat) (room: used + 1 < capacity): Nat := spaceLeft (used + 1) capacity auto
+```
+
+For a statement with no variables, the same term has a second name, `byDecision` (`import Std (byDecision)`): it runs the statement's check, for a comparison, a membership, or these joined by `∧`, `∨` and `¬`. `byComputing` isn't the tool there unless the statement is an equation, and the error says which is:
+
+<!-- snippet: errors/by-computing-proposition.sw -->
+```stitchwort
+type Shift = { start: Nat, finish: Nat, ok: start < finish ∧ finish ≤ 1440 }
+
+def day: Shift := { start = 480, finish = 1080, ok = byComputing }
+```
+
+<!-- output: check errors/by-computing-proposition.sw -->
+```text
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ errors/by-computing-proposition.sw:3:54 ]
+   │
+ 3 │ def day: Shift := { start = 480, finish = 1080, ok = byComputing }
+   │                                                      ─────┬─────
+   │                                                           ╰─────── `byComputing` proves an equation or `Unit`, but the expected type is `480 < 1080 ∧ 1080 ≤ 1440`
+   │
+   │ Note 1: this statement has no variables, so if its kind can be checked by running it (a comparison, a membership, `∧`, `∨`, `¬`), it is proved by `byDecision` (`import Std (byDecision)`)
+   │
+   │ Note 2: or leave `ok` out: a proof field left out of a record is found the same way
+───╯
+1 error: in `day`
 ```
 
 A `Bool` can be stated too. Where a statement is expected (after the colon, in a parameter's type, in `if h: …`, or beside `∧`, `∨`, `¬`, `→` and `↔`), a `Bool` `b` means `b = True`, the statement that it computes to `True`. `∧`, `∨` and `¬` there are always the statement operators, each `Bool` beside them read on its own: `isSmall m ∧ isSmall n` is `isSmall m = True ∧ isSmall n = True`.

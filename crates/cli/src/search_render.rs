@@ -122,7 +122,8 @@ fn tag(r: &Result1) -> Option<String> {
 }
 
 /// The report as text: the count and the query, then each result, then the
-/// `--limit` note and the warnings.
+/// `--limit` note and the warnings the reader can act on (not
+/// `Report::unprinted`).
 pub fn render(report: &Report, layout: &Layout) -> String {
     let p = Paint(layout);
     let mut out = String::new();
@@ -147,7 +148,7 @@ pub fn render(report: &Report, layout: &Layout) -> String {
         ));
         out.push('\n');
     }
-    for w in &report.warnings {
+    for w in (report.warnings.iter()).filter(|w| !report.unprinted.contains(w)) {
         out.push_str(&format!("warning: {w}\n"));
     }
     out
