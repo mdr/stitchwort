@@ -1,0 +1,7 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+1 lemmas, 0 goals without one
+
+decided-tests-as-written goal 1: theorem shownGoal1 (x: Nat) (xs: List Nat) (h1: xs == []) (h2: (x != 4) = True) (h3: (xs == [] && x != 4) = True): guarded x xs = 0 := ?

@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-RECORD-UPDATE] Error: updating `steps` needs `genuine` updated too
+    ╭─[ reject/field-value-forged-steps.sw:11:67 ]
+    │
+ 11 │ def stepsOf: FieldOf (FieldOf Parcel Text) (List FieldOf.Step) := .steps
+    │                                                                   ───┬──  
+    │                                                                      ╰──── the type of `genuine` mentions `steps`
+    │ 
+    │ Note 1: give a new `genuine` for the new `steps`: `{ … | steps = …, genuine = … }`
+    │ 
+    │ Note 2: `.steps` is read here as the field `steps` itself (a `FieldOf`): its name, with how to read it and how to replace it
+────╯

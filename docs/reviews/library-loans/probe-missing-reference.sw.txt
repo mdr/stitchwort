@@ -1,0 +1,31 @@
+-- Probe (SW-8030): the model answers a clash where PostgreSQL ends the program.
+-- To see it: copy this file to src/Village/Probes.sw, with the service's database
+-- running and migrated, and run
+--   LOANS_DB_PORT=55830 stitchwort run Village.probeMissing
+-- It printed:
+--   model, alone: Missing loans book books
+--   error: the database refused a statement: error 23503 (loans_book_fkey)
+-- and exited with status 1, before the third line.
+namespace Village
+
+import Std (Clock, Env, Fail, IO, Net, Sql, Throw)
+import Std.Sql.Way (Kept)
+
+def strayLoan: Sql.Write Library :=
+  Loans.table.insert { id = 77, book = 9, reader = 1, lent = 1, due = 2, returned = None }
+
+def said: Result () Sql.Clash → Text
+  | Ok _ => "saved"
+  | Err (Sql.Clash.Missing table column target) => "Missing ${table} ${column} ${target}"
+  | Err _ => "another clash"
+
+--| A loan of a book the library hasn't, saved by itself and then inside
+--| a transaction: what the model says, then what PostgreSQL does.
+def probeMissing(): {IO, Fail} () := Net.real (() =>
+  Clock.real (() =>
+    Env.real (() =>
+      IO.print "model, alone: ${said (Sql.onModel shelf Kept (() => strayLoan.save)).snd}"
+      Sql.overPostgres (settings ()) Schema.current (() =>
+        IO.print "postgres, alone: ${said strayLoan.save}"
+        let inside := Fail.toResult (() => Throw.toResult (() => Sql.transaction (() => said strayLoan.save)))
+        IO.print "postgres, in a transaction: ${(inside: Result (Result Text Text) Text)}"))))

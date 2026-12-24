@@ -1,0 +1,7 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+1 lemmas, 0 goals without one
+
+facts-then-substituted goal 1: theorem thenSubstGoal1 (f: Nat → Nat) (a: Nat) (b: Nat) (e: a = b) (k: f a = 1): f b = 2 ∨ f a = 1 := ?

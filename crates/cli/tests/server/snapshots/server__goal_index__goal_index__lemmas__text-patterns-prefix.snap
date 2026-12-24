@@ -1,0 +1,10 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+2 lemmas, 2 goals without one
+
+text-patterns-prefix goal 1: no lemma
+text-patterns-prefix goal 2: no lemma
+text-patterns-prefix goal 3: def sizeGoal1 (letters: Text) (h: 1 < letters.length): Nat := ?
+text-patterns-prefix goal 4: def lookaheadGoal1 (rest: List Char): Nat := ?

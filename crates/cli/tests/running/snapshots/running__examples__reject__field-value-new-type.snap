@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-A-FIELD] Error: `.value` can't be a field value
+   ╭─[ reject/field-value-new-type.sw:9:32 ]
+   │
+ 9 │ def inside: FieldOf Id Nat := .value
+   │                                ──┬──  
+   │                                  ╰──── `Id` is a `new` type, which wraps one value and has no fields
+   │ 
+   │ Note: only a record's own field is a field value: a type declared with braces, `type Parcel = { owner: Text }`
+───╯

@@ -1,0 +1,8 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+1 lemmas, 1 goals without one
+
+arm-as-written-error goal 1: no lemma
+arm-as-written-error goal 2: theorem oneCharacterGoal2 (p: Text → Prop) (hp: ∀ (c: Char) => p (MkText [c])): p "" := ?

@@ -1,0 +1,13 @@
+namespace B2
+
+import Std (FieldOf, Json, SafeNat)
+
+-- two records, same field name, different places; nickname of the record
+type P = { x: Nat, owner: Text }
+type Q = { owner: Text, y: Nat }
+def PP: Type := P
+def po: FieldOf PP Text := .owner
+def qo: FieldOf Q Text := .owner
+def any (f: FieldOf r Text) (v: r): Text := f.get v
+test "two records" := po.steps.map .place == [1] ∧ qo.steps.map .place == [0] ∧ any (.owner) ({ x = 1, owner = "p" }: P) == "p"
+  ∧ any (.owner) ({ owner = "q", y = 1 }: Q) == "q"

@@ -1,0 +1,7 @@
+namespace B12
+
+import Std (FieldOf)
+
+type W = { grams: Nat }
+type Parcel = { owner: Text, w: W, ok: 1 < 2 }
+def b: FieldOf Parcel Nat := .w.gram

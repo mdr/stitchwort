@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-A-FIELD] Error: `label` is a function of `Parcel`, not a field
+    ╭─[ reject/field-value-method.sw:10:36 ]
+    │
+ 10 │ def label: FieldOf Parcel Text := .label
+    │                                    ──┬──  
+    │                                      ╰──── a field is expected here
+    │ 
+    │ Note 1: a field value names something the record stores; `.label` computes its answer
+    │ 
+    │ Note 2: the fields of `Parcel`: `owner`, `sender`
+────╯
