@@ -806,9 +806,9 @@ fn a_list_of_a_type_named_nat_is_not_a_list_of_std_nat() {
 
 // What `main` trusts beyond the kernel (SW-7606).
 
-/// A program that prints, reads the clock and a file, and adds. A handler
-/// counts for every operation it has an arm for, so the clock's three and
-/// the disk's four are all listed.
+/// A program that prints, reads the clock and a file, and adds. A handler's
+/// clause counts only for an operation the program names, so of the clock's
+/// three and the disk's four operations two are listed.
 const TOUCHES: &str = "import Std (Clock, Files, Instant)\n\n\
     def main(): {IO} () :=\n  \
     let now := Clock.real (() => Clock.now ())\n  \
@@ -824,11 +824,8 @@ fn a_program_s_operations_and_natives_are_named_in_short() {
         lines[0],
         "What `main` trusts beyond the kernel (each explained by `--trust`):"
     );
-    assert_eq!(lines[1], "  outside itself, it can do 8 things:");
-    assert_eq!(
-        lines[2],
-        "    IO.print, clock.now, clock.elapsed, clock.pause, file.read, file.write, file.list, file.info"
-    );
+    assert_eq!(lines[1], "  outside itself, it can do 3 things:");
+    assert_eq!(lines[2], "    IO.print, clock.now, file.read");
     assert!(
         lines[3].ends_with(" definitions run as the runtime's own code, not as written:"),
         "{out}"
@@ -870,6 +867,112 @@ fn trust_explains_each_operation_and_native() {
         !out.contains("net.listen") && !out.contains("env.get"),
         "{out}"
     );
+}
+
+/// What the short report says `source`'s `main` can do outside itself.
+fn can_do(name: &str, source: &str) -> String {
+    let (code, out) = audit_file(name, source, &[]);
+    assert_eq!(code, 0, "{out}");
+    let lines: Vec<&str> = out.lines().collect();
+    let at = (lines.iter())
+        .position(|l| l.contains("outside itself"))
+        .unwrap_or_else(|| panic!("{out}"));
+    let until = (lines.iter())
+        .position(|l| l.contains("run as the runtime's own code"))
+        .unwrap_or_else(|| panic!("{out}"));
+    (lines[at + 1..until].iter())
+        .map(|l| l.trim())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// A handler's clause is counted only for an operation the program names
+/// (SW-7826): the network's and the disk's handlers have a clause for
+/// every operation, and these programs use one or two.
+#[test]
+fn a_handler_counts_only_for_the_operations_the_program_names() {
+    let listens = "import Std (Net)\n\n\
+        def main(): {IO} () :=\n  \
+        let heard := Net.real (() =>\n    \
+        match Net.listen (Net.Interface.Loopback, 8080) with\n      \
+        | Ok listener =>\n        \
+        let _ := Net.stopListening listener.listener\n        \
+        \"listening\"\n      \
+        | Err _ => \"not listening\")\n  \
+        IO.print heard\n";
+    assert_eq!(
+        can_do("trust-listens", listens),
+        "IO.print, net.listen, net.stopListening"
+    );
+    let reads = "import Std (Files)\n\n\
+        def never(): {Files} Bool := (Files.write (\"a.txt\".toPath, \"x\")).isOk\n\n\
+        def main(): {IO} () :=\n  \
+        let found := Files.onDisk (() => Files.read \"a.txt\".toPath)\n  \
+        IO.print \"${found.isOk}\"\n";
+    // `never` performs a write, and nothing reaches it.
+    assert_eq!(can_do("trust-reads", reads), "IO.print, file.read");
+}
+
+/// It never lists too little: an operation performed only by another
+/// handler's clause is found once the program names what that clause is
+/// for, and an operation kept as a value counts though nothing calls it.
+#[test]
+fn an_operation_reached_through_a_handler_or_kept_as_a_value_is_listed() {
+    let notes = |body: &str| {
+        format!(
+            "import Std (Files)\n\n\
+             ability Notes where\n  \
+             keep: Text → {{Notes}} Nat\n  \
+             count: () → {{Notes}} Nat\n\n\
+             def Notes.onDisk (prog: () → {{Notes, Files | e}} a): {{Files | e}} a :=\n  \
+             handle prog() with\n    \
+             | return x => x\n    \
+             | Notes.keep line, resume =>\n      \
+             let _ := Files.write (\"notes.txt\".toPath, line)\n      \
+             resume 1\n    \
+             | Notes.count _, resume =>\n      \
+             resume\n        \
+             (match Files.list \".\".toPath with\n          \
+             | Ok entries => entries.length\n          \
+             | Err _ => 0)\n\n\
+             def main(): {{IO}} () :=\n  \
+             let said := Files.onDisk (() => Notes.onDisk (() => {body}))\n  \
+             IO.print \"${{said}}\"\n"
+        )
+    };
+    // The disk is written only by the clause for `keep`, and listed only by
+    // the clause for `count`.
+    assert_eq!(
+        can_do("trust-keeps", &notes("Notes.keep \"one\"")),
+        "IO.print, file.write"
+    );
+    assert_eq!(
+        can_do("trust-counts", &notes("Notes.count ()")),
+        "IO.print, file.list"
+    );
+    let record = "import Std (Files, FileError, Path)\n\n\
+        type Tools = { save: (Path, Text) → {Files} Result () FileError }\n\n\
+        def tools: Tools := { save = Files.write }\n\n\
+        def later (kit: Tools) (wanted: Bool): {Files} Bool :=\n  \
+        if wanted then (kit.save (\"a.txt\".toPath, \"x\")).isOk else False\n\n\
+        def main(): {IO} () :=\n  \
+        let done := Files.onDisk (() => later tools False)\n  \
+        IO.print \"${done}\"\n";
+    assert_eq!(can_do("trust-record", record), "IO.print, file.write");
+    // A handler handed its work as a function: the function counts whether
+    // or not the clause that calls it can run.
+    let handed = "import Std (Files, FileError, Path)\n\n\
+        ability Notes where\n  \
+        keep: Text → {Notes} ()\n\n\
+        def Notes.with (save: Text → {Files | e} ()) (prog: () → {Notes, Files | e} a): {Files | e} a :=\n  \
+        handle prog() with\n    \
+        | return x => x\n    \
+        | Notes.keep line, resume => resume (save line)\n\n\
+        def onDisk (line: Text): {Files} () :=\n  \
+        let _ := Files.write (\"notes.txt\".toPath, line)\n  \
+        ()\n\n\
+        def main(): {IO} () := Files.onDisk (() => Notes.with onDisk (() => ()))\n";
+    assert_eq!(can_do("trust-handed", handed), "file.write");
 }
 
 #[test]

@@ -11,7 +11,9 @@
 //!
 //! "Reaches" is as lowering finds it ([`stitchwort_rt::lower::reached`]), so
 //! it errs on the side of listing: an operation in a branch never taken is
-//! listed.
+//! listed. A handler's clause is counted only for an operation of its
+//! ability that the program's code names (SW-7826), so a program that only
+//! reads files is not said to write them because the disk's handler could.
 
 use serde::Serialize;
 use stitchwort_core::DefId;
@@ -63,7 +65,12 @@ impl Session {
     /// What the program run from `main` trusts beyond the kernel.
     pub fn trust(&self, main: &Main) -> Result<Trust, Diagnostic> {
         let g = &self.elab.ev();
-        let reached = stitchwort_rt::lower::reached(g, self.elab.options.limits, main.term())?;
+        let reached = stitchwort_rt::lower::reached(
+            g,
+            self.elab.options.limits,
+            main.term(),
+            &self.elab.handler_dispatchers(),
+        )?;
         let name = |id: DefId| g.def(id).name().to_string();
         let mut operations = Vec::new();
         for (ctor, by) in &reached.io {
@@ -157,8 +164,10 @@ impl Trust {
              The kernel checks every definition and proof. These things about a running\n\
              program are outside what it checks.\n\n\
              1. What the program can do outside itself. A program touches the world only\n   \
-             through the operations below, and these are the ones `main` can reach\n   \
-             (listed even if they are in a branch it never takes):\n",
+             through operations such as these. One is listed if code that `main` can\n   \
+             reach performs it, even in a branch it never takes. What a handler does for\n   \
+             an operation of its ability is counted only if the program uses that\n   \
+             operation:\n",
         );
         let width = (self.operations.iter())
             .map(|op| op.name.len())

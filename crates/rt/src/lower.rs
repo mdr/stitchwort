@@ -107,7 +107,16 @@ pub struct Reached {
 /// isn't followed. A host operation's name is a text at run time, so a
 /// definition counts as calling the operations whose names it holds, if it
 /// calls `IO.host` at all.
-pub fn reached(g: &Ev, limits: Limits, entry: &Term) -> Result<Reached> {
+///
+/// `handlers` gives each ability's dispatcher with its operations' data
+/// type ([`performed`] says how they narrow the lists). The natives are
+/// not narrowed.
+pub fn reached(
+    g: &Ev,
+    limits: Limits,
+    entry: &Term,
+    handlers: &[(DefId, DataId)],
+) -> Result<Reached> {
     let _op = g.machine.budget.operation(Limits::stack_only(limits.stack));
     let cx = Lowerer::new(g)?;
     let failure = std::cell::RefCell::new(None);
@@ -123,41 +132,10 @@ pub fn reached(g: &Ev, limits: Limits, entry: &Term) -> Result<Reached> {
     if let Some(e) = failure.into_inner() {
         return Err(e);
     }
-    let io = g.env.registry().loaded_data(Builtin::Io);
-    let host = g.env.registry().ctor(Builtin::IoHost).map(|(_, c)| c);
     let mut found = Reached::default();
-    let scan = |by: Option<DefId>, term: &Term, found: &mut Reached| {
-        let mut calls = false;
-        let mut named = Vec::new();
-        for (t, _) in term.subterms() {
-            match t {
-                Term::Ctor(d, c, _) if Some(*d) == io && Some(*c) == host => calls = true,
-                Term::Ctor(d, c, _) if Some(*d) == io => {
-                    let name = g.data(*d).ctors()[*c].name.to_string();
-                    if found.io.iter().all(|(known, _)| *known != name) {
-                        found.io.push((name, by));
-                    }
-                }
-                Term::Chars(chars) => {
-                    let name: String = chars.as_slice().iter().collect();
-                    named.extend(crate::host::table::operation(&name));
-                }
-                _ => {}
-            }
-        }
-        let Some(by) = by.filter(|_| calls) else {
-            return;
-        };
-        if named.is_empty() {
-            found.unnamed.push(by);
-        }
-        for op in named {
-            if found.host.iter().all(|(known, _)| known.name != op.name) {
-                found.host.push((op, by));
-            }
-        }
-    };
-    scan(None, entry, &mut found);
+    // The definitions whose bodies run: reached, and neither erased nor
+    // replaced by the runtime's code.
+    let mut runs = vec![false; g.env.defs().len()];
     for id in (0..g.env.defs().len()).map(DefId) {
         if !(reach.used[id.0] || reach.empty[id.0]) {
             continue;
@@ -194,13 +172,31 @@ pub fn reached(g: &Ev, limits: Limits, entry: &Term) -> Result<Reached> {
         };
         match kind {
             Some(kind) => found.natives.push((id, kind)),
-            None => {
-                if let Some(body) = g.def(id).run_body() {
-                    scan(Some(id), body, &mut found);
-                }
+            None => runs[id.0] = g.def(id).run_body().is_some(),
+        }
+    }
+    let done = performed(g, entry, handlers, &runs);
+    let mut io: Vec<(String, Option<DefId>)> = Vec::new();
+    for (owner, did) in &done {
+        for name in &did.io {
+            match io.iter_mut().find(|(known, _)| known == name) {
+                Some(_) => {}
+                None => io.push((name.clone(), *owner)),
+            }
+        }
+        let Some(by) = owner.filter(|_| did.calls_host) else {
+            continue;
+        };
+        if did.named.is_empty() {
+            found.unnamed.push(by);
+        }
+        for op in &did.named {
+            if found.host.iter().all(|(known, _)| known.name != op.name) {
+                found.host.push((op, by));
             }
         }
     }
+    found.io = io;
     let order = |name: &str| {
         crate::host::table::TABLE
             .iter()
@@ -208,6 +204,162 @@ pub fn reached(g: &Ev, limits: Limits, entry: &Term) -> Result<Reached> {
     };
     found.host.sort_by_key(|(op, _)| order(op.name));
     Ok(found)
+}
+
+/// What one definition's code (or the entry's, under `None`) does outside
+/// the program, in the parts of it that can run.
+#[derive(Default)]
+struct Does {
+    /// `IO`'s operations but `host`, by constructor name.
+    io: Vec<String>,
+    calls_host: bool,
+    /// The host operations whose names it holds.
+    named: Vec<&'static crate::host::table::Operation>,
+}
+
+/// What the code that can run does, definition by definition in
+/// declaration order, the entry first. `runs` marks the definitions whose
+/// bodies lowering would compile.
+///
+/// A handler is its ability's dispatcher applied to a clause for each
+/// operation, and a clause runs only when that operation is performed. An
+/// operation is a constructor of the ability's data type, and a value of
+/// that type is made only by code that names the constructor. So a clause
+/// is read only once its operation's constructor has been met in code
+/// already read, to a fixed point: a handler's clause for an operation the
+/// program never names is not counted. Naming is enough to count: an
+/// operation kept as a value, put in a record or performed in a branch
+/// never taken has its constructor in the code, as has a clause of another
+/// handler that performs it once that clause is read. Anything that is not
+/// plainly a dispatcher applied to all its clauses is read whole.
+///
+/// This must never find less than reading every body of `runs` whole
+/// would have. Lowering finds some definitions by other ways than a name
+/// in a body (a text literal stands for the definitions its expansion
+/// names), so any of `runs` that following names from the entry, with
+/// every clause read, doesn't come to is read as a root of its own.
+fn performed(
+    g: &Ev,
+    entry: &Term,
+    handlers: &[(DefId, DataId)],
+    runs: &[bool],
+) -> Vec<(Option<DefId>, Does)> {
+    let (_, followed) = read(g, vec![(entry, None)], handlers, runs, false);
+    let mut roots = vec![(entry, None)];
+    for id in (0..runs.len()).filter(|i| runs[*i] && !followed[*i]) {
+        let body = g.def(DefId(id)).run_body().expect("a body that runs");
+        roots.push((&**body, Some(DefId(id))));
+    }
+    let (mut does, _) = read(g, roots, handlers, runs, true);
+    does.sort_by_key(|(owner, _)| owner.map(|id| id.0 + 1).unwrap_or(0));
+    does
+}
+
+/// Reads the roots (each a term and the definition it is of, `None` for
+/// the entry) and the bodies of the definitions of `runs` they name,
+/// clauses as [`performed`] says when `narrow`, and every clause otherwise.
+/// Also which definitions it read.
+fn read<'t>(
+    g: &'t Ev,
+    roots: Vec<(&'t Term, Option<DefId>)>,
+    handlers: &[(DefId, DataId)],
+    runs: &[bool],
+    narrow: bool,
+) -> (Vec<(Option<DefId>, Does)>, Vec<bool>) {
+    type Op = (DataId, usize);
+    let io = g.env.registry().loaded_data(Builtin::Io);
+    let host = g.env.registry().ctor(Builtin::IoHost).map(|(_, c)| c);
+    let ability = |data: DataId| handlers.iter().any(|(_, ops)| *ops == data);
+    let dispatcher = |id: DefId| handlers.iter().find(|(elim, _)| *elim == id);
+    let mut followed = vec![false; runs.len()];
+    for id in roots.iter().filter_map(|(_, owner)| *owner) {
+        followed[id.0] = true;
+    }
+    let mut named_ops: stitchwort_core::collections::HashSet<Op> = Default::default();
+    let mut waiting: HashMap<Op, Vec<(&Term, Option<DefId>)>> = Default::default();
+    let mut does: Vec<(Option<DefId>, Does)> = Vec::new();
+    let mut places: HashMap<Option<DefId>, usize> = Default::default();
+    let mut pending: Vec<(&Term, Option<DefId>)> = roots;
+    while let Some((term, owner)) = pending.pop() {
+        let at = *places.entry(owner).or_insert_with(|| {
+            does.push((owner, Does::default()));
+            does.len() - 1
+        });
+        match term {
+            Term::App(..) if narrow => {
+                let mut head = term;
+                let mut args = Vec::new();
+                while let Term::App(f, a, _) = head.strip_loc() {
+                    args.push(&**a);
+                    head = f;
+                }
+                args.reverse();
+                pending.push((head, owner));
+                // `A.elim [params] [r] clause…`, perhaps applied further.
+                let clauses = match head.strip_loc() {
+                    Term::Def(id) => dispatcher(*id).and_then(|(_, ops)| {
+                        // Its type is `[params] -> [r] -> clause… -> …`: the
+                        // clauses are the first arguments written out.
+                        let mut ty = g.def(*id).ty().strip_loc();
+                        let mut first = 0;
+                        while let Term::Pi(_, Icit::Implicit, _, rest, _) = ty {
+                            first += 1;
+                            ty = rest.strip_loc();
+                        }
+                        let count = g.data(*ops).ctors().len();
+                        (first == g.data(*ops).params().len() + 1 && args.len() >= first + count)
+                            .then_some((*ops, first, count))
+                    }),
+                    _ => None,
+                };
+                for (i, arg) in args.into_iter().enumerate() {
+                    match clauses {
+                        Some((ops, first, count)) if (first..first + count).contains(&i) => {
+                            let op = (ops, i - first);
+                            if named_ops.contains(&op) {
+                                pending.push((arg, owner));
+                            } else {
+                                waiting.entry(op).or_default().push((arg, owner));
+                            }
+                        }
+                        _ => pending.push((arg, owner)),
+                    }
+                }
+            }
+            Term::Def(id) => {
+                if runs.get(id.0) == Some(&true) && !std::mem::replace(&mut followed[id.0], true) {
+                    let body = g.def(*id).run_body().expect("a body that runs");
+                    pending.push((body, Some(*id)));
+                }
+            }
+            Term::Ctor(data, ctor, args) => {
+                if ability(*data) && named_ops.insert((*data, *ctor)) {
+                    pending.extend(waiting.remove(&(*data, *ctor)).unwrap_or_default());
+                }
+                if Some(*data) == io {
+                    if Some(*ctor) == host {
+                        does[at].1.calls_host = true;
+                    } else {
+                        let name = g.data(*data).ctors()[*ctor].name.to_string();
+                        if !does[at].1.io.contains(&name) {
+                            does[at].1.io.push(name);
+                        }
+                    }
+                }
+                pending.extend(args.iter().map(|arg| (&**arg, owner)));
+            }
+            Term::Chars(chars) => {
+                let name: String = chars.as_slice().iter().collect();
+                if let Some(op) = crate::host::table::operation(&name)
+                    && does[at].1.named.iter().all(|known| known.name != op.name)
+                {
+                    does[at].1.named.push(op);
+                }
+            }
+            _ => term.for_each_child(|child, _| pending.push((child, owner))),
+        }
+    }
+    (does, followed)
 }
 
 fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Result<Program> {
