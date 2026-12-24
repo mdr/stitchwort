@@ -77882,7 +77882,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "Described in docs/proposals/sql-library.md ('Tidied before the ability is built on it'): deliverRecorded would go from 15 lines to about 5 (estimated). Also setRow/Keeps lemmas for change and delete.",
+      "body": "Described in docs/proposals/sql-library.md ('Tidied before the ability is built on it'): deliverRecorded would go from 15 lines to about 5 (estimated). Also setRow/Keeps lemmas for change and delete.\n\nThe lemmas for change and delete are in (SW-8004's lane); the tactic remains.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77890,7 +77890,7 @@
     {
       "id": 8004,
       "title": "Sql: an insert whose key the database makes, answering the new row, with a meaning a proof can use",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77901,12 +77901,14 @@
       "body": "docs/proposals/sql-ability.md, question 3 (orchestrator's call: the caller supplies the number in the first version, generated keys next).\n\nSql.Made and Sql.Add: the number is one no row has, nothing more promised; two gaps on the model; checked on PostgreSQL 18.7. SW-8003's change and delete lemmas are in too. Model result: Fable, worked, 14 min (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "34c8295cdd"
+      ]
     },
     {
       "id": 8005,
       "title": "Six places where Std.Sql's model and PostgreSQL differ: a change of an absent row, a column set twice, values past what a column holds, a refusal with no steps",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77917,7 +77919,9 @@
       "body": "Found by task test:postgres (SW-7995); docs/reviews/postgres-conformance/agreement.sw, the cases named known:. The first is wrong in meaning (the server says Taken where the model saves); the rest are server errors where the model answers.\n\nAll six fixed; agree.sh 495 comparisons a database, 0 differences. Sql.Write.refused; thenRefused's statement gains the refused case (a law hours old, orchestrator's call).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "2249731800"
+      ]
     },
     {
       "id": 8006,
