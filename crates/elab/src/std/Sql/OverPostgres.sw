@@ -414,13 +414,20 @@ def Sql.Live.beginning
 --| fails, the connection is closed and the handler fails with its reason.
 --| A later connection's notes are not passed on.
 --|
+--| The handler needs the network, the clock and random bytes (a
+--| password sign-in's nonce), and `prog` may use all three itself: a
+--| token or an id from [`Entropy.bytes`] comes from the same handler
+--| that is round this one. A `prog` that uses none of them needn't
+--| name them.
+--|
 --| The handler itself fails, with `Fail`, only when no connection that
 --| passes the check can be made at the start. After that a broken database fails the operation
 --| that met it, where the program asked; see the top of this file for
 --| what is sent, what is sent again, and what each failure says of what
 --| was saved.
 def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: Nat := 3) (accepted: List Text := [])
-    (notes: List Text → {Net, Clock, Entropy, Fail | e} () := _ => ()) (prog: () → {Sql db, Net, Clock, Fail | e} a):
+    (notes: List Text → {Net, Clock, Entropy, Fail | e} () := _ => ())
+    (prog: () → {Sql db, Net, Clock, Entropy, Fail | e} a):
     {Net, Clock, Entropy, Fail | e} a :=
   let door: Sql.Door := { settings, schema, accepted }
   let attempts := tries.max 1

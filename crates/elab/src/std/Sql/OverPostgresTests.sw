@@ -233,6 +233,17 @@ test "Sql.overPostgres: a transaction that asks nothing sends nothing" :=
       | Err why => why)
     == ("4", [])
 
+test "Sql.overPostgres: the program draws random bytes of its own, from the handler round it all" :=
+  Entropy.predictable 0 (() =>
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ [Postgres.Tests.goodbye]] (() =>
+        Fail.toResult (() =>
+          Sql.overPostgres [db := ()] Postgres.Tests.desk { tables = [] } (() =>
+            match Entropy.bytes 4 with
+              | Some token => "a token of ${token.length} bytes: ${Crypto.hex token}"
+              | None => "no token")))))
+    == (Ok "a token of 4 bytes: 00010203", [])
+
 --| What the program did, noted in a `State` of its own handled between
 --| the handler and the transaction, with the booking between two notes.
 def Sql.Tests.noted (): {Sql (), Net, Clock, Fail} Text :=

@@ -303,6 +303,50 @@ fn a_huge_repeat_or_replicate_runs_out_of_steps_natively() {
     }
 }
 
+/// A native that runs out of steps as the second step of an
+/// over-application (`choose items count`, where `choose items` is a
+/// `Text.repeat`): the apply stub releases nothing that an earlier step was
+/// given, so `items` is counted down as often as on the machine. (SW-8052:
+/// the failed step left the plan's count of values as the step before set
+/// it, or as the stack held it, and the stub released that many; a crash
+/// where the stack held more than nothing.)
+#[test]
+fn a_native_out_of_steps_after_an_over_application_releases_nothing_twice() {
+    let source = r#"import Std (IO, List, Nat, Text)
+
+def choose (items: List Nat): Nat → Text :=
+  if items.isEmpty then Text.repeat "ab" else Text.repeat "cd"
+
+def main(): {IO} () :=
+  let items := List.range 0 3
+  let made := [choose].map (pick => (pick items 18446744073709551616).length)
+  IO.print "${made} ${items}"
+"#;
+    with_stack(STACK, move || {
+        let (program, limits) = lowered(source);
+        stitchwort_rt::native_abi::probe_layout().expect("the layout is as expected");
+        let _ = on_machine(&program, limits);
+        alloc_trace::start();
+        let machine_ran = on_machine(&program, limits);
+        let machine = alloc_trace::finish();
+        alloc_trace::start();
+        let (native_ran, notes) = native(&program, limits, true);
+        let native = alloc_trace::finish();
+        assert!(ran_natively(&notes), "nothing ran natively: {notes:#?}");
+        assert_eq!(native_ran, machine_ran);
+        assert_eq!(native_ran.1, Err("out of steps".to_string()));
+        for event in ["alloc", "dec", "free"] {
+            assert_eq!(
+                native.count(event),
+                machine.count(event),
+                "`{event}` events: machine\n{}\nnative\n{}",
+                machine.render(),
+                native.render()
+            );
+        }
+    });
+}
+
 /// With `number_words` on (the counterexample search's), native code charges
 /// an operation on big numbers by their words as the machine does: every step
 /// limit up to the least that finishes stops both at the same point, and the
