@@ -25,6 +25,7 @@ To learn proving about programs hands-on in VS Code first, open the tutorial [tu
 10. [Proofs](10-proofs.md): `theorem`, `byComputing`, induction, `rewrite`, `calc`, `arithmetic`, goals, induction that follows a function, cases with conditions, tests and the statements they stand for (`.read`, patterns on a test fact), `opaque`, dependent types, proofs about effectful code, `audit`, and a worked example.
 11. [Running and shipping](11-running-and-shipping.md): the runtimes, standalone executables, a command line (`Args`), exporting to JavaScript and TypeScript, performance.
 12. [Write a service](12-write-a-service.md): an HTTP service with JSON from start to finish: its types, rules, routes, tests with no network, `main`, and a theorem about it.
+13. [A service that remembers](13-a-service-that-remembers.md): state kept between requests and saved to a file, settings and a secret from the environment, a key in a header, and a restart as a test.
 
 ## The examples are checked
 

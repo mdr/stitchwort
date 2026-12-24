@@ -595,7 +595,7 @@ test "and requests, for holes known only when the test runs" :=
     == [Http.ok "book 7 on shelf 3", Http.ok "book 7 on shelf 4"]
 ```
 
-`routes.respond` compiles only if every route can answer: it asks for a proof that `Http.Routes.hidden routes = []`, which the compiler finds by computing. A route is hidden when an earlier one of the same method takes every address it takes, as `/users/me` is after `/users/{user: Text}`; `/shelves/count` after `/shelves/{shelf: Shelf}` would be fine, since `count` isn't a number. The error where the list is served says only that the proof can't exist. Stating it as a theorem gives a message that names the hidden route and the one hiding it:
+`routes.respond` compiles only if every route can answer: it asks for a proof that `Http.Routes.hidden routes = []`, which the compiler finds by computing. A route is hidden when an earlier one of the same method takes every address it takes, as `/users/me` is after `/users/{user: Text}`; `/shelves/count` after `/shelves/{shelf: Shelf}` would be fine, since `count` isn't a number. The error where the list is served says so and names the hidden route and the one hiding it, in a note. Stating it as a theorem checks it where the list is written, before anything serves it:
 
 <!-- snippet: routes.sw#routes-hidden -->
 ```stitchwort
@@ -645,7 +645,7 @@ total so far 3
 error: expected a whole number, got 'x'
 ```
 
-A handler still can't go around partial code, so `Fail.toResult` can't catch a failure from inside `sumLines`: only `main` can leave it unhandled.
+A handler can go round partial code, and its result is then partial too: `Fail.toResult (() => sumLines 0)` catches the failure, and its type is `{IO, Partial} Result Nat Text`, because the handler finishes only if the loop does. So a handler can't make a loop count as finishing: a function whose type doesn't say `Partial`, or a theorem, still can't use the result (`E-PARTIAL`). The same goes for a handler of your own, written once for every row as `prog: () → {Ask | e} a` with the result `{e} a`: it's partial exactly when `e` is, and so are the local helpers in it that call something in `e`.
 
 To test code that performs `IO`, handle it: `IO.simulate` runs a computation against a list of input lines and returns what it printed ([chapter 9](09-testing.md)).
 
@@ -669,7 +669,7 @@ def main(): {IO} () := Clock.real (() => Env.real (() => IO.print (greeting ()))
 
 In the playground there is no environment, so every variable reads as not set.
 
-`Clock.now` is the time of day, which the machine's owner can set, so it may jump either way. To measure how long something took, or whether a time limit has passed, take two readings of `Clock.elapsed ()`, a `Duration` that only goes forward. `Clock.pause (Duration.ofMillis 200)` waits (under `--js`, whole milliseconds, rounded up). Under `Clock.fixed` and `Clock.ticking` a pause returns at once and moves `elapsed` on by its length, so a test of code that waits takes no time. The playground can't wait: there `Clock.pause` stops the run with "this runner can't perform `clock.pause`".
+`Clock.now` is the time of day, which the machine's owner can set, so it may jump either way. To measure how long something took, or whether a time limit has passed, take two readings of `Clock.elapsed ()`, a `Duration` that only goes forward. `Clock.pause (Duration.ofMillis 200)` waits (under `--js`, whole milliseconds, rounded up). Under `Clock.fixed` and `Clock.ticking` a pause returns at once and moves `elapsed` on by its length, so a test of code that waits takes no time. The playground can't wait: there `Clock.pause` stops the run with "this runner can't perform `clock.pause`, which waits for a length of time".
 
 ### The network
 

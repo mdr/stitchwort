@@ -87,6 +87,14 @@ theorem Json.Tests.parcelDecodeEncode ∀ (parcel: Json.Tests.Parcel): Json.deco
     | { weight = { value, fits }, note = None, fragile } | { weight = { value, fits }, note = Some _, fragile } =>
       Json.decodeEncode parcel (rewrite fits) (rewrite SafeNat.ofNatFits value fits)
 
+--| A `Parcel` is read back from its JSON text, whatever it holds: both of
+--| the text's conditions hold by computing.
+theorem Json.Tests.parcelDecodeText ∀ (parcel: Json.Tests.Parcel):
+    Json.decodeText (Json.encodeText parcel) = Ok parcel :=
+  match parcel with
+    | { weight, note = None, fragile } | { weight, note = Some _, fragile } =>
+      Json.decodeTextOfDecode parcel (Json.Tests.parcelDecodeEncode parcel) byComputing byComputing
+
 --| A tree's data fits its shape, inside any shapes: by induction on the
 --| tree, its children inside the tree's own shape, where the reference to
 --| `Tree` stands for that shape again.
@@ -129,3 +137,14 @@ theorem Json.Tests.treeDecodeEncode ∀ (tree: Json.Tests.Tree): Json.decode (Js
 theorem Json.Tests.treesDecodeEncode ∀ (trees: List (Option Json.Tests.Tree)):
     Json.decode (Json.encode trees) = Ok trees :=
   (Json.faithfulList (Json.faithfulOption Json.Tests.treeFaithful)).decodeEncode trees
+
+-- `Json.wholeIsByPower` proves this for every number; the test runs the
+-- compiled program, whose text and number operations are native.
+test "Json: a number with a fraction is whole as the power of ten says, over digits, signs and places" :=
+  let sizes := [0, 1, 7, 10, 90, 100, 105, 1200, 12000, 12005, 7000000, 9007199254740991, 9007199254740992,
+    90071992547409910, 90071992547409920000, 90071992547409910000, 123456789012345678901234567890000000000,
+    100000000000000000000000000000000000000000]
+  let numbers := sizes.flatMap (size =>
+    [size.toInt, size.toInt.neg].flatMap (digits => (List.range 1 44).map (places => (digits, places))))
+  numbers.all ((digits, places) =>
+    Json.Number.whole { digits, exponent = places.toInt.neg } == Json.wholeByPower digits places)

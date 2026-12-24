@@ -567,8 +567,8 @@ untrusted):
   a partial call in another order `Effect.mapSig m`, and a total computation in a
   partial context `Effect.lift` (`Effect.translate` first if needed). A partial
   computation in a total context is `E-PARTIAL`; so is a partial function
-  where a total one is expected (row variables never stand for `Partial`)
-  and a handled computation that's partial.
+  where a total one is expected. A handler round a partial computation gives a
+  partial one (`Effect.foldD`).
 - **Recursion.** A recursive group (by the module's SCCs) whose members are
   all partial at their entry arity is translated, so nothing recurses in
   the core. For a group `f, g, …` with fixed parameters `ps` (its leading

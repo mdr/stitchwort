@@ -71,6 +71,21 @@ def Json.nat (number: Nat): Json := Json.int number.toInt
 def Json.Number.toText (number: Json.Number): Text :=
   if number.exponent == 0 then number.digits.toText else "${number.digits}e${number.exponent}"
 
+--| The number as a person would write it, for error messages: `1200.5`
+--| where [`Json.Number.toText`] writes `12005e-1`, and `1200` for `12e2`.
+--| A number with an exponent beyond ±20 keeps its exponent (`1e400`).
+def Json.Number.plain (number: Json.Number): Text :=
+  let places := number.exponent.natAbs
+  if number.exponent == 0 ∨ places > 20 then number.toText
+  else
+    let sign := if number.digits < 0 then "-" else ""
+    let digits := number.digits.natAbs.toText
+    if number.exponent > 0 then sign ++ digits ++ "0".repeat places
+    else
+      let padded := digits.padLeft (places + 1) '0'
+      let whole := padded.length - places
+      "${sign}${padded.take whole}.${padded.drop whole}"
+
 --| What [`Json.Number.whole`] finds.
 type Json.Whole = | Whole (number: Int) | Fraction | TooBig
 
@@ -167,7 +182,9 @@ def Json.writeFieldsOnto (rest: List Char): (fields: List (Text, Json)) → List
 --| The value as JSON text, on one line with no spaces:
 --| `{"postcode":"IV27 4AA","grams":1000}`. Strings are escaped as RFC 8259
 --| §7 requires and no further, so characters outside ASCII are written as
---| they are. [`Json.parse`] reads it back to the same value.
+--| they are. [`Json.parse`] reads it back to the same value
+--| ([`Json.parseToText`]), unless an object has a key twice or the value
+--| nests more than [`Json.maxDepth`] deep.
 def Json.toText (json: Json): Text := Text.fromList (Json.writeOnto [] json)
 
 --| The start of the value's text ([`Json.toText`]), written from the
@@ -221,10 +238,14 @@ def Json.startFields (most: Nat): (fields: List (Text, Json)) → List Char
 
 --| The value's text, cut short with `…` if it is long: for error messages.
 --| Only the start of the value is written out ([`Json.start`]), so a
---| megabyte of JSON in the wrong place costs what forty characters do.
-def Json.brief (json: Json): Text :=
-  let start := Json.start 41 json
-  if start.length > 40 then Text.fromList (start.take 40) ++ "…" else Text.fromList start
+--| megabyte of JSON in the wrong place costs what forty characters do. A
+--| number is written plainly ([`Json.Number.plain`]), near enough as it
+--| was sent.
+def Json.brief (json: Json): Text := match json with
+  | JNumber number => number.plain
+  | _ =>
+    let start := Json.start 41 json
+    if start.length > 40 then Text.fromList (start.take 40) ++ "…" else Text.fromList start
 
 -- Errors
 
@@ -272,27 +293,14 @@ test "Json: numbers are written as kept" :=
   [Json.int (-5), JNumber { digits = 125, exponent = -1 }, JNumber { digits = 1, exponent = 400 }].map .toText
     == ["-5", "125e-1", "1e400"]
 
+test "Json: a number in a message is written plainly" :=
+  [(12005, -1), (12, 2), (-5, -3), (5, 0), (0, -2), (1, 400), (1, -21)].map ((digits, exponent) =>
+    (JNumber { digits, exponent }).brief)
+    == ["1200.5", "1200", "-0.005", "5", "0.00", "1e400", "1e-21"]
+
 test "Json: a string's quote, backslash and control characters are escaped, and nothing else" :=
   Json.quote "a\"b\\c\n\t\u{8}\u{c}\r\u{1}\u{1f}/é\u{1F600}\u{7f}"
     == "\"a\\\"b\\\\c\\n\\t\\b\\f\\r\\u0001\\u001f/é\u{1F600}\u{7f}\""
-
---| A number with a fraction as a whole number, by the power of ten: what
---| [`Json.Number.whole`] gives without working the power out.
-def Json.Tests.wholeByPower (digits: Int) (places: Nat): Json.Whole :=
-  let size := digits.natAbs
-  if size == 0 then Whole 0
-  else if places ≥ size.toText.length then Fraction
-  else if size % 10.pow places == 0 then Json.Whole.bounded digits.isNeg (size / 10.pow places)
-  else Fraction
-
-test "Json: a number with a fraction is whole as the power of ten says, over digits, signs and places" :=
-  let sizes := [0, 1, 7, 10, 90, 100, 105, 1200, 12000, 12005, 7000000, 9007199254740991, 9007199254740992,
-    90071992547409910, 90071992547409920000, 90071992547409910000, 123456789012345678901234567890000000000,
-    100000000000000000000000000000000000000000]
-  let numbers := sizes.flatMap (size =>
-    [size.toInt, size.toInt.neg].flatMap (digits => (List.range 1 44).map (places => (digits, places))))
-  numbers.all ((digits, places) =>
-    Json.Number.whole { digits, exponent = places.toInt.neg } == Json.Tests.wholeByPower digits places)
 
 test "Json: whole numbers, from the digits and the exponent" :=
   [

@@ -2805,10 +2805,13 @@ impl Elaborator {
         if items.is_empty() {
             return None;
         }
-        let name = |f: &Expr| match f {
-            Expr::Var(n) => n.text.clone(),
-            _ => String::new(),
-        };
+        fn name(f: &Expr) -> String {
+            match f {
+                Expr::Var(n) => n.text.to_string(),
+                Expr::Field(inner, field, _) => format!("{}.{}", name(inner), field.text),
+                _ => String::new(),
+            }
+        }
         let first = name(items[0].1);
         let message = if items.len() == 1 {
             format!("`arithmetic` already reads `{first}` from scope")

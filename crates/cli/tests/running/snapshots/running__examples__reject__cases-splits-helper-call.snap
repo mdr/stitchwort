@@ -2,20 +2,22 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-CASES-BUDGET] Error: `cases` made more than 64 cases without closing them all
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits header = Some value✝, caller (Some value✝) = Call (L (Throw.raise UnknownToken)) rest✝, o✝¹ = L (Throw.raise UnknownToken), o✝ = Throw.raise UnknownToken (fallback), x✝ = UnknownToken (fallback)
     ╭─[ reject/cases-splits-helper-call.sw:20:3 ]
     │
  20 │   cases
     │   ──┬──  
     │     ╰──── this `cases`
     │ 
-    │ Note 1: it split on 5: `header`, `greeting (Some value✝)`, `caller (Some value✝¹)`, `o✝`, `rest✝ (Std.Effect.runPure o✝)`
+    │ Note 1: `refusal` is replaced by `o✝.x`: an equation `cases` took apart says they are equal
     │ 
-    │ Note 2: `cases` took the computation `caller (Some value✝¹)` apart as data, into `Done` and `Call`; to split on what the call did, write `match reify (() => caller …) with`, on the call as your statement has it (this case has it as `caller (Some value✝¹)`), then `| return result => …` and a clause for each operation of its row, written as a handler's, and use `cases` in the clauses; in each clause every such call in the goal is what it did, under whatever handlers. It splits on the first thing the call does (docs/syntax.md, "Proofs about effectful code")
+    │ Note 2: goal: UnknownToken = NoToken
     │ 
-    │ Note 3: the first case still open: header = Some value✝¹, caller (Some value✝¹) = Call (R o✝⁵⁹) rest✝⁵⁹, o✝⁶⁰ = R o✝⁵⁹, rest✝⁵⁹ (Std.Effect.runPure o✝⁵⁹) = Call (R o✝⁵⁷) rest✝⁵⁷, o✝⁵⁸ = R o✝⁵⁷, rest✝⁵⁷ (Std.Effect.runPure o✝⁵⁷) = Call (R o✝⁵⁵) rest✝⁵⁵, o✝⁵⁶ = R o✝⁵⁵, rest✝⁵⁵ (Std.Effect.runPure o✝⁵⁵) = Call (R o✝⁵³) rest✝⁵³, o✝⁵⁴ = R o✝⁵³, rest✝⁵³ (Std.Effect.runPure o✝⁵³) = Call (R o✝⁵¹) rest✝⁵¹, o✝⁵² = R o✝⁵¹, rest✝⁵¹ (Std.Effect.runPure o✝⁵¹) = Call (R o✝⁴⁹) rest✝⁴⁹, o✝⁵⁰ = R o✝⁴⁹, rest✝⁴⁹ (Std.Effect.runPure o✝⁴⁹) = Call (R o✝⁴⁷) rest✝⁴⁷, o✝⁴⁸ = R o✝⁴⁷, rest✝⁴⁷ (Std.Effect.runPure o✝⁴⁷) = Call (R o✝⁴⁵) rest✝⁴⁵, o✝⁴⁶ = R o✝⁴⁵, rest✝⁴⁵ (Std.Effect.runPure o✝⁴⁵) = Call (R o✝⁴³) rest✝⁴³, o✝⁴⁴ = R o✝⁴³, rest✝⁴³ (Std.Effect.runPure o✝⁴³) = Call (R o✝⁴¹) rest✝⁴¹, o✝⁴² = R o✝⁴¹, rest✝⁴¹ (Std.Effect.runPure o✝⁴¹) = Call (R o✝³⁹) rest✝³⁹, o✝⁴⁰ = R o✝³⁹, rest✝³⁹ (Std.Effect.runPure o✝³⁹) = Call (R o✝³⁷) rest✝³⁷, o✝³⁸ = R o✝³⁷, rest✝³⁷ (Std.Effect.runPure o✝³⁷) = Call (R o✝³⁵) rest✝³⁵, o✝³⁶ = R o✝³⁵, rest✝³⁵ (Std.Effect.runPure o✝³⁵) = Call (R o✝³³) rest✝³³, o✝³⁴ = R o✝³³, rest✝³³ (Std.Effect.runPure o✝³³) = Call (R o✝³¹) rest✝³¹, o✝³² = R o✝³¹, rest✝³¹ (Std.Effect.runPure o✝³¹) = Call (R o✝²⁹) rest✝²⁹, o✝³⁰ = R o✝²⁹, rest✝²⁹ (Std.Effect.runPure o✝²⁹) = Call (R o✝²⁷) rest✝²⁷, o✝²⁸ = R o✝²⁷, rest✝²⁷ (Std.Effect.runPure o✝²⁷) = Call (R o✝²⁵) rest✝²⁵, o✝²⁶ = R o✝²⁵, rest✝²⁵ (Std.Effect.runPure o✝²⁵) = Call (R o✝²³) rest✝²³, o✝²⁴ = R o✝²³, rest✝²³ (Std.Effect.runPure o✝²³) = Call (R o✝²¹) rest✝²¹, o✝²² = R o✝²¹, rest✝²¹ (Std.Effect.runPure o✝²¹) = Call (R o✝¹⁹) rest✝¹⁹, o✝²⁰ = R o✝¹⁹, rest✝¹⁹ (Std.Effect.runPure o✝¹⁹) = Call (R o✝¹⁷) rest✝¹⁷, o✝¹⁸ = R o✝¹⁷, rest✝¹⁷ (Std.Effect.runPure o✝¹⁷) = Call (R o✝¹⁵) rest✝¹⁵, o✝¹⁶ = R o✝¹⁵, rest✝¹⁵ (Std.Effect.runPure o✝¹⁵) = Call (R o✝¹³) rest✝¹³, o✝¹⁴ = R o✝¹³, rest✝¹³ (Std.Effect.runPure o✝¹³) = Call (R o✝¹¹) rest✝¹¹, o✝¹² = R o✝¹¹, rest✝¹¹ (Std.Effect.runPure o✝¹¹) = Call (R o✝⁹) rest✝⁹, o✝¹⁰ = R o✝⁹, rest✝⁹ (Std.Effect.runPure o✝⁹) = Call (R o✝⁷) rest✝⁷, o✝⁸ = R o✝⁷, rest✝⁷ (Std.Effect.runPure o✝⁷) = Call (R o✝⁵) rest✝⁵, o✝⁶ = R o✝⁵, rest✝⁵ (Std.Effect.runPure o✝⁵) = Call (R o✝³) rest✝³, o✝⁴ = R o✝³, rest✝³ (Std.Effect.runPure o✝³) = Call (R o✝¹) rest✝¹, o✝² = R o✝¹, Std.Effect.handlePlus ((eliminator of Throw) (error k => Err error)) (o k => k (Std.Effect.runPure o)) o✝ (y => (handle let x := rest✝ y; "hello " ++ MkText x.chars with …)) = Ok value✝, rest✝¹ (Std.Effect.runPure o✝¹) = Call o✝ rest✝
+    │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
     │ 
-    │ Note 4: prove a fact that decides some of the cases at once and give it as `cases then t`, or split by hand with `match`
+    │ Note 4: `cases` took the computation `caller (Some value✝)` apart as data, into `Done` and `Call`; to split on what the call did, write `match reify (() => caller …) with`, on the call as your statement has it (this case has it as `caller (Some value✝)`), then `| return result => …` and a clause for each operation of its row, written as a handler's, and use `cases` in the clauses; in each clause every such call in the goal is what it did, under whatever handlers. It splits on the first thing the call does (docs/syntax.md, "Proofs about effectful code")
     │ 
-    │ Note 5: a second try, splitting the hypotheses before the goal and trying `arithmetic` before each split, didn't close them all either, in 256 cases
+    │ Note 5: it split `o✝`, `x✝` as a fallback, though the goal wasn't stuck on them
+    │ 
+    │ Note 6: 4 other cases were closed (2 by computation, 2 by contradiction)
 ────╯
