@@ -25,6 +25,10 @@
 //! tried again under the same facts, and a premise that is a part being
 //! proved further out is cut.
 //!
+//! **A second search** ([`second_search`], SW-8265), only where that failed,
+//! with the facts of the case it stands in: `p n = False` in a case of
+//! `cases b` for `b := p n`, which has no name a person can write.
+//!
 //! It never splits data or an `∨`, rewrites with a lemma, unfolds to
 //! search, or uses a lemma that isn't in scope or listed. The facts are
 //! computed once, when they are taken apart; candidates are matched to a
@@ -66,6 +70,11 @@ const MAX_PARTS: usize = 1000;
 /// The most variables one branch of the search substitutes: a budget given
 /// back when the branch fails.
 const MAX_SUBSTITUTIONS: usize = 16;
+
+/// The most steps the second search takes ([`second_search`]). In the
+/// lending library's proofs, over goals of 60,000 nodes, a search takes
+/// up to 0.6 million.
+const SECOND_STEPS: u64 = 4_000_000;
 
 /// The prefix of the names of the parts `byFacts` binds: not one a program
 /// can write.
@@ -250,6 +259,8 @@ struct Search<'a> {
     /// codes' equation, not `c = d`). Taken by the [`Search::add`] that
     /// follows.
     written: Option<(usize, Value)>,
+    /// Whether this is the second search ([`second_search`]).
+    second: bool,
 }
 
 /// The facts as they were, to put back after a branch.
@@ -275,6 +286,7 @@ fn facts_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         .with_label(call.keyword, "this needs a value, not a proof")
         .with_note("write the value; `byFacts` is for a proposition, such as `a ∧ b` or `x < y`"));
     }
+    let before_items = Snapshot::take(cx);
     let mut items = Vec::new();
     for item in &call.items {
         let (term, ty) = crate::check::infer(cx, item)?;
@@ -299,62 +311,159 @@ fn facts_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
             used: false,
         });
     }
-    let mut search = Search {
-        facts: Vec::new(),
-        version: 0,
-        versions: 0,
-        items,
-        attempts: 0,
-        over: false,
-        substitutions: 0,
-        substitutions_over: false,
-        parts_over: false,
-        body: call.body.as_ref(),
-        open: Vec::new(),
-        parts: 0,
-        span: call.span,
-        consistent: Default::default(),
-        failed: Default::default(),
-        ancestors: Vec::new(),
-        pruned: 0,
-        premise_failed: Vec::new(),
-        written: None,
+    let mut search = Search::new(call, items);
+    let first = search.run(cx, expected);
+    let (found, search) = match first {
+        Ok(Some(found)) => (found, search),
+        Err(e) if crate::undo::fatal(&e) => return Err(e),
+        failed => {
+            let error = match failed {
+                Err(e) => e,
+                _ => search.error(cx, call),
+            };
+            match second_search(cx, call, expected, search, &before_items)? {
+                Some(found) => found,
+                None => return Err(error),
+            }
+        }
     };
-    let mark = cx.mark();
-    let found = (|| -> Result<Option<(Term, Txt)>> {
-        let mut wraps = Vec::new();
-        let hypotheses: Vec<usize> = (0..cx.level())
-            .filter(|&l| {
-                cx.name_of_level(l)
-                    .is_some_and(|n| !n.starts_with('%') && cx.lookup(n) == Some(l))
-            })
-            .collect();
-        for level in hypotheses {
-            let name = cx.name_of_level(level).unwrap_or_default().to_string();
-            search.add(cx, level, Txt::s(name), expected, &mut wraps, 0)?;
-        }
-        search.node(cx, expected.clone(), wraps, 0, true, false)
-    })();
-    cx.reset(mark);
-    crate::timings::facts_attempts(search.attempts);
-    let found = found?;
-    match found {
-        Some((term, text)) if search.open.is_empty() => {
-            search.warn_unused(cx);
-            // Every check is recorded, one with no written form too: a call
-            // checked once per case must have found the same term in each.
-            cx.e.session.facts.borrow_mut().push(WalkExpansion {
-                span: call.span,
-                pieces: text.0,
-                trace: Vec::new(),
-            });
-            Ok(term)
-        }
-        _ => Err(search.error(cx, call)),
-    }
+    let (term, text) = found;
+    search.warn_unused(cx);
+    // Every check is recorded, one with no written form too: a call
+    // checked once per case must have found the same term in each.
+    cx.e.session.facts.borrow_mut().push(WalkExpansion {
+        span: call.span,
+        pieces: text.0,
+        trace: Vec::new(),
+    });
+    Ok(term)
 }
 
-impl Search<'_> {
+/// The search made again where the first, `failed`, found nothing, with the
+/// facts of the case around it; `None` if there are none, or if that finds
+/// nothing either (SW-8265). `before_items` is from before the listed terms
+/// were elaborated.
+///
+/// Something may act on a `byFacts` that fails, so this doesn't run where
+/// its success would be new information to a proof accepted without it:
+///
+/// - In a `cases`' `t`, a failure tells `cases` to go on splitting. This is
+///   left to its last tries ([`crate::cases::left_to_last_try`]), made only
+///   where all the others failed, so what they prove keeps its proof.
+/// - Where the goal holds an unknown, the caller waits for it, or tries
+///   another way that settles it. Nor may the search fix an unknown that
+///   isn't its own.
+/// - Its steps have a limit, which it is a failure to run out of, not an
+///   error: a case's fact can be as costly to compute as it likes.
+fn second_search<'a>(
+    cx: &mut Ctx,
+    call: &'a ast::Facts,
+    expected: &Value,
+    failed: Search<'a>,
+    before_items: &Snapshot,
+) -> Result<Option<((Term, Txt), Search<'a>)>> {
+    if case_facts(cx).is_empty() || crate::cases::left_to_last_try(cx) {
+        return Ok(None);
+    }
+    let snapshot = Snapshot::take(cx);
+    let mut search = Search::new(call, failed.items);
+    search.second = true;
+    let limits = stitchwort_core::Limits {
+        work: SECOND_STEPS,
+        stack: 128 * 1024,
+        size: 100_000,
+        frames: 10_000,
+        native_frames: 10_000,
+    };
+    let found = crate::omega::within_try(cx, limits, |cx| {
+        if crate::cases::holds_unknown(cx, expected)? {
+            return Ok(None);
+        }
+        search.run(cx, expected)
+    });
+    match found {
+        Some(Ok(Some(found))) => {
+            let own = before_items.metas();
+            if snapshot.solved_since(cx).iter().all(|&m| m >= own) {
+                return Ok(Some((found, search)));
+            }
+        }
+        Some(Err(e)) if crate::undo::fatal(&e) => return Err(e),
+        _ => {}
+    }
+    snapshot.restore(cx);
+    Ok(None)
+}
+
+/// The facts of the case of a `cases` this stands in, by level: what its
+/// splits say, and the sides and parts it took from facts.
+fn case_facts(cx: &Ctx) -> Vec<usize> {
+    (0..cx.level())
+        .filter(|&l| {
+            cx.name_of_level(l)
+                .is_some_and(|n| crate::cases::is_case_fact(n) && cx.lookup(n) == Some(l))
+        })
+        .collect()
+}
+
+impl<'a> Search<'a> {
+    fn new(call: &'a ast::Facts, items: Vec<Item>) -> Search<'a> {
+        Search {
+            facts: Vec::new(),
+            version: 0,
+            versions: 0,
+            items,
+            attempts: 0,
+            over: false,
+            substitutions: 0,
+            substitutions_over: false,
+            parts_over: false,
+            body: call.body.as_ref(),
+            open: Vec::new(),
+            parts: 0,
+            span: call.span,
+            consistent: Default::default(),
+            failed: Default::default(),
+            ancestors: Vec::new(),
+            pruned: 0,
+            premise_failed: Vec::new(),
+            written: None,
+            second: false,
+        }
+    }
+
+    /// Both phases on `expected`: its proof, or `None` with what is left
+    /// open recorded.
+    fn run(&mut self, cx: &mut Ctx, expected: &Value) -> Result<Option<(Term, Txt)>> {
+        let mark = cx.mark();
+        let found = (|| -> Result<Option<(Term, Txt)>> {
+            let mut wraps = Vec::new();
+            let hypotheses: Vec<usize> = (0..cx.level())
+                .filter(|&l| {
+                    cx.name_of_level(l)
+                        .is_some_and(|n| !n.starts_with('%') && cx.lookup(n) == Some(l))
+                })
+                .collect();
+            let cases = if self.second {
+                case_facts(cx)
+            } else {
+                Vec::new()
+            };
+            for level in hypotheses {
+                let name = cx.name_of_level(level).unwrap_or_default().to_string();
+                self.add(cx, level, Txt::s(name), expected, &mut wraps, 0)?;
+            }
+            for level in cases {
+                let text = Txt::s(format!("{UNWRITTEN}(what the case says)"));
+                self.add(cx, level, text, expected, &mut wraps, 0)?;
+            }
+            self.node(cx, expected.clone(), wraps, 0, true, false)
+        })();
+        cx.reset(mark);
+        crate::timings::facts_attempts(self.attempts);
+        Ok(found?.filter(|_| self.open.is_empty()))
+    }
+
     fn save(&self) -> Saved {
         Saved {
             facts: self.facts.clone(),

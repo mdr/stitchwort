@@ -633,7 +633,7 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
 
 /// Whether `goal` mentions an unknown that elaboration may still solve: not
 /// a frozen one, which stands for a helper not lifted yet or an open goal.
-fn holds_unknown(cx: &Ctx, goal: &Value) -> Result<bool> {
+pub(crate) fn holds_unknown(cx: &Ctx, goal: &Value) -> Result<bool> {
     let g = cx.g();
     let goal = cx.quote_folded(goal)?;
     let goal = cx.e.zonk_keeping(&goal, cx.level(), &|_| true)?;
@@ -2353,6 +2353,12 @@ pub(crate) fn stale(cx: &Ctx, level: usize) -> bool {
     cx.name_of_level(level).is_none()
         && (level + 1..cx.level())
             .any(|l| cx.names[l] == cx.names[level] && cx.name_of_level(l).is_some())
+}
+
+/// Whether a hypothesis of this name is one a `cases` bound: a split's
+/// equation, or a side or part of another fact.
+pub(crate) fn is_case_fact(name: &str) -> bool {
+    name.starts_with(EQUATION) || name.starts_with(FACT)
 }
 
 fn is_equation(cx: &Ctx, level: usize) -> bool {
