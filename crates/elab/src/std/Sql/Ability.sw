@@ -67,8 +67,10 @@ import Sql.Wrong (NoColumn, NotOne)
 --| ([`Sql.Add.save`]), the first add's first. One that some row has can't
 --| be made and is passed over, and when there are none left the model
 --| makes one above every row's ([`Sql.Way.number`]). A theorem about every
---| `way` is about every number a database may make
---| ([`Sql.Add.onModelEvery`]).
+--| `way` is about every number a database may make. For one add that is
+--| proved ([`Sql.Add.onModelEvery`]). For several it is that step
+--| repeated, each add leaving the later ones their numbers
+--| ([`Sql.Way.next`]), and not a theorem of its own.
 --|
 --| `afterFailures` are the `numbers` for after the first failure of the
 --| database, for after the second, and so on
@@ -77,7 +79,8 @@ import Sql.Wrong (NoColumn, NotOne)
 --|
 --| A test uses [`Sql.Way.Kept`] and [`Sql.Way.Reversed`]. One that passes
 --| one way and not the other leans on an order or a number no database
---| promises.
+--| promises. They are two ways of many, not the type's constructors: a
+--| proof that needs the order splits on `way.reversed`.
 type Sql.Way = {
   reversed: Bool,
   numbers: List Nat := [],
@@ -406,6 +409,12 @@ def Sql.World.marked (world: Sql.World db): (mark: Sql.Mark) → Sql.World db
 --| operation or one transaction is true of a real database too, and what
 --| is proved of one that does several things apart may not be:
 --| [`Sql.keeps`] is the statement for a rule about any `prog`.
+--|
+--| Nor is what is proved here of a `prog` that fetches a [`Sql.Checked`],
+--| in one transaction or not. The model fails at a text with no meaning,
+--| where a database answers and `prog` goes on to do things the theorem
+--| never looked at. Nothing here refuses such a theorem; [`Sql.keeps`]
+--| does.
 def Sql.onModel (start: db) (way: Sql.Way) (prog: () → {Sql db | e} a): {e} (db, a) :=
   let go: Sql.World db → {e} (db, a) :=
     handle prog() with

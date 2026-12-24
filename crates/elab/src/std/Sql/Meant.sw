@@ -12,7 +12,9 @@ import Sql.Way (Kept, Reversed)
 --| that gets here on the model: a database would answer, and what the
 --| program does with the rows no proof has looked at. The goal is then
 --| [`Sql.NeedsMeaning`] of the text, which nothing proves, and a meaning
---| is what takes it away.
+--| is what takes it away. A theorem stated on [`Sql.onModel`] itself is
+--| not refused, and says nothing of what the program does on a database
+--| once the rows are there: state it with [`Sql.keeps`].
 --|
 --|   import Std (Fail, Sql, byDecision)
 --|   import Std.Sql.Kind (TextKind)
