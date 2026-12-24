@@ -3063,7 +3063,7 @@ impl Elaborator {
 
     /// The data type among `keys`, if there is one and every other is a
     /// constructor or an operation.
-    fn only_type<'a>(&self, keys: &'a [String]) -> Option<&'a str> {
+    pub(crate) fn only_type<'a>(&self, keys: &'a [String]) -> Option<&'a str> {
         let mut types = keys
             .iter()
             .filter(|k| matches!(self.scope.get(k), Some((Global::Data(_), _))));
