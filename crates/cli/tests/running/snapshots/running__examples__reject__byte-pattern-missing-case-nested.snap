@@ -1,0 +1,51 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NONEXHAUSTIVE] Error: missing cases: no arm matches 2 patterns
+| [_] => ?
+| [_, _, .._] => ?
+    ╭─[ reject/byte-pattern-missing-case-nested.sw:8:3 ]
+    │
+  8 │ ╭─▶   | [] => 0
+    ┆ ┆   
+ 10 │ ├─▶   | [_, 13, .._] => 2
+    │ │                           
+    │ ╰─────────────────────────── missing cases: no arm matches 2 patterns
+────╯
+try: add `| [x] => ?`, `| [x, y, ..xs] => ?`
+[E-NONEXHAUSTIVE] Error: missing case: no arm matches bytes other than 0, such as 1, in the case `(_, _)`
+    ╭─[ reject/byte-pattern-missing-case-nested.sw:13:3 ]
+    │
+ 13 │ ╭─▶   | (0, _) => 0
+ 14 │ ├─▶   | (_, 0) => 1
+    │ │                     
+    │ ╰───────────────────── missing case: no arm matches bytes other than 0, such as 1, in the case `(_, _)`
+    │     
+    │     Note: add an arm with a variable or `_` in that position
+────╯
+try: add `| (x, y) => ?`
+[E-NONEXHAUSTIVE] Error: missing case: no arm matches bytes other than 0, such as 1, in the case `Some _`
+    ╭─[ reject/byte-pattern-missing-case-nested.sw:17:3 ]
+    │
+ 17 │ ╭─▶   | Some 0 => 0
+ 18 │ ├─▶   | None => 1
+    │ │                   
+    │ ╰─────────────────── missing case: no arm matches bytes other than 0, such as 1, in the case `Some _`
+    │     
+    │     Note: add an arm with a variable or `_` in that position
+────╯
+try: add `| Some value => ?`
+[E-NONEXHAUSTIVE] Error: missing cases: no arm matches 3 patterns
+| Data 1 [_, .._] => ?
+| Data _ [] => ?
+| Data _ [_, .._] => ?
+    ╭─[ reject/byte-pattern-missing-case-nested.sw:23:3 ]
+    │
+ 23 │ ╭─▶   | Data 1 [] => 0
+    ┆ ┆   
+ 25 │ ├─▶   | End => 2
+    │ │                  
+    │ ╰────────────────── missing cases: no arm matches 3 patterns
+────╯
+try: add `| Data 1 [x, ..xs] => ?`, `| Data kind [] => ?`, `| Data kind [x, ..xs] => ?`
