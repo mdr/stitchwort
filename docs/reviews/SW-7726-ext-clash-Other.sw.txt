@@ -1,0 +1,19 @@
+namespace Probe.Other
+import Std (Nat, Text, DecEq, Decidable, Eq, Ord, Bool)
+import Probe.Types (Weight, Grade)
+
+-- hand-written in another namespace from the type, as a program had to before D4187
+theorem Weight.ext ∀ (a b: Weight) (same: a.grams = b.grams): a = b :=
+  match a, b with
+    | { grams = ga, ok = pa }, { grams = gb, ok = pb } =>
+      let step := J (g e => ∀ (q: 1 ≤ g ∧ g ≤ 30000) => ({ grams = ga, ok = pa }: Weight) = { grams = g, ok = q }) (q => byComputing) same
+      step pb
+
+theorem useExt ∀ (a b: Weight) (same: a.grams = b.grams): a = b := Weight.ext a b same
+
+def weightDecEq: DecEq Weight := {
+  decide = a b => Decidable.elim (Nat.decEq a.grams b.grams) (same => Decidable.yes (Weight.ext a b same)) (differ => Decidable.no (same => differ (Eq.cong (.grams) same)))
+}
+
+def light: Weight := { grams = 250, ok = (byComputing, byComputing) }
+def sameWeight (a b: Weight): Decidable (a = b) := weightDecEq.decide a b
