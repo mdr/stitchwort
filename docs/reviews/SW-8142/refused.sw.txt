@@ -1,0 +1,28 @@
+-- expect-error: E-TYPE-MISMATCH
+-- Rightly refused: a Fail caught round a whole transaction, and a write after.
+import Std (Bool, Fail, List, Nat, Option, Result, Sql, Text, Throw)
+
+type Job = { id: Nat, pence: Nat }
+type Shop = { jobs: List Job }
+
+def Jobs.table: Sql.Table Shop Job :=
+  Sql.table "jobs"
+    (.jobs)
+    (Sql.Shape.of (id pence => { id, pence }) |> .with (.id) |> .with (.pence))
+    (whole := job => byComputing)
+    (key := (.id))
+
+def blot: Sql.Write Shop := Jobs.table.insert { id = 99, pence = 0 }
+
+def looks: {Sql Shop, Fail, Throw Text} Nat := Sql.transaction (() => Jobs.table.all.fetch.length)
+
+def after: {Sql Shop, Fail} Text :=
+  match Fail.toResult (() => Throw.toResult (() => looks)) with
+    | Ok _ => "fine"
+    | Err _ =>
+      let _ := blot.save
+      "blotted"
+
+theorem afterKeeps ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (why: Text) (before: rule shop):
+    Sql.keepsThroughFailures rule shop way why (() => Fail.toResult (() => after)) :=
+  match Sql.Closed.aroundIs with | Witness closed same => rewrite same then before

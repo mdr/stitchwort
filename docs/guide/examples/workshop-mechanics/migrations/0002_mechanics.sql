@@ -4,3 +4,4 @@ create table mechanics (
 );
 
 alter table jobs add column mechanic bigint references mechanics (id);
+alter table jobs add column taken timestamptz;

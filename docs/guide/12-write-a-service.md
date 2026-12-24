@@ -439,6 +439,7 @@ Before running somebody's service, or your own a year on, you can ask what it is
 <!-- output: audit quotes.sw --no-search -->
 ```
 What `main` trusts beyond the kernel (each explained by `--trust`):
+  it may not end: the type of `main` says `Partial`, so nothing shows that it does
   outside itself, it can do 15 things:
     IO.print, clock.now, clock.elapsed, clock.pause, env.get, net.listen, net.accept, net.receive,
     net.send, net.finish, net.close, net.stopListening, stop.heed, stop.doing, stop.asked
@@ -453,6 +454,8 @@ What `main` trusts beyond the kernel (each explained by `--trust`):
     Text.take, Text.toInt, Text.toList, Text.toNat, Text.trim, Text.utf8
 audited 3 theorems and 37 generated lemmas: 0 failed, 0 with warnings, 40 passed
 ```
+
+The first line is there because the type of `main` says `Partial` ([chapter 7](07-recursion.md)): a service runs until it is stopped. A program whose `main` doesn't say so gets no such line.
 
 The first list is every operation the program can perform outside itself. It prints, reads the clock, reads the environment (`env.get`, for `PORT`), and listens on a port. There is no `net.connect`: `Http.serve` runs on a network that only listens (`Net.listenOnly`), so this service can't call another machine, and a service that does (its `main` puts `Net.real` on, for a database client say) shows `net.connect` here. There is no `file.read` either, so this service can't read a file, whatever a request says: the list is found from the code `main` reaches, not from a run. `--trust` explains each one, as in `net.listen  starts listening for connections on a port (in \`Net.onHost\`)`.
 
@@ -595,6 +598,7 @@ Its trust report differs from the parcel service's in the one place it should:
 <!-- output: audit calling-service.sw --no-search -->
 ```
 What `main` trusts beyond the kernel (each explained by `--trust`):
+  it may not end: the type of `main` says `Partial`, so nothing shows that it does
   outside itself, it can do 15 things:
     IO.print, clock.now, clock.elapsed, clock.pause, net.listen, net.accept, net.connect,
     net.receive, net.send, net.finish, net.close, net.stopListening, stop.heed, stop.doing,

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/functions-with-no-common-row.sw:11:26 ]
+    │
+ 11 │   let reads := [readNat, readText]
+    │                          ────┬───  
+    │                              ╰───── expected `Nat → {State Nat} Nat`, but this has type `Nat → {State Text} Nat`
+    │ 
+    │ Note: no type is written for this list, so its first item gives the type of them all: `Nat → {State Nat} Nat`. To give it another, write the type, as in `let fs: List (…) := […]`
+────╯

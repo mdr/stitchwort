@@ -3708,6 +3708,11 @@ impl Elaborator {
                 d = d.with_note(note).with_import(parent, first);
             }
         }
+        if d.import_data().is_none()
+            && let Some((note, ns, first)) = self.declared_elsewhere_note(&name.text)
+        {
+            d = d.with_note(note).with_import(ns, first);
+        }
         // A library type outside the prelude (D266).
         if !name.text.contains('.')
             && !self.unit.loading_prelude
@@ -3826,6 +3831,47 @@ impl Elaborator {
             }
         }
         d
+    }
+
+    /// For an unknown `T.f…` whose `T` means nothing here: the project
+    /// namespace that declares `T.f`, with the note saying so, and `T`, the
+    /// item to import. `T` needn't be a type there: `def Items.table` alone
+    /// makes `Items` a name that `import N (Items)` brings.
+    fn declared_elsewhere_note(&self, name: &str) -> Option<(String, String, String)> {
+        let (first, _) = name.split_once('.')?;
+        if self.unit.loading_prelude
+            || !matches!(
+                qualifier(&CheckingLevels(self, true), first),
+                Qualifier::Missing
+            )
+        {
+            return None;
+        }
+        // `Items.first.id` reads a field of `Items.first`.
+        let (declared, mut found) = std::iter::successors(Some(name), |n| parent(n))
+            .take_while(|n| n.contains('.'))
+            .find_map(|n| {
+                let mut found = self.session.project.declaring(n);
+                found.retain(|ns| self.makes_no_cycle(ns));
+                (!found.is_empty()).then_some((n, found))
+            })?;
+        let ns = found.remove(0);
+        let mut note = format!("`{ns}` declares `{declared}`: add `import {ns} ({first})`");
+        let file = self.current_file();
+        let everything = (self.unit.module.namespace.is_some())
+            .then(|| self.scope.extenders.get(file))
+            .flatten()
+            .is_some_and(|e| e.namespaces.contains(&ns));
+        if everything {
+            note.push_str(&format!(
+                ", since `import {ns} (..)` brings only names declared without a dot"
+            ));
+        }
+        if !found.is_empty() {
+            let others: Vec<String> = found.iter().take(2).map(|q| format!("`{q}`")).collect();
+            note.push_str(&format!(" (also declared in {})", others.join(", ")));
+        }
+        Some((note, ns, first.to_string()))
     }
 
     /// Whether a bare unknown name is worth suggesting the library name
@@ -4624,9 +4670,17 @@ impl Elaborator {
                 name.span,
                 format!("there's no type `{ty}`"),
             )
-            .with_note(
-                "`import N (T.f)` imports the function `f` that namespace `N` adds to the type `T`",
-            );
+            .with_note(if self.scope.get(&format!("{namespace}.{}", name.text)).is_some() {
+                let ns = display(namespace);
+                format!(
+                    "`{ns}` declares `{}`, but `{ty}` isn't a type: write `import {ns} ({ty})`, \
+                     which brings every name that starts `{ty}.`",
+                    name.text
+                )
+            } else {
+                "`import N (T.f)` imports the function `f` that namespace `N` adds to the type `T`"
+                    .to_string()
+            });
         }
         let mut d = error(
             "E-IMPORT-UNKNOWN",

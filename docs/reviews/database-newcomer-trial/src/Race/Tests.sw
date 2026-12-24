@@ -1,10 +1,13 @@
 -- Tests of the race on the model, with no database.
 namespace Race.Tests
 import Race (..)
-import Std (Bool, Http, List, Nat, Option, Sql, Text)
+import Std (Bool, Clock, Date, Http, Instant, List, Nat, Option, Sql, Text)
 import Std.Http (Request)
 import Std.Http.Method (Delete, Post)
 import Std.Sql.Way (Kept, Reversed)
+
+--| When every request of a test comes.
+def now: Instant := Instant.at (Date.of 2026 12 26) 11 28 20
 
 def race: Event := {
   clubs = [{ id = 1, name = "Harriers" }, { id = 2, name = "Striders" }],
@@ -14,14 +17,18 @@ def race: Event := {
     { id = 3, bib = 4, name = "Cy", club = None, withdrawn = False, category = "open" },
     { id = 4, bib = 5, name = "Dee", club = Some 2, withdrawn = True, category = "open" }
   ],
-  finishes = [{ runner = 2, seconds = 1500 }, { runner = 1, seconds = 1620 }]
+  finishes = [
+    { runner = 2, seconds = 1500, crossed = Instant.at (Date.of 2026 12 26) 11 25 0 },
+    { runner = 1, seconds = 1620, crossed = Instant.at (Date.of 2026 12 26) 11 27 0 }
+  ]
 }
 
 --| The answers to `requests` in turn, and the race afterwards.
 def served (way: Sql.Way) (requests: List Request): (Event, List (Nat, Text)) := Sql.onModel race way (() =>
-  requests.map (request =>
-    let response := Http.answer respond request
-    (response.status.code, response.body.toText.getOr "")))
+  Clock.fixed now (() =>
+    requests.map (request =>
+      let response := Http.answer respond request
+      (response.status.code, response.body.toText.getOr ""))))
 
 --| Whether the service answers the same whichever way the database does.
 def sameBothWays (requests: List Request): Bool := (served Kept requests).snd == (served Reversed requests).snd
@@ -35,10 +42,14 @@ def cyWithdraws: Request := Http.Test.request Post "/runners/3/withdraw" "".utf8
 
 test "what the results query sends" :=
   results.statement.text
-    == "select \"r\".\"bib\", \"r\".\"name\", \"l\".\"seconds\" from (select \"runner\", \"seconds\" from \"finishes\") as \"l\" join (select \"id\", \"bib\", \"name\", \"club\", \"withdrawn\", \"category\" from \"runners\") as \"r\" on \"l\".\"runner\" = \"r\".\"id\" order by \"l\".\"seconds\", \"r\".\"bib\""
+    == "select \"r\".\"bib\", \"r\".\"name\", \"l\".\"seconds\", \"l\".\"crossed\" from (select \"runner\", \"seconds\", \"crossed\" from \"finishes\") as \"l\" join (select \"id\", \"bib\", \"name\", \"club\", \"withdrawn\", \"category\" from \"runners\") as \"r\" on \"l\".\"runner\" = \"r\".\"id\" order by \"l\".\"seconds\", \"r\".\"bib\""
 
 test "the results, fastest first" :=
   (results.run race).map .name == ["Bea", "Ann"] ∧ sameBothWays [Http.Test.get "/results"]
+
+test "a finish is recorded with the time the request came, and the results show it" :=
+  let (_, answers) := served Kept [cyFinishes, Http.Test.get "/results"]
+  (answers.map .snd).any (.contains "{\"bib\":4,\"name\":\"Cy\",\"seconds\":1700,\"crossed\":\"2026-12-26T11:28:20Z\"}")
 
 test "a club's runners, and everyone's, without the withdrawn" :=
   ((entered (Some 1)).run race).map .bib == [7, 9]

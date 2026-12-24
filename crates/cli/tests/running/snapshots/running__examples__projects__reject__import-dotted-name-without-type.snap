@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-IMPORT-UNKNOWN] Error: there's no type `Items`
+   ╭─[ import-dotted-name-without-type/src/count.sw:3:27 ]
+   │
+ 3 │ import Shop.Tables (Item, Items.table)
+   │                           ─────┬─────  
+   │                                ╰─────── there's no type `Items`
+   │ 
+   │ Note: `Shop.Tables` declares `Items.table`, but `Items` isn't a type: write `import Shop.Tables (Items)`, which brings every name that starts `Items.`
+───╯
