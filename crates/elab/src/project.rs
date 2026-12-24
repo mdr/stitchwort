@@ -430,6 +430,7 @@ impl Elaborator {
         for (f, unit) in files.iter().enumerate() {
             let levels = PrePass {
                 e: self,
+                files,
                 declared: &declared,
                 qualified: &qualified,
                 imported: &imported,
@@ -439,17 +440,13 @@ impl Elaborator {
                 imports: true,
                 ns: ns_name,
             };
-            // An import's path is read without the file's imports.
-            let path_levels = PrePass {
-                imports: false,
-                ..levels
-            };
             let mut found = |target: String, span: Span| {
                 edges.entry(target).or_insert(span);
             };
             for (import, target) in unit.imports.iter().zip(&targets[f]) {
-                let first = import.path.text.split('.').next().unwrap_or("");
-                if matches!(qualifier(&path_levels, first), Qualifier::Project)
+                // Read as a project namespace's full name, not as something
+                // inside a name declared here.
+                if target.as_deref() == Some(import.path.text.as_str())
                     && let Some(q) = longest_namespace(self, &import.path.text, true)
                     && q != ns_name
                 {
@@ -510,6 +507,7 @@ impl Elaborator {
             .map(|(f, unit)| {
                 let path_levels = PrePass {
                     e: self,
+                    files,
                     declared,
                     qualified,
                     imported: &no_names,
@@ -659,6 +657,8 @@ fn declared_parts<'a>(files: &[&'a FileSketch]) -> (HashSet<&'a str>, Vec<(&'a s
 
 struct PrePass<'e, 'a> {
     e: &'e Elaborator,
+    /// The namespace's files.
+    files: &'e [&'a FileSketch],
     /// The unqualified names the namespace declares, in any file.
     declared: &'e HashSet<&'a str>,
     /// The first component and file of each qualified declaration.
@@ -737,6 +737,26 @@ impl QualifierLevels for PrePass<'_, '_> {
         } else {
             self.e.scope.std_root_key(first).map(str::to_string)
         }
+    }
+
+    fn holds_names(&self, key: &str) -> bool {
+        let inside = |key: &str, prefix: &str| {
+            key.strip_prefix(prefix)
+                .is_some_and(|rest| rest.starts_with('.'))
+        };
+        let own = key
+            .strip_prefix(self.ns)
+            .and_then(|rest| rest.strip_prefix('.'));
+        let declared = own.is_some_and(|own| {
+            (self.files.iter())
+                .flat_map(|file| &file.declared)
+                .any(|(name, _)| inside(name, own))
+        });
+        declared || self.e.session.project.is_prefix(key) || self.e.scope.is_namespace(key)
+    }
+
+    fn in_project(&self, path: &str) -> bool {
+        self.e.longest_namespace(path, true).is_some()
     }
 }
 

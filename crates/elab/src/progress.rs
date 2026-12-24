@@ -26,7 +26,7 @@ use std::thread::ThreadId;
 use stitchwort_core::budget::{Budget, PROGRESS_FIRST, Progress, with_commas};
 use stitchwort_core::globals::Def;
 use stitchwort_core::term::Name;
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Limit, RecordedSources, Severity, Span};
 
 static SINK: OnceLock<fn(&str)> = OnceLock::new();
 
@@ -35,27 +35,86 @@ static SINK: OnceLock<fn(&str)> = OnceLock::new();
 /// handler (`stitchwort check`, SW-4032). By thread, so that when several
 /// threads check at once (`check --jobs N`) one finishing a declaration
 /// doesn't erase another's. A thread has no entry between declarations.
-static CURRENT: Mutex<Vec<(ThreadId, String)>> = Mutex::new(Vec::new());
+static CURRENT: Mutex<Vec<Current>> = Mutex::new(Vec::new());
+
+struct Current {
+    thread: ThreadId,
+    label: String,
+    /// The first error the declaration met, while what failed with it is
+    /// elaborated again another way, with the files of the thread.
+    retrying: Option<(RecordedSources, Diagnostic)>,
+}
 
 /// A declaration being checked, as [`begin`] set it: when several threads
 /// check at once, the one begun longest ago. `None` if none is
 /// (or the checks have just finished one, or haven't started one).
 pub fn current() -> Option<String> {
-    current_map().first().map(|(_, label)| label.clone())
+    current_map().first().map(|c| c.label.clone())
 }
 
-fn current_map() -> std::sync::MutexGuard<'static, Vec<(ThreadId, String)>> {
+/// The error the check of [`current`] met and is trying to get past, by
+/// elaborating what failed again in another way. It is the declaration's
+/// error unless one of those ways succeeds.
+pub fn current_error() -> Option<(RecordedSources, Diagnostic)> {
+    current_map().first().and_then(|c| c.retrying.clone())
+}
+
+fn current_map() -> std::sync::MutexGuard<'static, Vec<Current>> {
     CURRENT
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+/// The errors found so far that the host hasn't reported yet, in the order
+/// found, each with the files its thread had then: for a host that has to
+/// report them because the check is being stopped ([`errors_so_far`],
+/// SW-8137). A check reports its errors when it ends, and the workers of a
+/// parallel one don't report theirs at all (`parallel.rs`).
+static FOUND: Mutex<Vec<(RecordedSources, Diagnostic)>> = Mutex::new(Vec::new());
+
+fn found() -> std::sync::MutexGuard<'static, Vec<(RecordedSources, Diagnostic)>> {
+    FOUND.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Notes the errors among `diagnostics`, found in a declaration or a file
+/// that has been checked, if the host wants notes ([`report_to`]).
+pub fn note_errors<'d>(diagnostics: impl IntoIterator<Item = &'d Diagnostic>) {
+    if SINK.get().is_none() {
+        return;
+    }
+    // A cancelled check says nothing about the program.
+    let errors = diagnostics
+        .into_iter()
+        .filter(|d| d.severity == Severity::Error && d.kind != Kind::Resource(Limit::Cancelled));
+    let mut sources = None;
+    for error in errors {
+        let sources = sources.get_or_insert_with(stitchwort_syntax::recorded_sources);
+        found().push((sources.clone(), error.clone()));
+    }
+}
+
+/// The errors noted and not reported ([`note_errors`]). The same error may
+/// be there twice: a parallel check's worker finds it, and the check after
+/// the workers finds it again.
+pub fn errors_so_far() -> Vec<(RecordedSources, Diagnostic)> {
+    found().clone()
+}
+
+/// The host is about to report what it has: nothing is waiting any more.
+pub fn errors_reported() {
+    found().clear();
+}
+
 fn set_current(label: Option<String>) {
     let thread = std::thread::current().id();
     let mut current = current_map();
-    current.retain(|(t, _)| *t != thread);
+    current.retain(|c| c.thread != thread);
     if let Some(label) = label {
-        current.push((thread, label));
+        current.push(Current {
+            thread,
+            label,
+            retrying: None,
+        });
     }
 }
 
@@ -85,7 +144,13 @@ pub(crate) struct Retrying(bool);
 impl Drop for Retrying {
     fn drop(&mut self) {
         if self.0 {
-            RETRIES.with(|r| r.borrow_mut().pop());
+            let left = RETRIES.with(|r| {
+                r.borrow_mut().pop();
+                r.borrow().len()
+            });
+            if left == 0 {
+                set_retrying(None);
+            }
         }
     }
 }
@@ -95,11 +160,24 @@ pub(crate) fn retrying(first: &Diagnostic) -> Retrying {
         return Retrying(false);
     }
     let span = first.labels.first().map(|l| l.span);
-    RETRIES.with(|r| {
+    let outermost = RETRIES.with(|r| {
         r.borrow_mut()
             .push((span, first.code, first.message.clone()));
+        r.borrow().len() == 1
     });
+    if outermost {
+        set_retrying(Some((stitchwort_syntax::recorded_sources(), first.clone())));
+    }
     Retrying(true)
+}
+
+/// Sets the error the declaration this thread is checking is being retried
+/// after.
+fn set_retrying(error: Option<(RecordedSources, Diagnostic)>) {
+    let thread = std::thread::current().id();
+    if let Some(current) = current_map().iter_mut().find(|c| c.thread == thread) {
+        current.retrying = error;
+    }
 }
 
 /// "re-checking after an error at FILE:LINE:COL (CODE: message)" for the

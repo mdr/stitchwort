@@ -11,7 +11,6 @@
 -- program's part last.
 import Std (Bool, Clock, Entropy, IO, List, Nat, Net, Option, Postgres, Result, Sql, Text, Throw)
 import Std.Postgres.Ended (Saved, Declined, NotSaved, NobodyKnows)
-import Std.Sql.Value (Null, Words, Whole, Flag)
 
 type Parcel = {
   id: Nat,
@@ -109,14 +108,7 @@ def deliver (id event: Nat): Sql.Write Depot :=
 
 --| A statement as it goes on the wire: the text as it is, each value as
 --| text, with its type left to the server.
-def send (statement: Sql.Statement): Postgres.Query := {
-  text = statement.text,
-  values = statement.values.map (match
-    | Null => None
-    | Words text => Some text
-    | Whole number => Some "${number}"
-    | Flag flag => Some (if flag then "true" else "false"))
-}
+def send (statement: Sql.Statement): Postgres.Query := { text = statement.text, values = statement.values.map .sent }
 
 --| A write's steps, in order, inside a transaction: a step that asks for
 --| its clash and gets no row back (or, for a read sent ahead of a write,

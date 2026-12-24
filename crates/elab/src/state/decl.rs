@@ -517,6 +517,10 @@ pub(crate) struct Decl {
     /// open (`effects::open_row_type`); `None` otherwise, when `_` in a row
     /// is an error.
     pub(crate) search_rows: RefCell<Option<Vec<crate::search::RowHole>>>,
+    /// The long searches of `cases` that failed, which the retries of the
+    /// proof around them would make again (`cases_failed.rs`). Kept across
+    /// the attempts at one body on purpose.
+    pub(crate) failed_cases: RefCell<crate::cases_failed::FailedCases>,
 }
 
 /// [`Decl::conjunction`].
@@ -692,6 +696,7 @@ impl Decl {
             failed_instance,
             taken_proofs,
             search_rows,
+            failed_cases,
         } = self;
         let fields = [
             ("sides_capture", sides_capture.borrow().is_empty()),
@@ -791,6 +796,7 @@ impl Decl {
             ("failed_instance", failed_instance.borrow().is_none()),
             ("taken_proofs", taken_proofs.borrow().is_empty()),
             ("search_rows", search_rows.borrow().is_none()),
+            ("failed_cases", failed_cases.borrow().is_empty()),
         ];
         fields
             .into_iter()

@@ -1,4 +1,4 @@
-server: 18.7
+server: 18.6
 
 == the schema file, written twice from the same migrations: the same bytes
 wrote WORK/Schema1.sw: 3 tables
@@ -71,6 +71,19 @@ wrote WORK/Needed.sw: 1 table
 error: sales.asked, sales.paid: must be given, has no default, and has a type the library has no kind for, so every insert the library sends to that table would be refused. Give the column a default, or let it be null
 (exit 1)
 
+== moments and days are in the schema file, and a timestamp without a zone is not (SW-8146)
+not in the schema file's data: races.ended is timestamp(3) with time zone, read as timestamptz: what timestamp(3) with time zone holds less than timestamptz is not in the schema
+not in the schema file's data: races.posted is timestamp without time zone, a type the library has no kind for (it doesn't say which moment it is, only what a clock showed: make it `timestamptz`, an `Instant`): the column is left out
+wrote WORK/Times.sw: 1 table
+(exit 0)
+import Std (Bool, Sql)
+import Std.Sql.Kind (IntegerKind, InstantKind, DateKind)
+      name = "races",
+        { name = "id", kind = IntegerKind, nullable = False },
+        { name = "day", kind = DateKind, nullable = False },
+        { name = "began", kind = InstantKind, nullable = True },
+        { name = "ended", kind = InstantKind, nullable = True }
+
 == create index concurrently beside another statement: refused before anything runs
 error: 0001_one.sql: `create index concurrently one_id …` can't run inside a transaction, so it must be the only statement of its file
 (exit 1)
@@ -98,7 +111,7 @@ error: owners.balance: must be given, has no default, and has a type the library
 --   pets: the reference pets_owner_fkey is `on delete cascade`, where the library's model refuses the delete
 --   pets: the trigger pets_touch
 import Std (Bool, Sql)
-import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)
+import Std.Sql.Kind (TextKind, IntegerKind)
 
 def Schema.current: Sql.Schema := {
   tables = [

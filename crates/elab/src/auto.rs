@@ -87,12 +87,21 @@
 //! made it true. Waiting ends with the loop that began it, so a default
 //! doesn't settle a waiting proof.
 //!
+//! A variable in scope may have a type nothing has said yet: in `[1, 2].map
+//! (k => small k 1)`, `k`'s is said by the literals' default. Unifying it
+//! with a proposition always works, so taking `k` for the proof would be a
+//! guess ([`OpenTypes`]). A search that comes to such a variable waits too,
+//! past the loop and through the defaults, since they may say the type. Only
+//! where nothing is left that could (`Elaborator::solve_obligations_to_the_end`)
+//! is the variable taken, which then says its type.
+//!
 //! A body that fails may be elaborated again another way
 //! (`Elaborator::with_local_retries`: with the literals of a named
 //! condition settled first, say). A proof that waits and is then found
 //! makes the first way succeed, so that one's term is the body's, as it is
 //! for any body that needs no second way.
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::rc::Rc;
@@ -216,12 +225,40 @@ impl Obligation {
     }
 }
 
+/// Kept in a [`Ctx`] while a proof is searched for that can still wait: a
+/// variable whose type nothing has said yet (a lambda's parameter, whose
+/// type an argument beside it or a default says) fits any proposition, so
+/// taking it would only guess its type. The search stops at one it would
+/// take, and sets this.
+#[derive(Clone)]
+pub(crate) struct OpenTypes(Rc<Cell<bool>>);
+
+/// The error of a search stopped by [`OpenTypes`]. Not reported: such a
+/// proof is searched for again.
+fn untyped_error(cx: &Ctx) -> Diagnostic {
+    cx.error(
+        "E-AUTO-STUCK",
+        "a variable's type isn't known yet",
+        "needed for this",
+    )
+    .with_kind(Kind::StuckGoal)
+}
+
+/// The unknown `ob` is to solve.
+fn own_unknown(ob: &Obligation) -> Option<usize> {
+    match ob.meta.spine().0 {
+        Term::Meta(m) => Some(*m),
+        _ => None,
+    }
+}
+
 /// What rendering error messages has marked the declaration with
 /// (`Decl::failed_mentioned`, `Decl::stuck_on_goal`). A snapshot doesn't
 /// hold them: an error that is passed on after its attempt is undone keeps
 /// its marks. So a search whose error is set aside takes them off with it,
 /// and sets them where that error is reported.
-struct Marks {
+#[derive(Clone, Default)]
+pub(crate) struct Marks {
     failed_mentioned: bool,
     stuck_on_goal: Vec<DefId>,
 }
@@ -236,7 +273,7 @@ impl Marks {
     }
 
     /// Puts these back, giving those there since.
-    fn put_back(self, e: &Elaborator) -> Marks {
+    pub(crate) fn put_back(self, e: &Elaborator) -> Marks {
         Marks {
             failed_mentioned: e.decl.failed_mentioned.replace(self.failed_mentioned),
             stuck_on_goal: e.decl.stuck_on_goal.replace(self.stuck_on_goal),
@@ -244,7 +281,7 @@ impl Marks {
     }
 
     /// Adds these to the declaration's.
-    fn set(self, e: &Elaborator) {
+    pub(crate) fn set(self, e: &Elaborator) {
         if self.failed_mentioned {
             e.decl.failed_mentioned.set(true);
         }
@@ -281,7 +318,7 @@ impl Elaborator {
     /// instance that can't be found yet waits; the waiting ones are retried
     /// while anything else gets solved, and reported once nothing does.
     pub(crate) fn solve_obligations(&self) -> Result<()> {
-        match self.solve_obligations_until_stuck()? {
+        match self.solve_obligations_to_the_end()? {
             None => Ok(()),
             Some(stuck) => {
                 // Reported: nothing is left waiting.
@@ -296,12 +333,31 @@ impl Elaborator {
     /// the error that would be reported is returned instead: at the end of a
     /// declaration a row unknown defaulted to the empty row may yet settle
     /// them (`Elaborator::settle_rows`, D1123).
+    ///
+    /// A search that would take a variable whose type nothing has said yet
+    /// as the proof ([`OpenTypes`]) is kept the same way: what says the type
+    /// may be a default still to come.
     pub(crate) fn solve_obligations_until_stuck(&self) -> Result<Option<Diagnostic>> {
+        self.solve_obligations_in_rounds(false)
+    }
+
+    /// [`Elaborator::solve_obligations_until_stuck`] where nothing later
+    /// says a variable's type: a variable whose type is still open then is
+    /// taken as the proof it can be, which says its type.
+    pub(crate) fn solve_obligations_to_the_end(&self) -> Result<Option<Diagnostic>> {
+        self.solve_obligations_in_rounds(true)
+    }
+
+    fn solve_obligations_in_rounds(&self, to_the_end: bool) -> Result<Option<Diagnostic>> {
         let mut waiting: Vec<(Obligation, Diagnostic)> = Vec::new();
         // The proofs that have waited ([`Elaborator::proof_waits`]), by
         // their unknown, each with the error of its one search so far and
         // what rendering that error marked the declaration with.
         let mut searched: BTreeMap<usize, (Diagnostic, Marks)> = BTreeMap::new();
+        // The unknowns of the proofs waiting for a variable's type.
+        let mut untyped: BTreeSet<usize> = BTreeSet::new();
+        // Those of them that may take the variable as it is.
+        let mut may_take: BTreeSet<usize> = BTreeSet::new();
         let mut progress = false;
         loop {
             let obligations = std::mem::take(&mut *self.attempt.obligations.borrow_mut());
@@ -319,6 +375,23 @@ impl Elaborator {
                 }
                 if waiting.is_empty() {
                     return Ok(None);
+                }
+                let first = (waiting.iter())
+                    .position(|(ob, _)| own_unknown(ob).is_some_and(|m| untyped.contains(&m)));
+                if !progress && let Some(first) = first {
+                    if !to_the_end {
+                        let stuck = waiting.swap_remove(first);
+                        let mut kept = self.attempt.obligations.borrow_mut();
+                        kept.push(stuck.0);
+                        kept.extend(waiting.into_iter().map(|(ob, _)| ob));
+                        return Ok(Some(stuck.1));
+                    }
+                    // One at a time: the type it says may be what another
+                    // waits for.
+                    let m = own_unknown(&waiting[first].0);
+                    untyped.retain(|n| Some(*n) != m);
+                    may_take.extend(m);
+                    progress = true;
                 }
                 if !progress {
                     // A proof's error first, and as an error: its search
@@ -376,10 +449,7 @@ impl Elaborator {
                 ) {
                     continue; // already determined by unification
                 }
-                let own = match ob.meta.spine().0 {
-                    Term::Meta(m) => Some(*m),
-                    _ => None,
-                };
+                let own = own_unknown(&ob);
                 let mut goal = ob.goal.clone();
                 // Whether this is its second search, which is its last:
                 // a proof waits once, whatever a failed search leaves.
@@ -395,18 +465,37 @@ impl Elaborator {
                         waiting.push((ob, why));
                         continue;
                     }
-                    searched.remove(&m);
                     again = true;
                 }
-                progress = true;
                 let before = crate::undo::Snapshot::take(&cx);
                 let marks = Marks::of(self);
+                let open = Rc::new(Cell::new(false));
+                if own.is_some_and(|m| !may_take.contains(&m)) {
+                    cx.open_types = Some(OpenTypes(open.clone()));
+                }
                 let proved = crate::queue::counted_search(
                     &mut cx,
                     &goal,
                     crate::queue::Search::Auto,
                     |cx| prove(cx, &goal, 0),
                 );
+                if open.get()
+                    && let Some(m) = own
+                    && !matches!(&proved, Err(e) if crate::undo::fatal(e))
+                {
+                    before.restore(&mut cx);
+                    marks.put_back(self);
+                    // Progress only where it is new, so that the rounds end.
+                    progress |= untyped.insert(m);
+                    let why = untyped_error(&cx);
+                    waiting.push((ob, why));
+                    continue;
+                }
+                progress = true;
+                if let Some(m) = own {
+                    untyped.remove(&m);
+                    searched.remove(&m);
+                }
                 let proof = match proved {
                     Ok(proof) => proof,
                     Err(e) => {
@@ -792,6 +881,23 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
     }
     for level in (0..cx.level()).rev() {
         let ty = cx.types[level].clone();
+        if let Some(open) = cx.open_types.clone()
+            && matches!(
+                force(&cx.g(), ty.clone())?,
+                Value::Neutral(Head::Meta(_), _)
+            )
+        {
+            let mut fits = false;
+            attempt(cx, |cx| {
+                fits = cx.unify(&ty, &goal)?;
+                Ok(None::<()>)
+            })?;
+            if fits {
+                open.0.set(true);
+                return Err(untyped_error(cx));
+            }
+            continue;
+        }
         if attempt(cx, |cx| Ok(cx.unify(&ty, &goal)?.then_some(())))?.is_some() {
             return Ok(Term::Var(cx.level() - 1 - level));
         }

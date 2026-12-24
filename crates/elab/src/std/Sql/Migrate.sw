@@ -1,4 +1,4 @@
-import Sql.Kind (TextKind, IntegerKind, BooleanKind)
+import Sql.Kind (TextKind, IntegerKind)
 import Sql.Migrate.Mode (Plain, Quoted, Named, Tagging, Dollar, InLine, InBlock)
 import Postgres.Failure (SignInRejected, StatementRefused, Lost)
 
@@ -268,8 +268,13 @@ type Sql.Migrate.Read = {
 
 --| The kind of a column whose type has this number, if the library has
 --| one for it.
-def Sql.Migrate.kindOf (number: Text): Option Sql.Kind :=
-  [TextKind, IntegerKind, BooleanKind].find (.takes (number.toNat.getOr 0))
+def Sql.Migrate.kindOf (number: Text): Option Sql.Kind := Sql.Kind.all.find (.takes (number.toNat.getOr 0))
+
+--| What to use in place of a type the library has no kind for, by the
+--| type's number, where there is an answer.
+def Sql.Migrate.instead: (number: Text) → Text
+  | "1114" => " (it doesn't say which moment it is, only what a clock showed: make it `timestamptz`, an `Instant`)"
+  | _ => ""
 
 --| A list of names as the catalogue queries give it.
 def Sql.Migrate.names (joined: Text): List Text := if joined == "" then [] else (joined.split ',').toList
@@ -370,8 +375,8 @@ def Sql.Migrate.Catalogue.table (catalogue: Sql.Migrate.Catalogue) (name: Text):
         | Some kind => (
           Some { name = column, kind, nullable = notNull != "true", made = Sql.Migrate.isMade numbering },
           [
-            if shown ∉ ["bigint", "text",
-              "boolean"] => "${name}.${column} is ${shown}, read as ${kind.name}: what ${shown} holds less than ${kind.name} is not in the schema",
+            if shown
+              != kind.catalogued => "${name}.${column} is ${shown}, read as ${kind.name}: what ${shown} holds less than ${kind.name} is not in the schema",
             ..Sql.Migrate.numbered name column numbering
           ]
         )
@@ -382,7 +387,9 @@ def Sql.Migrate.Catalogue.table (catalogue: Sql.Migrate.Catalogue) (name: Text):
             else ""
           (
             None,
-            ["${name}.${column} is ${shown}, a type the library has no kind for: the column is left out${refused}"]
+            [
+              "${name}.${column} is ${shown}, a type the library has no kind for${Sql.Migrate.instead number}: the column is left out${refused}"
+            ]
           ))
     | _ => (None, ["${name}: a column's row was not understood"]))
   let constraints := (mine catalogue.constraints).map (Sql.Migrate.part name)
@@ -448,13 +455,9 @@ def Sql.Migrate.listed (field: Text) (items: List Text) (last: Bool): List Text 
 --| A table as the lines of a Stitchwort record, indented by four spaces.
 def Sql.Schema.Table.source (table: Sql.Schema.Table): List Text :=
   let columns := table.columns.map (column =>
-    let kind := match column.kind with
-      | TextKind => "TextKind"
-      | IntegerKind => "IntegerKind"
-      | BooleanKind => "BooleanKind"
     let nullable := if column.nullable then "True" else "False"
     let made := if column.made then ", made = True" else ""
-    "{ name = ${Sql.Migrate.literal column.name}, kind = ${kind}, nullable = ${nullable}${made} }")
+    "{ name = ${Sql.Migrate.literal column.name}, kind = ${column.kind}, nullable = ${nullable}${made} }")
   let references := table.references.map (reference =>
     "{ column = ${Sql.Migrate.literal reference.column}, target = ${Sql.Migrate.literal reference.target}, key = ${Sql.Migrate.literal reference.key} }")
   ["    {", "      name = ${Sql.Migrate.literal table.name},"]
@@ -475,6 +478,8 @@ def Sql.Migrate.Read.source (read: Sql.Migrate.Read) (space: Option Text) (heade
   let unsaid := match read.unsaid with
     | [] => []
     | notes => ["--", "-- In the database and not said below:", ..notes.map (note => "--   ${note}")]
+  let held := read.schema.tables.flatMap .columns |> .map .kind
+  let kinds := Sql.Kind.all.filter (kind => kind ∈ held)
   let lines :=
     header.map (line => "-- ${line}")
       ++ unsaid
@@ -483,7 +488,7 @@ def Sql.Migrate.Read.source (read: Sql.Migrate.Read) (space: Option Text) (heade
         | None => [])
       ++ [
         "import Std (Bool, Sql)",
-        "import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)",
+        if !kinds.isEmpty => "import Std.Sql.Kind (${(kinds.map (kind => "${kind}")).joinWith ", "})",
         "",
         "def Schema.current: Sql.Schema := {",
         "  tables = [",
@@ -1063,7 +1068,7 @@ test "Sql.Migrate: a catalogue is read into a schema, and what it can't say is k
 
 test "Sql.Migrate: a column left out that a row must give is said to stop every insert, and one the database fills in isn't" :=
   let column := (name notNull made filled: Text) =>
-    ["finishes", name, "1184", "timestamp with time zone", notNull, made, filled].map Some
+    ["finishes", name, "1114", "timestamp without time zone", notNull, made, filled].map Some
   let read := Sql.Migrate.Catalogue.read {
     relations = [[Some "finishes", Some "r"]],
     columns = [column "crossed" "true" "" "", column "seen" "true" "" "now()", column "left" "false" "" ""],
@@ -1073,10 +1078,34 @@ test "Sql.Migrate: a column left out that a row must give is said to stop every 
   }
   read.unmet == ["finishes.crossed"]
     ∧ read.unsaid
-      == ["finishes.crossed is timestamp with time zone, a type the library has no kind for: the column is left out, and since it must be given and has no default, every insert the library sends would be refused",
-        "finishes.seen is timestamp with time zone, a type the library has no kind for: the column is left out",
-        "finishes.left is timestamp with time zone, a type the library has no kind for: the column is left out"]
+      == [
+        "finishes.crossed is timestamp without time zone, a type the library has no kind for${Sql.Migrate.instead "1114"}: the column is left out, and since it must be given and has no default, every insert the library sends would be refused",
+        "finishes.seen is timestamp without time zone, a type the library has no kind for${Sql.Migrate.instead "1114"}: the column is left out",
+        "finishes.left is timestamp without time zone, a type the library has no kind for${Sql.Migrate.instead "1114"}: the column is left out"
+      ]
     ∧ read.refusals.isSome
+    ∧ Sql.Migrate.instead "1114"
+      == " (it doesn't say which moment it is, only what a clock showed: make it `timestamptz`, an `Instant`)"
+
+test "Sql.Migrate: columns of moments and days are in the schema file, which imports the kinds it uses" :=
+  let read := Sql.Migrate.Catalogue.read {
+    relations = [[Some "races", Some "r"]],
+    columns = [
+      ["races", "day", "1082", "date", "true", "", ""].map Some,
+      ["races", "began", "1184", "timestamp with time zone", "false", "", ""].map Some,
+      ["races", "ended", "1184", "timestamp(3) with time zone", "false", "", ""].map Some
+    ],
+    constraints = [],
+    indexes = [],
+    triggers = []
+  }
+  let source := read.source None []
+  source.contains "import Std.Sql.Kind (InstantKind, DateKind)\n"
+    ∧ source.contains "{ name = \"day\", kind = DateKind, nullable = False }"
+    ∧ source.contains "{ name = \"began\", kind = InstantKind, nullable = True }"
+    ∧ read.unsaid
+      == ["races.ended is timestamp(3) with time zone, read as timestamptz: what timestamp(3) with time zone holds less than timestamptz is not in the schema"]
+    ∧ read.refusals == None
 
 test "Sql.Migrate: a schema file's migrations are laid out as the formatter lays them" :=
   let hash := "2a0e4fc514a7355343daaab507d182f299f3d9ab9c9f650839ffd95ebdae4fad"

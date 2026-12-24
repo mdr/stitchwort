@@ -1,8 +1,8 @@
-import Sql.Value (Null, Words, Whole, Flag)
-import Sql.Kind (TextKind, IntegerKind, BooleanKind)
+import Sql.Value (Null, Words, Whole, Flag, Moment, Day)
+import Sql.Kind (TextKind, IntegerKind, BooleanKind, InstantKind, DateKind)
 import Sql.Piece (Raw, Hole)
 import Sql.Clash (Taken, Missing, StillUsed, CantHold, IsMade)
-import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra, NotOne)
+import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfReach, Extra, NotOne)
 
 --| `Sql`: a database's tables, queries and writes as values. Each query
 --| and write holds two things: the statement that would be sent (names
@@ -82,6 +82,7 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra, N
 --| order with a limit (`Sql.Ordered`, from `orderBy`). `Sql/Totals.sw`:
 --| counts, sums, least and greatest, overall and for each group.
 --| `Sql/Schema.sw`: a table compared with the database's schema.
+--| `Sql/Times.sw`: the text of a moment and of a day.
 --| `Sql/Made.sw`: an insert whose key the database makes (`Sql.Add`).
 --| `Sql/Laws.sw`, `Sql/JoinLaws.sw` and `Sql/MadeLaws.sw`: the theorems.
 --|
@@ -93,30 +94,52 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra, N
 -- docs/proposals/sql-library.md is the design; database-approaches.md
 -- (approach 3) the evidence. D4201-D4203.
 
---| A value as a database is sent it: null, text, a whole number or a
---| truth value. Values travel beside a statement's text, never inside it.
+--| A value as a database is sent it: null, text, a whole number, a truth
+--| value, a moment or a day. Values travel beside a statement's text, never inside it.
 type Sql.Value =
   | Null
   | Words (text: Text)
   | Whole (number: Int)
   | Flag (flag: Bool)
+  | Moment (instant: Instant)
+  | Day (date: Date)
 
---| What a column holds.
-type Sql.Kind = | TextKind | IntegerKind | BooleanKind
+--| What a column holds: text, whole numbers, truth values, moments
+--| ([`Instant`]) or days ([`Date`]).
+type Sql.Kind = | TextKind | IntegerKind | BooleanKind | InstantKind | DateKind
 
---| The kind's name in SQL: `text`, `bigint` or `boolean`.
+--| Every kind there is ([`Sql.Kind.allAre`]).
+def Sql.Kind.all: List Sql.Kind := [TextKind, IntegerKind, BooleanKind, InstantKind, DateKind]
+
+--| No kind is missing from [`Sql.Kind.all`].
+theorem Sql.Kind.allAre ∀ (kind: Sql.Kind): kind ∈ Sql.Kind.all := cases
+
+--| The kind's name in SQL: `text`, `bigint`, `boolean`, `timestamptz` or
+--| `date`.
 def Sql.Kind.name: (kind: Sql.Kind) → Text
   | TextKind => "text"
   | IntegerKind => "bigint"
   | BooleanKind => "boolean"
+  | InstantKind => "timestamptz"
+  | DateKind => "date"
+
+--| The kind's type as PostgreSQL's catalogue spells it, when it holds
+--| all that the kind does: a `timestamp(3) with time zone` is of the kind
+--| `timestamptz` and holds less.
+def Sql.Kind.catalogued: (kind: Sql.Kind) → Text
+  | InstantKind => "timestamp with time zone"
+  | kind => kind.name
 
 --| A written value as a database sends it back: null, or its text. A
---| whole number comes as its digits and a truth value as `t` or `f`.
+--| whole number comes as its digits, a truth value as `t` or `f`, a moment as
+--| `2026-12-24 14:08:01.5+00` and a day as `2026-12-24`.
 def Sql.Value.sent: (value: Sql.Value) → Option Text
   | Null => None
   | Words text => Some text
   | Whole number => Some number.toText
   | Flag flag => Some (if flag then "t" else "f")
+  | Moment instant => Some (Sql.Times.moment instant)
+  | Day date => Some (Sql.Times.day date)
 
 --| What was wrong with a column of a row a database sent. It never holds
 --| the value itself, which may be private.
@@ -127,26 +150,35 @@ type Sql.Wrong =
   | IsNull
   | Negative
   | Unreadable
+  | OutOfReach (kind: Sql.Kind)
   | Extra
   | NotOne (rows: Nat)
 
 --| The type number a database gives a column of this kind when the
---| library made it: `text` 25, `bigint` 20, `boolean` 16.
+--| library made it: `text` 25, `bigint` 20, `boolean` 16, `timestamptz`
+--| 1184, `date` 1082.
 def Sql.Kind.number: (kind: Sql.Kind) → Nat
   | TextKind => 25
   | IntegerKind => 20
   | BooleanKind => 16
+  | InstantKind => 1184
+  | DateKind => 1082
 
 --| Whether a column with this type number is read as the kind: `text`
 --| and `varchar` (25, 1043) as text, `smallint`, `integer` and `bigint`
---| (21, 23, 20) as whole numbers, `boolean` (16) as truth values.
+--| (21, 23, 20) as whole numbers, `boolean` (16) as truth values,
+--| `timestamptz` (1184) as moments, `date` (1082) as days. A `timestamp`
+--| (1114) is none of them: it is a clock on some wall, and which moment it
+--| means depends on where the wall is.
 def Sql.Kind.takes: (kind: Sql.Kind) → (number: Nat) → Bool
   | TextKind, number => number == 25 || number == 1043
   | IntegerKind, number => number == 20 || number == 21 || number == 23
   | BooleanKind, number => number == 16
+  | InstantKind, number => number == 1184
+  | DateKind, number => number == 1082
 
---| A type a column that is never null can hold: `Text`, `Nat`, `Int` and
---| `Bool`. `write` is the value sent and `text` the text a database sends
+--| A type a column that is never null can hold: `Text`, `Nat`, `Int`,
+--| `Bool`, `Instant` and `Date`. `write` is the value sent and `text` the text a database sends
 --| back for it; `read` reads such a text; `fits` says whether a database
 --| can hold the value at all. The laws: what is written comes back as
 --| `text`, and reading that gives the value again.
@@ -221,6 +253,38 @@ instance Sql.Plain.ofBool: Sql.Plain Bool := {
   back = flag => cases
 }
 
+--| A moment, as `timestamptz`, to the microsecond, which is as fine as
+--| the database's. Moments of the years 1 to 9999 fit. What else the
+--| database can hold (`infinity`, a year before 1 or after 9999) is not
+--| read.
+instance Sql.Plain.ofInstant: Sql.Plain Instant := {
+  kind = InstantKind,
+  write = instant => Moment instant,
+  text = Sql.Times.moment,
+  read = text =>
+    match Sql.Times.readMoment text with
+      | Some instant => Ok instant
+      | None => Err (OutOfReach InstantKind),
+  fits = .inTextRange,
+  sentAs = instant => byComputing,
+  back = instant => rewrite Sql.Times.readMomentBack instant
+}
+
+--| A day, as `date`. Days of the years 1 to 9999 fit, and `infinity` or
+--| another year in the column is not read.
+instance Sql.Plain.ofDate: Sql.Plain Date := {
+  kind = DateKind,
+  write = date => Day date,
+  text = Sql.Times.day,
+  read = text =>
+    match Sql.Times.readDay text with
+      | Some date => Ok date
+      | None => Err (OutOfReach DateKind),
+  fits = Sql.Times.dayFits,
+  sentAs = date => byComputing,
+  back = date => rewrite Sql.Times.readDayBack date
+}
+
 --| A type a column can hold: a [`Sql.Plain`] type, or an `Option` of one
 --| for a column that may be null (so there is no column of an `Option`
 --| of an `Option`). `read` reads what a database sends back, a text or
@@ -254,6 +318,10 @@ instance Sql.Stored.int: Sql.Stored Int := Sql.Stored.ofPlain
 
 instance Sql.Stored.bool: Sql.Stored Bool := Sql.Stored.ofPlain
 
+instance Sql.Stored.instant: Sql.Stored Instant := Sql.Stored.ofPlain
+
+instance Sql.Stored.date: Sql.Stored Date := Sql.Stored.ofPlain
+
 instance Sql.Stored.option [auto plain: Sql.Plain a]: Sql.Stored (Option a) := {
   kind = plain.kind,
   nullable = True,
@@ -272,8 +340,8 @@ instance Sql.Stored.option [auto plain: Sql.Plain a]: Sql.Stored (Option a) := {
 }
 
 --| A type whose order the database and the program agree on, so that a
---| column of it can be compared and sorted by: numbers and truth values
---| (false first), and an `Option` of one, where a null comes after every
+--| column of it can be compared and sorted by: numbers, truth values
+--| (false first), moments and days (earlier first), and an `Option` of one, where a null comes after every
 --| value, as it does in PostgreSQL's ascending order. A value's place is
 --| a list of numbers, compared as lists are.
 --|
@@ -288,6 +356,10 @@ instance Sql.Ranked.nat: Sql.Ranked Nat := { rank = n => (0, [n.toInt]) }
 instance Sql.Ranked.int: Sql.Ranked Int := { rank = n => (0, [n]) }
 
 instance Sql.Ranked.bool: Sql.Ranked Bool := { rank = flag => (0, [if flag then 1 else 0]) }
+
+instance Sql.Ranked.instant: Sql.Ranked Instant := { rank = instant => (0, [instant.sinceEpoch]) }
+
+instance Sql.Ranked.date: Sql.Ranked Date := { rank = date => (0, [date.days]) }
 
 instance Sql.Ranked.option [auto ranked: Sql.Ranked a]: Sql.Ranked (Option a) := {
   rank = match
@@ -421,6 +493,8 @@ def Sql.Unread.words (unread: Sql.Unread): Text :=
     | IsNull => "${place}: a null, and the type here is not an Option"
     | Negative => "${place}: a negative number, and the type here is Nat"
     | Unreadable => "${place}: the value is not of the column's kind"
+    | OutOfReach kind =>
+      "${place}: a value that is no ${kind.name} the library reads: only the years 1 to 9999 in UTC are, not `infinity`, a year BC or a later year"
     | Extra => "${place}: a column the table doesn't have"
     | NotOne rows => "${place}: ${rows} rows where exactly one was expected"
 
@@ -533,7 +607,8 @@ def Sql.Test.on (check: Sql.Test a) (of: FieldOf row a): Sql.Condition row :=
   { pieces = check.pieces (Sql.name (Sql.column of).name), truth = check.truth ∘ of.get }
 
 --| What is sent in place of a comparison with a value no column can
---| hold (a text with U+0000, a number outside `bigint`), which a database
+--| hold (a text with U+0000, a number outside `bigint`, a year after
+--| 9999), which a database
 --| would answer with an error: the comparison's answer is known without
 --| the value. `passes` says whether every value tested passes it, or
 --| none; either way a null is still unknown, as the comparison itself
@@ -558,8 +633,9 @@ def Sql.notNull: Sql.Test (Option a) :=
   { pieces = subject => [Raw (subject ++ " is not null")], truth = y => Some y.isSome }
 
 --| Whether a ranked value no column can hold is above everything a
---| column can: such a value is a number outside `bigint`, past its top or
---| below its bottom.
+--| column can: such a value is a number outside `bigint`, or a moment or
+--| day outside the years 1 to 9999, past the top or below the bottom, and
+--| 0 (for a day, 1 January 1970) is between the two.
 def Sql.Ranked.above [auto ranked: Sql.Ranked a] (x: a): Bool := match (ranked.rank x).snd with
   | [place, .._] => 0 ≤ place
   | [] => True
@@ -736,10 +812,12 @@ type Sql.Table (db: Type) (row: Type) = {
 }
 
 --| What stops a column from referring to another: that the two hold
---| different kinds, said in words with both columns named. A database
---| makes no reference between them (PostgreSQL: "Key columns … are of
---| incompatible types"), and no value of the one is ever equal to a value
---| of the other. Whether either may be null doesn't matter.
+--| different kinds, said in words with both columns named. No value of the
+--| one is ever equal to a value of the other here, and a database makes no
+--| reference between them (PostgreSQL: "Key columns … are of incompatible
+--| types"), but for a `date` and a `timestamptz`: PostgreSQL allows that
+--| one, and it is refused here on purpose. Whether either may be null
+--| doesn't matter.
 def Sql.linkFaults (table: Text) (column: Sql.Field from) (target: Text) (key: Sql.Field to): List Text := [
   if column.kind
     != key.kind => "${table}.${column.name} is ${column.kind.name} and ${target}.${key.name} is ${key.kind.name}: a column can only refer to one of its own kind"
@@ -1052,8 +1130,8 @@ def Sql.Condition.notTrue (condition: Sql.Condition row): Sql.Condition row :=
   { pieces = [Raw "(", ..condition.pieces] ++ [Raw ") is not true"], truth = r => Some (!(condition.holds r)) }
 
 --| The first column whose value in the row a database can't hold, as the
---| refusal: a text with the character U+0000, or a number outside
---| `bigint`.
+--| refusal: a text with the character U+0000, a number outside `bigint`,
+--| or a moment or day outside the years 1 to 9999.
 def Sql.Table.unfit (table: Sql.Table db row) (new: row): Option Sql.Clash :=
   (table.columns.find (field => !(field.fits new))).map (field => CantHold table.name field.name)
 

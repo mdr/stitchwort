@@ -497,6 +497,8 @@ theorem Sql.Value.sentOfPresent ∀ (value: Sql.Value) (present: value.isNull = 
     | Sql.Value.Words text => byComputing
     | Sql.Value.Whole number => byComputing
     | Sql.Value.Flag flag => byComputing
+    | Sql.Value.Moment instant => byComputing
+    | Sql.Value.Day date => byComputing
 
 --| The cells written for a right row that was found are not those of no
 --| row: the column the join is on has a value, since a null goes with

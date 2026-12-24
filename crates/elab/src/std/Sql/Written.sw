@@ -820,6 +820,10 @@ instance Sql.Given.int: Sql.Given Int := Sql.Given.one
 
 instance Sql.Given.bool: Sql.Given Bool := Sql.Given.one
 
+instance Sql.Given.instant: Sql.Given Instant := Sql.Given.one
+
+instance Sql.Given.date: Sql.Given Date := Sql.Given.one
+
 instance Sql.Given.option [auto plain: Sql.Plain a]: Sql.Given (Option a) := Sql.Given.one
 
 instance Sql.Given.pair [auto first: Sql.Given a] [auto second: Sql.Given b]: Sql.Given (a, b) := first.and second
