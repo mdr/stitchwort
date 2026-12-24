@@ -428,7 +428,7 @@ pub fn perform(state: &mut HostState, name: &str, argument: Wire) -> Option<Wire
         trace::started(op.name, &asked);
     }
     let answer = body(state, argument);
-    trace::done(op.name, &asked, &trace::size(&answer));
+    trace::done(op.name, &asked, &trace::answered(op.name, &answer));
     Some(answer)
 }
 

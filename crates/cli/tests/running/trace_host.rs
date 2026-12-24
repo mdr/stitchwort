@@ -49,7 +49,7 @@ const TRACE: &str = r#"the program's own words
 [host] env.get(variable "TRACED_TOKEN") => 11 characters
 [host] print(13 characters) => nothing
 [host] file.write(path "kept.txt", 11 characters) => [a number]
-[host] file.read(path "missing.txt") => [a number]
+[host] file.read(path "missing.txt") => error NotFound
 [host] wire.echo(11 characters) => 11 characters
 [host] net.listen(host "127.0.0.1", port 0) => [a number, a number]
 [host] net.connect(host "127.0.0.1", port PORT, a number) started
