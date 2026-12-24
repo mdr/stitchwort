@@ -1,0 +1,5 @@
+# A type or ability named like the first part of a project namespace doesn't
+# hide it from an import: nothing inside the type is called `Schema`, so
+# `Shop.Schema` is the namespace. Where the type does hold the name
+# (`import Kind.Size` in Desk), the type's comes first.
+sources: [src]

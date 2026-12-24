@@ -3,7 +3,7 @@
 namespace Village
 
 import Std (Bool, Sql)
-import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)
+import Std.Sql.Kind (TextKind, IntegerKind)
 
 def Schema.current: Sql.Schema := {
   tables = [

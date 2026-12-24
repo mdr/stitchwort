@@ -263,6 +263,9 @@ pub struct Ctx<'e> {
     /// The left side of the `∧` or `∨` whose right side asked for the
     /// automatic argument being proved, for `E-AUTO-STUCK` (`auto.rs`).
     pub(crate) auto_beside: Option<Rc<crate::auto::Beside>>,
+    /// Set while a queued automatic argument that can still wait is
+    /// searched for ([`crate::auto::OpenTypes`]).
+    pub(crate) open_types: Option<crate::auto::OpenTypes>,
     /// Whether [`crate::auto::decide`] also matches a proposition as
     /// written when the decision it finds for the computed form is stuck:
     /// set only while `auto` retries a stuck goal as written, so the parts
@@ -504,6 +507,7 @@ impl Saved {
             auto_call: None,
             by_computing_field: None,
             auto_beside: None,
+            open_types: None,
             parts_as_written: false,
             failure_skips_rule: false,
             in_rule_proof: false,

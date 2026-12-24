@@ -774,6 +774,10 @@ impl Elaborator {
                 (before, defs_before, datas_before),
                 (shadow, gathered, def_record),
             );
+            if !namespace.is_some_and(|ns| self.interface_pass_of(ns)) {
+                let new = diagnostics.iter().skip(before);
+                crate::progress::note_errors(new.map(|(_, d)| d));
+            }
             // A component that checked leaves the metavariables of its last
             // pass over its own bodies, already zonked out of what it
             // admitted: no later component's terms mention them.

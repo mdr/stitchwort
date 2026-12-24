@@ -1,0 +1,20 @@
+#!/bin/sh
+# unread.sw on a throwaway PostgreSQL (SW-8142 review). PostgreSQL's tools on PATH:
+#   nix shell --inputs-from . nixpkgs#postgresql -c sh unread.sh STITCHWORT STD DATA   (beside unread.sw; here both are kept as .txt) [PORT]
+# DATA is a folder that doesn't exist yet. The server is stopped by this script.
+set -u
+stitchwort=$1
+std=$2
+data=$3
+port=${4:-55493}
+here=$(cd "$(dirname "$0")" && pwd)
+initdb -D "$data" -A trust -U desk -E UTF8 --locale=C > /dev/null || exit 1
+pg_ctl start -w -D "$data" -l "$data/server.log" \
+  -o "-c listen_addresses=127.0.0.1 -c port=$port -c unix_socket_directories=" > /dev/null || exit 1
+createdb -h 127.0.0.1 -p "$port" -U desk desk
+# A row some other program wrote: a negative number where the service's type says Nat.
+psql -h 127.0.0.1 -p "$port" -U desk -d desk -q -c "create table jobs (id bigint primary key, pence bigint not null); insert into jobs values (1, -5)"
+STITCHWORT_STD_DIR="$std" "$stitchwort" run "$here/unread.sw" -- "$port"
+echo "jobs as psql reads them afterwards (id|pence):"
+psql -h 127.0.0.1 -p "$port" -U desk -d desk -At -c "select id, pence from jobs order by id" | sed 's/^/  /'
+pg_ctl stop -m fast -D "$data" > /dev/null

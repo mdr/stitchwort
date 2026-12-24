@@ -188,7 +188,9 @@
 //! A case nothing closes, with nothing left to split, is `E-CASES`, showing
 //! the path of choices to it and the hypotheses in scope (only the latest
 //! copy of each, as generalising copies them). More than [`CASES`] cases, or
-//! more than [`STEPS`] evaluation steps, is `E-CASES-BUDGET`.
+//! more than [`STEPS`] evaluation steps, is `E-CASES-BUDGET`. A `cases`
+//! that failed is asked again by whatever elaborates the proof around it
+//! another way; asked the same, it gives what it gave ([`cases_failed`]).
 
 use num_bigint::BigUint;
 use std::cell::{Cell, RefCell};
@@ -206,6 +208,8 @@ use stitchwort_core::{DataId, Icit, Name, Sort, Term, Value};
 use stitchwort_syntax::ast::{self, Alt, Expr, Pattern};
 use stitchwort_syntax::{Diagnostic, Span};
 
+use crate::auto::Marks;
+use crate::cases_failed::{self, Asked, Found};
 use crate::check::{Ctx, Result, builtin_ctor, builtin_data, builtin_def};
 use crate::trace::case_phase;
 
@@ -751,20 +755,93 @@ fn attempt(
     (thrifty, or_first, last): (bool, bool, Last),
     (out_of_cases, split_or, wants): (&Cell<bool>, &Cell<bool>, &Wants),
 ) -> Result<Term> {
+    let plain = targets.is_empty() && body.is_none() && cx.cases.is_none();
+    if !plain {
+        let snapshot = crate::undo::Snapshot::take(cx);
+        let result = attempt_once(
+            cx,
+            targets,
+            body,
+            span,
+            expected,
+            (thrifty, or_first, last),
+            (out_of_cases, split_or, wants),
+        );
+        if result.is_err() {
+            snapshot.restore(cx);
+        }
+        return result;
+    }
+    let asked = Asked {
+        span,
+        kind: (thrifty, or_first, last as u8),
+    };
+    let found = match cases_failed::known(cx, asked, expected) {
+        Some(found) => {
+            crate::metrics::collect("cases: known to fail");
+            found
+        }
+        None => match attempt_plain(cx, asked, expected, (thrifty, or_first, last))? {
+            Ok(term) => return Ok(term),
+            Err(found) => *found,
+        },
+    };
+    out_of_cases.set(found.out_of_cases);
+    split_or.set(split_or.get() || found.split_or);
+    wants.closing.set(wants.closing.get() || found.wants.0);
+    wants.inside.set(wants.inside.get() || found.wants.1);
+    found.marks.set(cx.e);
+    Err(found.error)
+}
+
+/// [`attempt`]'s try of a `cases` with no `t` and no named values: the
+/// proof, or what the failure gave, kept for the next time the same is
+/// asked where it took long ([`cases_failed`]). What fails for good is an
+/// error.
+fn attempt_plain(
+    cx: &mut Ctx,
+    asked: Asked,
+    expected: &Value,
+    kind: (bool, bool, Last),
+) -> Result<std::result::Result<Term, Box<Found>>> {
     let snapshot = crate::undo::Snapshot::take(cx);
+    let marks = Marks::default().put_back(cx.e);
+    let (out_of_cases, split_or) = (Cell::new(false), Cell::new(false));
+    let wants = Wants::default();
+    let before = cx.g().machine.budget.total_work();
     let result = attempt_once(
         cx,
-        targets,
-        body,
-        span,
+        &[],
+        &None,
+        asked.span,
         expected,
-        (thrifty, or_first, last),
-        (out_of_cases, split_or, wants),
+        kind,
+        (&out_of_cases, &split_or, &wants),
     );
-    if result.is_err() {
-        snapshot.restore(cx);
+    let steps = cx.g().machine.budget.total_work() - before;
+    let marks = marks.put_back(cx.e);
+    let error = match result {
+        Err(e) if !crate::undo::fatal(&e) => e,
+        result => {
+            marks.set(cx.e);
+            if result.is_err() {
+                snapshot.restore(cx);
+            }
+            return result.map(Ok);
+        }
+    };
+    snapshot.restore(cx);
+    let found = Found {
+        error,
+        marks,
+        out_of_cases: out_of_cases.get(),
+        split_or: split_or.get(),
+        wants: (wants.closing.get(), wants.inside.get()),
+    };
+    if steps >= cases_failed::WORTH_KEEPING {
+        cases_failed::keep(cx, asked, expected, found.clone());
     }
-    result
+    Ok(Err(Box::new(found)))
 }
 
 fn attempt_once(

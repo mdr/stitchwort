@@ -55,3 +55,14 @@ on 24 Dec 2026. With the database stopped each request was a 500 within
 5 ms (the connection is refused at once) and the service printed the
 reason; after the start the next request connected again and was a 200 in
 31 ms, with no restart of the service.
+
+## A row that doesn't read (SW-8181)
+
+A `bigint` column typed `Nat` can hold a negative number that another
+program wrote. A read that meets it is a `Fail` made by the library's
+`fetch`, not by the handler. The review of SW-8142 showed a transaction
+whose body caught it and was then saved. Now `fetch` tells the handler
+(`Sql.Mark.Spoil`), which rolls the transaction back and fails it whatever
+the body does next. `refused.sh` ends with this case: read with pipes and
+as SQL text, the body returning and refusing; `refused-output.txt` has what
+it printed.

@@ -317,6 +317,11 @@ pub(crate) trait QualifierLevels {
     fn short_keys(&self, first: &str, found: &Self::Short) -> Vec<Option<String>> {
         vec![self.short_key(first, found)]
     }
+    /// Whether anything is declared inside `key`.
+    fn holds_names(&self, key: &str) -> bool;
+    /// Whether `path`, read as a full name, is a project namespace or lies
+    /// inside one.
+    fn in_project(&self, path: &str) -> bool;
 }
 
 pub(crate) fn qualifier<L: QualifierLevels>(levels: &L, first: &str) -> Qualifier<L::Short> {
@@ -449,6 +454,14 @@ impl<'e> QualifierLevels for CheckingLevels<'e> {
             Resolved::Missing => Vec::new(),
         }
     }
+
+    fn holds_names(&self, key: &str) -> bool {
+        self.0.scope.is_namespace(key)
+    }
+
+    fn in_project(&self, path: &str) -> bool {
+        self.0.longest_namespace(path, true).is_some()
+    }
 }
 
 /// The namespace key an import's path names, resolved like a qualifier
@@ -456,6 +469,11 @@ impl<'e> QualifierLevels for CheckingLevels<'e> {
 /// is the file's namespace as a key prefix (`Day05.`, or nothing). `None` if
 /// the path's first component names nothing. One routine for checking and the
 /// project pre-pass.
+///
+/// The path's first component may be both a name here (the namespace's own
+/// type `Shop`, say) and the start of a project namespace (`Shop.Schema`).
+/// The name here decides if anything is declared inside what the path then
+/// means; otherwise the path is the project namespace's full name.
 pub(crate) fn import_target<L: QualifierLevels>(
     levels: &L,
     path: &str,
@@ -477,10 +495,14 @@ pub(crate) fn import_target<L: QualifierLevels>(
         Qualifier::Project => first.to_string(),
         Qualifier::Library => format!("Std.{first}"),
     };
-    Some(match rest {
+    let key = match rest {
         Some(rest) => format!("{base}.{rest}"),
         None => base,
-    })
+    };
+    if key != path && !levels.holds_names(&key) && levels.in_project(path) {
+        return Some(path.to_string());
+    }
+    Some(key)
 }
 
 /// What `import K (..)` brings, for a file of namespace `own` (docs/proposals/
@@ -3686,6 +3708,11 @@ impl Elaborator {
                 d = d.with_note(note).with_import(parent, first);
             }
         }
+        if d.import_data().is_none()
+            && let Some((note, ns, first)) = self.declared_elsewhere_note(&name.text)
+        {
+            d = d.with_note(note).with_import(ns, first);
+        }
         // A library type outside the prelude (D266).
         if !name.text.contains('.')
             && !self.unit.loading_prelude
@@ -3804,6 +3831,47 @@ impl Elaborator {
             }
         }
         d
+    }
+
+    /// For an unknown `T.f…` whose `T` means nothing here: the project
+    /// namespace that declares `T.f`, with the note saying so, and `T`, the
+    /// item to import. `T` needn't be a type there: `def Items.table` alone
+    /// makes `Items` a name that `import N (Items)` brings.
+    fn declared_elsewhere_note(&self, name: &str) -> Option<(String, String, String)> {
+        let (first, _) = name.split_once('.')?;
+        if self.unit.loading_prelude
+            || !matches!(
+                qualifier(&CheckingLevels(self, true), first),
+                Qualifier::Missing
+            )
+        {
+            return None;
+        }
+        // `Items.first.id` reads a field of `Items.first`.
+        let (declared, mut found) = std::iter::successors(Some(name), |n| parent(n))
+            .take_while(|n| n.contains('.'))
+            .find_map(|n| {
+                let mut found = self.session.project.declaring(n);
+                found.retain(|ns| self.makes_no_cycle(ns));
+                (!found.is_empty()).then_some((n, found))
+            })?;
+        let ns = found.remove(0);
+        let mut note = format!("`{ns}` declares `{declared}`: add `import {ns} ({first})`");
+        let file = self.current_file();
+        let everything = (self.unit.module.namespace.is_some())
+            .then(|| self.scope.extenders.get(file))
+            .flatten()
+            .is_some_and(|e| e.namespaces.contains(&ns));
+        if everything {
+            note.push_str(&format!(
+                ", since `import {ns} (..)` brings only names declared without a dot"
+            ));
+        }
+        if !found.is_empty() {
+            let others: Vec<String> = found.iter().take(2).map(|q| format!("`{q}`")).collect();
+            note.push_str(&format!(" (also declared in {})", others.join(", ")));
+        }
+        Some((note, ns, first.to_string()))
     }
 
     /// Whether a bare unknown name is worth suggesting the library name
@@ -3970,14 +4038,6 @@ impl Elaborator {
                         self.wildcard_failed(import);
                         continue;
                     }
-                    if let Some(d) = self.import_hidden_by_own(import) {
-                        diagnostics.push(d);
-                        self.scope
-                            .import_failed
-                            .extend(import.items.iter().map(|i| i.local().text.clone()));
-                        self.wildcard_failed(import);
-                        continue;
-                    }
                     let mut d = error(
                         "E-IMPORT-UNKNOWN",
                         import.path.span,
@@ -4073,7 +4133,15 @@ impl Elaborator {
                                     self.scope.import_failed.insert(item.text.clone());
                                     self.scope.import_failed.insert(name.text.clone());
                                 }
-                                None => diagnostics.push(self.import_unknown(&namespace, name)),
+                                None => {
+                                    let mut d = self.import_unknown(&namespace, name);
+                                    if let Some(note) =
+                                        self.hides_project_namespace(import, &namespace)
+                                    {
+                                        d = d.with_note(note);
+                                    }
+                                    diagnostics.push(d);
+                                }
                             }
                             continue;
                         }
@@ -4257,34 +4325,20 @@ impl Elaborator {
             .filter(|k| k == STD || self.scope.is_namespace(k))
     }
 
-    /// The error for `import` where its path is a namespace of the project
-    /// that something this namespace declares hides: with an `ability Routing`
-    /// here, `Routing.Base` is looked for inside the ability.
-    fn import_hidden_by_own(&self, import: &Import) -> Option<Diagnostic> {
+    /// What to say of an import that found nothing in `namespace`, one of
+    /// this namespace's own names, where its path is a project namespace's
+    /// full name too: with a type `Shop` here, `import Shop (x)` looks in
+    /// the type.
+    fn hides_project_namespace(&self, import: &Import, namespace: &str) -> Option<String> {
         let path = &import.path.text;
-        let (first, rest) = path.split_once('.')?;
-        if !self.session.project.is_namespace(path) {
+        if namespace == path || !self.session.project.is_namespace(path) {
             return None;
         }
-        let found = import_target(&CheckingLevels(self, false), path, self.root())?;
-        let own = found.strip_suffix(rest)?.strip_suffix('.')?;
-        if own == first || !own.starts_with(self.root()) {
-            return None;
-        }
-        let d = error(
-            "E-IMPORT-UNKNOWN",
-            import.path.span,
-            format!("`{own}` hides the namespace `{path}` here"),
-        );
-        // Nothing is stored for a name that only others start with.
-        let d = match self.scope.stored(own) {
-            Some((_, span)) => d.with_label(*span, format!("`{first}` is declared here")),
-            None => d,
-        };
-        Some(d.with_note(format!(
-            "an import's path starts from this namespace's own names, so `{path}` is looked for \
-             inside `{own}`: give that another name, or declare it in another namespace"
-        )))
+        Some(format!(
+            "`{path}` here is `{}`, not the project's namespace `{path}`: an import's path starts \
+             from this namespace's own names, so give that another name to import from the namespace",
+            display(namespace)
+        ))
     }
 
     /// Records that `import`, if it's a `(..)`, failed with an error of its
@@ -4354,7 +4408,11 @@ impl Elaborator {
                 }
             }
             Some(WildcardSource::Refused(refusal)) => {
-                diagnostics.push(self.refused_wildcard(&refusal, k, &import.path));
+                let mut d = self.refused_wildcard(&refusal, k, &import.path);
+                if let Some(note) = self.hides_project_namespace(import, k) {
+                    d = d.with_note(note);
+                }
+                diagnostics.push(d);
                 (self.scope.wildcard_failed.entry(file))
                     .or_insert_with(|| (import.path.text.clone(), import.path.span));
             }
@@ -4612,9 +4670,17 @@ impl Elaborator {
                 name.span,
                 format!("there's no type `{ty}`"),
             )
-            .with_note(
-                "`import N (T.f)` imports the function `f` that namespace `N` adds to the type `T`",
-            );
+            .with_note(if self.scope.get(&format!("{namespace}.{}", name.text)).is_some() {
+                let ns = display(namespace);
+                format!(
+                    "`{ns}` declares `{}`, but `{ty}` isn't a type: write `import {ns} ({ty})`, \
+                     which brings every name that starts `{ty}.`",
+                    name.text
+                )
+            } else {
+                "`import N (T.f)` imports the function `f` that namespace `N` adds to the type `T`"
+                    .to_string()
+            });
         }
         let mut d = error(
             "E-IMPORT-UNKNOWN",

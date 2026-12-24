@@ -261,57 +261,78 @@ did them.
 
 ## 6. Pieces that may fail (SW-8142)
 
-**The problem.** The model never answers with a `Fail`, so what a handler does after it catches one is in no
-proof. For now the documentation says so, and says to let the `Fail` end the request.
+**The problem.** The model never answers with a `Fail`, so `Sql.keeps` says nothing of what a handler does
+after it catches one.
 
-**The change.** Each piece may also fail. There are two ways: nothing was saved, or it was saved and nobody
-knows. The second is for a lone write *and* for a transaction whose `COMMIT` lost its answer.
+**The change.** A second statement, `Sql.keepsThroughFailures`, in `std/Sql/Failures.sw`. Each piece may also
+fail. The program is told why, and the piece was not saved, or was saved with nobody knowing, perhaps only
+after the program has gone on. The laws about mixtures are in `std/Sql/FailuresLaws.sw`, with no axioms
+**[run]**.
 
-```
-type Sql.Pieces db a =
-  | Last left answer | Then left rest                                          -- as now
-  | MayFail (well: Sql.Pieces db a) (failed: Text → Sql.Pieces db a)           -- it goes well, or the program is told why not
-```
+**What it does [run: `examples/accept/sql-keeps-failures.sw`].** The review's handler, which marks a job done
+after a failed read, is proved to break the rule. The same code inside a transaction is proved to keep it. So
+is a handler that tells the caller to try again, and one that looks whether its write arrived before it saves
+again.
 
-`Sql.pieces` answers each operation both ways. After a failure inside a transaction every later operation
-there fails too, and the transaction ends with nothing saved, as `Sql.overPostgres` has it.
-`Sql.Pieces.Keeps` asks for both: `| MayFail well failed => well.Keeps … ∧ ∀ (why: Text) => (failed why).Keeps …`.
+**What it costs an ordinary handler: nothing in the proof.** Only the statement changes, by one more
+parameter, `why: Text` **[run]**.
 
-**What it does [run: `may-fail.sw.txt`].** The review's handler, which marks a job done after a failed read,
-is proved to break the rule. The same code inside a transaction is proved to keep it.
-
-**Do the two services' proofs go through? Yes, both [run].** No new lemma and no new reasoning. A
-handler that lets a `Fail` end the request leaves the state it found or the state it saved, and the proof
-has both facts already:
-
-```
-| Ok (id, after) =>
-  let kept := bookCharged …                        -- all there was before
-  (kept, (why => (before, (_ => kept))))           -- it went well; it failed, not saved; it failed, saved
-| Err clash => (before, (why => before))
-```
-
-| The theorem about every request | now | with failures |
+| Theorem | lines of proof with `Sql.keeps` | with failures |
 |---|---|---|
-| the workshop, 5 routes | 33 lines | 44 |
-| the race, 8 routes | 82 lines | 104 |
+| the workshop, every request and every mixture | as it is | no line changed but the call `(request way now why => …)` |
+| the race, the same | as it is | the same |
+| a handler with a gap | `now kept => …` | `now why kept => …` |
+| a handler that goes on after a `Fail` | the failure isn't seen | a pair: gone well, and `now why kept => …` |
 
-**What it costs an ordinary handler.** A read, or a write that clashed, costs `(before, (why => before))` for
-`before`. A saved write costs a line or two. A transaction costs a pair for its start, one for each operation
-in it and one for its end, nested, and this is the ugly part: somebody writing it has to count brackets.
-And one good property goes. A handler of one operation would no longer have the proof it has for
-`rule (Sql.onModel …).fst`.
+A first try asked every operation "and if it fails?". It cost 11 lines in the workshop and 22 in the race,
+most of them nested pairs inside transactions. Two observations removed them all:
 
-**Not tried [sketch].** The law about every mixture needs a turn to say also how the piece went, and one more
-case in its induction. A write whose connection was lost may reach the database later than the program's next
-piece. For a rule that is covered, because each piece is proved from any state that keeps the rule. For
-`Sql.keepsAnswering` the property must also allow a failed answer. A conflict that is tried again is not
-visible, so nothing is needed for it.
+- **A failure that ends the program needs no question.** It leaves the state it found, which keeps the rule,
+  or the state the piece would have left had it gone well, which the proof covers already. So the definition
+  asks nothing there, and the law about mixtures is where that is proved to be enough. Whether the program
+  ends there is found by computing, which is why no proof mentions it.
+- **A transaction fails once, at its beginning.** Whatever goes wrong inside, `Sql.transaction` ends with a
+  `Fail` and nothing else can be seen from outside, because its body performs only `Sql`, `Fail` and `Throw`.
+  One failure at the start, for any reason, stands for all of them. This step is an argument, not a theorem. A test
+  loses the database at every point of three transactions, one of which catches the failure and two of which
+  have another inside: outside it is a `Fail` each time.
 
-**What I would do.** Build it as a second statement beside `Sql.keeps`, for handlers that do catch a `Fail`
-and go on, and leave the ordinary proofs alone. Making it the only statement is the stronger promise, since
-nobody has to remember the advice; but I would first look for a helper or a tactic that closes the failing
-branches from `before` and `kept`, so that the brackets are not the user's work.
+**Trusted beside what `Sql.mixed` trusts:**
+
+- A failed piece was saved whole or not at all, and at most once. `Sql.overPostgres` doesn't send one again
+  when it can't know whether it was saved **[read]**.
+- A transaction in which anything failed is seen from outside as one `Fail`, as if at its beginning. This
+  holds by how `Sql.overPostgres` is written, and is tested, not proved.
+- A piece that lands late does so as if the whole of it ran at that moment. This is PostgreSQL's promise about
+  a serial order, taken to cover a transaction whose `COMMIT` lost its answer.
+
+**The second was false when this was built.** The review
+([SW-8142-review](../reviews/SW-8142-review.md)) found it: when a row didn't read, for example a negative
+number in a `Nat` column, the library's `fetch` failed and the database's handler was not told. A body could
+catch that and be saved. Since SW-8181 `fetch` says so with a mark, `Spoil`, and the handler rolls the
+transaction back **[run on PostgreSQL: `docs/reviews/sql-over-postgres/refused.sh`]**.
+
+**Not covered: a program that can tell the model from a database.** Two are proved to keep every rule, and
+break one on PostgreSQL **[run: `told-apart.sw.txt`]**:
+
+- One fetches an SQL text with no meaning beside it. The model only fails there, and a database answers, so no
+  proof sees what the program does with the rows. `Sql.keeps` has the same gap.
+- One performs `Sql.ask` itself and looks whether it was given `Known` or `Cells`. The library's own functions
+  never show a program the difference.
+
+**The names (the orchestrator's provisional call).** `Sql.keeps` stays the plain statement, and
+`Sql.keepsThroughFailures` stands beside it, for a program that catches a `Fail` from the database outside a
+transaction and goes on. Each doc says when to use which. The stronger one could be the only one: every
+theorem that uses `Sql.keeps` so far (chapter 14, the race, the examples) checks when stated with it
+**[run]**, and a handler that catches a `Fail` from the database, goes on and breaks the rule would then not
+be proved by oversight. The review's reasons for keeping both:
+
+- The plain statement can be read. `Sql.Pieces` has two shapes, and `Sql.keeps` unfolds to "the rule at every
+  gap and at the end". `Sql.Attempts` has four, and its meaning rests on an argument about transactions. The
+  plain one is what to teach from and to audit against.
+- `Sql.keepsAnswering` costs nothing more. Through failures it is a pair, and what it says must allow the
+  answer given after a failure.
+- `why: Text` would be in every theorem, for the many handlers that catch nothing.
 
 ## Sources
 

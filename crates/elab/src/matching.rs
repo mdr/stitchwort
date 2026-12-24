@@ -59,8 +59,10 @@ fn parts(expr: &Expr) -> (&[Scrutinee], &[Alt], stitchwort_syntax::Span, MatchKi
 pub(crate) fn infer_match(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     let _scope = stitchwort_core::open_counts::scope("match");
     let goal = cx.eval(&unknown_type(cx, expr))?;
-    let term = check_match(cx, expr, &goal)?;
-    Ok((term, goal))
+    let whole = crate::row_joins::Whole::Other;
+    crate::row_joins::check_joining(cx, expr.span(), whole, goal, |cx, goal| {
+        check_match(cx, expr, goal)
+    })
 }
 
 /// A new unknown for the type of a `match` where none is expected. It can't

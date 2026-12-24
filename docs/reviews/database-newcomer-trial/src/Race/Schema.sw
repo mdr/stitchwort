@@ -1,12 +1,9 @@
 -- Written by `Sql.Migrate` from 2 migrations, the last 0002_category.sql.
 -- Don't edit it: add a migration and write it again.
---
--- In the database and not said below:
---   finishes.crossed is timestamp with time zone, a type the library has no kind for: the column is left out
 namespace Race.Schema
 
 import Std (Bool, Sql)
-import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)
+import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind, InstantKind)
 
 def Schema.current: Sql.Schema := {
   tables = [
@@ -25,7 +22,8 @@ def Schema.current: Sql.Schema := {
       name = "finishes",
       columns = [
         { name = "runner", kind = IntegerKind, nullable = False },
-        { name = "seconds", kind = IntegerKind, nullable = False }
+        { name = "seconds", kind = IntegerKind, nullable = False },
+        { name = "crossed", kind = InstantKind, nullable = False }
       ],
       key = ["runner"],
       unique = [],

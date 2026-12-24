@@ -1,0 +1,34 @@
+--- Sql.keeps
++++ Sql.keepsThroughFailures
+@@ -296,12 +296,12 @@
+ --| law of whole services (`Http.Routes.everyRespond`) asks one proof for
+ --| each route; a route that only reads leaves the shop as it was, and the
+ --| two that write lean on the two theorems above.
+-theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Request) (before: shop.Charged):
+-    Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult (() => respond request))) :=
++theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (why: Text) (request: Request) (before: shop.Charged):
++    Sql.keepsThroughFailures Shop.Charged shop way why (() => Fail.toResult (() => Throw.toResult (() => respond request))) :=
+   Http.Routes.everyRespond _ request
+     (answer =>
+       let service: () → {Throw ApiError, Fail, Sql Shop} Response := () => answer ()
+-      Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult service)))
++      Sql.keepsThroughFailures Shop.Charged shop way why (() => Fail.toResult (() => Throw.toResult service)))
+     before
+     (allowed => before)
+     (
+@@ -334,12 +334,12 @@
+ -- begin every-mixture
+ --| However many requests come, and however the things they do to the
+ --| database fall between one another, every finished job has its charge.
+-theorem everyMixtureKeepsCharged ∀ (shop: Shop) (turns: List (Sql.Turn Request)) (before: shop.Charged):
+-    (Sql.mixed
++theorem everyMixtureKeepsCharged ∀ (shop: Shop) (turns: List (Sql.Attempts.Turn Request)) (before: shop.Charged):
++    (Sql.mixedWithFailures
+       (request => () => Fail.toResult (() => Throw.toResult (() => respond request)))
+       shop
+       turns).now.Charged :=
+-  Sql.everyMixtureKeeps Shop.Charged _ shop turns (request way now => everyRequestKeepsCharged now way request) before
++  Sql.everyMixtureKeepsThroughFailures Shop.Charged _ shop turns (request way now why => everyRequestKeepsCharged now way why request) before
+ -- end every-mixture
+ 
+ -- begin settings
