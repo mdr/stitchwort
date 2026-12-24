@@ -207,13 +207,13 @@ theorem everyAnswerIsJson ∀ (request: Http.Request):
           match reify (() => quote ask) with
             | return _ => byComputing
             | Throw.raise refusal, _ => byComputing)
-        (error refused => byComputing),
+        (error bad => byComputing),
       Http.Route.onKeeps _ _ _ _ _
         (found =>
           match reify (() => zoneRate found.fst found.snd) with
             | return _ => byComputing
             | Throw.raise refusal, _ => byComputing)
-        (error refused => byComputing),
+        (error bad => byComputing),
       ()
     )
 -- end every-answer
