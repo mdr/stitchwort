@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.inTheGoal 60204d2215ac0421585e4111640edc0e636f2a398fc892557480bd26f83dc52c
+Main.inAFact 687011da18de3b275c0feb31fc855f2ee019d29b87ff8f81bbb4dbc9c4f1c53a

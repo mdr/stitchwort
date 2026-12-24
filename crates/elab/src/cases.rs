@@ -47,6 +47,11 @@
 //! True → fact` once `b` is split, or a hypothesis of type `P`) adds `Q`,
 //! and the case starts again (SW-948, [`apply_guarded`]).
 //!
+//! Where a case would go on to split, a hypothesis that equates two
+//! different numbers once it computes (`made: 200 = 201`) closes it by
+//! `arithmetic` first ([`false_number_equation`], SW-7981): the splits
+//! follow what is stuck, which such a case may have no end of.
+//!
 //! In the first try ([`Run::or_first`], SW-4472), a hypothesis `A ∨ B`,
 //! neither side known, is then split into a case with `A` and one with `B`,
 //! each a fact [`substitute`] may use ([`split_disjunction`]). A first try
@@ -332,6 +337,11 @@ pub(crate) struct Run {
     named_facts: RefCell<Vec<(Name, usize)>>,
     /// The named split being made, as the budget error shows it.
     splitting: RefCell<Option<String>>,
+    /// Set once [`false_number_equation`] found a hypothesis and
+    /// `arithmetic` didn't close the case from it: it isn't asked again in
+    /// this try, so a try that fails pays for one such search, not one a
+    /// case.
+    false_equation_failed: Cell<bool>,
     /// The types of the facts with no variables whose decision procedure
     /// didn't say they are false ([`decided_false`]): a fact with no
     /// variables is the same in every case, so it is decided once a try.
@@ -789,6 +799,7 @@ fn attempt_once(
         origins: RefCell::new(Vec::new()),
         direction: Cell::new(None),
         splitting: RefCell::new(None),
+        false_equation_failed: Cell::new(false),
     });
     let saved = cx.cases.replace(run.clone());
     let errors = cx.e.attempt.branch_errors.borrow().len();
@@ -1052,6 +1063,18 @@ fn node_splits(
     // Where the case would split: the facts inside the hypotheses' `∧`s
     // that a closer or a split here reads, bound as facts of their own.
     // Not before, so a case closed above keeps its proof.
+    // Before any split: a hypothesis that equates two different numbers
+    // (`made: 200 = 201`, once a status computes) closes the case, where the
+    // splits would go on taking apart whatever else is stuck (SW-7981).
+    // `arithmetic` is asked only with such a hypothesis in scope, and not
+    // again in this try once it couldn't close a case from one.
+    if !run.false_equation_failed.get() && false_number_equation(cx)? {
+        if let Some(term) = crate::omega::prove_case(cx, goal, run.span)? {
+            run.closed.borrow_mut().omega += 1;
+            return Ok(term);
+        }
+        run.false_equation_failed.set(true);
+    }
     if let Some(term) = open_parts(cx, run, goal)? {
         return Ok(term);
     }
@@ -2812,6 +2835,41 @@ pub(crate) fn by_contradiction(
         return contradiction(cx, eq, goal).map(Some);
     }
     bool_clash(cx, goal, levels)
+}
+
+/// Whether a hypothesis that can be referred to equates two different
+/// numbers, `Nat` or `Int`, each side computing to a number with nothing
+/// stuck in it. [`by_contradiction`] leaves these to `arithmetic`: as
+/// constructors, `200 = 201` is two hundred `Succ`s deep.
+fn false_number_equation(cx: &Ctx) -> Result<bool> {
+    let g = cx.g();
+    let int = g.env.registry().loaded_data(Builtin::Int);
+    // A `Nat`, or an `Int`'s constructor and the `Nat` it holds.
+    let number = |v: &Value| -> Result<Option<(usize, Rc<BigUint>)>> {
+        Ok(match &*stitchwort_core::value::force_ref(&g, v)? {
+            Value::Nat(n) => Some((0, n.clone())),
+            Value::Ctor(d, c, fields) if Some(*d) == int && fields.len() == 1 => {
+                match &*stitchwort_core::value::force_ref(&g, &fields[0])? {
+                    Value::Nat(n) => Some((1 + c, n.clone())),
+                    _ => None,
+                }
+            }
+            _ => None,
+        })
+    };
+    for level in visible(cx) {
+        let forced = stitchwort_core::value::force_ref(&g, &cx.types[level])?;
+        let Value::Eq(_, l, r) = &*forced else {
+            continue;
+        };
+        let Some(left) = number(l)? else {
+            continue;
+        };
+        if number(r)?.is_some_and(|right| right != left) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// The latest variable in scope whose type is data with no constructors,

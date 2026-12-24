@@ -1,0 +1,235 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NONEXHAUSTIVE] Error: missing case: no arm matches numbers other than 1 and 2, such as 0
+    ╭─[ reject/record-case-missing-shapes.sw:24:3 ]
+    │
+ 24 │ ╭─▶   | { kind = 1, .. } => 0
+ 25 │ ├─▶   | { kind = 2, weight = 0 } => 1
+    │ │                                       
+    │ ╰─────────────────────────────────────── missing case: no arm matches numbers other than 1 and 2, such as 0
+    │     
+    │     Note: add an arm with a variable or `_` in that position
+────╯
+try: add `| x => ?`
+[E-NONEXHAUSTIVE] Error: missing case: no arm matches `{ fragile = False, .. }`
+| { fragile = False, .. } => ?
+    ╭─[ reject/record-case-missing-shapes.sw:28:3 ]
+    │
+ 28 │   | { fragile = True, .. } => 0
+    │   ──────────────┬──────────────  
+    │                 ╰──────────────── missing case: no arm matches `{ fragile = False, .. }`
+────╯
+try: add `| { fragile = False, .. } => ?`
+[E-NONEXHAUSTIVE] Error: missing cases: no arm matches 2 patterns
+| { fragile = False, lamp = Dark, .. } => ?
+| { lamp = Broken, .. } => ?
+    ╭─[ reject/record-case-missing-shapes.sw:31:3 ]
+    │
+ 31 │ ╭─▶   | { lamp = Lit, .. } => 0
+ 32 │ ├─▶   | { lamp = Dark, fragile = True, .. } => 1
+    │ │                                                  
+    │ ╰────────────────────────────────────────────────── missing cases: no arm matches 2 patterns
+────╯
+try: add `| { fragile = False, lamp = Dark, .. } => ?`, `| { lamp = Broken, .. } => ?`
+[E-NONEXHAUSTIVE] Error: missing case: no arm matches numbers other than 1, such as 0, in the case `[_, .._]`
+    ╭─[ reject/record-case-missing-shapes.sw:35:3 ]
+    │
+ 35 │ ╭─▶   | [] => 0
+ 36 │ ├─▶   | [{ kind = 1, .. }, .._] => 1
+    │ │                                      
+    │ ╰────────────────────────────────────── missing case: no arm matches numbers other than 1, such as 0, in the case `[_, .._]`
+    │     
+    │     Note: add an arm with a variable or `_` in that position
+────╯
+try: add `| [x, ..xs] => ?`
+[E-NONEXHAUSTIVE] Error: missing case: no arm matches `(_, False)`
+| (_, False) => ?
+    ╭─[ reject/record-case-missing-shapes.sw:39:3 ]
+    │
+ 39 │ ╭─▶   | ({ kind = 1, .. }, _) => 0
+ 40 │ ├─▶   | (_, True) => 1
+    │ │                        
+    │ ╰──────────────────────── missing case: no arm matches `(_, False)`
+────╯
+try: add `| (x, False) => ?`
+[E-NONEXHAUSTIVE] Error: missing case: no arm matches numbers other than 1, such as 0, in the case `Some _`
+    ╭─[ reject/record-case-missing-shapes.sw:43:3 ]
+    │
+ 43 │ ╭─▶   | Some { kind = 1, .. } => 0
+ 44 │ ├─▶   | None => 1
+    │ │                   
+    │ ╰─────────────────── missing case: no arm matches numbers other than 1, such as 0, in the case `Some _`
+    │     
+    │     Note: add an arm with a variable or `_` in that position
+────╯
+try: add `| Some value => ?`
+[E-NONEXHAUSTIVE] Error: missing case: no arm matches `Some ({ fragile = False, .. })`
+| Some ({ fragile = False, .. }) => ?
+    ╭─[ reject/record-case-missing-shapes.sw:47:3 ]
+    │
+ 47 │ ╭─▶   | Some { fragile = True, .. } => 0
+ 48 │ ├─▶   | None => 1
+    │ │                   
+    │ ╰─────────────────── missing case: no arm matches `Some ({ fragile = False, .. })`
+────╯
+try: add `| Some ({ fragile = False, .. }) => ?`
+[E-NONEXHAUSTIVE] Error: missing case: no arm matches numbers other than 0, such as 1, in the case `Loaded _ _`
+    ╭─[ reject/record-case-missing-shapes.sw:51:3 ]
+    │
+ 51 │ ╭─▶   | Loaded ({ kind = 1, .. }) _ => 0
+    ┆ ┆   
+ 53 │ ├─▶   | Empty => 2
+    │ │                    
+    │ ╰──────────────────── missing case: no arm matches numbers other than 0, such as 1, in the case `Loaded _ _`
+    │     
+    │     Note: add an arm with a variable or `_` in that position
+────╯
+try: add `| Loaded crate extra => ?`
+[E-NONEXHAUSTIVE] Error: missing case: no arm matches `({ fragile = False, .. }, Loaded _ _)`
+| ({ fragile = False, .. }, Loaded _ _) => ?
+    ╭─[ reject/record-case-missing-shapes.sw:56:3 ]
+    │
+ 56 │ ╭─▶   | ({ fragile = True, .. }, Loaded _ _) => 0
+ 57 │ ├─▶   | (_, Empty) => 1
+    │ │                         
+    │ ╰───────────────────────── missing case: no arm matches `({ fragile = False, .. }, Loaded _ _)`
+────╯
+try: add `| ({ fragile = False, .. }, Loaded crate extra) => ?`
+[E-NONEXHAUSTIVE] Error: missing cases: no arm matches 3 patterns
+| { fragile = False, .. }, { fragile = True, .. } => ?
+| { fragile = True, .. }, { lamp = Dark, .. } => ?
+| { fragile = True, .. }, { lamp = Broken, .. } => ?
+    ╭─[ reject/record-case-missing-shapes.sw:60:3 ]
+    │
+ 60 │ ╭─▶   | { fragile = True, .. }, { lamp = Lit, .. } => 0
+ 61 │ ├─▶   | { fragile = False, .. }, { fragile = False, .. } => 1
+    │ │                                                               
+    │ ╰─────────────────────────────────────────────────────────────── missing cases: no arm matches 3 patterns
+────╯
+try: add `| { fragile = False, .. }, { fragile = True, .. } => ?`, `| { fragile = True, .. }, { lamp = Dark, .. } => ?`, `| { fragile = True, .. }, { lamp = Broken, .. } => ?`
+[E-NONEXHAUSTIVE] Error: missing cases: no arm matches 2 patterns
+| { tag = 13, fragile = False, .. } => ?
+| _ => ?
+    ╭─[ reject/record-case-missing-shapes.sw:64:3 ]
+    │
+ 64 │ ╭─▶   | { tag = 10, .. } => 0
+ 65 │ ├─▶   | { tag = 13, fragile = True, .. } => 1
+    │ │                                               
+    │ ╰─────────────────────────────────────────────── missing cases: no arm matches 2 patterns
+────╯
+try: add `| { tag = 13, fragile = False, .. } => ?`, `| x => ?`
+[E-NONEXHAUSTIVE] Error: missing cases: no arm matches 2 patterns
+| { mark = 'b', fragile = False, .. } => ?
+| _ => ?
+    ╭─[ reject/record-case-missing-shapes.sw:68:3 ]
+    │
+ 68 │ ╭─▶   | { mark = 'a', .. } => 0
+ 69 │ ├─▶   | { mark = 'b', fragile = True, .. } => 1
+    │ │                                                 
+    │ ╰───────────────────────────────────────────────── missing cases: no arm matches 2 patterns
+────╯
+try: add `| { mark = 'b', fragile = False, .. } => ?`, `| x => ?`
+[E-NONEXHAUSTIVE] Error: missing cases: no arm matches 3 patterns
+| { count = 1, lamp = Dark, .. } => ?
+| { count = 1, lamp = Broken, .. } => ?
+| _ => ?
+    ╭─[ reject/record-case-missing-shapes.sw:72:3 ]
+    │
+ 72 │ ╭─▶   | { count = 0, .. } => 0
+ 73 │ ├─▶   | { count = 1, lamp = Lit, .. } => 1
+    │ │                                            
+    │ ╰──────────────────────────────────────────── missing cases: no arm matches 3 patterns
+────╯
+try: add `| { count = 1, lamp = Dark, .. } => ?`, `| { count = 1, lamp = Broken, .. } => ?`, `| x => ?`
+[E-NONEXHAUSTIVE] Error: missing case: no arm matches numbers other than 1 and 2, such as 0
+    ╭─[ reject/record-case-missing-shapes.sw:76:3 ]
+    │
+ 76 │ ╭─▶   | { front = { kind = 1, .. }, .. } => 0
+ 77 │ ├─▶   | { front = { kind = 2, weight = 0 }, depth = 0 } => 1
+    │ │                                                              
+    │ ╰────────────────────────────────────────────────────────────── missing case: no arm matches numbers other than 1 and 2, such as 0
+    │     
+    │     Note: add an arm with a variable or `_` in that position
+────╯
+try: add `| x => ?`
+[E-NONEXHAUSTIVE] Error: missing cases: no arm matches 3 patterns
+| ({ depth = 0, .. }, False) => ?
+| ({ front = { kind = 0, .. }, .. }, True) => ?
+| (_, _) => ?
+    ╭─[ reject/record-case-missing-shapes.sw:80:3 ]
+    │
+ 80 │ ╭─▶   | ({ depth = 0, .. }, True) => 0
+ 81 │ ├─▶   | ({ front = { kind = 0, .. }, .. }, False) => 1
+    │ │                                                        
+    │ ╰──────────────────────────────────────────────────────── missing cases: no arm matches 3 patterns
+────╯
+try: add `| ({ depth = 0, .. }, False) => ?`, `| ({ front = { kind = 0, .. }, .. }, True) => ?`, `| (x, y) => ?`
+[E-NONEXHAUSTIVE] Error: missing case: no arm matches numbers other than 3, such as 0
+    ╭─[ reject/record-case-missing-shapes.sw:84:3 ]
+    │
+ 84 │   | { only = 3 } => 0
+    │   ─────────┬─────────  
+    │            ╰─────────── missing case: no arm matches numbers other than 3, such as 0
+    │ 
+    │ Note: add an arm with a variable or `_` in that position
+────╯
+try: add `| x => ?`
+[E-NONEXHAUSTIVE] Error: missing cases: no arm matches 2 patterns
+| [{ only = 3 }, _, .._] => ?
+| [_, .._] => ?
+    ╭─[ reject/record-case-missing-shapes.sw:87:3 ]
+    │
+ 87 │ ╭─▶   | [{ only = 3 }] => 0
+ 88 │ ├─▶   | [] => 1
+    │ │                 
+    │ ╰───────────────── missing cases: no arm matches 2 patterns
+────╯
+try: add `| [{ only = 3 }, x, ..xs] => ?`, `| [x, ..xs] => ?`
+[E-NONEXHAUSTIVE] Error: missing cases: no arm matches 2 patterns
+| { left = True, right = Dark } => ?
+| { left = True, right = Broken } => ?
+    ╭─[ reject/record-case-missing-shapes.sw:91:3 ]
+    │
+ 91 │ ╭─▶   | { left = True, right = Lit } => 0
+ 92 │ ├─▶   | { left = False, .. } => 1
+    │ │                                   
+    │ ╰─────────────────────────────────── missing cases: no arm matches 2 patterns
+────╯
+try: add `| { left = True, right = Dark } => ?`, `| { left = True, right = Broken } => ?`
+[E-NONEXHAUSTIVE] Error: missing cases: no arm matches 2 patterns
+| { left = 0, right = Some False } => ?
+| _ => ?
+    ╭─[ reject/record-case-missing-shapes.sw:95:3 ]
+    │
+ 95 │ ╭─▶   | { left = 0, right = Some True } => 0
+ 96 │ ├─▶   | { left = 0, right = None } => 1
+    │ │                                         
+    │ ╰───────────────────────────────────────── missing cases: no arm matches 2 patterns
+────╯
+try: add `| { left = 0, right = Some False } => ?`, `| x => ?`
+[E-NONEXHAUSTIVE] Error: missing cases: no arm matches 3 patterns
+| (0, False) => ?
+| (2, _) => ?
+| ({ value = Succ (Succ (Succ _)), .. }, True) => ?
+     ╭─[ reject/record-case-missing-shapes.sw:99:3 ]
+     │
+  99 │ ╭─▶   | ({ value = Succ Zero, .. }, _) => 1
+     ┆ ┆   
+ 101 │ ├─▶   | ({ value = Succ (Succ (Succ _)), .. }, False) => 3
+     │ │                                                            
+     │ ╰──────────────────────────────────────────────────────────── missing cases: no arm matches 3 patterns
+─────╯
+try: add `| (0, False) => ?`, `| (2, x) => ?`, `| ({ value = Succ (Succ (Succ n)), .. }, True) => ?`
+[E-NONEXHAUSTIVE] Error: missing cases: no arm matches 2 patterns
+| { tag = 0, fragile = False, .. } => ?
+| { tag = 1, .. } => ?
+     ╭─[ reject/record-case-missing-shapes.sw:104:3 ]
+     │
+ 104 │ ╭─▶   | { tag = { value = Succ (Succ _), .. }, .. } => 0
+ 105 │ ├─▶   | { tag = 0, fragile = True, .. } => 1
+     │ │                                              
+     │ ╰────────────────────────────────────────────── missing cases: no arm matches 2 patterns
+─────╯
+try: add `| { tag = 0, fragile = False, .. } => ?`, `| { tag = 1, .. } => ?`

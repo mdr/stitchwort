@@ -462,6 +462,8 @@ const CONNECT_SAYS: &str =
     "127.0.0.1: connected; heard ping, then pong, then closed; once closed, Stale
 localhost: connected; heard ping, then pong, then closed; once closed, Stale
 no time: TimedOut
+no time, by name, forty times: 40 TimedOut
+localhost: connected; heard ping, then pong, then closed; once closed, Stale
 nobody listening: Refused
 no such name: NoSuchName
 not a port: Other: 65536 is not a port: the largest is 65535
@@ -515,8 +517,13 @@ fn node_can_t_connect_and_says_so() {
     assert!(!ran.status.success());
     assert_eq!(text(&ran.stdout), "");
     let said = text(&ran.stderr);
+    // The label names one operation of one definition; the note lists every
+    // one the program reaches, connect among them.
     assert!(
-        said.contains("[E-JS-HOST]") && said.contains("calls the host operation `net."),
+        said.contains("[E-JS-HOST]")
+            && said.contains("calls the host operation `net.")
+            && said.contains("host operations Node has no code for: ")
+            && said.contains("`net.connect`"),
         "{said}"
     );
 }

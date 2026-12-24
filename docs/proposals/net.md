@@ -268,6 +268,54 @@ Changed after the review (SW-7754, docs/reviews/SW-7709-net.md):
   is allowed, the same address twice is refused), so `PortInUse` isn't
   reported there.
 
+## 10. Connecting (SW-7964, SW-7989, 24 December 2026)
+
+Added after the sections above, for clients (postgres.md §9,
+http-client.md §6).
+
+- **The operation.** `connect: (Net.Address, Duration) → {Net} Result
+  Socket Net.Error`, with `Net.Address = { host: Text, port: Nat }`. The
+  socket is the kind `accept` gives. `Net.Error` gains `NoSuchName`,
+  `Refused` and `TimedOut`.
+- **The host operation.** `net.connect`, argument `Items [Words host,
+  Number port, Number millis]`, answer `Number handle` or a failure as
+  §2's. It waits, so it is marked as the operations of §6 are.
+- **One limit for all of it.** In order: a malformed argument and a port
+  over 65535 are `Other`; a full table is `TooMany`; a limit of no time is
+  `TimedOut`, before any lookup; then the lookup; then the addresses.
+- **The lookup** is the system's (`getaddrinfo`), which has no time limit
+  and can't be interrupted, so it runs on a thread that owns only the
+  name; at the limit the thread is left to finish and its answer dropped.
+  At most 32 may be under way in the process, given up on or not;
+  past that the answer is `TooMany`. A host that parses as an address
+  isn't looked up. The lookup itself reads the short IPv4 forms (`127.1`,
+  `2130706433`) as addresses. Any failure of the lookup is `NoSuchName`:
+  the standard library gives the reason only in words.
+- **The addresses** are tried one at a time in the system's order, each
+  with the time left divided by the addresses left, but at least two
+  seconds while that much is left (Go's rule, `net.partialDeadline`). The
+  answer when none connects is the first address's failure; one that used
+  up its share failed with `TimedOut`.
+- **The socket** belongs to the standard library's `connect_timeout`
+  until it is connected, which closes it on any failure, so no descriptor
+  exists that is neither in the table nor closed.
+- **Stopping.** A request to stop doesn't end a connect early, as it
+  doesn't a `receive`: the connect has its limit, and the stop's own
+  limit ends the program if that comes first.
+- **`Net.listenOnly`** is `Net.real` with a `connect` that answers
+  `Other` and asks nothing of the host; both are `Net.onHost` with a
+  function for connect. `Http.serve` runs on it, so `stitchwort audit`
+  lists `net.connect` only for a program that puts `Net.real` on itself.
+- **Scripted.** A `connect` reaches the next peer of the script, as
+  `accept` does, whatever address it names (kept in `Net.Caller`'s
+  `connectedTo`), and is `Refused` when none is left; `Net.Faults.connect`
+  makes the first ones fail. A port over 65535 and a limit of zero answer
+  as on the real network, in that order (`Net.World.connect`, with its
+  laws `connectNoPort`, `connectNobody` and `connectReaches`).
+- **Tests.** Loopback only: a program that connects to its own listener
+  (`crates/cli/tests/running/net/connect.sw`), and for the time limit a
+  listener whose queue is full, which answers nobody.
+
 ## 8. What I couldn't verify
 
 Rust's listener defaults (address reuse, its queue); how each runner's

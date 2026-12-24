@@ -1909,7 +1909,8 @@ const SIBLINGS_NAMED: usize = 3;
 /// `Http.FixedPath` that `Route.on` doesn't. Those are the functions that,
 /// like the called one, are in the namespace of the data type they return,
 /// with the same explicit parameters but this one; a function with one
-/// parameter has none, since nothing then says the two do the same job.
+/// parameter has none, since nothing then says the two do the same job, and
+/// nor has one that takes a value of the type it returns.
 /// Only for the error at the argument itself, whose type is inferred again
 /// and undone.
 pub(super) fn sibling_note(
@@ -1955,7 +1956,10 @@ pub(super) fn sibling_note(
     let Some((namespace, _)) = called.path().rsplit_once('.') else {
         return e;
     };
-    if heads.len() < 2 || **g.data(made).path() != *namespace {
+    // A function that also takes what it returns (`Int.mul`, `Text.append`)
+    // works on the type: the ones beside it do other jobs, they aren't other
+    // ways to make one.
+    if heads.len() < 2 || heads.contains(&Some(made)) || **g.data(made).path() != *namespace {
         return e;
     }
     let snapshot = crate::undo::Snapshot::take(cx);

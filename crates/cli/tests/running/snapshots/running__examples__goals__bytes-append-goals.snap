@@ -1,0 +1,81 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `emptyRight`
+   ╭─[ goals/bytes-append-goals.sw:7:58 ]
+   │
+ 7 │ theorem emptyRight ∀ (x: Bytes): x ++ Bytes.empty = x := ?
+   │                                                          ┬  
+   │                                                          ╰── x: Bytes
+   │                                                              ⊢ x ++ Bytes.empty = x
+───╯
+[GOAL] Goal: in `byName`
+   ╭─[ goals/bytes-append-goals.sw:9:56 ]
+   │
+ 9 │ theorem byName ∀ (x y: Bytes): Bytes.append x y = y := ?
+   │                                                        ┬  
+   │                                                        ╰── x: Bytes
+   │                                                            y: Bytes
+   │                                                            ⊢ x ++ y = y
+   │ 
+   │ Note: this statement is false; a counterexample:
+   │         x = <1 byte: 00>
+   │         y = "".utf8
+   │       `x ++ y = y` is false at those values:
+   │         left:  <1 byte: 00>
+   │         right: "".utf8
+   │         first difference at [0]: right ends, left has 00 (left has 1 byte, right has 0 bytes)
+───╯
+[GOAL] Goal: in `nestedLeft`
+    ╭─[ goals/bytes-append-goals.sw:11:71 ]
+    │
+ 11 │ theorem nestedLeft ∀ (x y z: Bytes): (x ++ y) ++ z = x ++ (y ++ z) := ?
+    │                                                                       ┬  
+    │                                                                       ╰── x: Bytes
+    │                                                                           y: Bytes
+    │                                                                           z: Bytes
+    │                                                                           ⊢ (x ++ y) ++ z = x ++ y ++ z
+────╯
+[GOAL] Goal: in `lengths`
+    ╭─[ goals/bytes-append-goals.sw:13:74 ]
+    │
+ 13 │ theorem lengths ∀ (x y: Bytes): (x ++ y).length = x.length + y.length := ?
+    │                                                                          ┬  
+    │                                                                          ╰── x: Bytes
+    │                                                                              y: Bytes
+    │                                                                              ⊢ (x ++ y).length = x.length + y.length
+────╯
+[GOAL] Goal: in `lists`
+    ╭─[ goals/bytes-append-goals.sw:15:73 ]
+    │
+ 15 │ theorem lists ∀ (x y: Bytes): (x ++ y).toList = x.toList ++ y.toList := ?
+    │                                                                         ┬  
+    │                                                                         ╰── x: Bytes
+    │                                                                             y: Bytes
+    │                                                                             ⊢ (x ++ y).toList = x.toList ++ y.toList
+────╯
+[GOAL] Goal: in `partial`
+    ╭─[ goals/bytes-append-goals.sw:17:66 ]
+    │
+ 17 │ theorem partial ∀ (x: Bytes): Bytes.append x = Bytes.append x := ?
+    │                                                                  ┬  
+    │                                                                  ╰── x: Bytes
+    │                                                                      ⊢ Bytes.append x = Bytes.append x
+────╯
+[GOAL] Goal: in `bare`
+    ╭─[ goals/bytes-append-goals.sw:19:46 ]
+    │
+ 19 │ theorem bare: Bytes.append = Bytes.append := ?
+    │                                              ┬  
+    │                                              ╰── ⊢ Bytes.append = Bytes.append
+────╯
+[GOAL] Goal: in `mapped`
+    ╭─[ goals/bytes-append-goals.sw:21:97 ]
+    │
+ 21 │ theorem mapped ∀ (x: Bytes) (ys: List Bytes): ys.map (Bytes.append x) = ys.map (y => x ++ y) := ?
+    │                                                                                                 ┬  
+    │                                                                                                 ╰── x: Bytes
+    │                                                                                                     ys: List Bytes
+    │                                                                                                     ⊢ ys.map (Bytes.append x) = ys.map (y => x ++ y)
+────╯

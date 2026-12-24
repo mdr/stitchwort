@@ -6,7 +6,9 @@
 #
 # STITCHWORT is the compiler's binary, DATA a folder that doesn't exist yet
 # (the server's files; delete it afterwards), PORT defaults to 55479. The
-# server is stopped by its own pg_ctl. What it prints is output.txt.
+# server is stopped by its own pg_ctl. What it prints is output.txt; the
+# last part is examples/accept/sql-service.sw, the same service through
+# Sql.overPostgres (SW-7999).
 set -u
 stitchwort=$1
 data=$2
@@ -32,4 +34,6 @@ wait "$program"
 start || exit 1
 echo
 "$stitchwort" run "$here/parcels.sw" -- "$port"
+echo
+"$stitchwort" run "$here/../../../examples/accept/sql-service.sw" -- "$port"
 pg_ctl stop -m fast -D "$data" > /dev/null

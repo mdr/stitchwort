@@ -4,7 +4,35 @@
 -- database; and the theorems are about the handlers as written, and about
 -- every request the service can be sent. The tables are those of
 -- sql-parcels.sw.
-import Std (Bool, Exists, Fail, Http, List, Nat, Option, Result, SafeNat, Sql, Text, Throw, byDecision)
+--
+-- `main` sends the tests' requests to a real PostgreSQL through
+-- `Sql.overPostgres` and compares the answers with the model's:
+--
+--   $ stitchwort run sql-service.sw -- PORT
+--
+-- and `-- serve PORT HTTP-PORT` is the service itself, listening.
+--
+-- docs/reviews/postgres-conformance/run.sh starts a throwaway server and
+-- runs it; with no port it only says how it is run.
+import Std (
+  Bool,
+  Clock,
+  Exists,
+  Fail,
+  Http,
+  IO,
+  List,
+  Nat,
+  Net,
+  Option,
+  Postgres,
+  Result,
+  SafeNat,
+  Sql,
+  Text,
+  Throw,
+  byDecision
+)
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
 import Std.Http.Method (Get, Post)
 import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)
@@ -438,3 +466,64 @@ theorem findMeans ∀ (depot: Depot) (way: Sql.Way) (id: Nat):
     (Sql.onModel depot way (() => Fail.toResult (() => Store.inDepot (() => Store.find id)))).snd
       = Ok (way.arrange ((parcelById id).rows depot)).head :=
   byComputing
+
+-- ── The same service on a real PostgreSQL ────────────────────────────────
+
+def tables: List Postgres.Query :=
+  ["drop table if exists events, parcels, couriers",
+        "create table couriers (id bigint primary key, name text not null)",
+        "create table parcels (id bigint primary key, tracking text not null unique, owner text not null, grams bigint not null, courier bigint references couriers (id), delivered boolean not null)",
+        "create table events (id bigint primary key, parcel bigint not null references parcels (id), kind text not null)"].map
+      Postgres.Query.plain
+
+--| What the trial sends: every route, its refusals among them.
+def trial: List Request := [
+  booking 4 "SW4",
+  booking 5 "SW1",
+  deliver2,
+  deliver2,
+  Http.Test.request Post "/parcels/9/delivery" "".utf8,
+  Http.Test.get "/owners/ada/parcels",
+  Http.Test.get "/couriers/7/grams",
+  Http.Test.get "/couriers/grams"
+]
+
+--| Fills the tables with `depot`'s rows, then answers the trial's requests.
+def onDatabase (): {Sql Depot, Net, Clock, Fail} List (Nat, Text) :=
+  let _ := depot.couriers.map (courier => (Couriers.table.insert courier).save)
+  let _ := depot.parcels.map (parcel => (Parcels.table.insert parcel).save)
+  trial.map (request =>
+    let response := Http.answer respond request
+    (response.status.code, response.body.toText.getOr ""))
+
+def onServer (port: Nat): {Net, Clock, IO} () :=
+  let settings: Postgres.Settings := { address = { host = "127.0.0.1", port }, user = "desk", database = "desk" }
+  match Postgres.connect settings with
+    | Err failure => IO.print "can't connect: ${failure.describe}"
+    | Ok connection =>
+      let (made, ready) := connection.run tables
+      let _ := ready.close
+      match made, Fail.toResult (() => Sql.overPostgres settings Schema.current onDatabase) with
+        | Err failure, _ => IO.print "the tables weren't made: ${failure.describe}"
+        | _, Err why => IO.print "the database: ${why}"
+        | _, Ok answers =>
+          answers.forEach (answer => IO.print "${answer.fst} ${answer.snd}")
+          IO.print "the model's answers are the same: ${answers == (served Kept trial).snd}"
+
+--| The service itself: the real network, one connection to the database
+--| for the service's life, and every request answered through it. The
+--| handler connects, so it stands round the serving: plain `Http.serve`
+--| brings a network that only listens.
+def serve (settings: Postgres.Settings) (port: Nat): {IO, Fail, Partial} () := Net.real (() =>
+  Clock.real (() =>
+    Sql.overPostgres settings Schema.current (() => Http.serveWith (port := port) (request => respond request))))
+
+def main (): {IO, Fail, Partial} () := match IO.args () with
+  | ["serve", database, port] =>
+    serve
+      { address = { host = "127.0.0.1", port = database.toNat.getOr 5432 }, user = "desk", database = "desk" }
+      (port.toNat.getOr 8080)
+  | [port] if port.toNat.isSome => Net.real (() => Clock.real (() => onServer (port.toNat.getOr 0)))
+  | _ =>
+    IO.print
+        "usage: stitchwort run sql-service.sw -- PORT, for the trial on a PostgreSQL on 127.0.0.1, or -- serve PORT HTTP-PORT"
