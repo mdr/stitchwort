@@ -6,7 +6,7 @@
 namespace Probe
 import Std (Bool, List, Nat)
 
-def slow (n: Nat): Bool := (List.range 0 n).foldLeft 0 (a k => a + k) == 1
+def slow (n: Nat): Bool := (0 ..< n).foldLeft 0 (a k => a + k) == 1
 
 def take (n: Nat) [auto ok: (slow n && n > 3) = True]: Nat := n
 

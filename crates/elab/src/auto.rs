@@ -904,9 +904,14 @@ fn false_goal(
             }
         }
     }
-    // Which part of a `Bool` test made of several is the false one.
-    if let (Value::Eq(_, a, _), true) = (goal, test) {
-        for note in false_part(cx, a) {
+    // Which part of a `Bool` test made of several is the false one: for a
+    // test asked to be `True`, so one that computed to `False`. One asked
+    // to be `False`, or to equal another, has no false part to name.
+    if let (Value::Eq(_, a, b), true) = (goal, test)
+        && let (_, true_) = builtin_ctor(cx, Builtin::True)?
+        && matches!(force(&cx.g(), (**b).clone())?, Value::Ctor(d, c, _) if d == bool && c == true_)
+    {
+        for note in false_part(cx, a)? {
             error = error.with_note(note);
         }
     }
@@ -931,10 +936,50 @@ fn false_goal(
 /// opaque or sealed definition is not looked into. A part found in a
 /// definition is shown as the definition writes it, with its parameters'
 /// names, since the values it has there would show it already computed.
-/// Empty where the test is one part, or where following it fails: the
-/// message stands without them.
-fn false_part(cx: &mut Ctx, test: &Value) -> Vec<String> {
-    false_part_notes(cx, test).unwrap_or_default()
+/// Empty where the test is one part: the message stands without them.
+///
+/// Following it computes the parts again, after the check that found the
+/// test false, so it has a small allowance of its own ([`NOTE_WORK`]) and
+/// the check's budget is put back after it: a test that is costly to
+/// compute loses its notes, and nothing else. Only running out of that
+/// allowance is taken so. Out of stack or time, a cancelled check, and an
+/// error that isn't about resources (an ill-typed evaluation would be a
+/// mistake in the terms built here) are the caller's.
+fn false_part(cx: &mut Ctx, test: &Value) -> Result<Vec<String>> {
+    let limits = stitchwort_core::budget::Limits {
+        work: NOTE_WORK,
+        size: NOTE_WORK,
+        frames: NOTE_FRAMES,
+        ..cx.e.options.limits
+    };
+    let saved = cx.e.kernel.machine.budget.start_attempt(limits);
+    let notes = false_part_notes(cx, test);
+    let passed_on = cx.e.kernel.machine.budget.restore_attempt(saved);
+    match notes {
+        Ok(notes) => Ok(notes),
+        Err(e) if own_allowance(&e) && !passed_on => Ok(Vec::new()),
+        Err(e) if crate::undo::fatal(&e) => Err(e),
+        Err(_) => Ok(Vec::new()),
+    }
+}
+
+/// The most evaluation steps, and nodes read back, [`false_part`] spends.
+/// The notes of a check on a short text or a few numbers take a few
+/// thousand.
+const NOTE_WORK: u64 = 200_000;
+
+/// The most frames of pending work [`false_part`]'s evaluation may hold.
+const NOTE_FRAMES: usize = 10_000;
+
+/// Whether `e` is running out of what an attempt's own limits allow
+/// (steps, frames or size), not of what is the whole check's (stack, time)
+/// or a cancellation.
+fn own_allowance(e: &Diagnostic) -> bool {
+    use stitchwort_syntax::Limit;
+    matches!(
+        e.kind,
+        Kind::Resource(Limit::Work | Limit::Depth | Limit::Size)
+    )
 }
 
 /// [`false_part`]'s notes, or the error that stopped it.
@@ -988,33 +1033,70 @@ fn false_part_notes(cx: &mut Ctx, test: &Value) -> Result<Vec<String>> {
     // The note for the false operand found last, not yet among `notes`: a
     // later one inside it says more.
     let mut part: Option<String> = None;
+    // `a && b`, which is `if a then b else False` with each branch a thunk:
+    // `a`, the thunk's parameter (which its body doesn't use) and `b`.
+    let and = |term: &Term| -> Option<(Term, Name, Rc<Term>)> {
+        let (Term::Def(id), args) = term.spine() else {
+            return None;
+        };
+        let [_, cond, then, otherwise] = args[..] else {
+            return None;
+        };
+        let (unused, then) = lambda(then)?;
+        let (_, otherwise) = lambda(otherwise)?;
+        (*id == if_then_else && is_false(&otherwise)).then(|| (cond.clone(), unused, then))
+    };
     for _ in 0..STEPS {
+        if let Some(outermost) = and(&term) {
+            // `a && b && c` is `(a && b) && c`: the chain is taken from its
+            // first operand out, so each operand is computed once, not once
+            // for every `&&` it is under.
+            let mut chain = vec![outermost];
+            while chain.len() < STEPS
+                && let Some(inner) = and(&chain[chain.len() - 1].0)
+            {
+                chain.push(inner);
+            }
+            let first = chain[chain.len() - 1].0.clone();
+            match holds(&env, &first)? {
+                Some(false) => {
+                    part = Some(part_note(&names, &first, &inside));
+                    term = Rc::new(first);
+                    continue;
+                }
+                Some(true) => {}
+                None => break,
+            }
+            // The first of the second operands that is false. The whole
+            // is false, so the outermost's is if none before it is.
+            let mut found = None;
+            while let Some((_, unused, then)) = chain.pop() {
+                env.push(Value::Refl);
+                let holds = match chain.is_empty() {
+                    true => Some(false),
+                    false => holds(&env, &then)?,
+                };
+                if holds == Some(false) {
+                    found = Some((unused, then));
+                    break;
+                }
+                env.pop();
+                if holds.is_none() {
+                    break;
+                }
+            }
+            let Some((unused, then)) = found else {
+                break;
+            };
+            names.push(unused);
+            part = Some(part_note(&names, &then, &inside));
+            term = then;
+            continue;
+        }
         let (head, args) = term.spine();
         let Term::Def(id) = head else {
             break;
         };
-        // `a && b` is `if a then b else False`, each branch a thunk.
-        if *id == if_then_else
-            && let [_, cond, then, otherwise] = args[..]
-            && let (Some((unused, then)), Some((_, otherwise))) = (lambda(then), lambda(otherwise))
-            && is_false(&otherwise)
-        {
-            match holds(&env, cond)? {
-                Some(false) => {
-                    part = Some(part_note(&names, cond, &inside));
-                    term = Rc::new(cond.clone());
-                }
-                Some(true) => {
-                    // The thunk's parameter, which its body doesn't use.
-                    env.push(Value::Refl);
-                    names.push(unused);
-                    part = Some(part_note(&names, &then, &inside));
-                    term = then;
-                }
-                None => break,
-            }
-            continue;
-        }
         let def = g.def(*id);
         // `xs.all p`: the first item `p` is false for, then `p`'s body on it.
         if matches!(&**def.path(), "Std.List.all" | "List.all")
@@ -1192,18 +1274,36 @@ fn same_sides(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
 /// is too), the variable as it is shown: the first one in the outermost such
 /// text of the goal as written. A check of a text computes on its
 /// characters, so on this one it is stuck however it is written.
+///
+/// `None` if the goal has a variable of the context anywhere else
+/// (`fits limit "hello ${name}"`): the check may be stuck on that one, and
+/// a text written out in full would then not pass it either.
 fn text_with_variable(cx: &Ctx, written: &Value) -> Option<String> {
     let g = cx.g();
     let append = g.env.registry().loaded_def(Builtin::TextAppend)?;
     let term = stitchwort_core::value::quote_as_written_shown(&g, cx.level(), written).ok()?;
-    let (text, under) = term.subterms().find(
-        |(t, _)| matches!(t.spine(), (Term::Def(id), args) if *id == append && args.len() == 2),
-    )?;
-    text.subterms().find_map(|(t, inner)| match t {
-        // Bound by the context, not inside the goal.
-        Term::Var(i) if *i >= inner + under => Some(cx.show_term(&Term::Var(i - inner - under))),
-        _ => None,
-    })
+    // The variables of the context in `term`, itself under `under` binders
+    // of the goal: each as its index outside the goal.
+    let outside = |term: &Term, under: usize| -> Vec<usize> {
+        (term.subterms())
+            .filter_map(|(t, inner)| match t {
+                Term::Var(i) if *i >= inner + under => Some(i - inner - under),
+                _ => None,
+            })
+            .collect()
+    };
+    let mut in_texts: Vec<usize> = Vec::new();
+    for (t, under) in term.subterms() {
+        if matches!(t.spine(), (Term::Def(id), args) if *id == append && args.len() == 2) {
+            in_texts.extend(outside(t, under));
+        }
+    }
+    // The first variable of the outermost text; a text inside another
+    // only repeats what the outer one gave.
+    let first = *in_texts.first()?;
+    (outside(&term, 0).iter())
+        .all(|i| in_texts.contains(i))
+        .then(|| cx.show_term(&Term::Var(first)))
 }
 
 /// For a goal shown with a generated helper's name, `(helper 1 of
