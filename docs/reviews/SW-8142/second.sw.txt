@@ -1,0 +1,112 @@
+-- Second look (SW-8142, after SW-8181): attacks on `Spoil`, run on PostgreSQL
+-- by second.sh with the row (1, -5) in `jobs`, which doesn't read as a Job;
+-- and a third program that tells the model from a database (`spy`).
+-- second-output.txt is what it printed.
+import Std (Bool, Clock, Entropy, Fail, IO, List, Nat, Net, Option, Postgres, Result, Sql, Text, Throw)
+
+type Job = { id: Nat, pence: Nat }
+type Shop = { jobs: List Job }
+
+def Jobs.table: Sql.Table Shop Job :=
+  Sql.table "jobs"
+    (.jobs)
+    (Sql.Shape.of (id pence => { id, pence }) |> .with (.id) |> .with (.pence))
+    (whole := job => byComputing)
+    (key := (.id))
+
+def schema: Sql.Schema := {
+  tables = [
+    {
+      name = "jobs",
+      columns = [
+        { name = "id", kind = Sql.Kind.IntegerKind, nullable = False },
+        { name = "pence", kind = Sql.Kind.IntegerKind, nullable = False }
+      ],
+      key = ["id"],
+      unique = [],
+      references = []
+    }
+  ]
+}
+
+def job (id: Nat): Sql.Write Shop := Jobs.table.insert { id, pence = 0 }
+
+def caught (read: () → {Sql Shop, Fail} List Job): {Sql Shop} Text := match Fail.toResult read with
+  | Ok _ => "read"
+  | Err _ => "caught"
+
+--| The unreadable read is in an inner transaction; the outer catches the
+--| inner's failure and returns.
+def nested: {Sql Shop, Fail, Throw Text} Text := Sql.transaction (() =>
+  let _ := (job 91).save
+  let inner := Fail.toResult (() => Sql.transaction (() => caught (() => Jobs.table.all.fetch)))
+  "outer returned")
+
+--| Two unreadable reads, both caught, then a write, then a return.
+def twice: {Sql Shop, Fail, Throw Text} Text := Sql.transaction (() =>
+  let first := caught (() => Jobs.table.all.fetch)
+  let second := caught (() => Jobs.table.all.fetch)
+  let _ := Fail.toResult (() => (job 92).save)
+  "${first}, ${second}, returned")
+
+--| Caught, then a refusal.
+def thrown: {Sql Shop, Fail, Throw Text} Text := Sql.transaction (() =>
+  let _ := (job 93).save
+  let _ := caught (() => Jobs.table.all.fetch)
+  Throw.throw "refused")
+
+--| A spoil of the program's own, with nothing unreadable.
+def byHand: {Sql Shop, Fail, Throw Text} Text := Sql.transaction (() =>
+  let _ := (job 94).save
+  let _ := Sql.mark (Sql.Mark.Spoil "mine")
+  "returned")
+
+--| After a spoiled transaction the handler is out of it: a write alone, and
+--| a transaction, are saved.
+def afterwards: {Sql Shop, Fail, Throw Text} Text :=
+  let _ := Fail.toResult (() => Throw.toResult (() => thrown))
+  let _ := Sql.mark (Sql.Mark.Spoil "outside any transaction")
+  let alone := (job 95).save
+  Sql.transaction (() =>
+    let _ := (job 96).save
+    "saved after")
+
+--| A THIRD WAY to tell the model from a database: a `Sql.Reading` made by
+--| hand, whose meaning and whose reading of the rows don't agree.
+def spy: Sql.Reading Shop Bool := {
+  statement = { text = "select 1", values = [] },
+  means = way shop => False,
+  read = heading rows => Ok True
+}
+
+--| WRONG: saves job 99 on a database, and never on the model.
+def spying: {Sql Shop, Fail} Text :=
+  if spy.fetch then
+    let _ := (job 99).save
+    "blotted"
+  else "the model"
+
+theorem spyingKeeps ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (why: Text) (before: rule shop):
+    Sql.keepsThroughFailures rule shop way why (() => Fail.toResult (() => spying)) := before
+
+def show (name: Text) (settings: Postgres.Settings) (prog: () → {Sql Shop, Fail, Throw Text} Text):
+    {Net, Clock, Entropy, IO} () :=
+  match Fail.toResult (() => Sql.overPostgres settings schema (() => Throw.toResult prog)) with
+    | Err why => IO.print "${name}: failed: ${why}"
+    | Ok (Ok said) => IO.print "${name}: answered: ${said}"
+    | Ok (Err said) => IO.print "${name}: refused: ${said}"
+
+def run (settings: Postgres.Settings): {Net, Clock, Entropy, IO} () :=
+  show "nested" settings (() => nested)
+  show "twice" settings (() => twice)
+  show "thrown" settings (() => thrown)
+  show "byHand" settings (() => byHand)
+  show "afterwards" settings (() => afterwards)
+  show "spying" settings (() => spying)
+
+def main (): {IO, Fail, Partial} () := match IO.args () with
+  | [port] if port.toNat.isSome => Net.real (() =>
+    Entropy.system (() =>
+      Clock.real (() =>
+        run { address = { host = "127.0.0.1", port = port.toNat.getOr 0 }, user = "desk", database = "desk" })))
+  | _ => IO.print "usage: PORT"

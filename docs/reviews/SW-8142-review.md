@@ -118,3 +118,65 @@ handler nobody proved. What a user loses:
 The proofs in FailuresLaws.sw beyond their statements; the paper's restated theorems; a real lost
 connection or conflict on PostgreSQL (attempts 6, 7 and 10 are from reading the host); finding 4 on
 PostgreSQL; a `Sql` handler of the author's own under the host; other abilities' stand-ins; replicas.
+
+## Second look (24 December, after 3f55acfe84 and 216affd839)
+
+**Verdict: merge.** Finding 1 is repaired and the docs say what is trusted. Batch 48's compiler, the
+lane's library, PostgreSQL 18.6. unread.sh now prints two failures and no job 98 or 99
+([unread-output-repaired.txt](SW-8142/unread-output-repaired.txt)). On the server, with the same
+unreadable row ([second.sw.txt](SW-8142/second.sw.txt), [second-output.txt](SW-8142/second-output.txt)):
+
+| Attack | On PostgreSQL |
+|---|---|
+| The read in an inner transaction, its failure caught by the outer, which returns | Fails, nothing saved |
+| Two unreadable reads, both caught, a write, a return | Fails, nothing saved |
+| Caught, then the body refuses | A `Fail`, not the refusal; nothing saved |
+| A `Spoil` performed by the program's own hand, nothing unreadable | Fails, nothing saved |
+| After a spoiled transaction: a `Spoil` outside one, a lone write, a new transaction | Both saved: the depth is back to none |
+
+Read, not run: a spoil after a conflict and a re-run breaks the run it is in, and drops `again`, so
+nothing runs once more; with the connection already lost the handler has either run again or is broken
+already, and `rolledBack` sends nothing on a closed connection; every reader of `Cells` in the library
+goes through `Sql.unreadable`. The model may leave the mark out: it never answers `Cells`. `Spoil`
+needs no `Sql.Closed`, so a program can send one, and then the model saves the transaction where the
+database fails it. That is no hole: with `Sql.keepsThroughFailures` any transaction may fail, and with
+`Sql.keeps` what follows a caught `Fail` was never covered. It is worth a sentence at `Sql.Mark`.
+
+**A text with no meaning: (a).** `Sql.keeps` should be `False` where the model meets a text it can't
+answer. For an author with one written query among ordinary ones, the theorems of the other handlers
+don't change; for that handler the proof stops, with a reason, until the query has a `.meaning`, which
+is the author's word in one visible place. (b) is the more honest end (no word at all), but each piece
+needs a branch for every answer, a turn has to carry the answer, and both laws are restated; it can
+come later as a second way to fetch. (c) leaves a handler proved to keep every rule that doesn't. The
+sketch, not checked, is `Spoil` turned round, a mark only the model acts on:
+
+```
+type Sql.Mark = … | Unmeant (text: Text)          -- sent by Sql.Checked.fetch on `Known`, before its Fail
+type Sql.Pieces db a = … | Stuck (left: db)       -- and the same in Sql.Attempts
+          | Unmeant _ => Stuck inside.world.now  -- Sql.pieces and Sql.attempts, in the arm for marks
+    | Stuck _ => False                           -- Sql.Pieces.Keeps and Sql.Attempts.Keeps
+-- Mixture.turn leaves a stuck request where it is (`went` needs an answer: stop before it). Each law
+-- gains one arm, `Void.impossible kept`. Sql.onModel and the host ignore the mark.
+```
+
+**`Sql.ask` by hand: no, (a) doesn't close it.** That program needs no text. It is closed by making
+`Sql.Answer` an abstract type, read only by the library's fetches; an author's handler of `Sql` can
+still pass an answer on.
+
+**A third way, found and run: a `Sql.Reading` made by hand.** The record is public, and nothing ties
+`means` to `statement` and `read`:
+
+```
+def spy: Sql.Reading Shop Bool :=
+  { statement = { text = "select 1", values = [] }, means = way shop => False, read = heading rows => Ok True }
+
+def spying: {Sql Shop, Fail} Text :=
+  if spy.fetch then (let _ := (job 99).save; "blotted") else "the model"
+```
+
+`spyingKeeps` is `before`, for every rule; PostgreSQL answered "blotted" and holds job 99. It is the
+shape of `Sql.Meant` with a false meaning, which the docs call the author's word; of `Sql.Reading` they
+say nothing. A `Sql.Write` or `Sql.Add` made by hand (`apply` beside `steps`) should be the same; not
+tried. Smallest repair: a line at `Sql.mixedWithFailures` and at `Sql.Reading`, that records made by
+hand are the author's word. A fourth is finding 4 (an add's number), still open. Not found: anything
+in what `mark`, `write` or `add` answer that a program can read but a failure.

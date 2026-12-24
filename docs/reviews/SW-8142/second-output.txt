@@ -1,0 +1,11 @@
+nested: failed: nothing of the transaction was saved: the database's answer doesn't read: jobs.pence: a negative number, and the type here is Nat
+twice: failed: nothing of the transaction was saved: the database's answer doesn't read: jobs.pence: a negative number, and the type here is Nat
+thrown: failed: nothing of the transaction was saved: the database's answer doesn't read: jobs.pence: a negative number, and the type here is Nat
+byHand: failed: nothing of the transaction was saved: mine
+afterwards: answered: saved after
+spying: answered: blotted
+jobs as psql reads them afterwards (id|pence):
+  1|-5
+  95|0
+  96|0
+  99|0
