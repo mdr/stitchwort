@@ -114,8 +114,15 @@ test "Sql: the races of one day, asked by the day and by its range" :=
   let within :=
     races.where (.began) (Sql.atLeast (Instant.at day 0 0 0))
       |> .where (.began) (Sql.atLeast (Instant.at (day.addDays 1) 0 0 0)).not
+  let before :=
+    races.where (.began) (Sql.atLeast (Instant.at day 0 0 0))
+      |> .where (.began) (Sql.lessThan (Instant.at (day.addDays 1) 0 0 0))
   (onDay.run Sql.Times.season).map .id == [2, 3]
     ∧ within.run Sql.Times.season == onDay.run Sql.Times.season
+    ∧ before.run Sql.Times.season == onDay.run Sql.Times.season
+    ∧ before.statement.text.endsWith "where (\"began\" >= $1) and (\"began\" < $2)"
+    ∧ ((races.where (.began) (Sql.moreThan (Instant.at (day.addDays 1) 0 0 0))).run Sql.Times.season).map .id == [4]
+    ∧ ((races.where (.closes) (Sql.lessThan (Some day))).run Sql.Times.season).map .id == [4]
     ∧ onDay.statement.text.endsWith "where (\"began\" at time zone 'UTC')::date = $1"
 
 test "Sql: the earliest and the latest, of moments and of days" :=

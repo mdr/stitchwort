@@ -1706,7 +1706,7 @@ fn false_part_notes(cx: &mut Ctx, test: &Value) -> Result<Vec<String>> {
                 ));
             }
             // The list is in the test shown above.
-            Step::NoItem { .. } => {}
+            Step::NoItem { .. } | Step::Member { .. } => {}
             Step::Threw(thrown) => notes.push(format!(
                 "the check stops with {}",
                 crate::shown::cut_to(&cx.show_as_written(thrown), 2 * COMPUTED_SHOWN)

@@ -101,7 +101,7 @@ theorem chargesFit: Charges.table.faults Schema.current = [] := byDecision
 def Tables.all: List Sql.Described := [Jobs.table.described, Charges.table.described]
 ```
 
-`Schema.current` is the database's tables as they should be, as plain data. You don't write it: a tool writes it from the migrations ([below](#the-same-program-on-postgresql)).
+`Schema.current` is the database's tables as they should be, as plain data. You don't write it: a tool writes it from the migrations ([below](#the-same-program-on-postgresql)). In a project the service imports it by the name of its namespace: `import Desk.Schema (Schema)` for a service called `Desk`.
 
 `Jobs.table.faults Schema.current` lists where a table's description and the schema disagree, and the two theorems say that the list is empty. `byDecision` works it out when the file is checked. Rename a column in the schema and the theorem fails, with the list as its message. Write one for each table. Nothing asks for them, so the tables are also put in a list, `Tables.all`, and the service compares that list with the schema again when it starts. That list can't be forgotten: `Sql.overPostgres` doesn't check without its `(tables := …)`.
 
@@ -127,7 +127,7 @@ The types say what kind of answer comes back. A `Sql.Query` is rows in no order.
 <!-- snippet: workshop.sw#more-queries -->
 ```stitchwort
 --| The charges of less than this.
-def under (pence: Nat): Sql.Query Shop Charge := Charges.table.all |> .where .pence (Sql.atLeast pence).not
+def under (pence: Nat): Sql.Query Shop Charge := Charges.table.all |> .where .pence (Sql.lessThan pence)
 
 --| The first few jobs by the bicycle's name.
 def firstByBike (count: Nat): Sql.Ordered Shop Job Job :=
@@ -144,7 +144,7 @@ def uncharged: Sql.Query Shop Job :=
 |---|---|
 | `Sql.is x` | `= x` |
 | `Sql.atLeast x`, `Sql.atMost x` | `>= x`, `<= x` |
-| `(Sql.atLeast x).not`, `(Sql.atMost x).not` | `< x`, `> x` |
+| `Sql.lessThan x`, `Sql.moreThan x` | `< x`, `> x` |
 | `Sql.isNull`, `Sql.notNull` | `is null`, `is not null` |
 
 One `.where` after another is `and`. For `or`, put each test on its field and give the whole to `.whereThat`: `.whereThat (((Sql.is "ada").on .owner).or ((Sql.is True).on .done))`.
@@ -517,7 +517,7 @@ def takenPerDay: Sql.Ordered Shop (Sql.Group (Option Date) Nat) (Sql.Group (Opti
   Jobs.table.all |> .where .taken Sql.notNull |> .groupBy (Sql.dayOf .taken) Sql.count |> .ordered Sql.byKey.ascending
 ```
 
-`Sql.isNull` finds the nulls. To compare with a value, give an `Option`: `.whereIs .mechanic (Some 2)`. A null passes neither a test nor its `.not`, as in SQL. `Sql.dayOf` is the day a moment is on, by UTC's midnights and not the database's time zone.
+`Sql.isNull` finds the nulls. To compare with a value, give an `Option`: `.whereIs .mechanic (Some 2)`. A null passes neither a test nor its `.not`, as in SQL. `Sql.dayOf` is the day a moment is on, by UTC's midnights and not the database's time zone. For a day somewhere else, ask from its first moment up to the next day's: `.where .taken (Sql.atLeast (Some midnight)) |> .where .taken (Sql.lessThan (Some nextMidnight))`.
 
 A unique column is there for its clash:
 
@@ -647,7 +647,9 @@ def spent: Sql.Ordered Shop (Sql.Group Text Int) (Sql.Group Text Int) :=
 
 `groupBy` takes the column to group by and the total to take of each group: `Sql.count`, or a column's `.sum`, `.sumOrZero`, `.least` or `.greatest`. A row of the answer is a `Sql.Group`, with a `key` and a `total`, and `Sql.byKey` and `Sql.byTotal` put the groups in order. On one table there are no sides, and the column is `Sql.the .pence`, as in `takings`.
 
-It groups by one key, and has no `having`. For more, fetch the rows and count them in the handler, or write the SQL, if the next part's list allows it.
+To group by two columns, as in jobs per mechanic per day, give `groupByAll` both: `.groupByAll (Sql.the .mechanic, Sql.dayOf .taken) Sql.count`. A group's `key` is then the pair, and `Sql.byKey.first` and `Sql.byKey.second` put the groups in order.
+
+`.having (Sql.atLeast 2)` after `groupBy` keeps the groups whose total passes a test. For more than groups and a total of each, fetch the rows and count them in the handler, or write the SQL, if the next part's list allows it.
 
 These queries run on the model like any other:
 
@@ -741,7 +743,7 @@ def newest: {Sql Shop, Fail} Response :=
 - `where`: a column compared with a column or a parameter, `is null`, `is not null`, `and`, `or`, `not` and brackets;
 - `group by` any number of columns, `union`, `order by`, `limit $n`, `for update`, and `with name as (…)`.
 
-So there is no value in the text, not even `'UTC'` or `10`: each is a parameter. There is no cast, no arithmetic, no `sum` or other function, no subquery, no `having`, and no write. Totals for each room and day, for one, can't be asked for: not with the pipes, which group by one key, and not in text, which can't take the day of a moment. Fetch the rows and count them.
+So there is no value in the text, not even `'UTC'` or `10`: each is a parameter. There is no cast, no arithmetic, no `sum` or other function, no subquery, no `having`, and no write. Groups and totals are for the pipes: `groupBy`, `groupByAll` and `having`. What neither can say, fetch the rows and work out.
 
 **What is lost.** On a database the text is what runs. The model can't run SQL, so `meaning` gives it a function to answer with instead: what you say the text means. Nothing compares the two. A wrong join in the text passes every test, so try the text on a database. Without a `meaning` the fetch fails on the model, and says which text has none.
 

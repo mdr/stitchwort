@@ -13,3 +13,32 @@ expression: warnings
     │ 
     │ Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
 ────╯
+[L-SPLIT-TRANSACTION] Warning: `moreOnDisk` changes the shelf because of what it read there, and somebody else may change it in between
+    ╭─[ accept/lint-split-own-marks.sw:62:17 ]
+    │
+ 61 │   let before := onDisk looked
+    │                        ───┬──  
+    │                           ╰──── read here
+ 62 │   onDisk (() => stored (before + 1))
+    │                 ─────────┬────────  
+    │                          ╰────────── written here (`stored`): what `looked` found may no longer be so
+    │ 
+    │ Note 1: put the read and the write in one `alone (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │ 
+    │ Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯
+[L-SPLIT-TRANSACTION] Warning: `playedInIo` changes the shelf because of what it read there, and somebody else may change it in between
+    ╭─[ accept/lint-split-own-marks.sw:69:23 ]
+    │
+ 67 │ ╭─▶     IO.print "looking"
+ 68 │ ├─▶     looked ())
+    │ │                    
+    │ ╰──────────────────── read here
+ 69 │       (onModel now (() => stored (before + 1))).fst
+    │                           ─────────┬────────  
+    │                                    ╰────────── written here (`stored`): what `looked` found may no longer be so
+    │     
+    │     Note 1: put the read and the write in one `alone (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │     
+    │     Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯

@@ -104,16 +104,14 @@ theorem tidiedKeeps ∀ (shop: Shop) (way: Sql.Way) (ids: List Nat) (before: sho
           | Err _ => .impossible)))
     before
 
---| Takes one job off the books, and counts it if it knows that it is gone.
-def clear (gone id: Nat): {Sql Shop, Fail, Throw Text} Nat :=
+--| Takes these jobs off the books, going on when the database fails on one,
+--| and counts those it knows are gone. Each turn catches a `Fail` inside a
+--| program that may itself fail, and the law for the loop fits it as written.
+def cleared (ids: List Nat): {Sql Shop, Fail, Throw Text} Nat := ids.foldLeft 0 (gone id =>
   match Fail.toResult (() => (Jobs.table.delete .id (Sql.is id)).save) with
     | Ok (Ok _) => gone + 1
-    | _ => gone
-
---| The same for each of these jobs, going on when the database fails on one.
---| `clear` is a definition of its own, and not a function written here,
---| because it catches a `Fail` (`Sql.StepsThroughFailures` says more).
-def cleared (ids: List Nat): {Sql Shop, Fail, Throw Text} Nat := ids.foldLeft 0 clear
+    | Ok (Err _) => Throw.throw "a job could not be removed"
+    | Err _ => gone)
 
 --| A write that fails may have been saved all the same, perhaps later, and the
 --| loop goes on. So each turn asks for a pair: the write gone well, and what
@@ -126,7 +124,7 @@ theorem clearedKeeps ∀ (shop: Shop) (way: Sql.Way) (why: Text) (ids: List Nat)
         (now kept =>
           match ran: (Jobs.table.delete .id (Sql.is id)).apply now with
             | Ok after => (deletedWithin now after id kept ran, byComputing)
-            | Err _ => byComputing),
+            | Err _ => .impossible),
         why => byComputing
       )))
     before

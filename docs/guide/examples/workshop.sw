@@ -109,7 +109,7 @@ def takings: Sql.One Shop Int := Charges.table.all.total (Sql.the .pence).sumOrZ
 
 -- begin more-queries
 --| The charges of less than this.
-def under (pence: Nat): Sql.Query Shop Charge := Charges.table.all |> .where .pence (Sql.atLeast pence).not
+def under (pence: Nat): Sql.Query Shop Charge := Charges.table.all |> .where .pence (Sql.lessThan pence)
 
 --| The first few jobs by the bicycle's name.
 def firstByBike (count: Nat): Sql.Ordered Shop Job Job :=
