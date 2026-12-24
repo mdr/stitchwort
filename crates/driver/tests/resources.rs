@@ -1135,7 +1135,8 @@ fn the_errors_found_so_far_are_there_while_a_check_runs() {
     );
     let mut session = Session::new();
     progress::report_to(|_| {
-        for (sources, error) in progress::errors_so_far() {
+        for (sources, errors) in progress::found_so_far().errors {
+            let error = &errors[0];
             let at = sources
                 .to_source_map()
                 .get(error.labels[0].span.file)
@@ -1155,8 +1156,8 @@ fn the_errors_found_so_far_are_there_while_a_check_runs() {
         seen.contains(&("sofar.sw E-REFL".into(), Some(errors[1].into()))),
         "{seen:?}, of {errors:?}"
     );
-    progress::errors_reported();
-    assert!(progress::errors_so_far().is_empty());
+    progress::found_reported();
+    assert!(progress::found_so_far().errors.is_empty());
 }
 
 /// The notes of a failed comparison are read within a step limit, and left

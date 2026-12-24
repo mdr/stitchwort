@@ -3073,9 +3073,9 @@ fn report_stopped_early_diagnostic(diagnostic: &Diagnostic) {
 
 /// For `check` only: catch the signal an outer `timeout` sends (and Ctrl-C,
 /// `SIGHUP`, `SIGQUIT`), say on standard error that the check stopped
-/// early, and exit 3 instead of ending with no report (SW-4032). First the
-/// errors found so far, which the check would have printed at its end
-/// ([`report_errors_so_far`]).
+/// early, and exit 3 instead of ending with no report (SW-4032). First
+/// what it found so far, which the check would have printed at its end
+/// ([`report_found_so_far`]).
 #[cfg(unix)]
 fn catch_check_signals() {
     use nix::sys::signal::{SigSet, Signal};
@@ -3095,7 +3095,7 @@ fn catch_check_signals() {
         .name("check-signals".into())
         .spawn(move || {
             let Ok(signal) = set.wait() else { return };
-            report_errors_so_far();
+            report_found_so_far();
             report_stopped_early(
                 &format!("stopped by {}", signal.as_str()),
                 stitchwort_elab::progress::current().as_deref(),
@@ -3108,32 +3108,83 @@ fn catch_check_signals() {
     }
 }
 
-/// For a check that is being stopped: prints the errors it has found and
-/// not reported, each once, and the one the declaration it is in the middle
-/// of has met, if any (SW-8137).
-fn report_errors_so_far() {
+/// How the check that is running reports what it finds, for
+/// [`report_found_so_far`]: what [`load_project_counting`] applies at the
+/// end. Set by a check of a project.
+struct Reporting {
+    lint: stitchwort_cli::lint::LintConfig,
+    open_goals: stitchwort_cli::project::OpenGoals,
+    target: Target,
+}
+
+static REPORTING: std::sync::Mutex<Option<Reporting>> = std::sync::Mutex::new(None);
+
+/// For a check that is being stopped: prints what it has found and not
+/// reported, each once. That is the warnings, lints and open goals of the
+/// namespaces it finished (SW-8059), every error, and the error the
+/// declaration it is in the middle of has met, if any (SW-8137); then which
+/// namespaces it finished.
+fn report_found_so_far() {
     use stitchwort_elab::progress;
-    let color = color_on_stderr();
+    let reporting = REPORTING.lock().unwrap_or_else(|e| e.into_inner());
     let mut shown = Vec::new();
-    let mut show = |(sources, error): &(stitchwort_syntax::RecordedSources, Diagnostic)| {
-        let text = render(&sources.to_source_map(), error, color);
-        let new = !shown.contains(&text);
-        if new {
-            eprint!("{text}");
-            shown.push(text);
+    // The errors shown, of those that weren't before.
+    let mut show = |sources: &stitchwort_syntax::RecordedSources, found: &[Diagnostic]| {
+        if found.is_empty() {
+            return 0;
         }
-        new
+        let sources = sources.to_source_map();
+        let mut found = found.to_vec();
+        if let Some(reporting) = &*reporting {
+            reporting.lint.apply(&sources, &mut found);
+            if lint_mode() {
+                leave_out_dependency_lints(&sources, &reporting.target, &mut found);
+            }
+            soften_goals(&mut found, reporting.open_goals);
+        }
+        found.retain(|d| {
+            let text = render(&sources, d, false);
+            let new = !shown.contains(&text);
+            if new {
+                shown.push(text);
+            }
+            new
+        });
+        report(&sources, &found);
+        (found.iter())
+            .filter(|d| d.severity == Severity::Error)
+            .count()
     };
-    let found = progress::errors_so_far();
-    let count = found.iter().filter(|error| show(error)).count();
+    let found = progress::found_so_far();
+    let mut count = 0;
+    for (_, sources, rest) in &found.finished {
+        count += show(sources, rest);
+    }
+    for (sources, errors) in &found.errors {
+        count += show(sources, errors);
+    }
     if count > 0 {
         let s = if count == 1 { "" } else { "s" };
         eprintln!("{count} error{s} found before the check was stopped");
     }
-    if let (Some(at), Some(error)) = (progress::current(), progress::current_error())
-        && show(&error)
+    if let (Some(at), Some((sources, error))) = (progress::current(), progress::current_error())
+        && show(&sources, &[error]) > 0
     {
         eprintln!("this error is in {at}, which was being tried another way after it");
+    }
+    const NAMED: usize = 3;
+    let names: Vec<String> = (found.finished.iter().take(NAMED))
+        .map(|(name, ..)| format!("`{name}`"))
+        .collect();
+    let n = found.finished.len();
+    if n > 0 {
+        let s = if n == 1 { "" } else { "s" };
+        let more = match n - names.len() {
+            0 => String::new(),
+            more => format!(" and {more} more"),
+        };
+        let names = names.join(", ");
+        eprintln!("{n} namespace{s} checked before it was stopped: {names}{more}");
     }
 }
 
@@ -3388,7 +3439,11 @@ fn locate_project(flag: Option<&Path>, what: &str, example: &str) -> Option<Proj
 /// namespaces they use (and not named) out of `reported`, and counts them in
 /// [`DEPENDENCY_LINTS`]: they are not what was asked for, and a count of the
 /// named ones must not include them.
-fn leave_out_dependency_lints(session: &Session, target: &Target, reported: &mut Vec<Diagnostic>) {
+fn leave_out_dependency_lints(
+    sources: &SourceMap,
+    target: &Target,
+    reported: &mut Vec<Diagnostic>,
+) {
     let (Target::Namespaces(named) | Target::Subtrees(named)) = target else {
         return;
     };
@@ -3396,7 +3451,7 @@ fn leave_out_dependency_lints(session: &Session, target: &Target, reported: &mut
         let Some(span) = d.primary_span() else {
             return true;
         };
-        let text = &session.sources.get(span.file).text;
+        let text = &sources.get(span.file).text;
         match parse_namespace_line(span.file, text, STACK) {
             Ok(Some(line)) => named.iter().any(|n| is_under(&line.path.text, n)),
             _ => true,
@@ -3445,15 +3500,15 @@ fn load_project_counting(
         Ok(loaded) => {
             reported.extend(std::mem::take(&mut session.warnings));
             if lint_mode() {
-                leave_out_dependency_lints(session, target, reported);
+                leave_out_dependency_lints(&session.sources, target, reported);
             }
             soften_goals(reported, open_goals);
-            stitchwort_elab::progress::errors_reported();
+            stitchwort_elab::progress::found_reported();
             report(&session.sources, reported);
             Some((loaded.checked.len(), loaded.theorems))
         }
         Err(diagnostics) => {
-            stitchwort_elab::progress::errors_reported();
+            stitchwort_elab::progress::found_reported();
             report(&session.sources, &diagnostics);
             reported.extend(diagnostics);
             None
@@ -3589,12 +3644,12 @@ fn load_file_into(
         Ok(_) => {
             reported.extend(std::mem::take(&mut session.warnings));
             soften_goals(reported, open_goals_mode(None));
-            stitchwort_elab::progress::errors_reported();
+            stitchwort_elab::progress::found_reported();
             report(&session.sources, reported);
             true
         }
         Err(diagnostics) => {
-            stitchwort_elab::progress::errors_reported();
+            stitchwort_elab::progress::found_reported();
             report(&session.sources, &diagnostics);
             reported.extend(diagnostics);
             false
@@ -3856,6 +3911,11 @@ fn check(
     let Some(config) = read_project_config(&project) else {
         return ExitCode::FAILURE;
     };
+    *REPORTING.lock().unwrap_or_else(|e| e.into_inner()) = Some(Reporting {
+        lint: config.lint.clone(),
+        open_goals: open_goals_mode(config.open_goals),
+        target: target.clone(),
+    });
     use_index_and_core_cache(cache, &project.dir, recheck);
     let mut session = new_session(index.is_some());
     if expand {

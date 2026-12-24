@@ -65,14 +65,28 @@ fn current_map() -> std::sync::MutexGuard<'static, Vec<Current>> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// The errors found so far that the host hasn't reported yet, in the order
-/// found, each with the files its thread had then: for a host that has to
-/// report them because the check is being stopped ([`errors_so_far`],
-/// SW-8137). A check reports its errors when it ends, and the workers of a
-/// parallel one don't report theirs at all (`parallel.rs`).
-static FOUND: Mutex<Vec<(RecordedSources, Diagnostic)>> = Mutex::new(Vec::new());
+/// What a check has found so far and the host hasn't reported yet, for a
+/// host that has to report it because the check is being stopped (SW-8137,
+/// SW-8059). A check reports what it found when it ends, and the workers of
+/// a parallel one don't report theirs at all (`parallel.rs`).
+#[derive(Clone, Default)]
+pub struct Found {
+    /// The errors of each declaration checked, in the order found, with the
+    /// files its thread had then. The same error may be there twice: a
+    /// parallel check's worker finds it, and the check after the workers
+    /// finds it again.
+    pub errors: Vec<(RecordedSources, Vec<Diagnostic>)>,
+    /// The namespaces checked to their end, by name, with what each has to
+    /// report besides errors: warnings, lints and open goals.
+    pub finished: Vec<(String, RecordedSources, Vec<Diagnostic>)>,
+}
 
-fn found() -> std::sync::MutexGuard<'static, Vec<(RecordedSources, Diagnostic)>> {
+static FOUND: Mutex<Found> = Mutex::new(Found {
+    errors: Vec::new(),
+    finished: Vec::new(),
+});
+
+fn found() -> std::sync::MutexGuard<'static, Found> {
     FOUND.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -83,26 +97,41 @@ pub fn note_errors<'d>(diagnostics: impl IntoIterator<Item = &'d Diagnostic>) {
         return;
     }
     // A cancelled check says nothing about the program.
-    let errors = diagnostics
+    let errors: Vec<Diagnostic> = diagnostics
         .into_iter()
-        .filter(|d| d.severity == Severity::Error && d.kind != Kind::Resource(Limit::Cancelled));
-    let mut sources = None;
-    for error in errors {
-        let sources = sources.get_or_insert_with(stitchwort_syntax::recorded_sources);
-        found().push((sources.clone(), error.clone()));
+        .filter(|d| d.severity == Severity::Error && d.kind != Kind::Resource(Limit::Cancelled))
+        .cloned()
+        .collect();
+    if !errors.is_empty() {
+        let sources = stitchwort_syntax::recorded_sources();
+        found().errors.push((sources, errors));
     }
 }
 
-/// The errors noted and not reported ([`note_errors`]). The same error may
-/// be there twice: a parallel check's worker finds it, and the check after
-/// the workers finds it again.
-pub fn errors_so_far() -> Vec<(RecordedSources, Diagnostic)> {
+/// Notes that the namespace called `name` has been checked to its end, and
+/// what it has to report besides its errors ([`note_errors`]), if the host
+/// wants notes ([`report_to`]). Once for each name: a parallel check's
+/// worker finishes it, and then the check after the workers.
+pub fn note_finished(name: &str, diagnostics: &[Diagnostic]) {
+    if SINK.get().is_none() || found().finished.iter().any(|(n, ..)| n == name) {
+        return;
+    }
+    let rest = (diagnostics.iter())
+        .filter(|d| d.severity != Severity::Error)
+        .cloned()
+        .collect();
+    let sources = stitchwort_syntax::recorded_sources();
+    found().finished.push((name.to_string(), sources, rest));
+}
+
+/// What has been noted and not reported.
+pub fn found_so_far() -> Found {
     found().clone()
 }
 
 /// The host is about to report what it has: nothing is waiting any more.
-pub fn errors_reported() {
-    found().clear();
+pub fn found_reported() {
+    *found() = Found::default();
 }
 
 fn set_current(label: Option<String>) {
