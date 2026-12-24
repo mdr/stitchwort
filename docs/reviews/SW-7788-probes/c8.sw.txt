@@ -1,0 +1,16 @@
+namespace C8
+
+import Std (FieldOf)
+
+type W = { grams: Nat }
+type Parcel = { owner: Text, sender: Text, w: W, active: Bool }
+def parcel: Parcel := { owner = "ada", sender = "bob", w = { grams = 1 }, active = True }
+def heading (field: FieldOf Parcel a): Text := field.at
+def read (field: FieldOf r a) (record: r): a := field.get record
+def nameOf (field: FieldOf r a): Text := field.at
+
+def args: FieldOf Parcel Bool := .owner.isEmpty
+def args2: FieldOf Parcel Text := .owner.append "x"
+def args3: FieldOf Parcel Nat := .w.grams + 1
+def args4: FieldOf Parcel Text := p => p.owner
+def args5: FieldOf Parcel Bool := (!.active)

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-A-FIELD] Error: a field is expected here, and this is a call
+   ╭─[ reject/field-value-call.sw:8:35 ]
+   │
+ 8 │ def shout: FieldOf Parcel Text := .owner.append "!"
+   │                                   ────────┬────────  
+   │                                           ╰────────── this section does more than read fields
+   │ 
+   │ Note: a field value is written as the fields to read and nothing else, `.owner` or `.owner.inner`: no arguments
+───╯

@@ -1,0 +1,10 @@
+namespace B7
+
+import Std (FieldOf, Fin)
+
+-- dependent record with parameters and index-like things
+type Sig (a: Type) = { tag: Text, item: a, n: Nat, v: Fin (n + 1) }
+def t: FieldOf (Sig Nat) Text := .tag
+def it: FieldOf (Sig Nat) Nat := .item
+def poly [a: Type]: FieldOf (Sig a) a := .item
+test "dep" := t.steps.map .place == [0] ∧ it.steps.map .place == [1] ∧ (poly [a := Text]).steps.map .place == [1]
