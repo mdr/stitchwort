@@ -13,5 +13,5 @@ expression: output
     │ 
     │ Note 2: outside `Std.FieldOf.Genuine`, a `Genuine` is made, read and changed with its functions: `Genuine.then`
     │ 
-    │ Note 3: if none of them does what you need, a function is missing from `Genuine`'s library: add it in `Std.FieldOf.Genuine`, stated with `Genuine`'s functions only
+    │ Note 3: `Genuine` is the standard library's, and what a program may do with one is what its functions do: its documentation says what it is for
 ────╯
