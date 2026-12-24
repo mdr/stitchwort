@@ -305,6 +305,12 @@ then the narrower one" that tests (D1183) and `main` (stage 2) already use.
 > nothing that may be partial. Before, the result was always `CompIn ?e t`, so a
 > helper that called a callback in `e` sent the whole definition to the
 > second check above, and it took only total callbacks.
+>
+> Where no index is in scope (a definition that says `Partial` itself), the
+> lambda's row starts total. If its body turns out to run something partial,
+> the body is checked again in a partial row (SW-7886).
+> Only a body that failed is checked
+> again (`check::infer::with_own_row`).
 
 The alternative is to make it an error and add syntax to say "`e` is total".
 Every option for that syntax is a new word in rows, and no program needs it.

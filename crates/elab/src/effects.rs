@@ -45,7 +45,7 @@ use stitchwort_core::{DataId, DefId, Icit, Name, ProofMark, Sort, Term, Value};
 use stitchwort_syntax::ast::{
     BinOp, Bracket, Clause, Expr, Mode, Name as AstName, NodeId, Pattern,
 };
-use stitchwort_syntax::{Diagnostic, Kind};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::Global;
 use crate::check::{
@@ -1412,13 +1412,20 @@ fn partial_in_total(cx: &Ctx, term: &Term) -> Diagnostic {
         }
         _ => "this is `Partial`: it might not finish".to_string(),
     };
-    cx.error(
-        "E-PARTIAL",
-        "a computation that might not finish can't run here",
-        label,
-    )
-    .with_kind(Kind::Partial)
-    .with_note(
+    let mut error = cx
+        .error(
+            "E-PARTIAL",
+            "a computation that might not finish can't run here",
+            label,
+        )
+        .with_kind(Kind::Partial);
+    if let Term::Var(ix) = head
+        && let Some(level) = cx.level().checked_sub(ix + 1)
+        && let Some((_, cause)) = cx.partial_helpers.iter().find(|(l, _)| *l == level)
+    {
+        error = error.with_label(*cause, "it runs this, which is `Partial`");
+    }
+    error.with_note(
         "code whose type doesn't say `Partial` must finish, so it can't run anything that might \
          not; if this is a function's body, add `Partial` to its type (`-> {Partial} …`); if it \
          is a callback, the function taking it must allow a partial callback",
@@ -1458,6 +1465,7 @@ fn lift(cx: &mut Ctx, term: Term, from: Row, to: &Row, t: &Value) -> Result<Term
         && div_state(cx, &dt)? == DivState::Unknown
     {
         if from.partial {
+            cx.e.attempt.lambda_rows.borrow_mut().ran_partial = Some(cx.span);
             cx.unify_settling(&dt, &div_ctor(cx, Builtin::DivMay)?)?;
         } else if let Some(df) = &from.div {
             cx.unify_settling(&dt, df)?;
@@ -1468,6 +1476,7 @@ fn lift(cx: &mut Ctx, term: Term, from: Row, to: &Row, t: &Value) -> Result<Term
         (None, None) => lift_plain(cx, term, from, &to, t),
         (None, Some(dt)) => {
             if from.partial {
+                note_lacking(cx, &to, Lacking::Partial)?;
                 return Err(partial_in_bare(cx, &term));
             }
             let plain = to.without_div();
@@ -1568,6 +1577,108 @@ fn divergent_in_total(cx: &Ctx) -> Diagnostic {
         "a row variable such as `e` in `{e}` or `{A | e}` may stand for a partial row, and \
          partial code can't run in a total row",
     )
+}
+
+/// What rows of lambdas whose types aren't written turned out to need, noted
+/// where the body didn't fit (`Attempt::lambda_rows`).
+#[derive(Clone, Default)]
+pub(crate) struct LambdaRows {
+    /// The last thing a row lacked, with that row's tail and the position.
+    lacking: Option<(Lacking, Option<Value>, Span)>,
+    /// Where an unknown divergence was last settled as `MayDiverge`: the
+    /// partial computation run there.
+    ran_partial: Option<Span>,
+    /// The last lambda found partial, and what in its body is.
+    partial_lambda: Option<(Span, Span)>,
+}
+
+/// Something a row had no room for.
+#[derive(Clone)]
+pub(crate) enum Lacking {
+    Partial,
+}
+
+/// Notes that `row` lacked `what`, which the code at the current position
+/// needs there.
+fn note_lacking(cx: &Ctx, row: &Row, what: Lacking) -> Result<()> {
+    // As the row now stands: its tail may have taken an ability since it was
+    // read.
+    let tail = refresh(cx, row)?.tail;
+    cx.e.attempt.lambda_rows.borrow_mut().lacking = Some((what, tail, cx.span));
+    Ok(())
+}
+
+/// What a lambda's row must hold besides what its body adds to an unknown
+/// one: found by checking the body and failing.
+///
+/// A row is total until it's known to be partial.
+#[derive(Default)]
+pub(crate) struct RowNeeds {
+    /// What in the body is partial, if the row must be.
+    partial: Option<Span>,
+}
+
+impl RowNeeds {
+    pub(crate) fn partial(&self) -> bool {
+        self.partial.is_some()
+    }
+
+    /// Adds what `row`, the lambda's own as its body left it, was last found
+    /// to lack, if that is something new: then the body is worth checking
+    /// again. `false` when the failure was about something else.
+    pub(crate) fn learn(&mut self, cx: &Ctx, row: &Value) -> Result<bool> {
+        let lacking = cx.e.attempt.lambda_rows.borrow_mut().lacking.take();
+        let Some((what, Some(tail), at)) = lacking else {
+            return Ok(false);
+        };
+        // The row of something inside the body (a handler of its own, a
+        // lambda with a type written) isn't this one's to widen.
+        let own = decode_row_value(cx, row)?.and_then(|row| row.tail);
+        if !matches!(own, Some(own) if cx.conv_now(&own, &tail)?) {
+            return Ok(false);
+        }
+        Ok(match what {
+            Lacking::Partial => self.partial.replace(at).is_none(),
+        })
+    }
+}
+
+/// Before a lambda's body is checked: what is noted from here on is its own.
+pub(crate) fn begin_lambda_row(cx: &Ctx) {
+    let mut noted = cx.e.attempt.lambda_rows.borrow_mut();
+    noted.lacking = None;
+    noted.ran_partial = None;
+}
+
+/// Notes that the lambda at `at` turned out partial, if it did, for the
+/// message where it is called ([`settle_let_lambda`]).
+pub(crate) fn note_partial_lambda(
+    cx: &Ctx,
+    at: Span,
+    needs: &RowNeeds,
+    divergence: Option<&Value>,
+) -> Result<()> {
+    let partial = match divergence {
+        Some(d) => div_state(cx, d)? == DivState::MayDiverge,
+        None => false,
+    };
+    let mut noted = cx.e.attempt.lambda_rows.borrow_mut();
+    let cause = needs.partial.or(noted.ran_partial);
+    if partial && let Some(cause) = cause {
+        noted.partial_lambda = Some((at, cause));
+    }
+    Ok(())
+}
+
+/// What makes `value`, a lambda just inferred (or one directly in it, `(x: A)
+/// => (y: B) => …`), partial, to be noted beside its name once it's bound
+/// (`Ctx::partial_helpers`).
+fn partial_cause(cx: &Ctx, value: &Expr) -> Option<Span> {
+    let noted = cx.e.attempt.lambda_rows.borrow().partial_lambda;
+    noted.and_then(|(at, cause)| {
+        let whole = value.span();
+        (at.file == whole.file && whole.start <= at.start && at.end <= whole.end).then_some(cause)
+    })
 }
 
 /// Makes the rows `from` and `to` agree for moving a computation from one
@@ -1759,6 +1870,7 @@ pub(crate) fn note_passed(cx: &Ctx, found: &Value, expected: &Value) {
 /// [`lift`] for two rows without divergence indices.
 fn lift_plain(cx: &mut Ctx, term: Term, from: Row, to: &Row, t: &Value) -> Result<Term> {
     if from.partial && !to.partial {
+        note_lacking(cx, to, Lacking::Partial)?;
         return Err(partial_in_total(cx, &term));
     }
     // A computation in a bare row `{f}` is a `CompIn f t`: what it is
@@ -3874,6 +3986,8 @@ fn comp_check_in_unhinted(
             // The variable's type as written, for dot notation: the
             // annotation, or the value's.
             let mut written = None;
+            let mut cause = None;
+            let level = cx.level();
             let (term, ty, effectful) = match ty {
                 Some(ty) => {
                     let ty = crate::Elaborator::settled_annotation(cx, ty)?;
@@ -3913,6 +4027,7 @@ fn comp_check_in_unhinted(
                 None => {
                     let (term, ty) = crate::Elaborator::settled_let(cx, value)?;
                     let ty = settle_let_lambda(cx, value, ty)?;
+                    cause = partial_cause(cx, value);
                     written = crate::dot::written_of(cx, &term)?;
                     (term, ty, false)
                 }
@@ -3922,6 +4037,7 @@ fn comp_check_in_unhinted(
                 if let Some(w) = written {
                     cx.set_written(w);
                 }
+                cx.partial_helpers.extend(cause.map(|at| (level, at)));
                 comp_check_in(cx, body, row, t, as_written)
             })
         }
@@ -6551,7 +6667,12 @@ pub fn pure_let(
     // until `e`'s type is known) is resumed where `name` is used, as it
     // would be with the value written there (D3819).
     let owned = cx.e.owned_by_let(cx, queued, &term);
+    let cause = match ann {
+        Some(_) => None,
+        None => partial_cause(cx, value),
+    };
     let mark = cx.mark();
+    let level = cx.level();
     let x: stitchwort_core::Name = name.text.as_str().into();
     let result = cx
         .define(
@@ -6563,6 +6684,7 @@ pub fn pure_let(
         )
         .and_then(|()| {
             cx.own_checks(owned);
+            cx.partial_helpers.extend(cause.map(|at| (level, at)));
             if let Some(w) = written {
                 cx.set_written(w);
             }
