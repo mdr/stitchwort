@@ -1,5 +1,5 @@
 {
-  "next": 7952,
+  "next": 7956,
   "tickets": [
     {
       "id": 47,
@@ -73175,7 +73175,7 @@
     {
       "id": 7716,
       "title": "++ on Bytes, and number literals as Byte patterns",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -73184,7 +73184,7 @@
       "epic": "microservice",
       "body": "Found by SW-7669: ++ is wired to Text and List, so it is Bytes.append a b; a Byte is matched through byte.value.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -75184,17 +75184,19 @@
     {
       "id": 7839,
       "title": "W-MATCH-NOT-FOUND's note names cases too, and E-NONEXHAUSTIVE doesn't come first when the same match has an expression that wasn't found",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "Follow-ups of SW-7751 and SW-7835; on Overmind.",
+      "body": "Follow-ups of SW-7751 and SW-7835; on Overmind.\n\nMerged; its note was cut to one sentence. Batch 29 passed. Model result: Fable, worked.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "bbc151da52"
+      ]
     },
     {
       "id": 7840,
@@ -76523,7 +76525,7 @@
     {
       "id": 7923,
       "title": "A group of functions that call each other can't handle Fail for {e}, though the same function alone can",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -76614,7 +76616,7 @@
     {
       "id": 7929,
       "title": "Nine recursive compiler functions need a stack guard or a Depth comment: recursion::self_recursion_is_guarded_or_stated fails",
-      "status": "next",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76681,7 +76683,7 @@
     {
       "id": 7933,
       "title": "The compiler panics on a field of a record of the same group, read in a constructor's type",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76977,6 +76979,67 @@
       ],
       "epic": "microservice",
       "body": "Matt, 24 Dec 2026: 'the next step, which is DB integration. First, we need to do some research on how best to do typesafe DB / micro-ORM patterns in FP ... What are potential approaches in Stitchwort, where we have an empahsis on type safety and provability of correctness.' Research only; nothing about the design is decided. Earlier: docs/proposals/typed-database.md (SW-7770), postgres.md.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7952,
+      "title": "Goals print a ++ b for Bytes, as they do for lists and texts",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "SW-7716's question 1; orchestrator's call: yes. crates/core/src/pretty.rs.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7953,
+      "title": "A number as a Byte: (10: Byte) as an expression, not only a pattern",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "body": "SW-7716's question 2; today Byte.wrap 10. Also: number patterns' missing case could say bytes rather than numbers.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7954,
+      "title": "++ for other types that can be joined (Array, NonEmptyList, Vec): an interface, or not",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "body": "SW-7716's question 3: a language design question; today the elaborator knows Text, List and Bytes.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7955,
+      "title": "STITCHWORT_DUMP_KERNEL_RAW shows implicit arguments; E-NOT-A-FUNCTION says when the argument was implicit",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "SW-7923: the dump hid the whole bug. With a line in docs/testing.md, Debugging inference.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
