@@ -111,7 +111,7 @@ mod lint_unused_pattern;
 mod literal_facts;
 mod local;
 mod logic;
-mod marks;
+pub mod marks;
 mod matching;
 mod membership;
 pub mod metrics;
@@ -1691,6 +1691,16 @@ impl Elaborator {
         self.tables.lifted.iter().map(|(id, _)| id.0).collect()
     }
 
+    /// Each ability's dispatcher (`A.elim`, which a handler applies to its
+    /// clauses, one for each operation in constructor order) with the data
+    /// type of the ability's operations: what `stitchwort audit` needs to
+    /// tell a handler's clauses apart.
+    pub fn handler_dispatchers(&self) -> Vec<(DefId, DataId)> {
+        (self.tables.abilities.rows_unrecorded().iter())
+            .map(|ability| (ability.elim, ability.op_data))
+            .collect()
+    }
+
     /// The definitions checked as part of namespace `namespace` of the
     /// project, as indices into `globals.defs`; empty if it wasn't checked.
     pub fn namespace_def_range(&self, namespace: &str) -> std::ops::Range<usize> {
@@ -2862,6 +2872,53 @@ impl Elaborator {
         Ok(())
     }
 
+    /// Whether a handler can resume some operation of the ability just
+    /// declared: whether some operation's result isn't a type with no
+    /// constructors (an ability has at least one operation: none is
+    /// `E-PARSE`).
+    /// `res` is its result function, `op_data` its operations' type, with
+    /// `params` parameters and `ops` operations.
+    ///
+    /// The result is read as the kernel computes it with the parameters
+    /// and the argument unknown, so an alias of `Empty` counts and an
+    /// opaque definition that is `Empty` inside doesn't: nothing outside
+    /// it can tell. The type must have no constructors at all, so
+    /// `Fin 0` doesn't count either, nor `Throw`-like `op: () → {A t} t`
+    /// at an empty `t`: an ability sorts in one place whatever its
+    /// arguments.
+    fn some_operation_resumes(
+        &self,
+        res: DefId,
+        op_data: DataId,
+        params: usize,
+        ops: usize,
+    ) -> Result<bool> {
+        // The variables stand for the parameters and an operation's
+        // argument, and only the head of each result is read: nothing
+        // compares them with a proof, so they carry no mark.
+        let g = self.ev();
+        let mut result_of = eval(&g, &[], &Term::Def(res))?;
+        for level in 0..params {
+            result_of = stitchwort_core::value::apply(&g, result_of, Value::var_unmarked(level))?;
+        }
+        for op in 0..ops {
+            let performed = eval(
+                &g,
+                &[Value::var_unmarked(params)],
+                &Term::ctor(op_data, op, vec![Term::Var(0)]),
+            )?;
+            let result = stitchwort_core::value::apply(&g, result_of.clone(), performed)?;
+            let stops = match stitchwort_core::value::force(&g, result)? {
+                Value::Data(id, _) => g.data(id).ctors().is_empty(),
+                _ => false,
+            };
+            if !stops {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// `ability A params where op : X -> {A params} Y …`, as three generated
     /// declarations (see `effects`): the data type of its operations
     /// (constructors `A.op`), `A.res` giving each operation's result type,
@@ -3177,6 +3234,7 @@ impl Elaborator {
             unreachable!("just defined");
         };
 
+        let resumes = self.some_operation_resumes(res, op_data, params.len(), sigs.len())?;
         let index = self.tables.abilities.len();
         self.tables.abilities.push(effects::AbilityInfo {
             name: scope::display(&ability_key).to_string(),
@@ -3184,12 +3242,14 @@ impl Elaborator {
             res,
             elim,
             ops: sigs.iter().map(|(op, ..)| op.text.clone()).collect(),
-            order: (
-                !ability_key.starts_with("Std."),
-                self.unit
+            order: effects::RowOrder {
+                resumes,
+                outside_library: !ability_key.starts_with("Std."),
+                path: self
+                    .unit
                     .path(&scope::display(&ability_key).into())
                     .to_string(),
-            ),
+            },
         });
         self.scope
             .insert(&ability_key, Global::Ability(index), ability.span, false);
@@ -4572,18 +4632,7 @@ impl Elaborator {
         // The error that made the loop go round again, for the retry counts.
         let mut previous: Option<Diagnostic> = None;
         loop {
-            let mut warnings = self.attempt.lambda_warnings.borrow_mut();
-            let kept = warned.min(warnings.len());
-            let attempts = warnings.split_off(kept);
-            let preadmitted = self.decl.preadmitted.borrow();
-            warnings.extend(attempts.into_iter().filter(|w| {
-                w.code != "W-MATCH-NOT-FOUND"
-                    || w.labels
-                        .first()
-                        .is_none_or(|l| !preadmitted.elaborated_again(l.span))
-            }));
-            drop(preadmitted);
-            drop(warnings);
+            self.forget_not_found_since(warned);
             self.start_body_attempt(key, others);
             let fired = (previous.take())
                 .map(|first| retries::fire(retries::Site::LocalRetries, None, &first));
@@ -4657,6 +4706,23 @@ impl Elaborator {
                 Err(_) => return Err(lift::draft_note(d, Default::default(), owner)),
             }
         }
+    }
+
+    /// Drops the warnings that a `match` didn't find its expression added
+    /// after the first `warned`, in code that is about to be elaborated
+    /// again: it may find it this time, and warns again if not. Those in
+    /// what was admitted early, which isn't elaborated again, are kept.
+    pub(crate) fn forget_not_found_since(&self, warned: usize) {
+        let mut warnings = self.attempt.lambda_warnings.borrow_mut();
+        let kept = warned.min(warnings.len());
+        let attempts = warnings.split_off(kept);
+        let preadmitted = self.decl.preadmitted.borrow();
+        warnings.extend(attempts.into_iter().filter(|w| {
+            w.code != "W-MATCH-NOT-FOUND"
+                || w.labels
+                    .first()
+                    .is_none_or(|l| !preadmitted.elaborated_again(l.span))
+        }));
     }
 
     /// Keeps none of the helpers a whole run at a body declared, which began
@@ -8158,6 +8224,9 @@ fn check_tree_from(cx: &mut Ctx, start: usize, tree: &Tree, goal: &Value) -> Res
 pub(crate) struct FailedArms {
     last: Option<(ArmAt, Diagnostic)>,
     settled: Vec<(ArmAt, Diagnostic)>,
+    /// The body of the arm whose check gave the `match` its type, where
+    /// none was expected ([`note_arm_type`]).
+    fixed: Option<Span>,
 }
 
 /// An arm for [`FailedArms`]: where its row and its body are written.
@@ -8280,6 +8349,7 @@ fn check_leaf_in(
     let result = if let Some(error) = failed {
         Err(error)
     } else {
+        let open_type = type_open(cx, goal)?;
         let in_tree = match rhs {
             Expr::Match { .. } if !guarded => {
                 cx.statement_arms = open.statement_arms;
@@ -8302,6 +8372,7 @@ fn check_leaf_in(
                 None => check(cx, rhs, goal),
             },
         };
+        let result = note_arm_type(cx, rhs, goal, open_type, result);
         // Not an alternative `cases` made: it counts how each one ended.
         cx.e.decl.failed_arms.borrow_mut().last = match (&result, arm) {
             (Err(e), Some(arm)) if !split && arm_display::first_case_only(e) => {
@@ -8312,6 +8383,76 @@ fn check_leaf_in(
         result
     };
     leave_leaf(cx, tree, open, result)
+}
+
+/// Whether the type an arm is checked against is still unknown: no type
+/// was expected of its `match`, and no arm checked so far has said one.
+fn type_open(cx: &Ctx, goal: &Value) -> Result<bool> {
+    Ok(matches!(
+        force(&cx.g(), goal.clone())?,
+        Value::Neutral(Head::Meta(_), _)
+    ))
+}
+
+/// The arms of a `match` of which no type is expected have the type of the
+/// first one checked, and they are checked in the order of the cases, which
+/// needn't be the order written: so an arm may be refused for the type a
+/// later line gave. `result` is the check of the arm `rhs` against `goal`,
+/// which was unknown before it if `open`. An arm that settles the type is
+/// noted on the walk's record; the error of a later arm whose own type,
+/// worked out with none expected, is another one then marks that arm and
+/// says what it did. Decided from the two types, not from the error.
+fn note_arm_type(
+    cx: &mut Ctx,
+    rhs: &Expr,
+    goal: &Value,
+    open: bool,
+    result: Result<Term>,
+) -> Result<Term> {
+    let error = match result {
+        Ok(term) => {
+            if open && !type_open(cx, goal)? {
+                cx.e.decl.failed_arms.borrow_mut().fixed = Some(rhs.span());
+            }
+            return Ok(term);
+        }
+        Err(error) => error,
+    };
+    let fixed = cx.e.decl.failed_arms.borrow().fixed;
+    let Some(fixer) = fixed.filter(|at| !open && *at != rhs.span()) else {
+        return Err(error);
+    };
+    if undo::fatal(&error) || cx.e.decl.in_arm_probe.get() {
+        return Err(error);
+    }
+    let snapshot = undo::Snapshot::take(cx);
+    cx.e.decl.in_arm_probe.set(true);
+    // With counters of its own: running out here leaves the declaration's
+    // budget, and so its errors, as they were.
+    let differs = cx
+        .g()
+        .machine
+        .budget
+        .aside(crate::assume::side_limits(), || match infer(cx, rhs) {
+            Ok((_, own)) => undo::unify(cx, &own, goal).map(|same| !same),
+            Err(_) => Ok(false),
+        });
+    cx.e.decl.in_arm_probe.set(false);
+    snapshot.restore(cx);
+    if !matches!(differs, Ok(true)) {
+        return Err(error);
+    }
+    let shown = cx.show(goal);
+    Err(error
+        .with_label(
+            fixer,
+            format!("this arm gives the `match` its type, `{shown}`"),
+        )
+        .with_note(
+            "no type is expected of this `match`, so the first arm checked gives it one: the \
+             arm marked, since arms are checked in the order of the cases, not as written. If \
+             this arm is the one that is right, change that one, or state the type",
+        ))
 }
 
 /// What [`enter_leaf`] changed in the context and the goals view, for

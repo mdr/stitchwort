@@ -1517,6 +1517,15 @@ impl<'g> Printer<'g> {
         {
             return (text, Prec::Atom);
         }
+        // A field given as a value, as the section that wrote it: its
+        // record of a getter, a setter and their proofs says nothing a
+        // reader wants, and is cut short wherever it is shown.
+        if matches!(term, Term::Ctor(..) | Term::App(..))
+            && let Some(names) = field_section(self.g, term)
+        {
+            self.expect.take();
+            return (format!("(.{})", names.join(".")), Prec::Atom);
+        }
         let inside = self.inside.get();
         let here = self.expect.take().unwrap_or(if inside == 0 {
             Expect::Known
@@ -5452,6 +5461,68 @@ fn text_literal(g: &Ev, term: &Term) -> Option<Vec<char>> {
         }
         _ => None,
     }
+}
+
+/// The names of the fields that `term`, a value of the library's `FieldOf`,
+/// reads, outermost first: `weight`, `grams` for the section
+/// `.weight.grams`. It is the record a section makes, whose `steps` are
+/// written out and whose last field is the stamp only a section gets, or
+/// `FieldOf.then` of two such, which is what a section of two names is.
+/// `None` for any other term, and for a `FieldOf` not known in full (a
+/// variable, a call).
+fn field_section(g: &Ev, term: &Term) -> Option<Vec<String>> {
+    let mut names = Vec::new();
+    // What is still to read, the next last: a program can build a longer
+    // chain of `then`s than anyone writes, so it isn't walked by recursion.
+    let mut rest = vec![term.strip_loc()];
+    while let Some(term) = rest.pop() {
+        match term {
+            Term::Ctor(d, 0, args) => {
+                let [steps, _, _, _, _, _, stamp] = &args[..] else {
+                    return None;
+                };
+                if &*g.data(*d).path != "Std.FieldOf" {
+                    return None;
+                }
+                let Term::Ctor(stamped, 0, _) = stamp.strip_loc() else {
+                    return None;
+                };
+                if &*g.data(*stamped).path != "Std.FieldOf.Genuine" {
+                    return None;
+                }
+                for piece in &list_pieces(g, steps, false)? {
+                    let ListPiece::Item(step) = piece else {
+                        return None;
+                    };
+                    match step.strip_loc() {
+                        Term::Ctor(d, 0, step) if &*g.data(*d).path == "Std.FieldOf.Step" => {
+                            let [_, name] = &step[..] else { return None };
+                            names.push(text_literal(g, name)?.into_iter().collect());
+                        }
+                        _ => return None,
+                    }
+                }
+            }
+            Term::App(..) => {
+                let mut head = term;
+                while let Term::App(f, _, _) = head {
+                    head = f.strip_loc();
+                }
+                let Term::Def(id) = head else { return None };
+                if &*g.def(*id).path != "Std.FieldOf.then" {
+                    return None;
+                }
+                let (_, args) = term.spine();
+                let [.., outer, inner] = args[..] else {
+                    return None;
+                };
+                rest.push(inner.strip_loc());
+                rest.push(outer.strip_loc());
+            }
+            _ => return None,
+        }
+    }
+    Some(names)
 }
 
 /// A list of character literals, as cons cells, ending in `Nil` or in a

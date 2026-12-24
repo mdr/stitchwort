@@ -2,14 +2,14 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-MARK-FIELD] Error: `json.text` can't be used on `postcode`: its type is `Text`
+[E-MARK-FIELD] Error: `json.text` can't be used on `postcode`: its type is `Text`, which has no `Nat` or `Int` to write
    ╭─[ reject/json-mark-text-on-text.sw:6:19 ]
    │
  6 │ type Parcel = { @[json.text] postcode: Text }
    │                   ────┬────            ──┬─  
    │                       ╰────────────────────── says how a number is written
    │                                          │   
-   │                                          ╰─── not a number it applies to
+   │                                          ╰─── no number it applies to
    │ 
-   │ Note: `json.text` applies to a field whose type is written `Nat` or `Int` itself
+   │ Note: `json.text` applies to a field whose type is `Nat` or `Int`, or holds one as a value (`List Nat`, `Option Int`); the keys of a map are always written as text
 ───╯

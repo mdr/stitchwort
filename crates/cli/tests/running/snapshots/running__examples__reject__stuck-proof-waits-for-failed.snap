@@ -1,0 +1,12 @@
+---
+source: crates/cli/tests/running/examples.rs
+assertion_line: 1218
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `NatKind`
+    ╭─[ reject/stuck-proof-waits-for-failed.sw:15:35 ]
+    │
+ 15 │         { name = "parcel", kind = NatKind, nullable = False },
+    │                                   ───┬───  
+    │                                      ╰───── not in scope
+────╯

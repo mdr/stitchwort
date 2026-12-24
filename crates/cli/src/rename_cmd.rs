@@ -163,7 +163,11 @@ fn run(args: &Args) -> u8 {
         }
         Err(_) => return refused(args, vec!["the check was cancelled".to_string()]),
     };
-    let mut messages = problems.describe(&doing);
+    let names = match &plan.promise {
+        stitchwort_driver::live::Promise::SameMeaningRenamed { names, .. } => Some(names),
+        _ => None,
+    };
+    let mut messages = problems.describe_renamed(&doing, names);
     let clean = problems.is_empty() && overridden.is_empty();
     let write = !args.dry_run && (clean || args.anyway);
     let mut written = Vec::new();

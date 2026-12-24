@@ -14,10 +14,10 @@ const CLOCK_AND_ENV: &str = r#"import Std (Clock, Env, IO)
 def main(): {IO} () := Clock.real (() => Env.real (() =>
   let now := Clock.now ()
   IO.print (if now.toSeconds > 1600000000 then "the clock reads a time after 2020" else "the clock reads ${now.toMicros}")
-  IO.print "set: ${Env.getOr "STITCHWORT_HOST_TEST" "nothing"}"
-  IO.print "not set: ${Env.getOr "STITCHWORT_HOST_TEST_NOT_SET" "nothing"}"
+  IO.print "set: ${Env.getOr "HOST_TEST" "nothing"}"
+  IO.print "not set: ${Env.getOr "HOST_TEST_NOT_SET" "nothing"}"
   IO.print "no such name: ${Env.getOr "A=B" "nothing"}"
-  IO.print "not Unicode: ${Env.getOr "STITCHWORT_HOST_TEST_BAD" "nothing"}"))
+  IO.print "not Unicode: ${Env.getOr "HOST_TEST_BAD" "nothing"}"))
 "#;
 
 const CLOCK_AND_ENV_SAYS: &str = "the clock reads a time after 2020\nset: a värde = 1\nnot set: nothing\nno such name: nothing\nnot Unicode: ab\u{fffd}cd\n";
@@ -117,7 +117,7 @@ const UNKNOWN: &str = r#"import Std (Host, IO)
 
 def main(): {IO} () :=
   IO.print "before"
-  let answer := IO.host ("net.connect", Host.Wire.Words "example.org")
+  let answer := IO.host ("no.such", Host.Wire.Words "example.org")
   IO.print "after ${answer.asNat}"
 "#;
 
@@ -157,10 +157,9 @@ const PAUSE_SAYS: &str = "a pause of 60 ms took that, and under a minute\nnever 
 /// value isn't Unicode (a lone 0xFF between letters).
 fn with_variables(command: &mut Command) {
     use std::os::unix::ffi::OsStrExt;
-    command.env("STITCHWORT_HOST_TEST", "a värde = 1").env(
-        "STITCHWORT_HOST_TEST_BAD",
-        std::ffi::OsStr::from_bytes(b"ab\xffcd"),
-    );
+    command
+        .env("HOST_TEST", "a värde = 1")
+        .env("HOST_TEST_BAD", std::ffi::OsStr::from_bytes(b"ab\xffcd"));
 }
 
 /// `stitchwort ARGS` in `dir`, linking with the test build's library.
@@ -224,7 +223,7 @@ fn check(how: &str, run: impl Fn(&str) -> Output) {
     assert_eq!(text(&ran.stdout), "before\n", "{how}");
     let said = text(&ran.stderr);
     assert!(
-        said.contains("this runner can't perform `net.connect`"),
+        said.contains("this runner can't perform `no.such`"),
         "{how}: {said}"
     );
     assert!(!said.contains("värde"), "{how}: {said}");

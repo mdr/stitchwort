@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AMBIGUOUS] Error: `Route` in `Route.on` could mean `Routing.Base.Route` or the namespace `Routing.Patterns.Route`
+   ╭─[ extension-type-from-extender/src/mistakes.sw:7:28 ]
+   │
+ 5 │ import Routing.Patterns (Route, root)
+   │                          ──┬──  
+   │                            ╰──── `Route` imported here
+   │ 
+ 7 │ def routes: List Route := [Route.on Get root]
+   │                            ────┬───  
+   │                                ╰───── write `Routing.Patterns.Route.on` in full
+   │ 
+   │ Note: importing `Routing.Patterns.Route` by name makes `Route` a qualifier for the functions `Routing.Patterns` adds to `Routing.Base.Route`, and an imported namespace never hides another meaning; to call them as `Route.on` and with a dot, import them by name, `import Routing.Patterns (Route.on)`, or all of `Routing.Patterns`, `import Routing.Patterns (..)`, in place of that item
+───╯

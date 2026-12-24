@@ -50,6 +50,7 @@ pub(super) fn fallback_named(
     };
     result.map_err(|e| {
         let e = crate::pipe::unrefined_note(cx, expr, expected, e);
+        let e = crate::dot::with_other_method(cx, expr, e);
         match crate::dot::constructor_receiver_note(cx, expr, &e) {
             Ok(Some(note)) => e.with_note(note),
             _ => e,
@@ -1442,7 +1443,8 @@ pub(super) fn propagate(
         }
         return Ok(None);
     };
-    match plan.apply(cx, expr.span(), expected) {
+    let another_way = plan.by_variables || plan.by_arguments;
+    match checked_again(cx, another_way, |cx| plan.apply(cx, expr.span(), expected)) {
         Ok(term) => Ok(Some(Ok(term))),
         Err(e) if crate::undo::fatal(&e) => Err(e),
         // Without that rule the call has no plan: put back as it was, it is
@@ -1526,10 +1528,10 @@ pub(super) fn fallback_holding_lambdas(
     named: &Value,
 ) -> Result<Term> {
     let snapshot = crate::undo::Snapshot::take(cx);
-    let held = (|| {
+    let held = checked_again(cx, true, |cx| {
         let (term, found) = infer_expecting(cx, expr, expected, named, true)?;
         inferred_against(cx, expr, (term, found), expected, named)
-    })();
+    });
     let held_error = match held {
         Ok(term) => return Ok(term),
         Err(e) if crate::undo::fatal(&e) => return Err(e),
@@ -1748,11 +1750,14 @@ pub(super) fn propagate_failed(
     // only as written ([`as_named`]): the second, compared with the goal
     // computed, fails at the whole call with the implicits the goal's
     // arguments gave left unknown, where the first failed inside an
-    // argument, knowing them (SW-3534).
+    // argument, knowing them (SW-3534). Or both blame one whole argument,
+    // and only the second has an unknown in the type it expected, which the
+    // goal said (SW-7687).
     match old {
         Err(old)
             if !crate::undo::fatal(&old)
                 && (in_same_argument(args, &propagated, &old)
+                    || knew_the_unknown(args, &propagated, &old)
                     || by_named && inside_argument(args, &propagated)) =>
         {
             Err(propagated)
@@ -2047,6 +2052,19 @@ pub(super) fn in_same_argument(args: &[Arg], first: &Diagnostic, second: &Diagno
         }
         _ => false,
     })
+}
+
+/// Whether the errors `first` and `second` are about the same explicit
+/// argument among `args`, and `second` prints an unknown in the types that
+/// differ where `first` knew them.
+pub(super) fn knew_the_unknown(args: &[Arg], first: &Diagnostic, second: &Diagnostic) -> bool {
+    let (Some(a), Some(b)) = (first.labels.first(), second.labels.first()) else {
+        return false;
+    };
+    a.span == b.span
+        && second.shows_unknown()
+        && !first.shows_unknown()
+        && inside_argument(args, first)
 }
 
 /// Whether the error `e` points inside one of the explicit arguments

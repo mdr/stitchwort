@@ -1,0 +1,242 @@
+import Postgres.Status (Idle)
+
+-- `Sql.Migrate.apply` against a scripted server: what a runner's user
+-- sees (the lines, or the refusal) and what the server hears. The files
+-- are a line each, so that hashing one, as the definitions have it, is a
+-- single block.
+
+--| What `apply` said of these files: its lines, or `refused:` and why.
+def Sql.Migrate.Tests.applied (files: List Sql.Migration) (connection: Postgres.Connection):
+    {Net, Clock} (Text, Postgres.Connection) :=
+  match Sql.Migrate.apply connection files with
+    | (Ok lines, after) => (lines.joinWith "\n", after)
+    | (Err why, after) => ("refused: ${why}", after)
+
+def Sql.Migrate.Tests.seats: Sql.Migration :=
+  { number = 1, file = "0001_seats.sql", text = "create table seats (who text primary key);\n" }
+
+def Sql.Migrate.Tests.rows: Sql.Migration :=
+  { number = 2, file = "0002_rows.sql", text = "alter table seats add row bigint;\ncreate index on seats (row);\n" }
+
+--| The runner asks for the lock, and is told `held`: `true` or `false`.
+def Sql.Migrate.Tests.locks (held: Text): Net.Exchange :=
+  Sql.Verify.Tests.write [("select pg_try_advisory_lock($1::bigint)::text", [Some Sql.Migrate.lock])] [[[held]]]
+
+def Sql.Migrate.Tests.unlocks: Net.Exchange :=
+  Sql.Verify.Tests.write [("select pg_advisory_unlock($1::bigint)::text", [Some Sql.Migrate.lock])] [[["true"]]]
+
+--| The runner makes its record's table if it isn't there.
+def Sql.Migrate.Tests.makesRecord: Net.Exchange :=
+  Sql.Verify.Tests.write
+    [
+      (
+        "create table if not exists stitchwort_migrations (number bigint primary key, file text not null, hash text not null, run_at timestamptz not null default now())",
+        []
+      )
+    ]
+    [[]]
+
+--| The runner reads the record, which holds `recorded` (number, file, hash).
+def Sql.Migrate.Tests.reads (recorded: List (List Text)): Net.Exchange :=
+  Sql.Verify.Tests.write [("select number::text, file, hash from stitchwort_migrations order by number", [])] [recorded]
+
+--| What the runner sends for a file: its statements, then its record.
+def Sql.Migrate.Tests.sent (migration: Sql.Migration) (statements: List Text): List (Text, List (Option Text)) :=
+  statements.map (text => (text, []))
+    ++ [
+      (
+        "insert into stitchwort_migrations (number, file, hash) values ($1, $2, $3)",
+        [Some migration.number.toText, Some migration.file, Some (Crypto.sha256Hex migration.text)]
+      )
+    ]
+
+test "Sql.Migrate.apply: two files on a new database are each run with their record, in order, under the lock" :=
+  Postgres.Tests.talk
+    [
+      Sql.Migrate.Tests.locks "true",
+      Sql.Migrate.Tests.makesRecord,
+      Sql.Migrate.Tests.reads [],
+      Sql.Verify.Tests.write
+        (Sql.Migrate.Tests.sent Sql.Migrate.Tests.seats ["create table seats (who text primary key)"])
+        [[], []],
+      Sql.Verify.Tests.write
+        (Sql.Migrate.Tests.sent Sql.Migrate.Tests.rows ["alter table seats add row bigint",
+          "create index on seats (row)"])
+        [[], [], []],
+      Sql.Migrate.Tests.unlocks,
+      Postgres.Tests.goodbye
+    ]
+    (Sql.Migrate.Tests.applied [Sql.Migrate.Tests.rows, Sql.Migrate.Tests.seats])
+    == ("0001_seats.sql: run and recorded, in one transaction\n0002_rows.sql: run and recorded, in one transaction", [])
+
+test "Sql.Migrate.apply: a file that has run is not run again, and only the new one is" :=
+  Postgres.Tests.talk
+    [
+      Sql.Migrate.Tests.locks "true",
+      Sql.Migrate.Tests.makesRecord,
+      Sql.Migrate.Tests.reads [["1", "0001_seats.sql", Crypto.sha256Hex Sql.Migrate.Tests.seats.text]],
+      Sql.Verify.Tests.write
+        (Sql.Migrate.Tests.sent Sql.Migrate.Tests.rows ["alter table seats add row bigint",
+          "create index on seats (row)"])
+        [[], [], []],
+      Sql.Migrate.Tests.unlocks,
+      Postgres.Tests.goodbye
+    ]
+    (Sql.Migrate.Tests.applied [Sql.Migrate.Tests.seats, Sql.Migrate.Tests.rows])
+    == ("0002_rows.sql: run and recorded, in one transaction", [])
+
+test "Sql.Migrate.apply: a file changed since it ran is refused, nothing runs, and the lock is given back" :=
+  Postgres.Tests.talk
+    [
+      Sql.Migrate.Tests.locks "true",
+      Sql.Migrate.Tests.makesRecord,
+      Sql.Migrate.Tests.reads [["1", "0001_seats.sql", "0123abcd"]],
+      Sql.Migrate.Tests.unlocks,
+      Postgres.Tests.goodbye
+    ]
+    (Sql.Migrate.Tests.applied [Sql.Migrate.Tests.seats, Sql.Migrate.Tests.rows])
+    == (
+      "refused: 0001_seats.sql was run on this database with another text (its hash then 0123abcd, now ${Crypto.sha256Hex Sql.Migrate.Tests.seats.text}): a migration that has run is never changed; write a new one",
+      []
+    )
+
+test "Sql.Migrate.apply: a file whose second statement fails says nothing of it was kept, after the files before it" :=
+  Postgres.Tests.talk
+    [
+      Sql.Migrate.Tests.locks "true",
+      Sql.Migrate.Tests.makesRecord,
+      Sql.Migrate.Tests.reads [],
+      Sql.Verify.Tests.write
+        (Sql.Migrate.Tests.sent Sql.Migrate.Tests.seats ["create table seats (who text primary key)"])
+        [[], []],
+      {
+        hears = (Postgres.Exchange.write
+              (Sql.Migrate.Tests.sent Sql.Migrate.Tests.rows ["alter table seats add row bigint",
+                "create index on seats (row)"])).getOr Bytes.empty,
+        does = [
+          Net.Step.Says
+            (Bytes.concat [Sql.Verify.Tests.answer [], Postgres.Tests.erred "42P07", Postgres.Tests.ready Idle])
+        ]
+      },
+      Sql.Migrate.Tests.unlocks,
+      Postgres.Tests.goodbye
+    ]
+    (Sql.Migrate.Tests.applied [Sql.Migrate.Tests.seats, Sql.Migrate.Tests.rows])
+    == (
+      "refused: 0001_seats.sql: run and recorded, in one transaction\n0002_rows.sql failed, and nothing of it was kept: error 42P07: something about the row saw",
+      []
+    )
+
+--| `apply` of the one file `seats`, which the server answers as `does` says.
+def Sql.Migrate.Tests.answered (does: List Net.Step) (after: List Net.Exchange): (Text, List Net.Unexpected) :=
+  Postgres.Tests.talk
+    ([
+      Sql.Migrate.Tests.locks "true",
+      Sql.Migrate.Tests.makesRecord,
+      Sql.Migrate.Tests.reads [],
+      {
+        hears = (Postgres.Exchange.write
+              (Sql.Migrate.Tests.sent Sql.Migrate.Tests.seats ["create table seats (who text primary key)"])).getOr
+            Bytes.empty,
+        does
+      }
+    ]
+      ++ after)
+    (Sql.Migrate.Tests.applied [Sql.Migrate.Tests.seats])
+
+test "Sql.Migrate.apply: a refusal shows all the server said: its message, the place, the detail and the hint" :=
+  let refusal :=
+    Postgres.Wire.framed 69
+      ("SERROR\u{0}C42703\u{0}Mcolumn \"whom\" does not exist\u{0}DThere is a column named \"who\".\u{0}HPerhaps you meant \"who\".\u{0}P41\u{0}\u{0}".utf8)
+  Sql.Migrate.Tests.answered
+    [Net.Step.Says (Bytes.concat [refusal, Postgres.Tests.ready Idle])]
+    [Sql.Migrate.Tests.unlocks, Postgres.Tests.goodbye]
+    == (
+      "refused: 0001_seats.sql failed, and nothing of it was kept: error 42703: column \"whom\" does not exist (at character 41 of the statement, counted without comments)\n  detail: There is a column named \"who\".\n  hint: Perhaps you meant \"who\".",
+      []
+    )
+
+test "Sql.Migrate.apply: a refused file that ran a `do` block isn't said to have left nothing" :=
+  let file: Sql.Migration :=
+    { number = 1, file = "0001_do.sql", text = "do $$ begin commit; end $$;\ndrop table gone;\n" }
+  let refusal := {
+    hears = (Postgres.Exchange.write
+          (Sql.Migrate.Tests.sent file ["do $$ begin commit; end $$", "drop table gone"])).getOr Bytes.empty,
+    does = [Net.Step.Says (Bytes.concat [Postgres.Tests.erred "42P01", Postgres.Tests.ready Idle])]
+  }
+  Postgres.Tests.talk
+    [
+      Sql.Migrate.Tests.locks "true",
+      Sql.Migrate.Tests.makesRecord,
+      Sql.Migrate.Tests.reads [],
+      refusal,
+      Sql.Migrate.Tests.unlocks,
+      Postgres.Tests.goodbye
+    ]
+    (Sql.Migrate.Tests.applied [file])
+    == (
+      "refused: 0001_do.sql failed, and nothing of it was kept, unless a `do` or `call` in it committed for itself (look at the database): error 42P01: something about the row saw",
+      []
+    )
+
+test "Sql.Migrate.apply: when the server hangs up under a file, nobody says it wasn't kept" :=
+  Sql.Migrate.Tests.answered [Net.Step.HangsUp] []
+    == (
+      "refused: 0001_seats.sql was sent, and the connection was lost (the server hung up): whether it was kept is not known. Run `apply` again: it runs the file only if the database has no record of it",
+      []
+    )
+
+test "Sql.Migrate.recorded: what a service asks as it starts shows none of the server's sentences" :=
+  Postgres.Tests.talk
+    [
+      Postgres.Tests.hears ["select number::text, file, hash from stitchwort_migrations order by number"] [
+        Postgres.Tests.erred "42501",
+        Postgres.Tests.ready Idle
+      ],
+      Postgres.Tests.goodbye
+    ]
+    (connection =>
+      match Sql.Migrate.recorded connection with
+        | (Ok _, after) => ("read", after)
+        | (Err why, after) => (why, after))
+    == ("error 42501", [])
+
+--| What the command says when it is refused, on a machine with no files
+--| and no server: `None` if it went well.
+def Sql.Migrate.Tests.commanded (arguments: List Text): Option Text :=
+  let (_, (_, (outcome, _))) := IO.simulate [] (() =>
+    Files.simulate Disk.empty (() =>
+      Clock.fixed (Instant.ofSeconds 0) (() =>
+        Net.expecting [] (() => Entropy.predictable 0 (() => Sql.Migrate.command arguments)))))
+  match outcome with
+    | Ok _ => None
+    | Err why => Some why
+
+test "Sql.Migrate.command: an argument that can't be right is refused by name, before anything is read or reached" :=
+  let said := Sql.Migrate.Tests.commanded
+  said ["apply", "127.0.0.1", "5481g", "race", "race", "migrations"]
+    == Some "PORT is '5481g': expected a number up to 65535"
+    ∧ said ["apply", "127.0.0.1", "65536", "race", "race", "migrations"]
+      == Some "PORT is '65536': expected a number up to 65535"
+    ∧ said ["apply", "127.0.0.1", "", "race", "race", "migrations"] == Some "PORT is '': expected a number up to 65535"
+    ∧ said ["apply", "", "5432", "race", "race", "migrations"] == Some "HOST is empty"
+    ∧ said ["apply", "127.0.0.1", "5432", "", "race", "migrations"] == Some "USER is empty"
+    ∧ said ["apply", "127.0.0.1", "5432", "race", "", "migrations"] == Some "DATABASE is empty"
+    ∧ said ["apply", "127.0.0.1", "5432", "race", "race", ""] == Some "MIGRATIONS is empty"
+    ∧ said ["schema", "127.0.0.1", "5481g", "race", "migrations", "Schema.sw"]
+      == Some "PORT is '5481g': expected a number up to 65535"
+    ∧ said ["schema", "--check", "127.0.0.1", "5481g", "race", "migrations", "Schema.sw"]
+      == Some "PORT is '5481g': expected a number up to 65535"
+    ∧ said ["schema", "127.0.0.1", "5432", "race", "migrations", "Schema.sw", "--check"]
+      == Some "NAMESPACE is '--check': `--check` goes straight after `schema`"
+    ∧ said ["schema", "127.0.0.1", "5432", "race", "migrations", "Schema.sw", "Race.Schema", "more"]
+      == Some "'more' is one argument too many: NAMESPACE is the last"
+
+test "Sql.Migrate.apply: with another runner at work nothing is asked but the lock" :=
+  Postgres.Tests.talk
+    [Sql.Migrate.Tests.locks "false", Postgres.Tests.goodbye]
+    (Sql.Migrate.Tests.applied [Sql.Migrate.Tests.seats])
+    == (
+      "refused: another runner is migrating this database (it holds the advisory lock 5718273645001): nothing was run",
+      []
+    )

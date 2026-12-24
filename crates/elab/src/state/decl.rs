@@ -177,6 +177,15 @@ pub(crate) struct Decl {
     /// 40 million steps, the innermost elaborated 192 times; put off, 2.4
     /// million (SW-4582, SW-4595).
     pub(crate) holds_put_off: Cell<bool>,
+    /// Whether a failure here isn't an error yet: an enclosing argument is
+    /// being checked in place that is checked again, with more known, if it
+    /// fails (`check::explicit_arg`, `check::lambda_arg`), or an enclosing
+    /// call is elaborated one way that has another to fall back on. A
+    /// lambda whose parameter's type is still unknown isn't inferred then
+    /// (`check::lambda_arg`), as the type to come may not be the one its
+    /// body gives alone: `x => x + 1` is `Nat → Nat`, and doesn't fit
+    /// `Nat → {Fail} Nat` once inferred (SW-7992).
+    pub(crate) checked_again: Cell<bool>,
     /// Above zero while a lambda is checked in place in an application
     /// elaborated again after a propagation by `_`s failed
     /// (`check::apply_args_postponing`): a lambda inside is not tried in
@@ -227,6 +236,11 @@ pub(crate) struct Decl {
     /// Whether a lint hint's trial of a rewritten form is running
     /// (`lint_fact_hints`): a shape inside it isn't tried again.
     pub(crate) in_hint_trial: Cell<bool>,
+    /// Whether an arm that failed is being elaborated again with no type
+    /// expected, to see whether its own type is another than the one an
+    /// earlier arm gave the `match` (`note_arm_type`): an arm inside it
+    /// isn't tried again that way.
+    pub(crate) in_arm_probe: Cell<bool>,
     /// While `logic::condition` tries the `Bool` reading of a condition `a
     /// && b`: the address of `a`, and the conjunction that reading decides
     /// with its decision, once `logic::as_bool` has found them. A guard.
@@ -609,6 +623,7 @@ impl Decl {
             holes_retry,
             holes_retry_skipped,
             holds_put_off,
+            checked_again,
             in_place_trial,
             proof_depth,
             bare_rows_pure,
@@ -620,6 +635,7 @@ impl Decl {
             type_names,
             step_lines,
             in_hint_trial,
+            in_arm_probe,
             conjunction,
             app_expected,
             written_expected,
@@ -703,6 +719,7 @@ impl Decl {
             ("holes_retry", holes_retry.get() == HolesRetry::Now),
             ("holes_retry_skipped", !holes_retry_skipped.get()),
             ("holds_put_off", !holds_put_off.get()),
+            ("checked_again", !checked_again.get()),
             ("in_place_trial", in_place_trial.get() == 0),
             ("proof_depth", proof_depth.get() == 0),
             ("bare_rows_pure", !bare_rows_pure.get()),
@@ -714,6 +731,7 @@ impl Decl {
             ("type_names", type_names.borrow().is_empty()),
             ("step_lines", step_lines.borrow().is_empty()),
             ("in_hint_trial", !in_hint_trial.get()),
+            ("in_arm_probe", !in_arm_probe.get()),
             ("conjunction", conjunction.borrow().is_none()),
             ("app_expected", app_expected.borrow().is_none()),
             ("written_expected", written_expected.borrow().is_none()),

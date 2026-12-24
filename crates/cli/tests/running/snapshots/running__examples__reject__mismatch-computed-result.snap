@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mismatch-computed-result.sw:22:59 ]
+    │
+ 22 │ def short: Nat := on ["parcel", "event"] "/parcels" (_ => showParcel)
+    │                                                           ─────┬────  
+    │                                                                ╰────── expected `Nat → Asks (queryOf "/parcels") Text`, but this has type `Text → Text`
+    │ 
+    │ Note: `Asks (queryOf "/parcels") Text` is `Text → Text`
+────╯

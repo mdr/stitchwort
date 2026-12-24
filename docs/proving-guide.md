@@ -558,11 +558,10 @@ Import what you use: std's theorems live in namespaces that need an import
      splits `shape`, `d.opposite = d` splits `d`); then a recursive
      value once (the last resort) and a goal variable (the fallback).
   3. **Closes**, before each split: computation; a contradiction (two
-     constructors, `e = True` beside `e = False`, `x = Some v` beside a
-     fact about `x` that computes to `False = True` with `Some v` put in,
-     such as `x.isNone = True`, or a fact with no
+     constructors, `e = True` beside `e = False`, or a fact with no
      variables that its decision procedure says is false); a fact of the
-     goal's type; `then t`; the pair of proofs for a conjunction; `arithmetic`;
+     goal's type; `then t`; the pair of proofs for a conjunction; `x = Some v`
+     beside a fact it makes false, such as `x.isNone = True`; `arithmetic`;
      the goal's own decision procedure; an implication applied once to a
      fact that is its premise. A goal `A ↔ B` is its two directions, each
      `cases` under its hypothesis; `A ∨ B` takes the first side a closer
@@ -574,7 +573,9 @@ Import what you use: std's theorems live in namespaces that need an import
   stuck on a list (`rewrite f.unfold at h then cases`); do induction, or
   split a recursive value twice (recursion, `match induct`); chain
   implications or apply a `∀` fact (`byFacts`); rewrite with an equation with
-  no variable side (`rewrite h then cases`).
+  no variable side (`rewrite h then cases`). It puts one known value into
+  one fact, so `f x = Red`, `x = None` and `f None = Blue` stay open together
+  (`rewrite` the second at the first).
 
   `cases x, y then t` splits only what it names, in turn (`cases shape,
   connects`: `connects` is an `∨` once `shape` is split), then `t` and the
@@ -1204,6 +1205,12 @@ scratch file on 19 Nov 2026).
       | True => Void.impossible (Option.noneNotSome m found)
       | False => Option.someInjective found   -- not `(rewrite c at found)`
   ```
+- **A fact in a record's field is refined only once the field has a
+  name.** A hypothesis `held: Holds x` shows the record's parameters, not
+  what its field `none: half x = None` states, so `match h: half x with`
+  finds nothing (`W-MATCH-NOT-FOUND`, whose note names the field). Bind it
+  first: `let none := held.none`, then the `match`
+  (`examples/accept/match-found-record-field-let.sw`).
 - **A guard in a proof's `match` refines the goal, as `match` on its
   condition does** (D3701). In a theorem, `| c if c == '(' => …` replaces
   `c == '('` by `True` in the arm and by `False` in the arms below, in the

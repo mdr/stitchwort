@@ -48,6 +48,8 @@ def headcount (people: List Person): Nat :=
 
 Annotating it, `let nameOf := (person: Person) => person.name`, always works.
 
+The same goes for a lambda passed to a function that takes a value of any type, where only what is piped afterwards says what the lambda takes. The standard library's `Sql.Choice.of` is one: in `Sql.Choice.of (tracking grams => { tracking, grams }) |> .with Parcels.tracking.expr |> .with Parcels.grams.expr`, the columns give `tracking` and `grams` their types.
+
 A lambda bound by `let` with no type written may perform abilities ([chapter 8](08-abilities.md)): its body works out which. `let next := () => ask() + n` has type `() -> {Ask} Nat`, and each call `next()` asks again, so it can be called only where `Ask` is allowed.
 
 ## Type parameters

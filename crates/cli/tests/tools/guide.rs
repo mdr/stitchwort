@@ -24,10 +24,13 @@
 //! `STITCHWORT_GUIDE_UPDATE=1 cargo test -p stitchwort-cli --test guide`
 //! rewrites the quoted blocks from the files and the compiler instead of
 //! comparing them; review the diff. `STITCHWORT_GUIDE_CHAPTER` limits the
-//! quoting test to chapters whose file name contains it (`task guide:one`).
+//! quoting test to chapters whose file name contains it (`task guide:one`),
+//! and `STITCHWORT_GUIDE_EXAMPLE` the examples test to example files whose path
+//! contains it (`task guide:example`).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn guide() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/guide")
@@ -44,6 +47,13 @@ fn updating() -> bool {
 /// The part of a chapter's file name to check, if one was named.
 fn chapter_filter() -> Option<String> {
     std::env::var("STITCHWORT_GUIDE_CHAPTER")
+        .ok()
+        .filter(|v| !v.is_empty())
+}
+
+/// The part of an example's path to check, if one was named.
+fn example_filter() -> Option<String> {
+    std::env::var("STITCHWORT_GUIDE_EXAMPLE")
         .ok()
         .filter(|v| !v.is_empty())
 }
@@ -424,23 +434,44 @@ fn the_guide_examples_check_and_pass_their_tests() {
         .filter(|f| !f.starts_with("project/"))
         .collect();
     assert!(files.len() >= 10, "{files:?}");
-    let problems: Vec<String> = std::thread::scope(|scope| {
-        let handles: Vec<_> = files
-            .chunks(files.len().div_ceil(4))
-            .map(|chunk| {
-                scope.spawn(move || {
-                    chunk
-                        .iter()
-                        .filter_map(|f| example_problem(f))
-                        .collect::<Vec<_>>()
+    let files: Vec<String> = match example_filter() {
+        None => files,
+        Some(part) => {
+            let named: Vec<String> = (files.into_iter())
+                .filter(|f| f.contains(part.as_str()))
+                .collect();
+            assert!(
+                !named.is_empty(),
+                "STITCHWORT_GUIDE_EXAMPLE={part:?} matches no file in docs/guide/examples \
+                 (the project in `project/` has its own test)"
+            );
+            named
+        }
+    };
+    // Each worker takes the next file when it has finished one: the examples
+    // take very different times.
+    let next = AtomicUsize::new(0);
+    let mut problems: Vec<(usize, String)> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..files.len().min(4))
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut problems = Vec::new();
+                    loop {
+                        let at = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(file) = files.get(at) else {
+                            return problems;
+                        };
+                        problems.extend(example_problem(file).map(|p| (at, p)));
+                    }
                 })
             })
             .collect();
-        handles
-            .into_iter()
-            .flat_map(|h| h.join().unwrap())
+        (workers.into_iter())
+            .flat_map(|w| w.join().unwrap())
             .collect()
     });
+    problems.sort();
+    let problems: Vec<String> = problems.into_iter().map(|(_, p)| p).collect();
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 

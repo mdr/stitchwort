@@ -440,15 +440,15 @@ What `main` trusts beyond the kernel (each explained by `--trust`):
   outside itself, it can do 15 things:
     IO.print, clock.now, clock.elapsed, clock.pause, env.get, net.listen, net.accept, net.receive,
     net.send, net.finish, net.close, net.stopListening, stop.heed, stop.doing, stop.asked
-  52 definitions run as the runtime's own code, not as written:
+  56 definitions run as the runtime's own code, not as written:
     Bytes.append, Bytes.concat, Bytes.decEq, Bytes.drop, Bytes.find, Bytes.get, Bytes.length,
     Bytes.slice, Bytes.startsWith, Bytes.take, Bytes.toText, Effect.bind, Effect.bindD,
     Effect.foldComp, Effect.foldD, Effect.lift, Effect.mapSig, Effect.now, Effect.pfix,
-    Effect.runPure, Effect.translate, Int.decEq, Int.less, Int.natAbs, Int.neg, Int.sub, Int.toText,
-    Nat.add, Nat.divFuel, Nat.equal, Nat.leq, Nat.mul, Nat.sub, Nat.toInt, Nat.toText, Text.append,
-    Text.compare, Text.concat, Text.contains, Text.decEq, Text.drop, Text.fromList, Text.join,
-    Text.length, Text.repeat, Text.splitList, Text.take, Text.toInt, Text.toList, Text.toNat,
-    Text.trim, Text.utf8
+    Effect.runPure, Effect.translate, Int.add, Int.decEq, Int.div, Int.less, Int.modNat, Int.mul,
+    Int.natAbs, Int.neg, Int.sub, Int.toText, Nat.add, Nat.divFuel, Nat.equal, Nat.leq, Nat.mul,
+    Nat.sub, Nat.toInt, Nat.toText, Text.append, Text.compare, Text.concat, Text.contains,
+    Text.decEq, Text.drop, Text.fromList, Text.join, Text.length, Text.repeat, Text.splitList,
+    Text.take, Text.toInt, Text.toList, Text.toNat, Text.trim, Text.utf8
 audited 3 theorems and 37 generated lemmas: 0 failed, 0 with warnings, 40 passed
 ```
 
@@ -512,7 +512,7 @@ def respond (request: Http.Request): {Throw ApiError, Fail, Stock} Response :=
       Route.on Get Paths.item (item =>
         match Stock.count item with
           | Ok count => Http.ok "${count} in stock"
-          | Err _ => Http.refuse (Status.of 503) "warehouse_down" "the warehouse isn't answering")
+          | Err _ => Http.refuse Status.serviceUnavailable "warehouse_down" "the warehouse isn't answering")
     ]
     request
 ```
@@ -530,7 +530,7 @@ Keep the connect's limit well under the server's stop time (8 seconds unless `se
 
 ### Testing both sides, with no network
 
-The scripted network plays the caller and the warehouse at once. Its peers are met in order, one at each `accept` and one at each `connect`, so a script lists a caller of the service and then the warehouse that the caller's request makes the service call. `Http.serveOver` is the server's loop with its clock and its printing handed in, which is what `Http.serveWith` runs on the real ones; here it runs on a clock that moves only when the program waits:
+The scripted network plays the caller and the warehouse at once. Its peers are met in order, one at each `accept` and one at each `connect`, so a script lists a caller of the service and then the warehouse that the caller's request makes the service call. `Http.Test.scripted peers service` runs a whole service on that network and on a clock that moves only when the program waits, and `Http.Test.serve respond` is `Http.serveWith respond` for it: the same loop, its lines kept instead of printed. So the test wraps the server as `main` does, and reads what the run left (`statuses`, the first line each caller was sent; `callers` and `called`, the two kinds of peer; `lines`; `ended`; `elapsed`):
 
 <!-- snippet: calling-service.sw#tests -->
 ```stitchwort
@@ -551,31 +551,12 @@ type Ran = {
 --| each `accept` and each `connect`: a caller of the service, then the
 --| warehouse it calls for that caller's request.
 def served (faults: Net.Faults) (peers: List (List Net.Step)): {Partial} Ran :=
-  let ((_, after), seconds) := Clock.fixed (Instant.ofSeconds 0) (() =>
-    let ran := Net.scriptedTimed faults peers (() =>
-      Emit.toListIn (() =>
-        Fail.toResult (() =>
-          Stock.overNet (() =>
-            Http.serveOver
-              {
-                now = () => Clock.now (),
-                elapsed = () => Clock.elapsed (),
-                pause = duration => Clock.pause duration,
-                say = line => Emit.emit line
-              }
-              Net.Interface.Loopback
-              8080
-              {}
-              (request => Http.outcome respond request)))))
-    (ran, (Clock.elapsed ()).toMillis / 1000))
-  let heard := (peer: Net.Caller) => (Bytes.concat peer.got).toTextLossy
-  let callers := after.filter (peer => peer.connectedTo == None)
-  let called := after.filter (peer => peer.connectedTo != None)
+  let ran := Http.Test.scripted peers (faults := faults) (() => Stock.overNet (() => Http.Test.serve respond))
   {
-    answered = callers.map (peer => ((heard peer).splitOnce "\r\n").map (.fst) |> .getOr (heard peer)),
-    asked = called.map heard,
-    called = called.filterMap (peer => peer.connectedTo.map (.host)),
-    seconds
+    answered = ran.statuses,
+    asked = ran.called.map .heard,
+    called = ran.called.filterMap (.connectedTo.map (.host)),
+    seconds = ran.elapsed.toMillis / 1000
   }
 
 def caller: List Net.Step := [Says "GET /stock/nails HTTP/1.1\r\nHost: shop\r\n\r\n".utf8]
@@ -616,14 +597,14 @@ What `main` trusts beyond the kernel (each explained by `--trust`):
     IO.print, clock.now, clock.elapsed, clock.pause, net.listen, net.accept, net.connect,
     net.receive, net.send, net.finish, net.close, net.stopListening, stop.heed, stop.doing,
     stop.asked
-  44 definitions run as the runtime's own code, not as written:
+  49 definitions run as the runtime's own code, not as written:
     Bytes.append, Bytes.concat, Bytes.decEq, Bytes.drop, Bytes.find, Bytes.get, Bytes.length,
     Bytes.slice, Bytes.startsWith, Bytes.take, Bytes.toText, Bytes.toTextLossy, Effect.bind,
     Effect.bindD, Effect.foldComp, Effect.foldD, Effect.lift, Effect.mapSig, Effect.now, Effect.pfix,
-    Effect.runPure, Effect.translate, Int.decEq, Int.toText, Nat.add, Nat.divFuel, Nat.equal,
-    Nat.leq, Nat.mul, Nat.sub, Nat.toInt, Nat.toText, Text.append, Text.concat, Text.contains,
-    Text.decEq, Text.drop, Text.fromList, Text.join, Text.splitList, Text.toList, Text.toNat,
-    Text.trim, Text.utf8
+    Effect.runPure, Effect.translate, Int.add, Int.decEq, Int.div, Int.modNat, Int.mul, Int.toText,
+    Nat.add, Nat.divFuel, Nat.equal, Nat.leq, Nat.mul, Nat.sub, Nat.toInt, Nat.toText, Text.append,
+    Text.concat, Text.contains, Text.decEq, Text.drop, Text.fromList, Text.join, Text.splitList,
+    Text.take, Text.toList, Text.toNat, Text.trim, Text.utf8
 audited 0 theorems and 1 generated lemma: 0 failed, 0 with warnings, 1 passed
 ```
 
@@ -631,7 +612,7 @@ audited 0 theorems and 1 generated lemma: 0 failed, 0 with warnings, 1 passed
 
 ## What it can't do yet
 
-- There is no database and no HTTP client yet: a service that calls another speaks the other's protocol over `Net.connect` itself, as above. A service can keep state between requests and save it to a file, as [chapter 13](13-a-service-that-remembers.md) does.
+- There is no HTTP client yet: a service that calls another speaks the other's protocol over `Net.connect` itself, as above. A service can keep state between requests and save it to a file, as [chapter 13](13-a-service-that-remembers.md) does, or keep it in PostgreSQL, as [chapter 14](14-a-service-with-a-database.md) does.
 - One connection at a time. A slow request holds up the next.
 - No keep-alive: each connection carries one request, then closes.
 - No sign-in and no logging built in: the server prints a line when it starts and one for each 500, and anything more is an ability of your own, as above.

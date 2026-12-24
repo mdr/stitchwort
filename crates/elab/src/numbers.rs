@@ -3099,11 +3099,26 @@ fn hopeless(expr: &Expr) -> bool {
 
 /// Whether `expr` contains a numeric literal anywhere.
 pub(crate) fn has_number(expr: &Expr) -> bool {
+    contains(expr, |e| matches!(e, Expr::Num(..) | Expr::Float(..)))
+}
+
+/// Whether `expr` contains a lambda whose parameters' types aren't written,
+/// or a section, anywhere.
+pub(crate) fn has_lambda(expr: &Expr) -> bool {
+    contains(expr, |e| matches!(e, Expr::Lam(..)))
+}
+
+/// Whether `wanted` holds of `expr` or of an expression inside it.
+fn contains(expr: &Expr, wanted: impl Fn(&Expr) -> bool) -> bool {
     let mut stack = vec![expr];
     while let Some(e) = stack.pop() {
+        if wanted(e) {
+            return true;
+        }
         match e {
-            Expr::Num(..) | Expr::Float(..) => return true,
-            Expr::Var(_)
+            Expr::Num(..)
+            | Expr::Float(..)
+            | Expr::Var(_)
             | Expr::Str(..)
             | Expr::Include(..)
             | Expr::Char(..)

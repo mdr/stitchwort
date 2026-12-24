@@ -615,6 +615,26 @@ fn a_use_of_a_duplicate_waits_and_is_not_counted_as_an_error() {
     assert!(stderr.contains("A.b"), "{stderr}");
 }
 
+/// SW-7744: the instance generated for a marked type has the type's name, so
+/// where the type itself has the error it was listed as waiting for itself.
+#[test]
+fn a_marked_type_with_an_error_is_not_listed_as_waiting_for_itself() {
+    let dir = source_project(
+        "marked-itself",
+        "namespace A\n\nimport Std (List)\n\n@[json]\ntype Tree = { value: Missing, kids: List Twig }\n\n\
+         @[json]\ntype Twig = { tree: Tree }\n",
+        "namespace B\n\ndef b: Nat := 1\n\ntest \"b\" := b == 1\n",
+    );
+    let (_, stderr, _) = project_tests(&dir, &["--no-cache"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(stderr.contains("1 error: in `A.Tree`"), "{stderr}");
+    assert!(
+        stderr.contains("1 declaration can't be checked until an error is fixed:"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("A.Twig  needs"), "{stderr}");
+}
+
 /// SW-7836: a mark's generated instance shares its type's name, so a marked
 /// type that waits for another's error is listed, and counted, once.
 #[test]
@@ -629,7 +649,7 @@ fn a_marked_type_waiting_for_an_error_is_listed_once() {
     let _ = std::fs::remove_dir_all(&dir);
     assert!(stderr.contains("1 error: in `A.Inner`"), "{stderr}");
     assert!(
-        stderr.contains("2 declarations can't be checked until an error is fixed:"),
+        stderr.contains("1 declaration can't be checked until an error is fixed:"),
         "{stderr}"
     );
 }

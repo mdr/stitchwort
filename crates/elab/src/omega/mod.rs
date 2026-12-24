@@ -397,7 +397,7 @@ fn with_records(
 
 /// `f` within `limits`; `None` if that isn't enough, unless what ran
 /// out is the declaration's own (its stack, its time).
-fn within_try<T>(
+pub(crate) fn within_try<T>(
     cx: &mut Ctx,
     limits: Limits,
     f: impl FnOnce(&mut Ctx) -> Result<T>,

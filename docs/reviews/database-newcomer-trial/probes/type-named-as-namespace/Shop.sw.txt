@@ -1,0 +1,6 @@
+namespace Shop
+import Shop.Schema (current)
+
+type Shop = { jobs: List Nat }
+
+test "one" := current == 1

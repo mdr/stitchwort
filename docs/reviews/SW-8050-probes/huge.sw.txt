@@ -1,0 +1,12 @@
+-- A value that is small shared and enormous written out.
+type Tree = | Leaf | Node (left: Tree) (right: Tree)
+def twin (t: Tree): Tree := Node t t
+def full: Nat → Tree
+  | 0 => Leaf
+  | Succ k => twin (full k)
+theorem hugeKnown ∀ (g: Nat → Option Tree) (n: Nat) (known: g n = Some (full 40)) (fact: (g n).isSome = True) (given: n = 5): n = 5 := cases
+theorem hugeKnownClash ∀ (g: Nat → Option Tree) (n: Nat) (known: g n = Some (full 40)) (fact: (g n).isNone = True) (given: n = 5): n = 5 := cases
+theorem hugeEqual ∀ (g: Nat → Option Tree) (n: Nat) (known: g n = Some (full 40)) (fact: g n = Some (full 40)) (given: n = 5): n = 5 := cases
+theorem hugeGoal ∀ (g: Nat → Option Nat) (p: Tree → Prop) (n: Nat) (known: g n = Some 1) (fact: (g n).isNone = True) (given: p (full 40)): p (full 40) := cases
+theorem hugeInField ∀ (g: Nat → Tree) (n: Nat) (t: Tree) (known: g n = Node (full 40) (full 40)) (fact: g n = Node t (full 40)) (given: n = 5): n = 5 := cases
+theorem hugeClashFact ∀ (g: Nat → Option Tree) (n: Nat) (known: g n = Some (full 40)) (fact: g n = Some Leaf) (given: n = 5): n = 5 := cases

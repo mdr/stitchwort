@@ -4,6 +4,8 @@ A `match h: e` generalises the goal and hypotheses that hold `e`, but its search
 
 A `match` over a proof (`e`'s type is a proposition) isn't warned about: splitting the proof is what the `match` is for, and a proof is never expected in the goal.
 
+A record hypothesis shows only the record's parameters: with `type Holds (x: Nat) = { none: half x = None }`, a hypothesis `held: Holds x` has `half x` in no type the search reads, though `held.none` is about it. When the expression is in the type of a field of a hypothesis in scope, or of a premise of the goal still to be introduced, a note names the field and says to bind it first: `let none := held.none` before the `match` (after `held =>` for a premise), which then finds the expression in `none` and refines it (`examples/accept/match-not-found-record-field.sw`, and `match-found-record-field-let.sw` beside it). A record that is itself a proposition has no fields to take out, and gets no note.
+
 A `match` on several expressions looks for all of them before deciding any. If the program tests the second only after the first came out one way, the second is inside an arm of the first decision and appears in a hypothesis only once the first is decided, so it isn't found. When another of the `match`'s expressions was found, a note says to nest the two: `match` on the first alone, and on the second inside its arm; or to leave the splitting to `cases`, which takes the decisions in the program's order. If the same `match` is also told a case is missing (`E-NONEXHAUSTIVE`), that error marks the expression not found and offers no arm to add: with the hypotheses unrefined, a case they rule out isn't dropped, so the case may be impossible.
 
 ```sw broken

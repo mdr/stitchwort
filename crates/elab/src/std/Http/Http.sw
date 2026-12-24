@@ -115,8 +115,23 @@ def Http.Status.conflict: Http.Status := Http.Status.of 409
 --| 422.
 def Http.Status.unprocessable: Http.Status := Http.Status.of 422
 
+--| 429.
+def Http.Status.tooManyRequests: Http.Status := Http.Status.of 429
+
 --| 500.
 def Http.Status.internalError: Http.Status := Http.Status.of 500
+
+--| 501.
+def Http.Status.notImplemented: Http.Status := Http.Status.of 501
+
+--| 502: a server this one asked gave an answer it couldn't use.
+def Http.Status.badGateway: Http.Status := Http.Status.of 502
+
+--| 503: the service can't answer now, as when something it calls is down.
+def Http.Status.serviceUnavailable: Http.Status := Http.Status.of 503
+
+--| 504: a server this one asked didn't answer in time.
+def Http.Status.gatewayTimeout: Http.Status := Http.Status.of 504
 
 --| Whether the character with this code may be in a header's name: a
 --| lower-case letter, a digit or one of ``!#$%&'*+-.^_`|~`` (RFC 9110
@@ -263,33 +278,17 @@ def Http.Response.withHeader (response: Http.Response) (name value: Text)
     Http.Response :=
   { response | headers = response.headers.with (Http.Header.of name value) }
 
---| The year, month (1 to 12) and day of the month of the day `days` after
---| 1 January 1970, in the Gregorian calendar.
--- Counted in 400-year eras from 1 March of year 0, so that a leap day is the
--- last day of its year: `era` is which era, `dayOfEra` and `yearOfEra` the
--- place in it, and `month` counts from March until the last line.
-def Http.Date.civil (days: Nat): (Nat, Nat, Nat) :=
-  let shifted := days + 719468
-  let era := shifted / 146097
-  let dayOfEra := shifted % 146097
-  let yearOfEra := (dayOfEra - dayOfEra / 1460 + dayOfEra / 36524 - dayOfEra / 146096) / 365
-  let dayOfYear := dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100)
-  let month := (5 * dayOfYear + 2) / 153
-  let day := dayOfYear - (153 * month + 2) / 5 + 1
-  if month < 10 then (yearOfEra + era * 400, month + 3, day) else (yearOfEra + era * 400 + 1, month - 9, day)
-
 --| A moment as HTTP writes one, to the second, in GMT (RFC 9110 §5.6.7):
 --| `Sun, 06 Nov 1994 08:49:37 GMT`.
 def Http.Date.text (instant: Instant): Text :=
   let seconds := instant.toSeconds
-  let days := seconds / 86400
-  let (year, month, day) := Http.Date.civil days
-  -- 1 January 1970 was a Thursday.
-  let weekday := (["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"].get (days % 7)).getOr ""
+  let date: Date := { days = (seconds / 86400).toInt }
+  let (year, month, day) := date.civil
+  let weekday := "${date.weekday}".take 3
   let name :=
     (["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].get (month - 1)).getOr ""
   let two := (n: Nat) => (Nat.toText n).padLeft 2 '0'
-  "${weekday}, ${two day} ${name} ${(Nat.toText year).padLeft 4 '0'} ${two (seconds % 86400 / 3600)}:${two (seconds % 3600 / 60)}:${two (seconds % 60)} GMT"
+  "${weekday}, ${two day} ${name} ${year.toText.padLeft 4 '0'} ${two (seconds % 86400 / 3600)}:${two (seconds % 3600 / 60)}:${two (seconds % 60)} GMT"
 
 --| The response with a `date` header saying `now`, unless it has one
 --| already: what a server adds as it sends (RFC 9110 §6.6.1).

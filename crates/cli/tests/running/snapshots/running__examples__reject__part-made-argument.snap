@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-COMPOSE] Hint: write this lambda as a composition: `by.get ∘ reader.read`
+    ╭─[ reject/part-made-argument.sw:13:70 ]
+    │
+ 13 │ def sorted (reader: Reader row) (by: FieldOf row Nat): Text → Nat := text => by.get (reader.read text)
+    │                                                                      ────────────────┬────────────────  
+    │                                                                                      ╰────────────────── write `by.get ∘ reader.read`
+    │ 
+    │ Note: `g ∘ f` is `g` after `f`, the way `x => g (f x)` writes it, so the two are convertible but not written alike and an edited declaration's hash moves (docs/syntax.md, "Composition"); the quick fix "Write a composition" does it
+────╯
+[E-NOT-A-FIELD] Error: `reader` still waits for a `Nat`
+    ╭─[ reject/part-made-argument.sw:17:36 ]
+    │
+ 17 │ def byWeight: Text → Nat := sorted half (.grams)
+    │                                    ──┬─   ──┬──  
+    │                                      ╰─────────── this has type `Reader (Nat → Parcel)`: a function where `PartMadeArgument.sorted` needs a record
+    │                                             │    
+    │                                             ╰──── the record this is a field of
+────╯

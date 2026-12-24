@@ -1,0 +1,25 @@
+-- Facts and variables whose types depend on the known value: all accepted, none refused by the kernel.
+import Std (List, Eq)
+type Has (o: Option Nat) = | Here | There
+type Vect: Nat → Type = | VNil : Vect 0 | VCons [n: Nat] (x: Nat) (rest: Vect n) : Vect (Succ n)
+def Kind (b: Bool): Type := match b with
+  | True => Nat
+  | False => Bool
+def Kind.zero (b: Bool) (v: Kind b): Bool := match b with
+  | True => v == 0
+  | False => v
+def Vect.empty [n: Nat] (v: Vect n): Bool := match v with
+  | VNil => True
+  | VCons _ _ => False
+
+theorem kind ∀ (g: Nat → Bool) (n: Nat) (v: Kind (g n)) (known: g n = True) (fact: Kind.zero (g n) v = False) (given: n = 5): n = 5 := cases
+theorem kindClash ∀ (g: Nat → Bool) (n: Nat) (v: Kind (g n)) (known: g n = True) (fact: (Kind.zero (g n) v && !(g n)) = True) (given: n = 5): n = 5 := cases
+theorem vector ∀ (g: Nat → Nat) (n: Nat) (v: Vect (g n)) (known: g n = 0) (fact: v.empty = False) (given: n = 5): n = 5 := cases
+theorem vectorEq ∀ (g: Nat → Option Nat) (n: Nat) (v: Has (g n)) (w: Has (g n)) (known: g n = None) (fact: v = w) (given: n = 5): n = 5 := cases
+theorem vectorCtor ∀ (g: Nat → Option Nat) (n: Nat) (v: Has (g n)) (known: g n = None) (first: v = Here) (second: v = There): n = 5 := cases
+theorem valueInIndex ∀ (g: Nat → Option Nat) (n: Nat) (v: Has (g n)) (w: Option (Has (g n))) (known: g n = None) (first: w = Some v) (second: w = None): n = 5 := cases
+theorem refined ∀ (b: Bool) (g: (c: Bool) → Kind c → Option Nat) (v: Kind b) (known: g b v = Some 1) (fact: (g b v).isNone = True): b = True := cases
+theorem refinedSplit ∀ (b: Bool) (g: (c: Bool) → Kind c → Option Nat) (v: Kind b) (known: g b v = Some 1) (fact: (if b then g b v else None) = None): b = False := cases
+theorem proofInside ∀ (g: Nat → Option Nat) (n: Nat) (f: (o: Option Nat) → o = g n → Bool) (known: g n = Some 1) (fact: (f (g n) byComputing && (g n).isNone) = True) (given: n = 5): n = 5 := cases
+theorem aboutTheFact ∀ (g: Nat → Option Nat) (n: Nat) (p: g n = Some 1 → Bool) (known: g n = Some 1) (fact: (p known && (g n).isNone) = True) (given: n = 5): n = 5 := cases
+theorem types ∀ (g: Nat → Type) (n: Nat) (x: g n) (y: g n) (f: g n → Option Nat) (known: f x = Some 1) (fact: (f x).isNone = True): x = y := cases

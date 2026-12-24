@@ -1,0 +1,8 @@
+-- A limit read from a setting, and a fact that counts up to it.
+def countTo: Nat → Nat → Nat
+  | 0, total => total
+  | Succ k, total => countTo k (total + 1)
+def Fits (limit: Option Nat): Bool := match limit with
+  | None => True
+  | Some most => countTo most 0 == most
+theorem counted ∀ (setting: Text → Option Nat) (n: Nat) (known: setting "limit" = Some 5000000) (fits: Fits (setting "limit") = True) (given: n = 5): n = 5 := cases

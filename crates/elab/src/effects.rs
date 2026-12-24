@@ -68,10 +68,27 @@ pub struct AbilityInfo {
     pub elim: DefId,
     /// Operation names, in constructor order.
     pub ops: Vec<String>,
-    /// Where it sorts in a row: the library's first, then by full logical
-    /// name (`Std.IO`, `Main.Counter`, `Day05.Log`). Rows list abilities in
-    /// this order, which depends only on names.
-    pub order: (bool, String),
+    /// Where it sorts in a row. Rows list abilities in this order.
+    pub order: RowOrder,
+}
+
+/// Where an ability sorts in a row, compared field by field in the order
+/// written here: the abilities that only stop first, then the library's,
+/// then by name. It is worked out once, where the ability is declared, and
+/// kept with it in the check cache, so every reader of the declaration
+/// gets the same order (docs/proposals/row-order-control-first.md).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct RowOrder {
+    /// Whether a handler can resume one of its operations. It can't when
+    /// every operation's result is a type with no constructors (`Fail`,
+    /// `Throw`, `Abort`): the library's rows name those before their tail
+    /// (`{Throw ApiError, Fail | e}`), and with them first a row written out
+    /// has them where such a row does.
+    pub resumes: bool,
+    /// Declared outside the library.
+    pub outside_library: bool,
+    /// The full logical name (`Std.IO`, `Main.Counter`, `Day05.Log`).
+    pub path: String,
 }
 
 /// A row: abilities (each at most once), then a tail, and whether it's
@@ -900,6 +917,29 @@ fn solve_tail(cx: &mut Ctx, open: &Row, other: &Row) -> Result<bool> {
     cx.unify(tail, &value)
 }
 
+/// For a row that would need the library's `Throw` at two error types
+/// (`kept` and `other`, as shown, where they are known): the two ways to
+/// write the function with one. `None` for any other ability.
+fn two_throws_note(cx: &Ctx, label: &Label, types: Option<(&str, &str)>) -> Option<String> {
+    if label.ability == REC
+        || cx.e.tables.abilities[label.ability].order.path != format!("{}.Throw", crate::scope::STD)
+    {
+        return None;
+    }
+    let (kept, other) = types.unwrap_or(("A", "B"));
+    // As an argument: `Result T (Option Nat)`.
+    let atom = |shown: &str| match shown.contains(' ') {
+        true => format!("({shown})"),
+        false => shown.to_string(),
+    };
+    let (kept, other) = (atom(kept), atom(other));
+    Some(format!(
+        "a function stops with one type of error. Either return one of the two as a value, as \
+         in `{{Throw {kept}}} Result T {other}` for a result `T`; or take as a parameter what \
+         makes one of the other, as in `(refuse: {other} → {kept})`, and throw only that one"
+    ))
+}
+
 fn agree(cx: &mut Ctx, a: &Label, b: &Label) -> Result<()> {
     for (x, y) in a.args.iter().zip(&b.args) {
         if !cx.unify(x, y)? {
@@ -928,7 +968,7 @@ fn agree(cx: &mut Ctx, a: &Label, b: &Label) -> Result<()> {
                          isn't supported)",
                     ));
             }
-            return Err(cx.error(
+            let error = cx.error(
                 "E-TYPE-MISMATCH",
                 format!(
                     "`{}` is used with different arguments: `{}` and `{}`",
@@ -937,7 +977,13 @@ fn agree(cx: &mut Ctx, a: &Label, b: &Label) -> Result<()> {
                     cx.show(y)
                 ),
                 "here",
-            ));
+            );
+            return Err(
+                match two_throws_note(cx, a, Some((&cx.show(y), &cx.show(x)))) {
+                    Some(note) => error.with_note(note),
+                    None => error,
+                },
+            );
         }
     }
     Ok(())
@@ -1011,7 +1057,7 @@ fn ability_arity(
     );
     // The library's parsers of text read characters; its other abilities'
     // arguments have no such usual choice.
-    if cx.e.tables.abilities[ability].order.1 == "Std.Parse" {
+    if cx.e.tables.abilities[ability].order.path == "Std.Parse" {
         note.push_str(", such as `{Parse Char}` for a parser of text");
     }
     d.with_note(note)
@@ -1071,7 +1117,8 @@ fn not_allowed(cx: &Ctx, label: &Label, to: &Row) -> Diagnostic {
         ));
     // The library's `Files`: `main` can't have it in its row, so the likely
     // fix there is the handler for the real disk.
-    if cx.e.tables.abilities[label.ability].order == (false, "Std.Files".to_string()) {
+    let order = &cx.e.tables.abilities[label.ability].order;
+    if !order.outside_library && order.path == "Std.Files" {
         error.with_note(
             "in `main`, wrap the body in `Files.onDisk`, which performs `Files` on the real disk: `def main(): {IO} () := Files.onDisk (() => …)`",
         )
@@ -2849,13 +2896,21 @@ pub fn effect_type(
         }
         let label = ability_label(cx, ability)?;
         if labels.iter().any(|l| l.ability == label.ability) {
-            return Err(cx
+            let error = cx
                 .error(
                     "E-DUPLICATE",
                     format!("`{}` appears twice in this row", ability_name(cx, &label)),
                     "here",
                 )
-                .with_note("a row has each ability at most once"));
+                .with_note("a row has each ability at most once");
+            let shown = (labels.iter().find(|l| l.ability == label.ability)).and_then(|first| {
+                Some((cx.show(first.args.first()?), cx.show(label.args.first()?)))
+            });
+            let types = shown.as_ref().map(|(a, b)| (a.as_str(), b.as_str()));
+            return Err(match two_throws_note(cx, &label, types) {
+                Some(note) => error.with_note(note),
+                None => error,
+            });
         }
         labels.push(label);
     }
@@ -3075,6 +3130,8 @@ fn ability_label(cx: &mut Ctx, expr: &Expr) -> Result<Label> {
                 "`{0}` is `Std.{0}`, which isn't in the prelude; add `import Std ({0})`, or write `Std.{0}`",
                 name.text
             ));
+        } else if found.is_none() && crate::scope::reserved_near(&name.text) == Some("Partial") {
+            d = d.with_note("did you mean `Partial`?");
         }
         return Err(d);
     };
