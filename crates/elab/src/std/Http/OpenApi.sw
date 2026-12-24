@@ -397,10 +397,11 @@ def Http.OpenApi.name (method: Http.Method) (route: Http.Route e): Text :=
 --| What is known of the routes `alike` (at least one; of one template,
 --| all listed under `method`, in the order they are tried) as one
 --| operation at the path written with `named`'s names: its parameters,
---| its body, and the library's own refusals. Where the routes differ, it
+--| its body, and the library's own refusals, under the name `id`. Where
+--| the routes differ, it
 --| says what any of them takes. `HEAD` is the `Get` routes' without a
 --| body in the answers.
-def Http.OpenApi.operation (scope: Http.OpenApi.Scope) (method: Http.Method)
+def Http.OpenApi.operation (scope: Http.OpenApi.Scope) (method: Http.Method) (id: Text)
     (named: Http.Route e) (alike: List (Http.Route e)):
     Json :=
   let queries := alike.flatMap (.query)
@@ -439,7 +440,7 @@ def Http.OpenApi.operation (scope: Http.OpenApi.Scope) (method: Http.Method)
       [("400", said "The body or the query doesn't read: the codes bad_body and bad_query.")]
     else []
   JObject
-    ([("operationId", JText (Http.OpenApi.name method named))]
+    ([("operationId", JText id)]
       ++ (if parameters.isEmpty then [] else [("parameters", JList parameters)])
       ++ body
       ++ [("responses", JObject (unread ++ [("500", said "The service failed: the code internal.")]))])
@@ -451,22 +452,44 @@ def Http.OpenApi.methods (routes: List (Http.Route e)) (route: Http.Route e): Li
   let headed := routes.any (other => other.method.name == "HEAD" ∧ Http.OpenApi.template other == template)
   if route.method.name == "GET" ∧ ¬headed then [route.method, Head] else [route.method]
 
+--| The routes `alike`, all of one template, each with every method it is
+--| listed under.
+def Http.OpenApi.listed (routes alike: List (Http.Route e)): List (Http.Method, Http.Route e) :=
+  [for route in alike, method in Http.OpenApi.methods routes route => (method, route)]
+
+--| The methods of some listed routes, each once, in the order first met.
+def Http.OpenApi.methodsOf (listed: List (Http.Method, Http.Route e)): List Http.Method :=
+  listed.foldLeft [] (seen entry => if seen.any (.name == entry.fst.name) then seen else seen ++ [entry.fst])
+
+--| The same list with no name twice: the first of a name keeps it, and a
+--| later one has a number after it ([`Http.OpenApi.fresh`]) that makes it
+--| no other entry's name, before or after numbering. OpenAPI asks it of
+--| operations: "The id MUST be unique among all operations described in
+--| the API" (3.1.0, Operation Object, `operationId`).
+def Http.OpenApi.eachOnce (names: List (key, Text)): List (key, Text) :=
+  let own := names.map (.snd)
+  names.foldLeft [] (done entry =>
+    if done.any (.snd == entry.snd) then done ++ [(entry.fst, Http.OpenApi.fresh (own ++ done.map (.snd)) entry.snd)]
+    else done ++ [entry])
+
 --| The entry of `paths` for the routes `alike`, all of one template and
 --| `first` the first of them: the address with `first`'s names, and one
---| operation for each method any of them is listed under.
-def Http.OpenApi.path (scope: Http.OpenApi.Scope) (routes: List (Http.Route e))
-    (first: Http.Route e) (alike: List (Http.Route e)):
+--| operation for each method any of them is listed under, named as `ids`
+--| says for the template and the method's name.
+def Http.OpenApi.path (scope: Http.OpenApi.Scope) (ids: List ((List (Option Text), Text), Text))
+    (routes: List (Http.Route e)) (first: Http.Route e) (alike: List (Http.Route e)):
     (Text, Json) :=
-  let listed := [for route in alike, method in Http.OpenApi.methods routes route => (method, route)]
-  let methods :=
-    listed.foldLeft [] (seen entry => if seen.any (.name == entry.fst.name) then seen else seen ++ [entry.fst])
+  let listed := Http.OpenApi.listed routes alike
   (
     Http.OpenApi.address first,
     JObject
-      (methods.map (method =>
+      ((Http.OpenApi.methodsOf listed).map (method =>
         (
           method.name.toAsciiLower,
-          Http.OpenApi.operation scope method first (listed.filter (.fst.name == method.name) |> .map (.snd))
+          Http.OpenApi.operation scope method
+            ((ids.lookup (Http.OpenApi.template first, method.name)).getOrElse (Http.OpenApi.name method first))
+            first
+            (listed.filter (.fst.name == method.name) |> .map (.snd))
         )))
   )
 
@@ -474,16 +497,23 @@ def Http.OpenApi.path (scope: Http.OpenApi.Scope) (routes: List (Http.Route e))
 --| `title` and `version` are the service's own, which the document must
 --| have. Routes that differ only in their holes are one entry of `paths`,
 --| in the order the paths first appear, and those of them that take one
---| method are one operation. The file doc says what is in it and what
---| isn't.
+--| method are one operation. An operation's id is its
+--| [`Http.OpenApi.name`], with a number after it where an earlier
+--| operation has that name (`/a-b` and `/ab` under `Get` are `getAb` and
+--| `getAb2`). The file doc says what is in it and what isn't.
 def Http.OpenApi.document (title version: Text) (routes: Http.Routes e): Json :=
   let bodies := routes.filterMap (.body)
   let scope := Http.OpenApi.scopeOf bodies
   let firsts := routes.foldLeft [] (seen route =>
     if seen.any (first => Http.OpenApi.template first == Http.OpenApi.template route) then seen else seen ++ [route])
-  let paths := firsts.map (first =>
-    Http.OpenApi.path scope routes first
-      (routes.filter (route => Http.OpenApi.template route == Http.OpenApi.template first)))
+  let alike := (first: Http.Route e) =>
+    routes.filter (route => Http.OpenApi.template route == Http.OpenApi.template first)
+  let ids :=
+    Http.OpenApi.eachOnce
+      [ for first in firsts,
+            method in Http.OpenApi.methodsOf (Http.OpenApi.listed routes (alike first)) =>
+        ((Http.OpenApi.template first, method.name), Http.OpenApi.name method first) ]
+  let paths := firsts.map (first => Http.OpenApi.path scope ids routes first (alike first))
   JObject [
     ("openapi", JText "3.1.0"),
     ("info", JObject [("title", JText title), ("version", JText version)]),
@@ -724,3 +754,15 @@ test "OpenApi: routes of one path and one method are one operation, which takes 
     ∧ ((Http.Tests.OpenApi.at document "/a/{id}" "post").flatMap (.field "requestBody")).map (.toText)
       == Some
           "{\"required\":false,\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/Ask\"}}}}"
+
+--| Addresses whose names differ only in characters an operation's name
+--| leaves out, and one whose own name is another's with a number.
+def Http.Tests.OpenApi.sameNames: Http.Routes e := ["a-b", "ab", "ab2", "a.b"].map (name =>
+  Http.Route.fixed Http.Method.Get (Http.Path.from name) (() => Http.noContent))
+
+test "OpenApi: no two operations have one id, and an id that was unique is kept" :=
+  let document := Http.OpenApi.document "Parcels" "1" Http.Tests.OpenApi.sameNames
+  ["/a-b", "/ab", "/ab2", "/a.b"].flatMap (address =>
+    ["get", "head"].filterMap (method =>
+      (Http.Tests.OpenApi.at document address method).flatMap (.field "operationId")))
+    == ["getAb", "headAb", "getAb3", "headAb3", "getAb2", "headAb2", "getAb4", "headAb4"].map JText
