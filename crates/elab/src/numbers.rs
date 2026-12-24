@@ -642,6 +642,11 @@ fn check_literal_with(
             let e = cx
                 .mismatch(expected, &found)
                 .with_generic_note("a numeral is a number type's (`Nat`, `Int`, `Fin`, `Rat`, …) or a `CommutativeRing` type's");
+            let shown = format!("{}{k}", if negative { "-" } else { "" });
+            let e = match cx.wrapping_note(&shown, expected, &found) {
+                Some(note) => e.with_note(note),
+                None => e,
+            };
             // Where the type has `Add` (generic code, a user's `Point`), say
             // what to write instead (docs/proposals/interfaces.md §5.13).
             if let Some(add) = crate::interfaces::library_interface(cx.e, "Std.Add")

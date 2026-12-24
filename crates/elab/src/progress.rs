@@ -18,7 +18,7 @@
 //! while the kernel holds it; a definition made during the check (an inner
 //! `match`'s function) isn't in it and isn't named.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::{Mutex, OnceLock};
 use std::thread::ThreadId;
@@ -76,6 +76,10 @@ pub struct Found {
     /// parallel check's worker finds it, and the check after the workers
     /// finds it again.
     pub errors: Vec<(RecordedSources, Vec<Diagnostic>)>,
+    /// Those of `errors` that the report at the end has too, whatever else
+    /// the check finds: not one that only says something else failed, which
+    /// is left out beside that failure.
+    lasting: Vec<(RecordedSources, Diagnostic)>,
     /// The namespaces checked to their end, by name, with what each has to
     /// report besides errors: warnings, lints and open goals.
     pub finished: Vec<(String, RecordedSources, Vec<Diagnostic>)>,
@@ -83,6 +87,7 @@ pub struct Found {
 
 static FOUND: Mutex<Found> = Mutex::new(Found {
     errors: Vec::new(),
+    lasting: Vec::new(),
     finished: Vec::new(),
 });
 
@@ -91,8 +96,14 @@ fn found() -> std::sync::MutexGuard<'static, Found> {
 }
 
 /// Notes the errors among `diagnostics`, found in a declaration or a file
-/// that has been checked, if the host wants notes ([`report_to`]).
-pub fn note_errors<'d>(diagnostics: impl IntoIterator<Item = &'d Diagnostic>) {
+/// that has been checked, if the host wants notes ([`report_to`]). The
+/// declaration must be done with: every other way of elaborating it has
+/// been tried. `lasts` is whether an error is in the report whatever else
+/// the check finds ([`each_lasting_error`]).
+pub fn note_errors<'d>(
+    diagnostics: impl IntoIterator<Item = &'d Diagnostic>,
+    lasts: impl Fn(&Diagnostic) -> bool,
+) {
     if SINK.get().is_none() {
         return;
     }
@@ -104,7 +115,41 @@ pub fn note_errors<'d>(diagnostics: impl IntoIterator<Item = &'d Diagnostic>) {
         .collect();
     if !errors.is_empty() {
         let sources = stitchwort_syntax::recorded_sources();
-        found().errors.push((sources, errors));
+        let mut found = found();
+        if !LEFT_OUT.get() {
+            let lasting = errors.iter().filter(|d| lasts(d));
+            (found.lasting).extend(lasting.map(|d| (sources.clone(), d.clone())));
+        }
+        found.errors.push((sources, errors));
+    }
+}
+
+thread_local! {
+    /// Whether the report leaves out the errors of what this thread checks.
+    static LEFT_OUT: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Runs `check`, the check of a namespace whose errors the report leaves
+/// out if `left_out`: none of them is lasting ([`each_lasting_error`]).
+pub fn leaving_out<T>(left_out: bool, check: impl FnOnce() -> T) -> T {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            LEFT_OUT.set(self.0);
+        }
+    }
+    let _restore = Restore(LEFT_OUT.replace(left_out));
+    check()
+}
+
+/// Calls `see` with each error noted and not reported yet that the report
+/// at the end will have, for a host that says so while the check goes on.
+/// [`found_reported`] waits until it returns, so what it prints is never in
+/// the middle of the report. One error may come twice ([`Found::errors`]),
+/// and comes again at every call.
+pub fn each_lasting_error(mut see: impl FnMut(&RecordedSources, &Diagnostic)) {
+    for (sources, error) in &found().lasting {
+        see(sources, error);
     }
 }
 

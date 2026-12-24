@@ -465,6 +465,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_JOBS_SEED` | Seeds the order the parallel check takes its files in, to reproduce a run. | count | `check` | |
 | `STITCHWORT_KERNEL_DEBUG` | Prints each refusal the kernel makes, as it happens. | switch | `check` | [Kernel debug switch](#kernel-debug-switch) |
 | `STITCHWORT_KERNEL_FINGERPRINT` | Not set by hand: the kernel's fingerprint, for carrying cache entries over. | build-time | `check` | |
+| `STITCHWORT_LIBRARY_NOTE` | The note that a command is checking the standard library from source, printed after 3 seconds of it; `0` turns it off (the workspace's tests set it in `.cargo/config.toml`). `search` prints its own either way. | on unless `0` | every command but `lsp` and `search` | |
 | `STITCHWORT_LINTS` | Lints run; `0` turns them off. Part of every cache entry's key. | on unless `0` | `check` | |
 | `STITCHWORT_LINTS_CHILD` | Marks the child processes of `the_lints_switch_is_part_of_the_key`. | set | tests | |
 | `STITCHWORT_LOAD_PROOFS` | `0` loads without proofs, to measure a load. | on unless `0` | `check` | |

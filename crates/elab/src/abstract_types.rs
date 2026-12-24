@@ -799,8 +799,7 @@ fn closed_sealed(
     }
     let set: Rc<[DefId]> = reach.into();
     let budget = &g.machine.budget;
-    let guard = g.machine.transparent.set(set.clone());
-    cx.e.attempt.store.metas_taken_back();
+    let guard = (cx.e.attempt.store).open_only(&g.machine.transparent, set.clone());
     let was = g.machine.glue.replace(false);
     // The two sides' normal forms and whether they are the same, if both
     // are first-order data.
@@ -827,7 +826,6 @@ fn closed_sealed(
     });
     g.machine.glue.set(was);
     drop(guard);
-    cx.e.attempt.store.metas_taken_back();
     let found = match found {
         Err(e) if e != ResourceError::Deadline && budget.exhausted().is_none() => None,
         found => found?,

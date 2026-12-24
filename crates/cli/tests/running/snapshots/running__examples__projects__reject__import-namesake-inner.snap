@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `Schema.plain`
+   ╭─[ import-namesake-inner/src/desk.sw:7:15 ]
+   │
+ 7 │ test "two" := Schema.plain == 2
+   │               ──────┬─────  
+   │                     ╰─────── not in scope
+   │ 
+   │ Note: `Schema` here is only the names of `Desk.Schema` that start `Schema.`: write `Desk.Schema.plain`
+───╯

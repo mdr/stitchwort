@@ -483,7 +483,10 @@ impl Session {
                 continue;
             }
             let ns = analysis.namespace(name).expect("a namespace");
-            let (mut found, _) = self.check_project_namespace(analysis, ns);
+            let (mut found, _) =
+                stitchwort_elab::progress::leaving_out(shadowed.contains(name), || {
+                    self.check_project_namespace(analysis, ns)
+                });
             if left_out
                 && (found.iter()).any(|d| matches!(d.severity, Severity::Error | Severity::Goal))
             {

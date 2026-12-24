@@ -140,6 +140,12 @@ impl RecordedSources {
             .collect();
         SourceMap { files }
     }
+
+    /// Where `span` starts, as `file:line:col`; `None` if its file isn't
+    /// known.
+    pub fn place(&self, span: Span) -> Option<String> {
+        self.0.get(span.file.index())?.place(span)
+    }
 }
 
 /// `file:line:col` and the first line of the span's text (cut to 60
@@ -147,12 +153,9 @@ impl RecordedSources {
 /// variable was unset or the file is unknown.
 pub fn describe_span(span: Span) -> Option<String> {
     let file = DESCRIBED.with_borrow(|files| files.get(span.file.index()).cloned())?;
-    let SourceFile { name, text } = &*file;
-    let start = (span.start as usize).min(text.len());
-    let before = text.get(..start)?;
-    let line = before.matches('\n').count() + 1;
-    let col = before.rsplit('\n').next().map_or(0, |l| l.chars().count()) + 1;
-    let rest = text.get(start..)?;
+    let place = file.place(span)?;
+    let start = (span.start as usize).min(file.text.len());
+    let rest = file.text.get(start..)?;
     let end = (span.end as usize).saturating_sub(start).min(rest.len());
     let shown: String = rest
         .get(..end)
@@ -163,7 +166,7 @@ pub fn describe_span(span: Span) -> Option<String> {
         .chars()
         .take(60)
         .collect();
-    Some(format!("{name}:{line}:{col}  {shown}"))
+    Some(format!("{place}  {shown}"))
 }
 
 #[derive(Debug, Default)]
@@ -171,6 +174,16 @@ pub struct SourceFile {
     /// Display name used in diagnostics, e.g. a path relative to the project.
     pub name: String,
     pub text: String,
+}
+
+impl SourceFile {
+    /// Where `span`, in this file, starts: `file:line:col`.
+    fn place(&self, span: Span) -> Option<String> {
+        let before = (self.text).get(..(span.start as usize).min(self.text.len()))?;
+        let line = before.matches('\n').count() + 1;
+        let col = before.rsplit('\n').next().map_or(0, |l| l.chars().count()) + 1;
+        Some(format!("{}:{line}:{col}", self.name))
+    }
 }
 
 /// Every source file the compiler has seen, so diagnostics can show source excerpts.

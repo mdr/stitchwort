@@ -2325,6 +2325,8 @@ impl Elaborator {
                     }
                     return Err(e);
                 }
+                // The drafts' solutions were read while these had no bodies.
+                self.attempt.store.metas_taken_back();
                 for (_, id) in &members {
                     self.opaque_helper_admitted(*id);
                 }

@@ -627,6 +627,48 @@ fn a_long_block_does_no_scans_of_its_names() {
     });
 }
 
+/// A block of calls each under a handler per ability: the end of the check
+/// reads a row unknown's solution back once, not once for each place it
+/// occurs (SW-7623). Each reading applies it to every variable in scope,
+/// and with 8 abilities and 120 such lines the check took minutes. Before,
+/// six more lines read 876 more solutions with 4 abilities and 2,262 with
+/// 6: more than twice as many for half as many handlers again.
+#[test]
+fn rows_under_nested_handlers_are_read_back_once() {
+    isolated("rows_under_nested_handlers_are_read_back_once", || {
+        let read = |abilities: usize, lines: usize| {
+            let mut program = String::from("import Std (Empty, IO, Nat)\n\n");
+            for i in 0..abilities {
+                program += &format!(
+                    "ability E{i} where\n  stop{i}: Nat → {{E{i}}} Empty\n\n\
+                     def caught{i} (prog: () → {{E{i} | e}} Nat): {{e}} Nat :=\n\
+                     \x20 handle prog() with\n    | return x => x\n    | E{i}.stop{i} n, _ => n\n\n"
+                );
+            }
+            let row: Vec<String> = (0..abilities).map(|i| format!("E{i}")).collect();
+            program += &format!(
+                "def work (n: Nat): {{{}}} Nat := if n == 3 then Empty.absurd (E0.stop0 n) else n\n\n",
+                row.join(", ")
+            );
+            let call = (0..abilities).fold("work 4".to_string(), |call, i| {
+                format!("caught{i} (() => {call})")
+            });
+            program += "def main(): {IO} () :=\n";
+            program += &format!("  IO.print \"${{{call}}}\"\n").repeat(lines);
+            let mut session = Session::new();
+            stitchwort_elab::work_counts::reset();
+            assert_eq!(first_error(&mut session, "x.sw", &program), None);
+            stitchwort_elab::work_counts::counts().solutions_read
+        };
+        // The library is checked too, the same at every size, so only what
+        // more lines add is compared.
+        let added = |abilities| read(abilities, 8) - read(abilities, 2);
+        let (four, six) = (added(4), added(6));
+        println!("six more lines: {four} more solutions read with 4 abilities, {six} with 6");
+        assert!(four < 200 && six < 300, "{four} then {six}");
+    });
+}
+
 /// The `[auto]` arguments in a plain `Bool` `if`'s branches that its early
 /// check already proves are not searched a second time by the queue: one
 /// search each, as under a decided `if` (SW-7008). Before, the early check
@@ -653,6 +695,38 @@ fn obligations_under_a_bool_if_are_searched_once() {
         let (none, six) = (searched(0), searched(6));
         println!("{none} searches with no obligation, {six} with six");
         assert_eq!(six - none, 6, "{none} then {six}");
+    });
+}
+
+/// A tuple of proofs with a mistake in one part, whose body is elaborated
+/// again other ways: the parts that checked are left out of those ways
+/// (`failed_part.rs`, SW-8233), so each costs what it does in a tuple with
+/// no mistake. Each part here has one automatic argument to search for.
+#[test]
+fn the_parts_beside_a_failed_one_are_elaborated_once() {
+    isolated("the_parts_beside_a_failed_one_are_elaborated_once", || {
+        let searched = |parts: usize, last: &str, error: Option<&str>| {
+            let statement = "0 < 3 ∧ ".repeat(parts);
+            let proofs = "positive 3, ".repeat(parts);
+            let program = format!(
+                "import Std (Bool, Char, Nat)\n\
+                 ability Src (t: Type) where\n  next: () → {{Src t}} t\n\
+                 def Ph (u: Type) (n: Nat): Prop := n = n\n\
+                 theorem ph ∀ (p: () → {{Src t}} a) (n: Nat): Ph t n := byComputing\n\
+                 def natSrc(): {{Src Nat}} Nat := Src.next()\n\
+                 theorem positive ∀ (n: Nat) [auto p: 0 < n]: 0 < n := p\n\
+                 theorem all: {statement}Ph Nat 0 := ({proofs}{last})\n"
+            );
+            let mut session = Session::new();
+            stitchwort_elab::work_counts::reset();
+            assert_eq!(first_error(&mut session, "x.sw", &program), error);
+            stitchwort_elab::work_counts::counts().searched
+        };
+        let of_eight = |last: &str, error| searched(9, last, error) - searched(1, last, error);
+        let right = of_eight("ph natSrc 0", None);
+        let wrong = of_eight("ph natSrc True", Some("E-TYPE-MISMATCH"));
+        println!("{right} searches for eight more parts, {wrong} beside a mistake");
+        assert_eq!(wrong, right);
     });
 }
 
