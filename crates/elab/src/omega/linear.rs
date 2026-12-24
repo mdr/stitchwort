@@ -431,7 +431,14 @@ pub(super) fn linear_once(
         }
         if gave_up && refuted.is_err() {
             if quoted.len() == stated {
-                quoted.extend(arm_facts(cx, lib, &quoter)?);
+                let facts = arm_facts(cx, lib, &quoter)?;
+                let left_to_auto = match &lib.auto_goal {
+                    Some(goal) if !facts.is_empty() => crate::literal_facts::proves(cx, goal)?,
+                    _ => false,
+                };
+                if !left_to_auto {
+                    quoted.extend(facts);
+                }
             }
             for (f, q) in quoted.iter().enumerate().skip(stated) {
                 if let Some((left, right)) = q.cases(n).ok_or_else(too_large)? {
@@ -505,7 +512,6 @@ pub(super) fn linear_once(
             ));
         };
         quoted[f].fact.proof = proof;
-        lib.used_arms.set(true);
     }
     emit(
         cx,

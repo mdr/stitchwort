@@ -65,5 +65,16 @@ def insideLocal (n: Nat): Nat := match n with
     def big (k: Nat): 3 ≤ n := arithmetic
     fromThree n [big := big 0]
 
+-- A goal the arm says by itself keeps the short proof `auto` gives it.
+def notThree (n: Nat) [auto ok: n ≠ 3]: Nat := n
+
+def autoInside (loud: Bool) (n: Nat): Nat := match n with
+  | 3 => 0
+  | _ =>
+    1
+      + (match loud with
+        | True => notThree n
+        | False => 2)
+
 test "still computes" :=
   small 2 == 0 && small 7 == 7 && smallWritten 3 == 3 && insideMatch True 3 == 4 && insideLocal 5 == 5

@@ -528,7 +528,7 @@ fn note_redundant_items(
 /// `None` if it isn't, if `arithmetic` can't prove it, or if its library isn't
 /// loaded.
 pub(crate) fn prove_premise(cx: &mut Ctx, goal: &Value, span: Span) -> Result<Option<Term>> {
-    prove_premise_within(cx, goal, span, search::LIMITS)
+    prove_premise_within(cx, goal, span, search::LIMITS, None)
 }
 
 /// The search limits of `arithmetic` for an `auto` argument: smaller than those
@@ -545,7 +545,7 @@ const AUTO_LIMITS: search::Limits = search::Limits {
 /// `arithmetic` for an `auto` argument nothing else proves (`auto.rs`): as
 /// [`prove_premise`], within [`AUTO_LIMITS`].
 pub(crate) fn prove_for_auto(cx: &mut Ctx, goal: &Value, span: Span) -> Result<Option<Term>> {
-    prove_premise_within(cx, goal, span, AUTO_LIMITS)
+    prove_premise_within(cx, goal, span, AUTO_LIMITS, Some(goal.clone()))
 }
 
 fn prove_premise_within(
@@ -553,6 +553,7 @@ fn prove_premise_within(
     goal: &Value,
     span: Span,
     limits: search::Limits,
+    auto_goal: Option<Value>,
 ) -> Result<Option<Term>> {
     // One that computes to `a = a`, such as `2 <= 2`.
     if let Value::Eq(_, l, r) = force(&cx.g(), goal.clone())?
@@ -564,6 +565,7 @@ fn prove_premise_within(
         return Ok(None);
     };
     lib.limits = limits;
+    lib.auto_goal = auto_goal;
     let arithmetic = match force(&cx.g(), goal.clone())? {
         Value::Eq(ty, l, r) if is_data(cx, &ty, lib.bool)? => {
             (is_ctor(cx, &r, lib.tru)? || is_ctor(cx, &r, lib.fls)?)
@@ -593,17 +595,7 @@ fn prove_premise_within(
     }
     let snapshot = crate::undo::Snapshot::take(cx);
     match prove_goal(cx, &lib, goal, &[], span) {
-        Ok(proof) => {
-            // `n ≠ 3` itself, in the catch-all of a `match` on 3, has a
-            // much shorter proof than a search's, the one `auto` gives it.
-            // It is made again after the restore, which drops what the
-            // first one refers to.
-            if lib.used_arms.get() && crate::literal_facts::prove(cx, goal)?.is_some() {
-                snapshot.restore(cx);
-                return crate::literal_facts::prove(cx, goal);
-            }
-            Ok(Some(proof))
-        }
+        Ok(proof) => Ok(Some(proof)),
         Err(e) if crate::undo::fatal(&e) => Err(e),
         Err(_) => {
             snapshot.restore(cx);
