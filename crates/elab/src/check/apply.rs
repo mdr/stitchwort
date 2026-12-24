@@ -637,13 +637,35 @@ pub(super) fn call_parts(
     }
 }
 
-/// The lambda `lambda`, an argument whose parameter's type `dom` is still
-/// an unknown, so that there is nothing to check it against: inferred, as
-/// `let f := x => …` is, and its type compared with `dom`, which that
-/// solves (or, for an unknown that can't take it, reports as any inferred
-/// argument's mismatch).
+/// Whether a lambda or a section where `ty` is expected is inferred, having
+/// nothing to be checked against ([`lambda_of_unknown_type`]): `ty` is a
+/// bare unknown.
+///
+/// Decided before anything is tried: a check of one against a bare unknown
+/// has only one outcome, the refusal "this is a function, but …"
+/// (`check_value_against`'s last lambda arm). The one check that does
+/// otherwise is of a divergence case's body in the prelude, which infers by
+/// its own rule (`check_special`), and is left to it.
+///
+/// Nor where an argument around this one is checked again if it fails
+/// ([`Decl::checked_again`](crate::state::Decl::checked_again)): failing is
+/// what has it checked with the type known.
+pub(super) fn lambda_is_inferred(cx: &Ctx, ty: &Value) -> Result<bool> {
+    Ok(!cx.e.decl.checked_again.get()
+        && !cx.e.divergence_case_body()
+        && matches!(
+            force(&cx.g(), ty.clone())?,
+            Value::Neutral(Head::Meta(_), _)
+        ))
+}
+
+/// The lambda or section `lambda`, an argument or a list's item whose
+/// expected type `dom` is still an unknown ([`lambda_is_inferred`]), so that
+/// there is nothing to check it against: inferred, as `let f := x => …` is,
+/// and its type compared with `dom`, which that solves (or, for an unknown
+/// that can't take it, reports as any inferred argument's mismatch).
 #[inline(never)]
-fn lambda_of_unknown_type(cx: &mut Ctx, lambda: &Expr, dom: &Value) -> Result<Term> {
+pub(super) fn lambda_of_unknown_type(cx: &mut Ctx, lambda: &Expr, dom: &Value) -> Result<Term> {
     let inferred = infer(cx, lambda)?;
     inferred_against(cx, lambda, inferred, dom, dom)
 }
@@ -688,25 +710,10 @@ pub(super) fn lambda_arg<'a>(
         // checked against it. It is elaborated as a lambda with no expected
         // type is, with unknowns for its parameters' and result's types
         // that what comes later settles, and what in its body needs them
-        // waits in the queue as under any lambda (SW-7992).
-        //
-        // Decided before anything is tried: a check of a plain lambda
-        // against a bare unknown has only one outcome, the refusal "this
-        // is a function, but …" (`check_value_against`'s last lambda arm).
-        // The one check that does otherwise is of a divergence case's body
-        // in the prelude, which infers by its own rule (`check_special`),
-        // and is left to it.
-        //
-        // Nor where an argument around this one is checked again if it
-        // fails: failing is what has it checked with the type known.
-        let unknown = value.section_name().is_none()
-            && !cx.e.decl.checked_again.get()
-            && !cx.e.divergence_case_body()
-            && matches!(
-                force(&cx.g(), dom.clone())?,
-                Value::Neutral(Head::Meta(_), _)
-            );
-        if unknown {
+        // waits in the queue as under any lambda (SW-7992). A section
+        // (`f (.weight) |> g`) is one too, and is a function from then on:
+        // only where a `FieldOf` is already expected is it a field.
+        if lambda_is_inferred(cx, &dom)? {
             let value = lambda_of_unknown_type(cx, value, &dom)?;
             ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &value))?;
             term = Term::app(term, value);

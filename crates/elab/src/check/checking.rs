@@ -1680,11 +1680,11 @@ pub(super) fn fun_parameter_note(cx: &Ctx, names: &[AstName], error: Diagnostic)
 }
 
 /// A lambda with parameters `names` where the expected type is still an
-/// unknown (an item of a list or a constructor's argument with nothing
-/// said about its type yet): there is no type to name, so the message
-/// says which parameters' types to write. The code and kind are a
-/// mismatch's, as when the expected type is known not to be a function, so
-/// the paths that try an argument again treat it as they did.
+/// unknown (a constructor's argument with nothing said about its type
+/// yet): there is no type to name, so the message says which parameters'
+/// types to write. The code and kind are a mismatch's, as when the expected
+/// type is known not to be a function, so the paths that try an argument
+/// again treat it as they did.
 #[cold]
 #[inline(never)]
 fn lambda_type_unknown(cx: &Ctx, names: &[AstName]) -> Diagnostic {
@@ -2909,7 +2909,13 @@ pub(super) fn list_literal(
             let term = spread(cx, list_expr, expected, &elem)?;
             parts.push(ListPart::Spread(term));
         } else {
-            let term = check(cx, item, &elem)?;
+            // An item whose type nothing has said yet, and which is a
+            // function, says it: `[x => x + 1, y => y]`.
+            let term = if matches!(item, Expr::Lam(..)) && lambda_is_inferred(cx, &elem)? {
+                lambda_of_unknown_type(cx, item, &elem)?
+            } else {
+                check(cx, item, &elem)?
+            };
             match parts.last_mut() {
                 Some(ListPart::Items(run)) => run.push(term),
                 _ => parts.push(ListPart::Items(vec![term])),

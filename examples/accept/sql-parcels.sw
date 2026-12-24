@@ -52,7 +52,7 @@ def Depot.eventOf: Sql.Link Depot Event Parcel := Sql.link "events" (.events) (.
 def Couriers.table: Sql.Table Depot Courier :=
   Sql.table "couriers"
     (.couriers)
-    (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
+    (Sql.Shape.of (id name => { id, name }) |> .with (.id) |> .with (.name))
     (whole := courier => byComputing)
     (key := (.id))
     |> .withReferrer Depot.carriedBy
@@ -60,8 +60,7 @@ def Couriers.table: Sql.Table Depot Courier :=
 def Parcels.table: Sql.Table Depot Parcel :=
   Sql.table "parcels"
     (.parcels)
-    (Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
-      { id, tracking, owner, grams, courier, delivered })
+    (Sql.Shape.of (id tracking owner grams courier delivered => { id, tracking, owner, grams, courier, delivered })
       |> .with (.id)
       |> .with (.tracking)
       |> .with (.owner)
@@ -77,10 +76,7 @@ def Parcels.table: Sql.Table Depot Parcel :=
 def Events.table: Sql.Table Depot Event :=
   Sql.table "events"
     (.events)
-    (Sql.Shape.of ((id parcel: Nat) (kind: Text) => { id, parcel, kind })
-      |> .with (.id)
-      |> .with (.parcel)
-      |> .with (.kind))
+    (Sql.Shape.of (id parcel kind => { id, parcel, kind }) |> .with (.id) |> .with (.parcel) |> .with (.kind))
     (whole := event => byComputing)
     (key := (.id))
     |> .withReference Depot.eventOf
@@ -239,8 +235,7 @@ test "a change asks who is in its way before it updates" :=
 -- A description gone stale: the tracking column misspelt and no longer
 -- unique, and the events' reference forgotten.
 def Parcels.stale: Sql.Table Depot Parcel := { Parcels.table |
-  shape = Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
-    { id, tracking, owner, grams, courier, delivered })
+  shape = Sql.Shape.of (id tracking owner grams courier delivered => { id, tracking, owner, grams, courier, delivered })
     |> .with (.id)
     |> .withColumn { Sql.column (.tracking) | name = "traking" }
     |> .with (.owner)
@@ -345,7 +340,7 @@ def labelOf (id: Nat): Sql.Rows Depot Label :=
   parcelById id
     |> .join Couriers.table.all Depot.carriedBy.toTarget
     |> .select
-      (Sql.Choice.of ((tracking courier: Text) => { tracking, courier })
+      (Sql.Choice.of (tracking courier => { tracking, courier })
         |> .with (Sql.ofLeft (.tracking))
         |> .with (Sql.ofRight (.name)))
 
@@ -499,7 +494,7 @@ def Depot.stageOf: Sql.Link Depot Stage Claim := {
 
 def Claims.table: Sql.Table Depot Claim := {
   name = "claims",
-  shape = Sql.Shape.of ((id: Nat) (reference owner: Text) (settled: Bool) => { id, reference, owner, settled })
+  shape = Sql.Shape.of (id reference owner settled => { id, reference, owner, settled })
     |> .with (.id)
     |> .with (.reference)
     |> .with (.owner)
@@ -516,7 +511,7 @@ def Claims.table: Sql.Table Depot Claim := {
 
 def Stages.table: Sql.Table Depot Stage := {
   name = "stages",
-  shape = Sql.Shape.of ((claim: Nat) (kind: Text) => { claim, kind }) |> .with (.claim) |> .with (.kind),
+  shape = Sql.Shape.of (claim kind => { claim, kind }) |> .with (.claim) |> .with (.kind),
   whole = stage => byComputing,
   key = Sql.unique (.claim),
   references = [Depot.stageOf.out],
@@ -626,7 +621,7 @@ type Latest = { parcel: Nat, kind: Text }
 -- The latest event of each parcel.
 def latestEvents: Sql.Checked Schema.current () Latest := {
   written = Sql.written "select distinct on (parcel) parcel, kind from events order by parcel, id desc"
-    (Sql.Shape.of ((parcel: Nat) (kind: Text) => { parcel, kind }) |> .column "parcel" .parcel |> .column "kind" .kind),
+    (Sql.Shape.of (parcel kind => { parcel, kind }) |> .column "parcel" .parcel |> .column "kind" .kind),
   fits = byDecision
 }
 
@@ -636,7 +631,7 @@ type Job = { id: Nat, tracking: Text }
 -- rows no other has locked.
 def waiting: Sql.Checked Schema.current (Bool, Nat) Job := {
   written = Sql.written "select id, tracking from parcels where delivered = $1 and courier is null order by id limit $2 for update skip locked"
-    (Sql.Shape.of ((id: Nat) (tracking: Text) => { id, tracking }) |> .column "id" .id |> .column "tracking" .tracking),
+    (Sql.Shape.of (id tracking => { id, tracking }) |> .column "id" .id |> .column "tracking" .tracking),
   fits = byDecision
 }
 
@@ -646,7 +641,7 @@ type Carried = { tracking: Text, courier: Option Text }
 -- null after a left join, so `courier: Text` would not check.
 def carried: Sql.Checked Schema.current () Carried := {
   written = Sql.written "select p.tracking, c.name as courier from parcels p left join couriers c on p.courier = c.id"
-    (Sql.Shape.of ((tracking: Text) (courier: Option Text) => { tracking, courier })
+    (Sql.Shape.of (tracking courier => { tracking, courier })
       |> .column "tracking" .tracking
       |> .column "courier" .courier),
   fits = byDecision
@@ -657,7 +652,7 @@ type Heaviest = { owner: Text, tracking: Text, grams: Nat }
 -- Each owner's heaviest parcels, as many as asked for.
 def heaviestByOwner: Sql.Checked Schema.current Nat Heaviest := {
   written = Sql.written "with ranked as (select owner, tracking, grams, row_number() over (partition by owner order by grams desc) as place from parcels) select owner, tracking, grams from ranked where place <= $1"
-    (Sql.Shape.of ((owner tracking: Text) (grams: Nat) => { owner, tracking, grams })
+    (Sql.Shape.of (owner tracking grams => { owner, tracking, grams })
       |> .column "owner" .owner
       |> .column "tracking" .tracking
       |> .column "grams" .grams),
