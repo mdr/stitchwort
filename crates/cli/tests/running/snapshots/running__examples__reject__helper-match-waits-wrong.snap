@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/helper-match-waits-wrong.sw:16:3 ]
+    │
+ 16 │   helper 1
+    │   ────┬───  
+    │       ╰───── expected `Text`, but this has type `Nat`
+────╯

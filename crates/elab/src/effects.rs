@@ -5684,15 +5684,24 @@ fn comp_app_at(
     };
     // Unknowns in the result type are solved from the expected type before
     // checking it doesn't depend on the variables bound here.
-    if let Some(t) = expected
-        && !cx.unify(&result_ty, t)?
-    {
-        let error = cx.mismatch(t, &result_ty);
-        if let Some(first) = bound.first() {
-            cx.reset(first.mark);
+    let result_ty = match expected {
+        Some(t) if !cx.unify(&result_ty, t)? => {
+            // As where nothing performs, a type the queue has still to settle
+            // (`?t 1`, for a local helper's call `h 1` that gives a number
+            // literal whose type isn't known yet) is waited for.
+            let mismatch = crate::queue::Failure::Mismatch;
+            if !crate::queue::compare_waiting(cx, &result_ty, t, mismatch)? {
+                let error = cx.mismatch(t, &result_ty);
+                if let Some(first) = bound.first() {
+                    cx.reset(first.mark);
+                }
+                return Err(error);
+            }
+            // The two are one type once the queue is settled.
+            t.clone()
         }
-        return Err(error);
-    }
+        _ => result_ty,
+    };
     let result = wrap(cx, row, bound, result, &result_ty)?;
     Ok((result, result_ty, written))
 }
@@ -6089,7 +6098,7 @@ fn pipe_call(
                 span: *span,
             };
             cx.pipe_began = Some(began);
-            let result = comp_infer(cx, &as_let, row);
+            let result = pipe_let(cx, &as_let, row, expected);
             cx.pipe_began = None;
             result?
         }
@@ -6101,7 +6110,7 @@ fn pipe_call(
                 body: body.clone(),
                 span: *span,
             };
-            comp_infer(cx, &as_let, row)?
+            pipe_let(cx, &as_let, row, expected)?
         }
         _ => {
             let pipe = Expr::Pipe(Box::new(value.clone()), Box::new(f.clone()));
@@ -6132,6 +6141,24 @@ fn pipe_call(
     }
     let result = wrap(cx, row, bound, result, &ty)?;
     Ok((result, ty))
+}
+
+/// The `let` a pipe into a lambda is, as a computation in `row`, with its
+/// result type. Where a `Bool` is expected (a condition) it is checked
+/// against that, so that an arm such as `n < 3` is the `Bool` test, as in a
+/// condition that performs nothing; inferred, it would be a proposition.
+/// Any other type is compared once inferred, as [`crate::pipe`]'s is.
+#[inline(never)]
+fn pipe_let(
+    cx: &mut Ctx,
+    as_let: &Expr,
+    row: &Row,
+    expected: Option<&Value>,
+) -> Result<(Term, Value)> {
+    match expected {
+        Some(t) if is_bool(cx, t)? => Ok((comp_check(cx, as_let, row, t)?, t.clone())),
+        _ => comp_infer(cx, as_let, row),
+    }
 }
 
 /// `value |> match | …` where only the arms say what type `value`, a `term`
