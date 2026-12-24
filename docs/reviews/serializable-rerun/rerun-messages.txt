@@ -1,0 +1,369 @@
+connected
+> delete from bookings /* scenario: the tables */
+  < DELETE 1, ready:I
+> update events set seats = 1
+  < UPDATE 1, ready:I
+> drop table if exists bookings, events
+  < DROP TABLE, ready:I
+> create table events (id bigint primary key, seats bigint not null)
+  < CREATE TABLE, ready:I
+> create table bookings (id bigint generated always as identity primary key, event bigint not null, who text not null)
+  < CREATE TABLE, ready:I
+> insert into events values (1, 1)
+  < INSERT 0 1, ready:I
+> select who from bookings order by id
+  < SELECT 0, ready:I
+> closed
+connected
+> delete from bookings /* scenario: nobody else */
+  < DELETE 0, ready:I
+> update events set seats = 1
+  < UPDATE 1, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) 
+  < INSERT 0 1, ready:T
+> COMMIT
+  < COMMIT, ready:I
+> select who from bookings order by id
+  < row, SELECT 1, ready:I
+> closed
+connected
+> delete from bookings /* scenario: a conflict on a statement, one seat */
+  < DELETE 1, ready:I
+> update events set seats = 1
+  < UPDATE 1, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) /* rival now: book x1 */
+    (the rival, book: INSERT 0 1)
+  < ERROR 40001, ready:E
+> ROLLBACK
+  < ROLLBACK, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> ROLLBACK TO SAVEPOINT s1
+  < ROLLBACK, ready:T
+> COMMIT
+  < COMMIT, ready:I
+> select who from bookings order by id
+  < row, SELECT 1, ready:I
+> closed
+connected
+> delete from bookings /* scenario: a conflict on a statement, two seats */
+  < DELETE 1, ready:I
+> update events set seats = 2
+  < UPDATE 1, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) /* rival now: book x1 */
+    (the rival, book: INSERT 0 1)
+  < ERROR 40001, ready:E
+> ROLLBACK
+  < ROLLBACK, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) /* rival now: book x1 */
+  < INSERT 0 1, ready:T
+> COMMIT
+  < COMMIT, ready:I
+> select who from bookings order by id
+  < row, row, SELECT 2, ready:I
+> closed
+connected
+> delete from bookings /* scenario: a conflict at COMMIT, one seat */
+  < DELETE 2, ready:I
+> update events set seats = 1
+  < UPDATE 1, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) /* rival at commit: book x1 */
+  < INSERT 0 1, ready:T
+> COMMIT
+    (the rival, book: INSERT 0 1)
+  < ERROR 40001
+  < ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> ROLLBACK TO SAVEPOINT s1
+  < ROLLBACK, ready:T
+> COMMIT
+  < COMMIT, ready:I
+> select who from bookings order by id
+  < row, SELECT 1, ready:I
+> closed
+connected
+> delete from bookings /* scenario: a conflict at COMMIT, two seats */
+  < DELETE 1, ready:I
+> update events set seats = 2
+  < UPDATE 1, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) /* rival at commit: book x1 */
+  < INSERT 0 1, ready:T
+> COMMIT
+    (the rival, book: INSERT 0 1)
+  < ERROR 40001
+  < ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) /* rival at commit: book x1 */
+  < INSERT 0 1, ready:T
+> COMMIT
+  < COMMIT, ready:I
+> select who from bookings order by id
+  < row, row, SELECT 2, ready:I
+> closed
+connected
+> delete from bookings /* scenario: a conflict on every try */
+  < DELETE 2, ready:I
+> update events set seats = 100
+  < UPDATE 1, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) /* rival at commit: book x9 */
+  < INSERT 0 1, ready:T
+> COMMIT
+    (the rival, book: INSERT 0 1)
+  < ERROR 40001, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) /* rival at commit: book x9 */
+  < INSERT 0 1, ready:T
+> COMMIT
+    (the rival, book: INSERT 0 1)
+  < ERROR 40001, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) /* rival at commit: book x9 */
+  < INSERT 0 1, ready:T
+> COMMIT
+    (the rival, book: INSERT 0 1)
+  < ERROR 40001, ready:I
+> select who from bookings order by id
+  < row, row, row, SELECT 3, ready:I
+> closed
+connected
+> delete from bookings /* scenario: a refusal, nobody else */
+  < DELETE 3, ready:I
+> update events set seats = 0
+  < UPDATE 1, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> ROLLBACK TO SAVEPOINT s1
+  < ROLLBACK, ready:T
+> COMMIT
+  < COMMIT, ready:I
+> select who from bookings order by id
+  < SELECT 0, ready:I
+> closed
+connected
+> delete from bookings /* scenario: a refusal after a write */
+  < DELETE 0, ready:I
+> update events set seats = 5
+  < UPDATE 1, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) 
+  < INSERT 0 1, ready:T
+> ROLLBACK TO SAVEPOINT s1
+  < ROLLBACK, ready:T
+> COMMIT
+  < COMMIT, ready:I
+> select who from bookings order by id
+  < SELECT 0, ready:I
+> closed
+connected
+> delete from bookings /* scenario: a refusal after a write, a rival at its COMMIT */
+  < DELETE 0, ready:I
+> update events set seats = 5
+  < UPDATE 1, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) /* rival at commit: book x1 */
+  < INSERT 0 1, ready:T
+> ROLLBACK TO SAVEPOINT s1
+  < ROLLBACK, ready:T
+> COMMIT
+    (the rival, book: INSERT 0 1)
+  < COMMIT, ready:I
+> select who from bookings order by id
+  < row, SELECT 1, ready:I
+> closed
+connected
+> delete from bookings /* scenario: a transaction inside another, a conflict in the inner one */
+  < DELETE 1, ready:I
+> update events set seats = 5
+  < UPDATE 1, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) 
+  < INSERT 0 1, ready:T
+> SAVEPOINT s2 | SAVEPOINT s3 | select seats from events where id = 1
+  < SAVEPOINT, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) /* rival now: book x1 */
+    (the rival, book: INSERT 0 1)
+  < ERROR 40001, ready:E
+> ROLLBACK
+  < ROLLBACK, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) 
+  < INSERT 0 1, ready:T
+> SAVEPOINT s2 | SAVEPOINT s3 | select seats from events where id = 1
+  < SAVEPOINT, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) /* rival now: book x1 */
+  < INSERT 0 1, ready:T
+> COMMIT
+  < COMMIT, ready:I
+> select who from bookings order by id
+  < row, row, row, SELECT 3, ready:I
+> closed
+connected
+> delete from bookings /* scenario: a refusal inside, caught outside */
+  < DELETE 3, ready:I
+> update events set seats = 5
+  < UPDATE 1, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | SAVEPOINT s2 | SAVEPOINT s3 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, SAVEPOINT, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) 
+  < INSERT 0 1, ready:T
+> ROLLBACK TO SAVEPOINT s3
+  < ROLLBACK, ready:T
+> RELEASE SAVEPOINT s2 | select seats from events where id = 1
+  < RELEASE, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) 
+  < INSERT 0 1, ready:T
+> COMMIT
+  < COMMIT, ready:I
+> select who from bookings order by id
+  < row, SELECT 1, ready:I
+> closed
+connected
+> delete from bookings /* scenario: State inside the body */
+  < DELETE 1, ready:I
+> update events set seats = 2
+  < UPDATE 1, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) /* rival now: book x1 */
+    (the rival, book: INSERT 0 1)
+  < ERROR 40001
+  < ready:E
+> ROLLBACK
+  < ROLLBACK, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) /* rival now: book x1 */
+  < INSERT 0 1, ready:T
+> COMMIT
+  < COMMIT, ready:I
+> select who from bookings order by id
+  < row, row, SELECT 2, ready:I
+> closed
+connected
+> delete from bookings /* scenario: State outside, the body's row left open */
+  < DELETE 2, ready:I
+> update events set seats = 2
+  < UPDATE 1, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) /* rival now: book x1 */
+    (the rival, book: INSERT 0 1)
+  < ERROR 40001, ready:E
+> ROLLBACK
+  < ROLLBACK, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) /* rival now: book x1 */
+  < INSERT 0 1, ready:T
+> COMMIT
+  < COMMIT, ready:I
+> select who from bookings order by id
+  < row, row, SELECT 2, ready:I
+> closed
+connected
+> delete from bookings /* scenario: the connection lost at COMMIT, which the server had */
+  < DELETE 2, ready:I
+> update events set seats = 5
+  < UPDATE 1, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) /* relay: lose commit passed */
+  < INSERT 0 1, ready:T
+> COMMIT
+    (the relay hangs up; COMMIT was passed)
+connected
+> select who from bookings order by id
+  < row, SELECT 1, ready:I
+> closed
+connected
+> delete from bookings /* scenario: the connection lost at COMMIT, which the server never had */
+  < DELETE 1, ready:I
+> update events set seats = 5
+  < UPDATE 1, ready:I
+> BEGIN ISOLATION LEVEL SERIALIZABLE | SAVEPOINT s1 | select seats from events where id = 1
+  < BEGIN, SAVEPOINT, row, SELECT 1, ready:T
+> select count(*) as taken from bookings where event = 1
+  < row, SELECT 1, ready:T
+> insert into bookings (event, who) values (1, $1) /* relay: lose commit swallowed */
+  < INSERT 0 1, ready:T
+> COMMIT
+    (the relay hangs up; COMMIT was swallowed)
+connected
+> select who from bookings order by id
+  < SELECT 0, ready:I
+> closed
+error [Errno 54] Connection reset by peer

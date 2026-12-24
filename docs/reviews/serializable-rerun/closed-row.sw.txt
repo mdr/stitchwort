@@ -1,0 +1,49 @@
+-- What the compiler says of these, added to rerun.sw (SW-7966): a body's row is closed, so
+-- State or IO from outside the transaction is refused; a function whose row is only
+-- {Sql, Fail} is accepted as a body (named); but the caller's own row must have a Throw.
+def confirmTwice(): {Sql, Fail, Throw Refusal, State Nat} Int :=
+  Sql.transaction (tries := 3) (() =>
+    State.modify (sent => sent + 1)
+    book "ada" "")
+
+def one(): {Sql, Fail} Int := whole (sql "select 1 as one" []) "one"
+
+def named(): {Sql, Fail, Throw Refusal} Int := Sql.transaction (tries := 3) one
+
+def noRefusal(): {Sql, Fail} Int := Sql.transaction (tries := 3) (() => whole (sql "select 1 as one" []) "one")
+
+def printing(): {Sql, Fail, Throw Refusal, IO} Int :=
+  Sql.transaction (tries := 3) (() =>
+    IO.print "booking"
+    book "ada" "")
+
+-- stitchwort check:
+-- [E-ABILITY] Error: this may perform `State`, which isn't allowed here
+--       ╭─[ closed-row.sw:1114:5 ]
+--       │
+--  1114 │     State.modify (sent => sent + 1)
+--       │     ───────────────┬──────────────  
+--       │                    ╰──────────────── `State` isn't in the abilities of the enclosing function or handler
+--       │ 
+--       │ Note: add `State` to the function's type (`-> {State …} …`), or handle it
+-- ──────╯
+-- [E-ABILITY] Error: this may perform `Throw`, which isn't allowed here
+--       ╭─[ closed-row.sw:1121:37 ]
+--       │
+--  1121 │ def noRefusal(): {Sql, Fail} Int := Sql.transaction (tries := 3) (() => whole (sql "select 1 as one" []) "one")
+--       │                                     ─────────────────────────────────────┬────────────────────────────────────  
+--       │                                                                          ╰────────────────────────────────────── `Throw` isn't in the abilities of the enclosing function or handler
+--       │ 
+--       │ Note: add `Throw` to the function's type (`-> {Throw …} …`), or handle it
+-- ──────╯
+-- [E-ABILITY] Error: this may perform `IO`, which isn't allowed here
+--       ╭─[ closed-row.sw:1125:5 ]
+--       │
+--  1125 │     IO.print "booking"
+--       │     ─────────┬────────  
+--       │              ╰────────── `IO` isn't in the abilities of the enclosing function or handler
+--       │ 
+--       │ Note: add `IO` to the function's type (`-> {IO …} …`), or handle it
+-- ──────╯
+-- 3 errors: in `confirmTwice`, `noRefusal` and `printing`
+-- 24 lint hints, not shown: `stitchwort lint` lists them
