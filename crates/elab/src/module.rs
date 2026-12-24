@@ -469,6 +469,16 @@ impl Elaborator {
             (Some(cache_key), Some(ns), Some(closure)) => {
                 e.elaborate_namespace_cached(ns, files, closure, cache_key)
             }
+            // Its components may still read and write records and read lists
+            // (`cache`), which hold what a component wrote as the journal
+            // logged it: so the journal is open here too, whatever else the
+            // session has open.
+            (None, Some(_), Some(_)) if e.options.check_cache.is_some() => {
+                let logged = e.with_journal(|journal, logs| journal.begin(logs));
+                let found = e.elaborate_namespace_untimed(namespace, files, closure);
+                e.with_journal(|journal, logs| journal.commit(logged, logs));
+                (found, false)
+            }
             _ => (
                 e.elaborate_namespace_untimed(namespace, files, closure),
                 false,
