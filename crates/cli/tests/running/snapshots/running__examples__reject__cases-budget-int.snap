@@ -15,7 +15,7 @@ expression: output
     │ 
     │ Note 3: the first case still open: a = n✝⁶.toInt, b = n✝⁵.toInt, c = n✝⁴.toInt, d = -(n✝³ + 1).toInt, e = -(n✝² + 1).toInt, f = -(n✝¹ + 1).toInt, g = -(n✝ + 1).toInt
     │ 
-    │ Note 4: prove a fact that decides some of the cases at once and give it as `cases then t`, or split by hand with `match`
+    │ Note 4: prove a fact that decides some of the cases at once and give it as `cases then t`; or name the values that decide it, and `cases` splits nothing else: `let found := …`, then `cases found then t`; or split by hand with `match`
     │ 
     │ Note 5: a second try, splitting the hypotheses before the goal and trying `arithmetic` before each split, didn't close them all either, in 256 cases
 ────╯

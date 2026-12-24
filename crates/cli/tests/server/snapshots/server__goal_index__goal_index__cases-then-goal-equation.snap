@@ -1,0 +1,105 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "facts": [
+        "_: p n"
+      ],
+      "hypotheses": [
+        {
+          "name": "p",
+          "type": "Nat → Bool"
+        },
+        {
+          "name": "q",
+          "type": "Nat → Prop"
+        },
+        {
+          "name": "n",
+          "type": "Nat"
+        },
+        {
+          "name": "b",
+          "type": "Bool",
+          "value": "p n"
+        }
+      ],
+      "target": "q n"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "p: Nat → Bool\nq: Nat → Prop\nn: Nat\nb: Bool := p n\n_: p n\n⊢ q n",
+        "range": [
+          3,
+          15,
+          3,
+          16
+        ]
+      }
+    ],
+    "message": "in `hole`",
+    "notes": [
+      "1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it"
+    ],
+    "range": [
+      3,
+      15,
+      3,
+      16
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "q",
+          "type": "Option Nat → Prop"
+        },
+        {
+          "name": "value✝",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Option Nat",
+          "value": "Some value✝"
+        }
+      ],
+      "target": "q (Some value✝)"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "q: Option Nat → Prop\nvalue✝: Nat\nx: Option Nat := Some value✝\n⊢ q (Some value✝)",
+        "range": [
+          6,
+          79,
+          6,
+          80
+        ]
+      }
+    ],
+    "message": "in `variable`",
+    "notes": [
+      "1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it"
+    ],
+    "range": [
+      6,
+      79,
+      6,
+      80
+    ],
+    "severity": "goal"
+  }
+]

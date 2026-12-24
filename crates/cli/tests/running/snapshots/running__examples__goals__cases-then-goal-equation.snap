@@ -1,0 +1,30 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `hole`
+   ╭─[ goals/cases-then-goal-equation.sw:4:16 ]
+   │
+ 4 │   cases b then ?
+   │                ┬  
+   │                ╰── p: Nat → Bool
+   │                    q: Nat → Prop
+   │                    n: Nat
+   │                    b: Bool := p n
+   │                    _: p n
+   │                    ⊢ q n
+   │ 
+   │ Note: 1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it
+───╯
+[GOAL] Goal: in `variable`
+   ╭─[ goals/cases-then-goal-equation.sw:7:80 ]
+   │
+ 7 │ theorem variable ∀ (x: Option Nat) (q: Option Nat → Prop): q x := cases x then ?
+   │                                                                                ┬  
+   │                                                                                ╰── q: Option Nat → Prop
+   │                                                                                    value✝: Nat
+   │                                                                                    x: Option Nat := Some value✝
+   │                                                                                    ⊢ q (Some value✝)
+   │ 
+   │ Note: 1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it
+───╯

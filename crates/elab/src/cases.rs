@@ -1041,8 +1041,9 @@ fn budget_error(run: &Run) -> Diagnostic {
         );
     }
     d.with_generic_note(
-        "prove a fact that decides some of the cases at once and give it as `cases then t`, \
-         or split by hand with `match`",
+        "prove a fact that decides some of the cases at once and give it as `cases then t`; \
+         or name the values that decide it, and `cases` splits nothing else: `let found := …`, \
+         then `cases found then t`; or split by hand with `match`",
     )
 }
 
@@ -2359,6 +2360,27 @@ pub(crate) fn stale(cx: &Ctx, level: usize) -> bool {
 /// equation, or a side or part of another fact.
 pub(crate) fn is_case_fact(name: &str) -> bool {
     name.starts_with(EQUATION) || name.starts_with(FACT)
+}
+
+/// What the splits of the case at `cx` say, by level: each split's equation
+/// (`p n = False`), its latest copy. Not a variable's (`x = Some y`): the
+/// goal and its facts have the value in its place.
+pub(crate) fn case_equations(cx: &Ctx) -> Result<Vec<usize>> {
+    let g = cx.g();
+    let mut found = Vec::new();
+    for level in 0..cx.level() {
+        if !is_equation(cx, level)
+            || cx.name_of_level(level).and_then(|n| cx.lookup(n)) != Some(level)
+        {
+            continue;
+        }
+        if let Value::Eq(_, left, _) = force(&g, cx.types[level].clone())?
+            && !matches!(force(&g, (*left).clone())?, Value::Neutral(Head::Var(..), spine) if spine.is_empty())
+        {
+            found.push(level);
+        }
+    }
+    Ok(found)
 }
 
 fn is_equation(cx: &Ctx, level: usize) -> bool {

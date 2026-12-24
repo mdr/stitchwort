@@ -17,7 +17,7 @@ expression: output
     │ 
     │ Note 4: every variable it split has a finite type (`c : Month`, `b : Month`, `a : Month`): to check every value by computing instead, state it as a `Bool` function `p` of one record or pair holding them and prove `p v = True` by `Finite.check p byComputing v` (`import Std (Finite)`)
     │ 
-    │ Note 5: prove a fact that decides some of the cases at once and give it as `cases then t`, or split by hand with `match`
+    │ Note 5: prove a fact that decides some of the cases at once and give it as `cases then t`; or name the values that decide it, and `cases` splits nothing else: `let found := …`, then `cases found then t`; or split by hand with `match`
     │ 
     │ Note 6: a second try, splitting the hypotheses before the goal and trying `arithmetic` before each split, didn't close them all either, in 256 cases
 ────╯

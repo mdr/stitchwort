@@ -902,6 +902,8 @@ fn hole_of(cx: &Ctx, expected: &Value, named: Option<Value>, error: bool) -> Ter
     }
     let mut guard_facts = cx.guard_facts.clone();
     guard_facts.extend((0..cx.level()).filter(|&l| is_test_fact(&cx.names[l])));
+    // What the case of a `cases` says, `p n = False`: `t` may rest on it.
+    guard_facts.extend(crate::cases::case_equations(cx).unwrap_or_default());
     let (mut context, mut hidden) = scope_entries(cx, &shown_names, &cx.env, &cx.types);
     let superseded = drop_superseded(cx, expected, &mut context, &mut hidden);
     drop_split_leftovers(cx, expected, None, &mut context, &mut hidden);
