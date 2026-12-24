@@ -196,6 +196,66 @@ pub(super) struct Reader<'l> {
 }
 
 impl Reader<'_> {
+    /// Reads the proof fields of `value: ty` when `ty` is a record that
+    /// holds data: `weight.ok` for a `weight: Weight` in scope, with no
+    /// `let ok := weight.ok` to name it. A field that is itself such a
+    /// record is read too, to [`RECORD_DEPTH`]; `left` counts down the
+    /// fields read, and reading stops at 0.
+    ///
+    /// The proof of a field is the projection `value.i`, which the kernel
+    /// types only for a record with eta (one constructor, no indices, in
+    /// `Type`), so those are the records read. A field's type may mention
+    /// the earlier fields, which are the projections of `value`.
+    pub(super) fn read_record(
+        &mut self,
+        cx: &Ctx,
+        value: Term,
+        ty: &Value,
+        origin: &str,
+        nesting: usize,
+        left: &mut usize,
+    ) -> Result<()> {
+        let g = cx.g();
+        let Value::Data(d, args) = force(&g, ty.clone())? else {
+            return Ok(());
+        };
+        let data = g.data(d);
+        let [ctor] = data.ctors() else {
+            return Ok(());
+        };
+        if !data.eta()
+            || data.sort() == stitchwort_core::Sort::Prop
+            || !ctor.field_sorts.contains(&stitchwort_core::Sort::Prop)
+                && nesting + 1 >= RECORD_DEPTH
+        {
+            return Ok(());
+        }
+        let value = Rc::new(value);
+        let mut env: Vec<Value> = args[..data.params().len()].to_vec();
+        for (i, (name, field_ty)) in ctor.fields.iter().enumerate() {
+            let field = Term::Proj(d, i, value.clone());
+            let ty = stitchwort_core::value::eval(&g, &env, field_ty)?;
+            if ctor.field_sorts[i] == stitchwort_core::Sort::Prop {
+                if *left == 0 {
+                    return Ok(());
+                }
+                *left -= 1;
+                self.read(cx, field.clone(), &ty, &format!("{origin}.{name}"), 0)?;
+            } else if nesting + 1 < RECORD_DEPTH {
+                self.read_record(
+                    cx,
+                    field.clone(),
+                    &ty,
+                    &format!("{origin}.{name}"),
+                    nesting + 1,
+                    left,
+                )?;
+            }
+            env.push(cx.eval(&field)?);
+        }
+        Ok(())
+    }
+
     pub(super) fn read(
         &mut self,
         cx: &Ctx,

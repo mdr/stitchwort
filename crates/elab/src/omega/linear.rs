@@ -51,8 +51,62 @@ pub(super) fn read_context<'l>(cx: &mut Ctx, lib: &'l Lib, extra: &[Extra]) -> R
             ));
         }
     }
+    if lib.record_fields.get() {
+        read_records(cx, &mut reader)?;
+    }
     Ok(reader)
 }
+
+/// Whether a record in scope has a proof field `arithmetic` reads as a fact
+/// ([`read_records`]): whether trying again with them could go differently.
+pub(super) fn records_have_facts(cx: &mut Ctx, lib: &Lib) -> Result<bool> {
+    let mut reader = Reader {
+        lib,
+        facts: Vec::new(),
+        disjunctions: Vec::new(),
+        skipped: Vec::new(),
+        waiting: Vec::new(),
+    };
+    read_records(cx, &mut reader)?;
+    Ok(!reader.facts.is_empty() || !reader.disjunctions.is_empty())
+}
+
+/// Reads the proof fields of the records in scope into `reader`
+/// ([`Reader::read_record`]), after everything written as a fact, and says
+/// so in the failure's notes if [`RECORD_FACTS`] cut them short.
+fn read_records(cx: &mut Ctx, reader: &mut Reader) -> Result<()> {
+    let mut left = RECORD_FACTS;
+    for level in 0..cx.level() {
+        if cx.cases.is_some() && crate::cases::stale(cx, level) {
+            continue;
+        }
+        let name = cx
+            .name_of_level(level)
+            .map_or_else(|| cx.names[level].to_string(), str::to_string);
+        let value = Term::Var(cx.level() - 1 - level);
+        let ty = cx.types[level].clone();
+        reader.read_record(cx, value, &ty, &name, 0, &mut left)?;
+    }
+    for (name, term, ty) in cx.visible_locals()? {
+        reader.read_record(cx, term, &ty, &name, 0, &mut left)?;
+    }
+    if left == 0 {
+        reader.waiting.push(format!(
+            "`arithmetic` read the first {RECORD_FACTS} proof fields of the records in scope and no more: name a field it needs (`let ok := weight.ok`) or list it (`arithmetic [weight.ok]`)"
+        ));
+    }
+    Ok(())
+}
+
+/// How many proof fields of the records in scope one `arithmetic` reads
+/// ([`Reader::read_record`]). A proof's context seldom has a dozen records;
+/// the limit is for a generated one with hundreds, where reading them all
+/// would cost more than the fields are likely to be worth.
+pub(super) const RECORD_FACTS: usize = 64;
+
+/// How far into records within records the proof fields are read: a
+/// parcel's weight's bound, not further.
+pub(super) const RECORD_DEPTH: usize = 2;
 
 /// `name => body`, with `body` made with `name: p` in scope and `extra`
 /// moved under the binder.

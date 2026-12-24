@@ -13,3 +13,10 @@ theorem expression ∀ (a b: Nat) (ordered: a < b): a ≤ b := arithmetic [Nat.z
 theorem plain ∀ (a b: Nat) (ordered: a < b): a ≤ b := arithmetic
 
 theorem named ∀ (a b: Nat): a < b ∨ b ≤ a := if h: a < b then Inl arithmetic [h] else Inr arithmetic [h]
+
+-- A part of a proof written with a dot, and a function of one, aren't read
+-- from scope as a record's proof fields are: the lint doesn't try without
+-- them.
+theorem partOfProof ∀ (a b c: Nat) (both: a ≤ b ∧ b ≤ c): a ≤ c := arithmetic [both.left, both.right]
+
+theorem readTest ∀ (a b: Nat) (e: Nat.leq a b = True): a ≤ b + 1 := arithmetic [e.read]

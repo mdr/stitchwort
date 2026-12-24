@@ -269,7 +269,7 @@ fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     }
     let lib = Lib::new(cx, *span)?;
     let proof = crate::queue::counted_search(cx, expected, crate::queue::Search::Omega, |cx| {
-        prove_goal(cx, &lib, expected, &extra, *span)
+        prove_reading_records(cx, &lib, expected, &extra, *span)
     })
     .inspect_err(|_| {
         // The enclosing `match` may check this arm again with its equation.
@@ -279,13 +279,81 @@ fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     Ok(proof)
 }
 
+/// `arithmetic` as written: [`prove_goal`] from the hypotheses and the
+/// listed facts, and if that fails, once more with the proof fields of the
+/// records in scope among the facts (`weight.ok` for a `weight: Weight`),
+/// where there are any. The second failure is the one reported, so its
+/// model is of values the records allow.
+fn prove_reading_records(
+    cx: &mut Ctx,
+    lib: &Lib,
+    expected: &Value,
+    extra: &[Extra],
+    span: Span,
+) -> Result<Term> {
+    let before = lib.record_fields.replace(false);
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let result = match prove_goal(cx, lib, expected, extra, span) {
+        Err(e) if !crate::undo::fatal(&e) => match records_have_facts(cx, lib) {
+            Ok(true) => {
+                snapshot.restore(cx);
+                lib.record_fields.set(true);
+                prove_goal(cx, lib, expected, extra, span)
+            }
+            Ok(false) => Err(e),
+            Err(fatal) => Err(fatal),
+        },
+        settled => settled,
+    };
+    lib.record_fields.set(before);
+    result
+}
+
+/// Whether `item` of an `arithmetic [...]` is written as something
+/// `arithmetic` reads from scope without being told: a local's name, or a
+/// field of a local that is a record holding data (`weight.ok`,
+/// `parcel.weight.ok`; [`Reader::read_record`]). Not a field of a proof
+/// (`both.left`) or a function written with a dot (`e.read`): those aren't
+/// read, and trying each without them would double their cost.
+fn read_from_scope(cx: &Ctx, item: &Expr) -> Result<bool> {
+    let mut outer = item;
+    let mut first_field = None;
+    while let Expr::Field(inner, field, _) = outer {
+        first_field = Some(field);
+        outer = inner;
+    }
+    let Expr::Var(root) = outer else {
+        return Ok(false);
+    };
+    let Some(level) = cx.lookup(&root.text) else {
+        return Ok(false);
+    };
+    let Some(field) = first_field else {
+        return Ok(true);
+    };
+    let g = cx.g();
+    let Value::Data(d, _) = force(&g, cx.types[level].clone())? else {
+        return Ok(false);
+    };
+    let data = g.data(d);
+    Ok(match data.ctors() {
+        [ctor] => {
+            data.eta()
+                && data.sort() != stitchwort_core::Sort::Prop
+                && ctor.fields.iter().any(|(name, _)| **name == *field.text)
+        }
+        _ => false,
+    })
+}
+
 /// The most items of one `arithmetic [...]` the lint tries dropping one at
 /// a time, once dropping all of the plain names together has failed.
 const REDUNDANT_ONE_BY_ONE: usize = 3;
 
 /// For `L-ARITHMETIC-REDUNDANT`: which plain names listed in `arithmetic
-/// [...]` (items that are a local in scope, so a hypothesis `arithmetic`
-/// reads anyway) the tactic proves the goal without. Dropping all of them
+/// [...]`, and fields of them (items that are a local in scope or a field
+/// of one, so a hypothesis or a record's proof field `arithmetic` reads
+/// anyway) the tactic proves the goal without. Dropping all of them
 /// together is tried first, and so costs one more search at most; only when
 /// that fails, and there are at most [`REDUNDANT_ONE_BY_ONE`] of them, is each
 /// dropped in turn, on top of the ones already dropped, so that the items
@@ -304,9 +372,12 @@ fn note_redundant_items(
     let names: Vec<usize> = facts
         .iter()
         .enumerate()
-        .filter(|(_, f)| matches!(f, Expr::Var(n) if cx.lookup(&n.text).is_some()))
-        .map(|(i, _)| i)
-        .collect();
+        .filter_map(|(i, f)| match read_from_scope(cx, f) {
+            Ok(true) => Some(Ok(i)),
+            Ok(false) => None,
+            Err(e) => Some(Err(e)),
+        })
+        .collect::<Result<_>>()?;
     if names.is_empty() {
         return Ok(());
     }
@@ -318,7 +389,7 @@ fn note_redundant_items(
             .map(|(_, e)| e.clone())
             .collect();
         let snapshot = crate::undo::Snapshot::take(cx);
-        let result = prove_goal(cx, lib, expected, &kept, span);
+        let result = prove_reading_records(cx, lib, expected, &kept, span);
         snapshot.restore(cx);
         match result {
             Ok(_) => Ok(true),
