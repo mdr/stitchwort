@@ -404,6 +404,13 @@ pub(crate) struct Decl {
     /// it is more specific than the first way's).
     pub(crate) auto_equation_failed:
         RefCell<stitchwort_core::collections::HashMap<Span, Option<stitchwort_syntax::Diagnostic>>>,
+    /// For an `if` on a `Bool` test checked again with the test's fact and
+    /// kept plain, since that failed too (`check::check_if_in`): the span of
+    /// the `[auto]` call the plain way fails at first, with the error at the
+    /// later call the retry failed at, having proved the first. That is the
+    /// one to report: the first is no mistake of the program's.
+    pub(crate) if_retry_failed:
+        RefCell<stitchwort_core::collections::HashMap<Span, stitchwort_syntax::Diagnostic>>,
     /// For each unnamed generalised `match` (by its span and its first
     /// unnamed scrutinee's) whose arms failed and wanted its equation
     /// (match-refinement.md R2), and for each goal and hypotheses it met
@@ -621,6 +628,7 @@ impl Decl {
             equation_wanted,
             auto_equation,
             auto_equation_failed,
+            if_retry_failed,
             wanted_equation,
             guard_refined,
             unrefined_guards,
@@ -711,6 +719,7 @@ impl Decl {
                 "auto_equation_failed",
                 auto_equation_failed.borrow().is_empty(),
             ),
+            ("if_retry_failed", if_retry_failed.borrow().is_empty()),
             ("wanted_equation", wanted_equation.borrow().is_empty()),
             ("guard_refined", guard_refined.borrow().is_empty()),
             ("unrefined_guards", unrefined_guards.get() == 0),

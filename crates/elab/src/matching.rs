@@ -3371,12 +3371,12 @@ fn obligation_metas(cx: &Ctx) -> HashSet<usize> {
 /// `normals` as its occurrence test computed them) and can't be proved now,
 /// if there is one.
 /// Only an obligation still unsolved, not an interface's instance, and with
-/// no unknown left in its goal or in the types of its context but a proof
-/// still to come ([`crate::Elaborator::open_but_for_proofs`]) is judged:
+/// its goal and the types of its context settled
+/// ([`crate::Elaborator::settle`]), is judged:
 /// one whose proof may yet change by the end of the declaration is left to
 /// it, as today. The goal is searched as written first, and computed only
 /// within [`crate::check::READ_STEPS`] and only for a scrutinee whose normal
-/// form the `match` has. Each proof is tried and undone, so nothing here
+/// form the `match` has. The proofs are all undone at the end, so nothing here
 /// shows in the terms, and an error here only means the test didn't fire.
 ///
 /// With `named` (the arms were checked with every scrutinee named), a call
@@ -3395,7 +3395,25 @@ fn auto_wants_equation(
         .filter(|ob| matches!(ob.meta.spine().0, Term::Meta(m) if !before.contains(m)))
         .cloned()
         .collect();
-    let mut proofs = None;
+    let before = crate::undo::Snapshot::take(cx);
+    let found = made_wants_equation(cx, exprs, spans, (base, normals), named, made);
+    if !matches!(&found, Err(e) if crate::undo::fatal(e)) {
+        before.restore(cx);
+    }
+    found
+}
+
+/// [`auto_wants_equation`] of the obligations `made`, in order, keeping each
+/// proof found: the next may be about a term that holds it.
+fn made_wants_equation(
+    cx: &mut Ctx,
+    exprs: &[Scrut],
+    spans: &[stitchwort_syntax::Span],
+    (base, normals): (usize, &[Option<Term>]),
+    named: bool,
+    made: Vec<crate::auto::Obligation>,
+) -> Result<Option<stitchwort_syntax::Span>> {
+    let mut tried = HashSet::default();
     for ob in made {
         let level = ob.env.len();
         let call_span = ob.span;
@@ -3403,15 +3421,12 @@ fn auto_wants_equation(
         if level < base || !matches!(or_skip(cx, instance)?, Some(None)) {
             continue;
         }
-        let types = ob.types.clone();
-        let mut ocx = Ctx::from_parts(cx.e, ob.env, ob.types, ob.names, ob.span);
-        ocx.set_written_scope(ob.written, ob.scope);
-        ocx.auto_call = ob.call;
+        let mut ocx = ob.context(cx.e);
         let g = ocx.g();
         let open = (|| -> Result<bool> {
             let placeholder = stitchwort_core::value::force(&g, ocx.eval(&ob.meta)?)?;
             Ok(!matches!(placeholder, Value::Neutral(Head::Meta(_), _))
-                || cx.e.open_but_for_proofs(&ocx, [&ob.goal], &mut proofs)?)
+                || !cx.e.settle(&ocx, [&ob.goal], &mut tried)?)
         })();
         if or_skip(&ocx, open)? != Some(false) {
             continue;
@@ -3459,20 +3474,17 @@ fn auto_wants_equation(
         if !mentioned {
             continue;
         }
-        let context_open = cx.e.open_but_for_proofs(&ocx, types.iter(), &mut proofs);
-        if or_skip(&ocx, context_open)? != Some(false) {
+        let settled = cx.e.settle(&ocx, ocx.types.iter(), &mut tried);
+        if or_skip(&ocx, settled)? != Some(true) {
             continue;
         }
-        let tried = crate::undo::Snapshot::take(&ocx);
         // Marked first, so that an error the proof ends in doesn't suggest
         // naming the `match`.
         if named {
             (cx.e.decl.auto_equation_failed.borrow_mut()).insert(call_span, None);
         }
-        let proved = crate::auto::prove(&mut ocx, &ob.goal, 0);
-        tried.restore(&mut ocx);
-        match proved {
-            Ok(_) => {
+        match ob.prove_in(&mut ocx) {
+            Ok(None) => {
                 if named {
                     cx.e.decl
                         .auto_equation_failed
@@ -3481,7 +3493,7 @@ fn auto_wants_equation(
                 }
             }
             Err(e) if crate::undo::fatal(&e) => return Err(e),
-            Err(e) => {
+            Ok(Some(e)) | Err(e) => {
                 crate::undo::recovered(&ocx);
                 if named {
                     (cx.e.decl.auto_equation_failed.borrow_mut()).insert(call_span, Some(e));
