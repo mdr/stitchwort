@@ -1,5 +1,5 @@
 {
-  "next": 7860,
+  "next": 7861,
   "tickets": [
     {
       "id": 47,
@@ -74870,7 +74870,7 @@
         "kind:bug",
         "impact:medium"
       ],
-      "body": "Found by batch 12's check (24 Dec 2026).",
+      "body": "Found by batch 12's check (24 Dec 2026).\n\nDone at 23bb2468a4, merged for batch 16: seven tests, four causes, all from recent lanes. The soundness refusal is the same with a counterexample note. Findings: import Std (Float) still loads Bytes and Terminal; any dot call on an unknown receiver in a core file widens what programs load. Model result: Sonnet, worked, 41 min (est. 35).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75369,7 +75369,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-7828, which tests it over 18 sizes and 43 exponents. Needs: a number's text splits as its quotient and remainder by a power of ten.",
+      "body": "From SW-7828, which tests it over 18 sizes and 43 exponents. Needs: a number's text splits as its quotient and remainder by a power of ten.\n\nDone at f990b3ab19, merged for batch 16: Json.wholeIsByPower and Json.wholeWithPlacesIff, no conditions. Model result: Fable then Opus, worked, 13 min for the last leg (est. 35).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75462,7 +75462,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-7855 (docs/reviews/SW-7855-http-client-probe.md on lane/SW-7855).",
+      "body": "From SW-7855 (docs/reviews/SW-7855-http-client-probe.md on lane/SW-7855).\n\nDone at 4479391a78, merged for batch 16: paper corrected; what a held request leaves out is documented and tested, no behaviour changed. Model result: Opus, worked, 15 min (est. 30).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75479,6 +75479,22 @@
       ],
       "epic": "microservice",
       "body": "Met by both experiments, SW-7851 and SW-7855. After SW-7768, which rewrites the message for IO.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7860,
+      "title": "Experiment: the Postgres conversation as a working program over a scripted network, joined to the typed database layer above it, to find what doesn't fit before anything is built",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Planning for the later database stage (Matt, D4188: 'or plan later microservices stages, like DB/typed ORM'). postgres/wire.sw reads and writes the messages; SW-7851 tried the typed layer over a pretend database; the session between them is untried. A file under docs/reviews, no library change.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
