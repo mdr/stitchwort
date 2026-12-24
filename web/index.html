@@ -3301,10 +3301,11 @@ export def area: Shape -> Nat
           el("span", { className: "mark" }, t.notRun ? "○" : t.passed ? "✓" : unfinished ? "!" : "✗"),
           el("span", {}, nameButton(t), (t.passed || t.notRun ? "" : unfinished ? ` (${t.outcome})` : t.why ? ` (${t.why})` : t.detail ? ` (\`${t.detail.op}\` is False)` : " (evaluated to False)")),
           el("span", { className: "how" }, t.notRun ? "not run" : t.cached ? "(cached)" : ""),
-          ...(t.detail || t.part ? [el("div", { className: "detail" }, [
+          ...(t.detail || t.part || t.notes ? [el("div", { className: "detail" }, [
             ...(t.detail ? [`left:  ${t.detail.left}`, `right: ${t.detail.right}`] : []),
             ...(t.detail?.difference ? [t.detail.difference] : []),
             ...(t.part ? [`in: ${t.part.text}  (${t.part.file}:${t.part.line}:${t.part.column})`] : []),
+            ...(t.notes ?? []).map((note) => `note: ${note}`),
           ].join("\n"))] : [])));
       }
       const notRun = result.tests.filter((t) => t.notRun).length;

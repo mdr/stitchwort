@@ -1,0 +1,33 @@
+namespace Village
+
+import Std (Bool, Fail, Http, List, Sql, Throw)
+
+--| By hand: a `match` on each thing the handler decides, `before` at the book.
+theorem handEachDecision ∀ (library: Library) (way: Sql.Way) (new: NewLoan) (today: Nat)
+    (request: Http.Request) (before: library.OneLoanEach) (book: Nat):
+    ((Sql.onModel library way (() => Http.answer (_ => lendAnswer new today) request)).fst.openLoans book).length ≤ 1 :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match (Books.table.all |> .whereIs (.id) new.book.toNat).any.value library with
+          | False => before book
+          | True =>
+            match (Readers.table.all |> .whereIs (.id) new.reader.toNat).any.value library with
+              | False => before book
+              | True =>
+                match out: (openOf new.book.toNat).any.value library with
+                  | True => before book
+                  | False =>
+                    let lent: Loan := {
+                      id = nextNumber ((Loans.table.all |> .total (Sql.the (.id)).greatest).value library),
+                      book = new.book.toNat,
+                      reader = new.reader.toNat,
+                      lent = today,
+                      due = today + loanDays,
+                      returned = None
+                    }
+                    match saved: (Loans.table.insert lent).apply library with
+                      | Err clash => before book
+                      | Ok after =>
+                        rewrite (Sql.Table.insertSaved Loans.table library after lent saved).left then
+                          oneMoreLoan library lent book before (noOpenLoans library new.book.toNat (Bool.notFalse _ out))

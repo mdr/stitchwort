@@ -103,6 +103,49 @@ fn native(program: &Program, limits: Limits) -> String {
     String::from_utf8(output).expect("text")
 }
 
+/// Three functions of a smaller row, called from a larger one six times:
+/// each call converts between the same two rows, and that mapping is read
+/// off its code once (SW-8257).
+#[test]
+fn a_mapping_many_calls_share_is_read_once() {
+    let source = r#"
+import Std (Empty, Fail, IO, Nat, State)
+
+ability Quit where
+  quit: Nat → {Quit} Empty
+
+def Quit.caught (prog: () → {Quit | e} Nat): {e} Nat :=
+  handle prog() with
+    | return x => x
+    | Quit.quit n, _ => 1000 + n
+
+def low: Nat → {State Nat, Quit} Nat
+  | Zero => State.get ()
+  | Succ n =>
+    State.modify (s => s + 1)
+    if State.get () > 90 then Empty.absurd (Quit.quit n) else low n
+
+def high: Nat → {State Nat, Quit, Fail} Nat
+  | Zero => low 1 + low 2 + low 3
+  | Succ n =>
+    let a := low n + low 1 + low 2
+    if a > 900 then Fail.fail "big" else high n
+
+def main(): {IO} () :=
+  IO.print "${Fail.orElse 7 (() => Quit.caught (() => State.eval 0 (() => high 4)))}"
+"#;
+    agrees(source, "64\n", true);
+    with_stack(STACK, move || {
+        use stitchwort_rt::direct::handlers::mappings_read;
+        let mut session = session(source);
+        let before = mappings_read();
+        let (program, _) = lowered(&mut session, true, true);
+        let read = mappings_read() - before;
+        assert!(has_twin(&program, "low"), "`low` runs under the state");
+        assert!((1..=4).contains(&read), "{read} readings");
+    });
+}
+
 /// How many handler twins `program` has.
 fn twins(program: &Program) -> usize {
     (program.globals.iter())

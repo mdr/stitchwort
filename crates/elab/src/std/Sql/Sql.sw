@@ -2,7 +2,7 @@ import Sql.Value (Null, Words, Whole, Flag, Moment, Day)
 import Sql.Kind (TextKind, IntegerKind, BooleanKind, InstantKind, DateKind)
 import Sql.Piece (Raw, Hole)
 import Sql.Clash (Taken, Missing, StillUsed, CantHold, IsMade)
-import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfReach, Extra, NotOne)
+import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfReach, OutOfRange, Extra, NotOne)
 
 --| `Sql`: a database's tables, queries and writes as values. Each query
 --| and write holds two things: the statement that would be sent (names
@@ -15,13 +15,12 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --|
 --|   import Std (Sql)
 --|
+--|   @[sql]
 --|   type Courier = { id: Nat, name: Text }
+--|
 --|   type Depot = { couriers: List Courier }
 --|
---|   def Couriers.table: Sql.Table Depot Courier :=
---|     Sql.table "couriers" (.couriers)
---|       (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
---|       (key := (.id))
+--|   def Couriers.table: Sql.Table Depot Courier := Sql.table .couriers (key := .id)
 --|
 --|   def named (name: Text): Sql.Ordered Depot Courier Courier :=
 --|     Couriers.table.all |> .whereIs (.name) name |> .orderBy (.id)
@@ -42,10 +41,12 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| and nothing is declared for it: its name in the database is the
 --| field's, and it is read and replaced as the field is ([`FieldOf`]). A
 --| [`Sql.Table`], made with [`Sql.table`], says where its rows are in
---| the model (the model's field), how a record is made from its columns
---| (the shape; that making a record from its own columns gives it back is
---| checked, so a shape that lists two in the wrong order is refused), and
---| its key; pipes add unique constraints, a made
+--| the model (the model's field, which names the table too) and its key.
+--| Its columns are the fields of the row's record, which is marked
+--| `@[sql]`, or are written by hand as a shape ([`Sql.Shape.columns`];
+--| that making a record from its own columns gives it back is checked, so
+--| a shape that lists two in the wrong order is refused). Pipes add
+--| unique constraints, a made
 --| column and references. Build a query from `table.all`
 --| with `where`, `whereIs`, `orderBy`, `thenBy` and `limit`. A condition
 --| is a test of one value ([`Sql.Test`]: `Sql.is x`, `Sql.atLeast x`,
@@ -154,6 +155,7 @@ type Sql.Wrong =
   | Negative
   | Unreadable
   | OutOfReach (kind: Sql.Kind)
+  | OutOfRange (held: Text)
   | Extra
   | NotOne (rows: Nat)
 
@@ -288,6 +290,65 @@ instance Sql.Plain.ofDate: Sql.Plain Date := {
   back = date => rewrite Sql.Times.readDayBack date
 }
 
+--| A whole number of at most 2^53 - 1, as `bigint`. A column can hold
+--| larger ones and negative ones: such a value is not read
+--| (`OutOfRange`), never read as another number.
+instance Sql.Plain.ofSafeNat: Sql.Plain SafeNat := {
+  kind = IntegerKind,
+  write = n => Whole n.value.toInt,
+  text = .value.toInt.toText,
+  read = text =>
+    match text.toInt with
+      | Some number =>
+        match number.toNatChecked.flatMap SafeNat.ofNat with
+          | Some n => Ok n
+          | None => Err (OutOfRange "SafeNat")
+      | None => Err Unreadable,
+  fits = n => True,
+  sentAs = n => byComputing,
+  back = n => rewrite Text.toIntToText n.value.toInt, SafeNat.ofNatOfValue n
+}
+
+--| A whole number from -(2^53 - 1) to 2^53 - 1, as `bigint`. A value of
+--| the column past either end is not read (`OutOfRange`).
+instance Sql.Plain.ofSafeInt: Sql.Plain SafeInt := {
+  kind = IntegerKind,
+  write = n => Whole n.value,
+  text = .value.toText,
+  read = text =>
+    match text.toInt with
+      | Some number =>
+        match SafeInt.ofInt number with
+          | Some n => Ok n
+          | None => Err (OutOfRange "SafeInt")
+      | None => Err Unreadable,
+  fits = n => True,
+  sentAs = n => byComputing,
+  back = n => rewrite Text.toIntToText n.value, SafeInt.ofIntOfValue n
+}
+
+--| A type of your own over a plain one, held in a column as that one is:
+--| [`Sql.Stored.through`], for a column that may be null as well, since
+--| an `Option` of the type is a column when the type is `Sql.Plain`.
+--|
+--|   import Std (Nat, Sql)
+--|
+--|   type ClubId = new Nat
+--|   instance ClubId.plain: Sql.Plain ClubId := Sql.Plain.through (.value) ClubId (id => byComputing)
+--|   instance ClubId.stored: Sql.Stored ClubId := Sql.Stored.ofPlain
+def Sql.Plain.through [auto plain: Sql.Plain b] (to: a → b) (from: b → a)
+    (same: ∀ (x: a) => from (to x) = x):
+    Sql.Plain a :=
+  {
+    kind = plain.kind,
+    write = plain.write ∘ to,
+    text = plain.text ∘ to,
+    read = text => (plain.read text).map from,
+    fits = plain.fits ∘ to,
+    sentAs = x => plain.sentAs (to x),
+    back = x => rewrite plain.back (to x) then (rewrite same x)
+  }
+
 --| A type a column can hold: a [`Sql.Plain`] type, or an `Option` of one
 --| for a column that may be null (so there is no column of an `Option`
 --| of an `Option`). `read` reads what a database sends back, a text or
@@ -325,6 +386,36 @@ instance Sql.Stored.instant: Sql.Stored Instant := Sql.Stored.ofPlain
 
 instance Sql.Stored.date: Sql.Stored Date := Sql.Stored.ofPlain
 
+instance Sql.Stored.safeNat: Sql.Stored SafeNat := Sql.Stored.ofPlain
+
+instance Sql.Stored.safeInt: Sql.Stored SafeInt := Sql.Stored.ofPlain
+
+--| A type of your own held in a column as another type is: a value is
+--| written as `to` of it and read as `from` of what the column holds.
+--| `same` is the law that the way there and back changes nothing, so that
+--| what is written is read back (`back`).
+--|
+--|   import Std (Nat, Sql)
+--|
+--|   type JobId = new Nat
+--|   instance JobId.stored: Sql.Stored JobId := Sql.Stored.through (.value) JobId (id => byComputing)
+--|
+--| Every value of the other type must be one of yours. A type that takes
+--| only some of them says so in its own `read`, as [`Sql.Plain.ofSafeNat`]
+--| does (`OutOfRange`). For an `Option` of the type in a column that may be
+--| null, [`Sql.Plain.through`].
+def Sql.Stored.through [auto stored: Sql.Stored b] (to: a → b) (from: b → a)
+    (same: ∀ (x: a) => from (to x) = x):
+    Sql.Stored a :=
+  {
+    kind = stored.kind,
+    nullable = stored.nullable,
+    write = stored.write ∘ to,
+    read = text => (stored.read text).map from,
+    fits = stored.fits ∘ to,
+    back = x => rewrite stored.back (to x) then (rewrite same x)
+  }
+
 instance Sql.Stored.option [auto plain: Sql.Plain a]: Sql.Stored (Option a) := {
   kind = plain.kind,
   nullable = True,
@@ -357,6 +448,10 @@ interface Sql.Ranked (a: Type) = { rank: a → (Nat, List Int) }
 instance Sql.Ranked.nat: Sql.Ranked Nat := { rank = n => (0, [n.toInt]) }
 
 instance Sql.Ranked.int: Sql.Ranked Int := { rank = n => (0, [n]) }
+
+instance Sql.Ranked.safeNat: Sql.Ranked SafeNat := { rank = n => (0, [n.value.toInt]) }
+
+instance Sql.Ranked.safeInt: Sql.Ranked SafeInt := { rank = n => (0, [n.value]) }
 
 instance Sql.Ranked.bool: Sql.Ranked Bool := { rank = flag => (0, [if flag then 1 else 0]) }
 
@@ -428,9 +523,12 @@ def Sql.Piece.join (parts: List (List Sql.Piece)) (separator: Text): List Sql.Pi
 --| A column of a table whose rows are `row`, as the library holds it: its
 --| name in the database, and how to read it from a row and replace it in
 --| one. A program doesn't write one: it writes the row's field (`.owner`),
---| and [`Sql.column`] is the column that is.
+--| and [`Sql.column`] is the column that is. `path` is that field's name,
+--| `weight.grams` for a field of a field, and `None` where no field is
+--| known.
 type Sql.Column (row: Type) (a: Type) = {
   name: Text,
+  path: Option Text := None,
   get: row → a,
   put: row → a → row
 }
@@ -440,13 +538,16 @@ type Sql.Column (row: Type) (a: Type) = {
 --| record from flat columns) is the column called by both names joined
 --| with a dot, `weight.grams`, in the shape and in every condition alike.
 def Sql.column (of: FieldOf row a): Sql.Column row a :=
-  { name = Text.joinWith (of.steps.map .name) ".", get = of.get, put = of.put }
+  let path := Text.joinWith (of.steps.map .name) "."
+  { name = path, path = Some path, get = of.get, put = of.put }
 
---| A column with its value's type forgotten: its name, kind and whether
+--| A column with its value's type forgotten: its name, the field it is
+--| for (`path`, as in [`Sql.Column`]), its kind and whether
 --| it may be null, the value it writes for a row, and whether a database
 --| can hold that value.
 type Sql.Field (row: Type) = {
   name: Text,
+  path: Option Text := None,
   kind: Sql.Kind,
   nullable: Bool,
   write: row → Sql.Value,
@@ -456,6 +557,7 @@ type Sql.Field (row: Type) = {
 --| The column with its value's type forgotten.
 def Sql.Column.field [auto stored: Sql.Stored a] (column: Sql.Column row a): Sql.Field row := {
   name = column.name,
+  path = column.path,
   kind = stored.kind,
   nullable = stored.nullable,
   write = stored.write ∘ column.get,
@@ -498,6 +600,7 @@ def Sql.Unread.words (unread: Sql.Unread): Text :=
     | Unreadable => "${place}: the value is not of the column's kind"
     | OutOfReach kind =>
       "${place}: a value that is no ${kind.name} the library reads: only the years 1 to 9999 in UTC are, not `infinity`, a year BC or a later year"
+    | OutOfRange held => "${place}: a value outside the range of ${held}, the type here"
     | Extra => "${place}: a column the table doesn't have"
     | NotOne rows => "${place}: ${rows} rows where exactly one was expected"
 
@@ -554,7 +657,8 @@ theorem Sql.Column.readWritten ∀ [auto stored: Sql.Stored a] (column: Sql.Colu
 
 --| The shape with the next column, for an answer that isn't a table's
 --| rows (a written statement's): a table's shape takes the row's fields,
---| [`Sql.Shape.with`].
+--| [`Sql.Shape.with`]. In a table's shape a column called otherwise than
+--| its field is a fault ([`Sql.Table.misnamed`]).
 def Sql.Shape.withColumn [auto stored: Sql.Stored a] (shape: Sql.Shape row (a → f)) (column: Sql.Column row a):
     Sql.Shape row f :=
   {
@@ -857,34 +961,108 @@ theorem Sql.linkFaultsNone ∀ (table: Text) (column: Sql.Field from) (target: T
     Sql.linkFaults table column target key = [] :=
   rewrite alike then cases
 
---| A reference from the field `column` of the table named `table`, whose
---| rows are the model's field `rows`, to the key `key` of the table named
---| `target`, whose rows are `targetRows`: `Sql.link "charges" (.charges)
---| (.job) "jobs" (.jobs) (.id)`. Both tables then name it
---| ([`Sql.Table.withReference`], [`Sql.Table.withReferrer`]), which is
---| why it can't take the names from them. The two columns must be of one
+--| What a table is called when nothing else is said: as the field of the
+--| model that holds its rows, `jobs` for `.jobs`, and for a field of a
+--| field the last of them.
+def Sql.tableName (rows: FieldOf db (List row)): Text := match rows.names.reverse with
+  | [name, .._] => name
+  | [] => ""
+
+--| A reference from the field `column` of the table whose rows are the
+--| model's field `rows`, to the field `key` of the table whose rows are
+--| the field `to`: `Sql.link .charges .job (to := .jobs) (key := .id)`,
+--| "from `charges`, by `job`, to `jobs`, whose key is `id`". Each table is
+--| called as its field of the model is, or as `name` and `toName` say, as
+--| [`Sql.table`]'s `name` does. Both tables then name the link
+--| ([`Sql.Table.refersBy`], [`Sql.Table.referredToBy`]), which is
+--| why it can't take anything from them. The two columns must be of one
 --| kind ([`Sql.linkFaults`]), which is found without being written: a
 --| number that refers to a text is refused where the link is written.
-def Sql.link [auto stored: Sql.Stored a] [auto storedKey: Sql.Stored b] (table: Text) (rows: FieldOf db (List from))
-    (column: FieldOf from a) (target: Text) (targetRows: FieldOf db (List to)) (key: FieldOf to b)
-    [auto alike: Sql.linkFaults table (Sql.field column) target (Sql.field key) = []]:
-    Sql.Link db from to :=
-  { table, column = Sql.field column, rows = rows.get, target, key = Sql.field key, targetRows = targetRows.get }
+def Sql.link [auto stored: Sql.Stored a] [auto storedKey: Sql.Stored b] (rows: FieldOf db (List from))
+    (column: FieldOf from a) (to: FieldOf db (List target)) (key: FieldOf target b)
+    (name: Text := Sql.tableName rows) (toName: Text := Sql.tableName to)
+    [auto alike: Sql.linkFaults name (Sql.field column) toName (Sql.field key) = []]:
+    Sql.Link db from target :=
+  {
+    table = name,
+    column = Sql.field column,
+    rows = rows.get,
+    target = toName,
+    key = Sql.field key,
+    targetRows = to.get
+  }
+
+--| A record's columns, one for each of its fields. `@[sql]` on the
+--| record's declaration gives them, each column named as its field and in
+--| the fields' order, and [`Sql.table`] finds them. [`Sql.Shape.columns`]
+--| makes them from columns written by hand. `whole` says that they are the
+--| whole row.
+@[
+  mark "sql",
+  mark.help "a column holds one value: a text, a whole number, a truth value, a moment, a day, or an `Option` of one where it may be null, or a type of your own with a `Sql.Stored` (`Sql.Stored.through` makes one from another type's). Give a list a table of its own that refers to this one, and put a record's fields in this record"
+]
+interface Sql.Columns (row: Type) = {
+  shape: Sql.Shape row row,
+  whole: Sql.Shape.Whole row shape.again
+}
+
+--| Columns written by hand, for [`Sql.table`]'s `columns`: for a record
+--| that isn't marked `@[sql]`, or that holds a record whose fields are
+--| columns of this table.
+--|
+--|   import Std (List, Nat, Sql)
+--|
+--|   type Weight = { grams: Nat }
+--|   type Parcel = { id: Nat, weight: Weight }
+--|   type Store = { parcels: List Parcel }
+--|
+--|   def Parcels.table: Sql.Table Store Parcel :=
+--|     Sql.table .parcels (key := .id)
+--|       [columns := Sql.Shape.of (id grams => { id, weight = { grams } }) |> .with .id |> .with .weight.grams |> .columns]
+--|
+--| `whole`, that making a row again from its columns gives it back, is
+--| found by computing. One that takes more is given, `.columns [whole := {
+--| same = r => … }]`.
+def Sql.Shape.columns (shape: Sql.Shape row row) [auto whole: Sql.Shape.Whole row shape.again]: Sql.Columns row :=
+  { shape, whole }
+
+--| What `@[sql]` begins with: the function from a record's fields to the
+--| record.
+def Sql.Columns.begin (make: f): Sql.Shape row f := Sql.Shape.of make
+
+--| What `@[sql]` does with each field in turn: its column.
+def Sql.Columns.field [auto stored: Sql.Stored a] (shape: Sql.Shape row (a → f)) (of: FieldOf row a): Sql.Shape row f :=
+  shape.with of
+
+--| What `@[sql]` ends with: the columns, which are the whole row.
+def Sql.Columns.finish (shape: Sql.Shape row row) [auto whole: Sql.Shape.Whole row shape.again]: Sql.Columns row :=
+  { shape, whole }
 
 --| A table whose rows are a field of the model, with one column for its
---| key: `Sql.table "jobs" (.jobs) shape (key := (.id))`. The field says
---| where the rows are, how they are replaced, and that the model keeps
---| what is put, so none of the three is written. `whole` is the proof
---| that the shape's columns are the whole row. It is found by computing;
---| one that takes more is given, as `[whole := { same = r => … }]`. More
+--| key: `Sql.table .jobs (key := .id)`. The field says
+--| what the table is called, where its rows are, how they are replaced,
+--| and that the model keeps what is put, so none of these is written. A
+--| table that the database calls something else says so, `(name :=
+--| "job_list")`.
+--|
+--| Its columns are those of the row's record, which is marked `@[sql]`.
+--| `[columns := …]` gives them by hand ([`Sql.Shape.columns`]). More
 --| is added with pipes: [`Sql.Table.withUnique`], [`Sql.Table.withMade`],
---| [`Sql.Table.withReference`], [`Sql.Table.withReferrer`]. A model that
+--| [`Sql.Table.refersBy`], [`Sql.Table.referredToBy`]. A model that
 --| is no record, or a key of several columns, is written as the record
 --| `Sql.Table` itself.
-def Sql.table [auto stored: Sql.Stored k] (name: Text) (rows: FieldOf db (List row)) (shape: Sql.Shape row row)
-    [auto whole: Sql.Shape.Whole row shape.again] (key: FieldOf row k):
+def Sql.table [auto columns: Sql.Columns row] [auto stored: Sql.Stored k] (rows: FieldOf db (List row))
+    (key: FieldOf row k) (name: Text := Sql.tableName rows):
     Sql.Table db row :=
-  { name, shape, whole, key = Sql.unique key, rows = rows.get, put = rows.put, stored = rows.putGet }
+  {
+    name,
+    shape = columns.shape,
+    whole = columns.whole,
+    key = Sql.unique key,
+    rows = rows.get,
+    put = rows.put,
+    stored = rows.putGet
+  }
 
 --| The table with another column no two rows may share.
 def Sql.Table.withUnique [auto stored: Sql.Stored a] (table: Sql.Table db row) (of: FieldOf row a): Sql.Table db row :=
@@ -896,15 +1074,32 @@ def Sql.Table.withMade (table: Sql.Table db row) (of: FieldOf row Nat): Sql.Tabl
   { table | made = Some (Sql.column of) }
 
 --| The table that holds a link's column, with the link.
-def Sql.Table.withReference (table: Sql.Table db row) (link: Sql.Link db row to): Sql.Table db row :=
+def Sql.Table.refersBy (table: Sql.Table db row) (link: Sql.Link db row to): Sql.Table db row :=
   { table | references = table.references ++ [link.out] }
 
 --| The table a link points at, with the link.
-def Sql.Table.withReferrer (table: Sql.Table db row) (link: Sql.Link db from row): Sql.Table db row :=
+def Sql.Table.referredToBy (table: Sql.Table db row) (link: Sql.Link db from row): Sql.Table db row :=
   { table | referredBy = table.referredBy ++ [link.back] }
 
 --| The table's columns, in order.
 def Sql.Table.columns (table: Sql.Table db row): List (Sql.Field row) := table.shape.fields
+
+--| The table's columns that aren't called as the row's field is, each as a
+--| fault in words. A condition, an order or a change of the field
+--| (`.where (.bike) …`) names the column as the field, so a statement would
+--| ask for a column the table hasn't, or for another one. A column written
+--| by hand doesn't say which field it is for, so it is a fault too. The
+--| faults are among [`Sql.Table.faults`].
+def Sql.Table.misnamed (table: Sql.Table db row): List Text := table.columns.filterMap (field =>
+  match field.path with
+    | None =>
+      Some
+        "the column ${table.name}.${field.name} is written by hand and doesn't say which field it is for, so a statement could call it by another name: give the shape the row's field, `.with (.${field.name})`, with the field named as the column is"
+    | Some path =>
+      if path == field.name then None
+      else
+        Some
+          "the column ${table.name}.${field.name} is for the field `${path}`, and a statement on the field would call it ${path}: a column with another name than its field isn't supported yet, so name the field ${field.name}")
 
 --| Read a row a database sent into the table's record: its cells must be
 --| the table's columns, in order, each of its column's kind. Otherwise
@@ -1199,8 +1394,7 @@ def Sql.Table.insertRefusal (table: Sql.Table db row) (new: row): Option Sql.Cla
 --| key is left out of what is set: the row found by the key has that
 --| number already.
 def Sql.Table.changeRefusal (table: Sql.Table db row) (new: row): Option Sql.Clash := match table.made with
-  | Some column =>
-    if table.key.columns.contains column.name then table.unfit new else Some (IsMade table.name column.name)
+  | Some column => if column.name ∈ table.key.columns then table.unfit new else Some (IsMade table.name column.name)
   | None => table.unfit new
 
 --| The reads sent before a write that gives the table's reference

@@ -3,15 +3,15 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-REWRITE-NOTHING] Error: `rewrite` found no `Sql.Closed.around _` in the goal
-     ╭─[ reject/sql-transaction-missing.sw:61:15 ]
+     ╭─[ reject/sql-transaction-missing.sw:57:15 ]
      │
-  47 │ ╭─▶ def finished (id seconds: Nat): {Sql Event, Fail, Throw Text} () := match (runnerById id).first.fetch with
+  43 │ ╭─▶ def finished (id seconds: Nat): {Sql Event, Fail, Throw Text} () := match (runnerById id).first.fetch with
      ┆ ┆   
-  54 │ ├─▶         | Err _ => Throw.throw "that runner has finished already"
+  50 │ ├─▶         | Err _ => Throw.throw "that runner has finished already"
      │ │                                                                       
      │ ╰─────────────────────────────────────────────────────────────────────── this `match`
      │ 
-  61 │           rewrite same then
+  57 │           rewrite same then
      │                   ──┬─  
      │                     ╰─── looking for `Sql.Closed.around _`
      │
@@ -40,11 +40,11 @@ expression: output
      │     Note 8: two different `(match …)` appear here, which print alike but are different hidden functions; two such functions are equal only when they split the same value and every branch gives the same result, and neither calls the definition it's written in; to prove something about both, name the step as a `def` and use it in both places
 ─────╯
 [L-SPLIT-TRANSACTION] Warning: `finished` changes the database because of what it read there, and somebody else may change it in between
-    ╭─[ reject/sql-transaction-missing.sw:52:7 ]
+    ╭─[ reject/sql-transaction-missing.sw:48:7 ]
     │
- 52 │ ╭─▶       match (record id seconds).save with
+ 48 │ ╭─▶       match (record id seconds).save with
     ┆ ┆   
- 54 │ ├─▶         | Err _ => Throw.throw "that runner has finished already"
+ 50 │ ├─▶         | Err _ => Throw.throw "that runner has finished already"
     │ │                                                                       
     │ ╰─────────────────────────────────────────────────────────────────────── written here (`Sql.Write.save`): what `Sql.Reading.fetch` found may no longer be so
     │     

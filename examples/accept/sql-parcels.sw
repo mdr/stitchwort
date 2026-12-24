@@ -22,6 +22,7 @@ import Std (Bool, Eq, Exists, Int, List, Nat, Option, Result, Sql, Text, Void, b
 import Std.Sql.Clash (Taken, Missing, StillUsed, CantHold)
 import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)
 
+@[sql]
 type Parcel = {
   id: Nat,
   tracking: Text,
@@ -30,12 +31,21 @@ type Parcel = {
   courier: Option Nat,
   delivered: Bool
 }
+
+@[sql]
 type Courier = { id: Nat, name: Text }
+
+@[sql]
 type Event = { id: Nat, parcel: Nat, kind: Text }
+
 -- A claim for a parcel gone astray and the stages it goes through: the
 -- two tables of "A key the database makes", far below.
+@[sql]
 type Claim = { id: Nat, reference: Text, owner: Text, settled: Bool }
+
+@[sql]
 type Stage = { claim: Nat, kind: Text }
+
 type Depot = {
   parcels: List Parcel,
   couriers: List Courier,
@@ -44,39 +54,16 @@ type Depot = {
   stages: List Stage := []
 }
 
-def Depot.carriedBy: Sql.Link Depot Parcel Courier :=
-  Sql.link "parcels" (.parcels) (.courier) "couriers" (.couriers) (.id)
+def Depot.carriedBy: Sql.Link Depot Parcel Courier := Sql.link .parcels .courier (to := .couriers) (key := .id)
 
-def Depot.eventOf: Sql.Link Depot Event Parcel := Sql.link "events" (.events) (.parcel) "parcels" (.parcels) (.id)
+def Depot.eventOf: Sql.Link Depot Event Parcel := Sql.link .events .parcel (to := .parcels) (key := .id)
 
-def Couriers.table: Sql.Table Depot Courier :=
-  Sql.table "couriers"
-    (.couriers)
-    (Sql.Shape.of (id name => { id, name }) |> .with (.id) |> .with (.name))
-    (key := (.id))
-    |> .withReferrer Depot.carriedBy
+def Couriers.table: Sql.Table Depot Courier := Sql.table .couriers (key := .id) |> .referredToBy Depot.carriedBy
 
 def Parcels.table: Sql.Table Depot Parcel :=
-  Sql.table "parcels"
-    (.parcels)
-    (Sql.Shape.of (id tracking owner grams courier delivered => { id, tracking, owner, grams, courier, delivered })
-      |> .with (.id)
-      |> .with (.tracking)
-      |> .with (.owner)
-      |> .with (.grams)
-      |> .with (.courier)
-      |> .with (.delivered))
-    (key := (.id))
-    |> .withUnique (.tracking)
-    |> .withReference Depot.carriedBy
-    |> .withReferrer Depot.eventOf
+  Sql.table .parcels (key := .id) |> .withUnique .tracking |> .refersBy Depot.carriedBy |> .referredToBy Depot.eventOf
 
-def Events.table: Sql.Table Depot Event :=
-  Sql.table "events"
-    (.events)
-    (Sql.Shape.of (id parcel kind => { id, parcel, kind }) |> .with (.id) |> .with (.parcel) |> .with (.kind))
-    (key := (.id))
-    |> .withReference Depot.eventOf
+def Events.table: Sql.Table Depot Event := Sql.table .events (key := .id) |> .refersBy Depot.eventOf
 
 -- The database's tables, as data. Here by hand; a tool may write it from
 -- the migrations later.
@@ -246,7 +233,8 @@ def Parcels.stale: Sql.Table Depot Parcel := { Parcels.table |
 
 test "a stale description's faults, in words" :=
   Parcels.stale.faults Schema.current
-    == ["parcels.traking is not in the schema, and the schema's parcels.tracking is not among the table's columns: was traking renamed to tracking?",
+    == ["the column parcels.traking is for the field `tracking`, and a statement on the field would call it tracking: a column with another name than its field isn't supported yet, so name the field traking",
+      "parcels.traking is not in the schema, and the schema's parcels.tracking is not among the table's columns: was traking renamed to tracking?",
       "parcels (tracking) is unique in the schema and not here",
       "events.parcel refers to parcels.id in the schema and is not in its referredBy"]
 
@@ -480,40 +468,12 @@ theorem countsCoverParcels ∀ (depot: Depot):
 -- model run two ways gives two numbers, and the theorems are about every
 -- number it may be. sql-service.sw numbers its parcels this way.
 
-def Depot.stageOf: Sql.Link Depot Stage Claim := {
-  table = "stages",
-  column = Sql.field (.claim),
-  rows = .stages,
-  target = "claims",
-  key = Sql.field (.id),
-  targetRows = .claims
-}
+def Depot.stageOf: Sql.Link Depot Stage Claim := Sql.link .stages .claim (to := .claims) (key := .id)
 
-def Claims.table: Sql.Table Depot Claim := {
-  name = "claims",
-  shape = Sql.Shape.of (id reference owner settled => { id, reference, owner, settled })
-    |> .with (.id)
-    |> .with (.reference)
-    |> .with (.owner)
-    |> .with (.settled),
-  key = Sql.unique (.id),
-  unique = [Sql.unique (.reference)],
-  referredBy = [Depot.stageOf.back],
-  made = Some (Sql.column (.id)),
-  rows = .claims,
-  put = depot rows => { depot | claims = rows },
-  stored = depot rows => byComputing
-}
+def Claims.table: Sql.Table Depot Claim :=
+  Sql.table .claims (key := .id) |> .withMade .id |> .withUnique .reference |> .referredToBy Depot.stageOf
 
-def Stages.table: Sql.Table Depot Stage := {
-  name = "stages",
-  shape = Sql.Shape.of (claim kind => { claim, kind }) |> .with (.claim) |> .with (.kind),
-  key = Sql.unique (.claim),
-  references = [Depot.stageOf.out],
-  rows = .stages,
-  put = depot rows => { depot | stages = rows },
-  stored = depot rows => byComputing
-}
+def Stages.table: Sql.Table Depot Stage := Sql.table .stages (key := .claim) |> .refersBy Depot.stageOf
 
 --| The claims with their made column, for the laws to name: the table
 --| itself declares `id` as made by the database, `id bigint generated

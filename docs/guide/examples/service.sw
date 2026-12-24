@@ -6,7 +6,7 @@ import Std.Http.Reading (Refused)
 
 -- begin service
 def total (numbers: List SafeNat): {Fail} SafeNat :=
-  (SafeNat.ofNat (numbers.map (.toNat) |> .sum)).orFail "the total is too large to send"
+  (SafeNat.ofNat (numbers.map .toNat |> .sum)).orFail "the total is too large to send"
 
 def routes (request: Request): {Throw ApiError, Fail} Response := match (request.method, request.path) with
   | (Post, ["totals"]) => Http.ok (total (request.json (List SafeNat)))

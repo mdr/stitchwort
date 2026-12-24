@@ -1,9 +1,9 @@
 -- What the database holds, its tables, and the queries and writes on them.
 namespace Desk
-import Std (Bool, Date, Instant, Int, List, Nat, Option, Sql, Text, byDecision)
+import Std (Date, Instant, List, Nat, Option, Sql, Text, byDecision)
 import Desk.Schema (Schema)
 
-@[json]
+@[json, sql]
 type Room = {
   @[json.digits] id: Nat,
   name: Text,
@@ -11,10 +11,11 @@ type Room = {
   @[json.digits] floor: Nat
 }
 
+@[sql]
 type Person = { id: Nat, email: Text }
 
 --| A room, taken by a person from `starts` until just before `ends`.
-@[json]
+@[json, sql]
 type Booking = {
   @[json.digits] id: Nat,
   @[json.digits] room: Nat,
@@ -32,48 +33,18 @@ type Building = {
   bookings: List Booking
 }
 
-def Building.roomOf: Sql.Link Building Booking Room := Sql.link "bookings" (.bookings) (.room) "rooms" (.rooms) (.id)
+def Building.roomOf: Sql.Link Building Booking Room := Sql.link .bookings .room (to := .rooms) (key := .id)
 
-def Building.personOf: Sql.Link Building Booking Person :=
-  Sql.link "bookings" (.bookings) (.person) "people" (.people) (.id)
+def Building.personOf: Sql.Link Building Booking Person := Sql.link .bookings .person (to := .people) (key := .id)
 
 def Rooms.table: Sql.Table Building Room :=
-  Sql.table "rooms"
-    (.rooms)
-    (Sql.Shape.of (id name seats floor => { id, name, seats, floor })
-      |> .with (.id)
-      |> .with (.name)
-      |> .with (.seats)
-      |> .with (.floor))
-    (key := (.id))
-    |> .withMade (.id)
-    |> .withUnique (.name)
-    |> .withReferrer Building.roomOf
+  Sql.table .rooms (key := .id) |> .withMade .id |> .withUnique .name |> .referredToBy Building.roomOf
 
 def People.table: Sql.Table Building Person :=
-  Sql.table "people"
-    (.people)
-    (Sql.Shape.of (id email => { id, email }) |> .with (.id) |> .with (.email))
-    (key := (.id))
-    |> .withMade (.id)
-    |> .withUnique (.email)
-    |> .withReferrer Building.personOf
+  Sql.table .people (key := .id) |> .withMade .id |> .withUnique .email |> .referredToBy Building.personOf
 
 def Bookings.table: Sql.Table Building Booking :=
-  Sql.table "bookings"
-    (.bookings)
-    (Sql.Shape.of (id room person starts ends note made => { id, room, person, starts, ends, note, made })
-      |> .with (.id)
-      |> .with (.room)
-      |> .with (.person)
-      |> .with (.starts)
-      |> .with (.ends)
-      |> .with (.note)
-      |> .with (.made))
-    (key := (.id))
-    |> .withMade (.id)
-    |> .withReference Building.roomOf
-    |> .withReference Building.personOf
+  Sql.table .bookings (key := .id) |> .withMade .id |> .refersBy Building.roomOf |> .refersBy Building.personOf
 
 theorem roomsFit: Rooms.table.faults Schema.current = [] := byDecision
 theorem peopleFit: People.table.faults Schema.current = [] := byDecision

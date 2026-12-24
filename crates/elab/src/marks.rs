@@ -15,9 +15,17 @@
 //! that each field has a codec, which it asks before generating.
 //!
 //! [`MARKS`] is the one place that names a format, and a row of it is
-//! plain data. A library's own mark (`attribute row derives Sql.Row`, not
-//! built) would add a row to it; [`read`] runs before the module's imports
-//! are resolved, so a row that a library declares has to be found by then.
+//! plain data. The standard library declares more: `@[mark "sql"]` on an
+//! interface `I` adds a row ([`declare`]), read from the library's index,
+//! since [`read`] runs before the module's imports are resolved. Such a mark
+//! folds over a record's fields ([`Made::Folded`]) with three functions of
+//! the library's, so its instance holds typed getters where a description
+//! holds data:
+//!
+//! ```text
+//! instance T.%instSql : I T :=
+//!   I.finish (I.field (I.field (I.begin (a b => { a, b })) (.a)) (.b))
+//! ```
 //!
 //! For `@[json] type T (a: Type) = …` the declarations are, each under
 //! `[a: _] -> [auto %json%a: Std.Json.Codec a] ->`,
@@ -53,11 +61,13 @@
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
+use std::sync::RwLock;
 
 use num_bigint::BigUint;
 
 use stitchwort_syntax::ast::{
     Attribute, Attributed, Binder, Bracket, CtorDecl, Decl, Expr, Module, Name, NodeId, Pattern,
+    SECTION,
 };
 use stitchwort_syntax::{Diagnostic, Span};
 
@@ -81,6 +91,21 @@ pub struct Mark {
     pub codecs: &'static [(&'static str, &'static str, &'static str)],
     /// What the keys of a map in the format need.
     pub key: KeyForm,
+    pub made: Made,
+    /// What a field's type must be and what to do with one that isn't, for
+    /// the error about it; the declaration's `@[mark.help]`, or empty.
+    pub help: &'static str,
+}
+
+/// How a mark's instance is made from the declaration.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Made {
+    /// A `Std.Described` of the type: its shape, and functions to data and
+    /// back.
+    Described,
+    /// A record's fields given one at a time, in order, to the functions
+    /// `begin`, `field` and `finish` in the interface's namespace.
+    Folded,
 }
 
 /// The interface that writes a map's keys as text, for a message that shows
@@ -94,7 +119,7 @@ pub struct KeyForm {
     pub from: &'static str,
 }
 
-/// Every mark. The standard library's JSON is the only one so far.
+/// The marks the compiler knows without a declaration.
 pub const MARKS: &[Mark] = &[Mark {
     name: "json",
     interface: "Std.Json.Codec",
@@ -112,13 +137,75 @@ pub const MARKS: &[Mark] = &[Mark {
         to: "toText",
         from: "fromText",
     },
+    made: Made::Described,
+    help: "",
 }];
+
+/// The marks the standard library declares, kept for as long as the process
+/// runs, as the library's index is.
+static DECLARED: RwLock<Vec<&'static Mark>> = RwLock::new(Vec::new());
+
+/// The attribute on an interface that declares its mark.
+pub const MARK: &str = "mark";
+
+/// The attribute beside it that says what a field's type must be.
+pub const MARK_HELP: &str = "mark.help";
+
+/// Every mark.
+pub fn all() -> impl Iterator<Item = &'static Mark> {
+    let declared = DECLARED.read().expect("no holder panics").clone();
+    MARKS.iter().chain(declared)
+}
+
+/// Adds the marks that the interfaces of `module`, a library file, declare
+/// with `@[mark "NAME"]`.
+pub fn declare(module: &Module) {
+    for decl in &module.decls {
+        let Decl::Data {
+            attrs,
+            name,
+            interface: true,
+            ..
+        } = decl
+        else {
+            continue;
+        };
+        let Some((mark, _)) = attr(attrs, MARK).and_then(|a| a.arg.as_ref()) else {
+            continue;
+        };
+        let mut declared = DECLARED.write().expect("no holder panics");
+        if MARKS
+            .iter()
+            .chain(declared.iter().copied())
+            .any(|m| m.name == *mark)
+        {
+            continue;
+        }
+        declared.push(Box::leak(Box::new(Mark {
+            name: mark.clone().leak(),
+            interface: format!("Std.{}", name.text).leak(),
+            rename: "",
+            tag: "",
+            default_tag: "",
+            codecs: &[],
+            key: KeyForm {
+                interface: "",
+                to: "",
+                from: "",
+            },
+            made: Made::Folded,
+            help: attr(attrs, MARK_HELP)
+                .and_then(|a| a.arg.as_ref())
+                .map_or("", |(help, _)| help.clone().leak()),
+        })));
+    }
+}
 
 impl Mark {
     /// The mark an attribute named `name` belongs to: its own name, or one
     /// of its field, constructor or type attributes.
     pub fn of(name: &str) -> Option<&'static Mark> {
-        MARKS.iter().find(|m| {
+        all().find(|m| {
             m.name == name
                 || m.rename == name
                 || m.tag == name
@@ -156,9 +243,7 @@ impl Mark {
 
     /// The mark that gave the instance called `instance`, if one did.
     pub fn of_instance(instance: &str) -> Option<&'static Mark> {
-        MARKS
-            .iter()
-            .find(|m| instance.ends_with(&m.instance_name("")))
+        all().find(|m| instance.ends_with(&m.instance_name("")))
     }
 
     /// The mark that generated the declaration called `name`, and the full
@@ -166,7 +251,7 @@ impl Mark {
     /// declaration. For a message about one to speak of the type and its
     /// mark, which is what the user wrote.
     pub fn generated_for(name: &str) -> Option<(&'static Mark, &str)> {
-        MARKS.iter().find_map(|m| {
+        all().find_map(|m| {
             let ty = match name.find(&m.prefix("")) {
                 Some(at) => &name[..at],
                 None => name.strip_suffix(&m.instance_name(""))?,
@@ -221,6 +306,45 @@ impl Marked {
             Decl::Data { name, .. } => name,
             _ => unreachable!("a mark is on a data type"),
         }
+    }
+
+    /// The error for a field whose type the library's `field` can't take: `e`
+    /// says which instance is missing, at the field's type. Where the mark
+    /// has help of its own, that says what to do about it, an instance
+    /// included, so the note that one can be declared is left out. Any other
+    /// error is as it was.
+    pub fn field_error(&self, e: Diagnostic) -> Diagnostic {
+        let Decl::Data { ctors, .. } = &self.decl else {
+            return e;
+        };
+        let field = (ctors.iter().flat_map(|c| &c.fields)).find(|f| {
+            e.kind == stitchwort_syntax::Kind::NoInstance && e.primary_span() == Some(f.ty.span())
+        });
+        let Some(field) = field else {
+            return e;
+        };
+        let mut out = Diagnostic::error(
+            "E-MARK-FIELD",
+            format!(
+                "`{}` is marked `@[{}]`, and its field `{}` doesn't fit: {}",
+                self.name().text,
+                self.mark.name,
+                field.name.text,
+                e.message
+            ),
+        );
+        out.labels = e.labels.clone();
+        out = out.with_label(self.at, "marked here");
+        if !self.mark.help.is_empty() {
+            out = out.with_note(self.mark.help);
+        }
+        let general = e.detail.as_ref().and_then(|d| d.declare_note.as_ref());
+        for note in &e.notes {
+            if self.mark.help.is_empty() || Some(note) != general {
+                out = out.with_note(note.clone());
+            }
+        }
+        out
     }
 }
 
@@ -298,6 +422,9 @@ impl Held {
 /// types that hold each other. The errors are each with its type's place in
 /// the group.
 pub fn generate(group: &[Member]) -> Result<Generated, Vec<(usize, Diagnostic)>> {
+    if group[0].marked.mark.made == Made::Folded {
+        return folded(group);
+    }
     let mut errors = Vec::new();
     let mut gens = Vec::new();
     let mut forms = Vec::new();
@@ -352,6 +479,27 @@ pub fn generate(group: &[Member]) -> Result<Generated, Vec<(usize, Diagnostic)>>
         }
     }
     Ok(Generated { groups, instances })
+}
+
+/// [`generate`] for a mark whose instance is a fold over the fields: no
+/// definitions, and an instance for each type.
+fn folded(group: &[Member]) -> Result<Generated, Vec<(usize, Diagnostic)>> {
+    let mut errors = Vec::new();
+    let mut instances = Vec::new();
+    for m in 0..group.len() {
+        match Gen::new(group, m).and_then(|g| g.fold()) {
+            Ok(instance) => instances.push(vec![instance]),
+            Err(e) => errors.push((m, *e)),
+        }
+    }
+    if errors.is_empty() {
+        Ok(Generated {
+            groups: Vec::new(),
+            instances,
+        })
+    } else {
+        Err(errors)
+    }
 }
 
 /// An error for each `new` type of the group that holds itself through
@@ -441,7 +589,7 @@ pub fn read(module: &Module) -> Reading {
         else {
             continue;
         };
-        for mark in MARKS {
+        for mark in all() {
             if let Some(at) = attr(attrs, mark.name) {
                 let marked = Marked {
                     mark,
@@ -640,6 +788,17 @@ impl<'a> Gen<'a> {
             return refuse(
                 "a constructor has an implicit field or its own result type",
                 "give it a conversion by hand: an instance of the format's interface",
+            );
+        }
+        if mark.made == Made::Folded && !(*record && params.is_empty()) {
+            return refuse(
+                "it isn't a record without parameters",
+                &format!(
+                    "`@[{}]` goes through a record's fields; for any other type, write its \
+                     instance of `{}` by hand",
+                    mark.name,
+                    mark.interface_shown()
+                ),
             );
         }
         Ok(Gen {
@@ -1192,6 +1351,72 @@ impl<'a> Gen<'a> {
         self.signature(Part::Instance, &name, instance_ty);
         let (_, signature, _) = self.definitions.last().expect("just made");
         signature.clone()
+    }
+
+    /// The instance of a mark that folds over a record's fields: `begin`
+    /// takes the function from the fields to the record, `field` each
+    /// field in turn, as a section, and `finish` what they make.
+    fn fold(&self) -> Res<Decl> {
+        let ctor = &self.ctors[0];
+        if let Some(k) = self.fields[0].iter().position(|f| *f == FieldKind::Proof) {
+            let field = &ctor.fields[k];
+            return Err(Box::new(
+                Diagnostic::error(
+                    "E-MARK-FIELD",
+                    format!(
+                        "`{}` can't be marked `@[{}]`: its field `{}` is a fact about the others",
+                        self.name.text, self.mark.name, field.name.text
+                    ),
+                )
+                .with_label(field.ty.span(), "a proof")
+                .with_label(self.span, "marked here")
+                .with_note(
+                    "the record is made from its fields' values, whatever they are, so nothing \
+                     proves this. Give the field the fact is about a type of its own that holds \
+                     the fact",
+                ),
+            ));
+        }
+        let call =
+            |function: &str, args| self.call(&format!("{}.{function}", self.mark.interface), args);
+        let record = Expr::Record {
+            base: None,
+            fields: (ctor.fields.iter())
+                .map(|f| (f.name.clone(), Expr::Var(f.name.clone())))
+                .collect(),
+            span: self.span,
+        };
+        let names: Vec<Name> = ctor.fields.iter().map(|f| f.name.clone()).collect();
+        let make = if names.is_empty() {
+            record
+        } else {
+            Expr::Lam(names, Box::new(record), self.span)
+        };
+        let mut made = call("begin", vec![make]);
+        for f in &ctor.fields {
+            // At the field's type, where an error about it belongs.
+            let at = |text: &str| Name {
+                text: text.to_string(),
+                span: f.ty.span(),
+            };
+            let section = at(SECTION);
+            let get = Expr::Field(
+                Box::new(Expr::Var(section.clone())),
+                at(&f.name.text),
+                NodeId::fresh(),
+            );
+            let get = Expr::Lam(vec![section], Box::new(get), f.ty.span());
+            let step = Expr::Var(at(&format!("{}.field", self.mark.interface)));
+            made = self.app(step, vec![made, get]);
+        }
+        Ok(Decl::Equation {
+            name: self.n(&self.mark.instance_name(&self.name.text)),
+            patterns: Vec::new(),
+            guard: None,
+            rhs: Some(call("finish", vec![made])),
+            arm: None,
+            span: self.span,
+        })
     }
 
     /// What the type's form is made of, with its fields' own definitions

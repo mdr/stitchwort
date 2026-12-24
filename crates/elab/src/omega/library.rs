@@ -28,6 +28,9 @@ pub(super) struct Lib {
     pub(super) chains: std::cell::Cell<bool>,
     /// Set when a search runs out of depth for its case splits.
     pub(super) too_deep: std::cell::Cell<bool>,
+    /// Set when a search gives up at one of its limits, so a larger one might
+    /// find a proof.
+    pub(super) cut_short: std::cell::Cell<bool>,
     /// The goal, when it is `auto` that asks. One that a catch-all arm's marks
     /// prove by themselves is left unproved, for `auto`'s own step to give
     /// its much shorter proof (`literal_facts.rs`).
@@ -490,6 +493,7 @@ impl Lib {
             record_fields: std::cell::Cell::new(false),
             chains: std::cell::Cell::new(false),
             too_deep: std::cell::Cell::new(false),
+            cut_short: std::cell::Cell::new(false),
             auto_goal: None,
             arms: true,
             prove: def("Std.Omega.prove")?,

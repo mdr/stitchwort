@@ -12,7 +12,10 @@
 //! comes out is a list of [`Rule`]s; code that does anything else isn't a
 //! renaming, and gives `None`.
 
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+
+use stitchwort_core::collections::HashMap;
 
 use crate::effect::Rule;
 use crate::ir::{Expr, GlobalId, GlobalKind, LambdaId, MatchKind, PrimOp, Program, Slot, TypeId};
@@ -56,9 +59,55 @@ struct Reader<'a> {
     fuel: usize,
 }
 
+thread_local! {
+    static READ: Cell<usize> = const { Cell::new(0) };
+}
+
+/// How many mappings this thread has read off their code, for tests.
+pub(super) fn read_count() -> usize {
+    READ.get()
+}
+
+/// The mappings of one program, each read once: a program writes the same
+/// few at many calls.
+///
+/// An answer is kept by the mapping's whole term (its debug form, which
+/// tells any two terms apart). It depends on nothing else that varies:
+/// `program`, whose definitions the term names, and `plus` are fixed here,
+/// `program` borrowed so that it can't be changed while answers about it
+/// are kept; and each reading starts with all of [`FUEL`], so one that ran
+/// out would run out again.
+pub(super) struct Mappings<'a> {
+    program: &'a Program,
+    plus: TypeId,
+    kept: RefCell<HashMap<String, Option<Rc<[Rule]>>>>,
+}
+
+impl<'a> Mappings<'a> {
+    pub(super) fn new(program: &'a Program, plus: TypeId) -> Self {
+        Mappings {
+            program,
+            plus,
+            kept: RefCell::default(),
+        }
+    }
+
+    /// The renaming that signature map `m` (closed code) does ([`rules`]).
+    pub(super) fn rules(&self, m: &Expr) -> Option<Rc<[Rule]>> {
+        let key = format!("{m:?}");
+        if let Some(read) = self.kept.borrow().get(&key) {
+            return read.clone();
+        }
+        let read = rules(self.program, self.plus, m).map(Rc::from);
+        self.kept.borrow_mut().insert(key, read.clone());
+        read
+    }
+}
+
 /// The renaming that signature map `m` (closed code) does: disjoint rules
 /// that cover its operations, in order. `None` if it isn't one.
-pub(super) fn rules(program: &Program, plus: TypeId, m: &Expr) -> Option<Vec<Rule>> {
+fn rules(program: &Program, plus: TypeId, m: &Expr) -> Option<Vec<Rule>> {
+    READ.set(READ.get() + 1);
     let mut reader = Reader {
         program,
         plus,

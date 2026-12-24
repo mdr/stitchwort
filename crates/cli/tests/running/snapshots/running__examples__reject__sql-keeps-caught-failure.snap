@@ -3,9 +3,9 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-TYPE-MISMATCH] Error: type mismatch
-    ╭─[ reject/sql-keeps-caught-failure.sw:39:3 ]
+    ╭─[ reject/sql-keeps-caught-failure.sw:35:3 ]
     │
- 39 │   before
+ 35 │   before
     │   ───┬──  
     │      ╰──── this has the `found` type below
     │ 
@@ -15,14 +15,14 @@ expression: output
     │ Note 2: two things are to be shown here, and this is a proof of the first only, `shop.Charged`; left to show is `(now: Shop) → Text → now.Charged → …`: write the two as a pair, `(…, ?)`, and the goal of `?` is what is left
 ────╯
 [L-SPLIT-TRANSACTION] Warning: `careless` changes the database because of what it read there, and somebody else may change it in between
-    ╭─[ reject/sql-keeps-caught-failure.sw:34:5 ]
+    ╭─[ reject/sql-keeps-caught-failure.sw:30:5 ]
     │
- 31 │     def careless (id: Nat): {Sql Shop, Fail} Text := match Fail.toResult (() => (jobById id).first.fetch) with
+ 27 │     def careless (id: Nat): {Sql Shop, Fail} Text := match Fail.toResult (() => (jobById id).first.fetch) with
     │                                                                                  ───────────┬───────────  
     │                                                                                             ╰───────────── read here
     │ 
- 34 │ ╭─▶     let _ := (Jobs.table.set [Sql.to (.done) True] (.id) (Sql.is id)).save
- 35 │ ├─▶     "marked done"
+ 30 │ ╭─▶     let _ := (Jobs.table.set [Sql.to (.done) True] (.id) (Sql.is id)).save
+ 31 │ ├─▶     "marked done"
     │ │                       
     │ ╰─────────────────────── written here (`Sql.Write.save`): what `Sql.Reading.fetch` found may no longer be so
     │     

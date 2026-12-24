@@ -338,7 +338,7 @@ def tea: Map Text Nat := Map.fromList [("tea", 3)]
 test "reserved" := Throw.toResult (() => reserve tea "tea" 2) == Ok 1
 test "refused, and how" := Throw.toResult (() => reserve tea "cake" 1) == Err (OutOfStock "cake")
 test "each refusal has its status" :=
-  [1, 4, 50].map (asked => Throw.recover (.status) (() => (reserve tea "tea" asked; 200))) == [200, 409, 422]
+  [1, 4, 50].map (asked => Throw.recover .status (() => (reserve tea "tea" asked; 200))) == [200, 409, 422]
 test "as a failure, with a message" :=
   toResult (() => Throw.orFail (error => "status ${error.status}") (() => reserve tea "tea" 50)) == Err "status 422"
 ```
@@ -502,7 +502,7 @@ A request ends in one of three ways. It returns a response: `Http.ok value` is a
 <!-- snippet: service.sw#service -->
 ```stitchwort
 def total (numbers: List SafeNat): {Fail} SafeNat :=
-  (SafeNat.ofNat (numbers.map (.toNat) |> .sum)).orFail "the total is too large to send"
+  (SafeNat.ofNat (numbers.map .toNat |> .sum)).orFail "the total is too large to send"
 
 def routes (request: Request): {Throw ApiError, Fail} Response := match (request.method, request.path) with
   | (Post, ["totals"]) => Http.ok (total (request.json (List SafeNat)))
@@ -560,13 +560,13 @@ Listening on a port is `Http.serve`, after the routes below.
 
 A `match` is a route table that can only be run. `Http.Routes` is one that can also be read: a list of routes, each a method, a path and a handler. From the list the library answers 405 with the methods an address does take, prints the service's listing, and checks that no route hides another. A `Get` route answers `HEAD` too: the handler runs as for a `GET` (the request it sees says `Head`), and the server sends the same status and headers, with the body's length and no body. A route written for `Head` at the same address is used instead, wherever it is in the list, and a 405's `allow` names `HEAD` beside `GET`. Shorten the names with `import Std.Http (Hole, Path, Route)`.
 
-A path is built with pipes. `Path.from "shelves"` starts one, `.at` adds a fixed segment, `.hole` a segment read as a value, `.query` a query parameter that may be absent, and `.body T` the request's JSON body, last. The path's type says what its holes hold, in order: `Path Nat`, `Path (Shelf, Nat)`. A `Hole` says how a segment is read and printed: `Hole.nat "place"` (a number as it is normally written: `7`, never `07`), `Hole.text "title"`, and for a type of your own `.as` (a wrapper) or `.refine` (only some values). `Route.on method path handler` gives the handler exactly what the path holds, so a second hole is a pair; a path with no holes takes `Route.fixed` and a handler of `()`. A handler that wants the request itself asks for it with `|> .request` on the route's path, and gets it as one more value.
+A path is built with pipes. `Path.from "shelves"` starts one, `.at` adds a fixed segment, `.hole` a segment read as a value, `.query` a query parameter that may be absent, and `.body T` the request's JSON body, last. The path's type says what its holes hold, in order: `Path Nat`, `Path (Shelf, Nat)`. A `Hole` says how a segment is read and printed: `Hole.nat "place"` (a number as it is normally written: `7`, never `07`), `Hole.text "title"`, `Hole.bool "available"` (`true` or `false`), `Hole.date "day"` (a `Date`: `2026-12-24`), `Hole.instant "from"` (an `Instant`, in UTC: `2026-12-24T14:08:01Z`), and for a type of your own `.as` (a wrapper) or `.refine` (only some values). Each reads only the spelling it prints, so that an address is written one way. A moment therefore has no offset and no fraction that is 0, and JavaScript's `toISOString` always writes one (`.000Z`); `(Hole.text "from").refine "Instant" Instant.read Instant.text` takes every spelling. `Route.on method path handler` gives the handler exactly what the path holds, so a second hole is a pair; a path with no holes takes `Route.fixed` and a handler of `()`. A handler that wants the request itself asks for it with `|> .request` on the route's path, and gets it as one more value.
 
 <!-- snippet: routes.sw#routes -->
 ```stitchwort
 type Shelf = new Nat
 
-def Shelf.hole: Hole Shelf := (Hole.nat "shelf").as "Shelf" Shelf (.value)
+def Shelf.hole: Hole Shelf := (Hole.nat "shelf").as "Shelf" Shelf .value
 
 def Paths.book: Path (Shelf, Nat) := Path.from "shelves" |> .hole Shelf.hole |> .at "books" |> .hole (Hole.nat "place")
 
@@ -733,7 +733,7 @@ test "each caller hears what it said, and is hung up on" :=
   let callers :=
     (Net.scripted [[Says "hello".utf8, Says " there".utf8, HangsUp], [Says "quiet after this".utf8]] (() =>
       serve (Listener.fromNumber 0) 5)).snd
-  callers.map (.heard) == ["hello there", "quiet after this"] && callers.all (caller => !caller.open)
+  callers.map .heard == ["hello there", "quiet after this"] && callers.all (caller => !caller.open)
 
 def main(): {IO} () := Net.real (() =>
   match Net.listen (Net.Interface.Loopback, 0) with

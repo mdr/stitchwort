@@ -271,6 +271,71 @@ pub(crate) fn type_former(cx: &mut Ctx, expr: &Expr) -> Result<Option<(Term, Val
     Ok(Some((term, ty)))
 }
 
+/// `E-ARITY` for a data type's name on its own where a function to a type or
+/// a proposition is wanted, such as a rule `Shop → Prop` given the record
+/// `Fair`: the arguments aren't there to be written, so the note gives the
+/// lambda. `None` for anything else, and where the name is a type
+/// constructor as it stands ([`type_former`], which is tried first).
+pub(crate) fn former_as_function(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+) -> Result<Option<Diagnostic>> {
+    let (Expr::Var(name), Value::Pi(_, Icit::Explicit, ..)) = (expr, expected) else {
+        return Ok(None);
+    };
+    if cx.lookup(&name.text).is_some() || cx.local(&name.text)?.is_some() {
+        return Ok(None);
+    }
+    let Some((Global::Data(d), _)) = cx.e.named(&name.text) else {
+        return Ok(None);
+    };
+    let d = *d;
+    let g = cx.g();
+    let data = g.data(d);
+    let params: Vec<String> = data
+        .params()
+        .iter()
+        .chain(data.indices())
+        .map(|(x, _)| x.to_string())
+        .collect();
+    if params.is_empty() || data.auto_params().iter().any(|a| *a) {
+        return Ok(None);
+    }
+    let mark = cx.mark();
+    let to_sort = ends_in_sort(cx, expected.clone(), params.len());
+    cx.reset(mark);
+    if !to_sort? {
+        return Ok(None);
+    }
+    let vars = params.join(" ");
+    Ok(Some(
+        cx.error(
+            "E-ARITY",
+            format!("`{}` needs {} argument(s)", data.name(), params.len()),
+            "a function is expected here",
+        )
+        .with_note(format!(
+            "a type's name on its own isn't a function: write `({vars} => {} {vars})`",
+            name.text
+        )),
+    ))
+}
+
+/// Whether `ty` is a function of `count` written arguments whose result is
+/// `Type` or `Prop`. Leaves the variables standing for them bound.
+fn ends_in_sort(cx: &mut Ctx, mut ty: Value, count: usize) -> Result<bool> {
+    let g = cx.g();
+    for _ in 0..count {
+        let Value::Pi(x, Icit::Explicit, dom, result, _) = force(&g, ty)? else {
+            return Ok(false);
+        };
+        cx.bind_hidden(x, (*dom).clone());
+        ty = result.apply(&g, cx.last_var())?;
+    }
+    Ok(matches!(force(&g, ty)?, Value::Sort(_)))
+}
+
 /// `E-INSTANCE-HEAD`: in an instance's type, a data type's `auto` parameter
 /// is a head variable, written `[ord := o]`, never found (§7.5).
 fn unwritten_in_head(cx: &Ctx, d: DataId, x: &stitchwort_core::Name) -> Diagnostic {
