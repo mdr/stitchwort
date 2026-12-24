@@ -20,10 +20,11 @@ import Http.Reading (More, Complete, Refused)
 --| listener is told to stop.
 --|
 --| **Stopping.** A service is stopped with a signal: `docker stop` and
---| `kill` send SIGTERM, Ctrl-C sends SIGINT. On the first, it takes no
---| more connections, finishes the request it has (the answer written and
---| the connection closed in stages, as ever), and `Http.serve` returns, so
---| `main` ends with status 0 and everything printed written out. It has
+--| `kill` send SIGTERM, Ctrl-C sends SIGINT; SIGHUP and SIGQUIT do the
+--| same. On the first, it takes no more connections, finishes the request
+--| it has (the answer written and the connection closed in stages, as
+--| ever), and `Http.serve` returns, so `main` ends with status 0 and
+--| everything printed written out. It has
 --| `settings.stopTime` for that, 8 seconds, under the 10 that `docker stop`
 --| allows; when that is up, or on a second signal, it is ended as a signal
 --| always ended it (status 143 for SIGTERM), whatever a client is doing.
@@ -285,22 +286,29 @@ def Http.serveOver (host: Http.Serve.Host r) (reach: Net.Interface) (port: Nat)
 --| the list itself. It listens on this machine only unless `reach` is
 --| `Net.Interface.Everywhere`, which a container needs.
 --|
---| It returns when the program is asked to stop (SIGTERM or SIGINT), once
---| the request in hand is answered: it asks for a clean stop
---| ([`Net.stopCleanly`]) within `settings.stopTime`, and a request still
+--| It returns when the program is asked to stop (SIGTERM, SIGINT, SIGHUP
+--| or SIGQUIT), once the request in hand is answered: it asks for a clean
+--| stop ([`Net.stopCleanly`]) within `settings.stopTime`, and a request still
 --| arriving then is given a quarter of that to finish before its 408.
 def Http.serveWith (port: Nat := 8080) (respond: Http.Request → {Throw Http.ApiError, Fail, IO | e} Http.Response)
     (reach: Net.Interface := Net.Interface.Loopback) (settings: Http.Serve.Settings := {}):
     {IO, Fail, Partial | e} () :=
   Http.serveNaming (_ => "a request") port respond reach settings
 
+--| What the host is told the program is in the middle of (host operation
+--| `stop.doing`): `name`, with any character that changes the direction of
+--| text written out ([`Text.showingDirection`]), as in the line for a 500.
+--| The host prints it on one line, so a name's line ends are dropped there.
+def Http.Serve.doing (name: Text): Host.Wire := Host.Wire.Words name.showingDirection
+
 --| [`Http.serveWith`], with a name for each request in hand: what the
 --| program says it was still answering if a handler runs past
 --| `settings.stopTime` after a signal and the program is ended
 --| (`asked to stop 8s ago, and still answering GET /zones/{id: Nat}: ended`,
 --| on the error stream). `naming` gives words of the program's own, never
---| the client's text, which could forge a line. The host keeps the name
---| while the handler runs (host operation `stop.doing`).
+--| the client's text, which could forge a line; a direction mark in the
+--| name is written out all the same ([`Http.Serve.doing`]). The host keeps
+--| the name while the handler runs.
 def Http.serveNaming (naming: Http.Request → Text) (port: Nat)
     (respond: Http.Request → {Throw Http.ApiError, Fail, IO | e} Http.Response)
     (reach: Net.Interface) (settings: Http.Serve.Settings):
@@ -318,7 +326,7 @@ def Http.serveNaming (naming: Http.Request → Text) (port: Nat)
       port
       settings
       (request =>
-        let _ := IO.host ("stop.doing", Host.Wire.Words (naming request))
+        let _ := IO.host ("stop.doing", Http.Serve.doing (naming request))
         let outcome := Http.outcome respond request
         let _ := IO.host ("stop.doing", Host.Wire.Absent)
         outcome))
@@ -335,8 +343,9 @@ def Http.serveNaming (naming: Http.Request → Text) (port: Nat)
 --| print, or perform an ability of the program's own, write the service
 --| as a function and serve it with [`Http.serveWith`], which this calls.
 --|
---| It returns when the program is asked to stop (SIGTERM or SIGINT), once
---| the request in hand is answered ([`Http.serveWith`]).
+--| It returns when the program is asked to stop (SIGTERM, SIGINT, SIGHUP
+--| or SIGQUIT; a second one ends the program at once), once the request
+--| in hand is answered ([`Http.serveWith`]).
 def Http.serve (port: Nat := 8080) (routes: Http.Routes e)
     [auto reachable: Http.Routes.hidden routes = []]
     (reach: Net.Interface := Net.Interface.Loopback) (settings: Http.Serve.Settings := {}):
@@ -541,6 +550,9 @@ test "Http.serve: a failing handler is a 500 without the reason, which is printe
       False,
       [False, False]
     )
+test "Http.serve: a direction mark in the name of the request in hand is written out for the host" :=
+  (Http.Serve.doing "GET /users/ada\u{202e}nimda \u{200f}").asText == Some "GET /users/ada\\u{202e}nimda \\u{200f}"
+    ∧ (Http.Serve.doing "GET /zones/{id: Nat}").asText == Some "GET /zones/{id: Nat}"
 test "Http.serve: a direction mark from the caller is written out in the printed reason" :=
   (Http.Tests.Serve.run [[Net.Step.Says "GET /quoting/ada%E2%80%AEnimda HTTP/1.1\r\nHost: a\r\n\r\n".utf8]]).lines
     == ["listening on 127.0.0.1:8080", "500 GET /quoting/ada%E2%80%AEnimda: no such user ada\\u{202e}nimda", "stopped"]
