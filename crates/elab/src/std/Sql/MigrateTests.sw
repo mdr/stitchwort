@@ -278,7 +278,7 @@ test "Sql.Migrate.command: an argument that can't be right is refused by name, b
 
 test "Sql.Migrate.command: schema with `-` for the file prints the file's text and nothing else" :=
   let read: Sql.Migrate.Read :=
-    { schema = { tables = [], migrations = [] }, unsaid = ["a trigger"], unmet = ["seats.at"] }
+    { schema = { tables = [], migrations = [] }, unsaid = ["a trigger"], unmet = ["seats.at"], byDomain = [] }
   let text := read.source None ["Made by a test."]
   let given := (out: Text) =>
     let (printed, (disk, outcome)) :=
