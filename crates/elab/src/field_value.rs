@@ -230,6 +230,163 @@ pub(crate) fn not_function_note(cx: &Ctx, expr: &Expr, expected: &Value) -> Resu
     })
 }
 
+/// The note for a section that only reads fields, `.id`, where the value
+/// expected is one that a function makes of a field, as `Sql.the .id` is:
+/// the call to write. Where the type is still unknown but an instance is
+/// waited for at it (`g` in `[auto rest: Sql.GroupKey g row k]`), the types
+/// its interface has instances for are the ones expected. `None` where no
+/// function makes such a value.
+///
+/// Only for an error's words: each call is checked, and undone.
+#[inline(never)]
+pub(crate) fn wrapped_field_note(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+) -> Result<Option<String>> {
+    let Some((Global::Data(field_of), _)) = cx.e.scope.get("Std.FieldOf") else {
+        return Ok(None);
+    };
+    let Expr::Lam(_, body, _) = expr else {
+        return Ok(None);
+    };
+    let Some(steps) = expr.section_name().and_then(|_| steps(body)) else {
+        return Ok(None);
+    };
+    let mut calls = Vec::new();
+    match force(&cx.g(), expected.clone())? {
+        Value::Data(d, _) if d != field_of => {
+            calls = makers_of(cx, expr, expected, field_of)?;
+        }
+        Value::Neutral(Head::Meta(unknown), _) => {
+            for (goal, instance) in instances_waited_for(cx, unknown)? {
+                let snapshot = crate::undo::Snapshot::take(cx);
+                let found = calls_for_instance(cx, expr, expected, field_of, &goal, instance);
+                snapshot.restore(cx);
+                match found {
+                    Ok(found) => calls.extend(found),
+                    Err(e) if crate::undo::fatal(&e) => return Err(e),
+                    Err(_) => {}
+                }
+            }
+        }
+        _ => {}
+    }
+    if calls.is_empty() {
+        return Ok(None);
+    }
+    let field: String = steps.iter().map(|step| format!(".{}", step.text)).collect();
+    let calls: Vec<String> = (calls.iter())
+        .map(|call| format!("`{call} {field}`"))
+        .collect();
+    Ok(Some(format!(
+        "for the field's value here, write {}",
+        crate::opaque::join_and(&calls, "or")
+    )))
+}
+
+/// The instances of the interface each obligation waits at `unknown` for,
+/// with the obligation's goal.
+fn instances_waited_for(cx: &Ctx, unknown: usize) -> Result<Vec<(Value, DefId)>> {
+    let g = cx.g();
+    let obligations = cx.e.attempt.obligations.borrow().clone();
+    let mut found = Vec::new();
+    for ob in obligations {
+        let Some((interface, at)) = crate::interfaces::interface_goal(cx.e, &ob.goal)? else {
+            continue;
+        };
+        if !matches!(force(&g, at)?, Value::Neutral(Head::Meta(m), _) if m == unknown) {
+            continue;
+        }
+        for ((i, _), info) in cx.e.tables.instances.iter() {
+            if *i == interface && info.valid && crate::auto::visible(cx.e, info.def) {
+                found.push((ob.goal.clone(), info.def));
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// [`makers_of`] for `expected`, still unknown, once `goal` is what
+/// `instance` gives. The caller undoes it.
+fn calls_for_instance(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+    field_of: DataId,
+    goal: &Value,
+    instance: DefId,
+) -> Result<Vec<String>> {
+    let ty = cx.g().def(instance).ty_value().clone();
+    let (_, ty) = insert(cx, Term::Def(instance), ty)?;
+    if !cx.unify(goal, &ty)? {
+        return Ok(Vec::new());
+    }
+    makers_of(cx, expr, expected, field_of)
+}
+
+/// The functions that make a value of type `expected` of the field that the
+/// section `expr` is, and need nothing else: their names.
+fn makers_of(cx: &mut Ctx, expr: &Expr, expected: &Value, field_of: DataId) -> Result<Vec<String>> {
+    let Value::Data(d, _) = force(&cx.g(), expected.clone())? else {
+        return Ok(Vec::new());
+    };
+    // Read without recording: it only words the error.
+    let makers: Vec<(String, String)> = {
+        let g = cx.g();
+        crate::reads::unrecorded_unless(false, g.env, || {
+            (g.env.def_ids())
+                .filter(|id| {
+                    let def = g.def(*id);
+                    !def.proof()
+                        && !def.path().contains('%')
+                        && makes_of_field(def.ty(), d, field_of)
+                        && crate::auto::visible(cx.e, *id)
+                })
+                .map(|id| (g.def(id).path().to_string(), g.def(id).name().to_string()))
+                .collect()
+        })
+    };
+    let mut calls = Vec::new();
+    for (path, name) in makers {
+        let called = Expr::Var(Name {
+            text: path,
+            span: expr.span(),
+        });
+        let call = Expr::App(Box::new(called), Box::new(expr.clone()));
+        let snapshot = crate::undo::Snapshot::take(cx);
+        let made = Elaborator::unnoted_in(cx, |cx| check(cx, &call, expected));
+        snapshot.restore(cx);
+        match made {
+            Ok(_) => calls.push(name),
+            Err(e) if crate::undo::fatal(&e) => return Err(e),
+            Err(_) => {}
+        }
+    }
+    Ok(calls)
+}
+
+/// Whether `ty` is that of a function from a field, and nothing else that is
+/// given or looked for, to the data type `d`.
+fn makes_of_field(ty: &Term, d: DataId, field_of: DataId) -> bool {
+    let mut takes_field = false;
+    let mut rest = ty.strip_loc();
+    while let Term::Pi(_, icit, dom, cod, _) = rest {
+        match icit {
+            Icit::Implicit => {}
+            Icit::Explicit
+                if !takes_field
+                    && matches!(dom.strip_loc(), Term::Data(of, _) if *of == field_of) =>
+            {
+                takes_field = true;
+            }
+            _ => return false,
+        }
+        rest = cod.strip_loc();
+    }
+    takes_field && matches!(rest, Term::Data(made, _) if *made == d)
+}
+
 /// The note where a function and a field value are compared: a section is a
 /// field only where one is expected as it is written, and is the function
 /// that reads it everywhere else, also where nothing said yet what was

@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: expected `Sql.Expr Booking _k`, but a tuple builds a pair or a proof of `∧` or `∃`
+    ╭─[ reject/sql-two-keys-as-one.sw:15:48 ]
+    │
+ 15 │ def twoKeys: Text := (bookings.all |> .groupBy (Sql.the .room, Sql.dayOf .starts) Sql.count).key
+    │                                                ─────────────────┬────────────────  
+    │                                                                 ╰────────────────── this tuple
+    │ 
+    │ Note: one value is expected here, and this tuple gives 2
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/sql-two-keys-as-one.sw:17:50 ]
+    │
+ 17 │ def bareField: Text := (bookings.all |> .groupBy .room Sql.count).key
+    │                                                  ──┬──  
+    │                                                    ╰──── this is a function, but the expected type is `Sql.Expr Booking _k`
+    │ 
+    │ Note: for the field's value here, write `Sql.the .room`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/sql-two-keys-as-one.sw:19:70 ]
+    │
+ 19 │ def bareSecond: Text := (bookings.all |> .groupByAll (Sql.the .room, .id) Sql.count).key
+    │                                                                      ─┬─  
+    │                                                                       ╰─── this is a function, and nothing says yet what type is expected here
+    │ 
+    │ Note: for the field's value here, write `Sql.the .id`
+────╯
+[E-TYPE-MISMATCH] Error: expected `p ↔ p`, but a tuple builds a pair or a proof of `∧` or `∃`
+    ╭─[ reject/sql-two-keys-as-one.sw:22:41 ]
+    │
+ 22 │ def same (p: Prop) (f: p → p): p ↔ p := (f, f)
+    │                                         ───┬──  
+    │                                            ╰──── this tuple
+    │ 
+    │ Note: `p ↔ p` is a record: write `{ forward = …, backward = … }`
+────╯
