@@ -987,3 +987,50 @@ one operation. It replaces `Sql.Add`'s fields, which another lane was
 changing while this was written (a refusal known once the number is),
 so it is a lane of its own, after that one. Until then two adds go in a
 transaction, as `docs/proposals/sql-ability/made-keys.sw` does.
+
+## What a saved write leaves (SW-8003)
+
+The proofs that a write keeps a rule (`deliverRecorded` in the two
+parcel examples, `bookRecorded` in `sql-made-keys.sw`) all began the
+same way: take `then` apart with `Sql.Write.thenSaved`, name the state
+in the middle, and for each write on the way call one law for the
+table it changed (`setRow`, `insertRows`) and one for each table it
+left alone (`setKeeps`, `insertKeeps`), then rewrite with them at the
+right places. Only what came after was the proof's own: which row a
+parcel came from, and where its event is.
+
+The repeated part is a computation, so the write now carries it. A
+`Sql.Write` has `does: db → db`, the model a saved write leaves, with
+no constraint in it, and `saves`, its law: `apply state = Ok after`
+gives `after = does state`. `insert`, `set`, `change` and `delete` each
+give theirs (`table.put` of the new rows), and `then` composes them, so
+the law of a joined write is proved once, in the library. `Sql.Add` has
+the same pair, given the number. A proof starts with one rewrite,
+`Sql.Write.savedIs` (or `Sql.Add.savedIs`), and the goal is then about
+the tables as the write changed them: the other tables as they were,
+by computing.
+
+Measured on the three proofs, by hand, proof lines after the statement:
+
+| Proof | Before | After |
+|---|---|---|
+| `deliverRecorded`, `sql-parcels.sw` | 15 | 7 |
+| `deliverRecorded`, `sql-service.sw` | 28 | 8 |
+| `bookRecorded` there | 9 | 8 |
+| `bookRecorded`, `sql-made-keys.sw` | 14 | 7 |
+
+What is left in each is the proof's own argument. For a `set` it opens
+with `List.memMapIf`: a member of the changed rows came from a row that
+passed the condition, changed, or one that didn't, as it was.
+
+This is the first of the three things tried (lemmas a `rewrite` does it
+with), and it was enough, so no mark for a tactic and no new tactic.
+The older laws stay: `insertSaved` and the others also say the table is
+`sound` afterwards, which `does` doesn't, and `setRow`, `insertRows`
+and the `Keeps` laws serve a proof about a write whose state after is
+only known through `apply`.
+
+Left out: a write isn't `sound`-carrying through `does` (a proof that
+needs the constraints afterwards still calls `settleSaved` or the table
+laws); and a refused write says nothing here (`thenRefused`,
+`refusedLeaves` as before).

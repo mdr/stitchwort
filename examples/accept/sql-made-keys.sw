@@ -132,17 +132,10 @@ def Depot.Recorded (depot: Depot): Prop :=
 theorem bookRecorded ∀ (state after: Depot) (tracking owner: Text) (parcel: Nat)
     (before: state.Recorded) (booked: (book tracking owner).Allows state (Ok (parcel, after))):
     after.Recorded :=
-  let new := Parcel.booked tracking owner
-  let status := (key: Nat) => Statuses.table.insert { parcel = key, kind = "booked" }
-  match Sql.Add.thenSaved (Parcels.made.insert new) status state after parcel booked with
-    | Witness middle (Both added noted) =>
-      let parcels := Parcels.made.insertRows new state middle parcel added
-      let kept := Parcels.made.insertKeeps new state middle parcel (.statuses) (rows => byComputing) added
-      let statuses := Statuses.table.insertRows middle after _ noted
-      let same := Statuses.table.insertKeeps middle after _ (.parcels) (rows => byComputing) noted
-      p member wasDelivered =>
-        match (rewrite same, parcels at member then member) with
-          | Inl isNew => Void.impossible (Bool.falseNotTrue (rewrite <- isNew at wasDelivered then wasDelivered))
-          | Inr old =>
-            match before p old wasDelivered with
-              | (s, sMember, its) => (s, rewrite statuses, kept then Inr sMember, its)
+  (rewrite (book tracking owner).savedIs state parcel after booked then
+    (p member wasDelivered =>
+      match member with
+        | Inl isNew => Void.impossible (Bool.falseNotTrue (rewrite <- isNew at wasDelivered then wasDelivered))
+        | Inr old =>
+          match before p old wasDelivered with
+            | (s, sMember, its) => (s, Inr sMember, its)))
