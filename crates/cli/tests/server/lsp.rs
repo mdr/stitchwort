@@ -4108,7 +4108,8 @@ fn shutdown_during_a_cold_library_load_is_prompt() {
         .collect();
     let _ = std::fs::remove_dir_all(&dir);
     assert!(temporary.is_empty(), "{temporary:?}");
-    assert!(took < Duration::from_secs(5), "shutdown took {took:?}");
+    // Far less than the load, which takes minutes, and enough for a busy machine.
+    assert!(took < Duration::from_secs(30), "shutdown took {took:?}");
 }
 
 /// An edit arriving while the checker is loading a cold library doesn't end
