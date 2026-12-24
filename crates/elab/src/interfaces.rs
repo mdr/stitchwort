@@ -956,7 +956,7 @@ impl Elaborator {
         // Overlap (§5.6 rule 3).
         if let Some(first) = self.tables.instances.get(&(interface, head)) {
             let head_name = g.data(head).name().clone();
-            if let Some(mark) = stitchwort_syntax::marks::Mark::of_instance(&first.name) {
+            if let Some(mark) = crate::marks::Mark::of_instance(&first.name) {
                 return Err(error(
                     "E-INSTANCE-OVERLAP",
                     span,
@@ -2145,8 +2145,8 @@ fn none(cx: &Ctx, interface: DataId, goal: &Value, head: Option<DataId>) -> Diag
                 )
             };
             // A format's interface: the type is marked, not given an
-            // instance (`stitchwort_syntax::marks`).
-            let mark = stitchwort_syntax::marks::MARKS.iter().find(|mark| {
+            // instance (`marks.rs`).
+            let mark = crate::marks::MARKS.iter().find(|mark| {
                 e.scope
                     .get(mark.interface)
                     .is_some_and(|(global, _)| global == Global::Data(interface))
@@ -2182,7 +2182,7 @@ fn none(cx: &Ctx, interface: DataId, goal: &Value, head: Option<DataId>) -> Diag
     }
     // Instances of this module that aren't checked where this is.
     for name in e.unchecked_instances(interface) {
-        let marked = stitchwort_syntax::marks::Mark::of_instance(&name)
+        let marked = crate::marks::Mark::of_instance(&name)
             .and_then(|mark| Some((mark, name.strip_suffix(&mark.instance_name(""))?)));
         if let Some((mark, ty)) = marked {
             // Every such instance is listed, and a mark's is for one type.

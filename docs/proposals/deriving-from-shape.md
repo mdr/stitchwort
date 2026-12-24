@@ -1270,12 +1270,18 @@ kernel is untouched.
 
 **How.** The instance is written as source, by the elaborator, at its own
 turn in the module's order (SW-7759; until then the parser added the
-whole of it beside the type, from syntax alone). When a file is parsed to
-be checked, `crates/syntax/src/marks.rs` notes each marked type
-(`Module::marked`) and leaves one placeholder after it, the instance's
-signature without equations (the formatter and the fixes read the file as
-written, `parse_module_as_written`, so a misused mark never stops `fmt`;
-SW-7747). The module orders the placeholder as the instance it stands for
+whole of it beside the type, from syntax alone). The parser knows nothing
+of marks: it keeps each type that has attributes, with its source
+(`Module::attributed`), and a parsed file is the file as written, for the
+formatter and the fixes as for a check. When a module is checked, before
+its declarations are collected, `marks::read`
+(`crates/elab/src/marks.rs`) looks those attributes up in the table
+`MARKS`, and for each marked type makes one placeholder, the instance's
+signature without equations, which the module check keeps and places
+after the type. A mark that can't be used (`E-MARK`: on an interface, on
+a type with indices, a mark's attribute on a type without the mark) is
+refused there, as an error of the check and not of the parse, so it never
+stops `fmt`. The module orders the placeholder as the instance it stands for
 (`instance_edges` in `crates/elab/src/module.rs`: after its type, after
 the instances of the same interface for the types its type names, and
 after every instance of another interface that can't need this one: one
@@ -1315,9 +1321,11 @@ hold each other cost at most n · 2^(n−1) of them, not one for each way
 round. A `new` type has no name in a shape, being its value, so a cycle
 of `new` types only is refused.
 
-Which attributes are marks is still decided when a file is parsed; stage
-1's review ([SW-7759-stage-1.md](../reviews/SW-7759-stage-1.md)) says what
-moves.
+Which attributes are marks is decided by the elaborator, from the table,
+when a module's check starts and before its imports are resolved (stage
+1's review, [SW-7759-stage-1.md](../reviews/SW-7759-stage-1.md), said what
+had to move). A row is plain data: the mark's name, its interface, its
+rename and tag attributes and its named codecs.
 
 **What it leaves from the paper's stage 2 and 3.**
 
@@ -1329,9 +1337,10 @@ moves.
   entries of the attribute registry and the wording of `E-MARK-FIELD`'s
   number note. A declaration form would fill a row of that table from
   source. It needs syntax, both formatters, and a rule for when a library
-  file's marks are known (the table is read while a file is lowered,
-  before any library file is loaded), which is why it is a stage of its
-  own.
+  file's marks are known: the table is read when a module's check starts,
+  before its import lines are resolved, and an attribute would have to be
+  looked up among the marks of what the file imports. That is why it is a
+  stage of its own.
 - *A proof field* is recognised by syntax: a field whose type mentions an
   earlier field. A proposition that mentions none (`ok: 1 = 1`) is taken
   for data and refused as having no codec.

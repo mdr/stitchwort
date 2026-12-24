@@ -28,7 +28,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use stitchwort_syntax::ast::{Decl, Expr, Module, Pattern};
 use stitchwort_syntax::{
     DEFAULT_STACK, Diagnostic, FileId, SourceMap, Span, Tok, Token, decl_ranges, lex_with_trivia,
-    parse_module_as_written,
+    parse_module_within,
 };
 
 /// Why a theorem with `∀` at the top of its statement was left as it is.
@@ -159,7 +159,7 @@ pub struct Outcome {
 /// file itself doesn't lex or parse.
 pub fn sweep(text: &str, keep: &BTreeSet<String>) -> Result<Outcome, String> {
     let file = SourceMap::new().add("sweep.sw", text);
-    let module = parse_module_as_written(file, text, DEFAULT_STACK).map_err(|errors| {
+    let module = parse_module_within(file, text, DEFAULT_STACK).map_err(|errors| {
         errors
             .first()
             .map_or_else(|| "doesn't parse".to_string(), |d| d.message.clone())
@@ -181,7 +181,7 @@ pub fn sweep_module(
     loop {
         let mut outcome = sweep_once(text, module, &keep)?;
         let file = SourceMap::new().add("sweep.sw", outcome.text.as_str());
-        match parse_module_as_written(file, &outcome.text, DEFAULT_STACK) {
+        match parse_module_within(file, &outcome.text, DEFAULT_STACK) {
             Ok(_) => {
                 outcome.skipped.extend(no_parse);
                 outcome.skipped.sort_by_key(|s| s.line);

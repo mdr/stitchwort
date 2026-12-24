@@ -1,9 +1,9 @@
 //! The instance a mark asks for (`@[json] type T`, `Std.Json.Codec T`),
 //! made at its own turn in the module's order.
 //!
-//! The parser leaves a placeholder for it beside the type, a signature
-//! without equations (`stitchwort_syntax::marks`), which the module orders
-//! as the instance it stands for (`module.rs`, `instance_edges`). When its
+//! The module has a placeholder for it after the type, a signature without
+//! equations made from the type's attributes (`marks::read`), which it
+//! orders as the instance it stands for (`module.rs`, `instance_edges`). When its
 //! turn comes the type is checked, and so is every instance the module
 //! declares that a field could need, wherever it is written. So what the
 //! generated code depends on is read from the checked type, not from how
@@ -19,16 +19,16 @@
 
 use std::rc::Rc;
 
+use crate::marks::{self, FieldKind, Held, Marked, Member};
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{eval, force, unused};
 use stitchwort_core::{DataId, Name, Sort, Term, Value};
 use stitchwort_syntax::ast::{self, Decl};
-use stitchwort_syntax::marks::{self, FieldKind, Held, Marked, Member};
-use stitchwort_syntax::{Diagnostic, Kind, Span};
+use stitchwort_syntax::{Diagnostic, Kind};
 
 use crate::attributes::{FieldProblem, mark_field_error, mark_proof_error};
 use crate::check::Ctx;
-use crate::module::{Status, failed_name, unparsed_body};
+use crate::module::{Status, failed_name};
 use crate::{Elaborator, Generated, Global, Result, interfaces};
 
 /// A placeholder of the module for the instance a mark asks for.
@@ -353,8 +353,8 @@ impl Elaborator {
                 }
             }
         }
-        let refused: Vec<(DataId, Span)> = (self.unit.module.refused_marks.iter())
-            .filter_map(|name| Some((self.declared_type(&name.text)?, name.span)))
+        let refused: Vec<(DataId, ast::Name)> = (self.unit.module.refused_marks.iter())
+            .filter_map(|name| Some((self.declared_type(&name.text)?, name.clone())))
             .collect();
         // Asked as the generated code will: under the type's parameters,
         // each parameter that is a type with its own instance.
@@ -383,12 +383,12 @@ impl Elaborator {
             let Some(wanted) = without_instance(&mut cx, interface, &value, true)? else {
                 continue;
             };
-            // Its mark has an error, which the parser reported: this field
+            // Its mark has an error, which is reported at the mark: this field
             // fails for it without another.
             if let Value::Data(held, _) = &wanted
-                && let Some((_, at)) = refused.iter().find(|(d, _)| d == held)
+                && let Some((_, name)) = refused.iter().find(|(d, _)| d == held)
             {
-                errors.push(unparsed_body(*at));
+                errors.push(failed_name(name));
                 continue;
             }
             let problem = match &wanted {
