@@ -1,0 +1,70 @@
+namespace Probe
+
+import Std (Fail, List, Nat, Result, Text)
+
+ability Zed where
+  zed: () → {Zed} Nat
+
+ability Amb where
+  flip: () → {Amb} Bool
+
+ability Log where
+  log: (t: Text) → {Log} ()
+
+ability Cell (a: Type) where
+  read: () → {Cell a} a
+  store: (x: a) → {Cell a} ()
+
+def zedding (n: Nat) (prog: () → {Zed | e} a): {e} a :=
+  handle prog() with
+    | return r => r
+    | zed (), resume => resume n
+
+def both (prog: () → {Amb | e} a): {e} List a :=
+  handle prog() with
+    | return r => [r]
+    | flip (), resume =>
+      let yes := resume True
+      let no := resume False
+      List.append yes no
+
+def logging (prog: () → {Log | e} a): {e} (a, List Text) :=
+  handle prog() with
+    | return r => (r, [])
+    | log t, resume =>
+      let (r, logged) := resume ()
+      (r, [t, ..logged])
+
+def celled (start: a) (prog: () → {Cell a | e} b): {e} (b, a) :=
+  let run: a → {e} (b, a) :=
+    handle prog() with
+      | return r => s => (r, s)
+      | read (), resume => s => resume s s
+      | store x, resume => s => resume () x
+  run start
+
+
+-- Two row parameters of one call: `inner` is run under a Zed handler in the
+-- row e1, and `outer` gets the result in the row e2.
+def split (inner: () → {Zed | e1} Nat) (wrap: (() → {e1} Nat) → {e2} Nat): {e2} Nat :=
+  wrap (() => zedding 5 inner)
+
+def useSplit (): {Zed, Log, Amb, Cell Nat} Nat :=
+  let a := split
+    (() =>
+      let z := zed()
+      log "inner ${z}"
+      if flip() then z else 0)
+    (thunk =>
+      let before := zed()
+      store before
+      let got := logging thunk
+      log "outer ${got.snd.length}"
+      got.fst + (read (): Nat) + (if flip() then 1 else 2))
+  a + zed()
+
+def main(): {IO} () :=
+  let r := celled 0 (() => logging (() => both (() => zedding 30 useSplit)))
+  IO.print "${r}"
+  let q := both (() => zedding 30 (() => celled 0 (() => logging useSplit)))
+  IO.print "${q}"

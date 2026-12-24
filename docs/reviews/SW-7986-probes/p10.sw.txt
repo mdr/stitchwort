@@ -1,0 +1,76 @@
+namespace Probe
+
+import Std (Fail, List, Nat, Result, Text)
+
+ability Zed where
+  zed: () → {Zed} Nat
+
+ability Amb where
+  flip: () → {Amb} Bool
+
+ability Log where
+  log: (t: Text) → {Log} ()
+
+ability Cell (a: Type) where
+  read: () → {Cell a} a
+  store: (x: a) → {Cell a} ()
+
+def zedding (n: Nat) (prog: () → {Zed | e} a): {e} a :=
+  handle prog() with
+    | return r => r
+    | zed (), resume => resume n
+
+def both (prog: () → {Amb | e} a): {e} List a :=
+  handle prog() with
+    | return r => [r]
+    | flip (), resume =>
+      let yes := resume True
+      let no := resume False
+      List.append yes no
+
+def logging (prog: () → {Log | e} a): {e} (a, List Text) :=
+  handle prog() with
+    | return r => (r, [])
+    | log t, resume =>
+      let (r, logged) := resume ()
+      (r, [t, ..logged])
+
+def celled (start: a) (prog: () → {Cell a | e} b): {e} (b, a) :=
+  let run: a → {e} (b, a) :=
+    handle prog() with
+      | return r => s => (r, s)
+      | read (), resume => s => resume s s
+      | store x, resume => s => resume () x
+  run start
+
+
+def next (n: Nat): Nat := if n % 2 == 0 then n / 2 else 3 * n + 1
+
+def steps: Nat → {Partial} Nat
+  | 1 => 0
+  | n => 1 + steps (next n)
+
+-- A partial group whose lambda's row is worked out, out of order.
+def wander: Nat → {Zed, Log, Amb, Partial} Nat
+  | 1 => 0
+  | n =>
+    let go := m =>
+      let z := zed()
+      log "at ${m}"
+      if flip() then steps (m + z) else wander (next m)
+    go n + 1
+
+-- A lambda that is partial, with a row worked out, in a total-looking body.
+def mixed (n: Nat): {Zed, Log, Amb, Partial} Nat :=
+  let go := m =>
+    let z := zed()
+    log "mixed ${m}"
+    let s := steps (m + z)
+    if flip() then s else s + 1
+  go n + go (n + 1)
+
+def main(): {IO, Partial} () :=
+  let a := both (() => logging (() => zedding 3 (() => wander 3)))
+  IO.print "${a}"
+  let b := logging (() => both (() => zedding 3 (() => mixed 4)))
+  IO.print "${b}"

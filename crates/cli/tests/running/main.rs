@@ -9,6 +9,7 @@ mod build;
 mod bytes;
 mod copied_binary;
 mod copy_model;
+mod crypto;
 mod effect_runtime;
 mod examples;
 mod facts_expand;

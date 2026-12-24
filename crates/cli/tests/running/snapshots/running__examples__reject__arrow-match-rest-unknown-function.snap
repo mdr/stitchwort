@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `mkEntry`
+    ╭─[ reject/arrow-match-rest-unknown-function.sw:23:11 ]
+    │
+ 23 │       Ok (mkEntry key weight, after)
+    │           ───┬───  
+    │              ╰───── not in scope
+    │ 
+    │ Note: did you mean `Entry`?
+────╯

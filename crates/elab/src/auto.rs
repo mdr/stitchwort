@@ -1241,13 +1241,19 @@ fn false_goal(
             if computed != as_written && computed != "…" {
                 let as_written = crate::shown::cut_to(&as_written, COMPUTED_SHOWN);
                 let listed = if sealed { None } else { texts_listed(cx, side) };
-                error = error.with_note(match listed {
-                    Some(listed) => format!("`{as_written}` is {listed}"),
-                    None => format!(
+                error = match listed {
+                    Some(listed) => {
+                        let note = format!("`{as_written}` is {listed}");
+                        // A note that the statement is false shows the
+                        // same list, and then this one is dropped.
+                        error.detail_mut().listed_sides.push(note.clone());
+                        error.with_note(note)
+                    }
+                    None => error.with_note(format!(
                         "`{as_written}` is `{}`",
                         crate::shown::cut_to(&computed, COMPUTED_SHOWN)
-                    ),
-                });
+                    )),
+                };
             }
         }
     }
@@ -1627,30 +1633,15 @@ fn computed_side(cx: &Ctx, side: &Value) -> Result<String> {
 /// `E-AUTO-FALSE`'s note shows.
 const COMPUTED_SHOWN: usize = 120;
 
-/// The most texts of a list that `E-AUTO-FALSE`'s note shows one to a line;
-/// the rest are counted.
-const TEXTS_SHOWN: usize = 12;
-
-/// The most characters of one such text that are shown: room for a message
-/// that quotes the SQL statement it is about.
-const TEXT_SHOWN: usize = 1000;
-
-/// No further text is shown once those shown have this many characters.
-const TEXTS_CHARS: usize = 4000;
-
-/// The most nodes of one such text that are read back to show it.
+/// The most nodes of one text of a list that are read back to show it.
 const TEXT_NODES: u64 = 20_000;
 
 /// What `side` computes to, for `E-AUTO-FALSE`'s note, where that is a list
-/// of texts too long for the note's one line ([`COMPUTED_SHOWN`]): a count,
-/// then the first [`TEXTS_SHOWN`] texts, one to a line and each up to
-/// [`TEXT_SHOWN`] characters, until they come to [`TEXTS_CHARS`] in all,
-/// and how many more there are. A check that
-/// lists what is wrong in words (`table.faults schema = []`) fails with its
-/// list as the only account of why, so the list is shown whole where it is
-/// of modest size. `None` for any other value, and for a list that fits on
-/// the line.
+/// of texts too long for the note's one line ([`COMPUTED_SHOWN`]): the
+/// texts one to a line ([`crate::shown::texts_lines`]). `None` for any
+/// other value, and for a list that fits on the line.
 fn texts_listed(cx: &Ctx, side: &Value) -> Option<String> {
+    use crate::shown::TEXTS_SHOWN;
     let g = cx.g();
     let full = stitchwort_core::pretty::full_terms();
     let is_list = |d: DataId| g.env.registry().is_data(Builtin::List, d);
@@ -1687,30 +1678,7 @@ fn texts_listed(cx: &Ctx, side: &Value) -> Option<String> {
         }
     };
     let (shown, count) = crate::check::within_read_work(&g, read).ok()???;
-    // `["a", "b"]`: two characters more for each text, brackets or `, `.
-    let on_one_line: usize = shown.iter().map(|t| t.chars().count() + 2).sum();
-    if count == 0 || (count == shown.len() && on_one_line <= COMPUTED_SHOWN) {
-        return None;
-    }
-    let mut out = format!(
-        "a list of {count} text{}:",
-        if count == 1 { "" } else { "s" }
-    );
-    let (mut lines, mut used) = (0, 0);
-    for text in &shown {
-        if used >= TEXTS_CHARS && !full {
-            break;
-        }
-        let text = crate::shown::cut_to(text, TEXT_SHOWN);
-        used += text.chars().count();
-        lines += 1;
-        out.push_str("\n  ");
-        out.push_str(&text);
-    }
-    if count > lines {
-        out.push_str(&format!("\n  … and {} more", count - lines));
-    }
-    Some(out)
+    crate::shown::texts_lines(count, &shown, COMPUTED_SHOWN)
 }
 
 /// `goal`, stuck on a definition sealed in an abstract type's home, settled

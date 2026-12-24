@@ -525,6 +525,35 @@ pub fn value_for_message_hidden(g: &Ev, names: &[Name], value: &Value) -> String
     with_operation(g, || value_hidden(g, None, names, value))
 }
 
+/// [`value_for_message_in`], showing each computation the compiler moved to
+/// another order of its row's abilities as `(c as {…})`, for two types that
+/// print the same without the moves.
+pub fn value_for_message_moves_in(
+    g: &Ev,
+    scope: &dyn NameScope,
+    names: &[Name],
+    value: &Value,
+) -> String {
+    with_operation(g, || {
+        let Ok(t) = shown(g, names.len(), value) else {
+            return "…".into();
+        };
+        let mut ns = names.to_vec();
+        let printer = Printer::new(g, Some(scope));
+        printer.show_moves.set(true);
+        if !full_terms() && t.subterms().nth(FULL_PRINT_NODES).is_some() {
+            printer.max_depth.set(Some(10));
+        }
+        let text = printer.print(&mut ns, &t, Prec::Arrow);
+        if full_terms() || text.chars().count() <= MESSAGE_LIMIT * 2 {
+            return text;
+        }
+        let mut text: String = text.chars().take(MESSAGE_LIMIT * 2).collect();
+        text.push('…');
+        text
+    })
+}
+
 /// [`value_for_message_hidden_in`], with `Bool` facts in full form
 /// ([`value_for_message_full_bool_in`]).
 pub fn value_for_message_hidden_full_bool_in(
@@ -1204,6 +1233,10 @@ struct Printer<'g> {
     depth: Cell<usize>,
     /// Show the arguments the compiler fills in, `f [x] [auto p] y`.
     show_hidden: Cell<bool>,
+    /// Show a computation the compiler moved into a row with the same
+    /// abilities in another order as `(c as {…})`, the row it was moved to:
+    /// for two types that print the same without the moves.
+    show_moves: Cell<bool>,
     /// Write the operators in ASCII (`&&`, `!=`, `->`), for text a
     /// JavaScript developer reads (D1223).
     ascii: Cell<bool>,
@@ -1274,6 +1307,7 @@ impl<'g> Printer<'g> {
             cut: Cell::new(false),
             depth: Cell::new(0),
             show_hidden: Cell::new(false),
+            show_moves: Cell::new(false),
             ascii: Cell::new(false),
             calls: Cell::new(false),
             no_if: Cell::new(false),
@@ -2355,6 +2389,12 @@ impl<'g> Printer<'g> {
         // that has run as far as it can, as the reader wrote them.
         if !self.show_hidden.get() {
             if let Some(inner) = self.moved_between_rows(*id, args) {
+                if self.show_moves.get()
+                    && let Some(row) = self.moved_to(names, term, *id)
+                {
+                    let inner = self.print(names, inner, Prec::App);
+                    return Some((format!("({inner} as {row})"), Prec::Atom));
+                }
                 return Some(self.go(names, inner));
             }
             if let Some(shown) = self.handler_run(names, *id, args) {
@@ -4132,6 +4172,26 @@ impl<'g> Printer<'g> {
             }
             [_, _, _, _, comp] if is(Builtin::TranslateD) || is(Builtin::WidenIn) => Some(comp),
             _ => None,
+        }
+    }
+
+    /// The row a `translate` or `translateD` call, `term`, moves its
+    /// computation to, as `{A, B}`: the two moves that stay round a
+    /// computation that can't run yet, where a call moved to another order
+    /// of its abilities and back prints as the call itself.
+    fn moved_to(&self, names: &mut Vec<Name>, term: &Term, id: DefId) -> Option<String> {
+        let registry = self.g.env.registry();
+        let (_, args) = full_spine(term);
+        if registry.is_def(Builtin::Translate, id) {
+            // `[op1] [res1] [op2] [res2] [a] m comp`
+            let (to, _) = args.get(2)?;
+            self.row(names, to)
+        } else if registry.is_def(Builtin::TranslateD, id) {
+            // `[a] d from to m comp`
+            let (to, _) = args.get(3)?;
+            Some(self.print(names, to, Prec::Arrow))
+        } else {
+            None
         }
     }
 

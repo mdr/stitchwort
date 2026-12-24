@@ -2,7 +2,7 @@
 -- see that a finished transaction leaves nothing behind (SW-7999):
 --   stitchwort run steady.sw -- sql COUNT      through Sql.overPostgres
 --   stitchwort run steady.sw -- plain COUNT    the same script through Postgres.Connection.transaction
-import Std (Bytes, Socket, Clock, Fail, IO, Instant, List, Nat, Net, Postgres, Result, Sql, Text, Throw)
+import Std (Bytes, Socket, Clock, Entropy, Fail, IO, Instant, List, Nat, Net, Postgres, Result, Sql, Text, Throw)
 import Std.Sql.Answer (Cells)
 import Std.Postgres.Status (Idle)
 import Std.Postgres.Ended (Saved)
@@ -88,14 +88,15 @@ def hello: Net.Exchange := {
 def main (): {IO} () := match IO.args () with
   | [which, number] =>
     let count := number.toNat.getOr 0
-    let (done, strange) := Clock.fixed (Instant.ofSeconds 0) (() =>
-      tabled [hello, ..one] (() =>
-        if which == "sql" then
-          (Fail.toResult (() =>
-                Sql.overPostgres Postgres.Tests.desk { tables = [] } (() => bookings 0 count))).toOption.getOr 0
-        else
-          (match Postgres.connect Postgres.Tests.desk with
-            | Ok connection => plainly 0 connection count
-            | Err _ => 0)))
+    let (done, strange) := Entropy.predictable 0 (() =>
+      Clock.fixed (Instant.ofSeconds 0) (() =>
+        tabled [hello, ..one] (() =>
+          if which == "sql" then
+            (Fail.toResult (() =>
+                  Sql.overPostgres Postgres.Tests.desk { tables = [] } (() => bookings 0 count))).toOption.getOr 0
+          else
+            (match Postgres.connect Postgres.Tests.desk with
+              | Ok connection => plainly 0 connection count
+              | Err _ => 0))))
     IO.print "${done} transactions saved, ${strange} writes the server had no answer for"
   | _ => IO.print "usage: steady.sw -- sql|plain COUNT"

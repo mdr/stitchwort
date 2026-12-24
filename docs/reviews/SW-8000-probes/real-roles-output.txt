@@ -1,0 +1,15 @@
+                                         version                                         
+-----------------------------------------------------------------------------------------
+ PostgreSQL 18.7 on aarch64-apple-darwin25.6.0, compiled by clang version 21.1.8, 64-bit
+(1 row)
+
+a name with , and =: signed in, [["a,b=c"]]
+a 100-character password: signed in, [["longpw"]]
+a 64-character password: signed in, [["pw64"]]
+a 65-character password: signed in, [["pw65"]]
+a password with a tab and spaces: signed in, [["tabby"]]
+a password with , = and quotes: signed in, [["punct"]]
+1 iteration: signed in, [["one"]]
+100,000 iterations: signed in, [["many"]]
+the wrong password for the long one: sign-in refused: error 28P01
+DONE exit 0

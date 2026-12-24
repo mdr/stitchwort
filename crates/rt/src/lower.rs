@@ -173,6 +173,17 @@ pub fn reached(g: &Ev, limits: Limits, entry: &Term) -> Result<Reached> {
             Some(PrimOp::Text(_) | PrimOp::TextEqual) => Some("text"),
             Some(PrimOp::Float(_)) => Some("floating-point numbers"),
             Some(PrimOp::Array(_)) => Some("arrays"),
+            // Not the runtime's own code but libraries': said apart, so
+            // that a reader of the report knows whose code is trusted.
+            Some(PrimOp::Bytes(
+                BytesNative::Sha256
+                | BytesNative::HmacSha256
+                | BytesNative::Pbkdf2HmacSha256
+                | BytesNative::SameBytes
+                | BytesNative::Xor,
+            )) => {
+                Some("cryptography (the Rust crates sha2, hmac and subtle; docs/trusted-crypto.md)")
+            }
             Some(PrimOp::Bytes(_)) => Some("bytes"),
             Some(PrimOp::Delay(_) | PrimOp::Effect(_)) => {
                 Some("running abilities and their handlers")

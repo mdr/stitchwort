@@ -1,0 +1,75 @@
+namespace Probe
+
+import Std (Fail, List, Nat, Result, Text)
+
+ability Zed where
+  zed: () → {Zed} Nat
+
+ability Amb where
+  flip: () → {Amb} Bool
+
+ability Log where
+  log: (t: Text) → {Log} ()
+
+ability Cell (a: Type) where
+  read: () → {Cell a} a
+  store: (x: a) → {Cell a} ()
+
+def zedding (n: Nat) (prog: () → {Zed | e} a): {e} a :=
+  handle prog() with
+    | return r => r
+    | zed (), resume => resume n
+
+def both (prog: () → {Amb | e} a): {e} List a :=
+  handle prog() with
+    | return r => [r]
+    | flip (), resume =>
+      let yes := resume True
+      let no := resume False
+      List.append yes no
+
+def logging (prog: () → {Log | e} a): {e} (a, List Text) :=
+  handle prog() with
+    | return r => (r, [])
+    | log t, resume =>
+      let (r, logged) := resume ()
+      (r, [t, ..logged])
+
+def celled (start: a) (prog: () → {Cell a | e} b): {e} (b, a) :=
+  let run: a → {e} (b, a) :=
+    handle prog() with
+      | return r => s => (r, s)
+      | read (), resume => s => resume s s
+      | store x, resume => s => resume () x
+  run start
+
+-- Rows inferred, performed in the order Zed, Log, Cell Nat, Amb, Cell Text.
+def main(): {IO} () :=
+  let work := () =>
+    let z := zed()
+    log "z=${z}"
+    store (z + (read (): Nat))
+    let pick := if flip() then 1 else 2
+    log "pick=${pick}"
+    let inner := zedding 100 (() =>
+      let y := zed()
+      log "inner=${y}"
+      if flip() then y else y + zed())
+    (read (): Nat) + pick + inner + zed()
+  -- two handlers of the same ability nested, in two nestings
+  let texty := () =>
+    let z := zed()
+    store "t${z}"
+    log (read (): Text)
+    if flip() then z else zed() + 1
+  let r0 := celled 5 (() => zedding 3 (() => both (() =>
+    let (a, t) := celled "s" (() => logging texty)
+    store (zed() + (read (): Nat))
+    (a, t))))
+  IO.print "r0 = ${r0}"
+  let r1 := zedding 7 (() => logging (() => both (() => celled 1 (() => zedding 50 work))))
+  IO.print "r1 = ${r1}"
+  let r2 := both (() => logging (() => zedding 8 (() => zedding 7 (() => celled 1 work))))
+  IO.print "r2 = ${r2}"
+  let r3 := celled 1 (() => both (() => logging (() => logging (() => zedding 9 work))))
+  IO.print "r3 = ${r3}"
