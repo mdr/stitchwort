@@ -816,6 +816,21 @@ that sends the tests' requests to a real server and compares the answers
 with the model's (`docs/reviews/postgres-conformance/run.sh` runs it; its
 part of `output.txt` is from PostgreSQL 18.7).
 
+What has been run on a real server (PostgreSQL 18.7), and what has not.
+Run: the service's eight trial requests, whose answers equal the model's
+(reads, a saved write, clashes, a refused transaction); the check of each
+connection against the service's schema; an outage (`outage.sh`: stopped,
+500s, started, 200, without restarting the service); and a real
+serialization failure, 40001 (`conflict.sh`: a rival commits between a
+transaction's read and its write, the server log has one "could not
+serialize access", the transaction is run again and books `ada1`, having
+seen the rival's seat). SW-8020's review ran more against the stage 2
+handler (`docs/reviews/SW-8020-probes/`): savepoints nested three deep,
+errors inside nested transactions, a killed backend, rows that don't fit
+their types. Only scripted, never on a real server: a lost `COMMIT`, a
+connection that goes silent, a deadlock (40P01), a connection that is not
+serializable, an add (SW-8010), and three tries used up.
+
 | The program does | The server hears |
 |---|---|
 | `fetch` outside a transaction | The statement; sent again at a conflict (40001, 40P01), up to `tries` times. |
@@ -868,9 +883,36 @@ connection found closed before anything was sent, a read outside a
 transaction, and a transaction whose `COMMIT` was not yet sent (the server
 rolled it back), from `Begin`, as at a conflict. Never a lost `COMMIT`, nor
 a write outside a transaction that may have been received. Only a server
-that can't be reached when the handler starts fails the handler itself.
+that can't be reached, or fails the check below, when the handler starts
+fails the handler itself.
 `docs/reviews/sql-over-postgres/outage.sh` stops and starts a real server
 under the service: 200, then 500s, then 200 (`outage-output.txt`).
+
+**Every connection is checked** (SW-8008's `Sql.verify`; SW-8020's item 4).
+Before a connection is used, the first and each one made again, the
+handler asks `show transaction_isolation`, which must answer
+`serializable` (a pooler that drops the start-up setting would otherwise
+take the whole basis away without a word), and runs `Sql.verify connection
+schema`. A stop not listed in `accepted` refuses the connection, which is
+closed; the report is the failure's text. Nothing is remembered: a
+request that meets a database that differs fails, and the next one looks
+again, so a database put right heals the service without a restart. The
+first connection's notes go to the program through `notes`, a function
+the caller may give (the example prints them); a later connection's notes
+are dropped, since the handler has no way to say them where no operation
+asked. The check is one statement and one write of nine catalogue
+queries. So the worst a request waits when it has to connect is
+`connectWithin` twice (connecting, signing in; 5 s each) and `replyWithin`
+twice (the two answers; 30 s each) against a server that accepts and then
+says nothing; against one that is down, no time at all.
+
+**Smaller things from the review.** `tries := 0` is read as one try. A
+statement that ends the transaction it is in (a `COMMIT` in SQL of the
+author's own) no longer says "nothing of it was saved" but "what of it was
+saved is not known". A statement refused by the server (a constraint the
+schema doesn't know, a dropped column) fails the operation that met it
+and the connection is kept (SW-8017). A statement outside a transaction on
+a connection found closed before sending is sent again on a new one.
 
 **Only `Sql.transaction` begins a transaction** (SW-8020's finding 1). The
 review ran a program that performed `Sql.mark Begin` itself, acted outside
@@ -896,11 +938,16 @@ What it costs:
   (`Sql.recording` is one). What an author loses is making a mark: a
   handler can't begin a transaction of its own invention, and a test
   can't send a bare `Begin`.
-- Not closed: a handler of `Sql` written between the program and
-  `Sql.overPostgres` sees a re-run transaction's operations each time (a
-  logging handler logs them twice), and one that kept a mark it was passed
-  and performed it later would begin a transaction by hand. Both take a
-  handler written for the purpose.
+- Not closed, and accepted: a handler of `Sql` written between the program
+  and `Sql.overPostgres` sees a re-run transaction's operations each time
+  (a logging handler logs them twice), and one that keeps the `Sql.Closed`
+  out of a mark it is passed can perform a mark of its own later (the
+  fourth route in `forged-marks.sw.txt`, which checks). So the honest
+  statement is: a program can't make a mark, and can take one only with a
+  handler of `Sql` written to do it. Shutting that would mean no handlers
+  of `Sql` outside the library, since a handler that may pass a mark on
+  may keep it, and one that sees a transaction's operations may act
+  outside the database at each.
 
 **An add** (SW-8010; the design is the next section). `Sql.Add.save`
 performs the ability's fourth operation, `add`, which answers the number
@@ -918,9 +965,7 @@ transaction it is run again at a conflict or a connection lost before
 (`before` first), no row, `unfit`, a refusal before sending, and a refused
 add inside a transaction that then goes on.
 
-Not here yet: comparing the live database with `schema` on connecting
-(SW-8008's `Sql.verify`, called where the handler connects), and SQL text
-as a `Reading`.
+Not here yet: SQL text as a `Reading`.
 
 ## A key the database makes (SW-8004)
 

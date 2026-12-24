@@ -1,7 +1,9 @@
 -- Three ways a program might try to begin a transaction by hand, and what
--- the compiler says of each (SW-8020 finding 1; the batch 38 compiler, 24 Dec 2026).
+-- the compiler says of each, then a fourth that checks and is accepted (SW-8020 finding 1; the batch 38 compiler, 24 Dec 2026).
 
-import Std (Exists, Fail, Result, Sql, Text, Throw)
+import Std (Exists, Fail, Option, Result, Sql, Text, Throw)
+import Std.Option (None, Some)
+import Std.Sql.Mark (Begin)
 import Std.Exists (Witness)
 
 -- 1. Build the mark's `Sql.Closed`.
@@ -16,3 +18,31 @@ def stolen: Sql.Closed := match Sql.Closed.aroundIs with
 -- 3. Write it as an empty record.
 def empty (): {Sql (), Fail, Throw Text} () := Sql.transactionWith ({}: Sql.Closed) (() => ())
 -- [E-NOT-A-RECORD] Error: this record literal needs a record
+
+-- 4. Accepted, not shut: a handler of `Sql` written for the purpose takes
+-- the `Sql.Closed` out of a mark it is passed and keeps it. This checks.
+-- Shutting it would mean no handlers of `Sql` outside the library at all:
+-- hiding the mark's inside still leaves the whole mark to keep and perform
+-- again, and any such handler can act outside the database at each
+-- operation of a transaction it sees, with or without a mark of its own.
+--| A handler of `Sql` between the program and the database's: passes
+--| everything on, and gives back the `Sql.Closed` of the first `Begin` it saw.
+def hoard (prog: () → {Sql db | e} a): {Sql db | e} (a, Option Sql.Closed) :=
+  let run: Option Sql.Closed → {Sql db | e} (a, Option Sql.Closed) :=
+    handle prog () with
+      | return value => kept => (value, kept)
+      | Sql.ask statement, resume => kept => resume (Sql.ask statement) kept
+      | Sql.write write, resume => kept => resume (Sql.write write) kept
+      | Sql.add add, resume => kept => resume (Sql.add add) kept
+      | Sql.mark mark, resume => kept =>
+        match mark with
+          | Begin closed => resume (Sql.mark mark) (Some closed)
+          | _ => resume (Sql.mark mark) kept
+  run None
+
+--| Begins a transaction by hand with a hoarded `Sql.Closed`.
+def byHand (): {Sql (), Fail} Result () Text :=
+  let (_, kept) := hoard (() => Throw.toResult (() => Sql.transaction (() => ()): () → {Sql (), Fail, Throw Text} ()))
+  match kept with
+    | Some closed => Sql.mark (Begin closed)
+    | None => Fail.fail "no transaction was seen"

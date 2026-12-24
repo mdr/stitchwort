@@ -496,13 +496,20 @@ def onServer (port: Nat): {Net, Clock, IO} () :=
           answers.forEach (answer => IO.print "${answer.fst} ${answer.snd}")
           IO.print "the model's answers are the same: ${answers == (served Kept trial).snd}"
 
+--| What the check of the database noted when the service connected,
+--| printed before the first request is taken.
+def noted (notes: List Text): {IO} () := notes.forEach (note => IO.print "the database: ${note}")
+
 --| The service itself: the real network, one connection to the database
 --| for the service's life, and every request answered through it. The
 --| handler connects, so it stands round the serving: plain `Http.serve`
---| brings a network that only listens.
+--| brings a network that only listens. Every connection is compared with
+--| `Schema.current` first; a database that differs stops the service at
+--| the start, and fails a request when it is found on connecting again.
 def serve (settings: Postgres.Settings) (port: Nat): {IO, Fail, Partial} () := Net.real (() =>
   Clock.real (() =>
-    Sql.overPostgres settings Schema.current (() => Http.serveWith (port := port) (request => respond request))))
+    Sql.overPostgres settings Schema.current (notes := noted) (() =>
+      Http.serveWith (port := port) (request => respond request))))
 
 def main (): {IO, Fail, Partial} () := match IO.args () with
   | ["serve", database, port] =>

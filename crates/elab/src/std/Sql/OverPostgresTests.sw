@@ -49,6 +49,17 @@ def Sql.Tests.booking (): {Sql (), Fail} Text := match Throw.toResult (() => Sql
   | Ok seat => "saved: seat ${seat}"
   | Err why => "declined: ${why}"
 
+--| What every new connection is asked before it is used, and a server
+--| that passes: serializable, and no tables, as the schema of these
+--| tests says.
+def Sql.Tests.checked: List Net.Exchange := [
+  Postgres.Tests.hears ["show transaction_isolation"] [Postgres.Tests.gave ["serializable"], Postgres.Tests.ready Idle],
+  Postgres.Tests.hears
+    (Sql.Migrate.catalogueQueries ++ Sql.Verify.queries)
+    ((Sql.Migrate.catalogueQueries ++ Sql.Verify.queries).map (_ => Postgres.Tests.gave [])
+      ++ [Postgres.Tests.ready Idle])
+]
+
 --| Runs `prog` over a connection to a server that keeps to `script` after
 --| the start: what `prog` gave or how the handler failed, and where the
 --| script was left (nowhere, if it was kept to and goodbye said).
@@ -61,7 +72,7 @@ def Sql.Tests.talk (tries: Nat) (script: List Net.Exchange) (prog: () → {Sql (
 def Sql.Tests.talks (tries: Nat) (scripts: List (List Net.Exchange)) (prog: () → {Sql (), Net, Clock, Fail} Text):
     (Text, List Net.Unexpected) :=
   Clock.fixed (Instant.ofSeconds 0) (() =>
-    Net.expecting (scripts.map (script => [Postgres.Tests.hello, ..script])) (() =>
+    Net.expecting (scripts.map (script => [Postgres.Tests.hello, ..Sql.Tests.checked] ++ script)) (() =>
       match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } (tries := tries) prog) with
         | Ok said => said
         | Err why => "failed: ${why}"))
@@ -601,3 +612,62 @@ test "Sql.overPostgres: inside a transaction an add is under a savepoint, and a 
         | Ok said => said
         | Err why => why)
     == ("refused: Taken \"parcels\", then made 8", [])
+
+-- ── The check of every connection ────────────────────────────────────────
+
+--| A schema made from one migration, which the scripted database has
+--| not run: the one stop of its report.
+def Sql.Tests.ahead: Sql.Schema := { tables = [], migrations = [{ number = 1, file = "001-seats.sql", hash = "" }] }
+
+def Sql.Tests.behind: Text :=
+  "the database is behind this program: 001-seats.sql has not been run on it (run the migrations, then start again)"
+
+--| How the handler starts on a server that answers its check as
+--| [`Sql.Tests.checked`] does, with this schema and these accepted
+--| stops: the notes the program was given, what it gave or how the handler
+--| failed, and where the script was left.
+def Sql.Tests.starting (schema: Sql.Schema) (accepted: List Text) (script: List Net.Exchange):
+    ((List Text, Text), List Net.Unexpected) :=
+  Clock.fixed (Instant.ofSeconds 0) (() =>
+    Net.expecting [[Postgres.Tests.hello, ..script]] (() =>
+      State.run ([]: List Text) (() =>
+        match Fail.toResult (() =>
+          Sql.overPostgres Postgres.Tests.desk schema (accepted := accepted) [db := ()] (notes := State.put) (() =>
+            "started")) with
+          | Ok said => said
+          | Err why => "failed: ${why}")))
+
+test "Sql.overPostgres: a database behind the schema's migrations stops the handler at the start, and the connection is closed" :=
+  Sql.Tests.starting Sql.Tests.ahead [] (Sql.Tests.checked ++ [Postgres.Tests.goodbye])
+    == (([], "failed: the database is not what the schema says:\nstop: ${Sql.Tests.behind}"), [])
+
+test "Sql.overPostgres: an accepted stop lets the handler start, and reaches the program as a note" :=
+  Sql.Tests.starting Sql.Tests.ahead [Sql.Tests.behind] (Sql.Tests.checked ++ [Postgres.Tests.goodbye])
+    == ((["accepted: ${Sql.Tests.behind}"], "started"), [])
+
+test "Sql.overPostgres: a connection that is not serializable is refused and closed" :=
+  Sql.Tests.starting { tables = [] } [] [
+    Postgres.Tests.hears ["show transaction_isolation"] [
+      Postgres.Tests.gave ["read committed"],
+      Postgres.Tests.ready Idle
+    ],
+    Postgres.Tests.goodbye
+  ]
+    == (
+      (
+        [],
+        "failed: the connection is not serializable, though it was asked to be: the database, or a pooler in front of it, sets transaction_isolation itself"
+      ),
+      []
+    )
+
+test "Sql.overPostgres: no tries is read as one" :=
+  Sql.Tests.talk 0
+    [
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+      Postgres.Tests.hears Postgres.Tests.insert Postgres.Tests.inserted,
+      Sql.Tests.committed,
+      Postgres.Tests.goodbye
+    ]
+    Sql.Tests.booking
+    == ("saved: seat 1", [])
