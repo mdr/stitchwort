@@ -3,7 +3,7 @@
 //! docs/proposals/error-retry-cost.md).
 //!
 //! A retry is elaborating something again, after it failed or, for the
-//! last, came out in a form to improve. Twenty sites do:
+//! last, came out in a form to improve. Twenty-one sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
@@ -24,6 +24,7 @@
 //! | `by_variables` | an application propagated again with variable propagation off (`propagate`'s `by_variables` arm) |
 //! | `match_carried` | a `match` whose scrutinees overlap, checked again without the hypotheses it only carries along (`check_match_as_match`, SW-7730) |
 //! | `lambda_row` | a lambda whose type isn't written, its row made to hold what the body turned out to need (`check::infer::with_own_row`, SW-7886, SW-7883) |
+//! | `match_apart` | a `match` against its goal as it is, after it failed with the goal's unknowns kept from depending on the matched variables (`matching::apart_from_matched`, SW-8043) |
 //! | `row_order` | the whole body, checked or failed, with each row it worked out given its abilities at once in a written row's order (`rows_in_order`, SW-7986); a rescue is the second body kept, a fail the first run again and kept |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
@@ -72,10 +73,11 @@ pub(crate) enum Site {
     ByVariables,
     MatchCarried,
     LambdaRow,
+    MatchApart,
     RowOrder,
 }
 
-const N: usize = 20;
+const N: usize = 21;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -97,6 +99,7 @@ const NAMES: [&str; N] = [
     "by_variables",
     "match_carried",
     "lambda_row",
+    "match_apart",
     "row_order",
 ];
 
