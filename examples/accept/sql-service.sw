@@ -73,7 +73,7 @@ def Depot.eventOf: Sql.Link Depot Event Parcel := Sql.link "events" (.events) (.
 def Couriers.table: Sql.Table Depot Courier :=
   Sql.table "couriers"
     (.couriers)
-    (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
+    (Sql.Shape.of (id name => { id, name }) |> .with (.id) |> .with (.name))
     (whole := courier => byComputing)
     (key := (.id))
     |> .withReferrer Depot.carriedBy
@@ -81,8 +81,7 @@ def Couriers.table: Sql.Table Depot Courier :=
 def Parcels.table: Sql.Table Depot Parcel :=
   Sql.table "parcels"
     (.parcels)
-    (Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
-      { id, tracking, owner, grams, courier, delivered })
+    (Sql.Shape.of (id tracking owner grams courier delivered => { id, tracking, owner, grams, courier, delivered })
       |> .with (.id)
       |> .with (.tracking)
       |> .with (.owner)
@@ -99,7 +98,7 @@ def Parcels.table: Sql.Table Depot Parcel :=
 def Events.table: Sql.Table Depot Event :=
   Sql.table "events"
     (.events)
-    (Sql.Shape.of ((parcel: Nat) (kind: Text) => { parcel, kind }) |> .with (.parcel) |> .with (.kind))
+    (Sql.Shape.of (parcel kind => { parcel, kind }) |> .with (.parcel) |> .with (.kind))
     (whole := event => byComputing)
     (key := (.parcel))
     |> .withReference Depot.eventOf
@@ -177,7 +176,7 @@ def Parcel.before (other parcel: Parcel): Bool :=
 -- text is what runs.
 def heaviestText: Sql.Checked Schema.current Nat Top := {
   written = Sql.written "with ranked as (select owner, tracking, grams, row_number() over (partition by owner order by grams desc, id) as place from parcels) select owner, tracking, grams from ranked where place <= $1"
-    (Sql.Shape.of ((owner tracking: Text) (grams: Nat) => { owner, tracking, grams })
+    (Sql.Shape.of (owner tracking grams => { owner, tracking, grams })
       |> .column "owner" .owner
       |> .column "tracking" .tracking
       |> .column "grams" .grams),
