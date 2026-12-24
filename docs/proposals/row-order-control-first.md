@@ -149,7 +149,7 @@ stopping abilities, or none, keeps its terms.
 stopping ability beside another check. The trial's `Rules.sw` as on main
 checks unchanged; with `respondSteps` proved from one lemma per handler
 (`docs/reviews/SW-8045/rules-by-handler-lemmas.sw.txt`) it checks too,
-285 lines against 283, each route's proof one line, and the compiler
+286 lines against 284 on main at batch 44, each route's proof one line, and the compiler
 before the change refuses it at the first route. Not measured: the whole
 library, the applications, the hash snapshots (the batch records them).
 
