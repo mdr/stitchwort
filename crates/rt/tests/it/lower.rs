@@ -199,8 +199,9 @@ fn all_examples() -> Vec<PathBuf> {
 }
 
 /// How many tests the sweep over the examples is split into. One test for
-/// all of them ran past nextest's limit on a loaded machine (SW-8158).
-const PARTS: usize = 8;
+/// all of them ran past nextest's ten minutes on a loaded machine, and so did
+/// an eighth of them (165 files, two threads; SW-8158).
+const PARTS: usize = 32;
 
 /// The files of part `part` (from 0) of `all`: every [`PARTS`]th, so the
 /// parts stay the same size as examples are added.
@@ -245,14 +246,38 @@ macro_rules! examples_in_parts {
 }
 
 examples_in_parts! {
-    0: every_example_lowers_part_1_of_8;
-    1: every_example_lowers_part_2_of_8;
-    2: every_example_lowers_part_3_of_8;
-    3: every_example_lowers_part_4_of_8;
-    4: every_example_lowers_part_5_of_8;
-    5: every_example_lowers_part_6_of_8;
-    6: every_example_lowers_part_7_of_8;
-    7: every_example_lowers_part_8_of_8;
+    0: every_example_lowers_part_1_of_32;
+    1: every_example_lowers_part_2_of_32;
+    2: every_example_lowers_part_3_of_32;
+    3: every_example_lowers_part_4_of_32;
+    4: every_example_lowers_part_5_of_32;
+    5: every_example_lowers_part_6_of_32;
+    6: every_example_lowers_part_7_of_32;
+    7: every_example_lowers_part_8_of_32;
+    8: every_example_lowers_part_9_of_32;
+    9: every_example_lowers_part_10_of_32;
+    10: every_example_lowers_part_11_of_32;
+    11: every_example_lowers_part_12_of_32;
+    12: every_example_lowers_part_13_of_32;
+    13: every_example_lowers_part_14_of_32;
+    14: every_example_lowers_part_15_of_32;
+    15: every_example_lowers_part_16_of_32;
+    16: every_example_lowers_part_17_of_32;
+    17: every_example_lowers_part_18_of_32;
+    18: every_example_lowers_part_19_of_32;
+    19: every_example_lowers_part_20_of_32;
+    20: every_example_lowers_part_21_of_32;
+    21: every_example_lowers_part_22_of_32;
+    22: every_example_lowers_part_23_of_32;
+    23: every_example_lowers_part_24_of_32;
+    24: every_example_lowers_part_25_of_32;
+    25: every_example_lowers_part_26_of_32;
+    26: every_example_lowers_part_27_of_32;
+    27: every_example_lowers_part_28_of_32;
+    28: every_example_lowers_part_29_of_32;
+    29: every_example_lowers_part_30_of_32;
+    30: every_example_lowers_part_31_of_32;
+    31: every_example_lowers_part_32_of_32;
 }
 
 /// Each part has its test, and the parts together are every example, each
