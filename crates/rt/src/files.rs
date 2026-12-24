@@ -14,6 +14,7 @@ use std::fs;
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::host::table::Wire;
 
@@ -24,7 +25,10 @@ use crate::host::table::Wire;
 /// (crates/cli/tests/running/files.rs). Where it can't agree: an error of
 /// no `FileError` kind carries Node's words, not Rust's; and a file Node
 /// can't read whole or hold as one string (over about 512 MB of text) is
-/// such an error, where the machine reads up to 4 GB.
+/// such an error, where the machine reads up to 4 GB. And a signal in the
+/// middle of a write leaves the temporary file there: Node runs a signal's
+/// handler only between a program's steps, so one that removed the file
+/// would come too late, and would stop the signal ending a busy program.
 pub const JS: &str = include_str!("files.js");
 
 /// What a path is: `FileKind`.
@@ -160,19 +164,60 @@ pub fn write(path: &Path, text: &str) -> Result<(), Failure> {
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    let mut file = options.open(&temporary).map_err(|e| failure(&e))?;
+    let mut file = {
+        // Made and noted under one lock, so a signal's clean-up
+        // ([`remove_temporaries`]) never misses one that exists.
+        let mut in_hand = in_hand();
+        let file = options.open(&temporary).map_err(|e| failure(&e))?;
+        in_hand.push(temporary.clone());
+        file
+    };
     let written = (|| {
         if let Some(permissions) = existing {
             file.set_permissions(permissions)?;
         }
         file.write_all(text.as_bytes())?;
         file.sync_all()?;
-        fs::rename(&temporary, &target)
+        // Under the lock again: once a signal's clean-up holds it, no
+        // write finishes, so the file is the old one or the new one whole
+        // and the temporary it removed isn't looked for.
+        let mut in_hand = in_hand();
+        let renamed = fs::rename(&temporary, &target);
+        if renamed.is_ok() {
+            in_hand.retain(|path| *path != temporary);
+        }
+        renamed
     })();
     written.map_err(|e| {
+        let mut in_hand = in_hand();
         let _ = fs::remove_file(&temporary);
+        in_hand.retain(|path| *path != temporary);
         failure(&e)
     })
+}
+
+/// The temporary files of the writes in hand: each exists from when it is
+/// made until it is renamed onto its target or removed.
+static IN_HAND: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+fn in_hand() -> MutexGuard<'static, Vec<PathBuf>> {
+    IN_HAND.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Removes the temporary file of each [`write`] in hand, for whoever is
+/// about to let a signal end the process: without this a write cut short
+/// would leave `.NAME.PID-N.tmp` beside its target for the program's next
+/// run to find. The targets are untouched, so each still holds what it did
+/// before its write. No write starts or finishes while the result is
+/// held; hold it until the process ends. For a thread that waits for
+/// signals, not for a signal handler: it takes a lock.
+#[must_use]
+pub fn remove_temporaries() -> impl Sized {
+    let in_hand = in_hand();
+    for temporary in in_hand.iter() {
+        let _ = fs::remove_file(temporary);
+    }
+    in_hand
 }
 
 /// Where a write to `path` goes: the file a link points at, or `path`
@@ -327,6 +372,34 @@ mod tests {
         f.set_len(u64::from(u32::MAX) + 1).unwrap();
         drop(f);
         assert!(matches!(read(&file), Err(Failure::Other(_))));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// What a signal in the middle of a write leaves: the old file, and no
+    /// temporary. The write is stopped where a signal's clean-up would find
+    /// it, with its temporary made and noted and not yet renamed.
+    #[test]
+    fn a_write_cut_short_leaves_the_old_file_and_no_temporary() {
+        let dir = scratch("cut-short");
+        let target = dir.join("out.txt");
+        write(&target, "old").unwrap();
+        let temporary = dir.join(".out.txt.1-0.tmp");
+        fs::write(&temporary, "half of the ne").unwrap();
+        in_hand().push(temporary.clone());
+        let held = remove_temporaries();
+        assert!(!temporary.exists());
+        assert_eq!(fs::read_to_string(&target).unwrap(), "old");
+        // Let go only because the test's process goes on.
+        drop(held);
+        in_hand().retain(|path| *path != temporary);
+        // A write that finishes or fails notes nothing.
+        write(&target, "new").unwrap();
+        assert_eq!(
+            write(&dir.join("missing/a.txt"), "x"),
+            Err(Failure::NotFound)
+        );
+        assert!(in_hand().iter().all(|path| !path.starts_with(&dir)));
+        assert_eq!(list(&dir).unwrap(), [("out.txt".to_string(), Kind::File)]);
         fs::remove_dir_all(&dir).unwrap();
     }
 

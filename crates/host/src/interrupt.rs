@@ -110,7 +110,9 @@ pub(crate) fn clean_up(caught: Signal) -> impl Sized {
     for (_, temporary) in &state.temporaries {
         temporary.remove();
     }
-    state
+    // A running program's `Files.write` in hand: its temporary file goes,
+    // and its target stays as it was.
+    (state, stitchwort_rt::files::remove_temporaries())
 }
 
 /// Blocks the signals that would end the process ([`heeded_signals`]) in

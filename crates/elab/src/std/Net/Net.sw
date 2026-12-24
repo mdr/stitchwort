@@ -206,8 +206,8 @@ def Net.real (prog: () → {Net, IO | e} a): {IO | e} a :=
 
 --| Asks for a clean stop. As it is, a signal that ends a program (SIGTERM,
 --| which `docker stop` and `kill` send, or SIGINT, Ctrl-C; SIGHUP, a
---| terminal closing, and SIGQUIT, Ctrl-\, count too) ends it at
---| once, whatever it was doing. After this the first one asks instead:
+--| terminal closing, and SIGQUIT, Ctrl-\, count too) ends it at once,
+--| whatever it was doing. After this the first one asks instead:
 --| every `accept` from then on answers `Err Stopping`, at once if it was
 --| waiting, and a `Clock.pause` ends early. A serving loop that leaves on
 --| `Stopping` so finishes the caller it has, takes no other, and returns;
@@ -216,7 +216,8 @@ def Net.real (prog: () → {Net, IO | e} a): {IO | e} a :=
 --| time limits are theirs. A loop that would wait long in one asks
 --| [`Net.askedToStop`] between shorter waits.
 --|
---| The program has `within` to do that, at most a day. If it is still
+--| The program has `within` to do that, at most a day, and a quarter of
+--| a second more for `main` to return in. If it is still
 --| running then, or a second signal comes, it is ended as a signal always
 --| ended it (a shell sees 143 for SIGTERM). "Still running" is the whole
 --| program: one that goes on to other work after its serving loop returns

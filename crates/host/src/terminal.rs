@@ -358,7 +358,7 @@ fn wait_for(set: SigSet) -> bool {
                     std::thread::Builder::new()
                         .name("stop-limit".into())
                         .spawn(move || {
-                            std::thread::sleep(limit);
+                            std::thread::sleep(stitchwort_rt::host::stop::end_after(limit));
                             // An ordinary thread, so it may write: which
                             // request outlived the limit, in the
                             // program's own words for it.

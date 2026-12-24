@@ -730,3 +730,80 @@ fn a_main_with_files_io_fail_and_partial_runs_on_each_runner() {
         );
     }
 }
+
+/// Writes two long texts to `out.txt` in turn, without end, saying
+/// `writing` on the error stream before the first.
+#[cfg(unix)]
+const REWRITING: &str = r#"import Std (Files, IO, Nat, Text)
+
+def again: (left: Nat) → (first second: Text) → {Files, IO} ()
+  | Zero, _, _ => IO.print "finished"
+  | Succ less, first, second =>
+    match Files.write ("out.txt".toPath, first) with
+      | Ok _ => again less second first
+      | Err error => IO.print "${error}"
+
+def main(): {IO} () := Files.onDisk (() =>
+  let long := Text.repeat "x" 8000000
+  IO.printError "writing"
+  again 1000000 long (long ++ "y"))
+"#;
+
+/// A program ended by a signal while it writes a file leaves the file whole
+/// (one text or the other) and no temporary file beside it. The signal
+/// comes while the program does nothing but write, so nearly always in the
+/// middle of a write.
+#[cfg(unix)]
+#[test]
+fn a_signal_in_the_middle_of_a_write_leaves_no_temporary_file() {
+    use std::io::{BufRead, BufReader};
+
+    use nix::sys::signal::{Signal, kill};
+    use nix::unistd::Pid;
+
+    let source = work_dir("rewriting-source").join("rewriting.sw");
+    std::fs::write(&source, REWRITING).expect("write the program");
+    for flags in [&[][..], &["--machine"]] {
+        let dir = work_dir("rewriting");
+        let mut command = common::cli_with("run", flags);
+        command
+            .args(["--cache-dir", CACHE])
+            .arg(&source)
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped());
+        let mut child = command.spawn().expect("start stitchwort");
+        let mut said = BufReader::new(child.stderr.take().expect("its error stream"));
+        let mut line = String::new();
+        said.read_line(&mut line).expect("read its first line");
+        assert_eq!(line, "writing\n", "{flags:?}");
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        kill(Pid::from_raw(child.id() as i32), Signal::SIGTERM).expect("signal the program");
+        let status = child.wait().expect("wait for the program");
+        assert_eq!(
+            std::os::unix::process::ExitStatusExt::signal(&status),
+            Some(Signal::SIGTERM as i32),
+            "{flags:?}"
+        );
+        let mut names: Vec<String> = std::fs::read_dir(&dir)
+            .expect("list the folder")
+            .map(|entry| {
+                entry
+                    .expect("an entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        names.sort();
+        assert_eq!(names, ["out.txt"], "{flags:?}");
+        let length = std::fs::metadata(dir.join("out.txt"))
+            .expect("the file")
+            .len();
+        assert!(
+            length == 8_000_000 || length == 8_000_001,
+            "{flags:?}: {length} bytes"
+        );
+    }
+}
