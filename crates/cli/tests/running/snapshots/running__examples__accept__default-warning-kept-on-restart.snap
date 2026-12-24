@@ -1,0 +1,166 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-UNUSED-ABILITY] Hint: `Fail` is declared but never performed
+    ╭─[ accept/default-warning-kept-on-restart.sw:10:15 ]
+    │
+ 10 │ def seven(): {Fail} Nat := 7
+    │               ──┬─  
+    │                 ╰─── nothing here performs `Fail`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/default-warning-kept-on-restart.sw:12:36 ]
+    │
+ 12 │ def fixed (n: Nat) (bonus: Nat := (n + 1; 100)): Nat := match n with
+    │                                    ──┬──  
+    │                                      ╰──── performs nothing
+    │ 
+    │ Note: remove the line, or bind its value with `let` if it's meant for later
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/default-warning-kept-on-restart.sw:15:5 ]
+    │
+ 15 │     k + 1
+    │     ──┬──  
+    │       ╰──── performs nothing
+    │ 
+    │ Note: remove the line, or bind its value with `let` if it's meant for later
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/default-warning-kept-on-restart.sw:21:5 ]
+    │
+ 21 │     k + 2
+    │     ──┬──  
+    │       ╰──── performs nothing
+    │ 
+    │ Note: remove the line, or bind its value with `let` if it's meant for later
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/default-warning-kept-on-restart.sw:27:5 ]
+    │
+ 27 │     k + 3
+    │     ──┬──  
+    │       ╰──── performs nothing
+    │ 
+    │ Note: remove the line, or bind its value with `let` if it's meant for later
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/default-warning-kept-on-restart.sw:30:61 ]
+    │
+ 30 │ def evens (n: Nat) (f: () → {Fail | e} Nat) (start: Nat := (n + 4; 1)): {e} Nat := match n with
+    │                                                             ──┬──  
+    │                                                               ╰──── performs nothing
+    │ 
+    │ Note: remove the line, or bind its value with `let` if it's meant for later
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/default-warning-kept-on-restart.sw:33:5 ]
+    │
+ 33 │     k + 5
+    │     ──┬──  
+    │       ╰──── performs nothing
+    │ 
+    │ Note: remove the line, or bind its value with `let` if it's meant for later
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/default-warning-kept-on-restart.sw:36:60 ]
+    │
+ 36 │ def odds (n: Nat) (f: () → {Fail | e} Nat) (start: Nat := (n + 6; 2)): {e} Nat := match n with
+    │                                                            ──┬──  
+    │                                                              ╰──── performs nothing
+    │ 
+    │ Note: remove the line, or bind its value with `let` if it's meant for later
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/default-warning-kept-on-restart.sw:39:5 ]
+    │
+ 39 │     k + 7
+    │     ──┬──  
+    │       ╰──── performs nothing
+    │ 
+    │ Note: remove the line, or bind its value with `let` if it's meant for later
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/default-warning-kept-on-restart.sw:42:60 ]
+    │
+ 42 │ def ping (n: Nat) (f: () → {Fail | e} Nat) (start: Nat := (n + 8; 1)): {e} Nat := match n with
+    │                                                            ──┬──  
+    │                                                              ╰──── performs nothing
+    │ 
+    │ Note: remove the line, or bind its value with `let` if it's meant for later
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/default-warning-kept-on-restart.sw:45:5 ]
+    │
+ 45 │     k + 9
+    │     ──┬──  
+    │       ╰──── performs nothing
+    │ 
+    │ Note: remove the line, or bind its value with `let` if it's meant for later
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/default-warning-kept-on-restart.sw:51:5 ]
+    │
+ 51 │     k + 10
+    │     ───┬──  
+    │        ╰──── performs nothing
+    │ 
+    │ Note: remove the line, or bind its value with `let` if it's meant for later
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/default-warning-kept-on-restart.sw:54:61 ]
+    │
+ 54 │ def first (n: Nat) (f: () → {Fail | e} Nat) (start: Nat := (n + 11; 1)): {e} Nat := match n with
+    │                                                             ───┬──  
+    │                                                                ╰──── performs nothing
+    │ 
+    │ Note: remove the line, or bind its value with `let` if it's meant for later
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/default-warning-kept-on-restart.sw:57:5 ]
+    │
+ 57 │     k + 12
+    │     ───┬──  
+    │        ╰──── performs nothing
+    │ 
+    │ Note: remove the line, or bind its value with `let` if it's meant for later
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/default-warning-kept-on-restart.sw:60:62 ]
+    │
+ 60 │ def second (n: Nat) (f: () → {Fail | e} Nat) (start: Nat := (n + 13; 2)): {e} Nat := match n with
+    │                                                              ───┬──  
+    │                                                                 ╰──── performs nothing
+    │ 
+    │ Note: remove the line, or bind its value with `let` if it's meant for later
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/default-warning-kept-on-restart.sw:63:5 ]
+    │
+ 63 │     k + 14
+    │     ───┬──  
+    │        ╰──── performs nothing
+    │ 
+    │ Note: remove the line, or bind its value with `let` if it's meant for later
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/default-warning-kept-on-restart.sw:66:61 ]
+    │
+ 66 │ def third (n: Nat) (f: () → {Fail | e} Nat) (start: Nat := (n + 15; 3)): {e} Nat := match n with
+    │                                                             ───┬──  
+    │                                                                ╰──── performs nothing
+    │ 
+    │ Note: remove the line, or bind its value with `let` if it's meant for later
+────╯
+[W-NO-EFFECT] Warning: this line does nothing: it performs no effects, and its value is dropped
+    ╭─[ accept/default-warning-kept-on-restart.sw:69:5 ]
+    │
+ 69 │     k + 16
+    │     ───┬──  
+    │        ╰──── performs nothing
+    │ 
+    │ Note: remove the line, or bind its value with `let` if it's meant for later
+────╯

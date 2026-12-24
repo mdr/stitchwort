@@ -4903,7 +4903,8 @@ impl Elaborator {
         // again when a member with defaults is given another type (below).
         let defaults_start = self.kernel.mark();
         let before_defaults = self.unit.warnings.len();
-        let made = self.group_defaults(members, &ids, &[]);
+        let reported_before_defaults = out.len();
+        let made = self.group_defaults(members, &ids, &[], &mut out);
         if !made.is_empty() {
             out.extend(made);
             return out;
@@ -4971,7 +4972,9 @@ impl Elaborator {
         // Where the bodies begin again when a member is given another type
         // after a body that calls it was checked (below).
         let bodies_start = self.kernel.mark();
-        let reported = out.len();
+        // What is reported before any body, the defaults' warnings included:
+        // a restart keeps it.
+        let mut reported = out.len();
         // The members given a total row so far, each with the place that
         // needed it.
         let mut retyped: Vec<(DefId, Option<Span>)> = Vec::new();
@@ -5051,18 +5054,19 @@ impl Elaborator {
                         if defaulted {
                             bodies.clear();
                             helpers.clear();
-                            out.truncate(reported);
+                            out.truncate(reported_before_defaults);
                             self.attempt.lambda_warnings.take();
                             self.decl.local_helpers.clear();
                             self.keep_nothing_since(defaults_start.clone());
                             self.forget_failed_run();
                             self.unit.warnings.truncate(before_defaults);
                             let total: Vec<DefId> = retyped.iter().map(|(r, _)| *r).collect();
-                            let made = self.group_defaults(members, &ids, &total);
+                            let made = self.group_defaults(members, &ids, &total, &mut out);
                             if !made.is_empty() {
                                 out.extend(made);
                                 return out;
                             }
+                            reported = out.len();
                             index = 0;
                             continue;
                         }
@@ -5343,11 +5347,16 @@ impl Elaborator {
     /// A helper for each default value in the headers of `members` (the
     /// definitions `ids`), those in `total` read with their row variables
     /// total ([`Self::retype_total`]): the errors, none if all were made.
+    ///
+    /// The warnings found in the default values go to `warnings` here, each
+    /// with its own member: left waiting, they would be taken for the first
+    /// body's, and dropped with them when the bodies are checked again.
     fn group_defaults(
         &mut self,
         members: &[(usize, &Decl, &[Decl])],
         ids: &[DefId],
         total: &[DefId],
+        warnings: &mut Vec<(usize, Diagnostic)>,
     ) -> Vec<(usize, Diagnostic)> {
         let mut out = Vec::new();
         for (&(item, signature, _), id) in members.iter().zip(ids) {
@@ -5355,6 +5364,8 @@ impl Elaborator {
             if let Err(d) = self.param_defaults(signature, *id, total.contains(id)) {
                 out.push((item, d));
             }
+            let found = self.attempt.lambda_warnings.take();
+            warnings.extend(found.into_iter().map(|w| (item, w)));
         }
         out
     }
