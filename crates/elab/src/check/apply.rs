@@ -631,21 +631,14 @@ pub(super) fn call_parts(
 }
 
 /// The lambda `lambda`, an argument whose parameter's type `dom` is still
-/// an unknown, so that checking it against `dom` gave `refused` ("this is a
-/// function, but …"): inferred, as `let f := x => …` is, and `dom` solved
-/// with its type. `refused` again if that type doesn't fit after all.
+/// an unknown, so that there is nothing to check it against: inferred, as
+/// `let f := x => …` is, and its type compared with `dom`, which that
+/// solves (or, for an unknown that can't take it, reports as any inferred
+/// argument's mismatch).
 #[inline(never)]
-fn lambda_of_unknown_type(
-    cx: &mut Ctx,
-    lambda: &Expr,
-    dom: &Value,
-    refused: Diagnostic,
-) -> Result<Term> {
-    let (term, found) = infer(cx, lambda)?;
-    match cx.unify(&found, dom)? {
-        true => Ok(term),
-        false => Err(refused),
-    }
+fn lambda_of_unknown_type(cx: &mut Ctx, lambda: &Expr, dom: &Value) -> Result<Term> {
+    let inferred = infer(cx, lambda)?;
+    inferred_against(cx, lambda, inferred, dom, dom)
 }
 
 /// A lambda argument `value` of the application `term` of type `ty`:
@@ -689,21 +682,28 @@ pub(super) fn lambda_arg<'a>(
         // type is, with unknowns for its parameters' and result's types
         // that what comes later settles, and what in its body needs them
         // waits in the queue as under any lambda (SW-7992).
+        //
+        // Decided before anything is tried: a check of a plain lambda
+        // against a bare unknown has only one outcome, the refusal "this
+        // is a function, but …" (`check_value_against`'s last lambda arm).
+        // The one check that does otherwise is of a divergence case's body
+        // in the prelude, which infers by its own rule (`check_special`),
+        // and is left to it.
         let unknown = value.section_name().is_none()
+            && !cx.e.divergence_case_body()
             && matches!(
                 force(&cx.g(), dom.clone())?,
                 Value::Neutral(Head::Meta(_), _)
             );
-        let snapshot = (waits || unknown).then(|| crate::undo::Snapshot::take(cx));
+        if unknown {
+            let value = lambda_of_unknown_type(cx, value, &dom)?;
+            ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &value))?;
+            term = Term::app(term, value);
+            return Ok((term, ty));
+        }
+        let snapshot = waits.then(|| crate::undo::Snapshot::take(cx));
         let value = match (check_arg(cx, &term, value, &dom), snapshot) {
             (Ok(value), _) => value,
-            (Err(e), Some(snapshot)) if unknown && !crate::undo::fatal(&e) => {
-                if e.code != "E-TYPE-MISMATCH" || e.primary_span() != Some(value.span()) {
-                    return Err(e);
-                }
-                snapshot.restore(cx);
-                lambda_of_unknown_type(cx, value, &dom, e)?
-            }
             (Err(e), Some(snapshot)) if e.kind == Kind::CannotInfer && !crate::undo::fatal(&e) => {
                 snapshot.restore(cx);
                 let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
