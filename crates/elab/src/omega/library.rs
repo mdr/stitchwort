@@ -28,6 +28,10 @@ pub(super) struct Lib {
     pub(super) chains: std::cell::Cell<bool>,
     /// Set when a search runs out of depth for its case splits.
     pub(super) too_deep: std::cell::Cell<bool>,
+    /// The goal, when it is `auto` that asks. One that a catch-all arm's marks
+    /// prove by themselves is left unproved, for `auto`'s own step to give
+    /// its much shorter proof (`literal_facts.rs`).
+    pub(super) auto_goal: Option<Value>,
     pub(super) prove: DefId,
     pub(super) prove_eq: DefId,
     pub(super) prove_int_eq: DefId,
@@ -483,6 +487,7 @@ impl Lib {
             record_fields: std::cell::Cell::new(false),
             chains: std::cell::Cell::new(false),
             too_deep: std::cell::Cell::new(false),
+            auto_goal: None,
             prove: def("Std.Omega.prove")?,
             prove_eq: def("Std.Omega.proveEq")?,
             prove_int_eq: def("Std.Omega.proveIntEq")?,

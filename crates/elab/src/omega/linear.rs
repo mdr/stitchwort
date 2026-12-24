@@ -385,12 +385,14 @@ pub(super) fn linear_once(
     }
     let ints: Vec<bool> = quoter.atoms.iter().map(|a| a.int).collect();
     let mut certs: Vec<Cert> = Vec::new();
+    // The facts of the arms ([`arm_facts`]) go after this many others.
+    let stated = quoted.len();
     for neg in negations(goal, sides.as_ref(), n).ok_or_else(too_large)? {
         let mut problem_rows = rows.clone();
         if let Some(neg) = &neg {
             problem_rows.push((Source::NegGoal, neg.clone()));
         }
-        let problem = Problem {
+        let mut problem = Problem {
             n,
             rows: problem_rows,
             cases: cases.clone(),
@@ -411,18 +413,51 @@ pub(super) fn linear_once(
         if lib.record_fields.get() {
             (cx.g().machine.budget).spend(made.get() as u64 * STEPS_PER_ROW)?;
         }
-        // A harder search only after the first has failed, so that every
+        // Harder searches only after the first has failed, so that every
         // proof it finds stays as it is; out of depth, only once chains have
         // failed too ([`super::prove_with_chains`]).
-        let rational = match &refuted {
-            Err(search::Failure::Rational(_)) => true,
-            Err(search::Failure::Depth) => limits.chains,
-            _ => false,
+        let (rational, gave_up) = match &refuted {
+            Err(search::Failure::Rational(_)) => (true, true),
+            Err(search::Failure::Integer(_)) => (false, true),
+            Err(search::Failure::Depth) => (limits.chains, limits.chains),
+            _ => (false, false),
+        };
+        let again = |problem: &Problem| {
+            search::refute_counted(problem, limits.settling(), &std::cell::Cell::new(0))
         };
         let mut refuted = refuted;
         if rational && !quoter.divisions.is_empty() {
-            let made = std::cell::Cell::new(0);
-            refuted = search::refute_counted(&problem, limits.settling(), &made).or(refuted);
+            refuted = again(&problem).or(refuted);
+        }
+        if gave_up && refuted.is_err() {
+            if quoted.len() == stated {
+                let facts = arm_facts(cx, lib, &quoter)?;
+                let left_to_auto = match &lib.auto_goal {
+                    Some(goal) if !facts.is_empty() => crate::literal_facts::proves(cx, goal)?,
+                    _ => false,
+                };
+                if !left_to_auto {
+                    quoted.extend(facts);
+                }
+            }
+            for (f, q) in quoted.iter().enumerate().skip(stated) {
+                if let Some((left, right)) = q.cases(n).ok_or_else(too_large)? {
+                    problem.cases.push(Case {
+                        fact: f,
+                        left,
+                        right,
+                    });
+                }
+            }
+            if quoted.len() > stated {
+                match again(&problem) {
+                    Err(search::Failure::Budget | search::Failure::Depth) => {
+                        quoted.truncate(stated);
+                    }
+                    // Proved, or a model that agrees with the arms' facts.
+                    better => refuted = better,
+                }
+            }
         }
         match refuted {
             Ok(cert) => {
@@ -458,6 +493,26 @@ pub(super) fn linear_once(
             }
         }
     }
+    // Arms' facts have no rows, so a certificate uses one only as cases.
+    let mut split_on = BTreeSet::new();
+    for cert in &certs {
+        used_inputs(
+            cert,
+            &mut BTreeSet::new(),
+            &mut split_on,
+            &mut BTreeSet::new(),
+        );
+    }
+    for &f in split_on.range(stated..) {
+        let prop = quoted[f].fact.prop.clone();
+        let Some(proof) = crate::literal_facts::prove(cx, &prop)? else {
+            return Err(internal(
+                span,
+                format!("no proof of `{}`, a fact of the arm", cx.show(&prop)),
+            ));
+        };
+        quoted[f].fact.proof = proof;
+    }
     emit(
         cx,
         lib,
@@ -470,6 +525,45 @@ pub(super) fn linear_once(
         &certs,
         span,
     )
+}
+
+/// What the `match` arms around the proof say the `Nat` atoms are not:
+/// after `| 10 => …`, the `n` of a catch-all arm is marked apart from 10
+/// (docs/proposals/catch-all-facts.md). There is no hypothesis to read, only
+/// the mark. The proofs are left as `rfl` stand-ins: the search doesn't look
+/// at them, and most searches with such facts fail, so only the ones a
+/// certificate uses are made (`literal_facts::prove`).
+fn arm_facts(cx: &Ctx, lib: &Lib, quoter: &Quoter) -> Result<Vec<Quoted>> {
+    let g = cx.g();
+    let mut facts = Vec::new();
+    for (i, atom) in quoter.atoms.iter().enumerate() {
+        if atom.int {
+            continue;
+        }
+        for k in stitchwort_core::value::apart_of(&atom.value)
+            .numbers(&g)
+            .iter()
+        {
+            let nat = Value::Data(lib.nat, Vec::new().into());
+            let literal = Value::Nat(Rc::new(k.clone()));
+            let equal = values_equal(&nat, &atom.value, &literal);
+            let prop = Term::app(Term::Def(lib.not), cx.quote_folded(&equal)?);
+            facts.push(Quoted {
+                fact: Fact {
+                    kind: Kind::Ne,
+                    int: false,
+                    a: atom.value.clone(),
+                    b: literal,
+                    proof: Term::Refl,
+                    prop: cx.eval(&prop)?,
+                    origin: "the arms above".to_string(),
+                },
+                t: None,
+                sides: Sides::Nat(NTerm::var(i), NTerm::lit(k.clone())),
+            });
+        }
+    }
+    Ok(facts)
 }
 
 /// The facts saying what `x / k` and `x % k` are on `Int`, for a number `k`
