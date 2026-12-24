@@ -257,7 +257,7 @@ The handlers perform `Sql Shop`: `query.fetch` asks, and `write.save` and `add.s
 | `IsMade table column` | the write gives a number that the database makes: use `add` | an insert, a change |
 | `NotMade table` | the table has no `.withMade`: use `insert` | an add |
 
-The last two are mistakes in the program. Import the ones you match on: `import Std.Sql.Clash (Taken)`. A `check` constraint is not among them. The model doesn't know it, and a write that breaks one is a 500. So a handler tests such a thing itself.
+The last two are mistakes in the program. Import the ones you match on: `import Std.Sql.Clash (Taken)`. A `check` constraint is not among them. The model doesn't know it, and a write that breaks one is a 500 that saves nothing. So a handler tests such a thing itself, and answers a 422. An insert is `Taken` only when a row does share a key that the table declares; one that PostgreSQL refuses by any other rule is a 500 too, and the log names the table's constraints.
 
 Anything else that goes wrong with a database is a `Fail`. Let it end the request: the server answers 500, and the caller may ask again.
 
@@ -341,9 +341,9 @@ def Settings.read (): {Env, Fail} Settings :=
 
 <!-- snippet: workshop.sw#main -->
 ```stitchwort
---| What the check of the database noted on connecting, printed before
---| the first request is taken.
-def noted (notes: List Text): {IO} () := notes.forEach (note => IO.print "the database: ${note}")
+--| What the check of the database noted on connecting: before the first
+--| request is taken, and whatever is new when it connects again.
+def noted (notes: List Text): {IO} () := notes.forEach (note => IO.printError "the database: ${note}")
 
 def main (): {IO, Fail, Partial} () := Net.real (() =>
   Entropy.system (() =>
@@ -365,9 +365,9 @@ error: the database is not what the schema says:
 stop: the database has none of this program's tables: run the migrations on it, then start again (the command is `apply HOST PORT USER DATABASE MIGRATIONS`, given to the program that calls `Sql.Migrate.command`)
 ```
 
-That is this chapter's service on an empty database. Where only some of the migrations have run, the list names each file that has not. Differences that can't change what a statement means, such as an extra table or an extra column that may be null, are *notes*, which `notes := noted` prints. A table of the schema that isn't in `Tables.all` is a note too.
+That is this chapter's service on an empty database. Where only some of the migrations have run, the list names each file that has not. Differences that can't change what a statement means, such as an extra table or an extra column that may be null, are *notes*, which `notes := noted` prints. A table of the schema that isn't in `Tables.all` is a note too, and so, in one line, are the checks.
 
-Some things a database can do have no place in the model, and are stops too: a trigger, say, or an exclusion constraint. If you know that one does no harm, give its line, without the `stop: `, to `Sql.overPostgres` as `(accepted := ["…"])`. The model still doesn't know of it: a write that an exclusion constraint refuses is a 500.
+Some things a database can do have no place in the model, and are stops too: a trigger, say, or an exclusion constraint. If you know that one does no harm, give its first line, without the `stop: `, to `Sql.overPostgres` as `(accepted := ["…"])`. The model still doesn't know of it: a write that an exclusion constraint refuses is a 500. To answer it, keep the rule in the program too: a transaction that reads what is in the way before it writes.
 
 **Migrations.** The tables are made by numbered SQL files; this service has one, [examples/workshop/migrations/0001_workshop.sql](examples/workshop/migrations/0001_workshop.sql), two `create table` statements. They are run by a program of their own, [examples/workshop-migrate.sw](examples/workshop-migrate.sw), so that it can run when the service no longer compiles against the old tables:
 
@@ -455,7 +455,9 @@ The first file has run, so it is never edited again. What to do now, in order:
 
 5. Start the new service.
 
-Started before step 4, the new service stops and says that `0002_mechanics.sql` has not been run. Started after it, the old one stops too, because the database is ahead of it.
+Started before step 4, the new service stops and says that `0002_mechanics.sql` has not been run.
+
+**An old copy beside a new migration.** Step 4 can also come first, with the old service still running. It goes on, when it next connects or is started again, beside a migration that only adds what its statements don't meet: a table, a column that may be null or has a default, an index that isn't unique. `0002_mechanics.sql` is one, and `noted` prints `the database is ahead of this program: 0002_mechanics.sql has been run on it, and this program goes on beside what it changed`, then a line for each difference. Beside a new check or a new table that refers to one of its own it goes on too, but a write or a delete those refuse is a 500. Beside anything else it stops: a column dropped, renamed or of another type, a column that must be given, a new unique column. What a migration did to the rows can't be seen, so when one changes what a value means, pounds to pence say, stop the old copies first.
 
 For a build script there is `schema --check`, with the same arguments after it. It writes nothing, and fails if the schema file isn't what the migrations give, which is how a forgotten step 1 is found.
 
@@ -955,6 +957,5 @@ One more, about rows in no order: the model gives them in one order throughout a
 - A column holds text, whole numbers, truth values, moments (`timestamptz`, an `Instant`) or days (`date`, a `Date`), of the years 1 to 9999 and in UTC. There are no decimals, no `uuid`, no `json`, and no `timestamp` without a zone. `schema` leaves a column of another type out of the schema file and says so, and the service can't use it. If such a column must be given and has no default, the service refuses to start.
 - No count of the rows an update or a delete changed, only whether there were any (`setExisting`, `deleteExisting`). For the number, ask for `.total Sql.count` first, in the same transaction.
 - One connection, and one request at a time, as in chapters 12 and 13. To answer more at once, run more copies.
-- Two copies can't be replaced one after the other when a migration comes between: the old one stops working once the database is ahead of it.
 - An add makes one number, and answers nothing else. Two rows that each need one are two adds in one `Sql.transaction`.
 - `Sql.Migrate.command` signs in without a password. For a server that wants one, write the few lines round `Sql.Migrate.files` and `Sql.Migrate.apply` with your own settings.

@@ -6,15 +6,12 @@ import Std (Clock, Entropy, Fail, Http, IO, List, Nat, Net, Postgres, SafeNat, S
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
 import Std.Http.Method (Delete, Get, Post, Put)
 
+@[sql]
 type Booking = { id: Nat, starts: Nat, ends: Nat }
 
 type Room = { bookings: List Booking }
 
-def Bookings.table: Sql.Table Room Booking :=
-  Sql.table "bookings"
-    (.bookings)
-    (Sql.Shape.of (id starts ends => { id, starts, ends }) |> .with (.id) |> .with (.starts) |> .with (.ends))
-    (key := (.id))
+def Bookings.table: Sql.Table Room Booking := Sql.table .bookings (key := .id)
 
 @[json]
 type Asked = { id: SafeNat, starts: SafeNat, ends: SafeNat }

@@ -250,26 +250,22 @@ the service stopped:
   note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
 
 == 16_table_pointing_here: create table notes (id bigint primary key, booking bigint references bookings (id)); insert into notes values (1, 1);
-GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
-POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
-PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+PUT /bookings {"id":2,"starts":31,"ends":41} -> "saved" 200
 DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+bookings and notes afterwards: 1, 2, 3; (1,1)
 said by the old copy as it connected again:
-  500 DELETE /bookings/1: the database is not what the schema says:
-  500 GET /bookings: the database is not what the schema says:
-  500 POST /bookings: the database is not what the schema says:
-  500 PUT /bookings: the database is not what the schema says:
-  note: notes is in the database and not in the schema: the library never touches it
-  note: notes refers to bookings (notes_booking_fkey), and is not in the schema: where a row of it points, a delete or a change of the key that the model saves would be refused
-  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
-  stop: the database is ahead of this program: 0002_16_table_pointing_here.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  500 DELETE /bookings/1: the database refused a statement: error 23503 (notes_booking_fkey)
+  the database: notes is in the database and not in the schema: the library never touches it
+  the database: notes refers to bookings (notes_booking_fkey), and is not in the schema: where a row of notes points at a row of bookings, a delete of that row fails (a 500) and saves nothing, and a change of its key fails (a 500) and saves nothing
+  the database: the database is ahead of this program: 0002_16_table_pointing_here.sql has been run on it, and this program goes on beside what it changed
 another old copy started now:
-the service stopped:
-  error: the database is not what the schema says:
-  stop: the database is ahead of this program: 0002_16_table_pointing_here.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
-  note: notes refers to bookings (notes_booking_fkey), and is not in the schema: where a row of it points, a delete or a change of the key that the model saves would be refused
-  note: notes is in the database and not in the schema: the library never touches it
-  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+the service listens; on standard error:
+  the database: the database is ahead of this program: 0002_16_table_pointing_here.sql has been run on it, and this program goes on beside what it changed
+  the database: notes refers to bookings (notes_booking_fkey), and is not in the schema: where a row of notes points at a row of bookings, a delete of that row fails (a 500) and saves nothing, and a change of its key fails (a 500) and saves nothing
+  the database: notes is in the database and not in the schema: the library never touches it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
 
 == 17_table_inheriting: create table old_bookings () inherits (bookings); insert into old_bookings values (7, 1, 2);
 GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
@@ -495,4 +491,38 @@ the service listens; on standard error:
   the database: bookings: the database's reference owner to people.id is not in the schema, and this program leaves the column null
   the database: bookings.owner is in the database and not in the schema: the library never reads or writes it
   the database: people is in the database and not in the schema: the library never touches it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 28_table_pointing_here_cascade: create table notes (id bigint primary key, booking bigint references bookings (id) on delete cascade); insert into notes values (1, 1), (2, 2);
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+PUT /bookings {"id":2,"starts":31,"ends":41} -> "saved" 200
+DELETE /bookings/1  -> "saved" 200
+bookings and notes afterwards: 2, 3; (2,2)
+said by the old copy as it connected again:
+  the database: notes is in the database and not in the schema: the library never touches it
+  the database: notes refers to bookings (notes_booking_fkey), and is not in the schema: where a row of notes points at a row of bookings, a delete of that row deletes the row of notes too, which nobody asked this program for, and a change of its key fails (a 500) and saves nothing
+  the database: the database is ahead of this program: 0002_28_table_pointing_here_cascade.sql has been run on it, and this program goes on beside what it changed
+another old copy started now:
+the service listens; on standard error:
+  the database: the database is ahead of this program: 0002_28_table_pointing_here_cascade.sql has been run on it, and this program goes on beside what it changed
+  the database: notes refers to bookings (notes_booking_fkey), and is not in the schema: where a row of notes points at a row of bookings, a delete of that row deletes the row of notes too, which nobody asked this program for, and a change of its key fails (a 500) and saves nothing
+  the database: notes is in the database and not in the schema: the library never touches it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 29_table_pointing_here_set_null: create table notes (id bigint primary key, booking bigint references bookings (id) on delete set null); insert into notes values (1, 1), (2, 2);
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+PUT /bookings {"id":2,"starts":31,"ends":41} -> "saved" 200
+DELETE /bookings/1  -> "saved" 200
+bookings and notes afterwards: 2, 3; (1,) (2,2)
+said by the old copy as it connected again:
+  the database: notes is in the database and not in the schema: the library never touches it
+  the database: notes refers to bookings (notes_booking_fkey), and is not in the schema: where a row of notes points at a row of bookings, a delete of that row sets the column in the row of notes to null, which nobody asked this program for, and a change of its key fails (a 500) and saves nothing
+  the database: the database is ahead of this program: 0002_29_table_pointing_here_set_null.sql has been run on it, and this program goes on beside what it changed
+another old copy started now:
+the service listens; on standard error:
+  the database: the database is ahead of this program: 0002_29_table_pointing_here_set_null.sql has been run on it, and this program goes on beside what it changed
+  the database: notes refers to bookings (notes_booking_fkey), and is not in the schema: where a row of notes points at a row of bookings, a delete of that row sets the column in the row of notes to null, which nobody asked this program for, and a change of its key fails (a 500) and saves nothing
+  the database: notes is in the database and not in the schema: the library never touches it
   the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))

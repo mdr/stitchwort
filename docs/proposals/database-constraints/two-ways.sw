@@ -4,6 +4,7 @@
 -- two inserts are defined here, over the library's own `Sql.Table.insert`.
 import Std (Bool, List, Nat, Option, Result, Sql, Text)
 
+@[sql]
 type Booking = { id: Nat, starts: Nat, ends: Nat }
 
 --| The library's clashes and the two new ones.
@@ -20,11 +21,7 @@ type Unmodelled (row: Type) = { refuses: Text → List row → Bool }
 
 type RoomA = { bookings: List Booking, unmodelled: Unmodelled Booking }
 
-def BookingsA.table: Sql.Table RoomA Booking :=
-  Sql.table "bookings"
-    (.bookings)
-    (Sql.Shape.of (id starts ends => { id, starts, ends }) |> .with (.id) |> .with (.starts) |> .with (.ends))
-    (key := (.id))
+def BookingsA.table: Sql.Table RoomA Booking := Sql.table .bookings (key := .id)
 
 def insertA (new: Booking) (room: RoomA): Result RoomA Clash := match (BookingsA.table.insert new).apply room with
   | Err clash => Err (Plain clash)
@@ -37,11 +34,7 @@ def insertA (new: Booking) (room: RoomA): Result RoomA Clash := match (BookingsA
 
 type RoomB = { bookings: List Booking }
 
-def BookingsB.table: Sql.Table RoomB Booking :=
-  Sql.table "bookings"
-    (.bookings)
-    (Sql.Shape.of (id starts ends => { id, starts, ends }) |> .with (.id) |> .with (.starts) |> .with (.ends))
-    (key := (.id))
+def BookingsB.table: Sql.Table RoomB Booking := Sql.table .bookings (key := .id)
 
 --| A database's rule on a table, and what it says, in the author's words.
 type Rule (row: Type) =

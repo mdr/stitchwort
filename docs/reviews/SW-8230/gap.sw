@@ -10,6 +10,7 @@
 import Std (Clock, Entropy, Fail, IO, List, Nat, Net, Postgres, Result, Sql, Text, Throw)
 import Std.Sql.Kind (IntegerKind)
 
+@[sql]
 type Seat = { id: Nat }
 
 type Hall = { seats: List Seat, notes: List Seat }
@@ -22,11 +23,9 @@ def one (name: Text): Sql.Schema.Table := {
   references = []
 }
 
-def shape: Sql.Shape Seat Seat := Sql.Shape.of (id => { id }) |> .with (.id)
+def Seats.table: Sql.Table Hall Seat := Sql.table .seats (key := .id)
 
-def Seats.table: Sql.Table Hall Seat := Sql.table "seats" (.seats) shape (key := (.id))
-
-def Notes.table: Sql.Table Hall Seat := Sql.table "notes" (.notes) shape (key := (.id))
+def Notes.table: Sql.Table Hall Seat := Sql.table .notes (key := .id)
 
 def told (saved: Result () Sql.Clash): Text := match saved with
   | Ok _ => "saved"

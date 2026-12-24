@@ -1,6 +1,6 @@
 # PostgreSQL's own constraints in the model (SW-8230)
 
-Status: a paper for Matt's decisions, nothing here is built. The questions are at the end.
+Status: nothing here is built. One question is Matt's, at the end; the other two are settled for now.
 
 **The problem.** A table in PostgreSQL can carry rules the library doesn't know: a check (`check (starts < ends)`) or an exclusion constraint (`exclude using gist (int8range(starts, ends) with &&)`, "no two bookings overlap"). The model saves a row that the database would refuse. So the tests say 200, the theorems speak of a saved row, and a real caller gets a 500.
 
@@ -16,13 +16,12 @@ Status: a paper for Matt's decisions, nothing here is built. The questions are a
 ## The service today
 
 ```stitchwort
+@[sql]
+type Booking = { id: Nat, starts: Nat, ends: Nat }
+
 type Room = { bookings: List Booking }
 
-def Bookings.table: Sql.Table Room Booking :=
-  Sql.table "bookings"
-    (.bookings)
-    (Sql.Shape.of (id starts ends => { id, starts, ends }) |> .with (.id) |> .with (.starts) |> .with (.ends))
-    (key := (.id))
+def Bookings.table: Sql.Table Room Booking := Sql.table .bookings (key := .id)
 
 def answered (saved: Result () Sql.Clash): {Throw ApiError} Response := match saved with
   | Ok _ => Http.ok "saved"
@@ -38,9 +37,8 @@ The model gets a field that says which constraints refuse which rows. The progra
 ```stitchwort
 type Room = { bookings: List Booking, unmodelled: Sql.Unmodelled Booking }
 
--- in the table's declaration
-    (unmodelled := (.unmodelled))
-    (excludes := ["no_overlap"]) (checks := ["ends_after_start"])
+def Bookings.table: Sql.Table Room Booking :=
+  Sql.table .bookings (key := .id) |> .unmodelledBy .unmodelled ["ends_after_start", "no_overlap"]
 
 -- the handler has two more answers
   | Err (Sql.Clash.Excluded _) => Http.refuse Status.conflict "overlaps" "the room is taken then"
@@ -52,7 +50,7 @@ test "an overlapping booking is a 409" :=
   status (insert over (room ["no_overlap"])) == 409 ∧ status (insert over (room [])) == 201
 ```
 
-The declaration and the handler's lines are a sketch. The test is checked, in [two-ways.sw](database-constraints/two-ways.sw), over a small insert defined there.
+`.unmodelledBy` and the handler's lines are a sketch. The test is checked, in [two-ways.sw](database-constraints/two-ways.sw), over a small insert defined there.
 
 The test shows the weakness. The same booking is a 409 or a 201 depending on what the test's author picks, and nothing connects the pick to overlapping. The test proves that the 409 arm exists, not when it is taken.
 
@@ -60,12 +58,9 @@ The test shows the weakness. The same booking is a 409 or a 201 depending on wha
 
 ```stitchwort
 def Bookings.table: Sql.Table Room Booking :=
-  Sql.table "bookings"
-    … as today …
-    (rules := [
-      Sql.checks "ends_after_start" (booking => booking.starts < booking.ends),
-      Sql.excludes "no_overlap" (one other => one.starts < other.ends && other.starts < one.ends)
-    ])
+  Sql.table .bookings (key := .id)
+    |> .withCheck "ends_after_start" (booking => booking.starts < booking.ends)
+    |> .withExclusion "no_overlap" (one other => one.starts < other.ends && other.starts < one.ends)
 
 test "an overlapping booking is a 409, one that starts as the other ends is saved" :=
   status (insert over { bookings = [late] }) == 409
@@ -75,27 +70,9 @@ theorem savedMeetsNone ∀ (new: Booking) (room after: Room) (saved: insert new 
     room.bookings.any (overlap new) = False
 ```
 
-The handler's two new answers are as in A. The declaration is a sketch. The test and the theorem are checked in two-ways.sw, over a small insert defined there. The theorem can't be stated in A.
+The handler's two new answers are as in A. `.withCheck` and `.withExclusion` are a sketch, in the way `.withUnique` is written today. The test and the theorem are checked in two-ways.sw, over a small insert defined there. The theorem can't be stated in A.
 
-SW-8065 is shortening the declaration. In that form, with `@[sql]` on the record, the rules are most of what is left (a sketch too, since the short form isn't on main):
-
-```stitchwort
-@[sql]
-type Booking = { id: Nat, starts: Nat, ends: Nat }
-
--- A
-def Bookings.table: Sql.Table Room Booking :=
-  Sql.table .bookings (unmodelled := .unmodelled) (excludes := ["no_overlap"]) (checks := ["ends_after_start"])
-
--- B
-def Bookings.table: Sql.Table Room Booking :=
-  Sql.table .bookings (rules := [
-    Sql.checks "ends_after_start" (booking => booking.starts < booking.ends),
-    Sql.excludes "no_overlap" (one other => one.starts < other.ends && other.starts < one.ends)
-  ])
-```
-
-A is shorter here, but what it leaves out is what the constraints say, and a reader has to open the migration to find that. B grows by a line for each constraint, and each line is about bookings.
+A's declaration is shorter, but what it leaves out is what the constraints say, and a reader has to open the migration to find that. B grows by a line for each constraint, and each line is about bookings.
 
 ## The two compared
 
@@ -109,7 +86,7 @@ A is shorter here, but what it leaves out is what the constraints say, and a rea
 | Trusted | nothing more: every choice is covered | that the rule means what the constraint means |
 | Constraint and rule disagree | can't happen | see below |
 
-B reads better by a wide margin, and that weighs heavily: the table declaration is already said to be hard to follow (SW-8065). A adds a concept that has no counterpart in the author's problem.
+B reads better by a wide margin, and that weighs heavily: the table declaration was hard to follow until SW-8065 shortened it, and shouldn't become so again. A adds a concept that has no counterpart in the author's problem.
 
 ## What B trusts, and how little that can be
 
@@ -140,8 +117,11 @@ For an *update* there is no such clause, and PostgreSQL answers 23P01 (or 23505 
 
 Build **B for checks**, with the rule run by the program before the write. It gives a 422 that tests reach by themselves, a fact that theorems can use, and no new trust. Leave exclusion constraints as they are now: refuse to start, or accept by name and keep the rule in a transaction, which is proved. Don't build A.
 
-## Decisions for Matt
+## The decision for Matt
 
-1. **Checks: A, B, or neither?** Recommended: B, the program running the rule itself.
-2. **May a theorem rest on a rule that only the database enforces?** This is `Sql.excludes`. Recommended: no, not while a transaction that reads first gives the same answer with a proof. If yes, it goes on the audit's list and comes with the test helper.
-3. **When?** Recommended: after SW-8065 has settled how a table declaration reads, since B adds a line to it.
+**Checks: A, B, or neither?** Recommended: B, the program running the rule itself.
+
+## Settled
+
+- **May a theorem rest on a rule that only the database enforces?** This is `.withExclusion`. No, for now (the orchestrator's call, 24 Dec 2026): a transaction that reads first gives the same answer with a proof. Were it ever yes, it would go on the audit's list and come with the test helper.
+- **When?** It was to wait for the short table declaration (SW-8065), since B adds a line to it. Batch 55 has that, so B can be built once Matt has decided.

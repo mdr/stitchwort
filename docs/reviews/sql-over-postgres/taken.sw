@@ -10,15 +10,12 @@
 import Std (Bool, Clock, Entropy, Fail, IO, List, Nat, Net, Option, Postgres, Result, Sql, Text)
 import Std.Sql.Kind (IntegerKind, TextKind)
 
+@[sql]
 type Job = { id: Nat, bike: Text, owner: Option Text }
 
 type Shop = { jobs: List Job }
 
-def plain: Sql.Table Shop Job :=
-  Sql.table "jobs"
-    (.jobs)
-    (Sql.Shape.of (id bike owner => { id, bike, owner }) |> .with (.id) |> .with (.bike) |> .with (.owner))
-    (key := (.id))
+def plain: Sql.Table Shop Job := Sql.table .jobs (key := .id)
 
 def table (keys: Text): Sql.Table Shop Job := match keys with
   | "bike" => plain.withUnique (.bike)
