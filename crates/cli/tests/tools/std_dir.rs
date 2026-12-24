@@ -1093,6 +1093,50 @@ fn check_std_prints_warnings_and_lint_hints_on_success() {
     assert!(warning < summary && hint < summary, "{text}");
 }
 
+/// SW-7977: `check --std` checks the tests of the files it names, so a file
+/// it passes has tests `test --std` can run: a test body with a type error
+/// fails the check, on every run (the check cache keeps a file without its
+/// tests, so it mustn't answer for one). A file that only needs the file
+/// with the bad test still checks, as a program that uses it does: the
+/// tests checked are the named files'.
+#[test]
+fn check_std_checks_the_tests_of_the_files_it_names() {
+    let (scratch, std) = broken_std_copy(
+        "check-std-tests",
+        "Option/Option.sw",
+        "\ntest \"Option: a test that doesn't type-check\" := Option.isSome (Some 1) == \"no\"\n",
+    );
+    let dir = std.display().to_string();
+    let check = |target: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .args(["--std-dir", &dir, "check", "--std", target])
+            .env("STITCHWORT_JOBS", "2")
+            .current_dir(&scratch)
+            .stdin(Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        (
+            output.status.code(),
+            String::from_utf8_lossy(&output.stderr).to_string(),
+        )
+    };
+    // Twice: the second run has the first one's cache.
+    for run in ["first", "second"] {
+        let (code, stderr) = check("Option/Option.sw");
+        assert_eq!(code, Some(1), "{run}: {stderr}");
+        assert!(stderr.contains("[E-STD-BROKEN]"), "{run}: {stderr}");
+        assert!(stderr.contains("[E-TYPE-MISMATCH]"), "{run}: {stderr}");
+        // The library's tests are checked, not linted: the file's other
+        // tests compare with `True` and `False`.
+        assert!(!stderr.contains("[L-BOOL-COMPARE]"), "{run}: {stderr}");
+    }
+    let (code, stderr) = check("Option/Lemmas.sw");
+    assert_eq!(code, Some(0), "{stderr}");
+    let (ok, text) = stitchwort_in(&scratch, &["--std-dir", &dir, "check", "ok.sw"]);
+    let _ = std::fs::remove_dir_all(&scratch);
+    assert!(ok, "{text}");
+}
+
 /// SW-3851: a passing `check --std` on a core file prints its warning before
 /// the core summary, without an empty standard-library summary.
 #[test]

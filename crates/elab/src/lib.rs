@@ -4900,14 +4900,13 @@ impl Elaborator {
             return out;
         }
         // Each default's helper, from the header alone, before any body.
-        for (&(item, signature, _), id) in members.iter().zip(&ids) {
-            self.unit.module.item = Some(item);
-            if let Err(d) = self.param_defaults(signature, *id) {
-                out.push((item, d));
-                refused = true;
-            }
-        }
-        if refused {
+        // Where they begin, and the warnings before theirs: they are made
+        // again when a member with defaults is given another type (below).
+        let defaults_start = self.kernel.mark();
+        let before_defaults = self.unit.warnings.len();
+        let made = self.group_defaults(members, &ids, &[]);
+        if !made.is_empty() {
+            out.extend(made);
             return out;
         }
         // A definition with a syntax error: its statement is checked (a
@@ -5043,6 +5042,31 @@ impl Elaborator {
                         let stale = (bodies.iter().chain(&helpers))
                             .flat_map(|(_, body)| body.subterms())
                             .any(|(t, _)| matches!(t, Term::Def(d) if d == id));
+                        // Its defaults' helpers and their table are in terms
+                        // of its parameters by position, and the new type
+                        // has no divergence index among them: the group's
+                        // helpers are made again against the types the
+                        // members have now, and so every body is checked
+                        // again too, as the helpers' numbers may differ.
+                        let defaulted = first && self.tables.param_defaults.contains_key(id);
+                        if defaulted {
+                            bodies.clear();
+                            helpers.clear();
+                            out.truncate(reported);
+                            self.attempt.lambda_warnings.take();
+                            self.decl.local_helpers.clear();
+                            self.keep_nothing_since(defaults_start.clone());
+                            self.forget_failed_run();
+                            self.unit.warnings.truncate(before_defaults);
+                            let total: Vec<DefId> = retyped.iter().map(|(r, _)| *r).collect();
+                            let made = self.group_defaults(members, &ids, &total);
+                            if !made.is_empty() {
+                                out.extend(made);
+                                return out;
+                            }
+                            index = 0;
+                            continue;
+                        }
                         if first && stale {
                             bodies.clear();
                             helpers.clear();
@@ -5315,6 +5339,25 @@ impl Elaborator {
             }
         }
         Ok(id)
+    }
+
+    /// A helper for each default value in the headers of `members` (the
+    /// definitions `ids`), those in `total` read with their row variables
+    /// total ([`Self::retype_total`]): the errors, none if all were made.
+    fn group_defaults(
+        &mut self,
+        members: &[(usize, &Decl, &[Decl])],
+        ids: &[DefId],
+        total: &[DefId],
+    ) -> Vec<(usize, Diagnostic)> {
+        let mut out = Vec::new();
+        for (&(item, signature, _), id) in members.iter().zip(ids) {
+            self.unit.module.item = Some(item);
+            if let Err(d) = self.param_defaults(signature, *id, total.contains(id)) {
+                out.push((item, d));
+            }
+        }
+        out
     }
 
     /// Checks pending definition `id`'s signature again with its row

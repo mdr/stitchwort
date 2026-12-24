@@ -277,6 +277,10 @@ test "++ joins two" := "Host: ".utf8 ++ "example.com".utf8 == "Host: example.com
 test "a number is a pattern for a byte" := (request.span (byte => ¬isLineEnd byte)).fst == "GET /parcels HTTP/1.1".utf8
 test "a length as four bytes, and back" :=
   Bytes.bigEndian (width := 4) 258 == Bytes.fromNats [0, 0, 1, 2] ∧ (Bytes.fromNats [1, 2]).toNatBigEndian == 258
+test "a number too big for its bytes is cut, or refused" :=
+  (Bytes.bigEndian (width := 4) 4294967301).toNatBigEndian == 5
+    ∧ Bytes.bigEndianExact (width := 4) 4294967301 == None
+    ∧ Bytes.bigEndianExact (width := 4) 258 == Some (Bytes.fromNats [0, 0, 1, 2])
 -- end bytes
 
 -- begin graphs

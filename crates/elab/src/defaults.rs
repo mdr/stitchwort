@@ -154,14 +154,24 @@ impl Elaborator {
     /// its body: a helper for each of its header's default values
     /// (docs/proposals/signature-defaults.md §7.1), recorded in its
     /// `Def::param_defaults`.
-    pub(crate) fn param_defaults(&mut self, signature: &Decl, id: DefId) -> Result<()> {
+    ///
+    /// The table and the helpers are in terms of `id`'s parameters by
+    /// position, so they are made against the type it has: `total` says it
+    /// was given the reading with its row variables total
+    /// (`Elaborator::retype_total`), which has no divergence indices.
+    pub(crate) fn param_defaults(
+        &mut self,
+        signature: &Decl,
+        id: DefId,
+        total: bool,
+    ) -> Result<()> {
         let Decl::Signature { ty, defaults, .. } = signature else {
             return Ok(());
         };
         if defaults.iter().all(Option::is_none) {
             return Ok(());
         }
-        let front = self.front_binders(ty)?;
+        let front = self.front_binders(ty, total)?;
         let def = self.kernel.def(id);
         let owner = def.name().clone();
         let telescope = telescope(def.ty());
@@ -222,8 +232,9 @@ impl Elaborator {
 
     /// How many implicit parameters a signature `ty` gets in front of its
     /// written ones: the names bound automatically, each with its
-    /// divergence index if it has one (`signature_type`).
-    fn front_binders(&self, ty: &Expr) -> Result<usize> {
+    /// divergence index if it has one (`signature_type`), and none has one
+    /// in the `total` reading.
+    fn front_binders(&self, ty: &Expr, total: bool) -> Result<usize> {
         let auto = crate::autobind::auto_bound(self, ty)?;
         let indexed = match self
             .kernel
@@ -231,7 +242,7 @@ impl Elaborator {
             .registry()
             .data(stitchwort_core::registry::Builtin::Divergence)
         {
-            Some(_) if !self.decl.total_rows_only.get() => auto.indexed_rows.len(),
+            Some(_) if !total && !self.decl.total_rows_only.get() => auto.indexed_rows.len(),
             _ => 0,
         };
         Ok(auto.names.len() + indexed)
