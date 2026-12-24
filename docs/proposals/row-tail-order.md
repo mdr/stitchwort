@@ -231,6 +231,9 @@ already out of order, with no unknown of its own noted. None was found.
 - *Review.* [SW-7986-row-order-review.md](../reviews/SW-7986-row-order-review.md),
   with its probes. Its first finding, a handler of an ability the row
   around it holds too, is SW-8055.
+- *Since SW-8287* a row argument that repeats an ability its call's type
+  names is given no seed, so it no longer undoes the second check
+  ([loop-rows.md](loop-rows.md)). `served` still keeps its first check.
 - `STITCHWORT_RETRY_METRICS=trace` prints each seed: the place, whether
   it is a lambda's own row or a call's row argument, and the abilities.
 

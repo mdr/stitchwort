@@ -120,12 +120,6 @@ def Sql.Steps [e: Effects] (rule: db → Prop) (prog: () → {Sql db, Fail, Thro
 --| proves either. In a transaction too the body's operations are followed from
 --| their failures. That asks more than is needed there, since nothing of a
 --| transaction with a failure in it is saved.
---|
---| Give a turn that catches a `Fail` a definition of its own, with the
---| handler's abilities written out, and the loop that: `ids.foldLeft 0 clear`.
---| With `Fail.toResult` written in the loop's own function, the loop is given
---| its abilities in another order than the program's, and the laws for loops
---| don't fit it.
 def Sql.StepsThroughFailures [e: Effects] (rule: db → Prop) (prog: () → {Sql db, Fail, Throw r | e} a): Prop :=
   Sql.Stepping.Steps [e := e] True rule prog
 

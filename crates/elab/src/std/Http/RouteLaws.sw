@@ -45,12 +45,9 @@ import Http.Fit (Fits, Refused, NoFit)
 --| `(add by as {…})`, and the route's goal is proved in place.
 --|
 --| With it, `_` for the routes finds the list inside the service, in
---| whatever order its handlers perform their abilities. The exception is a
---| service one of whose handlers handles an ability the service's own row
---| holds too (`Fail.toResult (() => …)` in a handler, when the service's
---| row has `Fail`, as every service's does) and performs two or more
---| abilities besides `Throw` and `Fail`: there the list is not found, and
---| a list with a name is given to the law instead
+--| whatever order its handlers perform their abilities, and whether or not
+--| one of them catches a failure itself (`Fail.toResult (() => …)`). A
+--| list with a name can be given to the law instead
 --| ([`Http.Tests.tallyRoutes`], [`Http.Tests.tallyingGetChangesNothing`]).
 -- A file of its own, so that programs using `Http` don't check these
 -- proofs.
