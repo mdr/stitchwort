@@ -1,5 +1,5 @@
 {
-  "next": 7924,
+  "next": 7929,
   "tickets": [
     {
       "id": 47,
@@ -75886,7 +75886,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-7863's lane: the likeliest next obstacle for people who write handlers. Also let f := .map say with say in {e} ('its row variable isn't part of the enclosing function's abilities'), and the note on a body that needs e total, which blames 'a field of a data type, say' whatever the cause.\n\nBoth on lane/SW-7883, under review: 94d67b9470 (SW-7886) and b296f1c763 (SW-7883). let f := .map say left out: it means changing when a call's row is settled (docs/proposals/row-settling-order.md); writing the lambda works. Model result: Opus, worked, about 40 min of work (74 by the clock, est. 60).\n\nReview: fix first. Sound, nothing accepted before is refused, but an unannotated partial helper fails when called from a match arm or with two typed parameters (an open row never closed). Back with the author, with the cost of nested helpers and a label at the wrong place.\n\nReview's findings fixed at 1d872f3e5e: a partial helper works from a match arm and with two parameters; three nested helpers with a slow proof take about 1 s (9 before). Second look and one clean-up to come. Model result: Opus, needed fixes (an open row), then worked; 51 min (est. 35).\n\nSecond look: sound, and all earlier findings fixed, but closing the row at the let refuses four programs main accepts (a helper later used at a wider row, under {e}). That part comes out: accepting less is Matt's. Three gains go with it unless there is a small way to have both.",
+      "body": "From SW-7863's lane: the likeliest next obstacle for people who write handlers. Also let f := .map say with say in {e} ('its row variable isn't part of the enclosing function's abilities'), and the note on a body that needs e total, which blames 'a field of a data type, say' whatever the cause.\n\nBoth on lane/SW-7883, under review: 94d67b9470 (SW-7886) and b296f1c763 (SW-7883). let f := .map say left out: it means changing when a call's row is settled (docs/proposals/row-settling-order.md); writing the lambda works. Model result: Opus, worked, about 40 min of work (74 by the clock, est. 60).\n\nReview: fix first. Sound, nothing accepted before is refused, but an unannotated partial helper fails when called from a match arm or with two typed parameters (an open row never closed). Back with the author, with the cost of nested helpers and a label at the wrong place.\n\nReview's findings fixed at 1d872f3e5e: a partial helper works from a match arm and with two parameters; three nested helpers with a slow proof take about 1 s (9 before). Second look and one clean-up to come. Model result: Opus, needed fixes (an open row), then worked; 51 min (est. 35).\n\nSecond look: sound, and all earlier findings fixed, but closing the row at the let refuses four programs main accepts (a helper later used at a wider row, under {e}). That part comes out: accepting less is Matt's. Three gains go with it unless there is a small way to have both.\n\nFinal at 4e2d12c82e, merged for batch 26: the row closes only for a helper checked again as partial, so nothing main accepts is refused; m1, m2, i13 and boxFor are refused as on main, with a note to write the helper's type. Model result: Opus, worked after two review rounds.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75949,7 +75949,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-7884's lane (the lending desk's Tool, with lent ≤ owned).\n\nRepro: def Tool.read … := if ok: lent ≤ owned then Some { owned, lent, ok } else None; readBack by rewrite ok (E-REWRITE-MOTIVE), match e: … (E-MATCH-MOTIVE), cases (E-MATCH-MOTIVE), byComputing (E-REFL). Only Decidable.elimEq works and no message names it. Best: rewrite ok and cases take the step themselves when a branch uses the test's own proof. Comes up for every @[json] record with a proof field.\n\nAt 97f796e1ba on lane/SW-7887, for a separate review: rewrite ok, a written match and cases go to the right branch of an if h: p whose branch uses h, only after every existing way fails. No hash moved. Model result: Opus, worked, about 100 min by the clock with builds queued (est. 60).",
+      "body": "From SW-7884's lane (the lending desk's Tool, with lent ≤ owned).\n\nRepro: def Tool.read … := if ok: lent ≤ owned then Some { owned, lent, ok } else None; readBack by rewrite ok (E-REWRITE-MOTIVE), match e: … (E-MATCH-MOTIVE), cases (E-MATCH-MOTIVE), byComputing (E-REFL). Only Decidable.elimEq works and no message names it. Best: rewrite ok and cases take the step themselves when a branch uses the test's own proof. Comes up for every @[json] record with a proof field.\n\nAt 97f796e1ba on lane/SW-7887, for a separate review: rewrite ok, a written match and cases go to the right branch of an if h: p whose branch uses h, only after every existing way fails. No hash moved. Model result: Opus, worked, about 100 min by the clock with builds queued (est. 60).\n\nReviewed at 2393112587: merge. 20 probes, no false statement through; 277 of 296 accept examples have the same digest and the other 17 match batch 24. A failing proof costs 1.5 to 3 times the steps, and a cases that runs out of budget spends it twice. Merged for batch 26.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -76505,6 +76505,81 @@
       ],
       "epic": "microservice",
       "body": "Found by the review of SW-7900; the same on main. evens/odds, each (n: Nat) (f: () → {Fail | e} Nat): {e} Nat, where one runs f under Fail.orElse through a marked record (runJob (MkJob f)), is refused with a message that contradicts itself: this isn't a function ... its type is Nat → (() → {Fail | e} Nat) → {e} Nat. The same function alone (alone in the file) is accepted. Cause not found. Program: /private/tmp/claude-550/s/318779087158/scratchpad/keep-7923/A.sw (project namespace P.A).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7924,
+      "title": "A failed comparison evaluates without its step limit in a very large project: 61 GB on RMismatchDeepFoldedGoal",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "24 Dec: a project of about 570 examples; RMismatchDeepFoldedGoal.deep (examples/reject/mismatch-deep-folded-goal.sw) went past 4,000,000,000 steps with a 191 GB peak footprint on batch 23's compiler, 61 GB on SW-7887's when stopped. Alone, or with one neighbour, 8-17 s and 550 MB. Not shrunk; the cause is open. Use batch 23's compiler, under a footprint cap (scratchpad capped.py; SW-7922).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7925,
+      "title": "After rewrite, match or cases goes into an if's branch, show the goal and messages in terms the reader wrote",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "body": "From SW-7887's review (probes in /private/tmp/claude-550/s/318779087158/scratchpad/keep-7887). 1: rewrite ok then ? still shows the whole if, as do match's arms and rewrite at h; a plain if shows if True = True (s01.sw). 2: messages after it show { holds = True, sound = ... transported along ... }.sound, and a note advises the rewrite just done (f02.sw swapped; check/ctx.rs about line 1527); rewrite ok, ok on one if gives E-REWRITE-MOTIVE mentioning x' (j01.sw). The lane's snapshot rewrite-if-branch-false records both.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7926,
+      "title": "rewrite repeatedly [e (rewrite ok)] fails where the same rule works elsewhere",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "body": "From SW-7887's review (h01.sw in /private/tmp/claude-550/s/318779087158/scratchpad/keep-7887). failure_skips_rule stays on while the rule's own proof is elaborated: set it only around the replacement.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7927,
+      "title": "rewrite goes into nested ifs on one condition in one step, as match and cases do",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7887's review (f03.sw nestOk in /private/tmp/claude-550/s/318779087158/scratchpad/keep-7887): needs rewrite ok, ok; kept_if doesn't go into the branches.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7928,
+      "title": "An unused let whose value is a function that performs isn't solved in an {e} definition",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "body": "From SW-7883's lane; batch 21 does the same. let later := () => match n with | 0 => spin 1 | _ => 2, never used, is E-UNSOLVED; writing later's type avoids it.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
