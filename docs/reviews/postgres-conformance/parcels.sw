@@ -109,12 +109,12 @@ def Events.table: Sql.Table Depot Event := {
 
 def parcelById (id: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .where (Parcels.id.is id)
 
-def parcelsOf (owner: Text) (atLeast: Nat): Sql.Ordered Depot Parcel :=
+def parcelsOf (owner: Text) (atLeast: Nat): Sql.Ordered Depot Parcel Parcel :=
   Parcels.table.all
     |> .where (Parcels.owner.is owner)
     |> .where (Parcels.grams.atLeast atLeast)
-    |> .orderBy Parcels.grams
-    |> .thenBy Parcels.id
+    |> .orderBy Parcels.grams.ascending
+    |> .thenBy Parcels.id.ascending
 
 def book (parcel: Parcel): Sql.Write Depot := Parcels.table.insert parcel
 
@@ -149,7 +149,9 @@ def performSteps: List Sql.Step → {Postgres.Asking, Throw Sql.Clash} ()
       | Some clash => Throw.throw clash
       | None => performSteps rest
 
-def perform (write: Sql.Write db) (): {Postgres.Asking, Throw Sql.Clash} () := performSteps write.steps
+def perform (write: Sql.Write db) (): {Postgres.Asking, Throw Sql.Clash} () := match write.refused with
+  | Some clash => Throw.throw clash
+  | None => performSteps write.steps
 
 def tables: List Postgres.Query :=
   ["drop table if exists events, parcels, couriers",

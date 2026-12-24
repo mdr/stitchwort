@@ -1084,8 +1084,10 @@ impl Context {
 /// The context at `(line, character)` of the standard library's file
 /// `path` (under `std/`: `Nat/Arith.sw`, `core/Decidable.sw`), checked
 /// from source with a probe, so it costs a check of the file and what it
-/// uses. A core file is checked at the session's start, with the rest of
-/// the core, whose joined text holds it. None where no checked expression
+/// uses. A library file's `test`s are checked too (not run), so a
+/// position inside a test's body has an answer; a core file has none. A
+/// core file is checked at the session's start, with the rest of the
+/// core, whose joined text holds it. None where no checked expression
 /// contains the position, or `path` isn't a library file.
 pub fn context_at_std(stack: usize, path: &str, line: u32, character: u32) -> Option<Context> {
     if path.starts_with("core/") {
@@ -1110,7 +1112,9 @@ pub fn context_at_std(stack: usize, path: &str, line: u32, character: u32) -> Op
     let mut session = Session::try_navigable_for_stack(stack).ok()?;
     let offset = offset_at(&file.text, line, character);
     session.elab.probe_context(file.id, offset as u32);
-    let _ = session.elab.check_library_targets(&[path.to_string()]);
+    let _ = session
+        .elab
+        .check_library_targets_with_tests(&[path.to_string()]);
     session.probed(&file.text)
 }
 

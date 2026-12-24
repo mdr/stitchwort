@@ -1,27 +1,49 @@
---| A column as the database has it.
-type Sql.Schema.Column = { name: Text, kind: Sql.Kind, nullable: Bool }
+--| A column as the database has it. `made` says the database numbers
+--| it and refuses a number that is given: `generated always as identity`.
+type Sql.Schema.Column = {
+  name: Text,
+  kind: Sql.Kind,
+  nullable: Bool,
+  made: Bool := False
+}
 
 --| A foreign key as the database has it: `column` holds a value of the
 --| table `target`'s column `key`.
 type Sql.Schema.Reference = { column: Text, target: Text, key: Text }
 
 --| A table as the database has it: its columns, its primary key's
---| columns, the columns of each unique constraint, and its foreign keys.
+--| columns, the columns of each unique constraint, its foreign keys, and
+--| the text of each check, as the database shows it (`CHECK ((grams >
+--| 0))`). The checks are for a reader: nothing compares them.
 type Sql.Schema.Table = {
   name: Text,
   columns: List Sql.Schema.Column,
   key: List Text,
   unique: List (List Text),
-  references: List Sql.Schema.Reference
+  references: List Sql.Schema.Reference,
+  checks: List Text := []
 }
+
+--| A migration a schema was made by: its number, its file's name, and
+--| the hash of its text as the database computes it (SHA-256 of the
+--| UTF-8 bytes, in hex).
+type Sql.Schema.Migration = { number: Nat, file: Text, hash: Text }
 
 --| A database's tables, as data. A program's table values are compared
 --| with it by [`Sql.Table.faults`]; where a schema comes from (written by
 --| hand, or by a tool from the migrations) is not this library's to say.
-type Sql.Schema = { tables: List Sql.Schema.Table }
+--| `migrations` are the files a tool made it from, for [`Sql.verify`] to
+--| compare with what a live database says it has run; a schema written
+--| by hand has none, and then nothing is compared.
+type Sql.Schema = {
+  tables: List Sql.Schema.Table,
+  migrations: List Sql.Schema.Migration := []
+}
 
---| How one column of a table value differs from the schema's table.
-def Sql.Schema.Table.fieldFaults (shape: Sql.Schema.Table) (field: Sql.Field row): List Text :=
+--| How one column of a table value differs from the schema's table;
+--| `made` is whether the table value declares it as numbered by the
+--| database.
+def Sql.Schema.Table.fieldFaults (shape: Sql.Schema.Table) (made: Bool) (field: Sql.Field row): List Text :=
   match shape.columns.find (.name == field.name) with
     | None => ["${shape.name} has no column ${field.name} in the schema"]
     | Some column => [
@@ -30,13 +52,20 @@ def Sql.Schema.Table.fieldFaults (shape: Sql.Schema.Table) (field: Sql.Field row
       if column.nullable
         && !field.nullable => "${shape.name}.${field.name} may be null in the schema, so its type here must be an Option",
       if !column.nullable
-        && field.nullable => "${shape.name}.${field.name} is never null in the schema and an Option here"
+        && field.nullable => "${shape.name}.${field.name} is never null in the schema and an Option here",
+      if column.made
+        && !made => "${shape.name}.${field.name} is numbered by the database in the schema (identity always): declare it with `made` here, or an insert that gives its number is refused",
+      if !column.made
+        && made => "${shape.name}.${field.name} is `made` here and not numbered by the database in the schema: an add, which leaves it out, would not be given a number"
     ]
 
 --| A constraint's columns, for a message.
 def Sql.Schema.listed (columns: List Text): Text := "(${columns.joinWith ", "})"
 
 --| How a table value differs from a schema's table of the same name.
+--| When one column here is not in the schema and one of the schema's, of
+--| the same kind, is not here, they are named together as a likely
+--| rename.
 def Sql.Schema.Table.faults (shape: Sql.Schema.Table) (schema: Sql.Schema) (table: Sql.Table db row): List Text :=
   let names := table.columns.map .name
   let pointing :=
@@ -47,9 +76,24 @@ def Sql.Schema.Table.faults (shape: Sql.Schema.Table) (schema: Sql.Schema) (tabl
   let listed := table.referredBy.map (referrer => (referrer.table, referrer.column))
   let mine: List Sql.Schema.Reference :=
     table.references.map (reference => { column = reference.column, target = reference.target, key = reference.key })
+  let gone := table.columns.filter (field => !(shape.columns.any (.name == field.name)))
+  let unread := shape.columns.filter (column => column.name ∉ names)
+  let differing: List Text := match gone, unread with
+    | [field], [column] =>
+      if field.kind == column.kind then
+        [
+          "${shape.name}.${field.name} is not in the schema, and the schema's ${shape.name}.${column.name} is not among the table's columns: was ${field.name} renamed to ${column.name}?",
+          ..(table.columns.filter (.name != field.name)).flatMap (field =>
+            shape.fieldFaults (table.isMade field.name) field)
+        ]
+      else
+        table.columns.flatMap (field => shape.fieldFaults (table.isMade field.name) field)
+          ++ ["the schema's column ${shape.name}.${column.name} is not among the table's columns"]
+    | _, _ =>
+      table.columns.flatMap (field => shape.fieldFaults (table.isMade field.name) field)
+        ++ unread.map (column => "the schema's column ${shape.name}.${column.name} is not among the table's columns")
   [
-    ..table.columns.flatMap shape.fieldFaults,
-    for column in shape.columns, if column.name ∉ names => "the schema's column ${shape.name}.${column.name} is not among the table's columns",
+    ..differing,
     if names.uniqueDecEq != names => "${shape.name} lists a column twice",
     if table.key.columns
       != shape.key => "the key of ${shape.name} is ${Sql.Schema.listed shape.key} in the schema and ${Sql.Schema.listed table.key.columns} here",
@@ -64,7 +108,8 @@ def Sql.Schema.Table.faults (shape: Sql.Schema.Table) (schema: Sql.Schema) (tabl
 
 --| The ways the table's description and the schema differ, in words:
 --| a missing table or column, a column of another kind, one that may be
---| null on one side only, a key, unique constraint or reference that only
+--| null on one side only or numbered by the database on one side only,
+--| a key, unique constraint or reference that only
 --| one side has, and a reference to this table that its `referredBy`
 --| leaves out (which would let the model delete a row a database
 --| wouldn't). Empty when they agree, so a theorem that

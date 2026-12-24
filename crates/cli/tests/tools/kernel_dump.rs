@@ -483,6 +483,48 @@ fn a_failing_chain_of_rewrites_over_nested_ifs_searches_once_a_level() {
     std::fs::remove_dir_all(&dir).ok();
 }
 
+/// A failing chain `rewrite … then rewrite … then …` whose every level took
+/// a place that fits only by computing while another fits as written (each
+/// would be tried again at that place, SW-7943) makes a constant times as
+/// many searches as it has rules: no second try runs inside another, and a
+/// chain shares a fixed number of them. Counted in searches, not seconds.
+#[test]
+fn a_failing_chain_of_rewrites_with_other_places_searches_once_a_level() {
+    let dir = std::env::temp_dir().join(format!("stitchwort-place-chain-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let searches = |levels: usize| {
+        let chain = "rewrite List.sumCons then ".repeat(levels - 1);
+        let source = format!(
+            "import Std (List)\n\n\
+             theorem bad ∀ (x: Nat) (xs: List Nat): [x, ..xs].sum + 1 = [1, ..xs].sum + x + 1 := \
+             rewrite List.sumCons, List.sumCons then {chain}arithmetic\n"
+        );
+        let path = dir.join(format!("chain{levels}.sw"));
+        std::fs::write(&path, source).expect("write source");
+        let out = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .args(["check", "--no-cache"])
+            .arg(&path)
+            .env("STITCHWORT_TRACE_REWRITE", "bad")
+            .output()
+            .expect("run stitchwort");
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(
+            !out.status.success(),
+            "a false statement checked:\n{stderr}"
+        );
+        assert!(stderr.contains("1 error: in `bad`"), "{stderr}");
+        assert_eq!(stderr.matches("only by computing").count(), 1, "{stderr}");
+        stderr.matches("[rewrite] attempt").count()
+    };
+    let (three, nine) = (searches(3), searches(9));
+    assert!(three > 0, "no search traced");
+    assert!(
+        nine <= 4 * three,
+        "{nine} searches for nine levels against {three} for three"
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
 /// `STITCHWORT_DUMP_KERNEL_RAW=1` prints the dumped terms without sugar: a
 /// decided `if` shows as its helper's call, not `if … then … else …`
 /// (SW-7023).

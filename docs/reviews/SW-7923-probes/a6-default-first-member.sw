@@ -1,5 +1,3 @@
--- expect-error: E-TYPE-MISMATCH
--- Finding 1: this should check, and doesn't (the default is lost when the function is retyped total).
 -- (a) A group whose first member has a default and needs the total row itself (no restart on either binary).
 import Std (Fail, IO, Nat)
 import Std.Effect (Effects)
@@ -20,6 +18,6 @@ def evens (n: Nat) (f: () → {Fail | e} Nat): {e} Nat := match n with
   | 0 => 1
   | Succ k => odds k f + 1
 
-test "seven" := odds 3 seven == 12
+test "seven" := odds 3 seven == 4 ∧ odds 0 seven == 9
 
 def main(): {IO} () := IO.print "${odds 3 seven} ${odds 3 refuse (start := 4)}"

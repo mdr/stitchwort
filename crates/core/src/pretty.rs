@@ -2220,7 +2220,7 @@ impl<'g> Printer<'g> {
                 Prec::Atom,
             ),
             Term::App(..) if let Some(shown) = self.label(names, term) => shown,
-            Term::App(..) if self.made_decision_proof(term) => ("…".into(), Prec::Atom),
+            Term::App(..) if self.is_made_proof(term) => ("…".into(), Prec::Atom),
             // An unknown applied to the variables it may depend on, as
             // its name: those variables are not what the reader cares about.
             Term::App(..)
@@ -3125,7 +3125,7 @@ impl<'g> Printer<'g> {
             && !self.calls.get()
             && matches!(
                 self.g.env.registry().def_builtin(id),
-                Some(Builtin::Append | Builtin::TextAppend)
+                Some(Builtin::Append | Builtin::TextAppend | Builtin::BytesAppend)
             )
         {
             return Some(("++", Prec::Append, lhs, rhs));
@@ -3779,7 +3779,9 @@ impl<'g> Printer<'g> {
             return Some((op, operand, lhs, rhs));
         }
         let op = match reg.def_builtin(*id)? {
-            Builtin::Append | Builtin::TextAppend if !self.calls.get() => "++",
+            Builtin::Append | Builtin::TextAppend | Builtin::BytesAppend if !self.calls.get() => {
+                "++"
+            }
             _ => return None,
         };
         Some((op, Prec::Add, lhs, rhs))
@@ -4543,7 +4545,7 @@ impl<'g> Printer<'g> {
     }
 
     /// [`made_decision_proof`], unless every call is shown as it is.
-    fn made_decision_proof(&self, term: &Term) -> bool {
+    fn is_made_proof(&self, term: &Term) -> bool {
         !self.show_hidden.get() && !self.no_if.get() && made_decision_proof(self.g, term)
     }
 

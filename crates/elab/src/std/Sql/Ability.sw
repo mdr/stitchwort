@@ -1,0 +1,322 @@
+import Sql.Way (Kept, Reversed)
+import Sql.Answer (Known, Cells, Broken)
+import Sql.Mark (Begin, Commit, TakeBack)
+import Sql.Wrong (NoColumn)
+
+--| The `Sql` ability: a program's reads and writes of the database whose
+--| model is `db`. A handler asks with `fetch`, writes with `save`, and
+--| does both as one with [`Sql.transaction`]; what answers is chosen
+--| outside it. [`Sql.onModel`] answers from a `db` value, so a test needs
+--| no database and a theorem about a handler computes.
+--|
+--|   import Std (Fail, Sql, Throw)
+--|   import Std.Sql.Way (Kept)
+--|
+--|   type Courier = { id: Nat, name: Text }
+--|   type Depot = { couriers: List Courier }
+--|
+--|   def Couriers.id: Sql.Column Courier Nat := { name = "id", get = .id, put = r x => { r | id = x } }
+--|   def Couriers.name: Sql.Column Courier Text := { name = "name", get = .name, put = r x => { r | name = x } }
+--|
+--|   def Couriers.table: Sql.Table Depot Courier := {
+--|     name = "couriers",
+--|     shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with Couriers.id |> .with Couriers.name,
+--|     whole = courier => byComputing,
+--|     key = Couriers.id.unique,
+--|     rows = .couriers,
+--|     put = depot rows => { depot | couriers = rows },
+--|     stored = depot rows => byComputing
+--|   }
+--|
+--|   --| Hires a courier, unless one has the number: the names afterwards.
+--|   def hire (courier: Courier): {Sql Depot, Fail, Throw Text} List Text := Sql.transaction (() =>
+--|     match (Couriers.table.insert courier).save with
+--|       | Err _ => Throw.throw "taken"
+--|       | Ok _ => (Couriers.table.all |> .orderBy Couriers.id.ascending).fetch.map .name)
+--|
+--|   def depot: Depot := { couriers = [{ id = 7, name = "Swift" }] }
+--|
+--|   test "hired, on the model" :=
+--|     (Sql.onModel depot Kept (() => Fail.toResult (() => Throw.toResult (() => hire { id = 8, name = "Hare" })))).snd
+--|       == Ok (Ok ["Swift", "Hare"])
+--|
+--|   test "a number that is taken: refused, and the depot as it was" :=
+--|     Sql.onModel depot Kept (() => Fail.toResult (() => Throw.toResult (() => hire { id = 7, name = "Hare" })))
+--|       == (depot, Ok (Err "taken"))
+--|
+--| A row has one `Sql`, of one database: a function can't read two
+--| databases, though each of two functions can read its own.
+--|
+--| Proofs: under [`Sql.onModel`] a read is its meaning and a write is its
+--| `apply` ([`Sql.fetchOnModel`], [`Sql.saveOnModel`]), by computing, so a
+--| theorem about a handler splits on what its reads found and whether its
+--| writes were saved. Whichever [`Sql.Way`] the model answers, it is an
+--| answer a database may give ([`Sql.Query.fetchAllowed`] and its
+--| likes), so a theorem about every allowed answer covers the handler.
+-- docs/proposals/sql-ability.md is the design (SW-7980), and its probes
+-- the evidence. D4201, D4203, D4205, D4208.
+
+--| Which of the answers a database may give the model gives: an unordered
+--| read's rows as the model keeps them, or the other way round. The tied
+--| rows of an ordered read follow it too. A test that passes one way and
+--| not the other leans on an order no database promises.
+type Sql.Way = | Kept | Reversed
+
+--| The rows this way round.
+def Sql.Way.arrange (way: Sql.Way) (rows: List a): List a := match way with
+  | Kept => rows
+  | Reversed => rows.reverse
+
+--| A read: what is sent, what it means on the model (given the way round
+--| the model answers), and how a database's answer is read: its heading
+--| (each column's name and type number) and its rows of texts and nulls.
+--| Every query type becomes one (`query.reading`), and so can SQL text
+--| with a meaning written beside it.
+type Sql.Reading (db: Type) (a: Type) = {
+  statement: Sql.Statement,
+  means: Sql.Way → db → a,
+  read: List (Text, Nat) → List (List (Option Text)) → Result a Sql.Unread
+}
+
+--| What a handler answers a read with: the model's state and the way
+--| round it answers (a model reads nothing back), or a database's heading
+--| and rows.
+type Sql.Answer (db: Type) =
+  | Known (state: db) (way: Sql.Way)
+  | Cells (heading: List (Text, Nat)) (rows: List (List (Option Text)))
+  | Broken (why: Text) -- a real database gave no answer; the model never says this
+
+--| What only [`Sql.transaction`] holds, and every [`Sql.Mark`] carries: a
+--| program can't make one, so it can't begin or end a transaction by
+--| hand. That is what lets a real database's handler run a transaction
+--| again: between a transaction's marks there is only the body
+--| `Sql.transaction` was given, whose row is closed.
+--|
+--| It is an abstract type with nothing to read. A handler of [`Sql`]
+--| written outside the library is passed marks and may pass them on. One
+--| written to keep a mark, or the `Sql.Closed` in it, and perform it
+--| later does begin a transaction by hand: that is not shut, and such a
+--| program has no promise from a database's handler.
+abstract type Sql.Closed = | Token
+
+--| A transaction's edges: its start, its end with everything saved, and
+--| its end with everything it saved taken back. Each needs a
+--| [`Sql.Closed`], so only [`Sql.transaction`] makes them.
+type Sql.Mark =
+  | Begin (closed: Sql.Closed)
+  | Commit (closed: Sql.Closed)
+  | TakeBack (closed: Sql.Closed)
+
+--| The operations, which are the library's own: a program reads with
+--| `fetch`, writes with `save` and joins them with [`Sql.transaction`].
+--| `ask` is a read. `write` saves all of a write or none of it, and
+--| answers the constraint that refused it. `add` does the same for an
+--| insert whose key the database makes, and answers the number made.
+--| `mark` is a transaction's
+--| edge; marks nest, an inner `TakeBack` undoing only what was saved
+--| since its own `Begin`.
+--|
+--| Each can also answer that the database is broken (`Broken`, or `Err`
+--| with the reason), which `fetch`, `save` and [`Sql.transaction`] turn
+--| into a `Fail` where the program asked. Only a real database's handler
+--| answers so: [`Sql.onModel`] never does.
+ability Sql (db: Type) where
+  ask: Sql.Statement → {Sql db} Sql.Answer db
+  write: Sql.Write db → {Sql db} Result (Result () Sql.Clash) Text
+  add: Sql.Add db → {Sql db} Result (Result Nat Sql.Clash) Text
+  mark: Sql.Mark → {Sql db} Result () Text
+
+--| The read's answer. Fails only on a real database: when it is broken,
+--| or when what it sends back doesn't read as the read's rows (the tables
+--| have changed under the program).
+def Sql.Reading.fetch (reading: Sql.Reading db a): {Sql db, Fail} a := match Sql.ask reading.statement with
+  | Known state way => reading.means way state
+  | Cells heading rows =>
+    match reading.read heading rows with
+      | Ok answer => answer
+      | Err unread => Fail.fail "the database's answer doesn't read: ${unread.words}"
+  | Broken why => Fail.fail why
+
+--| Reads a database's rows one by one with `read`: the first row that
+--| doesn't fit is the answer, and a row that isn't as long as the heading
+--| is reported as a missing column of `name`.
+def Sql.Reading.rowsRead (name: Text) (read: List Sql.Cell → Result row Sql.Unread)
+    (heading: List (Text, Nat)) (rows: List (List (Option Text))):
+    Result (List row) Sql.Unread :=
+  Result.traverse rows (values =>
+    match Sql.Cell.zip heading values with
+      | Some cells => read cells
+      | None => Err { table = name, column = "", wrong = NoColumn })
+
+--| The read of a statement that answers rows in no order: on the model,
+--| `rows` arranged the model's way.
+def Sql.Reading.unordered (statement: Sql.Statement) (name: Text)
+    (rows: db → List row) (read: List Sql.Cell → Result row Sql.Unread):
+    Sql.Reading db (List row) :=
+  { statement, means = way state => way.arrange (rows state), read = Sql.Reading.rowsRead name read }
+
+--| The query as a read.
+def Sql.Query.reading (query: Sql.Query db row): Sql.Reading db (List row) :=
+  Sql.Reading.unordered query.statement query.table query.rows query.read
+
+--| A join, or anything else to choose from, as a read of all its rows.
+def Sql.From.reading (from: Sql.From db row): Sql.Reading db (List row) :=
+  Sql.Reading.unordered from.statement from.name from.rows from.read
+
+--| A finished select (chosen columns, a total, `any`) as a read.
+def Sql.Rows.reading (rows: Sql.Rows db row): Sql.Reading db (List row) :=
+  Sql.Reading.unordered rows.statement "the answer" rows.rows rows.read
+
+--| The ordered rows as a read: tied rows come the model's way round.
+def Sql.Ordered.reading (ordered: Sql.Ordered db row out): Sql.Reading db (List out) := {
+  statement = ordered.statement,
+  means = way state => ordered.cut ((way.arrange (ordered.rows state)).sortOn ordered.rank),
+  read = Sql.Reading.rowsRead ordered.name ordered.read
+}
+
+--| The groups as a read.
+def Sql.Groups.reading (groups: Sql.Groups db k t): Sql.Reading db (List (Sql.Group k t)) :=
+  Sql.Reading.unordered groups.statement groups.name groups.rows groups.read
+
+--| The query's rows, in an order that means nothing: order the query, or
+--| sort them, before leaning on it.
+def Sql.Query.fetch (query: Sql.Query db row): {Sql db, Fail} List row := query.reading.fetch
+
+--| All the rows of a join, in an order that means nothing.
+def Sql.From.fetch (from: Sql.From db row): {Sql db, Fail} List row := from.reading.fetch
+
+--| The select's rows, in an order that means nothing. A total is a list
+--| of one.
+def Sql.Rows.fetch (rows: Sql.Rows db row): {Sql db, Fail} List row := rows.reading.fetch
+
+--| The rows in their order, cut to the limit; tied rows either way round.
+def Sql.Ordered.fetch (ordered: Sql.Ordered db row out): {Sql db, Fail} List out := ordered.reading.fetch
+
+--| The groups, in an order that means nothing.
+def Sql.Groups.fetch (groups: Sql.Groups db k t): {Sql db, Fail} List (Sql.Group k t) := groups.reading.fetch
+
+--| Saves the write, all of it or none: `Err` is the constraint that
+--| refused it, and then nothing of it was saved. Outside a transaction it
+--| is a transaction of its own.
+def Sql.Write.save (write: Sql.Write db): {Sql db, Fail} Result () Sql.Clash := (Sql.write write).orFail
+
+--| Saves the add, all of it or none, and answers the number the database
+--| made for the new row. Nothing is promised of the number but that no
+--| row had it: run a test on the model both ways round, which make
+--| different numbers ([`Sql.Way.gap`]).
+def Sql.Add.save (add: Sql.Add db): {Sql db, Fail} Result Nat Sql.Clash := (Sql.add add).orFail
+
+--| How far above the rows' numbers the model makes a new one: a
+--| different number each way, so a test that names a number passes one
+--| way and not the other.
+def Sql.Way.gap: (way: Sql.Way) → Nat
+  | Kept => 0
+  | Reversed => 1
+
+--| [`Sql.transaction`] given what it marks its edges with. A program has
+--| no [`Sql.Closed`] to call it with; it is here for theorems, which meet
+--| it through [`Sql.Closed.aroundIs`].
+def Sql.transactionWith (closed: Sql.Closed) (body: () → {Sql db, Fail, Throw r} a): {Sql db, Fail, Throw r} a :=
+  (Sql.mark (Begin closed)).orFail
+  match Fail.toResult (() => Throw.toResult body) with
+    | Ok (Ok value) =>
+      (Sql.mark (Commit closed)).orFail
+      value
+    | Ok (Err refusal) =>
+      (Sql.mark (TakeBack closed)).orFail
+      Throw.throw refusal
+    | Err why =>
+      let _ := Sql.mark (TakeBack closed)
+      Fail.fail why
+
+--| [`Sql.transaction`], where a [`Sql.Closed`] can be made.
+def Sql.Closed.around (body: () → {Sql db, Fail, Throw r} a): {Sql db, Fail, Throw r} a :=
+  Sql.transactionWith Sql.Closed.Token body
+
+--| Every transaction is [`Sql.transactionWith`] one [`Sql.Closed`]: how a
+--| theorem about a handler with a transaction in it gets at what the
+--| transaction does. The model never looks at the `Sql.Closed`, so the
+--| handler computes once the goal is rewritten with this:
+--| `match Sql.Closed.aroundIs with | Witness closed same => rewrite same then …`.
+theorem Sql.Closed.aroundIs: ∃ (closed: Sql.Closed) => ∀ [db r a: Type] (body: ()
+      → {Sql db, Fail, Throw r} a) => Sql.Closed.around body = Sql.transactionWith closed body :=
+  Witness Sql.Closed.Token (body => byComputing)
+
+--| Runs `body` as one transaction: what it saved is kept when it returns,
+--| and taken back when it throws or fails, the refusal or failure then
+--| going on to the caller. Only the database, `Fail` and the body's own
+--| `Throw` may happen inside, so a body can be run again from its start
+--| with nothing done twice outside the database; a real database's
+--| handler does so when the transaction meets another
+--| (docs/reviews/serializable-rerun.md). A theorem about a body may
+--| therefore take it to have run alone.
+--|
+--| A transaction inside another joins it: its refusal takes back only
+--| its own writes.
+--|
+--| On a real database it fails, with `Fail`, when the database breaks
+--| under it: then nothing of it was saved, unless the failure says that
+--| nobody knows (the connection was lost while it was being committed).
+def Sql.transaction (body: () → {Sql db, Fail, Throw r} a): {Sql db, Fail, Throw r} a := Sql.Closed.around body
+
+--| The model as [`Sql.onModel`] holds it: the state now, the state to go
+--| back to for each transaction that is open (innermost first), and the
+--| way round it answers.
+type Sql.World (db: Type) = { now: db, kept: List db, way: Sql.Way }
+
+--| The world after a transaction's edge. A `Commit` or `TakeBack` with no
+--| transaction open changes nothing.
+def Sql.World.marked (world: Sql.World db): (mark: Sql.Mark) → Sql.World db
+  | Begin _ => { world | kept = [world.now, ..world.kept] }
+  | Commit _ => { world | kept = world.kept.drop 1 }
+  | TakeBack _ =>
+    match world.kept with
+      | [] => world
+      | [before, ..rest] => { world | now = before, kept = rest }
+
+--| Answers `prog` from the model, starting at `start`: the state left,
+--| then the result. A read is its meaning on the state now, arranged
+--| `way` round; a write is its `apply`, and a refused one changes
+--| nothing; a transaction that throws or fails leaves the state it began
+--| with. The model never meets a conflict and is never down, so a test
+--| on it doesn't see a transaction run twice or a database's `Fail`.
+def Sql.onModel (start: db) (way: Sql.Way) (prog: () → {Sql db | e} a): {e} (db, a) :=
+  let go: Sql.World db → {e} (db, a) :=
+    handle prog() with
+      | return result => world => (world.now, result)
+      | Sql.ask statement, resume => world => resume (Known world.now world.way) world
+      | Sql.write write, resume => world =>
+        match write.apply world.now with
+          | Ok after => resume (Ok (Ok ())) { world | now = after }
+          | Err clash => resume (Ok (Err clash)) world
+      | Sql.add add, resume => world =>
+        match add.run world.way.gap world.now with
+          | Ok saved => resume (Ok (Ok saved.fst)) { world | now = saved.snd }
+          | Err clash => resume (Ok (Err clash)) world
+      | Sql.mark mark, resume => world => resume (Ok ()) (world.marked mark)
+  go { now = start, kept = [], way }
+
+--| What a transaction's edge is listed as by [`Sql.recording`].
+def Sql.Mark.word: (mark: Sql.Mark) → Text
+  | Begin _ => "begin"
+  | Commit _ => "commit"
+  | TakeBack _ => "take back"
+
+--| Passes every operation on to the handler outside, and lists what was
+--| sent, in order: each statement's text, and `begin`, `commit` or
+--| `take back` for a transaction's edges. For a test of what a handler
+--| sends: `(Sql.onModel depot Kept (() => Sql.recording work)).snd.fst`.
+def Sql.recording (prog: () → {Sql db | e} a): {Sql db | e} (List Text, a) :=
+  let go: List Text → {Sql db | e} (List Text, a) :=
+    handle prog() with
+      | return result => sent => (sent, result)
+      | Sql.ask statement, resume => sent => resume (Sql.ask statement) (sent ++ [statement.text])
+      | Sql.write write, resume => sent => resume (Sql.write write) (sent ++ write.steps.map (.statement.text))
+      | Sql.add add, resume => sent =>
+        let answer := Sql.add add
+        let after := match answer with
+          | Ok (Ok key) => add.rest key
+          | _ => []
+        resume answer (sent ++ (add.before ++ add.steps ++ after).map (.statement.text))
+      | Sql.mark mark, resume => sent => resume (Sql.mark mark) (sent ++ [mark.word])
+  go []

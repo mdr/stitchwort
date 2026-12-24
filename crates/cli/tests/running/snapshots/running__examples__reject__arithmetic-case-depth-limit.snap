@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `7 ≤ x0 + y0 + x1 + y1 + x2 + y2 + x3 + y3 + x4 + y4 + x5 + y5 + x6 + y6`
+    ╭─[ reject/arithmetic-case-depth-limit.sw:17:3 ]
+    │
+ 17 │   arithmetic
+    │   ─────┬────  
+    │        ╰────── limit reached: the search stopped before finishing
+    │ 
+    │ Note 1: facts: `x0 ≠ y0` (h0), `x1 ≠ y1` (h1), `x2 ≠ y2` (h2), `x3 ≠ y3` (h3), `x4 ≠ y4` (h4), `x5 ≠ y5` (h5), `x6 ≠ y6` (h6)
+    │ 
+    │ Note 2: atoms: `x0`, `y0`, `x1`, `y1`, `x2`, `y2`, `x3`, `y3`, `x4`, `y4`, `x5`, `y5`, … and 2 more atoms joined to the goal (left out for length: `--full-goals` lists them)
+    │ 
+    │ Note 3: limit reached: `arithmetic` splits facts with two cases (`a ≠ b`, a subtraction, `min`, `max`) at most 6 levels deep (not counting the first 64 splits with a case that is contradicted at once), and these facts need more; nothing is claimed about the goal. Settle some first (`match` on a comparison, or a lemma for part of the goal)
+────╯

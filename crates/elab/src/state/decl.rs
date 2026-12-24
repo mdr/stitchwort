@@ -80,6 +80,9 @@ pub(crate) struct Decl {
     /// the arms that were reached: those dropped and never reached are
     /// `W-UNREACHABLE` (`families.rs`).
     pub(crate) arm_reach: RefCell<families::ArmReach>,
+    /// While a `match`'s cases are checked: the arms whose body has failed
+    /// in one of them (`FailedArms` in `lib.rs`).
+    pub(crate) failed_arms: RefCell<crate::FailedArms>,
     /// The literals in the declaration's own type that took their default
     /// (`Nat`, `Rat`) when the header was finished, before the body was
     /// checked: a mismatch in the body that shows one says so
@@ -478,6 +481,10 @@ pub(crate) struct Decl {
     /// source wrote `!=` (SW-3125). Unlike [`Self::builds`], a declaration's
     /// type keeps it visible while its body is checked.
     pub(crate) ne_ascii: RefCell<Vec<Span>>,
+    /// What the goal `rewrite`s being checked noted of the places their
+    /// rules took, for the second try at another place and the note on a
+    /// failure (`rewrite.rs`, `as_written_first`): empty outside them.
+    pub(crate) rewrite_places: RefCell<crate::rewrite::Places>,
     /// The failed instance the last instance search reached, if any: a
     /// derive records it so a use waits for it (SW-3078).
     pub(crate) failed_instance: RefCell<Option<DefId>>,
@@ -580,6 +587,7 @@ impl Decl {
             matches_shown: _,
             sides_capture,
             arm_reach,
+            failed_arms,
             header_literals,
             bool_result_hints,
             no_propagation,
@@ -658,6 +666,7 @@ impl Decl {
             kept_by_a_check,
             builds,
             ne_ascii,
+            rewrite_places,
             failed_instance,
             taken_proofs,
             search_rows,
@@ -665,6 +674,7 @@ impl Decl {
         let fields = [
             ("sides_capture", sides_capture.borrow().is_empty()),
             ("arm_reach", arm_reach.borrow().is_empty()),
+            ("failed_arms", failed_arms.borrow().is_empty()),
             ("header_literals", header_literals.borrow().is_empty()),
             ("bool_result_hints", bool_result_hints.borrow().is_empty()),
             ("no_propagation", no_propagation.get() == 0),
@@ -752,6 +762,7 @@ impl Decl {
             ("kept_by_a_check", kept_by_a_check.borrow().is_empty()),
             ("builds", builds.borrow().is_empty()),
             ("ne_ascii", ne_ascii.borrow().is_empty()),
+            ("rewrite_places", rewrite_places.borrow().is_empty()),
             ("failed_instance", failed_instance.borrow().is_none()),
             ("taken_proofs", taken_proofs.borrow().is_empty()),
             ("search_rows", search_rows.borrow().is_none()),

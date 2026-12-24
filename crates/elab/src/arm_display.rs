@@ -908,6 +908,13 @@ pub(crate) fn case_note(cx: &Ctx) -> Option<(usize, Option<String>)> {
     Some((cases, case))
 }
 
+/// Whether `error`, from an arm's right-hand side, is reported for the
+/// arm's first failing case alone ([`in_case`]): an open goal is shown in
+/// each case, and a fatal error is not the arm's.
+pub(crate) fn first_case_only(error: &stitchwort_syntax::Diagnostic) -> bool {
+    error.code != crate::goals::UNFINISHED && !crate::undo::fatal(error)
+}
+
 /// `error` from the arm's right-hand side, saying which case it is in when
 /// the arm is checked in several: its first failing case is the one
 /// reported.
@@ -915,7 +922,7 @@ pub(crate) fn in_case(
     cx: &Ctx,
     error: stitchwort_syntax::Diagnostic,
 ) -> stitchwort_syntax::Diagnostic {
-    if error.code == crate::goals::UNFINISHED || crate::undo::fatal(&error) {
+    if !first_case_only(&error) {
         return error;
     }
     if error
