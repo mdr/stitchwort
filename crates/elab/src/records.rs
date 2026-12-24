@@ -145,7 +145,7 @@ impl Elaborator {
                 for k in 0..np {
                     let param_ty = &self.kernel.data(d).params()[k].1;
                     types.push(eval(&self.ev(), &env, param_ty)?);
-                    env.push(Value::var(k));
+                    env.push(Value::var_unmarked(k));
                 }
                 let fields = self.kernel.data(d).ctors()[c].fields.len();
                 for i in 0..fields {
@@ -165,7 +165,7 @@ impl Elaborator {
                         pending.push(ty.clone());
                     }
                     types.push(ty);
-                    env.push(Value::var(env.len()));
+                    env.push(Value::var_unmarked(env.len()));
                 }
             }
         }
