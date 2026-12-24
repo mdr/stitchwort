@@ -144,6 +144,30 @@ Docs are read from the declaration's file as it is, when they are shown. They ar
 
 **Coverage** (below) is a target only for std. In application code a low "documented" figure is no problem, and a doc written to raise it is noise (SW-1100 changes the report to match).
 
+### Examples in the library's docs
+
+A longer example in a standard library doc is a code block: lines indented two spaces past the doc's text, after a blank `--|` line (or a fenced block, between two ```` ``` ```` lines). The `doc_examples` tests (`crates/cli/tests/tools/doc_examples.rs`, SW-7704) check them, so an example can't drift from the library:
+
+```
+--| Reading the environment.
+--|
+--|   import Std (Env)
+--|
+--|   def port (): {Env} Nat := ((Env.get "PORT").flatMap .toNat).getOr 8080
+--|
+--|   test "the port can be set" := Env.fixed [("PORT", "9000")] port == 9000
+ability Env where
+```
+
+- **A block that starts with a declaration is checked** (`def`, `type`, `test`, `theorem`, `instance`, `ability`, `interface`, `opaque` or an attribute, after any `import` lines): it must compile as a program would write it, with the `import` lines it needs (`import Std (Fail)`, and `import Std.Fail (need)` for a short name), and its `test`s must pass. State what an example gives as a `test`, not as a bare `expr == value` line after the definitions, which doesn't parse there.
+- **A block with `…` in it is a sketch**, and isn't read: something is left out. Use it for an elided body (`(options => …)`), or say what the program supplies in a comment line: ``-- … the program's own `Ask` and `quote` ``. Prefer a few more lines that make the example whole.
+- **A block that starts with an expression is a sketch too**: the shape of one call, such as `Parse.loop (() => if more() then Some (item()) else None)`.
+- **One library file's checked blocks are one module**, in order: a later example may use an earlier one's names, and two can't define the same name (one `main` a file). Each block still carries the imports it needs, since `stitchwort doc` shows it alone; a later block's imports are read with the first's, and repeating one is fine.
+- A failure names the library file and the doc comment's own line. To run it: `nix develop -c task test:one -- -E 'package(stitchwort-cli) & binary(tools) & test(/doc_examples::/)'` (about 7 s with the library in the check cache, up to a minute without).
+- Four files' examples are not read yet (`NOT_YET` in the test: `Http/Serve.sw`, `Json/Codec.sw`, `Net/Net.sw`, `Parse/Tokens.sw`).
+
+Only the standard library's docs are read; a project's are not. One-line examples in backticks inside a sentence aren't checked either: for those, a `test` or `…Example` theorem named after the definition is shown with it by `stitchwort doc` (below) and is checked like any other.
+
 ### Entry points
 
 There is no annotation for an entry point: a function is one when its type can be run (SW-2561; D3452, Matt, 9 November 2026). The type is `()` to `()`, with abilities among `IO`, `Fail` and `Partial`, so exactly these five:
