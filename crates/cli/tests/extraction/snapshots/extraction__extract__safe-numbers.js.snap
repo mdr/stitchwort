@@ -781,18 +781,6 @@ const $Std$dDecEq$d$gdecide = (v1) => {
   return v2;
 };
 const $Std$dDecEq$ddecide = (v1) => v1;
-const $Std$dSafeNat$dvalue = (v0) => {
-  const v1 = v0;
-  return v1;
-};
-const $Std$dSafeInt$dvalue = (v0) => {
-  const v1 = v0;
-  return v1;
-};
-const $Std$dSafeNat$dofNat = (v0) => ($Std$dNat$dleq(v0, 9007199254740991n).tag === "True" ? { tag: "Some", value: v0 } : { tag: "None" });
-const $Std$dSafeInt$dofInt = (v0) => ($Std$dNat$dleq($Std$dInt$dnatAbs(v0), 9007199254740991n).tag === "True" ? { tag: "Some", value: v0 } : { tag: "None" });
-const $Std$dSafeNat$dinstDecEq = ((v0) => ((v1) => ($Std$dNat$dequal(v0, v1).tag === "True" ? { tag: "True" } : { tag: "False" })));
-const $Std$dSafeInt$dinstDecEq = ((v0) => ((v1) => ($Std$dInt$ddecEq(v0, v1).tag === "True" ? { tag: "True" } : { tag: "False" })));
 const $Std$dList$dmap$e = (v4, v5) => {
   let s4 = v4, s5 = v5;
   let h$ = null, l$ = null, k$ = null;
@@ -844,6 +832,18 @@ const $Std$dText$dlength = (t) => {
   }
   return BigInt(n);
 };
+const $Std$dSafeNat$dvalue = (v0) => {
+  const v1 = v0;
+  return v1;
+};
+const $Std$dSafeInt$dvalue = (v0) => {
+  const v1 = v0;
+  return v1;
+};
+const $Std$dSafeNat$dofNat = (v0) => ($Std$dNat$dleq(v0, 9007199254740991n).tag === "True" ? { tag: "Some", value: v0 } : { tag: "None" });
+const $Std$dSafeInt$dofInt = (v0) => ($Std$dNat$dleq($Std$dInt$dnatAbs(v0), 9007199254740991n).tag === "True" ? { tag: "Some", value: v0 } : { tag: "None" });
+const $Std$dSafeNat$dinstDecEq = ((v0) => ((v1) => ($Std$dNat$dequal(v0, v1).tag === "True" ? { tag: "True" } : { tag: "False" })));
+const $Std$dSafeInt$dinstDecEq = ((v0) => ((v1) => ($Std$dInt$ddecEq(v0, v1).tag === "True" ? { tag: "True" } : { tag: "False" })));
 const $Main$daddSafe = (v0, v1) => $Std$dSafeNat$dofNat($Std$dNat$dadd(v0, v1));
 const $Main$dnegateSafe = (v0) => $Std$dSafeInt$dofInt($Std$dInt$dneg(v0));
 const $Main$dtoSafe = $Std$dSafeNat$dofNat;
