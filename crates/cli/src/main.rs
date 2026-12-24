@@ -951,14 +951,16 @@ enum Command {
         /// The targets are standard library files or folders, not a
         /// project's: `Nat/Arith.sw`, `Nat` or `Std.Nat.Arith`. Runs the
         /// `test`s declared in those files only (not those of the files
-        /// they need), on the reference evaluator, after checking them in
-        /// full without the check cache, so it takes seconds to a minute.
+        /// they need), after checking them in full without the check
+        /// cache, so it takes seconds to a minute. They run on the
+        /// reference evaluator unless `--machine` or `--native` (with
+        /// `--verbose`, if wanted) says otherwise; no results are cached.
         /// From the library `--std-dir` names (or the usual one). Takes
         /// `--only` and `--json`
         #[arg(
             long,
             requires = "targets",
-            conflicts_with_all = ["project", "reference", "machine", "native", "verify_cache"]
+            conflicts_with_all = ["project", "verify_cache"]
         )]
         std: bool,
     },
@@ -2104,9 +2106,6 @@ fn assume_std_for_library_paths(cli: &mut Cli) {
             targets,
             std,
             project: None,
-            reference: false,
-            machine: false,
-            native: false,
             verify_cache: false,
             ..
         } if !*std && !targets.is_empty() => {
@@ -2293,10 +2292,24 @@ fn run(mut cli: Cli) -> ExitCode {
             targets,
             only,
             json,
+            machine,
+            native,
+            verbose,
             std: true,
             ..
         } => test_std(
             &targets,
+            match (machine, native) {
+                (true, _) => StdTestRunner::Machine,
+                (_, true) => StdTestRunner::Native { verbose },
+                // `--verbose` is about native code, which isn't the default
+                // here as it is for a project.
+                _ if verbose => {
+                    eprintln!("error: with `--std`, `--verbose` needs `--native`");
+                    return ExitCode::from(2);
+                }
+                _ => StdTestRunner::Reference,
+            },
             &TestOutput {
                 only: only.as_deref(),
                 json,
@@ -4734,12 +4747,34 @@ fn test(
     }
 }
 
+/// What runs `test --std`'s tests: the reference evaluator unless a flag
+/// names another, since the library's tests are also what the other runners
+/// are compared against.
+#[derive(Clone, Copy)]
+enum StdTestRunner {
+    Reference,
+    /// `--machine`: a test the machine can't lower or finish runs on the
+    /// reference evaluator, as a program's does.
+    Machine,
+    /// `--native`: a test native code can't run goes to the machine.
+    Native {
+        /// `--verbose`: say what ran natively.
+        #[cfg_attr(not(feature = "native"), allow(dead_code))]
+        verbose: bool,
+    },
+}
+
 /// `test --std`: the tests declared in the library files `target` names,
 /// not those of the files they need. The library is checked in full
 /// without the check cache (it skips a file's tests), which the tests of
-/// library files need.
+/// library files need. No result is cached, on any runner.
 #[inline(never)]
-fn test_std(targets: &[String], output: &TestOutput) -> ExitCode {
+fn test_std(targets: &[String], runner: StdTestRunner, output: &TestOutput) -> ExitCode {
+    #[cfg(not(feature = "native"))]
+    if matches!(runner, StdTestRunner::Native { .. }) {
+        eprintln!("error: {NO_NATIVE_FEATURE}");
+        return ExitCode::FAILURE;
+    }
     let mut session = new_session(false);
     session.elab.options.library_tests = true;
     let files = match session.elab.check_library_targets(targets) {
@@ -4755,7 +4790,21 @@ fn test_std(targets: &[String], output: &TestOutput) -> ExitCode {
         output.only.is_none_or(|n| n == test.name)
             && named.contains(session.sources.get(test.span.file).name.as_str())
     };
-    let results = session.run_library_tests_where(&Cache::disabled(), keep);
+    let cache = Cache::disabled();
+    let results = match runner {
+        StdTestRunner::Reference => session.run_library_tests_where(&cache, keep),
+        StdTestRunner::Machine => session.run_library_tests_fast_where(&cache, keep),
+        #[cfg(feature = "native")]
+        StdTestRunner::Native { verbose } => {
+            let native = NativeTestCompiler {
+                verbose,
+                cache: None,
+            };
+            session.run_library_tests_native_where(&cache, keep, &native)
+        }
+        #[cfg(not(feature = "native"))]
+        StdTestRunner::Native { .. } => unreachable!("refused above"),
+    };
     let code = output.print(&session, &results, true, true, 0);
     discard(session);
     if results.is_empty() {

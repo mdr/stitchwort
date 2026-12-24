@@ -113,6 +113,78 @@ fn test_std_runs_one_library_namespace_s_tests() {
     assert!(stderr.contains("E-STD-TARGET"), "stderr:\n{stderr}");
 }
 
+/// `test --std` takes `--machine` and `--native` (SW-7993): a library
+/// file's tests, handlers included, run on each with the outcomes the
+/// reference evaluator gives, and a failing test fails the command with
+/// status 1 on each. The failing test is added to a copy of the library.
+#[test]
+fn test_std_runs_on_the_machine_and_as_native_code() {
+    let scratch = scratch_dir("std-runners");
+    let std = scratch.join("std");
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+        &std,
+    );
+    let dir = std.display().to_string();
+    // What each runner made of the file's tests: the exit status, and each
+    // test's name and outcome.
+    let outcomes = |runner: Option<&str>| {
+        let mut args = vec!["--std-dir", &dir, "test", "--std", "Fail/Fail.sw", "--json"];
+        args.extend(runner);
+        let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .args(args)
+            .env_remove("STITCHWORT_STD_DIR")
+            .env("STITCHWORT_JOBS", "2")
+            .stdin(Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let json: serde_json::Value = serde_json::from_slice(&output.stdout)
+            .unwrap_or_else(|e| panic!("{runner:?}: {e}; stderr:\n{stderr}"));
+        let tests: Vec<(String, String)> = json["tests"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{runner:?}: no tests in {json}"))
+            .iter()
+            .map(|t| {
+                (
+                    t["name"].as_str().unwrap_or_default().to_string(),
+                    t["outcome"].as_str().unwrap_or_default().to_string(),
+                )
+            })
+            .collect();
+        (output.status.code(), json["ok"].as_bool(), tests)
+    };
+    // Native code is in every test build (docs/testing.md, "Features").
+    let runners = [None, Some("--machine"), Some("--native")];
+
+    let passing = runners.map(outcomes);
+    let (code, ok, tests) = &passing[0];
+    assert_eq!((*code, *ok), (Some(0), Some(true)), "{tests:?}");
+    assert!(tests.len() > 3, "{tests:?}");
+    assert!(tests.iter().all(|(_, outcome)| outcome == "passed"));
+    assert_eq!(passing[1], passing[0], "--machine");
+    assert_eq!(passing[2], passing[0], "--native");
+
+    let file = std.join("Fail/Fail.sw");
+    let mut source = std::fs::read_to_string(&file).unwrap();
+    source.push_str(
+        "\ntest \"SW-7993 fails\" := Fail.toOption (() => (Fail.fail \"x\": Nat)) == Some 1\n",
+    );
+    std::fs::write(&file, source).unwrap();
+    let failing = runners.map(outcomes);
+    let _ = std::fs::remove_dir_all(&scratch);
+    let (code, ok, tests) = &failing[0];
+    assert_eq!((*code, *ok), (Some(1), Some(false)), "{tests:?}");
+    assert_eq!(tests.len(), passing[0].2.len() + 1);
+    let failed: Vec<&str> = (tests.iter())
+        .filter(|(_, outcome)| outcome == "failed")
+        .map(|(name, _)| name.as_str())
+        .collect();
+    assert_eq!(failed, ["SW-7993 fails"]);
+    assert_eq!(failing[1], failing[0], "--machine");
+    assert_eq!(failing[2], failing[0], "--native");
+}
+
 /// `check --std NonEmptyList/Time.sw` loads a time analysis that asks about
 /// the array natives while `Array`'s file hasn't loaded: a debug build
 /// asserted that compiler code used a library built-in too early (SW-6195).
