@@ -187,6 +187,11 @@ pub fn cut_to(text: &str, limit: usize) -> String {
     cut
 }
 
+/// Whether `term` is a text written out: every character known.
+pub fn is_text(g: &Ev, term: &Term) -> bool {
+    text_chars(g, term).is_some()
+}
+
 /// The characters of a text.
 fn text_chars(g: &Ev, term: &Term) -> Option<Vec<char>> {
     let is = |b: Builtin, d| g.env.registry().is_data(b, d);
