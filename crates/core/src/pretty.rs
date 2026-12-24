@@ -2150,7 +2150,7 @@ impl<'g> Printer<'g> {
             }
             // The annotation isn't shown, as for `Ann`.
             Term::Let(x, _, v, b, _, _) => {
-                let value = self.print(names, v, Prec::Arrow);
+                let value = self.let_value(names, v);
                 let x = binder(x, names, b);
                 names.push(x.clone());
                 let body = self.print(names, b, Prec::Arrow);
@@ -4167,43 +4167,25 @@ impl<'g> Printer<'g> {
         let Term::Lam(x, Icit::Explicit, body, _) = rest.strip_loc() else {
             return None;
         };
-        if let Some(value) = self.returned(body)
-            && matches!(value.strip_loc(), Term::Var(0))
-        {
-            return Some(self.go(names, first));
-        }
-        // A `let` as the value would take the rest for its own body.
-        let first = match self.print(names, first, Prec::Arrow) {
-            inner if inner.starts_with("let ") => format!("({inner})"),
-            first => first,
-        };
         let x = lambda_binder(x, names, body);
         names.push(x.clone());
         let body = self.print(names, body, Prec::Arrow);
         names.pop();
+        // The rest only returns the result: `Done r`, shown `r`, however the
+        // compiler wrapped it.
+        if body == *x {
+            return Some(self.go(names, first));
+        }
+        let first = self.let_value(names, first);
         Some((format!("let {x} := {first}; {body}"), Prec::Arrow))
     }
 
-    /// The value `v` that a computation which only returns is made from:
-    /// `Done v`, `doneIn e v` or `doneD d e v`.
-    fn returned<'t>(&self, comp: &'t Term) -> Option<&'t Term> {
-        let registry = self.g.env.registry();
-        match comp.strip_loc() {
-            Term::Ctor(d, c, fields) if registry.ctor(Builtin::Done) == Some((*d, *c)) => {
-                match &fields[..] {
-                    [value] => Some(value),
-                    _ => None,
-                }
-            }
-            call @ Term::App(..) => match explicit_spine(call) {
-                (Term::Def(id), args) => match args[..] {
-                    [_, value] if registry.is_def(Builtin::DoneIn, *id) => Some(value),
-                    [_, _, value] if registry.is_def(Builtin::DoneD, *id) => Some(value),
-                    _ => None,
-                },
-                _ => None,
-            },
-            _ => None,
+    /// The value of a `let` as shown. One that is itself a `let` gets
+    /// brackets: bare, it would take the outer `let`'s body for its own.
+    fn let_value(&self, names: &mut Vec<Name>, value: &Term) -> String {
+        match self.print(names, value, Prec::Arrow) {
+            inner if inner.starts_with("let ") => format!("({inner})"),
+            value => value,
         }
     }
 
