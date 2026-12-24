@@ -345,6 +345,29 @@ fn an_edited_ability_below_checks_what_uses_it_again() {
     assert_eq!((s.namespace_hits, s.namespace_misses), (0, 2), "{s:?}");
 }
 
+/// Where an ability sorts in a row is worked out where it is declared and
+/// kept with it (`RowOrder`): `Quit` only stops, so it comes before `Log`
+/// though it is named after it. `B`, edited and checked against `A` read
+/// from the cache, must put the two in the order a check without the
+/// cache does ([`after_edit`] compares the two results, terms and all); a
+/// declaration that lost its place on the way would give `B` other rows.
+#[test]
+fn an_ability_read_from_the_cache_sorts_where_it_did() {
+    let a = "namespace A\n\nimport Std (Empty)\n\n\
+             ability Quit where\n  quit: () → {Quit} Empty\n\n\
+             ability Log where\n  log: Nat → {Log} ()\n";
+    let b = "namespace B\n\nimport A (Log, Quit)\n\n\
+             def both (n: Nat): {Log, Quit} Nat :=\n  Log.log n\n  n\n\n\
+             def twice (n: Nat): {Quit, Log} Nat := both n + both n\n";
+    let edited = b.replace("both n + both n", "both n + both (n + 1)");
+    let s = after_edit(
+        "digest-row-order",
+        &[("src/A.sw", a), ("src/B.sw", b)],
+        &[("src/B.sw", &edited)],
+    );
+    assert_eq!((s.namespace_hits, s.namespace_misses), (1, 1), "{s:?}");
+}
+
 #[test]
 fn an_edited_field_default_below_checks_what_uses_it_again() {
     let base = format!("{A}\ntype Style = {{ width: Nat := 80 }}\n");

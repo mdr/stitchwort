@@ -1,7 +1,6 @@
 -- Chapter 13: a rule over every request of a service that keeps state,
--- by `Http.Routes.everyRespond`. The first route's proof decides what its
--- handler decides, in place: a lemma about `bumpAnswer` stated on its own
--- doesn't fit the route's goal (examples/reject/moved-rows-print-alike.sw).
+-- by `Http.Routes.everyRespond`. The first route's proof is the lemma
+-- about its handler, `bumpGrows`.
 import Std (Fail, Http, State, Throw)
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
 import Std.Http.Method (Get, Post)
@@ -20,6 +19,12 @@ def respond (request: Request): {Throw ApiError, Fail, State Nat} Response :=
     request
 
 -- begin rule
+theorem bumpGrows ∀ (request: Request) (count by: Nat):
+    count ≤ (State.run count (() => Http.answer (_ => bumpAnswer by) request)).fst :=
+  match by == 0 with
+    | True => arithmetic
+    | False => arithmetic
+
 theorem respondGrows ∀ (request: Request) (count: Nat):
     count ≤ (State.run count (() => Http.answer respond request)).fst :=
   Http.Routes.everyRespond _ request
@@ -29,12 +34,7 @@ theorem respondGrows ∀ (request: Request) (count: Nat):
     cases
     (allowed => cases)
     (
-      Http.Route.onKeeps _ _ _ _ _
-        (by =>
-          match by == 0 with
-            | True => arithmetic
-            | False => arithmetic)
-        (error bad => cases),
+      Http.Route.onKeeps _ _ _ _ _ (by => bumpGrows request count by) (error bad => cases),
       Http.Route.fixedKeeps _ _ _ _ _ cases,
       ()
     )

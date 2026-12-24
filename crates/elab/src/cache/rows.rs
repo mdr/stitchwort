@@ -13,7 +13,7 @@ use stitchwort_syntax::Span;
 use super::codec::{Read, bad};
 use super::{Body, Encoding};
 use crate::TestDecl;
-use crate::effects::AbilityInfo;
+use crate::effects::{AbilityInfo, RowOrder};
 use crate::interfaces::{InstanceInfo, InstanceParam, InterfaceInfo};
 use crate::lift::MatchColumns;
 use crate::reading::{ReadingInfo, TestHead};
@@ -265,8 +265,9 @@ impl Codec for AbilityInfo {
         for op in &self.ops {
             e.str(op);
         }
-        e.w.bool(self.order.0);
-        e.str(&self.order.1);
+        e.w.bool(self.order.resumes);
+        e.w.bool(self.order.outside_library);
+        e.str(&self.order.path);
     }
     fn decode(b: &mut Body<'_>) -> Read<Self> {
         let name = b.string()?;
@@ -275,7 +276,11 @@ impl Codec for AbilityInfo {
         let elim = b.def()?;
         let k = b.count()?;
         let ops = (0..k).map(|_| b.string()).collect::<Read<_>>()?;
-        let order = (b.r.bool()?, b.string()?);
+        let order = RowOrder {
+            resumes: b.r.bool()?,
+            outside_library: b.r.bool()?,
+            path: b.string()?,
+        };
         Ok(AbilityInfo {
             name,
             op_data,
