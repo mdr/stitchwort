@@ -328,3 +328,109 @@ theorem Sql.Ordered.allowedSorted ∀ (ordered: Sql.Ordered db row out) (state: 
     ∃ (whole: List row) => List.Sorted ordered.inOrder whole ∧ answer = whole.map ordered.shown :=
   match allowed with
     | Witness whole (Both isWhole cut) => Witness whole (Both isWhole.right (rewrite unlimited at cut then cut))
+
+-- What is written is read back, for each reader beside a table's
+-- (`Sql.Table.readWritten`). "Written" is the cells a database sends for
+-- a value the library wrote: a field's `cell`, a total's `cell`.
+
+--| The law for each cell: a value's cell, whatever its column is called,
+--| is read back as the value. Every reader below is this, once a cell.
+theorem Sql.Stored.cellBack ∀ [auto stored: Sql.Stored a] (x: a) (name: Text):
+    Sql.Stored.cell { name, number = stored.kind.number, text = (stored.write x).sent } = Ok x :=
+  let typed: stored.kind.takes stored.kind.number = True := cases
+  rewrite typed, stored.back x
+
+--| A total's cell is read back as the total.
+theorem Sql.Total.readBack ∀ (total: Sql.Total row a) (name: Text) (x: a): total.read (total.cell name x) = Ok x :=
+  Sql.Stored.cellBack [stored := total.stored] x name
+
+--| The one row of a total over all rows is read back: the cell for what
+--| the model answers reads as that answer.
+theorem Sql.From.totalReadBack ∀ (from: Sql.From db row) (total: Sql.Total row a) (state: db) (name: Text):
+    (from.total total).read [total.cell name (total.of (from.rows state))] = Ok (total.of (from.rows state)) :=
+  rewrite total.readBack name (total.of (from.rows state))
+
+--| A shape reads the cells written for a record, and nothing over, as
+--| `again` of it.
+theorem Sql.Shape.wholeWritten ∀ (shape: Sql.Shape row f) (table: Text) (r: row):
+    shape.whole table (shape.fields.map (.cell r)) = Ok (shape.again r) :=
+  let law := shape.law table r []
+  rewrite List.appendNil (shape.fields.map (.cell r)) at law then (rewrite law)
+
+--| Chosen columns are read back: the cells written for a row's chosen
+--| values read as what the model answers for that row. One line whatever
+--| the columns, nullable or not: the shape carries the law cell by cell.
+theorem Sql.From.selectReadBack ∀ (from: Sql.From db row) (choice: Sql.Choice row out) (r: row):
+    (from.select choice).read (choice.shape.fields.map (.cell r)) = Ok (choice.shape.again r) :=
+  choice.shape.wholeWritten from.name r
+
+--| A join's row is read back: where each side reads its own cells, the
+--| join reads the left cells followed by the right as the pair.
+theorem Sql.Query.joinReadBack ∀ (left: Sql.Query db a) (right: Sql.Query db b) (on: Sql.On a b) (l: a)
+    (r: b) (leftCells rightCells: List Sql.Cell)
+    (wide: leftCells.length = left.columns.length)
+    (readLeft: left.read leftCells = Ok l)
+    (readRight: right.read rightCells = Ok r):
+    (left.join right on).read (leftCells ++ rightCells) = Ok { left = l, right = r } :=
+  rewrite <- wide, List.takeAppend leftCells rightCells, List.dropAppend leftCells rightCells, readLeft, readRight
+
+--| A left join's row with a right row is read back with it: the right
+--| cells are not those of no row.
+theorem Sql.Query.leftJoinReadBack ∀ (left: Sql.Query db a) (right: Sql.Query db b) (on: Sql.On a b) (l: a)
+    (r: b) (leftCells rightCells: List Sql.Cell)
+    (wide: leftCells.length = left.columns.length)
+    (readLeft: left.read leftCells = Ok l)
+    (there: on.absent rightCells = False)
+    (readRight: right.read rightCells = Ok r):
+    (left.leftJoin right on).read (leftCells ++ rightCells) = Ok { left = l, right = Some r } :=
+  rewrite <- wide,
+      List.takeAppend leftCells rightCells,
+      readLeft,
+      <- wide,
+      List.dropAppend leftCells rightCells,
+      there,
+      readRight
+
+--| A left join's row with no right row is read back with `None`.
+theorem Sql.Query.leftJoinReadNone ∀ (left: Sql.Query db a) (right: Sql.Query db b) (on: Sql.On a b)
+    (l: a) (leftCells rightCells: List Sql.Cell)
+    (wide: leftCells.length = left.columns.length)
+    (readLeft: left.read leftCells = Ok l)
+    (none: on.absent rightCells = True):
+    (left.leftJoin right on).read (leftCells ++ rightCells) = Ok { left = l, right = None } :=
+  rewrite <- wide, List.takeAppend leftCells rightCells, readLeft, <- wide, List.dropAppend leftCells rightCells, none
+
+--| A written value that is not null is sent as a text, not as a null.
+theorem Sql.Value.sentOfPresent ∀ (value: Sql.Value) (present: value.isNull = False): value.sent.isNone = False :=
+  match value with
+    | Sql.Value.Words text => byComputing
+    | Sql.Value.Whole number => byComputing
+    | Sql.Value.Flag flag => byComputing
+
+--| The cells written for a right row that was found are not those of no
+--| row: the column the join is on has a value, since a null goes with
+--| nothing. `named` says the cells called by that column's name are that
+--| column's (`field isIt named => cases` for a table's own columns).
+--| So "no right row" is never read where there was one.
+theorem Sql.On.foundNotAbsent ∀ (on: Sql.On a b) (fields: List (Sql.Field b)) (l: a) (r: b)
+    (goes: on.matches l r = True)
+    (named: ∀ (field ∈ fields) => field.name = on.right.name → field.write r = on.right.write r):
+    on.absent (fields.map (.cell r)) = False :=
+  let present: (on.right.write r).isNull = False := match isNull: (on.left.write l).isNull with
+    | False =>
+      match same: on.right.write r == on.left.write l with
+        | True => rewrite DecEq.sound same then isNull
+  rewrite List.anyMap fields (cell => cell.name == on.right.name && cell.text.isNone) (.cell r) then
+    (List.anyReadsFalse fields (field => (field.cell r).name == on.right.name && (field.cell r).text.isNone)).backward
+      (field member =>
+        match isIt: field.name == on.right.name with
+          | False => byComputing
+          | True =>
+            rewrite named field member (DecEq.sound isIt) then Sql.Value.sentOfPresent (on.right.write r) present)
+
+--| A group's row is read back: the key's cell, then the total's.
+theorem Sql.From.groupReadBack ∀ [auto eq: DecEq k] [auto stored: Sql.Stored k] (from: Sql.From db row)
+    (key: Sql.Expr row k) (total: Sql.Total row t) (r: row) (name: Text) (x: t):
+    (from.groupBy key total).read [key.column.field.cell r, total.cell name x]
+      = Ok { key = key.column.get r, total = x } :=
+  rewrite key.column.readWritten from.name r [total.cell name x], total.readBack name x

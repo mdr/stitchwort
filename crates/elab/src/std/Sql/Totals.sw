@@ -307,3 +307,8 @@ test "Sql: a group is read as its key, then its total" :=
   let groups := Sql.Example.table.all.groupBy Sql.Example.b.expr Sql.Example.a.expr.sum
   groups.read [{ name = "b", number = 20, text = None }, { name = "sum", number = 20, text = Some "6" }]
     == Ok { key = None, total = Some 6 }
+
+--| The cell a database sends for a total whose value is `x`, under
+--| whatever name it gives the column.
+def Sql.Total.cell (total: Sql.Total row a) (name: Text) (x: a): Sql.Cell :=
+  { name, number = total.stored.kind.number, text = (total.stored.write x).sent }
