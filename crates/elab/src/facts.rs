@@ -26,8 +26,10 @@
 //! proved further out is cut.
 //!
 //! **A second search** ([`second_search`], SW-8265), only where that failed,
-//! with the facts of the case it stands in: `p n = False` in a case of
-//! `cases b` for `b := p n`, which has no name a person can write.
+//! with two things more: the facts of the case it stands in, `p n = False`
+//! in a case of `cases b` for `b := p n`, which have no name a person can
+//! write; and a premise that no fact fits while it holds an unknown waits
+//! for the others, one of which may fix it.
 //!
 //! It never splits data or an `∨`, rewrites with a lemma, unfolds to
 //! search, or uses a lemma that isn't in scope or listed. The facts are
@@ -261,6 +263,9 @@ struct Search<'a> {
     written: Option<(usize, Value)>,
     /// Whether this is the second search ([`second_search`]).
     second: bool,
+    /// Whether the first search gave up on a term at a premise that no fact
+    /// fitted, with another premise left that might have fixed its unknown.
+    could_wait: bool,
 }
 
 /// The facts as they were, to put back after a branch.
@@ -340,7 +345,8 @@ fn facts_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
 }
 
 /// The search made again where the first, `failed`, found nothing, with the
-/// facts of the case around it; `None` if there are none, or if that finds
+/// facts of the case around it and with premises that wait
+/// ([`Search::fit_waiting`]); `None` if there is neither, or if that finds
 /// nothing either (SW-8265). `before_items` is from before the listed terms
 /// were elaborated.
 ///
@@ -362,7 +368,8 @@ fn second_search<'a>(
     failed: Search<'a>,
     before_items: &Snapshot,
 ) -> Result<Option<((Term, Txt), Search<'a>)>> {
-    if case_facts(cx).is_empty() || crate::cases::left_to_last_try(cx) {
+    let more = failed.could_wait || !case_facts(cx).is_empty();
+    if !more || crate::cases::left_to_last_try(cx) {
         return Ok(None);
     }
     let snapshot = Snapshot::take(cx);
@@ -429,6 +436,7 @@ impl<'a> Search<'a> {
             premise_failed: Vec::new(),
             written: None,
             second: false,
+            could_wait: false,
         }
     }
 
@@ -1435,8 +1443,73 @@ impl<'a> Search<'a> {
             proofs[i] = None;
             snapshot.restore(cx);
         }
-        if !tried && depth == 0 {
-            self.note_premise(name, cx.show(&dom));
+        if !tried {
+            let mut others = false;
+            for k in i + 1..binders.len() {
+                others |= premise[k] && proofs[k].is_none() && has_unknown(cx, &binders[k].1)?;
+            }
+            if others && self.second {
+                return self.fit_waiting(cx, binders, premise, proofs, i, name, depth);
+            }
+            self.could_wait |= others;
+            if depth == 0 {
+                self.note_premise(name, cx.show(&dom));
+            }
+        }
+        Ok(false)
+    }
+
+    /// `fit` where premise `i` holds an unknown and no fact fits it, in the
+    /// second search: it waits while a later one that holds an unknown is
+    /// given a fact, which may fix `i`'s too. Then all are looked at again
+    /// from the first. Ends, as each time round one more has its fact.
+    #[allow(clippy::too_many_arguments)]
+    fn fit_waiting(
+        &mut self,
+        cx: &mut Ctx,
+        binders: &[(Icit, Value, Term)],
+        premise: &[bool],
+        proofs: &mut Vec<Option<(Term, Txt)>>,
+        i: usize,
+        name: &str,
+        depth: usize,
+    ) -> Result<bool> {
+        let candidates: Vec<(usize, Txt)> = self
+            .facts
+            .iter()
+            .rev()
+            .map(|f| (f.level, f.text.clone()))
+            .collect();
+        for k in i + 1..binders.len() {
+            if !premise[k] || proofs[k].is_some() || !has_unknown(cx, &binders[k].1)? {
+                continue;
+            }
+            let mut tried = false;
+            for (level, text) in &candidates {
+                let snapshot = Snapshot::take(cx);
+                let ty = cx.types[*level].clone();
+                if !crate::undo::unify(cx, &ty, &binders[k].1)? {
+                    continue;
+                }
+                if !self.count() {
+                    snapshot.restore(cx);
+                    return Ok(false);
+                }
+                tried = true;
+                proofs[k] = Some((Term::Var(cx.level() - 1 - level), text.clone()));
+                if self.fit(cx, binders, premise, proofs, 0, name, depth)? {
+                    return Ok(true);
+                }
+                proofs[k] = None;
+                snapshot.restore(cx);
+            }
+            // Every fact that fits it was tried: another order meets the same.
+            if tried {
+                return Ok(false);
+            }
+        }
+        if depth == 0 {
+            self.note_premise(name, cx.show(&binders[i].1));
         }
         Ok(false)
     }
