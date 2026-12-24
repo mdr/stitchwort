@@ -81,7 +81,8 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra)
 --| order with a limit (`Sql.Ordered`, from `orderBy`). `Sql/Totals.sw`:
 --| counts, sums, least and greatest, overall and for each group.
 --| `Sql/Schema.sw`: a table compared with the database's schema.
---| `Sql/Laws.sw` and `Sql/JoinLaws.sw`: the theorems.
+--| `Sql/Made.sw`: an insert whose key the database makes (`Sql.Add`).
+--| `Sql/Laws.sw`, `Sql/JoinLaws.sw` and `Sql/MadeLaws.sw`: the theorems.
 --|
 --| The theorems to lean on by name are in `Sql/Laws.sw`:
 --| [`Sql.Query.whereSound`], [`Sql.Query.whereMeans`],

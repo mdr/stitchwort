@@ -35,11 +35,14 @@ def Sql.Made.above (made: Sql.Made db row) (state: db): Nat := (made.table.rows 
 --| order transactions commit. `apply` is the write once the number is
 --| known.
 --|
---| `steps` is the insert, which returns the number, or no row when it
+--| `refused` is a refusal known before anything is sent (a value a
+--| database can't hold), and then there are no steps. `steps` is the
+--| insert, which returns the number, or no row when it
 --| clashed; `read` reads the row it returns; `rest` is what is sent
 --| after it, given the number. `above` is a number above every row's,
 --| with `aboveFresh` its law, for the model to choose from when run.
 type Sql.Add (db: Type) = {
+  refused: Option Sql.Clash,
   steps: List Sql.Step,
   read: List Sql.Cell → Result Nat Sql.Unread,
   rest: Nat → List Sql.Step,
@@ -79,7 +82,7 @@ def Sql.Made.row (made: Sql.Made db row) (make: Nat → row) (key: Nat): row := 
 
 --| The columns an insert gives: all but the made one.
 def Sql.Made.given (made: Sql.Made db row): List (Sql.Field row) :=
-  made.table.columns.filter (field => field.name != made.column.name)
+  made.table.columns.filter (.name != made.column.name)
 
 --| Add a row whose number the database makes: `make` gives everything
 --| else, as a row for any number (`id => { id, tracking, owner }`). What
@@ -88,6 +91,7 @@ def Sql.Made.given (made: Sql.Made db row): List (Sql.Field row) :=
 --| means `Taken` (another unique column's value is in use), with the
 --| table as it was.
 def Sql.Made.insert (made: Sql.Made db row) (make: Nat → row): Sql.Add db := {
+  refused = made.table.unfit (make 0),
   steps = match made.table.unfit (make 0) with
     | Some _ => []
     | None => [
