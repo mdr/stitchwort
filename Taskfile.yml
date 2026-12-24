@@ -324,6 +324,29 @@ tasks:
         fi
         {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli -E 'binary(running) & test(/examples::(accepted|goal|rejected|soundness)/)'
 
+  test:goal-index:
+    deps: [quiet:gate]
+    desc: 'Check the goal-index snapshots of examples/goals files: NAME is part of a file name, or a comma-separated list (task test:goal-index NAME=match-branches); UPDATE=1 records them'
+    summary: |
+      Runs the two sweeps of the CLI's `goal_index` tests over
+      `examples/goals` (each example's goals in `check --index`, and its
+      lemmas pasted back), in their parts, on the examples whose file names
+      contain NAME (a comma-separated list keeps any of several; without
+      NAME, every example). A NAME that matches no example fails
+      `the_parts_cover_every_example_exactly_once`.
+
+      Each example has two snapshots of its own in
+      `crates/cli/tests/server/snapshots/`: `…goal_index__NAME.snap` and
+      `…goal_index__lemmas__NAME.snap`, so a run with NAME reads and writes
+      only those. Without UPDATE it checks only (INSTA_UPDATE=no); with
+      UPDATE=1 it records them (INSTA_UPDATE=always): `git add` the new
+      files and review the diff.
+    env:
+      EXAMPLES: '{{.NAME}}'
+      INSTA_UPDATE: '{{if eq .UPDATE "1"}}always{{else}}no{{end}}'
+    cmds:
+      - "{{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli --no-fail-fast -E 'binary(server) & test(/^goal_index::(goal_examples_in_the_index|lemmas_check_as_the_same_goal|the_parts_cover)/)' {{.CLI_ARGS}}"
+
   test:count:
     desc: "Print what a nextest filter matches and its last times, running nothing (task test:count -- -E 'package(stitchwort-core) & test(name)'; --all lists every test)"
     summary: |

@@ -261,7 +261,8 @@ default-filter = "(package(stitchwort-cli) & binary(server) & test(/^lsp::(hover
 
 # Goals end to end with the built command (`crates/cli/tests/goal_index.rs`):
 # `check --index`'s goals and lemmas, each lemma and printed goal pasted back
-# and checked again. About 12 s, its lemma test the longest.
+# and checked again. The two sweeps over `examples/goals` are eight tests
+# each (`…_part_N_of_8`); times are in docs/testing.md's lane table.
 [profile.lane-goals]
 default-filter = "package(stitchwort-cli) & binary(server) & test(/^goal_index::/)"
 

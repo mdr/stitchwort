@@ -1,0 +1,9 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+3 lemmas, 0 goals without one
+
+comparison-false-and-iff-printed goal 1: theorem conditionMatchGoal1 (a: Nat) (b: Nat) (h: a ≤ b): a = a := ?
+comparison-false-and-iff-printed goal 2: theorem conditionMatchGoal2 (a: Nat) (b: Nat) (h: (a ≤ b) = False): a = a := ?
+comparison-false-and-iff-printed goal 3: theorem iffFalseGoal1 (a: Bool): a ↔ (False = True) := ?

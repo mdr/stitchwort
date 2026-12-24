@@ -1,0 +1,9 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+3 lemmas, 0 goals without one
+
+auto-argument-printed-when-not-default goal 1: theorem usualGoal1 (a: Set Nat) (m: Map Nat Text): a = a := ?
+auto-argument-printed-when-not-default goal 2: theorem customGoal1 (a: Set Nat [ord := descending]): a = a := ?
+auto-argument-printed-when-not-default goal 3: theorem genericGoal1 (k: Type) (o: Ord k) (a: Set k [ord := o]): a = a := ?

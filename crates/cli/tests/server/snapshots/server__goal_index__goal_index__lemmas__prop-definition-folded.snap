@@ -1,0 +1,9 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+3 lemmas, 0 goals without one
+
+prop-definition-folded goal 1: theorem topGoal1 (n: Nat): Small n := ?
+prop-definition-folded goal 2: theorem viaMatchGoal1 (n: Nat): Small (if True then n else 0) := ?
+prop-definition-folded goal 3: theorem viaMatchGoal2 (n: Nat): Small (if False then n else 0) := ?

@@ -1,0 +1,7 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+1 lemmas, 0 goals without one
+
+let-spec-fact-goal goal 1: theorem firstPlusOneGoal1 (xs: List Nat) (first: Nat) (h: xs.head = Some first): xs.head = Some first := ?

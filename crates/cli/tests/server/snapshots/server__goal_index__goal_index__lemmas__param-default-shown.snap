@@ -1,0 +1,9 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+2 lemmas, 1 goals without one
+
+param-default-shown goal 1: theorem rangeGoalGoal1 (a: Nat) (b: Nat): range a b = [a, b, 1] := ?
+param-default-shown goal 2: theorem scaledGoalGoal1 (a: Nat): scaled a = a + a * 2 := ?
+param-default-shown goal 3: no lemma

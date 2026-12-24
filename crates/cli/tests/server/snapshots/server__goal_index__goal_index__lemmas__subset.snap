@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+10 lemmas, 0 goals without one
+
+subset goal 1: theorem writtenGoal1 (a: Set Nat) (b: Set Nat): a ⊆ b := ?
+subset goal 2: theorem boundedGoal1 (a: Set Nat) (b: Set Nat): a ⊆ b := ?
+subset goal 3: theorem longGoal1 (a: Set Nat) (b: Set Nat): a ⊆ b := ?
+subset goal 4: theorem supersetGoal1 (a: Set Nat) (b: Set Nat): b ⊆ a := ?
+subset goal 5: def listsGoal1 (xs: List Nat) (ys: List Nat): xs ⊆ ys := ?
+subset goal 6: theorem mixedGoal1 (xs: List Nat) (m: Map Nat Text): xs ⊆ m := ?
+subset goal 7: def hypothesisGoal1 (xs: List Nat) (ys: List Nat) (sub: xs ⊆ ys): xs ++ xs ⊆ ys := ?
+subset goal 8: theorem negatedGoal1 (xs: List Nat) (ys: List Nat): ¬(xs ⊆ ys) ∨ ys ⊆ xs := ?
+subset goal 9: theorem smallerGoal1 (xs: List Nat): ∀ (x ∈ xs) => x ≤ x := ?
+subset goal 10: theorem mentionsGoal1 (xs: List Nat): ∀ (x ∈ xs) => x ∈ [x] := ?

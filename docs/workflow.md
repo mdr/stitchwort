@@ -828,10 +828,10 @@ added after a lane missed it and a batch failed:
   `.claude/worktrees/.cargo/config.toml` (`task kache:config` rewrites it)
   into a `.cargo/` folder in a parent of the checkout, or the build runs
   without kache and takes minutes" (SW-4900).
-- **Adds files under `examples/goals`:** re-record the server's goal_index
-  snapshots with `INSTA_UPDATE=always cargo nextest run --release -p
-  stitchwort-cli --test server -E 'test(/^goal_index::/)'`, reading each
-  changed line.
+- **Adds files under `examples/goals`:** record each new file's two
+  goal-index snapshots with `task test:goal-index NAME=<file name>
+  UPDATE=1` (seconds; it reads and writes only that example's snapshots,
+  SW-8027), `git add` them, and read them. Never edit them by hand.
 - **Changes a std file:** "check it from `crates/elab/src/std` with
   `stitchwort check --std --std-dir . FILE`; `core/*.sw` files may be named
   too, but the core is checked as every session starts, so that only counts

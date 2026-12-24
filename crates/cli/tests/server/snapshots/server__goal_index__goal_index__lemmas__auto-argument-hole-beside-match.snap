@@ -1,0 +1,8 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+2 lemmas, 0 goals without one
+
+auto-argument-hole-beside-match goal 1: def withDraftGoal1 (k: Nat) (hk: k ≠ 5): Nat := ?
+auto-argument-hole-beside-match goal 2: def inArmGoal1 (hk: 3 ≠ 5): Nat := ?
