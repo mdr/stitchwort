@@ -1309,6 +1309,7 @@ def Server.talking (prog: () → {Net, Clock, State Server | e} a): {Net, Clock,
     | Net.askedToStop _, resume => resume (Net.askedToStop ())
     | Net.finishSending socket, resume => resume (Net.finishSending socket)
     | Net.stopListening listener, resume => resume (Net.stopListening listener)
+    | Net.connect ask, resume => resume (Net.connect ask)
 
 --| The pretend server on the program's network.
 def Server.overNet (prog: () → {Dial, Net, Clock, State Server | e} a): {Net, Clock, State Server | e} a :=

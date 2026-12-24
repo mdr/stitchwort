@@ -455,6 +455,105 @@ fn node_has_no_sockets_and_says_so() {
     }
 }
 
+const CONNECT: &str = include_str!("net/connect.sw");
+
+/// What `connect.sw` prints, wherever there are sockets.
+const CONNECT_SAYS: &str =
+    "127.0.0.1: connected; heard ping, then pong, then closed; once closed, Stale
+localhost: connected; heard ping, then pong, then closed; once closed, Stale
+no time: TimedOut
+nobody listening: Refused
+no such name: NoSuchName
+not a port: Other: 65536 is not a port: the largest is 65535
+the wrong shape: Other: `net.connect` was given an argument of the wrong shape
+";
+
+/// A fresh folder holding `connect.sw` as the program.
+fn connect_sources(name: &str) -> std::path::PathBuf {
+    let dir = work_dir(name);
+    std::fs::write(dir.join("serve.sw"), CONNECT).expect("write the source");
+    dir
+}
+
+/// `connect.sw` connects to itself and is refused what it should be. It
+/// reaches no other machine: `nowhere.invalid` is no name anywhere (RFC
+/// 2606), so a resolver says so without asking further, and a machine with
+/// no resolver says the same. Only a resolver that is set but never
+/// answers could outlast the program's 30 seconds; then that line says
+/// `TimedOut`, which is accepted here and said.
+fn connecting(how: &str, start: Start) {
+    let ran = run_with_input(start("real"), b"");
+    assert!(ran.status.success(), "{how}: {}", text(&ran.stderr));
+    let mut said = text(&ran.stdout);
+    if said.contains("no such name: TimedOut\n") {
+        eprintln!(
+            "{how}: the lookup of `nowhere.invalid` outlasted its limit: no resolver answered"
+        );
+        said = said.replace("no such name: TimedOut\n", "no such name: NoSuchName\n");
+    }
+    assert_eq!(said, CONNECT_SAYS, "{how}");
+}
+
+#[test]
+fn connecting_on_the_machine() {
+    let dir = connect_sources("net-connect-machine");
+    connecting("run", &|mode: &str| run(&dir, &[], mode));
+}
+
+#[test]
+fn connecting_on_the_reference_runner() {
+    let dir = connect_sources("net-connect-reference");
+    connecting("run --reference", &|mode: &str| {
+        run(&dir, &["--reference"], mode)
+    });
+}
+
+#[test]
+fn node_can_t_connect_and_says_so() {
+    let dir = connect_sources("net-connect-js");
+    let ran = run_with_input(run(&dir, &["--js"], "real"), b"");
+    assert!(!ran.status.success());
+    assert_eq!(text(&ran.stdout), "");
+    let said = text(&ran.stderr);
+    assert!(
+        said.contains("[E-JS-HOST]") && said.contains("calls the host operation `net."),
+        "{said}"
+    );
+}
+
+#[test]
+fn connecting_in_a_built_executable() {
+    if !have_cc() {
+        return;
+    }
+    let dir = connect_sources("net-connect-build");
+    build(&dir, &[]);
+    connecting("build", &|mode: &str| built(&dir, mode));
+}
+
+#[cfg(feature = "native")]
+#[test]
+fn connecting_in_native_code() {
+    if !have_cc() {
+        return;
+    }
+    let dir = connect_sources("net-connect-native");
+    connecting("run --native", &|mode: &str| run(&dir, &["--native"], mode));
+    build(&dir, &["--native"]);
+    connecting("build --native", &|mode: &str| built(&dir, mode));
+}
+
+#[cfg(feature = "native")]
+#[test]
+fn connecting_in_optimized_native_code() {
+    if !super::optimize::have_clang() {
+        return;
+    }
+    let dir = connect_sources("net-connect-optimize");
+    build(&dir, &["--optimize"]);
+    connecting("build --optimize", &|mode: &str| built(&dir, mode));
+}
+
 #[test]
 fn sockets_in_a_built_executable() {
     if !have_cc() {
