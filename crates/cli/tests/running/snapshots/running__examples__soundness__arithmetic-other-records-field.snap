@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `a.low ≤ b.high`
+    ╭─[ soundness/arithmetic-other-records-field.sw:10:49 ]
+    │
+ 10 │ theorem across ∀ (a b: Span): a.low ≤ b.high := arithmetic
+    │                                                 ─────┬────  
+    │                                                      ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           a = { low = 1, high = 1, ok = byComputing }
+    │           b = { low = 0, high = 0, ok = byComputing }
+    │         `a.low ≤ b.high` is false
+    │ 
+    │ Note 2: facts: `a.low ≤ a.high` (a.ok), `b.low ≤ b.high` (b.ok)
+    │ 
+    │ Note 3: atoms: `a.low`, `b.high`, `a.high`, `b.low`
+    │ 
+    │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): a.low = 1, b.high = 0, a.high = 1, b.low = 0
+────╯

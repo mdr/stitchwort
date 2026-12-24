@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REWRITE-NOTHING] Error: `rewrite` found no `low <= high` in the goal
+    ╭─[ soundness/rewrite-other-test.sw:13:108 ]
+    │
+ 13 │ theorem readOtherWay ∀ (low high: Nat) (over: (low <= high) = False): Span.read high low = None := rewrite over
+    │                                                                                                            ──┬─  
+    │                                                                                                              ╰─── looking for `low <= high`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           low = 1
+    │           high = 0
+    │         `(low ≤ high) = False` holds
+    │         `Span.read high low = None` is false at those values:
+    │           left:  Some { low = 0, high = 1, ok = … }
+    │           right: None
+    │           first difference at the top: Some { low = 0, high = 1, ok = … } vs None (different constructors: Some and None)
+    │ 
+    │ Note 2: goal: `Span.read high low = None`
+    │ 
+    │ Note 3: occurrences are looked for by their outer function and compared by computing; one that uses a variable bound inside a function argument is rewritten through the congruence lemma of the call the function is passed to
+    │ 
+    │ Note 4: to replace the right side by the left, write `rewrite <- …`
+────╯

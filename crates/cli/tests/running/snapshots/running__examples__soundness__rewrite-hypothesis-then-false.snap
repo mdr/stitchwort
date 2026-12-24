@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ soundness/rewrite-hypothesis-then-false.sw:6:59 ]
+   │
+ 6 │ theorem zeroIsOne ∀ (n: Nat) (h: n = 0): n = 1 := rewrite h
+   │                                                           ┬  
+   │                                                           ╰── `0` and `1` aren't equal
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           n = 0
+   │         `n = 0` holds
+   │         `n = 1` is false at those values:
+   │           left:  0
+   │           right: 1
+   │ 
+   │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
+   │ 
+   │ Note 3: this is the goal after rewriting; `rewrite p` without `then` closes it with `byComputing`: `0 = 1`
+───╯
