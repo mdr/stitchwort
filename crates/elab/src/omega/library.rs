@@ -49,6 +49,9 @@ pub(super) struct Lib {
     if_and: [DefId; 3],
     /// `Decidable.ifNotAndTest`, `ifNotAndBranch` and `ifNotAndIntro`.
     if_not_and: [DefId; 3],
+    /// `Decidable.ifOrFalseTest` and `ifOrFalseBranch`, for
+    /// [`BoolForm::IfOr`](super::prove::BoolForm::IfOr).
+    pub(super) if_or_false: [DefId; 2],
     pub(super) to_bool_of_not: DefId,
     pub(super) and_fst: DefId,
     pub(super) and_snd: DefId,
@@ -510,6 +513,10 @@ impl Lib {
                 def("Std.Decidable.ifNotAndTest")?,
                 def("Std.Decidable.ifNotAndBranch")?,
                 def("Std.Decidable.ifNotAndIntro")?,
+            ],
+            if_or_false: [
+                def("Std.Decidable.ifOrFalseTest")?,
+                def("Std.Decidable.ifOrFalseBranch")?,
             ],
             to_bool_of_not: cx
                 .g()

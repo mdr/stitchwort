@@ -3,6 +3,8 @@
 --| from its seed. Get a seed from `IO.randomSeed ()` (fresh each run; 0 under
 --| `IO.simulate`), or pass any number in a test.
 --|
+--|   import Std (IO, Random)
+--|
 --|   def main (): {IO} () :=
 --|     let (roll, _) := Random.between (IO.randomSeed ()) 1 6
 --|     IO.print "You rolled ${roll}."
@@ -12,10 +14,12 @@
 --| `Random.drawBelow`, `Random.drawBetween` and `Random.drawChance`, run by
 --| `Random.run` from a seed.
 --|
+--|   import Std (Random, State)
+--|
 --|   def twoRolls: () → {State Nat} (Nat, Nat) :=
 --|     () => (Random.drawBetween 1 6, Random.drawBetween 1 6)
 --|
---|   Random.eval seed twoRolls
+--|   def rolled (seed: Nat): (Nat, Nat) := Random.eval seed twoRolls
 --|
 --| These are the pure functions below, with the seed read and written
 --| around each call, so the lemmas `Random.drawRun` and the like say that a

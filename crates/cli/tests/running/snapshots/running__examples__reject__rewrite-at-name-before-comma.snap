@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: `at` after a `rewrite` rule names the hypothesis to rewrite, so it can't be a rule's argument here
+   ╭─[ reject/rewrite-at-name-before-comma.sw:6:75 ]
+   │
+ 6 │ theorem atName (at n: Nat) (h: at = n): at + 0 = n := rewrite Nat.addZero at, h
+   │                                                                           ─┬  
+   │                                                                            ╰── here
+   │ 
+   │ Note: `at` is reserved after a rule (`rewrite p, q at h then …`). To pass a variable called `at` to a rule, write it in brackets, `(at)`, or give the variable another name
+───╯

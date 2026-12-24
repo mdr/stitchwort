@@ -110,6 +110,34 @@ fn refuses_a_file_with_a_syntax_error() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A mark that is misused is the checker's business: the file still
+/// formats, so format-on-save works while a `@[json.name]` is on a field
+/// and `@[json]` isn't on the type yet.
+#[test]
+fn formats_a_file_with_a_misused_mark() {
+    let dir = temp("misused-mark");
+    let file = dir.join("parcel.sw");
+    let path = file.display().to_string();
+    let written =
+        "import Std (Text)\n\ntype Parcel = { @[json.name \"post_code\"] postcode :Text }\n";
+    std::fs::write(&file, written).unwrap();
+
+    let output = stitchwort(&dir, &["fmt", &path], None);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        "import Std (Text)\n\ntype Parcel = { @[json.name \"post_code\"] postcode: Text }\n"
+    );
+    let checked = stitchwort(&dir, &["check", &path], None);
+    assert_eq!(checked.status.code(), Some(1), "{checked:?}");
+    assert!(
+        String::from_utf8_lossy(&checked.stderr).contains("E-MARK"),
+        "{checked:?}"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// `-` reads standard input and writes the formatted text.
 #[test]
 fn formats_standard_input() {

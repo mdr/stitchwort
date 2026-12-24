@@ -7,6 +7,8 @@ import Http.Method (Get, Head, Post, Put, Patch, Options)
 --|   import Std (Http, Throw)
 --|   import Std.Http.Method (Get, Post)
 --|
+--|   -- … the program's own `Ask`, `Quote`, `quote` and `zoneRate`
+--|
 --|   def routes (request: Http.Request): {Throw Http.ApiError} Http.Response :=
 --|     match (request.method, request.path) with
 --|       | (Post, ["quotes"]) => Http.ok (quote (request.json Ask))
@@ -206,8 +208,19 @@ instance Http.Header.instDecEq: DecEq Http.Header := {
     else Decidable.no (e => sameName (Eq.cong (.name) e))
 }
 
---| As it is written: `content-type: text/plain`.
-instance Http.Header.instShow: Show Http.Header := Show.fromText (header => "${header.name}: ${header.value}")
+--| Whether a header of this name carries what signs a caller in:
+--| `authorization`, `proxy-authorization`, `cookie` and `set-cookie`, in any
+--| case. Such a header's value prints as `***`.
+def Http.Header.signsIn (name: Text): Bool :=
+  name.toAsciiLower ∈ ["authorization", "proxy-authorization", "cookie", "set-cookie"]
+
+--| As it is written, `content-type: text/plain`, except that a header that
+--| signs a caller in ([`Http.Header.signsIn`]) prints as `authorization:
+--| ***`. So a printed request or response, in a log line or a failed test,
+--| never shows a token. `==` still compares the real values, and a test that
+--| needs one reads it with `headers.get`.
+instance Http.Header.instShow: Show Http.Header := Show.fromText (header =>
+  if Http.Header.signsIn header.name then "${header.name}: ***" else "${header.name}: ${header.value}")
 
 --| A request's or a response's headers, in order, repeats kept.
 type Http.Headers = { entries: List Http.Header }
@@ -263,6 +276,41 @@ def Http.Response.withHeader (response: Http.Response) (name value: Text)
     Http.Response :=
   { response | headers = response.headers.with (Http.Header.of name value) }
 
+--| The year, month (1 to 12) and day of the month of the day `days` after
+--| 1 January 1970, in the Gregorian calendar.
+-- Counted in 400-year eras from 1 March of year 0, so that a leap day is the
+-- last day of its year: `era` is which era, `dayOfEra` and `yearOfEra` the
+-- place in it, and `month` counts from March until the last line.
+def Http.Date.civil (days: Nat): (Nat, Nat, Nat) :=
+  let shifted := days + 719468
+  let era := shifted / 146097
+  let dayOfEra := shifted % 146097
+  let yearOfEra := (dayOfEra - dayOfEra / 1460 + dayOfEra / 36524 - dayOfEra / 146096) / 365
+  let dayOfYear := dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100)
+  let month := (5 * dayOfYear + 2) / 153
+  let day := dayOfYear - (153 * month + 2) / 5 + 1
+  if month < 10 then (yearOfEra + era * 400, month + 3, day) else (yearOfEra + era * 400 + 1, month - 9, day)
+
+--| A moment as HTTP writes one, to the second, in GMT (RFC 9110 §5.6.7):
+--| `Sun, 06 Nov 1994 08:49:37 GMT`.
+def Http.Date.text (instant: Instant): Text :=
+  let seconds := instant.toSeconds
+  let days := seconds / 86400
+  let (year, month, day) := Http.Date.civil days
+  -- 1 January 1970 was a Thursday.
+  let weekday := (["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"].get (days % 7)).getOr ""
+  let name :=
+    (["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].get (month - 1)).getOr ""
+  let two := (n: Nat) => (Nat.toText n).padLeft 2 '0'
+  "${weekday}, ${two day} ${name} ${(Nat.toText year).padLeft 4 '0'} ${two (seconds % 86400 / 3600)}:${two (seconds % 3600 / 60)}:${two (seconds % 60)} GMT"
+
+--| The response with a `date` header saying `now`, unless it has one
+--| already: what a server adds as it sends (RFC 9110 §6.6.1).
+def Http.Response.dated (response: Http.Response) (now: Instant): Http.Response :=
+  match (response.headers.get "date", Http.Header.parse "date" (Http.Date.text now)) with
+    | (None, Some header) => { response | headers = response.headers.with header }
+    | _ => response
+
 --| A response with this status and no body.
 def Http.Response.empty (status: Http.Status): Http.Response :=
   { status, headers = Http.Headers.empty, body = Bytes.empty }
@@ -297,6 +345,16 @@ def Http.Response.json (response: Http.Response) (a: Type) [auto codec: Json.Cod
 --| doesn't change; `message` is for people; `details` is whatever helps,
 --| and is left out of the body when nothing does (when it is `{}` or
 --| `null`).
+--|
+--| The body holds `message` and `details` exactly as given: a client that
+--| reads the JSON gets the same text back, whatever characters are in it,
+--| so a message in Arabic or Hebrew keeps its direction marks. A message
+--| that quotes the caller therefore quotes whatever the caller sent. Where
+--| that would mislead a person reading it (a mark that reverses the text
+--| after it), write the quoted part out:
+--| `"no such user ${name.showingDirection}"` ([`Text.showingDirection`]),
+--| as the library does for what its own messages quote
+--| ([`Json.Error.message`]).
 type Http.ApiError = {
   status: Http.Status,
   code: Text,
@@ -478,7 +536,13 @@ def Http.Test.target (target: Text): (List Text, List (Text, Text)) :=
 --| A request with this method, target and body, and no headers. The
 --| target is one the server reads: `Http.Test.get "/zones//2"` doesn't
 --| check, since a real request for it is answered 400 before any route
---| sees it.
+--| sees it. That is decided where the call is written, so the target is
+--| written out there: over several, map a list of requests
+--| (`[Http.Test.get "/a", Http.Test.get "/b"].map routes.answer`), not a
+--| list of targets, whose `target` in the function is not yet known
+--| (`E-AUTO-STUCK`).
+--| For an address made when the test runs, [`Http.Test.to`] makes the
+--| request from a path.
 def Http.Test.request (method: Http.Method) (target: Text)
     [auto served: Http.Target.served target = True] (body: Bytes):
     Http.Request :=
@@ -613,6 +677,26 @@ test "Http: a refusal has its status and the one body" :=
       422,
       "{\"code\":\"weight_refused\",\"message\":\"too heavy\",\"details\":{\"postcode\":\"IV27 4AA\",\"grams\":40000}}"
     )
+test "Http: a refusal's message is read back as the handler wrote it, a direction mark too" :=
+  let said := "no such user ada\u{202e}nimda \u{200f}"
+  let response := Http.answer (_ => Http.refuse Http.Status.notFound "no_such_user" said) (Http.Test.get "/users/ada")
+  (response.json Json).map (body => body.field "message") == Ok (Some (JText said))
+test "Http: a handler writes out the direction marks in what it quotes, and the client reads that" :=
+  let name := "ada\u{202e}nimda"
+  let response :=
+    Http.answer
+      (_ => Http.refuse Http.Status.notFound "no_such_user" "no such user ${name.showingDirection}")
+      (Http.Test.get "/users/ada")
+  (response.json Json).map (body => body.field "message") == Ok (Some (JText "no such user ada\\u{202e}nimda"))
+test "Http: the library's own refusal writes out a direction mark in the body it quotes" :=
+  let response :=
+    Http.answer Http.Tests.routes (Http.Test.postText "/quotes" "{\"postcode\":\"IV27\",\"grams\":\"ten\u{202e}\"}")
+  (
+    response.status.code,
+    (Http.Tests.bodyText response).any Char.changesDirection,
+    (Http.Tests.bodyText response).contains "u{202e}"
+  )
+    == (400, False, True)
 test "Http: a body that isn't the type, isn't JSON, isn't UTF-8" :=
   [
     Http.Test.postText "/quotes" "{\"postcode\":\"IV27 4AA\",\"grams\":\"heavy\"}",
@@ -645,3 +729,27 @@ test "Http: a handler's own ability stays in the row" :=
         Http.Tests.routes request)
       (Http.Test.get "/nowhere")).status.code)
     == (["asked"], 404)
+
+test "Http: a printed request or response masks what signs a caller in, and nothing else" :=
+  let request := (Http.Test.get "/parcels").withHeader "authorization" "Bearer abc123" |> .withHeader "x-user" "ada"
+  let response := (Http.ok "hi").withHeader "set-cookie" "session=abc123"
+  ("${request.headers}", "${response.headers}")
+    == (
+      "{ entries = [authorization: ***, x-user: ada] }",
+      "{ entries = [content-type: application/json, set-cookie: ***] }"
+    )
+
+test "Http: a masked header is still read and compared by its value" :=
+  let one := (Http.Test.get "/").withHeader "cookie" "a=1"
+  let two := (Http.Test.get "/").withHeader "cookie" "a=2"
+  (one.headers.get "cookie", one == two, "${one.headers}" == "${two.headers}") == (Some "a=1", False, True)
+
+test "Http.Date.text: the RFC's example, the first second, a leap day and a year's last second" :=
+  [784111777, 0, 951782400, 1709251199, 4102444799].map (seconds => Http.Date.text (Instant.ofSeconds seconds))
+    == ["Sun, 06 Nov 1994 08:49:37 GMT", "Thu, 01 Jan 1970 00:00:00 GMT", "Tue, 29 Feb 2000 00:00:00 GMT",
+      "Thu, 29 Feb 2024 23:59:59 GMT", "Thu, 31 Dec 2099 23:59:59 GMT"]
+
+test "Http: a response is dated once, and one that has a date keeps it" :=
+  let dated := (Http.ok "hi").dated (Instant.ofSeconds 784111777)
+  (dated.headers.getAll "date", (dated.dated (Instant.ofSeconds 0)).headers.getAll "date")
+    == (["Sun, 06 Nov 1994 08:49:37 GMT"], ["Sun, 06 Nov 1994 08:49:37 GMT"])

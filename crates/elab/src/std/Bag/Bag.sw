@@ -339,6 +339,12 @@ theorem Bag.countFromList ∀ [auto ord: Ord k] (xs: List k) (y: k): xs.toBag.co
     _ = List.occurrences xs (== y) := byComputing
     _ = xs.count (== y) := (List.countOccurrences xs (== y)).flipped
 
+--| The bag of a list with no repeats holds each of its elements once.
+theorem Bag.countFromListDistinct ∀ [auto ord: Ord k] (xs: List k)
+    (distinct: List.Distinct xs) (y: k):
+    xs.toBag.count y = Bool.toNat (xs.contains y) :=
+  Eq.trans (Bag.countFromList xs y) (List.countEqDistinct y xs distinct)
+
 --| The empty list's bag is empty.
 theorem Bag.toBagNil ∀ [auto ord: Ord k]: ([]: List k).toBag = Bag.empty := byComputing
 

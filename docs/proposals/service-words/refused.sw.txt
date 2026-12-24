@@ -1,0 +1,7 @@
+-- In secret/src/App.sw each of these lines is refused today (service-words.md, §3).
+def a: Text := "${config.proxySecret}"             -- with no Show instance in Vault: E-INSTANCE-NONE, no `Show Secret`
+def c: Bool := config.proxySecret == Secret.of "x" -- E-INSTANCE-NONE: no `DecEq Secret`
+def d: Bool := config == config                    -- E-INSTANCE-NONE: no `DecEq Config`, "its field `proxySecret` has type `Secret`"
+def e: Text := config.proxySecret.value            -- E-ABSTRACT: "its field `value` can't be read outside `Vault`"
+def f: Text := Json.encodeText config.proxySecret  -- with no codec in Vault: E-INSTANCE-NONE, no `Json.Codec Secret`
+@[json] type Wire = { port: SafeNat, proxySecret: Secret } -- with no codec in Vault: E-MARK-FIELD, "`Secret` doesn't convert"

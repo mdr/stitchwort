@@ -485,6 +485,29 @@ theorem Vec.getOrGet ∀ (v: Vec a n) (i: Fin n) (d: a): Vec.getOr v (Fin.toNat 
 theorem Vec.getOrPast ∀ (v: Vec a n) (i: Nat) (d: a) (h: n ≤ i): Vec.getOr v i d = d :=
   List.getOrPast (Vec.toList v) i d (rewrite Vec.lengthToList v then h)
 
+--| Reading something other than the fallback means the index is inside:
+--| [`Vec.getOrPast`] the other way round.
+theorem Vec.ltOfGetOrNe ∀ (v: Vec a n) (i: Nat) (d: a) (other: Vec.getOr v i d ≠ d): i < n := match inside: i < n with
+  | True => inside
+  | False => (other (Vec.getOrPast v i d arithmetic)).impossible
+
+--| A map whose function may fail succeeds when it succeeds on every element,
+--| with the map of the values it gave: if `f x` gives `k x` for each `x` of
+--| `v`, then `v.map f` gives `v.map k`.
+--|
+--| Proof idea: by induction on the vector; [`Fail.toResultThen`] runs `f`
+--| on the first element, then the map over the rest.
+theorem Vec.mapFailOk ∀ (f: a → {Fail} b) (k: a → b) (v: Vec a n)
+    (each: ∀ (x ∈ v.toList) => Fail.toResult (() => f x) = Ok (k x)):
+    Fail.toResult (() => v.map f) = Ok (v.map k) :=
+  match v with
+    | [] => byComputing
+    | [first, ..rest] =>
+      rewrite Fail.toResultThen (() => f first) (y => VCons y (rest.map f)),
+          each first (Inl byComputing),
+          Fail.toResultThen (() => rest.map f) (ys => VCons (k first) ys),
+          Vec.mapFailOk f k rest (x member => each x (Inr member))
+
 --| `headOr` is index 0.
 theorem Vec.headOrGetOr ∀ (v: Vec a n) (d: a): Vec.headOr v d = Vec.getOr v 0 d := match v with
   | [] | [_, ..(_)] => byComputing

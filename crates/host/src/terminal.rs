@@ -359,6 +359,16 @@ fn wait_for(set: SigSet) -> bool {
                         .name("stop-limit".into())
                         .spawn(move || {
                             std::thread::sleep(limit);
+                            // An ordinary thread, so it may write: which
+                            // request outlived the limit, in the
+                            // program's own words for it.
+                            if let Some(what) = stitchwort_rt::host::stop::still_doing() {
+                                use std::io::Write as _;
+                                let _ = writeln!(
+                                    io::stderr(),
+                                    "asked to stop {limit:?} ago, and still answering {what}: ended"
+                                );
+                            }
                             end_by(caught);
                         });
                 if timer.is_ok()

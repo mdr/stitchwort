@@ -9,6 +9,7 @@ import Parse.Problem (Expected, Literal, Literals, Message)
 --| lemmas here work for any `t`, and the character pieces (`char`, `nat`,
 --| `word`, Parse/Chars.sw) for `Char`.
 --|
+--|   import Std (Fail, Parse)
 --|   import Std.Parse (char, nat)
 --|
 --|   type Point = { x: Nat, y: Nat }

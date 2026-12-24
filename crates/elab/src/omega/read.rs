@@ -306,6 +306,21 @@ impl Reader<'_> {
                         let (b, ty) = lemma(cx, of_branch, &args)?;
                         self.read(cx, b, &ty, origin, depth + 1)?;
                     }
+                    // The test is `False`, then the branch is, given the
+                    // refutation the test gives it.
+                    (false, Some(BoolForm::IfOr(p, d, branch))) => {
+                        let [test, of_branch] = lib.if_or_false;
+                        let args = [
+                            both(cx, &p)?,
+                            both(cx, &d)?,
+                            both(cx, &branch)?,
+                            (proof.clone(), cx.eval(&proof)?),
+                        ];
+                        let (t, ty) = lemma(cx, test, &args)?;
+                        self.read(cx, t, &ty, origin, depth + 1)?;
+                        let (b, ty) = lemma(cx, of_branch, &args)?;
+                        self.read(cx, b, &ty, origin, depth + 1)?;
+                    }
                     (true, Some(BoolForm::ToBool(p, d))) => {
                         let sound = decision_field(cx, lib, 1, &d, proof.clone())?;
                         self.read(cx, sound, &p, origin, depth + 1)?;
@@ -424,6 +439,7 @@ impl Reader<'_> {
                                 | BoolForm::IntLess(..)
                                 | BoolForm::And(..)
                                 | BoolForm::Or(..)
+                                | BoolForm::IfOr(..)
                                 | BoolForm::Not(..),
                             ) => {
                                 let args = [both(cx, l)?, (proof.clone(), prop.clone())];

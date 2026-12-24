@@ -964,3 +964,43 @@ theorem someThree (n: Nat): (Some n == Some 3) = (n == 3) := ?
     );
     pastes_at(text, 3, want);
 }
+
+/// The text leaves out a warning the reader can do nothing about: a
+/// comparison with one of the library's own declarations that ran out of its
+/// fixed steps (`Std.Float.Theory`'s lemmas, against any `≤` on `Nat`). And
+/// it says how to try more candidates once, in its totals line, not in a
+/// warning as well. The report (the JSON) keeps both warnings.
+#[test]
+fn the_text_leaves_out_what_the_reader_cant_act_on() {
+    let text = "\
+import Std (Nat)
+
+theorem total (a: Nat) (b: Nat) (h: a ≤ b): a ≤ b + 1 := ?
+";
+    let options = AtOptions {
+        lead_with_closer: true,
+        ..options()
+    };
+    let report = at_with(text, 3, &options);
+    let ran_out = (report.warnings.iter())
+        .find(|w| w.contains("ran out of steps"))
+        .unwrap_or_else(|| panic!("no comparison ran out of steps: {:?}", report.warnings));
+    assert!(ran_out.contains("(with Std."), "{ran_out}");
+    assert!(
+        (report.warnings.iter()).any(|w| w.contains("declarations match the target")),
+        "{:?}",
+        report.warnings
+    );
+    let shown = stitchwort_driver::search_at::render_text(&report);
+    assert!(!shown.contains("ran out of steps"), "{shown}");
+    assert!(!shown.contains("declarations match the target"), "{shown}");
+    assert!(
+        shown.contains("matching declarations (--candidates N for more), "),
+        "{shown}"
+    );
+    // What the reader can change with a flag is still said.
+    assert!(
+        shown.contains("warning: arithmetic closes the goal"),
+        "{shown}"
+    );
+}
