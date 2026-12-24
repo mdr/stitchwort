@@ -1,5 +1,5 @@
 {
-  "next": 7956,
+  "next": 7957,
   "tickets": [
     {
       "id": 47,
@@ -73915,12 +73915,13 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "After SW-7747's cut. Pieces and sizes: a placeholder item per marked type, a hook in check_component, a generator fed from the checked type, groups of marked types, generated names out of the index, the check cache's reliance. About 4 h.\n\nStage 1 finished at 39597a8943, under review: the parser leaves one placeholder for a marked type and the instance is written from the checked type; nothing marked today is newly refused, no hash moves. Four faults of the first version fixed. Model result: Fable then Opus, worked, 99 min for the last leg (38 queueing).\n\nReview: fix first. A field with a default that holds its own type (List Folder := []) was refused; three small ones. Then B: an instance of another interface that converts a marked type. Back with the author.\n\nStage 1's review fixes at 01deb74807, read and merged for batch 20: the generated parts are ordered by what they use, defaults on fields of the type itself work, errors name the mark. Part B (an instance of another interface that converts a marked type) on lane/SW-7759b. Model result: Opus, needed one fix, then worked.\n\nPart B at 8cab1a13f9, read and accepted: an instance waits for what its functions may ask for, never closing a circle; Order.Line inside Order. One join with SW-7879 to come. Model result: Opus, worked, 53 min of work (128 by the clock, 75 queuing; est. 70).\n\nJoined with SW-7879 at 8eccccc0cc, for batch 24. Stages 2 and 3 not started.\n\nStage 2 part A at d32b82699f on lane/SW-7759c, under an independent review; one conflict with main in derive_mark.rs. Marked types may hold each other, in any order and across files. Also mends E-INTERNAL when a new type that holds itself derives its order (c83b13bf05). Refused, with the place named: a member not marked, containers other than List and Option, a new type that only holds itself, a loop through a hand-written instance. Part B (marks read by the elaborator, not the parser) isn't started: plan in the lane's report, 80 to 90 min. Model result: Opus, worked, 78 min (est. 75).\n\nStage 2 part A reviewed: merge; about 80 programs, no wrong codec, nothing newly refused. The author joins main into the branch (SW-7836 changed the same lines); for the day's first batch.",
+      "body": "After SW-7747's cut. Pieces and sizes: a placeholder item per marked type, a hook in check_component, a generator fed from the checked type, groups of marked types, generated names out of the index, the check cache's reliance. About 4 h.\n\nStage 1 finished at 39597a8943, under review: the parser leaves one placeholder for a marked type and the instance is written from the checked type; nothing marked today is newly refused, no hash moves. Four faults of the first version fixed. Model result: Fable then Opus, worked, 99 min for the last leg (38 queueing).\n\nReview: fix first. A field with a default that holds its own type (List Folder := []) was refused; three small ones. Then B: an instance of another interface that converts a marked type. Back with the author.\n\nStage 1's review fixes at 01deb74807, read and merged for batch 20: the generated parts are ordered by what they use, defaults on fields of the type itself work, errors name the mark. Part B (an instance of another interface that converts a marked type) on lane/SW-7759b. Model result: Opus, needed one fix, then worked.\n\nPart B at 8cab1a13f9, read and accepted: an instance waits for what its functions may ask for, never closing a circle; Order.Line inside Order. One join with SW-7879 to come. Model result: Opus, worked, 53 min of work (128 by the clock, 75 queuing; est. 70).\n\nJoined with SW-7879 at 8eccccc0cc, for batch 24. Stages 2 and 3 not started.\n\nStage 2 part A at d32b82699f on lane/SW-7759c, under an independent review; one conflict with main in derive_mark.rs. Marked types may hold each other, in any order and across files. Also mends E-INTERNAL when a new type that holds itself derives its order (c83b13bf05). Refused, with the place named: a member not marked, containers other than List and Option, a new type that only holds itself, a loop through a hand-written instance. Part B (marks read by the elaborator, not the parser) isn't started: plan in the lane's report, 80 to 90 min. Model result: Opus, worked, 78 min (est. 75).\n\nStage 2 part A reviewed: merge; about 80 programs, no wrong codec, nothing newly refused. The author joins main into the branch (SW-7836 changed the same lines); for the day's first batch.\n\nPart B merged: marks.rs is the elaborator's. Open for library-declared marks: marks::read runs before imports are resolved, so a library's mark needs a lookup there or a later read. Model result: Fable, worked, 43 min (est. 60).",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": [
         "8eccccc0cc",
-        "068ee04c27"
+        "068ee04c27",
+        "821f64cd61"
       ]
     },
     {
@@ -76111,8 +76112,8 @@
     {
       "id": 7897,
       "title": "cost_audit: two tests look for functions the optimiser now inlines (addSmall, recPing), and declared_times_bound_the_calls_counted takes nearly 8 GB",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:test",
@@ -76510,8 +76511,8 @@
     {
       "id": 7922,
       "title": "A task that runs a command under a real memory limit (footprint, not rss) and a time limit",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -76541,8 +76542,8 @@
     {
       "id": 7924,
       "title": "A failed comparison evaluates without its step limit in a very large project: 61 GB on RMismatchDeepFoldedGoal",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug",
@@ -77044,6 +77045,21 @@
         "impact:low"
       ],
       "body": "SW-7923: the dump hid the whole bug. With a line in docs/testing.md, Debugging inference.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7956,
+      "title": "A refused mark's conversion names Holder.%instJson in a note, and says to mark a type that is marked",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "body": "Found in SW-7759 part B; on main before it. A type with a refused @[json] is converted: E-INSTANCE-NONE's note names a generated instance and advises marking Keyed, which is marked.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
