@@ -1,5 +1,5 @@
 {
-  "next": 7838,
+  "next": 7839,
   "tickets": [
     {
       "id": 47,
@@ -55868,7 +55868,7 @@
         "kind:proof"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Built on lane/SW-6716. Model result: Fable, worked, 10 min for three tickets (est. 60).",
       "created": "2026-12-12",
       "updated": "2026-12-24",
       "commits": []
@@ -55883,9 +55883,9 @@
         "kind:cleanup"
       ],
       "epic": "aoc-common",
-      "body": "",
+      "body": "SW-6716's lane listed the copies in aoc/ of its 23 new lemmas: in docs/reviews/std-candidates-2026-12.md's Done notes and the lane's report; aoc/ is the AoC session's to change.",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -69824,7 +69824,7 @@
         "kind:cleanup"
       ],
       "epic": "performance",
-      "body": "From SW-7485; they are in Graph/Search.sw.",
+      "body": "From SW-7485; they are in Graph/Search.sw.\n\nBuilt on lane/SW-6716. Model result: Fable, worked, 10 min for three tickets (est. 60).",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -72966,7 +72966,7 @@
     {
       "id": 7704,
       "title": "Examples in std's doc comments aren't checked: Env's had one that didn't compile",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -72974,7 +72974,7 @@
       ],
       "body": "Found by SW-7670's review.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -73819,7 +73819,7 @@
     {
       "id": 7755,
       "title": "The unnamed if a || b whose right side needs the left tells its else branch nothing",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73828,7 +73828,7 @@
       ],
       "body": "From SW-7719; the second half of SW-7701's reproducer.\n\nModel result: Fable, worked, 36 min (est. 60).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": [
         "e343f36017"
       ]
@@ -73938,7 +73938,7 @@
     {
       "id": 7762,
       "title": "cases on a function that uses if h: over a Bool function of the program's own (isSmall n) is still E-TYPE-MISMATCH",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73947,7 +73947,7 @@
       ],
       "body": "docs/reviews/SW-7719-conditions.md; the review's three wording follow-ups to the E-AUTO-STUCK advice belong here too.\n\nModel result: Fable, worked, 36 min (est. 60).\n\nReviewed (2d15cd84ae): merge; small fixes being made by the reviewer.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": [
         "11cddf05c1"
       ]
@@ -74192,7 +74192,7 @@
     {
       "id": 7777,
       "title": "Attack the running service from outside: malformed, split, endless and unkind requests against the built quotes service, and an hour's steady use",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74202,7 +74202,7 @@
       "epic": "microservice",
       "body": "Output docs/reviews/service-from-outside.md.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74271,7 +74271,7 @@
     {
       "id": 7782,
       "title": "stitchwort search: the first run took 91 s and 719 MB; --at ends with warnings about Std.Float.Theory candidates that mean nothing to the reader",
-      "status": "next",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74280,7 +74280,7 @@
       ],
       "body": "Obstacle 8 of the newcomer trial.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74518,7 +74518,7 @@
     {
       "id": 7798,
       "title": "One JSON number of a million digits holds a service for 113 s: a limit on a number's length",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74528,13 +74528,13 @@
       "epic": "microservice",
       "body": "docs/reviews/service-from-outside.md, finding 1 (SW-7777).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
       "id": 7799,
       "title": "HTTP responses have no Date header (RFC 9110 6.6.1); any Host and any Content-Type are served, which lets a web page reach a service on 127.0.0.1",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74544,13 +74544,13 @@
       "epic": "microservice",
       "body": "docs/reviews/service-from-outside.md, findings 6 and 7.\n\nThe Date header is built (lane SW-7800). The Host and Content-Type halves wait for D4191 and D4192.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
       "id": 7800,
       "title": "The guide's quotes service has its port compiled in: read it from an argument or the environment",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74560,7 +74560,7 @@
       "epic": "microservice",
       "body": "Working friction of SW-7777; every deployed service needs it.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74916,7 +74916,7 @@
         "kind:feature",
         "impact:low"
       ],
-      "body": "Found by a microservice lane, 23 Dec 2026. Check first whether a lowercase counterpart fixes the shape (ASCII only, or Unicode).",
+      "body": "Found by a microservice lane, 23 Dec 2026. Check first whether a lowercase counterpart fixes the shape (ASCII only, or Unicode).\n\nBuilt on lane/SW-6716. Model result: Fable, worked, 10 min for three tickets (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75135,6 +75135,21 @@
         "impact:medium"
       ],
       "body": "From SW-7794 and SW-7763: a match with a proof in an arm takes every variable in scope, so two calls differ in a value the display hides, and the note talks about the same match written again. Say: these two calls differ in a captured value the display hides: searched.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7838,
+      "title": "Goals and messages: pfix, now and runPure still print for {Partial}; (handle … with …) in an error note has no explanation; fromZero twice shows as fromZero (x => twice x)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "Left over from SW-7784. Also: two terms differing only in the row map of a translate print the same in a mismatch (see SW-7837), and goal_index tests take no EXAMPLES filter.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
