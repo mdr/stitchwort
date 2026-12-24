@@ -1,0 +1,6 @@
+-- Accepted before SW-8050. One fact, no other known value: `h (...) = True` counts as one,
+-- so every equation in scope is computed to its normal form.
+def slow: Nat → Bool → Bool
+  | 0, b => b
+  | Succ k, b => slow k (slow k b)
+theorem noKnown ∀ (h: Bool → Bool) (n: Nat) (fact: h (slow 60 True) = True) (given: n = 5): n = 5 := cases

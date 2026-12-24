@@ -1,0 +1,7 @@
+-- Accepted before SW-8050: the fact has nothing to do with the known value,
+-- but it is computed to its normal form to look for it.
+def slow: Nat → Bool → Bool
+  | 0, b => b
+  | Succ k, b => slow k (slow k b)
+
+theorem viaArgument ∀ (g: Nat → Option Nat) (h: Bool → Bool) (n: Nat) (known: g n = Some 1) (fact: h (slow 60 True) = True) (given: n = 5): n = 5 := cases

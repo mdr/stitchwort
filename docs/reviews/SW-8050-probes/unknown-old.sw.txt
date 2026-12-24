@@ -1,0 +1,5 @@
+-- The same unknown beside a contradiction the closers saw before SW-8050.
+import Std (Exists)
+def five: Nat := 5
+theorem viaThen ∀ (fact: False = True): ∃ (m: Nat) => m = five :=
+  Witness _ (cases then (byComputing: five = five))

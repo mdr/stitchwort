@@ -1,0 +1,7 @@
+-- Fails before and after SW-8050: where `cases` goes on to look for a split, it already
+-- computed every fact to its normal form. So the new step placed there costs nothing new.
+def slow: Nat → Bool → Bool
+  | 0, b => b
+  | Succ k, b => slow k (slow k b)
+theorem byArithmetic ∀ (h: Bool → Bool) (n m: Nat) (fact: h (slow 60 True) = True): n + m = m + n := cases
+theorem bySplit ∀ (h: Bool → Bool) (a b: Bool) (fact: h (slow 60 True) = True): (a && b) = (b && a) := cases
