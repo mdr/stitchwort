@@ -1,0 +1,35 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/proof-of-one-part.sw:8:73 ]
+   │
+ 8 │ theorem first ∀ (n: Nat) (low: 3 <= n) (high: n <= 9): Between 3 9 n := low
+   │                                                                         ─┬─  
+   │                                                                          ╰─── expected `Between 3 9 n`, but this has type `3 ≤ n`
+   │ 
+   │ Note 1: `Between 3 9 n` is `3 ≤ n ∧ n ≤ 9`
+   │ 
+   │ Note 2: two things are to be shown here, and this is a proof of the first only, `3 ≤ n`; left to show is `n ≤ 9`: write the two as a pair, `(…, ?)`, and the goal of `?` is what is left
+───╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/proof-of-one-part.sw:10:74 ]
+    │
+ 10 │ theorem second ∀ (n: Nat) (low: 3 <= n) (high: n <= 9): Between 3 9 n := high
+    │                                                                          ──┬─  
+    │                                                                            ╰─── expected `Between 3 9 n`, but this has type `n ≤ 9`
+    │ 
+    │ Note 1: `Between 3 9 n` is `3 ≤ n ∧ n ≤ 9`
+    │ 
+    │ Note 2: two things are to be shown here, and this is a proof of the second only, `n ≤ 9`; left to show is `3 ≤ n`: write the two as a pair, `(?, …)`, and the goal of `?` is what is left
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/proof-of-one-part.sw:12:52 ]
+    │
+ 12 │ theorem written ∀ (p q: Prop) (known: p): p ∧ q := known
+    │                                                    ──┬──  
+    │                                                      ╰──── expected `p ∧ q`, but this has type `p`
+    │ 
+    │ Note: two things are to be shown here, and this is a proof of the first only, `p`; left to show is `q`: write the two as a pair, `(…, ?)`, and the goal of `?` is what is left
+────╯

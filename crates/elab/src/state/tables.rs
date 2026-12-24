@@ -107,6 +107,9 @@ pub(crate) struct Tables {
     /// `@[walk.weaken]`, by theorem: which, and where it was written
     /// (`walk.rs`).
     pub(crate) walk_tags: OwnedBy<DefId, (String, Span)>,
+    /// The definitions marked `@[shared.read "…"]`, `@[shared.write "…"]` or
+    /// `@[shared.whole "…"]`: which, and what they share (`lint_split.rs`).
+    pub(crate) shared_marks: OwnedBy<DefId, (String, String)>,
     /// Each definition's declared time function (`@[time]`, `crate::time`).
     pub(crate) declared_times: OwnedBy<DefId, DefId>,
     /// A data type's fields' default values (docs/proposals/named-arguments.md
@@ -237,6 +240,7 @@ pub(crate) struct Mark {
     total_rows: OwnedMark,
     rule_sets: OwnedMark,
     walk_tags: OwnedMark,
+    shared_marks: OwnedMark,
     declared_times: OwnedMark,
     field_defaults: OwnedMark,
     param_defaults: OwnedMark,
@@ -271,6 +275,7 @@ pub(crate) struct Delta {
     total_rows: Vec<(DefId, Span)>,
     rule_sets: Vec<(DefId, Rc<RuleSet>)>,
     walk_tags: Vec<(DefId, (String, Span))>,
+    shared_marks: Vec<(DefId, (String, String))>,
     declared_times: Vec<(DefId, DefId)>,
     field_defaults: Vec<(DataId, Rc<FieldDefaults>)>,
     param_defaults: Vec<(DefId, Rc<ParamDefaults>)>,
@@ -353,6 +358,7 @@ impl Tables {
             total_rows,
             rule_sets,
             walk_tags,
+            shared_marks,
             declared_times,
             field_defaults,
             param_defaults,
@@ -380,6 +386,7 @@ impl Tables {
                 total_rows.dump_row(id, "total_rows", &mut out);
                 rule_sets.dump_row(id, "rule_sets", &mut out);
                 walk_tags.dump_row(id, "walk_tags", &mut out);
+                shared_marks.dump_row(id, "shared_marks", &mut out);
                 declared_times.dump_row(id, "declared_times", &mut out);
                 param_defaults.dump_row(id, "param_defaults", &mut out);
                 update_shown.dump_row(id, "update_shown", &mut out);
@@ -464,6 +471,7 @@ impl Tables {
             total_rows,
             rule_sets,
             walk_tags,
+            shared_marks,
             declared_times,
             field_defaults,
             param_defaults,
@@ -498,6 +506,7 @@ impl Tables {
             total_rows: total_rows.mark(ids),
             rule_sets: rule_sets.mark(ids),
             walk_tags: walk_tags.mark(ids),
+            shared_marks: shared_marks.mark(ids),
             declared_times: declared_times.mark(ids),
             field_defaults: field_defaults.mark(ids),
             param_defaults: param_defaults.mark(ids),
@@ -543,6 +552,7 @@ impl Tables {
             total_rows,
             rule_sets,
             walk_tags,
+            shared_marks,
             declared_times,
             field_defaults,
             param_defaults,
@@ -576,6 +586,7 @@ impl Tables {
         total_rows.rewind(&m.total_rows);
         rule_sets.rewind(&m.rule_sets);
         walk_tags.rewind(&m.walk_tags);
+        shared_marks.rewind(&m.shared_marks);
         declared_times.rewind(&m.declared_times);
         field_defaults.rewind(&m.field_defaults);
         param_defaults.rewind(&m.param_defaults);
@@ -620,6 +631,7 @@ impl Tables {
             total_rows,
             rule_sets,
             walk_tags,
+            shared_marks,
             declared_times,
             field_defaults,
             param_defaults,
@@ -703,6 +715,7 @@ impl Tables {
         total_rows.encode_since(&m.total_rows, e)?;
         rule_sets.encode_since(&m.rule_sets, e)?;
         walk_tags.encode_since(&m.walk_tags, e)?;
+        shared_marks.encode_since(&m.shared_marks, e)?;
         declared_times.encode_since(&m.declared_times, e)?;
         extensions(e);
         tests.encode_since(&m.tests, e)?;
@@ -744,6 +757,7 @@ impl Tables {
         let total_rows = OwnedBy::decode(b)?;
         let rule_sets = OwnedBy::decode(b)?;
         let walk_tags = OwnedBy::decode(b)?;
+        let shared_marks = OwnedBy::decode(b)?;
         let declared_times = OwnedBy::decode(b)?;
         extensions(b)?;
         let tests = GrowVec::decode(b)?;
@@ -768,6 +782,7 @@ impl Tables {
             total_rows,
             rule_sets,
             walk_tags,
+            shared_marks,
             declared_times,
             field_defaults,
             param_defaults,
@@ -801,6 +816,7 @@ impl Tables {
             total_rows,
             rule_sets,
             walk_tags,
+            shared_marks,
             declared_times,
             field_defaults,
             param_defaults,
@@ -836,6 +852,7 @@ impl Tables {
             total_rows: d_total_rows,
             rule_sets: d_rule_sets,
             walk_tags: d_walk_tags,
+            shared_marks: d_shared_marks,
             declared_times: d_declared_times,
             field_defaults: d_field_defaults,
             param_defaults: d_param_defaults,
@@ -864,6 +881,7 @@ impl Tables {
         total_rows.replay(d_total_rows, owners);
         rule_sets.replay(d_rule_sets, owners);
         walk_tags.replay(d_walk_tags, owners);
+        shared_marks.replay(d_shared_marks, owners);
         declared_times.replay(d_declared_times, owners);
         field_defaults.replay(d_field_defaults, owners);
         param_defaults.replay(d_param_defaults, owners);
@@ -900,6 +918,7 @@ impl Tables {
             total_rows,
             rule_sets,
             walk_tags,
+            shared_marks,
             declared_times,
             field_defaults,
             param_defaults,
@@ -927,6 +946,7 @@ impl Tables {
         total_rows.dump("total_row", out);
         rule_sets.dump("rule_set", out);
         walk_tags.dump("walk_tag", out);
+        shared_marks.dump("shared_mark", out);
         declared_times.dump("declared_time", out);
         field_defaults.dump("field defaults", out);
         param_defaults.dump("param defaults", out);
@@ -1024,6 +1044,7 @@ impl Tables {
             total_rows: _,
             rule_sets: _,
             walk_tags: _,
+            shared_marks: _,
             declared_times: _,
             field_defaults: _,
             param_defaults: _,

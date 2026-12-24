@@ -1,0 +1,143 @@
+--- a/crates/elab/src/cases.rs
++++ b/crates/elab/src/cases.rs
+@@ -972,6 +972,7 @@
+ /// returned (SW-6809).
+ fn node(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Term> {
+     crate::trace::case_begins(&cx.g(), || path(cx));
++    temp_new_case();
+     match node_closers(cx, run, goal)? {
+         Closers::Closed(term) => {
+             crate::trace::case_closes();
+@@ -4367,6 +4368,7 @@
+     /// `arithmetic`.
+     fn shared(&self, goal: &Value) -> Result<Option<Atom>> {
+         let cx = self.cx;
++        TEMP_CHAIN.with_borrow_mut(|t| *t = Default::default());
+         let mut survey = Finder::new(cx, self.run);
+         survey.survey = Some(Survey::default());
+         survey.in_goal = true;
+@@ -4378,6 +4380,9 @@
+             survey.walk(&equation)?;
+         }
+         let Survey { ends, .. } = survey.survey.take().expect("set above");
++        if crate::trace::cases_on() {
++            eprintln!("TEMP survey ends {}", ends.len());
++        }
+         for (term, value, d) in &ends {
+             let chains = ends
+                 .iter()
+@@ -4408,9 +4413,16 @@
+             return Ok(());
+         };
+         let survey = self.survey.as_ref().expect("in the survey pass");
++        let temp = temp_on_chain(stuck);
+         if survey.seen.iter().any(|t| crate::matching::same(t, &start)) {
++            if crate::trace::cases_on() {
++                eprintln!("TEMP survey start seen, by address too: {temp}");
++            }
+             return Ok(());
+         }
++        if crate::trace::cases_on() {
++            eprintln!("TEMP survey start new");
++        }
+         let mut seen = vec![start];
+         let mut atom_outside = false;
+         // Whether everything after the last atom is of a recursive type: a
+@@ -4450,6 +4462,7 @@
+             seen.push(term);
+             end = Some((raw.clone(), d));
+             let next = force(&g, raw)?;
++            temp_on_chain(&next);
+             current = if is_folded(&g, &next) {
+                 match unfold_folded(&g, &next)? {
+                     Some(u) => u,
+@@ -4618,6 +4631,9 @@
+             return Ok(None);
+         }
+         let g = self.cx.g();
++        if crate::trace::cases_on() {
++            eprintln!("TEMP chain");
++        }
+         let mut best: Option<Atom> = None;
+         // The innermost value on this chain that only the last resort
+         // splits.
+@@ -4737,7 +4753,11 @@
+                                 inside = Some(atom);
+                             }
+                         } else if !is_first && (numbers.is_some() || recursive(self.cx, d)) {
++                            let temp = temp_steps(&g);
+                             resort = self.last_resort_atom(&raw, d, numbers, false)?;
++                            if crate::trace::cases_on() {
++                                eprintln!("TEMP resort {}", temp_steps(&g) - temp);
++                            }
+                         }
+                         last_unsplittable = Some((raw.clone(), d));
+                     }
+@@ -5073,6 +5093,7 @@
+ ///
+ /// `why` is the phase the `cases` trace counts it as.
+ fn read_back(g: &Ev, level: usize, value: &Value, why: &'static str) -> Result<Option<Term>> {
++    let why = temp_seen(value, why);
+     case_phase(g, why, || {
+         Ok(quote_at_most(g, level, value, READ_BACK_NODES)?)
+     })
+@@ -5964,3 +5985,59 @@
+     let (_, ty) = crate::kernel::without_glue(&g, || crate::kernel::infer(&mut kcx, term))?;
+     Ok(ty)
+ }
++
++thread_local! {
++    static TEMP_SEEN: RefCell<(Vec<Value>, std::collections::HashSet<*const ()>)> =
++        RefCell::new(Default::default());
++}
++
++fn temp_seen(value: &Value, why: &'static str) -> &'static str {
++    if !crate::trace::cases_on() {
++        return why;
++    }
++    TEMP_SEEN.with_borrow_mut(|(held, seen)| {
++        let value = value.clone();
++        let key = match &value {
++            Value::Neutral(_, spine) | Value::Call(_, spine, _) => spine.shared_key(),
++            _ => None,
++        };
++        let Some(key) = key else { return why };
++        held.push(value);
++        if seen.insert(key) {
++            return why;
++        }
++        match why {
++            SURVEY_READ => "AGAIN survey",
++            RESORT_READ => "AGAIN resort",
++            KNOWN_READ => "AGAIN known",
++            "find: read back, any unknown?" => "AGAIN unknown",
++            _ => "AGAIN other",
++        }
++    })
++}
++
++fn temp_new_case() {
++    TEMP_SEEN.with_borrow_mut(|t| *t = Default::default());
++}
++
++fn temp_steps(g: &Ev) -> u64 {
++    g.machine.budget.clock() - g.machine.budget.total_visits()
++}
++
++thread_local! {
++    static TEMP_CHAIN: RefCell<(Vec<Value>, std::collections::HashSet<*const ()>)> =
++        RefCell::new(Default::default());
++}
++
++/// Whether `value` was on an earlier chain, by address; adds it.
++fn temp_on_chain(value: &Value) -> bool {
++    TEMP_CHAIN.with_borrow_mut(|(held, seen)| {
++        let value = value.clone();
++        let key = match &value {
++            Value::Neutral(_, spine) | Value::Call(_, spine, _) => spine.shared_key(),
++            _ => None,
++        };
++        held.push(value);
++        key.is_some_and(|key| !seen.insert(key))
++    })
++}
