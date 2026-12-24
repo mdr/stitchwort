@@ -1,5 +1,5 @@
 {
-  "next": 8009,
+  "next": 8011,
   "tickets": [
     {
       "id": 47,
@@ -77890,7 +77890,7 @@
     {
       "id": 8004,
       "title": "Sql: an insert whose key the database makes, answering the new row, with a meaning a proof can use",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77898,7 +77898,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/sql-ability.md, question 3 (orchestrator's call: the caller supplies the number in the first version, generated keys next).",
+      "body": "docs/proposals/sql-ability.md, question 3 (orchestrator's call: the caller supplies the number in the first version, generated keys next).\n\nSql.Made and Sql.Add: the number is one no row has, nothing more promised; two gaps on the model; checked on PostgreSQL 18.7. SW-8003's change and delete lemmas are in too. Model result: Fable, worked, 14 min (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77906,7 +77906,7 @@
     {
       "id": 8005,
       "title": "Six places where Std.Sql's model and PostgreSQL differ: a change of an absent row, a column set twice, values past what a column holds, a refusal with no steps",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77914,7 +77914,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Found by task test:postgres (SW-7995); docs/reviews/postgres-conformance/agreement.sw, the cases named known:. The first is wrong in meaning (the server says Taken where the model saves); the rest are server errors where the model answers.",
+      "body": "Found by task test:postgres (SW-7995); docs/reviews/postgres-conformance/agreement.sw, the cases named known:. The first is wrong in meaning (the server says Taken where the model saves); the rest are server errors where the model answers.\n\nAll six fixed; agree.sh 495 comparisons a database, 0 differences. Sql.Write.refused; thenRefused's statement gains the refused case (a law hours old, orchestrator's call).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77963,6 +77963,38 @@
       ],
       "epic": "microservice",
       "body": "typed-database.md section 3, step 4; Sql.Migrate.catalogue and Catalogue.read (SW-8001) are the parts. Trust list item 3 of sql-ability.md. SW-7999 stage 2 plans a comparison: use this.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8009,
+      "title": "A column the database makes belongs to Sql.Table: a plain insert of such a table is refused, and the schema check covers identity",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8004. Provisional call by the orchestrator under Matt's 'make a provisional decision for now' for the database. Also a chain of adds, and write.then add.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8010,
+      "title": "The Sql ability answers an insert whose key the database made (add), on the model and the real handler",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/sql-ability/made-keys.sw has it written out, about 25 lines. After SW-7999 stage 2.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
