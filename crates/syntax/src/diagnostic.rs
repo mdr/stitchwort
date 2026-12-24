@@ -41,6 +41,10 @@ pub enum Kind {
     /// go on (a derive notes it, `findable` re-raises it), so it must not
     /// count as [`Diagnostic::is_resource`] or fatal to `undo`.
     InstanceBudget,
+    /// `auto` could neither prove nor refute what it was asked.
+    StuckGoal,
+    /// `auto` found what it was asked false.
+    FalseGoal,
 }
 
 /// Which limit a [`Kind::Resource`] ran out of: `ResourceError` without its

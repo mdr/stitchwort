@@ -75,7 +75,10 @@ pub(super) fn records_have_facts(cx: &mut Ctx, lib: &Lib) -> Result<bool> {
 /// ([`Reader::read_record`]), after everything written as a fact, and says
 /// so in the failure's notes if [`RECORD_FACTS`] cut them short.
 fn read_records(cx: &mut Ctx, reader: &mut Reader) -> Result<()> {
-    let mut left = RECORD_FACTS;
+    let mut left = FieldsLeft {
+        fields: RECORD_FACTS,
+        cut: false,
+    };
     for level in 0..cx.level() {
         if cx.cases.is_some() && crate::cases::stale(cx, level) {
             continue;
@@ -90,7 +93,7 @@ fn read_records(cx: &mut Ctx, reader: &mut Reader) -> Result<()> {
     for (name, term, ty) in cx.visible_locals()? {
         reader.read_record(cx, term, &ty, &name, 0, &mut left)?;
     }
-    if left == 0 {
+    if left.cut {
         reader.waiting.push(format!(
             "`arithmetic` read the first {RECORD_FACTS} proof fields of the records in scope and no more: name a field it needs (`let ok := weight.ok`) or list it (`arithmetic [weight.ok]`)"
         ));
@@ -103,6 +106,16 @@ fn read_records(cx: &mut Ctx, reader: &mut Reader) -> Result<()> {
 /// the limit is for a generated one with hundreds, where reading them all
 /// would cost more than the fields are likely to be worth.
 pub(super) const RECORD_FACTS: usize = 64;
+
+/// How many more proof fields [`Reader::read_record`] reads, and whether it
+/// has met one past the last.
+pub(super) struct FieldsLeft {
+    pub(super) fields: usize,
+    pub(super) cut: bool,
+}
+
+/// The evaluation steps a row of the search counts as, about what it costs.
+const STEPS_PER_ROW: u64 = 10;
 
 /// How far into records within records the proof fields are read: a
 /// parcel's weight's bound, not further.
@@ -377,7 +390,15 @@ pub(super) fn linear_once(
             cases: cases.clone(),
             ints: ints.clone(),
         };
-        match search::refute(&problem, lib.limits) {
+        let made = std::cell::Cell::new(0);
+        let refuted = search::refute_counted(&problem, lib.limits, &made);
+        // The rows cost no evaluation steps, and each case split searches
+        // again: with the records' facts, they count towards the limit that
+        // try has ([`super::with_records`]).
+        if lib.record_fields.get() {
+            (cx.g().machine.budget).spend(made.get() as u64 * STEPS_PER_ROW)?;
+        }
+        match refuted {
             Ok(cert) => {
                 if !search::replay(&problem, &cert) {
                     return Err(internal(

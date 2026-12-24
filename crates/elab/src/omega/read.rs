@@ -200,7 +200,9 @@ impl Reader<'_> {
     /// holds data: `weight.ok` for a `weight: Weight` in scope, with no
     /// `let ok := weight.ok` to name it. A field that is itself such a
     /// record is read too, to [`RECORD_DEPTH`]; `left` counts down the
-    /// fields read, and reading stops at 0.
+    /// fields read, and reading stops at 0. An abstract type's fields are
+    /// its home's alone, their propositions included, so outside it they
+    /// aren't read, there or in a record holding one.
     ///
     /// The proof of a field is the projection `value.i`, which the kernel
     /// types only for a record with eta (one constructor, no indices, in
@@ -213,12 +215,15 @@ impl Reader<'_> {
         ty: &Value,
         origin: &str,
         nesting: usize,
-        left: &mut usize,
+        left: &mut FieldsLeft,
     ) -> Result<()> {
         let g = cx.g();
         let Value::Data(d, args) = force(&g, ty.clone())? else {
             return Ok(());
         };
+        if left.cut || cx.e.abstract_outside(d).is_some() {
+            return Ok(());
+        }
         let data = g.data(d);
         let [ctor] = data.ctors() else {
             return Ok(());
@@ -236,10 +241,11 @@ impl Reader<'_> {
             let field = Term::Proj(d, i, value.clone());
             let ty = stitchwort_core::value::eval(&g, &env, field_ty)?;
             if ctor.field_sorts[i] == stitchwort_core::Sort::Prop {
-                if *left == 0 {
+                if left.fields == 0 {
+                    left.cut = true;
                     return Ok(());
                 }
-                *left -= 1;
+                left.fields -= 1;
                 self.read(cx, field.clone(), &ty, &format!("{origin}.{name}"), 0)?;
             } else if nesting + 1 < RECORD_DEPTH {
                 self.read_record(
