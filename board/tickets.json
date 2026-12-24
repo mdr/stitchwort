@@ -1,5 +1,5 @@
 {
-  "next": 7986,
+  "next": 7988,
   "tickets": [
     {
       "id": 47,
@@ -71527,13 +71527,13 @@
     {
       "id": 7611,
       "title": "Empty.absurd in a proof gives E-UNIVERSE; the message could point to .impossible",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement"
       ],
-      "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). ",
+      "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). \n\nWith SW-7620. Model result: Fable, worked, 40 min (est. 45).",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": [
@@ -71663,7 +71663,7 @@
     {
       "id": 7620,
       "title": "Storing resume as a function needs answer => resume answer, and the error shows internal names (Comp Std.Effect.NoOp ...)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76193,14 +76193,14 @@
     {
       "id": 7902,
       "title": "A failed arithmetic proof with many records in scope lists every fact: 64 facts and about 100 atoms for sixty records; cap what is shown",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
-      "body": "From SW-7876's lane; the notes are SW-7655's. Example: examples/reject/counterexample-many-records.sw.",
+      "body": "From SW-7876's lane; the notes are SW-7655's. Example: examples/reject/counterexample-many-records.sw.\n\nUp to twelve facts, those joined to the goal first, then a count of the rest; --full-goals lists all. Model result: Fable, worked, 34 min with SW-7961 (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -76563,7 +76563,7 @@
     {
       "id": 7925,
       "title": "After rewrite, match or cases goes into an if's branch, show the goal and messages in terms the reader wrote",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77144,7 +77144,7 @@
     {
       "id": 7961,
       "title": "Std: membership is kept by List.sortWith and sortOn",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77176,7 +77176,7 @@
     {
       "id": 7963,
       "title": "Database, step 1: Sql tables, conditions and one-table queries and writes in std, each with its meaning on a model",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77184,7 +77184,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "D4201, D4202. From docs/proposals/database-approaches/pipes.sw. A short design note first, then the pure part: no ability, no network. Schema value and its faults.",
+      "body": "D4201, D4202. From docs/proposals/database-approaches/pipes.sw. A short design note first, then the pure part: no ability, no network. Schema value and its faults.\n\nModel result: Fable, worked, 23 min (est. 90).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": [
@@ -77210,7 +77210,7 @@
     {
       "id": 7965,
       "title": "Database: the Postgres wire protocol in std, from the session probe: messages both ways, start-up, one statement, errors and recovery",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77246,7 +77246,7 @@
     {
       "id": 7967,
       "title": "Facts about every answer of a service whose handlers keep state: a theorem can't reach its routes",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77254,7 +77254,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "SW-7941's laws hold for any row but can't be used on ledger.sw or desk.sw: the unifier computes both sides of respond request = respondUnchecked ?routes request before comparing them, and row order puts a conversion between equal lists. docs/proposals/proving-a-service.md. Rows as a type's argument are ruled out (D4186, D1160).",
+      "body": "SW-7941's laws hold for any row but can't be used on ledger.sw or desk.sw: the unifier computes both sides of respond request = respondUnchecked ?routes request before comparing them, and row order puts a conversion between equal lists. docs/proposals/proving-a-service.md. Rows as a type's argument are ruled out (D4186, D1160).\n\nLibrary and docs only: getChangesNothing on ledger.sw, lookingWritesNothing on the guide's desk. Of four suspected causes only row order was real. The desk's routes are now a named list over two operations. Model result: Fable, worked, 27 min (est. 75).\n\nThe guide's desk goes back to how it was: a program isn't reshaped for a proof (Matt's rule). SW-7986 is the language gap.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77342,7 +77342,7 @@
     {
       "id": 7973,
       "title": "Sql: rows read back into records, with what is written read back, and clashes on update",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77350,7 +77350,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "After SW-7963. Pure: a row of the server's texts and type numbers to a record or an error naming the column; the round trip proved; change and set under rule 8 of docs/reviews/serializable-rerun.md; a theorem tying Table.clashing to insertTaken.",
+      "body": "After SW-7963. Pure: a row of the server's texts and type numbers to a record or an error naming the column; the round trip proved; change and set under rule 8 of docs/reviews/serializable-rerun.md; a theorem tying Table.clashing to insertTaken.\n\nA table reads its rows back (law: what is written is read back); a column's getter that reads another field is caught when the file is checked; values a database can't hold are refused before sending; change and set ask for their clash first. Model result: Fable, worked, 24 min (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77422,8 +77422,8 @@
     {
       "id": 7978,
       "title": "arithmetic and auto can't use ¬(n ≠ 0): a double negation of an equality should read as the equality",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -77470,8 +77470,8 @@
     {
       "id": 7981,
       "title": "cases splits on an unrelated hypothesis before trying a plainly false equation: ten easy goals ran out of steps",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -77502,8 +77502,8 @@
     {
       "id": 7983,
       "title": "arithmetic fails with seven ≠ 0 hypotheses where six pass, and its model contradicts a fact it lists",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug",
@@ -77543,6 +77543,38 @@
       ],
       "epic": "microservice",
       "body": "From SW-7964.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7986,
+      "title": "The order of a row inferred from handlers depends on which ability is used first, so equal lists of routes can have different types",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-7967; probe 4 in docs/proposals/stateful-service-laws/ is the test, and also runs past 110 s instead of failing. Sort an inferred tail when it closes; hashes move, so with its own review. Also: a mismatch between rows that differ only in order prints two identical terms.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7987,
+      "title": "Sql: checked text, for queries the pipes can't say: the statement is read against the schema when the program is checked",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "D4202's way out. From docs/proposals/database-approaches/sql.sw. No new literal form (that is a separate question).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
