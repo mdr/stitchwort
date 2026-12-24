@@ -1,0 +1,13 @@
+#!/bin/sh
+# server.sh start|stop|psql SQL  (own folder and port)
+data=/private/tmp/claude-550/s/318779087158/scratchpad/lane-7999-review/pgdata
+port=55820
+case "$1" in
+  start)
+    initdb -D "$data" -A trust -U desk -E UTF8 --locale=C > /dev/null || exit 1
+    pg_ctl start -w -D "$data" -l "$data/server.log" -o "-c listen_addresses=127.0.0.1 -c port=$port -c unix_socket_directories=" > /dev/null || exit 1
+    createdb -h 127.0.0.1 -p "$port" -U desk desk
+    psql -h 127.0.0.1 -p "$port" -U desk -d desk -At -c "select version()" ;;
+  stop) pg_ctl stop -m fast -D "$data" ;;
+  psql) psql -h 127.0.0.1 -p "$port" -U desk -d desk -At -c "$2" ;;
+esac
