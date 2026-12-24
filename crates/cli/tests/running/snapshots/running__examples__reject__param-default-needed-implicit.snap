@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNSOLVED] Error: can't work out an implicit argument
+    ╭─[ reject/param-default-needed-implicit.sw:11:17 ]
+    │
+ 11 │ def two: Nat := counted (shop => shop.rows)
+    │                 ─────────────┬────────────  
+    │                              ╰────────────── the compiler couldn't work out what goes here
+    │ 
+    │ Note: `counted`'s implicit `label`, not worked out; give it with `[label := …]`
+────╯

@@ -924,7 +924,7 @@ theorem Doc.Proofs.closeHolds ∀ (follows: Text → Text → Prop) (next: Edge 
     (sound: Sound follows printer)
     (joins: CloseJoins follows printer.edge text next):
     Holds follows next (printer.close text) :=
-  match trueOrFalse printer.suffixes.isEmpty with
+  match Bool.trueOrFalse printer.suffixes.isEmpty with
     | Inl clear =>
       rewrite closeClear printer 0 text clear then
         writeHolds follows next printer 0 text text.length sound

@@ -78,10 +78,7 @@ pub(crate) fn note_origin(
     if cx.metas().meta_origin(*m).is_some() {
         return;
     }
-    let owner = match callee.spine().0 {
-        Term::Def(id) => format!("`{}`'s", cx.g().def(*id).name()),
-        _ => "this call's".to_string(),
-    };
+    let owner = call_owner(cx, callee);
     let origin = match implicit_ty {
         None => format!("{owner} `_` for `{param}`, not worked out"),
         // A plain implicit is solved only by unification; a dictionary
@@ -98,8 +95,8 @@ pub(crate) fn note_origin(
     {
         cx.metas().set_meta_instance(*m, dom.clone());
     }
-    if let (Some((Icit::Implicit, _)), Term::Def(id)) = (implicit_ty, callee.spine().0) {
-        cx.metas().set_meta_callee(*m, *id);
+    if let (Some((Icit::Implicit, _)), Some(id)) = (implicit_ty, called(callee)) {
+        cx.metas().set_meta_callee(*m, id);
     }
     cx.metas().set_meta_origin(
         *m,
@@ -129,10 +126,7 @@ pub(super) fn note_proof_hole_origin(
     if !cx.e.attempt.proof_holes.borrow().contains(m) || cx.metas().meta_origin(*m).is_some() {
         return;
     }
-    let owner = match callee.spine().0 {
-        Term::Def(id) => format!("`{}`'s", cx.g().def(*id).name()),
-        _ => "this call's".to_string(),
-    };
+    let owner = call_owner(cx, callee);
     // A statement too long for a note's line is left to `?`.
     let shown = cx.show(dom);
     let origin = if shown.chars().count() <= 80 {
@@ -490,18 +484,31 @@ pub(super) fn unknowns_met(v: &Value) -> Option<Vec<usize>> {
     Some(metas)
 }
 
-/// The name of the definition the application `term` calls, for a message
-/// about one of its automatic arguments. A call whose argument a default
-/// needs too has that argument bound by a `let` around it
+/// The definition the application `term` calls. A call whose argument a
+/// default needs too has that argument bound by a `let` around it
 /// (`defaults::bind_needed`).
-pub(super) fn call_name(cx: &Ctx, term: &Term) -> Option<String> {
+fn called(term: &Term) -> Option<stitchwort_core::DefId> {
     let mut head = term.spine().0;
     while let Term::Let(_, _, _, body, ..) = head {
         head = body.spine().0;
     }
     match head {
-        Term::Def(id) => Some(cx.g().def(*id).name().to_string()),
+        Term::Def(id) => Some(*id),
         _ => None,
+    }
+}
+
+/// The name of the definition the application `term` calls, for a message
+/// about one of its arguments.
+pub(super) fn call_name(cx: &Ctx, term: &Term) -> Option<String> {
+    called(term).map(|id| cx.g().def(id).name().to_string())
+}
+
+/// Whose parameter a message about the call `callee` speaks of.
+fn call_owner(cx: &Ctx, callee: &Term) -> String {
+    match call_name(cx, callee) {
+        Some(name) => format!("`{name}`'s"),
+        None => "this call's".to_string(),
     }
 }
 

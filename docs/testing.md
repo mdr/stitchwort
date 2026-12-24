@@ -622,6 +622,16 @@ $ STITCHWORT_TRACE_UNIFY=useIt stitchwort check --no-cache Probe.Main
 
 Use `--no-cache` (a cached namespace isn't elaborated, so nothing prints). Printing reads each side back, so a traced run is slower, spends some of the declaration's steps, and prints a lot: trace one declaration on a cut-down probe ("Debugging environment variables"). An unknown the trace meets prints as `?7`, including one that is a dictionary, not as the type instance search would look for (SW-6338). Test: `kernel_dump::traces_unification_and_rows_only_when_asked` (and `kernel_dump::traces_a_proof_match_only_when_asked`, `kernel_dump::traces_a_rewrite_only_when_asked`, `kernel_dump::dumps_a_decided_if_as_its_helper_call_in_raw_mode`); the dictionary is `trace::tests::an_unsolved_dictionary_prints_as_an_unknown`.
 
+### Finding where a message is built
+
+The release binary keeps its symbols, so a debugger shows which code builds an error, with no `eprintln!` and no rebuild. Stop at a function on the way, named by a regular expression, and print who called it:
+
+```
+/usr/bin/lldb --batch -o 'breakpoint set -r note_origin' -o run -o bt -- ./target/release/stitchwort check --no-cache FILE.sw
+```
+
+It stops at the first call only. Calls the compiler inlined are missing from the backtrace, or have no breakpoint: then name a function they call.
+
 ### The formatter twin harness
 
 `task fmt:twin STAGE=text INPUTS=goldens` compares the Stitchwort formatter (`tools/fmt`, built natively) with the Rust one (docs/proposals/self-hosted-fmt.md §6, SW-3772). It builds the executable, runs it over the inputs in batches as `EXE --stage STAGE --batch LIST` (a file of paths, one per line), and prints `N of M identical` per input group, with the first difference (the first differing line, or the exit status or message). A batch is split into `--jobs` chunks run in parallel; if one crashes, the harness says which file it was on and answers that file and the rest of the chunk one process a file. `-- --no-batch` runs every file as `EXE --stage STAGE FILE`, the old path. The script is `dev/fmt-twin` (`--help`); options go after `--`, e.g. `task fmt:twin STAGE=text INPUTS=fuzz -- --fuzz-seed 7 --fuzz-cases 100`.
