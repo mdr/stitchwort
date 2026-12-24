@@ -318,7 +318,7 @@ fn theorems_are_ranked_for_filter_map_map_and_add() {
         [
             "Std.List.mapId",
             "Std.List.mapGetOr",
-            "Std.List.mapIsFlatMap"
+            "Std.List.mapReplicate"
         ]
     );
     assert!(names.contains(&"Std.List.mapMap"), "{names:?}");
