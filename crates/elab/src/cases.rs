@@ -494,7 +494,9 @@ fn arm_leave(cx: &mut Ctx, saved: Box<ArmSaved>) {
 /// variable of an empty type in scope, the last try, which closes such a
 /// case by it (SW-7740). Last, so that no proof the others give changes;
 /// a `cases` that fails with such a variable about pays for one more try,
-/// of at most [`CASES`] cases. A failure reports the usual tries' error.
+/// of at most [`CASES`] cases. If it fails too, its error is the one
+/// reported: the usual tries' can be about a case that can't happen, or
+/// about running out of cases by splitting inside one.
 #[inline(never)]
 fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let Expr::Cases {
@@ -506,23 +508,20 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         unreachable!("only called on `cases`")
     };
     let wants_last = Cell::new(false);
-    let e = match usual_tries(cx, expr, expected, &wants_last) {
-        Err(e) if wants_last.get() && !crate::undo::fatal(&e) => e,
-        result => return result,
-    };
-    let unused = Cell::new(false);
-    let last = attempt(
-        cx,
-        targets,
-        body,
-        *span,
-        expected,
-        (false, true, true),
-        (&unused, &unused, &unused),
-    );
-    match last {
-        Err(last) if !crate::undo::fatal(&last) => Err(e),
-        last => last,
+    match usual_tries(cx, expr, expected, &wants_last) {
+        Err(e) if wants_last.get() && !crate::undo::fatal(&e) => {
+            let unused = Cell::new(false);
+            attempt(
+                cx,
+                targets,
+                body,
+                *span,
+                expected,
+                (false, targets.is_empty(), true),
+                (&unused, &unused, &unused),
+            )
+        }
+        result => result,
     }
 }
 
