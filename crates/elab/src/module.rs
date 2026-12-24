@@ -3706,9 +3706,10 @@ impl Elaborator {
                 let mut result = self.test(name, expr, *span);
                 // A `M.cost` in it that needs time functions not made yet:
                 // nothing of the test is kept, so they are made and it is
-                // checked once more (`time.rs`, `make_wanted_cost_times`).
+                // checked once more (`time.rs`,
+                // `make_cost_times_after_failure`).
                 while matches!(&result, Err(d) if !crate::undo::fatal(d))
-                    && self.make_wanted_cost_times()
+                    && self.make_cost_times_after_failure()
                 {
                     result = self.test(name, expr, *span);
                 }

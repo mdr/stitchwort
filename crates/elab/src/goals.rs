@@ -2708,6 +2708,16 @@ pub struct GoalSnapshot {
 }
 
 impl GoalSnapshot {
+    /// Whether it mentions a definition numbered `defs` or up.
+    pub(crate) fn mentions_from(&self, defs: usize) -> bool {
+        let terms = (self.vars.iter())
+            .flat_map(|v| std::iter::once(&v.ty).chain(&v.value))
+            .chain(std::iter::once(&self.target))
+            .chain(&self.owner_args);
+        self.owner.is_some_and(|id| id.0 >= defs)
+            || (terms.into_iter()).any(|t| crate::lift::defs(t).any(|id| id.0 >= defs))
+    }
+
     /// The definition the goal is in, if it is in one.
     pub fn owner(&self) -> Option<stitchwort_core::DefId> {
         self.owner
