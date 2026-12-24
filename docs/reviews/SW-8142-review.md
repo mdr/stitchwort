@@ -137,10 +137,9 @@ unreadable row ([second.sw.txt](SW-8142/second.sw.txt), [second-output.txt](SW-8
 Read, not run: a spoil after a conflict and a re-run breaks the run it is in, and drops `again`, so
 nothing runs once more; with the connection already lost the handler has either run again or is broken
 already, and `rolledBack` sends nothing on a closed connection; every reader of `Cells` in the library
-goes through `Sql.unreadable`. The model may leave the mark out: it never answers `Cells`. `Spoil`
-needs no `Sql.Closed`, so a program can send one, and then the model saves the transaction where the
-database fails it. That is no hole: with `Sql.keepsThroughFailures` any transaction may fail, and with
-`Sql.keeps` what follows a caught `Fail` was never covered. It is worth a sentence at `Sql.Mark`.
+goes through `Sql.unreadable`. The model may leave the mark out: it never answers `Cells`. A program
+can send `Spoil` itself, and the model then saves a transaction the database fails. That is no hole
+(any transaction may fail in `Sql.keepsThroughFailures`), but worth a sentence at `Sql.Mark`.
 
 **A text with no meaning: (a).** `Sql.keeps` should be `False` where the model meets a text it can't
 answer. For an author with one written query among ordinary ones, the theorems of the other handlers
