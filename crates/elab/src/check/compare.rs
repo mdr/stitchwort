@@ -50,6 +50,7 @@ pub(super) fn fallback_named(
     };
     result.map_err(|e| {
         let e = crate::pipe::unrefined_note(cx, expr, expected, e);
+        let e = crate::dot::with_other_method(cx, expr, e);
         match crate::dot::constructor_receiver_note(cx, expr, &e) {
             Ok(Some(note)) => e.with_note(note),
             _ => e,
