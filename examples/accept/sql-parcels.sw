@@ -336,42 +336,27 @@ theorem refusedBookingHasACause ∀ (depot: Depot) (parcel: Parcel) (name: Text)
 def Depot.Recorded (depot: Depot): Prop :=
   ∀ (p ∈ depot.parcels) => p.delivered = True → ∃ (e ∈ depot.events) => e.parcel = p.id
 
---| Delivering keeps it. The two writes' theorems say what the depot is
---| afterwards: the parcels with that id marked, and one more event. A
---| parcel afterwards is an old one, marked or not: if marked, the new
---| event is its; if not, it was delivered before and its old event is
---| still there.
+--| Delivering keeps it. A parcel afterwards was a parcel before
+--| ([`Sql.Table.setRow`]): marked, and then the new event is its; or as
+--| it was, delivered before, and its old event is still there.
 theorem deliverRecorded ∀ (depot after: Depot) (id event: Nat) (before: depot.Recorded)
     (done: (deliver id event).apply depot = Ok after):
     after.Recorded :=
-  let mark := Parcels.table.set [Parcels.delivered.to True] (Parcels.id.is id)
+  let which := Parcels.id.is id
+  let marking := [Parcels.delivered.to True]
   let log := Events.table.insert { id = event, parcel = id, kind = "delivered" }
-  match Sql.Write.thenSaved mark log depot after done with
+  match Sql.Write.thenSaved (Parcels.table.set marking which) log depot after done with
     | Witness middle (Both marked logged) =>
-      let isMiddle :=
-        (Sql.Table.setSaved Parcels.table depot middle [Parcels.delivered.to True] (Parcels.id.is id) marked).left
-      let isAfter :=
-        (Sql.Table.insertSaved Events.table middle after { id = event, parcel = id, kind = "delivered" } logged).left
-      (rewrite isAfter, isMiddle then
-        (p member wasDelivered =>
-          let wasOld :=
-            List.memMapElim
-              (r => if (Parcels.id.is id).holds r then Sql.Change.all [Parcels.delivered.to True] r else r)
-              p
-              depot.parcels
-              member
-          match wasOld with
-            | Witness old (oldMember, same) =>
-              match isIt: (Parcels.id.is id).holds old with
-                | True => (
-                  { id = event, parcel = id, kind = "delivered" },
-                  Inl byComputing,
-                  (rewrite <- same then (Sql.Column.isSound Parcels.id id old isIt).flipped)
-                )
-                | False =>
-                  let unchanged: old = p := same
-                  match before old oldMember (rewrite unchanged then wasDelivered) with
-                    | (e, eMember, eIsIts) => (e, Inr eMember, rewrite <- unchanged then eIsIts)))
+      let parcels := Events.table.insertKeeps middle after _ (.parcels) (rows => byComputing) logged
+      let events := Events.table.insertRows middle after _ logged
+      let kept := Parcels.table.setKeeps depot middle marking which (.events) (rows => byComputing) marked
+      p member wasDelivered =>
+        match Parcels.table.setRow depot middle marking which marked p (rewrite <- parcels then member) with
+          | (old, _, Inl (isIt, same)) =>
+            (_, rewrite events then Inl byComputing, rewrite same then (Parcels.id.isSound id old isIt).flipped)
+          | (old, wasThere, Inr (_, same)) =>
+            match before old wasThere (rewrite <- same then wasDelivered) with
+              | (e, eMember, eIsIts) => (e, rewrite events, kept then Inr eMember, rewrite same then eIsIts)
 
 -- Two tables at once, and totals: eight things the service asks.
 

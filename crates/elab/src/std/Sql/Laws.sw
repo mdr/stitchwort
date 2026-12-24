@@ -503,3 +503,50 @@ theorem Sql.Table.changeTakenFound ∀ (table: Sql.Table db row) (state: db) (ne
                       table.blockingOfClash state new a unique members.left member onA (unique.clashFlip a new hit),
                       members.left
                     )
+
+-- What a saved write leaves, in the shape a proof about a service wants:
+-- the table's rows afterwards, each row's origin, and that everything
+-- else in the model is as it was.
+
+--| After a saved insert the table holds the new row and the rows it had.
+theorem Sql.Table.insertRows ∀ (table: Sql.Table db row) (state after: db) (new: row)
+    (saved: (table.insert new).apply state = Ok after):
+    table.rows after = [new, ..table.rows state] :=
+  rewrite (table.insertSaved state after new saved).left then table.stored state [new, ..table.rows state]
+
+--| A saved insert leaves the rest of the model as it was: `other` is any
+--| part the table's rows aren't in, which `apart` says (`rows =>
+--| byComputing` for another table of a record of tables).
+theorem Sql.Table.insertKeeps ∀ (table: Sql.Table db row) (state after: db) (new: row) (other: db → part)
+    (apart: ∀ (rows: List row) => other (table.put state rows) = other state)
+    (saved: (table.insert new).apply state = Ok after):
+    other after = other state :=
+  rewrite (table.insertSaved state after new saved).left then apart [new, ..table.rows state]
+
+--| Every row after a saved `set` was a row before: one the condition was
+--| true of, with the changes made, or one it wasn't, as it was.
+theorem Sql.Table.setRow ∀ (table: Sql.Table db row) (state after: db)
+    (changes: List (Sql.Change row)) (condition: Sql.Condition row)
+    (saved: (table.set changes condition).apply state = Ok after) (r: row)
+    (given: r ∈ table.rows after):
+    ∃ (old ∈ table.rows state) => (condition.holds old = True ∧ r = Sql.Change.all changes old)
+      ∨ (condition.holds old = False ∧ r = old) :=
+  let change := (old: row) => if condition.holds old then Sql.Change.all changes old else old
+  let isAfter := (table.setSaved state after changes condition saved).left
+  let inChanged: r ∈ (table.rows state).map change :=
+    rewrite <- table.stored state ((table.rows state).map change) then (rewrite <- isAfter then given)
+  match List.memMapElim change r (table.rows state) inChanged with
+    | Witness old (member, same) =>
+      match held: condition.holds old with
+        | True => (old, member, Inl (Both byComputing same.flipped))
+        | False => (old, member, Inr (Both byComputing same.flipped))
+
+--| A saved `set` leaves the rest of the model as it was: `other` is any
+--| part the table's rows aren't in, which `apart` says (`rows =>
+--| byComputing` for another table of a record of tables).
+theorem Sql.Table.setKeeps ∀ (table: Sql.Table db row) (state after: db) (changes: List (Sql.Change row))
+    (condition: Sql.Condition row) (other: db → part)
+    (apart: ∀ (rows: List row) => other (table.put state rows) = other state)
+    (saved: (table.set changes condition).apply state = Ok after):
+    other after = other state :=
+  rewrite (table.setSaved state after changes condition saved).left then apart _
