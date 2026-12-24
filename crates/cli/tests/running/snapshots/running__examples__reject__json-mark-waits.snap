@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-NONE] Error: no `Json.Codec` instance for `Plain`
+    ╭─[ reject/json-mark-waits.sw:11:35 ]
+    │
+ 11 │   let raw: Std.Described Plain := Json.Codec.described
+    │                                   ──────────┬─────────  
+    │                                             ╰─────────── this needs `Json.Codec Plain`
+    │ 
+    │ Note: only marked types convert: mark `Plain` with `@[json]` where it is declared, or declare an instance of `Json.Codec` for it by hand in `Main`
+────╯
