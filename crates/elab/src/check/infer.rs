@@ -941,7 +941,7 @@ pub(super) fn infer_if(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
 /// [`infer_value`] of `(e : T)`.
 #[inline(never)]
 pub(super) fn infer_annotated(cx: &mut Ctx, e: &Expr, ty: &Expr) -> Result<(Term, Value)> {
-    let (ty, _) = check_type(cx, ty)?;
+    let ty = crate::Elaborator::settled_annotation(cx, ty)?;
     let ty_value = cx.eval(&ty)?;
     let expected = crate::reading::here_as_written(cx, &ty, &ty_value)?;
     let e = check(cx, e, &expected)?;

@@ -12,6 +12,7 @@
 //! | `lambda_late` | a lambda argument after the application's expected type, after it failed in place |
 //! | `late_literals` | an application with its number-list literals checked last |
 //! | `variables_body` | the whole body, with variable propagation off (`variables_retried`) |
+//! | `propositions_body` | the whole body, with the literals of a named condition settled before its proof is used (`propositions_retried`) |
 //! | `settle_body` | the whole body, with no call's type arguments settled from its expected type (`settle_retried`) |
 //! | `local_retries` | the whole body again, after a helper or test fact was admitted (`local_retries`'s loop) |
 //! | `cost_times` | the whole body again, once the time functions a `M.cost` waited for are made (`make_wanted_cost_times`, in a definition group's member loop) |
@@ -55,6 +56,7 @@ pub(crate) enum Site {
     LateLiterals,
     VariablesBody,
     SettleBody,
+    PropositionsBody,
     LocalRetries,
     CostTimes,
     RetypeTotal,
@@ -66,7 +68,7 @@ pub(crate) enum Site {
     ByVariables,
 }
 
-const N: usize = 16;
+const N: usize = 17;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -76,6 +78,7 @@ const NAMES: [&str; N] = [
     "late_literals",
     "variables_body",
     "settle_body",
+    "propositions_body",
     "local_retries",
     "cost_times",
     "retype_total",

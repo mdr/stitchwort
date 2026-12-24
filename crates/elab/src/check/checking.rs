@@ -3926,6 +3926,7 @@ pub(crate) fn if_h_condition(cx: &mut Ctx, h: &AstName, cond: &Expr) -> Result<(
         let (decision, _) = infer(cx, &decision)?;
         return Ok((prop, decision));
     }
+    let settled = crate::Elaborator::before_proposition(cx);
     let before = cx.e.attempt.obligations.borrow().len();
     let (prop, sort) = check_type(cx, cond).map_err(|e| {
         if is_true_test(cond) {
@@ -3956,6 +3957,7 @@ pub(crate) fn if_h_condition(cx: &mut Ctx, h: &AstName, cond: &Expr) -> Result<(
         }
     }
     let decision = crate::bind::decide(cx, &prop)?.term(cx)?;
+    crate::Elaborator::settle_proposition(cx, &settled)?;
     Ok((prop, decision))
 }
 
