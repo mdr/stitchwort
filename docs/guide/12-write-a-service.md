@@ -275,7 +275,7 @@ $ wait 4711; echo $?
 0
 ```
 
-`kill` sends SIGTERM, as a container's runtime does when it stops a service, and Ctrl-C sends SIGINT. On the first of either the server takes no more connections, finishes the request in hand, prints `stopped` and returns, so `main` ends and the program exits with status 0. A second signal, or 8 seconds, ends it at once.
+`kill` sends SIGTERM, as a container's runtime does when it stops a service, and Ctrl-C sends SIGINT. The hang-up and quit signals (SIGHUP and SIGQUIT) stop it cleanly as well. On the first of any of these the server takes no more connections, finishes the request in hand, prints `stopped` and returns, so `main` ends and the program exits with status 0. A second signal, or 8 seconds, ends it at once.
 
 The answers `curl` showed are held by tests too, byte for byte: the example file ends with one for each, through `Http.Test.overBytes`, which runs a request's bytes through the same reader and writer the server uses (chapter 8). The reader is strict: a request whose end two programs could read differently is refused with a 400, so the service can sit behind a proxy.
 
@@ -394,6 +394,8 @@ The document is a `Json`: `document.toText` writes it, to a file from a small pr
 
 It says what the routes know: each address and method (with `HEAD` beside `GET`), `id` as a whole number because its hole is `Hole.nat`, the body of `POST /quotes` as an object with a `postcode` and `grams` up to 9007199254740991 because `Ask` is marked `@[json]` and `grams` is a `SafeNat`, and the refusals the library gives itself (400 for a body that doesn't read, 500 for a handler that fails). It doesn't say what a handler answers or refuses with: `quote`'s `Quote` has become a `Response` by the time the route sees it. `Http.OpenApi.undefined` lists the types the document refers to and doesn't define, which is none.
 
+Two body types that share a short name but differ in content (an `Ask` in each of two namespaces) each get their own entry in the document: the first keeps the name and the later one is `Ask2` wherever it is referred to. `Http.OpenApi.renamed routes` lists them.
+
 ## What it can touch
 
 Before running somebody's service, or your own a year on, you can ask what it is able to do to the machine. `stitchwort audit` checks a file's theorems, and for a file with a `main` it also lists what the program trusts that no proof covers:
@@ -422,7 +424,7 @@ The second list is the natives: definitions of numbers, text and bytes that the 
 
 ## What it can't do yet
 
-- No database and no HTTP client: a handler can compute, and that is all.
+- There is no database and no HTTP client yet. A service can keep state between requests and save it to a file, and the next chapter shows how.
 - One connection at a time. A slow request holds up the next.
 - No keep-alive: each connection carries one request, then closes.
 - No sign-in and no logging built in: the server prints a line when it starts and one for each 500, and anything more is an ability of your own, as above.
