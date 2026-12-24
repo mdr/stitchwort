@@ -171,16 +171,14 @@ def parcelsInMemory (prog: () → {Parcels, State World | e} a): {State World | 
 def fakeCourier (prog: () → {Courier | e} a): {e} a :=
   handle prog() with
     | return result => result
-    | Courier.quote parcel, resume =>
-      let (postcode, weight) := parcel
+    | Courier.quote (postcode, weight), resume =>
       resume (if postcode == "ROCKALL" then Err "no service" else Ok weight.grams)
 
 --| A log kept as lines.
 def logInMemory (prog: () → {Log, State World | e} a): {State World | e} a :=
   handle prog() with
     | return result => result
-    | Log.info entry, resume =>
-      let (message, fields) := entry
+    | Log.info (message, fields), resume =>
       State.modify (world => { world | log = world.log ++ ["${message} ${(JObject fields).render}"] })
       resume ()
 

@@ -42,6 +42,7 @@ use stitchwort_core::partial::Primitive;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Elim, Head, Spine, apply, force};
 use stitchwort_core::{DataId, DefId, Icit, Name, ProofMark, Sort, Term, Value};
+use stitchwort_syntax::ast;
 use stitchwort_syntax::ast::{
     BinOp, Bracket, Clause, Expr, Mode, Name as AstName, NodeId, Pattern,
 };
@@ -6674,6 +6675,33 @@ fn done_value(cx: &Ctx, c: &Term) -> Result<Option<Term>> {
 
 // Handlers
 
+/// `| op p, k => body` for a `p` that isn't a name, `_` or `()`: the
+/// generated name the clause gives its argument, and `let p := x; body` on it.
+/// The `let` comes after `k`, so the clause has the term of one written with
+/// that `let` as its first line (docs/proposals/handler-clause-patterns.md §4).
+pub(crate) fn take_apart(p: &Pattern, body: &Expr) -> (ast::Name, Expr) {
+    let x = ast::Name {
+        text: "%arg0".to_string(),
+        span: p.span(),
+    };
+    let span = p.span().to(body.span());
+    let taken_apart = Expr::Match {
+        scrutinees: vec![ast::Scrutinee {
+            name: None,
+            expr: Expr::Var(x.clone()),
+        }],
+        alts: vec![ast::Alt {
+            patterns: vec![p.clone()],
+            guard: None,
+            body: Some(body.clone()),
+            span,
+        }],
+        span,
+        kind: ast::MatchKind::ClauseArgument,
+    };
+    (x, taken_apart)
+}
+
 /// `handle body with clauses`, as a computation in `out` returning a `t`.
 fn handle(cx: &mut Ctx, body: &Expr, clauses: &[Clause], out: &Row, t: &Value) -> Result<Term> {
     let out = &refresh(cx, out)?;
@@ -6826,7 +6854,8 @@ fn handle(cx: &mut Ctx, body: &Expr, clauses: &[Clause], out: &Row, t: &Value) -
         elim_term = Term::app_icit(elim_term, cx.quote_folded(v)?, Icit::Implicit);
     }
     elim_term = Term::app_icit(elim_term, cx.quote_folded(&r)?, Icit::Implicit);
-    for (i, (_, arg, k, body)) in op_clauses.into_iter().enumerate() {
+    for (i, (_, arg, k, mut body)) in op_clauses.into_iter().enumerate() {
+        let taken_apart;
         let field_ty = cx.g().data(op_data).ctors()[i].fields[0].1.clone();
         let dom = stitchwort_core::value::eval(&cx.g(), &handled.args, &field_ty)?;
         let mark = cx.mark();
@@ -6841,12 +6870,11 @@ fn handle(cx: &mut Ctx, body: &Expr, clauses: &[Clause], out: &Row, t: &Value) -
                 }
                 "_".to_string()
             }
-            other => {
-                return Err(Diagnostic::error(
-                    "E-HANDLER",
-                    "a clause's argument is a name, `_` or `()`",
-                )
-                .with_label(other.span(), "here"));
+            pattern => {
+                let (x, rest) = take_apart(pattern, body);
+                taken_apart = rest;
+                body = &taken_apart;
+                x.text
             }
         };
         let x_level = cx.level();

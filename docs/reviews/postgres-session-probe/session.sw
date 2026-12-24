@@ -1262,8 +1262,7 @@ def Server.talking (prog: () → {Net, Clock, State Server | e} a): {Net, Clock,
   let mine := (socket: Socket) => first ≤ socket.toNumber
   handle prog() with
     | return result => result
-    | Net.send ask, resume =>
-      let (socket, pieces, limit) := ask
+    | Net.send (socket, pieces, limit), resume =>
       if ¬mine socket then resume (Net.send (socket, pieces, limit))
       else
         let server := State.get ()
@@ -1276,8 +1275,7 @@ def Server.talking (prog: () → {Net, Clock, State Server | e} a): {Net, Clock,
                 (Bytes.concat pieces))
             resume (Ok ())
           | _ => resume (Err Net.Error.PeerGone)
-    | Net.receive ask, resume =>
-      let (socket, limit) := ask
+    | Net.receive (socket, limit), resume =>
       if ¬mine socket then resume (Net.receive (socket, limit))
       else
         let server := State.get ()

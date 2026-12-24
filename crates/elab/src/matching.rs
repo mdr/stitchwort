@@ -336,7 +336,7 @@ fn in_context(
         }
         // The hidden last alternative of the others covers whatever is left.
         MatchKind::ClauseSome | MatchKind::ClauseMatches => d,
-        MatchKind::Let | MatchKind::Lambda | MatchKind::Generator => {
+        MatchKind::Let | MatchKind::ClauseArgument | MatchKind::Lambda | MatchKind::Generator => {
             refutable(cx, &d, kind, patterns, columns)
         }
     }
@@ -373,7 +373,7 @@ fn capital_in_let(mut d: Diagnostic, patterns: &[Pattern]) -> Diagnostic {
     ))
 }
 
-/// `E-LET-REFUTABLE` (§5.1): a pattern in `let` or in a lambda must match
+/// `E-LET-REFUTABLE` (§5.1): a pattern in `let`, in a lambda or in a handler clause must match
 /// every value of its type, which is decided by the ordinary coverage check
 /// of its one-alternative `match`; `missing` is what that check reported.
 fn refutable(
@@ -426,6 +426,10 @@ fn refutable(
         MatchKind::Let => {
             "add `else` and the value for the other cases, `let p := e else x` on a line of a \
              block, or use `match` to say what happens otherwise"
+        }
+        MatchKind::ClauseArgument => {
+            "a handler's clause answers every use of its operation: name the argument, and use \
+             `match` on it inside the clause to say what happens otherwise"
         }
         _ => "use `match` to say what happens otherwise",
     };
@@ -4088,7 +4092,7 @@ fn leave_arms(cx: &mut Ctx, arms: Box<Arms>, body: Result<Term>) -> Result<Term>
     // When one of them (or a later statement) fails, every enclosing `let`
     // would otherwise repeat the warning, one per `let` for one error
     // (SW-3742). The error is the one to report.
-    if !not_found.is_empty() && kind != MatchKind::Let {
+    if !not_found.is_empty() && !matches!(kind, MatchKind::Let | MatchKind::ClauseArgument) {
         // If the alternatives failed, whether they use an equation isn't
         // known; the failure is then likely to be this (SW-1485).
         let used = body.as_ref().ok().map(|body| free_levels(body, depth));
