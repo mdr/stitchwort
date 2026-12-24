@@ -691,6 +691,35 @@ fn rewrite_at_without_target(at: Span) -> Diagnostic {
     )
 }
 
+/// `rewrite f at, h`: an `at` where a rule's argument was meant, with nothing
+/// after it that could be a hypothesis.
+fn rewrite_at_as_name(at: Span) -> Diagnostic {
+    error(
+        at,
+        "`at` after a `rewrite` rule names the hypothesis to rewrite, so it can't be a rule's \
+         argument here",
+    )
+    .with_note(
+        "`at` is reserved after a rule (`rewrite p, q at h then …`). To pass a variable called \
+         `at` to a rule, write it in brackets, `(at)`, or give the variable another name",
+    )
+}
+
+/// `rewrite f at b, h`: a comma after the hypothesis to rewrite, which ends
+/// the rules.
+fn rewrite_rule_after_target(at: Span, comma: Span) -> Diagnostic {
+    error(
+        comma,
+        "a `rewrite`'s rules all come before `at`, and one hypothesis after it: \
+         `rewrite p, q at h then …`",
+    )
+    .with_label(at, "this `at` starts the hypothesis to rewrite")
+    .with_note(
+        "if `at` here is a variable passed to the rule, write it in brackets, `(at)`, or give \
+         the variable another name",
+    )
+}
+
 /// `rewrite h in t` or `cases in t`: the spelling before `then` replaced
 /// `in` there (D3648), so `in` is only membership.
 fn old_in(at: Span, construct: &str) -> Diagnostic {
