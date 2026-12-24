@@ -54,7 +54,8 @@ import Sql.Wrong (NoColumn, NotOne)
 --| is one operation or one [`Sql.transaction`]. A handler that does more
 --| than that is answered by the model as if nobody else used the
 --| database; on a real one, another request may change it between two of
---| its operations.
+--| its operations. State a rule about a handler with [`Sql.keeps`], which
+--| allows for that and is proved the same way.
 -- docs/proposals/sql-ability.md is the design (SW-7980), and its probes
 -- the evidence. D4201, D4203, D4205, D4208.
 
@@ -318,7 +319,8 @@ def Sql.World.marked (world: Sql.World db): (mark: Sql.Mark) → Sql.World db
 --| finds. A real database promises that only inside a
 --| [`Sql.transaction`]. So what is proved here of a `prog` that is one
 --| operation or one transaction is true of a real database too, and what
---| is proved of one that does several things apart may not be.
+--| is proved of one that does several things apart may not be:
+--| [`Sql.keeps`] is the statement for a rule about any `prog`.
 def Sql.onModel (start: db) (way: Sql.Way) (prog: () → {Sql db | e} a): {e} (db, a) :=
   let go: Sql.World db → {e} (db, a) :=
     handle prog() with
