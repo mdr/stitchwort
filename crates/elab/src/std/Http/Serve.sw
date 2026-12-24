@@ -432,7 +432,8 @@ def Http.Tests.Serve.withoutSockets(): {Partial} Pair (List Text) (Result () Tex
 
 --| The lines of a service whose responder performs an ability of its own
 --| (`Emit Text`, a line for each request), over [`Http.serveWith`]'s loop
---| on scripted callers: the server's line, then the responder's.
+--| on scripted callers: the server's first line, the responder's, and
+--| the server's last once the callers run out.
 def Http.Tests.Serve.logged (callers: List (List Net.Step)): {Partial} List Text :=
   let logging := (request: Http.Request) =>
     Emit.emit "asked for ${request.path.length} segment"
@@ -460,7 +461,7 @@ test "Http.serveWith: a responder that prints is accepted; with no sockets the s
       printed == [] ∧ ended.mapError (why => why.startsWith "can't listen on port 8080") == Err True
 test "Http.serveWith's loop: a responder's own ability is performed once for each request, in the caller's row" :=
   Http.Tests.Serve.logged [[Net.Step.Says Http.Tests.Serve.hello.utf8], [Net.Step.Says Http.Tests.Serve.hello.utf8]]
-    == ["listening on 127.0.0.1:8080", "asked for 1 segment", "asked for 1 segment"]
+    == ["listening on 127.0.0.1:8080", "asked for 1 segment", "asked for 1 segment", "stopped"]
 test "Http.serve: a request is answered, the connection closed, and one line printed" :=
   let run := Http.Tests.Serve.run [[Net.Step.Says Http.Tests.Serve.hello.utf8]]
   (run.ended, run.lines, run.heard, run.open)
