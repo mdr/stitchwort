@@ -2634,7 +2634,7 @@ def loop: Nat -> {Partial} Nat
   a partial row, so `List.map xs f` takes a partial `f` and is then partial
   itself, and so are `List.filter` and a handler round a partial program
   (`Fail.toResult`, or one of your own). So is a local helper that calls
-  something in `e`, whether its type is written or not. Where the body needs
+  something in `e`, whether its type is written or not (in a definition that says `Partial` itself, write the helper's type). Where the body needs
   `e` total (it puts a callback in a data type's field, say), `e` stands for
   total rows only. A callback whose type has no row must finish.
 - Definitions that call each other must be all partial or all total

@@ -747,7 +747,7 @@ Every code has a one-file explanation in `docs/codes/` (`stitchwort explain CODE
 | `E-ABSTRACT` | Outside an abstract type's home: building one, reading or updating a field, taking one apart, or unfolding one of its sealed functions |
 | `E-HANDLER` | A handler without a `return` clause or a clause for every operation |
 | `E-EFFECT-ESCAPE` | A result type that depends on the result of an operation |
-| `E-PARTIAL` | Running partial code where the type doesn't say `Partial`: in a total function, a handled computation, or for a row variable |
+| `E-PARTIAL` | Running partial code where the type doesn't say `Partial`: in a total function, or for a row that must be total |
 | `E-PARTIAL-MIXED` | A recursive group with partial and total members |
 | `E-PARTIAL-CALLBACK` / `E-PARTIAL-ESCAPE` | Inside a partial recursive definition, the definition passed to a helper whose callback has a fixed row, or returned or stored where nothing can answer its requests |
 | `E-PARTIAL-NONUNIFORM` | A partial recursive call that changes its type parameters, type parameters after ordinary ones, members with different type parameters or rows, or arguments that can't be packed into a request |
