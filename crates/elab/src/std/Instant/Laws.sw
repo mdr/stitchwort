@@ -54,6 +54,27 @@ theorem Instant.lessIsMicros ∀ (instant later: Instant): instant < later ↔ i
   backward = less => Int.compareOfLess instant.sinceEpoch later.sinceEpoch less
 }
 
+--| A moment's date is a day exactly when it is at or after the day's first
+--| moment and before the next day's.
+theorem Instant.dateIsRange ∀ (instant: Instant) (day: Date):
+    (instant.date == day)
+      = ((Instant.at day 0 0 0).sinceEpoch ≤ instant.sinceEpoch
+        && instant.sinceEpoch < (Instant.at (day.addDays 1) 0 0 0).sinceEpoch) :=
+  let sameDay: (instant.date == day) = (instant.sinceEpoch / 86400000000 == day.days) := cases
+  let range: (instant.sinceEpoch / 86400000000 == day.days)
+    = (day.days * 86400000000 ≤ instant.sinceEpoch && instant.sinceEpoch < (day.days + 1) * 86400000000) :=
+    match is: instant.sinceEpoch / 86400000000 == day.days, from: day.days * 86400000000
+      ≤ instant.sinceEpoch, until: instant.sinceEpoch < (day.days + 1) * 86400000000 with
+      | True, True, True => byComputing
+      | True, True, False => Void.impossible arithmetic
+      | True, False, _ => Void.impossible arithmetic
+      | False, True, True => Void.impossible arithmetic
+      | False, True, False => byComputing
+      | False, False, _ => byComputing
+  let start: (Instant.at day 0 0 0).sinceEpoch = day.days * 86400000000 := arithmetic
+  let next: (Instant.at (day.addDays 1) 0 0 0).sinceEpoch = (day.days + 1) * 86400000000 := arithmetic
+  rewrite sameDay, range, start, next
+
 --| Going on by the time since an earlier moment reaches the later one.
 theorem Instant.plusSince ∀ (instant earlier: Instant)
     (order: earlier.sinceEpoch ≤ instant.sinceEpoch):

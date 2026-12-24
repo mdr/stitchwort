@@ -4,11 +4,13 @@
 -- the service itself these stand beside the routes of `workshop.sw`.
 import Std (
   Clock,
+  Date,
   Entropy,
   Env,
   Fail,
   Http,
   IO,
+  Instant,
   Int,
   Json,
   List,
@@ -24,21 +26,23 @@ import Std (
 )
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
 import Std.Http.Method (Get, Post)
-import Std.Sql.Clash (Taken)
-import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)
+import Std.Sql.Clash (NoSuchRow, Taken)
+import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind, InstantKind)
 import Std.Sql.Way (Kept, Reversed)
 
 -- begin records
 --| Someone who mends bicycles. No two have the same name.
 type Mechanic = { id: Nat, name: Text }
 
---| A bicycle left for repair. `mechanic` is `None` until somebody takes it on.
+--| A bicycle left for repair. `mechanic`, and when the job was `taken` on,
+--| are `None` until somebody takes it on.
 type Job = {
   id: Nat,
   bike: Text,
   owner: Text,
   done: Bool,
-  mechanic: Option Nat
+  mechanic: Option Nat,
+  taken: Option Instant
 }
 
 --| What a finished job cost, in pence.
@@ -47,9 +51,9 @@ type Charge = { job: Nat, pence: Nat }
 type Shop = { mechanics: List Mechanic, jobs: List Job, charges: List Charge }
 -- end records
 
--- begin tables
 def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link "charges" (.charges) (.job) "jobs" (.jobs) (.id)
 
+-- begin tables
 --| A job may have a mechanic: `jobs.mechanic` refers to `mechanics.id`.
 def Shop.mechanicOf: Sql.Link Shop Job Mechanic := Sql.link "jobs" (.jobs) (.mechanic) "mechanics" (.mechanics) (.id)
 
@@ -66,12 +70,13 @@ def Mechanics.table: Sql.Table Shop Mechanic :=
 def Jobs.table: Sql.Table Shop Job :=
   Sql.table "jobs"
     (.jobs)
-    (Sql.Shape.of (id bike owner done mechanic => { id, bike, owner, done, mechanic })
+    (Sql.Shape.of (id bike owner done mechanic taken => { id, bike, owner, done, mechanic, taken })
       |> .with (.id)
       |> .with (.bike)
       |> .with (.owner)
       |> .with (.done)
-      |> .with (.mechanic))
+      |> .with (.mechanic)
+      |> .with (.taken))
     (whole := job => byComputing)
     (key := (.id))
     |> .withMade (.id)
@@ -108,7 +113,8 @@ def Schema.current: Sql.Schema := {
         { name = "bike", kind = TextKind, nullable = False },
         { name = "owner", kind = TextKind, nullable = False },
         { name = "done", kind = BooleanKind, nullable = False },
-        { name = "mechanic", kind = IntegerKind, nullable = True }
+        { name = "mechanic", kind = IntegerKind, nullable = True },
+        { name = "taken", kind = InstantKind, nullable = True }
       ],
       key = ["id"],
       unique = [],
@@ -136,7 +142,7 @@ def Schema.current: Sql.Schema := {
     {
       number = 2,
       file = "0002_mechanics.sql",
-      hash = "a8e24a85be1f1ce6448519a79d3f3d710c151b78235b8d96877b46c25ffd7d05"
+      hash = "2de2d78a4e85516cda809a2b951d9fee86c4770f6b93f081bc929814ccc48f0d"
     }
   ]
 }
@@ -145,23 +151,38 @@ theorem mechanicsFit: Mechanics.table.faults Schema.current = [] := byDecision
 theorem jobsFit: Jobs.table.faults Schema.current = [] := byDecision
 theorem chargesFit: Charges.table.faults Schema.current = [] := byDecision
 
+--| The service's tables, for `main` to give to `Sql.overPostgres`, which
+--| compares them with the schema once more when the service starts.
+def Tables.all: List Sql.Described := [Mechanics.table.described, Jobs.table.described, Charges.table.described]
+
 -- begin waiting
 --| The unfinished jobs nobody has taken on, the oldest first.
 def waiting: Sql.Ordered Shop Job Job :=
   Jobs.table.all |> .whereIs (.done) False |> .where (.mechanic) Sql.isNull |> .orderBy (.id)
 
-def jobsFor (mechanic: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs (.mechanic) (Some mechanic)
+--| How many jobs were taken on each day. A day is UTC's.
+def takenPerDay: Sql.Ordered Shop (Sql.Group (Option Date) Nat) (Sql.Group (Option Date) Nat) :=
+  Jobs.table.all
+    |> .where (.taken) Sql.notNull
+    |> .groupBy (Sql.dayOf (.taken)) Sql.count
+    |> .ordered Sql.byKey.ascending
 -- end waiting
 
--- begin joins
-type Assigned = { bike: Text, mechanic: Text }
+def jobsFor (mechanic: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs (.mechanic) (Some mechanic)
 
---| Each job somebody has taken on, with the mechanic's name.
+-- begin joins
+@[json]
+type Assigned = { bike: Text, mechanic: Text, taken: Option Instant }
+
+--| Each job somebody has taken on, with the mechanic's name and when.
 def assigned: Sql.Ordered Shop (Sql.Joined Job Mechanic) Assigned :=
   Jobs.table.all.join Mechanics.table.all Shop.mechanicOf.toTarget
     |> .ordered (Sql.ofLeft (.id)).ascending
     |> .select
-      (Sql.Choice.of (bike mechanic => { bike, mechanic }) |> .with (Sql.ofLeft (.bike)) |> .with (Sql.ofRight (.name)))
+      (Sql.Choice.of (bike mechanic taken => { bike, mechanic, taken })
+        |> .with (Sql.ofLeft (.bike))
+        |> .with (Sql.ofRight (.name))
+        |> .with (Sql.ofLeft (.taken)))
 -- end joins
 
 -- begin groups
@@ -172,8 +193,6 @@ def spent: Sql.Ordered Shop (Sql.Group Text Int) (Sql.Group Text Int) :=
     |> .ordered Sql.byTotal.descending
     |> .thenBy Sql.byKey.byCodePoint.ascending
 -- end groups
-
-def jobById (id: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs (.id) id
 
 -- begin handlers
 @[json]
@@ -186,17 +205,16 @@ def hired (hire: Hire): {Sql Shop, Fail, Throw ApiError} Response :=
     | Err (Taken _) => Http.refuse Status.conflict "name_taken" "there is a mechanic of that name"
     | Err _ => Http.refuse Status.conflict "not_hired" "the mechanic could not be added"
 
---| Gives a job to a mechanic: 404 for no such job, 409 for no such mechanic.
-def given (job mechanic: Nat): {Sql Shop, Fail, Throw ApiError} Response := Sql.transaction (() =>
-  match (jobById job).first.fetch with
-    | None => Http.refuse Status.notFound "no_such_job" "no job has that number"
-    | Some _ =>
-      match (Jobs.table.set [Sql.to (.mechanic) (Some mechanic)] (.id) (Sql.is job)).save with
-        | Ok _ => Http.noContent
-        | Err _ => Http.refuse Status.conflict "no_such_mechanic" "no mechanic has that number")
+--| Gives a job to a mechanic, now: 404 for no such job, 409 for no such mechanic.
+def given (job mechanic: Nat): {Clock, Sql Shop, Fail, Throw ApiError} Response :=
+  let take := [Sql.to (.mechanic) (Some mechanic), Sql.to (.taken) (Some (Clock.now ()))]
+  match (Jobs.table.setExisting take (.id) (Sql.is job)).save with
+    | Ok _ => Http.noContent
+    | Err (NoSuchRow _) => Http.refuse Status.notFound "no_such_job" "no job has that number"
+    | Err _ => Http.refuse Status.conflict "no_such_mechanic" "no mechanic has that number"
 -- end handlers
 
-def respond (request: Request): {Throw ApiError, Fail, Sql Shop} Response :=
+def respond (request: Request): {Throw ApiError, Fail, Clock, Sql Shop} Response :=
   Http.Routes.respond
     [
       Route.on Post (Path.from "mechanics" |> .body Hire) hired,
@@ -204,33 +222,37 @@ def respond (request: Request): {Throw ApiError, Fail, Sql Shop} Response :=
         (Path.from "jobs" |> .hole (Hole.nat "job") |> .at "mechanic" |> .hole (Hole.nat "mechanic"))
         ((job, mechanic) => given job mechanic),
       Route.fixed Get (Path.from "jobs" |> .at "waiting") (() => Http.ok (waiting.fetch.map .bike)),
-      Route.fixed Get (Path.from "jobs" |> .at "assigned") (() =>
-        Http.ok (assigned.fetch.map (line => "${line.bike}: ${line.mechanic}"))),
+      Route.fixed Get (Path.from "jobs" |> .at "assigned") (() => Http.ok assigned.fetch),
+      Route.fixed Get (Path.from "jobs" |> .at "days") (() =>
+        Http.ok (takenPerDay.fetch.map (group => "${group.key.fold "" .text}: ${group.total}"))),
       Route.fixed Get (Path.from "owners" |> .at "spent") (() =>
         Http.ok (spent.fetch.map (group => "${group.key}: ${group.total}")))
     ]
     request
 
 -- begin tests
+def morning: Instant := Instant.at (Date.of 2026 12 23) 9 30 0
+def lateThatDay: Instant := Instant.at (Date.of 2026 12 23) 23 59 59
+def nextMorning: Instant := Instant.at (Date.of 2026 12 24) 8 0 0
+
 def shop: Shop := {
   mechanics = [{ id = 1, name = "mo" }, { id = 2, name = "sam" }],
   jobs = [
-    { id = 1, bike = "red tourer", owner = "ada", done = True, mechanic = Some 2 },
-    { id = 2, bike = "tandem", owner = "ada", done = True, mechanic = Some 1 },
-    { id = 3, bike = "blue folder", owner = "bob", done = True, mechanic = Some 2 },
-    { id = 4, bike = "trike", owner = "cy", done = False, mechanic = None }
+    { id = 1, bike = "red tourer", owner = "ada", done = True, mechanic = Some 2, taken = Some morning },
+    { id = 2, bike = "tandem", owner = "ada", done = True, mechanic = Some 1, taken = Some lateThatDay },
+    { id = 3, bike = "blue folder", owner = "bob", done = True, mechanic = Some 2, taken = Some nextMorning },
+    { id = 4, bike = "trike", owner = "cy", done = False, mechanic = None, taken = None }
   ],
   charges = [{ job = 1, pence = 2500 }, { job = 2, pence = 4000 }, { job = 3, pence = 900 }]
 }
 
 test "a job nobody has taken on is waiting, and in no line of the join" :=
   waiting.run shop |> .map .bike == ["trike"]
-    ∧ assigned.run shop
-      == [
-        { bike = "red tourer", mechanic = "sam" },
-        { bike = "tandem", mechanic = "mo" },
-        { bike = "blue folder", mechanic = "sam" }
-      ]
+    ∧ assigned.run shop |> .map .bike == ["red tourer", "tandem", "blue folder"]
+
+test "jobs taken on each day, a second before midnight being the day before" :=
+  takenPerDay.run shop
+    == [{ key = Some (Date.of 2026 12 23), total = 2 }, { key = Some (Date.of 2026 12 24), total = 1 }]
 
 test "each owner's total; cy, with no charge, has no group" :=
   spent.run shop == [{ key = "ada", total = 6500 }, { key = "bob", total = 900 }]
@@ -238,14 +260,23 @@ test "each owner's total; cy, with no charge, has no group" :=
 
 test "a mechanic's jobs" := (jobsFor 2).run shop |> .map .id == [1, 3]
 
-def statuses (way: Sql.Way) (requests: List Request): List Nat :=
-  (Sql.onModel shop way (() => requests.map (request => (Http.answer respond request).status.code))).snd
+--| Each answer's status and body, all the requests coming at `nextMorning`.
+def answers (way: Sql.Way) (requests: List Request): List (Nat, Text) :=
+  (Sql.onModel shop way (() =>
+    Clock.fixed nextMorning (() =>
+      requests.map (request =>
+        let response := Http.answer respond request
+        (response.status.code, response.body.toText.getOr ""))))).snd
 
--- begin statuses
+def statuses (way: Sql.Way) (requests: List Request): List Nat := (answers way requests).map .fst
+
+test "a job given to a mechanic says when, in the JSON" :=
+  ((answers Kept [Http.Test.postText "/jobs/4/mechanic/1" "", Http.Test.get "/jobs/assigned"]).map .snd).any
+    (.contains "{\"bike\":\"trike\",\"mechanic\":\"mo\",\"taken\":\"2026-12-24T08:00:00Z\"}")
+
 test "a name that is taken is a 409, whichever way the database answers" :=
   let hire := Http.Test.post "/mechanics" ({ name = "kit" }: Hire)
   statuses Kept [hire, hire] == [201, 409] ∧ statuses Reversed [hire, hire] == [201, 409]
--- end statuses
 
 test "a job given to a mechanic, to nobody there, and no job" :=
   statuses Kept [
@@ -259,5 +290,5 @@ def main (): {IO, Fail, Partial} () := Net.real (() =>
   Entropy.system (() =>
     Clock.real (() =>
       Env.real (() =>
-        Sql.overPostgres (Postgres.Settings.fromEnv "WORKSHOP_DB") Schema.current (() =>
+        Sql.overPostgres (Postgres.Settings.fromEnv "WORKSHOP_DB") Schema.current (tables := Tables.all) (() =>
           Http.serveWith (port := 8080) (request => respond request))))))

@@ -127,3 +127,13 @@ def Sql.Table.faults (table: Sql.Table db row) (schema: Sql.Schema): List Text :
   match schema.tables.find (.name == table.name) with
     | None => ["the schema has no table ${table.name}"]
     | Some shape => shape.faults schema table
+
+--| A table of any row type as [`Sql.overPostgres`] is given it, to compare
+--| with the schema when the service starts: its name, and its
+--| [`Sql.Table.faults`]. Written `Jobs.table.described`, so that tables of
+--| different records can be in one list.
+type Sql.Described = { name: Text, faults: Sql.Schema → List Text }
+
+--| The table, to be compared with a schema: `tables := [Jobs.table.described,
+--| Charges.table.described]`.
+def Sql.Table.described (table: Sql.Table db row): Sql.Described := { name = table.name, faults = table.faults }

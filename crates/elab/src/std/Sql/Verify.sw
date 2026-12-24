@@ -83,6 +83,23 @@ def Sql.Verify.Report.allowing (report: Sql.Verify.Report) (accepted: List Text)
 def Sql.Verify.Report.describe (report: Sql.Verify.Report): Text :=
   (report.stops.map (stop => "stop: ${stop}") ++ report.notes.map (note => "note: ${note}")).joinWith "\n"
 
+--| The program's tables compared with the schema, as [`Sql.overPostgres`]
+--| does at its start: the third side of the check, which needs no
+--| database. Each way a table differs ([`Sql.Table.faults`]) is a stop. A
+--| table of the schema that is not among those given gets a note, since
+--| nobody has said that it fits; a program may leave one out on purpose.
+def Sql.Schema.compared (schema: Sql.Schema) (tables: List Sql.Described): Sql.Verify.Report := {
+  stops = tables.flatMap (table => table.faults schema),
+  notes = match tables with
+    | [] => [
+      if !schema.tables.isEmpty => "the program's tables were not compared with the schema: give them to `Sql.overPostgres`, as `tables := [Jobs.table.described, …]`"
+    ]
+    | _ =>
+      [ for shape in schema.tables,
+            if !(tables.any (.name == shape.name)) =>
+        "the schema's table ${shape.name} is not among the tables given to `Sql.overPostgres`, so nothing compared it with the program's" ]
+}
+
 --| What one look at a database gives: its catalogue, and the rows of
 --| [`Sql.Verify.queries`]: `rules` (table, rule), `secured` (a table
 --| with row security on), `given` (table, column, must it be given, has

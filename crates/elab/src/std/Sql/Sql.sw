@@ -55,7 +55,9 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| owner).on (.owner)`, joined to others with `not`, `and` and `or`. A
 --| write is built with `insert`, `change`, `set` and `delete` (the last
 --| two take a field and a test as `where` does, or a condition as
---| `setThat` and `deleteThat`), joined by `then`.
+--| `setThat` and `deleteThat`), joined by `then`. One of these that
+--| matches no row is saved, having changed nothing; `changeExisting`,
+--| `setExisting` and `deleteExisting` are refused then.
 --| [`Sql.Table.faults`] compares a table with the database's schema.
 --|
 --| **What the model is honest about.**
@@ -84,7 +86,9 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| `Sql/Schema.sw`: a table compared with the database's schema.
 --| `Sql/Times.sw`: the text of a moment and of a day.
 --| `Sql/Made.sw`: an insert whose key the database makes (`Sql.Add`).
---| `Sql/Laws.sw`, `Sql/JoinLaws.sw` and `Sql/MadeLaws.sw`: the theorems.
+--| `Sql/Existing.sw`: a write that must find a row.
+--| `Sql/Laws.sw`, `Sql/JoinLaws.sw`, `Sql/MadeLaws.sw` and
+--| `Sql/ExistingLaws.sw`: the theorems.
 --|
 --| The theorems to lean on by name are in `Sql/Laws.sw`:
 --| [`Sql.Query.whereSound`], [`Sql.Query.whereMeans`],
@@ -731,7 +735,11 @@ def Sql.Unique.kept (unique: Sql.Unique row): (rows: List row) → Bool
 --| (it is refused before anything is sent); or the write gives or sets
 --| a column whose numbers the database makes (`IsMade`), or asks the
 --| database to number a row of a table that declares no such column
---| (`NotMade`), both refused before anything is sent. `Taken` doesn't say which
+--| (`NotMade`), both refused before anything is sent; or a write that
+--| must find a row ([`Sql.Table.deleteExisting`], `setExisting`,
+--| `changeExisting`) found none in the table (`NoSuchRow`). Only those
+--| three answer it: a plain `delete`, `set` or `change` of no row is
+--| saved. `Taken` doesn't say which
 --| key: an insert asks the database to add the row unless one clashes,
 --| and the answer is only whether it did.
 --| [`Sql.Table.clashing`] is the query that finds the rows in the way.
@@ -742,6 +750,7 @@ type Sql.Clash =
   | CantHold (table: Text) (column: Text)
   | IsMade (table: Text) (column: Text)
   | NotMade (table: Text)
+  | NoSuchRow (table: Text)
 
 --| A reference from one table's column to another's key, as its two
 --| tables need it: `column` of the rows `rows` (the table named `table`)
@@ -1009,13 +1018,16 @@ def Sql.Query.statement (query: Sql.Query db row): Sql.Statement := Sql.Statemen
 --| rule 8). With `atRows`, the statement is a read sent before a write,
 --| and that many rows back or more mean the write is refused with that
 --| clash and is not sent. A read may have `noRow` too: no row back is
---| its clash ([`Sql.Table.pointing`]). Every refusal the model answers is
+--| its clash ([`Sql.Table.pointing`]). With `noChange`, the statement is
+--| an update or a delete that returns no rows, and is refused with that
+--| clash when the server says it changed none. Every refusal the model answers is
 --| asked for in one of these ways; anything else the database refuses (a
 --| constraint the table value doesn't declare) arrives as its error.
 type Sql.Step = {
   statement: Sql.Statement,
   noRow: Option Sql.Clash := None,
-  atRows: Option (Nat, Sql.Clash) := None
+  atRows: Option (Nat, Sql.Clash) := None,
+  noChange: Option Sql.Clash := None
 }
 
 --| The step of some pieces, refused only by an error.
@@ -1409,7 +1421,7 @@ def Sql.Table.blockingSent (table: Sql.Table db row) (new: row): Sql.Statement :
   Sql.Statement.of { blocking | conditions = blocking.conditions ++ [there] }.pieces
 
 --| Replace the row that has `new`'s key by `new`. With no such row,
---| nothing changes. In a table with unique columns, the clash is asked
+--| nothing changes ([`Sql.Table.changeExisting`] is refused then). In a table with unique columns, the clash is asked
 --| for first: [`Sql.Table.blockingSent`] is sent before the update, and a
 --| row back means `Taken`, by a row the transaction can see. A row with a
 --| value a database can't hold is refused with `CantHold` and nothing is
@@ -1463,14 +1475,16 @@ def Sql.Table.deleteThat (table: Sql.Table db row) (condition: Sql.Condition row
 --| [Sql.to (.delivered) True] (.id) (Sql.is id)`. It is
 --| [`Sql.Table.setThat`] of the test put on the field, as
 --| [`Sql.Query.where`] is `whereThat`, so the laws about `setThat` are
---| about it by computing.
+--| about it by computing. With no such row nothing changes, and the write
+--| is saved: [`Sql.Table.setExisting`] is refused then.
 def Sql.Table.set (table: Sql.Table db row) (changes: List (Sql.Change row)) (of: FieldOf row a) (check: Sql.Test a):
     Sql.Write db :=
   table.setThat changes (check.on of)
 
 --| Remove the rows whose field passes the test: `Statuses.table.delete
 --| (.parcel) (Sql.is id)`. It is [`Sql.Table.deleteThat`] of the test put
---| on the field.
+--| on the field. With no such row nothing changes, and the write is
+--| saved: [`Sql.Table.deleteExisting`] is refused then.
 def Sql.Table.delete (table: Sql.Table db row) (of: FieldOf row a) (check: Sql.Test a): Sql.Write db :=
   table.deleteThat (check.on of)
 

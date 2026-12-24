@@ -71,13 +71,41 @@ def Sql.Expr.sumOrZero [auto numeric: Sql.Numeric a] (expr: Sql.Expr row a): Sql
   stored = Sql.Stored.the
 }
 
---| The least value that is not null, `None` when there are none.
-def Sql.Expr.least [auto numeric: Sql.Numeric a] (expr: Sql.Expr row a): Sql.Total row (Option Int) :=
-  { text = "min(${expr.text})", of = rows => (expr.amounts rows).minimum, stored = Sql.Stored.the }
+--| A type the least and the greatest can be taken of, and `b`, the type
+--| they are answered in: whole numbers as an `Int`, a moment as an
+--| `Instant`, a day as a `Date`, and an `Option` of one as the one, its
+--| `None` being a null, which they pass over. Moments and days have no
+--| [`Sql.Numeric`], so a sum of them isn't offered.
+interface Sql.Extremal (a: Type) (b: Type) = { present: a → Option b }
 
---| The greatest value that is not null, `None` when there are none.
-def Sql.Expr.greatest [auto numeric: Sql.Numeric a] (expr: Sql.Expr row a): Sql.Total row (Option Int) :=
-  { text = "max(${expr.text})", of = rows => (expr.amounts rows).maximum, stored = Sql.Stored.the }
+instance Sql.Extremal.nat: Sql.Extremal Nat Int := { present = n => Some n.toInt }
+
+instance Sql.Extremal.int: Sql.Extremal Int Int := { present = n => Some n }
+
+instance Sql.Extremal.instant: Sql.Extremal Instant Instant := { present = instant => Some instant }
+
+instance Sql.Extremal.date: Sql.Extremal Date Date := { present = date => Some date }
+
+instance Sql.Extremal.option [auto extremal: Sql.Extremal a b]: Sql.Extremal (Option a) b :=
+  { present = value => value.flatMap extremal.present }
+
+--| The values that are not null, to take the least or the greatest of.
+def Sql.Expr.presents [auto extremal: Sql.Extremal a b] (expr: Sql.Expr row a) (rows: List row): List b :=
+  rows.filterMap (extremal.present ∘ expr.column.get)
+
+--| The least value that is not null, `None` when there are none: of
+--| moments and days the earliest.
+def Sql.Expr.least [auto extremal: Sql.Extremal a b] [auto ordered: Ord b]
+    [auto plain: Sql.Plain b] (expr: Sql.Expr row a):
+    Sql.Total row (Option b) :=
+  { text = "min(${expr.text})", of = rows => (expr.presents rows).minimum, stored = Sql.Stored.the }
+
+--| The greatest value that is not null, `None` when there are none: of
+--| moments and days the latest.
+def Sql.Expr.greatest [auto extremal: Sql.Extremal a b] [auto ordered: Ord b]
+    [auto plain: Sql.Plain b] (expr: Sql.Expr row a):
+    Sql.Total row (Option b) :=
+  { text = "max(${expr.text})", of = rows => (expr.presents rows).maximum, stored = Sql.Stored.the }
 
 --| The texts that are not null.
 def Sql.ByCodePoint.texts (by: Sql.ByCodePoint row a) (rows: List row): List Text :=
@@ -144,11 +172,13 @@ def Sql.Members.of [auto eq: DecEq k] (get: row → k): (rows: List row) → Lis
   | [first, ..rest] => Sql.Members.add get first (Sql.Members.of get rest)
 
 --| A total for each value of a key: `group by`. `bounds` holds the
---| `having` conditions on the total, `name` is for messages, and `read`
+--| `having` conditions on the total, `name` is for messages, `answered`
+--| is the key as an answer's column ([`Sql.Expr.answered`]), and `read`
 --| makes a group of the two cells a database sends for one.
 type Sql.Groups (db: Type) (k: Type) (t: Type) = {
   name: Text,
   key: Text,
+  answered: Text,
   total: Text,
   source: List Sql.Piece,
   bounds: List (List Sql.Piece),
@@ -166,6 +196,7 @@ def Sql.From.groupBy [auto eq: DecEq k] [auto stored: Sql.Stored k] (from: Sql.F
   {
     name = from.name,
     key = key.text,
+    answered = key.answered,
     total = total.text,
     source = from.source,
     bounds = [],
@@ -186,17 +217,18 @@ def Sql.Query.groupBy [auto eq: DecEq k] [auto stored: Sql.Stored k] (query: Sql
 
 --| Only the groups whose total passes the test, the tests being those a
 --| column takes ([`Sql.Test`]): `having`, as in `.having (Sql.atLeast 5)`.
---| A total that is null (a sum of nothing) passes no test. A number
---| outside `bigint` is not sent, since a database would answer it with an
---| error: every total that isn't null passes, or none does, and what is
---| sent says which ([`Sql.Test.settled`]).
-def Sql.Groups.having [auto numeric: Sql.Numeric t] (groups: Sql.Groups db k t) (check: Sql.Test Int):
+--| A total that is null (a sum of nothing) passes no test. A value no
+--| column can hold, a number outside `bigint` say, is not sent, since a
+--| database would answer it with an error: every total that isn't null
+--| passes, or none does, and what is sent says which
+--| ([`Sql.Test.settled`]).
+def Sql.Groups.having [auto extremal: Sql.Extremal t b] (groups: Sql.Groups db k t) (check: Sql.Test b):
     Sql.Groups db k t :=
   { groups |
     bounds = groups.bounds ++ [check.pieces groups.total],
     rows = state =>
       (groups.rows state).filter (group =>
-        match numeric.amount group.total with
+        match extremal.present group.total with
           | None => False
           | Some amount => check.truth amount == Some True)
   }
@@ -210,7 +242,7 @@ def Sql.Groups.tail (groups: Sql.Groups db k t): List Sql.Piece :=
 
 --| The groups as a finished select, in no order.
 def Sql.Groups.listed (groups: Sql.Groups db k t): Sql.Rows db (Sql.Group k t) :=
-  { pieces = Sql.selectPieces [groups.key, groups.total] groups.tail, rows = groups.rows, read = groups.read }
+  { pieces = Sql.selectPieces [groups.answered, groups.total] groups.tail, rows = groups.rows, read = groups.read }
 
 --| The answers a database may give: the groups in any order.
 def Sql.Groups.Allows (groups: Sql.Groups db k t) (state: db) (answer: List (Sql.Group k t)): Prop :=
@@ -237,7 +269,7 @@ def Sql.Groups.ordered (groups: Sql.Groups db k t) (order: Sql.Order (Sql.Group 
     Sql.Ordered db (Sql.Group k t) (Sql.Group k t) :=
   {
     name = groups.name,
-    columns = [groups.key, groups.total],
+    columns = [groups.answered, groups.total],
     source = groups.tail,
     rows = groups.rows,
     by = [order.text],

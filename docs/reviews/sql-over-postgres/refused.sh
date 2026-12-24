@@ -26,4 +26,9 @@ psql -h 127.0.0.1 -p "$port" -U desk -d desk -At -c "select id from books order 
 psql -h 127.0.0.1 -p "$port" -U desk -d desk -At -c "select id, book from loans order by id" | sed 's/^/  /'
 psql -h 127.0.0.1 -p "$port" -U desk -d desk -At -c "select id, book from slips order by id" | sed 's/^/  /'
 echo "foreign key errors in the server's log: $(grep -c 'violates foreign key' "$data/server.log")"
+# A loan some other program wrote, whose number is no Nat (SW-8181).
+psql -h 127.0.0.1 -p "$port" -U desk -d desk -q -c "insert into loans values (-5, 2)"
+"$stitchwort" run "$here/refused.sw" -- "$port" unread
+echo "loans from 90 on as psql reads them (id|book):"
+psql -h 127.0.0.1 -p "$port" -U desk -d desk -At -c "select id, book from loans where id >= 90 order by id" | sed 's/^/  /'
 pg_ctl stop -m fast -D "$data" > /dev/null

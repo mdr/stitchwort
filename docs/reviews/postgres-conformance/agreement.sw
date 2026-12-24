@@ -648,7 +648,7 @@ def genChange (depot: Depot): {State Nat} Sql.Change Parcel := match Random.draw
   | 4 => Sql.to (.id) (pick [1, 2, 9, largest] 9)
   | _ => Sql.to (.owner) (pick texts "")
 
-def genSimpleWrite (depot: Depot): {State Nat} (Text, Sql.Write Depot) := match Random.drawBelow 10 with
+def genSimpleWrite (depot: Depot): {State Nat} (Text, Sql.Write Depot) := match Random.drawBelow 14 with
   | 0 => ("insert a parcel", Parcels.table.insert (genParcel depot))
   | 1 => ("insert a parcel", Parcels.table.insert (genParcel depot))
   | 2 => ("insert a courier", Couriers.table.insert (newCourier (pick [7, 8, 9, 10] 9) (pick texts "")))
@@ -658,6 +658,10 @@ def genSimpleWrite (depot: Depot): {State Nat} (Text, Sql.Write Depot) := match 
   | 6 => ("change a parcel", Parcels.table.change (genParcel depot))
   | 7 => ("delete parcels", Parcels.table.deleteThat (parcelCondition depot 1))
   | 8 => ("delete couriers", Couriers.table.deleteThat (courierCondition ()))
+  | 9 => ("set where there is a parcel", Parcels.table.setExistingThat [genChange depot] (parcelCondition depot 1))
+  | 10 => ("change a parcel that must be there", Parcels.table.changeExisting (genParcel depot))
+  | 11 => ("delete parcels, one at least", Parcels.table.deleteExistingThat (parcelCondition depot 1))
+  | 12 => ("delete couriers, one at least", Couriers.table.deleteExistingThat (courierCondition ()))
   | _ => ("delete events", Events.table.deleteThat (eventCondition ()))
 
 def genWrite (depot: Depot) (number: Nat): {State Nat} (Text, Sql.Write Depot) :=
@@ -747,6 +751,29 @@ def fixedWrites: List (Text, Sql.Write Depot) := [
   ("a parcel changed", Parcels.table.change (newParcel 2 "SW2" "o'brien" 0 (Some 9) False)),
   ("a parcel changed to a tracking that is taken", Parcels.table.change (newParcel 2 "SW1" "ada" 20 None True)),
   ("a parcel that isn't there changed", Parcels.table.change (newParcel 60 "SW60" "ada" 20 None True)),
+  (
+    "a parcel that must be there changed, and isn't",
+    Parcels.table.changeExisting (newParcel 60 "SW60" "ada" 20 None True)
+  ),
+  ("a parcel that must be there changed", Parcels.table.changeExisting (newParcel 2 "SW2" "bo" 0 None False)),
+  ("a parcel that must be there deleted", Parcels.table.deleteExisting (.id) (Sql.is 4)),
+  ("a parcel that must be there deleted, and isn't", Parcels.table.deleteExisting (.id) (Sql.is 9)),
+  ("a courier with parcels that must be there deleted", Couriers.table.deleteExisting (.id) (Sql.is 7)),
+  ("a parcel set to what it held", Parcels.table.setExisting [Sql.to (.owner) "ada"] (.id) (Sql.is 1)),
+  (
+    "a tracking that is taken set on a parcel that isn't there",
+    Parcels.table.setExisting [Sql.to (.tracking) "SW1"] (.id) (Sql.is 9)
+  ),
+  (
+    "delivered, but the parcel that must be there isn't: no event",
+    Parcels.table.setExisting [Sql.to (.delivered) True] (.id) (Sql.is 9)
+      |> .then (Events.table.insert (newEvent 5 4 "delivered"))
+  ),
+  (
+    "an event, then a parcel that must be there and isn't: neither",
+    Events.table.insert (newEvent 5 4 "delivered")
+      |> .then (Parcels.table.setExisting [Sql.to (.delivered) True] (.id) (Sql.is 9))
+  ),
   ("one column set twice", Parcels.table.set [Sql.to (.grams) 1, Sql.to (.grams) 2] (.id) (Sql.is 1)),
   (
     "a parcel that isn't there changed to a tracking that is taken",
@@ -984,7 +1011,11 @@ def askedDay (diary: Diary): {State Nat} Date :=
     | 3 => genDay ()
     | _ => pick stored (Date.of 1970 1 1)
 
-def visitLeaf (diary: Diary): {State Nat} Sql.Condition Visit := match Random.drawBelow 14 with
+def visitLeaf (diary: Diary): {State Nat} Sql.Condition Visit := match Random.drawBelow 18 with
+  | 14 => (Sql.dayOf (.began)).passes (Sql.is (askedDay diary))
+  | 15 => (Sql.dayOf (.began)).passes (Sql.atMost (askedDay diary))
+  | 16 => (Sql.dayOf (.ended)).passes (Sql.is (Some (askedDay diary)))
+  | 17 => (Sql.dayOf (.ended)).passes (Sql.atLeast (Some (askedDay diary)))
   | 0 => (Sql.is (askedMoment diary)).on (.began)
   | 1 => (Sql.atLeast (askedMoment diary)).on (.began)
   | 2 => (Sql.atMost (askedMoment diary)).on (.began)
@@ -1023,8 +1054,52 @@ def visitOrder (): {State Nat} Sql.Order Visit := match Random.drawBelow 8 with
 def genVisitQuery (diary: Diary) (number: Nat): {State Nat} Case :=
   let narrowed := visits.whereThat (visitCondition diary 2)
   let name := (kind: Text) => "generated visits ${number}, ${kind}"
-  match Random.drawBelow 9 with
+  match Random.drawBelow 16 with
+    | 15 =>
+      ofOrdered
+        (name "the days it began, sorted by the moment")
+        diary
+        (visits.ordered (Sql.ascending (.began))
+          |> .limit (Random.drawBelow 6)
+          |> .select
+            (Sql.Choice.of ((id: Nat) (began: Date) => (id, began))
+              |> .with (Sql.the (.id))
+              |> .with (Sql.dayOf (.began))))
     | 0 => ofQuery (name "where") diary narrowed
+    | 9 =>
+      ofOrdered
+        (name "by the day it began, counted")
+        diary
+        (narrowed.groupBy (Sql.dayOf (.began)) Sql.count |> .ordered Sql.byKey.ascending)
+    | 10 =>
+      ofOrdered
+        (name "by the day it ended, the latest beginning")
+        diary
+        (narrowed.groupBy (Sql.dayOf (.ended)) (Sql.the (.began)).greatest |> .ordered Sql.byTotal.descending)
+    | 11 =>
+      ofGroups
+        (name "by day, the earliest end past a bound")
+        diary
+        (narrowed.groupBy (Sql.the (.day)) (Sql.the (.ended)).least |> .having (Sql.atLeast (askedMoment diary)))
+    | 12 =>
+      match Random.drawBelow 4 with
+        | 0 => ofOne (name "the earliest beginning") diary (narrowed.total (Sql.the (.began)).least)
+        | 1 => ofOne (name "the latest end") diary (narrowed.total (Sql.the (.ended)).greatest)
+        | 2 => ofOne (name "the latest day due") diary (narrowed.total (Sql.the (.due)).greatest)
+        | _ => ofOne (name "the first day one ended on") diary (narrowed.total (Sql.dayOf (.ended)).least)
+    | 13 =>
+      ofOrdered
+        (name "sorted by the day it ended")
+        diary
+        (narrowed.ordered (Sql.dayOf (.ended)).descending |> .thenBy (Sql.ascending (.began)))
+    | 14 =>
+      ofRows
+        (name "the days it began and ended")
+        diary
+        (narrowed.select
+          (Sql.Choice.of ((began: Date) (ended: Option Date) => (began, ended))
+            |> .with (Sql.dayOf (.began))
+            |> .with (Sql.dayOf (.ended))))
     | 1 =>
       let sorted := narrowed.ordered (visitOrder ()) |> .thenBy (visitOrder ())
       ofOrdered (name "sorted") diary (if Random.drawChance 2 then sorted.limit (Random.drawBelow 5) else sorted)
@@ -1100,6 +1175,24 @@ def telltaleCases: List Case := [
     "telltale: is ${moment}"
     telltale
     (visits.whereIs (.began) moment),
+  ofOrdered "telltale: by the day of the moment, counted" telltale
+    (visits.groupBy (Sql.dayOf (.began)) Sql.count |> .ordered Sql.byKey.ascending),
+  ofOrdered "telltale: by the day of a moment that may be null, the earliest" telltale
+    (visits.groupBy (Sql.dayOf (.ended)) (Sql.the (.began)).least |> .ordered Sql.byKey.descending),
+  ofOne "telltale: the earliest" telltale (visits.total (Sql.the (.began)).least),
+  ofOne "telltale: the latest" telltale (visits.total (Sql.the (.began)).greatest),
+  ofOne "telltale: the last day due" telltale (visits.total (Sql.the (.due)).greatest),
+  ofOne "telltale: the first day" telltale (visits.total (Sql.dayOf (.ended)).least),
+  ofOne "telltale: the earliest of no moments" telltale
+    (visits.where (.ended) Sql.isNull |> .total (Sql.the (.ended)).least),
+  for day in telltaleDays ++ unheldDays => ofQuery
+    "telltale: began on ${day}"
+    telltale
+    (visits.whereThat ((Sql.dayOf (.began)).passes (Sql.is day))),
+  for day in telltaleDays => ofQuery
+    "telltale: began on ${day}, by its range"
+    telltale
+    (visits.where (.began) (Sql.atLeast (firstOf day)) |> .where (.began) (Sql.atLeast (firstOf (day.addDays 1))).not),
   -- A microsecond, and a day, either side of what is stored: a coarser order would differ here.
   for moment in telltaleMoments => ofQuery
     "telltale: at least the microsecond after ${moment}"
@@ -1203,11 +1296,7 @@ def performSteps: List Sql.Step → {Postgres.Asking, Throw Sql.Clash} ()
   | [] => ()
   | [step, ..rest] =>
     let answer := Postgres.Asking.ask (send step.statement)
-    let refused := match step.noRow, step.atRows with
-      | Some clash, _ if answer.rows.isEmpty => Some clash
-      | _, Some (count, clash) if count ≤ answer.rows.length => Some clash
-      | _, _ => None
-    match refused with
+    match step.clash answer with
       | Some clash => Throw.throw clash
       | None => performSteps rest
 
@@ -1217,15 +1306,10 @@ def Run.store (run: Run) (truncate: Text) (inserts: List Sql.Step) (shown: Text)
   let (answer, after) := run.connection.run [Postgres.Query.plain truncate, ..inserts.map (step => send step.statement)]
   -- Each step is judged as its write says: an insert gives a row back, and what it asks first
   -- (is the key taken, is the row pointed at there) gives the rows of no refusal.
-  let refuses := (step: Sql.Step) (rows: Nat) =>
-    match step.noRow, step.atRows with
-      | Some _, _ if rows == 0 => True
-      | _, Some (count, _) if count ≤ rows => True
-      | _, _ => False
   let stored := match answer with
     | Ok answers =>
       answers.length == inserts.length + 1
-        ∧ !((inserts.zip (answers.drop 1)).any (pair => refuses pair.fst pair.snd.rows.length))
+        ∧ !((inserts.zip (answers.drop 1)).any (pair => (pair.fst.clash pair.snd).isSome))
     | Err _ => False
   if stored then { run | connection = after }
   else
@@ -1262,6 +1346,7 @@ def fits (clash: Sql.Clash) (code: Text): Bool := match clash with
   | CantHold _ _ => code.startsWith "22"
   | Sql.Clash.IsMade _ _ => False
   | Sql.Clash.NotMade _ => False
+  | Sql.Clash.NoSuchRow _ => False
 
 --| Sends a write as one transaction, or nothing when the write says it is
 --| refused before sending, and compares how it ended, and the tables
@@ -1331,11 +1416,20 @@ def Run.strangers (run: Run): {Net, Clock, IO} Run :=
       "strangers: counted in another time zone, at least ${moment}"
       telltale
       (visits.where (.began) (Sql.atLeast moment) |> .total Sql.count)
+  -- The day is UTC's also where the session's is not.
+  let days := [
+    ofOrdered "strangers: by day in another time zone" telltale
+      (visits.groupBy (Sql.dayOf (.began)) Sql.count |> .ordered Sql.byKey.ascending),
+    for day in telltaleDays => ofOne
+      "strangers: began on ${day}, in another time zone"
+      telltale
+      (visits.whereThat ((Sql.dayOf (.began)).passes (Sql.is day)) |> .total Sql.count)
+  ]
   let elsewhere :=
     refused.fillDiary telltale
       |> .plainly ["set timezone = 'Europe/Paris'"]
       |> .read (Case.unread "strangers: a session in Paris" "visits.began")
-      |> .readAll (telltaleMoments.map count)
+      |> .readAll (telltaleMoments.map count ++ days)
       |> .plainly ["set timezone = 'UTC'", "set datestyle = 'SQL, DMY'"]
       |> .read (Case.unread "strangers: a session with another date style" "visits.began")
   elsewhere.plainly ["set datestyle = 'ISO'", "alter table visits alter column began type timestamp"]

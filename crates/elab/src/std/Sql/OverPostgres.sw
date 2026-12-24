@@ -1,6 +1,6 @@
 import Sql.Answer (Cells)
-import Sql.Mark (Begin, Commit, TakeBack)
 import Sql.Value (Flag)
+import Sql.Mark (Begin, Commit, TakeBack, Spoil)
 import Postgres.Status (InTransaction)
 import Postgres.Failure (Lost, OutOfTurn)
 import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
@@ -41,7 +41,10 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --| [`Sql.transaction`] each can. So a request of a service fails (under
 --| [`Http.serveWith`], a 500) and the service goes on. That is a server
 --| that can't be reached, hangs up or breaks the protocol, a statement it
---| refuses for any reason but a conflict, and tries that ran out. The
+--| refuses for any reason but a conflict, and tries that ran out. A read
+--| whose answer the program can't read is one more ([`Sql.unreadable`]).
+--| In a transaction, whichever it was, nothing more is sent and the whole
+--| of it fails, even if the body catches the failure and goes on. The
 --| failure of a transaction says nothing of it was saved, with one
 --| exception: when the connection is lost after `COMMIT` was sent and
 --| before its answer, it says that nobody knows, and so does a write
@@ -70,8 +73,15 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --| remembered, so the next operation looks again, and a database put
 --| right is found right without a restart.
 --|
---| Only a server that can't be reached, or doesn't pass the check, when
---| the handler starts is the handler's own `Fail`: the program inside is
+--| **The program's tables** can be behind the schema too, when no theorem
+--| says that their [`Sql.Table.faults`] are none. Those given as `tables`
+--| are compared with it once, at the start, before anything is sent, and
+--| a difference stops the handler. The notes name each table of the
+--| schema that was not given.
+--|
+--| Only what is wrong when the handler starts is the handler's own
+--| `Fail`: tables that differ from the schema, a server that can't be
+--| reached, or one that doesn't pass the check; the program inside is
 --| then never run.
 --|
 --| **Only [`Sql.transaction`] begins a transaction.** A mark needs a
@@ -99,11 +109,15 @@ def Sql.Statement.query (statement: Sql.Statement): Postgres.Query := {
 def Sql.Answer.ofPostgres (answer: Postgres.Answer): Sql.Answer db :=
   Cells (answer.columns.map (column => (column.name, column.typeNumber))) answer.rows
 
---| The clash an answer of `rows` rows to the step means, if any.
-def Sql.Step.clash (step: Sql.Step) (rows: Nat): Option Sql.Clash := match step.noRow, step.atRows with
-  | Some clash, _ if rows == 0 => Some clash
-  | _, Some (count, clash) if count ≤ rows => Some clash
-  | _, _ => None
+--| The clash the server's answer to the step means, if any: by the rows
+--| it gave, or for `noChange` by the count of rows changed, which the
+--| server's tag ends with (`DELETE 0`).
+def Sql.Step.clash (step: Sql.Step) (answer: Postgres.Answer): Option Sql.Clash :=
+  match step.noRow, step.atRows, step.noChange with
+    | Some clash, _, _ if answer.rows.isEmpty => Some clash
+    | _, Some (count, clash), _ if count ≤ answer.rows.length => Some clash
+    | _, _, Some clash if answer.changed == Some 0 => Some clash
+    | _, _, _ => None
 
 --| Where [`Sql.overPostgres`] is in its conversation. `again` is the
 --| outermost open transaction from its beginning, given a connection with
@@ -150,7 +164,8 @@ def Sql.Live.steps (live: Sql.Live again):
     match live.send [step.statement.query] with
       | (Err failure, after) => (Err failure, after)
       | (Ok answers, after) =>
-        match step.clash ((answers.last.map (.rows.length)).getOr 0) with
+        let [answer] := answers else (Err (OutOfTurn "one statement was not given one answer"), after)
+        match step.clash answer with
           | Some clash => (Ok (Some clash), after)
           | None => after.steps rest
 
@@ -191,7 +206,7 @@ def Sql.Live.adding (live: Sql.Live again) (add: Sql.Add db):
               match answers.last with
                 | None => (Err (OutOfTurn "one statement was not given one answer"), after)
                 | Some answer =>
-                  match insert.clash answer.rows.length with
+                  match insert.clash answer with
                     | Some clash => (Ok (Err clash), after)
                     | None =>
                       match add.number answer with
@@ -230,6 +245,10 @@ def Sql.Live.unsaved: (failure: Postgres.Failure) → Text
   -- Such a statement may have been a `COMMIT` of the author's own writing.
   | OutOfTurn what if what == Sql.Live.endedItself => "${what}; what of it was saved is not known"
   | failure => "the database failed inside a transaction, and nothing of it was saved: ${failure.describe}"
+
+--| What the rest of a transaction is answered after a read in it whose
+--| answer the program couldn't read.
+def Sql.Live.spoiled (why: Text): Text := "nothing of the transaction was saved: ${why}"
 
 --| What a `COMMIT` with no answer says.
 def Sql.Live.nobodyKnows (why: Postgres.Lost): Text :=
@@ -377,7 +396,7 @@ def Sql.Live.written (door: Sql.Door) (steps: List Sql.Step) (tries: Nat) (conne
       (match Sql.Live.lone door step.statement.query True tries connection tries with
         | (Err why, after) => (Err why, after)
         | (Ok answer, after) =>
-          (match step.clash answer.rows.length with
+          (match step.clash answer with
             | Some clash => (Ok (Err clash), after)
             | None => (Ok (Ok ()), after)))
     | _ => Sql.Live.together door (.writing steps) tries connection tries
@@ -434,28 +453,37 @@ def Sql.Live.beginning
 --| fails, the connection is closed and the handler fails with its reason.
 --| A later connection's notes are not passed on.
 --|
+--| `tables` are the program's tables, `[Jobs.table.described,
+--| Charges.table.described]`: each is compared with `schema` before the
+--| first connection is made ([`Sql.Schema.compared`]). A difference is a
+--| stop, which `accepted` can pass. A table of the schema that isn't
+--| given is a note, and so is giving none.
+--|
 --| The handler needs the network, the clock and random bytes (a
 --| password sign-in's nonce), and `prog` may use all three itself: a
 --| token or an id from [`Entropy.bytes`] comes from the same handler
 --| that is round this one. A `prog` that uses none of them needn't
 --| name them.
 --|
---| The handler itself fails, with `Fail`, only when no connection that
---| passes the check can be made at the start. After that a broken database fails the operation
---| that met it, where the program asked; see the top of this file for
+--| The handler itself fails, with `Fail`, only at the start: when a table
+--| given differs from the schema, or no connection that passes the check
+--| can be made. After that a broken database fails the operation that
+--| met it, where the program asked; see the top of this file for
 --| what is sent, what is sent again, and what each failure says of what
 --| was saved.
 def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: Nat := 3) (accepted: List Text := [])
-    (notes: List Text → {Net, Clock, Entropy, Fail | e} () := _ => ())
+    (tables: List Sql.Described := []) (notes: List Text → {Net, Clock, Entropy, Fail | e} () := _ => ())
     (prog: () → {Sql db, Net, Clock, Entropy, Fail | e} a):
     {Net, Clock, Entropy, Fail | e} a :=
   let door: Sql.Door := { settings, schema, accepted }
   let attempts := tries.max 1
+  let own := (schema.compared tables).allowing accepted
+  (if own.stops.isEmpty then () else Fail.fail "the program's tables are not what the schema says:\n${own.describe}")
   match door.connect with
     | Err why => Fail.fail why
     | Ok (connection, noted) =>
       -- A `notes` that fails stops the handler before the program starts: not with a connection held.
-      (match Fail.toResult (() => notes noted) with
+      (match Fail.toResult (() => notes (own.notes ++ noted)) with
         | Ok _ => ()
         | Err why =>
           let _ := connection.close
@@ -516,6 +544,10 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
                     | (Err why, after) => resume (Err why) (Sql.Live.idle after))
           | Sql.mark mark, resume => live =>
             match mark, live.broken with
+              | Spoil _, Some _ => resume (Ok ()) live
+              | Spoil why, None =>
+                if live.depth == 0 then resume (Ok ()) live
+                else resume (Ok ()) (live.breaking live.connection.rolledBack (Sql.Live.spoiled why))
               | Begin _, None =>
                 if live.depth == 0 then
                   (match Sql.Live.ready door live.connection with

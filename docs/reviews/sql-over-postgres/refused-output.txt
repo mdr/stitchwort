@@ -1,4 +1,4 @@
-PostgreSQL 18.7 on aarch64-apple-darwin25.6.0, compiled by clang version 21.1.8, 64-bit
+PostgreSQL 18.6 on aarch64-apple-darwin25.6.0, compiled by clang version 21.1.8, 64-bit
 a loan of a book that isn't there: refused: Missing "loans" "book" "books"
 a book removed while a loan points at it: refused: StillUsed "books" "loans" "book"
 a loan whose number is taken and whose book isn't there: refused: Taken "loans"
@@ -22,3 +22,10 @@ the tables as psql reads them (books; loans id|book; slips id|book):
   6|2
   1|2
 foreign key errors in the server's log: 0
+read with pipes, then returned: failed: nothing of the transaction was saved: the database's answer doesn't read: loans.id: a negative number, and the type here is Nat
+read as SQL text, then returned: failed: nothing of the transaction was saved: the database's answer doesn't read: the statement.id: a negative number, and the type here is Nat
+read with pipes, then refused: failed: nothing of the transaction was saved: the database's answer doesn't read: loans.id: a negative number, and the type here is Nat
+read outside a transaction: failed: the database's answer doesn't read: loans.id: a negative number, and the type here is Nat
+a loan after them all: answered saved
+loans from 90 on as psql reads them (id|book):
+  93|2
