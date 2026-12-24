@@ -411,6 +411,19 @@ pub(super) fn linear_once(
         if lib.record_fields.get() {
             (cx.g().machine.budget).spend(made.get() as u64 * STEPS_PER_ROW)?;
         }
+        // A harder search only after the first has failed, so that every
+        // proof it finds stays as it is; out of depth, only once chains have
+        // failed too ([`super::prove_with_chains`]).
+        let rational = match &refuted {
+            Err(search::Failure::Rational(_)) => true,
+            Err(search::Failure::Depth) => limits.chains,
+            _ => false,
+        };
+        let mut refuted = refuted;
+        if rational && !quoter.divisions.is_empty() {
+            let made = std::cell::Cell::new(0);
+            refuted = search::refute_counted(&problem, limits.settling(), &made).or(refuted);
+        }
         match refuted {
             Ok(cert) => {
                 if !search::replay(&problem, &cert) {
