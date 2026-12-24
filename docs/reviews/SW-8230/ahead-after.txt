@@ -1,0 +1,498 @@
+wrote desk/src/Desk/Schema.sw: 1 table
+
+== 01_table: create table rooms (id bigint primary key, name text not null);
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+PUT /bookings {"id":2,"starts":31,"ends":41} -> "saved" 200
+DELETE /bookings/1  -> "saved" 200
+said by the old copy as it connected again:
+  the database: rooms is in the database and not in the schema: the library never touches it
+  the database: the database is ahead of this program: 0002_01_table.sql has been run on it, and this program goes on beside what it changed
+another old copy started now:
+the service listens; on standard error:
+  the database: the database is ahead of this program: 0002_01_table.sql has been run on it, and this program goes on beside what it changed
+  the database: rooms is in the database and not in the schema: the library never touches it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 02_table_and_view: create table rooms (id bigint primary key); create view busy as select id from bookings;
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+PUT /bookings {"id":2,"starts":31,"ends":41} -> "saved" 200
+DELETE /bookings/1  -> "saved" 200
+said by the old copy as it connected again:
+  the database: busy is in the database and not in the schema: the library never touches it
+  the database: rooms is in the database and not in the schema: the library never touches it
+  the database: the database is ahead of this program: 0002_02_table_and_view.sql has been run on it, and this program goes on beside what it changed
+another old copy started now:
+the service listens; on standard error:
+  the database: the database is ahead of this program: 0002_02_table_and_view.sql has been run on it, and this program goes on beside what it changed
+  the database: busy is in the database and not in the schema: the library never touches it
+  the database: rooms is in the database and not in the schema: the library never touches it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 03_column_with_default: alter table bookings add column note text not null default '';
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+PUT /bookings {"id":2,"starts":31,"ends":41} -> "saved" 200
+DELETE /bookings/1  -> "saved" 200
+said by the old copy as it connected again:
+  the database: bookings.note is in the database and not in the schema: the library never reads or writes it
+  the database: the database is ahead of this program: 0002_03_column_with_default.sql has been run on it, and this program goes on beside what it changed
+another old copy started now:
+the service listens; on standard error:
+  the database: the database is ahead of this program: 0002_03_column_with_default.sql has been run on it, and this program goes on beside what it changed
+  the database: bookings.note is in the database and not in the schema: the library never reads or writes it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 04_column_nullable: alter table bookings add column paid bigint;
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+PUT /bookings {"id":2,"starts":31,"ends":41} -> "saved" 200
+DELETE /bookings/1  -> "saved" 200
+said by the old copy as it connected again:
+  the database: bookings.paid is in the database and not in the schema: the library never reads or writes it
+  the database: the database is ahead of this program: 0002_04_column_nullable.sql has been run on it, and this program goes on beside what it changed
+another old copy started now:
+the service listens; on standard error:
+  the database: the database is ahead of this program: 0002_04_column_nullable.sql has been run on it, and this program goes on beside what it changed
+  the database: bookings.paid is in the database and not in the schema: the library never reads or writes it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 05_column_numbered: alter table bookings add column seq bigint generated always as identity;
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+PUT /bookings {"id":2,"starts":31,"ends":41} -> "saved" 200
+DELETE /bookings/1  -> "saved" 200
+said by the old copy as it connected again:
+  the database: bookings.seq is in the database and not in the schema: the library never reads or writes it
+  the database: the database is ahead of this program: 0002_05_column_numbered.sql has been run on it, and this program goes on beside what it changed
+another old copy started now:
+the service listens; on standard error:
+  the database: the database is ahead of this program: 0002_05_column_numbered.sql has been run on it, and this program goes on beside what it changed
+  the database: bookings.seq is in the database and not in the schema: the library never reads or writes it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 06_index: create index bookings_starts on bookings (starts);
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+PUT /bookings {"id":2,"starts":31,"ends":41} -> "saved" 200
+DELETE /bookings/1  -> "saved" 200
+said by the old copy as it connected again:
+  the database: the database is ahead of this program: 0002_06_index.sql has been run on it, and this program goes on beside what it changed
+another old copy started now:
+the service listens; on standard error:
+  the database: the database is ahead of this program: 0002_06_index.sql has been run on it, and this program goes on beside what it changed
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 07_check: alter table bookings add constraint short check (ends - starts < 100);
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+PUT /bookings {"id":2,"starts":31,"ends":41} -> "saved" 200
+DELETE /bookings/1  -> "saved" 200
+said by the old copy as it connected again:
+  the database: bookings: the database's CHECK (((ends - starts) < 100)) is not in the schema (the model knows no checks: a write one refuses fails)
+  the database: the database is ahead of this program: 0002_07_check.sql has been run on it, and this program goes on beside what it changed
+another old copy started now:
+the service listens; on standard error:
+  the database: the database is ahead of this program: 0002_07_check.sql has been run on it, and this program goes on beside what it changed
+  the database: bookings: the database's CHECK (((ends - starts) < 100)) is not in the schema (the model knows no checks: a write one refuses fails)
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 08_check_dropped: alter table bookings drop constraint ends_after_start;
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+PUT /bookings {"id":2,"starts":31,"ends":41} -> "saved" 200
+DELETE /bookings/1  -> "saved" 200
+said by the old copy as it connected again:
+  the database: bookings: the schema's CHECK ((starts < ends)) is not in the database
+  the database: the database is ahead of this program: 0002_08_check_dropped.sql has been run on it, and this program goes on beside what it changed
+another old copy started now:
+the service listens; on standard error:
+  the database: the database is ahead of this program: 0002_08_check_dropped.sql has been run on it, and this program goes on beside what it changed
+  the database: bookings: the schema's CHECK ((starts < ends)) is not in the database
+
+== 09_default_changed: alter table bookings alter column ends set default 5;
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+PUT /bookings {"id":2,"starts":31,"ends":41} -> "saved" 200
+DELETE /bookings/1  -> "saved" 200
+said by the old copy as it connected again:
+  the database: the database is ahead of this program: 0002_09_default_changed.sql has been run on it, and this program goes on beside what it changed
+another old copy started now:
+the service listens; on standard error:
+  the database: the database is ahead of this program: 0002_09_default_changed.sql has been run on it, and this program goes on beside what it changed
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 10_column_needed: alter table bookings add column who text; update bookings set who = ''; alter table bookings alter column who set not null;
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+  500 DELETE /bookings/1: the database is not what the schema says:
+  500 GET /bookings: the database is not what the schema says:
+  500 POST /bookings: the database is not what the schema says:
+  500 PUT /bookings: the database is not what the schema says:
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  stop: bookings.who is in the database and not in the schema, must be given, and has no default: every insert the library sends would be refused
+  stop: the database is ahead of this program: 0002_10_column_needed.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings.who is in the database and not in the schema, must be given, and has no default: every insert the library sends would be refused
+  stop: the database is ahead of this program: 0002_10_column_needed.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 11_column_generated: alter table bookings add column hours smallint generated always as (ends - starts) stored;
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+  500 DELETE /bookings/1: the database is not what the schema says:
+  500 GET /bookings: the database is not what the schema says:
+  500 POST /bookings: the database is not what the schema says:
+  500 PUT /bookings: the database is not what the schema says:
+  note: bookings.hours is generated by the database, and is not in the schema: a row for which its expression fails would be refused
+  note: bookings.hours is in the database and not in the schema: the library never reads or writes it
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  stop: the database is ahead of this program: 0002_11_column_generated.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: the database is ahead of this program: 0002_11_column_generated.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: bookings.hours is generated by the database, and is not in the schema: a row for which its expression fails would be refused
+  note: bookings.hours is in the database and not in the schema: the library never reads or writes it
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 12_column_of_checked_domain: create domain grade as text check (value is not null); alter table bookings add column mark grade default 'a';
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+  500 DELETE /bookings/1: the database is not what the schema says:
+  500 GET /bookings: the database is not what the schema says:
+  500 POST /bookings: the database is not what the schema says:
+  500 PUT /bookings: the database is not what the schema says:
+  note: bookings.mark is in the database and not in the schema: the library never reads or writes it
+  note: bookings.mark is of the domain grade, and is not in the schema: a check of the domain's could refuse every insert
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  stop: the database is ahead of this program: 0002_12_column_of_checked_domain.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: the database is ahead of this program: 0002_12_column_of_checked_domain.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: bookings.mark is of the domain grade, and is not in the schema: a check of the domain's could refuse every insert
+  note: bookings.mark is in the database and not in the schema: the library never reads or writes it
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 13_unique: alter table bookings add constraint one_start unique (starts);
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+  500 DELETE /bookings/1: the database is not what the schema says:
+  500 GET /bookings: the database is not what the schema says:
+  500 POST /bookings: the database is not what the schema says:
+  500 PUT /bookings: the database is not what the schema says:
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  stop: bookings: the database keeps (starts) unique, and the schema doesn't say so: a row the model saves would be refused
+  stop: the database is ahead of this program: 0002_13_unique.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings: the database keeps (starts) unique, and the schema doesn't say so: a row the model saves would be refused
+  stop: the database is ahead of this program: 0002_13_unique.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 14_unique_partial: create unique index one_open on bookings (starts) where ends > 100;
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+  500 DELETE /bookings/1: the database is not what the schema says:
+  500 GET /bookings: the database is not what the schema says:
+  500 POST /bookings: the database is not what the schema says:
+  500 PUT /bookings: the database is not what the schema says:
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  stop: bookings: the unique index one_open is partial or over an expression
+  stop: the database is ahead of this program: 0002_14_unique_partial.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings: the unique index one_open is partial or over an expression
+  stop: the database is ahead of this program: 0002_14_unique_partial.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 15_exclude: alter table bookings add constraint no_overlap exclude using gist (int8range(starts, ends) with &&);
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+  500 DELETE /bookings/1: the database is not what the schema says:
+  500 GET /bookings: the database is not what the schema says:
+  500 POST /bookings: the database is not what the schema says:
+  500 PUT /bookings: the database is not what the schema says:
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  stop: bookings: the constraint no_overlap: EXCLUDE USING gist (int8range(starts, ends) WITH &&)
+  stop: the database is ahead of this program: 0002_15_exclude.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+    the model doesn't know this rule: it saves rows the database refuses. Either keep the rule in a transaction that reads before it writes, prove it with `Sql.keeps`, and drop the constraint; or accept this line by name (`accepted`), and then a write the constraint refuses fails (a 500) and saves nothing
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings: the constraint no_overlap: EXCLUDE USING gist (int8range(starts, ends) WITH &&)
+    the model doesn't know this rule: it saves rows the database refuses. Either keep the rule in a transaction that reads before it writes, prove it with `Sql.keeps`, and drop the constraint; or accept this line by name (`accepted`), and then a write the constraint refuses fails (a 500) and saves nothing
+  stop: the database is ahead of this program: 0002_15_exclude.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 16_table_pointing_here: create table notes (id bigint primary key, booking bigint references bookings (id)); insert into notes values (1, 1);
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+  500 DELETE /bookings/1: the database is not what the schema says:
+  500 GET /bookings: the database is not what the schema says:
+  500 POST /bookings: the database is not what the schema says:
+  500 PUT /bookings: the database is not what the schema says:
+  note: notes is in the database and not in the schema: the library never touches it
+  note: notes refers to bookings (notes_booking_fkey), and is not in the schema: where a row of it points, a delete or a change of the key that the model saves would be refused
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  stop: the database is ahead of this program: 0002_16_table_pointing_here.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: the database is ahead of this program: 0002_16_table_pointing_here.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: notes refers to bookings (notes_booking_fkey), and is not in the schema: where a row of it points, a delete or a change of the key that the model saves would be refused
+  note: notes is in the database and not in the schema: the library never touches it
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 17_table_inheriting: create table old_bookings () inherits (bookings); insert into old_bookings values (7, 1, 2);
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+  500 DELETE /bookings/1: the database is not what the schema says:
+  500 GET /bookings: the database is not what the schema says:
+  500 POST /bookings: the database is not what the schema says:
+  500 PUT /bookings: the database is not what the schema says:
+  note: old_bookings inherits from bookings, and is not in the schema: a read of bookings would give its rows too
+  note: old_bookings is in the database and not in the schema: the library never touches it
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  stop: the database is ahead of this program: 0002_17_table_inheriting.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: the database is ahead of this program: 0002_17_table_inheriting.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: old_bookings inherits from bookings, and is not in the schema: a read of bookings would give its rows too
+  note: old_bookings is in the database and not in the schema: the library never touches it
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 18_type_changed: alter table bookings alter column ends type numeric;
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+  500 DELETE /bookings/1: the database is not what the schema says:
+  500 GET /bookings: the database is not what the schema says:
+  500 POST /bookings: the database is not what the schema says:
+  500 PUT /bookings: the database is not what the schema says:
+  note: bookings: the database's CHECK (((starts)::numeric < ends)) is not in the schema (the model knows no checks: a write one refuses fails)
+  note: bookings: the schema's CHECK ((starts < ends)) is not in the database
+  stop: bookings.ends is numeric in the database, a type the library can't read as the schema's bigint
+  stop: the database is ahead of this program: 0002_18_type_changed.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings.ends is numeric in the database, a type the library can't read as the schema's bigint
+  stop: the database is ahead of this program: 0002_18_type_changed.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: bookings: the database's CHECK (((starts)::numeric < ends)) is not in the schema (the model knows no checks: a write one refuses fails)
+  note: bookings: the schema's CHECK ((starts < ends)) is not in the database
+
+== 19_type_narrowed: alter table bookings alter column ends type integer;
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+  500 DELETE /bookings/1: the database is not what the schema says:
+  500 GET /bookings: the database is not what the schema says:
+  500 POST /bookings: the database is not what the schema says:
+  500 PUT /bookings: the database is not what the schema says:
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  stop: bookings.ends is integer in the database, narrower than the schema's bigint: a value the model holds would be refused there
+  stop: the database is ahead of this program: 0002_19_type_narrowed.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings.ends is integer in the database, narrower than the schema's bigint: a value the model holds would be refused there
+  stop: the database is ahead of this program: 0002_19_type_narrowed.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 20_null_allowed: alter table bookings alter column ends drop not null;
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+  500 DELETE /bookings/1: the database is not what the schema says:
+  500 GET /bookings: the database is not what the schema says:
+  500 POST /bookings: the database is not what the schema says:
+  500 PUT /bookings: the database is not what the schema says:
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  stop: bookings.ends may be null in the database, and the schema says it never is: a row with a null there can't be read
+  stop: the database is ahead of this program: 0002_20_null_allowed.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings.ends may be null in the database, and the schema says it never is: a row with a null there can't be read
+  stop: the database is ahead of this program: 0002_20_null_allowed.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 21_column_dropped: alter table bookings drop column ends;
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+  500 DELETE /bookings/1: the database is not what the schema says:
+  500 GET /bookings: the database is not what the schema says:
+  500 POST /bookings: the database is not what the schema says:
+  500 PUT /bookings: the database is not what the schema says:
+  note: bookings: the schema's CHECK ((starts < ends)) is not in the database
+  stop: bookings.ends is in the schema and not in the database
+  stop: the database is ahead of this program: 0002_21_column_dropped.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings.ends is in the schema and not in the database
+  stop: the database is ahead of this program: 0002_21_column_dropped.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: bookings: the schema's CHECK ((starts < ends)) is not in the database
+
+== 22_column_renamed: alter table bookings rename column ends to until;
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+  500 DELETE /bookings/1: the database is not what the schema says:
+  500 GET /bookings: the database is not what the schema says:
+  500 POST /bookings: the database is not what the schema says:
+  500 PUT /bookings: the database is not what the schema says:
+  note: bookings: the database's CHECK ((starts < until)) is not in the schema (the model knows no checks: a write one refuses fails)
+  note: bookings: the schema's CHECK ((starts < ends)) is not in the database
+  stop: bookings.ends is in the schema and not in the database
+  stop: bookings.until is in the database and not in the schema, must be given, and has no default: every insert the library sends would be refused
+  stop: the database is ahead of this program: 0002_22_column_renamed.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings.ends is in the schema and not in the database
+  stop: bookings.until is in the database and not in the schema, must be given, and has no default: every insert the library sends would be refused
+  stop: the database is ahead of this program: 0002_22_column_renamed.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: bookings: the database's CHECK ((starts < until)) is not in the schema (the model knows no checks: a write one refuses fails)
+  note: bookings: the schema's CHECK ((starts < ends)) is not in the database
+
+== 23_table_renamed: alter table bookings rename to reservations;
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+  500 DELETE /bookings/1: the database is not what the schema says:
+  500 GET /bookings: the database is not what the schema says:
+  500 POST /bookings: the database is not what the schema says:
+  500 PUT /bookings: the database is not what the schema says:
+  note: reservations is in the database and not in the schema: the library never touches it
+  stop: the database is ahead of this program: 0002_23_table_renamed.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  stop: the table bookings is in the schema and not in the database
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: the table bookings is in the schema and not in the database
+  stop: the database is ahead of this program: 0002_23_table_renamed.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: reservations is in the database and not in the schema: the library never touches it
+
+== 24_trigger: create function quiet() returns trigger language plpgsql as 'begin return null; end'; create trigger quiet before insert on bookings for each row execute function quiet();
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+  500 DELETE /bookings/1: the database is not what the schema says:
+  500 GET /bookings: the database is not what the schema says:
+  500 POST /bookings: the database is not what the schema says:
+  500 PUT /bookings: the database is not what the schema says:
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  stop: bookings: the trigger quiet
+  stop: the database is ahead of this program: 0002_24_trigger.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings: the trigger quiet
+  stop: the database is ahead of this program: 0002_24_trigger.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 25_rule: create rule keep as on delete to bookings do instead nothing;
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+  500 DELETE /bookings/1: the database is not what the schema says:
+  500 GET /bookings: the database is not what the schema says:
+  500 POST /bookings: the database is not what the schema says:
+  500 PUT /bookings: the database is not what the schema says:
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  stop: bookings: the rule keep
+  stop: the database is ahead of this program: 0002_25_rule.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings: the rule keep
+  stop: the database is ahead of this program: 0002_25_rule.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 26_row_security: alter table bookings enable row level security;
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+  500 DELETE /bookings/1: the database is not what the schema says:
+  500 GET /bookings: the database is not what the schema says:
+  500 POST /bookings: the database is not what the schema says:
+  500 PUT /bookings: the database is not what the schema says:
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+  stop: bookings: row security is on: rows may be hidden from the service, or its writes refused
+  stop: the database is ahead of this program: 0002_26_row_security.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings: row security is on: rows may be hidden from the service, or its writes refused
+  stop: the database is ahead of this program: 0002_26_row_security.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))
+
+== 27_reference_left_null: create table people (id bigint primary key); alter table bookings add column owner bigint references people (id);
+GET /bookings  -> ["1: 10 to 20","2: 30 to 40"] 200
+POST /bookings {"id":3,"starts":50,"ends":60} -> "saved" 200
+PUT /bookings {"id":2,"starts":31,"ends":41} -> "saved" 200
+DELETE /bookings/1  -> "saved" 200
+said by the old copy as it connected again:
+  the database: bookings.owner is in the database and not in the schema: the library never reads or writes it
+  the database: bookings: the database's reference owner to people.id is not in the schema, and this program leaves the column null
+  the database: people is in the database and not in the schema: the library never touches it
+  the database: the database is ahead of this program: 0002_27_reference_left_null.sql has been run on it, and this program goes on beside what it changed
+another old copy started now:
+the service listens; on standard error:
+  the database: the database is ahead of this program: 0002_27_reference_left_null.sql has been run on it, and this program goes on beside what it changed
+  the database: bookings: the database's reference owner to people.id is not in the schema, and this program leaves the column null
+  the database: bookings.owner is in the database and not in the schema: the library never reads or writes it
+  the database: people is in the database and not in the schema: the library never touches it
+  the database: the model knows no checks, so a write that breaks one of these fails (a 500) and saves nothing: bookings CHECK ((starts < ends))

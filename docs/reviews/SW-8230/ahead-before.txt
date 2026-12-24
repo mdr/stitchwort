@@ -1,0 +1,49 @@
+wrote desk/src/Desk/Schema.sw: 1 table
+
+== 01_table: create table rooms (id bigint primary key, name text not null);
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: the database is ahead of this program: 0002_01_table.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: rooms is in the database and not in the schema: the library never touches it
+
+== 03_column_with_default: alter table bookings add column note text not null default '';
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: the database is ahead of this program: 0002_03_column_with_default.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: bookings.note is in the database and not in the schema: the library never reads or writes it
+
+== 07_check: alter table bookings add constraint short check (ends - starts < 100);
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: the database is ahead of this program: 0002_07_check.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
+  note: bookings: the database's CHECK (((ends - starts) < 100)) is not in the schema (the model knows no checks: a write one refuses fails)
+
+== 20_null_allowed: alter table bookings alter column ends drop not null;
+GET /bookings  -> {"code":"internal","message":"something went wrong"} 500
+POST /bookings {"id":3,"starts":50,"ends":60} -> {"code":"internal","message":"something went wrong"} 500
+PUT /bookings {"id":2,"starts":31,"ends":41} -> {"code":"internal","message":"something went wrong"} 500
+DELETE /bookings/1  -> {"code":"internal","message":"something went wrong"} 500
+said by the old copy as it connected again:
+another old copy started now:
+the service stopped:
+  error: the database is not what the schema says:
+  stop: bookings.ends may be null in the database, and the schema says it never is: a row with a null there can't be read
+  stop: the database is ahead of this program: 0002_20_null_allowed.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)
