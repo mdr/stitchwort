@@ -1,5 +1,5 @@
 {
-  "next": 7973,
+  "next": 7978,
   "tickets": [
     {
       "id": 47,
@@ -71527,7 +71527,7 @@
     {
       "id": 7611,
       "title": "Empty.absurd in a proof gives E-UNIVERSE; the message could point to .impossible",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -71535,7 +71535,7 @@
       ],
       "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). ",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -71661,7 +71661,7 @@
     {
       "id": 7620,
       "title": "Storing resume as a function needs answer => resume answer, and the error shows internal names (Comp Std.Effect.NoOp ...)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -71669,7 +71669,7 @@
       ],
       "body": "From SW-7617 (docs/proposals/concurrency.md 8).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -76526,7 +76526,7 @@
     {
       "id": 7923,
       "title": "A group of functions that call each other can't handle Fail for {e}, though the same function alone can",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76819,7 +76819,7 @@
     {
       "id": 7941,
       "title": "Facts about a whole service can be proved: laws for Http.Routes.respond and Http.answer that go from a request to its route's handler",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76868,7 +76868,7 @@
     {
       "id": 7944,
       "title": "Std: the sum after one element changes (List.set, List.mapSet, Map.insert)",
-      "status": "next",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -77172,7 +77172,7 @@
     {
       "id": 7963,
       "title": "Database, step 1: Sql tables, conditions and one-table queries and writes in std, each with its meaning on a model",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77204,7 +77204,7 @@
     {
       "id": 7965,
       "title": "Database: the Postgres wire protocol in std, from the session probe: messages both ways, start-up, one statement, errors and recovery",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -77212,7 +77212,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/postgres.md stage 1, docs/reviews/postgres-session-probe/session.sw parts 1 to 3.",
+      "body": "docs/proposals/postgres.md stage 1, docs/reviews/postgres-session-probe/session.sw parts 1 to 3.\n\nRead through 24 Dec, ready to merge: 27 theorems, tests on captured PostgreSQL 18.7 bytes. Orchestrator's call for the connection lane: a password is never sent in clear unless the caller says the link may carry it. Model result: Fable, worked, 30 min (est. 75).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77327,6 +77327,86 @@
       ],
       "epic": "microservice",
       "body": "SW-7941's findings 4 to 6.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7973,
+      "title": "Sql: rows read back into records, with what is written read back, and clashes on update",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "After SW-7963. Pure: a row of the server's texts and type numbers to a record or an error naming the column; the round trip proved; change and set under rule 8 of docs/reviews/serializable-rerun.md; a theorem tying Table.clashing to insertTaken.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7974,
+      "title": "Sql: queries over two tables and totals: joins, left joins, count, sum, group by, exists",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "After SW-7963, D4201, D4202. SW-7871: a sum over bigint is numeric. Descending order too.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7975,
+      "title": "Small message findings: NoOp and NoRes print fully qualified in empty-row computation types; a continuation's parameter is named y; explain_type_argument decides on an error code",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-7611 and SW-7620's lane.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7976,
+      "title": "In a library file, let x <- option fails with an internal error: 'uses std/Monad/Monad.sw, which isn't loaded'",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-7965. The loader's reference analysis misses the use.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7977,
+      "title": "check --std passes a file whose test body has a type error; only test --std reports it",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-7965: Bytes.fromNats [..].append x in a test of Postgres/Tests.sw. See whether check on a program's own file does the same.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
