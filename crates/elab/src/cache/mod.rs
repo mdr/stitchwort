@@ -1017,9 +1017,13 @@ impl Elaborator {
     /// now. Not for the library test target, whose tests are part of the
     /// result. (A session whose core isn't the index's has its own
     /// [`Self::library_interface`], so it misses on other sessions'
-    /// entries.)
+    /// entries.) Nor while a library file loads that is kept out of the
+    /// cache (`LibraryState::uncached`): what its declarations would keep
+    /// (their proofs, their equations) is left alone too.
     fn cache_usable(&self) -> bool {
-        self.options.check_cache.is_some() && !self.options.library_tests
+        self.options.check_cache.is_some()
+            && !self.options.library_tests
+            && !(self.scope.loading).is_some_and(|f| self.library_file_uncached(f))
     }
 
     /// The name of the unit an entry is for: the library file, and whether
@@ -1120,7 +1124,7 @@ impl Elaborator {
     /// Before library file `f` loads: whether to try the cache, and if
     /// so, its unit and key.
     pub(crate) fn cache_lookup(&self, f: usize) -> Option<(String, Key)> {
-        if !self.cache_usable() {
+        if !self.cache_usable() || self.library_file_uncached(f) {
             return None;
         }
         Some((self.cache_unit(f), self.library_key(f)))

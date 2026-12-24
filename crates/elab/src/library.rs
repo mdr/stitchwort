@@ -1298,6 +1298,15 @@ pub(crate) struct LibraryState {
     /// library_keys`). Replaced with the index by `install_library`; shared
     /// by clones, which is safe because it is checked against the modes.
     pub keys: Arc<std::sync::Mutex<KeyMemo>>,
+    /// The files whose `test`s are checked as they load though the session
+    /// isn't the library test target's
+    /// ([`Elaborator::check_library_targets_with_tests`]).
+    pub with_tests: BTreeSet<usize>,
+    /// Those files and every file that needs one of them. None is read from
+    /// the check cache or written to it: an entry holds a file without its
+    /// tests, and one written over a file that has them wouldn't be what a
+    /// session without them gives.
+    pub uncached: BTreeSet<usize>,
 }
 
 /// Library file keys already worked out, for the modes they were made under.
@@ -1375,6 +1384,8 @@ impl Elaborator {
                 fresh: usize::MAX,
             },
             keys: Default::default(),
+            with_tests: BTreeSet::new(),
+            uncached: BTreeSet::new(),
         });
     }
 
@@ -1626,7 +1637,7 @@ impl Elaborator {
         let mut at = receiver;
         let mut namespace = loop {
             match at {
-                Receiver::Type(head) => break self.data_namespace(head)?,
+                Receiver::Type(head) => break self.receiver_data_namespace(head)?,
                 Receiver::List => break format!("{}.List", crate::scope::STD),
                 Receiver::Dot(inner, field, applied) => {
                     calls.push((*field, *applied));
@@ -1652,7 +1663,9 @@ impl Elaborator {
                             if key == name.text || key.ends_with(&format!(".{}", name.text)))
                     })?;
                     let head = crate::module::signature_result_head(decl, *applied)?;
-                    break self.scope.without_noting(|| self.data_namespace(head))?;
+                    break self
+                        .scope
+                        .without_noting(|| self.receiver_data_namespace(head))?;
                 }
                 Receiver::Field(..) | Receiver::Tail => return None,
             }
@@ -1667,9 +1680,35 @@ impl Elaborator {
             let head = crate::module::signature_result_head(decl, 1 + applied)?;
             // A name the library's declaration writes, not this file: looking
             // it up here uses none of the file's imports.
-            namespace = self.scope.without_noting(|| self.data_namespace(head))?;
+            namespace = self
+                .scope
+                .without_noting(|| self.receiver_data_namespace(head))?;
         }
         Some(namespace)
+    }
+
+    /// [`Self::data_namespace`] for a receiver's type, which may be a data
+    /// type of the library file being checked: declared and not checked
+    /// yet, where the index, working out the file's edges, saw its own
+    /// entry for the type. The two must read a receiver the same way, or
+    /// checking the file asks for a file its edges don't have (`Monad`'s,
+    /// for `let p <- x.f` with `x` of the file's own type: SW-7976). A
+    /// program's own types are in no library file, and `module.rs` reads
+    /// them.
+    fn receiver_data_namespace(&self, head: &stitchwort_syntax::ast::Name) -> Option<String> {
+        if self.scope.loading.is_some()
+            && let Resolved::Found {
+                global: Global::Unchecked(item),
+                rest,
+                key,
+                ..
+            } = self.resolve(&head.text)
+        {
+            let item = self.unit.module.items.get(item)?;
+            return (rest.is_empty() && item.kind == crate::module::Kind::Data && !item.synonym)
+                .then(|| key.to_string());
+        }
+        self.data_namespace(head)
     }
 
     /// The key of the data type `head` names, loaded or not: the namespace
@@ -1929,6 +1968,49 @@ impl Elaborator {
             .into_iter()
             .map(|f| lib.index.files[f].path.clone())
             .collect())
+    }
+
+    /// [`Self::check_library_targets`], with the `test`s of the files named
+    /// checked too (not run): what `check --std` does, so that a file it
+    /// passes has tests `test --std` can run. The files they need come from
+    /// the check cache as usual; the files named, and any file that needs
+    /// one of them, are checked afresh, since the cache keeps a file
+    /// without its tests.
+    pub fn check_library_targets_with_tests(
+        &mut self,
+        targets: &[String],
+    ) -> Result<Vec<String>, Vec<Diagnostic>> {
+        let mut files = BTreeSet::new();
+        for target in targets {
+            files.extend(self.library_files_named(target).map_err(|d| vec![d])?);
+        }
+        if let Some(lib) = &mut self.session.library {
+            let index = lib.index.clone();
+            lib.uncached = (1..index.files.len())
+                .filter(|&f| {
+                    !index
+                        .closure(&BTreeSet::from([f]), &|_| false)
+                        .is_disjoint(&files)
+                })
+                .collect();
+            lib.with_tests = files;
+        }
+        self.check_library_targets(targets)
+    }
+
+    /// Whether the `test`s of the library file loading now are checked
+    /// though the session isn't the library test target's.
+    pub(crate) fn loading_with_tests(&self) -> bool {
+        match (&self.session.library, self.scope.loading) {
+            (Some(lib), Some(f)) => lib.with_tests.contains(&f),
+            _ => false,
+        }
+    }
+
+    /// Whether library file `f` is kept out of the check cache
+    /// ([`LibraryState::uncached`]).
+    pub(crate) fn library_file_uncached(&self, f: usize) -> bool {
+        (self.session.library.as_ref()).is_some_and(|lib| lib.uncached.contains(&f))
     }
 
     /// Loads every library file but those in `skip` (paths under `std/`,
