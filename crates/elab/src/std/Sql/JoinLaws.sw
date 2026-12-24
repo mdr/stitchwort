@@ -708,6 +708,23 @@ theorem Sql.From.groupReadBack ∀ [auto eq: DecEq k] [auto stored: Sql.Stored k
       = Ok { key = key.column.get r, total = x } :=
   rewrite key.column.readWritten from.name r [total.cell name x], total.readBack name x
 
+--| A group's row is read back from groups in order too, where its cells
+--| are called `key` and `total`.
+theorem Sql.Groups.orderedReadBack ∀ [auto eq: DecEq k] [auto stored: Sql.Stored k] (from: Sql.From db row)
+    (key: Sql.Expr row k) (total: Sql.Total row t) (order: Sql.Order (Sql.Group k t)) (r: row) (x: t):
+    ((from.groupBy key total).ordered order).read [{ key.column.field.cell r | name = "key" }, total.cell "total" x]
+      = Ok { key = key.column.get r, total = x } :=
+  from.groupReadBack key total r total.text x
+
+--| Groups in order are always selected from the groups as a query of their
+--| own, whatever they are ordered by and whatever is chosen of them. So
+--| a column's name in the order, or in the choice, is one that
+--| [`Sql.Groups.nested`] gives, and never the grouped table's.
+theorem Sql.Groups.orderedSource ∀ (groups: Sql.Groups db k t)
+    (order: Sql.Order (Sql.Group k t)) (choice: Sql.Choice (Sql.Group k t) out):
+    (groups.ordered order).source = groups.nested ∧ ((groups.ordered order).select choice).source = groups.nested :=
+  Both byComputing byComputing
+
 --| With several keys a group's row is read back: the first key's cell, the
 --| total's, then the other keys'.
 theorem Sql.From.allGroupReadBack ∀ [auto eq: DecEq (a, k)] [auto stored: Sql.Stored a]
