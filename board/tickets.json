@@ -1,5 +1,5 @@
 {
-  "next": 7932,
+  "next": 7934,
   "tickets": [
     {
       "id": 47,
@@ -73915,7 +73915,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "After SW-7747's cut. Pieces and sizes: a placeholder item per marked type, a hook in check_component, a generator fed from the checked type, groups of marked types, generated names out of the index, the check cache's reliance. About 4 h.\n\nStage 1 finished at 39597a8943, under review: the parser leaves one placeholder for a marked type and the instance is written from the checked type; nothing marked today is newly refused, no hash moves. Four faults of the first version fixed. Model result: Fable then Opus, worked, 99 min for the last leg (38 queueing).\n\nReview: fix first. A field with a default that holds its own type (List Folder := []) was refused; three small ones. Then B: an instance of another interface that converts a marked type. Back with the author.\n\nStage 1's review fixes at 01deb74807, read and merged for batch 20: the generated parts are ordered by what they use, defaults on fields of the type itself work, errors name the mark. Part B (an instance of another interface that converts a marked type) on lane/SW-7759b. Model result: Opus, needed one fix, then worked.\n\nPart B at 8cab1a13f9, read and accepted: an instance waits for what its functions may ask for, never closing a circle; Order.Line inside Order. One join with SW-7879 to come. Model result: Opus, worked, 53 min of work (128 by the clock, 75 queuing; est. 70).\n\nJoined with SW-7879 at 8eccccc0cc, for batch 24. Stages 2 and 3 not started.\n\nStage 2 part A at d32b82699f on lane/SW-7759c, under an independent review; one conflict with main in derive_mark.rs. Marked types may hold each other, in any order and across files. Also mends E-INTERNAL when a new type that holds itself derives its order (c83b13bf05). Refused, with the place named: a member not marked, containers other than List and Option, a new type that only holds itself, a loop through a hand-written instance. Part B (marks read by the elaborator, not the parser) isn't started: plan in the lane's report, 80 to 90 min. Model result: Opus, worked, 78 min (est. 75).",
+      "body": "After SW-7747's cut. Pieces and sizes: a placeholder item per marked type, a hook in check_component, a generator fed from the checked type, groups of marked types, generated names out of the index, the check cache's reliance. About 4 h.\n\nStage 1 finished at 39597a8943, under review: the parser leaves one placeholder for a marked type and the instance is written from the checked type; nothing marked today is newly refused, no hash moves. Four faults of the first version fixed. Model result: Fable then Opus, worked, 99 min for the last leg (38 queueing).\n\nReview: fix first. A field with a default that holds its own type (List Folder := []) was refused; three small ones. Then B: an instance of another interface that converts a marked type. Back with the author.\n\nStage 1's review fixes at 01deb74807, read and merged for batch 20: the generated parts are ordered by what they use, defaults on fields of the type itself work, errors name the mark. Part B (an instance of another interface that converts a marked type) on lane/SW-7759b. Model result: Opus, needed one fix, then worked.\n\nPart B at 8cab1a13f9, read and accepted: an instance waits for what its functions may ask for, never closing a circle; Order.Line inside Order. One join with SW-7879 to come. Model result: Opus, worked, 53 min of work (128 by the clock, 75 queuing; est. 70).\n\nJoined with SW-7879 at 8eccccc0cc, for batch 24. Stages 2 and 3 not started.\n\nStage 2 part A at d32b82699f on lane/SW-7759c, under an independent review; one conflict with main in derive_mark.rs. Marked types may hold each other, in any order and across files. Also mends E-INTERNAL when a new type that holds itself derives its order (c83b13bf05). Refused, with the place named: a member not marked, containers other than List and Option, a new type that only holds itself, a loop through a hand-written instance. Part B (marks read by the elaborator, not the parser) isn't started: plan in the lane's report, 80 to 90 min. Model result: Opus, worked, 78 min (est. 75).\n\nStage 2 part A reviewed: merge; about 80 programs, no wrong codec, nothing newly refused. The author joins main into the branch (SW-7836 changed the same lines); for the day's first batch.",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": [
@@ -76373,7 +76373,7 @@
     {
       "id": 7914,
       "title": "A helper with no written type that matches on Fail.toResult (() => … Ask.ask () …) is refused at its call: expected Nat, but this has type _ 1",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -76383,12 +76383,14 @@
       "body": "From SW-7883's lane; on batch 21 too. At least the message must not show _ 1; writing the helper's type works for the partial version.\n\nFixed at cba805df8a on lane/SW-7914, read and accepted for the day's first batch: the call uses compare_waiting, as plain code does, where it would have been refused. No hash moved. Watch: whole-AoC and roguelike checks. SW-7916 is 31e0503897 (match some and matches may perform; the refusal was wrong) and SW-7917 is 45defa8c2e (a piped match checked against the Bool its condition needs). Model result: Opus, worked, 52 min (est. 40).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "c32b2f0a6d"
+      ]
     },
     {
       "id": 7915,
       "title": "Counterexamples of a service: a value the hypothesis gives (= Ok parcel) is taken from the answer only where its type has no ==, so SW-7726 made them bigger (five parcels for one)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -76399,12 +76401,14 @@
       "body": "Found by batch 24: examples/reject/counterexample-service-shows-anothers-parcel.sw. SW-7718 built the shortcut for types that can't be compared; it should apply wherever the hypothesis fixes the value. The example's comment about parcels not being comparable is out of date too.\n\nDone at 305aa80165 on lane/SW-7915: a hypothesis whose other side can be computed gives its variables, with or without ==; the search goes on for a smaller whole within one input's steps. The parcel example is back to one parcel, snapshot unchanged. About 140 examples compared: none lost or larger; CPU the same. Model result: Opus, worked, 68 min (est. 35).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "cb979407a5"
+      ]
     },
     {
       "id": 7916,
       "title": "match some whose arm performs reports its type mismatch twice",
-      "status": "next",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76414,12 +76418,14 @@
       "body": "From SW-7894's lane; there before it, also when the value's type is known.\n\nFixed on lane/SW-7914, waiting for the day's first batch: see SW-7914.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "c32b2f0a6d"
+      ]
     },
     {
       "id": 7917,
       "title": "if (x |> match | Some n => n < 3 | None => Fail.fail …) is refused as Prop where Bool is expected",
-      "status": "next",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76429,7 +76435,9 @@
       "body": "From SW-7894's lane; there before it. The condition of an if in code with abilities, piped into a match.\n\nFixed on lane/SW-7914, waiting for the day's first batch: see SW-7914.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "c32b2f0a6d"
+      ]
     },
     {
       "id": 7918,
@@ -76643,6 +76651,37 @@
       ],
       "epic": "microservice",
       "body": "From SW-7759 stage 2: [[Statement]?] uses a name the outline doesn't explain.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7932,
+      "title": "A default that names no type is refused in a generic @[json] type that holds itself",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "@[json] type Rose (a: Type) = { value: a, kids: List (Rose a) := [] } gives E-INSTANCE-UNKNOWN-TYPE, needs Json.Codec _a, at the whole declaration; Option (Tree a) := None the same; := ([]: List (Tree a)) works. Found by the review of SW-7759 stage 2, also on main. Likely: Gen::shape annotates a Recursive field's default with held_ty.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7933,
+      "title": "The compiler panics on a field of a record of the same group, read in a constructor's type",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "body": "import Std (List, Nat, Text); import Std.List (length); type Menu = { title: Text, items: List Item }; type Item = | Sub (menu: Menu) (full: 0 < length menu.items) | Sep. E-INTERNAL, an index out of bounds in dot.rs (about line 1597 on main): the record's constructor doesn't exist yet. Should be checked, or refused in the reader's terms.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
