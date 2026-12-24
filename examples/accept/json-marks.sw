@@ -167,6 +167,28 @@ test "a bound as a parameter" :=
     ∧ (Json.decodeText "{\"value\":6}": Result (Bounded 5) Json.Error).map Json.encodeText
       == Err (Mismatch [] "`Bounded` needs value.value ≤ max")
 
+-- A field is a proof by what it is, not by naming another field: this one
+-- is about the parameter alone, and reading decides it all the same.
+@[json]
+type Capped (max: Nat) = { value: SafeNat, sane: 0 < max }
+
+test "a proof field that names no other field" :=
+  (Json.decodeText "{\"value\":4}": Result (Capped 5) Json.Error).map Json.encodeText == Ok "{\"value\":4}"
+    ∧ (Json.decodeText "{\"value\":4}": Result (Capped 0) Json.Error).map Json.encodeText
+      == Err (Mismatch [] "`Capped` needs 0 < max")
+
+-- An instance that holds the codec of a type marked further down.
+interface Sent (a: Type) = { codec: Json.Codec a }
+
+def codecOf [a: Type] [auto codec: Json.Codec a]: Json.Codec a := codec
+
+instance Crate.sent: Sent Crate := { codec = (codecOf: Json.Codec Crate) }
+
+@[json]
+type Crate = { count: SafeNat }
+
+test "an instance declared above the marked type it needs" := Json.encodeText ({ count = 3 }: Crate) == "{\"count\":3}"
+
 -- A fact decided by an instance the file declares further down.
 @[json]
 type Stripes = { first: Colour, second: Colour, differ: first ≠ second }

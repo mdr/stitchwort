@@ -71,6 +71,7 @@ mod derive_ext;
 mod derive_finite;
 mod derive_index;
 mod derive_induct;
+mod derive_mark;
 mod derive_ord;
 mod derive_show;
 mod doc_links;
@@ -444,13 +445,15 @@ pub struct FailedDecl {
     /// for `Ord Colr`). An instance whose signature failed is never
     /// registered, so a search that needed it says so with this.
     pub instance_of: Option<String>,
+    /// For the instance a mark asks for, the marked type's name: what the
+    /// user wrote, which a message gives in place of `name`.
+    pub shown: Option<String>,
 }
 
 impl FailedDecl {
     /// `Namespace.name`, the name audit and the summary give it.
     pub fn full_name(&self) -> String {
-        // What a mark generated is shown as the type it is written on.
-        let name = stitchwort_syntax::marks::shown_name(&self.name);
+        let name = self.shown.as_ref().unwrap_or(&self.name);
         if self.namespace.is_empty() {
             name.to_string()
         } else {
@@ -4045,10 +4048,6 @@ impl Elaborator {
                     _ => None,
                 })
                 .collect();
-            let library = |name: &str| {
-                !name.contains('.') && self.scope.get(&format!("Std.{name}")).is_some()
-            };
-            let d = crate::attributes::mark_field_error(&def_name.text, d, &library);
             crate::arrow_bind::last_line_note(d, &bodies)
         })
     }

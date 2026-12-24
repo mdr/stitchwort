@@ -1152,20 +1152,32 @@ generated code would not.
 (`docs/syntax.md`, "Attributes"; `examples/accept/json-marks.sw`). The
 kernel is untouched.
 
-**How.** The instance is written as source: `crates/syntax/src/marks.rs`
-adds declarations to the module beside the type's, when a file is parsed
-to be checked (the formatter and the fixes read the file as written,
-`parse_module_as_written`, so a misused mark never stops `fmt`; SW-7747),
-so the elaborator, the check cache, the lazy library loader and
-the hashes treat them as any definitions. For `@[json] type T (a: Type)`
-they are `T.%json%shape`, `T.%json%to`, `T.%json%from`, one description
+**How.** The instance is written as source, by the elaborator, at its own
+turn in the module's order (SW-7759; until then the parser added the
+whole of it beside the type, from syntax alone). When a file is parsed to
+be checked, `crates/syntax/src/marks.rs` notes each marked type
+(`Module::marked`) and leaves one placeholder after it, the instance's
+signature without equations (the formatter and the fixes read the file as
+written, `parse_module_as_written`, so a misused mark never stops `fmt`;
+SW-7747). The module orders the placeholder as the instance it stands for
+(`instance_edges` in `crates/elab/src/module.rs`: after its type, after
+the instances of the same interface for the types its type names, and
+after every instance of another interface), and at its turn
+`crates/elab/src/derive_mark.rs` reads the checked type: a field is a
+proof by its sort, a data field whose type depends on another field is
+refused, and each other data field is asked for its instance directly,
+under the type's parameters, before anything is generated (the type that
+has none is named by asking again for the types the field's type is
+applied to). Then `marks::generate` writes the definitions and they are
+checked as any definitions, with navigation told nothing. For
+`@[json] type T (a: Type)` they are `T.%json%shape`, `T.%json%to`, `T.%json%from`, one description
 per data field (`T.%json%field%NAME`, so that a type without a codec is
 found there, at the field's own type), a pair of functions for each list
 or option that holds `T` again, and `instance T.%instJson: [a: _] → [auto
 …: Json.Codec a] → Json.Codec (T a)`. `%` keeps the names out of reach of
-source. Generation goes by the declaration's syntax alone; what needs
-types is found when the generated code is checked, and reworded in the
-user's terms (`E-MARK-FIELD`).
+source. Still by syntax: that a field holds the type itself (in `List` and
+`Option`, by those names), and types that hold each other, which SW-7759's
+next stages take up.
 
 **What it leaves from the paper's stage 2 and 3.**
 

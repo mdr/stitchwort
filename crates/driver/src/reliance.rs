@@ -79,8 +79,6 @@ pub fn short_name(name: &str) -> &str {
     if let Some(i) = name.find("test \"") {
         return &name[i..];
     }
-    // What a mark generated is shown as the type it is written on.
-    let name = stitchwort_syntax::marks::shown_name(name);
     name.rsplit_once('.').map_or(name, |(_, last)| last)
 }
 

@@ -2,15 +2,23 @@
 //! interface (`Std.Json.Codec`), holding the type's description
 //! (`Std.Described`; docs/proposals/deriving-from-shape.md §5, stage 2).
 //!
-//! The instance is generated here, as declarations added to the module
-//! beside the type's, so everything after the parser treats it as written:
-//! it is checked, ordered, cached and hashed as any definition, and the
-//! kernel sees nothing new. Generation is by the type's syntax alone. What
-//! needs types (that each field has a codec) is found when the generated
-//! declarations are checked, at the field's own span.
+//! The instance is written here as source, in two steps. When a file is
+//! parsed to be checked, [`expand`] notes each marked type
+//! ([`Module::marked`]) and leaves a placeholder for its instance after it:
+//! the instance's signature, without equations. The elaborator orders the
+//! placeholder as the instance it stands for, and at its turn, with the
+//! type checked, asks [`generate`] for the definitions and checks them as
+//! any definitions (`stitchwort_elab`, `derive_mark.rs`); the kernel sees
+//! nothing new. What needs the checked type comes from there: which fields
+//! are proofs, and that each field has a codec, which it asks before
+//! generating.
 //!
 //! [`MARKS`] is the one place that names a format. A library's own mark
-//! (`attribute row derives Sql.Row`, not built) would add a row to it.
+//! (`attribute row derives Sql.Row`, not built) would add a row to it:
+//! [`expand`] is where a mark is recognised on a type, so a table filled
+//! from a library's declarations has to be known by then, or the
+//! recognising has to move to where the elaborator notes the placeholders
+//! (`note_marked` in its `module.rs`).
 //!
 //! For `@[json] type T (a: Type) = …` the declarations are, each under
 //! `[a: _] -> [auto %json%a: Std.Json.Codec a] ->`,
@@ -25,13 +33,12 @@
 //!
 //! one `field` for each data field, of type `F`: its description comes
 //! from its type's instance, found there, so a type without one is an
-//! error at that field (the elaborator rewords it, `E-MARK-FIELD`). A
-//! field whose type mentions an earlier field is a proof: it has no data,
-//! and `from` decides it again. Where a field holds `T a` itself, in
-//! lists and options, it gets no `field`: `to` and `from` call themselves,
-//! through functions for each list (`T.%json%items1`, `T.%json%read1`,
-//! `T.%json%from1`) and option (`T.%json%to2`, `T.%json%from2`), numbered
-//! as they are met.
+//! error at that field (`E-MARK-FIELD`, which the elaborator gives before
+//! generating). A proof field has no data, and `from` decides it again.
+//! Where a field holds `T a` itself, in lists and options, it gets no
+//! `field`: `to` and `from` call themselves, through functions for each
+//! list (`T.%json%items1`, `T.%json%read1`, `T.%json%from1`) and option
+//! (`T.%json%to2`, `T.%json%from2`), numbered as they are met.
 //!
 //! `%` keeps every name out of source's reach. Each generated expression
 //! is at the mark's span, or at the field's type where it is about one
@@ -44,6 +51,7 @@ use crate::{Diagnostic, Span};
 
 /// A mark: an attribute on a type that asks for an instance of a format's
 /// interface, and the attributes that go with it.
+#[derive(Debug)]
 pub struct Mark {
     /// The attribute on the type: `json`.
     pub name: &'static str,
@@ -104,46 +112,6 @@ impl Mark {
     }
 }
 
-/// The mark and the field of a generated per-field description,
-/// `T.%json%field%NAME`, if `name` is one: what a failed instance search
-/// in it is about.
-pub fn generated_field(name: &str) -> Option<(&'static Mark, &str, &str)> {
-    MARKS.iter().find_map(|m| {
-        let marker = format!(".%{}%field%", m.name);
-        let at = name.find(&marker)?;
-        Some((m, &name[..at], &name[at + marker.len()..]))
-    })
-}
-
-/// Whether a mark generated the declaration `name`.
-pub fn generated(name: &str) -> bool {
-    shown_name(name) != name
-}
-
-/// The name to show for the declaration `name`: the marked type's, for a
-/// declaration its mark generated, since that is where the user wrote it.
-pub fn shown_name(name: &str) -> &str {
-    MARKS
-        .iter()
-        .find_map(|m| {
-            let at = name.find(&format!(".%{}%", m.name)).or_else(|| {
-                let instance = m.instance_name("");
-                name.strip_suffix(&instance).map(str::len)
-            })?;
-            Some(&name[..at])
-        })
-        .unwrap_or(name)
-}
-
-/// The mark and the type of a generated reader, `T.%json%from`, if `name`
-/// is one: where a proof field is decided again.
-pub fn generated_reader(name: &str) -> Option<(&'static Mark, &str)> {
-    MARKS.iter().find_map(|m| {
-        let ty = name.strip_suffix(&format!(".%{}%from", m.name))?;
-        Some((m, ty))
-    })
-}
-
 fn capitalised(text: &str) -> String {
     let mut chars = text.chars();
     match chars.next() {
@@ -156,21 +124,122 @@ fn attr<'a>(attrs: &'a [Attribute], name: &str) -> Option<&'a Attribute> {
     attrs.iter().find(|a| a.name.text == name)
 }
 
-/// Adds the declarations each marked type of `module` asks for. `text` is
-/// the file's source. Returns the errors found in how a mark is used.
+/// A marked type, kept from the parse for the elaborator, which generates
+/// the type's instance once the type is checked ([`generate`]).
+#[derive(Clone, Debug)]
+pub struct Marked {
+    pub mark: &'static Mark,
+    /// The type's declaration.
+    pub decl: Decl,
+    /// Where the mark is written.
+    pub at: Span,
+    /// The declaration's source, and where in the file it starts: the
+    /// generated code quotes a proof field's proposition, and names clash
+    /// or not as they are written.
+    text: String,
+    base: u32,
+}
+
+impl Marked {
+    /// The type's name, as its declaration writes it.
+    pub fn name(&self) -> &Name {
+        match &self.decl {
+            Decl::Data { name, .. } => name,
+            _ => unreachable!("a mark is on a data type"),
+        }
+    }
+
+    /// The name of the placeholder for the type's instance.
+    pub fn instance_name(&self) -> String {
+        self.mark.instance_name(&self.name().text)
+    }
+}
+
+/// What a mark generates for a type: definitions, in groups that are
+/// defined together, in order, and then the instance's equations.
+pub struct Generated {
+    pub groups: Vec<Vec<(Decl, Vec<Decl>)>>,
+    pub instance: Vec<Decl>,
+}
+
+/// The source of the instance `marked` asks for. `proof(c, k)` says whether
+/// field `k` of constructor `c` is a proof, which only the checked type
+/// tells.
+pub fn generate(marked: &Marked, proof: &dyn Fn(usize, usize) -> bool) -> Res<Generated> {
+    let decls = Gen::new(marked, proof)?.declarations()?;
+    let mut definitions: Vec<(Decl, Vec<Decl>)> = Vec::new();
+    for decl in decls {
+        match decl {
+            Decl::Equation { ref name, .. } => {
+                let of = definitions.iter_mut().find(
+                    |(signature, _)| matches!(signature, Decl::Signature { name: n, .. } if n.text == name.text),
+                );
+                of.expect("an equation follows its signature").1.push(decl);
+            }
+            signature => definitions.push((signature, Vec::new())),
+        }
+    }
+    let (_, instance) = definitions.pop().expect("the instance is generated last");
+    // The functions to data call each other where the type holds itself,
+    // and so do the functions back; everything else stands alone.
+    let prefix = marked.mark.prefix(&marked.name().text);
+    let mut groups = Vec::new();
+    let (mut to, mut from) = (Vec::new(), Vec::new());
+    for definition in definitions {
+        let Decl::Signature { name, .. } = &definition.0 else {
+            unreachable!()
+        };
+        let part = name.text.strip_prefix(&prefix).unwrap_or_default();
+        if part.starts_with("to") || part.starts_with("items") {
+            to.push(definition);
+        } else if part.starts_with("from") || part.starts_with("read") {
+            from.push(definition);
+        } else {
+            groups.push(vec![definition]);
+        }
+    }
+    groups.push(to);
+    groups.push(from);
+    Ok(Generated { groups, instance })
+}
+
+/// Notes each marked type of `module` in [`Module::marked`], with a
+/// placeholder for its instance after it among the declarations: a
+/// signature without equations, which the elaborator fills in at its turn
+/// in the module's order ([`generate`]). `text` is the file's source.
+/// Returns the errors found in how a mark is used.
 pub fn expand(module: &mut Module, text: &str) -> Vec<Diagnostic> {
     let mut errors = Vec::new();
     let mut out = Vec::with_capacity(module.decls.len());
     for decl in std::mem::take(&mut module.decls) {
-        let mut generated = Vec::new();
+        let mut placeholder = None;
         if let Decl::Data {
             attrs, ctors, name, ..
         } = &decl
         {
             for mark in MARKS {
                 if let Some(at) = attr(attrs, mark.name) {
-                    match Gen::new(mark, &decl, at.span, text).and_then(Gen::declarations) {
-                        Ok(decls) => generated.extend(decls),
+                    let from = attrs
+                        .iter()
+                        .map(|a| a.span.start)
+                        .chain([decl.span().start])
+                        .min()
+                        .unwrap_or(0);
+                    let marked = Marked {
+                        mark,
+                        decl: decl.clone(),
+                        at: at.span,
+                        text: text
+                            .get(from as usize..decl.span().end as usize)
+                            .unwrap_or_default()
+                            .to_string(),
+                        base: from,
+                    };
+                    match Gen::new(&marked, &|_, _| false) {
+                        Ok(mut generator) => {
+                            placeholder = Some(generator.instance_signature());
+                            module.marked.push(marked);
+                        }
                         Err(error) => errors.push(*error),
                     }
                     continue;
@@ -202,7 +271,7 @@ pub fn expand(module: &mut Module, text: &str) -> Vec<Diagnostic> {
             }
         }
         out.push(decl);
-        out.extend(generated);
+        out.extend(placeholder);
     }
     module.decls = out;
     errors
@@ -260,6 +329,10 @@ struct Gen<'a> {
     record: bool,
     new_type: bool,
     attrs: &'a [Attribute],
+    /// Where `text` starts in the file.
+    base: u32,
+    /// Whether field `k` of constructor `c` is a proof.
+    proof: &'a dyn Fn(usize, usize) -> bool,
     /// The declarations made so far.
     decls: Vec<Decl>,
     /// How many pairs of list and option functions there are.
@@ -267,7 +340,8 @@ struct Gen<'a> {
 }
 
 impl<'a> Gen<'a> {
-    fn new(mark: &'static Mark, decl: &'a Decl, span: Span, text: &'a str) -> Res<Gen<'a>> {
+    fn new(marked: &'a Marked, proof: &'a dyn Fn(usize, usize) -> bool) -> Res<Gen<'a>> {
+        let (mark, decl, span, text) = (marked.mark, &marked.decl, marked.at, &marked.text);
         let Decl::Data {
             name,
             params,
@@ -330,6 +404,8 @@ impl<'a> Gen<'a> {
             record: *record,
             new_type: new_type.is_some(),
             attrs,
+            base: marked.base,
+            proof,
             decls: Vec::new(),
             helpers: 0,
         })
@@ -508,8 +584,10 @@ impl<'a> Gen<'a> {
 
     /// The source written at `span`.
     fn written(&self, span: Span) -> &'a str {
-        self.text
-            .get(span.start as usize..span.end as usize)
+        let at = |offset: u32| offset.checked_sub(self.base).map(|o| o as usize);
+        at(span.start)
+            .zip(at(span.end))
+            .and_then(|(start, end)| self.text.get(start..end))
             .unwrap_or("")
     }
 
@@ -707,13 +785,10 @@ impl<'a> Gen<'a> {
     /// What field `k` of `ctor` is. A data field gets a definition of its
     /// own for its description, `T.%json%field%NAME`, so that a type with
     /// no codec is found there, once, at the field.
-    fn kind(&mut self, ctor: &CtorDecl, k: usize) -> Res<Kind> {
+    fn kind(&mut self, c: usize, ctor: &CtorDecl, k: usize) -> Res<Kind> {
         let field = &ctor.fields[k];
         let ty_span = field.ty.span();
-        if ctor.fields[..k]
-            .iter()
-            .any(|earlier| self.mentions(ty_span, &earlier.name.text))
-        {
+        if (self.proof)(c, k) {
             if let Some(a) = field
                 .attrs
                 .iter()
@@ -857,6 +932,14 @@ impl<'a> Gen<'a> {
         )
     }
 
+    /// The signature of the type's instance, which is also its
+    /// placeholder among the module's declarations.
+    fn instance_signature(&mut self) -> Decl {
+        let instance_ty = self.call(self.mark.interface, vec![self.this()]);
+        self.signature(&self.mark.instance_name(&self.name.text), instance_ty, true);
+        self.decls.last().expect("just made").clone()
+    }
+
     fn declarations(mut self) -> Res<Vec<Decl>> {
         let prefix = self.mark.prefix(&self.name.text);
         let ctors = self.ctors;
@@ -867,7 +950,7 @@ impl<'a> Gen<'a> {
         // Each constructor's fields, and the names the format writes.
         let mut kinds: Vec<Vec<Kind>> = Vec::new();
         let mut tags: Vec<(String, &Name)> = Vec::new();
-        for ctor in ctors {
+        for (c, ctor) in ctors.iter().enumerate() {
             let tag = self.written_name(&ctor.attrs, &ctor.name.text);
             if union {
                 if let Some((_, first)) = tags.iter().find(|(t, _)| *t == tag) {
@@ -878,7 +961,7 @@ impl<'a> Gen<'a> {
             let mut ctor_kinds = Vec::new();
             let mut keys: Vec<(String, &Name)> = Vec::new();
             for (k, field) in ctor.fields.iter().enumerate() {
-                let kind = self.kind(ctor, k)?;
+                let kind = self.kind(c, ctor, k)?;
                 if let Some(Some(default)) = ctor.defaults.get(k)
                     && let Some(earlier) = ctor.fields[..k]
                         .iter()
@@ -1153,8 +1236,8 @@ impl<'a> Gen<'a> {
         }
 
         // The instance.
-        let instance_ty = self.call(self.mark.interface, vec![self.this()]);
-        let instance = self.signature(&self.mark.instance_name(&self.name.text), instance_ty, true);
+        self.instance_signature();
+        let instance = self.n(&self.mark.instance_name(&self.name.text));
         let described = Expr::Record {
             base: None,
             fields: vec![

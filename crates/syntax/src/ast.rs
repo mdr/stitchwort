@@ -1924,6 +1924,19 @@ pub struct Module {
     /// brackets leave no trace in the expressions, so the lowering notes
     /// them for the hint `redundant-brackets`.
     pub redundant_brackets: Vec<Span>,
+    /// The types with a mark (`@[json]`), each with what generating its
+    /// instance needs ([`crate::marks`]); only a parse for checking fills
+    /// it, and `decls` then has a placeholder for each instance.
+    pub marked: Vec<crate::marks::Marked>,
+}
+
+impl Module {
+    /// Whether `decl` is the placeholder for a mark's instance, which the
+    /// file doesn't write.
+    pub fn is_placeholder(&self, decl: &Decl) -> bool {
+        matches!(decl, Decl::Signature { name, instance: true, .. }
+            if self.marked.iter().any(|marked| marked.instance_name() == name.text))
+    }
 }
 
 /// How a [`Expr::Neg`] was written. Only the elaborator's messages read it;
