@@ -55,8 +55,7 @@ its type's rule: Tool needs lent ≤ owned`.
    the clash from the server's error (§2 B), but after an error the server
    refuses the rest (§2 A): a program that handles `Err (Taken "name")` and
    carries on loses everything at commit (tested). `on conflict do nothing`
-   doesn't cover a missing reference or say which column clashed. It needs a
-   savepoint round each such insert.
+   doesn't cover a missing reference or say which column clashed.
 4. **Work dropped by another ability leaves the transaction open, and the
    next plain statement goes into it.** After a `Fail.fail` inside one,
    recovered outside, the next tool is answered `Ok` and never committed
@@ -64,7 +63,7 @@ its type's rule: Tool needs lent ≤ owned`.
    the pool; a plain statement on one connection is neither.
 5. **`Table.change` can't refuse.** The paper's takes `r → r`; the desk must
    decide on the row it read. The probe's takes `r → Option r`, whose `None`
-   also means "no such row", so `lend` reads twice. `r → Result r why`.
+   also means "no such row", so `lend` reads twice.
 6. **A clash names a constraint, not a column.** Postgres sends its name;
    the fake cheats and sends the column. `Schema.sw` must pair them.
 
@@ -73,8 +72,10 @@ Fail}`: a failed database is a 500 whatever the program does, and `Sql.ask`
 still gives the error as a value. `Sql.transaction` marks its statements and
 catches nothing: an unmarked statement arriving while a transaction is open
 means its work was dropped, by whatever ability, so the handler rolls back
-first. `lend` becomes `{Sql, Fail, Throw Refusal}`, the careless version
-saves nothing, and points 1, 2 and 4 go. The cost: the rollback and its
+first. `Table.change` takes `r → {e} r`, so the change throws its own
+refusal; a table's insert has a savepoint round it, which the fake takes on
+trust. `lend` becomes `{Sql, Fail, Throw Refusal}` and reads once, the
+careless version saves nothing, and points 1 to 5 go. The cost: the rollback and its
 locks wait for the next statement, so a request's runner must also end by
 rolling back. (Catching any `Throw err` in the scope instead fails: it puts
 `Throw` on transactions that throw nothing.) Nested transactions are in
