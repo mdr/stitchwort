@@ -1,5 +1,5 @@
 {
-  "next": 7828,
+  "next": 7829,
   "tickets": [
     {
       "id": 47,
@@ -71914,14 +71914,14 @@
     {
       "id": 7637,
       "title": "Text.toNat is slow on long input: 80,000 digits took about 7 s in a probe",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "microservice",
-      "body": "Found by SW-7636; the probe also built the text by appending, so measure it alone. Matters before Std.Json reads untrusted numbers.\n\nOption B: Text.toNat stays as it is (cost theorems in Text/Time.sw and an AoC proof rest on its body); a reader by halves with a theorem that it equals toNat, used by the JSON codec's quoted numbers. Measured: a million digits in 0.4 s against 113.",
+      "body": "Found by SW-7636; the probe also built the text by appending, so measure it alone. Matters before Std.Json reads untrusted numbers.\n\nOption B: Text.toNat stays as it is (cost theorems in Text/Time.sw and an AoC proof rest on its body); a reader by halves with a theorem that it equals toNat, used by the JSON codec's quoted numbers. Measured: a million digits in 0.4 s against 113.\n\nDropped: the premise was wrong. Text.toNat has its own reader in the runtime, so a million quoted digits took 1.5 s, not 113; the halves reader (lane/SW-7637, 70a3892c0c, proved) saves 0.7 s for 180 lines. Replaced by SW-7828. Every caller a stranger's text reaches is bounded (table in the lane's report). Model result: Fable, worked, not merged.",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -74365,8 +74365,8 @@
     {
       "id": 7788,
       "title": "A field as a value: its name and its getter together, so a column or a form field can't be paired with the wrong getter",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature",
@@ -74375,7 +74375,7 @@
       "epic": "microservice",
       "body": "docs/proposals/typed-database.md section 7: only pipe queries (design C) need it. A design note first.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74450,9 +74450,9 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/service-words.md section 2.",
+      "body": "docs/proposals/service-words.md section 2.\n\nStage 1 built on lane/SW-7793-build (566fd978ba, da7fc987a7, 357ae319fc): Json.decodeAll with four laws, and a 400 whose details.problems lists every problem with the body's layout, at most 20. Waits for D4194, except 566fd978ba (Json.brief writes only the start), which merges at once. Model result: Fable, worked, 15 min (est. 45). A missing field's at becomes the field's own path in that list (orchestrator's call).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74591,9 +74591,9 @@
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "Found merging SW-7763: Http.Reader.readIsLooked compares two functions that make the same call to Http.Wire.head. The proof went through until head grew one more check, then E-CASES-BUDGET. Treating a call with the same arguments on both sides as one unknown would keep such a proof independent of what the function does inside.",
+      "body": "Found merging SW-7763: Http.Reader.readIsLooked compares two functions that make the same call to Http.Wire.head. The proof went through until head grew one more check, then E-CASES-BUDGET. Treating a call with the same arguments on both sides as one unknown would keep such a proof independent of what the function does inside.\n\nSeen again in SW-7793's decodeAllNeverEmpty: cases ran out of budget on a goal that needed only the outer match; match by hand with match read: closed it.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74979,6 +74979,22 @@
         "impact:low"
       ],
       "body": "From the review of SW-7726. The note about a proof about a proof could also name the earlier field.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7828,
+      "title": "Read a bare JSON number's digits with Text.toNat, which the runtime does fast, and take the 1,000-digit limit out",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "SW-7637 found that only Json.Reader.digits is slow (113 s for a million digits); Text.toNat takes about 1 s. Removes the refusal SW-7777 added and the digits condition in SW-7721's round trip.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
