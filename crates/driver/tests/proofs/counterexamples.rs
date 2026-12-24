@@ -285,7 +285,7 @@ fn the_library_types_are_inputs() {
             vec!["i = 4"],
             vec!["v = Vec.fromList [1, 0, 0]"],
             vec!["m = Map.fromList [(0, 0)]"],
-            vec!["s = { items = Map.fromList [(0, ())] }"],
+            vec!["s = Set.fromList [0]"],
         ]
     );
 }

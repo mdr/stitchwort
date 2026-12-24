@@ -9,11 +9,11 @@ expression: json
       "bindings": [
         {
           "name": "a",
-          "value": "{ items = Map.fromList [(0, ())] }"
+          "value": "Set.fromList [0]"
         },
         {
           "name": "b",
-          "value": "{ items = Map.fromList [] }"
+          "value": "Set.fromList []"
         },
         {
           "name": "x",
@@ -53,7 +53,7 @@ expression: json
     ],
     "message": "in `written`",
     "notes": [
-      "this statement is false; a counterexample:\n  a = { items = Map.fromList [(0, ())] }\n  b = { items = Map.fromList [] }\n  x = 0\n`x ∈ a` holds\n`x ∈ b` is false at those values:\n  left:  False\n  right: True"
+      "this statement is false; a counterexample:\n  a = Set.fromList [0]\n  b = Set.fromList []\n  x = 0\n`x ∈ a` holds\n`x ∈ b` is false at those values:\n  left:  False\n  right: True"
     ],
     "range": [
       5,
@@ -113,11 +113,11 @@ expression: json
       "bindings": [
         {
           "name": "a",
-          "value": "{ items = Map.fromList [(0, ())] }"
+          "value": "Set.fromList [0]"
         },
         {
           "name": "b",
-          "value": "{ items = Map.fromList [] }"
+          "value": "Set.fromList []"
         },
         {
           "name": "x",
@@ -157,7 +157,7 @@ expression: json
     ],
     "message": "in `bounded`",
     "notes": [
-      "this statement is false; a counterexample:\n  a = { items = Map.fromList [(0, ())] }\n  b = { items = Map.fromList [] }\n  x = 0\n`x ∈ a` holds\n`x ∈ b` is false at those values:\n  left:  False\n  right: True"
+      "this statement is false; a counterexample:\n  a = Set.fromList [0]\n  b = Set.fromList []\n  x = 0\n`x ∈ a` holds\n`x ∈ b` is false at those values:\n  left:  False\n  right: True"
     ],
     "range": [
       7,
@@ -226,11 +226,11 @@ expression: json
       "bindings": [
         {
           "name": "a",
-          "value": "{ items = Map.fromList [(0, ())] }"
+          "value": "Set.fromList [0]"
         },
         {
           "name": "b",
-          "value": "{ items = Map.fromList [] }"
+          "value": "Set.fromList []"
         },
         {
           "name": "x",
@@ -270,7 +270,7 @@ expression: json
     ],
     "message": "in `long`",
     "notes": [
-      "this statement is false; a counterexample:\n  a = { items = Map.fromList [(0, ())] }\n  b = { items = Map.fromList [] }\n  x = 0\n`x ∈ a` holds\n`x ∈ b` is false at those values:\n  left:  False\n  right: True"
+      "this statement is false; a counterexample:\n  a = Set.fromList [0]\n  b = Set.fromList []\n  x = 0\n`x ∈ a` holds\n`x ∈ b` is false at those values:\n  left:  False\n  right: True"
     ],
     "range": [
       9,
@@ -286,11 +286,11 @@ expression: json
       "bindings": [
         {
           "name": "a",
-          "value": "{ items = Map.fromList [] }"
+          "value": "Set.fromList []"
         },
         {
           "name": "b",
-          "value": "{ items = Map.fromList [(0, ())] }"
+          "value": "Set.fromList [0]"
         },
         {
           "name": "x",
@@ -330,7 +330,7 @@ expression: json
     ],
     "message": "in `superset`",
     "notes": [
-      "this statement is false; a counterexample:\n  a = { items = Map.fromList [] }\n  b = { items = Map.fromList [(0, ())] }\n  x = 0\n`x ∈ b` holds\n`x ∈ a` is false at those values:\n  left:  False\n  right: True"
+      "this statement is false; a counterexample:\n  a = Set.fromList []\n  b = Set.fromList [0]\n  x = 0\n`x ∈ b` holds\n`x ∈ a` is false at those values:\n  left:  False\n  right: True"
     ],
     "range": [
       12,

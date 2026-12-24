@@ -1145,6 +1145,18 @@ const FULL_PRINT_NODES: usize = 20_000;
 /// raw tree is no way to read its contents anyway (SW-3432).
 const MAP_ENTRIES_SHOWN: usize = 8;
 
+/// What a `Map` value was made from: a list of its entries, or its raw
+/// tree.
+enum MapSource<'t> {
+    List(&'t Term),
+    Tree(&'t Term),
+}
+
+/// `[a, b]`, or `[a, b, …]` where there are `more`.
+fn cut_list(shown: &[String], more: bool) -> String {
+    format!("[{}{}]", shown.join(", "), if more { ", …" } else { "" })
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Prec {
     Arrow,
@@ -2024,6 +2036,14 @@ impl<'g> Printer<'g> {
                 }
                 self.go_record(names, *d, args)
             }
+            // A `Set` whose map is such a value, as the `Set.fromList` of its
+            // keys.
+            Term::Ctor(d, 0, args)
+                if &*self.g.data(*d).path == "Std.Set"
+                    && let Some(shown) = self.set_from_list(names, args) =>
+            {
+                shown
+            }
             // A closed `Rat`, as `Rat.toText` shows it (D4005): `0.75`,
             // `1/3`, `5`; the proof fields have nothing to say.
             Term::Ctor(d, 0, args)
@@ -2222,6 +2242,79 @@ impl<'g> Printer<'g> {
     /// wasn't built from a list or a raw tree, so the record is shown.
     fn map_from_list(&self, names: &mut Vec<Name>, args: &[Rc<Term>]) -> Option<(String, Prec)> {
         let [raw] = args else { return None };
+        let list = match self.map_source(raw)? {
+            MapSource::List(list) => match list_literal(self.g, list) {
+                Some(items) => self.first_items(names, items.into_iter()),
+                None => self.print(names, list, Prec::Atom),
+            },
+            MapSource::Tree(tree) => {
+                let mut entries = Vec::new();
+                self.map_tree_entries(tree, &mut entries)?;
+                let shown: Vec<String> = (entries.iter().take(MAP_ENTRIES_SHOWN))
+                    .map(|(key, value)| {
+                        let key = self.print(names, key, Prec::Arrow);
+                        format!("({key}, {})", self.print(names, value, Prec::Arrow))
+                    })
+                    .collect();
+                cut_list(&shown, entries.len() > MAP_ENTRIES_SHOWN)
+            }
+        };
+        Some((format!("Map.fromList {list}"), Prec::App))
+    }
+
+    /// A `Set` value, as the `Set.fromList` of its items: the keys of the map
+    /// it holds, where that is one [`Self::map_from_list`] shows by its
+    /// entries. `None` for any other, a `{ items = m }` say.
+    fn set_from_list(&self, names: &mut Vec<Name>, args: &[Rc<Term>]) -> Option<(String, Prec)> {
+        let [map] = args else { return None };
+        let Term::Ctor(d, 0, raw) = map.strip_loc() else {
+            return None;
+        };
+        if &*self.g.data(*d).path != "Std.Map" {
+            return None;
+        }
+        let [raw] = &raw[..] else { return None };
+        let mut keys: Vec<&Term> = Vec::new();
+        match self.map_source(raw)? {
+            MapSource::List(list) => {
+                for entry in list_literal(self.g, list)? {
+                    let Term::Ctor(d, 0, parts) = entry.strip_loc() else {
+                        return None;
+                    };
+                    let [key, _unit] = &parts[..] else {
+                        return None;
+                    };
+                    if !is(self.g, Builtin::Pair, *d) {
+                        return None;
+                    }
+                    keys.push(key);
+                }
+            }
+            MapSource::Tree(tree) => {
+                let mut entries = Vec::new();
+                self.map_tree_entries(tree, &mut entries)?;
+                keys.extend(entries.iter().map(|(key, _)| *key));
+            }
+        }
+        let list = self.first_items(names, keys.into_iter());
+        Some((format!("Set.fromList {list}"), Prec::App))
+    }
+
+    /// `items` as a list, with at most [`MAP_ENTRIES_SHOWN`] of them shown.
+    fn first_items<'t>(
+        &self,
+        names: &mut Vec<Name>,
+        mut items: impl Iterator<Item = &'t Term>,
+    ) -> String {
+        let shown: Vec<String> = (items.by_ref().take(MAP_ENTRIES_SHOWN))
+            .map(|item| self.print(names, item, Prec::Arrow))
+            .collect();
+        cut_list(&shown, items.next().is_some())
+    }
+
+    /// What the quotient `raw`, a `Map`'s one field, was made from. `None` if
+    /// that is neither a list nor a raw tree.
+    fn map_source<'t>(&self, raw: &'t Term) -> Option<MapSource<'t>> {
         let Term::Quot(QuotForm::Mk, quot_args, _, _) = raw.strip_loc() else {
             return None;
         };
@@ -2229,29 +2322,13 @@ impl<'g> Printer<'g> {
         // Built from a list: `Map.Raw.fromListFast xs` (or `fromList`,
         // `fromListChecked`). Its first explicit argument is the list.
         let (head, spine) = full_spine(representative);
-        if let Term::Def(id) = head {
-            let built_from = match &*self.g.def(*id).path {
-                "Std.Map.Raw.fromListFast"
-                | "Std.Map.Raw.fromList"
-                | "Std.Map.Raw.fromListChecked" => (spine.iter())
-                    .find(|(_, icit)| *icit == Icit::Explicit)
-                    .map(|(list, _)| *list),
-                _ => None,
-            };
-            if let Some(list) = built_from {
-                let list = match list_literal(self.g, list) {
-                    Some(items) if items.len() > MAP_ENTRIES_SHOWN => {
-                        let shown: Vec<String> = items
-                            .iter()
-                            .take(MAP_ENTRIES_SHOWN)
-                            .map(|item| self.print(names, item, Prec::Arrow))
-                            .collect();
-                        format!("[{}, …]", shown.join(", "))
-                    }
-                    _ => self.print(names, list, Prec::Atom),
-                };
-                return Some((format!("Map.fromList {list}"), Prec::App));
-            }
+        if let Term::Def(id) = head
+            && let "Std.Map.Raw.fromListFast"
+            | "Std.Map.Raw.fromList"
+            | "Std.Map.Raw.fromListChecked" = &*self.g.def(*id).path
+            && let Some((list, _)) = (spine.iter()).find(|(_, icit)| *icit == Icit::Explicit)
+        {
+            return Some(MapSource::List(list));
         }
         // Read back as a raw map's record: its tree, in key order.
         let Term::Ctor(raw_data, 0, raw_args) = representative else {
@@ -2262,27 +2339,18 @@ impl<'g> Printer<'g> {
         }
         let tree_at = (self.g.data(*raw_data).ctors().first()?.fields.iter())
             .position(|(field, _)| &**field == "tree")?;
-        let mut entries = Vec::new();
-        let mut more = false;
-        self.map_tree_entries(names, raw_args.get(tree_at)?, &mut entries, &mut more)?;
-        let mut shown = entries.join(", ");
-        if more {
-            shown.push_str(", …");
-        }
-        Some((format!("Map.fromList [{shown}]"), Prec::Atom))
+        Some(MapSource::Tree(raw_args.get(tree_at)?))
     }
 
-    /// The entries of a `Map.Tree`, in key order, into `entries`; `more`
-    /// is set if there are more than [`MAP_ENTRIES_SHOWN`]. `None` if
-    /// `tree` isn't one.
-    fn map_tree_entries(
+    /// The keys and values of a `Map.Tree`, in key order, into `entries`: one
+    /// more than [`MAP_ENTRIES_SHOWN`] of them at most. `None` if `tree` isn't
+    /// one.
+    fn map_tree_entries<'t>(
         &self,
-        names: &mut Vec<Name>,
-        tree: &Term,
-        entries: &mut Vec<String>,
-        more: &mut bool,
+        tree: &'t Term,
+        entries: &mut Vec<(&'t Term, &'t Term)>,
     ) -> Option<()> {
-        if *more {
+        if entries.len() > MAP_ENTRIES_SHOWN {
             return Some(());
         }
         let Term::Ctor(d, c, args) = tree.strip_loc() else {
@@ -2299,18 +2367,12 @@ impl<'g> Printer<'g> {
                 let at = |name: &str| fields.iter().position(|(field, _)| &**field == name);
                 let (left, key, value, right) =
                     (at("left")?, at("key")?, at("value")?, at("right")?);
-                self.map_tree_entries(names, args.get(left)?, entries, more)?;
-                if *more {
+                self.map_tree_entries(args.get(left)?, entries)?;
+                if entries.len() > MAP_ENTRIES_SHOWN {
                     return Some(());
                 }
-                if entries.len() >= MAP_ENTRIES_SHOWN {
-                    *more = true;
-                    return Some(());
-                }
-                let key = self.print(names, args.get(key)?, Prec::Arrow);
-                let value = self.print(names, args.get(value)?, Prec::Arrow);
-                entries.push(format!("({key}, {value})"));
-                self.map_tree_entries(names, args.get(right)?, entries, more)
+                entries.push((args.get(key)?, args.get(value)?));
+                self.map_tree_entries(args.get(right)?, entries)
             }
             _ => None,
         }

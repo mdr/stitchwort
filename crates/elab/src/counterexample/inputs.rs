@@ -1246,7 +1246,8 @@ impl<'g> Inputs<'g> {
     // Showing (§9.1).
 
     /// Input `value` of plan `plan` as it's shown: like the value, except a
-    /// `Fin` is its number and a `Vec` is `Vec.fromList` of its elements.
+    /// `Fin` is its number, a `Vec` is `Vec.fromList` of its elements and a
+    /// `Set` is `Set.fromList` of its items.
     pub fn shown(&self, plan: usize, value: &Term) -> Term {
         match &self.plans[plan] {
             Plan::Fin { .. } => {
@@ -1288,12 +1289,44 @@ impl<'g> Inputs<'g> {
                             Field::Proof(_) => (**f).clone(),
                         })
                         .collect();
-                    Term::ctor(*d, *c, fields)
+                    let whole = Term::ctor(*d, *c, fields);
+                    self.set_from_list(*d, &whole).unwrap_or(whole)
                 }
                 _ => value.clone(),
             },
             _ => value.clone(),
         }
+    }
+
+    /// `{ items = Map.fromList [(a, ()), …] }`, a `Set` as [`Self::map_plan`]
+    /// makes the map in it, as `Set.fromList [a, …]`.
+    fn set_from_list(&self, d: DataId, set: &Term) -> Option<Term> {
+        let registry = self.g.env.registry();
+        if &**self.g.data(d).path() != "Std.Set" {
+            return None;
+        }
+        let Term::Ctor(_, 0, fields) = set else {
+            return None;
+        };
+        let Term::App(_, entries, _) = fields.first()?.strip_loc() else {
+            return None;
+        };
+        let list = registry.data(Builtin::List)?;
+        let mut items = Vec::new();
+        let mut rest = entries.strip_loc();
+        while let Term::Ctor(_, 1, parts) = rest {
+            let Term::Ctor(_, 0, entry) = parts.first()?.strip_loc() else {
+                return None;
+            };
+            items.push((**entry.first()?).clone());
+            rest = parts.get(1)?.strip_loc();
+        }
+        let from_list = (self.g.env.defs().iter())
+            .position(|def| def.path().to_string() == "Std.Set.fromList")?;
+        Some(Term::app(
+            Term::Def(DefId(from_list)),
+            list_term(list, items),
+        ))
     }
 
     /// Whether plan `plan`'s values are shown as terms rather than values
