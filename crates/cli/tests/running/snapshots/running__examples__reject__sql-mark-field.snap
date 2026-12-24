@@ -2,10 +2,15 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-INSTANCE-NONE] Error: no `Sql.Stored` instance for `List Nat`
+[E-MARK-FIELD] Error: `Runner` is marked `@[sql]`, and its field `times` doesn't fit: no `Sql.Stored` instance for `List Nat`
    ╭─[ reject/sql-mark-field.sw:6:33 ]
    │
+ 5 │ @[sql]
+   │   ─┬─  
+   │    ╰─── marked here
  6 │ type Runner = { id: Nat, times: List Nat }
    │                                 ────┬───  
    │                                     ╰───── this needs `Sql.Stored (List Nat)`
+   │ 
+   │ Note: a column holds one value: a text, a whole number, a truth value, a moment, a day, or an `Option` of one where it may be null, or a type of your own with a `Sql.Stored` (`Sql.Stored.through` makes one from another type's). Give a list a table of its own that refers to this one, and put a record's fields in this record
 ───╯

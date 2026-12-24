@@ -587,8 +587,8 @@ impl Build<'_> {
 /// at a field section that never had a chance: the record it is a field of
 /// is a type parameter of the call, and an argument before it, of a data
 /// type that names that parameter, is only part-made, so the parameter
-/// became the function that argument still is. In `Sql.table "jobs" (.jobs)
-/// shape (key := (.id))` with a column missing from the shape, `row` is
+/// became the function that argument still is. In `keyed shape (.id)`,
+/// with a column missing from the shape, `row` is
 /// `(done: Bool) → Job`, and it is the shape that is wrong, not `.id`.
 ///
 /// Only for an error that is reported anyway: the argument's type is
@@ -645,33 +645,80 @@ fn find_part_made(
         return Ok(None);
     };
     let field = at;
+    // Whether `d`, the type of an argument, names the record at `params`.
+    let places_of = |parameter: &Parameter| match parameter.ty.strip_loc() {
+        Term::Data(d, params) if *d != field_of => {
+            let places: Vec<usize> = (0..params.len())
+                .filter(|k| bare(&params[*k], parameter.depth) == Some(record))
+                .collect();
+            (!places.is_empty()).then_some((*d, places))
+        }
+        _ => None,
+    };
     for (parameter, arg) in given.iter().zip(&written).take(section) {
-        let (Term::Data(d, params), Some(arg)) = (parameter.ty.strip_loc(), arg) else {
+        let (Some((d, places)), Some(arg)) = (places_of(parameter), arg) else {
             continue;
         };
-        let places: Vec<usize> = (0..params.len())
-            .filter(|k| *d != field_of && bare(&params[*k], parameter.depth) == Some(record))
-            .collect();
-        if places.is_empty() {
-            continue;
-        }
-        let snapshot = crate::undo::Snapshot::take(cx);
-        let waits = infer(cx, arg)
-            .and_then(|(term, ty)| insert(cx, term, ty))
-            .and_then(|(_, ty)| still_takes(cx, *d, &places, ty));
-        snapshot.restore(cx);
-        if let Some(waits) = waits? {
+        if let Some((_, waits)) = waits_of(cx, arg, Some((d, &places)))? {
             return Ok(Some(part_made(
                 cx,
                 called,
                 (parameter, arg.span()),
-                (*d, field_of),
+                (d, field_of),
                 field,
                 &waits,
             )));
         }
     }
+    // One given in brackets, `[columns := shape |> .columns]`, is checked
+    // before the others wherever it is written. What is part-made there may
+    // be the value that is piped into its last function.
+    for arg in args {
+        let Arg::Named(name, arg) = arg else {
+            continue;
+        };
+        let parameter = signature.named.iter().find(|p| *p.name == *name.text);
+        let Some((parameter, (d, places))) = parameter.and_then(|p| Some((p, places_of(p)?)))
+        else {
+            continue;
+        };
+        let Some(whole) = waits_of(cx, arg, Some((d, &places)))? else {
+            continue;
+        };
+        let piped = match arg {
+            Expr::Pipe(value, _) | Expr::Field(value, ..) => {
+                let waits = waits_of(cx, value, None).ok().flatten();
+                waits.map(|found| (value.span(), found))
+            }
+            _ => None,
+        };
+        let (span, (d, waits)) = piped.unwrap_or((arg.span(), whole));
+        return Ok(Some(part_made(
+            cx,
+            called,
+            (parameter, span),
+            (d, field_of),
+            field,
+            &waits,
+        )));
+    }
     Ok(None)
+}
+
+/// What the argument `arg` still takes, and its data type: `wanted`, with a
+/// function at one of those places, or without it any type, at any place.
+/// The argument's type is inferred again, and undone.
+fn waits_of(
+    cx: &mut Ctx,
+    arg: &Expr,
+    wanted: Option<(DataId, &[usize])>,
+) -> Result<Option<(DataId, Waits)>> {
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let waits = infer(cx, arg)
+        .and_then(|(term, ty)| insert(cx, term, ty))
+        .and_then(|(_, ty)| still_takes(cx, wanted, ty));
+    snapshot.restore(cx);
+    waits
 }
 
 /// What an argument that is only part-made still takes: each value's name,
@@ -682,16 +729,22 @@ struct Waits {
 }
 
 /// What a value of type `ty` still takes before it is done, where `ty` is
-/// the data type `d` with a function type at one of `places`.
-fn still_takes(cx: &mut Ctx, d: DataId, places: &[usize], ty: Value) -> Result<Option<Waits>> {
+/// the data type `wanted` names with a function type at one of its places.
+fn still_takes(
+    cx: &mut Ctx,
+    wanted: Option<(DataId, &[usize])>,
+    ty: Value,
+) -> Result<Option<(DataId, Waits)>> {
     let shown = cx.show(&ty);
     let Value::Data(found, params) = force(&cx.g(), ty)? else {
         return Ok(None);
     };
-    if found != d {
-        return Ok(None);
-    }
-    for place in places {
+    let places: Vec<usize> = match wanted {
+        Some((d, _)) if found != d => return Ok(None),
+        Some((_, places)) => places.to_vec(),
+        None => (0..params.len()).collect(),
+    };
+    for place in &places {
         let mark = cx.mark();
         let mut values = Vec::new();
         let mut rest = force(&cx.g(), params[*place].clone())?;
@@ -706,7 +759,7 @@ fn still_takes(cx: &mut Ctx, d: DataId, places: &[usize], ty: Value) -> Result<O
         }
         cx.reset(mark);
         if !values.is_empty() {
-            return Ok(Some(Waits { values, ty: shown }));
+            return Ok(Some((found, Waits { values, ty: shown })));
         }
     }
     Ok(None)
@@ -828,9 +881,10 @@ struct Parameter {
     depth: usize,
 }
 
-/// A definition's type as written: its explicit parameters, and its result
-/// under `depth` binders.
+/// A definition's type as written: its explicit parameters, those given in
+/// brackets, and its result under `depth` binders.
 struct Signature {
+    named: Vec<Parameter>,
     explicit: Vec<Parameter>,
     result: Rc<Term>,
     depth: usize,
@@ -838,22 +892,25 @@ struct Signature {
 
 impl Signature {
     fn of(ty: &Term) -> Signature {
-        let mut explicit = Vec::new();
+        let (mut explicit, mut named) = (Vec::new(), Vec::new());
         let mut depth = 0;
         let mut result = Rc::new(ty.clone());
         while let Term::Pi(name, icit, dom, cod, _) = result.strip_loc() {
-            if *icit == Icit::Explicit {
-                explicit.push(Parameter {
-                    name: name.clone(),
-                    ty: dom.clone(),
-                    depth,
-                });
+            let parameter = Parameter {
+                name: name.clone(),
+                ty: dom.clone(),
+                depth,
+            };
+            match icit {
+                Icit::Explicit => explicit.push(parameter),
+                _ => named.push(parameter),
             }
             let next = cod.clone();
             depth += 1;
             result = next;
         }
         Signature {
+            named,
             explicit,
             result,
             depth,

@@ -9,4 +9,4 @@ type Job = { id: Nat, bike: Text }
 type Charge = { job: Nat, pence: Nat }
 type Shop = { jobs: List Job, charges: List Charge }
 
-def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link "charges" (.charges) (.job) "jobs" (.jobs) (.bike)
+def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link .charges .job (to := .jobs) (key := .bike)

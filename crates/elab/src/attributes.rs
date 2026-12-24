@@ -204,6 +204,13 @@ pub(crate) const REGISTRY: &[Spec] = &[
               each of the record's fields) and `finish` (docs/syntax.md, \"Marks\")",
     },
     Spec {
+        name: crate::marks::MARK_HELP,
+        targets: &[Target::Interface],
+        argument: "TEXT",
+        doc: "beside `@[mark]`: what the type of a marked record's field must be, and what to do \
+              with one that isn't, for the error about such a field",
+    },
+    Spec {
         name: "json",
         targets: &[Target::DataType, Target::Record],
         argument: "",
@@ -781,10 +788,7 @@ impl Elaborator {
         else {
             return Ok(());
         };
-        if *interface
-            && let [a] = attrs.as_slice()
-            && a.name.text == crate::marks::MARK
-        {
+        if *interface && let Some(a) = attrs.iter().find(|a| a.name.text == crate::marks::MARK) {
             check(attrs, Place::Target(Target::Interface))?;
             if !self.unit.loading_prelude {
                 return Err(Diagnostic::error(

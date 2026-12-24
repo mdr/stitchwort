@@ -9,10 +9,10 @@ type Job = { id: Nat, bike: Text, owner: Text, done: Bool }
 type Shop = { jobs: List Job }
 
 def Jobs.table: Sql.Table Shop Job :=
-  Sql.table "jobs"
-    (.jobs)
-    (Sql.Shape.of ((id: Nat) (bike owner: Text) (done: Bool) => { id, bike, owner, done })
+  Sql.table .jobs
+    (key := .id)
+    [columns := Sql.Shape.of ((id: Nat) (bike owner: Text) (done: Bool) => { id, bike, owner, done })
       |> .with (.id)
-      |> .with (.bike))
-    (key := (.id))
-    |> .withMade (.id)
+      |> .with (.bike)
+      |> .columns]
+    |> .withMade .id

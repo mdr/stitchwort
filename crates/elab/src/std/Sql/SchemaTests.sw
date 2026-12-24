@@ -3,8 +3,10 @@ import Sql.Kind (IntegerKind, TextKind)
 -- `Sql.Table.faults` on the references between tables: each end's own
 -- theorem finds what its own description has wrong.
 
+@[sql]
 type Sql.Schema.Tests.Account = { id: Nat, code: Nat, parent: Option Nat }
 
+@[sql]
 type Sql.Schema.Tests.Transfer = { id: Nat, payer: Nat, payee: Nat }
 
 type Sql.Schema.Tests.Bank = {
@@ -13,45 +15,29 @@ type Sql.Schema.Tests.Bank = {
 }
 
 def Sql.Schema.Tests.payer: Sql.Link Sql.Schema.Tests.Bank Sql.Schema.Tests.Transfer Sql.Schema.Tests.Account :=
-  Sql.link "transfers" (.transfers) (.payer) "accounts" (.accounts) (.id)
+  Sql.link .transfers .payer (to := .accounts) (key := .id)
 
 def Sql.Schema.Tests.payee: Sql.Link Sql.Schema.Tests.Bank Sql.Schema.Tests.Transfer Sql.Schema.Tests.Account :=
-  Sql.link "transfers" (.transfers) (.payee) "accounts" (.accounts) (.id)
+  Sql.link .transfers .payee (to := .accounts) (key := .id)
 
 --| The payee by the account's other number, which the schema doesn't say.
 def Sql.Schema.Tests.payeeByCode: Sql.Link Sql.Schema.Tests.Bank Sql.Schema.Tests.Transfer Sql.Schema.Tests.Account :=
-  Sql.link "transfers" (.transfers) (.payee) "accounts" (.accounts) (.code)
+  Sql.link .transfers .payee (to := .accounts) (key := .code)
 
 --| An account under another: a table that points at itself.
 def Sql.Schema.Tests.parent: Sql.Link Sql.Schema.Tests.Bank Sql.Schema.Tests.Account Sql.Schema.Tests.Account :=
-  Sql.link "accounts" (.accounts) (.parent) "accounts" (.accounts) (.id)
+  Sql.link .accounts .parent (to := .accounts) (key := .id)
 
 --| The accounts, listing these links as pointing at them.
 def Sql.Schema.Tests.accounts
     (from: List (Sql.Link Sql.Schema.Tests.Bank Sql.Schema.Tests.Transfer Sql.Schema.Tests.Account))
     (own: Sql.Link Sql.Schema.Tests.Bank Sql.Schema.Tests.Account Sql.Schema.Tests.Account):
     Sql.Table Sql.Schema.Tests.Bank Sql.Schema.Tests.Account :=
-  let table :=
-    Sql.table "accounts"
-      (.accounts)
-      (Sql.Shape.of ((id code: Nat) (parent: Option Nat) => ({ id, code, parent }: Sql.Schema.Tests.Account))
-        |> .with (.id)
-        |> .with (.code)
-        |> .with (.parent))
-      (key := (.id))
-      |> .withReference Sql.Schema.Tests.parent
-  from.foldLeft (table.withReferrer own) (sofar link => sofar.withReferrer link)
+  let table := Sql.table .accounts (key := .id) |> .refersBy Sql.Schema.Tests.parent
+  from.foldLeft (table.referredToBy own) (sofar link => sofar.referredToBy link)
 
 def Sql.Schema.Tests.transfers: Sql.Table Sql.Schema.Tests.Bank Sql.Schema.Tests.Transfer :=
-  Sql.table "transfers"
-    (.transfers)
-    (Sql.Shape.of ((id payer payee: Nat) => ({ id, payer, payee }: Sql.Schema.Tests.Transfer))
-      |> .with (.id)
-      |> .with (.payer)
-      |> .with (.payee))
-    (key := (.id))
-    |> .withReference Sql.Schema.Tests.payer
-    |> .withReference Sql.Schema.Tests.payee
+  Sql.table .transfers (key := .id) |> .refersBy Sql.Schema.Tests.payer |> .refersBy Sql.Schema.Tests.payee
 
 def Sql.Schema.Tests.bank: Sql.Schema :=
   let whole := (name: Text) => ({ name, kind = IntegerKind, nullable = False }: Sql.Schema.Column)
@@ -90,7 +76,7 @@ test "Sql.Table.faults: a referrer given another link than the reference is a fa
       "the referredBy of accounts lists transfers.payee as referring to accounts.code, which the schema doesn't have"]
 
 test "Sql.Table.faults: a table that points at itself by the wrong column is told so, and so is one link of two left out" :=
-  let byCode := Sql.link "accounts" (.accounts) (.parent) "accounts" (.accounts) (.code)
+  let byCode := Sql.link .accounts .parent (to := .accounts) (key := .code)
   (Sql.Schema.Tests.accounts [Sql.Schema.Tests.payer] byCode).faults Sql.Schema.Tests.bank
     == ["accounts.parent refers to accounts.id in the schema and is not in its referredBy",
       "transfers.payee refers to accounts.id in the schema and is not in its referredBy",
@@ -100,7 +86,7 @@ test "Sql.Table.faults: a table that points at itself by the wrong column is tol
 def Sql.Schema.Tests.linkBy [auto stored: Sql.Stored k]
     (column: FieldOf Sql.Schema.Tests.Transfer k) (key: FieldOf Sql.Schema.Tests.Account k):
     Sql.Link Sql.Schema.Tests.Bank Sql.Schema.Tests.Transfer Sql.Schema.Tests.Account :=
-  Sql.link "transfers" (.transfers) column "accounts" (.accounts) key [alike := Sql.linkFaultsNone _ _ _ _ byComputing]
+  Sql.link .transfers column (to := .accounts) (key := key) [alike := Sql.linkFaultsNone _ _ _ _ byComputing]
 
 type Sql.Schema.Tests.Mixed = {
   number: Nat,

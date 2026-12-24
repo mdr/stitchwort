@@ -3,6 +3,7 @@
 import Std (List, Nat, Sql)
 
 type Runner = { id: Nat }
+
 type Race = { runners: List Runner }
 
-def Runners.table: Sql.Table Race Runner := Sql.tableOf "runners" (.runners) (key := (.id))
+def Runners.table: Sql.Table Race Runner := Sql.table .runners (key := .id)

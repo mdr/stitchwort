@@ -236,7 +236,8 @@ impl LibraryIndex {
     /// file that writes `@[mark` is parsed for it.
     pub(crate) fn declare_marks(&self) {
         for file in &self.files {
-            if file.text.contains("@[mark \"") {
+            // Not `@[mark "`: the formatter may put each attribute on a line.
+            if file.text.contains("mark \"") {
                 crate::marks::declare(file.module());
             }
         }

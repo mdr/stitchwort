@@ -2,7 +2,7 @@
 -- table of it needs no shape written out.
 namespace SqlMark
 
-import Std (Bool, Date, Instant, Json, List, Nat, Option, Result, SafeNat, Sql, Text, byComputing)
+import Std (Bool, Date, Instant, Json, List, Nat, Option, Result, Sql, Text, byComputing)
 import Std.Sql.Kind (TextKind)
 
 type Status = | Waiting | Paid
@@ -44,15 +44,15 @@ type Club = { @[json.digits] id: Nat, @[json.name "clubName"] name: Text }
 
 type Race = { runners: List Runner, clubs: List Club }
 
-def Runners.table: Sql.Table Race Runner := Sql.tableOf "runners" (.runners) (key := (.id)) |> .withMade (.id)
+def Runners.table: Sql.Table Race Runner := Sql.table .runners (key := .id) |> .withMade .id
 
-def Clubs.table: Sql.Table Race Club := Sql.tableOf "clubs" (.clubs) (key := (.id)) |> .withUnique (.name)
+def Clubs.table: Sql.Table Race Club := Sql.table .clubs (key := .id) |> .withUnique .name
 
 --| The same table with its columns written out.
 def Runners.byHand: Sql.Table Race Runner :=
-  Sql.table "runners"
-    (.runners)
-    (Sql.Shape.of (id name club entered finished status withdrawn =>
+  Sql.table .runners
+    (key := .id)
+    [columns := Sql.Shape.of (id name club entered finished status withdrawn =>
       { id, name, club, entered, finished, status, withdrawn })
       |> .with (.id)
       |> .with (.name)
@@ -60,9 +60,9 @@ def Runners.byHand: Sql.Table Race Runner :=
       |> .with (.entered)
       |> .with (.finished)
       |> .with (.status)
-      |> .with (.withdrawn))
-    (key := (.id))
-    |> .withMade (.id)
+      |> .with (.withdrawn)
+      |> .columns]
+    |> .withMade .id
 
 theorem Runners.sameByHand: Runners.table = Runners.byHand := byComputing
 

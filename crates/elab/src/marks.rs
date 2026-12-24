@@ -92,6 +92,9 @@ pub struct Mark {
     /// What the keys of a map in the format need.
     pub key: KeyForm,
     pub made: Made,
+    /// What a field's type must be and what to do with one that isn't, for
+    /// the error about it; the declaration's `@[mark.help]`, or empty.
+    pub help: &'static str,
 }
 
 /// How a mark's instance is made from the declaration.
@@ -135,6 +138,7 @@ pub const MARKS: &[Mark] = &[Mark {
         from: "fromText",
     },
     made: Made::Described,
+    help: "",
 }];
 
 /// The marks the standard library declares, kept for as long as the process
@@ -143,6 +147,9 @@ static DECLARED: RwLock<Vec<&'static Mark>> = RwLock::new(Vec::new());
 
 /// The attribute on an interface that declares its mark.
 pub const MARK: &str = "mark";
+
+/// The attribute beside it that says what a field's type must be.
+pub const MARK_HELP: &str = "mark.help";
 
 /// Every mark.
 pub fn all() -> impl Iterator<Item = &'static Mark> {
@@ -187,6 +194,9 @@ pub fn declare(module: &Module) {
                 from: "",
             },
             made: Made::Folded,
+            help: attr(attrs, MARK_HELP)
+                .and_then(|a| a.arg.as_ref())
+                .map_or("", |(help, _)| help.clone().leak()),
         })));
     }
 }
@@ -296,6 +306,40 @@ impl Marked {
             Decl::Data { name, .. } => name,
             _ => unreachable!("a mark is on a data type"),
         }
+    }
+
+    /// The error for a field whose type the library's `field` can't take: `e`
+    /// says which instance is missing, at the field's type. Any other error
+    /// is as it was.
+    pub fn field_error(&self, e: Diagnostic) -> Diagnostic {
+        let Decl::Data { ctors, .. } = &self.decl else {
+            return e;
+        };
+        let field = (ctors.iter().flat_map(|c| &c.fields)).find(|f| {
+            e.kind == stitchwort_syntax::Kind::NoInstance && e.primary_span() == Some(f.ty.span())
+        });
+        let Some(field) = field else {
+            return e;
+        };
+        let mut out = Diagnostic::error(
+            "E-MARK-FIELD",
+            format!(
+                "`{}` is marked `@[{}]`, and its field `{}` doesn't fit: {}",
+                self.name().text,
+                self.mark.name,
+                field.name.text,
+                e.message
+            ),
+        );
+        out.labels = e.labels.clone();
+        out = out.with_label(self.at, "marked here");
+        if !self.mark.help.is_empty() {
+            out = out.with_note(self.mark.help);
+        }
+        for note in &e.notes {
+            out = out.with_note(note.clone());
+        }
+        out
     }
 }
 

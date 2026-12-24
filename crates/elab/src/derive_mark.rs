@@ -179,7 +179,12 @@ impl Elaborator {
             let mut found = Vec::new();
             for ((p, _), instance) in group.iter().zip(&generated.instances) {
                 self.clear_metas();
-                found.extend(self.group(&[(p.index, p.decl, instance)], false));
+                let errors = self.group(&[(p.index, p.decl, instance)], false);
+                let folded = p.marked.mark.made == Made::Folded;
+                found.extend(errors.into_iter().map(|(at, e)| {
+                    let e = if folded { p.marked.field_error(e) } else { e };
+                    (at, e)
+                }));
             }
             if self.lints_on() {
                 for (member, (p, _)) in members.iter().zip(group) {

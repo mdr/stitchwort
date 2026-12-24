@@ -3,13 +3,13 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-AUTO-NONE] Error: computing doesn't show that `if row.id == 0 then { row | done = False } else { id = row.id, done = row.done }` is `row`, for every `Job` `row`
-    ╭─[ reject/sql-table-not-computed.sw:12:3 ]
+    ╭─[ reject/sql-table-not-computed.sw:14:17 ]
     │
- 12 │ ╭─▶   Sql.table "jobs"
+ 14 │ ╭─▶     [columns := Sql.Shape.of ((id: Nat) (done: Bool) => if id == 0 then { id, done = False } else { id, done })
     ┆ ┆   
- 17 │ ├─▶     (key := (.id))
+ 17 │ ├─▶       |> .columns]
     │ │                        
-    │ ╰──────────────────────── so `Sql.table` can't be called
+    │ ╰──────────────────────── so `Sql.Shape.columns` can't be called
     │     
     │     Note: if it is, prove it in a theorem of its own and give that, as `[whole := { same = … }]`
 ────╯

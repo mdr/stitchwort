@@ -3,11 +3,11 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-NOT-A-RECORD] Error: this record literal needs a record
-    ╭─[ reject/sql-shape-column-extra.sw:13:40 ]
+    ╭─[ reject/sql-shape-column-extra.sw:13:51 ]
     │
- 13 │     (Sql.Shape.of ((job pence: Nat) => { job, pence }) |> .with (.job) |> .with (.pence) |> .with (.pence))
-    │                                        ───────┬──────  
-    │                                               ╰──────── this has type `_a → _row`, which isn't a record
+ 13 │     [columns := Sql.Shape.of ((job pence: Nat) => { job, pence })
+    │                                                   ───────┬──────  
+    │                                                          ╰──────── this has type `_a → _row`, which isn't a record
     │ 
     │ Note: a function is expected here: write `x => { … }`, or, if a call around this one is given one value too many, leave that value out
 ────╯
