@@ -664,3 +664,58 @@ fn many_records_are_enumerated_from_the_smallest_total_they_have() {
     assert_eq!(log.inputs, MAX_INPUTS / 2, "{log:?}");
     assert!(log.enumerated_size >= 60 && !log.exhaustive, "{log:?}");
 }
+
+/// SW-7915: a parameter a hypothesis gives is taken from its computed side
+/// though something decides the hypothesis, so nothing is compared in vain.
+#[test]
+fn a_parameter_a_decided_hypothesis_gives_is_taken_from_it() {
+    let (notes, log) = search("reject/counterexample-taken-from-hypothesis.sw", true);
+    let all: Vec<Vec<&str>> = log.iter().map(found).collect();
+    assert_eq!(notes.len(), log.len(), "{log:?}");
+    assert_eq!(
+        all,
+        [
+            vec!["xs = [0]", "count = 1", "first = 7"],
+            vec!["xs = [0, 0]", "x = 500", "y = 600"],
+            vec!["xs = [0, 0]", "x = 500", "y = 600"],
+            vec!["n = 901", "xs = [0]"],
+            vec!["xs = [0]", "ys = []", "n = 701"],
+            vec!["xs = [0]", "n = 1"],
+            vec!["xs = []", "e = 0"],
+            vec!["a = 1", "b = 0", "c = 0"],
+        ],
+        "{log:?}"
+    );
+    // The enumeration has only `xs` to go through.
+    assert!(log[0].tried <= 3, "{:?}", log[0]);
+}
+
+/// SW-7915: where the side a parameter would be taken from gives no answer,
+/// the parameter is made and compared instead, and what that finds is still
+/// found. A definition by well-founded recursion computes only with proofs
+/// erased, and a record with a proof field isn't data then.
+#[test]
+fn a_side_with_no_answer_leaves_the_parameter_made() {
+    let text = "import Std (Nat)\n\n\
+                type Small = { n: Nat, ok: n ≤ 9 }\n\n\
+                theorem stepDown ∀ (k n: Nat) [auto h: k < n]: n - (k + 1) < n - k := arithmetic\n\n\
+                def climb (k n: Nat): Nat\n    decreasing n - k\n:=\n  \
+                if k < n then 1 + climb (k + 1) n [decreasing := stepDown k n] else 0\n\n\
+                def climbSmall (k n: Nat): Small\n    decreasing n - k\n:=\n  \
+                if k < n then climbSmall (k + 1) n [decreasing := stepDown k n] else { n = 1 }\n\n\
+                theorem number ∀ (k n m: Nat) (h: climb k n = m): m = 0 := byComputing\n\n\
+                theorem withProof ∀ (k n: Nat) (s: Small) (h: climbSmall k n = s): s.n = 0 :=\n  \
+                byComputing\n";
+    let (_, log) = search_source("no-answer", text.to_string(), true);
+    assert_eq!(log.len(), 2, "{log:?}");
+    // A number is data, erased or not: taken.
+    assert_eq!(found(&log[0]), ["k = 0", "n = 1", "m = 1"]);
+    assert_eq!(log[0].runner, Some(Runner::Reference));
+    // Made: the inputs run on the fast runtime again.
+    assert_eq!(
+        found(&log[1]),
+        ["k = 0", "n = 0", "s = { n = 1, ok = byComputing }"]
+    );
+    assert_eq!(log[1].runner, Some(Runner::Fast));
+    assert_eq!(log[1].theorem, "withProof");
+}
