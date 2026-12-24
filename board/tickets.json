@@ -73907,7 +73907,7 @@
     {
       "id": 7759,
       "title": "@[json] derived in the module's own order, after the instances it may use: the full move out of the parser",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76736,7 +76736,7 @@
     {
       "id": 7936,
       "title": "The doc examples of the last four library files are checked too (Http/Serve, Json/Codec, Net/Net, Parse/Tokens)",
-      "status": "next",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -76744,10 +76744,12 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "The end of SW-7704: main's doc_examples.rs still leaves them out (NOT_YET). A finished-looking but untested change is on origin/lane/SW-7704b at 59d39328e9 (17 lines added, the NOT_YET list removed), based on 6eb426d8fd. For Overmind.",
+      "body": "The end of SW-7704: main's doc_examples.rs still leaves them out (NOT_YET). A finished-looking but untested change is on origin/lane/SW-7704b at 59d39328e9 (17 lines added, the NOT_YET list removed), based on 6eb426d8fd. For Overmind.\n\nMerged; its test runs in the next batch. Model result: Fable, worked, 7 min after a resume.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "459812cdcd"
+      ]
     },
     {
       "id": 7937,
@@ -76797,7 +76799,7 @@
     {
       "id": 7940,
       "title": "Second audit: does the runtime run handler programs as they are proved? Every runner compared",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76808,7 +76810,9 @@
       "body": "What SW-7935 didn't cover: crates/rt/src/direct/handlers.rs, handlers/partial.rs, lower.rs, the optimiser on handlers, effects.rs; Host.Wire and IO.host.\n\nNo wrong answer on any of seven runners. Merge after batch 30. Model result: Fable, worked, 31 min (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "c48397f247"
+      ]
     },
     {
       "id": 7941,
@@ -76975,7 +76979,7 @@
     {
       "id": 7951,
       "title": "Research: approaches to typed, provable database access in Stitchwort, each tried as a program with a proof",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76983,10 +76987,12 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Matt, 24 Dec 2026: 'the next step, which is DB integration. First, we need to do some research on how best to do typesafe DB / micro-ORM patterns in FP ... What are potential approaches in Stitchwort, where we have an empahsis on type safety and provability of correctness.' Research only; nothing about the design is decided. Earlier: docs/proposals/typed-database.md (SW-7770), postgres.md.\n\nPage for Matt: https://claude.ai/artifact/7NrSnTUJL8XcrorA4JyNnU; questions D4201, D4202, D4203. The seven programs were rerun by the orchestrator: all pass. Nothing is built until he chooses.\n\nMatt, 24 Dec 2026, on D4201, D4202 and D4203: 'I agree with your recommendations. Let's start work on some of this.' So: every database operation has a meaning one can prove about; pipes, with checked SQL text for what they can't say; transactions serializable and run again on a conflict.",
+      "body": "Matt, 24 Dec 2026: 'the next step, which is DB integration. First, we need to do some research on how best to do typesafe DB / micro-ORM patterns in FP ... What are potential approaches in Stitchwort, where we have an empahsis on type safety and provability of correctness.' Research only; nothing about the design is decided. Earlier: docs/proposals/typed-database.md (SW-7770), postgres.md.\n\nPage for Matt: https://claude.ai/artifact/7NrSnTUJL8XcrorA4JyNnU; questions D4201, D4202, D4203. The seven programs were rerun by the orchestrator: all pass. Nothing is built until he chooses.\n\nMatt, 24 Dec 2026, on D4201, D4202 and D4203: 'I agree with your recommendations. Let's start work on some of this.' So: every database operation has a meaning one can prove about; pipes, with checked SQL text for what they can't say; transactions serializable and run again on a conflict.\n\nModel result: Fable, worked, 16 min (est. 75).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "8000104ba6"
+      ]
     },
     {
       "id": 7952,
