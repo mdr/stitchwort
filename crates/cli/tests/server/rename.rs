@@ -711,3 +711,59 @@ fn library_declarations_loaded_elsewhere_do_not_stop_a_rename() {
     );
     assert!(read(&dir, "src/using.sw").contains("def two: Nat := tock 1"));
 }
+
+const MARKED: &str = "namespace Depot
+
+import Std (Json)
+
+@[json]
+type Parcel = { tracking: Text, owner: Text }
+
+def mine (p: Parcel): Bool := p.owner == \"me\"
+
+test \"round trip\" := Json.decodeText (Json.encodeText ({ tracking = \"a\", owner = \"b\" }: Parcel)) = Ok ({ tracking = \"a\", owner = \"b\" }: Parcel)
+";
+
+/// The field's name is its JSON key, so the rename would change what the
+/// program writes and reads. The refusal says that, in the user's words,
+/// with the attribute that keeps the key, and names nothing `@[json]`
+/// generated (SW-7881).
+#[test]
+fn a_marked_types_field_is_refused_as_a_change_of_its_json_key() {
+    let dir = project("marked-key");
+    std::fs::write(dir.join("src/depot.sw"), MARKED).unwrap();
+    let output = rename(&dir, &["Depot.Parcel.owner", "holder"]);
+    let text = out(&output);
+    assert_eq!(output.status.code(), Some(1), "{text}");
+    assert!(
+        text.contains(
+            "renaming `owner` to `holder` would change what `@[json]` writes and reads for \
+             `Parcel` (src/depot.sw, line 6): the key `owner` would become `holder`; to keep \
+             it, write `@[json.name \"owner\"]` before the field first"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("because it uses what `@[json]` writes and reads for `Parcel`"),
+        "{text}"
+    );
+    assert!(!text.contains('%'), "{text}");
+    assert_eq!(read(&dir, "src/depot.sw"), MARKED);
+}
+
+/// With the key named, the rename changes nothing the program writes or
+/// reads, and goes through.
+#[test]
+fn a_marked_types_field_with_its_key_named_is_renamed() {
+    let dir = project("marked-named");
+    let named = MARKED.replace("owner: Text", "@[json.name \"owner\"] owner: Text");
+    std::fs::write(dir.join("src/depot.sw"), &named).unwrap();
+    let output = rename(&dir, &["Depot.Parcel.owner", "holder"]);
+    assert_eq!(output.status.code(), Some(0), "{}", out(&output));
+    let renamed = read(&dir, "src/depot.sw");
+    assert!(
+        renamed.contains("@[json.name \"owner\"] holder: Text"),
+        "{renamed}"
+    );
+    assert!(renamed.contains("p.holder == \"me\""), "{renamed}");
+}

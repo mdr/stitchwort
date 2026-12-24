@@ -1,0 +1,25 @@
+---
+source: crates/cli/tests/running/examples.rs
+assertion_line: 1218
+expression: output
+---
+[E-AUTO-FALSE] Error: `(.weight.grams).at = "grams"` is false, so `named` can't be called
+    ╭─[ reject/field-value-shown-as-written.sw:12:20 ]
+    │
+ 12 │ def wrong: Text := named (.weight.grams) "grams"
+    │                    ──────────────┬──────────────  
+    │                                  ╰──────────────── this needs a proof that can't exist
+    │ 
+    │ Note: `(.weight.grams).at` is `"weight.grams"`
+────╯
+[E-AUTO-STUCK] Error: can't decide `(.weight.grams).at = name` here
+    ╭─[ reject/field-value-shown-as-written.sw:14:35 ]
+    │
+ 14 │ def unknown (name: Text): Text := named (.weight.grams) name
+    │                                   ─────────────┬────────────  
+    │                                                ╰────────────── it involves values that aren't known here, and computing it doesn't settle it
+    │ 
+    │ Note 1: establish it first, with `if h: … then … else …` or `match h: … with`
+    │ 
+    │ Note 2: computing it gives `"weight.grams" = name`
+────╯

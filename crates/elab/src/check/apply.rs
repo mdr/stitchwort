@@ -630,6 +630,17 @@ pub(super) fn call_parts(
     }
 }
 
+/// The lambda `lambda`, an argument whose parameter's type `dom` is still
+/// an unknown, so that there is nothing to check it against: inferred, as
+/// `let f := x => …` is, and its type compared with `dom`, which that
+/// solves (or, for an unknown that can't take it, reports as any inferred
+/// argument's mismatch).
+#[inline(never)]
+fn lambda_of_unknown_type(cx: &mut Ctx, lambda: &Expr, dom: &Value) -> Result<Term> {
+    let inferred = infer(cx, lambda)?;
+    inferred_against(cx, lambda, inferred, dom, dom)
+}
+
 /// A lambda argument `value` of the application `term` of type `ty`:
 /// checked in place, or held for after the expected type.
 #[inline(never)]
@@ -665,6 +676,31 @@ pub(super) fn lambda_arg<'a>(
             && only_lambdas_depend_on_it(&cod.body, later)
             && matches!(force(&cx.g(), dom.clone())?, Value::Pi(_, _, ref param, _, _)
                 if crate::prop_unknown(cx, &force(&cx.g(), (**param).clone())?));
+        // A lambda where nothing says yet what is expected (`f`'s `a` in
+        // `f (x => …) |> g`, before `g` has said what `a` is) can't be
+        // checked against it. It is elaborated as a lambda with no expected
+        // type is, with unknowns for its parameters' and result's types
+        // that what comes later settles, and what in its body needs them
+        // waits in the queue as under any lambda (SW-7992).
+        //
+        // Decided before anything is tried: a check of a plain lambda
+        // against a bare unknown has only one outcome, the refusal "this
+        // is a function, but …" (`check_value_against`'s last lambda arm).
+        // The one check that does otherwise is of a divergence case's body
+        // in the prelude, which infers by its own rule (`check_special`),
+        // and is left to it.
+        let unknown = value.section_name().is_none()
+            && !cx.e.divergence_case_body()
+            && matches!(
+                force(&cx.g(), dom.clone())?,
+                Value::Neutral(Head::Meta(_), _)
+            );
+        if unknown {
+            let value = lambda_of_unknown_type(cx, value, &dom)?;
+            ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &value))?;
+            term = Term::app(term, value);
+            return Ok((term, ty));
+        }
         let snapshot = waits.then(|| crate::undo::Snapshot::take(cx));
         let value = match (check_arg(cx, &term, value, &dom), snapshot) {
             (Ok(value), _) => value,

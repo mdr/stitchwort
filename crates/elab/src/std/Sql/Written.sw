@@ -969,7 +969,7 @@ def Sql.Checked.answer [schema: Sql.Schema]
 --| which has no table's columns to use.
 def Sql.Shape.column [auto stored: Sql.Stored a] (shape: Sql.Shape row (a → f)) (name: Text) (get: row → a):
     Sql.Shape row f :=
-  shape.with { name, get, put = r _ => r }
+  shape.withColumn { name, get, put = r _ => r }
 
 --| A schema of two tables, for the tests of written statements.
 def Sql.Written.exampleSchema: Sql.Schema := {
@@ -1001,7 +1001,7 @@ def Sql.Written.exampleSchema: Sql.Schema := {
 --| read as giving the columns `a` and `b` of `pairs` and taking one
 --| whole number.
 def Sql.Written.exampleFault (text: Text): Option Text :=
-  let written: Sql.Written Nat (Nat, Option Nat) := { text, given = Sql.Given.one, shape = Sql.Example.table.shape }
+  let written: Sql.Written Nat Sql.Example.Pair := { text, given = Sql.Given.one, shape = Sql.Example.table.shape }
   (written.faults Sql.Written.exampleSchema).head
 
 test "Sql.Written: a text is read into tokens with their places" :=
@@ -1063,7 +1063,7 @@ test "Sql.Written: what isn't read is refused, never passed on" :=
 
 --| For this library's tests: a statement made with [`Sql.written`], its
 --| two parameters found from the pair.
-def Sql.Written.exampleText: Sql.Checked Sql.Written.exampleSchema (Nat, Nat) (Nat, Option Nat) :=
+def Sql.Written.exampleText: Sql.Checked Sql.Written.exampleSchema (Nat, Nat) Sql.Example.Pair :=
   { written = Sql.written "select a, b from pairs where a >= $1 and a < $2" Sql.Example.table.shape, fits = byDecision }
 
 test "Sql.written: the parameters' kinds come from the type, and the values travel apart" :=
