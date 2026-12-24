@@ -1,0 +1,59 @@
+server: 18.7
+
+== an empty database: nothing has run
+the check took 5.4 ms
+error: stop: the table couriers is in the schema and not in the database
+stop: the table events is in the schema and not in the database
+stop: the table parcels is in the schema and not in the database
+stop: the database is behind the program: 0001_parcels.sql has not been run on it (run the migrations, then start again)
+stop: the database is behind the program: 0002_sender.sql has not been run on it (run the migrations, then start again)
+(exit 1)
+
+== a database behind the program: only the first migration has run
+0001_parcels.sql: run and recorded, in one transaction
+the check took 57.4 ms
+error: stop: parcels.sender is in the schema and not in the database
+stop: parcels.owner is in the database and not in the schema, must be given, and has no default: every insert the library sends would be refused
+stop: the database is behind the program: 0002_sender.sql has not been run on it (run the migrations, then start again)
+(exit 1)
+
+== every migration has run: three starts
+0002_sender.sql: run and recorded, in one transaction
+the check took 15.9 ms
+the database is the schema: the service may listen
+(exit 0)
+the check took 15.0 ms
+the database is the schema: the service may listen
+(exit 0)
+the check took 12.8 ms
+the database is the schema: the service may listen
+(exit 0)
+
+== a database ahead of the program: the program has only the first migration
+the check took 12.7 ms
+error: stop: 0002_sender.sql was run on this database and its file is gone
+(exit 1)
+
+== things done to the database by hand that only deserve a line
+the check took 13.3 ms
+note: couriers.phone is in the database and not in the schema: the library never reads or writes it
+note: events: the database's CHECK ((kind <> ''::text)) is not in the schema (the model knows no checks: a write one refuses fails)
+note: audit is in the database and not in the schema: the library never touches it
+the database is the schema: the service may listen
+(exit 0)
+
+== things done by hand under which the model would be wrong
+the check took 15.7 ms
+note: couriers.phone is in the database and not in the schema: the library never reads or writes it
+note: events: the database's CHECK ((kind <> ''::text)) is not in the schema (the model knows no checks: a write one refuses fails)
+note: audit is in the database and not in the schema: the library never touches it
+error: stop: couriers: the database keeps (name) unique, and the schema doesn't say so: a row the model saves would be refused
+stop: couriers.region is in the database and not in the schema, must be given, and has no default: every insert the library sends would be refused
+stop: couriers: the rule couriers_stay
+stop: events: the reference events_parcel_fkey is `on delete cascade`, where the library's model refuses the delete
+stop: events: row security is on: rows may be hidden from the service, or its writes refused
+stop: parcels.delivered may be null in the database, and the schema says it never is: a row with a null there can't be read
+stop: parcels: the schema says (tracking) is unique, and the database doesn't keep it so: a second row the model refuses would be saved
+stop: parcels.grams is integer, read as bigint: what integer holds less than bigint is not in the schema
+stop: parcels: the trigger parcels_touch
+(exit 1)
