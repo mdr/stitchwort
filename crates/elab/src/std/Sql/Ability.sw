@@ -257,7 +257,8 @@ def Sql.One.reading (one: Sql.One db a): Sql.Reading db a := {
 --| The first of the query's rows as a read, or `None` when it has none:
 --| for a read by key, which has one row or none. When the query has
 --| several rows the answer is one of them and nothing says which, on
---| the model (the first, the model's way round) as on a database.
+--| the model (the first, the model's way round) as on a database. For the
+--| first in an order, order the query first: [`Sql.Ordered.first`].
 def Sql.Query.first (query: Sql.Query db row): Sql.Reading db (Option row) := {
   statement = query.statement,
   means = way state => (query.reading.means way state).head,
@@ -270,6 +271,33 @@ def Sql.Ordered.reading (ordered: Sql.Ordered db row out): Sql.Reading db (List 
   means = way state => ordered.cut ((way.arrange (ordered.rows state)).sortOn ordered.rank),
   read = Sql.Reading.rowsRead ordered.name ordered.read
 }
+
+--| The first row in the order as a read, or `None` when there is none:
+--| "the oldest waiting job" is
+--|
+--|   Jobs.table.all
+--|     |> .whereIs (.waiting) True
+--|     |> .orderBy (.opened)
+--|     |> .thenBy (Sql.ascending (.id))
+--|     |> .first
+--|     |> .fetch
+--|
+--| It is sent as the same query with `limit 1`. No row comes before the
+--| one answered ([`Sql.Ordered.firstBefore`]). Where several are tied for
+--| the first place it is one of them, and nothing says which
+--| ([`Sql.Ordered.firstTied`]), so end the order with a key, as here, to
+--| leave no ties ([`Sql.Ordered.firstOnly`]).
+--|
+--| A null comes last going up and first going down. So the newest job, by
+--| `Sql.descending (.opened)`, is one with no moment if there is one:
+--| leave those out first, `.where (.opened) Sql.notNull`.
+def Sql.Ordered.first (ordered: Sql.Ordered db row out): Sql.Reading db (Option out) :=
+  let one := ordered.one
+  {
+    statement = one.statement,
+    means = way state => (one.reading.means way state).head,
+    read = heading rows => (one.reading.read heading rows).map .head
+  }
 
 --| The groups as a read.
 def Sql.Groups.reading (groups: Sql.Groups db k t): Sql.Reading db (List (Sql.Group k t)) :=
