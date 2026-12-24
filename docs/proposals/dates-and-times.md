@@ -270,6 +270,10 @@ on every connection (`show timezone`, `show datestyle`), beside `transaction_iso
 reported at sign-in. A `date` that refers to a `timestamptz`, which PostgreSQL allows, is refused by `Sql.link`: no value
 of the one kind equals one of the other in the model. A schema file imports only the kinds it uses.
 
+**As built** (SW-8147): the generator found no difference (seeds 1, 2 and 77). Its first form also found none when the
+model was made, on purpose, to order moments by the millisecond, so it now asks about the microsecond, and the day,
+either side of what is stored; the same fault then gave 102 differences in each database.
+
 ## 5. JSON and text
 
 **Written.** An `Instant`: `2026-12-24T14:08:01Z`, always `Z`, with a fraction of three or six digits only when needed
