@@ -163,6 +163,90 @@ theorem Json.wholeIsByPower ∀ (digits: Int) (before: Nat):
             Eq.cong .snd split
           rewrite front, back, Nat.lowDigitsAllZero (before + 1) size, Text.toNatToText quotient
 
+--| What [`Json.Whole.bounded`] finds of a size over 0 with the sign of
+--| `digits`: the number of that size and sign, within ±(2^53 − 1).
+theorem Json.boundedGives ∀ (digits: Int) (size: Nat) (number: Int)
+    (positive: 0 < size)
+    (found: Json.Whole.bounded digits.isNeg size = Whole number):
+    number.natAbs = size ∧ number.isNeg = digits.isNeg ∧ size ≤ 9007199254740991 :=
+  cases
+
+--| A number within ±(2^53 − 1) is what [`Json.Whole.bounded`] gives for its
+--| sign and size.
+theorem Json.boundedOf ∀ (number: Int)
+    (within: number.natAbs ≤ 9007199254740991):
+    Json.Whole.bounded number.isNeg number.natAbs = Whole number :=
+  cases
+
+--| If the power of ten finds a whole number, the digits are that number
+--| times the power, and it is within ±(2^53 − 1).
+theorem Json.wholeByPowerGives ∀ (digits number: Int) (places: Nat)
+    (found: Json.wholeByPower digits places = Whole number):
+    digits = number * (Nat.pow 10 places).toInt ∧ number.natAbs ≤ 9007199254740991 :=
+  let power := Nat.pow 10 places
+  match zero: digits.natAbs == 0 with
+    | True =>
+      let none: digits = 0 := Int.natAbsZero digits arithmetic
+      let same: number = 0 := cases
+      rewrite none, same then Both algebra byComputing
+    | False =>
+      match short: places ≥ digits.natAbs.toText.length with
+        | False =>
+          match exact: digits.natAbs % Nat.pow 10 places == 0 with
+            | True =>
+              let quotient := digits.natAbs / power
+              let product: digits.natAbs = quotient * power := arithmetic [Nat.divModEq digits.natAbs power]
+              let positive: 0 < quotient := match none: digits.natAbs / power with
+                | Zero => arithmetic
+                | Succ _ => arithmetic
+              let (size, sign, within) := Json.boundedGives digits quotient number positive found
+              let sameSign: digits.isNeg = (number * power.toInt).isNeg :=
+                rewrite Int.isNegMulPos number power (Nat.powSuccPos 9 places), sign
+              let sameSize: digits.natAbs = (number * power.toInt).natAbs :=
+                rewrite Int.natAbsMul number power.toInt, size then product
+              Both (Int.eqOfSignSize digits (number * power.toInt) sameSign sameSize) (rewrite size then within)
+
+--| A number within ±(2^53 − 1), times a power of ten, is found whole again
+--| by that power.
+theorem Json.wholeByPowerOf ∀ (number: Int) (places: Nat)
+    (within: number.natAbs ≤ 9007199254740991):
+    Json.wholeByPower (number * (Nat.pow 10 places).toInt) places = Whole number :=
+  let power := Nat.pow 10 places
+  let positive: 0 < power := Nat.powSuccPos 9 places
+  match zero: number.natAbs == 0 with
+    | True =>
+      let none: number = 0 := Int.natAbsZero number arithmetic
+      rewrite none, Int.zeroMul power.toInt
+    | False =>
+      let size := number.natAbs * power
+      let atLeast: power ≤ size := arithmetic [Nat.leMulLeft 1 number.natAbs power arithmetic]
+      let digitCount: places < Nat.digitCount size :=
+        Nat.powTenLt places (Nat.digitCount size) size atLeast (Nat.ltPowTenDigits size)
+      let nonzero: (size == 0) = False := arithmetic
+      let long: (places ≥ size.toText.length) = False := arithmetic [Nat.toTextLength size]
+      let remainder: size % power = 0 := Nat.modUnique size power number.natAbs 0 positive algebra
+      let quotient: size / power = number.natAbs := Nat.divUnique size power number.natAbs 0 positive algebra
+      rewrite Int.natAbsMul number power.toInt,
+          nonzero,
+          long,
+          remainder,
+          quotient,
+          Int.isNegMulPos number power positive then
+        Json.boundedOf number within
+
+--| A number with digits after the point is read as the whole number
+--| `number` exactly when it is `number`, its digits being `number` times
+--| the power of ten, and `number` is within ±(2^53 − 1). So `1200.0` is
+--| read as 1200, and no number is read as another.
+theorem Json.wholeWithPlacesIff ∀ (digits number: Int) (before: Nat):
+    Json.Number.whole { digits, exponent = NegSucc before } = Whole number
+      ↔ digits = number * (Nat.pow 10 (before + 1)).toInt ∧ number.natAbs ≤ 9007199254740991 :=
+  rewrite Json.wholeIsByPower digits before then
+    {
+      forward = Json.wholeByPowerGives digits number (before + 1),
+      backward = ((is, within) => rewrite is then Json.wholeByPowerOf number (before + 1) within)
+    }
+
 --| A `Nat` written as `written` says is read back.
 theorem Json.toNatOfNat ∀ (scope: Described.Scope) (written: Described.Written)
     (number: Nat) (bounded: Json.withinBound written number):
