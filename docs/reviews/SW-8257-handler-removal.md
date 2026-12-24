@@ -1,6 +1,7 @@
 # SW-8257: what handler removal costs in long rows, and what it leaves
 
-24 December 2026. Counting only; nothing in the compiler is changed. Compiler: `main` at
+24 December 2026. Sections 1 to 4 are the counts, made before anything was changed; changes 2 and
+3 of section 4 have been made since, and section 5 is the case for 2. Compiler: `main` at
 `08e0b875b1` (batch 52) with the temporary counters of
 [counters.patch](SW-8257/counters.patch). Shared machine, load 7 to 11.
 
@@ -192,6 +193,70 @@ native by `time.py`, 800,000 elements (300,000 for `searchedIn`).
 
 I would do 2 and 3 together in one lane: 2 alone leaves each question asked 6 to 10 times, 3 alone
 leaves the cliff at 9. Then 1, as Matt's decision, since it is the one that changes a service.
+
+## 5. Change 2: a constant worked out when it is looked into
+
+**What is put off.** The reader (`direct/maps.rs`) runs a mapping's code on an operation of which
+only the wraps are known. Where the code named a constant, the reader ran the constant's code there
+and then. Now the value is the constant's name, with the depth it was named at (`Sym::Constant`),
+and its code runs when a `match` or a call needs to know what it is (`Reader::force`), once for each
+reading. Nothing else is put off: arguments, fields and `let`s are run where they stand, as before.
+
+**Why it gives the same rules wherever it gave rules before.** Take a mapping the old reader reads.
+
+1. *The same values.* Constants are closed, and the code has no effects, so a constant's value does
+   not depend on when it is worked out. The program itself works a constant out at its first use and
+   keeps it (`GlobalKind::Constant`), as the reader now does.
+2. *The same questions.* A reading asks for one more wrap (`Stop::Split`) only where the code
+   matches on the operation, and a closed constant never holds the operation. So putting it off
+   moves no such question, and the ways of wrapping are tried in the same order.
+3. *No more steps.* Each constant the new reader works out, the old one worked out too, there or
+   where it was named, and at least as often. So the new fuel is at most the old.
+4. *No deeper.* A constant's code runs at the depth it was named at, wherever it is looked into, so
+   each step has the depth it had. (Run at the depth of the `match` instead, as first tried, it
+   could go deeper; no mapping that both read did.) How many constants may be under way at once is
+   limited too, to 64, for the stack's sake. In the old reader each of those ran inside the one
+   before, at least a level deeper, so a mapping that needs more was over the old limit as well.
+
+**What it can read that the old one could not:** a mapping that ran out of fuel, or that holds code
+the reader does not know in a part no operation reaches. The second gives rules that are right for
+every operation there is; none was met.
+
+**The two compared.** Both readers over every closed mapping that a program writes and every one
+that the pass asks for ([readers.patch](SW-8257/readers.patch), `STITCHWORT_8257_BOTH=1`):
+
+| | read by both | the same rules | out of fuel before, read now | the same rules as the old reader with 100 times the fuel | read by neither |
+|---|---|---|---|---|---|
+| 24 generated programs, 8 to 10 abilities | 849 | 849 | 332 | 332 | 81 |
+| the library, with its tests | STD |
+
+A mapping is counted once for each program and place. Most steps for one mapping that both read:
+19,967 before, 1,575 now. None took more steps, and none went deeper.
+
+**Programs that would show a handler wrongly removed.** [shapes.py](SW-8257/shapes.py) makes them:
+handlers of one ability nested, clauses that never resume, resume once or twice, the state inside and
+outside catches, `Fail` and `Throw` in both orders, and clauses that perform. Each prints every
+answer and final state. All 32 (29 from it, 3 from `grow.py` and `loops.py`) print the same on the
+reference evaluator, on the machine and as native code, with handler removal off, on with the old
+reader, and on. (Eight of them ran before the depth of point 4 was settled.)
+
+| abilities | programs | with other handlers removed than before |
+|---|---|---|
+| 8 | 14 | 1 (`grow.py 8 30 1`) |
+| 9 | 15 | 8 |
+| 10 | 3 | 1 |
+
+One more at 9 has one twin fewer. The programs of `shapes.py` at 8 whose handlers can be removed stay
+under the fuel, so nothing changes there.
+
+**What else changes.** Where a handler is now removed, there is more code: `shapes.py 9 4 1 near` has
+316 handler twins where it had 14. The allowance for twins (32,768 nodes) is as it was.
+
+**Where it still stops.** The fuel ran out nowhere. The depth limit of 64 now comes first: 81 of the
+mappings above, all in rows of about 10 abilities or more, stop at it after 1,500 to 2,100 steps, and
+their handlers stay, as today. Neither limit was raised.
+
+**The cliff.** TIMING
 
 ## Repeating it
 

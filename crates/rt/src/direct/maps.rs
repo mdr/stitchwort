@@ -36,6 +36,13 @@ enum Sym {
     Answer,
     Ctor(TypeId, u32, Vec<Sym>),
     Fun(Fun, Vec<Sym>),
+    /// The value of a constant, worked out only when the code looks into
+    /// it ([`Reader::force`]): a mapping for one ability more names the
+    /// rest's twice, so working out each one named would take twice as long
+    /// for each ability. With it, how deeply it was named: its code runs
+    /// at that depth wherever it is looked into. It is closed, so it is
+    /// never the operation, the answer or wraps around either.
+    Constant(GlobalId, usize),
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -57,6 +64,12 @@ struct Reader<'a> {
     program: &'a Program,
     plus: TypeId,
     fuel: usize,
+    /// The constants looked into so far, as far as they were worked out.
+    /// None is a [`Sym::Constant`] itself.
+    constants: HashMap<GlobalId, Sym>,
+    /// How many constants are being worked out, each for the one before:
+    /// at most [`MAX_DEPTH`], to bound the stack.
+    forcing: usize,
 }
 
 thread_local! {
@@ -112,8 +125,11 @@ fn rules(program: &Program, plus: TypeId, m: &Expr) -> Option<Vec<Rule>> {
         program,
         plus,
         fuel: FUEL,
+        constants: HashMap::default(),
+        forcing: 0,
     };
-    let Ok(Sym::Ctor(_, tag, fields)) = reader.eval(m, &mut Vec::new(), &[], 0) else {
+    let map = (reader.eval(m, &mut Vec::new(), &[], 0)).and_then(|m| reader.force(m));
+    let Ok(Sym::Ctor(_, tag, fields)) = map else {
         return None;
     };
     let [inject, reply] = &fields[..] else {
@@ -288,7 +304,7 @@ impl Reader<'_> {
                 .ok_or(Stop::Unknown),
             Expr::Captured(i) => captures.get(*i as usize).cloned().ok_or(Stop::Unknown),
             Expr::Global(g) => match &self.program.globals[g.0 as usize].kind {
-                GlobalKind::Constant { body } => self.eval(&body.expr, &mut Vec::new(), &[], depth),
+                GlobalKind::Constant { .. } => Ok(Sym::Constant(*g, depth)),
                 GlobalKind::Function { .. } => Ok(Sym::Fun(Fun::Global(*g), Vec::new())),
                 GlobalKind::Native(_) => Err(Stop::Unknown),
             },
@@ -320,7 +336,8 @@ impl Reader<'_> {
                 out
             }
             Expr::Match(x, MatchKind::Data(t), arms) => {
-                match self.eval(x, env, captures, depth)? {
+                let x = self.eval(x, env, captures, depth)?;
+                match self.force(x)? {
                     Sym::Ctor(u, tag, fields) if u == *t => {
                         let arm = (arms.iter().find(|a| a.ctor == tag)).ok_or(Stop::Unknown)?;
                         let bound = env.len();
@@ -341,8 +358,31 @@ impl Reader<'_> {
         }
     }
 
+    /// `v`, worked out if it is a constant: what it is, not the constants
+    /// inside it.
+    fn force(&mut self, v: Sym) -> Result<Sym, Stop> {
+        let Sym::Constant(g, depth) = v else {
+            return Ok(v);
+        };
+        if let Some(known) = self.constants.get(&g) {
+            return Ok(known.clone());
+        }
+        let program = self.program;
+        let GlobalKind::Constant { body } = &program.globals[g.0 as usize].kind else {
+            return Err(Stop::Unknown);
+        };
+        if self.forcing == MAX_DEPTH {
+            return Err(Stop::Unknown);
+        }
+        self.forcing += 1;
+        let v = (self.eval(&body.expr, &mut Vec::new(), &[], depth)).and_then(|v| self.force(v))?;
+        self.forcing -= 1;
+        self.constants.insert(g, v.clone());
+        Ok(v)
+    }
+
     fn apply(&mut self, f: Sym, args: Vec<Sym>, depth: usize) -> Result<Sym, Stop> {
-        let Sym::Fun(f, mut held) = f else {
+        let Sym::Fun(f, mut held) = self.force(f)? else {
             return Err(Stop::Unknown);
         };
         if args.is_empty() {
