@@ -1,4 +1,4 @@
--- expect-error: E-UNKNOWN-FIELD
+-- expect-error: E-TYPE-MISMATCH
 -- A method section stops before `∘`: `(.scale ∘ double)` is
 -- `(r => r.scale) ∘ double`, which gives `double` a `Rule`, not
 -- `r => r.scale ∘ double`. With a field that is itself a function, write

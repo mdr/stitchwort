@@ -302,7 +302,7 @@ def Http.OpenApi.Named.scope (place: Http.OpenApi.Named) (names: List (Http.Open
 --| The places in `names`, each now with a number that it shares with the
 --| places of its short name whose entries are written alike when every
 --| place is called what `names` calls it.
-def Http.OpenApi.split (names: List (Http.OpenApi.Named, Text)): List (Http.OpenApi.Named, Text) :=
+def Http.OpenApi.tellApart (names: List (Http.OpenApi.Named, Text)): List (Http.OpenApi.Named, Text) :=
   let entries := names.map (named =>
     (
       Http.OpenApi.short named.fst.shape,
@@ -311,18 +311,18 @@ def Http.OpenApi.split (names: List (Http.OpenApi.Named, Text)): List (Http.Open
   let kinds := entries.unique
   names.zipWith entries (named entry => (named.fst, "${kinds.indexOf entry}"))
 
---| [`Http.OpenApi.split`] until it tells no more places apart. `kinds` is how
+--| [`Http.OpenApi.tellApart`] until it tells no more places apart. `kinds` is how
 --| many kinds `names` has, and each round finds more of them or is the
 --| last, so `rounds` need be no more than the number of places.
-def Http.OpenApi.splitAll (names: List (Http.OpenApi.Named, Text)) (kinds: Nat):
+def Http.OpenApi.tellAllApart (names: List (Http.OpenApi.Named, Text)) (kinds: Nat):
     (rounds: Nat) → List (Http.OpenApi.Named, Text)
   | Zero => names
   | Succ rounds =>
     if kinds == names.length then names
     else
-      let next := Http.OpenApi.split names
+      let next := Http.OpenApi.tellApart names
       let found := (next.map (.snd)).unique.length
-      if found == kinds then names else Http.OpenApi.splitAll next found rounds
+      if found == kinds then names else Http.OpenApi.tellAllApart next found rounds
 
 --| The name under `components` of each place in `types`, in the order
 --| first met. Places of one short name that mean the same JSON have one
@@ -338,7 +338,7 @@ def Http.OpenApi.naming (types: List Http.OpenApi.Named): List (Http.OpenApi.Nam
   let places := types.unique
   let own := ["ApiError", ..places.map (place => Http.OpenApi.short place.shape)]
   let alike := places.map (place => (place, Http.OpenApi.short place.shape))
-  let kinds := Http.OpenApi.splitAll alike (alike.map (.snd)).unique.length places.length
+  let kinds := Http.OpenApi.tellAllApart alike (alike.map (.snd)).unique.length places.length
   let named: List (Text, Text, Text) := kinds.foldLeft [] (named entry =>
     let (place, kind) := entry
     let short := Http.OpenApi.short place.shape
