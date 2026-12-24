@@ -3475,7 +3475,7 @@ fn compound_performs(cx: &Ctx, expr: &Expr, expected: Option<&Value>, live: bool
         }
         Expr::Field(e, field, _) => {
             (may_perform(cx, e)? && !receiver_passed(cx, e, field)?)
-                || dot_performs(cx, e, field, 0)?
+                || dot_performs(cx, e, field, &[], 0)?
         }
         Expr::Tuple(a, b, _) => parts(&[&**a, &**b])?,
         _ => false,
@@ -3619,7 +3619,7 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
         },
         Expr::Field(recv, field, _) => {
             (may_perform(cx, recv)? && !receiver_passed(cx, recv, field)?)
-                || dot_performs(cx, recv, field, explicit)?
+                || dot_performs(cx, recv, field, &args, extra)?
         }
         other => match lambda_body_reached(other, explicit) {
             // A lambda called in place, `(x => parse x) t`, runs its body.
@@ -3711,17 +3711,39 @@ pub(crate) fn lambda_body_reached(head: &Expr, explicit: usize) -> Option<&Expr>
     (lambda && taken <= explicit).then_some(e)
 }
 
-/// Whether `recv.field` with `explicit` more arguments reaches a computation
-/// type, when what it calls can be found without elaborating `recv`.
-fn dot_performs(cx: &Ctx, recv: &Expr, field: &AstName, explicit: usize) -> Result<bool> {
+/// Whether `recv.field` given `args`, and `extra` more arguments (the value
+/// piped in), reaches a computation type, when what it calls can be found
+/// without elaborating `recv`.
+fn dot_performs(
+    cx: &Ctx,
+    recv: &Expr,
+    field: &AstName,
+    args: &[&Expr],
+    extra: usize,
+) -> Result<bool> {
+    let explicit = extra
+        + args
+            .iter()
+            .filter(|a| !matches!(a, Expr::NamedArg(.., Bracket::Square)))
+            .count();
     // A local definition named from outside: the receiver isn't an argument.
     if let Some(f) = crate::dot::helper(cx, recv, field) {
         return def_performs_after(cx, f, explicit);
     }
-    match crate::dot::target(cx, recv, field)? {
-        Some(f) => def_performs_after(cx, f, explicit + 1),
-        None => Ok(false),
+    let Some(f) = crate::dot::target(cx, recv, field)? else {
+        return Ok(false);
+    };
+    // A function with parameter defaults reaches the defaulted parameters
+    // the call leaves out too, as it does called by its name
+    // ([`call_performs`]; docs/proposals/signature-defaults.md §6.1). The
+    // receiver is one more positional argument.
+    if let Some(defaults) = crate::defaults::of_head(cx, &Term::Def(f)) {
+        let ty = crate::kernel::def_ty(&cx.g(), f)?;
+        let reached = crate::named::reached(cx, &ty, recv, args, extra + 1, Some(defaults))
+            .unwrap_or(explicit + 1);
+        return performs_after(cx, ty, reached);
     }
+    def_performs_after(cx, f, explicit + 1)
 }
 
 enum HeadType {
@@ -5351,7 +5373,7 @@ fn comp_call_inner(
     // `o.orAbort` with no arguments is a call that performs, not a field of
     // an effectful receiver: elaborated as calls are (SW-217).
     if let Expr::Field(recv, field, _) = expr
-        && dot_performs(cx, recv, field, 0)?
+        && dot_performs(cx, recv, field, &[], 0)?
     {
         let (term, ty, _) = comp_app(cx, expr, row, expected)?;
         return Ok((term, ty));
@@ -6460,7 +6482,7 @@ fn comp_compound(
             // out to perform operations itself (`(IO.args().headOr "1")
             // .toNatOrFail` in `{IO, Fail}`); it was only seen to when the
             // receiver could be typed without running it.
-            if !bound.is_empty() && dot_performs(cx, &receiver, name, 0)? {
+            if !bound.is_empty() && dot_performs(cx, &receiver, name, &[], 0)? {
                 let call = Expr::Field(Box::new(receiver), name.clone(), NodeId::fresh());
                 let (term, ty, _) = comp_app(cx, &call, row, expected)?;
                 let result = wrap(cx, row, bound, term, &ty)?;
