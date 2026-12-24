@@ -1,0 +1,19 @@
+if3.sw user=6.46 errors=out.if3.sw.txt:0 err.if3.sw.txt:20 
+if6.sw user=6.36 errors=out.if6.sw.txt:0 err.if6.sw.txt:20 
+if9.sw user=6.42 errors=out.if9.sw.txt:0 err.if9.sw.txt:20 
+if12.sw user=6.47 errors=out.if12.sw.txt:0 err.if12.sw.txt:20 
+ifty3.sw user=6.31 errors=out.ifty3.sw.txt:0 err.ifty3.sw.txt:20 
+ifty6.sw user=6.40 errors=out.ifty6.sw.txt:0 err.ifty6.sw.txt:20 
+ifty9.sw user=6.56 errors=out.ifty9.sw.txt:0 err.ifty9.sw.txt:20 
+ifty12.sw user=6.43 errors=out.ifty12.sw.txt:0 err.ifty12.sw.txt:20 
+ifok3.sw user=6.46 errors=out.ifok3.sw.txt:0 err.ifok3.sw.txt:0 
+ifok12.sw user=7.06 errors=out.ifok12.sw.txt:0 err.ifok12.sw.txt:0 
+match3.sw user=6.28 errors=out.match3.sw.txt:0 err.match3.sw.txt:20 
+match6.sw user=6.45 errors=out.match6.sw.txt:0 err.match6.sw.txt:20 
+match9.sw user=6.42 errors=out.match9.sw.txt:0 err.match9.sw.txt:20 
+match12.sw user=6.36 errors=out.match12.sw.txt:0 err.match12.sw.txt:20 
+BASELINE
+if3.sw user=6.24 errors=out.if3.sw.txt:0 err.if3.sw.txt:20 
+if12.sw user=6.25 errors=out.if12.sw.txt:0 err.if12.sw.txt:20 
+match12.sw user=6.47 errors=out.match12.sw.txt:0 err.match12.sw.txt:260 
+DONE

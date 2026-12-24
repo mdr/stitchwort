@@ -1,0 +1,189 @@
+import Std (Bool, Clock, Fail, IO, List, Nat, Net, Option, Postgres, Result, Sql, State, Text, Throw)
+import Std.Sql.Answer (Cells)
+import Std.Sql.Mark (Begin, Commit, TakeBack)
+import Std.Sql.Clash (Taken)
+import Std.Postgres.Ended (Saved, Declined, NotSaved, NobodyKnows)
+
+type Courier = { id: Nat, name: Text }
+type Depot = { couriers: List Courier }
+
+def Couriers.id: Sql.Column Courier Nat := { name = "id", get = .id, put = r x => { r | id = x } }
+def Couriers.name: Sql.Column Courier Text := { name = "name", get = .name, put = r x => { r | name = x } }
+
+def Couriers.table: Sql.Table Depot Courier := {
+  name = "couriers",
+  shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with Couriers.id |> .with Couriers.name,
+  whole = courier => byComputing,
+  key = Couriers.id.unique,
+  rows = .couriers,
+  put = depot rows => { depot | couriers = rows },
+  stored = depot rows => byComputing
+}
+
+def plain (text: Text): Sql.Statement := { text, values = [] }
+
+def rows (text: Text): {Sql Depot, Fail} Text := match Sql.ask (plain text) with
+  | Cells _ rows => (rows.map (row => (row.map (cell => cell.getOr "NULL")).joinWith ",")).joinWith ";"
+  | _ => Fail.fail "the model answered"
+
+def writing (texts: List Text): Sql.Write Depot :=
+  { steps = texts.map (text => { statement = plain text }), apply = Ok }
+
+def put (who: Text): {Sql Depot} () :=
+  let _ := (writing ["insert into t values ('${who}')"]).save
+  ()
+
+--| Inserts `who`, then a read that always answers a row, which means a clash.
+def clashing (who: Text): Sql.Write Depot := {
+  steps = [
+    { statement = plain "insert into t values ('${who}')" },
+    { statement = plain "select 1", atRows = Some (1, Taken "t") }
+  ],
+  apply = Ok
+}
+
+def how (saved: Result () Sql.Clash): Text := match saved with
+  | Ok _ => "saved"
+  | Err clash => "refused ${clash}"
+
+def nestedThrows (who: Text) (): {Sql Depot, Fail, Throw Text} () :=
+  put who
+  Throw.throw "no ${who}"
+
+def nestedKeeps (who: Text) (): {Sql Depot, Fail, Throw Text} () := put who
+
+def nestedClashThenThrow (): {Sql Depot, Fail, Throw Text} () :=
+  let _ := (clashing "G").save
+  put "H"
+  Throw.throw "no H"
+
+def deeper (): {Sql Depot, Fail, Throw Text} () :=
+  let _ := Throw.toResult (() => Sql.transaction (nestedThrows "E"))
+  put "F"
+
+def savepoints (): {Sql Depot, Fail, Throw Text} Text :=
+  put "A"
+  let b := Throw.toResult (() => Sql.transaction (nestedThrows "B"))
+  let _ := Throw.toResult (() => Sql.transaction (nestedKeeps "C"))
+  let d := how (clashing "D").save
+  let _ := Throw.toResult (() => Sql.transaction deeper)
+  let _ := Throw.toResult (() => Sql.transaction nestedClashThenThrow)
+  let _ := Throw.toResult (() => Sql.transaction (nestedThrows "I"))
+  let _ := Throw.toResult (() => Sql.transaction (nestedThrows "J"))
+  let inside := rows "select who from t order by who"
+  "D ${d}; inside: ${inside}; isolation ${rows "show transaction_isolation"}"
+
+def errorNested (): {Sql Depot, Fail, Throw Text} () :=
+  let _ := rows "insert into c values (0)"
+  ()
+
+def errorInNested (): {Sql Depot, Fail, Throw Text} Text :=
+  put "A2"
+  let r := Throw.toResult (() => Sql.transaction errorNested)
+  put "A3"
+  "went on"
+
+def deferred (): {Sql Depot, Fail, Throw Text} Text :=
+  let a := how (writing ["insert into d values (1)"]).save
+  let b := how (writing ["insert into d values (1)"]).save
+  "${a}, ${b}"
+
+def killed (): {Sql Depot, Fail, Throw Text} Text :=
+  put "Z"
+  rows "select pg_terminate_backend(pg_backend_pid())"
+
+def rival (): {Postgres.Asking, Throw Text} Text :=
+  let seen := (Postgres.Asking.ask { text = "select who from seats" }).rows.length
+  let _ := Postgres.Asking.ask { text = "insert into seats values ('rival')" }
+  "rival saw ${seen}"
+
+--| By hand: read, let a rival book (first run only), then book.
+def raced (settings: Postgres.Settings) (): {Sql Depot, Net, Clock, Fail, State (List Text)} Text :=
+  Sql.mark Begin
+  let seen := rows "select who from seats"
+  let first := (State.get ()).isEmpty
+  State.modify (notes => notes ++ ["run saw [${seen}]"])
+  let other :=
+    if first then
+      (match Postgres.connect settings with
+        | Err failure => "rival can't connect"
+        | Ok connection =>
+          let (ended, after) := connection.transaction (tries := 1) rival
+          let _ := after.close
+          (match ended with
+            | Saved said => said
+            | Declined why => why
+            | NotSaved why => "rival not saved: ${why.describe}"
+            | NobodyKnows _ => "rival: nobody knows"))
+    else "no rival"
+  State.modify (notes => notes ++ [other])
+  let saved := how (writing ["insert into seats values ('ada' || (select count(*) from seats))"]).save
+  Sql.mark Commit
+  "committed, ${saved}; seats now: ${rows "select who from seats order by who"}"
+
+def misfit (label change: Text): {Sql Depot, Fail} Text :=
+  let _ := rows change
+  let got := match Fail.toResult (() => Couriers.table.all.fetch) with
+    | Ok found => "Ok, ${found.length} rows"
+    | Err why => "Fail: ${why}"
+  "${label}: ${got}"
+
+def run (settings: Postgres.Settings) (name: Text) (prog: () → {Sql Depot, Net, Clock, Fail, IO} Text): {Net, Clock, IO} () :=
+  match Fail.toResult (() => Sql.overPostgres settings { tables = [] } prog) with
+    | Ok said => IO.print "${name}: ${said}"
+    | Err why => IO.print "${name}: HANDLER FAILED: ${why}"
+
+def thrown (body: () → {Sql Depot, Fail, Throw Text} Text) (): {Sql Depot, Net, Clock, Fail, IO} Text :=
+  match Throw.toResult (() => Sql.transaction body) with
+    | Ok said => said
+    | Err why => "threw ${why}"
+
+def all (settings: Postgres.Settings): {Net, Clock, IO} () :=
+  run settings "isolation, lone" (() => rows "show transaction_isolation")
+  run settings "isolation, in a transaction" (thrown (() => rows "show transaction_isolation"))
+  run settings "setup" (() =>
+    let _ := rows "drop table if exists t, c, d, seats, couriers"
+    let _ := rows "create table t (who text primary key)"
+    let _ := rows "create table c (n int check (n > 0))"
+    let _ := rows "create table d (x int unique deferrable initially deferred)"
+    let _ := rows "create table seats (who text)"
+    let _ := rows "create table couriers (id bigint, name text)"
+    "made")
+  run settings "savepoints" (thrown savepoints)
+  run settings "after savepoints" (() => rows "select who from t order by who")
+  run settings "error in nested" (thrown errorInNested)
+  run settings "after error in nested" (() => rows "select who from t order by who")
+  run settings "deferred at COMMIT" (thrown deferred)
+  run settings "after deferred" (() => rows "select count(*) from d")
+  run settings "lone write refused at its end" (() => how (writing ["insert into d values (2), (2)"]).save)
+  run settings "after lone" (() => rows "select count(*) from d")
+  run settings "killed in a transaction" (thrown killed)
+  run settings "after killed" (() => rows "select who from t order by who")
+  run settings "killed, lone" (() => rows "select pg_terminate_backend(pg_backend_pid())")
+  let (notes, _) := State.run ([]: List Text) (() =>
+    match Fail.toResult (() => Sql.overPostgres settings { tables = [] } (raced settings)) with
+      | Ok said => IO.print "raced: ${said}"
+      | Err why => IO.print "raced: HANDLER FAILED: ${why}")
+  IO.print "raced, done outside: ${notes.joinWith " | "}"
+  run settings "misfits" (() =>
+    let a := misfit "empty" "delete from couriers"
+    let b := misfit "null id" "insert into couriers values (null, 'x')"
+    let c := misfit "negative id" "update couriers set id = -1"
+    let d := misfit "null name" "update couriers set id = 1, name = null"
+    let e := misfit "numeric id" "alter table couriers alter column id type numeric"
+    let f := misfit "extra column" "alter table couriers add column extra int"
+    [a, b, c, d, e, f].joinWith "\n  ")
+  run settings "misfit: text id" (() => misfit "text id" "alter table couriers drop column extra, alter column id type text")
+  run settings "misfit: bool as text" (() => misfit "t" "alter table couriers alter column id type boolean using true")
+  run settings "misfit: columns swapped" (() =>
+    let _ := rows "drop table couriers"
+    let _ := rows "create table couriers (name text, id bigint)"
+    misfit "swapped" "insert into couriers values ('x', 1)")
+  run settings "misfit: missing column" (() => misfit "missing column" "alter table couriers drop column name")
+  run settings "misfit: no table" (() => misfit "no table" "drop table couriers")
+
+def main (): {IO, Fail, Partial} () := match IO.args () with
+  | [port] if port.toNat.isSome =>
+    Net.real (() => Clock.real (() =>
+      all { address = { host = "127.0.0.1", port = port.toNat.getOr 0 }, user = "desk", database = "desk" }))
+  | _ => IO.print "usage: PORT"

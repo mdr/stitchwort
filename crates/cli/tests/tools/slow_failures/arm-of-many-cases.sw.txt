@@ -1,0 +1,66 @@
+-- A parser's step whose arms are each the body of many cases: the text
+-- patterns are split a character at a time, so the third arm below is
+-- checked in over a hundred. The `let … <- match` has no stated type, and
+-- (on 24 Dec 2026) each arm's body fails with E-TYPE-MISMATCH the first
+-- way it is tried, in every one of its cases, before the `match` is
+-- checked again another way and passes. Cut from `Sql.Written.item` as
+-- SW-7987 first wrote it.
+import Std (List, Option, Result)
+
+type Token =
+  | Word (at: Nat) (text: Text)
+  | Sign (at: Nat) (text: Text)
+
+type Fault = { at: Nat, problem: Text }
+
+type Ref = { at: Nat, name: Text }
+
+type Window = { partition: List Ref }
+
+type Expr =
+  | Plain (ref: Ref)
+  | Count (at: Nat) (over: Option Window)
+  | Extreme (at: Nat) (function: Text) (ref: Ref) (over: Option Window)
+  | Rank (at: Nat) (function: Text) (over: Window)
+
+type Item = { expr: Expr, alias: Option Text }
+
+def expected (what: Text) (tokens: List Token): Result a Fault := Err { at = 0, problem = what }
+
+def ref (tokens: List Token): Result (Ref, List Token) Fault := expected "a column" tokens
+
+def window (fuel: Nat) (tokens: List Token): Result (Window, List Token) Fault := expected "a window" tokens
+
+def over (fuel: Nat) (tokens: List Token): Result (Option Window, List Token) Fault := Ok (None, tokens)
+
+def item (fuel: Nat) (tokens: List Token):
+    Result (Item, List Token) Fault :=
+  let (expr, afterExpr) <- match tokens with
+    | [Word at "count", Sign _ "(", Sign _ "*", Sign _ ")", ..rest] =>
+      let (window, after) <- over fuel rest
+      Ok (Count at window, after)
+    | [Word at "sum", Sign _ "(", .._] =>
+      Err { at, problem = "`sum` isn't read: the sum of a bigint column is a numeric, which the library has no type for" }
+    | [Word at function, Sign _ "(", Sign _ ")", Word _ "over", ..rest] =>
+      if function == "row_number" || function == "rank" || function == "dense_rank" then
+        let (window, after) <- window fuel rest
+        Ok (Rank at function window, after)
+      else Err { at, problem = "the function ${function} isn't read" }
+    | [Word at function, Sign open "(", ..rest] =>
+      if function == "min" || function == "max" then
+        let (ref, afterRef) <- ref rest
+        match afterRef with
+          | [Sign _ ")", ..afterClose] =>
+            let (window, after) <- over fuel afterClose
+            Ok (Extreme at function ref window, after)
+          | _ => expected "`)`" afterRef
+      else Err { at, problem = "the function ${function} isn't read" }
+    | _ =>
+      let (ref, after) <- ref tokens
+      Ok (Plain ref, after)
+  match afterExpr with
+    | [Word _ "as", Word at alias, ..rest] =>
+      if alias == "as" then expected "a name after `as`" [Word at alias]
+      else Ok ({ expr, alias = Some alias }, rest)
+    | _ => Ok ({ expr, alias = None }, afterExpr)
+

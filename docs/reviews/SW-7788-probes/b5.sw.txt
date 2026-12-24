@@ -1,0 +1,13 @@
+namespace B5
+
+import Std (FieldOf)
+
+-- hygiene: user names
+type Parcel = { owner: Text, steps: Nat, get: Nat, put: Nat, record: Nat, place: Nat, name: Nat }
+def f (byComputing: Nat) (record: Parcel) (get: Nat) (x: Nat): FieldOf Parcel Text := .owner
+def f2: Nat → FieldOf Parcel Text := byComputing => .owner
+def i: FieldOf Parcel Nat := .steps
+def j: FieldOf Parcel Nat := .put
+def k: FieldOf Parcel Nat := .record
+def l: FieldOf Parcel Nat := .name
+test "names" := i.at == "steps" ∧ j.at == "put" ∧ k.at == "record" ∧ l.steps.map .place == [6] ∧ (f 1 { owner = "a", steps = 1, get = 1, put = 1, record = 1, place = 1, name = 1 } 2 3).at == "owner" ∧ (f2 3).at == "owner"

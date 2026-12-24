@@ -1,0 +1,20 @@
+namespace H1
+
+import Std (FieldOf)
+
+type Parcel = { owner: Text, sender: Text, n: Nat }
+type Query (r: Type) = { cols: List Text }
+def Query.by (q: Query r) (f: FieldOf r a): Query r := { cols = q.cols ++ [f.at] }
+def Query.keep (q: Query r) (f: r → Bool): Query r := q
+def all: Query Parcel := { cols = [] }
+-- default argument, optional, and a function-or-field pair of methods
+def pickOr (f: FieldOf Parcel Text := .owner): Text := f.at
+test "methods and defaults" := (all |> .by (.owner) |> .by (.n) |> .keep (.owner.isEmpty)).cols == ["owner", "n"]
+  ∧ (all.by (.sender)).cols == ["sender"] ∧ pickOr == "owner" ∧ pickOr (f := .sender) == "sender"
+-- same section text, both readings in one expression
+def twoReadings (p: Parcel): (Text, Text) := ((.owner: FieldOf Parcel Text).at, [p].map .owner |> .head "")
+-- a generic function instantiated at a FieldOf type: id, const, Option.getOr
+def viaId: FieldOf Parcel Text := id (.owner)
+def viaOpt (o: Option (FieldOf Parcel Text)): FieldOf Parcel Text := o.getOr (.owner)
+def viaIf (o: Option (FieldOf Parcel Text)): Text := (match o with | Some f => f | None => .sender).at
+test "generic" := viaId.at == "owner" ∧ (viaOpt None).at == "owner" ∧ viaIf None == "sender"

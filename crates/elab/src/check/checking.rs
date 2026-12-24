@@ -1679,8 +1679,8 @@ pub(super) fn fun_parameter_note(cx: &Ctx, names: &[AstName], error: Diagnostic)
 /// unknown (an item of a list or a constructor's argument with nothing
 /// said about its type yet): there is no type to name, so the message
 /// says which parameters' types to write. The code and kind are a
-/// mismatch's, as when the expected type is known not to be a function:
-/// the paths that try an argument again decide by them.
+/// mismatch's, as when the expected type is known not to be a function, so
+/// the paths that try an argument again treat it as they did.
 #[cold]
 #[inline(never)]
 fn lambda_type_unknown(cx: &Ctx, names: &[AstName]) -> Diagnostic {
@@ -1733,6 +1733,13 @@ pub(super) fn lambda_not_function(
     span: Span,
     expected: &Value,
 ) -> Result<Term> {
+    // A getter section where the library's `FieldOf` is expected is the
+    // field itself (`field_value.rs`).
+    if expr.section_name().is_some()
+        && let Some(term) = crate::field_value::section(cx, expr, expected)?
+    {
+        return Ok(term);
+    }
     let shadowed = lambda_shadow(cx, names, span)?;
     let unknown =
         expr.section_name().is_none() && matches!(expected, Value::Neutral(Head::Meta(_), _));
@@ -1748,7 +1755,7 @@ pub(super) fn lambda_not_function(
             ),
         )
     };
-    let error = if names.len() == 1 && names[0].text == SECTION {
+    let error = if names.len() == 1 && names[0].text == SECTION && cx.lookup(SECTION).is_some() {
         // A section inside the body of another section.
         error.with_note(
             "a section's argument is used once, at the start of the expression: to \
@@ -1756,6 +1763,10 @@ pub(super) fn lambda_not_function(
         )
     } else {
         error
+    };
+    let error = match crate::field_value::not_function_note(cx, expr, expected)? {
+        Some(note) => error.with_note(note),
+        None => error,
     };
     let error = shadow_note(error, shadowed.as_ref());
     if expr.section_name().is_some() {
@@ -1976,16 +1987,13 @@ pub(super) fn check_value_against(
             cx.in_lambda(|cx| typed_lambda(cx, name, Icit::Explicit, ann, body, dom, cod))
         }
         (Expr::Lam(names, _, span), _) => lambda_at_non_function(cx, expr, names, *span, &expected),
-        (Expr::Var(name), Value::Eq(_, a, b))
-            if name.text == "byComputing" && cx.lookup("byComputing").is_none() =>
-        {
+        (Expr::Var(name), _) if name.text == crate::field_value::STAMP => {
+            crate::field_value::stamp(cx, &expected)
+        }
+        (Expr::Var(name), Value::Eq(_, a, b)) if by_computing(cx, name) => {
             rfl_against_equation(cx, name, (a, b), &expected)
         }
-        (Expr::Var(name), _)
-            if name.text == "byComputing" && cx.lookup("byComputing").is_none() =>
-        {
-            rfl_against_other(cx, name, &expected)
-        }
+        (Expr::Var(name), _) if by_computing(cx, name) => rfl_against_other(cx, name, &expected),
         (Expr::List(items, span), Value::Data(d, params)) if is_non_empty_list(cx, *d) => {
             warn_range_in_brackets(cx, items);
             non_empty_literal(cx, items, *span, *d, &params[0])
@@ -2821,10 +2829,22 @@ pub(super) fn rfl_against_other(cx: &mut Ctx, name: &AstName, expected: &Value) 
     })
 }
 
+/// The built-in `byComputing` as the compiler writes it in the code it
+/// generates (a field value, a derived instance's laws, the step that
+/// closes a `rewrite`). Users can't write the name, so nothing of theirs
+/// called `byComputing` (a local variable, a type's parameter) captures it.
+pub(crate) const BY_COMPUTING: &str = "%byComputing";
+
+/// Whether `name` is the built-in `byComputing`: written where no local
+/// variable has that name, or the compiler's own [`BY_COMPUTING`].
+pub(super) fn by_computing(cx: &Ctx, name: &AstName) -> bool {
+    name.text == BY_COMPUTING || (name.text == "byComputing" && cx.lookup("byComputing").is_none())
+}
+
 /// Whether `value` is `byComputing` alone, so that checking it is
 /// [`rfl_against_equation`] or [`rfl_against_other`] at once.
 pub(crate) fn bare_by_computing(value: &Expr) -> bool {
-    matches!(value, Expr::Var(name) if name.text == "byComputing")
+    matches!(value, Expr::Var(name) if name.text == "byComputing" || name.text == BY_COMPUTING)
 }
 
 /// The note pointing from `byComputing` to `byDecision`, where `expected`

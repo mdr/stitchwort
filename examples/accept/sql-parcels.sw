@@ -335,27 +335,20 @@ theorem refusedBookingHasACause ∀ (depot: Depot) (parcel: Parcel) (name: Text)
 def Depot.Recorded (depot: Depot): Prop :=
   ∀ (p ∈ depot.parcels) => p.delivered = True → ∃ (e ∈ depot.events) => e.parcel = p.id
 
---| Delivering keeps it. A parcel afterwards was a parcel before
---| ([`Sql.Table.setRow`]): marked, and then the new event is its; or as
+--| Delivering keeps it. The depot afterwards is the one the write makes
+--| ([`Sql.Write.savedIs`]), and a parcel in it was a parcel before
+--| ([`List.memMapIf`]): marked, and then the new event is its; or as
 --| it was, delivered before, and its old event is still there.
 theorem deliverRecorded ∀ (depot after: Depot) (id event: Nat) (before: depot.Recorded)
     (done: (deliver id event).apply depot = Ok after):
     after.Recorded :=
-  let which := Parcels.id.is id
-  let marking := [Parcels.delivered.to True]
-  let log := Events.table.insert { id = event, parcel = id, kind = "delivered" }
-  match Sql.Write.thenSaved (Parcels.table.set marking which) log depot after done with
-    | Witness middle (Both marked logged) =>
-      let parcels := Events.table.insertKeeps middle after _ (.parcels) (rows => byComputing) logged
-      let events := Events.table.insertRows middle after _ logged
-      let kept := Parcels.table.setKeeps depot middle marking which (.events) (rows => byComputing) marked
-      p member wasDelivered =>
-        match Parcels.table.setRow depot middle marking which marked p (rewrite <- parcels then member) with
-          | (old, _, Inl (isIt, same)) =>
-            (_, rewrite events then Inl byComputing, rewrite same then (Parcels.id.isSound id old isIt).flipped)
-          | (old, wasThere, Inr (_, same)) =>
-            match before old wasThere (rewrite <- same then wasDelivered) with
-              | (e, eMember, eIsIts) => (e, rewrite events, kept then Inr eMember, rewrite same then eIsIts)
+  (rewrite (deliver id event).savedIs depot after done then
+    (p member wasDelivered =>
+      match List.memMapIf _ _ _ p member with
+        | (old, _, Inl (isIt, same)) => (_, Inl byComputing, rewrite same then (Parcels.id.isSound id old isIt).flipped)
+        | (old, wasThere, Inr (_, same)) =>
+          match before old wasThere (rewrite <- same then wasDelivered) with
+            | (e, eMember, eIsIts) => (e, Inr eMember, rewrite same then eIsIts)))
 
 -- Two tables at once, and totals: eight things the service asks.
 
@@ -399,7 +392,7 @@ def heaviest: Sql.Ordered Depot Parcel Parcel :=
   Parcels.table.all |> .orderBy Parcels.grams.descending |> .thenBy Parcels.id.ascending |> .limit 3
 
 --| Whether an owner still waits for a parcel.
-def waits (owner: Text): Sql.Rows Depot Bool :=
+def waits (owner: Text): Sql.One Depot Bool :=
   Parcels.table.all |> .where (Parcels.owner.is owner) |> .where (Parcels.delivered.is False) |> .any
 
 def busy: Depot := {
@@ -437,7 +430,7 @@ test "owners over a weight" := (heavyOwners 1500).run busy == [{ key = "bob", to
 
 test "the three heaviest, ties by id" := (heaviest.run busy).map .id == [1, 5, 3]
 
-test "does an owner still wait" := (waits "ada").run busy == [True] ∧ (waits "bob").run busy == [False]
+test "does an owner still wait" := (waits "ada").run busy ∧ !((waits "bob").run busy)
 
 test "what the eight send" :=
   (labelOf 1).statement.text

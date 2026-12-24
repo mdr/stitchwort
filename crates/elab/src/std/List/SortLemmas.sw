@@ -389,6 +389,17 @@ theorem List.sortedCong ∀ (le1 le2: a → a → Bool)
     | [], p => p
     | [x, ..xs], Both p q => Both (List.leHeadCong le1 le2 h x xs p) (List.sortedCong le1 le2 h xs q)
 
+--| A sorted list mapped by a function that carries the order over is
+--| sorted.
+theorem List.sortedMap ∀ (le: a → a → Bool) (after: b → b → Bool) (change: a → b) (xs: List a)
+    (carries: ∀ (x y: a) => le x y = True → after (change x) (change y) = True)
+    (sorted: List.Sorted le xs):
+    List.Sorted after (xs.map change) :=
+  match xs with
+    | [] => byComputing
+    | [x] => Both byComputing byComputing
+    | [x, y, ..more] => Both (carries x y sorted.left) (List.sortedMap le after change [y, ..more] carries sorted.right)
+
 --| `Sorted le xs` is `xs.chain le = True`, both ways.
 theorem List.sortedOfChain ∀ (le: a → a → Bool) (xs: List a) (chained: List.chain xs le = True): List.Sorted le xs :=
   match xs with

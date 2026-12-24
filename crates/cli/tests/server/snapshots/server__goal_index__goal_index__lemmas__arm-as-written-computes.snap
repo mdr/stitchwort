@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+6 lemmas, 3 goals without one
+
+arm-as-written-computes goal 1: no lemma
+arm-as-written-computes goal 2: theorem stepsGoal2: f "" ≠ 0 ∨ "" = "" := ?
+arm-as-written-computes goal 3: theorem stepsGoal3 (s: Text) (h: s ≠ "ab") (h2: s ≠ ""): 2 ≠ 0 ∨ s = "" := ?
+arm-as-written-computes goal 4: no lemma
+arm-as-written-computes goal 5: no lemma
+arm-as-written-computes goal 6: theorem paintedGoal1: paint Red = Blue := ?
+arm-as-written-computes goal 7: theorem paintedGoal2 (c: Color): Blue = Blue := ?
+arm-as-written-computes goal 8: theorem someTrueGoal1: isSomeTrue (Some True) := ?
+arm-as-written-computes goal 9: theorem someTrueGoal2 (o: Option Bool): False = True := ?

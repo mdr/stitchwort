@@ -29,6 +29,30 @@ theorem Sql.Rows.fetchAllowed ∀ (rows: Sql.Rows db row) (way: Sql.Way) (state:
     rows.Allows state (rows.reading.means way state) :=
   way.arrangePerm (rows.rows state)
 
+--| The model answers a one-answer read with the answer a database gives,
+--| whichever way round.
+theorem Sql.One.fetchAllowed ∀ (one: Sql.One db a) (way: Sql.Way) (state: db):
+    one.Allows state (one.reading.means way state) :=
+  byComputing
+
+--| The first row a query answers is one of its rows.
+theorem Sql.Query.firstFrom ∀ [auto eq: DecEq row] (query: Sql.Query db row) (way: Sql.Way) (state: db) (r: row)
+    (found: query.first.means way state = Some r):
+    r ∈ query.rows state :=
+  match arranged: way.arrange (query.rows state) with
+    | [head, ..rest] =>
+      let same: head = r := Option.someInjective found
+      List.memPerm _ _ (way.arrangePerm (query.rows state)) r (rewrite arranged, same then Inl byComputing)
+
+--| A query whose first row is `None` has no rows.
+theorem Sql.Query.firstNone ∀ (query: Sql.Query db row) (way: Sql.Way) (state: db)
+    (none: query.first.means way state = None):
+    query.rows state = [] :=
+  match arranged: way.arrange (query.rows state) with
+    | [] =>
+      let same := List.permLength _ _ (way.arrangePerm (query.rows state))
+      List.lengthZero _ (rewrite arranged at same then same.flipped)
+
 --| Whichever way the model answers the groups, it is an answer a
 --| database may give.
 theorem Sql.Groups.fetchAllowed ∀ (groups: Sql.Groups db k t) (way: Sql.Way) (state: db):
@@ -57,12 +81,33 @@ theorem Sql.fetchOnModel ∀ (reading: Sql.Reading db a) (way: Sql.Way) (state: 
   byComputing
 
 --| A write under the model leaves what the write leaves, and answers
---| whether it was saved.
+--| whether it was saved. It never fails there: the `Fail` in `save` is a
+--| real database's.
 theorem Sql.saveOnModel ∀ (write: Sql.Write db) (way: Sql.Way) (state: db):
-    Sql.onModel state way (() => write.save) = (write.leaves state, (write.apply state).map (_ => ())) :=
+    Sql.onModel state way (() => Fail.toResult (() => write.save))
+      = (write.leaves state, Ok ((write.apply state).map (_ => ()))) :=
   match applied: write.apply state with
     | Ok after => byComputing
     | Err clash => byComputing
+
+--| An add under the model is the add run with the way's gap: the state
+--| it leaves and the number, or the state as it was and the refusal. It
+--| never fails there.
+theorem Sql.addOnModel ∀ (add: Sql.Add db) (way: Sql.Way) (state: db):
+    Sql.onModel state way (() => Fail.toResult (() => add.save))
+      = match add.run way.gap state with
+        | Ok saved => (saved.snd, Ok (Ok saved.fst))
+        | Err clash => (state, Ok (Err clash)) :=
+  match ran: add.run way.gap state with
+    | Ok saved => byComputing
+    | Err clash => byComputing
+
+--| So whatever the model answers an add is an answer a database may
+--| give ([`Sql.Add.Allows`]): a theorem about every allowed outcome
+--| covers a handler run on the model, either way.
+theorem Sql.addOnModelAllowed ∀ (add: Sql.Add db) (way: Sql.Way) (state: db):
+    add.Allows state (add.run way.gap state) :=
+  add.runAllowed way.gap state
 
 --| For this library's tests: a transaction that saves `write` and then
 --| throws.
@@ -78,7 +123,7 @@ def Sql.Example.saveThenFail (write: Sql.Write db): {Sql db, Fail, Throw Text} (
 
 --| For this library's tests: adds the pair `(a, None)` to
 --| [`Sql.Example.table`].
-def Sql.Example.add (a: Nat): {Sql (List (Nat, Option Nat))} () :=
+def Sql.Example.add (a: Nat): {Sql (List (Nat, Option Nat)), Fail} () :=
   let _ := (Sql.Example.table.insert (a, None)).save
   ()
 
@@ -103,9 +148,12 @@ def Sql.Example.bOf (a: Nat): {Sql (List (Nat, Option Nat)), Fail, Throw Text} O
 theorem Sql.transactionRefusedExample ∀ (write: Sql.Write db) (way: Sql.Way) (state: db):
     (Sql.onModel state way (() => Fail.toResult (() => Throw.toResult (() => Sql.Example.saveThenRefuse write)))).fst
       = state :=
-  match applied: write.apply state with
-    | Ok after => byComputing
-    | Err clash => byComputing
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match applied: write.apply state with
+          | Ok after => byComputing
+          | Err clash => byComputing
 
 --| For this library's tests: a handler that answers every read with the
 --| given heading and rows, as a database would, and saves nothing.
@@ -114,8 +162,9 @@ def Sql.Example.answering (heading: List (Text, Nat)) (rows: List (List (Option 
   handle prog() with
     | return result => result
     | Sql.ask statement, resume => resume (Cells heading rows)
-    | Sql.write write, resume => resume (Ok ())
-    | Sql.mark mark, resume => resume ()
+    | Sql.write write, resume => resume (Ok (Ok ()))
+    | Sql.add add, resume => resume (Ok (Ok 0))
+    | Sql.mark mark, resume => resume (Ok ())
 
 test "Sql: an unordered fetch comes the model's way round, and an ordered one doesn't" :=
   let all := Sql.Example.table.all
@@ -141,12 +190,33 @@ test "Sql: a join, chosen columns, a total and groups are fetched" :=
         (all.orderBy Sql.Example.a.descending |> .limit 2).fetch.map .fst,
         (all.groupBy Sql.Example.b.expr Sql.count).fetch.length
       )))
-  outcome.snd == Ok ([(2, 1), (3, 1)], [1, 2, 3, 4, 5], [5], [5, 4], 3)
+  outcome.snd == Ok ([(2, 1), (3, 1)], [1, 2, 3, 4, 5], 5, [5, 4], 3)
+
+test "Sql: any and a total fetch one answer, and a read by key one row or none" :=
+  let all := Sql.Example.table.all
+  let outcome := Sql.onModel Sql.Example.rows Reversed (() =>
+    Fail.toResult (() =>
+      (
+        (all.where (Sql.Example.a.is 2)).any.fetch,
+        (all.where (Sql.Example.a.is 9)).any.fetch,
+        (all.total Sql.count).fetch,
+        (all.where (Sql.Example.a.is 2)).first.fetch.map .fst,
+        (all.where (Sql.Example.a.is 9)).first.fetch.map .fst
+      )))
+  outcome.snd == Ok (True, False, 5, Some 2, None)
+
+test "Sql: a one-answer read of a database's rows wants exactly one" :=
+  let count := (Sql.Example.table.all.total Sql.count).reading
+  let heading := [("count", 20)]
+  count.read heading [[Some "5"]] == Ok 5
+    ∧ (count.read heading []).mapError (.wrong) == Err (Sql.Wrong.NotOne 0)
+    ∧ (count.read heading [[Some "5"], [Some "6"]]).mapError (.wrong) == Err (Sql.Wrong.NotOne 2)
+    ∧ ((Sql.Example.table.all.where (Sql.Example.a.is 9)).first.read [("a", 20), ("b", 20)] []).isOk
 
 test "Sql: a saved write changes the model, a refused one doesn't" :=
   Sql.onModel [(1, None)] Kept (() =>
-    ((Sql.Example.table.insert (2, None)).save, (Sql.Example.table.insert (1, Some 4)).save))
-    == ([(2, None), (1, None)], (Ok (), Err (Sql.Clash.Taken "pairs")))
+    Fail.toResult (() => ((Sql.Example.table.insert (2, None)).save, (Sql.Example.table.insert (1, Some 4)).save)))
+    == ([(2, None), (1, None)], Ok (Ok (), Err (Sql.Clash.Taken "pairs")))
 
 test "Sql: a transaction that throws takes back what it saved; one inside another takes back only its own" :=
   Sql.onModel [] Kept (() => Fail.toResult (() => Throw.toResult Sql.Example.nested))
@@ -172,3 +242,11 @@ test "Sql: a database's rows are read back, and a row that doesn't read is a fai
     == Ok [(2, Some 1), (5, None)]
     ∧ Sql.Example.answering heading [[None, None]] (() => Fail.toResult (() => all.fetch))
       == Err "the database's answer doesn't read: pairs.a: a null, and the type here is not an Option"
+
+test "Sql: on the model an add answers a number no row has, a different one each way, and its sending is recorded" :=
+  let add := Sql.Example.numbered.add (a => (a, Some 5)) |> .then (a => Sql.Example.numbered.change (a, Some a))
+  let saved: Sql.Way → (List (Nat, Option Nat), Result (Result Nat Sql.Clash) Text) := way =>
+    Sql.onModel [(1, None)] way (() => Fail.toResult (() => add.save))
+  saved Kept == ([(2, Some 2), (1, None)], Ok (Ok 2))
+    ∧ saved Reversed == ([(3, Some 3), (1, None)], Ok (Ok 3))
+    ∧ (Sql.onModel [(1, None)] Kept (() => Sql.recording (() => Fail.toResult (() => add.save)))).snd.fst.length == 3

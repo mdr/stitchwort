@@ -120,6 +120,22 @@ theorem List.countLeLength ∀ (xs: List a) (p: a → Bool): List.count xs p ≤
 theorem List.lengthFilterLe ∀ (xs: List a) (p: a → Bool): List.length (List.filter xs p) ≤ List.length xs :=
   rewrite List.lengthFilter xs p then List.countLeLength xs p
 
+--| Changing each element so that it passes a test only if it did before
+--| leaves no more that pass.
+theorem List.lengthFilterMapShrinks ∀ (change: a → a) (passes: a → Bool) (xs: List a)
+    (weaker: ∀ (x: a) => passes (change x) = True → passes x = True):
+    ((xs.map change).filter passes).length ≤ (xs.filter passes).length :=
+  match xs with
+    | [] => byComputing
+    | [head, ..rest] =>
+      let fewer := List.lengthFilterMapShrinks change passes rest weaker
+      match after: passes (change head) with
+        | True => rewrite weaker head after then arithmetic
+        | False =>
+          match passes head with
+            | True => arithmetic
+            | False => fewer
+
 theorem List.lengthFilterLt ∀ (p: a → Bool) (x: a)
     (dropped: p x = False) (xs: List a)
     (member: x ∈ xs):

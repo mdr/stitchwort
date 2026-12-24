@@ -180,9 +180,9 @@ impl Elaborator {
         let params = data.params().len();
         (data.ctors().iter())
             .map(|ctor| {
-                (ctor.fields.iter().zip(&ctor.field_sorts).enumerate())
-                    .map(|(k, ((_, ty), sort))| {
-                        if *sort == Sort::Prop {
+                (ctor.fields.iter().enumerate())
+                    .map(|(k, (_, ty))| {
+                        if !crate::records::described_field(ctor, k) {
                             FieldKind::Proof
                         } else if crate::derive::mentions_group(ty, group) {
                             FieldKind::Holds(self.held(ty, params, params + k, group))
@@ -314,7 +314,7 @@ impl Elaborator {
                     let Some(field) = written.get(c).and_then(|w| w.fields.get(k)) else {
                         continue;
                     };
-                    if ctor.field_sorts[k] == Sort::Prop {
+                    if !crate::records::described_field(ctor, k) {
                         continue;
                     }
                     let what = if union {

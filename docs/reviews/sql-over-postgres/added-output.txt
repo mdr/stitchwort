@@ -1,0 +1,15 @@
+PostgreSQL 18.7 on aarch64-apple-darwin25.6.0, compiled by clang version 21.1.8, 64-bit
+alone: saved, and a number made
+inside a transaction, with a label that uses the number: saved, and a number made
+the two numbers differ: True
+a tracking code already taken: refused: Taken "parcels"
+a later step refused by the database (the label's code is taken): refused: Taken "labels"
+a later step refused before it is sent (a number given for a made column): refused: IsMade "parcels" "id"
+parcels afterwards: SW1, SW2
+labels afterwards: L1 is on SW2
+the model says the same lines, rows kept in order: True
+the model says the same lines, rows reversed: True
+the tables as psql reads them (id|tracking, then code|parcel):
+  1|SW1
+  2|SW2
+  L1|2

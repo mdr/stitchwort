@@ -1,0 +1,13 @@
+namespace K1
+
+import Std (FieldOf)
+
+type W = { grams: Nat }
+type Parcel = { owner: Text, w: W, ok: 1 < 2 }
+def single: FieldOf W Nat := .gram
+def nested: FieldOf Parcel Nat := .w.gram
+def byHand: FieldOf Parcel Nat := Std.FieldOf.then (.w) (.gram)
+def byHand2: FieldOf Parcel Nat := (.w: FieldOf Parcel W).then (.gram)
+def firstBad: FieldOf Parcel Nat := .ww.grams
+def proofStep: FieldOf Parcel Nat := .ok.grams
+def proofLast: FieldOf Parcel (1 < 2) := .ok

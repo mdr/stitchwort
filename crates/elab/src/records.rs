@@ -1139,6 +1139,15 @@ fn record_type(cx: &Ctx, ty: &Value, what: &str) -> Result<(DataId, Vec<Value>)>
     }
 }
 
+/// Whether field `k` of `ctor` is one a description lists and a field
+/// value can name: it holds data, not a proof. The marks' derived
+/// descriptions (`derive_mark.rs`) and a field value's place
+/// (`field_value.rs`) count fields by this one test, so a place always
+/// means the same field to both.
+pub(crate) fn described_field(ctor: &stitchwort_core::globals::Ctor, k: usize) -> bool {
+    ctor.field_sorts[k] != Sort::Prop
+}
+
 /// The error for using `what` (a literal, an update, or `.field`) on a value
 /// whose type is still an unknown.
 fn type_unknown(cx: &Ctx, what: &str) -> Diagnostic {

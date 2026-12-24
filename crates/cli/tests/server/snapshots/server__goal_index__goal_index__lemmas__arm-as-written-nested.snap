@@ -1,0 +1,20 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+11 lemmas, 3 goals without one
+
+arm-as-written-nested goal 1: theorem someTrueGoal1 (p: Option Bool → Prop): p (Some True) := ?
+arm-as-written-nested goal 2: theorem someTrueGoal2 (p: Option Bool → Prop) (o: Option Bool): p o := ?
+arm-as-written-nested goal 3: theorem someNumberGoal1 (p: Option Nat → Prop): p (Some 3) := ?
+arm-as-written-nested goal 4: theorem someNumberGoal2 (p: Option Nat → Prop) (o: Option Nat): p o := ?
+arm-as-written-nested goal 5: no lemma
+arm-as-written-nested goal 6: theorem someTextGoal2 (p: Option Text → Prop) (o: Option Text): p o := ?
+arm-as-written-nested goal 7: theorem singletonGoal1 (p: List Nat → Prop) (x: Nat): p [x] := ?
+arm-as-written-nested goal 8: theorem singletonGoal2 (p: List Nat → Prop) (l: List Nat): p l := ?
+arm-as-written-nested goal 9: theorem pairGoal1 (p: Nat → Char → Prop) (n: Nat) (c: Char): p n c := ?
+arm-as-written-nested goal 10: theorem pairGoal2 (p: Nat → Char → Prop) (n: Nat) (c: Char): p n c := ?
+arm-as-written-nested goal 11: no lemma
+arm-as-written-nested goal 12: theorem expressionGoal2 (p: Text → Prop) (q: Nat → Text) (s: Nat): p (q s) := ?
+arm-as-written-nested goal 13: no lemma
+arm-as-written-nested goal 14: theorem writtenGoal2 (p: Text → Prop) (other: Text) (h: other ≠ "ab"): p other := ?

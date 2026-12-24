@@ -1,0 +1,10 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+4 lemmas, 0 goals without one
+
+local-predicate-goal goal 1: theorem holeGoal1 (p: Nat → Prop) (n: Nat) (h: p n): p n := ?
+local-predicate-goal goal 2: theorem lambdaBoundGoal1 (n: Nat) (p: Nat → Prop) (h: p n): p n := ?
+local-predicate-goal goal 3: theorem inArmsGoal1 (p: Option Bool → Prop): p (Some True) := ?
+local-predicate-goal goal 4: theorem inArmsGoal2 (p: Option Bool → Prop) (o: Option Bool): p o := ?

@@ -233,6 +233,22 @@ A section that starts an expression takes the whole expression: `(.length > 1)` 
 
 An operator with one operand left out is a function of that operand: `(== 'S')` is `c => c == 'S'`, `(> 3)` is `n => n > 3`, and `(10 +)` is `n => 10 + n`. This works for `+ * / % ++ = != == < <= > >= && || in !in <->`, not for `-`: `(- 1)` is the number negative one, so write `(.sub 1)` or `(n => n - 1)`. With no operand at all, an operator is a function of two arguments: `(+)` is `a b => a + b`, and `(&&)` is `a b => a && b`. There is no placeholder for an argument in the middle of an expression: write the lambda.
 
+Where a library asks for a *field* rather than a function, a `FieldOf r a`, the same `.name` is the field itself: its name together with how to read it and how to replace it. That is how a library can know which field you mean (a database's column, a form's input) without its name being written a second time as text:
+
+<!-- snippet: functions.sw#fields -->
+```stitchwort
+type Pet = { name: Text, legs: Nat }
+
+def column (field: FieldOf Pet a): Text := field.at
+
+def renamed (pet: Pet): Pet := (.name: FieldOf Pet Text).put pet "Rex"
+
+test "a section is the field where one is expected" := column (.name) == "name" ∧ column (.legs) == "legs"
+test "a field can replace what it names" := (renamed { name = "Fido", legs = 4 }).name == "Rex"
+```
+
+Only a field the record declares is one (`.weight.grams` for a field of a field): a function called with a dot isn't, and neither is a section with arguments ([syntax.md, A section as a field](../syntax.md#a-section-as-a-field)).
+
 ## Local definitions
 
 A `def` can stand in a block, wherever a `let` can. It sees the variables above it, and can be recursive. It is lifted to a top-level definition named after its owner, so tests and proofs can refer to it from outside:

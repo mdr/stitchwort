@@ -1,0 +1,7 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+1 lemmas, 0 goals without one
+
+rewrite-repeated-near-miss goal 1: theorem confirmedGoal1 (xs: List Nat) (j: Nat) (b: Nat) (r: Nat) (picked: (xs.map double).getOr j 0 = b): b + copies xs j = r := ?

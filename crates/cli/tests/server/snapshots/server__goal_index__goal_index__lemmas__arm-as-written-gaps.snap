@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+9 lemmas, 4 goals without one
+
+arm-as-written-gaps goal 1: def underLambdaGoal1 (p: Option Bool → Nat → Prop): ∀ (n: Nat) => p (Some True) n := ?
+arm-as-written-gaps goal 2: theorem underLambdaGoal2 (p: Option Bool → Nat → Prop) (o: Option Bool) (n: Nat): p o n := ?
+arm-as-written-gaps goal 3: def underLambdaHypothesisGoal1 (p: Option Bool → Prop) (q: Option Bool → Prop): q (Some True) → p (Some True) := ?
+arm-as-written-gaps goal 4: theorem underLambdaHypothesisGoal2 (p: Option Bool → Prop) (q: Option Bool → Prop) (o: Option Bool) (h: q o): p o := ?
+arm-as-written-gaps goal 5: theorem inApplicationGoal1 (p: Option Bool → Prop): p (Some True) := ?
+arm-as-written-gaps goal 6: no lemma
+arm-as-written-gaps goal 7: theorem alternativesGoal1 (p: Option Bool → Prop): p (Some True) := ?
+arm-as-written-gaps goal 8: theorem alternativesGoal2 (p: Option Bool → Prop) (o: Option Bool): p o := ?
+arm-as-written-gaps goal 9: no lemma
+arm-as-written-gaps goal 10: theorem familyGoal2 (p: (n: Nat) → Vec Bool n → Prop) (n: Nat) (v: Vec Bool n): p n v := ?
+arm-as-written-gaps goal 11: theorem familyElementGoal1 (p: (n: Nat) → Vec (Option Bool) n → Prop): p 0 VNil := ?
+arm-as-written-gaps goal 12: no lemma
+arm-as-written-gaps goal 13: no lemma
