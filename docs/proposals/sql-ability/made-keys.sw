@@ -122,6 +122,7 @@ def Parcels.table: Sql.Table Depot Parcel := {
   key = Parcels.id.unique,
   unique = [Parcels.tracking.unique],
   referredBy = [Depot.eventOf.back],
+  made = Some Parcels.id,
   rows = .parcels,
   put = depot rows => { depot | parcels = rows },
   stored = depot rows => byComputing
@@ -136,21 +137,19 @@ def Events.table: Sql.Table Depot Event := {
   whole = event => byComputing,
   key = Events.id.unique,
   references = [Depot.eventOf.out],
+  made = Some Events.id,
   rows = .events,
   put = depot rows => { depot | events = rows },
   stored = depot rows => byComputing
 }
 
-def Parcels.made: Sql.Made Depot Parcel := Parcels.table.makes Parcels.id
-def Events.made: Sql.Made Depot Event := Events.table.makes Events.id
-
 --| Books a parcel and its first event, saved together or not at all:
 --| the parcel's number.
 def book (tracking: Text): {Db Depot, Fail, Throw Sql.Clash} Nat := transaction (() =>
-  match save (Parcels.made.insert (id => { id, tracking })) with
+  match save (Parcels.table.add (id => { id, tracking })) with
     | Err clash => Throw.throw clash
     | Ok parcel =>
-      match save (Events.made.insert (id => { id, parcel, kind = "booked" })) with
+      match save (Events.table.add (id => { id, parcel, kind = "booked" })) with
         | Err clash => Throw.throw clash
         | Ok _ => parcel)
 
