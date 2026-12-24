@@ -380,7 +380,7 @@ def main (): {IO, Fail} () :=
     | Err why => Fail.fail why
 ```
 
-It has two commands. `apply` runs the files not yet run on the real database, each in a transaction, and records each with a hash of its text. When a file fails, `apply` names it and the statement, shows what PostgreSQL said, and stops, and nothing of that file is kept. `schema` runs all the files on a scratch database and writes `Schema.current` from what they made. In a project it writes a file of its own, which the service imports; here it is pasted into the one file. Nothing applies migrations when the service starts.
+It has two commands. `apply` runs the files not yet run on the real database, each in a transaction, and records each with a hash of its text. When a file fails, `apply` names it and the statement, shows what PostgreSQL said, and stops, and nothing of that file is kept. `schema` runs all the files on a scratch database and writes `Schema.current` from what they made. In a project it writes a file of its own, which the service imports, `import Workshop.Schema (Schema)` for the namespace `Workshop.Schema`; here it is pasted into the one file. Nothing applies migrations when the service starts.
 
 **A conflict.** Every transaction is serializable, the strictest level, so its body can be read as if it ran alone. The price is that PostgreSQL may refuse one whose reads another transaction has made stale. `overPostgres` then runs the body again from its beginning, 3 times at most unless you give `tries`. That is safe because the body can do nothing but ask the database, refuse and fail. When the tries are used up it is a `Fail`, and nothing of the body is saved.
 
@@ -828,6 +828,57 @@ theorem finishedKeeps ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (be
 `Sql.keeps Shop.Charged shop way body` says that `body`, begun in `shop`, keeps the rule while others use the database too. `Sql.outcome` turns a refusal and a failure of the handler into values, so that what is left uses only the database: it is `Fail.toResult (() => Throw.toResult …)` of it and no more. For a handler that reads the clock, write `Sql.outcomeAt now (() => …)`, which stops the clock at `now`.
 
 Each proof follows its handler. `booked` splits on what the add was answered, and `Sql.Add.onModelSaved` turns a saved one into what `bookCharged` asks. `finished` opens the transaction, which is the two lines with `Sql.Closed.aroundIs`, then splits on the row found and on the write. (In a transaction with two adds, the second is answered `way.next`: [sql-keeps-numbers.sw](../../examples/accept/sql-keeps-numbers.sw).) Where nothing was written the shop is as it was, which is `before`. A handler that answers one clash differently, as `hired` does, needs an arm for each here too: `Err (Taken _) => before`, then `Err _ => before`.
+
+**A rule kept by looking first.** Many rules of this kind are kept by a handler that asks whether anything is in the way, and writes if the answer is no. Say that no bicycle may have two jobs waiting:
+
+<!-- snippet: workshop.sw#look-first -->
+```stitchwort
+--| The jobs of a bicycle that aren't done.
+def waitingFor (bike: Text): Sql.Query Shop Job := Jobs.table.all |> .whereIs .bike bike |> .whereIs .done False
+
+--| Books a bicycle in, unless it is in already.
+def bookedOnce (booking: Booking): {Sql Shop, Fail, Throw ApiError} Response := Sql.transaction (() =>
+  if (waitingFor booking.bike).any.fetch then Http.refuse Status.conflict "already_in" "that bicycle is here already"
+  booked booking)
+
+--| No bicycle has two jobs waiting.
+def Shop.Once (shop: Shop): Prop := ∀ (a b ∈ shop.jobs) => a.done = False → b.done = False → a.bike = b.bike → a = b
+```
+
+The proof needs what the answer no says of the table, and `notAny` gives it: no row passes all the tests of the query. It takes the answer, that the job is in the table, and a proof for each `.where`, in order, with `()` to end them. Together they are impossible.
+
+<!-- snippet: workshop.sw#look-first-keeps -->
+```stitchwort
+--| Booking keeps the rule when the query found no job waiting.
+theorem bookOnce ∀ (shop after: Shop) (bike owner: Text) (id: Nat) (before: shop.Once)
+    (none: (waitingFor bike).any.value shop = False) (done: (book bike owner).Allows shop (Ok (id, after))):
+    after.Once :=
+  let free: ∀ (job ∈ shop.jobs) => job.done = False → job.bike ≠ bike := job member open same =>
+    (waitingFor bike).notAny none member (Sql.isFinds .bike job same, Sql.isFinds .done job open, ())
+  rewrite (book bike owner).savedIs shop id after done then
+    (a inA b inB openA openB same =>
+      match inA, inB with
+        | Inl isA, Inl isB => rewrite <- isA, <- isB
+        | Inl isNew, Inr old => Void.impossible (free b old openB (rewrite <- isNew at same then same.flipped))
+        | Inr old, Inl isNew => Void.impossible (free a old openA (rewrite <- isNew at same then same))
+        | Inr oldA, Inr oldB => before a oldA b oldB openA openB same)
+
+theorem bookedOnceKeeps ∀ (shop: Shop) (way: Sql.Way) (booking: Booking) (before: shop.Once):
+    Sql.keeps Shop.Once shop way (Sql.outcome (() => bookedOnce booking)) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match none: (waitingFor booking.bike).any.value shop with
+          | True => before
+          | False =>
+            match ran: (book booking.bike booking.owner).onModel way shop with
+              | Ok (id, after) =>
+                bookOnce shop after booking.bike booking.owner id before none
+                  (Sql.Add.onModelSaved _ way shop after id ran)
+              | Err clash => before
+```
+
+`Sql.isFinds` is the proof for a `.whereIs`, and `Sql.isNullFinds` for a `Sql.isNull`. For a comparison, rewrite with its law, such as `Sql.atMostHoldsNat` or `Sql.atMostHoldsDate`: [sql-none-found.sw](../../examples/accept/sql-none-found.sw) does it for days that may not overlap. With one proof missing the error lists the tests. A handler that fetched the rows, or the first of them, has `fetchNone` and `firstNone`, and gives what they say to `noneFound`.
 
 **With no transaction** round a read and a write there is a *gap* between them. Others may change the shop there, so the proof has to go on from any shop that keeps the rule, and not from the one that was read. Where the write rests on what was read, that often can't be done, and that is how the mistake is found: [sql-keeps-race.sw](../../examples/accept/sql-keeps-race.sw) has a handler that keeps its rule only with its transaction. Where it can, the proof gives a pair at the gap: that the rule holds there, and what happens from any later shop. [sql-keeps.sw](../../examples/accept/sql-keeps.sw) has such a proof, with a call to another service in the gap.
 

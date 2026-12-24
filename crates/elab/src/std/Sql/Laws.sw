@@ -13,6 +13,14 @@ theorem Sql.isSound ∀ [auto stored: Sql.Stored a] [auto eq: DecEq a] (of: Fiel
       match same: of.get r == x with
         | True => DecEq.sound same
 
+--| A row with `x` in the column passes `(Sql.is x).on field`: the other half
+--| of [`Sql.isSound`], for a value that isn't null.
+theorem Sql.isFinds ∀ [auto stored: Sql.Stored a] [auto eq: DecEq a] [x: a] (of: FieldOf row a) (r: row)
+    (same: of.get r = x)
+    [auto present: (stored.write x).isNull = False]:
+    ((Sql.is x).on of).holds r = True :=
+  rewrite same, present, DecEq.refl x
+
 --| A row passes the opposite of a condition only if it fails the
 --| condition. The reverse is false: a row for which the condition is
 --| unknown passes neither.
@@ -112,6 +120,47 @@ theorem Sql.Query.whereMeans ∀ (query: Sql.Query db row) (condition: Sql.Condi
     (same: ∀ (r: row) => condition.holds r = plain r) (state: db):
     (query.whereThat condition).rows state = (query.rows state).filter plain :=
   List.filterCong (query.rows state) condition.holds plain same
+
+--| The rows that pass every one of the tests, taken one test after another.
+def Sql.passing (rows: List row) (tests: List (row → Bool)): List row :=
+  tests.foldLeft rows (left asked => left.filter asked)
+
+--| That a row passes every one of the tests: for the tests of a query, a
+--| proof for each of its conditions, in order, as `(first, second, ())`.
+def Sql.PassesAll: (tests: List (row → Bool)) → (r: row) → Prop
+  | [], _ => Unit
+  | [asked, ..rest], r => asked r = True ∧ Sql.PassesAll rest r
+
+--| A row that passes every test is among those that do.
+theorem Sql.passingFinds ∀ (rows: List row) (tests: List (row → Bool)) (r: row)
+    (member: r ∈ rows)
+    (passes: Sql.PassesAll tests r):
+    r ∈ Sql.passing rows tests :=
+  match tests with
+    | [] => member
+    | [asked, ..rest] =>
+      Sql.passingFinds (rows.filter asked) rest r (List.memFilterIntro rows asked member passes.left) passes.right
+
+--| That the rows a query found are those of `rows` that pass its tests. It is
+--| found by computing for a query made from a table with `.where` and the
+--| others like it.
+type Sql.Narrows (row: Type) (found: List row) (passing: List row): Prop = {
+  same: found = passing
+}
+
+--| Finds a [`Sql.Narrows`] by comparing the two.
+instance Sql.decNarrows (rows: List row): Decidable (Sql.Narrows row rows rows) :=
+  { holds = True, sound = yes => { same = byComputing }, complete = given => byComputing }
+
+--| A query that found nothing: no row of the table passes all its tests.
+theorem Sql.Query.noneFound ∀ [rows: List row] [state: db] [r: row] (query: Sql.Query db row)
+    (none: query.rows state = [])
+    (member: r ∈ rows)
+    [auto narrows: Sql.Narrows row (query.rows state) (Sql.passing rows (query.tests state))]
+    (passes: Sql.PassesAll (query.tests state) r):
+    Void :=
+  let found := Sql.passingFinds rows (query.tests state) r member passes
+  rewrite <- narrows.same, none at found then found
 
 --| A table's query means the table's rows.
 theorem Sql.Table.allMeans ∀ (table: Sql.Table db row) (state: db): table.all.rows state = table.rows state :=

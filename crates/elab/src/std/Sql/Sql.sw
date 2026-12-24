@@ -1186,11 +1186,14 @@ theorem Sql.Table.settleIs ∀ (table: Sql.Table db row) (state after: db) (new:
 --| A query on one table that may still be narrowed: what is sent, and the
 --| rows it means on the model. `rows` is in the model's order, which the
 --| database doesn't promise: what a server may answer is
---| [`Sql.Query.Allows`].
+--| [`Sql.Query.Allows`]. `tests` is what each condition asks of a row, in
+--| the order of `conditions`; `rows` doesn't read it, and the laws about a
+--| query that found nothing do ([`Sql.Query.noneFound`]).
 type Sql.Query (db: Type) (row: Type) = {
   table: Text,
   columns: List Text,
   conditions: List (List Sql.Piece),
+  tests: db → List (row → Bool) := (state => []),
   rows: db → List row,
   read: List Sql.Cell → Result row Sql.Unread
 }
@@ -1202,6 +1205,7 @@ def Sql.Table.all (table: Sql.Table db row): Sql.Query db row :=
 --| The rows the condition is true of.
 def Sql.Query.whereThat (query: Sql.Query db row) (condition: Sql.Condition row): Sql.Query db row := { query |
   conditions = query.conditions ++ [condition.pieces],
+  tests = state => query.tests state ++ [condition.holds],
   rows = state => (query.rows state).filter condition.holds
 }
 
