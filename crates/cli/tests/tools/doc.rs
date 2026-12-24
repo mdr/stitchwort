@@ -128,16 +128,13 @@ fn a_library_name_shows_header_doc_location_and_theorems() {
         .expect("a theorems section");
     assert!(heading.ends_with(" mention it; 8 shown"), "{heading}");
     let at = lines.iter().position(|l| l == heading).unwrap();
-    assert!(
-        lines[at + 1].starts_with("  List.filterMapSome  "),
-        "{}",
-        lines[at + 1]
-    );
+    let some = (lines[at + 1..at + 9].iter())
+        .find(|l| l.starts_with("  List.filterMapSome  "))
+        .unwrap_or_else(|| panic!("{out}"));
     // The parameters only later ones use are left out of a statement.
     assert!(
-        lines[at + 1].ends_with("xs.filterMap (x => Some (f x)) = xs.map f"),
-        "{}",
-        lines[at + 1]
+        some.ends_with("xs.filterMap (x => Some (f x)) = xs.map f"),
+        "{some}"
     );
     assert!(lines[at + 9].starts_with("  all "), "{}", lines[at + 9]);
     assert!(
@@ -176,17 +173,13 @@ fn the_json_contract() {
         (theorems["command"].as_str().unwrap())
             .starts_with("stitchwort search 'List.filterMap' --theorems --limit ")
     );
-    let first = &theorems["shown"][0];
-    assert_eq!(first["name"], "Std.List.filterMapSome");
-    assert_eq!(first["file"], "std/List/Map.sw");
-    assert_eq!(first["group"], "rewrite");
+    let some = (theorems["shown"].as_array().unwrap().iter())
+        .find(|t| t["name"] == "Std.List.filterMapSome")
+        .unwrap_or_else(|| panic!("{theorems}"));
+    assert_eq!(some["file"], "std/List/Map.sw");
+    assert_eq!(some["group"], "rewrite");
     // The JSON keeps the whole type.
-    assert!(
-        first["type"]
-            .as_str()
-            .unwrap()
-            .starts_with("∀ [a b: Type] ")
-    );
+    assert!(some["type"].as_str().unwrap().starts_with("∀ [a b: Type] "));
     // `--theorems N` caps the list, and the total stays.
     let (_, three) = json(&["List.filterMap", "--theorems", "3"]);
     assert_eq!(three["theorems"]["shown"].as_array().unwrap().len(), 3);
@@ -267,75 +260,75 @@ fn without_theorems_nothing_is_checked() {
     let _ = std::fs::remove_dir_all(&cwd);
 }
 
-/// §5.5: the ranking on the three names the proposal names. The groups are
-/// `rewrite` (named after it, an equation headed by it), `named`, `other`;
-/// within a group, search's own order.
+/// §5.5, SW-8276: those named after it come first, and of those the ones that
+/// most of std's files use. So the common ones are among the 8 that `doc`
+/// shows, whatever is added to std: a new lemma is used nowhere yet.
 #[test]
-fn theorems_are_ranked_for_filter_map_map_and_add() {
-    let (_, report) = json(&["List.filterMap", "--theorems", "40"]);
+fn the_most_used_theorems_come_first() {
+    let common = [
+        (
+            "List.map",
+            &[
+                "List.memMap",
+                "List.lengthMap",
+                "List.mapMap",
+                "List.mapAppend",
+            ][..],
+        ),
+        ("List.filter", &["List.memFilter", "List.filterAppend"]),
+        ("List.length", &["List.lengthAppend", "List.lengthMap"]),
+        // `+` is it, so statements written with `+` count.
+        ("Nat.add", &["Nat.addZero", "Nat.addComm", "Nat.addAssoc"]),
+        ("Map.get", &["Map.getInsert", "Map.getInsertOther"]),
+    ];
+    for (name, wanted) in common {
+        let (_, report) = json(&[name]);
+        let theorems = shown(&report);
+        assert_eq!(theorems.len(), 8);
+        for wanted in wanted {
+            assert!(
+                theorems
+                    .iter()
+                    .any(|(n, _)| n.strip_prefix("Std.") == Some(wanted)),
+                "{wanted} isn't among the first of {name}: {theorems:?}"
+            );
+        }
+    }
+}
+
+/// SW-8276: theorems that nothing in std uses don't push down the ones it
+/// does, however plain and well named they are.
+#[test]
+fn a_new_theorem_does_not_push_down_the_common_ones() {
+    let dir = folder("new-theorems");
+    let mut text = "import Std (List, Nat)\n".to_string();
+    for i in 0..10 {
+        text.push_str(&format!(
+            "\ntheorem mapEmpty{i} ∀ (f: Nat → Nat): List.map [] f = [] := byComputing\n"
+        ));
+    }
+    std::fs::write(dir.join("new.sw"), text).unwrap();
+    let file = dir.join("new.sw");
+    let (_, before) = json(&["List.map"]);
+    let (_, after) = json(&["List.map", file.to_str().unwrap()]);
+    assert_eq!(shown(&before), shown(&after));
+    let total = |report: &Value| report["theorems"]["total"].as_u64().unwrap();
+    assert_eq!(total(&before) + 10, total(&after));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// §5.5: the groups. `rewrite` is named after it, an equation headed by it;
+/// `named` is named after it; `other` is the rest, and comes last.
+#[test]
+fn theorems_are_grouped_by_what_they_say() {
+    let (_, report) = json(&["List.filterMap", "--theorems", "400"]);
     let theorems = shown(&report);
-    // 12 rewrites named after it, in search's order, then the other
-    // theorems named after it, then the rest (the digit lemma).
-    let rewrites: Vec<&str> = theorems
-        .iter()
-        .filter(|(_, g)| *g == "rewrite")
-        .map(|(n, _)| *n)
-        .collect();
-    assert_eq!(
-        rewrites,
-        [
-            "Std.List.filterMapSome",
-            "Std.List.filterMapMap",
-            "Std.List.filterMapAppend",
-            "Std.List.filterMapIf",
-            "Std.List.filterMapAll",
-            "Std.List.filterMapNone",
-            "Std.List.filterMapCong",
-            "Std.List.filterMapCongMem",
-            "Std.List.filterMapMapSelf",
-            "Std.List.filterMapSomeMem",
-            "Std.List.filterMapAgree",
-            "Std.List.filterMapOnly",
-        ]
-    );
     let group_of = |name: &str| theorems.iter().find(|(n, _)| *n == name).map(|(_, g)| *g);
+    assert_eq!(group_of("Std.List.filterMapAppend"), Some("rewrite"));
     assert_eq!(group_of("Std.List.memFilterMapElim"), Some("named"));
     assert_eq!(group_of("Std.Char.toTextDigits"), Some("other"));
-    // Groups come in order.
-    let order: Vec<&str> = theorems.iter().map(|(_, g)| *g).collect();
-    let mut sorted = order.clone();
-    sorted.sort_by_key(|g| ["rewrite", "named", "other"].iter().position(|x| x == g));
-    assert_eq!(order, sorted);
-
-    // `List.map`: 66 of its theorems are named after it, so the cap matters.
-    let (_, report) = json(&["List.map", "--theorems", "14"]);
-    let theorems = shown(&report);
-    assert!(theorems.len() == 14 && report["theorems"]["total"].as_u64().unwrap() > 100);
-    assert!(theorems.iter().all(|(_, g)| *g == "rewrite"));
-    let names: Vec<&str> = theorems.iter().map(|(n, _)| *n).collect();
-    assert_eq!(
-        names[..3],
-        [
-            "Std.List.mapId",
-            "Std.List.mapGetOr",
-            "Std.List.mapReplicate"
-        ]
-    );
-    assert!(names.contains(&"Std.List.mapMap"), "{names:?}");
-    assert!(names.contains(&"Std.List.mapAppend"), "{names:?}");
-
-    // `Nat.add`: `+` is it, so statements written with `+` count.
-    let (_, report) = json(&["Nat.add", "--theorems", "12"]);
-    let theorems = shown(&report);
-    assert!(report["theorems"]["total"].as_u64().unwrap() > 250);
-    assert!(theorems.iter().all(|(_, g)| *g == "rewrite"));
-    let names: Vec<&str> = theorems.iter().map(|(n, _)| *n).collect();
-    assert_eq!(
-        names[..3],
-        ["Std.Nat.addZero", "Std.Nat.zeroAdd", "Std.Nat.addOne"]
-    );
-    assert!(names.contains(&"Std.Nat.addComm"), "{names:?}");
-    assert!(names.contains(&"Std.Nat.addAssoc"), "{names:?}");
+    let named = theorems.iter().take_while(|(_, g)| *g != "other").count();
+    assert!(theorems[named..].iter().all(|(_, g)| *g == "other"));
 }
 
 /// A project of three namespaces: `Shapes`, `Shapes.Tests` (which uses it)

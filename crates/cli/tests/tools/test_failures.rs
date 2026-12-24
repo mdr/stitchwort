@@ -326,6 +326,35 @@ fn a_failed_test_is_followed_through_its_branches() {
     assert_eq!(shown, run(&dir, &["--no-cache", "--reference"]));
 }
 
+/// SW-8281: a false `∈`, `∉` or `contains` shows the item and the collection.
+const MEMBERS: &str = r##"import Std (List, Map, Nat, NonEmptyList, Set, Text)
+
+def primes: List Nat := [2, 3, 5]
+def isPrime (n: Nat): Bool := n ∈ primes
+def ages: Map Text Nat := [("ann", 41), ("bob", 7)].toMap
+
+test "in a literal" := 3 ∈ [1, 2]
+test "in a definition" := 4 ∈ primes
+test "in a helper" := isPrime 3 && isPrime (2 + 2)
+test "of a list" := [2, 9].all (n => n ∈ primes)
+test "in a set" := 3 ∈ [1, 2].toSet
+test "in a map" := "cat" ∈ ages
+test "in a non-empty list" := 3 ∈ NonEmptyList.singleton 1
+test "in none" := 3 ∈ ([]: List Nat)
+test "contains" := primes.contains (2 * 2)
+test "not in" := 2 ∉ primes
+test "not in a set" := 2 ∉ [1, 2].toSet
+test "in, and more" := 2 ∈ primes ∧ 9 ∈ primes
+"##;
+
+#[test]
+fn a_failed_membership_shows_the_collection() {
+    let dir = folder_with("members", MEMBERS);
+    let shown = run(&dir, &["--no-cache"]);
+    insta::assert_snapshot!("failed_members", shown);
+    assert_eq!(shown, run(&dir, &["--no-cache", "--reference"]));
+}
+
 /// SW-3736: a failing `match` shows the comparison of the arm that ran,
 /// as a comparison written outside the `match` does.
 const MATCHES: &str = r##"import Std (List, Result)
