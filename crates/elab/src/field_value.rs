@@ -9,9 +9,11 @@
 //! Where the expected type is a function type or still unknown, a section
 //! is elaborated as it always was.
 //!
-//! No kernel term is built here. A field is elaborated as the source a
-//! user could have written, checked against the expected type like any
-//! other expression:
+//! A field is elaborated as source, checked against the expected type like
+//! any other expression, with one part a user can't write: the stamp
+//! (`Std.FieldOf.Genuine`, an abstract type), which is why a field can't
+//! be built or changed by hand ([`stamp`], the one kernel term built
+//! here).
 //!
 //! ```text
 //! .owner         { steps = [{ place = 0, name = "owner" }],
@@ -19,7 +21,8 @@
 //!                  put = r x => { r | owner = x },
 //!                  putGet = r x => byComputing,
 //!                  getPut = r => byComputing,
-//!                  putPut = r x y => byComputing }
+//!                  putPut = r x y => byComputing,
+//!                  genuine = <the stamp> }
 //! .weight.grams  Std.FieldOf.then (.weight) (.grams)
 //! ```
 //!
@@ -48,6 +51,15 @@ use crate::{Elaborator, Global};
 
 /// The library's function that joins two fields, by its full name.
 const THEN: &str = "Std.FieldOf.then";
+
+/// The stamp of a field written as a section, `Std.FieldOf.Genuine`'s one
+/// constructor, as the generated literal names it. Users can't write the
+/// name, so no expression of theirs reaches [`stamp`]; the constructor
+/// itself is abstract, and naming it outside the library is `E-ABSTRACT`.
+pub(crate) const STAMP: &str = "%genuine";
+
+/// The library's type of stamps, by its full name.
+const GENUINE: &str = "Std.FieldOf.Genuine";
 
 /// The hidden parameters of the generated `put` and proofs. Users can't
 /// write the names, so they never capture one of theirs.
@@ -135,6 +147,24 @@ pub(crate) fn section(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Opt
             .map_err(|error| error.with_note(as_field_note(name)))?
     };
     Ok(Some(term))
+}
+
+/// [`STAMP`] checked against `expected`: the stamp's constructor, which
+/// has no fields. The one kernel term this file builds; its type, which
+/// says the steps, getter and setter it vouches for, is the type of the
+/// `genuine` field of the literal it is written in, so the kernel checks
+/// it against the literal's own `steps`, `get` and `put`.
+pub(crate) fn stamp(cx: &Ctx, expected: &Value) -> Result<Term> {
+    if let Some((Global::Data(genuine), _)) = cx.e.scope.get(GENUINE)
+        && matches!(force(&cx.g(), expected.clone())?, Value::Data(d, _) if d == genuine)
+    {
+        return Ok(Term::ctor(genuine, 0, Vec::new()));
+    }
+    Err(
+        Diagnostic::error("E-INTERNAL", "internal error: a field's stamp out of place")
+            .with_label(cx.span, "here")
+            .with_note("this is a bug in the compiler, not in your program"),
+    )
 }
 
 /// A field section whose record nothing ever says.
@@ -512,6 +542,7 @@ impl Build<'_> {
                 self.name("putPut"),
                 self.lam(&[RECORD, VALUE, OTHER], computing()),
             ),
+            (self.name("genuine"), self.var(STAMP)),
         ];
         Expr::Record {
             base: None,

@@ -1,0 +1,14 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `honest.steps` here, but `[{ place = 1, name = "sender" }]` is expected
+    ╭─[ reject/field-value-forged-stamp.sw:18:13 ]
+    │
+ 18 │   genuine = honest.genuine
+    │             ───────┬──────  
+    │                    ╰──────── this has the `found` type below
+    │ 
+    │ Note: expected: FieldOf.Genuine Parcel Text [{ place = 1, name = "sender" }] Parcel.owner (record x => { record | owner = x })
+    │          found: FieldOf.Genuine Parcel Text honest.steps honest.get honest.put
+────╯

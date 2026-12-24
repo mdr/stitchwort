@@ -166,9 +166,10 @@ sketch above. All **[run]** with the lane's compiler.
   `r` isn't known yet the section waits, as a section waits for its
   argument's type. Where the expected type is a function type or unknown,
   nothing changes. `Field.of` was not built: nothing needs it.
-- **Refused**: a name that isn't a field, a function called with a dot,
-  a section with arguments, a proof field, a type that isn't a record
-  (shared fields of a union included), all `E-NOT-A-FIELD`; a field of
+- **Refused**: a name that isn't a field (at any step, with "did you
+  mean"), a function called with a dot, a section with arguments, a proof
+  field, a `new` type's `.value`, a type that isn't a record (shared
+  fields of a union included), all `E-NOT-A-FIELD`; a field of
   the wrong type, `E-TYPE-MISMATCH`; a field a later field's type
   mentions, `E-RECORD-UPDATE`. A library that wants only a record's own
   field asks `[auto plain: field.steps.length = 1]` (`E-AUTO-FALSE`).
@@ -198,4 +199,25 @@ mark `@[sql.name "weight_g"]` on the field would be the same list written
 at the declaration, once declared marks exist); `Sql.Shape.with` takes the
 field (`.with (.id)`); and `Sql.Table.whole`, which exists to catch a
 column reading the wrong field, has less to catch, since a field's getter
-and name can no longer disagree.
+and name can't disagree (below).
+
+**A field can't be built by hand (the review's finding 3, SW-8022).**
+`FieldOf` was first a plain record, so `{ honest | steps = [{ place = 1,
+name = "sender" }] }` checked. Making it `abstract` would stop that at a
+cost that isn't paid ([`abstract-cost/`](field-values/abstract-cost/), a
+two-namespace project, **[run]** on batch 34's compiler): every function
+of an abstract type's home is sealed, so `owner.read p = p.owner` for a
+variable `p` is `E-REFL`, and the home can't state the lemma, one per
+field of every record. What is built is the stamp of
+[computing-through-abstract.md](computing-through-abstract.md) (SW-8036,
+option 0): `FieldOf` stays an ordinary record with one more field,
+`genuine: FieldOf.Genuine r a steps get put`, of an abstract type with one
+constructor. The compiler's rule writes the stamp for a section;
+`FieldOf.then` gets its own from `FieldOf.Genuine.then`, the home's one
+function. **[run]**: reads, puts and names compute by `byComputing` on a
+variable record (`examples/accept/field-value.sw`), and five forgeries are
+refused (`examples/reject/field-value-forged-*.sw`): an update of `steps`
+and a field value of `.steps` (`E-RECORD-UPDATE`), another field's stamp
+(`E-TYPE-MISMATCH`), the constructor by hand and a `match` on a stamp
+(`E-ABSTRACT`). No theorem of the library shows the stamp's constructor,
+so the unifier has nothing to fill one in from (that note's finding 1).

@@ -9,5 +9,7 @@ expression: output
    │                                    ──┬─  
    │                                      ╰─── a field is expected here
    │ 
-   │ Note: the fields of `Parcel`: `owner`, `sender`
+   │ Note 1: did you mean `owner`?
+   │ 
+   │ Note 2: the fields of `Parcel`: `owner`, `sender`
 ───╯

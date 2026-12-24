@@ -1935,6 +1935,9 @@ pub(super) fn check_value_against(
             cx.in_lambda(|cx| typed_lambda(cx, name, Icit::Explicit, ann, body, dom, cod))
         }
         (Expr::Lam(names, _, span), _) => lambda_at_non_function(cx, expr, names, *span, &expected),
+        (Expr::Var(name), _) if name.text == crate::field_value::STAMP => {
+            crate::field_value::stamp(cx, &expected)
+        }
         (Expr::Var(name), Value::Eq(_, a, b)) if by_computing(cx, name) => {
             rfl_against_equation(cx, name, (a, b), &expected)
         }

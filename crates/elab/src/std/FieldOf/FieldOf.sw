@@ -5,9 +5,9 @@ import Described.Shape (SRecord)
 --| it needs to know *which* field as well as what it holds: a database's
 --| column, a form's input, the place of a problem in a request.
 --|
---| Nobody builds one from parts. Where a `FieldOf r a` is expected, the
---| getter section `.owner` is the field, and `.weight.grams` is a field of
---| a field:
+--| A field is written as a section, not built from parts. Where a
+--| `FieldOf r a` is expected, the getter section `.owner` is the field, and
+--| `.weight.grams` is a field of a field:
 --|
 --|   import Std (FieldOf)
 --|
@@ -23,10 +23,18 @@ import Described.Shape (SRecord)
 --|   test "and reads and replaces it" :=
 --|     (lighter { owner = "ada", weight = { grams = 1200 } }).weight.grams == 0
 --|
---| The name can't be misspelt or paired with another field's getter, since
---| both come from the one `.owner`; renaming the field is an error at each
---| use. Only a record's own field is one: a function called with a dot
---| (`.seatId`) isn't, nor is a field that a later field's type mentions.
+--| Written as a section, the name can't be misspelt or paired with another
+--| field's getter, since both come from the one `.owner`; renaming the
+--| field is an error at each use. Only a record's own field is one: a
+--| function called with a dot (`.seatId`) isn't, nor is a `new` type's
+--| `.value`, nor a field that a later field's type mentions.
+--|
+--| That holds for every `FieldOf` there is. Its parts are read like any
+--| record's, and a proof computes through them (`(.owner: FieldOf Parcel
+--| Text).get parcel` is `parcel.owner` by `byComputing`), but none can be
+--| made or changed by hand: its last part, `genuine`, is a stamp
+--| ([`FieldOf.Genuine`]) that only a section and [`FieldOf.then`] can
+--| give, and whose type says which steps, getter and setter it is for.
 --|
 --| A `FieldOf` carries the proofs that `get` and `put` are of the same
 --| field ([`FieldOf.putGet`], [`FieldOf.getPut`], [`FieldOf.putPut`]), so
@@ -38,16 +46,37 @@ import Described.Shape (SRecord)
 --| the record's declaration writes it.
 type FieldOf.Step = { place: Nat, name: Text }
 
+--| The stamp on a field value: it says that `steps`, `get` and `put` are
+--| the name, the getter and the setter of one field of `r`. It is abstract,
+--| and nothing a program can write makes one: the compiler stamps a field
+--| written as a section (`.owner`), and [`FieldOf.then`] stamps a field of
+--| a field from the stamps of its two halves. So a `FieldOf` can't be built
+--| from parts, and changing its `steps`, `get` or `put` in an update is
+--| refused, since no stamp for the changed parts can be given. Write the
+--| field as a section instead: `.owner`, or `.weight.grams`.
+abstract type FieldOf.Genuine (r: Type) (a: Type) (steps: List FieldOf.Step) (get: r → a) (put: r → a → r) =
+  | Checked
+
+--| The stamp of a field of a field, from the stamps of the two.
+def FieldOf.Genuine.then [steps: List FieldOf.Step] [get: r → a] [put: r → a → r] [steps': List FieldOf.Step]
+    [get': a → b] [put': a → b → a]
+    (outer: FieldOf.Genuine r a steps get put)
+    (inner: FieldOf.Genuine a b steps' get' put'):
+    FieldOf.Genuine r b (steps ++ steps') (get' ∘ get) (record x => put record (put' (get record) x)) :=
+  FieldOf.Genuine.Checked
+
 --| A field of `r` holding an `a`: the `steps` to it, outermost first (one
 --| for `.owner`, two for `.weight.grams`), how to read it, how to replace
---| it, and the proofs that the two agree.
+--| it, the proofs that the two agree, and the stamp that says these are
+--| one field's ([`FieldOf.Genuine`]).
 type FieldOf (r: Type) (a: Type) = {
   steps: List FieldOf.Step,
   get: r → a,
   put: r → a → r,
   putGet: ∀ (record: r) (x: a) => get (put record x) = x,
   getPut: ∀ (record: r) => put record (get record) = record,
-  putPut: ∀ (record: r) (x y: a) => put (put record x) y = put record y
+  putPut: ∀ (record: r) (x y: a) => put (put record x) y = put record y,
+  genuine: FieldOf.Genuine r a steps get put
 }
 
 --| A field of a field: `outer.then inner` reads `inner` of what `outer`
@@ -78,7 +107,8 @@ def FieldOf.then (outer: FieldOf r a) (inner: FieldOf a b): FieldOf r b := {
       _ = outer.put record (inner.put (inner.put (outer.get record) x) y) :=
         outer.putPut record (inner.put (outer.get record) x) (inner.put (inner.put (outer.get record) x) y)
       _ = outer.put record (inner.put (outer.get record) y) :=
-        Eq.cong (z => outer.put record z) (inner.putPut (outer.get record) x y)
+        Eq.cong (z => outer.put record z) (inner.putPut (outer.get record) x y),
+  genuine = outer.genuine.then inner.genuine
 }
 
 --| The names on the way to the field, outermost first, as the source

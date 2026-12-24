@@ -40,6 +40,13 @@ test "its place, and so the name a format gives it" :=
 theorem putThenGet ∀ (field: FieldOf r a) (record: r) (x: a): field.get (field.put record x) = x :=
   field.putGet record x
 
+-- A proof computes through a field's parts, for any record.
+theorem ownerReads ∀ (p: Parcel): owner.get p = p.owner := byComputing
+
+theorem gramsReads ∀ (p: Parcel): grams.get p = p.weight.grams := byComputing
+
+theorem gramsReplaces ∀ (p: Parcel) (n: SafeNat): (grams.put p n).weight.grams = n := byComputing
+
 -- The record is told by a later argument: the section waits for it.
 def read (field: FieldOf r a) (record: r): a := field.get record
 

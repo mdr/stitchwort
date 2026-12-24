@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABSTRACT] Error: `Genuine` is abstract: it can't be built by hand outside `Std.FieldOf.Genuine`
+    ╭─[ reject/field-value-forged-constructor.sw:18:13 ]
+    │
+ 18 │   genuine = FieldOf.Genuine.Checked
+    │             ───────────┬───────────  
+    │                        ╰───────────── builds a `Genuine` from its representation
+    │ 
+    │ Note 1: outside `Std.FieldOf.Genuine`, a `Genuine` is made, read and changed with its functions: `Genuine.then`
+    │ 
+    │ Note 2: if none of them does what you need, a function is missing from `Genuine`'s library: add it in `Std.FieldOf.Genuine`, stated with `Genuine`'s functions only
+────╯
