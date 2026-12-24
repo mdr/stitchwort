@@ -898,7 +898,9 @@ tasks:
       NAME is part of an example or project folder name: it takes example
       file names (e.g. float-times), not snapshot names (e.g.
       extract-float-times). It runs only `hash_stability`'s `examples` and
-      `projects` tests, filtered to those names. Without NAME it runs all
+      `projects` tests, filtered to those names, and takes seconds;
+      SOURCE=1 checks the whole library from source first (minutes, the
+      same hashes; see `task test:hashes --summary`). Without NAME it runs all
       of `hash_stability::`, which is what a
       std change needs. PRELUDE=1 runs only the prelude test
       (`hash_stability::prelude`) and shows `git diff --stat` of its
@@ -921,6 +923,7 @@ tasks:
           if [ -z "${NAME}" ]; then
             filter='test(/^hash_stability::/)'
           else
+            if [ '{{.SOURCE}}' != 1 ]; then export STITCHWORT_TIER=broad; fi
             filter='test(/^hash_stability::(examples|projects)$/)'
           fi
           {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release -p stitchwort-driver --test library --no-fail-fast -E "$filter"
@@ -934,9 +937,12 @@ tasks:
       The read-only counterpart of `snap:hashes`: runs `hash_stability`'s
       `examples` and `projects` tests for the examples and project folders
       whose names contain NAME (part of a file name, or a comma-separated
-      list: task test:hashes NAME=reads-named-parser), with
-      STITCHWORT_TIER=all so
-      the named ones are not sampled out. INSTA_UPDATE=no makes a changed
+      list: task test:hashes NAME=reads-named-parser). Named examples are
+      never sampled out. Only the library files they use are loaded, from
+      the test std cache where it has them, so an example takes seconds
+      (docs/testing.md, "The test std cache"); SOURCE=1 checks the whole
+      library from source first, as the all tier does, which takes minutes
+      and gives the same hashes. INSTA_UPDATE=no makes a changed
       hash fail the test and writes no `.snap.new`, so a lane can check its
       work without touching the snapshots. Without NAME it refuses, since
       every hash snapshot is the whole hash suite; ALL=1 runs all of
@@ -962,6 +968,7 @@ tasks:
         if [ -z "${NAME}" ]; then
           filter='test(/^hash_stability::/)'
         else
+          if [ '{{.SOURCE}}' != 1 ]; then export STITCHWORT_TIER=broad; fi
           filter='test(/^hash_stability::(examples|projects)$/)'
         fi
         {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release -p stitchwort-driver --test library --no-fail-fast -E "$filter"

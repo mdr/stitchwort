@@ -10,14 +10,16 @@
 //! quick tier and the lanes check a fixed quarter of them (`tier_sample_by`),
 //! and `EXAMPLES` keeps exactly the names matching its comma-separated
 //! substrings. A part that matches no example or project is an error, so a
-//! typo can't pass by sweeping nothing.
+//! typo can't pass by sweeping nothing, and so is an example picked by name
+//! that doesn't load.
 
 use std::path::Path;
 
 use stitchwort_core::hash::{ContentHash, data_hash, def_hash};
 use stitchwort_core::{DataId, DefId};
 use stitchwort_driver::driver::{
-    Session, Tier, par_map, par_map_with_at_most, tier, tier_sample_by, with_session,
+    Session, Tier, par_map, par_map_with_at_most, test_std_cache_dir, tier, tier_sample_by,
+    with_session,
 };
 use stitchwort_driver::project::{DiskFiles, Target};
 use stitchwort_driver::rewind::Mark;
@@ -114,6 +116,85 @@ fn eager_worker() -> (Session, Mark) {
     };
     let mark = session.mark();
     (session, mark)
+}
+
+/// A sweep worker's sessions, each made when first needed.
+#[derive(Default)]
+struct Worker {
+    named: Option<(Session, Mark)>,
+    eager: Option<(Session, Mark)>,
+}
+
+impl Worker {
+    /// The lines of the declarations `load` adds to a session with every
+    /// library file loaded, or what it gives if it fails.
+    ///
+    /// When `EXAMPLES` picks the examples (and outside the all tier) the
+    /// answer comes from [`Worker::named_lines`] where it can, which loads
+    /// only the library files the example uses.
+    fn lines<T, E>(&mut self, load: impl Fn(&mut Session) -> Result<T, E>) -> Result<String, E> {
+        if filtering()
+            && tier() != Tier::All
+            && let Some(lines) = self.named_lines(&load)
+        {
+            return Ok(lines);
+        }
+        let (session, mark) = self.eager.get_or_insert_with(eager_worker);
+        // Every library file loaded first, so the lines are the program's own.
+        session.rewind(mark);
+        added_lines(session, load)
+    }
+
+    /// [`Worker::lines`] without the rest of the library, whose check from
+    /// source is minutes where a small example's files are seconds: loads the
+    /// program to see which library files it uses, then rewinds, loads those,
+    /// and loads it again. The library files come from the test std cache
+    /// where it has them; the program itself is always checked.
+    ///
+    /// `None` where this could differ from the whole library's answer:
+    ///
+    /// - a library or core declaration made on demand (`List.filter.eq1`,
+    ///   `Nat.decLessThan.time`) is among the lines. Some library file the
+    ///   program doesn't use may make it too, and then it isn't the program's.
+    ///   With none among them there is none in the whole library's answer
+    ///   either: what these files haven't made, the program would have to.
+    /// - the program doesn't load: whether a library file is at fault or the
+    ///   program, the failure reported is the whole library's.
+    ///
+    /// Otherwise the program's own declarations are the same
+    /// (`std_library`'s `lazy_loading_changes_nothing_for_…`).
+    fn named_lines<T, E>(&mut self, load: impl Fn(&mut Session) -> Result<T, E>) -> Option<String> {
+        let (session, mark) = self.named.get_or_insert_with(|| {
+            let mut session = Session::for_stack(STACK);
+            // The folder `eager_worker`'s sessions use too: they name it by
+            // the session's limit, not the thread's stack.
+            let folder = test_std_cache_dir(session.elab.options.limits.stack);
+            session.use_library_check_cache(&folder);
+            let mark = session.mark();
+            (session, mark)
+        });
+        session.rewind(mark);
+        load(session).ok()?;
+        let used = session.elab.loaded_library_files();
+        session.rewind(mark);
+        session.elab.check_library_targets(&used).ok()?;
+        let lines = added_lines(session, load).ok()?;
+        let own = |line: &str| !line.contains("Std.");
+        lines.lines().all(own).then_some(lines)
+    }
+}
+
+/// The lines of the declarations `load` adds to `session`.
+fn added_lines<T, E>(
+    session: &mut Session,
+    load: impl Fn(&mut Session) -> Result<T, E>,
+) -> Result<String, E> {
+    let (d, f) = (
+        session.elab.kernel.env.datas().len(),
+        session.elab.kernel.env.defs().len(),
+    );
+    load(session)?;
+    Ok(lines(session, d, f))
 }
 
 /// Whether `EXAMPLES` is filtering the examples.
@@ -430,26 +511,30 @@ fn examples() {
         STACK,
         workers(),
         &files,
-        eager_worker,
-        |(session, mark), (dir, path)| {
+        Worker::default,
+        |worker, (dir, path)| {
             let text = std::fs::read_to_string(path).unwrap();
-            // Every library file loaded first, so the lines are the file's own.
-            session.rewind(mark);
-            let (d, f) = (
-                session.elab.kernel.env.datas().len(),
-                session.elab.kernel.env.defs().len(),
-            );
-            if session.load(&path.display().to_string(), &text).is_err() {
-                eprintln!("skipped {}", path.display());
-                return 0;
-            }
+            let file = path.display().to_string();
+            let lines = match worker.lines(|session| session.load(&file, &text)) {
+                Ok(lines) => lines,
+                // Asked for by name, so a pass would say its hash holds.
+                Err(errors) if filtering() => {
+                    let first = errors
+                        .first()
+                        .map(|e| format!("[{}] {}", e.code, e.message));
+                    panic!("{file} doesn't load: {}", first.unwrap_or_default());
+                }
+                Err(_) => {
+                    eprintln!("skipped {file}");
+                    return 0;
+                }
+            };
             let stem = path.file_stem().unwrap().to_string_lossy();
             let name = if *dir == "accept" {
                 stem.to_string()
             } else {
                 format!("extract-{stem}")
             };
-            let lines = lines(session, d, f);
             no_helper_twice(&name, &lines);
             insta::assert_snapshot!(name, lines);
             1
@@ -1018,27 +1103,15 @@ fn projects() {
     if !filtering() {
         assert!(!dirs.is_empty());
     }
-    par_map_with_at_most(
-        STACK,
-        workers(),
-        &dirs,
-        eager_worker,
-        |(session, mark), dir| {
-            let name = dir.file_name().unwrap().to_string_lossy().to_string();
-            session.rewind(mark);
-            let (d, f) = (
-                session.elab.kernel.env.datas().len(),
-                session.elab.kernel.env.defs().len(),
-            );
-            let files = DiskFiles { root: dir.clone() };
-            if let Err(errors) = session.load_project(&files, &name, &Target::Everything) {
-                panic!("{name} doesn't load: {errors:#?}");
-            }
-            let lines = lines(session, d, f);
-            no_helper_twice(&name, &lines);
-            insta::assert_snapshot!(format!("project-{name}"), lines);
-        },
-    );
+    par_map_with_at_most(STACK, workers(), &dirs, Worker::default, |worker, dir| {
+        let name = dir.file_name().unwrap().to_string_lossy().to_string();
+        let files = DiskFiles { root: dir.clone() };
+        let lines = worker
+            .lines(|session| session.load_project(&files, &name, &Target::Everything))
+            .unwrap_or_else(|errors| panic!("{name} doesn't load: {errors:#?}"));
+        no_helper_twice(&name, &lines);
+        insta::assert_snapshot!(format!("project-{name}"), lines);
+    });
 }
 
 /// A project namespace imported as a qualifier (`import Shop (Spec)`, then
