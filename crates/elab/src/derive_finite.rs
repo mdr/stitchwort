@@ -360,7 +360,7 @@ impl Elaborator {
             args.extend(dicts.iter().map(|&j| by_name(&dict(j))));
             s.app(s.var(name), args)
         };
-        let this = s.this(&ty_name, data);
+        let this = s.this(&self.exact_type(d), data);
         let list_of_this = || s.app(s.var("Std.List"), vec![this.clone()]);
         let member = |m: &str| format!("{ty_name}.%{m}");
         let part = |c: usize, j: usize| {
