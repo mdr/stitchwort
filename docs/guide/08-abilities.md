@@ -669,23 +669,25 @@ To test code that performs `IO`, handle it: `IO.simulate` runs a computation aga
 
 ### The clock and the environment
 
-The time and the program's environment variables are abilities of their own, `Clock` and `Env`, so a function's row says that it reads them, and a test decides what they say. `Clock.now ()` gives an `Instant` (read it with `toSeconds`, `toMillis` or `toMicros`), and `Env.get name` an `Option Text`, with `Env.getOr name fallback` for a default. `main` puts the real ones on with `Clock.real` and `Env.real`; a test uses `Clock.fixed` (or `Clock.ticking`, which moves on at each reading) and `Env.fixed`:
+The time and the program's environment variables are abilities of their own, `Clock` and `Env`, so a function's row says that it reads them, and a test decides what they say. `Clock.now ()` gives an `Instant`, a moment, and `Env.get name` an `Option Text`, with `Env.getOr name fallback` for a default. `main` puts the real ones on with `Clock.real` and `Env.real`; a test uses `Clock.fixed` (or `Clock.ticking`, which moves on at each reading) and `Env.fixed`:
 
 <!-- snippet: clock.sw -->
 ```stitchwort
 -- Chapter 8: the clock and the environment, real in `main` and fixed in a test.
-import Std (Clock, Env, IO, Instant)
+import Std (Clock, Date, Env, IO, Instant)
 
-def greeting (): {Clock, Env} Text :=
-  "Hello, ${Env.getOr "USER" "stranger"}, ${(Clock.now ()).toSeconds} seconds into 1970"
+def greeting (): {Clock, Env} Text := "Hello, ${Env.getOr "USER" "stranger"}, it is ${Clock.now ()}"
 
 test "greets by name, at a known time" :=
-  Clock.fixed (Instant.ofSeconds 90) (() => Env.fixed [("USER", "Ada")] greeting) == "Hello, Ada, 90 seconds into 1970"
+  let teatime := Instant.at (Date.of 2026 12 24) 16 0 0
+  Clock.fixed teatime (() => Env.fixed [("USER", "Ada")] greeting) == "Hello, Ada, it is 2026-12-24T16:00:00Z"
 
 def main(): {IO} () := Clock.real (() => Env.real (() => IO.print (greeting ())))
 ```
 
 In the playground there is no environment, so every variable reads as not set.
+
+An `Instant` shows as its text in UTC, `2026-12-24T16:00:00Z` (the form is RFC 3339's, which other programs read), and `Instant.read` reads such a text back, as an `Option`. `instant.date` is the day it falls on, a `Date` (`date.year`, `date.weekday`, `date.addDays 7`), and `instant.hour`, `minute` and `second` the time of day, all in UTC: the library has no time zones. `instant.plus (Duration.ofSeconds 3600)` is an hour later, `later.since earlier` is the `Duration` between two moments, and `<` says which comes first.
 
 `Clock.now` is the time of day, which the machine's owner can set, so it may jump either way. To measure how long something took, or whether a time limit has passed, take two readings of `Clock.elapsed ()`, a `Duration` that only goes forward. `Clock.pause (Duration.ofMillis 200)` waits (under `--js`, whole milliseconds, rounded up). Under `Clock.fixed` and `Clock.ticking` a pause returns at once and moves `elapsed` on by its length, so a test of code that waits takes no time. The playground can't wait: there `Clock.pause` stops the run with "this runner can't perform `clock.pause`, which waits for a length of time".
 
@@ -794,7 +796,7 @@ A signal that ends a program ends it at once. A server that calls `Net.stopClean
 
 ### A database
 
-`Postgres` talks to a PostgreSQL server over `Net`. Nothing in it fails with `Fail`: every operation answers a value that says how it went, and gives back the connection as it then is, which is the one to use next. `Postgres.connect { address = { host = "db.internal", port = 5432 }, user = "desk", database = "desk" }` connects and signs in; `connection.ask { text = "select who from seats where id = $1", values = [Some "1"] }` sends one statement, its values apart from its text so that no value is ever read as SQL, and answers the rows as the texts the server sent; `connection.close` says goodbye. A statement the server refuses is `Err (StatementRefused error)`, with the SQLSTATE in `error.code`, and the connection is still good. A server that hangs up, says nothing for longer than the settings' `replyWithin`, or breaks the protocol has its connection closed there and then (`Err (Lost why)`), and every later use says `Closed`. A failure's `describe` is safe to log: codes and names, and never a value or a row.
+`Postgres` talks to a PostgreSQL server over `Net`. Nothing in it fails with `Fail`: every operation answers a value that says how it went, and gives back the connection as it then is, which is the one to use next. `Postgres.connect { address = { host = "db.internal", port = 5432 }, user = "desk", database = "desk" }` connects and signs in; `connection.ask { text = "select who from seats where id = $1", values = [Some "1"] }` sends one statement, its values apart from its text so that no value is ever read as SQL, and answers the rows as the texts the server sent; `connection.close` says goodbye. A statement the server refuses is `Err (StatementRefused error)`, with the SQLSTATE in `error.code`, and the connection is still good. A server that hangs up, says nothing for longer than the settings' `replyWithin` (30 seconds unless you say; `probeEvery` waits for as long as the connection lives instead), or breaks the protocol has its connection closed there and then (`Err (Lost why)`), and every later use says `Closed`. A failure's `describe` is safe to log: codes and names, and never a value or a row.
 
 A transaction is a function of what it may do, which is to ask the database and to refuse:
 

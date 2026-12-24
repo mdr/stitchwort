@@ -1,0 +1,59 @@
+-- Probe for docs/proposals/dates-and-times.md (SW-8135): a date as a day number, and what closed
+-- dates cost the checker (`check --timings`, batch 46).
+namespace Probe
+
+import Std (Nat, Int, Text, List, Option, byComputing, byDecision)
+
+-- A day as a count from 1 March of year 0 (Nat): so year 0000-03-01 is 0.
+type Date = { days: Nat }
+
+def civil (shifted: Nat): (Nat, Nat, Nat) :=
+  let era := shifted / 146097
+  let dayOfEra := shifted % 146097
+  let yearOfEra := (dayOfEra - dayOfEra / 1460 + dayOfEra / 36524 - dayOfEra / 146096) / 365
+  let dayOfYear := dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100)
+  let month := (5 * dayOfYear + 2) / 153
+  let day := dayOfYear - (153 * month + 2) / 5 + 1
+  if month < 10 then (yearOfEra + era * 400, month + 3, day) else (yearOfEra + era * 400 + 1, month - 9, day)
+
+def fromCivil (year month day: Nat): Nat :=
+  let y := if month ≤ 2 then year - 1 else year
+  let era := y / 400
+  let yearOfEra := y % 400
+  let m := if month > 2 then month - 3 else month + 9
+  let dayOfYear := (153 * m + 2) / 5 + day - 1
+  let dayOfEra := yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear
+  era * 146097 + dayOfEra
+
+def isLeap (year: Nat): Bool := year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+
+def monthLength (year month: Nat): Nat :=
+  if month == 2 then (if isLeap year then 29 else 28)
+  else if month == 4 || month == 6 || month == 9 || month == 11 then 30 else 31
+
+def valid (year month day: Nat): Bool :=
+  1 ≤ year && year ≤ 9999 && 1 ≤ month && month ≤ 12 && 1 ≤ day && day ≤ monthLength year month
+
+def Date.of (year month day: Nat) [auto ok: valid year month day = True]: Date := { days = fromCivil year month day }
+
+def two (n: Nat): Text := (Nat.toText n).padLeft 2 '0'
+
+def Date.text (date: Date): Text :=
+  let (year, month, day) := civil date.days
+  "${(Nat.toText year).padLeft 4 '0'}-${two month}-${two day}"
+
+def christmasEve: Date := Date.of 2026 12 24
+
+theorem closedDays: (Date.of 2026 12 24).days = 740279 := byComputing
+
+theorem closedCivil: civil (Date.of 2026 12 24).days = (2026, 12, 24) := byComputing
+
+theorem closedText: (Date.of 2026 12 24).text = "2026-12-24" := byComputing
+
+theorem closedOrder: (Date.of 2026 12 24).days < (Date.of 2027 1 1).days := byDecision
+
+theorem closedAdd: civil ((Date.of 2024 2 28).days + 2) = (2024, 3, 1) := byComputing
+
+test "text" := (Date.of 2000 2 29).text == "2000-02-29"
+
+def main(): {IO} () := IO.print (Date.of 2026 12 24).text

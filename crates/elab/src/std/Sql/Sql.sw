@@ -735,14 +735,37 @@ type Sql.Table (db: Type) (row: Type) = {
   stored: ∀ (state: db) (new: List row) => rows (put state new) = new
 }
 
+--| What stops a column from referring to another: that the two hold
+--| different kinds, said in words with both columns named. A database
+--| makes no reference between them (PostgreSQL: "Key columns … are of
+--| incompatible types"), and no value of the one is ever equal to a value
+--| of the other. Whether either may be null doesn't matter.
+def Sql.linkFaults (table: Text) (column: Sql.Field from) (target: Text) (key: Sql.Field to): List Text := [
+  if column.kind
+    != key.kind => "${table}.${column.name} is ${column.kind.name} and ${target}.${key.name} is ${key.kind.name}: a column can only refer to one of its own kind"
+]
+
+--| Columns of one kind have no [`Sql.linkFaults`]: for a link written
+--| for any type of column, where the kinds aren't known and
+--| [`Sql.link`]'s condition can't be decided. When both columns are of
+--| the one type `k`, `[alike := Sql.linkFaultsNone _ _ _ _ byComputing]`
+--| says so.
+theorem Sql.linkFaultsNone ∀ (table: Text) (column: Sql.Field from) (target: Text) (key: Sql.Field to)
+    (alike: column.kind = key.kind):
+    Sql.linkFaults table column target key = [] :=
+  rewrite alike then cases
+
 --| A reference from the field `column` of the table named `table`, whose
 --| rows are the model's field `rows`, to the key `key` of the table named
 --| `target`, whose rows are `targetRows`: `Sql.link "charges" (.charges)
 --| (.job) "jobs" (.jobs) (.id)`. Both tables then name it
 --| ([`Sql.Table.withReference`], [`Sql.Table.withReferrer`]), which is
---| why it can't take the names from them.
+--| why it can't take the names from them. The two columns must be of one
+--| kind ([`Sql.linkFaults`]), which is found without being written: a
+--| number that refers to a text is refused where the link is written.
 def Sql.link [auto stored: Sql.Stored a] [auto storedKey: Sql.Stored b] (table: Text) (rows: FieldOf db (List from))
-    (column: FieldOf from a) (target: Text) (targetRows: FieldOf db (List to)) (key: FieldOf to b):
+    (column: FieldOf from a) (target: Text) (targetRows: FieldOf db (List to)) (key: FieldOf to b)
+    [auto alike: Sql.linkFaults table (Sql.field column) target (Sql.field key) = []]:
     Sql.Link db from to :=
   { table, column = Sql.field column, rows = rows.get, target, key = Sql.field key, targetRows = targetRows.get }
 

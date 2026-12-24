@@ -130,7 +130,9 @@ test "each way of going wrong has its status" :=
     == [422, 422, 400, 400, 405, 200]
 
 --| The minute of the day now, in UTC.
-def minuteNow (): {Clock} Nat := (Clock.now ()).toSeconds / 60 % 1440
+def minuteNow (): {Clock} Nat :=
+  let now := Clock.now ()
+  now.hour * 60 + now.minute
 
 def main(): {IO, Fail, Partial} () := Clock.real (() => Http.serve (port := 8432) (routes minuteNow))
 

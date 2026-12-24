@@ -1,0 +1,54 @@
+-- Probe for docs/proposals/dates-and-times.md (SW-8135). The last two theorems fail on purpose:
+-- they show what `arithmetic` can't prove about the calendar. The rest checks (batch 46).
+namespace Probe2
+
+import Std (Nat, Int, Text, List, Option, Result, byComputing, byDecision)
+
+theorem baseline: 1 + 1 = 2 := byComputing
+
+theorem baselineText: "${(Nat.toText 2026).padLeft 4 '0'}-12" = "2026-12" := byComputing
+
+-- microseconds since 1970 as an Int; days by flooring
+def dayOf (micros: Int): Int := micros / 86400000000
+
+theorem floorBefore1970: dayOf (Int.neg 1) = Int.neg 1 := byComputing
+
+theorem intDay: dayOf 1798123681500000 = 20811 := byComputing
+
+-- a date as its three numbers with a proof it is a real day
+def isLeap (year: Nat): Bool := year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+
+def monthLength (year month: Nat): Nat :=
+  if month == 2 then (if isLeap year then 29 else 28)
+  else if month == 4 || month == 6 || month == 9 || month == 11 then 30 else 31
+
+def valid (year month day: Nat): Bool :=
+  1 ≤ year && year ≤ 9999 && 1 ≤ month && month ≤ 12 && 1 ≤ day && day ≤ monthLength year month
+
+
+
+-- reading "2026-12-24"
+def digits (text: Text): Option Nat := if text.length > 0 && text.all (c => '0' ≤ c && c ≤ '9') then text.toNat else None
+
+def readDate (text: Text): Option (Nat, Nat, Nat) :=
+  match text.splitOn "-" with
+    | [y, m, d] =>
+      if y.length == 4 && m.length == 2 && d.length == 2 then
+        (digits y).flatMap (year => (digits m).flatMap (month => (digits d).flatMap (day =>
+          if valid year month day then Some (year, month, day) else None)))
+      else None
+    | _ => None
+
+theorem readClosed: readDate "2026-12-24" = Some (2026, 12, 24) := byComputing
+
+theorem readRefuses: readDate "2026-02-30" = None := byComputing
+
+
+theorem modRule ∀ (y: Nat): (y + 400) % 4 = y % 4 := arithmetic
+
+def yearOfEra (dayOfEra: Nat): Nat := (dayOfEra - dayOfEra / 1460 + dayOfEra / 36524 - dayOfEra / 146096) / 365
+
+def dayOfEraOf (yoe doy: Nat): Nat := yoe * 365 + yoe / 4 - yoe / 100 + doy
+
+-- the heart of the calendar's round trip, inside one 400-year era
+theorem eraBack ∀ (yoe doy: Nat) (small: yoe < 400) (inYear: doy < 365): yearOfEra (dayOfEraOf yoe doy) = yoe := arithmetic

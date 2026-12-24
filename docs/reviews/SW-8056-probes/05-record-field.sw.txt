@@ -1,0 +1,25 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+type Service = { log: Text → {IO} Nat, name: Text }
+
+def go (s: Service): {IO} Nat :=
+  s.log "line"
+  let r := s.log "let"
+  let q: Nat := s.log "typed let"
+  "pipe" |> s.log
+  s.log "last"
+
+def main(): {IO} () :=
+  IO.print "${go { log = shout, name = "a" }}"

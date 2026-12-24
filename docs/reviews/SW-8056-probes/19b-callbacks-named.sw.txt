@@ -1,0 +1,19 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+def main(): {IO} () :=
+  let b := [1, 2].map (x =>
+    IO.print "in"
+    shout "block ${x}")
+  IO.print "mapped ${b}"

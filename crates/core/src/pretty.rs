@@ -5645,53 +5645,58 @@ fn text_literal(g: &Ev, term: &Term) -> Option<Vec<char>> {
 /// `None` for any other term, and for a `FieldOf` not known in full (a
 /// variable, a call).
 fn field_section(g: &Ev, term: &Term) -> Option<Vec<String>> {
-    match term {
-        Term::Ctor(d, 0, args) => {
-            let [steps, _, _, _, _, _, stamp] = &args[..] else {
-                return None;
-            };
-            if &*g.data(*d).path != "Std.FieldOf" {
-                return None;
-            }
-            let Term::Ctor(stamped, 0, _) = stamp.strip_loc() else {
-                return None;
-            };
-            if &*g.data(*stamped).path != "Std.FieldOf.Genuine" {
-                return None;
-            }
-            let pieces = list_pieces(g, steps, false)?;
-            (pieces.iter())
-                .map(|piece| match piece {
-                    ListPiece::Item(step) => match step.strip_loc() {
+    let mut names = Vec::new();
+    // What is still to read, the next last: a program can build a longer
+    // chain of `then`s than anyone writes, so it isn't walked by recursion.
+    let mut rest = vec![term.strip_loc()];
+    while let Some(term) = rest.pop() {
+        match term {
+            Term::Ctor(d, 0, args) => {
+                let [steps, _, _, _, _, _, stamp] = &args[..] else {
+                    return None;
+                };
+                if &*g.data(*d).path != "Std.FieldOf" {
+                    return None;
+                }
+                let Term::Ctor(stamped, 0, _) = stamp.strip_loc() else {
+                    return None;
+                };
+                if &*g.data(*stamped).path != "Std.FieldOf.Genuine" {
+                    return None;
+                }
+                for piece in &list_pieces(g, steps, false)? {
+                    let ListPiece::Item(step) = piece else {
+                        return None;
+                    };
+                    match step.strip_loc() {
                         Term::Ctor(d, 0, step) if &*g.data(*d).path == "Std.FieldOf.Step" => {
                             let [_, name] = &step[..] else { return None };
-                            Some(text_literal(g, name)?.into_iter().collect())
+                            names.push(text_literal(g, name)?.into_iter().collect());
                         }
-                        _ => None,
-                    },
-                    ListPiece::Spread(_) => None,
-                })
-                .collect()
-        }
-        Term::App(..) => {
-            let mut head = term;
-            while let Term::App(f, _, _) = head {
-                head = f.strip_loc();
+                        _ => return None,
+                    }
+                }
             }
-            let Term::Def(id) = head else { return None };
-            if &*g.def(*id).path != "Std.FieldOf.then" {
-                return None;
+            Term::App(..) => {
+                let mut head = term;
+                while let Term::App(f, _, _) = head {
+                    head = f.strip_loc();
+                }
+                let Term::Def(id) = head else { return None };
+                if &*g.def(*id).path != "Std.FieldOf.then" {
+                    return None;
+                }
+                let (_, args) = term.spine();
+                let [.., outer, inner] = args[..] else {
+                    return None;
+                };
+                rest.push(inner.strip_loc());
+                rest.push(outer.strip_loc());
             }
-            let (_, args) = term.spine();
-            let [.., outer, inner] = args[..] else {
-                return None;
-            };
-            let mut names = field_section(g, outer.strip_loc())?;
-            names.extend(field_section(g, inner.strip_loc())?);
-            Some(names)
+            _ => return None,
         }
-        _ => None,
     }
+    Some(names)
 }
 
 /// A list of character literals, as cons cells, ending in `Nil` or in a

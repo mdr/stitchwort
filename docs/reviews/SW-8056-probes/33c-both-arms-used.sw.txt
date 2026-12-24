@@ -1,0 +1,20 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+def arm (c: Nat): {IO} Nat :=
+  let v := if c == 0 then (if c == 0 then shout else whisper) "then" else 4
+  IO.print "after"
+  v + 1
+
+def main(): {IO} () := IO.print "${arm 0}"

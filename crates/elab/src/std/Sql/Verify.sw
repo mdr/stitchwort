@@ -97,7 +97,8 @@ type Sql.Verify.Seen = {
 }
 
 --| The queries asked beside [`Sql.Migrate.catalogueQueries`]: rules on
---| plain tables, tables with row security, each column's default,
+--| plain tables, tables with row security, each column's default (its
+--| own, or its type's, as a domain can have),
 --| generation and nondeterministic collation, and whether the migrations'
 --| record is there.
 -- PostgreSQL 18's manual: "A deterministic collation ... considers strings
@@ -110,11 +111,12 @@ type Sql.Verify.Seen = {
 -- comparisons ... per-column collations would need to be used"
 -- (sql-createdatabase.html). `pg_attribute.attcollation` is the column's
 -- collation and `pg_collation.collisdeterministic` says which kind.
-def Sql.Verify.queries: List Text :=
-  ["select c.relname, r.rulename from pg_rewrite r join pg_class c on c.oid = r.ev_class join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' order by c.relname, r.rulename",
-    "select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity order by c.relname",
-    "select c.relname, a.attname, a.attnotnull::text, (a.atthasdef or a.attidentity <> '')::text, (a.attgenerated <> '' or a.attidentity = 'a')::text, coalesce((select o.collname from pg_collation o where o.oid = a.attcollation and not o.collisdeterministic), '') from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped order by c.relname, a.attnum",
-    "select (to_regclass('public.stitchwort_migrations') is not null)::text"]
+def Sql.Verify.queries: List Text := [
+  "select c.relname, r.rulename from pg_rewrite r join pg_class c on c.oid = r.ev_class join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' order by c.relname, r.rulename",
+  "select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity order by c.relname",
+  "select c.relname, a.attname, ${Sql.Migrate.neverNull}::text, (a.atthasdef or a.attidentity <> '' or t.typdefault is not null)::text, (a.attgenerated <> '' or a.attidentity = 'a')::text, coalesce((select o.collname from pg_collation o where o.oid = a.attcollation and not o.collisdeterministic), '') from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped order by c.relname, a.attnum",
+  "select (to_regclass('public.stitchwort_migrations') is not null)::text"
+]
 
 --| Do two lists hold the same names, in any order?
 def Sql.Verify.same (one other: List Text): Bool := one.all (name => name ∈ other) && other.all (name => name ∈ one)

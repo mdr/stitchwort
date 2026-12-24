@@ -1,0 +1,33 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MATCH-MOTIVE] Error: a `match` is needed before it is finished
+    ╭─[ reject/match-needed-unfinished-calls-owner.sw:19:7 ]
+    │
+ 19 │ ╭───▶       match step n with
+    ┆ ┆     
+ 21 │ ├───▶         | Err _ => 1,
+    │ │                             
+    │ ╰───────────────────────────── this `match`
+    │ 
+ 23 │   ╭─▶       match did: step n with
+    ┆   ┆   
+ 25 │   ├─▶         | Err _ => below _
+    │   │                                
+    │   ╰──────────────────────────────── needed by this `match`, whose own type or expression mentions it
+    │       
+    │       Note 1: a `match` inside an expression is made into a definition of its own, and a definition's type can only mention finished ones
+    │       
+    │       Note 2: it calls `nested`, so it's defined together with `nested` and isn't finished until `nested` is: write what needs it as a top-level helper that takes what it uses of `nested` as a parameter, and call the helper from `nested`
+────╯
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ reject/match-needed-unfinished-calls-owner.sw:35:12 ]
+    │
+ 35 │       | Ok next => below _
+    │            ──┬─  
+    │              ╰─── `next` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
