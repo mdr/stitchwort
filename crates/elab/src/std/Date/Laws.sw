@@ -397,6 +397,33 @@ theorem Date.readText ∀ (date: Date) (inRange: 1 ≤ date.year ∧ date.year �
     inRange
     (Date.March.dayInMonth date.year date.month date.day (Date.civilIsDay date))
 
+--| A place in the calendar is in the years 1 to 9999 when its day number is
+--| from -719162 to 2932896.
+theorem Date.March.yearInDays ∀ (march: Date.March)
+    (small: march.day ≤ 365):
+    (1 ≤ march.civil.fst ∧ march.civil.fst ≤ 9999) ↔ (Int.neg 719162 ≤ march.toDays ∧ march.toDays ≤ 2932896) :=
+  match march with
+    | { year, day } =>
+      match early: (day * 5 + 2) / 153 < 10 with
+        | True =>
+          let before: day < 306 := arithmetic
+          { forward = (years => (arithmetic, arithmetic)), backward = (days => (arithmetic, arithmetic)) }
+        | False =>
+          let after: 306 ≤ day := arithmetic
+          { forward = (years => (arithmetic, arithmetic)), backward = (days => (arithmetic, arithmetic)) }
+
+--| The days of the years 1 to 9999, by their numbers: 1 January 1 is day
+--| -719162, and 31 December 9999 is day 2932896. A test of `date.days`
+--| computes nothing about the calendar, so it stays short in a proof about
+--| any date.
+theorem Date.yearInDays ∀ (date: Date):
+    (1 ≤ date.year ∧ date.year ≤ 9999) ↔ (Int.neg 719162 ≤ date.days ∧ date.days ≤ 2932896) :=
+  let (same, fits) := Date.March.toDaysOfDays date.days
+  let small: (Date.March.ofDays date.days).day ≤ 365 := match fits with
+    | Inl short => arithmetic
+    | Inr (full, _) => arithmetic
+  rewrite same at (Date.March.yearInDays (Date.March.ofDays date.days) small)
+
 --| One date is before another when its number of days is less, so what
 --| `arithmetic` knows of whole numbers can be used for dates.
 theorem Date.lessIsDays ∀ (date later: Date): date < later ↔ date.days < later.days := {

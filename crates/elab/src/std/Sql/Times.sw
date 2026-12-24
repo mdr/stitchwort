@@ -33,15 +33,25 @@ def Sql.Times.readOutside (text: Text): Option Int :=
   (Text.fromList digits).toInt
 
 --| Whether a day is in the years 1 to 9999, the ones a column can hold for
---| the library.
-def Sql.Times.dayFits (date: Date): Bool := 1 ≤ date.year ∧ date.year ≤ 9999
+--| the library ([`Sql.Times.dayFitsIsYears`]).
+-- Said of the day's number, not of `date.year`: every comparison in a query
+-- holds this test, and a proof about a handler computes it for an unknown
+-- day. The year of an unknown day is the whole calendar written out, once
+-- for each place that uses it.
+def Sql.Times.dayFits (date: Date): Bool := Int.neg 719162 ≤ date.days ∧ date.days ≤ 2932896
+
+--| Whether a moment is in the years 1 to 9999 in UTC, the ones a column can
+--| hold for the library ([`Sql.Times.momentFitsIsInTextRange`]).
+-- Said of the microseconds, for the reason above.
+def Sql.Times.momentFits (instant: Instant): Bool :=
+  Int.neg 62135596800000000 ≤ instant.sinceEpoch ∧ instant.sinceEpoch ≤ 253402300799999999
 
 --| A moment as PostgreSQL sends a `timestamptz` in a session whose time
 --| zone is UTC, and as the library sends one: `2026-12-24 14:08:01.5+00`.
 --| The offset is always there, so the session's zone never decides what
 --| moment is meant.
 def Sql.Times.moment (instant: Instant): Text :=
-  if instant.inTextRange then Text.fromList (instant.date.text.toList ++ Sql.Times.clock instant)
+  if Sql.Times.momentFits instant then Text.fromList (instant.date.text.toList ++ Sql.Times.clock instant)
   else Sql.Times.outside instant.sinceEpoch
 
 --| The moment a `timestamptz` cell names. Only what PostgreSQL writes in
@@ -70,6 +80,19 @@ def Sql.Times.day (date: Date): Text := if Sql.Times.dayFits date then date.text
 def Sql.Times.readDay (text: Text): Option Date := match Date.read text with
   | Some date => Some date
   | None => (Sql.Times.readOutside text).map (days => { days })
+
+--| A day fits when its year is 1 to 9999.
+theorem Sql.Times.dayFitsIsYears ∀ (date: Date): Sql.Times.dayFits date ↔ (1 ≤ date.year ∧ date.year ≤ 9999) :=
+  let years := Date.yearInDays date
+  { forward = (fits => years.backward fits.read), backward = (inYears => arithmetic [years.forward inYears]) }
+
+--| A moment fits when it has a text that [`Instant.read`] reads.
+theorem Sql.Times.momentFitsIsInTextRange ∀ (instant: Instant): Sql.Times.momentFits instant ↔ instant.inTextRange :=
+  let years := Date.yearInDays instant.date
+  {
+    forward = (fits => rewrite (years.backward arithmetic).left, (years.backward arithmetic).right),
+    backward = (inRange => arithmetic [years.forward inRange.read])
+  }
 
 --| A fraction's digits are read back as its microseconds, on top of `sum`.
 theorem Sql.Times.readFraction ∀ (places micros sum: Nat) (ending: List Char)
@@ -168,11 +191,12 @@ theorem Sql.Times.readDayOutside ∀ (number: Int):
 
 --| What is written for a moment is read back as the moment.
 theorem Sql.Times.readMomentBack ∀ (instant: Instant): Sql.Times.readMoment (Sql.Times.moment instant) = Some instant :=
-  match fits: instant.inTextRange with
+  match fits: Sql.Times.momentFits instant with
     | True =>
-      let (a, b, c, d, e, f, g, h, i, j, ten) := Date.textIsTen instant.date fits.read
+      let inRange := ((Sql.Times.momentFitsIsInTextRange instant).forward fits).read
+      let (a, b, c, d, e, f, g, h, i, j, ten) := Date.textIsTen instant.date inRange
       let isDate: Date.read (Text.fromList [a, b, c, d, e, f, g, h, i, j]) = Some instant.date :=
-        rewrite <- ten then Date.readText instant.date fits.read
+        rewrite <- ten then Date.readText instant.date inRange
       let read: Sql.Times.readClock (Text.fromList (instant.date.text.toList ++ Sql.Times.clock instant))
         = Some instant :=
         rewrite ten, isDate, Sql.Times.readTimeBack instant
@@ -198,7 +222,9 @@ theorem Sql.Times.readDayBack ∀ (date: Date): Sql.Times.readDay (Sql.Times.day
     | True =>
       let written: Sql.Times.day date = date.text :=
         Eq.cong (fits => if fits then date.text else Sql.Times.outside date.days) fits
-      Eq.trans (Eq.cong Sql.Times.readDay written) (Sql.Times.readDayOf date.text date (Date.readText date fits.read))
+      Eq.trans
+        (Eq.cong Sql.Times.readDay written)
+        (Sql.Times.readDayOf date.text date (Date.readText date ((Sql.Times.dayFitsIsYears date).forward fits)))
     | False =>
       let written: Sql.Times.day date = Sql.Times.outside date.days :=
         Eq.cong (fits => if fits then date.text else Sql.Times.outside date.days) fits

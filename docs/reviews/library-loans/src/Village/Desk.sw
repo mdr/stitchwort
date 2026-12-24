@@ -1,11 +1,15 @@
 namespace Village
 
-import Std (Fail, Http, Sql, Throw, byDecision)
+import Std (Fail, Http, List, Sql, Throw, byDecision)
 import Std.Http (ApiError, Status)
 
 theorem booksFit: Books.table.faults Schema.current = [] := byDecision
 theorem readersFit: Readers.table.faults Schema.current = [] := byDecision
 theorem loansFit: Loans.table.faults Schema.current = [] := byDecision
+
+--| The service's tables, which `Sql.overPostgres` compares with the
+--| schema once more at the start.
+def Tables.all: List Sql.Described := [Books.table.described, Readers.table.described, Loans.table.described]
 
 --| How long a book may be kept, in days.
 def loanDays: Nat := 21

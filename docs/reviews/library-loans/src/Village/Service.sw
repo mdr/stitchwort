@@ -73,5 +73,5 @@ def main(): {IO, Fail, Partial} () := Net.real (() =>
         let settings := settings ()
         let port := (Env.getOr "PORT" "8080").toNat.orFail "PORT: expected a number"
         checked settings
-        Sql.overPostgres settings Schema.current (() =>
+        Sql.overPostgres settings Schema.current (tables := Tables.all) (() =>
           Http.serveWith (port := port) (request => respond (today ()) request))))))

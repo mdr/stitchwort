@@ -1859,7 +1859,7 @@ fn closed_as_written(
                 absent = settled;
                 Ok(None)
             }
-            as_written::First::RanOut => Ok(None),
+            as_written::First::RanOut | as_written::First::PathRanOut => Ok(None),
         }
     })();
     match outcome {
@@ -2062,6 +2062,49 @@ fn rewrite_once(
                             cx, rule, place, &equation, goal, budget, remaining, stats, e,
                         );
                     }
+                    // The same with the calls on the path to it unfolded.
+                    // Not where a failure tells the caller something a proof
+                    // would hide: `rewrite repeatedly` skips the rule, `cases`
+                    // splits on, and a goal with an unknown may be waited for.
+                    Err(e)
+                        if matches!(first, as_written::First::PathRanOut)
+                            && e.kind == Kind::RewriteBudget
+                            && repeated.is_none()
+                            && !cx.failure_skips_rule
+                            && !cx.in_rule_proof
+                            && !has_unknowns(shape)
+                            && crate::queue::search_pending_in(cx, goal)?.is_none()
+                            && !crate::cases::left_to_last_try(cx) =>
+                    {
+                        before.restore(cx);
+                        let mut spare = budget;
+                        let found = as_written::on_path(
+                            cx,
+                            rule,
+                            place,
+                            &equation,
+                            goal,
+                            &current_term,
+                            &mut spare,
+                        );
+                        let (replaced, warn) = match found {
+                            Ok(Some(found)) => found,
+                            Err(e) if fatal(&e) && !crate::undo::recoverable(cx, &e) => {
+                                return Err(e);
+                            }
+                            Ok(None) => return Err(e),
+                            Err(_) => {
+                                crate::undo::recovered(cx);
+                                return Err(e);
+                            }
+                        };
+                        *remaining = spare;
+                        if warn {
+                            warn_unconfirmed(cx, rule, place, &e);
+                        }
+                        stats.add(&replaced.stats);
+                        return Ok(replaced.step.into_iter().collect());
+                    }
                     replaced => replaced?,
                 };
                 // Nothing in the goal's unfolding either: a left side found
@@ -2198,17 +2241,23 @@ fn unconfirmed(
     *remaining = spare;
     crate::undo::recovered(cx);
     if warn {
-        let warning = as_written::unconfirmed_warning(rule, place, &cause);
-        let mut warnings = cx.e.attempt.lambda_warnings.borrow_mut();
-        let span = Some(rule.span);
-        if !(warnings.iter())
-            .any(|w| w.code == warning.code && w.labels.first().map(|l| l.span) == span)
-        {
-            warnings.push(warning);
-        }
+        warn_unconfirmed(cx, rule, place, &cause);
     }
     stats.add(&replaced.stats);
     Ok(replaced.step.into_iter().collect())
+}
+
+/// Notes `W-REWRITE-UNCONFIRMED` for `rule`, once, where the usual search
+/// failed with `cause`.
+fn warn_unconfirmed(cx: &Ctx, rule: &RewriteRule, place: Place, cause: &Diagnostic) {
+    let warning = as_written::unconfirmed_warning(rule, place, cause);
+    let mut warnings = cx.e.attempt.lambda_warnings.borrow_mut();
+    let span = Some(rule.span);
+    if !(warnings.iter())
+        .any(|w| w.code == warning.code && w.labels.first().map(|l| l.span) == span)
+    {
+        warnings.push(warning);
+    }
 }
 
 /// `error` with a label and a note when the rule's left side is the

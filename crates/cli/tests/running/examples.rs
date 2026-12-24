@@ -942,7 +942,7 @@ const REVIEW_PROGRAMS: &[&str] = &[
 /// stops checking, the test still says what it should, more slowly.
 const REVIEW_WARM_UP: &str = "import Std (Clock, Entropy, Fail, Net, Postgres, Sql)\n\n\
     def warmUp (settings: Postgres.Settings) (schema: Sql.Schema): {Net, Clock, Entropy, Fail} () :=\n  \
-    Sql.overPostgres [db := ()] settings schema (() => ())\n";
+    Sql.overPostgres [db := ()] settings schema (tables := []) (() => ())\n";
 
 /// The loans service checks, proofs and all, and its tests pass; the other
 /// project and every program under `docs/reviews` still check. One

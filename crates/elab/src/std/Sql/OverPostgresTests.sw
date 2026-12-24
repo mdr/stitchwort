@@ -81,7 +81,8 @@ def Sql.Tests.talks (tries: Nat) (scripts: List (List Net.Exchange)) (prog: () �
   Entropy.predictable 0 (() =>
     Clock.fixed (Instant.ofSeconds 0) (() =>
       Net.expecting (scripts.map (script => [Postgres.Tests.hello, ..Sql.Tests.checked] ++ script)) (() =>
-        match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } (tries := tries) prog) with
+        match Fail.toResult (() =>
+          Sql.overPostgres Postgres.Tests.desk { tables = [] } (tries := tries) (tables := []) prog) with
           | Ok said => said
           | Err why => "failed: ${why}")))
 
@@ -300,7 +301,7 @@ test "Sql.overPostgres: the program draws random bytes of its own, from the hand
     Clock.fixed (Instant.ofSeconds 0) (() =>
       Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ [Postgres.Tests.goodbye]] (() =>
         Fail.toResult (() =>
-          Sql.overPostgres [db := ()] Postgres.Tests.desk { tables = [] } (() =>
+          Sql.overPostgres [db := ()] Postgres.Tests.desk { tables = [] } (tables := []) (() =>
             match Entropy.bytes 4 with
               | Some token => "a token of ${token.length} bytes: ${Crypto.hex token}"
               | None => "no token")))))
@@ -473,7 +474,10 @@ test "Sql.overPostgres: a server that can't be reached is a Fail, and the progra
     Clock.fixed (Instant.ofSeconds 0) (() =>
       Net.expecting [] (() =>
         Fail.toResult (() =>
-          Sql.overPostgres Postgres.Tests.desk { tables = [] } ((() => "ran"): () → {Sql (), Net, Clock, Fail} Text)))))
+          Sql.overPostgres Postgres.Tests.desk
+            { tables = [] }
+            (tables := [])
+            ((() => "ran"): () → {Sql (), Net, Clock, Fail} Text)))))
     |> .fst
     |> .isErr
     ∧ Sql.Tests.talk 3 [Postgres.Tests.goodbye] (() => Fail.fail "the program's own")
@@ -709,8 +713,12 @@ def Sql.Tests.starting (schema: Sql.Schema) (accepted: List Text) (script: List 
       Net.expecting [[Postgres.Tests.hello, ..script]] (() =>
         State.run ([]: List Text) (() =>
           match Fail.toResult (() =>
-            Sql.overPostgres Postgres.Tests.desk schema (accepted := accepted) [db := ()] (notes := State.put) (() =>
-              "started")) with
+            Sql.overPostgres Postgres.Tests.desk schema
+              (accepted := accepted)
+              (tables := [])
+              [db := ()]
+              (notes := State.put)
+              (() => "started")) with
             | Ok said => said
             | Err why => "failed: ${why}"))))
 
@@ -744,6 +752,7 @@ test "Sql.overPostgres: a new connection to a database that has moved ahead goes
             match Fail.toResult (() =>
               Sql.overPostgres Postgres.Tests.desk
                 { tables = [] }
+                (tables := [])
                 [db := ()]
                 (notes := lines => State.modify (said => said ++ ["told:", ..lines]))
                 (() => "${Sql.Tests.count "select who from seats"} seats")) with
@@ -813,7 +822,7 @@ test "Sql.Schema.compared: tables that fit say nothing, one not given is a note,
   Sql.Tests.shelfSchema.compared [Sql.Tests.books.described]
     == {
       stops = [],
-      notes = ["the schema's table loans is not among the tables given to `Sql.overPostgres`, so nothing compared it with the program's"]
+      notes = ["the schema's table loans is not among the tables given to `Sql.overPostgres`, so nothing compared it with the program's: a renamed column of it is only found by the first request that uses it"]
     }
     ∧ (Sql.Tests.shelfSchema.compared []).stops.isEmpty
     ∧ (Sql.Tests.shelfSchema.compared []).notes.length == 1
@@ -878,6 +887,7 @@ test "Sql.overPostgres: a notes function that fails stops the handler with its r
         Fail.toResult (() =>
           Sql.overPostgres Postgres.Tests.desk
             { tables = [] }
+            (tables := [])
             [db := ()]
             (notes := lines => Fail.fail "no log to write to")
             (() => "started")))))
@@ -923,7 +933,7 @@ def Sql.Tests.lending (script: List Net.Exchange) (prog: () → {Sql Sql.Tests.S
   Entropy.predictable 0 (() =>
     Clock.fixed (Instant.ofSeconds 0) (() =>
       Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ script] (() =>
-        match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } prog) with
+        match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } (tables := []) prog) with
           | Ok said => said
           | Err why => "failed: ${why}")))
 
