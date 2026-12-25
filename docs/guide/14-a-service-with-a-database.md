@@ -886,9 +886,95 @@ theorem bookedOnceKeeps ∀ (shop: Shop) (way: Sql.Way) (booking: Booking) (befo
 
 `Sql.isFinds` is the proof for a `.whereIs`, and `Sql.isNullFinds` for a `Sql.isNull`. For a comparison, rewrite with its law, such as `Sql.atMostHoldsNat` or `Sql.atMostHoldsDate`: [sql-none-found.sw](../../examples/accept/sql-none-found.sw) does it for days that may not overlap. With one proof missing the error lists the tests. A handler that fetched the rows, or the first of them, has `fetchNone` and `firstNone`, and gives what they say to `noneFound`.
 
+**A rule about a sum.** The workshop hires a coach now and then, and sells seats on it: no coach may have more seats booked than it has. The handler asks the database for the sum. The rule is about the model, so it adds up a list, with a function that says what one row counts for:
+
+<!-- snippet: ../../../examples/accept/sql-keeps-total.sw@seatsTaken,seatsOn,Roomy,takenIs -->
+```stitchwort
+def seatsTaken (coach: Nat): Sql.One Depot Int :=
+  Bookings.table.all |> .whereIs .coach coach |> .total (Sql.the .seats).sumOrZero
+
+def seatsOn (coach: Nat) (booking: Booking): Nat := if booking.coach == coach then booking.seats else 0
+
+type Roomy (depot: Depot): Prop = {
+  room: ∀ (coach ∈ depot.coaches) => depot.bookings.sumBy (seatsOn coach.id) ≤ coach.seats,
+  keyed: Coaches.table.Keyed depot
+}
+
+theorem takenIs ∀ (coach: Nat) (depot: Depot):
+    (seatsTaken coach).value depot = (depot.bookings.sumBy (seatsOn coach)).toInt :=
+  Bookings.table.all.sumWhereIs .coach coach .seats depot
+```
+
+Write the function so that it gives 0 for the rows of another coach, rather than filtering them out first. `sumWhereIs` then says that the database's sum and the list's are one number. For a count there is `countWhereIs`, where a row counts 1 or 0, and for another condition than `.whereIs` there are `sumWhere` and `countWhere`.
+
+What a write does to such a sum is a law too, and `arithmetic` does the rest:
+
+<!-- snippet: ../../../examples/accept/sql-keeps-total.sw@bookRoomy,cancelRoomy -->
+```stitchwort
+theorem bookRoomy ∀ (depot after: Depot) (coach: Coach) (number seats id: Nat)
+    (before: Roomy depot)
+    (there: coach ∈ depot.coaches)
+    (its: coach.id = number)
+    (free: depot.bookings.sumBy (seatsOn number) + seats ≤ coach.seats)
+    (done: (book number seats).Allows depot (Ok (id, after))):
+    Roomy after :=
+  let coaches: after.coaches = depot.coaches := rewrite (book number seats).savedIs depot id after done
+  {
+    room = each listed =>
+      let member: each ∈ depot.coaches := rewrite <- coaches then listed
+      let added := Bookings.table.addSum (seatsOn each.id) done
+      match same: number == each.id with
+        | True =>
+          let isIt: coach = each :=
+            Coaches.table.sameRow .id before.keyed there member arithmetic byComputing byComputing
+          rewrite <- its, isIt at free then arithmetic
+        | False => arithmetic [before.room each member],
+    keyed = rewrite (book number seats).savedIs depot id after done then before.keyed
+  }
+
+theorem cancelRoomy ∀ (depot after: Depot) (id: Nat)
+    (before: Roomy depot)
+    (done: (cancel id).apply depot = Ok after):
+    Roomy after :=
+  let coaches: after.coaches = depot.coaches := rewrite (cancel id).savedIs depot after done
+  {
+    room = each member =>
+      arithmetic [
+        Bookings.table.deleteSumLe .id (Sql.is id) (seatsOn each.id) done,
+        before.room each (rewrite <- coaches then member)
+      ],
+    keyed = rewrite (cancel id).savedIs depot after done then before.keyed
+  }
+```
+
+`addSum` says that an add puts the new row's part on the sum, and `deleteSumLe` that a delete makes no sum larger, whichever rows go. To know the sum exactly there are `deleteSum`, for a row deleted by its key, `setSum` and `changeSum`, for one changed by its key, and `deleteThatSum`. `setSumSame` is for a `set` of something that isn't counted. Each takes `done`, that the write was saved. The rest of the file is the handler and its proof, where `takenIs` turns the handler's own test into `free`.
+
 **A rule about everything a handler can do.** Open the transaction first, as above. Then name with `let` each thing the handler decides: what its reads found (`let out := (openOf book).any.value library`) and what its write gave (`let saving := (Loans.table.insert lent).apply library`). State what a saved write means as one lemma about the whole library, with `saving = Ok after` as a premise. Then `cases known, member, out, saving then byFacts [thatLemma]` makes one case for each way the handler can end. In each case, what the case says is a fact `byFacts` can use, so the lemma applies where the write was saved. Name every deciding value: `cases` then splits nothing else, and that keeps it quick. To see a case that stays open, write `?` in place of `byFacts`.
 
 **With no transaction** round a read and a write there is a *gap* between them. Others may change the shop there, so the proof has to go on from any shop that keeps the rule, and not from the one that was read. Where the write rests on what was read, that often can't be done, and that is how the mistake is found: [sql-keeps-race.sw](../../examples/accept/sql-keeps-race.sw) has a handler that keeps its rule only with its transaction. Where it can, the proof gives a pair at the gap: that the rule holds there, and what happens from any later shop. [sql-keeps.sw](../../examples/accept/sql-keeps.sw) has such a proof, with a call to another service in the gap.
+
+**A handler that only reads** keeps every rule. Where it is short, `before` alone is the proof, as in the service below: the handler is computed, and the shop left is the one it began with. A handler with a transaction, or with much that depends on what it read, isn't computed so easily. For it there is `Sql.OnlyReads`, which says that every step is a read. Its proof is one line, and the line says nothing of what is read or how the handler branches. This one is a theatre's, which lists a day's shows and the seats free for each:
+
+<!-- snippet: ../../../examples/accept/sql-only-reads.sw@listed,listedReads,listedKeeps -->
+```stitchwort
+def listed (day: Option Date): {Clock, Sql Theatre, Fail, Throw ApiError} List (Text, Int) :=
+  let Some day := day else Http.refuse Status.badRequest "no_day" "say which day, as day=2026-12-24"
+  let now := Clock.now ()
+  let (shows, held) := Sql.transaction (() => ((showsOn day).fetch, (heldAt now).fetch))
+  shows.map (show =>
+    let taken := (held.find (.key == show.id)).map .total |> .getOr 0
+    (show.title, show.seats.toInt - taken))
+
+theorem listedReads ∀ (day: Option Date): Sql.OnlyReadsWithClock (() => listed day) := rule =>
+  cases then Sql.StepsWithClock.transactionThen cases (found => cases)
+
+theorem listedKeeps ∀ (theatre: Theatre) (way: Sql.Way) (now: Instant) (day: Option Date)
+    (before: Sound theatre):
+    Sql.keeps (theatre => Sound theatre) theatre way (Sql.outcomeAt now (() => listed day)) :=
+  (listedReads day).keeps before
+```
+
+`cases` follows the handler past its reads and into each branch, as far as the transaction. The second `cases` does the same inside the transaction, and the last with what comes after, whatever was `found`. Where the transaction is the last thing the handler does, the line is `rule => cases then Sql.StepsWithClock.transaction cases`, and with no transaction it is `rule => cases`. For a handler that doesn't read the clock, leave `WithClock` out of all the names. Then `(listedReads day).keeps before` is the proof for any rule, a record or not. (A handler that doesn't read the clock, in a service where others do, has `.withClock.keeps before`.) If a `rewrite` with `Sql.Closed.aroundIs` ends in `E-REWRITE-BUDGET` in a handler like this, this is the way round it. Keep `listedReads` a theorem of its own: with the rule in hand, `cases` would take the rule apart too. [sql-only-reads.sw](../../examples/accept/sql-only-reads.sw) has a handler of each kind, and one with two transactions.
 
 **With a loop** `before` is not enough, since nobody knows how many queries there will be. `Sql.Steps` says that each operation by itself keeps the rule, as every read does, and its laws take a loop at one go:
 
@@ -929,7 +1015,7 @@ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Reque
     )
 ```
 
-`Http.Routes.everyRespond` is chapter 13's law. It wants the property with the routes' answer left open (`answer`), a proof for the library's 404 and for its 405, and one proof for each route in order. A route that only reads has `before`. Add a route that marks a job done without charging, and this theorem stops compiling. The proofs go by place. With one left out, or one too many, the error says how many there are and how many the routes take, and lists the routes.
+`Http.Routes.everyRespond` is chapter 13's law. It wants the property with the routes' answer left open (`answer`), a proof for the library's 404 and for its 405, and one proof for each route in order. A route that only reads has `before`, or `(listedReads day).keeps before` as above. Add a route that marks a job done without charging, and this theorem stops compiling. The proofs go by place. With one left out, or one too many, the error says how many there are and how many the routes take, and lists the routes.
 
 **Requests at once.** So far the others were assumed to keep the rule. They are requests too, so the assumption can go:
 
