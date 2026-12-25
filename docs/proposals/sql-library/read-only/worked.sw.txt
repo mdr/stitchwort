@@ -1,0 +1,75 @@
+-- SW-8344, design 1: a generated column beside the record, with what it means.
+-- The first part is a mock of what the library would add; it checks with the
+-- library as it is. `stitchwort test` runs the tests.
+import Std (Bool, List, Nat, Option, Result, Sql, Text, byComputing, byDecision)
+import Std.Sql.Kind (IntegerKind)
+
+-- The library's part. `Generated` would be a list in `Sql.Schema.Table`.
+type Generated = {
+  table: Text,
+  name: Text,
+  kind: Sql.Kind,
+  nullable: Bool,
+  by: Text
+}
+
+def workedFaults (schema: List Generated) (table name by: Text) (kind: Sql.Kind) (nullable: Bool): List Text :=
+  match schema.find (column => column.table == table && column.name == name) with
+    | None => ["the database generates no column ${table}.${name}"]
+    | Some column => [
+      if column.by != by => "${table}.${name} is ${column.by} in the schema and ${by} here",
+      if column.kind != kind => "${table}.${name} is ${column.kind.name} in the schema and ${kind.name} here",
+      if column.nullable
+        && !nullable => "${table}.${name} may be null in the schema: add `not null` to it, or read an Option"
+    ]
+
+def workedOut [auto stored: Sql.Stored a] (table: Sql.Table db row) (schema: List Generated)
+    (name by: Text) (means: row → a)
+    [auto fits: workedFaults schema table.name name by stored.kind stored.nullable = []]:
+    Sql.Expr row a :=
+  { said = naming => naming name, column = { name, get = means, put = r _ => r } }
+
+-- What the `schema` command would write.
+def Schema.generated: List Generated :=
+  [{ table = "orders", name = "total", kind = IntegerKind, nullable = False, by = "(price * count)" }]
+
+-- What an author writes.
+@[sql]
+type Order = { id: Nat, price: Nat, count: Nat }
+
+type Shop = { orders: List Order }
+
+def Orders.table: Sql.Table Shop Order := Sql.table .orders (key := .id) |> .withMade .id
+
+def Orders.total: Sql.Expr Order Nat :=
+  workedOut Orders.table Schema.generated "total" "(price * count)" (order => order.price * order.count)
+
+type Bill = { id: Nat, total: Nat }
+
+--| The orders of this much or more, the dearest first.
+def dear (least: Nat): Sql.Ordered Shop Order Bill :=
+  Orders.table.all
+    |> .whereThat (Orders.total.passes (Sql.atLeast least))
+    |> .ordered Orders.total.descending
+    |> .thenBy (Sql.ascending .id)
+    |> .select (Sql.Choice.of ((id total: Nat) => { id, total }) |> .with (Sql.the .id) |> .with Orders.total)
+
+def shop: Shop :=
+  { orders = [{ id = 1, price = 3, count = 2 }, { id = 2, price = 5, count = 4 }, { id = 3, price = 6, count = 2 }] }
+
+test "what is sent" :=
+  (dear 10).statement.text
+    == "select \"id\", \"total\" from \"orders\" where \"total\" >= $1 order by \"total\" desc, \"id\""
+
+test "what it means" := (dear 10).run shop == [{ id = 2, total = 20 }, { id = 3, total = 12 }]
+
+theorem dearMeans ∀ (least: Nat) (order: Order):
+    (Orders.total.passes (Sql.atLeast least)).holds order = (least ≤ order.price * order.count) :=
+  cases
+
+--| What the rows found come to is as much as was asked for.
+theorem dearIsDear ∀ (shop: Shop) (least: Nat) (order: Order)
+    (found: order ∈ (Orders.table.all |> .whereThat (Orders.total.passes (Sql.atLeast least))).rows shop):
+    order ∈ shop.orders ∧ least ≤ order.price * order.count :=
+  let (there, passed) := Orders.table.all.whereSound (Orders.total.passes (Sql.atLeast least)) shop order found
+  (there, rewrite <- dearMeans least order then passed)

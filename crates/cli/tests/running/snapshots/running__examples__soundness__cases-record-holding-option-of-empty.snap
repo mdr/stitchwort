@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-CASES] Error: `cases` couldn't close the case it reached by the splits h = { e = e✝, n = n✝ } (fallback)
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits h = { e = _, n = n✝ } (fallback)
    ╭─[ soundness/cases-record-holding-option-of-empty.sw:9:43 ]
    │
  9 │ theorem noCount ∀ (h: Holder): h.n = 0 := cases

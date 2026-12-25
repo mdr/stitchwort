@@ -254,7 +254,7 @@ fn redundant_alternatives<'r>(
 
 /// Whether `general` matches every value `specific` does, as far as can be
 /// told from the patterns as written: `false` when unsure.
-fn subsumes(general: &Pattern, specific: &Pattern) -> bool {
+pub(crate) fn subsumes(general: &Pattern, specific: &Pattern) -> bool {
     use Pattern::*;
     match (general, specific) {
         (Var(_) | Wildcard(_), _) => true,

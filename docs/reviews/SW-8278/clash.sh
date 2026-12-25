@@ -25,7 +25,7 @@ create table slots (id bigint primary key, day bigint not null, room bigint not 
 create sequence runs;
 create function rival(what text) returns bigint language plpgsql as \$\$
 begin
-  perform dblink_exec('host=127.0.0.1 port=$port dbname=desk user=rival options=''-c default_transaction_isolation=serializable''', what);
+  perform dblink_exec('host=127.0.0.1 gssencmode=disable port=$port dbname=desk user=rival options=''-c default_transaction_isolation=serializable''', what);
   return nextval('runs');
 end \$\$;
 create function rival_first() returns trigger language plpgsql as \$\$

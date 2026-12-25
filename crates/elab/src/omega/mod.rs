@@ -131,6 +131,7 @@ mod emit;
 mod explain;
 mod library;
 mod linear;
+mod one_field;
 mod prove;
 mod quote;
 mod read;
@@ -140,6 +141,7 @@ use self::emit::*;
 use self::explain::*;
 use self::library::*;
 use self::linear::*;
+use self::one_field::*;
 pub(crate) use self::prove::*;
 pub(crate) use self::quote::*;
 use self::read::*;
@@ -269,7 +271,9 @@ fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     }
     let lib = Lib::new(cx, *span)?;
     let proof = crate::queue::counted_search(cx, expected, crate::queue::Search::Omega, |cx| {
-        prove_with_chains(cx, &lib, expected, &extra, *span)
+        reading_one_field(cx, &lib, *span, |cx| {
+            prove_with_chains(cx, &lib, expected, &extra, *span)
+        })
     })
     .inspect_err(|_| {
         // The enclosing `match` may check this arm again with its equation.

@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-CASES] Error: `cases` couldn't close the case it reached by the splits head✝⁶ = 'B', code✝⁶ = 66, head✝⁵ = 'e', code✝⁵ = 101, head✝⁴ = 'a', code✝⁴ = 97, head✝³ = 'r', code✝³ = 114, head✝² = 'e', code✝² = 101, head✝¹ = 'r', code✝¹ = 114, header = Some ("Bearer " ++ MkText tail✝), value✝ = ("Bearer " ++ MkText tail✝), chars✝ = ['B', 'e', 'a', 'r', 'e', 'r', ' ', ..tail✝], tail✝⁶ = ['e', 'a', 'r', 'e', 'r', ' ', ..tail✝], tail✝⁵ = ['a', 'r', 'e', 'r', ' ', ..tail✝], tail✝⁴ = ['r', 'e', 'r', ' ', ..tail✝], tail✝³ = ['e', 'r', ' ', ..tail✝], tail✝² = ['r', ' ', ..tail✝], tail✝¹ = [' ', ..tail✝], head✝ = ' ', code✝ = 32, (Std.List.decEq Std.Char.decEq tail✝ ['s', '3', 'c', 'r', 'e', 't']).holds = False
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits header = Some ("Bearer " ++ MkText tail✝), (Std.List.decEq Std.Char.decEq tail✝ ['s', '3', 'c', 'r', 'e', 't']).holds = False
     ╭─[ soundness/cases-helper-throws-two.sw:20:3 ]
     │
  20 │   cases

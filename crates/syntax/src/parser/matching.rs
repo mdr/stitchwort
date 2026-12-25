@@ -191,12 +191,19 @@ impl<'t> Parser<'t> {
                     e = e.with_note(
                         "an absurd alternative ends at its `()`: start the next `|` on a new line",
                     );
+                } else if alts > 0 && self.arm_around == Some((n, self.depth_before[arm as usize]))
+                {
+                    e = e.with_note(super::NESTED_MATCH_NOTE);
                 }
                 return Err(e.into());
             }
             let absurd = self.absurd_since(patterns);
             self.guard()?;
-            self.arm_body(absurd, "`=>`")?;
+            let depth = self.depth_before[arm as usize];
+            let around = self.arm_around.replace((scrutinees, depth));
+            let body = self.arm_body(absurd, "`=>`");
+            self.arm_around = around;
+            body?;
             self.node(arm, NodeKind::Arm);
             alts += 1;
         }

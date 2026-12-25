@@ -1,6 +1,6 @@
 import Sql.Kind (IntegerKind)
 import Sql.Answer (Cells)
-import Sql.Live.Verdict (Conflict, Clash, Stays)
+import Postgres.Verdict (Conflict, Clash, Stays)
 import Sql.Clash (Taken, CantHold, NotMade, Missing, StillUsed)
 import Sql.Way (Kept)
 import Sql.Wrong (Unreadable)
@@ -69,6 +69,16 @@ def Sql.Tests.checked: List Net.Exchange := [
       ++ [Postgres.Tests.ready Idle])
 ]
 
+--| A server told to end a statement after five seconds: `limit` holds,
+--| which was its own, a lower one, if `lower` is `t`.
+def Sql.Tests.limits (limit lower: Text): Net.Exchange := Postgres.Tests.hears [(Sql.Door.limiting 5000).text] [
+  Sql.Verify.Tests.answer [[limit, lower]],
+  Postgres.Tests.ready Idle
+]
+
+--| How every connection that is used begins, after its sign-in.
+def Sql.Tests.connected: List Net.Exchange := Sql.Tests.checked ++ [Sql.Tests.limits "5s" "f"]
+
 --| Runs `prog` over a connection to a server that keeps to `script` after
 --| the start: what `prog` gave or how the handler failed, and where the
 --| script was left (nowhere, if it was kept to and goodbye said).
@@ -82,7 +92,7 @@ def Sql.Tests.talks (tries: Nat) (scripts: List (List Net.Exchange)) (prog: () �
     (Text, List Net.Unexpected) :=
   Entropy.predictable 0 (() =>
     Clock.fixed (Instant.ofSeconds 0) (() =>
-      Net.expecting (scripts.map (script => [Postgres.Tests.hello, ..Sql.Tests.checked] ++ script)) (() =>
+      Net.expecting (scripts.map (script => [Postgres.Tests.hello, ..Sql.Tests.connected] ++ script)) (() =>
         match Fail.toResult (() =>
           Sql.overPostgres Postgres.Tests.desk { tables = [] } (tries := tries) (tables := []) prog) with
           | Ok said => said
@@ -206,13 +216,26 @@ test "Sql.overPostgres: a conflict on every try is the refusal `busy` makes, and
       []
     )
 
+test "Sql.overPostgres: a write alone that meets a conflict on every try fails, and in a transaction with a `busy` is refused as that says" :=
+  let write := Sql.Tests.writing ["insert into seats values ('ada')"]
+  let opened := ["BEGIN ISOLATION LEVEL SERIALIZABLE", "SAVEPOINT body", "insert into seats values ('ada')"]
+  let within := [Postgres.Tests.hears opened (Postgres.Tests.conflict FailedTransaction), Sql.Tests.rolledBack]
+  let alone := Postgres.Tests.hears Postgres.Tests.insert (Postgres.Tests.conflict Idle)
+  Sql.Tests.talk 2 ([alone, alone] ++ within ++ within ++ [Postgres.Tests.goodbye]) (() =>
+    let failed := Sql.Tests.trying (() => Sql.Tests.how write.save)
+    let refused := match Throw.toResult (() => Sql.transaction (busy := (why: Text) => "busy") (() => write.save)) with
+      | Ok saved => Sql.Tests.how saved
+      | Err why => why
+    "${failed.startsWith "failed: the statement was tried 2 times"}, ${refused}")
+    == ("True, busy", [])
+
 --| How long `prog` was made to wait, in microseconds, by a server that
 --| keeps to `script`, and the next random byte after it: from 128 on, so
 --| that a wait is just over half of the longest there can be.
 def Sql.Tests.waited (tries: Nat) (script: List Net.Exchange): (Text, Nat, List Nat) := Entropy.predictable 128 (() =>
   Clock.fixed (Instant.ofSeconds 0) (() =>
     let (said, _) :=
-      Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ script ++ [Postgres.Tests.goodbye]] (() =>
+      Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.connected] ++ script ++ [Postgres.Tests.goodbye]] (() =>
         match Fail.toResult (() =>
           Sql.overPostgres
             [db := ()]
@@ -320,6 +343,55 @@ test "Sql.overPostgres: a connection lost before COMMIT, and any error but a con
       ]
       Sql.Tests.booking
       == ("failed: the database failed inside a transaction, and nothing of it was saved: error 23514", [])
+
+--| What a program does with a server that sets the limit so and ends its
+--| statement at it, in a transaction and then outside one.
+def Sql.Tests.overrunning (limit lower: Text): (Text, List Net.Unexpected) :=
+  let ended := (status: Postgres.Status) => [Postgres.Tests.erred "57014", Postgres.Tests.ready status]
+  Entropy.predictable 0 (() =>
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.expecting
+        [
+          [Postgres.Tests.hello, ..Sql.Tests.checked]
+            ++ [
+              Sql.Tests.limits limit lower,
+              Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+              Postgres.Tests.hears Postgres.Tests.insert (ended FailedTransaction),
+              Sql.Tests.rolledBack,
+              Postgres.Tests.hears Postgres.Tests.insert (ended Idle),
+              Postgres.Tests.goodbye
+            ]
+        ]
+        (() =>
+          match Fail.toResult (() =>
+            Sql.overPostgres [db := ()] Postgres.Tests.desk { tables = [] } (tables := []) (() =>
+              let alone := () => Sql.Tests.how (Sql.Tests.writing ["insert into seats values ('ada')"]).save
+              "${Sql.Tests.trying Sql.Tests.bookingOrBusy}\n${Sql.Tests.trying alone}")) with
+            | Ok said => said
+            | Err why => "failed: ${why}")))
+
+test "Sql.overPostgres: a statement that reaches the limit fails, naming the limit and whose it is, and is not sent again" :=
+  let own :=
+    "a statement took longer than 5s, waiting for other connections included, or somebody cancelled it (`Sql.overPostgres` takes `(statementWithin := …)` for more)"
+  let lower :=
+    "a statement took longer than 2s, waiting for other connections included, or somebody cancelled it (the limit is the database's own `statement_timeout`, for this user or for all)"
+  let said := (why: Text) =>
+    "failed: the database failed inside a transaction, and nothing of it was saved: ${why}\nfailed: ${why}; nothing of it was saved"
+  Sql.Tests.overrunning "5s" "f" == (said own, []) ∧ Sql.Tests.overrunning "2s" "t" == (said lower, [])
+
+test "Sql.overPostgres: with a limit of zero a connection is told none" :=
+  Entropy.predictable 0 (() =>
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ [Postgres.Tests.goodbye]] (() =>
+        Fail.toResult (() =>
+          Sql.overPostgres
+            [db := ()]
+            Postgres.Tests.desk
+            { tables = [] }
+            (statementWithin := Duration.ofSeconds 0)
+            (tables := [])
+            (() => "started")))))
+    == (Ok "started", [])
 
 --| One run of the booking whose insert a constraint refuses.
 def Sql.Tests.clashed (code: Text): List Net.Exchange := [
@@ -449,7 +521,7 @@ test "Sql.overPostgres: a transaction that asks nothing sends nothing" :=
 test "Sql.overPostgres: the program draws random bytes of its own, from the handler round it all" :=
   Entropy.predictable 0 (() =>
     Clock.fixed (Instant.ofSeconds 0) (() =>
-      Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ [Postgres.Tests.goodbye]] (() =>
+      Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.connected] ++ [Postgres.Tests.goodbye]] (() =>
         Fail.toResult (() =>
           Sql.overPostgres [db := ()] Postgres.Tests.desk { tables = [] } (tables := []) (() =>
             match Entropy.bytes 4 with
@@ -883,7 +955,7 @@ test "Sql.overPostgres: a database behind the schema's migrations stops the hand
     )
 
 test "Sql.overPostgres: an accepted stop lets the handler start, and reaches the program as a note" :=
-  Sql.Tests.starting Sql.Tests.ahead [Sql.Tests.behind] (Sql.Tests.checked ++ [Postgres.Tests.goodbye])
+  Sql.Tests.starting Sql.Tests.ahead [Sql.Tests.behind] (Sql.Tests.connected ++ [Postgres.Tests.goodbye])
     == ((["accepted: ${Sql.Tests.behind}"], "started"), [])
 
 test "Sql.overPostgres: a new connection to a database that has moved ahead goes on, and tells only the notes that are new" :=
@@ -894,7 +966,8 @@ test "Sql.overPostgres: a new connection to a database that has moved ahead goes
         (Sql.Migrate.catalogueQueries ++ Sql.Verify.queries)
         ([Sql.Verify.Tests.answer [["toys", "r"], if name != "" => [name, "r"]]]
           ++ ((Sql.Migrate.catalogueQueries ++ Sql.Verify.queries).drop 1).map (_ => Postgres.Tests.gave [])
-          ++ [Postgres.Tests.ready Idle])
+          ++ [Postgres.Tests.ready Idle]),
+      Sql.Tests.limits "5s" "f"
     ]
   Entropy.predictable 0 (() =>
     Clock.fixed (Instant.ofSeconds 0) (() =>
@@ -994,7 +1067,7 @@ test "Sql.overPostgres: a table's difference can be accepted, and is the first n
     Sql.Tests.comparing
       [Sql.Tests.dueUnread, absent "books", absent "loans"]
       [Sql.Tests.books.described, Sql.Tests.loans.described]
-      [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ [Postgres.Tests.goodbye]]
+      [[Postgres.Tests.hello, ..Sql.Tests.connected] ++ [Postgres.Tests.goodbye]]
   (notes.take 2, said, left) == (["accepted: ${Sql.Tests.dueUnread}", "accepted: ${absent "books"}"], "started", [])
 
 test "Sql.overPostgres: a connection that is not serializable is refused and closed" :=
@@ -1041,7 +1114,7 @@ test "Sql.overPostgres: no tries is read as one" :=
 test "Sql.overPostgres: a notes function that fails stops the handler with its reason, and the connection is closed" :=
   Entropy.predictable 0 (() =>
     Clock.fixed (Instant.ofSeconds 0) (() =>
-      Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ [Postgres.Tests.goodbye]] (() =>
+      Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.connected] ++ [Postgres.Tests.goodbye]] (() =>
         Fail.toResult (() =>
           Sql.overPostgres Postgres.Tests.desk
             { tables = [] }
@@ -1090,7 +1163,7 @@ def Sql.Tests.lending (script: List Net.Exchange) (prog: () → {Sql Sql.Tests.S
     (Text, List Net.Unexpected) :=
   Entropy.predictable 0 (() =>
     Clock.fixed (Instant.ofSeconds 0) (() =>
-      Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ script] (() =>
+      Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.connected] ++ script] (() =>
         match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } (tables := []) prog) with
           | Ok said => said
           | Err why => "failed: ${why}")))
