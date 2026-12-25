@@ -965,15 +965,13 @@ impl Elaborator {
             && d.code != goals::UNFINISHED
     }
 
-    /// Whether `d` is `E-UNKNOWN-NAME` for a name an import that failed
-    /// (and was reported there) would have brought: a named item, or one
-    /// of a failed `(..)` import written in a file that has one. What
+    /// Whether `d` is for a name nothing has (`E-UNKNOWN-NAME`, or an
+    /// ability in a row or an operation in a clause) that an import that failed (and was reported
+    /// there) would have brought: a named item, or one of a failed `(..)`
+    /// import written in a file that has one. What
     /// reports it is the import, so the declaration that uses it has no
     /// error of its own; it waits.
     fn lost_to_a_failed_import(&self, d: &Diagnostic) -> bool {
-        if d.code != UNKNOWN_NAME {
-            return false;
-        }
         let failed = &self.scope.import_failed;
         d.unknown_name_data()
             .is_some_and(|name| failed.iter().any(|n| n.as_str() == name))
@@ -1010,7 +1008,7 @@ impl Elaborator {
     /// may be a name that import would have brought, or a real typo; the
     /// import is the error reported.
     fn lost_to_a_failed_wildcard(&self, d: &Diagnostic) -> Option<(String, Span)> {
-        if d.code != UNKNOWN_NAME || d.unknown_name_data().is_none_or(|name| name.contains('.')) {
+        if d.unknown_name_data().is_none_or(|name| name.contains('.')) {
             return None;
         }
         let at = d.labels.first()?.span.file;

@@ -293,10 +293,12 @@ fn alternatives(
                     return Err(cx.e.unloaded(op, file));
                 }
                 let Some((Global::Op(ability, index), _)) = found else {
-                    return Err(
-                        Diagnostic::ability(format!("`{}` isn't an operation", op.text))
-                            .with_label(op.span, "a clause of `match reify` needs an operation"),
-                    );
+                    let d = Diagnostic::ability(format!("`{}` isn't an operation", op.text))
+                        .with_label(op.span, "a clause of `match reify` needs an operation");
+                    return Err(match found {
+                        None => d.with_unknown_name(&op.text),
+                        Some(_) => d,
+                    });
                 };
                 let Some(position) = row.labels.iter().position(|l| l.ability == ability) else {
                     return Err(Diagnostic::ability(format!(
