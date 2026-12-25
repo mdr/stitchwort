@@ -1593,6 +1593,56 @@ pub(crate) fn uses(
     }
 }
 
+/// Whether `term`, just elaborated in `cx`, uses the innermost variable, or
+/// may yet. A helper not lifted yet uses it if its body does, or the body of
+/// one it calls: its call is applied to every variable in scope, which says
+/// nothing. A check that waits (`queue.rs`) may turn out to use it, and an
+/// open goal is assumed for every variable in scope.
+pub(crate) fn uses_innermost(cx: &Ctx, term: &Term) -> Result<bool> {
+    let waiting = crate::queue::unfilled(cx);
+    let drafts = cx.e.attempt.drafts.borrow();
+    let zonked = |term: &Term, level: usize| cx.e.zonk_keeping(term, level, &|_| true);
+    // An unknown's arguments are the variables in scope.
+    let no_args = |_: usize| Some((usize::MAX, BTreeSet::new()));
+    let depth = cx.level();
+    let mut seen: HashSet<usize> = HashSet::default();
+    // Each term with how many variables it is in, and the levels of those
+    // that stand for the innermost of `cx`.
+    let mut work = vec![(zonked(term, depth)?, depth, BTreeSet::from([depth - 1]))];
+    while let Some((term, depth, asked)) = work.pop() {
+        let mut used = BTreeSet::new();
+        uses(&term, depth, &no_args, &mut used);
+        if !used.is_disjoint(&asked) {
+            return Ok(true);
+        }
+        for (t, _) in term.subterms() {
+            let Term::Meta(m) = t else { continue };
+            if waiting.contains(m) || cx.e.is_goal(*m) {
+                return Ok(true);
+            }
+            let Some(d) = drafts.iter().find(|d| d.meta == *m) else {
+                continue;
+            };
+            if !seen.insert(*m) {
+                continue;
+            }
+            // A `match` abstracts over what mentions its scrutinee, and is
+            // passed it.
+            let mut asked = asked.clone();
+            for (i, passed) in d.extra.iter().enumerate() {
+                let mut used = BTreeSet::new();
+                uses(&zonked(passed, d.base)?, d.base, &no_args, &mut used);
+                if !used.is_disjoint(&asked) {
+                    asked.insert(d.base + i);
+                }
+            }
+            let inside = d.env.len();
+            work.push((zonked(&d.body, inside)?, inside, asked));
+        }
+    }
+    Ok(false)
+}
+
 /// Whether a value of type `ty` (in `draft`'s context) is erased when
 /// running: a type, or a proof. Its shape decides it (under any parameters,
 /// an equation, a sort or a data type), or else the kernel's inference of

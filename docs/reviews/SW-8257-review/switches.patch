@@ -1,0 +1,353 @@
+diff --git a/crates/native/tests/it/handler_direct.rs b/crates/native/tests/it/handler_direct.rs
+index 603131f4e3..201635c129 100644
+--- a/crates/native/tests/it/handler_direct.rs
++++ b/crates/native/tests/it/handler_direct.rs
+@@ -199,6 +199,52 @@ def main(): {{IO}} () :=
+     });
+ }
+ 
++/// Every program of the folder `STITCHWORT_8257_DIR`, on the reference
++/// evaluator, and on the machine and natively with handler removal off, on
++/// with the old reader, and on; prints how many handlers each leaves.
++#[test]
++fn the_shapes_agree() {
++    let Some(dir) = std::env::var_os("STITCHWORT_8257_DIR") else {
++        return;
++    };
++    let mut paths: Vec<_> = std::fs::read_dir(dir)
++        .expect("a folder")
++        .map(|e| e.expect("an entry").path())
++        .collect();
++    paths.sort();
++    for path in paths {
++        let name = path.file_stem().expect("a name").display().to_string();
++        let source = std::fs::read_to_string(&path).expect("reads");
++        with_stack(STACK, move || {
++            let mut session = session(&source);
++            let want = reference(&mut session);
++            let mut left = Vec::new();
++            let mut wrong = Vec::new();
++            for way in ["off", "eager", "lazy"] {
++                use stitchwort_rt::direct::handlers::{folds_left, read_mappings};
++                read_mappings(match way {
++                    "eager" => "EAGER",
++                    "lazy" => "BOTH",
++                    _ => "",
++                });
++                let (program, limits) = lowered_with(&mut session, true, way != "off", true);
++                left.push(folds_left(&program));
++                left.push(twins(&program));
++                if machine(&program, limits) != want {
++                    wrong.push(format!("machine {way}"));
++                }
++                if native(&program, limits) != want {
++                    wrong.push(format!("native {way}"));
++                }
++            }
++            eprintln!(
++                "8257 program {name}: {} lines, wrong {wrong:?}, folds and twins off, eager, lazy {left:?}",
++                want.lines().count(),
++            );
++        });
++    }
++}
++
+ /// How many handler twins `program` has.
+ fn twins(program: &Program) -> usize {
+     (program.globals.iter())
+diff --git a/crates/rt/src/direct.rs b/crates/rt/src/direct.rs
+index 1e8cd028d5..b1ff1504a1 100644
+--- a/crates/rt/src/direct.rs
++++ b/crates/rt/src/direct.rs
+@@ -123,6 +123,11 @@ pub fn apply(program: &mut Program, facts: &Facts) {
+     if !handlers::enabled() {
+         return;
+     }
++    if maps::on("BOTH")
++        && let Some(plus) = facts.plus
++    {
++        maps::compare(program, plus);
++    }
+     if handlers::handlers_enabled()
+         && let Some(made) = handlers::apply(program, facts.comp, facts.plus, facts.rec)
+     {
+diff --git a/crates/rt/src/direct/handlers.rs b/crates/rt/src/direct/handlers.rs
+index 377b8dd0d3..63a5350e15 100644
+--- a/crates/rt/src/direct/handlers.rs
++++ b/crates/rt/src/direct/handlers.rs
+@@ -235,6 +235,14 @@ pub fn with_allowance<R>(nodes: usize, f: impl FnOnce() -> R) -> R {
+     out
+ }
+ 
++pub fn folds_left(program: &Program) -> usize {
++    maps::folds_left(program)
++}
++
++pub fn read_mappings(way: &'static str) {
++    maps::WAY.set(way);
++}
++
+ /// How many row mappings this thread has read off their code
+ /// ([`maps::Mappings`]): for tests.
+ pub fn mappings_read() -> usize {
+diff --git a/crates/rt/src/direct/maps.rs b/crates/rt/src/direct/maps.rs
+index e3f0904ed7..8ff15adcd0 100644
+--- a/crates/rt/src/direct/maps.rs
++++ b/crates/rt/src/direct/maps.rs
+@@ -70,6 +70,10 @@ struct Reader<'a> {
+     /// How many constants are being worked out, each for the one before:
+     /// at most [`MAX_DEPTH`], to bound the stack.
+     forcing: usize,
++    eager: bool,
++    deepest: usize,
++    forced: usize,
++    wrong: Option<(usize, GlobalId)>,
+ }
+ 
+ thread_local! {
+@@ -111,7 +115,13 @@ impl<'a> Mappings<'a> {
+         if let Some(read) = self.kept.borrow().get(&key) {
+             return read.clone();
+         }
+-        let read = rules(self.program, self.plus, m).map(Rc::from);
++        if on("BOTH") {
++            compare_one(self.program, self.plus, m, "asked");
++        }
++        let eager = on("EAGER");
++        let read = rules_with(self.program, self.plus, m, eager, FUEL)
++            .0
++            .map(Rc::from);
+         self.kept.borrow_mut().insert(key, read.clone());
+         read
+     }
+@@ -119,15 +129,154 @@ impl<'a> Mappings<'a> {
+ 
+ /// The renaming that signature map `m` (closed code) does: disjoint rules
+ /// that cover its operations, in order. `None` if it isn't one.
+-fn rules(program: &Program, plus: TypeId, m: &Expr) -> Option<Vec<Rule>> {
+-    READ.set(READ.get() + 1);
++pub(super) fn rules_with(
++    program: &Program,
++    plus: TypeId,
++    m: &Expr,
++    eager: bool,
++    fuel: usize,
++) -> (Option<Vec<Rule>>, usize, usize) {
+     let mut reader = Reader {
+         program,
+         plus,
+-        fuel: FUEL,
++        fuel,
+         constants: HashMap::default(),
+         forcing: 0,
++        eager,
++        deepest: 0,
++        forced: 0,
++        wrong: None,
++    };
++    let out = rules(&mut reader, m);
++    if on("WRONG") && let Some(right) = &out {
++        // The first wrong constant that still gives a renaming, and another.
++        let maps: Vec<GlobalId> = (0..program.globals.len())
++            .filter(|g| matches!(&program.globals[*g].kind,
++                GlobalKind::Constant { body } if matches!(&body.expr, Expr::Ctor(_, t, f)
++                    if *t == program.shapes.sig_map && f.len() == 2)))
++            .map(|g| GlobalId(g as u32))
++            .take(40)
++            .collect();
++        let mut nearest: Option<(usize, usize, GlobalId, Vec<Rule>)> = None;
++        for at in 1..=reader.forced.min(12) {
++            for other in &maps {
++                let mut again = Reader {
++                    program,
++                    plus,
++                    fuel,
++                    constants: HashMap::default(),
++                    forcing: 0,
++                    eager,
++                    deepest: 0,
++                    forced: 0,
++                    wrong: Some((at, *other)),
++                };
++                if let Some(bad) = rules(&mut again, m)
++                    && bad != *right
++                {
++                    let off = right.iter().filter(|r| !bad.contains(r)).count()
++                        + 100 * right.len().abs_diff(bad.len());
++                    if nearest.as_ref().is_none_or(|(o, ..)| off < *o) {
++                        nearest = Some((off, at, *other, bad));
++                    }
++                }
++            }
++        }
++        if let Some((off, at, other, bad)) = nearest {
++            eprintln!("8257 wrong: constant {at} as {}, {off} off: {right:?} read as {bad:?}", program.globals[other.0 as usize].name);
++            return (Some(bad), 0, 0);
++        }
++        eprintln!("8257 wrong: none of {} forced and {} maps still reads", reader.forced, maps.len());
++    }
++    (out, fuel - reader.fuel, reader.deepest)
++}
++
++thread_local! {
++    pub static WAY: Cell<&'static str> = const { Cell::new("") };
++}
++
++pub(super) fn on(way: &str) -> bool {
++    WAY.get() == way || std::env::var_os(format!("STITCHWORT_8257_{way}")).is_some()
++}
++
++/// How many handler loops are left in `program`, its entry point included.
++pub(super) fn folds_left(program: &Program) -> usize {
++    let mut left = 0;
++    let bodies = (program.globals.iter())
++        .filter_map(|g| match &g.kind {
++            GlobalKind::Function { body, .. } | GlobalKind::Constant { body } => Some(body),
++            GlobalKind::Native(_) => None,
++        })
++        .chain(program.lambdas.iter().map(|l| &l.body))
++        .chain([&program.entry]);
++    for body in bodies {
++        super::walk_expr(&body.expr, |e| {
++            if let Expr::Prim(PrimOp::Effect(op), _) = e {
++                left += usize::from(format!("{op:?}").starts_with("Fold"));
++            }
++        });
++    }
++    left
++}
++
++/// Reads every closed mapping of `program` both ways and prints one line
++/// for each different one: how it reads with every constant worked out
++/// where it is named, how lazily, and where only the second finishes, how
++/// the first does with 100 times the fuel.
++pub(super) fn compare(program: &Program, plus: TypeId) {
++    let mut seen = HashMap::default();
++    let bodies = (program.globals.iter())
++        .filter_map(|g| match &g.kind {
++            GlobalKind::Function { body, .. } | GlobalKind::Constant { body } => Some(body),
++            GlobalKind::Native(_) => None,
++        })
++        .chain(program.lambdas.iter().map(|l| &l.body))
++        .chain([&program.entry]);
++    for body in bodies {
++        super::walk_expr(&body.expr, |e| {
++            if let Expr::Prim(PrimOp::Effect(crate::effect::EffectOp::Translate), a) = e
++                && let Some(m) = a.first()
++            {
++                if !closed(m) {
++                    eprintln!("8257 both open");
++                } else if seen.insert(format!("{m:?}"), ()).is_none() {
++                    compare_one(program, plus, m, "written");
++                }
++            }
++        });
++    }
++}
++
++fn compare_one(program: &Program, plus: TypeId, m: &Expr, which: &str) {
++    let how = |read: &(Option<Vec<Rule>>, usize, usize), fuel| match read {
++        (Some(_), ..) => "read",
++        (None, used, _) if *used == fuel => "fuel",
++        _ => "no",
+     };
++    let old = rules_with(program, plus, m, true, FUEL);
++    let new = rules_with(program, plus, m, false, FUEL);
++    let (mut big, mut agrees) = ("-", old.0 == new.0);
++    if old.0.is_none() && new.0.is_some() {
++        let more = rules_with(program, plus, m, true, 100 * FUEL);
++        big = how(&more, 100 * FUEL);
++        agrees = more.0 == new.0;
++    }
++    eprintln!(
++        "8257 both {which} old={} new={} big={big} {} steps={}/{} deepest={}/{} rules={}",
++        how(&old, FUEL),
++        how(&new, FUEL),
++        if agrees { "same" } else { "DIFFERENT" },
++        old.1,
++        new.1,
++        old.2,
++        new.2,
++        new.0.map_or(0, |r| r.len()),
++    );
++}
++
++fn rules(reader: &mut Reader<'_>, m: &Expr) -> Option<Vec<Rule>> {
++    READ.set(READ.get() + 1);
++    let program = reader.program;
+     let map = (reader.eval(m, &mut Vec::new(), &[], 0)).and_then(|m| reader.force(m));
+     let Ok(Sym::Ctor(_, tag, fields)) = map else {
+         return None;
+@@ -296,6 +445,7 @@ impl Reader<'_> {
+             return Err(Stop::Unknown);
+         }
+         self.fuel -= 1;
++        self.deepest = self.deepest.max(depth);
+         let depth = depth + 1;
+         match e {
+             Expr::Local(x) => (env.iter().rev())
+@@ -304,6 +454,9 @@ impl Reader<'_> {
+                 .ok_or(Stop::Unknown),
+             Expr::Captured(i) => captures.get(*i as usize).cloned().ok_or(Stop::Unknown),
+             Expr::Global(g) => match &self.program.globals[g.0 as usize].kind {
++                GlobalKind::Constant { body } if self.eager => {
++                    self.eval(&body.expr, &mut Vec::new(), &[], depth)
++                }
+                 GlobalKind::Constant { .. } => Ok(Sym::Constant(*g, depth)),
+                 GlobalKind::Function { .. } => Ok(Sym::Fun(Fun::Global(*g), Vec::new())),
+                 GlobalKind::Native(_) => Err(Stop::Unknown),
+@@ -377,6 +530,17 @@ impl Reader<'_> {
+         self.forcing += 1;
+         let v = (self.eval(&body.expr, &mut Vec::new(), &[], depth)).and_then(|v| self.force(v))?;
+         self.forcing -= 1;
++        let mut v = v;
++        self.forced += 1;
++        if let Some((at, other)) = self.wrong
++            && at == self.forced
++            && other != g
++            && let GlobalKind::Constant { body } = &program.globals[other.0 as usize].kind
++        {
++            // The injected mistake: another constant's value.
++            self.wrong = None;
++            v = (self.eval(&body.expr, &mut Vec::new(), &[], depth)).and_then(|v| self.force(v))?;
++        }
+         self.constants.insert(g, v.clone());
+         Ok(v)
+     }
+diff --git a/crates/rt/src/lower.rs b/crates/rt/src/lower.rs
+index 67a2740d72..17dfeac9ad 100644
+--- a/crates/rt/src/lower.rs
++++ b/crates/rt/src/lower.rs
+@@ -689,6 +689,32 @@ fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Resul
+     program
+         .validate()
+         .map_err(|e| internal(format!("the program isn't well formed after loops: {e}")))?;
++    if std::env::var_os("STITCHWORT_8257_COUNT").is_some() {
++        use std::hash::{DefaultHasher, Hash, Hasher};
++        let mut h = DefaultHasher::new();
++        for g in &program.globals {
++            g.name.hash(&mut h);
++            match &g.kind {
++                GlobalKind::Function { params, body } => format!("F{params} {body:?}"),
++                GlobalKind::Constant { body } => format!("C {body:?}"),
++                GlobalKind::Native(op) => format!("N {op:?}"),
++            }
++            .hash(&mut h);
++        }
++        for l in &program.lambdas {
++            format!("{} {} {} {:?}", l.params, l.captures, l.dispatch, l.body).hash(&mut h);
++        }
++        format!("{:?}", program.entry).hash(&mut h);
++        let s = crate::direct::handlers::stats(&program);
++        eprintln!(
++            "8257 count folds={} twins={} residual={} refused={} hash={:016x}",
++            crate::direct::handlers::folds_left(&program),
++            s.twins,
++            s.folds,
++            s.refused,
++            h.finish()
++        );
++    }
+     Ok(program)
+ }
+ 

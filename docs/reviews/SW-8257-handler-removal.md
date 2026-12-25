@@ -1,6 +1,7 @@
 # SW-8257: what handler removal costs in long rows, and what it leaves
 
-24 December 2026. Counting only; nothing in the compiler is changed. Compiler: `main` at
+24 December 2026. Sections 1 to 4 are the counts, made before anything was changed; changes 2 and
+3 of section 4 have been made since, and section 5 is the case for 2. Compiler: `main` at
 `08e0b875b1` (batch 52) with the temporary counters of
 [counters.patch](SW-8257/counters.patch). Shared machine, load 7 to 11.
 
@@ -193,6 +194,100 @@ native by `time.py`, 800,000 elements (300,000 for `searchedIn`).
 I would do 2 and 3 together in one lane: 2 alone leaves each question asked 6 to 10 times, 3 alone
 leaves the cliff at 9. Then 1, as Matt's decision, since it is the one that changes a service.
 
+## 5. Change 2: a constant worked out when it is looked into
+
+**What is put off.** The reader (`direct/maps.rs`) runs a mapping's code on an operation of which
+only the wraps are known. Where the code named a constant, the reader ran the constant's code there
+and then. Now the value is the constant's name, with the depth it was named at (`Sym::Constant`),
+and its code runs when a `match` or a call needs to know what it is (`Reader::force`), once for each
+reading. Nothing else is put off: arguments, fields and `let`s are run where they stand, as before.
+
+**Why it gives the same rules wherever it gave rules before.** Take a mapping the old reader reads.
+
+1. *The same values.* Constants are closed, and the code has no effects, so a constant's value does
+   not depend on when it is worked out. The program itself works a constant out at its first use and
+   keeps it (`GlobalKind::Constant`), as the reader now does.
+2. *The same questions.* A reading asks for one more wrap (`Stop::Split`) only where the code
+   matches on the operation, and a closed constant never holds the operation. So putting it off
+   moves no such question, and the ways of wrapping are tried in the same order.
+3. *No more steps.* Each constant the new reader works out, the old one worked out too, there or
+   where it was named, and at least as often. So the new fuel is at most the old.
+4. *No deeper.* A constant's code runs at the depth it was named at, wherever it is looked into, so
+   each step has the depth it had. (Run at the depth of the `match` instead, as first tried, it
+   could go deeper; no mapping that both read did.) How many constants may be under way at once is
+   limited too, to 64, for the stack's sake. In the old reader each of those ran inside the one
+   before, at least a level deeper, so a mapping that needs more was over the old limit as well.
+
+**What it can read that the old one could not:** a mapping that ran out of fuel, or that holds code
+the reader does not know in a part no operation reaches. The second gives rules that are right for
+every operation there is; none was met.
+
+**The two compared.** Both readers over every closed mapping that a program writes and every one
+that the pass asks for ([readers.patch](SW-8257/readers.patch), `STITCHWORT_8257_BOTH=1`):
+
+| | read by both | the same rules | out of fuel before, read now | the same rules as the old reader with 100 times the fuel | read by neither |
+|---|---|---|---|---|---|
+| 24 generated programs, 8 to 10 abilities | 849 | 849 | 332 | 332 | 81 |
+| the library, with its tests | 49 | 49 | 0 | | 0 |
+
+A mapping is counted once for each program, and again if the pass asks for it. Two of the library's
+and some of the programs' are not closed; neither reader is asked for those. Most steps for one
+mapping that both read: 19,967 before, 1,575 now. None took more steps, and none went deeper.
+
+**Programs that would show a handler wrongly removed.** [shapes.py](SW-8257/shapes.py) makes them:
+handlers of one ability nested, clauses that never resume, resume once or twice, the state inside and
+outside catches, `Fail` and `Throw` in both orders, and clauses that perform. Each prints every
+answer and final state. All 32 (29 from it, 3 from `grow.py` and `loops.py`) print the same on the
+reference evaluator, on the machine and as native code, with handler removal off, on with the old
+reader, and on. (Eight of them ran before the depth of point 4 was settled.)
+
+| abilities | programs | with other handlers removed than before |
+|---|---|---|
+| 8 | 14 | 1 (`grow.py 8 30 1`) |
+| 9 | 15 | 8 |
+| 10 | 3 | 1 |
+
+One more at 9 has one twin fewer. The programs of `shapes.py` at 8 whose handlers can be removed stay
+under the fuel, so nothing changes there.
+
+**The price.** One compiler, with the old reader (`STITCHWORT_8257_EAGER=1`) and the new. Lowered code
+is the text of `STITCHWORT_DUMP_IR='*'`, which leaves out the entry point; the binary includes the
+runtime, about 6.4 MB. Build is the processor time of `build --native` with the check cached, the
+lesser of two runs, on a machine at load 6 to 14, where one program's runs differ by up to half.
+
+| program | lowered code, KB | | binary, MB | | build, s | |
+|---|---|---|---|---|---|---|
+| `shapes.py 9 4 1 near` (14 twins to 316) | 293 → 1,682 | 5.7 times | 10.2 → 12.1 | 1.19 | 7.23 → 7.59 (medians of 5) | 1.05 |
+| the workshop service of the guide's chapter 14 | 4,720, the same code | 1 | 25.2, the same | 1 | 8.76 → 8.88 (medians of 3) | 1.01 |
+| `grow.py 8 30 1` | 726 → 643 | 0.89 | 14.0 → 13.1 | 0.94 | 13.4 → 13.6 | 1.02 |
+| `grow.py 9 30 1` | 1,240 → 1,188 | 0.96 | 16.9 → 16.5 | 0.98 | 34.0 → 33.6 | 0.99 |
+| `shapes.py 9 4 2 near` | 435 → 486 | 1.12 | 10.1 → 10.7 | 1.07 | 6.3 → 3.9 | 0.62 |
+| `shapes.py 9 4 3 near` | 374 → 518 | 1.39 | 9.9 → 10.6 | 1.06 | 6.1 → 6.0 | 0.99 |
+| `shapes.py 9 4 4 near` | 901 → 527 | 0.58 | 11.9 → 11.1 | 0.93 | 7.7 → 5.8 | 0.74 |
+| `shapes.py 9 4 5 near` | 272 → 530 | 1.95 | 9.9 → 10.8 | 1.09 | 4.6 → 4.3 | 0.95 |
+| `shapes.py 9 5 4` | 486 → 475 | 0.98 | 10.7 → 10.6 | 0.99 | 5.1 → 6.3 | 1.22 |
+| `shapes.py 10 4 1 near` | 314 → 284 | 0.90 | 10.2 → 10.0 | 0.97 | 6.0 → 4.1 | 0.68 |
+| `loops.py stops-in 9` | 16 → 1.5 | 0.09 | 6.7 → 6.5 | 0.97 | 1.3 → 1.1 | 0.89 |
+
+No binary and no build is near twice. Only lowered code is, in the first row. That program runs in
+4 ms both ways, most of it starting up. The allowance for twins (32,768 nodes) is as it was.
+
+**The cliff, and where the nesting limit takes over.** `loops.py stops-in`, native, ns a round, 300,000
+rounds, load 13:
+
+| abilities | before | after | the longest mapping: steps, depth |
+|---|---|---|---|
+| 9 | 9,533 | 100 | 1,575, 56 |
+| 10 | 10,333 | 67 | 1,945, 63 |
+| 11 | handler left | 11,167: handler left | stops at depth 64 |
+| 12 | handler left | 11,000: handler left | stops at depth 64 |
+
+The clock counts in hundredths of a second, so 67 and 100 are the same.
+
+The fuel ran out nowhere. The depth limit of 64 now comes first: in this loop from 11 abilities, and in
+the generated programs in some rows of 10, where 81 of the mappings above stop at it after 1,500 to
+2,100 steps. Their handlers stay, as today. Neither limit was raised.
+
 ## Repeating it
 
     git apply docs/reviews/SW-8257/counters.patch      # at 08e0b875b1; not for main
@@ -201,6 +296,10 @@ leaves the cliff at 9. Then 1, as Matt's decision, since it is the one that chan
     python3 docs/reviews/SW-8257/loops.py stops-in 9 > l.sw   # stops-out, resumes-in, resumes-out
     stitchwort build --native l.sw -o l.on
     python3 docs/reviews/SW-8257/time.py 100000 ./l.on
+
+Section 5: `git apply docs/reviews/SW-8257/readers.patch` at the head of the lane, then
+`STITCHWORT_8257_BOTH=1` or `STITCHWORT_8257_EAGER=1` for any run or build, and
+`STITCHWORT_8257_DIR=<folder of programs>` for the test `handler_direct::the_shapes_agree` that it adds.
 
 `STITCHWORT_8257_MEMO=1` keeps the mappings' rules, `STITCHWORT_8257_CATCHES=N` replaces the
 limit of 3. The counting switch prints one block a round of translation, then one for the pass.
