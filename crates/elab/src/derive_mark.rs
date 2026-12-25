@@ -692,10 +692,17 @@ impl AskedField {
             cx.e.scope.get(mark.key.interface),
             Some((Global::Data(key), _)) if key == missing
         );
+        let words = match &wanted {
+            Value::Data(held, _) => interfaces::words_note(cx.e, missing, *held),
+            _ => None,
+        };
         let problem = match &wanted {
             Value::Data(held, _) if is_key && library(cx, *held) => FieldProblem::LibraryKey,
             Value::Data(held, args) if is_key => FieldProblem::Key {
-                write: key_instance(cx, mark, missing, *held, args.is_empty())?,
+                write: match words {
+                    Some(_) => None,
+                    None => Some(key_instance(cx, mark, missing, *held, args.is_empty())?),
+                },
             },
             _ if is_key => FieldProblem::ParameterKey,
             _ if missing != interface => FieldProblem::Asked,
@@ -716,13 +723,8 @@ impl AskedField {
             _ => FieldProblem::Other,
         };
         let shown = cx.show(&wanted);
-        let words = match &wanted {
-            // One that waits has an instance, only not yet.
-            Value::Data(held, _) if problem != FieldProblem::Waits => {
-                interfaces::words_note(cx.e, missing, *held)
-            }
-            _ => None,
-        };
+        // One that waits has an instance, only not yet.
+        let words = words.filter(|_| problem != FieldProblem::Waits);
         let missing = cx.g().data(missing).name().to_string();
         let error = mark_field_error(
             mark,
@@ -754,7 +756,7 @@ fn key_instance(
     let name = cx.show(&Value::Data(held, Vec::new().into()));
     let shown = mark.key.interface.strip_prefix("Std.");
     let shown = shown.unwrap_or(mark.key.interface);
-    let (to, from) = (mark.key.to, mark.key.from);
+    let (to, from, make) = (mark.key.to, mark.key.from, mark.key.make);
     let one = {
         let g = cx.g();
         let data = g.data(held);
@@ -776,13 +778,13 @@ fn key_instance(
                 format!("({field} => {{ {field} }})")
             };
             return Ok(format!(
-                "instance {name}.jsonKey: {shown} {name} :=\n  {{ {to} = key => {shown}.{to} \
-                 key.{field}, {from} = text => ({shown}.{from} text).map {build} }}"
+                "instance {name}.jsonKey: {shown} {name} :=\n  {make} (key => {shown}.{to} \
+                 key.{field}) (text => ({shown}.{from} text).map {build})"
             ));
         }
     }
     Ok(format!(
-        "instance {name}.jsonKey: {shown} {name} :=\n  {{ {to} = key => …, {from} = text => … }}"
+        "instance {name}.jsonKey: {shown} {name} :=\n  {make} (key => …) (text => …)"
     ))
 }
 

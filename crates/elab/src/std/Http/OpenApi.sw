@@ -766,6 +766,16 @@ test "OpenApi: a type with a spelling is an enum of its words, in a query and in
       (JList [JObject [("name", JText "stage"), ("in", JText "query"), ("required", JBool False), ("schema", enum)]])
     ∧ Http.OpenApi.schema (Json.shapeOf Http.Tests.Stage [codec := Http.Tests.Stage.spelling.json]) == enum
 
+test "OpenApi: a map says which keys it has, as words or digits, unless they are any text" :=
+  let staged: Json.Codec (Map Http.Tests.Stage Bool) := Map.instJsonCodec [key := Http.Tests.Stage.spelling.jsonKey]
+  let own: Json.Codec (Map Nat Bool) := Map.instJsonCodec [key := Json.Key.of Nat.toText Json.Key.readNat]
+  [staged.described.shape, Json.shapeOf (Map Int Bool), Json.shapeOf (Map Text Bool), own.described.shape].map (shape =>
+    (Http.OpenApi.schema shape).toText)
+    == ["{\"type\":\"object\",\"propertyNames\":{\"type\":\"string\",\"enum\":[\"booked\",\"delivered\"]},\"additionalProperties\":{\"type\":\"boolean\"}}",
+      "{\"type\":\"object\",\"propertyNames\":{\"type\":\"string\",\"pattern\":\"^(0|-?[1-9][0-9]*)$\"},\"additionalProperties\":{\"type\":\"boolean\"}}",
+      "{\"type\":\"object\",\"additionalProperties\":{\"type\":\"boolean\"}}",
+      "{\"type\":\"object\",\"additionalProperties\":{\"type\":\"boolean\"}}"]
+
 --| Two types called `Ask` with different contents, each holding itself.
 def Http.Tests.OpenApi.askByPost: Described.Shape :=
   SRecord "Ask" [{ name = "postcode", shape = SText }, { name = "next", shape = SOption (SRef "Ask") }]

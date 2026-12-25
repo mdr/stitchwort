@@ -583,12 +583,22 @@ instance Option.instJsonCodec [auto codec: Json.Codec a]: Json.Codec (Option a) 
 --| why it can't. An instance should read back every key it writes
 --| ([`Json.FaithfulKey`]): then no two keys share a text, and a map is read
 --| back from its JSON ([`Json.faithfulMap`]).
+--|
+--| `shape` is the form of the texts, which [`Json.outline`] and an OpenAPI
+--| document say of a map's keys: `SWords` lists the words that `fromText`
+--| reads, `SNat Quoted` is digits, and `SText` promises nothing. A program's
+--| own key is a [`Spelling.jsonKey`], or has any text by [`Json.Key.of`].
 interface Json.Key (k: Type) = {
   toText: k → Text,
-  fromText: Text → Result k Text
+  fromText: Text → Result k Text,
+  shape: Described.Shape
 }
 
-instance Text.instJsonKey: Json.Key Text := { toText = text => text, fromText = text => Ok text }
+--| A key type from how a key is written and how it is read back, with
+--| nothing said of which texts are keys.
+def Json.Key.of (toText: k → Text) (fromText: Text → Result k Text): Json.Key k := { toText, fromText, shape = SText }
+
+instance Text.instJsonKey: Json.Key Text := { toText = text => text, fromText = text => Ok text, shape = SText }
 
 --| Why a text isn't a number key.
 def Json.Key.notNumber (kind text: Text): Text :=
@@ -622,13 +632,13 @@ def Json.Key.readInt (text: Text): Result Int Text :=
 --|   type ToolId = { value: Nat }
 --|
 --|   instance ToolId.jsonKey: Json.Key ToolId :=
---|     { toText = id => id.value.toText, fromText = text => (Json.Key.readNat text).map (value => { value }) }
+--|     Json.Key.of (id => id.value.toText) (text => (Json.Key.readNat text).map (value => { value }))
 --| ```
-instance Nat.instJsonKey: Json.Key Nat := { toText = Nat.toText, fromText = Json.Key.readNat }
+instance Nat.instJsonKey: Json.Key Nat := { toText = Nat.toText, fromText = Json.Key.readNat, shape = SNat Quoted }
 
 --| An `Int` as an object's key is its digits, with a minus sign below zero:
 --| `{"-7": …}`; see [`Nat.instJsonKey`].
-instance Int.instJsonKey: Json.Key Int := { toText = Int.toText, fromText = Json.Key.readInt }
+instance Int.instJsonKey: Json.Key Int := { toText = Int.toText, fromText = Json.Key.readInt, shape = SInt Quoted }
 
 --| A `SafeNat` as an object's key is its digits; see [`Nat.instJsonKey`].
 --| A key whose number is past a `SafeNat`'s bound is refused.
@@ -637,7 +647,8 @@ instance SafeNat.instJsonKey: Json.Key SafeNat := {
   fromText = text =>
     (Json.Key.readNat text).flatMap (number =>
       (SafeNat.ofNat number).toResult
-        "the key \"${text.showingDirection}\" is past 9007199254740991, the most a SafeNat holds")
+        "the key \"${text.showingDirection}\" is past 9007199254740991, the most a SafeNat holds"),
+  shape = SNat Quoted
 }
 
 --| A `SafeInt` as an object's key is its digits; see [`SafeNat.instJsonKey`].
@@ -646,7 +657,8 @@ instance SafeInt.instJsonKey: Json.Key SafeInt := {
   fromText = text =>
     (Json.Key.readInt text).flatMap (number =>
       (SafeInt.ofInt number).toResult
-        "the key \"${text.showingDirection}\" is outside ±9007199254740991, the most a SafeInt holds")
+        "the key \"${text.showingDirection}\" is outside ±9007199254740991, the most a SafeInt holds"),
+  shape = SInt Quoted
 }
 
 --| A map is a JSON object, its entries in key order, where its keys can be
@@ -654,7 +666,7 @@ instance SafeInt.instJsonKey: Json.Key SafeInt := {
 --| with a [`Spelling`] by [`Spelling.jsonKey`]). A map
 --| with other keys has no JSON form: use a list of entries.
 instance Map.instJsonCodec [auto key: Json.Key k] [auto codec: Json.Codec v]: Json.Codec (Map k v [ord := o]) :=
-  { described = Described.map codec.described SText key.toText key.fromText [ord := o] }
+  { described = Described.map codec.described key.shape key.toText key.fromText [ord := o] }
 
 --| JSON is itself: a field of type `Json` holds free-form JSON.
 instance Json.instJsonCodec: Json.Codec Json :=
