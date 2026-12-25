@@ -21,7 +21,7 @@ By the database. A trigger logs each change to `holds` and reads nothing, so it 
 
 ## What came out
 
-400 rounds each, seed 1, the default three tries:
+400 rounds each, seed 1. They ran with three tries for a transaction, the default before SW-8329 made it ten, so the 503s are for three:
 
 | | by the clock, no wait | holds given up, no wait | by the clock, waits | holds given up, waits |
 |---|---|---|---|---|

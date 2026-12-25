@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-CASES] Error: `cases` couldn't close the case it reached by the splits caller tries = Call (L (Throw.raise UnknownToken)) rest✝, o✝¹ = L (Throw.raise UnknownToken), o✝ = Throw.raise UnknownToken (fallback), x✝ = UnknownToken (fallback)
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits caller tries = Call (L (Throw.raise UnknownToken)) _, o✝ = Throw.raise UnknownToken (fallback), x✝ = UnknownToken (fallback)
     ╭─[ reject/cases-splits-helper-call.sw:18:3 ]
     │
  18 │   cases

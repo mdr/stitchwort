@@ -38,6 +38,15 @@ pub(super) struct Lib {
     /// Whether what the arms above a catch-all say may be used
     /// (`linear::arm_facts`).
     pub(super) arms: bool,
+    /// Whether types that hold one number are read as it. `auto`, `cases` and
+    /// `byFacts` leave it as it starts, not read.
+    pub(super) one_field: std::cell::Cell<OneField>,
+    pub(super) ordering: DataId,
+    pub(super) ordering_dec_eq: DefId,
+    pub(super) less: (DataId, usize),
+    pub(super) greater: (DataId, usize),
+    pub(super) nat_comparisons: Comparisons,
+    pub(super) int_comparisons: Comparisons,
     pub(super) prove: DefId,
     pub(super) prove_eq: DefId,
     pub(super) prove_int_eq: DefId,
@@ -496,6 +505,21 @@ impl Lib {
             cut_short: std::cell::Cell::new(false),
             auto_goal: None,
             arms: true,
+            one_field: std::cell::Cell::new(OneField::Unmet),
+            ordering: builtin_data(cx, Builtin::Ordering)?,
+            ordering_dec_eq: def("Std.Ordering.decEq")?,
+            less: builtin_ctor(cx, Builtin::OrderingLess)?,
+            greater: builtin_ctor(cx, Builtin::OrderingGreater)?,
+            nat_comparisons: Comparisons {
+                less: [def("Std.Nat.lessOfCompare")?, def("Std.Nat.compareOfLess")?],
+                le: [def("Std.Nat.leOfCompare")?, def("Std.Nat.compareOfLe")?],
+                more: [def("Std.Nat.moreOfCompare")?, def("Std.Nat.compareOfMore")?],
+            },
+            int_comparisons: Comparisons {
+                less: [def("Std.Int.lessOfCompare")?, def("Std.Int.compareOfLess")?],
+                le: [def("Std.Int.leOfCompare")?, def("Std.Int.compareOfLe")?],
+                more: [def("Std.Int.moreOfCompare")?, def("Std.Int.compareOfMore")?],
+            },
             prove: def("Std.Omega.prove")?,
             prove_eq: def("Std.Omega.proveEq")?,
             prove_int_eq: def("Std.Omega.proveIntEq")?,

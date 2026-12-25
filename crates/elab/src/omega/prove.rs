@@ -137,6 +137,9 @@ pub(super) fn bool_form(cx: &Ctx, lib: &Lib, l: &Value) -> Result<Option<BoolFor
         let d = Value::Neutral(Head::Def(*id), spine[..2].to_vec().into());
         return Ok(Some(BoolForm::ToBool(p, d)));
     }
+    if let Some((p, d)) = field_order_test(cx, lib, &l)? {
+        return Ok(Some(BoolForm::ToBool(p, d)));
+    }
     if let Some([p]) = call_args(&l, lib.bool_not).as_deref() {
         return Ok(Some(BoolForm::Not(p.clone())));
     }
@@ -276,6 +279,11 @@ pub(super) fn prove_goal(
         let proof = prove_goal(cx, lib, &values, extra, span)?;
         let proof = (proof, values);
         return Ok(cong(cx, lib, &base, ty, new_type_ctor(d), &lv, &rv, proof)?.0);
+    }
+    // `l < r` in the order of a type of one number.
+    if let Some(order) = field_order(cx, lib, &goal, None)? {
+        let proof = prove_goal(cx, lib, &order.numbers, extra, span)?;
+        return order.on_values(cx, proof);
     }
     match &goal {
         Value::Eq(ty, l, r) if is_data(cx, ty, lib.nat)? => {
@@ -479,6 +487,12 @@ pub(super) fn prove_goal(
         _ => {}
     }
     if let Some(p) = negated(cx, lib, &goal)? {
+        // `l ≤ r` in the order of a type of one number.
+        let compared = force(&cx.g(), p.clone())?;
+        if let Some(order) = field_order(cx, lib, &goal, Some(&compared))? {
+            let proof = prove_goal(cx, lib, &order.numbers, extra, span)?;
+            return order.on_values(cx, proof);
+        }
         return refute_hypothesis(cx, lib, &p, extra, span);
     }
     // A goal that isn't arithmetic, from facts that contradict each other.

@@ -313,7 +313,7 @@ type Sql.Migrate.Part = {
   unsaid: List Text
 }
 
---| Which rows PostgreSQL holds to a check or a foreign key: every one;
+--| Which rows PostgreSQL holds to a check, a foreign key or a `not null`: every one;
 --| those written since it was made, for one made `not valid`; or none,
 --| for one that is `not enforced`.
 type Sql.Migrate.Hold = | EveryRow | NewRows | NoRow
@@ -330,29 +330,33 @@ def Sql.Migrate.hold (shown: Text): (Sql.Migrate.Hold, Text) :=
     | None, Some rule => (NewRows, rule)
     | None, None => (EveryRow, shown)
 
---| A check or a foreign key that doesn't hold every row: its name, what
---| it is (`check` or `reference`), the rows it holds, its text without
---| what says so, and the reference if it is one of one column.
+--| A check, a foreign key or a `not null` that doesn't hold every row: its
+--| name, what it is (`check`, `reference` or `not null constraint`), the
+--| columns it is on, the rows it holds, its text without what says so, and
+--| the reference if it is one of one column.
 type Sql.Migrate.Loose = {
   constraint: Text,
   what: Text,
+  columns: List Text,
   hold: Sql.Migrate.Hold,
   rule: Text,
   reference: Option Sql.Schema.Reference
 }
 
---| Why a reference of `table` that doesn't hold every row stops a service
---| whose schema has it, and what can be done: the lines under the one that
+--| Why a reference or a `not null` of `table` that doesn't hold every row
+--| stops a service whose schema has it, and what can be done: the lines under the one that
 --| names it, from the schema command and at a service's start.
 def Sql.Migrate.Loose.why (loose: Sql.Migrate.Loose) (table: Text): Text :=
   let change := "`alter table ${table}"
   if loose.hold == NoRow then
     "\n  it refuses nothing, so a row that points at nothing, which the model refuses, would be saved. ${change} alter constraint ${loose.constraint} enforced`, in a migration, makes the database keep it, once no row points at nothing"
+  else if loose.what == "not null constraint" then
+    "\n  it was made `not valid`: a new row is held to it, but one from before may have a null there, which the program can't read. ${change} validate constraint ${loose.constraint}`, in a migration, looks at them all, and fails while one is null"
   else
     "\n  it was made `not valid`: a new row is held to it, but one from before may point at nothing, and what is proved of the rows that point is false of it. ${change} validate constraint ${loose.constraint}`, in a migration, looks at them all, and fails while one points at nothing"
 
---| What the schema command says of a check or a reference that doesn't
---| hold every row. One that holds none is not in the schema.
+--| What the schema command says of a check, a reference or a `not null`
+--| that doesn't hold every row. One that holds none is not in the schema.
 def Sql.Migrate.Loose.said (loose: Sql.Migrate.Loose) (table: Text): Text :=
   let begins := "${table}: the ${loose.what} ${loose.constraint} is"
   match loose.hold, loose.what with
@@ -461,8 +465,11 @@ def Sql.Migrate.Catalogue.byDomain (catalogue: Sql.Migrate.Catalogue): List (Tex
       if "${table}.${column}" ∈ catalogue.unmet ∧ notNull ≠ "true" then Some ("${table}.${column}", notNull) else None
     | _ => None)
 
---| The checks and the foreign keys of the table `name` that don't hold
---| every row.
+--| The checks, the foreign keys and the `not null`s of the table `name`
+--| that don't hold every row.
+-- A `not null` is a row of `pg_constraint` (`contype` `n`) since PostgreSQL
+-- 18, which is also the first to let one be `not valid`; `attnotnull` is
+-- true of its column all the same.
 def Sql.Migrate.Catalogue.loose (catalogue: Sql.Migrate.Catalogue) (name: Text): List Sql.Migrate.Loose :=
   catalogue.constraints.flatMap (match
     | [Some table, Some constraint, Some kind, Some own, Some target, Some theirs, _, _, _, Some shown] =>
@@ -471,9 +478,13 @@ def Sql.Migrate.Catalogue.loose (catalogue: Sql.Migrate.Catalogue) (name: Text):
         | "f", [column], [key] => Some { column, target, key }
         | _, _, _ => None
       [
-        if table == name && hold != EveryRow && (kind == "c" || kind == "f") => {
+        if table == name && hold != EveryRow && kind ∈ ["c", "f", "n"] => {
           constraint,
-          what = if kind == "c" then "check" else "reference",
+          what = match kind with
+            | "c" => "check"
+            | "f" => "reference"
+            | _ => "not null constraint",
+          columns = Sql.Migrate.names own,
           hold,
           rule,
           reference
@@ -565,19 +576,30 @@ def Sql.Migrate.leftOut (table column: Text) (stored: Bool): Text :=
 def Sql.Migrate.overGenerated (columns: List Text): Text :=
   "\n  no table value can say it, since the database generates ${columns.joinWith ", "}, which the schema leaves out, so a service stops at its start for it. Drop it by a migration; or accept that stop by its first line (`accepted`), and then a write it refuses fails (a 500) and saves nothing"
 
+--| What is said of a table whose `key` has these `generated` columns in it,
+--| here and at a service's start ([`Sql.verify`]). The schema has the key
+--| all the same, as the database does: without it a service that leaves the
+--| table alone would stop.
+def Sql.Migrate.generatedKey (table: Text) (key generated: List Text): Text :=
+  let about := generated.joinWith ", "
+  "${table}: the key (${key.joinWith ", "}) has ${about} in it, which the database generates and the schema leaves out: no table value can say this key, so none fits the schema. For a program to use the table, make ${about} an ordinary column by a migration, or make the key of other columns"
+
 --| A table without what it says of its generated `columns`, and that in
---| words: a unique constraint or a reference that one is in.
+--| words: a unique constraint or a reference that one is in. A key that one
+--| is in is kept, and said ([`Sql.Migrate.generatedKey`]).
 def Sql.Schema.Table.without (table: Sql.Schema.Table) (columns: List Text): (Sql.Schema.Table, List Text) :=
   let holds := (names: List Text) => names.any (name => name ∈ columns)
   let rule := (what: Text) (names: List Text) =>
     let about := names.filter (name => name ∈ columns)
     "${table.name}: ${what} ${about.joinWith ", "}, a generated column, and is left out${Sql.Migrate.overGenerated about}"
+  let keyed := table.key.filter (name => name ∈ columns)
   (
     { table |
       unique = table.unique.filter (names => !(holds names)),
       references = table.references.filter (reference => reference.column ∉ columns)
     },
     [
+      if !keyed.isEmpty => Sql.Migrate.generatedKey table.name table.key keyed,
       for names in table.unique, if holds names => rule "that (${names.joinWith ", "}) is unique is about" names,
       for reference in table.references, if reference.column ∈ columns => rule
         "the reference to ${reference.target} is from"
@@ -617,11 +639,14 @@ def Sql.Migrate.Catalogue.read (catalogue: Sql.Migrate.Catalogue): Sql.Migrate.R
     let columns := generated.filter (.fst == name)
     let (table, unsaid) := given.table name
     let (table, dropped) := table.without (columns.map ((_, column, _) => column))
+    -- A null in a column the schema leaves out is never read.
+    let loose := (catalogue.loose name).filter (one =>
+      one.what != "not null constraint" || one.columns.all (column => table.columns.any (.name == column)))
     (
       table,
       columns.map ((_, column, stored) => Sql.Migrate.leftOut name column stored)
         ++ dropped
-        ++ (catalogue.loose name).map (.said name)
+        ++ loose.map (.said name)
         ++ unsaid
     ))
   {
@@ -1300,20 +1325,25 @@ test "Sql.Migrate: a generated column is left out with the rules about it, and a
     ({
       relations = [["old", "r", "trips"].map Some, ["trips", "r", ""].map Some],
       columns = [column "id" "" "", column "twice" "s" "(id * 2)", column "half" "v" "(id / 2)"],
-      constraints = [unique "one" "id", unique "two" "id,twice"],
+      constraints = [
+        unique "one" "id",
+        unique "two" "id,twice",
+        ["trips", "trips_pkey", "p", "id,twice", "", "", " ", " ", "false", "PRIMARY KEY (id, twice)"].map Some
+      ],
       indexes = [],
       triggers = []
     }: Sql.Migrate.Catalogue).read
   let said := (begins has: Text) => read.unsaid.any (line => line.startsWith begins && line.contains has)
-  read.schema.tables.map (table => (table.name, table.columns.map .name, table.unique))
-    == [("old", [], []), ("trips", ["id"], [["id"]])]
-    ∧ read.unsaid.length == 4
+  read.schema.tables.map (table => (table.name, table.columns.map .name, table.key, table.unique))
+    == [("old", [], [], []), ("trips", ["id"], ["id", "twice"], [["id"]])]
+    ∧ read.unsaid.length == 5
+    ∧ Sql.Migrate.generatedKey "trips" ["id", "twice"] ["twice"] ∈ read.unsaid
     ∧ said "old inherits from trips: it is written as a table of its own\n" "`alter table old no inherit trips`"
     ∧ said "trips.twice is generated by the database: the column is left out\n" "alter column twice drop expression"
     ∧ said "trips.half is generated by the database: the column is left out\n" "drop it and add it again"
     ∧ said "trips: that (id, twice) is unique is about twice, a generated column, and is left out\n" "accept that stop"
 
-test "Sql.Migrate: a check or a reference that is not enforced is left out, and one that is not valid is written, each said with why" :=
+test "Sql.Migrate: a check or a reference that is not enforced is left out, and one that is not valid is written, as is a column whose not null is not valid, each said with why" :=
   let constraint := (name kind own onDelete shown: Text) =>
     [
           "trips",
@@ -1330,8 +1360,11 @@ test "Sql.Migrate: a check or a reference that is not enforced is left out, and 
   let read :=
     ({
       relations = [["trips", "r", ""].map Some],
-      columns = [],
+      columns = [["trips", "load", "20", "bigint", "true", "", ""].map Some],
       constraints = [
+        constraint "given" "n" "load" " " "NOT NULL load NOT VALID",
+        constraint "size_given" "n" "size" " " "NOT NULL size NOT VALID",
+        constraint "id_given" "n" "id" " " "NOT NULL id",
         constraint "full" "c" "load" " " "CHECK ((load > 0))",
         constraint "loose" "c" "load" " " "CHECK ((load > 1)) NOT ENFORCED",
         constraint "late" "c" "load" " " "CHECK ((load > 2)) NOT VALID",
@@ -1345,13 +1378,15 @@ test "Sql.Migrate: a check or a reference that is not enforced is left out, and 
   read.schema.tables.map (table => (table.checks, table.references.map .column))
     == [(["CHECK ((load > 0))", "CHECK ((load > 2))"], ["spare"])]
     ∧ read.unsaid.flatMap (.lines.take 1)
-      == ["trips: the check loose is not enforced, and is left out: CHECK ((load > 1))",
+      == ["trips: the not null constraint given is not valid for the rows from before it: NOT NULL load",
+        "trips: the check loose is not enforced, and is left out: CHECK ((load > 1))",
         "trips: the check late is not valid for the rows from before it: CHECK ((load > 2))",
         "trips: the reference van is not enforced, and is left out: FOREIGN KEY (van) REFERENCES vans(id) ON DELETE CASCADE",
         "trips: the reference pair is not enforced, and is left out: FOREIGN KEY (a, b) REFERENCES vans(a, b)",
         "trips: the reference spare is not valid for the rows from before it: FOREIGN KEY (spare) REFERENCES vans(id)"]
     ∧ read.unsaid.any (.contains "`alter table trips alter constraint van enforced`")
     ∧ read.unsaid.any (.contains "`alter table trips validate constraint spare`")
+    ∧ read.unsaid.any (.contains "`alter table trips validate constraint given`")
 
 test "Sql.Migrate: a column left out that a row must give is said to stop every insert, and one the database fills in isn't" :=
   let column := (name notNull made filled: Text) =>

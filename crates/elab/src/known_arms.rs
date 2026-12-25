@@ -40,10 +40,14 @@
 //!
 //! How many partly unfolded goals an arm kept is a note of that kind which
 //! nearly every arm leaves: it is counted, and given again. So are:
-//! - the steps it took ([`steps`]): what a `rewrite`'s second try may take
-//!   grows with what the first took;
+//! - the steps it took ([`steps`]): what a `rewrite`'s second try, or a
+//!   tactic's further one, may take grows with what was done before it;
 //! - the second tries of the `rewrite`s in it, which it shares with those
-//!   around it (`rewrite::Places`).
+//!   around it (`rewrite::Places`);
+//! - the notes of its tactics that had more to try, which decide whether the
+//!   whole is checked again with them trying further ([`crate::further`]). An
+//!   arm in which such a try ran out of steps isn't kept: it may be allowed
+//!   more the next time.
 //!
 //! The next attempt at the body starts with none ([`KnownArms::clear`]): it
 //! follows other rules, or has helpers admitted that this one hadn't.
@@ -124,6 +128,7 @@ struct FailedArm {
     question: Question,
     around: Around,
     waiting: Vec<WaitingAuto>,
+    further: crate::further::ArmNotes,
     error: Diagnostic,
 }
 
@@ -204,6 +209,7 @@ pub(crate) struct Began {
     autos: Vec<usize>,
     lambda_rows: u64,
     second_tries: usize,
+    further: crate::further::ArmBegan,
     identity: u64,
 }
 
@@ -219,6 +225,7 @@ pub(crate) fn began(cx: &Ctx) -> Began {
         autos: autos(cx),
         lambda_rows: cx.e.attempt.lambda_rows.borrow().changes(),
         second_tries: cx.e.decl.rewrite_places.borrow().second_tries_left(),
+        further: cx.e.decl.further.arm_began(),
         identity: cx.identity(),
     }
 }
@@ -263,6 +270,7 @@ pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagn
     for _ in 0..arm.kept {
         crate::unfold_path::note_kept();
     }
+    cx.e.decl.further.repeat(&arm.further);
     (cx.e.decl.rewrite_places.borrow_mut()).use_second_tries(arm.second_tries_used);
     (arms.saved).set(arms.saved.get().saturating_add(arm.steps.min(MOST_STEPS)));
     crate::metrics::collect("arm: known to fail");
@@ -280,6 +288,11 @@ pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnost
     {
         return;
     }
+    // Whatever the error says; and a check of its own may go on after it
+    // (`Budget::go_on_after_frames`).
+    if cx.g().machine.budget.exhausted().is_some() {
+        return;
+    }
     let not_kept = |why: &str| crate::retries::note_arm(why, at.1);
     if began.waits {
         return not_kept("not kept: a check outside it waits");
@@ -291,6 +304,9 @@ pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnost
     if left_a_note(cx, began) {
         return not_kept("not kept: it left a note");
     }
+    let Some(further) = cx.e.decl.further.arm_notes(began.further) else {
+        return not_kept("not kept: a further try in it ran out of steps");
+    };
     if solved_from_outside(cx, began) {
         return not_kept("not kept: it solved an unknown from outside");
     }
@@ -317,6 +333,7 @@ pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnost
         question,
         around,
         waiting,
+        further,
         error: error.clone(),
     };
     let mut failed = cx.e.decl.known_arms.failed.borrow_mut();
@@ -412,10 +429,6 @@ struct Around {
     guard_facts: Vec<usize>,
     /// [`Ctx::scrutinees`], then [`Ctx::unread_scrutinees`].
     scrutinees: [Vec<Scrutinee>; 2],
-    /// For each, whether its `match` is to check its arms again with its
-    /// equation: a `byFacts` waits for that before it searches further
-    /// ([`Ctx::equation_retry_due`]).
-    equations_due: Vec<bool>,
     /// [`Ctx::stated`].
     stated: Vec<(Term, [usize; 3])>,
 }
@@ -446,7 +459,6 @@ impl Around {
                 _ => false,
             })
             && (self.scrutinees.iter().zip(&other.scrutinees)).all(|(a, b)| same_scrutinees(a, b))
-            && self.equations_due == other.equations_due
             && self.stated.len() == other.stated.len()
             && (self.stated.iter().zip(&other.stated))
                 .all(|(a, b)| a.1 == b.1 && same_term(&a.0, &b.0))
@@ -512,7 +524,6 @@ fn around(cx: &Ctx) -> Option<Around> {
             scrutinees(&cx.scrutinees)?,
             scrutinees(&cx.unread_scrutinees)?,
         ],
-        equations_due: cx.equations_due().collect(),
         stated,
     })
 }
@@ -524,6 +535,7 @@ struct Modes {
     counts: [usize; 14],
     switches: [bool; 17],
     holes_retry: HolesRetry,
+    check: crate::further::Check,
     /// Expressions, by address: one of the arm's own is still allocated, and
     /// any other is met by no check inside it.
     not_coerced: Vec<usize>,
@@ -568,13 +580,19 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         errors_only,
         coverage_only,
         only_tested,
+        // Which check this is, since a tactic that fails in the first may
+        // find a proof in the second. An attempt at a body starts with no
+        // arms known, so its second check does; but those in a statement are
+        // still there. The notes and the steps are no rules: they are left
+        // and counted again where an arm is known to fail
+        // ([`FailedArm::further`], [`steps`]). Whether a further try has
+        // succeeded was set when the arm was checked.
+        further,
         // Kept only while these are empty.
         decreasing,
         recursion,
         hole_log,
         search_rows,
-        // Compared for the scrutinees around it ([`Around::equations_due`]).
-        equation_wanted_aside: _,
         // Left by a failure for what is around it (`left_a_note`).
         failed_mentioned: _,
         stuck_on_goal: _,
@@ -695,6 +713,7 @@ fn modes(cx: &Ctx) -> Option<Modes> {
             cx.kept_matches,
         ],
         holes_retry: holes_retry.get(),
+        check: further.check(),
         not_coerced: not_coerced.borrow().clone(),
         guard_refined: guard_refined.borrow().clone(),
         guards: (cx.guard_copies.to_vec(), cx.guard_splits.to_vec()),

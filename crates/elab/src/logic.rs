@@ -574,6 +574,7 @@ pub(crate) fn short_circuit(
                     left: cx.eval(&a)?,
                     and,
                     named: false,
+                    known_without_name: false,
                     negated: Some(cx.eval(&outcome)?),
                     outer: Vec::new(),
                 });
@@ -768,6 +769,7 @@ pub(crate) fn as_prop(cx: &mut Ctx, logic: Logic) -> Result<Term> {
                     left: cx.eval(&a)?,
                     and,
                     named: false,
+                    known_without_name: crate::silent::known_without_name(cx, left, &a),
                     negated: None,
                     outer: Vec::new(),
                 });
@@ -778,6 +780,7 @@ pub(crate) fn as_prop(cx: &mut Ctx, logic: Logic) -> Result<Term> {
                         Some(inner) if inner.negated.is_none() => {
                             let mut inner = (*inner).clone();
                             inner.outer.push((beside.left.clone(), and));
+                            inner.known_without_name &= beside.known_without_name;
                             Rc::new(inner)
                         }
                         Some(inner) => inner,

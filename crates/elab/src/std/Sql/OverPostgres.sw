@@ -1,6 +1,6 @@
 import Sql.Answer (Cells)
 import Sql.Clash (Taken)
-import Sql.Live.Verdict (Conflict, Clash, Stays)
+import Postgres.Verdict (Conflict, Clash, Stays)
 import Sql.Value (Flag)
 import Sql.Mark (Begin, Commit, TakeBack, Spoil, Unmeant)
 import Postgres.Status (InTransaction)
@@ -159,41 +159,24 @@ def Sql.Live.asksTaken (steps: List Sql.Step): Bool := steps.any (step =>
     | Some (_, Taken _) => True
     | _ => False)
 
---| What a failure inside a transaction says of running it again.
-type Sql.Live.Verdict =
-  | Conflict -- a conflict with another transaction: it may go through the next time, however many there were
-  | Clash -- a constraint refused a row, for one that this transaction may not see: a run again sees it, and if it was there to be seen it refuses each time
-  | Stays -- nothing that a run again would change; a lost connection is asked about apart
-
---| The failure's [`Sql.Live.Verdict`]. A unique (23505) or an exclusion
---| constraint (23P01) refuses an update for a row that the transaction
---| can't see, which for an insert would have been a conflict, and
---| PostgreSQL doesn't say whether it could see it. It is known only of a
---| unique constraint and a write that `asked` first if the value was
---| `Taken`, and so saw no such row. A `set` doesn't ask about a key of
---| several columns, and the error doesn't say which columns its
---| constraint has, so a table that has such a key in `schema` is never
---| known.
+--| The failure's [`Postgres.Verdict`], for a write that perhaps `asked`
+--| first if a value was `Taken`. A unique constraint's 23505 is then
+--| known to be for a row that the transaction can't see, and so a
+--| `Conflict`, where [`Postgres.Failure.verdict`] can only say `Clash`. A
+--| `set` doesn't ask about a key of several columns, and the error
+--| doesn't say which columns its constraint has, so a table that has such
+--| a key in `schema` is never known.
 --|
 --| A foreign key needs none of this: the write and its rival each read
 --| what the other writes, and PostgreSQL answers that with a conflict.
 -- docs/reviews/SW-8278 has the runs.
-def Sql.Live.verdict (schema: Sql.Schema) (failure: Postgres.Failure) (asked: Bool): Sql.Live.Verdict :=
-  match failure with
-    | StatementRefused error =>
+def Sql.Live.verdict (schema: Sql.Schema) (failure: Postgres.Failure) (asked: Bool): Postgres.Verdict :=
+  match failure.verdict, failure with
+    | Clash, StatementRefused error =>
       let refusing := schema.tables.find (table => Some table.name == error.table)
       let unseen := asked ∧ (refusing.any (table => [table.key, ..table.unique].all (.length == 1)))
-      if error.isConflict ∨ (error.code == "23505" ∧ unseen) then Conflict
-      else if error.code == "23505" ∨ error.code == "23P01" then Clash
-      else Stays
-    | _ => Stays
-
---| Whether to run again after a [`Sql.Live.Verdict`] `Clash` or a lost
---| connection, with `left` tries left, when `doubts` runs have ended so
---| before: three may in all, whatever `tries` says. A clash that stays
---| costs each of them, and a server that hangs costs `replyWithin` each
---| time. The last is told as it is, with the constraint's name.
-def Sql.Live.worthAnother (doubts left: Nat): Bool := doubts < 2 ∧ 0 < left
+      if error.code == "23505" ∧ unseen then Conflict else Clash
+    | verdict, _ => verdict
 
 --| The longest wait after a conflict in run number `run`, in
 --| microseconds: none after the first two, then 2 ms, doubled with each
@@ -224,7 +207,8 @@ def Sql.Live.rest (tries left: Nat): {Clock, Entropy} () :=
 def Sql.Live.send (live: Sql.Live again) (queries: List Postgres.Query):
     {Net, Clock} (Result (List Postgres.Answer) Postgres.Failure, Sql.Live again) :=
   match live.connection.exchange (live.unsent ++ queries) with
-    | (Err failure, after) => (Err failure, { live | connection = after, begun = True, unsent = [] })
+    | (Err failure, after) =>
+      (Err (Sql.Live.overran after failure), { live | connection = after, begun = True, unsent = [] })
     | (Ok answers, after) =>
       let now := { live | connection = after, begun = True, unsent = [] }
       if after.status == InTransaction then (Ok (answers.drop live.unsent.length), now)
@@ -380,7 +364,8 @@ type Sql.Door (tell: Type) = {
   schema: Sql.Schema,
   accepted: List Text,
   told: List Text,
-  tell: tell
+  tell: tell,
+  statementWithin: Duration -- zero sets no limit
 }
 
 --| What a new connection is asked about how it is set.
@@ -401,6 +386,51 @@ def Sql.Door.unlike (answers: List (List (List (Option Text)))): Option Text :=
       else None
     | _ => Some "the database didn't say how the connection is set"
 
+--| What gives a connection its limit for one statement, `most`
+--| milliseconds: the server's `statement_timeout`, unless the role or the
+--| database has a lower one, which stays. The answer is the limit that
+--| then holds, as PostgreSQL writes it, and whether it was there before.
+def Sql.Door.limiting (most: Nat): Postgres.Query :=
+  let lower := "setting::bigint > 0 and setting::bigint < ${most}"
+  Postgres.Query.plain
+    "select set_config('statement_timeout', case when ${lower} then setting else '${most}' end, false), ${lower} from pg_settings where name = 'statement_timeout'"
+
+--| The connection with its limit for one statement set
+--| ([`Sql.Door.limiting`]), kept in its `server` for
+--| [`Sql.Live.overran`] to name.
+def Sql.Door.limited (door: Sql.Door tell) (connection: Postgres.Connection):
+    {Net, Clock} (Result () Postgres.Failure, Postgres.Connection) :=
+  -- In whole milliseconds, up; the most PostgreSQL takes is 2^31 - 1.
+  let most := Nat.min 2147483647 ((door.statementWithin.toMicros + 999) / 1000)
+  if most == 0 then (Ok (), connection)
+  else
+    match connection.ask (Sql.Door.limiting most) with
+      | (Err failure, after) => (Err failure, after)
+      | (Ok answer, after) =>
+        match answer.rows with
+          | [[Some limit, Some lower]] =>
+            let whose := if lower == "t" then "statement_timeout" else "statementWithin"
+            (Ok (), { after | server = [(whose, limit), ..after.server.filter (.fst != whose)] })
+          | _ => (Err (OutOfTurn "the database didn't say how long a statement may take"), after)
+
+--| The failure of a statement on the connection, with the limit named if
+--| it may have reached it. The server says 57014 (`query_canceled`) of
+--| that and of a statement somebody cancelled, and tells the two apart
+--| only in words that depend on its language. Either way nothing of the
+--| statement was saved. It is no conflict, so it is not sent again: it
+--| would take as long, and hold up every other request meanwhile.
+def Sql.Live.overran (connection: Postgres.Connection) (failure: Postgres.Failure): Postgres.Failure :=
+  let after := (limit whose: Text) =>
+    OutOfTurn
+      "a statement took longer than ${limit}, waiting for other connections included, or somebody cancelled it (${whose})"
+  match failure with
+    | StatementRefused error if error.code == "57014" =>
+      (match connection.server.lookup "statementWithin", connection.server.lookup "statement_timeout" with
+        | Some limit, _ => after limit "`Sql.overPostgres` takes `(statementWithin := …)` for more"
+        | _, Some limit => after limit "the limit is the database's own `statement_timeout`, for this user or for all"
+        | _, _ => after "the database's `statement_timeout`" "`Sql.overPostgres` was told to set none")
+    | _ => failure
+
 --| A new connection, checked: one attempt, within the settings' limits,
 --| with the notes of the check. Three things are looked at on every
 --| connection, since a database can change while a service runs, and one
@@ -410,8 +440,9 @@ def Sql.Door.unlike (answers: List (List (List (Option Text)))): Option Text :=
 --| must be written in UTC and in ISO's form, the only ones a column of
 --| moments or days is read in ([`Sql.Door.unlike`]). And the live tables
 --| must be the schema's ([`Sql.verify`]); a stop not in
---| `accepted` refuses the connection. A refused connection is closed, so
---| nothing is held, and the next operation looks again.
+--| `accepted` refuses the connection. Then it is given its limit for one
+--| statement, which the check itself doesn't have. A refused connection is
+--| closed, so nothing is held, and the next operation looks again.
 def Sql.Door.connect (door: Sql.Door tell): {Net, Clock, Entropy} Result (Postgres.Connection, List Text) Text :=
   match Postgres.connect door.settings with
     | Err failure => Err "can't reach the database: ${failure.describe}"
@@ -432,7 +463,12 @@ def Sql.Door.connect (door: Sql.Door tell): {Net, Clock, Entropy} Result (Postgr
                   Err "the database can't be compared with the schema: ${why}"
                 | (Ok report, after) =>
                   let judged := report.allowing door.accepted
-                  if judged.stops.isEmpty then Ok (after, judged.notes)
+                  if judged.stops.isEmpty then
+                    (match door.limited after with
+                      | (Ok _, ready) => Ok (ready, judged.notes)
+                      | (Err failure, last) =>
+                        let _ := last.close
+                        Err "can't limit how long a statement may take: ${failure.describe}")
                   else
                     let _ := after.close
                     Err "the database is not what the schema says:\n${judged.refusal door.accepted}"
@@ -467,7 +503,7 @@ def Sql.Live.lone (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e}
   | Zero => (Err (Sql.Live.triedOut "the statement" tries), connection)
   | Succ left =>
     let lost := (failure: Postgres.Failure) (link: Postgres.Connection) =>
-      if Sql.Live.worthAnother doubts left then Sql.Live.lone door query write tries (doubts + 1) link left
+      if Postgres.Connection.worthAnother doubts left then Sql.Live.lone door query write tries (doubts + 1) link left
       else (Err "a statement was tried ${tries - left} times, and the last time: ${failure.describe}", link)
     match Sql.Live.ready door connection with
       | Err why => (Err why, connection)
@@ -486,7 +522,10 @@ def Sql.Live.lone (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e}
               Sql.Live.rest tries left
               Sql.Live.lone door query write tries doubts after left
             else if failure.isLoss then lost failure after
-            else (Err "the database refused a statement: ${failure.describe}", after)
+            else
+              match Sql.Live.overran after failure with
+                | OutOfTurn why => (Err (if write then "${why}; nothing of it was saved" else why), after)
+                | _ => (Err "the database refused a statement: ${failure.describe}", after)
 
 --| A write of several steps, or an add, outside a transaction (`work`
 --| sends it), as a transaction of its own, with `left` tries left of
@@ -496,7 +535,7 @@ def Sql.Live.lone (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e}
 --| which `asked` says whether `work` asks first if a value is taken), and
 --| when the connection is lost before `COMMIT`
 --| is sent; never when `COMMIT`'s answer is lost. `doubts` counts the
---| runs that ended in the last two ([`Sql.Live.worthAnother`]).
+--| runs that ended in the last two ([`Postgres.Connection.worthAnother`]).
 def Sql.Live.together (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e} ()))
     (work: Sql.Live () → {Net, Clock, Entropy} (Result (Result v Sql.Clash) Postgres.Failure, Sql.Live ()))
     (asked: Bool) (tries doubts: Nat) (connection: Postgres.Connection):
@@ -508,7 +547,8 @@ def Sql.Live.together (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail 
       Sql.Live.rest tries left
       again doubts link
     let doubted := (failure: Postgres.Failure) (link: Postgres.Connection) =>
-      if Sql.Live.worthAnother doubts left then again (doubts + 1) link else (Err (Sql.Live.unsaved failure), link)
+      if Postgres.Connection.worthAnother doubts left then again (doubts + 1) link
+      else (Err (Sql.Live.unsaved failure), link)
     let refused := (failure: Postgres.Failure) (link: Postgres.Connection) =>
       match Sql.Live.verdict door.schema failure asked with
         | Conflict => rested link
@@ -593,9 +633,9 @@ def Sql.Live.stopped (live: Sql.Live (Postgres.Connection → {Net, Clock, Entro
 --| of `tries`: `resume` is the program from just after `Begin`, answered
 --| `Ok`, or `Err` when the tries have run out, the last of them at a
 --| conflict. `doubts` counts the runs that a constraint refused or that
---| lost the connection ([`Sql.Live.worthAnother`]), which are run again
---| with no wait. Nothing is sent yet:
---| `BEGIN` waits for the first statement.
+--| lost the connection ([`Postgres.Connection.worthAnother`]), which are
+--| run again with no wait. Nothing is sent yet: `BEGIN` waits for the
+--| first statement.
 def Sql.Live.beginning
     (resume: Result () Sql.Fault
       → {Net, Clock, Entropy, Fail | e} (Sql.Live (Postgres.Connection → {Net, Clock, Entropy, Fail | e} a)
@@ -610,7 +650,8 @@ def Sql.Live.beginning
     again = Some (link =>
       Sql.Live.rest tries left
       Sql.Live.beginning resume tries doubts left link),
-    doubted = if Sql.Live.worthAnother doubts left then Some (Sql.Live.beginning resume tries (doubts + 1) left)
+    doubted = if Postgres.Connection.worthAnother doubts left then
+      Some (Sql.Live.beginning resume tries (doubts + 1) left)
     else None
   }
 
@@ -649,6 +690,20 @@ def Sql.Live.beginning
 --| no table values gives `(tables := [])`, which compares nothing and is
 --| a note when the schema has tables.
 --|
+--| `statementWithin` is how long one statement may take, 5 seconds unless
+--| given: the server ends a longer one, nothing of it is saved, and the
+--| operation fails with a reason that names the limit. It is below the 8
+--| seconds that [`Http.serve`] gives the request in hand when it is asked
+--| to stop, so that a stop doesn't cut a write off from its answer. Each
+--| connection is told once ([`Sql.Door.limited`]). A lower
+--| `statement_timeout` of the role's or the database's stays, and zero sets
+--| no limit. It counts the time a statement waits for a row that another
+--| connection holds. It doesn't bound a whole transaction, each of whose
+--| statements has the limit to itself, nor a `COMMIT`; a stop that cuts
+--| off a transaction before its `COMMIT` saves nothing. The check of a
+--| connection and migrations ([`Sql.Migrate`]) don't have it. A limit over
+--| the settings' `replyWithin` is never reached.
+--|
 --| The handler needs the network, the clock and random bytes (a
 --| password sign-in's nonce), and `prog` may use all three itself: a
 --| token or an id from [`Entropy.bytes`] comes from the same handler
@@ -662,10 +717,11 @@ def Sql.Live.beginning
 --| what is sent, what is sent again, and what each failure says of what
 --| was saved.
 def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: Nat := 10) (accepted: List Text := [])
-    (tables: List Sql.Described) (notes: List Text → {Net, Clock, Entropy, Fail | e} () := _ => ())
+    (statementWithin: Duration := Duration.ofSeconds 5) (tables: List Sql.Described)
+    (notes: List Text → {Net, Clock, Entropy, Fail | e} () := _ => ())
     (prog: () → {Sql db, Net, Clock, Entropy, Fail | e} a):
     {Net, Clock, Entropy, Fail | e} a :=
-  let first: Sql.Door () := { settings, schema, accepted, told = [], tell = () }
+  let first: Sql.Door () := { settings, schema, accepted, told = [], tell = (), statementWithin }
   let attempts := tries.max 1
   let own := (schema.compared tables).allowing accepted
   (if own.stops.isEmpty then ()
