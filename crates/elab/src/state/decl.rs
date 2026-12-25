@@ -344,9 +344,8 @@ pub(crate) struct Decl {
     /// checked, bound in the module's scope once it's final.
     pub(crate) local_helpers: Vec<(String, DefId, Span)>,
     /// While a `rewrite` rule is elaborated (`rewrite.rs`), each `_` it
-    /// makes: the metavariable, the number of variables in scope, and the
-    /// type expected there, so `rewrite` can prove the premises left open.
-    pub(crate) hole_log: RefCell<Option<Vec<(Term, usize, Value)>>>,
+    /// makes, so `rewrite` can prove the premises left open.
+    pub(crate) hole_log: RefCell<Option<Vec<LoggedHole>>>,
     /// While set, a signature's bare row variables get no divergence index:
     /// they stand for total rows only, as before stage 3 (D1215's re-check).
     pub(crate) total_rows_only: Cell<bool>,
@@ -557,6 +556,19 @@ pub(crate) struct Decl {
     /// made, which a way of elaborating them that is undone if it fails
     /// needn't check again (`known_arms.rs`).
     pub(crate) known_arms: crate::known_arms::KnownArms,
+}
+
+/// A `_` made while a `rewrite` rule is elaborated ([`Decl::hole_log`]).
+pub(crate) struct LoggedHole {
+    /// Its metavariable, applied to the variables in scope, and the type
+    /// expected of it.
+    pub(crate) hole: Term,
+    pub(crate) ty: Value,
+    /// The `let`s of the context it was made in, by level: one entry for
+    /// each variable. That needn't be the rule's context, nor one under it:
+    /// a check that a `let`'s value left waiting is resumed by the rule that
+    /// uses the `let` (`Elaborator::resume_adopting`), in its own.
+    pub(crate) lets: Vec<Option<Rc<crate::check::LetDef>>>,
 }
 
 /// [`Decl::conjunction`].

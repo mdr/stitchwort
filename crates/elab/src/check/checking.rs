@@ -2496,7 +2496,11 @@ pub(super) fn unit_type(cx: &mut Ctx, expected: &Value) -> Result<Term> {
 pub(super) fn hole_against(cx: &mut Ctx, expected: &Value) -> Result<Term> {
     let hole = cx.fresh_meta_of(expected);
     if let Some(log) = cx.e.decl.hole_log.borrow_mut().as_mut() {
-        log.push((hole.clone(), cx.level(), expected.clone()));
+        log.push(crate::state::LoggedHole {
+            hole: hole.clone(),
+            ty: expected.clone(),
+            lets: cx.lets.to_vec(),
+        });
     }
     let proof = crate::patlet::proposition(cx, expected)?;
     if let Term::Meta(m) = hole.spine().0 {

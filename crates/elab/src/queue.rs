@@ -795,8 +795,7 @@ impl Elaborator {
             f.active.borrow().contains(&id) || f.resuming.borrow().iter().any(|r| r.id == id)
         };
         for frame in frames.iter().filter(|f| !running(f.id)) {
-            let mut cx = frame.saved.ctx(self);
-            e = frame.map.map(&mut cx, e);
+            e = self.in_saved(&frame.saved, |cx| frame.map.map(cx, e));
         }
         e
     }
@@ -1747,7 +1746,6 @@ impl Elaborator {
         count(&self.session.stats.resumed);
         // What it queues while it runs is made inside its constructs too.
         let outer = (self.attempt.queue.frames.resuming).replace(item.all_frames());
-        let mut cx = item.saved.ctx(self);
         let waits = |needs: &Value| {
             invariant!(
                 !ready(&self.ev(), needs).unwrap_or(false),
@@ -1755,26 +1753,32 @@ impl Elaborator {
             );
             count(&self.session.stats.requeued);
         };
-        let resumed = (needs.map_or(Ok(()), |needs| refresh_call(&cx, &needs)))
-            .and_then(|()| check.resume(&mut cx))
-            .and_then(|resumed| match resumed {
-                Resumed::Done(term) => self.fill(&mut cx, i, &item, &term).map(|()| State::Done),
-                Resumed::Holds => Ok(State::Done),
+        let resumed = self.in_saved(&item.saved, |cx| {
+            if let Some(needs) = needs {
+                refresh_call(cx, &needs)?;
+            }
+            Ok(match check.resume(cx)? {
+                Resumed::Done(term) => {
+                    self.fill(cx, i, &item, &term)?;
+                    State::Done
+                }
+                Resumed::Holds => State::Done,
                 Resumed::Waiting(needs) => {
                     waits(&needs);
-                    Ok(State::Waiting(Some(Rc::new(Again {
+                    State::Waiting(Some(Rc::new(Again {
                         needs,
                         check: replaced,
-                    }))))
+                    })))
                 }
                 Resumed::WaitingAs(needs, check) => {
                     waits(&needs);
-                    Ok(State::Waiting(Some(Rc::new(Again {
+                    State::Waiting(Some(Rc::new(Again {
                         needs,
                         check: Some(check),
-                    }))))
+                    })))
                 }
-            });
+            })
+        });
         self.attempt.queue.frames.resuming.replace(outer);
         match resumed {
             Ok(state) => {
@@ -2216,9 +2220,15 @@ impl Elaborator {
         candidates.sort();
         for (_, i) in candidates {
             let item = self.attempt.queue.item(i);
-            let mut cx = item.saved.ctx(self);
-            let snapshot = crate::undo::Snapshot::take(&cx);
-            if self.attempt.queue.check(i).apply_default(&mut cx)? {
+            let applied = self.in_saved(&item.saved, |cx| {
+                let snapshot = crate::undo::Snapshot::take(cx);
+                let applied = self.attempt.queue.check(i).apply_default(cx)?;
+                if !applied {
+                    snapshot.restore(cx);
+                }
+                Ok::<_, Diagnostic>(applied)
+            })?;
+            if applied {
                 invariant!(
                     (self.attempt.queue.waiting(i))
                         .is_none_or(|needs| ready(&self.ev(), &needs).unwrap_or(true)),
@@ -2227,7 +2237,6 @@ impl Elaborator {
                 count(&self.session.stats.defaulted);
                 return Ok(true);
             }
-            snapshot.restore(&mut cx);
         }
         Ok(false)
     }
