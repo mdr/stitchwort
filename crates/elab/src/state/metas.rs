@@ -287,10 +287,10 @@ impl MetaStore {
     /// What a message prints unknown `m` as: `_` and its parameter's name
     /// (`_n`), with a subscript when an earlier unsolved unknown has the
     /// same parameter name, so that two never print alike. `None` for one
-    /// without a parameter name.
+    /// without a parameter name, or with one nobody wrote (a section's).
     pub fn meta_param_label(&self, m: usize) -> Option<String> {
         let metas = self.metas.borrow();
-        let param = metas.get(m)?.param.clone()?;
+        let param = (metas.get(m)?.param.clone()).filter(|param| !param.starts_with('%'))?;
         let earlier = if self.label_subscripts.get() {
             metas[..m]
                 .iter()
@@ -571,7 +571,7 @@ pub(crate) struct Opened {
 
 impl Drop for Opened {
     fn drop(&mut self) {
-        drop(self.guard.take());
+        self.guard = None;
         self.epoch.set(self.epoch.get() + 1);
     }
 }

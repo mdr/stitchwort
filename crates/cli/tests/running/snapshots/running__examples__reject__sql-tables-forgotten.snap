@@ -2,10 +2,12 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: type mismatch
+[E-TYPE-MISMATCH] Error: this call of `Sql.overPostgres` leaves out `tables`
     ╭─[ reject/sql-tables-forgotten.sw:16:37 ]
     │
  16 │   Sql.overPostgres settings schema (() => Jobs.table.all.fetch.length)
     │                                     ────────────────┬────────────────  
-    │                                                     ╰────────────────── this is a function, but the expected type is `List Sql.Described`
+    │                                                     ╰────────────────── this is in the place of `tables: List Sql.Described`, and fits `prog`
+    │ 
+    │ Note: `tables` has no default: give a `List Sql.Described` before this argument, or by name, `(tables := …)`
 ────╯

@@ -111,7 +111,7 @@ The alternative that closes it is to ask the database for a row in the way, in t
 
 There is one limit that both ways share. Within one transaction the same insert could be answered differently: a rival's booking that this transaction can't see can still stand in its way. For an insert this is settled: with `on conflict do nothing`, a serializable transaction that meets a row it can't see gets a 40001, and the library runs it again and then sees the row.
 
-For an *update* there is no such clause, and PostgreSQL answers 23P01 (or 23505 for a unique column). The library runs a transaction again on 40001 and 40P01 only. For unique columns it asks for the clash before it updates, and doesn't catch the error. So an update under either way should do the same: ask first where there is something to ask. Rerunning on 23P01 is *not* what the library does for a unique key today, and in B a rerun would be sound only for a constraint the program declares, with the same limit on tries. This needs a two-connection test before it is built.
+For an *update* there is no such clause, and PostgreSQL answers 23P01 (or 23505 for a unique column). For unique columns the library asks for the clash before it updates, and doesn't catch the error. Since SW-8278 it also runs a transaction again on 23505 and 23P01, with the same limit on tries, and the run again sees the row. If the row was there to be seen all along, the last try's error is told as it is ([the runs, with two connections](../reviews/SW-8278/README.md)).
 
 ## Recommendation
 

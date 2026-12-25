@@ -390,7 +390,7 @@ stitchwort check Day05            -- Day05, every namespace under it (Day05.Proo
                                   -- not Day050) and what they depend on
 stitchwort check Day05.Proofs --only Day05.Proofs.sumSpec,...
                                   -- only those theorems and what they use
-stitchwort check path/file.sw     -- file mode
+stitchwort check path/file.sw     -- file mode (with --only, for a file in no project)
 
 stitchwort test                   -- every test in the project
 stitchwort test Day05             -- Day05's tests, its children's, and its dependencies'

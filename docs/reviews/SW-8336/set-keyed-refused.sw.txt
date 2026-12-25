@@ -1,0 +1,18 @@
+import Std (Bool, List, Nat, Sql, Text)
+
+@[sql]
+type Job = { id: Nat, bike: Text, owner: Text, done: Bool }
+type Shop = { jobs: List Job }
+def Jobs.table: Sql.Table Shop Job := Sql.table .jobs (key := .id) |> .withMade .id
+
+def newest: Sql.Ordered Shop Job Job := Jobs.table.all |> .ordered (Sql.descending .id)
+def byBike: Sql.Ordered Shop Job Job :=
+  Jobs.table.all |> .ordered (Sql.byCodePoint .bike).ascending |> .thenBy (Sql.ascending .id) |> .limit 10
+
+def Shop.Fine (shop: Shop): Prop := ∀ (j ∈ shop.jobs) => j.id = j.id
+type Sound (shop: Shop): Prop = { fine: shop.Fine, keyed: Jobs.table.Keyed shop }
+
+def markDone (id: Nat): Sql.Write Shop := Jobs.table.set [Sql.to .done True] .id (Sql.is id)
+
+theorem setSound ∀ (shop after: Shop) (id: Nat) (done: (markDone id).apply shop = Ok after): Sound after :=
+  { fine = (j member => byComputing), keyed = Sql.Table.setKeyed .id (Sql.is id) done }

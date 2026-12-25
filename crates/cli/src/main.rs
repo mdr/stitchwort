@@ -668,9 +668,10 @@ enum Command {
         /// Check only this theorem (its full name; repeat the option, or
         /// separate names with commas, for several), and the theorems it
         /// needs, in the namespaces named (each with every namespace under
-        /// it), or in its own namespace if none is. The other theorems of
-        /// those namespaces are not checked, and the output says how many
-        /// were. Everything that isn't a theorem is checked as usual.
+        /// it), or in its own namespace if none is; or in the files named,
+        /// if they are in no project. The other theorems of those
+        /// namespaces or files are not checked, and the output says how
+        /// many were. Everything that isn't a theorem is checked as usual.
         /// Doesn't apply with `--std`
         #[arg(
             long,
@@ -3675,6 +3676,22 @@ fn report_folder_target(path: &Path, verb: Option<&'static str>) {
     }
 }
 
+/// The text of the file a command names, or `None`, having said why it can't
+/// be read. `verb` is as for [`report_folder_target`].
+fn read_file_target(path: &Path, verb: Option<&'static str>) -> Option<String> {
+    if path.is_dir() {
+        report_folder_target(path, verb);
+        return None;
+    }
+    match std::fs::read_to_string(path) {
+        Ok(text) => Some(text),
+        Err(err) => {
+            eprintln!("error: can't read {}: {err}", path.display());
+            None
+        }
+    }
+}
+
 /// [`load_file`], also keeping what it reported in `reported`.
 fn load_file_into(
     session: &mut Session,
@@ -3682,16 +3699,8 @@ fn load_file_into(
     verb: Option<&'static str>,
     reported: &mut Vec<Diagnostic>,
 ) -> bool {
-    if path.is_dir() {
-        report_folder_target(path, verb);
+    let Some(text) = read_file_target(path, verb) else {
         return false;
-    }
-    let text = match std::fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(err) => {
-            eprintln!("error: can't read {}: {err}", path.display());
-            return false;
-        }
     };
     let context = verb.and_then(|verb| file_mode_context(path, &text, verb));
     let folder = path
@@ -3869,6 +3878,56 @@ fn report_library_warnings(session: &Session, named: &[String]) {
     eprintln!("{} library warning(s)", all.len());
 }
 
+/// For `check --only` of files: what is left out of each, or `None`, having
+/// said why. A file of a project isn't on its own: its theorems are its
+/// namespace's.
+#[inline(never)]
+fn plan_only_in_files(
+    paths: &[String],
+    only: &[String],
+) -> Option<Vec<stitchwort_elab::project::TheoremPlan>> {
+    let std = stitchwort_elab::std_text();
+    let std_root = (std.dir.as_ref()).and_then(|dir| std::fs::canonicalize(dir).ok());
+    let mut files = Vec::new();
+    for path in paths {
+        if let Some(root) = &std_root
+            && let Some(name) = library_relative_path(root, std.library, path)
+        {
+            eprintln!(
+                "error: --only doesn't work on a standard library file, which is checked whole: \
+                 `stitchwort check --std {name}`"
+            );
+            return None;
+        }
+        let text = read_file_target(Path::new(path), Some("checked"))?;
+        if let Ok(Some((dir, _, own))) = project_of_file(Path::new(path), None) {
+            eprintln!("error: --only names theorems of a project's namespaces, not of a file");
+            if let (Some(own), Some(name)) = (own, only.first()) {
+                let full = if name.starts_with(&format!("{own}.")) {
+                    name.clone()
+                } else {
+                    format!("{own}.{name}")
+                };
+                eprintln!(
+                    "{path} is a file of the project in {}: name the theorem in full and leave \
+                     the file out, as in `stitchwort check --only {full}`",
+                    dir.display()
+                );
+            }
+            return None;
+        }
+        files.push((path.clone(), text));
+    }
+    let mut sources = SourceMap::new();
+    match stitchwort_driver::only_files::plan_files(&mut sources, &files, only, STACK) {
+        Ok(plans) => Some(plans),
+        Err(errors) => {
+            report(&sources, &errors);
+            None
+        }
+    }
+}
+
 #[inline(never)]
 #[allow(clippy::too_many_arguments)]
 fn check(
@@ -3888,13 +3947,16 @@ fn check(
         return ExitCode::FAILURE;
     }
     let files = targets.iter().filter(|t| is_file_target(t)).count();
-    if files > 0 && !only.is_empty() {
-        eprintln!("error: --only names theorems of a project's namespaces, not of a file");
-        return ExitCode::FAILURE;
-    }
     if files > 0 && files < targets.len() {
         eprintln!("error: give either files or names in the project, not both");
         return ExitCode::FAILURE;
+    }
+    let mut plans = Vec::new();
+    if files > 0 && !only.is_empty() {
+        match plan_only_in_files(targets, only) {
+            Some(planned) => plans = planned,
+            None => return ExitCode::FAILURE,
+        }
     }
     if files > 1 && index.is_some() {
         eprintln!("error: --index takes one file, or namespaces of the project");
@@ -3907,9 +3969,14 @@ fn check(
         let mut ok = true;
         let mut stopped = false;
         use_index_and_core_cache(cache, Path::new("."), recheck);
-        for path in targets {
+        for (i, path) in targets.iter().enumerate() {
             // Each file gets its own session.
             let mut session = new_session(index.is_some());
+            let plan = plans.get_mut(i);
+            let count = plan.map(|plan| {
+                session.elab.options.skip_theorems = std::mem::take(&mut plan.skip);
+                (plan.checked, plan.total)
+            });
             if expand {
                 session.elab.record_expansions();
             } else if !expand_walk && !expand_facts {
@@ -3933,7 +4000,17 @@ fn check(
             let (lint_failed, lint_line) = lint_summary(&reported, loaded);
             ok &= loaded && goals == 0 && !lint_failed;
             if loaded && goals == 0 {
-                eprintln!("checked {path}");
+                match count {
+                    Some((checked, total)) if checked < total => eprintln!(
+                        "checked {checked} of {total} theorems of {path}: the other {} were NOT \
+                         checked",
+                        total - checked
+                    ),
+                    Some((checked, total)) if total > 0 => eprintln!(
+                        "checked {checked} of {total} theorems of {path}: all of them were needed"
+                    ),
+                    _ => eprintln!("checked {path}"),
+                }
             }
             if let Some(line) = lint_line {
                 eprintln!("{line}");

@@ -18,6 +18,23 @@ use super::metas::{MetaStore, MetasMark};
 use crate::unify::{RowConstraint, Waiting};
 use crate::{auto, defaults, lift, numbers, queue, rewrite, rows};
 
+/// An unannotated lambda's parameter ([`Attempt::parameter_metas`]).
+#[derive(Clone)]
+pub(crate) struct UntypedParameter {
+    pub(crate) name: String,
+    /// The lambda, where it is a section that only reads fields, `.id`.
+    pub(crate) section: Option<std::rc::Rc<stitchwort_syntax::ast::Expr>>,
+}
+
+impl UntypedParameter {
+    pub(crate) fn named(name: &str) -> UntypedParameter {
+        UntypedParameter {
+            name: name.to_string(),
+            section: None,
+        }
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Attempt {
     /// The metavariables, their solutions and the tables beside them.
@@ -123,9 +140,9 @@ pub(crate) struct Attempt {
     /// about `?`. [`Self::proof_holes`] also decides when one is reported.
     pub(crate) written_holes: RefCell<stitchwort_core::collections::HashSet<usize>>,
     /// The metavariables standing for the types of an unannotated lambda's
-    /// parameters, with the parameters' names, for messages. Cleared with
-    /// the metavariables.
-    pub(crate) parameter_metas: RefCell<HashMap<usize, String>>,
+    /// parameters, with the parameters, for messages. Cleared with the
+    /// metavariables.
+    pub(crate) parameter_metas: RefCell<HashMap<usize, UntypedParameter>>,
     /// The bounded binders met (`∀ (x ∈ c)`, D3841), as the variable's span,
     /// the range's and the variable's name, for the notes on their errors
     /// ([`crate::membership::note_bounded`]). Only spans, so an entry left

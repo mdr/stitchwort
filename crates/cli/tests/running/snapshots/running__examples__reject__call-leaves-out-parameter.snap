@@ -1,0 +1,81 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: this call of `bill` leaves out `days`
+    ╭─[ reject/call-leaves-out-parameter.sw:15:30 ]
+    │
+ 15 │ def middle: Text := bill job "daily"
+    │                              ───┬───  
+    │                                 ╰───── this is in the place of `days: Nat`, and fits `rate`
+    │ 
+    │ Note: `days` has no default: give a `Nat` before this argument, or by name, `(days := …)`
+────╯
+[E-TYPE-MISMATCH] Error: this call of `bill` leaves out `job`
+    ╭─[ reject/call-leaves-out-parameter.sw:17:25 ]
+    │
+ 17 │ def front: Text := bill 3 "daily" (notes := ["wet"])
+    │                         ┬  
+    │                         ╰── this is in the place of `job: Job`, and fits `days`
+    │ 
+    │ Note: `job` has no default: give a `Job` before this argument, or by name, `(job := …)`
+────╯
+[E-TYPE-MISMATCH] Error: this call of `Map.insertWith` leaves out `value`
+    ╭─[ reject/call-leaves-out-parameter.sw:19:60 ]
+    │
+ 19 │ def library: Map Text Nat := Map.insertWith Map.empty "k" (x y => x + y)
+    │                                                            ──────┬─────  
+    │                                                                  ╰─────── this is in the place of `value: Nat`, and fits `f`
+    │ 
+    │ Note: `value` has no default: give a `Nat` before this argument, or by name, `(value := …)`
+────╯
+[E-TYPE-MISMATCH] Error: this call of `checked` leaves out `small`
+    ╭─[ reject/call-leaves-out-parameter.sw:23:30 ]
+    │
+ 23 │ def proof: Text := checked 2 "two"
+    │                              ──┬──  
+    │                                ╰──── this is in the place of `small: n < 3`, and fits `label`
+    │ 
+    │ Note: `small` has no default: give a proof of `n < 3` before this argument, or by name, `(small := …)`
+────╯
+[E-TYPE-MISMATCH] Error: this call of `performs` leaves out `tries`
+    ╭─[ reject/call-leaves-out-parameter.sw:27:34 ]
+    │
+ 27 │ def run: {Fail} Nat := performs (() => Fail.fail "no")
+    │                                  ──────────┬─────────  
+    │                                            ╰─────────── this is in the place of `tries: Nat`, and fits `body`
+    │ 
+    │ Note: `tries` has no default: give a `Nat` before this argument, or by name, `(tries := …)`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/call-leaves-out-parameter.sw:30:29 ]
+    │
+ 30 │ def wrong: Text := bill job True
+    │                             ──┬─  
+    │                               ╰─── expected `Nat`, but this has type `Bool`
+    │ 
+    │ Note: this call leaves out `rate`, so it must work for every value of it
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/call-leaves-out-parameter.sw:32:31 ]
+    │
+ 32 │ def swapped: Text := bill job "daily" 3
+    │                               ───┬───  
+    │                                  ╰───── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/call-leaves-out-parameter.sw:34:54 ]
+    │
+ 34 │ def forEach: List Text := ["roof"].map (Text.padLeft 3 4)
+    │                                                      ┬  
+    │                                                      ╰── expected `Text`, but this has type `Nat`
+    │ 
+    │ Note: a numeral is a number type's (`Nat`, `Int`, `Fin`, `Rat`, …) or a `CommutativeRing` type's
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/call-leaves-out-parameter.sw:36:37 ]
+    │
+ 36 │ def aMethod: Text := "roof".padLeft 'x'
+    │                                     ─┬─  
+    │                                      ╰─── expected `Nat`, but this has type `Char`
+────╯

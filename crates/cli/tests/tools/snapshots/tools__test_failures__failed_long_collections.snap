@@ -1,0 +1,28 @@
+---
+source: crates/cli/tests/tools/test_failures.rs
+expression: shown
+---
+  ✗ one set has more             ran  (`==` is False)
+      left:  Set.fromList [0, 1, 2, 3, 4, 5, 6, 7, …]
+      right: Set.fromList [0, 1, 2, 3, 4, 5, 6, 7, …]
+      first difference at the top: only the right has 12 and 2 more
+  ✗ an item each                 ran  (`==` is False)
+      left:  Set.fromList [0, 1, 2, 3, 4, 5, 6, 7, …]
+      right: Set.fromList [0, 1, 2, 3, 4, 5, 6, 7, …]
+      first difference at the top: only the left has 40, only the right has 50
+  ✗ a key with two values        ran  (`==` is False)
+      left:  Map.fromList [(0, "a"), (1, "a"), (2, "a"), (3, "a"), (4, "a"), (5, "a"), (6, "a"), (7, "a"), …]
+      right: Map.fromList [(0, "a"), (1, "a"), (2, "a"), (3, "a"), (4, "a"), (5, "a"), (6, "a"), (7, "a"), …]
+      first difference at [key 10][0]: 'a' vs 'b'
+  ✗ a key more                   ran  (`==` is False)
+      left:  Map.fromList [(0, "a"), (1, "a"), (2, "a"), (3, "a"), (4, "a"), (5, "a"), (6, "a"), (7, "a"), …]
+      right: Map.fromList [(0, "a"), (1, "a"), (2, "a"), (3, "a"), (4, "a"), (5, "a"), (6, "a"), (7, "a"), …]
+      first difference at the top: only the left has the key 30
+  ✗ in a record                  ran  (`==` is False)
+      left:  { name = "x", counts = Map.fromList [(0, "a"), (1, "a"), (2, "a"), (3, "a"), (4, "a"), (5, "a"), (6, "a"), (7, "a"), …] }
+      right: { name = "x", counts = Map.fromList [(0, "a"), (1, "a"), (2, "a"), (3, "a"), (4, "a"), (5, "a"), (6, "a"), (7, "a"), …] }
+      first difference at .counts: only the left has the key 11
+  ✗ told apart by what is shown  ran  (`==` is False)
+      left:  Set.fromList [0, 1, 2, 3, 4, 5, 6, 7, …]
+      right: Set.fromList [1, 2, 3, 4, 5, 6, 7, 8, …]
+6 test(s): 0 passed, 6 failed (0 from the cache)

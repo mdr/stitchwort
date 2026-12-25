@@ -1,0 +1,242 @@
+-- The theatre's ticket shop: its tables, queries, writes, handlers and routes.
+namespace Theatre.Shop
+import Theatre.Schema (Schema)
+import Std (
+  Bool,
+  Clock,
+  Date,
+  Duration,
+  Fail,
+  Http,
+  Instant,
+  Int,
+  Json,
+  List,
+  Nat,
+  Option,
+  Result,
+  SafeNat,
+  Sql,
+  Text,
+  Throw,
+  byDecision
+)
+import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
+import Std.Http.Method (Delete, Get, Post)
+
+--| A performance: its title, when it starts and how many seats the room has.
+@[sql]
+type Show = { id: Nat, title: Text, starts: Instant, seats: Nat, stage: Text := "main" }
+
+--| Seats set aside for a customer until a moment; once paid, for good (`None`).
+@[sql]
+type Hold = {
+  id: Nat,
+  show: Nat,
+  customer: Text,
+  seats: Nat,
+  until: Option Instant
+}
+
+@[sql]
+type Payment = { id: Nat, hold: Nat, pence: Nat, paid: Instant }
+
+--| Everything the theatre's database holds.
+type Theatre = { shows: List Show, holds: List Hold, payments: List Payment }
+
+def Theatre.showOf: Sql.Link Theatre Hold Show := Sql.link .holds .show (to := .shows) (key := .id)
+def Theatre.holdOf: Sql.Link Theatre Payment Hold := Sql.link .payments .hold (to := .holds) (key := .id)
+
+def Shows.table: Sql.Table Theatre Show :=
+  Sql.table .shows (key := .id) |> .withMade .id |> .referredToBy Theatre.showOf
+
+def Holds.table: Sql.Table Theatre Hold :=
+  Sql.table .holds (key := .id) |> .withMade .id |> .refersBy Theatre.showOf |> .referredToBy Theatre.holdOf
+
+def Payments.table: Sql.Table Theatre Payment :=
+  Sql.table .payments (key := .id) |> .withMade .id |> .withUnique .hold |> .refersBy Theatre.holdOf
+
+theorem showsFit: Shows.table.faults Schema.current = [] := byDecision
+theorem holdsFit: Holds.table.faults Schema.current = [] := byDecision
+theorem paymentsFit: Payments.table.faults Schema.current = [] := byDecision
+
+def Tables.all: List Sql.Described := [Shows.table.described, Holds.table.described, Payments.table.described]
+
+-- Queries
+
+def showById (id: Nat): Sql.Query Theatre Show := Shows.table.all |> .whereIs .id id
+def holdById (id: Nat): Sql.Query Theatre Hold := Holds.table.all |> .whereIs .id id
+def holdsOf (show: Nat): Sql.Query Theatre Hold := Holds.table.all |> .whereIs .show show
+
+--| The seats of all the holds of a show, paid, running or run out.
+def seatsTaken (show: Nat): Sql.One Theatre Int := (holdsOf show).total (Sql.the .seats).sumOrZero
+
+--| The holds of a show that aren't paid.
+def unpaidOf (show: Nat): Sql.Query Theatre Hold := holdsOf show |> .where .until Sql.notNull
+
+--| The holds of a show that are paid.
+def paidOf (show: Nat): Sql.Query Theatre Hold := holdsOf show |> .where .until Sql.isNull
+
+--| Paid, or still running at `now`.
+def counting (now: Instant): Sql.Condition Hold := (Sql.isNull.on .until).or ((Sql.moreThan (Some now)).on .until)
+
+--| The shows that start from the first day to the last, both included, the earliest first.
+def showsFrom (from to: Date): Sql.Ordered Theatre Show Show :=
+  Shows.table.all
+    |> .where .starts (Sql.atLeast (Instant.at from 0 0 0))
+    |> .where .starts (Sql.lessThan (Instant.at (to.addDays 1) 0 0 0))
+    |> .orderBy .starts
+    |> .thenBy (Sql.ascending .id)
+
+--| How many seats of each show are paid for or held at `now`; a show with none is not in it.
+def heldAt (now: Instant): Sql.Groups Theatre Nat Int :=
+  Holds.table.all |> .whereThat (counting now) |> .groupBy (Sql.the .show) (Sql.the .seats).sumOrZero
+
+--| The takings of each show on each day, the most first.
+def takings: Sql.Ordered Theatre (Sql.Group (Nat, Date) Int) (Sql.Group (Nat, Date) Int) :=
+  Payments.table.all.join Holds.table.all Theatre.holdOf.toTarget
+    |> .groupByAll (Sql.ofRight .show, (Sql.ofLeft .paid).dayOf) (Sql.ofLeft .pence).sumOrZero
+    |> .ordered Sql.byTotal.descending
+    |> .thenBy Sql.byKey.second.ascending
+    |> .thenBy Sql.byKey.first.ascending
+
+-- Writes
+
+def announce (title: Text) (starts: Instant) (seats: Nat): Sql.Add Theatre :=
+  Shows.table.add (id => { id, title, starts, seats })
+
+--| Gives up the holds of a show that ran out by `now`. A hold that is gone can't be paid.
+def release (show: Nat) (now: Instant): Sql.Write Theatre :=
+  Holds.table.deleteThat (((Sql.is show).on .show).and ((Sql.atMost (Some now)).on .until))
+
+def reserve (show: Nat) (customer: Text) (seats: Nat) (until: Instant): Sql.Add Theatre :=
+  Holds.table.add (id => { id, show, customer, seats, until = Some until })
+
+--| Records the payment and makes the hold one for good, both or neither.
+def settle (hold pence: Nat) (now: Instant): Sql.Add Theatre :=
+  Payments.table.add (id => { id, hold, pence, paid = now })
+    |> .then (_ => Holds.table.set [Sql.to .until None] .id (Sql.is hold))
+
+def dropHold (id: Nat): Sql.Write Theatre := Holds.table.delete .id (Sql.is id)
+def dropShow (id: Nat): Sql.Write Theatre := Shows.table.delete .id (Sql.is id)
+
+-- Handlers
+
+@[json]
+type NewShow = { title: Text, starts: Instant, seats: SafeNat }
+
+@[json]
+type Wanted = { customer: Text, seats: SafeNat }
+
+@[json]
+type Paying = { pence: SafeNat }
+
+@[json]
+type Listed = {
+  @[json.digits] id: Nat,
+  title: Text,
+  starts: Instant,
+  @[json.digits] seats: Nat,
+  @[json.digits] free: Nat
+}
+
+@[json]
+type Held = { @[json.digits] id: Nat, until: Instant }
+
+@[json]
+type Sale = { title: Text, day: Date, @[json.digits] pence: Int }
+
+def announced (new: NewShow): {Sql Theatre, Fail, Throw ApiError} Response :=
+  if new.seats.toNat == 0 then Http.refuse Status.unprocessable "no_seats" "a show needs at least one seat"
+  match (announce new.title new.starts new.seats.toNat).save with
+    | Ok id => Http.created [codec := Json.digits] id
+    | Err _ => Http.refuse Status.unprocessable "not_added" "the show could not be added"
+
+def listed (from to: Option Date): {Clock, Sql Theatre, Fail, Throw ApiError} Response :=
+  let Some from := from else Http.refuse Status.badRequest "no_from" "say from which day, as from=2026-12-24"
+  let Some to := to else Http.refuse Status.badRequest "no_to" "say up to which day, as to=2026-12-31"
+  let now := Clock.now ()
+  let (shows, held) := Sql.transaction (() => ((showsFrom from to).fetch, (heldAt now).fetch))
+  Http.ok
+    (shows.map (show =>
+      let taken := (held.find (group => group.key == show.id)).map .total |> .getOr 0
+      ({
+        id = show.id,
+        title = show.title,
+        starts = show.starts,
+        seats = show.seats,
+        free = (show.seats.toInt - taken).toNat
+      }: Listed)))
+
+--| How long a customer has to pay.
+def holding: Duration := Duration.ofSeconds 600
+
+def held (show: Nat) (wanted: Wanted): {Clock, Sql Theatre, Fail, Throw ApiError} Response :=
+  let now := Clock.now ()
+  let seats := wanted.seats.toNat
+  if seats == 0 then Http.refuse Status.unprocessable "no_seats" "hold at least one seat"
+  Sql.transaction (() =>
+    match (showById show).first.fetch with
+      | None => Http.refuse Status.notFound "no_such_show" "no show has that number"
+      | Some found =>
+        match (release show now).save with
+          | Err _ => Http.refuse Status.conflict "not_held" "the seats could not be held"
+          | Ok _ =>
+            if (seatsTaken show).fetch + seats.toInt > found.seats.toInt then
+              Http.refuse Status.conflict "too_few_seats" "not that many seats are free"
+            match (reserve show wanted.customer seats (now.plus holding)).save with
+              | Ok id => Http.created ({ id, until = now.plus holding }: Held)
+              | Err _ => Http.refuse Status.conflict "not_held" "the seats could not be held")
+
+def paid (id: Nat) (paying: Paying): {Clock, Sql Theatre, Fail, Throw ApiError} Response :=
+  let now := Clock.now ()
+  Sql.transaction (() =>
+    match (holdById id).first.fetch with
+      | None => Http.refuse Status.notFound "no_such_hold" "no hold has that number, or it ran out"
+      | Some hold =>
+        match hold.until with
+          | None => Http.refuse Status.conflict "already_paid" "that hold is paid already"
+          | Some until =>
+            if until ≤ now then Http.refuse Status.conflict "ran_out" "that hold ran out"
+            match (settle id paying.pence.toNat now).save with
+              | Ok _ => Http.noContent
+              | Err _ => Http.refuse Status.conflict "already_paid" "that hold is paid already")
+
+def givenUp (id: Nat): {Sql Theatre, Fail, Throw ApiError} Response := Sql.transaction (() =>
+  if !(showById id).any.fetch then Http.refuse Status.notFound "no_such_show" "no show has that number"
+  if (paidOf id).any.fetch then Http.refuse Status.conflict "has_payments" "somebody has paid for that show"
+  (unpaidOf id).fetch.forEach (hold =>
+    match (dropHold hold.id).save with
+      | Ok _ => ()
+      | Err _ => Http.refuse Status.conflict "has_payments" "somebody has paid for that show")
+  match (dropShow id).save with
+    | Ok _ => Http.noContent
+    | Err _ => Http.refuse Status.conflict "has_holds" "the show still has holds")
+
+def sold: {Sql Theatre, Fail, Throw ApiError} Response :=
+  let (groups, shows) := Sql.transaction (() => (takings.fetch, Shows.table.all.fetch))
+  Http.ok
+    (groups.map (group =>
+      let title := (shows.find (show => show.id == group.key.fst)).map .title |> .getOr "?"
+      ({ title, day = group.key.snd, pence = group.total }: Sale)))
+
+-- Routes
+
+def Paths.show: Path Nat := Path.from "shows" |> .hole (Hole.nat "id")
+
+def Paths.hold: Path (Nat, Wanted) := Paths.show |> .at "holds" |> .body Wanted
+
+def Paths.payment: Path (Nat, Paying) := Path.from "holds" |> .hole (Hole.nat "id") |> .at "payment" |> .body Paying
+
+def respond (request: Request): {Throw ApiError, Fail, Clock, Sql Theatre} Response :=
+  Http.Routes.respond
+    [
+      Route.on Post (Path.from "shows" |> .body NewShow) announced,
+      Route.on Get (Path.from "shows" |> .query (Hole.date "from") |> .query (Hole.date "to")) ((from, to) =>
+        listed from to),
+      Route.on Post Paths.hold ((show, wanted) => held show wanted),
+      Route.on Post Paths.payment ((id, paying) => paid id paying),
+      Route.on Delete Paths.show givenUp,
+      Route.fixed Get (Path.from "sales") (() => sold)
+    ]
+    request

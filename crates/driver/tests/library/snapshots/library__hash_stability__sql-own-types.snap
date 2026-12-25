@@ -96,7 +96,7 @@ Main.Shop.%instOrd 6c205af337043ed4809d40a28eff5631ddd1d1ba6f5231787f76b101db6b5
 Main.Shop.iso a938478f9baf95e2ffc4aa156ce2be59ef11e864663a35a95a378f2da757f726
 Main.Shop.ext 47673ae81540150cf6fcde4c52a5e2a2debbbee47088b00634f42e8e884d027c
 Main.Jobs.table 74e2a9359b1c4a6e9f8ffbfab060b9b2dc1a1bff4dfbf489ffddedc901984973
-Main.test "a value of the program's own type is sent as the number inside it" a751f2ee3179ce755c73c7523287793560624f113562e2edb92e264293b688e3
+Main.test "a value of the program's own type is sent as the number inside it" b3799a272b4586c5fd157c4966efb60d0ec395274196d5784c6f067f0cd3b081
 Main.readRow 29112430b86ab5ecd33660b203aa18fdb55e818701c820cf595e911b7b131a77
 Main.readRow.%match1 c6b4589a90712e8200083669e997bc1e7f0267c07aa59f21d632035dbf837a08
 Main.readRow.eq.ok 0a52d9fc0af093c89ba8956b218c4b8d1edc08a35d723a9b6d910f1ce187b65e

@@ -402,20 +402,13 @@ fn is_steps_or_depth(kind: ErrorKind) -> bool {
 /// the same way.
 fn report_each_ambiguity_once(diagnostics: Vec<Diagnostic>) -> Vec<Diagnostic> {
     let mut counts: HashMap<(FileId, String), usize> = HashMap::default();
-    for d in &diagnostics {
-        if d.code == AMBIGUOUS
-            && let Some(span) = d.primary_span()
-        {
-            *counts.entry((span.file, d.message.clone())).or_default() += 1;
-        }
+    for key in diagnostics.iter().filter_map(one_for_the_file) {
+        *counts.entry(key).or_default() += 1;
     }
     let mut seen: HashSet<(FileId, String)> = HashSet::default();
     let mut out = Vec::with_capacity(diagnostics.len());
     for mut d in diagnostics {
-        if d.code == AMBIGUOUS
-            && let Some(span) = d.primary_span()
-        {
-            let key = (span.file, d.message.clone());
+        if let Some(key) = one_for_the_file(&d) {
             if !seen.insert(key.clone()) {
                 continue;
             }
@@ -432,6 +425,13 @@ fn report_each_ambiguity_once(diagnostics: Vec<Diagnostic>) -> Vec<Diagnostic> {
         out.push(d);
     }
     out
+}
+
+/// What the errors have in common of which [`report_each_ambiguity_once`]
+/// keeps one, if `d` is one of them.
+fn one_for_the_file(d: &Diagnostic) -> Option<(FileId, String)> {
+    let span = d.primary_span().filter(|_| d.code == AMBIGUOUS)?;
+    Some((span.file, d.message.clone()))
 }
 
 impl Elaborator {
@@ -659,7 +659,12 @@ impl Elaborator {
         }
         let order = self.components();
 
-        let skipped_theorems = namespace.and_then(|ns| self.options.skip_theorems.get(ns).cloned());
+        // A library file loaded for the program has no namespace either, as a
+        // program's file may not: only the program's theorems are left out.
+        let skipped_theorems = (!self.unit.loading_prelude && self.library_stack_is_empty())
+            .then(|| self.options.skip_theorems.get(namespace.unwrap_or("")))
+            .flatten()
+            .cloned();
         for component in order {
             // Each component ends by emptying the store (below), and a
             // namespace starts with it empty, as `Elaborator::mark` asserts.
@@ -781,11 +786,7 @@ impl Elaborator {
             );
             if !namespace.is_some_and(|ns| self.interface_pass_of(ns)) {
                 let new = diagnostics.iter().skip(before);
-                // The report has the parser's error in place of an unparsed
-                // body's.
-                crate::progress::note_errors(new.map(|(_, d)| d), |d| {
-                    self.is_own_error(d) && d.code != UNPARSED_BODY
-                });
+                crate::progress::note_errors(new.map(|(_, d)| d), |d| self.is_reported(d));
             }
             // A component that checked leaves the metavariables of its last
             // pass over its own bodies, already zonked out of what it
@@ -921,6 +922,19 @@ impl Elaborator {
         d.severity == Severity::Error
             && !matches!(d.code, FAILED_DEPENDENCY | USES_FAILED)
             && !self.lost_to_a_failed_import(d)
+    }
+
+    /// Whether the namespace's diagnostics have `d`, an error of a component
+    /// just finished, whatever its other declarations give: nothing that is
+    /// done with them at the end ([`Self::elaborate_namespace`],
+    /// [`with_syntax_errors`]) leaves it out. Never one of a kind of which
+    /// one is kept for a file, since which one isn't known yet, nor one in
+    /// a library file, which the program's own error may stand for.
+    fn is_reported(&self, d: &Diagnostic) -> bool {
+        self.is_own_error(d)
+            && !left_to_the_parser(d)
+            && one_for_the_file(d).is_none()
+            && self.library_stack_is_empty()
     }
 
     /// Whether `d` is `E-UNKNOWN-NAME` for a name an import that failed
@@ -4786,7 +4800,7 @@ pub fn with_syntax_errors(
         // A body that didn't parse fails with its own error, which isn't
         // reported: the parser's error at the same place is. What the check
         // found about its statement, a counterexample, belongs on that one.
-        if d.code == UNPARSED_BODY {
+        if left_to_the_parser(&d) {
             if let Some(at) = d.primary_span()
                 && let Some(error) = all.iter_mut().find(|e| e.primary_span() == Some(at))
             {
@@ -4807,6 +4821,11 @@ pub fn with_syntax_errors(
         })
     });
     all
+}
+
+/// Whether [`with_syntax_errors`] leaves out `d` for the parser's error.
+fn left_to_the_parser(d: &Diagnostic) -> bool {
+    d.code == UNPARSED_BODY
 }
 
 /// The error failing a definition whose body has a syntax error at `at`

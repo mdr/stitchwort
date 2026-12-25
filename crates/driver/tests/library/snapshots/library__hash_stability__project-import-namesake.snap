@@ -1,0 +1,7 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Desk.Schema.Schema.current b91fbe0bc9277de80a84a3626937d79646cb24a986585af40490ea4f6bc4f55a
+Desk.Schema.plain 7f7eadd727c1d4d54856f71abee8ce641a77ad9787e0ea173e5601aaa89c3047
+Desk.test "both" 95ee014807c4bd2bd7236a12f58c5f592a89f1844b2e9c40a8dd8ea38d54d4ca
