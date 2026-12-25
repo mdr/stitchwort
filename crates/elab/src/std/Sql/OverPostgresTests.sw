@@ -216,6 +216,19 @@ test "Sql.overPostgres: a conflict on every try is the refusal `busy` makes, and
       []
     )
 
+test "Sql.overPostgres: a write alone that meets a conflict on every try fails, and in a transaction with a `busy` is refused as that says" :=
+  let write := Sql.Tests.writing ["insert into seats values ('ada')"]
+  let opened := ["BEGIN ISOLATION LEVEL SERIALIZABLE", "SAVEPOINT body", "insert into seats values ('ada')"]
+  let within := [Postgres.Tests.hears opened (Postgres.Tests.conflict FailedTransaction), Sql.Tests.rolledBack]
+  let alone := Postgres.Tests.hears Postgres.Tests.insert (Postgres.Tests.conflict Idle)
+  Sql.Tests.talk 2 ([alone, alone] ++ within ++ within ++ [Postgres.Tests.goodbye]) (() =>
+    let failed := Sql.Tests.trying (() => Sql.Tests.how write.save)
+    let refused := match Throw.toResult (() => Sql.transaction (busy := (why: Text) => "busy") (() => write.save)) with
+      | Ok saved => Sql.Tests.how saved
+      | Err why => why
+    "${failed.startsWith "failed: the statement was tried 2 times"}, ${refused}")
+    == ("True, busy", [])
+
 --| How long `prog` was made to wait, in microseconds, by a server that
 --| keeps to `script`, and the next random byte after it: from 128 on, so
 --| that a wait is just over half of the longest there can be.
