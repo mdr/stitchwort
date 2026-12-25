@@ -48,8 +48,8 @@ use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::RewriteRule;
 
 use super::{
-    Compare, Equation, Place, Reading, Replaced, Search, Shape, discharge, elaborate_rule, key,
-    pending_metas, replace_occurrences, replace_occurrences_as,
+    Compare, Equation, Key, Place, Reading, Replaced, Search, Shape, discharge, elaborate_rule,
+    key, pending_metas, replace_occurrences, replace_occurrences_as,
 };
 use crate::check::{Ctx, Result};
 use crate::lift::replace_with;
@@ -63,6 +63,9 @@ pub(super) enum First {
     /// say whether a copy is hidden: [`unconfirmed`] may use it if the usual
     /// search runs out too.
     RanOut,
+    /// The same of the goal with the calls on the path to an occurrence
+    /// unfolded: [`on_path`] may use it.
+    PathRanOut,
     /// `settled` if every search ran to its end: the left side isn't there
     /// as written, or a copy of it is hidden.
     Not {
@@ -142,6 +145,7 @@ pub(super) fn first(
     }
     // Not shown, or shown with a copy hidden: perhaps on a path through
     // calls, which the middle step unfolds ([`crate::unfold_path`]).
+    let mut path_ran_out = false;
     if on_path
         && crate::unfold_path::enabled()
         && matches!(outcome, Outcome::Nothing | Outcome::Incomplete)
@@ -160,6 +164,7 @@ pub(super) fn first(
             true,
         )?;
         settled &= ended(&on_path);
+        path_ran_out = matches!(on_path, Outcome::RanOut);
         if let Some(replaced) = found {
             crate::unfold_path::note_kept();
             report(&Outcome::Partial, Mode::Complete, Reading::Folded, rule);
@@ -169,6 +174,7 @@ pub(super) fn first(
     report(&outcome, Mode::Complete, Reading::Folded, rule);
     Ok(match outcome {
         Outcome::RanOut => First::RanOut,
+        _ if path_ran_out => First::PathRanOut,
         _ => First::Not {
             settled: settled && ended(&outcome),
         },
@@ -270,6 +276,94 @@ pub(super) fn unconfirmed(
         }
     }
     Ok(None)
+}
+
+/// The rewrite of the goal with the calls on the path to an occurrence
+/// unfolded, for when both that search ([`First::PathRanOut`]) and the usual
+/// one ran out of the budget, so that the `rewrite` would fail. What runs out
+/// is comparing the left side with a place in the unfolded goal `unfolded`:
+/// for a rule about any `body`, the whole body written out, and a handler
+/// that saves a row holds its table there several times (SW-8297).
+///
+/// `true` with the result if the caller should warn
+/// ([`unconfirmed_warning`]): the check for hidden copies ran out, or the
+/// rule has unknowns and today's search might have solved them at another
+/// place. It could not if the unfolded goal has no other place with the left
+/// side's head ([`only_place`]), which takes no comparing by computing.
+///
+/// The result isn't counted as one of the step's ([`crate::unfold_path::note_kept`]):
+/// without the step this `rewrite` runs out, so if the proof after it fails,
+/// that failure is the one to report.
+pub(super) fn on_path(
+    cx: &mut Ctx,
+    rule: &RewriteRule,
+    place: Place,
+    equation: &Equation,
+    goal: &Value,
+    unfolded: &Term,
+    remaining: &mut u64,
+) -> Result<Option<(Replaced, bool)>> {
+    let open = equation.open(&cx.quote_folded(&equation.lhs)?);
+    let head = key(&cx.quote_unfolded(&equation.lhs)?, 0);
+    // Bounded first, as in [`unconfirmed`]: telling the place from another
+    // whose function is as large would spend the budget the usual search
+    // ran out of.
+    for compare in [Compare::Bounded, Compare::Converting] {
+        let (kept, outcome) = attempt(
+            cx,
+            rule,
+            place,
+            equation,
+            goal,
+            None,
+            remaining,
+            Mode::Unconfirmed,
+            Reading::Folded,
+            compare,
+            true,
+        )?;
+        if let Some(replaced) = kept {
+            let warn = matches!(outcome, Outcome::Unconfirmed)
+                || (open && !only_place(cx, &equation.lhs, head, unfolded)?);
+            return Ok(Some((replaced, warn)));
+        }
+    }
+    Ok(None)
+}
+
+/// Whether every place of `unfolded`, the goal read back unfolded, that the
+/// usual search would compare with the left side `lhs`, its unknowns solved,
+/// is that left side as it stands: then that search can't have solved them
+/// otherwise. `open_head` is the left side's head before they were solved,
+/// which is what that search looks for: a `match` on an unknown, solved with
+/// a constructor, computes to its arm, and the places still stuck on the
+/// `match` have another head than the arm's.
+fn only_place(cx: &Ctx, lhs: &Value, open_head: Option<Key>, unfolded: &Term) -> Result<bool> {
+    let g = cx.g();
+    let level = cx.level();
+    let lhs = cx.quote_unfolded(lhs)?;
+    let Some(head) = key(&lhs, 0) else {
+        return Ok(false);
+    };
+    if has_meta(&lhs) || open_head.as_ref() != Some(&head) {
+        return Ok(false);
+    }
+    for (t, under) in unfolded.subterms() {
+        if key(t, under).as_ref() != Some(&head) || super::mentions_bound(t, under) {
+            continue;
+        }
+        let candidate = replace_with(
+            &g,
+            t,
+            level + under,
+            &|l| Ok(Term::Var(level - 1 - l)),
+            &|_, _| None,
+        )?;
+        if !crate::matching::same_shifted_but_proofs(&g, &candidate, &lhs, 0, 0) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// Whether `goal` reads back differently folded than with every call as
@@ -677,8 +771,9 @@ fn search_with(
         // once: the motive's check and round trip compare a goal too large
         // to read back, which can be as slow, and the comparisons' budget
         // doesn't cover them. The completeness check after this is bounded
-        // by the size of what it reads back.
-        Mode::Unconfirmed => {
+        // by the size of what it reads back. Not for a place on a path
+        // ([`on_path`]), where the usual search could read the goal back.
+        Mode::Unconfirmed if !on_path => {
             let g = cx.g();
             let mut cap = super::UNCONFIRMED_BUDGET;
             match g

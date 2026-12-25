@@ -93,7 +93,8 @@ def main (): {IO} () := match IO.args () with
         tabled [hello, ..one] (() =>
           if which == "sql" then
             (Fail.toResult (() =>
-                  Sql.overPostgres Postgres.Tests.desk { tables = [] } (() => bookings 0 count))).toOption.getOr 0
+                  Sql.overPostgres Postgres.Tests.desk { tables = [] } (tables := []) (() =>
+                    bookings 0 count))).toOption.getOr 0
           else
             (match Postgres.connect Postgres.Tests.desk with
               | Ok connection => plainly 0 connection count

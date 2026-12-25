@@ -1067,6 +1067,10 @@ pub(super) fn compare_failed(
     }
     let d =
         crate::numbers::explain_default(cx, cx.mismatch_of(Some(&term), expected, found), &[found]);
+    let d = match force(&cx.g(), expected.clone()) {
+        Ok(Value::Sort(_)) => cx.with_hidden_type_note(&term, d),
+        _ => d,
+    };
     Err(match site {
         crate::build::Site::At(at, fact) => d.with_build(at, fact),
         crate::build::Site::Note(note) => d.with_note(note),

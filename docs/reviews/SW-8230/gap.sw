@@ -63,6 +63,7 @@ def main (): {IO, Fail} () := match (IO.args ()) with
             { address = { host = "127.0.0.1", port = port.toNat.getOr 0 }, user = "desk", database = "desk" }
             { tables = [one "seats", one "notes"] }
             (tries := 50)
+            (tables := [Seats.table.described, Notes.table.described])
             (() => trial (count.toNat.getOr 0) (if how == "alone" then alone else inside)))))
     lines.sort.forEach IO.print
   | _ => Fail.fail "usage: PORT COUNT alone|inside"

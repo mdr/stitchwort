@@ -1,0 +1,35 @@
+import Std (Clock, Date, Fail, Http, Instant, Int, List, Nat, Option, Sql, Text, Throw)
+import Std.Http (ApiError)
+
+@[sql]
+type Show = { id: Nat, title: Text, starts: Instant, seats: Nat, stage: Text }
+
+@[sql]
+type Hold = { id: Nat, show: Nat, customer: Text, seats: Nat, until: Option Instant }
+
+type Theatre = { shows: List Show, holds: List Hold }
+def Theatre.showOf: Sql.Link Theatre Hold Show := Sql.link .holds .show (to := .shows) (key := .id)
+
+def Shows.table: Sql.Table Theatre Show := Sql.table .shows (key := .id) |> .withMade .id |> .referredToBy Theatre.showOf
+def Holds.table: Sql.Table Theatre Hold := Sql.table .holds (key := .id) |> .withMade .id |> .refersBy Theatre.showOf
+
+def showsFrom (from to: Date): Sql.Ordered Theatre Show Show :=
+  Shows.table.all
+    |> .where .starts (Sql.atLeast (Instant.at from 0 0 0))
+    |> .where .starts (Sql.lessThan (Instant.at (to.addDays 1) 0 0 0))
+    |> .orderBy .starts
+    |> .thenBy (Sql.ascending .id)
+
+def heldAt (now: Instant): Sql.Groups Theatre Nat Int :=
+  Holds.table.all |> .whereThat ((Sql.isNull.on .until).or ((Sql.moreThan (Some now)).on .until)) |> .groupBy (Sql.the .show) (Sql.the .seats).sumOrZero
+
+def listed (from: Option Date): {Clock, Sql Theatre, Fail, Throw ApiError} Nat :=
+  let Some from := from else Http.refuse Http.Status.badRequest "no_from" "a"
+  let now := Clock.now ()
+  let (shows, held) := Sql.transaction (() => ((showsFrom from from).fetch, (heldAt now).fetch))
+  shows.length + held.length
+
+theorem listedKeeps ∀ (rule: Theatre → Prop) (theatre: Theatre) (way: Sql.Way) (now: Instant) (from: Date) (before: rule theatre):
+    Sql.keeps rule theatre way (Sql.outcomeAt now (() => listed (Some from))) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same => rewrite same then before

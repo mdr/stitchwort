@@ -1728,7 +1728,7 @@ stitchwort check --only Shop.Proofs.totalNonNegative
 stitchwort check Shop.Proofs --only Shop.Proofs.totalNonNegative,Shop.Proofs.discountBounded
 ```
 
-The other theorems of those namespaces are left unchecked, and the command says so in its last line (`checked 2 of 49 theorems of the namespaces named: the other 47 were NOT checked`), so it is never mistaken for a full check. Definitions, tests and the namespaces the proofs use are checked as usual. A name that is not a theorem is an error. Run a plain `stitchwort check` before you rely on the result: `--only` is for working on a theorem, and for timing it.
+The other theorems of those namespaces are left unchecked, and the command says so in its last line (`checked 2 of 49 theorems of the namespaces named: the other 47 were NOT checked`), so it is never mistaken for a full check. For a file that is in no project, give the file too: `stitchwort check --only sizeOfSum proofs.sw`. Definitions, tests and the namespaces the proofs use are checked as usual. A name that is not a theorem is an error. Run a plain `stitchwort check` before you rely on the result: `--only` is for working on a theorem, and for timing it.
 
 ## Axioms
 

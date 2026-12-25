@@ -103,7 +103,7 @@ def Tables.all: List Sql.Described := [Jobs.table.described, Charges.table.descr
 
 `Schema.current` is the database's tables as they should be, as plain data. You don't write it: a tool writes it from the migrations ([below](#the-same-program-on-postgresql)).
 
-`Jobs.table.faults Schema.current` lists where a table's description and the schema disagree, and the two theorems say that the list is empty. `byDecision` works it out when the file is checked. Rename a column in the schema and the theorem fails, with the list as its message. Write one for each table. Nothing asks for them, so the tables are also put in a list, `Tables.all`, and the service compares that list with the schema again when it starts.
+`Jobs.table.faults Schema.current` lists where a table's description and the schema disagree, and the two theorems say that the list is empty. `byDecision` works it out when the file is checked. Rename a column in the schema and the theorem fails, with the list as its message. Write one for each table. Nothing asks for them, so the tables are also put in a list, `Tables.all`, and the service compares that list with the schema again when it starts. That list can't be forgotten: `Sql.overPostgres` doesn't check without its `(tables := …)`.
 
 ## Queries and writes
 
@@ -228,13 +228,14 @@ def booked (booking: Booking): {Sql Shop, Fail, Throw ApiError} Response :=
     | Err _ => Http.refuse Status.conflict "not_booked" "the job could not be booked"
 
 --| Reads, decides and writes, as one transaction.
-def finished (id: Nat) (bill: Bill): {Sql Shop, Fail, Throw ApiError} Response := Sql.transaction (() =>
-  match (jobById id).first.fetch with
-    | None => Http.refuse Status.notFound "no_such_job" "no job has that number"
-    | Some job =>
-      match (finish id bill.pence.toNat).save with
-        | Ok _ => Http.ok job.bike
-        | Err _ => Http.refuse Status.conflict "already_finished" "that job was finished before")
+def finished (id: Nat) (bill: Bill): {Sql Shop, Fail, Throw ApiError} Response :=
+  Sql.transaction (busy := Http.busy) (() =>
+    match (jobById id).first.fetch with
+      | None => Http.refuse Status.notFound "no_such_job" "no job has that number"
+      | Some job =>
+        match (finish id bill.pence.toNat).save with
+          | Ok _ => Http.ok job.bike
+          | Err _ => Http.refuse Status.conflict "already_finished" "that job was finished before")
 
 def listed (owner: Text): {Sql Shop, Fail} Response := Http.ok ((jobsOf owner).fetch.map .bike)
 
@@ -243,7 +244,7 @@ def taken: {Sql Shop, Fail} Response := Http.ok "${takings.fetch}"
 
 The handlers perform `Sql Shop`: `query.fetch` asks, and `write.save` and `add.save` write. They don't say which database. Their rows have no `Net` and no `IO`, so a handler can't do anything but ask the database, refuse and fail.
 
-`.first.fetch` is one row or `None`, for a query that finds one row at most. `.any.fetch` is a `Bool`: whether there is a row. A query that is ordered has neither: write `.limit 1`, and match on the list.
+`.first.fetch` is one row or `None`, for a query that finds one row at most. `.any.fetch` is a `Bool`: whether there is a row. Ordered, `.first` is the first in that order: end the order with the key, or two jobs opened at the same moment leave the database to choose. Going down, a job with no date comes first; leave those out with `.where (.opened) Sql.notNull`.
 
 **When a write is refused.** `save` answers `Ok`, or `Err` with a `Sql.Clash`. It is a value because the service should decide what to tell the caller. These are all of them:
 
@@ -261,7 +262,7 @@ The last two are mistakes in the program. Import the ones you match on: `import 
 
 Anything else that goes wrong with a database is a `Fail`. Let it end the request: the server answers 500, and the caller may ask again.
 
-**A transaction.** `finished` reads, decides and writes, and another request's write must not come between. `Sql.transaction` makes its body one transaction. A handler that reads and then writes does both inside one. `stitchwort check` warns of one that doesn't, `L-SPLIT-TRANSACTION`; [Two requests at once](#two-requests-at-once) shows what goes wrong then, and a test for it. The body of a transaction can ask the database, refuse and fail, and nothing else. Read the clock before it.
+**A transaction.** `finished` reads, decides and writes, and another request's write must not come between. `Sql.transaction` makes its body one transaction. A handler that reads and then writes does both inside one. `stitchwort check` warns of one that doesn't, `L-SPLIT-TRANSACTION`; [Two requests at once](#two-requests-at-once) shows what goes wrong then, and a test for it. The body of a transaction can ask the database, refuse and fail, and nothing else. Read the clock before it. `(busy := Http.busy)` is the answer when other transactions were in the way each time it was tried, a 503 that asks the caller to try again ([A conflict](#the-same-program-on-postgresql) says when).
 
 The job's number is answered with `[codec := Json.digits]`: a JSON number with every digit written. A `Nat` has no JSON codec unless one is named, because a program that reads JSON numbers as floats rounds a whole number past 2^53 without saying so. `SafeNat` is the type that stays below that, and a database's `bigint` needn't.
 
@@ -354,7 +355,7 @@ def main (): {IO, Fail, Partial} () := Net.real (() =>
           Http.serveWith (port := settings.port) (request => respond request))))))
 ```
 
-`Sql.overPostgres settings schema body` handles `Sql` with a connection. It needs the real network, the clock and randomness (for the sign-in), so it stands outside the server: `Http.serveWith` takes a function from a request, where `Http.serve` takes a list of routes, and it is the one to use when the handlers perform an ability handled round the server.
+`Sql.overPostgres settings schema (tables := …) body` handles `Sql` with a connection. It needs the real network, the clock and randomness (for the sign-in), so it stands outside the server: `Http.serveWith` takes a function from a request, where `Http.serve` takes a list of routes, and it is the one to use when the handlers perform an ability handled round the server.
 
 **Settings and the password.** `Postgres.Settings.fromEnv "WORKSHOP_DB"` reads `WORKSHOP_DB_HOST` (127.0.0.1 if it isn't set), `WORKSHOP_DB_PORT` (5432), `WORKSHOP_DB_USER` (which must be set), `WORKSHOP_DB_NAME` (the user's name) and `WORKSHOP_DB_PASSWORD`. A missing user, or a port that isn't one, is a `Fail` that names the variable. The password is a `Secret` ([chapter 13](13-a-service-that-remembers.md)), which no message shows. It signs in by SCRAM-SHA-256, which never sends it. The connection itself is not encrypted: there is no TLS yet, so the database should be on the same machine or a private network.
 
@@ -382,7 +383,7 @@ def main (): {IO, Fail} () :=
 
 It has two commands. `apply` runs the files not yet run on the real database, each in a transaction, and records each with a hash of its text. When a file fails, `apply` names it and the statement, shows what PostgreSQL said, and stops, and nothing of that file is kept. `schema` runs all the files on a scratch database and writes `Schema.current` from what they made. In a project it writes a file of its own, which the service imports, `import Workshop.Schema (Schema)` for the namespace `Workshop.Schema`; here it is pasted into the one file. Nothing applies migrations when the service starts.
 
-**A conflict.** Every transaction is serializable, the strictest level, so its body can be read as if it ran alone. The price is that PostgreSQL may refuse one whose reads another transaction has made stale. `overPostgres` then runs the body again from its beginning, 3 times at most unless you give `tries`. That is safe because the body can do nothing but ask the database, refuse and fail. When the tries are used up it is a `Fail`, and nothing of the body is saved.
+**A conflict.** Every transaction is serializable, the strictest level, so its body can be read as if it ran alone. The price is that PostgreSQL may refuse one whose reads another transaction has made stale. `overPostgres` then runs the body again from its beginning, 3 times at most unless you give `tries`. That is safe because the body can do nothing but ask the database, refuse and fail. When the tries are used up nothing of the body is saved, and the transaction throws the refusal that `busy` makes of the reason: with `(busy := Http.busy)` the caller gets a 503, code `busy`, that says to ask again, and the reason is in the service's log only (`503 POST /jobs/1/finish: busy: the transaction was tried 3 times …`). `Http.busy` is an ordinary function, so for other words write your own, `(busy := why => { Http.busy why | message = "…" })`. Without `busy` it is a `Fail`, a 500. Everything else that stops a transaction is a `Fail` with `busy` too, for asking again may not help: a database that can't be reached, a statement refused, a connection lost on the last try.
 
 **A lost connection.** The operation that met it is a `Fail`, and the next one connects again. A read, or a transaction whose `COMMIT` had not been sent, is sent again by itself. A `COMMIT` whose answer was lost is not, since it may have been saved; the failure says that nobody knows.
 
@@ -419,6 +420,8 @@ $ curl localhost:8080/takings
 ```
 
 Stop the database under the service and the next request is a 500, with the reason in the service's log and not in the answer (`500 GET /takings: can't reach the database: can't connect: Refused`). Start the database again and the request after that is answered: the service connected again by itself.
+
+**A long write and a clean stop.** Asked to stop, the server gives the request in hand 8 seconds, but it waits up to 30 for a statement's answer (`replyWithin`), so a stop during a long write becomes a kill; PostgreSQL still finishes the statement, and then rolls a transaction back but keeps a write made outside one. So give the service's user a shorter limit in the database, `alter role workshop set statement_timeout = '5s'`: a statement that reaches it is ended there with nothing saved, the request is a 500 and the stop is clean. The limit is for each statement, from the next connection on, and migrations run by the same user have it too (`set local statement_timeout = 0` at the start of a file lifts it); a shorter `replyWithin` is no substitute, since a transaction that hears nothing is sent again, up to three times in all.
 
 ## A second migration
 
@@ -566,7 +569,7 @@ A mechanic with nothing to do asks for the next job:
 --| Gives a mechanic the job that has waited longest: 404 if none waits.
 def takenNext (mechanic: Nat): {Clock, Sql Shop, Fail, Throw ApiError} Response :=
   let take := [Sql.to .mechanic (Some mechanic), Sql.to .taken (Some (Clock.now ()))]
-  Sql.transaction (() =>
+  Sql.transaction (busy := Http.busy) (() =>
     match (waiting.limit 1).fetch with
       | [] => Http.refuse Status.notFound "nothing_waiting" "no job is waiting"
       | [job, .._] =>
@@ -767,7 +770,7 @@ It is a statement about a `Shop`. The claim is that if it holds before a request
 3. one for the service, with a line for each route;
 4. one for any number of requests at once, a line long.
 
-Keep to this. With a theorem for each handler, a mistake is shown in seconds and at the handler it is in. In one big proof the check can go on for minutes before it says anything. In a project, `stitchwort check --only` with a theorem's full name checks one of them.
+Keep to this. With a theorem for each handler, a mistake is shown in seconds and at the handler it is in. In one big proof the check can go on for minutes before it says anything. `stitchwort check --only finishedAnswers workshop.sw` checks one of them (in a project, give the theorem's full name and no file).
 
 **The writes.**
 
@@ -839,9 +842,10 @@ Each proof follows its handler. `booked` splits on what the add was answered, an
 def waitingFor (bike: Text): Sql.Query Shop Job := Jobs.table.all |> .whereIs .bike bike |> .whereIs .done False
 
 --| Books a bicycle in, unless it is in already.
-def bookedOnce (booking: Booking): {Sql Shop, Fail, Throw ApiError} Response := Sql.transaction (() =>
-  if (waitingFor booking.bike).any.fetch then Http.refuse Status.conflict "already_in" "that bicycle is here already"
-  booked booking)
+def bookedOnce (booking: Booking): {Sql Shop, Fail, Throw ApiError} Response :=
+  Sql.transaction (busy := Http.busy) (() =>
+    if (waitingFor booking.bike).any.fetch then Http.refuse Status.conflict "already_in" "that bicycle is here already"
+    booked booking)
 
 --| No bicycle has two jobs waiting.
 def Shop.Once (shop: Shop): Prop := ∀ (a b ∈ shop.jobs) => a.done = False → b.done = False → a.bike = b.bike → a = b
@@ -991,9 +995,9 @@ theorem finishedAnswers ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (
 <!-- output: audit workshop.sw --no-search everyRequestKeepsCharged everyMixtureKeepsCharged -->
 ```
 ✓ everyRequestKeepsCharged
-    rests on the meaning `latest` (workshop.sw:209) gives to the text `latestText`, which nothing checks against the text
+    rests on the meaning `latest` (workshop.sw:210) gives to the text `latestText`, which nothing checks against the text
 ✓ everyMixtureKeepsCharged
-    rests on the meaning `latest` (workshop.sw:209) gives to the text `latestText`, which nothing checks against the text
+    rests on the meaning `latest` (workshop.sw:210) gives to the text `latestText`, which nothing checks against the text
 audited 2 theorems: 0 failed, 0 with warnings, 2 passed
 ```
 

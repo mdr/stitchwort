@@ -165,6 +165,94 @@ fn a_rewrite_whose_check_runs_out_of_the_budget_is_used_as_written() {
     );
 }
 
+/// `run (x => …)`, about any function, is inside the call `hidden run g`,
+/// where only the search with the calls on the path unfolded finds it as
+/// written. What the function computes to is a long sum, which the usual
+/// search takes in to solve the rule's `f` (SW-8297: a handler's transaction,
+/// whose body holds a table's whole record).
+const HIDDEN_PLACE: &str = "\
+def sumMap (g: Nat -> Nat): Nat -> Nat
+  | Zero => 0
+  | Succ n => g (Succ n) + sumMap g n
+
+def long (g: Nat -> Nat) (x: Nat): Nat := sumMap g 60 + x
+
+def hidden (run: (Nat -> Nat) -> Nat) (g: Nat -> Nat): Nat := run (x => long g x)
+
+def other (run: (Nat -> Nat) -> Nat) (n: Nat): Nat := run (x => x + n)
+
+theorem t (run: (Nat -> Nat) -> Nat) (g: Nat -> Nat) (h: [f: Nat -> Nat] -> run f = 0) (q: Nat -> Nat -> Prop)
+    (k: q 0 OTHER): q (hidden run g) OTHER :=
+  rewrite h then k
+";
+
+#[test]
+fn a_place_found_on_a_path_is_used_when_the_usual_search_runs_out() {
+    let one = HIDDEN_PLACE.replace("OTHER", "1");
+    assert_eq!(codes_and_warnings(None, &one), (vec![], vec![]));
+    // The usual search needs about 3,000 steps. Nowhere else in the goal is
+    // there a `run`, so it could only have chosen the same place: no warning.
+    assert_eq!(codes_and_warnings(Some(1_000), &one), (vec![], vec![]));
+}
+
+#[test]
+fn a_place_found_on_a_path_beside_another_is_used_with_a_warning() {
+    // The usual search could have solved `f` at `other`'s `run`. With a sum
+    // of 400 it needs over 20,000 steps, and telling the two places apart
+    // more than one comparison gets (`BOUNDED_COMPARISON`, 10,000): the
+    // search on the path gives that up and keeps the place it has. Any
+    // budget from 11,000 to 20,000 gives this.
+    let two = HIDDEN_PLACE
+        .replace("OTHER", "(other run 7)")
+        .replace("sumMap g 60", "sumMap g 400");
+    assert_eq!(codes_and_warnings(None, &two), (vec![], vec![]));
+    assert_eq!(
+        codes_and_warnings(Some(15_000), &two),
+        (vec![], vec!["W-REWRITE-UNCONFIRMED"])
+    );
+}
+
+/// The left side is stuck on the unknown `m` until a place solves it. At
+/// `hidden`, `m` is known and `by` computes to `run f`; at `other` it is the
+/// variable, and only that place looks like the left side to the usual
+/// search.
+const HEAD_CHANGES: &str = "\
+type Mode = { flag: Bool }
+
+def sumMap (g: Nat -> Nat): Nat -> Nat
+  | Zero => 0
+  | Succ n => g (Succ n) + sumMap g n
+
+def long (g: Nat -> Nat) (x: Nat): Nat := sumMap g 60 + x
+
+def by (run: (Nat -> Nat) -> Nat) (m: Mode) (f: Nat -> Nat): Nat :=
+  match m.flag with
+    | True => run f
+    | False => run f + 0
+
+def hidden (run: (Nat -> Nat) -> Nat) (g: Nat -> Nat): Nat := by run { flag = True } (x => long g x)
+
+def other (run: (Nat -> Nat) -> Nat) (g: Nat -> Nat) (m: Mode): Nat := by run m (x => long g x)
+
+theorem t (run: (Nat -> Nat) -> Nat) (g: Nat -> Nat) (m: Mode)
+    (h: [f: Nat -> Nat] -> [m: Mode] -> by run m f = 0) (q: Nat -> Nat -> Prop)
+    (k: LEFT): q (hidden run g) (other run g m) :=
+  rewrite h then k
+";
+
+#[test]
+fn a_place_whose_head_the_unknowns_change_is_used_with_a_warning() {
+    let usual = HEAD_CHANGES.replace("LEFT", "q (hidden run g) 0");
+    assert_eq!(codes_and_warnings(None, &usual), (vec![], vec![]));
+    // The search on the path needs about 2,500 steps, the usual one over
+    // 4,000.
+    let path = HEAD_CHANGES.replace("LEFT", "q 0 (other run g m)");
+    assert_eq!(
+        codes_and_warnings(Some(3_300), &path),
+        (vec![], vec!["W-REWRITE-UNCONFIRMED"])
+    );
+}
+
 /// A goal holding a step computed on a variable, whose unfolding is large
 /// (two hundred stuck rounds of `settle` per cell): `b.step.step` is a
 /// `Board` like the left side `b.after`, so the completeness check and the

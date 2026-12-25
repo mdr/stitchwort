@@ -66,7 +66,8 @@ import Http.Reading (More, Complete, Refused)
 --| `routes.answer` in a test adds none: it has no clock.
 --|
 --| It prints one line when it is listening, one when it has stopped, and
---| one for each 500 with the reason, which the client is never sent.
+--| one for each failure and each refusal of 500 or more, with the reason,
+--| which the client is never sent.
 --| Nothing else. The path in that
 --| line is percent-encoded again, so nothing a client puts in an address
 --| can look like a line of the service's own. The line leaves out the query
@@ -217,10 +218,10 @@ def Http.Serve.converse (host: Http.Serve.Host r) (settings: Http.Serve.Settings
   match (reader.next).fst with
     | Complete request _ =>
       let outcome := respond request
-      match outcome.failure with
+      match outcome.failure.orElse outcome.refusal with
         | Some why =>
           -- The reason is the service's own words, which may quote the caller's.
-          host.say "500 ${Http.Serve.requestLine request}: ${why}".showingDirection
+          host.say "${outcome.response.status.code} ${Http.Serve.requestLine request}: ${why}".showingDirection
         | None => ()
       Http.Serve.write host settings socket stopBy request.method outcome.response
     | Refused refusal => Http.Serve.write host settings socket stopBy Http.Method.Get refusal.toResponse
@@ -463,6 +464,7 @@ def Http.Tests.Serve.respond (request: Http.Request): {Throw Http.ApiError, Fail
     | ["hello"] => Http.Response.ofJson Http.Status.ok (Json.JText "hi")
     | ["quoting", said] => Fail.fail "no such user ${said}"
     | ["broken", .._] => Fail.fail "the database is down"
+    | ["busy"] => Throw.throw (Http.busy "tried 3 times")
     | _ => Http.refuse Http.Status.notFound "no_such_route" "nothing here"
 
 --| `steps` with a silence of `gap` before each: a caller who is slow.
@@ -647,6 +649,14 @@ test "Http.serve: one byte at a time is answered if in time, and a 408 once the 
   (inTime.heard, inTime.open) == ([Http.Tests.Serve.hi], [False])
     ∧ (Http.Tests.Serve.statuses late, late.open, late.ended)
       == (["HTTP/1.1 408 Request Timeout", "HTTP/1.1 200 OK"], [False, False], Ok ())
+test "Http.serve: a refusal of 500 or more is printed with its reason, and a caller's own isn't" :=
+  let run :=
+    Http.Tests.Serve.run
+      (["/busy", "/nowhere"].map (path => [Net.Step.Says "GET ${path} HTTP/1.1\r\nHost: a\r\n\r\n".utf8]))
+  Http.Tests.Serve.statuses run == ["HTTP/1.1 503 Service Unavailable", "HTTP/1.1 404 Not Found"]
+    ∧ run.lines == ["listening on 127.0.0.1:8080", "503 GET /busy: busy: tried 3 times", "stopped"]
+    ∧ !run.heard.any (.contains "tried")
+
 test "Http.serve: a failing handler is a 500 without the reason, which is printed" :=
   let run := Http.Tests.Serve.run [
     [Net.Step.Says "GET /broken HTTP/1.1\r\nHost: a\r\n\r\n".utf8],

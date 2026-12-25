@@ -1859,7 +1859,7 @@ fn closed_as_written(
                 absent = settled;
                 Ok(None)
             }
-            as_written::First::RanOut => Ok(None),
+            as_written::First::RanOut | as_written::First::PathRanOut => Ok(None),
         }
     })();
     match outcome {
@@ -2062,6 +2062,49 @@ fn rewrite_once(
                             cx, rule, place, &equation, goal, budget, remaining, stats, e,
                         );
                     }
+                    // The same with the calls on the path to it unfolded.
+                    // Not where a failure tells the caller something a proof
+                    // would hide: `rewrite repeatedly` skips the rule, `cases`
+                    // splits on, and a goal with an unknown may be waited for.
+                    Err(e)
+                        if matches!(first, as_written::First::PathRanOut)
+                            && e.kind == Kind::RewriteBudget
+                            && repeated.is_none()
+                            && !cx.failure_skips_rule
+                            && !cx.in_rule_proof
+                            && !has_unknowns(shape)
+                            && crate::queue::search_pending_in(cx, goal)?.is_none()
+                            && !crate::cases::left_to_last_try(cx) =>
+                    {
+                        before.restore(cx);
+                        let mut spare = budget;
+                        let found = as_written::on_path(
+                            cx,
+                            rule,
+                            place,
+                            &equation,
+                            goal,
+                            &current_term,
+                            &mut spare,
+                        );
+                        let (replaced, warn) = match found {
+                            Ok(Some(found)) => found,
+                            Err(e) if fatal(&e) && !crate::undo::recoverable(cx, &e) => {
+                                return Err(e);
+                            }
+                            Ok(None) => return Err(e),
+                            Err(_) => {
+                                crate::undo::recovered(cx);
+                                return Err(e);
+                            }
+                        };
+                        *remaining = spare;
+                        if warn {
+                            warn_unconfirmed(cx, rule, place, &e);
+                        }
+                        stats.add(&replaced.stats);
+                        return Ok(replaced.step.into_iter().collect());
+                    }
                     replaced => replaced?,
                 };
                 // Nothing in the goal's unfolding either: a left side found
@@ -2198,17 +2241,23 @@ fn unconfirmed(
     *remaining = spare;
     crate::undo::recovered(cx);
     if warn {
-        let warning = as_written::unconfirmed_warning(rule, place, &cause);
-        let mut warnings = cx.e.attempt.lambda_warnings.borrow_mut();
-        let span = Some(rule.span);
-        if !(warnings.iter())
-            .any(|w| w.code == warning.code && w.labels.first().map(|l| l.span) == span)
-        {
-            warnings.push(warning);
-        }
+        warn_unconfirmed(cx, rule, place, &cause);
     }
     stats.add(&replaced.stats);
     Ok(replaced.step.into_iter().collect())
+}
+
+/// Notes `W-REWRITE-UNCONFIRMED` for `rule`, once, where the usual search
+/// failed with `cause`.
+fn warn_unconfirmed(cx: &Ctx, rule: &RewriteRule, place: Place, cause: &Diagnostic) {
+    let warning = as_written::unconfirmed_warning(rule, place, cause);
+    let mut warnings = cx.e.attempt.lambda_warnings.borrow_mut();
+    let span = Some(rule.span);
+    if !(warnings.iter())
+        .any(|w| w.code == warning.code && w.labels.first().map(|l| l.span) == span)
+    {
+        warnings.push(warning);
+    }
 }
 
 /// `error` with a label and a note when the rule's left side is the
@@ -4812,6 +4861,41 @@ fn shown(cx: &Ctx, value: &Value) -> String {
     }
 }
 
+/// The rule's left side as [`shown`], but as a program writes it: a call of
+/// a function that only a marked definition stands for in programs
+/// ([`Elaborator::whole_over`]) under that definition's name, and an
+/// optional argument the rule left open left out.
+fn sought(cx: &Ctx, lhs: &Value) -> String {
+    let Some(term) = folded(cx, lhs) else {
+        return "…".into();
+    };
+    let term = tidy(cx, &term, 0);
+    let (Term::Def(id), args) = term.spine_icit() else {
+        return written(cx, &term);
+    };
+    let id = cx.e.whole_over(*id).unwrap_or(*id);
+    let g = cx.g();
+    let defaults = g.shown.param_defaults(id);
+    // The printer leaves out an argument that is its default's own call.
+    let left_out = |k: usize| {
+        let default = defaults.as_ref()?.params.get(k)?.as_ref()?;
+        default
+            .captures
+            .iter()
+            .try_fold(Term::Def(default.helper), |call, &p| {
+                let (arg, icit) = args.get(p)?;
+                Some(Term::App(Rc::new(call), Rc::new((*arg).clone()), *icit))
+            })
+    };
+    let mut call = Term::Def(id);
+    for (k, (arg, icit)) in args.iter().enumerate() {
+        let open = matches!(arg.strip_loc(), Term::Meta(_));
+        let arg = (open.then(|| left_out(k)).flatten()).unwrap_or_else(|| (*arg).clone());
+        call = Term::App(Rc::new(call), Rc::new(arg), *icit);
+    }
+    written(cx, &call)
+}
+
 /// `value` read back with calls as calls, if it can be.
 fn folded(cx: &Ctx, value: &Value) -> Option<Term> {
     cx.quote_folded(value).ok()
@@ -5155,8 +5239,10 @@ fn nothing_found(
         without_rewrite,
         computed_past,
     } = searched;
-    let shown_lhs = shown(cx, lhs);
+    let shown_lhs = sought(cx, lhs);
     let computed_lhs = shown_computed(cx, lhs);
+    // Compared before the names are a program's, which change no term.
+    let computes = computed_lhs != shown(cx, lhs);
     let goal_text = cx.show(goal);
     let mut error = Diagnostic::error(
         "E-REWRITE-NOTHING",
@@ -5181,9 +5267,8 @@ fn nothing_found(
     {
         let whole = cx.g().def(whole).name().to_string();
         error = error.with_note(format!(
-            "`{shown_lhs}` is what a `{whole}` leaves in a goal, and the code this goal is about \
-             has none at this point: either the `{whole}` is missing from it, or this proof is \
-             for other code"
+            "the code this goal is about has no `{whole}` at this point: either it is missing \
+             from the code, or this proof is for other code"
         ));
     }
     match as_written.map(|t| written(cx, &t)) {
@@ -5219,7 +5304,7 @@ fn nothing_found(
     if let Some(equation) = crate::equation_notes::rule_equation(&rule.proof) {
         error = error.with_note(crate::equation_notes::computed_equation_note(&equation));
     }
-    if computed_lhs != shown_lhs {
+    if computes && computed_lhs != shown_lhs {
         error = error.with_note(format!(
             "the search compares what terms compute to: it looked for `{computed_lhs}`, what \
              `{shown_lhs}` computes to, in what {} computes to",

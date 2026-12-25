@@ -79,7 +79,7 @@ def schema: Sql.Schema := {
 def run (settings: Postgres.Settings): {Net, Clock, Entropy, IO} () :=
   let (notes, ended) := State.run ([]: List Text) (() =>
     Fail.toResult (() =>
-      Sql.overPostgres settings schema (() =>
+      Sql.overPostgres settings schema (tables := []) (() =>
         withRival settings (() =>
           let booked := match Throw.toResult (() => Sql.transaction book) with
             | Ok said => said

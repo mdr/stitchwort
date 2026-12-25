@@ -1,0 +1,90 @@
+namespace Theatre.Tests
+import Theatre.Shop (..)
+import Theatre.Shop (Paths)
+import Std (Clock, Date, Duration, Fail, Http, Instant, Int, Json, List, Nat, Option, SafeNat, Sql, Text)
+import Std.Http (Request)
+import Std.Http.Method (Post)
+import Std.Sql.Way (Kept, Reversed)
+
+def noon: Instant := Instant.at (Date.of 2026 12 24) 12 0 0
+
+def later (seconds: Nat): Instant := noon.plus (Duration.ofSeconds seconds)
+
+--| Hamlet has 10 seats: 4 paid, 3 held until five past, 2 that ran out.
+def theatre: Theatre := {
+  shows = [
+    { id = 1, title = "Hamlet", starts = Instant.at (Date.of 2027 1 2) 19 30 0, seats = 10 },
+    { id = 2, title = "Macbeth", starts = Instant.at (Date.of 2027 1 3) 19 30 0, seats = 5 }
+  ],
+  holds = [
+    { id = 1, show = 1, customer = "ada", seats = 4, until = None },
+    { id = 2, show = 1, customer = "bob", seats = 3, until = Some (later 300) },
+    { id = 3, show = 1, customer = "cy", seats = 2, until = Some (later 0) },
+    { id = 4, show = 2, customer = "dee", seats = 1, until = Some (later 300) }
+  ],
+  payments = [{ id = 1, hold = 1, pence = 8000, paid = later 0 }]
+}
+
+--| The answers to `requests` in turn, each at its moment, and the theatre afterwards.
+def served (way: Sql.Way) (requests: List (Instant, Request)): (Theatre, List (Nat, Text)) :=
+  Sql.onModel theatre way (() =>
+    requests.map ((now, request) =>
+      let response := Clock.fixed now (() => Http.answer respond request)
+      (response.status.code, response.body.toText.getOr "")))
+
+def statuses (way: Sql.Way) (requests: List (Instant, Request)): List Nat := (served way requests).snd.map .fst
+
+def hold (show: Nat) (seats: SafeNat): {Fail} Request :=
+  Http.Test.to Post Paths.hold (show, { customer = "eve", seats })
+
+def pay (id: Nat): {Fail} Request := Http.Test.to Post Paths.payment (id, { pence = 2500 })
+
+test "a show is announced, and one with no seats refused" :=
+  statuses Kept [
+    (noon, Http.Test.postText "/shows" "{\"title\":\"Lear\",\"starts\":\"2027-01-04T19:30:00Z\",\"seats\":9}"),
+    (noon, Http.Test.postText "/shows" "{\"title\":\"Lear\",\"starts\":\"2027-01-04T19:30:00Z\",\"seats\":0}")
+  ]
+    == [201, 422]
+
+test "the shows of some days, each with its free seats" :=
+  (served Kept [(noon, Http.Test.get "/shows?from=2027-01-02&to=2027-01-02")]).snd
+    == [(200, "[{\"id\":1,\"title\":\"Hamlet\",\"starts\":\"2027-01-02T19:30:00Z\",\"seats\":10,\"free\":3}]")]
+
+test "too many seats, then the last three: the hold that ran out is not counted" :=
+  statuses Kept [(noon, hold 1 4), (noon, hold 1 3), (noon, hold 1 1)] == [409, 201, 409]
+    ∧ statuses Reversed [(noon, hold 1 4), (noon, hold 1 3), (noon, hold 1 1)] == [409, 201, 409]
+
+test "no such show, no seats" := statuses Kept [(noon, hold 9 1), (noon, hold 1 0)] == [404, 422]
+
+test "paid once, then refused; one that ran out is refused" :=
+  statuses Kept [(noon, pay 2), (noon, pay 2), (noon, pay 3), (later 300, pay 4), (noon, pay 9)]
+    == [204, 409, 409, 409, 404]
+
+test "paying makes the hold one for good" :=
+  let (after, _) := served Kept [(noon, pay 2)]
+  after.holds.filter (h => h.until == None) |> .map .id |> .sort == [1, 2] ∧ after.payments.length == 2
+
+test "a show nobody paid for is given up with its holds; one that is paid for is not" :=
+  let (after, answers) := served Kept [(noon, Http.Test.delete "/shows/2"), (noon, Http.Test.delete "/shows/1")]
+  answers.map .fst == [204, 409] ∧ after.shows.map .id == [1] ∧ after.holds.map .id == [1, 2, 3]
+
+test "sales, most first" :=
+  (served Kept [(noon, pay 4), (noon, pay 2), (noon, Http.Test.get "/sales")]).snd.drop 2
+    == [
+      (
+        200,
+        "[{\"title\":\"Hamlet\",\"day\":\"2026-12-24\",\"pence\":10500},{\"title\":\"Macbeth\",\"day\":\"2026-12-24\",\"pence\":2500}]"
+      )
+    ]
+
+--| One seat is left: Macbeth's five less Dee's hold and three more.
+test "two ask at once for the last seats: one gets them" :=
+  let serve: Request → () → {Sql Theatre} Nat := request =>
+    () => Clock.fixed noon (() => (Http.answer respond request).status.code)
+  (Sql.everyOrder serve theatre [hold 2 3, hold 2 3]).all (after => (after.answered.map .answer).sort == [201, 409])
+
+--| Two copies of the service whose clocks differ by two seconds, or one request
+--| that read its clock and then waited: the hold is given up, and can't be paid.
+test "a payment with an older clock comes after the seats were held again" :=
+  let (after, answers) := served Kept [(later 301, hold 1 6), (later 299, pay 2)]
+  answers.map .fst == [201, 404] ∧ (after.holds.filter (.show == 1) |> .map .seats).sum == 10

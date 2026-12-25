@@ -2410,7 +2410,10 @@ pub(crate) fn check_type_defaulting(
                 }
                 Ok((prop, Sort::Prop))
             }
-            None => Err(hidden_note(cx, written, not_a_type(cx, span, &other))),
+            None => {
+                let error = cx.with_hidden_type_note(&term, not_a_type(cx, span, &other));
+                Err(hidden_note(cx, written, error))
+            }
         },
     }
 }

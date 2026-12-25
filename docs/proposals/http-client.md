@@ -395,8 +395,8 @@ and a refusal the author throws is not: an earlier draft, which made every
 outage a thrown 503, gave our callers 503s and our log nothing **[run,
 probe]**, and asked Matt for a refusal that carries a reason. With the
 failure a `Fail` (§1.2) there is nothing to ask. An author who throws a
-503 of their own for an outage prints the reason themselves, with `IO` in
-the handler's row (SW-7768), or waits for SW-8300's way of saying it.
+503 of their own for an outage gives the refusal a `reason` (SW-8300): the
+server prints it when the status is 500 or more, and never sends it.
 
 ## 6. Time limits, retries, and the reused connection
 

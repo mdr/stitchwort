@@ -133,6 +133,10 @@ theorem couriersFit: Couriers.table.faults Schema.current = [] := byDecision
 theorem parcelsFit: Parcels.table.faults Schema.current = [] := byDecision
 theorem eventsFit: Events.table.faults Schema.current = [] := byDecision
 
+--| The service's tables, which `Sql.overPostgres` compares with the
+--| schema once more at the start.
+def Tables.all: List Sql.Described := [Couriers.table.described, Parcels.table.described, Events.table.described]
+
 -- ── The service ──────────────────────────────────────────────────────────
 
 def parcelById (id: Nat): Sql.Query Depot Parcel := Parcels.table.all |> .whereIs (.id) id
@@ -539,7 +543,7 @@ def onServer (port: Nat): {Net, Clock, Entropy, IO} () :=
     | Ok connection =>
       let (made, ready) := connection.run tables
       let _ := ready.close
-      match made, Fail.toResult (() => Sql.overPostgres settings Schema.current onDatabase) with
+      match made, Fail.toResult (() => Sql.overPostgres settings Schema.current (tables := Tables.all) onDatabase) with
         | Err failure, _ => IO.print "the tables weren't made: ${failure.describe}"
         | _, Err why => IO.print "the database: ${why}"
         | _, Ok answers =>
@@ -559,7 +563,7 @@ def noted (notes: List Text): {IO} () := notes.forEach (note => IO.print "the da
 def serve (settings: Postgres.Settings) (port: Nat): {IO, Fail, Partial} () := Net.real (() =>
   Entropy.system (() =>
     Clock.real (() =>
-      Sql.overPostgres settings Schema.current (notes := noted) (() =>
+      Sql.overPostgres settings Schema.current (tables := Tables.all) (notes := noted) (() =>
         Http.serveWith (port := port) (request => respond request)))))
 
 def main (): {IO, Fail, Partial} () := match IO.args () with

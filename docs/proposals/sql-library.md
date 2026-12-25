@@ -474,8 +474,9 @@ whose tables were a column behind its schema was checked, started and
 served. `Sql.overPostgres` now takes `tables := [Jobs.table.described,
 …]` and compares them with the schema before it connects. A difference is
 a stop, which `accepted` can pass. A table of the schema that isn't given
-is a note, and so is giving no list, so a program that says nothing of its
-tables runs as before and is told at every start (by `notes`).
+is a note, and so is an empty list. The argument has no default since
+SW-8258: a service that left it out started beside a renamed column with
+only a note, and every request failed.
 
 It is a note and not a stop because a program may use only some of a
 database's tables. Two other places were looked at. A type that asks for

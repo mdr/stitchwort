@@ -2139,9 +2139,13 @@ pub(super) fn not_a_function_hint(
             });
         }
     }
+    if e.code != "E-NOT-A-FUNCTION" {
+        return Ok(e);
+    }
+    let e = cx.with_hidden_type_note(head, e);
     Ok(match negative {
-        Some(note) if e.code == "E-NOT-A-FUNCTION" => e.with_note(note),
-        _ => e,
+        Some(note) => e.with_note(note),
+        None => e,
     })
 }
 

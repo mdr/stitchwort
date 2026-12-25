@@ -765,13 +765,44 @@ impl QualifierLevels for PrePass<'_, '_> {
 
 // ---- Checking only some theorems ---------------------------------------
 
-/// A namespace's syntax, for [`plan_theorems`].
+/// A namespace's syntax, for [`plan_theorems`]; or a file's on its own, for
+/// [`plan_known_theorems`].
 pub struct PlanNamespace<'a> {
+    /// Empty for a file on its own with no namespace line, whose theorems'
+    /// full names are as written.
     pub name: &'a str,
     pub modules: Vec<&'a Module>,
     /// Whether the theorems nothing needs are left out: the namespaces the
     /// command named (the others are what those use, checked in full).
     pub pruned: bool,
+}
+
+impl PlanNamespace<'_> {
+    /// The full name of what is written `written` here.
+    fn full_name(&self, written: &str) -> String {
+        if self.name.is_empty() {
+            written.to_string()
+        } else {
+            format!("{}.{written}", self.name)
+        }
+    }
+
+    /// How the declaration `full` would be written here, if it could be
+    /// this namespace's.
+    pub fn written<'n>(&self, full: &'n str) -> Option<&'n str> {
+        if self.name.is_empty() {
+            return Some(full);
+        }
+        full.strip_prefix(self.name)?.strip_prefix('.')
+    }
+
+    /// The full names of its theorems, in the order they are written.
+    pub fn theorems(&self) -> impl Iterator<Item = String> {
+        (self.modules.iter())
+            .flat_map(|m| &m.decls)
+            .filter_map(theorem_name)
+            .map(|written| self.full_name(written))
+    }
 }
 
 /// Which theorems a check of only some of them leaves unchecked.
@@ -793,12 +824,7 @@ pub struct TheoremPlan {
 fn proof_private_prefix(namespaces: &[PlanNamespace], full: &str) -> Option<Diagnostic> {
     full.rmatch_indices('.').find_map(|(i, _)| {
         let prefix = &full[..i];
-        let theorem = namespaces.iter().any(|ns| {
-            ns.modules.iter().flat_map(|m| &m.decls).any(|decl| {
-                matches!(decl, Decl::Signature { name, theorem: true, .. }
-                    if format!("{}.{}", ns.name, name.text) == prefix)
-            })
-        });
+        let theorem = (namespaces.iter()).any(|ns| ns.theorems().any(|name| name == prefix));
         theorem.then(|| {
             Diagnostic::error(
                 "E-PROOF-PRIVATE",
@@ -842,25 +868,19 @@ fn last_segment(text: &str) -> &str {
 }
 
 /// The qualified names of the theorems, in `namespaces`, that end in
-/// `.{full}`: what a name in `only` may have left out. At most three, sorted
-/// and without repeats.
+/// `.{full}`: what a name in `only` may have left out. For a file with no
+/// namespace line, also those `full` ends in: `check --timings` calls its
+/// theorem `total` `Main.total`. At most three, sorted and without repeats.
 fn theorems_ending_with(namespaces: &[PlanNamespace], full: &str) -> Vec<String> {
-    let suffix = format!(".{full}");
+    let ends = |long: &str, short: &str| {
+        (long.strip_suffix(short)).is_some_and(|rest| rest.ends_with('.'))
+    };
     let mut found: BTreeSet<String> = BTreeSet::new();
     for ns in namespaces {
-        for decl in ns.modules.iter().flat_map(|m| &m.decls) {
-            if let Decl::Signature {
-                name,
-                theorem: true,
-                ..
-            } = decl
-            {
-                let qualified = format!("{}.{}", ns.name, name.text);
-                if qualified.ends_with(&suffix) {
-                    found.insert(qualified);
-                }
-            }
-        }
+        found.extend(
+            ns.theorems()
+                .filter(|name| ends(name, full) || (ns.name.is_empty() && ends(full, name))),
+        );
     }
     let mut found: Vec<String> = found.into_iter().collect();
     found.truncate(3);
@@ -909,62 +929,63 @@ pub fn plan_theorems(
     namespaces: &[PlanNamespace],
     only: &[String],
 ) -> Result<TheoremPlan, Vec<Diagnostic>> {
-    let unknown = |message: String| Diagnostic::error("E-UNKNOWN-THEOREM", message);
     // Every name in `only` must be a theorem of a pruned namespace; each
     // that isn't is reported, so a batch with one bad name says so for all.
-    let mut errors = Vec::new();
-    for full in only {
-        let mut found: Option<(&str, bool, bool)> = None;
-        for ns in namespaces {
-            let Some(written) = full
-                .strip_prefix(ns.name)
-                .and_then(|rest| rest.strip_prefix('.'))
-            else {
-                continue;
-            };
-            for decl in ns.modules.iter().flat_map(|m| &m.decls) {
-                match decl {
-                    Decl::Signature { name, theorem, .. } if name.text == written => {
-                        found = Some((ns.name, ns.pruned, *theorem));
-                    }
-                    Decl::Data { name, .. } | Decl::Ability { name, .. }
-                        if name.text == written =>
-                    {
-                        found = Some((ns.name, ns.pruned, false));
-                    }
-                    _ => {}
-                }
-            }
-        }
-        match found {
-            None => {
-                if let Some(private) = proof_private_prefix(namespaces, full) {
-                    errors.push(private);
-                    continue;
-                }
-                let mut message =
-                    format!("there's no theorem `{full}` in the namespaces being checked");
-                let suggestions = theorems_ending_with(namespaces, full);
-                if !suggestions.is_empty() {
-                    message.push_str(&format!("; did you mean {}?", quoted_list(&suggestions)));
-                }
-                errors.push(unknown(message));
-            }
-            Some((_, _, false)) => {
-                errors.push(unknown(format!("`{full}` is not a theorem")));
-            }
-            Some((ns, false, true)) => {
-                errors.push(unknown(format!(
-                    "theorem `{full}` is in namespace {ns}, which is only checked as what \
-                     others use; name {ns} too"
-                )));
-            }
-            Some((_, true, true)) => {}
-        }
-    }
+    let errors: Vec<Diagnostic> = (only.iter())
+        .filter_map(|full| not_a_theorem(namespaces, full, "the namespaces being checked"))
+        .collect();
     if !errors.is_empty() {
         return Err(errors);
     }
+    Ok(plan_known_theorems(namespaces, only))
+}
+
+/// Why `full`, named with `--only`, isn't a theorem of a pruned namespace of
+/// `namespaces`; `None` if it is one. `place` says where it was looked for.
+pub fn not_a_theorem(namespaces: &[PlanNamespace], full: &str, place: &str) -> Option<Diagnostic> {
+    let unknown = |message: String| Some(Diagnostic::error("E-UNKNOWN-THEOREM", message));
+    let mut found: Option<(&str, bool, bool)> = None;
+    for ns in namespaces {
+        let Some(written) = ns.written(full) else {
+            continue;
+        };
+        for decl in ns.modules.iter().flat_map(|m| &m.decls) {
+            match decl {
+                Decl::Signature { name, theorem, .. } if name.text == written => {
+                    found = Some((ns.name, ns.pruned, *theorem));
+                }
+                Decl::Data { name, .. } | Decl::Ability { name, .. } if name.text == written => {
+                    found = Some((ns.name, ns.pruned, false));
+                }
+                _ => {}
+            }
+        }
+    }
+    match found {
+        None => {
+            if let Some(private) = proof_private_prefix(namespaces, full) {
+                return Some(private);
+            }
+            let mut message = format!("there's no theorem `{full}` in {place}");
+            let suggestions = theorems_ending_with(namespaces, full);
+            if !suggestions.is_empty() {
+                message.push_str(&format!("; did you mean {}?", quoted_list(&suggestions)));
+            }
+            unknown(message)
+        }
+        Some((_, _, false)) => unknown(format!("`{full}` is not a theorem")),
+        Some((ns, false, true)) => unknown(format!(
+            "theorem `{full}` is in namespace {ns}, which is only checked as what \
+             others use; name {ns} too"
+        )),
+        Some((_, true, true)) => None,
+    }
+}
+
+/// [`plan_theorems`] once the names in `only` are known to be theorems. For
+/// files each on its own, one is planned at a time, and a name may be
+/// another file's.
+pub fn plan_known_theorems(namespaces: &[PlanNamespace], only: &[String]) -> TheoremPlan {
     let only: BTreeSet<&str> = only.iter().map(String::as_str).collect();
     let mut plan = TheoremPlan::default();
     // Last segments of the names that kept declarations of later
@@ -994,7 +1015,7 @@ pub fn plan_theorems(
                 Some(written) => {
                     !ns.pruned
                         || (is_walk_lemma(decl) && wanted.contains(WALK_REF))
-                        || only.contains(format!("{}.{written}", ns.name).as_str())
+                        || only.contains(ns.full_name(written).as_str())
                         || wanted.contains(last_segment(written))
                 }
             })
@@ -1040,5 +1061,5 @@ pub fn plan_theorems(
             }
         }
     }
-    Ok(plan)
+    plan
 }

@@ -9,11 +9,11 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --| PostgreSQL server, over one [`Postgres.Connection`] that the handler
 --| opens, owns and closes.
 --|
---|   import Std (Clock, Entropy, Fail, IO, Net, Postgres, Sql)
+--|   import Std (Clock, Entropy, Fail, IO, List, Nat, Net, Postgres, Sql)
 --|
---|   def served (settings: Postgres.Settings) (schema: Sql.Schema)
+--|   def served (settings: Postgres.Settings) (schema: Sql.Schema) (tables: List Sql.Described)
 --|       (count: () → {Sql db, Net, Clock, Fail, IO} Nat): {Net, Clock, Entropy, IO} () :=
---|     match Fail.toResult (() => Sql.overPostgres settings schema count) with
+--|     match Fail.toResult (() => Sql.overPostgres settings schema (tables := tables) count) with
 --|       | Ok rows => IO.print "${rows} rows"
 --|       | Err why => IO.print "the database: ${why}"
 --|
@@ -134,6 +134,7 @@ type Sql.Live (again: Type) = {
   begun: Bool := False, -- whether `BEGIN` has been sent for the outermost
   unsent: List Postgres.Query := [], -- what travels ahead of the next statement
   again: Option again := None,
+  left: Nat := 0, -- how many more times `again` can run the transaction
   broken: Option Text := None -- why the open transaction can go no further: what its operations answer until it ends
 }
 
@@ -472,7 +473,8 @@ def Sql.Live.written (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail |
 --| What a failure at a statement inside a transaction does. A conflict
 --| runs the outermost transaction again; so does a lost connection, on a
 --| new one, since `COMMIT` was not sent and the server rolled it back.
---| Anything else, or no new connection, breaks the transaction: `broke`
+--| Anything else, no new connection, or a connection lost on the last
+--| try, breaks the transaction: `broke`
 --| answers the operation that met it, and the rest of the transaction's
 --| operations are answered the same without being sent.
 def Sql.Live.stopped (live: Sql.Live (Postgres.Connection → {Net, Clock, Entropy, Fail | e} a))
@@ -485,7 +487,7 @@ def Sql.Live.stopped (live: Sql.Live (Postgres.Connection → {Net, Clock, Entro
   let why := Sql.Live.unsaved failure
   match live.again with
     | Some again if failure.isConflict => again link
-    | Some again if failure.isLoss =>
+    | Some again if failure.isLoss ∧ 0 < live.left =>
       (match Sql.Live.connect door with
         | Ok fresh => again fresh
         | Err _ => broke why (live.breaking link why))
@@ -493,19 +495,22 @@ def Sql.Live.stopped (live: Sql.Live (Postgres.Connection → {Net, Clock, Entro
 
 --| The outermost transaction from its beginning, with `left` tries left
 --| of `tries`: `resume` is the program from just after `Begin`, answered
---| `Ok`, or `Err` when the tries have run out. Nothing is sent yet:
+--| `Ok`, or `Err` when the tries have run out, the last of them at a
+--| conflict. Nothing is sent yet:
 --| `BEGIN` waits for the first statement.
 def Sql.Live.beginning
-    (resume: Result () Text
+    (resume: Result () Sql.Fault
       → {Net, Clock, Entropy, Fail | e} (Sql.Live (Postgres.Connection → {Net, Clock, Entropy, Fail | e} a)
         → {Net, Clock, Entropy, Fail | e} a)) (tries: Nat):
     (left: Nat) → (connection: Postgres.Connection) → {Net, Clock, Entropy, Fail | e} a
-  | Zero, connection => resume (Err (Sql.Live.triedOut "the transaction" tries)) (Sql.Live.idle connection)
+  | Zero, connection =>
+    resume (Err { why = Sql.Live.triedOut "the transaction" tries, busy = True }) (Sql.Live.idle connection)
   | Succ left, connection => resume (Ok ()) {
     connection,
     depth = 1,
     unsent = Postgres.Connection.opening,
-    again = Some (Sql.Live.beginning resume tries left)
+    again = Some (Sql.Live.beginning resume tries left),
+    left
   }
 
 --| Runs `prog` with its [`Sql`] operations performed on the PostgreSQL
@@ -527,11 +532,14 @@ def Sql.Live.beginning
 --| beside, at its start as at a new connection, is the table at the top of
 --| [`Sql.verify`]'s file. Each is a note.
 --|
---| `tables` are the program's tables, `[Jobs.table.described,
---| Charges.table.described]`: each is compared with `schema` before the
---| first connection is made ([`Sql.Schema.compared`]). A difference is a
---| stop, which `accepted` can pass. A table of the schema that isn't
---| given is a note, and so is giving none.
+--| `tables` are the program's tables, written `(tables :=
+--| [Jobs.table.described, Charges.table.described])`: each is compared
+--| with `schema` before the first connection is made
+--| ([`Sql.Schema.compared`]). A difference is a stop, which `accepted`
+--| can pass. A table of the schema that isn't given is a note. The list
+--| must be written, so that nobody leaves it out unawares: a program with
+--| no table values gives `(tables := [])`, which compares nothing and is
+--| a note when the schema has tables.
 --|
 --| The handler needs the network, the clock and random bytes (a
 --| password sign-in's nonce), and `prog` may use all three itself: a
@@ -546,7 +554,7 @@ def Sql.Live.beginning
 --| what is sent, what is sent again, and what each failure says of what
 --| was saved.
 def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: Nat := 3) (accepted: List Text := [])
-    (tables: List Sql.Described := []) (notes: List Text → {Net, Clock, Entropy, Fail | e} () := _ => ())
+    (tables: List Sql.Described) (notes: List Text → {Net, Clock, Entropy, Fail | e} () := _ => ())
     (prog: () → {Sql db, Net, Clock, Entropy, Fail | e} a):
     {Net, Clock, Entropy, Fail | e} a :=
   let first: Sql.Door () := { settings, schema, accepted, told = [], tell = () }
@@ -621,7 +629,9 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
                   (match Sql.Live.together door (.adding add) attempts live.connection attempts with
                     | (Ok result, after) => resume (Ok result) (Sql.Live.idle after)
                     | (Err why, after) => resume (Err why) (Sql.Live.idle after))
-          | Sql.mark mark, resume => live =>
+          | Sql.mark mark, answered => live =>
+            -- Only `beginning` says that a transaction was `busy`: whatever else goes wrong may do so each time.
+            let resume := (said: Result () Text) => answered (said.mapError (why => { why }))
             match mark, live.broken with
               | Unmeant _, _ => resume (Ok ()) live
               | Spoil _, Some _ => resume (Ok ()) live
@@ -634,10 +644,10 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
                     | Err why => resume (Err why) live
                     | Ok link =>
                       (match link.look 10 with
-                        | (Ok _, looked) => Sql.Live.beginning resume attempts attempts looked
+                        | (Ok _, looked) => Sql.Live.beginning answered attempts attempts looked
                         | (Err _, gone) =>
                           (match Sql.Live.connect door with
-                            | Ok fresh => Sql.Live.beginning resume attempts attempts fresh
+                            | Ok fresh => Sql.Live.beginning answered attempts attempts fresh
                             | Err why => resume (Err why) (Sql.Live.idle gone))))
                 else
                   resume (Ok ()) { live |
