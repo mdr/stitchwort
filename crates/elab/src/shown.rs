@@ -384,7 +384,8 @@ fn line_diff(g: &Ev, left: &Term, right: &Term) -> Option<String> {
 /// and texts are walked by index, records by field name, tuples by position
 /// and other constructors by name and then field; a constructor mismatch
 /// names the two constructors. A `Map`, `Set`, number or other built-in value is
-/// compared whole. `None` when the values are equal, or are a single
+/// compared whole; two maps or sets that differ only past the entries shown
+/// say which entry it is. `None` when the values are equal, or are a single
 /// number, character or the like (the whole values already say it). Two
 /// texts of several lines are followed by which lines differ.
 pub fn first_difference(g: &Ev, left: &Term, right: &Term) -> Option<String> {
@@ -818,6 +819,75 @@ fn text_difference(path: &str, a: &[char], b: &[char]) -> Option<Found> {
     }
 }
 
+/// Where two maps or sets differ whose shown parts look the same, since only
+/// their first few entries are shown: an item, or a key, that only one of
+/// them has, or else the first key they have two values for. `None` where
+/// what is shown of them tells them apart, and for any other values.
+fn entries_difference(
+    g: &Ev,
+    scope: Scope,
+    left: &Term,
+    right: &Term,
+    path: &mut String,
+    depth: usize,
+) -> Option<Found> {
+    use stitchwort_core::pretty::collection_entries;
+    let (a, b) = (print(g, scope, left), print(g, scope, right));
+    let alike = match path.is_empty() {
+        // The sides, which are shown in full or nearly.
+        true => cut(&a) == cut(&b),
+        false => short(&a) == short(&b),
+    };
+    if !alike {
+        return None;
+    }
+    let (is_set, a) = collection_entries(g, left)?;
+    let (_, b) = collection_entries(g, right)?;
+    // By key as printed, in the order first met; a later entry replaces one
+    // with the same key.
+    let keyed = |entries: Vec<(&Term, &Term)>| {
+        let mut places = stitchwort_core::collections::HashMap::default();
+        let mut keyed = Vec::new();
+        for (key, value) in entries {
+            let key = print(g, scope, key);
+            let place = *places.entry(key.clone()).or_insert(keyed.len());
+            match keyed.get_mut(place) {
+                Some(entry) => *entry = (key, value.clone()),
+                None => keyed.push((key, value.clone())),
+            }
+        }
+        (keyed, places)
+    };
+    let ((a, in_a), (b, in_b)) = (keyed(a), keyed(b));
+    let only = |side: &str,
+                entries: &[(String, Term)],
+                others: &stitchwort_core::collections::HashMap<String, usize>| {
+        let mut keys = (entries.iter()).filter(|(key, _)| !others.contains_key(key));
+        let (key, _) = keys.next()?;
+        let what = if is_set { "" } else { "the key " };
+        let more = match keys.count() {
+            0 => String::new(),
+            more => format!(" and {more} more"),
+        };
+        Some(format!("only the {side} has {what}{}{more}", short(key)))
+    };
+    let only: Vec<String> = [only("left", &a, &in_b), only("right", &b, &in_a)]
+        .into_iter()
+        .flatten()
+        .collect();
+    if !only.is_empty() {
+        return Some(Found::ended(path.clone(), only.join(", ")));
+    }
+    let mark = path.len();
+    a.iter().find_map(|(key, value)| {
+        let (_, other) = &b[*in_b.get(key)?];
+        path.push_str(&format!("[key {}]", short(key)));
+        let found = walk(g, scope, value, other, path, depth + 1);
+        path.truncate(mark);
+        found
+    })
+}
+
 /// [`walk`] for two values that are neither lists, texts nor bytes: by
 /// constructor and field.
 fn walk_data(
@@ -835,8 +905,11 @@ fn walk_data(
     let (Term::Ctor(d, c, a), Term::Ctor(d2, c2, b)) = (left, right) else {
         return leaf(path);
     };
-    if d != d2 || is_whole(g, *d) {
+    if d != d2 {
         return leaf(path);
+    }
+    if is_whole(g, *d) {
+        return entries_difference(g, scope, left, right, path, depth).or_else(|| leaf(path));
     }
     let data = g.data(*d);
     if c != c2 {

@@ -1711,7 +1711,10 @@ fn attempt_here(cx: &mut Ctx, ob: &Obligation, interface: DataId, arg: &Value) -
                         &format!("which type `{}` is about", cx.show(&target)),
                     )));
                 }
-                _ => return Err(none(cx, ob, interface, &goal, None)),
+                _ => {
+                    let e = none(cx, ob, interface, &goal, None);
+                    return Err(crate::field_value::instance_note(cx, &goal, e));
+                }
             }
         }
         Value::Data(d, args) if !former => (*d, args.clone()),
@@ -1726,7 +1729,10 @@ fn attempt_here(cx: &mut Ctx, ob: &Obligation, interface: DataId, arg: &Value) -
             }
             return Err(none(cx, ob, interface, &goal, None));
         }
-        _ => return Err(none(cx, ob, interface, &goal, None)),
+        _ => {
+            let e = none(cx, ob, interface, &goal, None);
+            return Err(crate::field_value::instance_note(cx, &goal, e));
+        }
     };
     let Some(info) = cx.e.tables.instances.get(&(interface, head)) else {
         return Err(none(cx, ob, interface, &goal, Some(head)));

@@ -6463,7 +6463,16 @@ fn comp_app(
     // about the call (a recursive call's `decreasing` proof, an ability not
     // in the row, an escaping type) underlines the call.
     let saved = std::mem::replace(&mut cx.span, expr.span());
-    let result = comp_app_at(cx, expr, row, expected);
+    let mark = cx.mark();
+    let result = match comp_app_at(cx, expr, row, expected) {
+        Err(e) if crate::left_out::may_explain(expr) => Err(crate::left_out::explained(
+            cx,
+            (expr, mark),
+            e,
+            |cx, call| comp_app_at(cx, call, row, expected),
+        )),
+        result => result,
+    };
     cx.span = saved;
     result
 }

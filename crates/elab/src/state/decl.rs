@@ -247,6 +247,14 @@ pub(crate) struct Decl {
     /// earlier arm gave the `match` (`note_arm_type`): an arm inside it
     /// isn't tried again that way.
     pub(crate) in_arm_probe: Cell<bool>,
+    /// Whether a call that failed is being elaborated again with an unknown
+    /// for a parameter it may leave out (`left_out.rs`): a call inside it
+    /// isn't tried that way.
+    pub(crate) in_left_out_trial: Cell<bool>,
+    /// The expression being checked against a type, by address: the error of
+    /// a call that is this one is worded there, where the type is known, and
+    /// not where it is inferred on the way (`left_out.rs`).
+    pub(crate) call_checked: Cell<usize>,
     /// While `logic::condition` tries the `Bool` reading of a condition `a
     /// && b`: the address of `a`, and the conjunction that reading decides
     /// with its decision, once `logic::as_bool` has found them. A guard.
@@ -657,6 +665,8 @@ impl Decl {
             step_lines,
             in_hint_trial,
             in_arm_probe,
+            in_left_out_trial,
+            call_checked,
             conjunction,
             app_expected,
             written_expected,
@@ -758,6 +768,8 @@ impl Decl {
             ("step_lines", step_lines.borrow().is_empty()),
             ("in_hint_trial", !in_hint_trial.get()),
             ("in_arm_probe", !in_arm_probe.get()),
+            ("in_left_out_trial", !in_left_out_trial.get()),
+            ("call_checked", call_checked.get() == 0),
             ("conjunction", conjunction.borrow().is_none()),
             ("app_expected", app_expected.borrow().is_none()),
             ("written_expected", written_expected.borrow().is_none()),

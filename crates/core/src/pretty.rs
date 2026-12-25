@@ -1152,6 +1152,99 @@ enum MapSource<'t> {
     Tree(&'t Term),
 }
 
+/// What the quotient `raw`, a `Map`'s one field, was made from. `None` if
+/// that is neither a list nor a raw tree.
+fn map_source<'t>(g: &Ev, raw: &'t Term) -> Option<MapSource<'t>> {
+    let Term::Quot(QuotForm::Mk, quot_args, _, _) = raw.strip_loc() else {
+        return None;
+    };
+    let representative = quot_args.last()?.strip_loc();
+    // Built from a list: `Map.Raw.fromListFast xs` (or `fromList`,
+    // `fromListChecked`). Its first explicit argument is the list.
+    let (head, spine) = full_spine(representative);
+    if let Term::Def(id) = head
+        && let "Std.Map.Raw.fromListFast" | "Std.Map.Raw.fromList" | "Std.Map.Raw.fromListChecked" =
+            &*g.def(*id).path
+        && let Some((list, _)) = (spine.iter()).find(|(_, icit)| *icit == Icit::Explicit)
+    {
+        return Some(MapSource::List(list));
+    }
+    // Read back as a raw map's record: its tree, in key order.
+    let Term::Ctor(raw_data, 0, raw_args) = representative else {
+        return None;
+    };
+    if &*g.data(*raw_data).path != "Std.Map.Raw" {
+        return None;
+    }
+    let tree_at = (g.data(*raw_data).ctors().first()?.fields.iter())
+        .position(|(field, _)| &**field == "tree")?;
+    Some(MapSource::Tree(raw_args.get(tree_at)?))
+}
+
+/// The keys and values of a `Map.Tree`, in key order, into `entries`: `most`
+/// of them at most. `None` if `tree` isn't one.
+fn map_tree_entries<'t>(
+    g: &Ev,
+    tree: &'t Term,
+    most: usize,
+    entries: &mut Vec<(&'t Term, &'t Term)>,
+) -> Option<()> {
+    if entries.len() >= most {
+        return Some(());
+    }
+    let Term::Ctor(d, c, args) = tree.strip_loc() else {
+        return None;
+    };
+    if &*g.data(*d).path != "Std.Map.Tree" {
+        return None;
+    }
+    let ctors = g.data(*d).ctors();
+    match c {
+        0 if &*ctors.first()?.name == "Tip" => Some(()),
+        1 if &*ctors.get(1)?.name == "Bin" => {
+            let fields = &ctors[1].fields;
+            let at = |name: &str| fields.iter().position(|(field, _)| &**field == name);
+            let (left, key, value, right) = (at("left")?, at("key")?, at("value")?, at("right")?);
+            map_tree_entries(g, args.get(left)?, most, entries)?;
+            if entries.len() >= most {
+                return Some(());
+            }
+            entries.push((args.get(key)?, args.get(value)?));
+            map_tree_entries(g, args.get(right)?, most, entries)
+        }
+        _ => None,
+    }
+}
+
+/// The entries of a `Map`, each a key and its value, or the items of a `Set`
+/// as its map's keys; and whether it is a set. All of them, where a message
+/// shows only the first few. A map made from a list has that list's entries,
+/// where a later one replaces one with the same key. `None` for a value whose
+/// entries can't be read.
+pub fn collection_entries<'t>(g: &Ev, term: &'t Term) -> Option<(bool, Vec<(&'t Term, &'t Term)>)> {
+    let field = |term: &'t Term, of: &str| match term.strip_loc() {
+        Term::Ctor(d, 0, args) if &*g.data(*d).path == of && args.len() == 1 => Some(&*args[0]),
+        _ => None,
+    };
+    let items = field(term, "Std.Set");
+    let raw = field(items.unwrap_or(term), "Std.Map")?;
+    let mut entries = Vec::new();
+    match map_source(g, raw)? {
+        MapSource::List(list) => {
+            for entry in list_literal(g, list)? {
+                match entry.strip_loc() {
+                    Term::Ctor(d, 0, parts) if is(g, Builtin::Pair, *d) && parts.len() == 2 => {
+                        entries.push((&*parts[0], &*parts[1]));
+                    }
+                    _ => return None,
+                }
+            }
+        }
+        MapSource::Tree(tree) => map_tree_entries(g, tree, usize::MAX, &mut entries)?,
+    }
+    Some((items.is_some(), entries))
+}
+
 /// `[a, b]`, or `[a, b, …]` where there are `more`.
 fn cut_list(shown: &[String], more: bool) -> String {
     format!("[{}{}]", shown.join(", "), if more { ", …" } else { "" })
@@ -2242,14 +2335,14 @@ impl<'g> Printer<'g> {
     /// wasn't built from a list or a raw tree, so the record is shown.
     fn map_from_list(&self, names: &mut Vec<Name>, args: &[Rc<Term>]) -> Option<(String, Prec)> {
         let [raw] = args else { return None };
-        let list = match self.map_source(raw)? {
+        let list = match map_source(self.g, raw)? {
             MapSource::List(list) => match list_literal(self.g, list) {
                 Some(items) => self.first_items(names, items.into_iter()),
                 None => self.print(names, list, Prec::Atom),
             },
             MapSource::Tree(tree) => {
                 let mut entries = Vec::new();
-                self.map_tree_entries(tree, &mut entries)?;
+                map_tree_entries(self.g, tree, MAP_ENTRIES_SHOWN + 1, &mut entries)?;
                 let shown: Vec<String> = (entries.iter().take(MAP_ENTRIES_SHOWN))
                     .map(|(key, value)| {
                         let key = self.print(names, key, Prec::Arrow);
@@ -2275,7 +2368,7 @@ impl<'g> Printer<'g> {
         }
         let [raw] = &raw[..] else { return None };
         let mut keys: Vec<&Term> = Vec::new();
-        match self.map_source(raw)? {
+        match map_source(self.g, raw)? {
             MapSource::List(list) => {
                 for entry in list_literal(self.g, list)? {
                     let Term::Ctor(d, 0, parts) = entry.strip_loc() else {
@@ -2292,7 +2385,7 @@ impl<'g> Printer<'g> {
             }
             MapSource::Tree(tree) => {
                 let mut entries = Vec::new();
-                self.map_tree_entries(tree, &mut entries)?;
+                map_tree_entries(self.g, tree, MAP_ENTRIES_SHOWN + 1, &mut entries)?;
                 keys.extend(entries.iter().map(|(key, _)| *key));
             }
         }
@@ -2310,72 +2403,6 @@ impl<'g> Printer<'g> {
             .map(|item| self.print(names, item, Prec::Arrow))
             .collect();
         cut_list(&shown, items.next().is_some())
-    }
-
-    /// What the quotient `raw`, a `Map`'s one field, was made from. `None` if
-    /// that is neither a list nor a raw tree.
-    fn map_source<'t>(&self, raw: &'t Term) -> Option<MapSource<'t>> {
-        let Term::Quot(QuotForm::Mk, quot_args, _, _) = raw.strip_loc() else {
-            return None;
-        };
-        let representative = quot_args.last()?.strip_loc();
-        // Built from a list: `Map.Raw.fromListFast xs` (or `fromList`,
-        // `fromListChecked`). Its first explicit argument is the list.
-        let (head, spine) = full_spine(representative);
-        if let Term::Def(id) = head
-            && let "Std.Map.Raw.fromListFast"
-            | "Std.Map.Raw.fromList"
-            | "Std.Map.Raw.fromListChecked" = &*self.g.def(*id).path
-            && let Some((list, _)) = (spine.iter()).find(|(_, icit)| *icit == Icit::Explicit)
-        {
-            return Some(MapSource::List(list));
-        }
-        // Read back as a raw map's record: its tree, in key order.
-        let Term::Ctor(raw_data, 0, raw_args) = representative else {
-            return None;
-        };
-        if &*self.g.data(*raw_data).path != "Std.Map.Raw" {
-            return None;
-        }
-        let tree_at = (self.g.data(*raw_data).ctors().first()?.fields.iter())
-            .position(|(field, _)| &**field == "tree")?;
-        Some(MapSource::Tree(raw_args.get(tree_at)?))
-    }
-
-    /// The keys and values of a `Map.Tree`, in key order, into `entries`: one
-    /// more than [`MAP_ENTRIES_SHOWN`] of them at most. `None` if `tree` isn't
-    /// one.
-    fn map_tree_entries<'t>(
-        &self,
-        tree: &'t Term,
-        entries: &mut Vec<(&'t Term, &'t Term)>,
-    ) -> Option<()> {
-        if entries.len() > MAP_ENTRIES_SHOWN {
-            return Some(());
-        }
-        let Term::Ctor(d, c, args) = tree.strip_loc() else {
-            return None;
-        };
-        if &*self.g.data(*d).path != "Std.Map.Tree" {
-            return None;
-        }
-        let ctors = self.g.data(*d).ctors();
-        match c {
-            0 if &*ctors.first()?.name == "Tip" => Some(()),
-            1 if &*ctors.get(1)?.name == "Bin" => {
-                let fields = &ctors[1].fields;
-                let at = |name: &str| fields.iter().position(|(field, _)| &**field == name);
-                let (left, key, value, right) =
-                    (at("left")?, at("key")?, at("value")?, at("right")?);
-                self.map_tree_entries(args.get(left)?, entries)?;
-                if entries.len() > MAP_ENTRIES_SHOWN {
-                    return Some(());
-                }
-                entries.push((args.get(key)?, args.get(value)?));
-                self.map_tree_entries(args.get(right)?, entries)
-            }
-            _ => None,
-        }
     }
 
     /// [`Printer::go_node`] of a function type.

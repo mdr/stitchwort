@@ -272,17 +272,126 @@ pub(crate) fn wrapped_field_note(
         }
         _ => {}
     }
+    Ok(calls_note(&calls, &steps))
+}
+
+/// The note that says to write one of `calls`, the functions that make what
+/// is wanted, of the field `steps` reads. `None` if there are none.
+fn calls_note(calls: &[String], steps: &[&Name]) -> Option<String> {
     if calls.is_empty() {
-        return Ok(None);
+        return None;
     }
     let field: String = steps.iter().map(|step| format!(".{}", step.text)).collect();
     let calls: Vec<String> = (calls.iter())
         .map(|call| format!("`{call} {field}`"))
         .collect();
-    Ok(Some(format!(
+    Some(format!(
         "for the field's value here, write {}",
         crate::opaque::join_and(&calls, "or")
-    )))
+    ))
+}
+
+/// Remembers the section `section`, inferred as a function of type `ty`, if
+/// it only reads fields and what it reads them of isn't known yet: for
+/// [`instance_note`].
+pub(crate) fn note_read(cx: &Ctx, section: &Expr, ty: &Value) -> Result<()> {
+    let Expr::Lam(_, body, _) = section else {
+        return Ok(());
+    };
+    if steps(body).is_none() {
+        return Ok(());
+    }
+    if let Some(m) = parameter_unknown(cx, ty)?
+        && let Some(parameter) = cx.e.attempt.parameter_metas.borrow_mut().get_mut(&m)
+    {
+        parameter.section = Some(Rc::new(section.clone()));
+    }
+    Ok(())
+}
+
+/// The unknown that the parameter's type of the function type `ty` is.
+fn parameter_unknown(cx: &Ctx, ty: &Value) -> Result<Option<usize>> {
+    let g = cx.g();
+    let Value::Pi(_, Icit::Explicit, dom, ..) = force(&g, ty.clone())? else {
+        return Ok(None);
+    };
+    Ok(match force(&g, (*dom).clone())? {
+        Value::Neutral(Head::Meta(m), _) => Some(m),
+        _ => None,
+    })
+}
+
+/// The most instances of an interface [`instance_note`] looks through: one
+/// with more, as `Show` is, is for any type, so its instances don't say what
+/// a field was meant as.
+const INSTANCES_TRIED: usize = 8;
+
+/// `e`, that there is no instance for `goal`, whose first argument is a
+/// function: where that is a section that only reads fields, as the middle
+/// key of `(Sql.the .room, .id, Sql.the .size)` is, the error points at it
+/// and says the call that makes of the field a value there is an instance
+/// for.
+#[cold]
+#[inline(never)]
+pub(crate) fn instance_note(cx: &mut Ctx, goal: &Value, e: Diagnostic) -> Diagnostic {
+    if cx.e.decl.only_tested.get() > 0 {
+        return e;
+    }
+    match read_for_instance(cx, goal) {
+        Ok(Some((at, note))) => {
+            (e.with_label(at, "this is a function that reads the field")).with_note(note)
+        }
+        _ => e,
+    }
+}
+
+fn read_for_instance(cx: &mut Ctx, goal: &Value) -> Result<Option<(Span, String)>> {
+    let Some((Global::Data(field_of), _)) = cx.e.scope.get("Std.FieldOf") else {
+        return Ok(None);
+    };
+    let Value::Data(interface, args) = goal else {
+        return Ok(None);
+    };
+    let Some(m) = parameter_unknown(cx, &args[0])? else {
+        return Ok(None);
+    };
+    let section = (cx.e.attempt.parameter_metas.borrow().get(&m)).and_then(|p| p.section.clone());
+    let Some(section) = section else {
+        return Ok(None);
+    };
+    let Expr::Lam(_, body, _) = &*section else {
+        return Ok(None);
+    };
+    let instances: Vec<DefId> = (cx.e.tables.instances.iter())
+        .filter(|((i, _), info)| {
+            i == interface && info.valid && crate::auto::visible(cx.e, info.def)
+        })
+        .map(|(_, info)| info.def)
+        .take(INSTANCES_TRIED + 1)
+        .collect();
+    if instances.len() > INSTANCES_TRIED {
+        return Ok(None);
+    }
+    let mut calls = Vec::new();
+    for instance in instances {
+        let snapshot = crate::undo::Snapshot::take(cx);
+        let found = (|| {
+            let made = cx.fresh_meta();
+            let made = cx.eval(&made)?;
+            let mut wanted = args.to_vec();
+            wanted[0] = made.clone();
+            let wanted = Value::Data(*interface, wanted.into());
+            calls_for_instance(cx, &section, &made, field_of, &wanted, instance)
+        })();
+        snapshot.restore(cx);
+        match found {
+            Ok(found) => calls.extend(found),
+            Err(e) if crate::undo::fatal(&e) => return Err(e),
+            Err(_) => {}
+        }
+    }
+    let steps = steps(body).unwrap_or_default();
+    Ok(calls_note(&calls, &steps).map(|note| (section.span(), note)))
 }
 
 /// The instances of the interface each obligation waits at `unknown` for,
