@@ -1628,7 +1628,10 @@ Each was run on the example named; the output is quoted, shortened.
     calls. The proof is still checked in full: a copy left inside a call
     makes a later step fail (the body, an arm) with its own error, never
     makes a wrong proof check (`examples/accept/as-written-unconfirmed.sw`,
-    `examples/reject/as-written-unconfirmed-copy.sw`). To get the full
+    `examples/reject/as-written-unconfirmed-copy.sw`). Neither is given
+    where copies can be ruled out, as beside `Crypto.sha256Hex token` for a
+    `match` that isn't only about `token`
+    (`examples/accept/match-beside-too-large.sw`). To get the full
     search back, make the large argument a variable. A near miss the goal
     repeats (the same call, computed, wherever a definition's body is
     copied) is compared once, so it doesn't use up the budget

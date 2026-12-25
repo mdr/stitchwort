@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-MATCH-UNCONFIRMED] Warning: this `match` didn't find its expression in the goal and hypotheses as they are written, and didn't check for copies of it hidden inside calls
+    ╭─[ accept/match-not-found-too-large.sw:20:9 ]
+    │
+ 20 │   match isBig token with
+    │         ─────┬─────  
+    │              ╰─────── every arm has the goal and hypotheses unchanged
+    │ 
+    │ Note 1: the goal or a hypothesis is too large once its calls are computed, so the usual search, over what they compute to, couldn't run
+    │ 
+    │ Note 2: a copy left inside a call shows up as an error in an arm; the proof itself is checked in full
+────╯

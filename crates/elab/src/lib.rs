@@ -82,6 +82,7 @@ mod equations;
 mod families;
 mod field_value;
 mod goals;
+mod hidden_copies;
 mod if_line;
 mod induct_match;
 mod interfaces;
