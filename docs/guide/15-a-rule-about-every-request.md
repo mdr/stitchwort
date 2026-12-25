@@ -221,7 +221,7 @@ theorem underFound ∀ (shop: Shop) (way: Sql.Way) (pence: Nat) (charge: Charge)
 
 `Sql.isSound` is for `Sql.is`. Another test has a law of its own, here `Sql.lessThanHoldsNat`.
 
-This matters when a query is wrong. In a table with two columns of numbers, a query can compare the wrong one and still have the right type. A theorem like these then fails within seconds. The one about `.first` shows a small database for which it is false, and the one about all the rows names the two columns. With the same lines inside the handler's proof, the check can take minutes, and the message has no example.
+This matters when a query is wrong. In a table with two columns of numbers, a query can compare the wrong one and still have the right type. A theorem like these then fails within seconds. The message names the two columns and shows a small database for which the theorem is false, whether it is about `.first` or about all the rows. With the same lines inside the handler's proof, the check can take minutes, and the message has no example.
 
 ## Two reads, and a write between them
 
