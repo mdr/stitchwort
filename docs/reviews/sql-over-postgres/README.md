@@ -96,3 +96,14 @@ write (`genChase`), in which a session moves a place to the next free hall
 while three others fill one hall after another; with rounds of one or two
 rivals it went unseen in 2,000. No run ended `busy`, so the end of the ten
 tries is not tested here.
+
+## A column of a few words (SW-8454)
+
+`words.sh STITCHWORT DATA` writes and reads a column whose type has a
+`Spelling` through `Sql.overPostgres`, then puts words in the table that no
+value has. `words-output.txt` is what it printed against PostgreSQL 18.6 on
+25 Dec 2026: each word is read back, a null in a column that may hold one is
+`None`, and an unknown word, one with another capital and the empty text are
+failures that name the column and the word. A column that lost its `not null`
+stops the program when it connects. The last part is seven checks as
+PostgreSQL shows them, and the words `Sql.Schema.wordsOf` finds in each.

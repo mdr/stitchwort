@@ -646,7 +646,7 @@ A column that may be null is an `Option`: `mechanic: Option Nat` is `None` until
 
 `taken` is a moment, an `Instant` ([std](../../crates/elab/src/std/Instant/Instant.sw)), in a `timestamptz` column: always UTC, to the microsecond. A day with no time is a `Date`, in a `date` column.
 
-A type of your own is a column with one line. For `type JobId = new Nat` it is `instance JobId.stored: Sql.Stored JobId := Sql.Stored.through .value JobId (id => byComputing)` (`stitchwort doc Std.Sql.Stored.through`).
+A type of your own is a column with one line. For `type JobId = new Nat` it is `instance JobId.stored: Sql.Stored JobId := Sql.Stored.through .value JobId (id => byComputing)` (`stitchwort doc Std.Sql.Stored.through`). A type that is one of a few words has [a line of its own](#a-column-of-a-few-words).
 
 <!-- snippet: workshop-mechanics.sw#tables -->
 ```stitchwort
@@ -805,11 +805,36 @@ test "a booking that ends before it starts is refused, a new one or an old one m
 
 The program runs the rule itself, before it writes. For a `set` it first reads the rows that will change, all of them, in the write's own transaction. So two callers who move the start and the end at the same moment can't break the rule between them.
 
+If the check is in the migration already, you needn't write the line yourself. Where a check compares columns with each other, or with a number or a text, the schema file has the line as a comment, with the constraint's name: `bookings: |> .withCheck "ends_after_start" (row => row.starts < row.ends)`. Copy it to the table. For a check that lists words it suggests a `Spelling` ([A column of a few words](#a-column-of-a-few-words)), and for any other check nothing.
+
 Keep the constraint in the migration too: it holds for every other program that writes to the table. When the service starts, a note names a rule that the database has no check for, and a check that no table declares. But nothing compares what the two say. If the database's is stricter, a write it refuses is a 500, and the log has the constraint's name. If yours is stricter, the database may hold rows that break it: they can be read and deleted, and a change must put them right.
 
 In SQL a check whose answer is null passes. Here a column that may be null is an `Option`, so say what `None` means: `(booking => booking.ends.all (ends => booking.starts < ends))` allows a booking with no end yet.
 
 A rule about several rows, such as "no two bookings overlap", is not one of these. Read the rows in a transaction and then write, as in [Two requests at once](#two-requests-at-once).
+
+### A column of a few words
+
+A role is `owner`, `mechanic` or `visitor`, and nothing else. [Chapter 12](12-write-a-service.md#the-types-that-cross-the-wire) writes the words once, as `Role.spelling`. One more line makes the type a column ([examples/crew.sw](examples/crew.sw)):
+
+<!-- snippet: crew.sw#column -->
+```stitchwort
+instance Role.stored: Sql.Stored Role := Role.spelling.stored
+
+--| In the migration: `role text not null check (role in ('owner', 'mechanic', 'visitor'))`.
+@[sql]
+type Member = { id: Nat, name: Text, role: Role }
+
+type Crew = { members: List Member }
+
+def Members.table: Sql.Table Crew Member := Sql.table .members (key := .id)
+```
+
+`.where .role (Sql.is Mechanic)` then works as for any column. For a column that may be null, an `Option Role`, add `instance Role.plain: Sql.Plain Role := Role.spelling.plain`.
+
+A text in the database that is none of the words is never read as some other role. The request fails (a 500), and the log says which column and which word: `members.role: "boss" is no word of the type here, whose words are "owner", "mechanic" or "visitor"`.
+
+Put the check in the migration, and the build compares it with the type. After a new role in the program and no migration for it, `tablesFit` ([The first migration, and the schema](#the-first-migration-and-the-schema)) no longer holds, and says `members.role: the schema's check refuses "apprentice", a word of the type here: add it to the check in a migration`. This is done for a check that does nothing but list words, on a `text` or a `varchar` column. Any other is left to you.
 
 ### A change to some of the fields
 

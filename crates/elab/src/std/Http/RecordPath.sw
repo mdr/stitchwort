@@ -40,10 +40,9 @@ import Http.Fit (Fits, Refused)
 --| [`Http.OpenApi.document`] see the same segments and parameters as for
 --| the path that holds pairs.
 --|
---| None of these compiles: a hole left out (the function still wants a
---| value: `Path ((skip: _) → _)`), a hole read as another type than its
---| field's, and two fields in another order in the function than in the
---| holes ([`Http.RecordPath.Whole`]).
+--| None of these compiles: a hole left out (the error names its field), a
+--| hole read as another type than its field's, and two fields in another
+--| order in the function than in the holes ([`Http.RecordPath.Whole`]).
 
 --| A path being given its holes, each of them a field of `row`: `f` is
 --| what they have made so far, a function from the values of the holes

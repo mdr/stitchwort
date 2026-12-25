@@ -71,6 +71,8 @@ use stitchwort_syntax::ast::{
 };
 use stitchwort_syntax::{Diagnostic, Span};
 
+use crate::module::{Ref, free_names_of};
+
 /// A mark: an attribute on a type that asks for an instance of a format's
 /// interface, and the attributes that go with it.
 #[derive(Debug)]
@@ -99,6 +101,11 @@ pub struct Mark {
     /// What a field's type must be and what to do with one that isn't, for
     /// the error about it; the declaration's `@[mark.help]`, or empty.
     pub help: &'static str,
+    /// How a type whose constructors have no fields can be written as words:
+    /// for each interface a field may need, the library's function that gives
+    /// its instance from the type's words ([`words`]). A library mark's
+    /// `@[mark.words]`, or none.
+    pub words: &'static [(&'static str, &'static str)],
 }
 
 /// How a mark's instance is made from the declaration.
@@ -147,6 +154,10 @@ pub const MARKS: &[Mark] = &[Mark {
         ("Std.Json.Replace", "Std.Json.Replace.LeftOut"),
     ],
     help: "",
+    words: &[
+        ("Std.Json.Codec", "Std.Spelling.json"),
+        ("Std.Json.Key", "Std.Spelling.jsonKey"),
+    ],
 }];
 
 /// The marks the standard library declares, kept for as long as the process
@@ -158,6 +169,11 @@ pub const MARK: &str = "mark";
 
 /// The attribute beside it that says what a field's type must be.
 pub const MARK_HELP: &str = "mark.help";
+
+/// The attribute beside it that says how a type of plain constructors can be
+/// written as words: `"Sql.Stored Spelling.stored, …"`, each interface with
+/// the function that gives its instance ([`Mark::words`]).
+pub const MARK_WORDS: &str = "mark.words";
 
 /// Every mark.
 pub fn all() -> impl Iterator<Item = &'static Mark> {
@@ -206,8 +222,61 @@ pub fn declare(module: &Module) {
             help: attr(attrs, MARK_HELP)
                 .and_then(|a| a.arg.as_ref())
                 .map_or("", |(help, _)| help.clone().leak()),
+            words: attr(attrs, MARK_WORDS)
+                .and_then(|a| a.arg.as_ref())
+                .map_or(&[], |(words, _)| declared_words(words)),
         })));
     }
+}
+
+/// The pairs of a `@[mark.words]`, by their full names.
+fn declared_words(text: &str) -> &'static [(&'static str, &'static str)] {
+    let full = |name: &str| -> &'static str { format!("Std.{name}").leak() };
+    let pairs: Vec<_> = (text.split(", "))
+        .filter_map(|pair| pair.split_once(' '))
+        .map(|(interface, function)| (full(interface), full(function)))
+        .collect();
+    pairs.leak()
+}
+
+/// What to write for the type `ty`, whose constructors `ctors` have no
+/// fields, to have its instance of `interface` from its words, which the
+/// library's `function` gives: the note of an error that it has none.
+/// `spelled` says that its words are already written, as `ty.spelling`.
+pub fn words(
+    ty: &str,
+    ctors: &[&str],
+    interface: &str,
+    function: &str,
+    spelled: bool,
+) -> Option<String> {
+    let interface = interface.strip_prefix("Std.").unwrap_or(interface);
+    let (holder, method) = function.rsplit_once('.')?;
+    let holder = holder.strip_prefix("Std.").unwrap_or(holder);
+    let instance = format!("instance {ty}.{method}: {interface} {ty} := {ty}.spelling.{method}");
+    if spelled {
+        return Some(format!(
+            "`{ty}.spelling` gives it, one word for each value:\n  {instance}"
+        ));
+    }
+    const SHOWN: usize = 6;
+    let mut arms: Vec<String> = (ctors.iter().take(SHOWN))
+        .map(|ctor| {
+            let mut chars = ctor.chars();
+            let first = chars.next().map(|c| c.to_ascii_lowercase());
+            let word: String = first.into_iter().chain(chars).collect();
+            format!("| {ctor} => \"{word}\"")
+        })
+        .collect();
+    if ctors.len() > SHOWN {
+        arms.push("| …".to_string());
+    }
+    Some(format!(
+        "`{ty}`'s constructors have no fields, so each value can be written as one word, by a \
+         `{holder}` (`import Std ({holder})`):\n  def {ty}.spelling: {holder} {ty} := \
+         {holder}.of (match {})\n  {instance}",
+        arms.join(" ")
+    ))
 }
 
 impl Mark {
@@ -1094,14 +1163,6 @@ impl<'a> Gen<'a> {
             .unwrap_or("")
     }
 
-    /// Whether the source at `span` has the word `name`.
-    fn mentions(&self, span: Span, name: &str) -> bool {
-        let is_word = |c: char| c.is_alphanumeric() || c == '_' || c == '\'' || c == '.';
-        self.written(span)
-            .split(|c: char| !is_word(c))
-            .any(|word| word == name || word.strip_prefix(name).is_some_and(|r| r.starts_with('.')))
-    }
-
     fn to_data(&self, to: &To, value: Expr) -> Expr {
         match to {
             To::Function(f) => self.app(f.clone(), vec![value]),
@@ -1512,7 +1573,7 @@ impl<'a> Gen<'a> {
                 if let Some(Some(default)) = ctor.defaults.get(k)
                     && let Some(earlier) = ctor.fields[..k]
                         .iter()
-                        .find(|earlier| self.mentions(default.span(), &earlier.name.text))
+                        .find(|earlier| uses_field(default, &earlier.name.text))
                 {
                     return Err(Box::new(
                         Diagnostic::error(
@@ -1994,6 +2055,15 @@ impl<'a> Gen<'a> {
         };
         self.equation(&instance, Vec::new(), rhs);
     }
+}
+
+/// Whether a field's default uses the earlier field `name`: not where the
+/// name is a record's label, or bound inside the default.
+fn uses_field(default: &Expr, name: &str) -> bool {
+    free_names_of(default).iter().any(|r| match r {
+        Ref::Name(n) => n.text.split('.').next() == Some(name),
+        Ref::Dot(..) => false,
+    })
 }
 
 /// Makes the shapes of a group's types.

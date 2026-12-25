@@ -463,6 +463,25 @@ filter = "package(stitchwort-driver) & binary(library) & test(=pinned_hashes::ev
 priority = 100
 slow-timeout = { period = "60s", terminate-after = 10 }
 
+# That cache is one for each size of stack, so `pinned_hashes` fills it for
+# tests with 64 MiB alone. These two do so for `Session::eager` (2 MiB) and for
+# the driver's tests with 16 MiB. They too are order only.
+[[profile.default.overrides]]
+filter = "package(stitchwort-driver) & ((binary(proofs) & test(=eta_hold::the_float_operations_on_records_are_held)) | (binary(elaboration) & test(=handler_clause_patterns::a_pattern_has_the_hash_of_the_let_written_by_hand)))"
+priority = 100
+slow-timeout = { period = "60s", terminate-after = 30 }
+
+# The driver's other tests that load the whole library (`Session::eager`,
+# `eager_for_stack`), by module. They start last, when the cache is likely to be
+# full, and one that waits for another to fill it isn't killed for waiting:
+# beside other tests on a cold cache that took over 600 s, where it takes 13 to
+# 20 s warm (SW-8484). A test of what one program does should use
+# `Session::with_test_library`, which waits for nothing.
+[[profile.default.overrides]]
+filter = "package(stitchwort-driver) & ((binary(elaboration) & test(/^(int|lambda_migration|named_arguments|number_patterns|signature_defaults)::/)) | (binary(proofs) & test(/^(counterexamples|eta_fields|eta_hold|function_equations|function_induct|proof_equivalence|proof_masks)::/)) | (binary(projects) & test(=namespaces::the_library_note_doesnt_depend_on_what_is_loaded)))"
+priority = -10
+slow-timeout = { period = "60s", terminate-after = 30 }
+
 # The same check of the whole library, from source or into a cold cache, is most
 # of what a `hash_stability` test takes, and any of them may be the one that
 # fills the cache for the rest. On Overmind on 24 Dec 2026, at a load of 10 to

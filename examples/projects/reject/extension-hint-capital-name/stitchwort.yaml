@@ -1,0 +1,5 @@
+# expect-error: E-UNKNOWN-FIELD
+# A proposition that another namespace adds to a type can't be imported by name
+# (`import Rules (Shelf.Tidy)` doesn't parse), so the note and the `try:` line
+# give `import Rules (..)`; `Shelf.small`, a function, can.
+sources: [src]

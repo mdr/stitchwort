@@ -3,7 +3,9 @@
 //! where it is declared, and the same exit status as the text output.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
+
+use crate::library::{FRESH, Fresh as _};
 
 use serde_json::Value;
 
@@ -29,9 +31,7 @@ fn run(dir: &Path, args: &[&str]) -> (String, String, bool) {
         .arg("t.sw")
         .args(args)
         .current_dir(dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     (
         String::from_utf8(output.stdout).unwrap(),
         String::from_utf8(output.stderr).unwrap(),
@@ -47,7 +47,7 @@ fn json(dir: &Path, args: &[&str]) -> (Value, bool) {
 #[test]
 fn json_has_a_result_per_test_with_its_place() {
     let dir = folder("all");
-    let (v, ok) = json(&dir, &["--json", "--no-cache"]);
+    let (v, ok) = json(&dir, &["--json", FRESH]);
     assert!(!ok);
     assert_eq!(v["ok"], false);
     let tests = v["tests"].as_array().unwrap();
@@ -122,8 +122,8 @@ fn only_with_no_such_test_fails_and_says_so() {
 #[test]
 fn only_leaves_the_text_output_as_it_was() {
     let dir = folder("text");
-    let (all, _, _) = run(&dir, &["--no-cache"]);
-    let (one, _, _) = run(&dir, &["--no-cache", "--only", "bad one"]);
+    let (all, _, _) = run(&dir, &[FRESH]);
+    let (one, _, _) = run(&dir, &[FRESH, "--only", "bad one"]);
     assert!(all.contains("✓ passes"), "{all}");
     assert!(one.contains("✗ bad one"), "{one}");
     assert!(!one.contains("passes"), "{one}");
@@ -165,11 +165,9 @@ fn project_with_errors(name: &str) -> PathBuf {
 fn tests_that_dont_use_a_declaration_with_an_error_still_run() {
     let dir = project_with_errors("json");
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
-        .args(["test", "--json", "--no-cache"])
+        .args(["test", "--json", FRESH])
         .current_dir(&dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     let _ = std::fs::remove_dir_all(&dir);
     let stdout = String::from_utf8(output.stdout).unwrap();
     let stderr = String::from_utf8(output.stderr).unwrap();
@@ -224,11 +222,9 @@ fn tests_that_dont_use_a_declaration_with_an_error_still_run() {
 fn a_run_with_an_error_prints_the_tests_and_fails() {
     let dir = project_with_errors("text");
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
-        .args(["test", "--no-cache"])
+        .args(["test", FRESH])
         .current_dir(&dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     let _ = std::fs::remove_dir_all(&dir);
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert_eq!(output.status.code(), Some(1), "{stdout}");
@@ -260,7 +256,7 @@ fn a_file_with_an_error_still_runs_the_tests_that_dont_use_it() {
         WITH_ERRORS.replace("namespace Demo\n\n", ""),
     )
     .unwrap();
-    let (v, ok) = json(&dir, &["--json", "--no-cache"]);
+    let (v, ok) = json(&dir, &["--json", FRESH]);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(!ok);
     assert_eq!(v["ok"], false);
@@ -299,7 +295,7 @@ test "independent" := 1 + 1 == 2
 "#,
     )
     .unwrap();
-    let (v, ok) = json(&dir, &["--json", "--no-cache"]);
+    let (v, ok) = json(&dir, &["--json", FRESH]);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(!ok);
     let outcomes: Vec<_> = v["tests"]
@@ -434,9 +430,7 @@ fn project_tests(dir: &Path, args: &[&str]) -> (Vec<Row>, String, bool) {
         .args(["test", "--json"])
         .args(args)
         .current_dir(dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     let stdout = String::from_utf8(output.stdout).unwrap();
     let stderr = String::from_utf8(output.stderr).unwrap();
     let v: Value = serde_json::from_str(&stdout).expect(&stdout);
@@ -458,7 +452,7 @@ fn project_tests(dir: &Path, args: &[&str]) -> (Vec<Row>, String, bool) {
 #[test]
 fn an_importer_of_a_namespace_with_an_error_is_checked_and_its_tests_run() {
     let dir = importer_project("checked", LIB_WITH_AN_ERROR);
-    let (tests, stderr, ok) = project_tests(&dir, &["--no-cache"]);
+    let (tests, stderr, ok) = project_tests(&dir, &[FRESH]);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(!ok, "{stderr}");
     let outcomes: Vec<(&str, &str, &str)> = (tests.iter())
@@ -506,7 +500,7 @@ fn an_importer_of_a_namespace_with_an_error_is_checked_and_its_tests_run() {
 #[test]
 fn an_import_of_a_name_lost_to_a_syntax_error_says_so_once() {
     let dir = source_project("syntax", LIB_WITH_A_SYNTAX_ERROR, SYNTAX_IMPORTER);
-    let (tests, stderr, ok) = project_tests(&dir, &["--no-cache"]);
+    let (tests, stderr, ok) = project_tests(&dir, &[FRESH]);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(!ok, "{stderr}");
     assert_eq!(stderr.matches("[E-PARSE]").count(), 1, "{stderr}");
@@ -537,7 +531,7 @@ fn a_user_of_a_name_lost_to_a_syntax_error_waits_and_has_no_error_of_its_own() {
     let importer =
         format!("{SYNTAX_IMPORTER}\ntheorem keeps (h: use 1 = 1): 1 = 1 := byComputing\n");
     let dir = source_project("syntax-waits", LIB_WITH_A_SYNTAX_ERROR, &importer);
-    let (_, stderr, _) = project_tests(&dir, &["--no-cache"]);
+    let (_, stderr, _) = project_tests(&dir, &[FRESH]);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(!stderr.contains("error: in `B.use`"), "{stderr}");
     assert!(!stderr.contains("error: in"), "{stderr}");
@@ -577,7 +571,7 @@ fn a_member_of_a_failed_group_without_an_error_is_not_blamed_for_the_others() {
         MUTUAL,
         "namespace B\n\ndef b: Nat := 1\n\ntest \"b\" := b == 1\n",
     );
-    let (_, stderr, _) = project_tests(&dir, &["--no-cache"]);
+    let (_, stderr, _) = project_tests(&dir, &[FRESH]);
     let _ = std::fs::remove_dir_all(&dir);
     // `isEven` isn't an error of its own either: it waits for `isOdd`, and
     // so does what uses it.
@@ -605,7 +599,7 @@ fn a_use_of_a_duplicate_waits_and_is_not_counted_as_an_error() {
         "namespace A\n\ndef a: Nat := 1\n\ndef a: Nat := 2\n\ndef b: Nat := a + notThere\n",
         "namespace B\n\ndef b: Nat := 1\n\ntest \"b\" := b == 1\n",
     );
-    let (_, stderr, _) = project_tests(&dir, &["--no-cache"]);
+    let (_, stderr, _) = project_tests(&dir, &[FRESH]);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(stderr.contains("1 error: in `A.a`"), "{stderr}");
     assert!(
@@ -625,7 +619,7 @@ fn a_marked_type_with_an_error_is_not_listed_as_waiting_for_itself() {
          @[json]\ntype Twig = { tree: Tree }\n",
         "namespace B\n\ndef b: Nat := 1\n\ntest \"b\" := b == 1\n",
     );
-    let (_, stderr, _) = project_tests(&dir, &["--no-cache"]);
+    let (_, stderr, _) = project_tests(&dir, &[FRESH]);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(stderr.contains("1 error: in `A.Tree`"), "{stderr}");
     assert!(
@@ -645,7 +639,7 @@ fn a_marked_type_waiting_for_an_error_is_listed_once() {
          @[json]\ntype Outer = { inner: Inner }\n",
         "namespace B\n\ndef b: Nat := 1\n\ntest \"b\" := b == 1\n",
     );
-    let (_, stderr, _) = project_tests(&dir, &["--no-cache"]);
+    let (_, stderr, _) = project_tests(&dir, &[FRESH]);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(stderr.contains("1 error: in `A.Inner`"), "{stderr}");
     assert!(
@@ -669,7 +663,7 @@ fn a_group_the_kernel_refuses_blames_the_member_the_error_is_in() {
         "namespace A\n\ndef a: Nat := 1\n",
         importer,
     );
-    let (_, stderr, _) = project_tests(&dir, &["--no-cache"]);
+    let (_, stderr, _) = project_tests(&dir, &[FRESH]);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(stderr.contains("B.usesF"), "{stderr}");
     assert!(stderr.contains("needs `g` ("), "{stderr}");
@@ -688,7 +682,7 @@ fn a_group_refused_as_a_whole_is_every_members_error() {
         theorem usesF (h: f 1 = 1): 1 = 1 := byComputing\n\n\
         theorem usesG (h: g 1 = 1): 1 = 1 := byComputing\n\ntest \"t\" := True\n";
     let dir = source_project("whole-group", "namespace A\n\ndef a: Nat := 1\n", importer);
-    let (_, stderr, _) = project_tests(&dir, &["--no-cache"]);
+    let (_, stderr, _) = project_tests(&dir, &[FRESH]);
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(stderr.matches("[E-TERMINATION]").count(), 1, "{stderr}");
     assert!(
@@ -712,7 +706,7 @@ fn a_group_with_a_lost_name_in_one_member_and_an_error_in_another_blames_the_err
         def g: (n: Nat) -> Nat\n  | 0 => 0\n  | Succ k => f \"x\"\n\n\
         theorem usesF (h: f 1 = 1): 1 = 1 := byComputing\n\ntest \"t\" := True\n";
     let dir = source_project("lost-and-error", LIB_WITH_A_SYNTAX_ERROR, importer);
-    let (_, stderr, _) = project_tests(&dir, &["--no-cache"]);
+    let (_, stderr, _) = project_tests(&dir, &[FRESH]);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(stderr.contains("B.usesF"), "{stderr}");
     assert!(stderr.contains("needs `g` ("), "{stderr}");
@@ -737,9 +731,7 @@ fn the_imports_error_label_is_where_the_error_is_reported() {
         let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
             .arg("check")
             .current_dir(&dir)
-            .stdin(Stdio::null())
-            .output()
-            .expect("run stitchwort");
+            .fresh_output();
         let _ = std::fs::remove_dir_all(&dir);
         let stderr = String::from_utf8(output.stderr).unwrap();
         assert!(!output.status.success(), "{stderr}");
@@ -824,7 +816,7 @@ test "calls broken" := broken 1 == 1
 test "calls callsBadSig" := callsBadSig 1 == 1
 "#;
 
-/// `stitchwort check` and `stitchwort test`, both `--no-cache`, on
+/// `stitchwort check` and `stitchwort test`, both [`FRESH`], on
 /// [`STAND_INS`] as a project: (check's stderr, check's success, test's
 /// JSON, test's text stdout, test's success).
 fn stand_ins(name: &str) -> (String, bool, Value, String, bool) {
@@ -840,13 +832,11 @@ fn stand_ins(name: &str) -> (String, bool, Value, String, bool) {
         Command::new(env!("CARGO_BIN_EXE_stitchwort"))
             .args(args)
             .current_dir(&dir)
-            .stdin(Stdio::null())
-            .output()
-            .expect("run stitchwort")
+            .fresh_output()
     };
-    let check = run(&["check", "--no-cache"]);
-    let json = run(&["test", "--json", "--no-cache"]);
-    let text = run(&["test", "--no-cache"]);
+    let check = run(&["check", FRESH]);
+    let json = run(&["test", "--json", FRESH]);
+    let text = run(&["test", FRESH]);
     let _ = std::fs::remove_dir_all(&dir);
     let stdout = String::from_utf8(json.stdout).unwrap();
     assert_eq!(json.status.success(), text.status.success());
@@ -915,11 +905,9 @@ fn audit_says_a_theorem_relies_on_a_declaration_with_an_error() {
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::write(dir.join("src/a.sw"), STAND_INS).unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
-        .args(["audit", "--no-search", "--json", "--no-cache"])
+        .args(["audit", "--no-search", "--json", FRESH])
         .current_dir(&dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(output.status.code(), Some(1));
     let v: Value = serde_json::from_slice(&output.stdout).unwrap();
@@ -1017,11 +1005,9 @@ fn a_test_with_an_error_of_its_own_is_a_failed_result() {
     let output = |args: &[&str]| {
         Command::new(env!("CARGO_BIN_EXE_stitchwort"))
             .args(args)
-            .arg("--no-cache")
+            .arg(FRESH)
             .current_dir(&dir)
-            .stdin(Stdio::null())
-            .output()
-            .expect("run stitchwort")
+            .fresh_output()
     };
     let text = output(&["test"]);
     let json = output(&["test", "--json"]);
@@ -1072,11 +1058,9 @@ fn a_test_with_an_error_of_its_own_is_a_failed_result() {
 fn check_summarises_errors_and_what_waits_for_them() {
     let dir = importer_project("summary", LIB_WITH_AN_ERROR);
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
-        .args(["check", "--no-cache"])
+        .args(["check", FRESH])
         .current_dir(&dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     let _ = std::fs::remove_dir_all(&dir);
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert_eq!(output.status.code(), Some(1), "{stderr}");
@@ -1117,7 +1101,7 @@ fn a_test_that_casts_along_a_gap_is_not_run() {
         for runner in [None, Some("--reference")] {
             let dir = folder(&format!("cast-{}-{}", proof.len(), runner.is_some()));
             std::fs::write(dir.join("t.sw"), CAST.replace("PROOF", proof)).unwrap();
-            let mut args = vec!["--json", "--no-cache"];
+            let mut args = vec!["--json", FRESH];
             args.extend(runner);
             let (stdout, stderr, ok) = run(&dir, &args);
             let _ = std::fs::remove_dir_all(&dir);
@@ -1156,11 +1140,9 @@ fn a_main_that_casts_along_a_gap_is_not_run() {
     let call = |args: &[&str]| {
         let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
             .args(args)
-            .arg("--no-cache")
+            .arg(FRESH)
             .current_dir(&dir)
-            .stdin(Stdio::null())
-            .output()
-            .expect("run stitchwort");
+            .fresh_output();
         assert!(!output.status.success(), "{args:?}");
         assert!(output.stdout.is_empty(), "{args:?}");
         String::from_utf8(output.stderr).unwrap()
@@ -1190,7 +1172,7 @@ fn a_test_that_matches_on_an_empty_gap_says_what_it_relies_on() {
     for runner in [None, Some("--machine"), Some("--reference")] {
         let dir = folder(&format!("absurd-{}", runner.unwrap_or("native")));
         std::fs::write(dir.join("t.sw"), source).unwrap();
-        let mut args = vec!["--json", "--no-cache"];
+        let mut args = vec!["--json", FRESH];
         args.extend(runner);
         let (stdout, stderr, ok) = run(&dir, &args);
         let _ = std::fs::remove_dir_all(&dir);
@@ -1217,13 +1199,13 @@ fn a_failed_test_says_what_it_assumed() {
          test \"cites\" := keep two 4 == 5\n",
     )
     .unwrap();
-    let (stdout, _, ok) = run(&dir, &["--no-cache"]);
+    let (stdout, _, ok) = run(&dir, &[FRESH]);
     assert!(!ok);
     assert!(
         stdout.contains("(`==` is False)  (assuming `two`, which has an error (t.sw:1:"),
         "{stdout}"
     );
-    let (stdout, _, _) = run(&dir, &["--json", "--no-cache"]);
+    let (stdout, _, _) = run(&dir, &["--json", FRESH]);
     let _ = std::fs::remove_dir_all(&dir);
     let v: Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(v["tests"][0]["outcome"], "failed");
@@ -1243,11 +1225,9 @@ fn a_declaration_with_an_error_is_not_counted_as_relying() {
     )
     .unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
-        .args(["check", "t.sw", "--no-cache"])
+        .args(["check", "t.sw", FRESH])
         .current_dir(&dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     let _ = std::fs::remove_dir_all(&dir);
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(!output.status.success());
@@ -1277,12 +1257,10 @@ fn a_body_that_does_not_parse_stands_in_for_its_statement() {
         let dir = folder(name);
         std::fs::write(dir.join("t.sw"), &text).unwrap();
         let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
-            .args(["check", "t.sw", "--no-cache"])
+            .args(["check", "t.sw", FRESH])
             .current_dir(&dir)
-            .stdin(Stdio::null())
-            .output()
-            .expect("run stitchwort");
-        let (stdout, _, ok) = run(&dir, &["--no-cache"]);
+            .fresh_output();
+        let (stdout, _, ok) = run(&dir, &[FRESH]);
         let _ = std::fs::remove_dir_all(&dir);
         let stderr = String::from_utf8(output.stderr).unwrap();
         assert_eq!(output.status.code(), Some(1), "{stderr}");
@@ -1331,7 +1309,7 @@ fn an_error_free_member_of_a_failed_group_is_not_counted_as_an_error() {
         def g: (n: Nat) -> Nat\n  | 0 => 0\n  | Succ k => f k + g (Succ k)\n\n\
         theorem usesF (h: f 1 = 1): 1 = 1 := byComputing\n\ntest \"t\" := True\n";
     let dir = source_project("counted", "namespace A\n\ndef a: Nat := 1\n", importer);
-    let (_, stderr, _) = project_tests(&dir, &["--no-cache"]);
+    let (_, stderr, _) = project_tests(&dir, &[FRESH]);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(stderr.contains("1 error: in `B.g`"), "{stderr}");
     assert!(!stderr.contains("2 errors"), "{stderr}");
@@ -1347,7 +1325,7 @@ fn a_typo_under_a_failed_wildcard_import_waits_at_the_import() {
         def typo (n: Nat): Nat := fooo n\n\n\
         theorem usesTypo (h: typo 1 = 1): 1 = 1 := byComputing\n\ntest \"t\" := True\n";
     let dir = source_project("typo", "namespace A\n\ndef a: Nat := 1\n", importer);
-    let (_, stderr, _) = project_tests(&dir, &["--no-cache"]);
+    let (_, stderr, _) = project_tests(&dir, &[FRESH]);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(stderr.contains("needs `import Missing (..)` ("), "{stderr}");
     assert!(stderr.contains("b.sw:3:8"), "{stderr}");
@@ -1364,11 +1342,9 @@ fn check_summary_counts_only_the_errors_it_shows_after_a_syntax_error() {
     let dir = source_project("summary-hidden", a, b);
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .arg("check")
-        .arg("--no-cache")
+        .arg(FRESH)
         .current_dir(&dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     let _ = std::fs::remove_dir_all(&dir);
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(stderr.contains("W-AFTER-SYNTAX-ERROR"), "{stderr}");
@@ -1387,8 +1363,8 @@ fn several_namespaces_are_tested_in_one_run() {
         "namespace A\ndef one: Nat := 1\ntest \"a holds\" := one == 1\n",
         "namespace B\ndef two: Nat := 2\ntest \"b holds\" := two == 2\n",
     );
-    let (just_a, _, _) = project_tests(&dir, &["--no-cache", "A"]);
-    let (both, stderr, ok) = project_tests(&dir, &["--no-cache", "A", "B"]);
+    let (just_a, _, _) = project_tests(&dir, &[FRESH, "A"]);
+    let (both, stderr, ok) = project_tests(&dir, &[FRESH, "A", "B"]);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(ok, "{stderr}");
     let names = |rows: &[Row]| rows.iter().map(|r| r.1.clone()).collect::<Vec<_>>();

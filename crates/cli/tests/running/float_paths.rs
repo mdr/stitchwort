@@ -32,6 +32,8 @@ use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::library::{FRESH, Fresh as _};
+
 use stitchwort_cli::driver::Session;
 
 /// The edge set (§7.4 item 1): zeros, the NaN, the infinities, the
@@ -248,8 +250,8 @@ fn shown(n: &str) -> String {
 
 fn stitchwort_run(path: &Path, js: bool) -> String {
     let mut command = crate::common::cli_with("run", if js { &["--js"] } else { &[] });
-    command.arg("--no-cache");
-    let out = command.arg(path).output().expect("start stitchwort");
+    command.arg(FRESH);
+    let out = command.arg(path).fresh_output();
     assert!(
         out.status.success(),
         "run (js: {js}): {}",

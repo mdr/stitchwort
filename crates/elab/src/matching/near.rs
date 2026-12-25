@@ -18,8 +18,8 @@
 //! read off. There the arguments that the functions of an argument's own type
 //! make of it are tried, `way.asked` for `way` ([`Search::changed`]).
 
-use stitchwort_core::value::{Head, force};
-use stitchwort_core::{Icit, Term, Value};
+use stitchwort_core::value::{Head, eval, force};
+use stitchwort_core::{DefId, Icit, Term, Value};
 use stitchwort_syntax::ast::{Alt, Expr, MatchKind};
 use stitchwort_syntax::{Diagnostic, Span};
 
@@ -51,6 +51,9 @@ const TRIED: usize = 3;
 
 /// The most later `match`es tried as the one that the goal waits for.
 const LATER: usize = 12;
+
+/// The most definitions of a program that [`Search::program`] reads.
+const CALLED: usize = 200;
 
 /// How many such rows of one length [`Search::chains`] goes on from.
 const CHAINS: usize = 100;
@@ -358,10 +361,14 @@ impl<'c, 'e> Search<'c, 'e> {
                 if has_unknown(&on) {
                     return Ok(None);
                 }
-                return match self.as_later(&on, later)? {
-                    Some(on) => Ok(Some(on)),
-                    None => self.written(&on).map(Some),
-                };
+                if let Some(on) = self.as_later(&on, later)? {
+                    return Ok(Some(on));
+                }
+                let budget = &g.machine.budget;
+                if let Some(Some(on)) = budget.limited_work(STEPS / 3, || self.as_field(&on))? {
+                    return Ok(Some(on));
+                }
+                return self.written(&on).map(Some);
             }
             at = force(&g, next)?;
         }
@@ -399,6 +406,95 @@ impl<'c, 'e> Search<'c, 'e> {
             }
         }
         Ok(None)
+    }
+
+    /// `on`, what the goal waits for, where it is a hidden `match` that a
+    /// field of a record computed to: as that field of the call that makes the
+    /// record in the program the theorem is about, `(finish id).apply shop`.
+    /// Only where one definition of the program's gives it.
+    fn as_field(&mut self, on: &Term) -> Result<Option<Term>> {
+        let g = self.cx.g();
+        let hidden =
+            matches!(on.spine().0, Term::Def(id) if crate::lift::is_match(g.def(*id).path()));
+        if !hidden {
+            return Ok(None);
+        }
+        let kcx = &mut self.kcx;
+        let of = kernel::without_glue(&g, || kernel::infer(kcx, on))?.1;
+        let mut found = None;
+        for id in self.program()? {
+            let (call, made) = self.applied(Term::Def(id), self.cx.eval(g.def(id).ty())?)?;
+            let Value::Data(record, args) = made else {
+                continue;
+            };
+            let data = g.data(record);
+            if !data.record() || !data.eta() {
+                continue;
+            }
+            let mut env = args.to_vec();
+            for i in 0..data.ctors()[0].fields.len() {
+                let field = Term::Proj(record, i, std::rc::Rc::new(call.clone()));
+                // Its type is under the record's parameters and the fields
+                // before it.
+                let ty = eval(&g, &env, &data.ctors()[0].fields[i].1)?;
+                env.push(self.cx.eval(&field)?);
+                let (field, _) = self.applied(field, ty)?;
+                let Some(written) = self.fit(&field, &of, on, false)? else {
+                    continue;
+                };
+                if found.is_some() {
+                    return Ok(None);
+                }
+                found = Some(written);
+            }
+        }
+        Ok(found)
+    }
+
+    /// `f`, of type `ty`, given an unknown for each parameter, and the type of
+    /// that.
+    fn applied(&self, mut f: Term, ty: Value) -> Result<(Term, Value)> {
+        let g = self.cx.g();
+        let mut ty = force(&g, ty)?;
+        while let Value::Pi(_, icit, dom, cod, _) = &ty {
+            let open = self.cx.fresh_meta_of(dom);
+            let next = cod.apply(&g, self.cx.eval(&open)?)?;
+            f = Term::app_icit(f, open, *icit);
+            ty = force(&g, next)?;
+        }
+        Ok((f, ty))
+    }
+
+    /// The definitions of the program's own, not the library's, that the
+    /// theorem's statement calls, and those that they call.
+    fn program(&self) -> Result<Vec<DefId>> {
+        let Some((statement, _)) = self.cx.e.decl.body_type.borrow().clone() else {
+            return Ok(Vec::new());
+        };
+        let g = self.cx.g();
+        let mut called: Vec<DefId> = Vec::new();
+        let add = |term: &Term, called: &mut Vec<DefId>| {
+            for (t, _) in term.subterms() {
+                if let Term::Def(id) = t
+                    && called.len() < CALLED
+                    && !called.contains(id)
+                    && !g.def(*id).proof()
+                    && !g.def(*id).path().starts_with("Std.")
+                {
+                    called.push(*id);
+                }
+            }
+        };
+        add(&self.cx.quote_folded(&statement)?, &mut called);
+        let mut next = 0;
+        while let Some(id) = called.get(next).copied() {
+            next += 1;
+            if let Some(body) = g.def(id).body() {
+                add(body, &mut called);
+            }
+        }
+        called.retain(|id| !g.def(*id).name().contains('%'));
+        Ok(called)
     }
 
     /// `term` with each record in its calls' arguments that the functions of

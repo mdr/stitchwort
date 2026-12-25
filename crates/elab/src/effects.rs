@@ -1518,6 +1518,55 @@ fn closed_row_shown(
     Ok(Some(format!("{{{}}}", labels.join(", "))))
 }
 
+/// For a mismatch of two function types: the abilities that `found`
+/// performs and `expected`, whose row is closed, doesn't have, then those it
+/// has. `None` where there are none, where `expected` performs nothing at all
+/// (the two types say that plainly), or where the types differ before their
+/// first computation.
+pub(crate) fn abilities_not_allowed(
+    cx: &Ctx,
+    expected: &Value,
+    found: &Value,
+) -> Result<Option<(Vec<String>, Vec<String>)>> {
+    let g = cx.g();
+    let mut level = cx.level();
+    let (mut want, mut have) = (force(&g, expected.clone())?, force(&g, found.clone())?);
+    if !matches!(want, Value::Pi(..)) {
+        return Ok(None);
+    }
+    loop {
+        match (
+            comp_parts_at(cx, level, &want)?,
+            comp_parts_at(cx, level, &have)?,
+        ) {
+            (Some((allowed, _)), Some((performed, _))) => {
+                let missing: Vec<String> = (performed.labels.iter())
+                    .filter(|l| allowed.position(l.ability).is_none())
+                    .map(|l| ability_name(cx, l))
+                    .collect();
+                if allowed.tail.is_some() || allowed.labels.is_empty() || missing.is_empty() {
+                    return Ok(None);
+                }
+                let allowed = allowed.labels.iter().map(|l| ability_name(cx, l)).collect();
+                return Ok(Some((missing, allowed)));
+            }
+            (None, None) => {}
+            _ => return Ok(None),
+        }
+        let (Value::Pi(_, i, dom, want_cod, _), Value::Pi(_, j, _, have_cod, _)) = (want, have)
+        else {
+            return Ok(None);
+        };
+        if i != j {
+            return Ok(None);
+        }
+        let x = cx.var_at(level, &dom);
+        want = force(&g, want_cod.apply(&g, x.clone())?)?;
+        have = force(&g, have_cod.apply(&g, x)?)?;
+        level += 1;
+    }
+}
+
 /// Whether `shown` is one bracketed group, `(r, Nat)`: its first bracket
 /// closes at its end.
 fn bracketed(shown: &str) -> bool {
@@ -3367,6 +3416,9 @@ struct ParamSlot {
     /// each parameter before this one, which the context doesn't have. Read
     /// back with the context's own count, `ty` has variables out of scope.
     level: usize,
+    /// Whether only an argument that names it goes to it: one with a
+    /// default, where [`call_param_types_at`] has looked.
+    by_name: bool,
 }
 
 /// The parameters of a function of type `ty`, up to the first stage (a
@@ -3386,6 +3438,7 @@ fn pi_slots(cx: &Ctx, mut ty: Value) -> Result<Vec<ParamSlot>> {
                     explicit: !icit.is_implicit(),
                     ty: (*dom).clone(),
                     level,
+                    by_name: false,
                 });
                 ty = cod.apply(&g, cx.var_at(level, &dom))?;
                 level += 1;
@@ -3419,6 +3472,7 @@ fn ctor_slots(cx: &Ctx, d: DataId, c: usize, params: Option<&[Value]>) -> Result
             explicit: !ctor.implicit.get(k).copied().unwrap_or(false),
             ty,
             level: level + data.params().len() + k,
+            by_name: false,
         });
         env.push(Value::var_unmarked(level + data.params().len() + k));
     }
@@ -3441,7 +3495,7 @@ fn param_types<'a>(
             .iter()
             .find(|s| s.explicit == want_explicit && *s.name == *name.text)
     };
-    let mut filled = vec![false; explicit.len()];
+    let mut filled: Vec<bool> = explicit.iter().map(|s| s.by_name).collect();
     if let Some(k) = taken
         && k < filled.len()
     {
@@ -3578,16 +3632,27 @@ struct ParamType {
     binders: Vec<Name>,
 }
 
-/// [`call_param_types`], each type with its scope.
+/// [`call_param_types`], each type with its scope, and a parameter with a
+/// default taken only by an argument that names it, as a call takes it.
 fn call_param_types_at(
     cx: &Ctx,
     head: &Expr,
     args: &[&Expr],
     extra: usize,
 ) -> Result<Option<Vec<Option<ParamType>>>> {
-    let Some(call) = call_slots(cx, head)? else {
+    let Some(mut call) = call_slots(cx, head)? else {
         return Ok(None);
     };
+    let defaults = match head {
+        Expr::Var(name) => crate::defaults::of_name(cx, &name.text),
+        Expr::Field(recv, field, _) => crate::dot::target_place(cx, recv, field)?
+            .and_then(|(f, _)| crate::defaults::of_head(cx, &Term::Def(f))),
+        _ => None,
+    };
+    for (slot, defaulted) in (call.slots.iter_mut()).zip(defaults.iter().flat_map(|d| &d.defaulted))
+    {
+        slot.by_name = *defaulted;
+    }
     let names: Vec<Name> = (call.outer.iter())
         .chain(call.slots.iter().map(|s| &s.name))
         .cloned()

@@ -69,6 +69,54 @@ Numbers need one decision each. A JSON number read by JavaScript is a float, exa
 
 A moment and a day need none: an `Instant` field is written `"2026-12-24T14:08:01Z"` and a `Date` field `"2026-12-24"`, and a body with anything else there is refused with a message such as `arriveBy: expected a day such as "2026-12-24", found "tomorrow"`. [`order-placed-at.sw`](../../examples/accept/order-placed-at.sw) is a small service with both.
 
+**One of a few words.** `@[json]` on a type whose constructors have no fields writes `{"tag":"Mechanic"}`. For the plain word, `"mechanic"`, say once what each value's word is ([examples/crew.sw](examples/crew.sw)):
+
+<!-- snippet: crew.sw#role -->
+```stitchwort
+--| What somebody may do in the workshop.
+type Role = | Owner | Mechanic | Visitor
+
+--| The word for each role.
+def Role.spelling: Spelling Role :=
+  Spelling.of (match
+    | Owner => "owner"
+    | Mechanic => "mechanic"
+    | Visitor => "visitor")
+```
+
+`Spelling.of` takes a function from the type to its words. A role left out is a missing case of the `match`, and two roles with one word are an error that names the word, so reading always gives back what was written. Nothing converts by itself: `instance Role.json` asks for the JSON form. Without that line, the error about a field of type `Role` shows it, and the spelling too if there is none.
+
+<!-- snippet: crew.sw#json -->
+```stitchwort
+instance Role.json: Json.Codec Role := Role.spelling.json
+
+@[json]
+type Invitation = { name: Text, role: Role }
+
+test "a role is its word in JSON, and another word is refused" :=
+  Json.encodeText ({ name = "ada", role = Mechanic }: Invitation) == "{\"name\":\"ada\",\"role\":\"mechanic\"}"
+    ∧ (Json.decodeText "{\"name\":\"ada\",\"role\":\"boss\"}": Result Invitation Json.Error).mapError (.message)
+      == Err "role: expected \"owner\", \"mechanic\" or \"visitor\", found \"boss\""
+```
+
+A map by role, `Map Role SafeNat`, is an object with the words as its keys, `{"mechanic":3,"owner":1}`, after one more line: `instance Role.jsonKey: Json.Key Role := Role.spelling.jsonKey`.
+
+The same spelling is a query parameter or a segment of the address, with `Hole.spelled`. `/members?role=boss` is a 400 with the message `role: expected "owner", "mechanic" or "visitor", got 'boss'`:
+
+<!-- snippet: crew.sw#query -->
+```stitchwort
+def Paths.members: Path (Option Role) := Path.from "members" |> .query (Hole.spelled "role" Role.spelling)
+
+def membersWith (role: Option Role): {Sql Crew, Fail} List Member :=
+  let all := Members.table.all
+  let wanted := match role with
+    | None => all
+    | Some role => all |> .where .role (Sql.is role)
+  (wanted |> .orderBy .id).fetch
+```
+
+[Chapter 14](14-a-service-with-a-database.md#a-column-of-a-few-words) makes it a column too.
+
 ### The rules
 
 The rules are ordinary functions and types, with no HTTP in them.
@@ -160,7 +208,12 @@ Each hole after the first makes a pair, so the values of three nest to the left:
 
 <!-- snippet: asks.sw#asks -->
 ```stitchwort
-type ParcelsAsk = { zone: Nat, postcode: Option Text, limit: Option Nat, skip: Option Nat }
+type ParcelsAsk = {
+  zone: Nat,
+  postcode: Option Text,
+  limit: Option Nat,
+  skip: Option Nat
+}
 
 def Paths.parcels: Path ParcelsAsk :=
   Path.of (zone postcode limit skip => { zone, postcode, limit, skip })
@@ -172,9 +225,8 @@ def Paths.parcels: Path ParcelsAsk :=
     |> .query .skip (Hole.nat "skip")
     |> .path
 
-def routes: Http.Routes e := [
-  Route.on Get Paths.parcels (ask => Http.ok "zone ${ask.zone}, ${ask.limit.getOrElse 20} at most")
-]
+def routes: Http.Routes e :=
+  [Route.on Get Paths.parcels (ask => Http.ok "zone ${ask.zone}, ${ask.limit.getOrElse 20} at most")]
 ```
 
 The handler takes the record, and a link is written from one:
@@ -315,7 +367,7 @@ The answers `curl` showed are held by tests too, byte for byte: the example file
 
 A request's body may be 1 MiB; a longer one is a 413. A service that takes bigger ones says so: `Http.serve (port := port ()) routes (settings := { limits = { body = 10 * 1048576 } })`. With a body over 1 MiB `curl` asks before it sends (`Expect: 100-continue`), as other clients may. The server answers that itself: `100 Continue`, or the 413 at once, with none of the body sent. No handler hears of it.
 
-The server prints one line when it starts, and one for each 500: the method, the path and the failure's message, which the client isn't told. This service has no handler that fails, so it never prints the second. What it refuses before any route is looked at, it says nothing of: a body too long, a request that isn't well formed or didn't arrive in time. To have those in the log, give `unread`, which gets the status and the reason and none of the request: `Http.serve routes (unread := refusal => IO.print "${refusal.status.code} ${refusal.reason}")` prints `413 the body is over 1048576 bytes`.
+The server prints one line when it starts, and one for each 500: the method, the path and the failure's message, which the client isn't told. This service has no handler that fails, so it never prints the second. What it refuses before any route is looked at, it says nothing of: a body too long, a request that isn't well formed or didn't arrive in time. To have those in the log, give `unread`: `Http.serve routes (unread := refused => IO.print refused.line)` prints `413 POST /quotes: the body is over 1048576 bytes`. It gets the status, the reason and, where the request's first line could be read, the method and the path (`refused.asked`), never the query or a header.
 
 ## Handlers that do more
 

@@ -1204,7 +1204,7 @@ fn lifted(
 /// The name of a `match`'s equation when the source doesn't name it and a
 /// decision's proofs are carried along it ([`Transport`]). No source can
 /// name it.
-const TESTED: &str = "%tested";
+pub(crate) const TESTED: &str = "%tested";
 
 /// An expression scrutinee, elaborated in the `match`'s context.
 #[derive(Clone)]
