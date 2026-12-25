@@ -309,7 +309,7 @@ Stop the service (Ctrl-C; it prints `stopped`) and start it again with the same 
 
 - One request at a time, as in chapter 12. That is also why a handler can read the desk, decide and save without anything coming between: no other request runs meanwhile.
 - The whole file is written on every change, so each change costs a write of everything the desk knows.
-- The key is compared with `==`, which stops at the first character that differs, so the time it takes says something about how much of a guess was right. The library has no comparison that takes the same time whatever the guess.
+- The key is compared with `==`, which stops at the first character that differs, so the time it takes says something about how much of a guess was right. `Crypto.sameBytes` (chapter 6, "A type that is never shown") is the comparison for a service that strangers can reach.
 - One key for everyone: the service doesn't know who is asking.
 - A tool can't be given back, and a loan has no due date. The desk counts what is out and nothing more.
 - The theorem about lending is about `Desk.lend` alone. That the handlers call it, and save what it gives, is what the tests check. `lookingWritesNothing` is about every request, but only says that a `GET` leaves the file alone.
