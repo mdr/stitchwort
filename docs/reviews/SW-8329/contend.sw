@@ -5,8 +5,9 @@
 --
 -- IDLE is how long the copy is idle after each, on average, in
 -- milliseconds: a random time up to twice that. START is when to begin,
--- in seconds since 1970, so that copies begin together. For each transaction it prints how it ended (`saved` or
--- `out`) and how long it took in microseconds.
+-- in seconds since 1970, so that copies begin together. For each
+-- transaction it prints how it ended (`saved` or `out`) and how long it
+-- took in microseconds.
 import Std (
   Bytes,
   Clock,

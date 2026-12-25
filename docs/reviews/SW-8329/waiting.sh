@@ -44,7 +44,7 @@ for tries in "$@"; do
   done
   echo "  POST /stay, refused for good: $(time_of POST stay), $(time_of POST stay), $(time_of POST stay)"
   time_of POST fight > "$work/fight" & fight=$!
-  sleep 0.01
+  sleep 0.03
   asked=$(date +%s%N); kill -TERM $service; wait $service; ended=$?
   echo "  asked to stop during a fight: ended with $ended after $((($(date +%s%N) - asked) / 1000000)) ms; the fight: $(wait $fight; cat "$work/fight")"
   grep 'busy\|asked' "$work/out" | tail -1 | sed 's/^/  the log: /'

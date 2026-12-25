@@ -66,10 +66,10 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --| (connecting, then signing in) and `replyWithin` twice over (the two
 --| answers of the check below) at worst. What had not reached the server,
 --| or can't have been saved, is then sent again by the handler itself,
---| three times in all at most, within `tries`: a statement on a connection found closed before
---| anything was sent, a read outside a transaction, and a transaction
---| whose `COMMIT` had not been sent (the server rolled it back), from its
---| beginning. Never a `COMMIT` whose answer was lost, nor a write outside
+--| three times in all at most, within `tries`: a statement on a
+--| connection found closed before anything was sent, a read outside a
+--| transaction, and a transaction whose `COMMIT` had not been sent (the
+--| server rolled it back), from its beginning. Never a `COMMIT` whose answer was lost, nor a write outside
 --| a transaction that may have been received.
 --|
 --| **Every connection is checked** before it is used, the first and each
@@ -617,10 +617,14 @@ def Sql.Live.beginning
 --| Runs `prog` with its [`Sql`] operations performed on the PostgreSQL
 --| server of `settings`, over one connection at a time, closed when
 --| `prog` ends. `tries` is how many times in all a transaction, or a
---| statement outside one, is sent before giving up; 0 is read as 1. From
---| the third on, a short random wait goes before the next
---| ([`Sql.Live.longest`]). What isn't known to be a conflict is tried
---| three times at most ([`Sql.Live.worthAnother`]).
+--| statement outside one, is sent before giving up at a conflict with
+--| another; 0 is read as 1. Two other cases stop at three, whatever
+--| `tries` says: a constraint's refusal that may be a conflict and may
+--| stay, and a lost connection. From the third conflict on, a short
+--| random wait goes before the next try ([`Sql.Live.longest`]). A wait
+--| holds up everything this copy of the program does, other requests
+--| included, so a transaction that conflicts often is better made shorter
+--| than given more tries.
 --|
 --| Every connection is checked before it is used ([`Sql.Door.connect`]):
 --| it must be serializable, with its times in UTC, and the live tables must be `schema`'s by
