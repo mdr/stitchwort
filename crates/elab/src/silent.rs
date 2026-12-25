@@ -95,13 +95,19 @@ pub(crate) fn under<T>(
 /// no name. It would where `expr` is read as a proposition there too, and
 /// not where it is a `Bool`, which tells it nothing: a test of type `Bool`,
 /// whose `prop` is `test = True`, and what is a proposition only where one
-/// is wanted, a connective or a membership.
+/// is wanted, an `||` or a negation. A membership is one, `x ∉ c` too, and
+/// so is an `&&` with a side that is.
 pub(crate) fn known_without_name(cx: &Ctx, expr: &Expr, prop: &Term) -> bool {
     let expr = unbracketed(expr);
-    match expr {
-        Expr::Binary(BinOp::In, ..) => false,
-        _ if crate::logic::classify(cx, expr).is_some() => false,
-        _ => {
+    if crate::membership::is_membership(cx, expr) {
+        return true;
+    }
+    match (crate::logic::classify(cx, expr), prop.strip_loc()) {
+        (Some(Logic::And(a, b)), Term::Data(_, sides)) if sides.len() == 2 => {
+            known_without_name(cx, a, &sides[0]) || known_without_name(cx, b, &sides[1])
+        }
+        (Some(_), _) => false,
+        (None, prop) => {
             let is_true = |side: &Term| {
                 matches!(side, Term::Ctor(d, c, _)
                     if cx.g().env.registry().ctor(Builtin::True) == Some((*d, *c)))
