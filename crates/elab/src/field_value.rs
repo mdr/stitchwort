@@ -43,10 +43,13 @@ use std::rc::Rc;
 
 use stitchwort_core::value::{Closure, Head, force};
 use stitchwort_core::{DataId, DefId, Icit, ProofMark, Term, Value};
-use stitchwort_syntax::ast::{Alt, Expr, MatchKind, Name, NodeId, Pattern, SECTION, Scrutinee};
+use stitchwort_syntax::ast::{
+    Alt, Expr, MatchKind, Mode, Name, NodeId, Pattern, SECTION, Scrutinee,
+};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::check::{Arg, Ctx, Result, check, infer, insert};
+use crate::lint::strip_brackets;
 use crate::{Elaborator, Global};
 
 /// The library's function that joins two fields, by its full name.
@@ -929,7 +932,7 @@ fn find_part_made(
             return Ok(Some(part_made(
                 cx,
                 called,
-                (parameter, arg.span()),
+                (parameter, arg),
                 (d, field_of),
                 field,
                 &waits,
@@ -954,15 +957,15 @@ fn find_part_made(
         let piped = match arg {
             Expr::Pipe(value, _) | Expr::Field(value, ..) => {
                 let waits = waits_of(cx, value, None).ok().flatten();
-                waits.map(|found| (value.span(), found))
+                waits.map(|found| (&**value, found))
             }
             _ => None,
         };
-        let (span, (d, waits)) = piped.unwrap_or((arg.span(), whole));
+        let (part, (d, waits)) = piped.unwrap_or((arg, whole));
         return Ok(Some(part_made(
             cx,
             called,
-            (parameter, span),
+            (parameter, part),
             (d, field_of),
             field,
             &waits,
@@ -1031,13 +1034,173 @@ fn still_takes(
     Ok(None)
 }
 
-/// The error at the argument for `parameter`, written at `span`, of a call
-/// of `called`: it still takes `waits`, and the section at `field` needs
+/// A value made in steps, `Path.of (team limit => { team, limit }) |> .hole
+/// .team (…) |> .query .limit (…)`: a call of `maker` with a lambda, then
+/// steps that each may name a field.
+struct Steps<'a> {
+    maker: &'a Expr,
+    /// The lambda's parameters.
+    params: Vec<&'a str>,
+    /// The field each step names, the last word of `.weight.grams`.
+    fields: Vec<&'a str>,
+}
+
+impl<'a> Steps<'a> {
+    /// The steps `expr` is written in, or `None` if it isn't such a value.
+    fn of(expr: &'a Expr) -> Option<Steps<'a>> {
+        let mut fields = Vec::new();
+        let mut e = strip_brackets(expr);
+        loop {
+            let (step, before) = match e {
+                Expr::Pipe(value, f) => (&**f, &**value),
+                // `value.step (.field)`, the same with dots.
+                _ => match spine_of(e).0 {
+                    Expr::Field(value, ..) if reads_of(value, SECTION).is_none() => (e, &**value),
+                    _ => break,
+                },
+            };
+            // `Path.of f` is a name with a dot in it, not a step.
+            if let Expr::Var(_) = strip_brackets(before) {
+                break;
+            }
+            let call = match step {
+                Expr::Lam(params, body, _) if params.len() == 1 && params[0].text == SECTION => {
+                    &**body
+                }
+                _ => step,
+            };
+            fields.extend(spine_of(call).1.into_iter().filter_map(|arg| {
+                let Expr::Lam(params, body, _) = strip_brackets(arg) else {
+                    return None;
+                };
+                let section = params.len() == 1 && params[0].text == SECTION;
+                section.then(|| steps(body)?.last().map(|name| name.text.as_str()))?
+            }));
+            e = strip_brackets(before);
+        }
+        let (maker, args) = spine_of(e);
+        let [make] = args[..] else {
+            return None;
+        };
+        let mut params = Vec::new();
+        let mut make = strip_brackets(make);
+        loop {
+            make = match make {
+                Expr::Lam(names, body, _) => {
+                    params.extend(names.iter().map(|name| name.text.as_str()));
+                    body
+                }
+                Expr::TypedLam(name, Mode::Explicit, _, body, _) => {
+                    params.push(name.text.as_str());
+                    body
+                }
+                _ => break,
+            };
+        }
+        fields.reverse();
+        Some(Steps {
+            maker,
+            params,
+            fields,
+        })
+    }
+
+    /// The parameters no step names, where the names tell: every field named
+    /// is a parameter's name, once.
+    fn left_out(&self) -> Option<Vec<&'a str>> {
+        let twice = |names: &[&str]| (1..names.len()).any(|i| names[i..].contains(&names[i - 1]));
+        if self.fields.is_empty()
+            || twice(&self.params)
+            || twice(&self.fields)
+            || !self.fields.iter().all(|field| self.params.contains(field))
+        {
+            return None;
+        }
+        let left: Vec<&str> = (self.params.iter().copied())
+            .filter(|param| !self.fields.contains(param))
+            .collect();
+        (!left.is_empty()).then_some(left)
+    }
+
+    /// Why the type names other parameters than those left out.
+    fn order_note(&self) -> String {
+        let to = match self.maker {
+            Expr::Var(name) => format!(" given to `{}`", name.text),
+            _ => String::new(),
+        };
+        format!(
+            "the function{to} is given its values in the order of its parameters, {}, whatever \
+             the steps name, so the type shows the last as still to come",
+            quoted(&self.params)
+        )
+    }
+}
+
+/// An application's head and its arguments, without the elaborator's
+/// reading of named ones.
+fn spine_of(expr: &Expr) -> (&Expr, Vec<&Expr>) {
+    let mut args = Vec::new();
+    let mut head = expr;
+    while let Expr::App(f, arg) = head {
+        args.push(&**arg);
+        head = f;
+    }
+    args.reverse();
+    (head, args)
+}
+
+/// The names quoted, `` `a`, `b` and `c` ``.
+fn quoted(names: &[&str]) -> String {
+    let names: Vec<String> = names.iter().map(|name| format!("`{name}`")).collect();
+    crate::opaque::join_and(&names, "and")
+}
+
+/// `e`, the error that the whole of `expr` isn't of the type expected, said
+/// better where `expr` is made in steps and one is missing. The steps give
+/// the function its values in order, so its type shows the *last*
+/// parameters as still to come, whichever step was left out; which one it
+/// was is told by the fields the steps name.
+///
+/// Only the words change, and only where the value is seen to wait for as
+/// many values as there are parameters that no step names.
+#[inline(never)]
+pub(crate) fn step_left_out(cx: &mut Ctx, expr: &Expr, mut e: Diagnostic) -> Diagnostic {
+    if crate::undo::fatal(&e)
+        || e.labels
+            .first()
+            .is_none_or(|label| label.span != expr.span())
+    {
+        return e;
+    }
+    let Some(made) = Steps::of(expr) else {
+        return e;
+    };
+    let Some(left) = made.left_out() else {
+        return e;
+    };
+    let waits = match waits_of(cx, expr, None) {
+        Ok(Some((_, waits))) if waits.values.len() == left.len() => waits,
+        _ => return e,
+    };
+    e.message = format!("no step gives {}", quoted(&left));
+    let last: Option<Vec<&str>> = waits
+        .values
+        .iter()
+        .map(|(name, _)| name.as_deref())
+        .collect();
+    if last.is_some_and(|last| last != left) {
+        e = e.with_note(made.order_note());
+    }
+    e
+}
+
+/// The error at the argument for `parameter`, written `arg`, of a call of
+/// `called`: it still takes `waits`, and the section at `field` needs
 /// the record it would be when done.
 fn part_made(
     cx: &Ctx,
     called: DefId,
-    (parameter, span): (&Parameter, Span),
+    (parameter, arg): (&Parameter, &Expr),
     (d, field_of): (DataId, DataId),
     field: Span,
     waits: &Waits,
@@ -1053,15 +1216,30 @@ fn part_made(
             None => format!("a `{ty}`"),
         })
         .collect();
+    // The parameters no step names, where they aren't those the type shows.
+    let made = Steps::of(arg);
+    let left = made
+        .as_ref()
+        .and_then(Steps::left_out)
+        .filter(|left| left.len() == waits.values.len());
+    let known = left.is_some();
+    let last = waits.values.iter().map(|(name, _)| name.as_deref());
+    let earlier = made
+        .as_ref()
+        .zip(left)
+        .filter(|(_, left)| !last.eq(left.iter().map(|name| Some(*name))));
     let error = Diagnostic::error(
         "E-NOT-A-FIELD",
-        format!(
-            "{subject} still waits for {}",
-            crate::opaque::join_and(&values, "and")
-        ),
+        match &earlier {
+            Some((_, left)) => format!("{subject} isn't given {}", quoted(left)),
+            None => format!(
+                "{subject} still waits for {}",
+                crate::opaque::join_and(&values, "and")
+            ),
+        },
     )
     .with_label(
-        span,
+        arg.span(),
         format!(
             "this has type `{}`: a function where `{}` needs a record",
             waits.ty,
@@ -1072,6 +1250,16 @@ fn part_made(
     let Some(step) = step_of(cx, d, field_of) else {
         return error;
     };
+    if let Some((made, left)) = earlier {
+        let steps: Vec<String> = (left.iter())
+            .map(|name| format!("`|> .{step} (.{name})`"))
+            .collect();
+        return error.with_note(format!(
+            "add {}, in its place: {}",
+            crate::opaque::join_and(&steps, "and"),
+            made.order_note()
+        ));
+    }
     let steps: Option<Vec<String>> = (waits.values.iter())
         .map(|(name, _)| Some(format!("|> .{step} (.{})", name.as_ref()?)))
         .collect();
@@ -1082,7 +1270,10 @@ fn part_made(
             steps.join(" ")
         );
     }
-    note += ". Values are given in the function's order, so the one left out may be an earlier one";
+    if !known {
+        note +=
+            ". Values are given in the function's order, so the one left out may be an earlier one";
+    }
     error.with_note(note)
 }
 
