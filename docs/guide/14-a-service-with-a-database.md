@@ -1013,7 +1013,7 @@ One more, about rows in no order: the model gives them in one order throughout a
 
 ## What isn't there
 
-- A column holds text, whole numbers, truth values, moments (`timestamptz`, an `Instant`) or days (`date`, a `Date`), of the years 1 to 9999 and in UTC. There are no decimals, no `uuid`, no `json`, and no `timestamp` without a zone. `schema` leaves a column of another type out of the schema file and says so, and the service can't use it. If such a column must be given and has no default, the service refuses to start.
+- A column holds text, whole numbers, truth values, moments (`timestamptz`, an `Instant`) or days (`date`, a `Date`), of the years 1 to 9999 and in UTC. There are no decimals, no `uuid`, no `json`, and no `timestamp` without a zone. `schema` leaves a column of another type, or one that the database generates, out of the schema file and says so, and the service can't use it. If such a column must be given and has no default, the service refuses to start.
 - No count of the rows an update or a delete changed, only whether there were any (`setExisting`, `deleteExisting`). For the number, ask for `.total Sql.count` first, in the same transaction.
 - One connection, and one request at a time, as in chapters 12 and 13. To answer more at once, run more copies.
 - An add makes one number, and answers nothing else. Two rows that each need one are two adds in one `Sql.transaction`.
