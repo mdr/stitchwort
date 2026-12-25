@@ -100,6 +100,12 @@ pub(crate) const SHARED_WRITE: &str = "shared.write";
 /// is given as one step, with nobody else in between.
 pub(crate) const SHARED_WHOLE: &str = "shared.whole";
 
+/// `@[audit.byWord]`, in the standard library only: a value of the type, or
+/// a call of the definition, pairs a text sent to something outside with
+/// what the author says it means. `stitchwort audit` lists the definitions
+/// of a program that make one ([`crate::library::LibraryIndex::by_word`]).
+pub(crate) const BY_WORD: &str = "audit.byWord";
+
 /// One attribute the compiler knows.
 #[derive(Clone, Copy)]
 pub(crate) struct Spec {
@@ -288,6 +294,14 @@ pub(crate) const REGISTRY: &[Spec] = &[
         argument: "WHAT",
         doc: "the definition runs the computation it is given as one step on what the string \
               names: nobody else comes in between",
+    },
+    Spec {
+        name: BY_WORD,
+        targets: &[Target::DataType, Target::Record, Target::Definition],
+        argument: "",
+        doc: "in the standard library only: what a value of the type, or a call of the \
+              definition, sends and what it means are paired by its author's word, so \
+              `stitchwort audit` lists the definitions of a program that make one",
     },
     Spec {
         name: "js.optional",
@@ -734,6 +748,9 @@ impl Elaborator {
             Place::Target(Target::Definition)
         };
         let checked = check(attrs, place)?;
+        if let Some((a, _)) = checked.get(BY_WORD) {
+            self.by_word_allowed(a)?;
+        }
         Ok(DefinitionAttributes {
             no_receiver: checked.get(NO_RECEIVER).is_some(),
             tailrec: checked.get(TAILREC).map(|(a, _)| a.span),
@@ -752,6 +769,18 @@ impl Elaborator {
                 .into_iter()
                 .find_map(|tag| checked.get(tag).map(|(_, arg)| (tag, arg.to_string()))),
         })
+    }
+
+    /// `E-ATTRIBUTE` for `@[audit.byWord]` written outside the library.
+    fn by_word_allowed(&self, a: &Attribute) -> Result<()> {
+        if self.unit.loading_prelude {
+            return Ok(());
+        }
+        Err(Diagnostic::error(
+            "E-ATTRIBUTE",
+            format!("only the standard library can use `{BY_WORD}`"),
+        )
+        .with_label(a.span, "here"))
     }
 
     /// A local definition's attributes: only `tailrec` applies. Where
@@ -798,6 +827,23 @@ impl Elaborator {
                 .with_label(a.span, "here"));
             }
             return Ok(());
+        }
+        // Read from the library's source when an audit asks; like a mark, it
+        // says nothing about JavaScript.
+        let is_word = |a: &Attribute| a.name.text == BY_WORD;
+        if !*interface && let Some(a) = attrs.iter().find(|a| is_word(a)) {
+            let place = if *record {
+                Place::Record
+            } else {
+                Place::Target(Target::DataType)
+            };
+            check(attrs, place)?;
+            self.by_word_allowed(a)?;
+            let mut rest = decl.clone();
+            if let Decl::Data { attrs, .. } = &mut rest {
+                attrs.retain(|a| !is_word(a));
+            }
+            return self.data_attributes(&rest, d);
         }
         let marked = attrs.iter().any(is_mark)
             || ctors.iter().any(|c| {

@@ -35,6 +35,7 @@ use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
 use stitchwort_core::collections::HashMap;
+use stitchwort_core::{DataId, DefId};
 use stitchwort_syntax::ast::{Decl, Expr, Module};
 use stitchwort_syntax::{
     Diagnostic, FileId, Severity, SourceMap, Span, parse_module_recovering, parse_module_within,
@@ -241,6 +242,23 @@ impl LibraryIndex {
                 crate::marks::declare(file.module());
             }
         }
+    }
+
+    /// The full names of the types and definitions the library marks
+    /// `@[audit.byWord]`. Only a file that writes it is parsed for it.
+    fn by_word(&self) -> Vec<String> {
+        let marked = crate::attributes::BY_WORD;
+        (self.files.iter())
+            .filter(|file| file.text.contains(marked))
+            .flat_map(|file| &file.module().decls)
+            .filter_map(|decl| match decl {
+                Decl::Data { attrs, name, .. } | Decl::Signature { attrs, name, .. } => {
+                    (attrs.iter().any(|a| a.name.text == marked))
+                        .then(|| format!("Std.{}", name.text))
+                }
+                _ => None,
+            })
+            .collect()
     }
 
     /// The index of a core and library files given as text, for tests of
@@ -1510,6 +1528,21 @@ impl Elaborator {
         if let Some(index) = self.library_index() {
             index.declare_marks();
         }
+    }
+
+    /// What the library marks `@[audit.byWord]` and has loaded: the types
+    /// whose values, and the definitions whose calls, pair a text sent
+    /// outside with a meaning by their author's word.
+    pub fn by_word(&self) -> (Vec<DataId>, Vec<DefId>) {
+        let (mut datas, mut defs) = (Vec::new(), Vec::new());
+        for name in self.library_index().map_or(Vec::new(), |i| i.by_word()) {
+            match self.scope.get(&name) {
+                Some((Global::Data(d), _)) => datas.push(d),
+                Some((Global::Def(id), _)) => defs.push(id),
+                _ => {}
+            }
+        }
+        (datas, defs)
     }
 
     /// Whether the core or a library file declares the full name `path`,

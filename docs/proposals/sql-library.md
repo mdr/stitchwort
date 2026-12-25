@@ -1129,6 +1129,13 @@ every definition the theorem mentions. A theorem about a meaning that is
 a parameter (the library's own `Sql.Meant.fetchOnModel`) rests on none.
 It is a note, not a failure: there is no allowlist of meanings.
 
+The other records that hold SQL text beside a function (`Sql.Order`,
+`Sql.Reading`, `Sql.Write`) are listed too when a program builds one by
+hand (SW-8382). Which they are is said on their declarations,
+`@[audit.byWord]`, and so for the functions that are given both
+(`Sql.Checked.meaning`, `Sql.Reading.unordered`). A table's own
+definition is the program's model and is taken at its word.
+
 ## A key the database makes (SW-8004)
 
 **The problem.** Until now the caller gave a new row's number, which no

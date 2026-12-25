@@ -542,7 +542,7 @@ theorem finishedAnswers ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (
 audited 2 theorems: 0 failed, 0 with warnings, 2 passed
 ```
 
-The meaning given to an SQL text is named under each theorem that mentions it: if `latest`'s function and its text disagree, the theorem is about the function. Here that route only reads, so the rule would survive it. With no names, `audit workshop.sw` goes over every theorem, and adds what `main` can do and which library functions the runtime runs as its own code ([chapter 12](12-write-a-service.md)).
+The meaning given to an SQL text is named under each theorem that mentions it: if `latest`'s function and its text disagree, the theorem is about the function. Here that route only reads, so the rule would survive it. An order, condition, read or write that you build by hand from the library's records, instead of with its functions, is named the same way; a table's own definition isn't, and is taken at its word: its name and columns are compared with the database when the service starts, but not what the program calls them. With no names, `audit workshop.sw` goes over every theorem, and adds what `main` can do and which library functions the runtime runs as its own code ([chapter 12](12-write-a-service.md)).
 
 Three more things stand between the theorems and the real service:
 

@@ -530,6 +530,7 @@ def Sql.Piece.join (parts: List (List Sql.Piece)) (separator: Text): List Sql.Pi
 --| and [`Sql.column`] is the column that is. `path` is that field's name,
 --| `weight.grams` for a field of a field, and `None` where no field is
 --| known.
+@[audit.byWord]
 type Sql.Column (row: Type) (a: Type) = {
   name: Text,
   path: Option Text := None,
@@ -549,6 +550,7 @@ def Sql.column (of: FieldOf row a): Sql.Column row a :=
 --| for (`path`, as in [`Sql.Column`]), its kind and whether
 --| it may be null, the value it writes for a row, and whether a database
 --| can hold that value.
+@[audit.byWord]
 type Sql.Field (row: Type) = {
   name: Text,
   path: Option Text := None,
@@ -682,6 +684,7 @@ def Sql.Shape.with [auto stored: Sql.Stored a] (shape: Sql.Shape row (a → f)) 
 
 --| A condition on a row. Its truth has three values, as SQL's has: `None`
 --| is "unknown", which a comparison with a null gives.
+@[audit.byWord]
 type Sql.Condition (row: Type) = {
   pieces: List Sql.Piece,
   truth: row → Option Bool
@@ -708,6 +711,7 @@ def Sql.Value.isNull: (value: Sql.Value) → Bool := matches | Null
 --| beside the field it is of, `.where (.owner) (Sql.is owner)`, groups
 --| take one of their total, `.having (Sql.atLeast 5)`, and
 --| [`Sql.Test.on`] makes the condition on its own.
+@[audit.byWord]
 type Sql.Test (a: Type) = {
   pieces: (subject: Text) → List Sql.Piece,
   truth: a → Option Bool
@@ -888,6 +892,7 @@ type Sql.Clash =
 --| tables need it: `column` of the rows `rows` (the table named `table`)
 --| holds a value of `key` in `targetRows` (the table named `target`), or
 --| null.
+@[audit.byWord]
 type Sql.Link (db: Type) (from: Type) (to: Type) = {
   table: Text,
   column: Sql.Field from,
@@ -898,6 +903,7 @@ type Sql.Link (db: Type) (from: Type) (to: Type) = {
 }
 
 --| A reference as the table holding the column sees it.
+@[audit.byWord]
 type Sql.Reference (db: Type) (row: Type) = {
   column: Text,
   target: Text,
@@ -906,6 +912,7 @@ type Sql.Reference (db: Type) (row: Type) = {
 }
 
 --| A reference as the table pointed at sees it.
+@[audit.byWord]
 type Sql.Referrer (db: Type) = {
   table: Text,
   column: Text,
@@ -1189,6 +1196,7 @@ theorem Sql.Table.settleIs ∀ (table: Sql.Table db row) (state after: db) (new:
 --| [`Sql.Query.Allows`]. `tests` is what each condition asks of a row, in
 --| the order of `conditions`; `rows` doesn't read it, and the laws about a
 --| query that found nothing do ([`Sql.Query.noneFound`]).
+@[audit.byWord]
 type Sql.Query (db: Type) (row: Type) = {
   table: Text,
   columns: List Text,
@@ -1312,6 +1320,7 @@ def Sql.Step.of (pieces: List Sql.Piece): Sql.Step := { statement = Sql.Statemen
 --| library makes, and joins, it does; in one made by hand it is the
 --| author's word, and every theorem about a program that saves it leans on
 --| that.
+@[audit.byWord]
 type Sql.Write (db: Type) = {
   steps: List Sql.Step,
   apply: db → Result db Sql.Clash,
@@ -1580,6 +1589,7 @@ def Sql.Table.insert (table: Sql.Table db row) (new: row): Sql.Write db := {
 }
 
 --| A column given a new value: written `Sql.to (.owner) x`.
+@[audit.byWord]
 type Sql.Change (row: Type) = {
   name: Text,
   value: Sql.Value,

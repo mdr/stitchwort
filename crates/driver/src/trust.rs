@@ -116,10 +116,8 @@ impl Session {
             .collect();
         natives.sort_by(|a, b| a.name.cmp(&b.name));
         natives.dedup_by(|a, b| a.name == b.name);
-        let marks = Marks::of(g);
-        let meanings = (marks.reached(g, main.term()).into_iter())
-            .map(|giver| marks.describe(self, g, giver))
-            .collect();
+        let marks = Marks::of(self);
+        let meanings = marks.describe(self, g, marks.reached(g, main.term()));
         Ok(Trust {
             partial: main.partial,
             meanings,

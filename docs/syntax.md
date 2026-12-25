@@ -832,6 +832,7 @@ export type Drawing = { readonly type: string; readonly shapes: Shape[] };
 | `time "f"` | a theorem `∀ … => T ≤ g …` | `g` is `f`'s time function, `f.time`: a bound, proved for every representative of a quotient `f` computes with (see [Declared times](#declared-times-time)) |
 | `nativeTime "f"` | a definition in the standard library | it is the trusted time of `f`, a definition the runtimes replace with a native (an `Array` operation): `f.time` is what the native costs, not proved (see [Time functions](#time-functions)) |
 | `shared.read "WHAT"`, `shared.write "WHAT"`, `shared.whole "WHAT"` | a definition | for a library whose operations act on something others use at the same time, named by the string (`"the database"`): the definition reads it, writes it, or runs the computation it is given as one step on it. They change nothing a program does; `L-SPLIT-TRANSACTION` reads them. In the library: `Sql.Reading.fetch`, `Sql.Write.save` and `Sql.Add.save`, and `Sql.transaction` |
+| `audit.byWord` (no argument) | a type or a definition in the standard library | what a value of the type, or a call of the definition, sends and what it means are paired by its author's word, so `stitchwort audit` lists a program's definitions that make one (see [Auditing theorems](#auditing-theorems-stitchwort-audit)) |
 | `allow "LINT"` | a definition, an exported definition or a theorem | the lint of that name doesn't report on it; `allow` may be written once per lint (see [Lints](#lints)) |
 | `tailrec` (no argument) | a definition, an exported definition or a local definition | every recursive call of it is a tail call, so it runs as a loop on every backend (see below) |
 | `js.unboxed` (no argument) | a record without parameters with exactly one field that has a property | its field's own JS form (`string` for a `Text`), instead of an object; in TypeScript, `type T = string` (see Microtypes) |
@@ -3019,7 +3020,9 @@ The first list is everything the program can do outside itself: `IO`'s operation
     rests on the meaning `heaviest` (sql-service.sw:213) gives to the text `heaviestText`, which nothing checks against the text
 ```
 
-It is a note and never a failure. `--json` has `meanings` (each `name`, `at`, `text`) on the theorem, when there are any, and in `trust`.
+It is a note and never a failure. `--json` has `meanings` (each `name`, `at`, `text`, and `by`, the library's types and functions it is given with) on the theorem, when there are any, and in `trust`.
+
+The library's other records that hold SQL text beside a function are listed in the same way when a program builds one itself, by the constructor or by an update of another value (`{ order | said = … }`, whichever field it changes): `Sql.Expr`, `Sql.Order`, `Sql.Condition`, `Sql.Test`, `Sql.Total`, `Sql.Reading`, `Sql.Query`, `Sql.Write`, `Sql.Add` and the rest that the library marks `@[audit.byWord]` (SW-8382). So is a call of `Sql.Reading.unordered`, which is given both. What the library's own functions make (`.where`, `.ordered`, `.asFrom`) is not listed. A record made only inside a proof isn't either: the theorem says nothing of it. A table's own definition (`Sql.table`, or a `Sql.Table` built by hand) is the program's model, is taken at its word and is not listed: its name and columns are compared with the database at the start, and what the program calls them isn't.
 
 **Proof coverage, `stitchwort audit --coverage NAMESPACE...`** (SW-5447; idea 8 of [agent-languages.md](research/agent-languages.md)) reports instead of auditing: for each definition written in the namespaces (and under them; the project's, outside the library, if none are named; `Std` or `Std.List` for the library, whose own tests count), whether it is
 

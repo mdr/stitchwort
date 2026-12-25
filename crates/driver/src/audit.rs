@@ -28,6 +28,7 @@ use stitchwort_syntax::Span;
 use crate::axioms::AxiomWalk;
 use crate::counterexample::{TheoremSearch, Verdict};
 use crate::driver::Session;
+use crate::meanings::Marks;
 use crate::reliance::{ErrorPlace, Errors, GoalPlace, describe_goals};
 
 /// Every axiom there is. Today the core has one (docs/core.md, Axioms).
@@ -287,7 +288,7 @@ impl Session {
 
     /// Audits each of `theorems` (as [`theorems`] gives them).
     pub fn audit(&mut self, theorems: &[(DefId, String)], options: &Options) -> Vec<TheoremAudit> {
-        let mut walk = AxiomWalk::new();
+        let mut walk = AxiomWalk::with_marks(Marks::of(self));
         let generated = Generated::new(&self.elab.ev());
         let mut audits: Vec<TheoremAudit> = theorems
             .iter()
@@ -391,10 +392,8 @@ impl Session {
             Status::Checked => {}
         }
         audit.axioms = walk.axioms(g, id).into_iter().collect();
-        let marks = walk.marks(g);
-        audit.meanings = (walk.meanings(g, id).into_iter())
-            .map(|giver| marks.describe(self, g, giver))
-            .collect();
+        let givers = walk.meanings(g, id);
+        audit.meanings = walk.marks().describe(self, g, givers);
         let refused: Vec<&str> = (audit.axioms.iter().copied())
             .filter(|a| !options.allowed.contains(*a))
             .collect();
