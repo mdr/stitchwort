@@ -161,6 +161,7 @@ mod rewind;
 mod rewrite;
 mod unfold_path;
 mod walk;
+pub use nested_match::matches_at_end;
 pub use rewrite::{Closer, ExpandedRule, Expansion, RuleSource, expand_call, expand_file};
 pub use walk::{
     Piece as WalkPiece, WalkExpansion, expand_file as expand_walk_file,

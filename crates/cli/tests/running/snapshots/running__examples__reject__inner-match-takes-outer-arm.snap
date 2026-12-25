@@ -21,8 +21,7 @@ expression: output
     │ 
     │ Note: an arm belongs to the nearest `match` before it that isn't in brackets: put the inner `match` in brackets, `(match … with …)`, or write its arms on lines of their own, further in than the outer `match`'s
 ────╯
-try: add `| Green => ?`, `| Blue => ?`
-try: add `| Green | Blue => ?`
+try: put the inner `match` in brackets
 [E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `Some _`
 | Some _ => ?
     ╭─[ reject/inner-match-takes-outer-arm.sw:16:49 ]
@@ -37,7 +36,7 @@ try: add `| Green | Blue => ?`
     │     
     │     Note: an arm belongs to the nearest `match` before it that isn't in brackets: put the inner `match` in brackets, `(match … with …)`, or write its arms on lines of their own, further in than the outer `match`'s
 ────╯
-try: add `| Some value => ?`
+try: put the inner `match` in brackets
 [E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `Some _`
 | Some _ => ?
     ╭─[ reject/inner-match-takes-outer-arm.sw:20:49 ]
@@ -52,15 +51,28 @@ try: add `| Some value => ?`
     │     
     │     Note: an arm belongs to the nearest `match` before it that isn't in brackets: put the inner `match` in brackets, `(match … with …)`, or write its arms on lines of their own, further in than the outer `match`'s
 ────╯
-try: add `| Some value => ?`
+try: put the inner `match` in brackets
 [E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `Some _`
 | Some _ => ?
-    ╭─[ reject/inner-match-takes-outer-arm.sw:25:47 ]
+    ╭─[ reject/inner-match-takes-outer-arm.sw:25:48 ]
     │
- 25 │ ╭─▶ def needed (first second: Option Nat): Nat := match first with
+ 25 │ ╭─▶ def linedUp (first second: Option Nat): Nat := match first with
     ┆ ┆   
  27 │ ├─▶   | Some n => n
+    │ │       ───┬──        
+    │ │          ╰────────── this arm belongs to the inner `match`; it is lined up with the outer one's arms
     │ │                     
     │ ╰───────────────────── missing case: no alternative of this `match` matches `Some _`
+    │     
+    │     Note: an arm belongs to the nearest `match` before it that isn't in brackets: put the inner `match` in brackets, `(match … with …)`, or write its arms on lines of their own, further in than the outer `match`'s
 ────╯
-try: add `| Some value => ?`
+[E-NONEXHAUSTIVE] Error: missing case: no alternative of this `match` matches `Some _`
+| Some _ => ?
+    ╭─[ reject/inner-match-takes-outer-arm.sw:30:47 ]
+    │
+ 30 │ ╭─▶ def needed (first second: Option Nat): Nat := match first with
+ 31 │ ├─▶   | None => match second with | None => 0 | Some n => n
+    │ │                                                             
+    │ ╰───────────────────────────────────────────────────────────── missing case: no alternative of this `match` matches `Some _`
+────╯
+try: add `| Some value => ?`, and put the inner `match` in brackets

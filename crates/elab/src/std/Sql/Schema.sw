@@ -138,3 +138,22 @@ type Sql.Described = { name: Text, faults: Sql.Schema → List Text }
 --| The table, to be compared with a schema: `tables := [Jobs.table.described,
 --| Charges.table.described]`.
 def Sql.Table.described (table: Sql.Table db row): Sql.Described := { name = table.name, faults = table.faults }
+
+--| The tables of the schema that no table of the list is for, by name.
+def Sql.Schema.unlisted (schema: Sql.Schema) (tables: List Sql.Described): List Text :=
+  schema.tables.map .name |> .filter (name => !(tables.any (.name == name)))
+
+--| Every way the program's tables and the schema differ, in words: each listed
+--| table's [`Sql.Table.faults`], and each table of the schema that the list
+--| leaves out. So one theorem is enough for a service, and a table that is
+--| added later and forgotten in the list stops the build:
+--|
+--|     theorem tablesFit: Schema.current.faults Tables.all = [] := byDecision
+--|
+--| `Tables.all` is the list that [`Sql.overPostgres`] is given, `[Jobs.table.described,
+--| Charges.table.described]`. A program that leaves a table to others on purpose
+--| states the `faults` of each of its own instead.
+def Sql.Schema.faults (schema: Sql.Schema) (tables: List Sql.Described): List Text :=
+  tables.flatMap (.faults schema)
+    ++ (schema.unlisted tables).map (name =>
+      "the schema's table ${name} is not in the program's list of tables: add its `.described`")

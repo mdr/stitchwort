@@ -2275,6 +2275,26 @@ fn run(mut cli: Cli) -> ExitCode {
             ExitCode::from(2)
         }
         Command::Check {
+            std: true,
+            expand_repeatedly,
+            expand_walk,
+            expand_facts,
+            stdout,
+            ..
+        } if expand_repeatedly || expand_walk || expand_facts || stdout => {
+            let given = match (expand_repeatedly, expand_walk, expand_facts) {
+                (true, ..) => "--expand-repeatedly",
+                (_, true, _) => "--expand-walk",
+                (.., true) => "--expand-facts",
+                _ => "--stdout",
+            };
+            eprintln!(
+                "error: {given} is for files and for a project's namespaces, not for --std, which \
+                 writes nothing"
+            );
+            ExitCode::from(2)
+        }
+        Command::Check {
             targets,
             std: true,
             warnings,

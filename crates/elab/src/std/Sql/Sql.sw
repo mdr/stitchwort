@@ -846,6 +846,16 @@ type Sql.Unique (row: Type) = { fields: List (Sql.Field row) }
 --| The field's column as a key or a unique constraint by itself.
 def Sql.unique [auto stored: Sql.Stored a] (of: FieldOf row a): Sql.Unique row := { fields = [Sql.field of] }
 
+--| Two of the row's fields together as one constraint, or more with `more`:
+--| `Sql.uniqueAll (.item, .room)` for SQL's `unique (item, room)`. Two rows
+--| clash when all the columns are the same in both. For a third column and
+--| any after it, `(more := [Sql.field .shelf])`. The columns are in the order
+--| the schema has them. [`Sql.Table.withUniqueAll`] puts one on a table.
+def Sql.uniqueAll [auto first: Sql.Stored a] [auto second: Sql.Stored b]
+    (of: (FieldOf row a, FieldOf row b)) (more: List (Sql.Field row) := []):
+    Sql.Unique row :=
+  { fields = [Sql.field of.fst, Sql.field of.snd, ..more] }
+
 --| The names of the constraint's columns.
 def Sql.Unique.columns (unique: Sql.Unique row): List Text := unique.fields.map .name
 
@@ -1083,7 +1093,8 @@ def Sql.Columns.finish (shape: Sql.Shape row row) [auto whole: Sql.Shape.Whole r
 --|
 --| Its columns are those of the row's record, which is marked `@[sql]`.
 --| `[columns := …]` gives them by hand ([`Sql.Shape.columns`]). More
---| is added with pipes: [`Sql.Table.withUnique`], [`Sql.Table.withMade`],
+--| is added with pipes: [`Sql.Table.withUnique`],
+--| [`Sql.Table.withUniqueAll`], [`Sql.Table.withMade`],
 --| [`Sql.Table.refersBy`], [`Sql.Table.referredToBy`]. A model that
 --| is no record, or a key of several columns, is written as the record
 --| `Sql.Table` itself.
@@ -1103,6 +1114,27 @@ def Sql.table [auto columns: Sql.Columns row] [auto stored: Sql.Stored k] (rows:
 --| The table with another column no two rows may share.
 def Sql.Table.withUnique [auto stored: Sql.Stored a] (table: Sql.Table db row) (of: FieldOf row a): Sql.Table db row :=
   { table | unique = table.unique ++ [Sql.unique of] }
+
+--| The table with several columns that no two rows may share together, SQL's
+--| `unique (item, room)`: an item may be in many rows and a room too, but an
+--| item is in a room once.
+--|
+--|     Sql.table .stock (key := .id) |> .withUniqueAll (.item, .room)
+--|
+--| A third column and any after it go in `more`: `.withUniqueAll (.item, .room)
+--| (more := [Sql.field .shelf])`. The order is the schema's, which
+--| [`Sql.Table.faults`] compares. A row with a null in one of the columns
+--| clashes with none, as in SQL. In a proof, [`Sql.Table.sameRowAll`] says that
+--| two rows with the same values are one row.
+--|
+--| An insert, an add and a `change` that would break it are refused with
+--| `Taken`. A `set` that would is refused with `Taken` on the model only: on
+--| PostgreSQL nothing is saved either, but it is a `Fail` ([`Sql.Table.setThat`]).
+--| To move a row to other values of these columns, `change` the whole row.
+def Sql.Table.withUniqueAll [auto first: Sql.Stored a] [auto second: Sql.Stored b] (table: Sql.Table db row)
+    (of: (FieldOf row a, FieldOf row b)) (more: List (Sql.Field row) := []):
+    Sql.Table db row :=
+  { table | unique = table.unique ++ [Sql.uniqueAll of (more := more)] }
 
 --| The table with the column whose numbers the database makes: in
 --| PostgreSQL, `bigint generated always as identity`.
