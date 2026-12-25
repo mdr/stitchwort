@@ -1,6 +1,6 @@
 # PostgreSQL's own constraints in the model (SW-8230)
 
-Status: nothing here is built. One question is Matt's, at the end; the other two are settled for now.
+Status: B is built for checks (SW-8279), on the recommendation: Matt's answer to D4226, the question at the end, is still open. Exclusion constraints are as before. In the library the rule is `.withCheck` and the clash `CheckFails`; what was run on PostgreSQL is in [SW-8279](../reviews/SW-8279/checks.sh).
 
 **The problem.** A table in PostgreSQL can carry rules the library doesn't know: a check (`check (starts < ends)`) or an exclusion constraint (`exclude using gist (int8range(starts, ends) with &&)`, "no two bookings overlap"). The model saves a row that the database would refuse. So the tests say 200, the theorems speak of a saved row, and a real caller gets a 500.
 

@@ -54,7 +54,7 @@ theorem parcelsFit: Parcels.table.faults Schema.current = [] := byDecision
 | `Sql.Link db from to` | One foreign key, written once; `.out` goes in the holder's `references`, `.back` in the target's `referredBy`. |
 | `Sql.Query`, `Sql.Ordered` | `table.all`, `.where`; then `.orderBy order`, `.thenBy order`, `.limit` (an order is `column.ascending` or `column.descending`; `Sql.Ordered` is in `Join.sw` since SW-7991, one type with step 2's). Two types, so `where` after `limit` (a subquery in SQL) is a type error. `.statement` is what is sent, `.rows`/`.run` the model's answer, `.Allows state answer` every answer a database may give. |
 | `Sql.Write db` | `table.insert row`, `table.change row` (by key), `table.set [column.to x] condition`, `table.delete condition`, and `first.then second` (one transaction). `.apply: db → Result db Sql.Clash`; `.leaves` is the state afterwards, unchanged if refused. `.steps` is what is sent: each a statement, and for an insert the clash that "no row came back" means. |
-| `Sql.Clash` | `Taken table`, `Missing table column target`, `StillUsed table by column`, `CantHold table column`. |
+| `Sql.Clash` | `Taken table`, `Missing table column target`, `StillUsed table by column`, `CantHold table column`; since SW-8279 `CheckFails table check`, for a rule of one row given by `.withCheck`, which the program runs before it writes (Sql/Sql.sw, Sql/Checked.sw). |
 | `Sql.Plain a`, `Sql.Stored a` | `Plain`: a type of a column that is never null (`Text`, `Nat`, `Int`, `Bool`), with `write`, `read`, `fits` and its two laws; also `SafeNat` and `SafeInt`, whose `read` refuses a number outside their range (`OutOfRange`), and a type of the author's own, by `Sql.Plain.through` or `Sql.Stored.through`. `Stored`: a `Plain` type or an `Option` of one, with the law `read (write x).sent = Ok x`. |
 | `Sql.Shape row f`, `Sql.Shape.of`, `.with` | How a record is made from its columns, with no blank record: a constructor function, then each column in order. |
 | `Sql.Cell`, `Sql.Cell.zip` | One column of a row a database sent: name, type number, text or null. `zip` pairs a heading with a row of optional texts (the wire's rows). |
@@ -433,7 +433,7 @@ note. So:
 | An extra table, view or other relation | the library never names it | note |
 | An extra column that may be null or has a default | every statement names its columns | note |
 | A reference the schema doesn't have, or a check, that is `not enforced`; a check that is `not valid` (SW-8357) | the first two refuse nothing; the third fails aloud, for a change of an old row too | note |
-| A check on one side only | the model knows no checks either way: a write one refuses fails aloud, listed or not | note |
+| A check on one side only; a check no table declares with `.withCheck`, or one declared that the database has none of by its name (SW-8279) | a write that an undeclared check refuses fails aloud; a declared rule the program keeps itself | note |
 | An index that is not unique | changes no answer | not read |
 
 Nothing is wider than a kind (`bigint`, `text`, `boolean` are the widest

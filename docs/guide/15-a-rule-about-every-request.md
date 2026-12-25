@@ -188,7 +188,24 @@ To use the fact, `Sql.Table.sameRow` says that two jobs with one number are one 
 
 **What a foreign key says** needs no field. A table's law `deleteIntact` says that after a saved delete no row points at a removed one, and `setIntact` and `changeIntact` say it of the other writes. `Sql.Link.intactFinds` then gives the row pointed at.
 
-**What a `check` constraint says** the model doesn't know. Test it in the handler, and put it in the rule if the proof needs it.
+**What a `check` constraint says** is a fact if the table declares it with `.withCheck` ([chapter 14](14-a-service-with-a-database.md#a-rule-about-one-row)). `Bookings.table.Checked hall` says that every booking keeps every rule of the table's. Each kind of write has a law for it, and `rowKeeps` gives what one rule says of one row ([examples/hall.sw](examples/hall.sw)):
+
+<!-- snippet: hall.sw#check-laws -->
+```stitchwort
+--| A booking that was moved ends after it starts, if every booking did before.
+theorem movedChecked ∀ (hall after: Hall) (id starts: Nat) (before: Bookings.table.Checked hall)
+    (done: (startAt id starts).apply hall = Ok after):
+    Bookings.table.Checked after :=
+  Sql.Table.setChecked .id (Sql.is id) before done
+
+--| What the rule says of one of them.
+theorem inOrder ∀ (hall: Hall) (booking: Booking) (checked: Bookings.table.Checked hall)
+    (there: booking ∈ hall.bookings):
+    (booking.starts < booking.ends) = True :=
+  Bookings.table.rowKeeps "ends_after_start" checked there
+```
+
+The others are `insertChecked`, `addChecked`, `changeChecked` and `deleteChecked`. Of a row that was just saved, `insertKeepsCheck` and `changeKeepsCheck` say it with nothing known before.
 
 **A saved `setExisting`** is a saved `set`, so the laws of `set` serve for it: `(Jobs.table.setExistingSaved shop after [Sql.to .done True] ((Sql.is id).on .id) done).left`.
 
