@@ -158,6 +158,16 @@ impl KnownArms {
     pub(crate) fn clear(&self) {
         self.failed.borrow_mut().clear();
     }
+
+    /// Whether a failure now is undone and another way tried, so that nobody
+    /// reads its error: what only words one needn't be worked out.
+    pub(crate) fn failure_undone(&self) -> bool {
+        match self.fate.get() {
+            Fate::Kept => false,
+            Fate::UndoneIfUnfolded(before) => crate::unfold_path::kept() > before,
+            Fate::Undone => true,
+        }
+    }
 }
 
 /// `f`, where what it does is undone if it fails, as `fate` says.
