@@ -1,0 +1,5 @@
+import Std (Nat, Bool)
+def At (n k: Nat) (small: n < 5): Bool := n == k
+theorem a ∀ (n k: Nat) (s: n < 5): At n k s = True ∨ At n k s = False := match h: At n k _ with
+  | True => Inl byComputing
+  | False => Inr byComputing

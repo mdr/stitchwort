@@ -1,0 +1,7 @@
+import Std (Nat, Bool, Vec)
+def with' [x: Type] [p: Prop] (f: x → p) (v: x): p := f v
+def size (n: Nat) (v: Vec Nat n) (k: Nat): Bool := n == k
+theorem a ∀ (n k: Nat) (v: Vec Nat n): (n == k) = True ∨ (n == k) = False :=
+  with' (x => match h: size _ x k with
+    | True => Inl h
+    | False => Inr h) v

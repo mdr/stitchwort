@@ -1,0 +1,10 @@
+import Std (Nat, Bool, List, Option)
+def look (rows: List Nat) (left: Bool) (n: Nat): Bool := if left then n ∈ rows else n ∈ rows.reverse
+def two (n k: Nat): (Nat, Nat) := (n + k, k)
+theorem a ∀ (n k: Nat) (p: Prop) (yes: ∀ (x y: Nat) => two n k = (x, y) → p): p := match h: two _ k with
+  | (x, y) => yes x y h
+theorem b ∀ (n m k: Nat) (yes: ∀ (x y: Nat) => two n k = (x, y) → (two m k).snd = k): (two m k).snd = k := match h: two _ k with
+  | (x, y) => yes x y h
+theorem c ∀ (n m k: Nat) (p: Prop) (yes: ∀ (x y: Nat) => two n k = (x, y) → p): p :=
+  let (x, y) := two _ k
+  yes x y byComputing

@@ -1,0 +1,19 @@
+import Std (Nat, Bool, List)
+def work (n: Nat): Nat := match n with
+  | 0 => 0
+  | Succ m => Succ (work m)
+def look (left: Bool) (n m: Nat): Bool := if left then n == m else m == n
+def heavy (n: Nat): Nat := work (10) + n
+theorem a ∀ (n k: Nat): heavy n + 0 = heavy n :=
+  def upBy (i: Nat): Nat := Succ i
+  match h1: look True (n + 1) k with
+    | False => byComputing
+    | True =>
+      match h2: look True (n + 2) k with
+        | False => byComputing
+        | True =>
+          match h3: look True (n + 3) k with
+            | False => byComputing
+            | True =>
+              let same: upBy n = Succ n := byComputing
+              byComputing

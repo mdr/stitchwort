@@ -1,0 +1,11 @@
+import Std (List, Nat, Bool)
+type Loan = { book: Nat, reader: Nat }
+-- The hole is the goal's; a `byFacts` after it, in an arm and beside the
+-- `match`, needs the second check. The hole is solved again there.
+def look (left: Bool) (n: Nat): Bool := if left then n == 0 else n == 1
+theorem a ∀ (saved: Loan → Prop) (fine: Nat → Prop) (b r: Nat)
+    (rule: ∀ (new: Loan) => saved new → fine new.book) (done: saved { book = b, reader = r }):
+    (look True b = look True b ∧ fine b) ∧ fine b :=
+  (match h: look _ b with
+    | True => (byComputing, byFacts)
+    | False => (byComputing, byFacts), byFacts)

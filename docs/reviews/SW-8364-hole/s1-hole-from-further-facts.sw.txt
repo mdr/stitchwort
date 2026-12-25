@@ -1,0 +1,19 @@
+import Std (List, Nat, Bool)
+type Loan = { book: Nat, reader: Nat }
+-- The `_` is settled by the proof beside it, which `byFacts` finds only in the
+-- second check (its rule concludes a field, `fine new.book`).
+def at (n k: Nat) (ok: n = n ∧ k = k): Bool := n == k
+def on (fine: Nat → Prop) (n k: Nat) (ok: fine n): Bool := n == k
+theorem a ∀ (saved: Loan → Prop) (fine: Nat → Prop) (b r k: Nat)
+    (rule: ∀ (new: Loan) => saved new → fine new.book) (done: saved { book = b, reader = r }):
+    (b == k) = True ∨ (b == k) = False :=
+  match h: on fine _ k (byFacts: fine b) with
+    | True => Inl h
+    | False => Inr h
+-- The same with the hole left to `byFacts` alone.
+theorem b ∀ (saved: Loan → Prop) (fine: Nat → Prop) (b r k: Nat)
+    (rule: ∀ (new: Loan) => saved new → fine new.book) (done: saved { book = b, reader = r }):
+    (b == k) = True ∨ (b == k) = False :=
+  match h: on fine _ k byFacts with
+    | True => Inl h
+    | False => Inr h

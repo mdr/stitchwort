@@ -1,0 +1,4 @@
+import Std (Nat, Bool)
+def two (n k: Nat): (Nat, Nat) := (n + k, k)
+theorem a ∀ (n k: Nat): (two n k).snd = k := match h: two _ k with
+  | (x, y) => byComputing

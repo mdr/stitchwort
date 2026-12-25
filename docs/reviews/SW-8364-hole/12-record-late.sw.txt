@@ -1,0 +1,7 @@
+import Std (Nat, Bool, List)
+type Box (t: Nat → Type) (n: Nat) = { inside: t n, size: Nat }
+def use [a: Type] (n: Nat) (b: a) (k: Nat): Bool := n == k
+theorem a ∀ (t: Nat → Type) (n k: Nat) (x: t n): (n == k) = True ∨ (n == k) = False :=
+  match h: use _ { inside = x, size = n } k with
+    | True => Inl byComputing
+    | False => Inr byComputing

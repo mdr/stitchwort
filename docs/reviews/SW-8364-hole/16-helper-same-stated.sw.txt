@@ -1,0 +1,9 @@
+import Std (Nat, Bool)
+type Same (n: Nat): Nat → Prop =
+  | Itself: Same n n
+def step (b: Bool) (n: Nat): Nat := if b then n + 1 else n
+def tag (m j: Nat) (p: Same m j) (k: Nat): Bool := m == k
+theorem a ∀ (n k: Nat) (b: Bool): (step b n == k) = True ∨ (step b n == k) = False :=
+  match h: tag _ (if b then n + 1 else n) Itself k with
+    | True => Inl h
+    | False => Inr h

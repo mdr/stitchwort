@@ -1,0 +1,8 @@
+import Std (Nat, Bool)
+def At [t: Nat → Type] (n: Nat) (x: t n) (k: Nat): Bool := n == k
+theorem a ∀ (t: Nat → Type) (n m k: Nat) (x: t n): At m x k = True := match h: At _ x k with
+  | True => byComputing
+  | False => byComputing
+theorem b ∀ (t: Nat → Type) (n m k: Nat) (x: t n): At [t := t] n x k = True ∨ At [t := t] n x k = False := match h: At [t := t] _ x k with
+  | True => Inl byComputing
+  | False => Inr byComputing

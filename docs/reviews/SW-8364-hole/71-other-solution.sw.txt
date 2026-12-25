@@ -1,0 +1,15 @@
+import Std.Effect (Effects)
+import Std (Nat, Bool)
+def Fam (tag n: Nat): Type := match n with
+  | 0 => Nat
+  | Succ _ => Bool
+type RowIs (e: Effects) = | MkRow (n: Nat)
+def IsRow [e: Effects] (f: Nat → {e} Nat): Type := RowIs e
+def plain (i: Nat): Nat := i
+def run [e: Effects] (tag n: Nat) (g: () → {e} Fam tag n) (r: RowIs e) (k: Nat): Bool := tag == k
+-- the type of `v` says the `_` is `s`; the goal has the call at `t`
+theorem a ∀ (s t n k: Nat) (v: Fam s n) (pure: IsRow plain):
+    (s == k) = True ∨ (s == k) = False ∨ run t n (() => v) pure k = True :=
+  match h: run _ n (() => v) pure k with
+    | True => Inl h
+    | False => Inr (Inl h)

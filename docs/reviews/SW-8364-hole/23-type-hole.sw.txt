@@ -1,0 +1,7 @@
+import Std (Nat, Bool, List)
+theorem a: ([]: List Nat).length = 0 := match h: ([]: List _).length with
+  | 0 => byComputing
+  | Succ _ => byComputing
+theorem b ∀ (xs: List Nat): xs.length = xs.length := match h: List.length [a := _] xs with
+  | 0 => byComputing
+  | Succ _ => byComputing

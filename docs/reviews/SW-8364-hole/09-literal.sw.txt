@@ -1,0 +1,6 @@
+import Std (Nat, Bool, List, DecEq)
+def isIt [a: Type] [auto DecEq a] (x y: a): Bool := x == y
+theorem a ∀ (n: Nat): isIt n 3 = True ∨ isIt n 3 = False :=
+  match h: isIt _ 3 with
+    | True => Inl h
+    | False => Inr h

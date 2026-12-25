@@ -1,0 +1,8 @@
+import Std.Effect (Effects)
+import Std (Nat, Bool, Vec)
+def feed [x: Type] [p: Prop] (v: x) (f: x → p): p := f v
+def run [e: Effects] [t: Nat → Type] (n: Nat) (g: () → {e} t n) (k: Nat): Bool := n == k
+theorem a ∀ (n k: Nat) (v: Vec Nat n): (n == k) = True ∨ (n == k) = False :=
+  feed v (x => match h: run [t := m => Vec Nat m] _ (() => x) k with
+    | True => Inl h
+    | False => Inr h)

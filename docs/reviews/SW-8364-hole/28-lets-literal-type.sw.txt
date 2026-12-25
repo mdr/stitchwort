@@ -1,0 +1,15 @@
+import Std (Nat, Bool, Int, List)
+def pick [a: Type] (x y: a) (k: Nat): Bool := k == 0
+theorem a ∀ (k: Nat): (k == 0) = True ∨ (k == 0) = False :=
+  match h: pick [a := _] 3 4 k with
+    | True => Inl h
+    | False => Inr h
+theorem b ∀ (k: Nat): (k == 0) = True ∨ (k == 0) = False :=
+  match h: pick ([]: List _) [1] k with
+    | True => Inl h
+    | False => Inr h
+theorem c ∀ (k: Nat): (k == 0) = True ∨ (k == 0) = False :=
+  let e := []
+  match h: pick [a := List _] e [1] k with
+    | True => Inl h
+    | False => Inr h

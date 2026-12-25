@@ -1,0 +1,12 @@
+import Std.Effect (Effects)
+import Std (Nat, Bool)
+def Fam (n: Nat): Type := match n with
+  | 0 => Nat
+  | Succ _ => Bool
+def At (n: Nat) (g: () → Fam n) (k: Nat): Bool := n == k
+def feed [e: Effects] [p: Prop] (n: Nat) (f: (() → {e} Fam n) → p) (v: () → {e} Fam n): p := f v
+-- the goal has a call at m, the type says n
+theorem a ∀ (n m k: Nat) (v: Fam n) (g: () → Fam m): (n == k) = True ∨ (n == k) = False ∨ At m g k = True :=
+  feed n (c => match h: At _ c k with
+    | True => Inl h
+    | False => Inr (Inl h)) (() => v)

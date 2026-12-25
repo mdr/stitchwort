@@ -1,0 +1,8 @@
+import Std (Nat, Bool)
+type Same (n: Nat): Nat → Prop =
+  | Itself: Same n n
+def tag (m: Nat) (j: Nat) (p: Same (Succ m) j) (k: Nat): Bool := m == k
+theorem a ∀ (n k: Nat): (n == k) = True ∨ (n == k) = False :=
+  match h: tag _ _ (Itself: Same (match True with | True => Succ n | False => 0) (match True with | True => Succ n | False => 0)) k with
+    | True => Inl h
+    | False => Inr h

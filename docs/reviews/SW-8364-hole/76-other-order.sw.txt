@@ -1,0 +1,12 @@
+import Std (Nat, Bool, List)
+def at (xs: List Nat) (i: Nat) (ok: i < xs.length): Bool := i == 0
+-- a `_` in a rule that the premise's proof settles: the number, by the proof beside it
+theorem number ∀ (xs: List Nat) (i a b: Nat) (ok: i < xs.length) (same: a = b): a + 0 = b + 0 :=
+  rewrite ((match h: at xs _ _ with
+    | True => same
+    | False => same): a = b) then byComputing
+-- the rewritten goal has a call that fits, the rule's own goal hasn't
+theorem inGoal ∀ (xs: List Nat) (i a b: Nat) (ok: i < xs.length) (same: a = b): a + 0 = b + 0 ∧ at xs i ok = at xs i ok :=
+  rewrite ((match h: at xs i _ with
+    | True => same
+    | False => same): a = b) then (byComputing, byComputing)

@@ -1,0 +1,12 @@
+import Std (Nat, Bool, List, Option)
+def look (rows: List Nat) (left: Bool) (n: Nat): Bool := if left then n ∈ rows else n ∈ rows.reverse
+-- two calls whose arguments are equal once computed are one
+theorem a ∀ (rows: List Nat) (n: Nat): look rows True n = look rows (True && True) n :=
+  match h: look rows _ n with
+    | True => byComputing
+    | False => byComputing
+-- and two that differ though look would ignore it are two
+theorem b ∀ (n: Nat): look [] True n = look [] False n :=
+  match h: look _ _ n with
+    | True => byComputing
+    | False => byComputing

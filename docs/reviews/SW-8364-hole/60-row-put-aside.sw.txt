@@ -1,0 +1,31 @@
+import Std.Effect (Effects)
+import Std (Nat, Bool, List, Fail)
+def Fam (n: Nat): Type := match n with
+  | 0 => Nat
+  | Succ _ => Bool
+def At (n: Nat) (g: () → Fam n) (k: Nat): Bool := n == k
+def feed [e: Effects] (p: Prop) (n: Nat) (f: (() → {e} Fam n) → p) (w: () → {e} Nat): {e} Nat := w ()
+def one (n k: Nat): Nat := feed ((n == k) = True ∨ (n == k) = False) n (c => match h: At _ c k with
+    | True => Inl h
+    | False => Inr h) (() => 3)
+def nested (n k: Nat): Nat := feed True 0 (_ => byComputing) (() => feed ((n == k) = True ∨ (n == k) = False) n (c => match h: At _ c k with
+    | True => Inl h
+    | False => Inr h) (() => 3))
+def listed (n k: Nat): List Nat := [feed ((n == k) = True ∨ (n == k) = False) n (c => match h: At _ c k with
+    | True => Inl h
+    | False => Inr h) (() => 3)].map (x => x + 1)
+def called (w: () → Nat) (n k: Nat): List Nat := [1].map (x => x + feed ((n == k) = True ∨ (n == k) = False) n (c => match h: At _ c k with
+    | True => Inl h
+    | False => Inr h) w)
+def before (n k: Nat): Nat :=
+  let x := feed ((n == k) = True ∨ (n == k) = False) n (c => match h: At _ c k with
+    | True => Inl h
+    | False => Inr h) (() => 3)
+  x + 1
+def fails (n k: Nat): {Fail} Nat := feed ((n == k) = True ∨ (n == k) = False) n (c => match h: At _ c k with
+    | True => Inl h
+    | False => Inr h) (() => Fail.fail "no")
+def first [e: Effects] (p: Prop) (n: Nat) (w: () → {e} Nat) (f: (() → {e} Fam n) → p): {e} Nat := w ()
+def wFirst (n k: Nat): Nat := first ((n == k) = True ∨ (n == k) = False) n (() => 3) (c => match h: At _ c k with
+    | True => Inl h
+    | False => Inr h)

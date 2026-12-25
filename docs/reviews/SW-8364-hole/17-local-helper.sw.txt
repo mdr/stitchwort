@@ -1,0 +1,9 @@
+import Std (Nat, Bool)
+def tag (m j: Nat) (p: m = j) (k: Nat): Bool := m == k
+theorem a ∀ (n k: Nat): (n == k) = True ∨ (n == k) = False :=
+  let same := (i: Nat) => match i with
+    | 0 => 0
+    | Succ j => Succ j
+  match h: tag (same n) _ byComputing k with
+    | True => arithmetic
+    | False => arithmetic

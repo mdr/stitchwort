@@ -1,0 +1,46 @@
+import Std (Nat, Bool, List)
+def work (n: Nat): Nat := match n with
+  | 0 => 0
+  | Succ m => Succ (work m)
+def look (left: Bool) (n m: Nat): Bool := if left then n == m else m == n
+def heavy (n: Nat): Nat := work (200000) + n
+theorem a ∀ (n k: Nat): heavy n + 0 = heavy n :=
+  def upBy (i: Nat): Nat := Succ i
+  match h1: look True (n + 1) k with
+    | False => byComputing
+    | True =>
+      match h2: look True (n + 2) k with
+        | False => byComputing
+        | True =>
+          match h3: look True (n + 3) k with
+            | False => byComputing
+            | True =>
+              match h4: look True (n + 4) k with
+                | False => byComputing
+                | True =>
+                  match h5: look True (n + 5) k with
+                    | False => byComputing
+                    | True =>
+                      match h6: look True (n + 6) k with
+                        | False => byComputing
+                        | True =>
+                          match h7: look True (n + 7) k with
+                            | False => byComputing
+                            | True =>
+                              match h8: look True (n + 8) k with
+                                | False => byComputing
+                                | True =>
+                                  match h9: look True (n + 9) k with
+                                    | False => byComputing
+                                    | True =>
+                                      match h10: look True (n + 10) k with
+                                        | False => byComputing
+                                        | True =>
+                                          match h11: look True (n + 11) k with
+                                            | False => byComputing
+                                            | True =>
+                                              match h12: look True (n + 12) k with
+                                                | False => byComputing
+                                                | True =>
+                                                  let same: upBy n = Succ n := byComputing
+                                                  byComputing

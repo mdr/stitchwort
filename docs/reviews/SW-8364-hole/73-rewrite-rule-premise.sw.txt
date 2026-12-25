@@ -1,0 +1,13 @@
+import Std (Nat, Bool, List)
+def at (xs: List Nat) (i: Nat) (ok: i < xs.length): Bool := i == 0
+-- A `_` proof in a rewrite rule is a premise, proved after the rule is read.
+theorem control ∀ (xs: List Nat) (i a b: Nat) (ok: i < xs.length) (same: ∀ (p: i < xs.length) => a = b): a + 0 = b + 0 :=
+  rewrite (same _) then byComputing
+theorem a ∀ (xs: List Nat) (i a b: Nat) (ok: i < xs.length) (same: a = b): a + 0 = b + 0 :=
+  rewrite (match h: at xs i _ with
+    | True => same
+    | False => same: a = b) then byComputing
+theorem unnamed ∀ (xs: List Nat) (i a b: Nat) (ok: i < xs.length) (same: a = b): a + 0 = b + 0 :=
+  rewrite (match at xs i _ with
+    | True => same
+    | False => same: a = b) then byComputing

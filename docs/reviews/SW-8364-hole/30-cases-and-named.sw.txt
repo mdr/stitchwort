@@ -1,0 +1,10 @@
+import Std (Nat, Bool, List, Option)
+def look (rows: List Nat) (left: Bool) (n: Nat): Option Nat := if left then rows.find (row => row == n) else rows.reverse.find (row => row == n)
+def Fine (rows: List Nat) (n: Nat): Prop := (look rows True n).isSome = (look rows True n).isSome
+theorem b ∀ (rows: List Nat) (n: Nat): Fine rows n := match h: look rows _ n, n == 3 with
+  | Some _, True => byComputing
+  | Some _, False => byComputing
+  | None, _ => byComputing
+theorem c ∀ (rows: List Nat) (n: Nat): Fine rows n := match g: look rows _ n, h: look rows _ n with
+  | Some _, _ => byComputing
+  | None, _ => byComputing

@@ -1,0 +1,21 @@
+import Std (Nat, Bool, List)
+def look (left: Bool) (n: Nat): Bool := if left then n == 0 else n == 1
+def both (a: Bool) (n: Nat): Bool := if a then n == 2 else n == 3
+theorem inner ∀ (n m: Nat): both (look True n) m = both (look True n) m := match h: both (look _ n) m with
+  | True => byComputing
+  | False => byComputing
+theorem function ∀ (f: Nat → Nat → Bool) (n m: Nat): f n m = f n m := match h: f _ m with
+  | True => byComputing
+  | False => byComputing
+theorem method ∀ (xs ys: List Nat): xs.map (x => x + 1) = xs.map (x => x + 1) := match h: xs.map _ with
+  | [] => byComputing
+  | [_, .._] => byComputing
+theorem field ∀ (p: Pair Nat Nat): p.fst = p.fst := match h: (_: Pair Nat Nat).fst with
+  | 0 => byComputing
+  | Succ _ => byComputing
+theorem two ∀ (n m: Nat): (look True n, look False m) = (look True n, look False m) := match a: look _ n, b: look _ m with
+  | True, _ => byComputing
+  | False, _ => byComputing
+theorem twoAmbiguous ∀ (n m: Nat): (look True n, look False n) = (look True n, look False n) := match a: look _ n, b: look False n with
+  | True, _ => byComputing
+  | False, _ => byComputing

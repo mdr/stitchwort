@@ -1,0 +1,24 @@
+import Std.Effect (Effects)
+import Std (Nat, Bool, List, Fail)
+def Fam (n: Nat): Type := match n with
+  | 0 => Nat
+  | Succ _ => Bool
+def At (n: Nat) (g: () → Fam n) (k: Nat): Bool := n == k
+type RowIs (e: Effects) = | MkRow (n: Nat)
+def IsRow [e: Effects] (f: Nat → {e} Nat): Type := RowIs e
+def plain (i: Nat): Nat := i
+def pureRow: IsRow plain := MkRow 1
+def feed [e: Effects] (p: Prop) (n: Nat) (f: (() → {e} Fam n) → p) (r: RowIs e) (w: () → {e} Nat): {e} Nat := w ()
+def one (n k: Nat): Nat := feed ((n == k) = True ∨ (n == k) = False) n (c => match h: At _ c k with
+    | True => Inl h
+    | False => Inr h) pureRow (() => 3)
+def listed (n k: Nat): List Nat := [feed ((n == k) = True ∨ (n == k) = False) n (c => match h: At _ c k with
+    | True => Inl h
+    | False => Inr h) pureRow (() => 3)].map (x => x + 1)
+def feedP [e: Effects] (p: Prop) (n: Nat) (f: (() → {e} Fam n) → p) (r: RowIs e): Nat := n
+def inPure (n k: Nat): Nat := feedP ((n == k) = True ∨ (n == k) = False) n (c => match h: At _ c k with
+    | True => Inl h
+    | False => Inr h) pureRow
+def around (n k: Nat): List Nat := [1, 2].map (x => feedP ((n == k) = True ∨ (n == k) = False) n (c => match h: At _ c k with
+    | True => Inl h
+    | False => Inr h) pureRow)

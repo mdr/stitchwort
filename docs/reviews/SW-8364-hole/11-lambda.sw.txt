@@ -1,0 +1,6 @@
+import Std (Nat, Bool, List)
+def Holds (n k: Nat): Prop := (n == k) = True ∨ (n == k) = False
+theorem a: ∀ (n k: Nat) => Holds n k := n k =>
+  match h: (x => x == k) _ with
+    | True => Inl h
+    | False => Inr h

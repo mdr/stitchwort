@@ -1,0 +1,30 @@
+import Std.Effect (Effects)
+import Std (Nat, Bool, List, Fail)
+def Fam (n: Nat): Type := match n with
+  | 0 => Nat
+  | Succ _ => Bool
+def At (n: Nat) (g: () → Fam n) (k: Nat): Bool := n == k
+type RowIs (e: Effects) = | MkRow (n: Nat)
+def IsRow [e: Effects] (f: Nat → {e} Nat): Type := RowIs e
+def plain (i: Nat): Nat := i
+def pureRow: IsRow plain := MkRow 1
+def feedP [e: Effects] (p: Prop) (n: Nat) (f: (() → {e} Fam n) → p) (r: RowIs e): Nat := n
+-- A literal whose type nothing says is made `Nat` at the end, and what waits is looked at again.
+def withLiteral (n k: Nat): Nat :=
+  let three := 3
+  let fed := feedP ((n == k) = True ∨ (n == k) = False) n (c => match h: At _ c k with
+    | True => Inl h
+    | False => Inr h) pureRow
+  if three == 3 then fed else 0
+def withLiteralAfter (n k: Nat): Nat :=
+  let fed := feedP ((n == k) = True ∨ (n == k) = False) n (c => match h: At _ c k with
+    | True => Inl h
+    | False => Inr h) pureRow
+  if [3] == [3] then fed else 0
+def withInstance (n k: Nat): Nat :=
+  feedP ((n == k) = True ∨ (n == k) = False) n (c => match h: At _ c k with
+    | True => Inl h
+    | False => Inr h) pureRow + (if [3].isEmpty then 1 else 0)
+theorem statement ∀ (n k: Nat): feedP ((n == k) = True ∨ (n == k) = False) n (c => match h: At _ c k with
+    | True => Inl h
+    | False => Inr h) pureRow = feedP True n (_ => byComputing) pureRow + (if [3].isEmpty then 1 else 0) := byComputing

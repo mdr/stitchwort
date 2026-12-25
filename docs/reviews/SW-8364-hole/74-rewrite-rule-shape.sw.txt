@@ -1,0 +1,10 @@
+import Std (Nat, Bool, List)
+def at (xs: List Nat) (i: Nat) (ok: i < xs.length): Bool := i == 0
+theorem a ∀ (xs: List Nat) (i a b: Nat) (ok: i < xs.length) (lemma: ∀ (t: Bool) => at xs i ok = t → a = b): a + 0 = b + 0 :=
+  rewrite ((match h: at xs i _ with
+    | True => lemma True h
+    | False => lemma False h): a = b) then byComputing
+theorem applied ∀ (xs: List Nat) (i a b: Nat) (ok: i < xs.length) (same: ∀ (n: Nat) (p: i < xs.length) => n = 3 → a = b): a + 0 = b + 0 :=
+  rewrite (same _ _ (match h: at xs i _ with
+    | True => (byComputing: 3 = 3)
+    | False => byComputing)) then byComputing

@@ -1,0 +1,5 @@
+import Std (Nat, Bool, List)
+def look (rows: List Nat) (n: Nat): Bool := rows.length == n
+def f (rows: List Nat) (n: Nat): Nat := match h: look _ n with
+  | True => 1
+  | False => 2

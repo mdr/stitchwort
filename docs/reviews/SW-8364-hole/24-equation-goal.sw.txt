@@ -1,0 +1,11 @@
+import Std (Nat, Bool, List, Option)
+-- the `_` only in a hypothesis
+def look (rows: List Nat) (left: Bool) (n: Nat): Option Nat := if left then rows.find (row => row == n) else rows.reverse.find (row => row == n)
+theorem a ∀ (rows: List Nat) (n: Nat) (some: (look rows True n).isSome = True): ∃ (r: Nat) => look rows True n = Some r :=
+  match h: look rows _ n with
+    | Some r => (r, byComputing)
+    | None => absurd (rewrite h at some then some)
+theorem b ∀ (rows: List Nat) (n: Nat) (some: (look rows True n).isSome = True): 0 < rows.length :=
+  match h: look rows _ n with
+    | Some r => ?
+    | None => ?

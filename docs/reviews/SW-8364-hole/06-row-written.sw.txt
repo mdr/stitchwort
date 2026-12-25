@@ -1,0 +1,7 @@
+import Std.Effect (Effects)
+import Std (Nat, Bool)
+def run [e: Effects] (n: Nat) (g: Nat → {e} Nat) (k: Nat): Bool := n == k
+theorem a ∀ (n k: Nat): (n == k) = True ∨ (n == k) = False :=
+  match h: run [e := _] n (i => i) k with
+    | True => Inl h
+    | False => Inr h

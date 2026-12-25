@@ -1,0 +1,7 @@
+import Std (Nat, Bool, Int, List)
+def pick [a: Type] (x: a) (k: Nat): Bool := k == 0
+theorem a ∀ (k: Nat): (k == 0) = True ∨ (k == 0) = False :=
+  let f := x => match h: pick (x: _) k with
+    | True => k + x
+    | False => 3
+  if q: k == 0 then Inl q else Inr q

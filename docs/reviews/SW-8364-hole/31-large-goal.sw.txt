@@ -1,0 +1,11 @@
+import Std (Nat, Bool, List)
+def work (n: Nat): Nat := match n with
+  | 0 => 0
+  | Succ m => Succ (work m)
+def look (left: Bool) (n: Nat): Bool := if left then n == 0 else n == 1
+theorem a ∀ (n: Nat): (look True n, work 60000) = (look True n, work 60000) := match h: look _ n with
+  | True => byComputing
+  | False => byComputing
+theorem b ∀ (n: Nat): (look True n, work 60000) = (look True n, work 60000) := match h: look True n with
+  | True => byComputing
+  | False => byComputing

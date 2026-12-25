@@ -1,0 +1,6 @@
+import Std (Nat, Bool)
+def tag (n m: Nat) (p: n = m) (k: Nat): Bool := n == k
+theorem a ∀ (n k: Nat) (b: Bool): (n == k) = True ∨ (n == k) = False :=
+  match h: tag (if b then n else n) _ byComputing k with
+    | True => Inl byComputing
+    | False => Inr byComputing

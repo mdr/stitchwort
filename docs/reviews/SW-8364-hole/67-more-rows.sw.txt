@@ -1,0 +1,32 @@
+import Std.Effect (Effects)
+import Std (Nat, Bool, List)
+def Fam (n: Nat): Type := match n with
+  | 0 => Nat
+  | Succ _ => Bool
+type RowIs (e: Effects) = | MkRow (n: Nat)
+def IsRow [e: Effects] (f: Nat → {e} Nat): Type := RowIs e
+def plain (i: Nat): Nat := i
+def pureRow: IsRow plain := MkRow 1
+def run [e: Effects] (n: Nat) (g: () → {e} Fam n) (r: RowIs e) (k: Nat): Bool := n == k
+theorem lambda ∀ (n k: Nat) (v: Fam n): (n == k) = True ∨ (n == k) = False :=
+  match h: run _ (() => v) pureRow k with
+    | True => Inl h
+    | False => Inr h
+def runs [e: Effects] (n: Nat) (g: Nat → {e} Fam n) (w: () → {e} Nat) (r: RowIs e) (k: Nat): Bool := n == k
+theorem both ∀ (n k: Nat) (v: Fam n) (w: () → Nat): (n == k) = True ∨ (n == k) = False :=
+  match h: runs _ (_ => v) w pureRow k with
+    | True => Inl h
+    | False => Inr h
+def pairs [e: Effects] (n: Nat) (g: List (() → {e} Fam n)) (r: RowIs e) (k: Nat): Bool := n == k
+theorem inList ∀ (n k: Nat) (v: Fam n): (n == k) = True ∨ (n == k) = False :=
+  match h: pairs _ [() => v] pureRow k with
+    | True => Inl h
+    | False => Inr h
+theorem inListVar ∀ (n k: Nat) (v: () → Fam n): (n == k) = True ∨ (n == k) = False :=
+  match h: pairs _ [v] pureRow k with
+    | True => Inl h
+    | False => Inr h
+theorem inListWhole ∀ (n k: Nat) (v: List (() → Fam n)): (n == k) = True ∨ (n == k) = False :=
+  match h: pairs _ v pureRow k with
+    | True => Inl h
+    | False => Inr h

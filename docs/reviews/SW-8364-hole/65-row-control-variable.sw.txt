@@ -1,0 +1,26 @@
+import Std.Effect (Effects)
+import Std (Nat, Bool, List, Vec)
+def At [t: Nat → Type] (n: Nat) (g: () → t n) (k: Nat): Bool := n == k
+type RowIs (e: Effects) = | MkRow (n: Nat)
+def IsRow [e: Effects] (f: Nat → {e} Nat): Type := RowIs e
+def plain (i: Nat): Nat := i
+def pureRow: IsRow plain := MkRow 1
+def feedB [t: Nat → Type] [e: Effects] (n: Nat) (f: (() → {e} t n) → Bool) (r: RowIs e): Nat := n
+def feedP [t: Nat → Type] [e: Effects] (p: Prop) (n: Nat) (f: (() → {e} t n) → p) (r: RowIs e): Nat := n
+def control (t: Nat → Type) (n k: Nat): Nat := feedB [t := t] n (c => At [t := t] _ c k) pureRow
+def matched (t: Nat → Type) (n k: Nat): Nat := feedB [t := t] n (c => match At [t := t] _ c k with
+    | True => False
+    | False => True) pureRow
+def matchedLiteral (t: Nat → Type) (n k: Nat): Nat :=
+  let fed := feedB [t := t] n (c => match At [t := t] _ c k with
+    | True => False
+    | False => True) pureRow
+  if [3] == [3] then fed else 0
+def named (t: Nat → Type) (n k: Nat): Nat := feedP [t := t] ((n == k) = True ∨ (n == k) = False) n (c => match h: At [t := t] _ c k with
+    | True => Inl h
+    | False => Inr h) pureRow
+def namedLiteral (t: Nat → Type) (n k: Nat): Nat :=
+  let fed := feedP [t := t] ((n == k) = True ∨ (n == k) = False) n (c => match h: At [t := t] _ c k with
+    | True => Inl h
+    | False => Inr h) pureRow
+  if [3] == [3] then fed else 0

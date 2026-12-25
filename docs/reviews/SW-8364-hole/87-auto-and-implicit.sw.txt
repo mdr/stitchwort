@@ -1,0 +1,11 @@
+import Std (Nat, Bool, List, Option, Show)
+def look (rows: List Nat) (left: Bool) (n: Nat): Bool := if left then n ∈ rows else n ∈ rows.reverse
+def small [a: Type] [auto Show a] (n: Nat) [auto h: 0 < 3] (x: a): Bool := n == 0
+theorem a ∀ (n: Nat) (x: List Nat): small n x = small n x :=
+  match h: small _ x with
+    | True => byComputing
+    | False => byComputing
+theorem b ∀ (n: Nat) (x: List Nat): small n x = small n x :=
+  match h: small n _ with
+    | True => byComputing
+    | False => byComputing

@@ -1,0 +1,9 @@
+import Std (Nat, Bool)
+type Same (n: Nat): Nat → Prop =
+  | Itself: Same n n
+def pair (a b: Nat): Nat := a + b
+def tag (m: Nat) (b: Bool) (p: Same (pair (if b then 1 else 2) m) (pair (if b then 1 else 2) 7)) (k: Nat): Bool := m == k
+theorem a ∀ (k: Nat) (b: Bool): (7 == k) = True ∨ (7 == k) = False :=
+  match h: tag _ b (Itself: Same (pair (if b then 1 else 2) 7) (pair (if b then 1 else 2) 7)) k with
+    | True => Inl h
+    | False => Inr h

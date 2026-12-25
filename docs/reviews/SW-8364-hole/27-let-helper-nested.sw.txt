@@ -1,0 +1,16 @@
+import Std (Nat, Bool)
+type Same (n: Nat): Nat → Prop =
+  | Itself: Same n n
+def tag (m j: Nat) (p: Same m j) (k: Nat): Bool := m == k
+-- the match not lifted yet meets a `_` inside a call
+def twice (n: Nat): Nat := match n with
+  | 0 => 0
+  | Succ m => Succ (Succ (twice m))
+theorem a ∀ (n k: Nat) (b: Bool): (n == k) = True ∨ (n == k) = False :=
+  match h: tag (twice _) (twice (if b then n else k)) Itself k with
+    | True => if q: n == k then Inl q else Inr q
+    | False => if q: n == k then Inl q else Inr q
+theorem c ∀ (n k: Nat) (b: Bool): (n == k) = True ∨ (n == k) = False :=
+  match h: tag (if b then _ else k) (if b then n else k) Itself k with
+    | True => if q: n == k then Inl q else Inr q
+    | False => if q: n == k then Inl q else Inr q

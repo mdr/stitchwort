@@ -1,0 +1,14 @@
+import Std.Effect (Effects)
+import Std (Nat, Bool, List)
+def Fam (n: Nat): Type := match n with
+  | 0 => Nat
+  | Succ _ => Bool
+def runs [e: Effects] (n: Nat) (g: Nat → {e} Fam n) (h: Nat → {e} Nat) (k: Nat): {e} Bool := n == k
+theorem a ∀ (n k: Nat) (v: Nat → Fam n): (n == k) = True ∨ (n == k) = False :=
+  match h: runs _ v (i => i) k with
+    | True => Inl h
+    | False => Inr h
+theorem b ∀ (n k: Nat) (v: Fam n): (n == k) = True ∨ (n == k) = False :=
+  match h: runs _ (_ => v) (i => i) k with
+    | True => Inl h
+    | False => Inr h

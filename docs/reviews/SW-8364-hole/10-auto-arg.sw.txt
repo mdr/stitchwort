@@ -1,0 +1,6 @@
+import Std (Nat, Bool, List)
+def need (n m: Nat) [auto h: n = m] (k: Nat): Bool := n == k
+theorem a ∀ (n k: Nat): (n == k) = True ∨ (n == k) = False :=
+  match h: need n _ k with
+    | True => Inl h
+    | False => Inr h

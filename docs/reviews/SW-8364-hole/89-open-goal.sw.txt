@@ -1,0 +1,14 @@
+import Std (Nat, Bool, List, Option)
+def look (rows: List Nat) (left: Bool) (n: Nat): Bool := if left then n ∈ rows else n ∈ rows.reverse
+theorem a ∀ (rows: List Nat) (n: Nat): look rows True n = look rows True n :=
+  match h: look rows ? n with
+    | True => byComputing
+    | False => byComputing
+theorem b ∀ (rows: List Nat) (n: Nat): look rows True n = look rows True n :=
+  match h: look _ ? n with
+    | True => ?
+    | False => byComputing
+theorem c ∀ (rows: List Nat) (n: Nat): look rows True n = look rows True n :=
+  match h: look rows _ n with
+    | True => ?
+    | False => byComputing

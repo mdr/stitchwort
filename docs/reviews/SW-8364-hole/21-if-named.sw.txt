@@ -1,0 +1,6 @@
+import Std (Nat, Bool, List)
+def look (rows: List Nat) (n: Nat): Bool := rows.length == n
+theorem a ∀ (rows: List Nat) (n: Nat): look rows n = True ∨ look rows n = False :=
+  if h: look _ n then Inl byComputing else Inr byComputing
+theorem b ∀ (rows: List Nat) (n: Nat): (if rows.length < n then 1 else 1) = 1 :=
+  if h: _ < n then byComputing else byComputing

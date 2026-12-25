@@ -1,0 +1,9 @@
+import Std (Nat, Bool)
+def tag (n m: Nat) (p: n = m) (k: Nat): Bool := m == k
+def a (n k: Nat): Bool :=
+  def twice (i: Nat): Nat := match i with
+    | 0 => 0
+    | Succ j => Succ (Succ (twice j))
+  match h: tag (twice n) _ byComputing k with
+    | True => True
+    | False => False

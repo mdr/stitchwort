@@ -1,0 +1,30 @@
+import Std.Effect (Effects)
+import Std (Nat, Bool, List)
+def Fam (n: Nat): Type := match n with
+  | 0 => Nat
+  | Succ _ => Bool
+type RowIs (e: Effects) = | MkRow (n: Nat)
+def IsRow [e: Effects] (f: Nat → {e} Nat): Type := RowIs e
+def plain (i: Nat): Nat := i
+def pureRow: IsRow plain := MkRow 1
+def run [e: Effects] (n: Nat) (g: () → {e} Fam n) (r: RowIs e) (k: Nat): Bool := n == k
+theorem unnamed ∀ (n k: Nat) (v: () → Fam n): (n == k) = True ∨ (n == k) = False :=
+  match run _ v pureRow k with
+    | True => if q: n == k then Inl q else Inr q
+    | False => if q: n == k then Inl q else Inr q
+theorem named ∀ (n k: Nat) (v: () → Fam n): (n == k) = True ∨ (n == k) = False :=
+  match h: run _ v pureRow k with
+    | True => Inl h
+    | False => Inr h
+def inDef (n k: Nat) (v: () → Fam n): Nat := match h: run _ v pureRow k with
+  | True => 1
+  | False => 2
+def twoWaits (n k: Nat) (v: () → Fam n): Nat :=
+  let x := match h: run _ v pureRow k with
+    | True => 1
+    | False => 2
+  if x == 3 then 4 else 5
+theorem otherCall ∀ (n k: Nat) (v: () → Fam n): run n v pureRow k = True ∨ run n v pureRow k = False :=
+  match h: run _ v pureRow k with
+    | True => Inl h
+    | False => Inr h

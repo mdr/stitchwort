@@ -1,0 +1,86 @@
+import Std (Nat, Bool, List)
+def look (left: Bool) (n: Nat): Bool := if left then n == 0 else n == 1
+def hides (n: Nat): Bool := look False n
+def w1 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 1
+def w2 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 2
+def w3 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 3
+def w4 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 4
+def w5 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 5
+def w6 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 6
+def w7 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 7
+def w8 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 8
+def w9 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 9
+def w10 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 10
+def w11 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 11
+def w12 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 12
+def w13 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 13
+def w14 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 14
+def w15 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 15
+def w16 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 16
+def w17 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 17
+def w18 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 18
+def w19 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 19
+def w20 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 20
+def w21 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 21
+def w22 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 22
+def w23 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 23
+def w24 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 24
+def w25 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 25
+def w26 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 26
+def w27 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 27
+def w28 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 28
+def w29 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 29
+def w30 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 30
+def w31 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 31
+def w32 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 32
+def w33 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 33
+def w34 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 34
+def w35 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 35
+def w36 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 36
+def w37 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 37
+def w38 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 38
+def w39 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 39
+def w40 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 40
+def w41 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 41
+def w42 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 42
+def w43 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 43
+def w44 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 44
+def w45 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 45
+def w46 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 46
+def w47 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 47
+def w48 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 48
+def w49 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 49
+def w50 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 50
+def w51 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 51
+def w52 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 52
+def w53 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 53
+def w54 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 54
+def w55 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 55
+def w56 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 56
+def w57 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 57
+def w58 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 58
+def w59 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 59
+def w60 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 60
+def w61 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 61
+def w62 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 62
+def w63 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 63
+def w64 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 64
+def w65 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 65
+def w66 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 66
+def w67 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 67
+def w68 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 68
+def w69 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 69
+def w70 (n: Nat): Nat := if (if look False (n + 1) then look2 n else False) then n else 70
+def look2 (n: Nat): Bool := n == 5
+theorem t10 ∀ (n: Nat): (look True n, hides n, [w1 n, w2 n, w3 n, w4 n, w5 n, w6 n, w7 n, w8 n, w9 n, w10 n, 0]) = (look True n, hides n, [w1 n, w2 n, w3 n, w4 n, w5 n, w6 n, w7 n, w8 n, w9 n, w10 n, 0]) := match h: look _ n with
+  | True => byComputing
+  | False => byComputing
+theorem u10 ∀ (n: Nat): ([w1 n, w2 n, w3 n, w4 n, w5 n, w6 n, w7 n, w8 n, w9 n, w10 n, 0], look True n, hides n) = ([w1 n, w2 n, w3 n, w4 n, w5 n, w6 n, w7 n, w8 n, w9 n, w10 n, 0], look True n, hides n) := match h: look _ n with
+  | True => byComputing
+  | False => byComputing
+theorem t70 ∀ (n: Nat): (look True n, hides n, [w1 n, w2 n, w3 n, w4 n, w5 n, w6 n, w7 n, w8 n, w9 n, w10 n, w11 n, w12 n, w13 n, w14 n, w15 n, w16 n, w17 n, w18 n, w19 n, w20 n, w21 n, w22 n, w23 n, w24 n, w25 n, w26 n, w27 n, w28 n, w29 n, w30 n, w31 n, w32 n, w33 n, w34 n, w35 n, w36 n, w37 n, w38 n, w39 n, w40 n, w41 n, w42 n, w43 n, w44 n, w45 n, w46 n, w47 n, w48 n, w49 n, w50 n, w51 n, w52 n, w53 n, w54 n, w55 n, w56 n, w57 n, w58 n, w59 n, w60 n, w61 n, w62 n, w63 n, w64 n, w65 n, w66 n, w67 n, w68 n, w69 n, w70 n, 0]) = (look True n, hides n, [w1 n, w2 n, w3 n, w4 n, w5 n, w6 n, w7 n, w8 n, w9 n, w10 n, w11 n, w12 n, w13 n, w14 n, w15 n, w16 n, w17 n, w18 n, w19 n, w20 n, w21 n, w22 n, w23 n, w24 n, w25 n, w26 n, w27 n, w28 n, w29 n, w30 n, w31 n, w32 n, w33 n, w34 n, w35 n, w36 n, w37 n, w38 n, w39 n, w40 n, w41 n, w42 n, w43 n, w44 n, w45 n, w46 n, w47 n, w48 n, w49 n, w50 n, w51 n, w52 n, w53 n, w54 n, w55 n, w56 n, w57 n, w58 n, w59 n, w60 n, w61 n, w62 n, w63 n, w64 n, w65 n, w66 n, w67 n, w68 n, w69 n, w70 n, 0]) := match h: look _ n with
+  | True => byComputing
+  | False => byComputing
+theorem u70 ∀ (n: Nat): ([w1 n, w2 n, w3 n, w4 n, w5 n, w6 n, w7 n, w8 n, w9 n, w10 n, w11 n, w12 n, w13 n, w14 n, w15 n, w16 n, w17 n, w18 n, w19 n, w20 n, w21 n, w22 n, w23 n, w24 n, w25 n, w26 n, w27 n, w28 n, w29 n, w30 n, w31 n, w32 n, w33 n, w34 n, w35 n, w36 n, w37 n, w38 n, w39 n, w40 n, w41 n, w42 n, w43 n, w44 n, w45 n, w46 n, w47 n, w48 n, w49 n, w50 n, w51 n, w52 n, w53 n, w54 n, w55 n, w56 n, w57 n, w58 n, w59 n, w60 n, w61 n, w62 n, w63 n, w64 n, w65 n, w66 n, w67 n, w68 n, w69 n, w70 n, 0], look True n, hides n) = ([w1 n, w2 n, w3 n, w4 n, w5 n, w6 n, w7 n, w8 n, w9 n, w10 n, w11 n, w12 n, w13 n, w14 n, w15 n, w16 n, w17 n, w18 n, w19 n, w20 n, w21 n, w22 n, w23 n, w24 n, w25 n, w26 n, w27 n, w28 n, w29 n, w30 n, w31 n, w32 n, w33 n, w34 n, w35 n, w36 n, w37 n, w38 n, w39 n, w40 n, w41 n, w42 n, w43 n, w44 n, w45 n, w46 n, w47 n, w48 n, w49 n, w50 n, w51 n, w52 n, w53 n, w54 n, w55 n, w56 n, w57 n, w58 n, w59 n, w60 n, w61 n, w62 n, w63 n, w64 n, w65 n, w66 n, w67 n, w68 n, w69 n, w70 n, 0], look True n, hides n) := match h: look _ n with
+  | True => byComputing
+  | False => byComputing
