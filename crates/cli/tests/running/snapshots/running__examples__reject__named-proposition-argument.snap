@@ -1,0 +1,42 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
+   ╭─[ reject/named-proposition-argument.sw:8:34 ]
+   │
+ 8 │ def Fits (xs: List Nat): Prop := ∀ (n: Nat) => n ∈ xs → n = n
+   │                                  ──────────────┬─────────────  
+   │                                                ╰─────────────── `(x ∈ c)` says this shorter
+   │ 
+   │ Note: the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+───╯
+try: write ∀ (x ∈ c)
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/named-proposition-argument.sw:12:55 ]
+    │
+ 12 │ theorem oneNumber ∀ (xs: List Nat) (m: Nat): m = 3 := allFit xs
+    │                                                       ────┬────  
+    │                                                           ╰────── expected `m = 3`, but this has type `Fits xs`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           xs = []
+    │           m = 0
+    │         `m = 3` is false at those values:
+    │           left:  0
+    │           right: 3
+    │ 
+    │ Note 2: this expression is a function still waiting for 2 more arguments
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/named-proposition-argument.sw:14:60 ]
+    │
+ 14 │ theorem either ∀ (xs: List Nat) (m: Nat): m = 3 ∨ m = 4 := allFit xs
+    │                                                            ────┬────  
+    │                                                                ╰────── expected `m = 3 ∨ m = 4`, but this has type `Fits xs`
+    │ 
+    │ Note: this statement is false; a counterexample:
+    │         xs = []
+    │         m = 0
+    │       `m = 3 ∨ m = 4` is false
+────╯
