@@ -28,8 +28,10 @@
 //! A function that answers the reads and writes itself, and can do nothing
 //! outside itself (its result performs no ability, such as `IO`, that it could
 //! reach a database with), runs what it is given on a model. What is read there
-//! is no read of what is shared, so nothing done with its answer is reported.
-//! The computation it is given still is, for what that does by itself.
+//! is no read of what is shared, so nothing done with its answer is reported,
+//! unless the computation was given something a real read found: the answer
+//! rests on that ([`Seen::captured`]). The computation it is given is still
+//! reported for what it does by itself.
 //!
 //! Not seen: what a loop's earlier rounds read; an interface's method; a
 //! function kept in a record or a list and called from there; a write that
@@ -164,10 +166,24 @@ impl Does {
 struct Seen {
     rests: Rests,
     does: Does,
+    /// Where running it reads, and it may be run on a model or has a name:
+    /// what `rests` would be if those reads found nothing out. Read with
+    /// [`Seen::captured`].
+    unread: Rests,
 }
 
 impl Seen {
+    /// What its value rests on besides what running it reads.
+    fn captured(&self) -> &Rests {
+        if self.does.reads.is_some() {
+            &self.unread
+        } else {
+            &self.rests
+        }
+    }
+
     fn add(&mut self, other: &Seen) {
+        self.unread = self.captured().with(other.captured());
         self.rests.add(&other.rests);
         self.does.add(&other.does);
     }
@@ -213,6 +229,9 @@ struct Walk<'e> {
     inlined: Vec<DefId>,
     /// Whether the walk is inside a whole.
     whole: bool,
+    /// Whether the walk is of what a model runs, for what that captured: a
+    /// read in it finds nothing out.
+    played: bool,
     /// Each definition's uses: the user, and whether inside a whole.
     uses: HashMap<DefId, Vec<(DefId, bool)>>,
 }
@@ -415,6 +434,7 @@ impl<'e> Walk<'e> {
             open: Vec::new(),
             inlined: Vec::new(),
             whole: false,
+            played: false,
             uses: HashMap::default(),
         }
     }
@@ -545,6 +565,7 @@ impl<'e> Walk<'e> {
             return Summary::default();
         }
         let whole = std::mem::replace(&mut self.whole, false);
+        let played = std::mem::replace(&mut self.played, false);
         let inlined = std::mem::take(&mut self.inlined);
         self.open.push(id);
         self.summaries.insert(id, Summary::default());
@@ -572,7 +593,39 @@ impl<'e> Walk<'e> {
         self.open.pop();
         self.inlined = inlined;
         self.whole = whole;
+        self.played = played;
         self.summaries[&id].clone()
+    }
+
+    /// The variable `i` of `env`, as this walk sees it.
+    fn variable(&self, env: &[Seen], i: usize) -> Seen {
+        let mut seen = env[env.len() - 1 - i].clone();
+        if self.played {
+            seen.rests = seen.captured().clone();
+        }
+        seen
+    }
+
+    /// [`Walk::see`] with [`Seen::captured`] known, which takes a second walk
+    /// where running `term` reads. That walk makes no third one inside it.
+    fn see_captured(
+        &mut self,
+        term: &Term,
+        env: &mut Vec<Seen>,
+        on: &Rests,
+        at: Option<Span>,
+        depth: usize,
+    ) -> Seen {
+        // Depth: `see`'s.
+        let mut seen = self.see(term, env, on, at, depth);
+        if self.played {
+            seen.unread = seen.rests.clone();
+        } else if seen.does.reads.is_some() {
+            self.played = true;
+            seen.unread = self.see(term, env, on, at, depth).rests;
+            self.played = false;
+        }
+        seen
     }
 
     /// `term` in `env` (innermost last), run only if or after something that
@@ -593,7 +646,7 @@ impl<'e> Walk<'e> {
         match term {
             Term::Loc(span, inner) => self.see(inner, env, on, Some(*span), depth),
             Term::Var(i) => {
-                let mut seen = env[env.len() - 1 - i].clone();
+                let mut seen = self.variable(env, *i);
                 seen.does.under(on);
                 if !self.whole {
                     for (_, whole) in seen.does.runs.values_mut() {
@@ -629,7 +682,7 @@ impl<'e> Walk<'e> {
                 seen
             }
             Term::Let(_, _, value, body, _, _) => {
-                let value = self.see(value, env, &Rests::default(), at, depth);
+                let value = self.see_captured(value, env, &Rests::default(), at, depth);
                 env.push(value);
                 let seen = self.see(body, env, on, at, depth);
                 env.pop();
@@ -647,11 +700,11 @@ impl<'e> Walk<'e> {
                 seen
             }
             Term::Case(i, _, branches) => {
-                let scrutinee = env[env.len() - 1 - i].clone();
+                let scrutinee = self.variable(env, *i);
                 let on = on.with(&scrutinee.rests);
                 let mut seen = Seen {
                     rests: scrutinee.rests.clone(),
-                    does: Does::default(),
+                    ..Seen::default()
                 };
                 for branch in branches.iter() {
                     let Some(body) = &branch.body else { continue };
@@ -663,7 +716,7 @@ impl<'e> Walk<'e> {
                 seen
             }
             Term::NumCase(i, arms, default) => {
-                let rests = env[env.len() - 1 - i].rests.clone();
+                let rests = self.variable(env, *i).rests;
                 let on = on.with(&rests);
                 let mut seen = self.see(default, env, &on, at, depth);
                 for arm in arms.iter() {
@@ -712,7 +765,7 @@ impl<'e> Walk<'e> {
             let mut seen = Seen::default();
             for (arg, icit) in args {
                 if *icit == Icit::Explicit {
-                    seen.add(&self.see(arg, env, on, at, depth));
+                    seen.add(&self.see_captured(arg, env, on, at, depth));
                 }
             }
             if let Some(extra) = extra {
@@ -745,13 +798,14 @@ impl<'e> Walk<'e> {
                 let on = on.with(&first.does.stops_on);
                 let answer = Seen {
                     rests: first.rests.clone(),
-                    does: Does::default(),
+                    ..Seen::default()
                 };
                 let rest = self.then_call(next, answer, env, &on, at, depth);
                 first.does.add(&rest.does);
                 return Seen {
                     rests: rest.rests,
                     does: first.does,
+                    ..Seen::default()
                 };
             }
         }
@@ -783,7 +837,11 @@ impl<'e> Walk<'e> {
             let outer = self.whole;
             self.whole |= inside;
             // What a helper runs is under its own `match`.
-            let mut seen = self.see(arg, env, args_on, at, depth);
+            let mut seen = if on_model || helper {
+                self.see_captured(arg, env, args_on, at, depth)
+            } else {
+                self.see(arg, env, args_on, at, depth)
+            };
             self.whole = outer;
             if inside {
                 seen.does.as_whole();
@@ -811,7 +869,9 @@ impl<'e> Walk<'e> {
         }
         match mark {
             Some(SHARED_READ) => {
-                all.rests.read = Some(site);
+                if !self.played {
+                    all.rests.read = Some(site);
+                }
                 all.does.reads = Some(site);
                 return all;
             }
@@ -861,7 +921,9 @@ impl<'e> Walk<'e> {
                 run.under(&others);
             }
             does.add(&run);
-            if arg.does.reads.is_none() {
+            if on_model {
+                given.add(arg.captured());
+            } else if arg.does.reads.is_none() {
                 given.add(&arg.rests);
             }
         }
@@ -923,7 +985,7 @@ impl<'e> Walk<'e> {
     fn applied(&self, summary: &Seen, args: &[Seen], on: &Rests, site: Site) -> Seen {
         let here = |rests: &Rests| {
             let mut out = Rests {
-                read: rests.read.map(|_| site),
+                read: rests.read.filter(|_| !self.played).map(|_| site),
                 params: 0,
             };
             for (i, arg) in args.iter().enumerate().take(64) {
@@ -970,6 +1032,7 @@ impl<'e> Walk<'e> {
         Seen {
             rests: here(&summary.rests),
             does,
+            ..Seen::default()
         }
     }
 }

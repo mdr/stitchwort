@@ -67,3 +67,20 @@ def playedInIo (): {IO} Nat :=
     IO.print "looking"
     looked ())
   (onModel now (() => stored (before + 1))).fst
+
+--| Reported: what is played looks at the model too, but what it answers rests
+--| on the real shelf.
+def moreThanPlayed (): {Shelf} () :=
+  let before := looked ()
+  stored (onModel 1 (() => looked () + before)).snd
+
+--| Reported: the same, where what is played has a name.
+def moreThanNamed (): {Shelf} () :=
+  let before := looked ()
+  let work: () → {Shelf} Nat := () => looked () + before
+  stored (onModel 1 work).snd
+
+--| Not: `work` looks only where it is played.
+def playedByName (): {Shelf} () :=
+  let work: () → {Shelf} Nat := () => looked () + 1
+  stored (onModel 1 work).snd

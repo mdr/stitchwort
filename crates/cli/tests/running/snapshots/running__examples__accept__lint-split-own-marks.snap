@@ -42,3 +42,25 @@ expression: warnings
     │     
     │     Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
 ────╯
+[L-SPLIT-TRANSACTION] Warning: `moreThanPlayed` changes the shelf because of what it read there, and somebody else may change it in between
+    ╭─[ accept/lint-split-own-marks.sw:73:5 ]
+    │
+ 73 │ def moreThanPlayed (): {Shelf} () :=
+    │     ───────┬──────  
+    │            ╰──────── `looked` reads, and then `stored` writes
+    │ 
+    │ Note 1: put the read and the write in one `alone (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │ 
+    │ Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯
+[L-SPLIT-TRANSACTION] Warning: `moreThanNamed` changes the shelf because of what it read there, and somebody else may change it in between
+    ╭─[ accept/lint-split-own-marks.sw:78:5 ]
+    │
+ 78 │ def moreThanNamed (): {Shelf} () :=
+    │     ──────┬──────  
+    │           ╰──────── `looked` reads, and then `stored` writes
+    │ 
+    │ Note 1: put the read and the write in one `alone (() => …)`: then nobody comes between them. If a caller has one already, one here too does no harm
+    │ 
+    │ Note 2: if the write is right whatever others did meanwhile, say why: `@[allow "split-transaction"] -- why`
+────╯
