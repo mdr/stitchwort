@@ -89,12 +89,12 @@ def Schema.current: Sql.Schema := {
   ]
 }
 
-theorem jobsFit: Jobs.table.faults Schema.current = [] := byDecision
-theorem chargesFit: Charges.table.faults Schema.current = [] := byDecision
-
 --| The service's tables, for `main` to give to `Sql.overPostgres`, which
 --| compares them with the schema once more when the service starts.
 def Tables.all: List Sql.Described := [Jobs.table.described, Charges.table.described]
+
+--| Each table is what the schema says, and none of the schema's is left out.
+theorem tablesFit: Schema.current.faults Tables.all = [] := byDecision
 -- end schema
 
 -- begin queries
