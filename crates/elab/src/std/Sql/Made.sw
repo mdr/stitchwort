@@ -55,6 +55,7 @@ def Sql.Made.above (made: Sql.Made db row) (state: db): Nat := (made.table.rows 
 --|
 --| As for a [`Sql.Write`], nothing checks that `apply` and `fresh` say
 --| what the steps do: of an add made by hand that is the author's word.
+@[audit.byWord]
 type Sql.Add (db: Type) = {
   refused: Option Sql.Clash,
   before: List Sql.Step := [],

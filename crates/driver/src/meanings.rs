@@ -1,15 +1,34 @@
-//! Meanings given to SQL text (SW-8064): what `stitchwort audit` lists as
-//! trusted beside axioms and natives.
+//! Meanings given to SQL text (SW-8064, SW-8382): what `stitchwort audit`
+//! lists as trusted beside axioms and natives.
 //!
 //! A statement written as SQL text has no meaning on the model unless its
 //! author gives one, a plain function beside the text
 //! (`Sql.Checked.meaning`, making a `Sql.Meant`). Nothing checks that
 //! function against the text, so a theorem about a program that fetches the
-//! statement holds on a database only as far as the two agree. A definition
-//! "gives a meaning" when its body calls `Sql.Checked.meaning` or builds a
-//! `Sql.Meant` by hand.
+//! statement holds on a database only as far as the two agree. The
+//! library's other records that hold SQL text and a function (`Sql.Order`,
+//! `Sql.Reading`) are the same when a program builds one itself.
+//!
+//! The library says which types and functions these are, with
+//! `@[audit.byWord]` on their declarations. A definition "gives a meaning"
+//! when it calls such a function or builds a value of such a type, by the
+//! constructor or by an update of another value. It is the checked terms
+//! that are read, so it makes no difference where in the definition that
+//! is, or how it was written.
+//!
+//! A theorem's proof is not looked at, only what it states. The kernel has
+//! checked the statement however it was proved, so a record that stands
+//! only in the proof is nothing the reader of the theorem relies on; and
+//! tactics write out records there that the library's functions made.
+//!
+//! The library's own definitions never give one: what its functions make
+//! (`.ordered`, `.passes`) is the library's word, not the program's.
+//! Everything else is the program's, a package that wraps these included.
+
+use std::rc::Rc;
 
 use serde::Serialize;
+use stitchwort_core::collections::HashMap;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::{DataId, DefId, Ev, Term};
 
@@ -25,51 +44,148 @@ pub struct Meaning {
     /// The definition that holds the text (the `Sql.Checked`), or the
     /// giver's own name when the text is written inside it.
     pub text: String,
+    /// The library's types it builds and functions it calls to give it, by
+    /// name: `Sql.Order`, `Sql.Checked.meaning`.
+    pub by: Vec<String>,
 }
 
-/// The library's declarations that mark a meaning, as the registry of
-/// known library declarations has them: the standard library is refused if
-/// it stops declaring one, so a rename there can't empty the list
-/// unnoticed. All `None` before the SQL library is loaded.
-#[derive(Clone, Copy, Default)]
+/// The library's declarations that mark a meaning. Empty before the SQL
+/// library is loaded.
+#[derive(Clone, Default)]
 pub struct Marks {
-    meaning: Option<DefId>,
-    meant: Option<DataId>,
+    /// The types and functions marked `@[audit.byWord]`.
+    types: Rc<[DataId]>,
+    functions: Rc<[DefId]>,
+    /// `Sql.Checked`, whose values hold a text.
     checked: Option<DataId>,
+    /// How many of the session's first files are the library's.
+    library_files: usize,
+    /// The definitions of the program that the elaborator made out of parts
+    /// of others: a `match`, a local definition.
+    helpers: Rc<HashMap<DefId, Helper>>,
+}
+
+/// Where a helper's code is written.
+#[derive(Clone, Copy)]
+struct Helper {
+    /// The nearest definition around it that has a name of its own: the
+    /// helper itself, for a local definition.
+    named: DefId,
+    /// The theorem it is part of, in its statement or its proof.
+    theorem: Option<DefId>,
 }
 
 impl Marks {
-    pub fn of(g: &Ev) -> Self {
-        let known = g.env.registry();
-        Marks {
-            meaning: known.loaded_def(Builtin::SqlMeaning),
-            meant: known.loaded_data(Builtin::SqlMeant),
-            checked: known.loaded_data(Builtin::SqlChecked),
+    pub fn of(session: &Session) -> Self {
+        let g = &session.elab.ev();
+        let (types, functions) = session.elab.by_word();
+        let mut marks = Marks {
+            types: types.into(),
+            functions: functions.into(),
+            checked: g.env.registry().loaded_data(Builtin::SqlChecked),
+            library_files: session.elab.std_file_count(),
+            helpers: Rc::default(),
+        };
+        if !marks.none() {
+            marks.helpers = Rc::new(helpers(session, g, marks.library_files));
         }
+        marks
     }
 
-    /// Whether the definition `id`, with these terms, gives a meaning. The
-    /// library's own `Sql.Checked.meaning` builds the record for its
-    /// caller, who is the giver.
-    pub fn gives<'a>(&self, id: DefId, terms: impl IntoIterator<Item = &'a Term>) -> bool {
-        if self.meaning.is_none() && self.meant.is_none() || Some(id) == self.meaning {
+    /// Whether nothing that marks a meaning is loaded.
+    fn none(&self) -> bool {
+        self.types.is_empty() && self.functions.is_empty()
+    }
+
+    /// Whether the definition `id` gives a meaning.
+    pub fn gives(&self, g: &Ev, id: DefId) -> bool {
+        !self.none() && !self.given_by(g, id).is_empty() && !self.only_proves(g, id)
+    }
+
+    /// Whether `id` is a helper that only a proof uses. One that a theorem's
+    /// statement uses is part of what the theorem says.
+    fn only_proves(&self, g: &Ev, id: DefId) -> bool {
+        let Some(helper) = self.helpers.get(&id) else {
             return false;
+        };
+        let Some(theorem) = helper.theorem else {
+            return g.def(id).proof();
+        };
+        let mut pending = vec![g.def(theorem).ty()];
+        let mut seen = vec![theorem];
+        while let Some(term) = pending.pop() {
+            for (sub, _) in term.subterms() {
+                if let Term::Def(used) = sub
+                    && !seen.contains(used)
+                    && (self.helpers.get(used)).is_some_and(|h| h.theorem == Some(theorem))
+                {
+                    if *used == id {
+                        return false;
+                    }
+                    seen.push(*used);
+                    pending.extend(g.def(*used).body().map(|body| &**body));
+                }
+            }
         }
-        terms.into_iter().any(|term| {
-            term.subterms().any(|(sub, _)| match sub {
-                Term::Def(called) => Some(*called) == self.meaning,
-                Term::Ctor(data, _, _) => Some(*data) == self.meant,
-                _ => false,
-            })
-        })
+        true
     }
 
-    /// The giver as the report shows it.
-    pub fn describe(&self, session: &Session, g: &Ev, id: DefId) -> Meaning {
+    /// The marked types that `id` builds and marked functions it calls, by
+    /// name. A proof is read by its statement alone: the kernel checks what
+    /// is stated however it is proved, and tactics write out records that
+    /// the library's functions made.
+    fn given_by(&self, g: &Ev, id: DefId) -> Vec<String> {
         let def = g.def(id);
+        if def.span().file.index() < self.library_files {
+            return Vec::new();
+        }
+        let body = def.body().filter(|_| !def.proof());
+        let mut by: Vec<String> = std::iter::once(def.ty())
+            .chain(body.map(|b| &**b))
+            .flat_map(|term| term.subterms())
+            .filter_map(|(sub, _)| match sub {
+                Term::Ctor(data, _, fields)
+                    if self.types.contains(data) && !copies(*data, fields) =>
+                {
+                    Some(g.data(*data).name().to_string())
+                }
+                Term::Def(called) if self.functions.contains(called) => {
+                    Some(g.def(*called).name().to_string())
+                }
+                _ => None,
+            })
+            .collect();
+        by.sort();
+        by.dedup();
+        by
+    }
+
+    /// The givers as the report shows them: one that is a `match` lifted out
+    /// of a definition is shown as the definition its code was written in.
+    pub fn describe(&self, session: &Session, g: &Ev, givers: Vec<DefId>) -> Vec<Meaning> {
+        let mut shown: Vec<Meaning> = Vec::new();
+        for id in givers {
+            let meaning = self.describe_one(session, g, id);
+            match (shown.iter_mut()).find(|m| m.name == meaning.name && m.at == meaning.at) {
+                Some(before) => {
+                    if before.text == before.name {
+                        before.text = meaning.text;
+                    }
+                    before.by.extend(meaning.by);
+                    before.by.sort();
+                    before.by.dedup();
+                }
+                None => shown.push(meaning),
+            }
+        }
+        shown
+    }
+
+    fn describe_one(&self, session: &Session, g: &Ev, id: DefId) -> Meaning {
+        let def = g.def(self.helpers.get(&id).map_or(id, |h| h.named));
         let (file, line) = crate::render::location(&session.sources, def.span());
         let holds_text = |other: &DefId| matches!(g.def(*other).ty().strip_loc(), Term::Data(data, _) if Some(*data) == self.checked);
-        let text = (def.body().into_iter())
+        let text = (g.def(id).body().into_iter())
             .flat_map(|body| body.subterms())
             .find_map(|(sub, _)| match sub {
                 Term::Def(other) if holds_text(other) => Some(g.def(*other).name().to_string()),
@@ -80,6 +196,7 @@ impl Marks {
             name: def.name().to_string(),
             at: format!("{file}:{line}"),
             text,
+            by: self.given_by(g, id),
         }
     }
 
@@ -87,7 +204,7 @@ impl Marks {
     /// runs. It errs on the side of listing: a giver in a branch never
     /// taken is listed.
     pub fn reached(&self, g: &Ev, entry: &Term) -> Vec<DefId> {
-        if self.meaning.is_none() && self.meant.is_none() {
+        if self.none() {
             return Vec::new();
         }
         let mut seen = vec![false; g.env.def_count()];
@@ -107,7 +224,7 @@ impl Marks {
             let Some(body) = g.def(id).run_body() else {
                 continue;
             };
-            if self.gives(id, [&**body]) {
+            if self.gives(g, id) {
                 found.push(id);
             }
             push(body, &mut pending);
@@ -115,4 +232,49 @@ impl Marks {
         found.sort();
         found
     }
+}
+
+/// The program's helpers. One is named under what it was made out of
+/// (`T.%match1`), so it belongs to the nearest definition around it that
+/// isn't a helper itself. Where that is not to be found the helper is taken
+/// for a definition of its own, which is listed rather than left out.
+fn helpers(session: &Session, g: &Ev, library_files: usize) -> HashMap<DefId, Helper> {
+    let program = || {
+        (0..g.env.def_count())
+            .map(DefId)
+            .filter(|id| g.def(*id).span().file.index() >= library_files)
+    };
+    let at: HashMap<&str, DefId> = program().map(|id| (&**g.def(id).path(), id)).collect();
+    let lifted = session.elab.lifted_helpers();
+    let is_helper = |id: DefId| lifted.contains(&id.0) || session.elab.is_local_helper(id);
+    program()
+        .filter(|id| is_helper(*id))
+        .map(|id| {
+            let path = &**g.def(id).path();
+            let around = || {
+                std::iter::successors(Some(path), |p| p.rsplit_once('.').map(|(outer, _)| outer))
+                    .filter_map(|p| at.get(p).copied())
+            };
+            let named = around().find(|d| !g.def(*d).path().contains(".%"));
+            let theorem = (around().find(|d| !is_helper(*d))).filter(|d| g.def(*d).theorem());
+            let named = named.unwrap_or(id);
+            (id, Helper { named, theorem })
+        })
+        .collect()
+}
+
+/// Whether a record's fields are all those of one other record of its type,
+/// so that building it changed nothing. An update that changes any field,
+/// even one that is only a name, isn't this.
+fn copies(data: DataId, fields: &[Rc<Term>]) -> bool {
+    let copied_from = |i: usize| match fields[i].strip_loc() {
+        Term::Proj(of, at, record) if *of == data && *at == i => match record.strip_loc() {
+            Term::Var(x) => Some(*x),
+            _ => None,
+        },
+        _ => None,
+    };
+    !fields.is_empty()
+        && copied_from(0).is_some()
+        && (1..fields.len()).all(|i| copied_from(i) == copied_from(0))
 }

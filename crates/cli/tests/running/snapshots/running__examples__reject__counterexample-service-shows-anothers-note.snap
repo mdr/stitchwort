@@ -18,7 +18,7 @@ expression: output
     │         `note.owner = user` is false at those values:
     │           left:  UserId ""
     │           right: UserId "a"
-    │           first difference at .value[0]: left ends, right has 'a' (left has 0 characters, right has 1 character)
+    │           first difference at .value: "" vs "a"
     │ 
     │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
 ────╯

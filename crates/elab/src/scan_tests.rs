@@ -975,6 +975,47 @@ fn workspace_root() -> PathBuf {
     manifest.parent().unwrap().parent().unwrap().to_path_buf()
 }
 
+/// The library names that the proofs of `arithmetic` and `algebra` can't do
+/// without, `def("Std.x")?` and `ctor("Std.x")?`, are the ones a session
+/// asks the library for as it starts (`library_needs.rs`): one left out
+/// would blame the program for a library of another version (SW-8390).
+#[test]
+fn every_library_name_a_proof_needs_is_asked_for_at_the_start() {
+    let source = |file: &str| {
+        let path = workspace_root().join("crates/elab/src").join(file);
+        fs::read_to_string(path).unwrap()
+    };
+    let mut needed = BTreeSet::new();
+    for file in ["omega/library.rs", "ring.rs"] {
+        // rustfmt may break a call over lines.
+        let code: String = (source(file).lines())
+            .map(strip_comment)
+            .collect::<String>()
+            .split_whitespace()
+            .collect();
+        for call in ["def(\"Std.", "ctor(\"Std."] {
+            for (at, _) in code.match_indices(call) {
+                let name = &code[at + call.len() - "Std.".len()..];
+                let (name, after) = name.split_once('"').unwrap();
+                if after.trim_start_matches(',').starts_with(")?") {
+                    needed.insert(name.to_string());
+                }
+            }
+        }
+    }
+    let asked: BTreeSet<String> = (source("library_needs.rs").lines())
+        .filter_map(|line| line.trim().strip_prefix("\"Std.")?.strip_suffix("\","))
+        .map(|name| format!("Std.{name}"))
+        .collect();
+    assert!(needed.len() > 100, "the scan finds the names: {needed:?}");
+    let unasked: Vec<_> = needed.difference(&asked).collect();
+    let unneeded: Vec<_> = asked.difference(&needed).collect();
+    assert!(
+        unasked.is_empty() && unneeded.is_empty(),
+        "`FOR_PROOFS` in library_needs.rs: add {unasked:?}, remove {unneeded:?}"
+    );
+}
+
 /// The uses in `source` of the set of open definitions
 /// (`Machine::transparent`) other than handing it straight to one of
 /// `MetaStore`'s methods that change it: naming the field for anything else,

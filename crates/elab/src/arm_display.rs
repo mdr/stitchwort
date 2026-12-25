@@ -547,6 +547,14 @@ fn shown_start(cx: &Ctx, arm: &Arm, equations: &[usize]) -> State {
     start
 }
 
+/// What the arms around `cx` are known not to be ([`View::facts`]).
+pub(crate) fn facts(cx: &Ctx) -> Vec<ArmFact> {
+    let innermost = cx.e.goals.borrow().arm.clone();
+    (innermost.into_iter().flat_map(arms))
+        .flat_map(|a| a.facts.to_vec())
+        .collect()
+}
+
 /// How a goal at a hole in the current arm is shown: `None` if there is
 /// nothing to say about the arm (the usual case).
 pub(crate) fn view(cx: &Ctx, expected: &Value) -> Option<View> {

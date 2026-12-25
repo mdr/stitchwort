@@ -165,6 +165,15 @@ impl<'t> Parser<'t> {
                     Some(Tok::DotDot) if items > 0 => {
                         return Err(mixed(self.here(), path).into());
                     }
+                    Some(Tok::TypeU | Tok::Prop) => {
+                        return Err(self
+                            .unexpected("a name to import")
+                            .with_note(
+                                "leave it out of the import: it is part of the language and \
+                                 means the same in every file",
+                            )
+                            .into());
+                    }
                     _ => return Err(self.unexpected("a name to import").into()),
                 }
                 if !self.eat(&Tok::Comma) {

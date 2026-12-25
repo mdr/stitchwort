@@ -1169,7 +1169,102 @@ fn meanings_given_to_sql_text_are_listed_for_main_and_under_theorems() {
         theorem["meanings"].clone()
     };
     assert_eq!(rests("leavesMeOut")[0]["text"], "othersText");
+    assert_eq!(
+        rests("leavesMeOut")[0]["by"],
+        serde_json::json!(["Sql.Checked.meaning"])
+    );
     assert!(rests("clean").is_null(), "{out}");
+}
+
+/// Each kind of record that holds SQL text beside a function is named when
+/// the program makes it by hand, however and wherever it does, and one that
+/// the library's functions make isn't (SW-8382).
+#[test]
+fn records_of_sql_text_made_by_hand_are_listed_under_theorems() {
+    let program = include_str!("audit/by-word.sw");
+    let (code, out) = audit_file("trust-by-word", program, &["--json", "--no-search"]);
+    assert_eq!(code, 0, "{out}");
+    let json: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let mut found = String::new();
+    for theorem in json["theorems"].as_array().unwrap() {
+        for meaning in theorem["meanings"].as_array().into_iter().flatten() {
+            let by: Vec<&str> = (meaning["by"].as_array().unwrap().iter())
+                .map(|by| by.as_str().unwrap())
+                .collect();
+            found.push_str(&format!(
+                "{}: {} by {}\n",
+                theorem["name"].as_str().unwrap(),
+                meaning["name"].as_str().unwrap(),
+                by.join(", ")
+            ));
+        }
+    }
+    assert_eq!(
+        found,
+        "\
+exprFalse: badExpr by Sql.Column, Sql.Expr
+columnFalse: badColumn by Sql.Column
+orderFalse: badOrder by Sql.Order
+conditionFalse: badCondition by Sql.Condition
+testFalse: badTest by Sql.Test
+totalFalse: badTotal by Sql.Total
+choiceFalse: badChoice by Sql.Choice
+fromFalse: badFrom by Sql.From
+rowsFalse: badRows by Sql.Rows
+oneFalse: badOne by Sql.One
+queryFalse: badQuery by Sql.Query
+readingFalse: badReading by Sql.Reading
+unorderedFalse: badUnordered by Sql.Reading.unordered
+writeFalse: badWrite by Sql.Write
+addFalse: badAdd by Sql.Add
+changeFalse: badChange by Sql.Change
+orderedFalse: badOrdered by Sql.Ordered
+groupsFalse: badGroups by Sql.Groups
+fieldFalse: badField by Sql.Field
+keysFalse: badKeys by Sql.GroupKeys
+referenceFalse: badReference by Sql.Reference
+referrerFalse: badReferrer by Sql.Referrer
+linkFalse: badLink by Sql.Field, Sql.Link
+helper: upward by Sql.Order
+byLet: inLet by Sql.Order
+byMatch: inMatch by Sql.Order
+byText: onlyText by Sql.Order
+byRank: onlyRank by Sql.Order
+byRebuilding: onlyRank by Sql.Order
+byRebuilding: rebuilt by Sql.Order
+byIso: throughIso by Sql.Order.iso
+byPut: throughPut by Sql.Order
+byDefault: inDefault.order%default by Sql.Order
+byFieldDefault: Settings.order%default by Sql.Order
+bySynonym: synonym by Sql.Order
+byWrapping: wrapped by Sql.Order
+byCopying: onlyRank by Sql.Order
+byCopying: copied by Sql.Order
+byMixing: mixed by Sql.Order
+byNesting: nested by Sql.Order
+byLaw: lawful by Sql.Order
+byTactic: byCases by Sql.Order
+findingFalse: noJob by Sql.Table.finding
+byInstance: Job.sorted by Sql.Order
+inStatement: inStatement by Sql.Order
+inStatedMatch: inStatedMatch by Sql.Order
+"
+    );
+    let main: Vec<&str> = (json["trust"][0]["meanings"].as_array().unwrap().iter())
+        .map(|meaning| meaning["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        main,
+        [
+            "inMatch",
+            "onlyRank",
+            "throughIso",
+            "throughPut",
+            "copied",
+            "nested",
+            "noJob"
+        ]
+    );
 }
 
 #[test]

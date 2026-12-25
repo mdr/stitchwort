@@ -199,6 +199,56 @@ fn a_field_read_as_a_rewrites_rule_says_so() {
     }
 }
 
+/// A rule after a `rewrite`'s target gets one message, inside brackets as
+/// outside them, where the comma is first read as the bracket's.
+#[test]
+fn a_rule_after_a_rewrites_target_says_so_in_brackets_too() {
+    for body in [
+        "rewrite p at a, b then t",
+        "{ x = rewrite p at a, b then t }",
+        "{ x = rewrite p at a, b.c then t }",
+        "{ x = rewrite p at a, q b then t, y = 1 }",
+        "{ x = rewrite p, q at a, b then t }",
+        "[rewrite p at a, b then t]",
+        "[rewrite p at a, q (f b), c then t]",
+        "[rewrite p at a, <- q then t]",
+        "(rewrite p at a, b then t)",
+        "(1, x => rewrite p at a, b then t)",
+        "f (rewrite repeatedly [p, q] at a, b then t)",
+        "(rewrite p at a,\n    b then t)",
+    ] {
+        let message = body_error(body).1;
+        assert!(
+            message.starts_with("a `rewrite`'s rules all come before `at`"),
+            "{body}: {message}"
+        );
+    }
+    // Not where the comma may be the bracket's, or the `then` another's.
+    for body in [
+        "{ x = rewrite p at a, y = b then t }",
+        "{ x = rewrite p at a, b, y = c then t }",
+        "[rewrite p at a, if b then t]",
+        "[rewrite p at a, rewrite q at b then t then u]",
+        "[(rewrite p at a), b then t]",
+        "(rewrite p at a, b] then t)",
+        "(rewrite p at a, b c: d)",
+        "[(rewrite p at a, b), c then t]",
+        "if (rewrite p at a, b then t else u",
+        "if [(rewrite p at a, b then t] else u",
+    ] {
+        let message = body_error(body).1;
+        assert!(!message.contains("before `at`"), "{body}: {message}");
+    }
+    // A `rewrite` with a target and no `then` is an item like another.
+    for body in ["(rewrite p at a, b)", "[rewrite p at a, b]"] {
+        let file = SourceMap::new().next_id();
+        assert!(
+            parse_module(file, &format!("def f: Nat := {body}\n")).is_ok(),
+            "{body}"
+        );
+    }
+}
+
 /// `cases` takes names, and what is written after it when that is an
 /// expression is put in the advice.
 #[test]

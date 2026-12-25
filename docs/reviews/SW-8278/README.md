@@ -21,6 +21,8 @@
 | a clash that stays: a unique constraint of two columns, in a `set` | 23505 | Fail, 1.3 and 1.5 ms | the same Fail after 3 runs, 4.8 and 3.9 ms |
 | a `set` that is saved | none | 6.6 and 8.6 ms | 7.9 and 8.1 ms |
 
+**Since SW-8387 (25 Dec 2026)** a `set` asks about a unique constraint of several columns too, so the row for one of two columns no longer holds: with the row there to be seen the answer is `Taken`, asked first, and nothing is run again for it. The output files are from before that. Sessions that race for such a row are run in [sql-over-postgres](../sql-over-postgres/README.md), "Sessions that race".
+
 The times are means of 300, in two runs of the script each, on a machine shared with other work. Nothing more is sent for a write that is saved.
 
 SW-8230's `gap.sh` (inserts of a key that a rival takes and gives back), 2,000 each: no insert failed. The 40001s swing with the rival's speed, as they did there (19 to 776 in a transaction):

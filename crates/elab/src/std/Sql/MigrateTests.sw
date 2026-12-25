@@ -288,6 +288,49 @@ test "Sql.Migrate.command: schema with `-` for the file prints the file's text a
     ∧ given "Schema.sw"
       == (["not in the schema file's data: a trigger", "wrote Schema.sw: 0 tables"], [("Schema.sw".toPath, text)], True)
 
+test "Sql.Migrate: the schema command says that a service won't start for a column of a narrower type, in the words of the start" :=
+  let column := (name number shown: Text) => ["jobs", name, number, shown, "true", "", ""].map Some
+  let catalogue: Sql.Migrate.Catalogue := {
+    relations = [[Some "jobs", Some "r"]],
+    columns = [
+      column "id" "23" "integer",
+      column "bike" "1043" "character varying(20)",
+      column "owner" "1043" "character varying",
+      column "pence" "20" "bigint",
+      column "note" "25" "text"
+    ],
+    constraints = [],
+    indexes = [],
+    triggers = []
+  }
+  let read := catalogue.read
+  let started :=
+    ({ catalogue, rules = [], secured = [], given = [], recordKept = True }: Sql.Verify.Seen).against read.schema
+  read.narrowed
+    == ["jobs.id is integer in the database, narrower than the schema's bigint: a value the model holds would be refused there\n  `alter table jobs alter column id type bigint`",
+      "jobs.bike is character varying(20) in the database, narrower than the schema's text: a value the model holds would be refused there\n  `alter table jobs alter column bike type text`"]
+    ∧ started.stops == read.narrowed
+    ∧ read.stopping.any (.contains (started.stops.map (stop => "stop: ${stop}") |> .joinWith "\n"))
+    ∧ read.refusals == None
+
+test "Sql.Migrate.command: schema says last that a service won't start for a narrower column, and still writes the file" :=
+  let read: Sql.Migrate.Read := {
+    schema = { tables = [], migrations = [] },
+    unsaid = [],
+    unmet = [],
+    byDomain = [],
+    narrowed = (Sql.Migrate.narrowed "seats" "row" "integer" Sql.Kind.IntegerKind).toList
+  }
+  let (printed, (disk, outcome)) :=
+    IO.simulate [] (() => Files.simulate Disk.empty (() => Sql.Migrate.deliver "Schema.sw" "the file" read))
+  (printed, disk.files.toList, outcome)
+    == (
+      ["wrote Schema.sw: 0 tables",
+        "but a service with this schema will refuse to start on a database these migrations made, whether or not it uses the column:\nstop: seats.row is integer in the database, narrower than the schema's bigint: a value the model holds would be refused there\n  `alter table seats alter column row type bigint`\nIf the migration has run on no database you keep, change the type in it. If it has, write the `alter table` in a new migration. Then run `schema` again"],
+      [("Schema.sw".toPath, "the file")],
+      Ok ()
+    )
+
 test "Sql.Migrate.apply: with another runner at work nothing is asked but the lock" :=
   Postgres.Tests.talk
     [Sql.Migrate.Tests.locks "false", Postgres.Tests.goodbye]

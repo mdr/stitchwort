@@ -482,7 +482,13 @@ impl Found {
             None => at,
         };
         let mut out = if let Some(whole) = self.whole {
-            format!("first difference at {at}: {whole}")
+            // A sentence about the two sides needs no place when they are the
+            // whole values.
+            if self.path.is_empty() {
+                format!("first difference: {whole}")
+            } else {
+                format!("first difference at {at}: {whole}")
+            }
         } else {
             // A bare number, character or the like at the top: the sides
             // above say it all.
@@ -773,6 +779,11 @@ fn walk(
         return Some(found);
     }
     if let (Some(a), Some(b)) = (text_chars(g, left), text_chars(g, right)) {
+        // A place in a text of one letter says nothing, and the letter alone
+        // reads as a `Char`.
+        if a.len() <= 1 && b.len() <= 1 {
+            return leaf(path);
+        }
         return text_difference(path, &a, &b);
     }
     walk_data(g, scope, left, right, path, depth)
@@ -859,24 +870,30 @@ fn entries_difference(
         (keyed, places)
     };
     let ((a, in_a), (b, in_b)) = (keyed(a), keyed(b));
-    let only = |side: &str,
+    let only = |(side, other): (&str, &str),
                 entries: &[(String, Term)],
                 others: &stitchwort_core::collections::HashMap<String, usize>| {
         let mut keys = (entries.iter()).filter(|(key, _)| !others.contains_key(key));
         let (key, _) = keys.next()?;
-        let what = if is_set { "" } else { "the key " };
+        let what = if is_set { "entry" } else { "key" };
         let more = match keys.count() {
             0 => String::new(),
             more => format!(" and {more} more"),
         };
-        Some(format!("only the {side} has {what}{}{more}", short(key)))
+        let key = short(key);
+        Some(format!(
+            "the {side} has the {what} {key}{more}, the {other} doesn't"
+        ))
     };
-    let only: Vec<String> = [only("left", &a, &in_b), only("right", &b, &in_a)]
-        .into_iter()
-        .flatten()
-        .collect();
+    let only: Vec<String> = [
+        only(("left", "right"), &a, &in_b),
+        only(("right", "left"), &b, &in_a),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
     if !only.is_empty() {
-        return Some(Found::ended(path.clone(), only.join(", ")));
+        return Some(Found::ended(path.clone(), only.join("; ")));
     }
     let mark = path.len();
     a.iter().find_map(|(key, value)| {

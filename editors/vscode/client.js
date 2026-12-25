@@ -142,8 +142,9 @@ const escapeHtml = (s) =>
   String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 
 // The body of the Goals panel for the server's `stitchwort/goalAt` answer
-// ({owner, goal, context: [{name, type, value?}]}, or null/undefined when the
-// cursor is not at a goal). Everything from the server is escaped.
+// ({owner, goal, context: [{name, type, value?}], facts: ["_: p n"]}, or
+// null/undefined when the cursor is not at a goal). Everything from the server
+// is escaped.
 function goalHtml(answer) {
   if (!answer) return '<p class="none">No open goal at the cursor.</p>';
   const rows = (answer.context || [])
@@ -152,8 +153,12 @@ function goalHtml(answer) {
       return `<div class="h"><span class="n">${escapeHtml(h.name)}</span>: ${escapeHtml(h.type)}${value}</div>${computesHtml(h.typeComputed)}`;
     })
     .join('');
-  return `<div class="owner">in ${escapeHtml(answer.owner)}</div>${rows}<div class="goal">⊢ ${escapeHtml(answer.goal)}</div>${computesHtml(answer.goalComputed)}`;
+  return `<div class="owner">in ${escapeHtml(answer.owner)}</div>${rows}${factRows(answer.facts)}<div class="goal">⊢ ${escapeHtml(answer.goal)}</div>${computesHtml(answer.goalComputed)}`;
 }
+
+// The facts without a name (`_: p n`, `k ≠ 5`) between the names and the goal,
+// each a line the server wrote.
+const factRows = (facts) => (facts || []).map((fact) => `<div class="h">${escapeHtml(fact)}</div>`).join('');
 
 // The `computes to` line under a goal or hypothesis printed as written, when
 // what it computes to prints differently (D3522), dimmed by the panel's style;
@@ -175,7 +180,7 @@ const hypothesisRows = (context) =>
     .join('');
 
 // The body of the Goals panel for the server's `stitchwort/contextAt` answer
-// ({range, type, checked, kind, hasType, locals, declaration, step}): `⊢ T`
+// ({range, type, checked, kind, hasType, locals, facts, declaration, step}): `⊢ T`
 // for a proof being checked against a goal, `expected T` for a program
 // expression checked against a type (and `has type U` below it when the type
 // found differs, D3499), and `has type T` where there was no expected type.
@@ -190,13 +195,14 @@ function contextHtml(answer) {
     .join(', ');
   const owner = where ? `<div class="owner">in ${escapeHtml(where)}</div>` : '';
   const added = new Set((step && step.adds) || []);
-  const rows = (answer.locals || [])
+  const names = (answer.locals || [])
     .map((h) => {
       const value = h.value === undefined ? '' : ` := <span class="v">${escapeHtml(h.value)}</span>`;
       const mark = added.has(h.name) ? ['<div class="h added">+ ', '</div>'] : ['<div class="h">', '</div>'];
       return `${mark[0]}<span class="n">${escapeHtml(h.name)}</span>: ${escapeHtml(h.type)}${value}${mark[1]}${computesHtml(h.typeComputed)}`;
     })
     .join('');
+  const rows = `${names}${factRows(answer.facts)}`;
   if (step) {
     const sign = step.target ? `${step.target}: ` : step.kind === 'proof' ? '⊢ ' : 'expected ';
     const line = (cls, label, text) =>

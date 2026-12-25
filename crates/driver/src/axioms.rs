@@ -37,9 +37,9 @@ use crate::meanings::Marks;
 #[derive(Default)]
 pub struct AxiomWalk {
     finished: HashMap<Node, BTreeSet<Leaned>>,
-    /// The SQL library's declarations that mark a meaning, found at the
-    /// first walk.
-    marks: Option<Marks>,
+    /// The library's declarations that mark a meaning: none for a walk that
+    /// is asked only for axioms.
+    marks: Marks,
 }
 
 /// Something a declaration leans on that the kernel doesn't vouch for,
@@ -55,6 +55,14 @@ enum Leaned {
 impl AxiomWalk {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// A walk that finds the meanings `marks` marks as well as the axioms.
+    pub fn with_marks(marks: Marks) -> Self {
+        AxiomWalk {
+            marks,
+            ..Self::default()
+        }
     }
 
     /// The names of the axioms `root` depends on, sorted, walking only what
@@ -81,9 +89,9 @@ impl AxiomWalk {
             .collect()
     }
 
-    /// The SQL library's marks in the environment the walk was filled from.
-    pub fn marks(&mut self, globals: &Ev) -> Marks {
-        *self.marks.get_or_insert_with(|| Marks::of(globals))
+    /// What the walk was given to find meanings by.
+    pub fn marks(&self) -> &Marks {
+        &self.marks
     }
 
     fn leaned(&mut self, globals: &Ev, root: DefId) -> &BTreeSet<Leaned> {
@@ -100,8 +108,7 @@ impl AxiomWalk {
     fn walk(&mut self, globals: &Ev, root: Node) {
         let defs = globals.env.defs().len();
         let count = defs + globals.env.datas().len();
-        let marks = self.marks(globals);
-        let mut tarjan = Tarjan::new(count, marks);
+        let mut tarjan = Tarjan::new(count, self.marks.clone());
         let root = index(defs, root);
         tarjan.discover(globals, defs, root);
         let mut frames: Vec<(usize, usize)> = vec![(root, 0)];
@@ -189,7 +196,7 @@ impl Tarjan {
     }
 
     fn discover(&mut self, globals: &Ev, defs: usize, i: usize) {
-        let (found, successors) = scan(globals, self.marks, node(defs, i));
+        let (found, successors) = scan(globals, &self.marks, node(defs, i));
         self.own[i] = Some(found);
         self.edges[i] = Some(
             successors
@@ -324,7 +331,7 @@ fn from_scratch(globals: &Ev, root: DefId) -> BTreeSet<&'static str> {
 }
 
 /// A node's own axioms and the declarations it refers to, from its terms.
-fn scan(globals: &Ev, marks: Marks, node: Node) -> (BTreeSet<Leaned>, Vec<Node>) {
+fn scan(globals: &Ev, marks: &Marks, node: Node) -> (BTreeSet<Leaned>, Vec<Node>) {
     let mut found = BTreeSet::new();
     let mut successors = Vec::new();
     let mut terms: Vec<&Term> = Vec::new();
@@ -333,7 +340,7 @@ fn scan(globals: &Ev, marks: Marks, node: Node) -> (BTreeSet<Leaned>, Vec<Node>)
             let def = globals.def(id);
             terms.push(def.ty());
             terms.extend(walked_body(def).map(|b| &**b));
-            if marks.gives(id, terms.iter().copied()) {
+            if marks.gives(globals, id) {
                 found.insert(Leaned::Meaning(id));
             }
         }

@@ -592,6 +592,14 @@ fn import_everything_is_read_with_its_dots() {
     assert!(e.message.contains("a name to import"), "{e:?}");
     let e = parse_error("import List\n");
     assert!(e.message.contains("`(` and the names to import"), "{e:?}");
+    // The language's own, which a newcomer may look for in `Std` (SW-8019).
+    for source in ["import Std (Prop)\n", "import Std (Nat, Type)\n"] {
+        let e = parse_error(source);
+        assert!(
+            (e.notes.iter()).any(|n| n.contains("part of the language")),
+            "{e:?}"
+        );
+    }
 }
 
 #[test]

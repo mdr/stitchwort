@@ -409,6 +409,11 @@ def Postgres.Settings.signInStart (settings: Postgres.Settings): {Entropy} Resul
           Ok (Postgres.SignIn.proving secret True nonce settings.scramRoundsAtLeast settings.scramRoundsAtMost)
 
 --| Connects and signs in. On any failure nothing is left open.
+--|
+--| Every transaction on the connection is serializable, one opened by hand
+--| with `BEGIN` too, unless it names another level: it sees the rows as
+--| they were at its first statement, so what another session saves
+--| meanwhile isn't seen until the next transaction.
 def Postgres.connect (settings: Postgres.Settings): {Net, Clock, Entropy} Result Postgres.Connection Postgres.Failure :=
   match (settings.startup.toBytes, settings.signInStart) with
     | (None, _) => Err Unsendable

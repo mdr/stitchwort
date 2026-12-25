@@ -32,6 +32,42 @@ fn options() -> Options {
 /// in the all tier, SW-2584); a hung server still fails, after this.
 const WAIT: Duration = Duration::from_secs(30 * 60);
 
+/// How long a wait lasts before it says on standard error what the tests'
+/// library cache is doing, and how often it says so again: a runner that
+/// stops the test at its limit (600 s, `.config/nextest.toml`) shows it.
+const SAY_AFTER: Duration = Duration::from_secs(120);
+
+/// The check cache that the tests share ([`use_shared_cache`]).
+fn shared_cache() -> PathBuf {
+    Path::new(env!("CARGO_TARGET_TMPDIR")).join("lsp-check-cache")
+}
+
+/// Whether a wait of `waited` may be for the library, checked into `cache`
+/// (its entries are in `check/`), or is a hang: an entry is written as each
+/// library file is done.
+fn cache_progress(cache: &Path, waited: Duration) -> String {
+    let written: Vec<Duration> = std::fs::read_dir(cache.join("check"))
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry.ok()?.metadata().ok()?.modified().ok()?.elapsed().ok())
+        .collect();
+    let recent = written.iter().filter(|age| **age <= waited).count();
+    let place = cache.display();
+    let waited = waited.as_secs();
+    match written.iter().min() {
+        Some(last) if recent > 0 => format!(
+            "after {waited} s, still waiting for the server: the library cache {place} is being \
+             filled ({recent} entries written since, the last {} s ago). That is slow on a busy \
+             machine, not a hang: run the test again once it is full (docs/testing.md)",
+            last.as_secs()
+        ),
+        _ => format!(
+            "after {waited} s, still waiting for the server: nothing was written to the library \
+             cache {place} meanwhile, so the wait is hardly for that"
+        ),
+    }
+}
+
 struct Client {
     conn: Connection,
     server: Option<std::thread::JoinHandle<Result<(), String>>>,
@@ -96,6 +132,21 @@ impl Client {
         client
     }
 
+    /// The server's next message, waiting at most `wait` for it.
+    fn receive(&self, wait: Duration) -> Result<Message, String> {
+        let started = Instant::now();
+        loop {
+            let left = wait.saturating_sub(started.elapsed());
+            match self.conn.receiver.recv_timeout(left.min(SAY_AFTER)) {
+                Ok(message) => return Ok(message),
+                Err(e) if e.is_disconnected() || started.elapsed() >= wait => {
+                    return Err(e.to_string());
+                }
+                Err(_) => eprintln!("{}", cache_progress(&shared_cache(), started.elapsed())),
+            }
+        }
+    }
+
     /// Sends a request without waiting for its response.
     fn send(&mut self, method: &str, params: Value) -> RequestId {
         let id = RequestId::from(self.next);
@@ -115,7 +166,7 @@ impl Client {
                     None => Ok(resp.result.unwrap_or(Value::Null)),
                 };
             }
-            match self.conn.receiver.recv_timeout(WAIT) {
+            match self.receive(WAIT) {
                 Ok(Message::Response(resp)) => self.responses.push(resp),
                 Ok(Message::Notification(n)) => self.queue.push_back(n),
                 Ok(other) => panic!("unexpected {other:?}"),
@@ -135,7 +186,7 @@ impl Client {
         let r = Request::new(id.clone(), method.to_string(), params);
         self.conn.sender.send(r.into()).unwrap();
         loop {
-            match self.conn.receiver.recv_timeout(WAIT) {
+            match self.receive(WAIT) {
                 Ok(Message::Response(resp)) if resp.id == id => {
                     assert!(resp.error.is_none(), "{method}: {:?}", resp.error);
                     return resp.result.unwrap_or(Value::Null);
@@ -158,7 +209,7 @@ impl Client {
                     None => Ok(resp.result.unwrap_or(Value::Null)),
                 };
             }
-            match self.conn.receiver.recv_timeout(WAIT) {
+            match self.receive(WAIT) {
                 Ok(Message::Response(resp)) => self.responses.push(resp),
                 Ok(Message::Notification(n)) => self.queue.push_back(n),
                 Ok(other) => panic!("unexpected {other:?}"),
@@ -188,11 +239,7 @@ impl Client {
         loop {
             let n = match self.queue.pop_front() {
                 Some(n) => n,
-                None => match self
-                    .conn
-                    .receiver
-                    .recv_timeout(deadline.saturating_duration_since(Instant::now()))
-                {
+                None => match self.receive(deadline.saturating_duration_since(Instant::now())) {
                     Ok(Message::Notification(n)) => n,
                     Ok(other) => panic!("unexpected {other:?}"),
                     Err(_) => panic!("no diagnostics for {uri} at version {version}"),
@@ -256,12 +303,31 @@ fn temp_dir(name: &str) -> PathBuf {
 /// library from it rather than elaborating all of it: seconds saved, and
 /// not dependent on the load. The first run of the tests on a build fills it.
 fn use_shared_cache(dir: &Path) {
-    let shared = Path::new(env!("CARGO_TARGET_TMPDIR")).join("lsp-check-cache");
+    let shared = shared_cache();
     std::fs::create_dir_all(&shared).unwrap();
     let stitchwort = dir.join(".stitchwort");
     std::fs::create_dir_all(&stitchwort).unwrap();
     std::fs::write(stitchwort.join(".gitignore"), "*\n").unwrap();
     std::os::unix::fs::symlink(&shared, stitchwort.join("cache")).unwrap();
+}
+
+#[test]
+fn a_long_wait_says_whether_the_library_cache_is_being_filled() {
+    let cache = temp_dir("cache-progress");
+    let waited = Duration::from_secs(120);
+    assert!(cache_progress(&cache, waited).contains("nothing was written"));
+    std::fs::create_dir_all(cache.join("check")).unwrap();
+    std::fs::write(cache.join("check/std.List"), "").unwrap();
+    let filling = cache_progress(&cache, waited);
+    assert!(filling.contains("is being filled (1 entries"), "{filling}");
+    let hour = std::time::SystemTime::now() - Duration::from_secs(3600);
+    let entry = std::fs::File::options()
+        .write(true)
+        .open(cache.join("check/std.List"))
+        .unwrap();
+    entry.set_modified(hour).unwrap();
+    assert!(cache_progress(&cache, waited).contains("nothing was written"));
+    let _ = std::fs::remove_dir_all(&cache);
 }
 
 fn uri(path: &Path) -> String {
@@ -4257,6 +4323,14 @@ fn fill_library_cache() -> &'static Path {
         // The turn's lock and marker go beside the cache, so in the folder:
         // deleting it deletes the marker that says it is full.
         let cache = Path::new(env!("CARGO_TARGET_TMPDIR")).join("lsp-fill-library/library");
+        // Shown if the test is stopped at its time limit.
+        eprintln!(
+            "filling the library cache {}, or waiting for the test that does: 40 s on a quiet \
+             machine, over 10 minutes on a busy one. Stopped before \"the library cache is \
+             full\", this is no hang: run the test again, which goes on from there \
+             (docs/testing.md)",
+            cache.display()
+        );
         let turn = TestCacheTurn::take(&cache);
         if turn.is_filling() {
             with_stack(STACK, || {
@@ -4268,6 +4342,7 @@ fn fill_library_cache() -> &'static Path {
             });
             turn.finish();
         }
+        eprintln!("the library cache is full");
         cache.join("check")
     })
 }
@@ -4332,7 +4407,7 @@ fn diagnostics_with_fill(
     while found.len() < files.len() {
         let n = match client.queue.pop_front() {
             Some(n) => n,
-            None => match client.conn.receiver.recv_timeout(WAIT) {
+            None => match client.receive(WAIT) {
                 Ok(Message::Notification(n)) => n,
                 Ok(other) => panic!("unexpected {other:?}"),
                 Err(_) => panic!("not every file was published: {found:?}"),
@@ -4435,5 +4510,123 @@ fn shutdown_during_a_startup_fill_writes_nothing_partial() {
         "{done:?}"
     );
     drop(done);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A `let` that takes about 17 million steps in each way its declaration is
+/// checked, and what it uses.
+const COUNT: &str = "def count: Nat → Nat → Nat\n  | Zero, sum => sum\n  \
+                     | Succ n, sum => count n (sum + 1)\n\n";
+const BUSY: &str = "  let a := (byComputing: count 900000 0 = 900000)\n";
+
+/// What is published for `uri` until the check of its text at `version` is
+/// announced as done: each version, with the diagnostics.
+fn published_until_checked(
+    client: &mut Client,
+    uri: &str,
+    version: i32,
+) -> Vec<(Option<i64>, Vec<Value>)> {
+    let mut found = Vec::new();
+    loop {
+        let n = match client.queue.pop_front() {
+            Some(n) => n,
+            None => match client.conn.receiver.recv_timeout(WAIT) {
+                Ok(Message::Notification(n)) => n,
+                other => panic!("unexpected {other:?}"),
+            },
+        };
+        if n.method == "textDocument/publishDiagnostics" && n.params["uri"] == uri {
+            let diagnostics = n.params["diagnostics"].as_array().unwrap().clone();
+            found.push((n.params["version"].as_i64(), diagnostics));
+        }
+        if n.method == "stitchwort/checked" && n.params["versions"][uri] == version {
+            return found;
+        }
+    }
+}
+
+fn is_provisional(d: &Value) -> bool {
+    d["data"]["provisional"] == true
+}
+
+/// While a declaration that met an error is tried in other ways, the error
+/// is shown as a warning that says so. An edit takes it back, and it comes
+/// again where the new text has it; then the check's own error stands in its
+/// place, once (SW-8395).
+#[test]
+fn an_error_held_back_is_shown_until_an_edit_or_the_answer() {
+    let dir = temp_dir("held");
+    use_shared_cache(&dir);
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    let text = |before: &str, busy: usize| {
+        format!(
+            "namespace Held\n\nimport Std (Eq, List, Nat)\n\n{before}{COUNT}\
+             def bad (xs: List Nat): List Nat :=\n{}  xs.map (x => True)\n",
+            BUSY.repeat(busy)
+        )
+    };
+    let file = dir.join("src/Held.sw");
+    std::fs::write(&file, text("", 8)).unwrap();
+    let uri = uri(&file);
+    let mut client = Client::start();
+    client.open(&uri, &text("", 8));
+    let first = client.diagnostics(&uri, 1);
+    let [shown] = &first[..] else {
+        panic!("{first:?}")
+    };
+    assert!(is_provisional(shown), "{shown}");
+    assert_eq!(shown["severity"], 2, "{shown}");
+    assert_eq!(shown["code"], "E-TYPE-MISMATCH", "{shown}");
+    assert_eq!(shown["range"]["start"]["line"], 17, "{shown}");
+
+    client.change(&uri, 2, &text("def one: Nat := 1\n\n", 3));
+    let after = published_until_checked(&mut client, &uri, 2);
+    let (last, before) = after.split_last().expect("answers");
+    let old = before.iter().filter(|(version, _)| *version != Some(2));
+    assert!(old.clone().count() > 0, "nothing took it back: {after:?}");
+    for (_, diagnostics) in old {
+        assert_eq!(diagnostics, &Vec::<Value>::new(), "{after:?}");
+    }
+    let again: Vec<&Value> = before.iter().flat_map(|(_, d)| d).collect();
+    assert_eq!(again.len(), 1, "{after:?}");
+    assert!(is_provisional(again[0]), "{after:?}");
+    assert_eq!(again[0]["range"]["start"]["line"], 14, "{after:?}");
+    let errors = errors_json(&last.1);
+    assert_eq!(errors.len(), 1, "{after:?}");
+    assert_eq!(errors[0]["range"], again[0]["range"], "{after:?}");
+    assert!(!last.1.iter().any(is_provisional), "{after:?}");
+    client.shutdown();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A declaration accepted after an error it was shown with leaves nothing
+/// of it behind (SW-8395).
+#[test]
+fn an_error_held_back_goes_when_its_declaration_is_accepted() {
+    let dir = temp_dir("held-accepted");
+    let file = dir.join("back.sw");
+    let text = format!(
+        "import Std (Eq, Nat)\n\n{COUNT}\
+         ability Src (t: Type) where\n  next: () → {{Src t}} t\n\n\
+         def Ph (u: Type) (n: Nat): Prop := n = n\n\n\
+         theorem ph ∀ (p: () → {{Src t}} a) (n: Nat): Ph t n := byComputing\n\n\
+         def natSrc(): {{Src Nat}} Nat := Src.next()\n\n\
+         theorem anotherWay: Ph Bool 0 :=\n{}  ph natSrc 0\n",
+        BUSY.repeat(3)
+    );
+    std::fs::write(&file, &text).unwrap();
+    let uri = uri(&file);
+    let mut client = Client::start();
+    client.open(&uri, &text);
+    let all = published_until_checked(&mut client, &uri, 1);
+    assert!(all.len() >= 2, "{all:?}");
+    assert_eq!(all[0].1.len(), 1, "{all:?}");
+    assert!(is_provisional(&all[0].1[0]), "{all:?}");
+    for (_, diagnostics) in &all[1..] {
+        assert!(!diagnostics.iter().any(is_provisional), "{all:?}");
+        assert!(errors_json(diagnostics).is_empty(), "{all:?}");
+    }
+    client.shutdown();
     let _ = std::fs::remove_dir_all(&dir);
 }

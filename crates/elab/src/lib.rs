@@ -90,6 +90,7 @@ mod known_arms;
 mod left_out;
 mod let_facts;
 mod library;
+mod library_needs;
 #[cfg(test)]
 mod library_tests;
 mod lift;

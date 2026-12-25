@@ -512,6 +512,48 @@ fn answers_from_with<'t>(
     out
 }
 
+/// An error met in the middle of a step, for an editor: the path of its
+/// file, that file's text as checked, and the error, without what only a
+/// finished check knows (fixes, the goal as data). `prefix` is what the
+/// names of a project's files start with ([`LiveProject::name_prefix`]);
+/// `None` for a file on its own. `None` if it isn't in one of those files.
+pub fn held_diagnostic<'s>(
+    sources: &'s stitchwort_syntax::RecordedSources,
+    prefix: Option<&str>,
+    error: &Diagnostic,
+) -> Option<(String, &'s str, LiveDiagnostic)> {
+    let place = |span: Span| {
+        let file = sources.file(span.file)?;
+        let path = match prefix {
+            Some(prefix) => file.name.strip_prefix(prefix)?,
+            None => &file.name,
+        };
+        let range = lsp_range(&file.text, span.start as usize, span.end as usize);
+        Some((path.to_string(), file.text.as_str(), range))
+    };
+    let (path, text, range) = place(error.labels.first()?.span)?;
+    let labels = (error.labels.iter())
+        .filter_map(|label| {
+            let (path, _, range) = place(label.span)?;
+            let place = Place::Program(path);
+            Some((Loc { place, range }, label.message.clone()))
+        })
+        .collect();
+    let live = LiveDiagnostic {
+        severity: error.severity,
+        code: error.code,
+        message: error.message.clone(),
+        range,
+        labels,
+        notes: error.notes.clone(),
+        goal: None,
+        import: None,
+        replacement: None,
+        missing: None,
+    };
+    Some((path, text, live))
+}
+
 /// The start of each top-level declaration in `text`, from its lossless
 /// tree (a declaration that failed to parse is an `Error` root): the
 /// declaration's first token's byte.
@@ -1366,6 +1408,12 @@ impl LiveProject {
     pub fn order(&self) -> Vec<String> {
         let checked = self.steps.iter().map(|s| s.name.clone());
         checked.chain(self.plan.iter().cloned()).collect()
+    }
+
+    /// What the name of each of the project's files starts with, in a
+    /// diagnostic.
+    pub fn name_prefix(&self) -> String {
+        format!("{}/", self.project)
     }
 
     /// Checks the next namespace. Cancelled through the session's flag,

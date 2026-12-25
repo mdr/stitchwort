@@ -38,6 +38,6 @@ pub use parser::{
     parse_result_type_within, parse_tree, record_braces,
 };
 pub use source::{
-    FileId, RecordedSources, SourceFile, SourceMap, Span, describe_span, record_sources,
-    recorded_sources,
+    FileId, RecordedSources, SourceFile, SourceMap, Span, describe_span, record_files_of,
+    record_sources, recorded_sources,
 };

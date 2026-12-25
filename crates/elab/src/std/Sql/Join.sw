@@ -39,6 +39,7 @@ type Sql.Joined (left: Type) (right: Type) = { left: left, right: right }
 --| `read` makes a row of the cells a database sends for one. `naming` is
 --| how the statement writes the column of a field of the row, given the
 --| field's name: in quotes, or for a join with its side ([`Sql.sided`]).
+@[audit.byWord]
 type Sql.From (db: Type) (row: Type) = {
   name: Text,
   columns: List Text,
@@ -193,6 +194,7 @@ def Sql.Stored.cell [auto stored: Sql.Stored a] (cell: Sql.Cell): Result a Sql.W
 --| `said` is the SQL, given how the statement it goes into writes a
 --| field's column ([`Sql.From`]'s `naming`): the same field is `"due"` of a
 --| table's row, and `"l"."due"` of a join's.
+@[audit.byWord]
 type Sql.Expr (row: Type) (a: Type) = {
   said: (naming: Text → Text) → Text,
   column: Sql.Column row a,
@@ -339,6 +341,7 @@ def Sql.Shape.whole (shape: Sql.Shape row f) (table: Text) (cells: List Sql.Cell
 --| [`Sql.Choice.of`] and given each value with `with`, as a shape is.
 --| `columns` is each value's SQL, given how the statement writes a
 --| field's column, as [`Sql.Expr`]'s `said` is.
+@[audit.byWord]
 type Sql.Choice (row: Type) (out: Type) = {
   columns: (naming: Text → Text) → List Text,
   shape: Sql.Shape row out
@@ -358,6 +361,7 @@ def Sql.Choice.with [auto stored: Sql.Stored a] (choice: Sql.Choice row (a → o
 --| A finished `select` with no order: what is sent, the rows it means on
 --| the model, in the model's order, which the database doesn't promise,
 --| and how a row a database sends is read.
+@[audit.byWord]
 type Sql.Rows (db: Type) (row: Type) = {
   pieces: List Sql.Piece,
   rows: db → List row,
@@ -377,6 +381,7 @@ def Sql.Rows.statement (rows: Sql.Rows db row): Sql.Statement := Sql.Statement.o
 --| the rows): what is sent, the answer on the model, and how the one row
 --| a database sends is read. Its `fetch` is the answer itself, not a
 --| list of one.
+@[audit.byWord]
 type Sql.One (db: Type) (a: Type) = {
   pieces: List Sql.Piece,
   value: db → a,
@@ -447,6 +452,7 @@ def Sql.Query.any (query: Sql.Query db row): Sql.One db Bool := query.asFrom.any
 
 --| One column of an order: its SQL, given how the statement writes a
 --| field's column ([`Sql.Expr`]'s `said`), and each row's place in it.
+@[audit.byWord]
 type Sql.Order (row: Type) = {
   said: (naming: Text → Text) → Text,
   rank: row → (Int, List Int)
@@ -600,6 +606,7 @@ def Sql.ByCodePoint.moreThan (by: Sql.ByCodePoint row a) (x: a): Sql.Condition r
 --| whole rows, so it may use a value the answer leaves out. `naming` is
 --| how the statement writes the column of a field of `row`, as in
 --| [`Sql.From`].
+@[audit.byWord]
 type Sql.Ordered (db: Type) (row: Type) (out: Type) = {
   name: Text,
   columns: List Text,

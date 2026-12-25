@@ -3,6 +3,8 @@
 //! - `docs/codes/codes.txt` lists every code the compiler can emit: each code
 //!   written as a string literal in `crates/*/src` is in it, and each code in
 //!   it is written there. The codes in `docs/core.md`'s table are in it.
+//! - Every lint has a row in `docs/syntax.md`'s table and an entry, and
+//!   every attribute has a row.
 //! - Each entry `docs/codes/CODE.md` is for a listed code, starts
 //!   `# CODE: Title`, and its examples are real: the ` ```sw broken ` block
 //!   gives exactly that one code, and the ` ```sw fixed ` block checks
@@ -97,8 +99,9 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
 /// Code-shaped strings in the sources that are not diagnostics: the test
 /// inputs of the renderer, and the prefix `E-IMPORT` that module.rs tests
 /// import errors' codes for, and `E-TEST`, the made-up error of an elaborator
-/// unit test of undone attempts (`undo.rs`).
-const NOT_CODES: [&str; 3] = ["W-X", "E-IMPORT", "E-TEST"];
+/// unit test of undone attempts (`undo.rs`), and `E-X` and `E-Y`, which stand
+/// for any code in the comments of `scan_tests.rs`.
+const NOT_CODES: [&str; 5] = ["W-X", "E-IMPORT", "E-TEST", "E-X", "E-Y"];
 
 #[test]
 fn every_code_is_listed() {
@@ -145,6 +148,73 @@ fn every_code_is_listed() {
     assert!(
         unlisted.is_empty(),
         "codes in docs/core.md's table but not in docs/codes/codes.txt: {unlisted:?}"
+    );
+}
+
+/// The words in backticks in the first `cells` cells of each row of the
+/// tables in the section `heading` of `docs/syntax.md`, each up to its first
+/// space (`js.tag "KEY"` is `js.tag`).
+fn syntax_rows(heading: &str, cells: usize) -> BTreeSet<Vec<String>> {
+    let syntax = std::fs::read_to_string(root().join("docs/syntax.md")).expect("docs/syntax.md");
+    let (_, section) = syntax
+        .split_once(&format!("\n## {heading}\n"))
+        .expect("the section");
+    (section.lines())
+        .take_while(|line| !line.starts_with("## "))
+        .filter(|line| line.starts_with("| `"))
+        .map(|line| {
+            (line.split('|').skip(1).take(cells))
+                .flat_map(|cell| cell.split('`').skip(1).step_by(2))
+                .map(|word| word.split(' ').next().unwrap_or(word).to_string())
+                .collect()
+        })
+        .collect()
+}
+
+/// The attributes there are, those the library declares included, as the
+/// error about an unknown one lists them.
+fn attributes() -> BTreeSet<String> {
+    let (_, stdout, stderr) =
+        stitchwort(&["check", "examples/reject/attribute-unknown.sw"], &root());
+    let output = stdout + &stderr;
+    let (_, list) = output
+        .split_once("the attributes are ")
+        .unwrap_or_else(|| panic!("no list of the attributes in:\n{output}"));
+    let line = list.lines().next().expect("a line");
+    (line.split('`').skip(1).step_by(2))
+        .map(str::to_string)
+        .collect()
+}
+
+#[test]
+fn every_lint_and_attribute_is_documented() {
+    let lints: BTreeSet<Vec<String>> = (stitchwort_elab::lint::LINTS.iter())
+        .map(|lint| vec![lint.name.to_string(), lint.code.to_string()])
+        .collect();
+    let rows = syntax_rows("Lints", 2);
+    let missing: Vec<_> = lints.difference(&rows).collect();
+    let stale: Vec<_> = rows.difference(&lints).collect();
+    assert!(
+        missing.is_empty() && stale.is_empty(),
+        "docs/syntax.md, the table of \"Lints\": no row for {missing:?}; rows of no lint: {stale:?}"
+    );
+    let unexplained: Vec<_> = (stitchwort_elab::lint::LINTS.iter())
+        .map(|lint| format!("docs/codes/{}.md", lint.code))
+        .filter(|page| !root().join(page).exists())
+        .collect();
+    assert!(
+        unexplained.is_empty(),
+        "lints with no entry: {unexplained:?}"
+    );
+
+    let rows: BTreeSet<String> = syntax_rows("Attributes", 1).into_iter().flatten().collect();
+    let attributes = attributes();
+    let missing: Vec<_> = attributes.difference(&rows).collect();
+    let stale: Vec<_> = rows.difference(&attributes).collect();
+    assert!(
+        missing.is_empty() && stale.is_empty(),
+        "docs/syntax.md, the table of \"Attributes\": no row for {missing:?}; rows of no \
+         attribute: {stale:?}"
     );
 }
 
