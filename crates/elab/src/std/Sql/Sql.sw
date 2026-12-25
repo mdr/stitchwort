@@ -51,7 +51,8 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| with `where`, `whereIs`, `orderBy`, `thenBy` and `limit`. A condition
 --| is a test of one value ([`Sql.Test`]: `Sql.is x`, `Sql.atLeast x`,
 --| `Sql.atMost x`, `Sql.lessThan x`, `Sql.moreThan x`, `Sql.isNull`,
---| `Sql.notNull`, and its `not`) put on a
+--| `Sql.notNull`, `Sql.contains part`, `Sql.startsWith part`, the same
+--| ignoring case, and `Sql.isIn xs`, with its `not`) put on a
 --| field: `.where (.owner) (Sql.is owner)`, or on its own `(Sql.is
 --| owner).on (.owner)`, joined to others with `not`, `and` and `or`. A
 --| write is built with `insert`, `change`, `set` and `delete` (the last
@@ -91,6 +92,8 @@ import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, OutOfRea
 --| `Sql/Times.sw`: the text of a moment and of a day.
 --| `Sql/Made.sw`: an insert whose key the database makes (`Sql.Add`).
 --| `Sql/Existing.sw`: a write that must find a row.
+--| `Sql/Search.sw`: the tests of a text (contains, starts with, ignoring
+--| case) and `Sql.isIn`, with their laws.
 --| `Sql/Checked.sw`: a table's rules about one row, as facts for a proof.
 --| `Sql/Laws.sw`, `Sql/ComparisonLaws.sw`, `Sql/JoinLaws.sw`,
 --| `Sql/MadeLaws.sw` and `Sql/ExistingLaws.sw`: the theorems. What a
@@ -721,7 +724,12 @@ def Sql.Value.isNull: (value: Sql.Value) → Bool := matches | Null
 --|
 --| `Sql.is x`, `Sql.atLeast x`, `Sql.atMost x`, `Sql.lessThan x`,
 --| `Sql.moreThan x`, `Sql.isNull` and `Sql.notNull` are the tests, with
---| [`Sql.Test.not`]. A query takes one
+--| [`Sql.Test.not`], and for a text or for several values
+--| [`Sql.contains`], [`Sql.startsWith`], [`Sql.containsIgnoringCase`],
+--| [`Sql.startsWithIgnoringCase`], [`Sql.isIgnoringCase`] and [`Sql.isIn`].
+--| A test that isn't here can be written as this record, but then that
+--| `truth` says what the SQL of `pieces` does is your word: nothing
+--| compares them. A query takes one
 --| beside the field it is of, `.where (.owner) (Sql.is owner)`, groups
 --| take one of their total, `.having (Sql.atLeast 5)`, and
 --| [`Sql.Test.on`] makes the condition on its own.
