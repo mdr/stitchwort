@@ -2,6 +2,8 @@
 
 #[path = "../support/diagnostics.rs"]
 mod diagnostics;
+#[path = "../support/library.rs"]
+mod library;
 
 mod caching;
 mod check_cache;
