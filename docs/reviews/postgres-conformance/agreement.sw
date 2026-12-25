@@ -1183,6 +1183,122 @@ def Case.unread (name column: Text): Case :=
         | Ok found => Some (expected, "read: ${found}")
   }
 
+-- Columns unique together: places, with constraints of three columns, of
+-- two and of one, and booths, whose key is two columns.
+
+@[sql]
+type Place = {
+  id: Nat,
+  hall: Nat,
+  row: Option Nat,
+  seat: Nat,
+  ticket: Option Nat,
+  code: Option Nat
+}
+
+@[sql]
+type Booth = { hall: Nat, number: Nat, size: Nat, code: Option Nat }
+
+type House = { places: List Place, booths: List Booth }
+
+def Places.table: Sql.Table House Place :=
+  Sql.table .places (key := .id)
+    |> .withUniqueAll (.hall, .row) (more := [Sql.field .seat])
+    |> .withUniqueAll (.seat, .ticket)
+    |> .withUnique .code
+
+def Booths.table: Sql.Table House Booth :=
+  { Sql.table .booths (key := .hall) | key = Sql.uniqueAll (.hall, .number), unique = [Sql.uniqueAll (.size, .code)] }
+
+def houseTables: List Text := ["drop table if exists places, booths",
+  "create table places (id bigint primary key, hall bigint not null, \"row\" bigint, seat bigint not null, ticket bigint, code bigint unique, unique (hall, \"row\", seat), unique (seat, ticket))",
+  "create table booths (hall bigint not null, number bigint not null, size bigint not null, code bigint, primary key (hall, number), unique (size, code))"]
+
+--| A number from 1 to `most`: few, so that rows often meet.
+def small (most: Nat): {State Nat} Nat := Random.drawBelow most + 1
+
+def genPlace (id: Nat): {State Nat} Place := {
+  id,
+  hall = small 3,
+  row = perhaps (() => small 2),
+  seat = small 3,
+  ticket = perhaps (() => small 4),
+  code = if Random.drawChance 3 then Some (small 9) else None
+}
+
+def genBooth (): {State Nat} Booth :=
+  { hall = small 3, number = small 3, size = small 3, code = perhaps (() => small 4) }
+
+--| A house its tables allow: each drawn row is kept if it clashes with
+--| none before it.
+def genHouse (): {State Nat} House :=
+  let places := (1 ..= Random.drawBelow 9).map genPlace
+  let booths := (1 ..= Random.drawBelow 8).map (_ => genBooth ())
+  let start: House := { places = [], booths = [] }
+  let seated := places.foldLeft start (house place => (Places.table.insert place).leaves house)
+  booths.foldLeft seated (house booth => (Booths.table.insert booth).leaves house)
+
+def placeCondition: (depth: Nat) → {State Nat} Sql.Condition Place
+  | Zero =>
+    (match Random.drawBelow 9 with
+      | 0 => (Sql.is (small 8)).on .id
+      | 1 => (Sql.atLeast (small 8)).on .id
+      | 2 => (Sql.is (small 3)).on .hall
+      | 3 => (Sql.is (Some (small 2))).on .row
+      | 4 => Sql.isNull.on .row
+      | 5 => (Sql.is (small 3)).on .seat
+      | 6 => (Sql.atMost (Some (small 4))).on .ticket
+      | 7 => (Sql.is (Some (small 9))).on .code
+      | _ => (Sql.atLeast 1).on .id)
+  | Succ depth =>
+    match Random.drawBelow 5 with
+      | 0 => (placeCondition depth).not
+      | 1 => (placeCondition depth).and (placeCondition depth)
+      | 2 => (placeCondition depth).or (placeCondition depth)
+      | _ => placeCondition depth
+
+def boothCondition: (depth: Nat) → {State Nat} Sql.Condition Booth
+  | Zero =>
+    (match Random.drawBelow 6 with
+      | 0 => (Sql.is (small 3)).on .hall
+      | 1 => (Sql.is (small 3)).on .number
+      | 2 => (Sql.is (small 3)).on .size
+      | 3 => (Sql.atMost (Some (small 4))).on .code
+      | 4 => Sql.isNull.on .code
+      | _ => (Sql.atLeast 1).on .hall)
+  | Succ depth =>
+    match Random.drawBelow 5 with
+      | 0 => (boothCondition depth).not
+      | 1 | 2 => (boothCondition depth).and (boothCondition depth)
+      | 3 => (boothCondition depth).or (boothCondition depth)
+      | _ => boothCondition depth
+
+def genPlaceChange (): {State Nat} Sql.Change Place := match Random.drawBelow 11 with
+  | 0 => Sql.to .id (small 9)
+  | 1 | 2 => Sql.to .hall (small 3)
+  | 3 | 4 => Sql.to .row (perhaps (() => small 2))
+  | 5 | 6 => Sql.to .seat (small 3)
+  | 7 | 8 => Sql.to .ticket (perhaps (() => small 4))
+  | _ => Sql.to .code (perhaps (() => small 9))
+
+def genBoothChange (): {State Nat} Sql.Change Booth := match Random.drawBelow 4 with
+  | 0 => Sql.to .hall (small 3)
+  | 1 => Sql.to .number (small 3)
+  | 2 => Sql.to .size (small 3)
+  | _ => Sql.to .code (perhaps (() => small 4))
+
+--| A `set` of one to three changes, which may change one column twice, or
+--| at times a `change` or an insert of a whole row.
+def genHouseWrite (): {State Nat} (Text, Sql.Write House) :=
+  let depth := Random.drawBelow 3
+  let many := small 3
+  match Random.drawBelow 10 with
+    | 0 => ("change a place", Places.table.change (genPlace (small 9)))
+    | 1 => ("insert a place", Places.table.insert (genPlace (small 9)))
+    | 2 | 3 | 4 =>
+      ("set booths", Booths.table.setThat ((1 ..= many).map (_ => genBoothChange ())) (boothCondition depth))
+    | _ => ("set places", Places.table.setThat ((1 ..= many).map (_ => genPlaceChange ())) (placeCondition depth))
+
 -- Running
 
 --| The cases whose difference is known, by the start of their names:
@@ -1196,7 +1312,8 @@ type Run = {
   connection: Postgres.Connection,
   compared: Nat,
   differences: Nat,
-  knownSeen: Nat
+  knownSeen: Nat,
+  refused: Nat := 0 -- the writes the server's answers refused with the model's clash
 }
 
 def send (statement: Sql.Statement): Postgres.Query := { text = statement.text, values = statement.values.map .sent }
@@ -1279,9 +1396,9 @@ def Run.holds (run: Run) (name: Text) (state: Depot): {Net, Clock, IO} Run := ru
 
 --| Whether an error's code is the kind of refusal the model gave.
 def fits (clash: Sql.Clash) (code: Text): Bool := match clash with
-  | Taken _ => code == "23505"
-  -- A foreign key's error is not the model's refusal: `Sql.overPostgres` would fail the request
+  -- A constraint's error is not the model's refusal: `Sql.overPostgres` would fail the request
   -- where the model answers a clash (SW-8044). The library asks for these, so an error is a difference.
+  | Taken _ => False
   | Missing _ _ _ => False
   | StillUsed _ _ _ => False
   | CantHold _ _ => code.startsWith "22"
@@ -1312,11 +1429,14 @@ def Run.writeOn (run: Run) (fill: Run → db → {Net, Clock, IO} Run) (holds: R
     | NotSaved why, _ => (False, why.describe)
     | NobodyKnows why, _ => (False, "nobody knows: ${why.describe}")
   let sent := write.steps.map .statement
-  let outcome :=
+  let settled :=
     { run | connection = after }.settle
       "${name}: how it ended"
       sent
       (if agrees then None else Some (modelSays, serverSays))
+  let outcome := match ended with
+    | Declined _ if write.refused.isNone ∧ agrees => { settled | refused = settled.refused + 1 }
+    | _ => settled
   -- After a write known to differ the tables are whatever the difference left: put back, not compared.
   if isKnown name then fill outcome state
   else
@@ -1344,6 +1464,33 @@ def Run.diary (run: Run) (seed count: Nat): {Net, Clock, IO} Run :=
   else
     IO.print "  the diary of seed ${seed}: ${diary}"
     done
+
+def Run.fillHouse (run: Run) (state: House): {Net, Clock, IO} Run :=
+  run.store "truncate places, booths"
+    (state.places.flatMap (row => (Places.table.insert row).steps)
+      ++ state.booths.flatMap (row => (Booths.table.insert row).steps))
+    "${state}"
+
+def Run.holdsHouse (run: Run) (name: Text) (state: House): {Net, Clock, IO} Run := run.readAll [
+  ofQuery "places after ${name}" state Places.table.all,
+  ofQuery "booths after ${name}" state Booths.table.all
+]
+
+--| Generated houses, `count` of them, with ten writes each.
+def Run.houses (run: Run) (seed count: Nat): {Net, Clock, IO} Run := (0 ..< count).foldLeft run (soFar number =>
+  let (house, writes) := Random.eval (seed * 100000 + number) (() =>
+    (
+      genHouse (),
+      (1 ..= 10).map (write =>
+        let (name, one) := genHouseWrite ()
+        ("generated write ${write} of house ${number}, ${name}", one))
+    ))
+  let done := writes.foldLeft (soFar.fillHouse house) (within (name, write) =>
+    within.writeOn Run.fillHouse Run.holdsHouse house name write)
+  if done.differences == soFar.differences then done
+  else
+    IO.print "  house ${number} of seed ${seed}: ${house}"
+    done)
 
 --| Rows another program stored that the library can't read, one at a time;
 --| then a session in another time zone, where moments are not read, while
@@ -1507,6 +1654,8 @@ def compare (connection: Postgres.Connection) (seed count: Nat): {Net, Clock, IO
       |> .strangers
       |> .fillDiary telltale
       |> .readAll telltaleCases
+      |> .plainly houseTables
+      |> .houses seed count
   (0 ..< 3).foldLeft fixed (soFar round => soFar.round (seed + round) count |> .diary (seed + round) count)
 
 def main (): {IO} ExitStatus := Net.real (() =>
@@ -1525,7 +1674,7 @@ def main (): {IO} ExitStatus := Net.real (() =>
               let run := compare connection seed (countText.toNat.getOr 40)
               let _ := run.connection.close
               IO.print
-                "${database}, seed ${seed}: ${run.compared} comparisons, ${run.differences} differences, ${run.knownSeen} known differences"
+                "${database}, seed ${seed}: ${run.compared} comparisons, ${run.differences} differences, ${run.knownSeen} known differences, ${run.refused} writes refused by an answer"
               if run.differences == 0 ∧ run.connection.isOpen then ExitStatus.success else ExitStatus.failure)
         | _ =>
           IO.print "usage: stitchwort run agreement.sw -- PORT DATABASE SEED COUNT"

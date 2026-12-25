@@ -162,10 +162,9 @@ def Sql.Live.asksTaken (steps: List Sql.Step): Bool := steps.any (step =>
 --| The failure's [`Postgres.Verdict`], for a write that perhaps `asked`
 --| first if a value was `Taken`. A unique constraint's 23505 is then
 --| known to be for a row that the transaction can't see, and so a
---| `Conflict`, where [`Postgres.Failure.verdict`] can only say `Clash`. A
---| `set` doesn't ask about a key of several columns, and the error
---| doesn't say which columns its constraint has, so a table that has such
---| a key in `schema` is never known.
+--| `Conflict`, where [`Postgres.Failure.verdict`] can only say `Clash`:
+--| a write that asks does so about every constraint it could break. Of a
+--| table that isn't in `schema` nothing is known.
 --|
 --| A foreign key needs none of this: the write and its rival each read
 --| what the other writes, and PostgreSQL answers that with a conflict.
@@ -173,9 +172,8 @@ def Sql.Live.asksTaken (steps: List Sql.Step): Bool := steps.any (step =>
 def Sql.Live.verdict (schema: Sql.Schema) (failure: Postgres.Failure) (asked: Bool): Postgres.Verdict :=
   match failure.verdict, failure with
     | Clash, StatementRefused error =>
-      let refusing := schema.tables.find (table => Some table.name == error.table)
-      let unseen := asked ∧ (refusing.any (table => [table.key, ..table.unique].all (.length == 1)))
-      if error.code == "23505" ∧ unseen then Conflict else Clash
+      let known := schema.tables.any (table => Some table.name == error.table)
+      if error.code == "23505" ∧ asked ∧ known then Conflict else Clash
     | verdict, _ => verdict
 
 --| The longest wait after a conflict in run number `run`, in
