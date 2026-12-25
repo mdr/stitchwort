@@ -481,7 +481,9 @@ def Json.outlineOf: (shape: Described.Shape) → Text
   | SWords words => words.map Json.quote |> .joinWith " | "
   | SBool => "Bool"
   | SList item => "[${Json.outlineOf item}]"
-  | SOption item => "${Json.bracketed item (Json.outlineOf item)}?"
+  -- In a list of one where it may itself be `null`, as it is written.
+  | SOption item =>
+    if Json.nullable item then "[${Json.outlineOf item}]?" else "${Json.bracketed item (Json.outlineOf item)}?"
   -- `null` is refused: the option's item, in the list of one it is written in where it may itself be `null`.
   | SNotNull (SOption item) => if Json.nullable item then "[${Json.outlineOf item}]" else Json.outlineOf item
   | SNotNull item => Json.outlineOf item
@@ -497,8 +499,10 @@ def Json.outlineOf: (shape: Described.Shape) → Text
 
 def Json.outlineOfFields: (fields: List Described.Field) → List Text
   | [] => []
-  | [{ name, shape = SOption item, default = _ }, ..rest] =>
-    ["${name}?: ${Json.bracketed item (Json.outlineOf item)}", ..Json.outlineOfFields rest]
+  | [{ name, shape = SOption item, default }, ..rest] =>
+    let text := Json.outlineOf item
+    let shown := if Json.boxed { name, shape = SOption item, default } then "[${text}]?" else Json.bracketed item text
+    ["${name}?: ${shown}", ..Json.outlineOfFields rest]
   | [{ name, shape, default = Some _ }, ..rest] =>
     ["${name}?: ${Json.bracketed shape (Json.outlineOf shape)}", ..Json.outlineOfFields rest]
   | [{ name, shape, default = None }, ..rest] =>
@@ -518,8 +522,9 @@ def Json.outlineOfAlts: (alts: List Described.Alt) → List Text
 --| test that says what they were promised. A record is `{name: T, …}`, with
 --| `name?: T` for a field that may be left out; a union is its
 --| constructors, `Leaf {weight: SafeNat} | Node {…}`, each an object that
---| also has the tag; a list is `[T]`, an option outside a record `T?`, a
---| map `{Text: T}`, with the words or `"Nat"` in place of `Text` where its
+--| also has the tag; a list is `[T]`, an option outside a record `T?`,
+--| or `[T]?` where the item may itself be `null` and so is in a list of
+--| one; a map `{Text: T}`, with the words or `"Nat"` in place of `Text` where its
 --| keys are those; `"Nat"` is a number in quotes, and `"on" | "off"` one of
 --| the words of a [`Spelling`]. A type inside itself is
 --| its name, and the part of the outline that the name means begins with
