@@ -27,7 +27,7 @@
 //! | `match_apart` | a `match` against its goal as it is, after it failed with the goal's unknowns kept from depending on the matched variables (`matching::apart_from_matched`, SW-8043) |
 //! | `row_order` | the whole body, checked or failed, with each row it worked out given its abilities at once in a written row's order (`rows_in_order`, SW-7986); a rescue is the second body kept, a fail the first run again and kept |
 //! | `rows_joined` | the whole body, with a list, `if` or `match` whose items, or a record whose fields, are functions with different abilities given a type that has them all (`rows_joined`, SW-8109, SW-7737) |
-//! | `facts_further` | the whole body or statement, with each `byFacts` that failed searching further (`facts_retried`, SW-8340) |
+//! | `checked_further` | the whole body or statement, with each `byFacts` or `arithmetic` that failed trying further (`checked_further`, SW-8340) |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
 //! rescues (the second succeeded) and fails-again (it failed too); for
@@ -78,7 +78,7 @@ pub(crate) enum Site {
     MatchApart,
     RowOrder,
     RowsJoined,
-    FactsFurther,
+    CheckedFurther,
 }
 
 const N: usize = 23;
@@ -106,7 +106,7 @@ const NAMES: [&str; N] = [
     "match_apart",
     "row_order",
     "rows_joined",
-    "facts_further",
+    "checked_further",
 ];
 
 #[derive(Clone, Copy, Default)]

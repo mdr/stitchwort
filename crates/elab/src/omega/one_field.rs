@@ -10,7 +10,8 @@
 //! the other as they stand.
 //!
 //! Only the second try of `arithmetic` as written does this
-//! ([`Lib::one_field`]), so whatever is proved without it keeps its proof.
+//! ([`Lib::one_field`]), and only where the definition fails without
+//! ([`reading_one_field`]), so whatever is proved without it keeps its proof.
 
 use super::*;
 
@@ -234,16 +235,13 @@ pub(super) fn field_order_test(cx: &Ctx, lib: &Lib, l: &Value) -> Result<Option<
 }
 
 /// `prove`, and if it fails having met a type of one number, once more with
-/// those read as their numbers. The second failure is the one reported, so
-/// its model is of numbers the facts about the values allow.
-///
-/// Not where a failure tells the caller something a proof would hide:
-/// `cases` splits on, `rewrite repeatedly` skips the rule, and a goal with
-/// an unknown may be waited for.
+/// those read as their numbers, in the second check of a body or a statement
+/// ([`crate::further`]): the first only notes `at`. The second failure is the
+/// one reported, so its model is of numbers the facts about the values allow.
 pub(super) fn reading_one_field(
     cx: &mut Ctx,
     lib: &Lib,
-    expected: &Value,
+    at: Span,
     prove: impl Fn(&mut Ctx) -> Result<Term>,
 ) -> Result<Term> {
     let snapshot = crate::undo::Snapshot::take(cx);
@@ -251,16 +249,20 @@ pub(super) fn reading_one_field(
         Err(e) if !crate::undo::fatal(&e) && lib.one_field.get() == OneField::Met => e,
         settled => return settled,
     };
-    if cx.failure_skips_rule
-        || crate::queue::search_pending_in(cx, expected)?.is_some()
-        || crate::cases::left_to_last_try(cx)
-    {
+    let before = cx.g().machine.budget.total_work();
+    let Some(work) = (cx.e.decl.further).allowed(at, before, HINT_TRY.work) else {
         return Err(first);
-    }
+    };
     lib.one_field.set(OneField::Read);
-    let tried = within_try(cx, HINT_TRY, |cx| {
+    let tried = within_try(cx, Limits { work, ..HINT_TRY }, |cx| {
         snapshot.restore(cx);
         prove(cx)
     });
+    let took = cx.g().machine.budget.total_work() - before;
+    let found = matches!(tried, Some(Ok(_)));
+    (cx.e.decl.further).tried(at, found, took);
+    if matches!(tried, Some(Err(_))) {
+        (cx.e.decl.further).says_more(at);
+    }
     tried.unwrap_or(Err(first))
 }

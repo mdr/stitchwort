@@ -38,14 +38,14 @@
 //!   with the part (`fine new.book`, against `fine b`) has its premises fix
 //!   the unknown first (SW-8292).
 //!
-//! **When it is made** ([`Pass`], SW-8340). A failure can tell what is around
+//! **When it is made** ([`crate::further`], SW-8340). A failure can tell what is around
 //! a `byFacts` something: a `rewrite` tries another place, a `match` checks
 //! its arms again with its equation, `cases` goes on splitting. A `byFacts`
 //! that found a proof there after all would change what they make, and so the
 //! terms of programs that were accepted. So the first check of a body or a
 //! statement makes no further search, and only notes where one had more to go
 //! on; the whole is checked again with further searches if it failed there
-//! (`Elaborator::facts_retried`). What checks the first time never meets one.
+//! (`Elaborator::checked_further`). What checks the first time never meets one.
 //!
 //! It never splits data or an `∨`, rewrites with a lemma, unfolds to
 //! search, or uses a lemma that isn't in scope or listed. The facts are
@@ -57,7 +57,6 @@
 //! checks it. What it would be written as, for `check --expand-facts`, is
 //! recorded beside it ([`Txt`]), in the form a person writes: `imp h.left`.
 
-use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
@@ -69,7 +68,6 @@ use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::Global;
 use crate::check::{Ctx, Result, builtin_ctor, builtin_def, check};
-use crate::lift::within;
 use crate::undo::Snapshot;
 use crate::walk::{Piece, WalkExpansion};
 
@@ -95,10 +93,6 @@ const MAX_SUBSTITUTIONS: usize = 16;
 /// lending library's proofs, over goals of 60,000 nodes, a search takes
 /// up to 0.6 million.
 const FURTHER_STEPS: u64 = 4_000_000;
-
-/// The steps the further searches of a short proof may take before they have
-/// to be in proportion to it ([`Passes`]): about a second's.
-const FAILING_STEPS: u64 = 8_000_000;
 
 /// The most steps one look at whether a further search has more to go on takes
 /// ([`worth_it`]).
@@ -243,95 +237,6 @@ enum Wrap {
 struct Open {
     goal: String,
     near: Vec<String>,
-}
-
-/// Which check of the body or statement a `byFacts` stands in this is
-/// ([the module](self)).
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-enum Pass {
-    /// Neither: a type's field, an expression typed in. Nothing checks it
-    /// again, so a further search is made at once.
-    #[default]
-    Outside,
-    First,
-    Further,
-}
-
-/// `state::Decl::facts`. The further searches of a second pass that fail may
-/// take as many steps between them as all else, both passes, and
-/// [`FAILING_STEPS`] more: a failure costs in proportion to what it did
-/// without them, and what checks can have any number that succeed.
-#[derive(Default)]
-pub(crate) struct Passes {
-    pass: Cell<Pass>,
-    /// The `byFacts`s that failed last time they ran: in the first pass, with
-    /// more to go on; in the second, for all that.
-    noted: RefCell<Vec<Span>>,
-    /// The steps taken before the second pass (`Budget::total_work`), less
-    /// those of the first.
-    start: Cell<u64>,
-    /// The steps of the second pass's further searches that failed.
-    failing: Cell<u64>,
-}
-
-impl Passes {
-    pub(crate) fn is_empty(&self) -> bool {
-        self.pass.get() == Pass::Outside && self.noted.borrow().is_empty()
-    }
-
-    pub(crate) fn outside(&self) -> bool {
-        self.pass.get() == Pass::Outside
-    }
-
-    pub(crate) fn begin_first(&self) {
-        self.pass.set(Pass::First);
-        self.noted.take();
-    }
-
-    /// Starts the second pass, the first having taken `spent` steps, where
-    /// `total` have been taken in all.
-    pub(crate) fn begin_second(&self, spent: u64, total: u64) {
-        self.pass.set(Pass::Further);
-        self.noted.take();
-        self.start.set(total.saturating_sub(spent));
-        self.failing.set(0);
-    }
-
-    /// The most steps the next further search may take, `total` having been
-    /// taken in all.
-    fn allowance(&self, total: u64) -> u64 {
-        let failing = self.failing.get();
-        let others = total
-            .saturating_sub(self.start.get())
-            .saturating_sub(failing);
-        (others.saturating_add(FAILING_STEPS).saturating_sub(failing)).min(FURTHER_STEPS)
-    }
-
-    /// Notes how the further search of the `byFacts` at `at` ended, after
-    /// `took` steps.
-    fn searched(&self, at: Span, found: bool, took: u64) {
-        let mut noted = self.noted.borrow_mut();
-        noted.retain(|&f| f != at);
-        if !found {
-            noted.push(at);
-            self.failing.set(self.failing.get().saturating_add(took));
-        }
-    }
-
-    pub(crate) fn end(&self) {
-        self.pass.set(Pass::Outside);
-        self.noted.take();
-    }
-
-    /// Whether one of `errors` is at a `byFacts` that is noted, or at a `cases`
-    /// or another expression with one in it.
-    pub(crate) fn blamed<'d>(&self, errors: impl IntoIterator<Item = &'d Diagnostic>) -> bool {
-        let noted = self.noted.borrow();
-        errors
-            .into_iter()
-            .filter_map(Diagnostic::primary_span)
-            .any(|at| noted.iter().any(|&f| within(at, f) || within(f, at)))
-    }
 }
 
 /// One `byFacts`, while it runs.
@@ -487,14 +392,9 @@ fn further_search<'a>(
     if call.body.is_some() || !failed.has_more && case_facts(cx).is_empty() {
         return Ok(None);
     }
-    let passes = &cx.e.decl.facts;
-    let allowed = match passes.pass.get() {
-        Pass::First => {
-            passes.noted.borrow_mut().push(call.span);
-            return Ok(None);
-        }
-        Pass::Further => passes.allowance(cx.g().machine.budget.total_work()),
-        Pass::Outside => FURTHER_STEPS,
+    let before = cx.g().machine.budget.total_work();
+    let Some(allowed) = (cx.e.decl.further).allowed(call.span, before, FURTHER_STEPS) else {
+        return Ok(None);
     };
     let snapshot = Snapshot::take(cx);
     let mut search = Search::new(call, failed.items);
@@ -506,7 +406,6 @@ fn further_search<'a>(
         frames: 10_000,
         native_frames: 10_000,
     };
-    let before = cx.g().machine.budget.total_work();
     let found = crate::omega::within_try(cx, limits, |cx| {
         if crate::cases::holds_unknown(cx, expected)? {
             return Ok(None);
@@ -522,7 +421,7 @@ fn further_search<'a>(
         }),
         _ => None,
     };
-    (cx.e.decl.facts).searched(call.span, found.is_some(), took);
+    (cx.e.decl.further).tried(call.span, found.is_some(), took);
     if let Some(found) = found {
         return Ok(Some((found, search)));
     }

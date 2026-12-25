@@ -1,8 +1,8 @@
-//! A body or statement that fails at a `byFacts` with more to go on is
-//! checked once more, with each `byFacts` that fails searching further
-//! (`Elaborator::facts_retried`, `facts_further` in
-//! `STITCHWORT_RETRY_METRICS`; SW-8340). One that checks never is, nor one
-//! whose errors have nothing to do with a `byFacts`.
+//! A body or statement that fails at a `byFacts` or an `arithmetic` with more
+//! to try is checked once more, with each that fails trying further
+//! (`Elaborator::checked_further`, `checked_further` in
+//! `STITCHWORT_RETRY_METRICS`; SW-8340, SW-8311). One that checks never is,
+//! nor one whose errors have nothing to do with them.
 
 use stitchwort_core::Limits;
 use stitchwort_driver::driver::Session;
@@ -31,7 +31,7 @@ fn load_within(work: u64, source: &str) -> (Vec<&'static str>, Vec<String>) {
             let loaded = session.load("test.sw", &source);
             let lines = stitchwort_elab::metrics::finish_collecting();
             let further = (lines.iter())
-                .filter_map(|l| l.strip_prefix("retry facts_further: "))
+                .filter_map(|l| l.strip_prefix("retry checked_further: "))
                 .map(str::to_string)
                 .collect();
             let errors = loaded.err().unwrap_or_default();
@@ -150,4 +150,35 @@ fn running_out_after_a_by_facts_that_closed_is_the_error() {
     );
     assert_eq!(errors, ["E-RESOURCE"]);
     assert_eq!(further, ["fired", "failed again"]);
+}
+
+const METRES: &str = "type Metres = { count: Nat }\n\n";
+
+/// `n ≤ 6` follows once `h` is read as a fact about the two numbers.
+const SIZES: &str = "(n: Nat) (a b: Metres) (h: a ≤ b) (low: a.count = n) (high: b.count = 6)";
+
+#[test]
+fn arithmetic_reads_a_type_of_one_number_in_the_second_check_only() {
+    let arms = ARMS.replace("byFacts", "arithmetic");
+    let (errors, further) = load(&format!(
+        "{METRES}{OUT}def noted {SIZES}: Out n := {arms}\n"
+    ));
+    assert_eq!((errors, further), (vec![], vec![]));
+    let (errors, further) = load(&format!(
+        "{METRES}theorem body ∀ {SIZES}: n ≤ 6 := arithmetic\n\n\
+         theorem not ∀ {SIZES}: n ≤ 5 := arithmetic\n"
+    ));
+    assert_eq!(errors, ["E-ARITHMETIC"]);
+    assert_eq!(further, ["fired", "rescued", "fired", "failed again"]);
+}
+
+/// Nothing checks a type's field again.
+#[test]
+fn arithmetic_in_a_field_s_type_reads_one_at_once() {
+    let (errors, further) = load(&format!(
+        "{METRES}def at (n: Nat) (ok: n ≤ 6): Nat := n\n\n\
+         type Kept = {{ n: Nat, a: Metres, b: Metres, h: a ≤ b, low: a.count = n, \
+         high: b.count = 6, same: at n (arithmetic) = n }}\n"
+    ));
+    assert_eq!((errors, further), (vec![], vec![]));
 }

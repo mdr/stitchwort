@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `later.days ≤ due.days`
+   ╭─[ reject/arithmetic-one-field-model.sw:8:96 ]
+   │
+ 8 │ theorem wrongWay ∀ (due today later: Date) (h: due ≤ today) (k: today < later): later ≤ due := arithmetic
+   │                                                                                                ─────┬────  
+   │                                                                                                     ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           due = { days = 0 }
+   │           today = { days = 0 }
+   │           later = { days = 1 }
+   │         `due.days.compare today.days ≠ Greater` holds
+   │         `today.days.compare later.days = Less` holds
+   │         `later.days.compare due.days = Greater` holds
+   │         `Void` is false
+   │ 
+   │ Note 2: facts: `due.days ≤ today.days` (h), `today.days < later.days` (k)
+   │ 
+   │ Note 3: atoms: `later.days`, `due.days`, `today.days`
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): later.days = 1, due.days = 0, today.days = 0
+───╯
