@@ -4,7 +4,7 @@ The workshop of [chapter 14](14-a-service-with-a-database.md) works, and its tes
 
 ## The rule, and the steps
 
-The workshop has a rule its database can't hold as a constraint, because it is about two tables: every finished job has its charge.
+Every finished job of the workshop has its charge. The database can't hold this rule as a constraint, because it is about two tables:
 
 <!-- snippet: workshop.sw#rule -->
 ```stitchwort
@@ -171,7 +171,7 @@ That is the whole proof for the workshop. The rest of the chapter is for a rule 
 
 ## What you may take for granted
 
-The proof knows what your rule says of the shop, and no more. If it needs another fact, put that fact in the rule. Think of this before you prove a handler.
+The proof knows what your rule says of the shop, and no more. If it needs another fact, put that fact in the rule, before you prove a handler.
 
 **No two jobs have the same number.** This is the fact you will want most, and it is ready made. Make the rule a record, with a field `keyed: Jobs.table.Keyed shop` beside its own, as `Tallied` has [below](#two-reads-and-a-write-between-them). Give such a record to `Sql.keeps` as `(shop => Sound shop)`, `Sound` being its name.
 
@@ -410,9 +410,9 @@ theorem payFits ∀ (theatre after: Theatre) (id: Nat) (fits: theatre.Fits)
   rewrite (pay id).savedIs theatre after done then arithmetic [List.lengthMap theatre.holds _]
 ```
 
-There is no time in this rule, and that is why it can be proved. A rule such as "sold, or still running now" would need a `now`, and every request has its own. The program with the mistake doesn't keep the rule above either, since it leaves the holds that have run out where they are.
+There is no time in this rule, and that is why it can be proved. A rule such as "sold, or still running now" would need a `now`, and every request has its own.
 
-Each write has a short argument: deleting holds leaves no more than there were, adding one is allowed only when there was room, and a sale changes no row's place in the count. The handlers follow, as before. This is the booking's:
+The handlers follow, as before. This is the booking's:
 
 <!-- snippet: theatre.sw@bookedKeeps -->
 ```stitchwort
@@ -454,7 +454,7 @@ theorem neverOversold ∀ (theatre: Theatre) (now: Instant) (fits: theatre.Fits)
 
 ## Handlers of other shapes
 
-**A handler that only reads** keeps every rule. Where it is short, `before` alone is the proof, as in [the service](#the-service): the handler is computed, and the shop left is the one it began with. A handler with a transaction, or with much that depends on what it read, isn't computed so easily. For it there is `Sql.OnlyReads`, which says that every step is a read. Its proof is one line, and the line says nothing of what is read or how the handler branches. This one is a theatre's, which lists a day's shows and the seats free for each:
+**A handler that only reads** keeps every rule. Where it is short, `before` alone is the proof, as in [the service](#the-service): the handler is computed, and the shop left is the one it began with. A handler with a transaction, or with much that depends on what it read, isn't computed so easily. For it there is `Sql.OnlyReads`, which says that every step is a read. Its proof is one line, whatever is read and however the handler branches. This one is a theatre's, which lists a day's shows and the seats free for each:
 
 <!-- snippet: ../../../examples/accept/sql-only-reads.sw@listed,listedReads,listedKeeps -->
 ```stitchwort
