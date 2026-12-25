@@ -22,24 +22,23 @@ with its title. The one-line table is in [core.md](../core.md#error-codes).
     lints without that code.
 - A code with a line in `codes.txt` and no file prints "no explanation yet".
 
-## Adding a lint
+## Adding a lint or an attribute
 
-A new lint (`L-NAME`, name `name`) touches:
+What each touches, and what tells you that you forgot it. "Nothing" means that
+no test or build does: look for yourself. An attribute that comes with an error
+or a lint of its own needs those lines too.
 
-- `crates/elab/src/lint_<name>.rs`, its module, and `mod lint_<name>;` in
-  `crates/elab/src/lib.rs`.
-- `crates/elab/src/lint.rs`: the `L-NAME` constant, its entry in `LINTS`
-  (name, code, level, class, looks, fix, doc), and the call in `lints_found`;
-  any field on `Site` it needs too (such as `name_span` for `L-SPEC-SHAPE`).
-- `docs/codes/L-NAME.md`, the entry described above (the tests here check
-  its examples).
-- `docs/codes/codes.txt`, one sorted line for the code.
-- `docs/syntax.md`: a row in the lint table, and any prose in the Lints
-  section or elsewhere that describes what the lint does.
-- The snapshots that list every lint name, under
-  `crates/cli/tests/running/snapshots/`:
-  `running__examples__projects__reject__config-unknown-lint.snap` and
-  `running__examples__reject__lint-allow-unknown.snap`. Re-record them
-  (`task snap:examples NAME=…`), and re-record any example snapshot whose
-  output gains the new warning (for `L-SPEC-SHAPE`,
-  `running__examples__reject__let-spec-not-fitting.snap`).
+| For | File | Forgotten, you find out by |
+|---|---|---|
+| a lint | `crates/elab/src/lint.rs`: the `L-NAME` constant, its entry in `LINTS`, the call that runs it (`lints_found`, or `module.rs` for one that reads checked terms), and `unnecessary()` if the editor should fade the code | not in `LINTS`: `@[allow "name"]` says there's no such lint. Not faded: nothing |
+| a lint | `crates/elab/src/lint_<name>.rs`, and its `mod` line in `lib.rs` | the build |
+| a lint with a fix (`fix: Some(…)`) | `crates/driver/src/fixes.rs`: the edit for its code | nothing: `stitchwort lint --fix=name --dry-run FILE` changes nothing |
+| an attribute | `crates/elab/src/attributes.rs`: its `Spec` in `REGISTRY` (name, targets, argument, doc), and where its value is read (`DefinitionAttributes`, used in `lib.rs`); a mark such as `@[json]` is in `marks.rs`, or declared in std with `@[mark]` | not in `REGISTRY`: `E-ATTRIBUTE-UNKNOWN`. Accepted and never read: nothing |
+| an attribute remembered for other files | `crates/elab/src/state/tables.rs`: a table, in each function that lists them | a table left out of a function: the build |
+| the same | `crates/driver/tests/projects/check_cache/digest.rs`: a test that removing the attribute checks its users again | nothing |
+| any new code | `docs/codes/codes.txt`, one sorted line; an `E-` or `W-` code also in the table of `docs/core.md` | `codes::every_code_is_listed` (cli, `tools`); for the table, nothing |
+| any new code | `docs/codes/CODE.md`, the entry described above | nothing: `stitchwort explain --list` says "(no explanation yet)"; its examples are run by `codes::entry_examples_check` |
+| both | `docs/syntax.md`: a row in the table of "Lints" (its level, and "faded") or of "Attributes", and for an attribute the bullet "Nowhere else", which says what each may be written on | nothing |
+| a lint | `crates/cli/tests/running/snapshots/running__examples__reject__lint-allow-unknown.snap` and `…projects__reject__config-unknown-lint.snap`, which list every lint | the rejected examples: `task snap:examples NAME=lint-allow-unknown,config-unknown-lint,attribute-unknown` records all four |
+| an attribute, a mark declared in std too | `…reject__attribute-unknown.snap` and `…reject__attribute-unknown-namespace.snap`, which list every attribute | the same |
+| both | `examples/accept/` (a lint's starts `-- expect-warning: L-NAME`) and `examples/reject/`, with their snapshots; and the examples, guide chapters, std and projects where a new lint now fires | a changed snapshot of an example, or the guide's quotations; in std and the projects, nothing: `stitchwort lint` |
