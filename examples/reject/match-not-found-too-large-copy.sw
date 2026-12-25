@@ -1,3 +1,4 @@
+-- expect-error: E-TYPE-MISMATCH
 -- A copy of the expression hidden in something too large to compute in
 -- full: the `match` doesn't find it, and the arm that needed it fails. The
 -- warning beside the error says why.
