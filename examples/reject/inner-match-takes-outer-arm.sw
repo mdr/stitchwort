@@ -21,7 +21,11 @@ def anyValue (first second: Option Nat): Nat := match first with
   | None => match second with | None => 0 | Some n => n
   | other => 1
 
--- No note: the inner `match` needs the arm.
-def needed (first second: Option Nat): Nat := match first with
+-- Either could have the arm, but it is lined up with the outer one's.
+def linedUp (first second: Option Nat): Nat := match first with
   | None => match second with | None => 0
   | Some n => n
+
+-- No label: nothing says that the arm was meant for the outer one.
+def needed (first second: Option Nat): Nat := match first with
+  | None => match second with | None => 0 | Some n => n

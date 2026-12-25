@@ -154,15 +154,16 @@ impl crate::Elaborator {
 /// didn't work. Core's ill-typed error is one: it says nothing about the
 /// way tried, so taking it as "no" could pick another way on a false
 /// premise. So is a certain error ([`Diagnostic::is_certain`]), which no
-/// other way avoids. So is a bug in `arithmetic` or `algebra` (their `*-INTERNAL`
-/// codes): `auto`, `cases` and `rewrite` must report it, not take it as "not
+/// other way avoids. So is a bug in `arithmetic` or `algebra`
+/// ([`Kind::WrongProof`]): `auto`, `cases` and `rewrite` must report it, not take it as "not
 /// proved" and hide it from users and the elaboration fuzzer (SW-1936).
 /// So is an item's clash that the literal around it acts on (`row_joins`).
 pub(crate) fn fatal(e: &Diagnostic) -> bool {
-    matches!(e.kind, Kind::Resource(_) | Kind::ItemsJoin)
-        || e.is_ill_typed()
+    matches!(
+        e.kind,
+        Kind::Resource(_) | Kind::ItemsJoin | Kind::WrongProof
+    ) || e.is_ill_typed()
         || e.is_certain()
-        || matches!(e.code, "E-ARITHMETIC-INTERNAL" | "E-ALGEBRA-INTERNAL")
 }
 
 /// Whether `e` is running out of resources in a way the declaration can go
@@ -328,12 +329,8 @@ mod tests {
     /// (SW-1936).
     #[test]
     fn an_internal_error_of_arithmetic_or_algebra_is_fatal() {
-        for code in ["E-ARITHMETIC-INTERNAL", "E-ALGEBRA-INTERNAL"] {
-            assert!(fatal(&Diagnostic::error(
-                code,
-                "made a proof that doesn't check"
-            )));
-        }
+        assert!(fatal(&crate::omega::internal(span(), String::new())));
+        assert!(fatal(&crate::ring::internal(span(), String::new())));
         assert!(!fatal(&Diagnostic::error("E-ARITHMETIC", "can't prove it")));
     }
 
