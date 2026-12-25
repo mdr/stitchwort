@@ -1,0 +1,20 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: expected `)`, but found `Char`
+   ╭─[ reject/failed-import-other-names.sw:6:23 ]
+   │
+ 6 │ import Std.Text (Text Char)
+   │                       ──┬─  
+   │                         ╰─── here
+───╯
+[E-UNKNOWN-NAME] Error: unknown name `Lisst`
+    ╭─[ reject/failed-import-other-names.sw:12:16 ]
+    │
+ 12 │ def third (xs: Lisst Nat): Nat := 1
+    │                ──┬──  
+    │                  ╰──── not in scope
+    │ 
+    │ Note: did you mean `List`?
+────╯

@@ -272,6 +272,7 @@ impl<'t> Parser<'t> {
             self.rewrite_target()?;
             return self.rewrite_then(start, column);
         }
+        let mut comma = None;
         loop {
             let rule_start = self.mark();
             self.eat_left_arrow();
@@ -284,6 +285,10 @@ impl<'t> Parser<'t> {
             if !self.eat(&Tok::Comma) {
                 break;
             }
+            comma = Some(self.pos - 1);
+        }
+        if let Some(comma) = comma {
+            self.rules_read = Some((start as usize, comma, self.pos));
         }
         self.rewrite_target()?;
         self.rewrite_then(start, column)
@@ -416,6 +421,7 @@ impl<'t> Parser<'t> {
             }
         }
         if self.peek() != Some(&Tok::KwThen) {
+            self.cases_read = Some((start as usize, self.pos));
             if named {
                 self.node(start, NodeKind::Cases);
             }
@@ -425,6 +431,145 @@ impl<'t> Parser<'t> {
         self.then_body()?;
         self.node(start, NodeKind::Cases);
         Ok(())
+    }
+
+    /// `{ a = rewrite p, b = … }`, at the second `=`: the comma after `p`
+    /// was read as one between the `rewrite`'s rules, and the next field's
+    /// name as a rule.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn field_read_as_rule(&self) -> Option<Diagnostic> {
+        let (rewrite, comma, end) = self.rules_read?;
+        if self.pos != end || end != comma + 2 || self.tokens.get(end)?.tok != Tok::Equals {
+            return None;
+        }
+        let Tok::Lower(field) = &self.tokens[comma + 1].tok else {
+            return None;
+        };
+        // The nearest bracket the `rewrite` is in is a record's.
+        let around = (0..rewrite)
+            .rev()
+            .find(|&i| self.matching[i] != NO_PARTNER && self.matching[i] as usize > rewrite)?;
+        if self.tokens[around].tok != Tok::LBrace {
+            return None;
+        }
+        let written = self
+            .written_on_one_line(rewrite, comma)
+            .unwrap_or("rewrite …");
+        Some(
+            Diagnostic::error(
+                "E-PARSE",
+                format!("`{field}` is read as another rule of the `rewrite`, not as a field"),
+            )
+            .with_label(self.tokens[comma + 1].span, "read as a rule")
+            .with_label(
+                self.tokens[rewrite].span,
+                "this `rewrite` takes rules separated by commas",
+            )
+            .with_note(format!(
+                "put the `rewrite` in brackets, so that the comma ends the field: `({written})`"
+            )),
+        )
+    }
+
+    /// `cases a.b == c then t`, where the text after the names can't be
+    /// read: `cases` splits names, and an expression was written.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn cases_of_expression(&self) -> Option<Diagnostic> {
+        let (cases, end) = self.cases_read?;
+        // The last of the names read, which starts the expression, or else
+        // what comes after the `cases`.
+        let first = (end - 1).max(cases + 1);
+        if self.pos < end || self.tokens.get(first)?.line_start {
+            return None;
+        }
+        // A `then` right after the names is on a line that ended them.
+        let then = (self.then_of_cases(first)).filter(|&then| self.pos <= then && then > end);
+        let after = match then {
+            Some(then) => then,
+            // No `then`, or a list of values: `cases a.b`, `cases a.b, c then t`.
+            None if self.pos == end => self.path_or_brackets_from(first)?,
+            None => return None,
+        };
+        let span = self.tokens[first]
+            .span
+            .to(self.tokens[after.checked_sub(1)?].span);
+        let written = self.written_on_one_line(first, after).unwrap_or("…");
+        let diagnostic =
+            Diagnostic::error("E-PARSE", "`cases` splits names, and this is an expression")
+                .with_label(span, "not a name")
+                .with_note(format!(
+                    "`match same: {written} with` splits an expression, with an arm for each \
+                     case, in which `same` says what it is equal to"
+                ));
+        Some(if then.is_some() {
+            diagnostic.with_note(format!(
+                "or give it a name on a line before: `let value := {written}`, and then \
+                 `cases value then …`"
+            ))
+        } else {
+            diagnostic
+        })
+    }
+
+    /// The `then` that ends what is written after a `cases`, from token
+    /// `first`: none if a comma, a closing bracket or another construct
+    /// comes before it, since the `then` may be that one's.
+    fn then_of_cases(&self, first: usize) -> Option<usize> {
+        let mut i = first;
+        loop {
+            match self.tokens.get(i)?.tok {
+                Tok::KwThen => return (i > first).then_some(i),
+                Tok::LParen | Tok::LBracket | Tok::LBrace => {
+                    if self.matching[i] == NO_PARTNER {
+                        return None;
+                    }
+                    i = self.matching[i] as usize;
+                }
+                Tok::Comma
+                | Tok::RParen
+                | Tok::RBracket
+                | Tok::RBrace
+                | Tok::Pipe
+                | Tok::ColonEq
+                | Tok::FatArrow
+                | Tok::KwIf
+                | Tok::KwLet
+                | Tok::KwMatch
+                | Tok::KwCases
+                | Tok::KwRewrite
+                | Tok::KwByFacts
+                | Tok::KwByWalking => return None,
+                _ => {}
+            }
+            i += 1;
+        }
+    }
+
+    /// The end of the `a.b.c` or `(…)` starting at token `first`, if there
+    /// is one there.
+    fn path_or_brackets_from(&self, first: usize) -> Option<usize> {
+        if self.tokens[first].tok == Tok::LParen {
+            let close = self.matching[first];
+            return (close != NO_PARTNER).then_some(close as usize + 1);
+        }
+        let mut end = first + 1;
+        while self.tokens.get(end).is_some_and(|t| t.tok == Tok::Dot)
+            && self.tokens[end - 1].span.end == self.tokens[end].span.start
+            && matches!(self.tokens.get(end + 1)?.tok, Tok::Lower(_))
+        {
+            end += 2;
+        }
+        (end > first + 1).then_some(end)
+    }
+
+    /// The source of tokens `from..to`, for advice that repeats it, if it is
+    /// short and on one line.
+    fn written_on_one_line(&self, from: usize, to: usize) -> Option<&'t str> {
+        let start = self.tokens.get(from)?.span.start as usize;
+        let end = self.tokens.get(to.checked_sub(1)?)?.span.end as usize;
+        (self.source.get(start..end)).filter(|text| text.len() <= 80 && !text.contains('\n'))
     }
 
     /// `byWalking [items] then t`, at the word (docs/syntax.md,
