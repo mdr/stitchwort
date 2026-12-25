@@ -556,6 +556,7 @@ impl<'a> Walk<'a> {
                 repeatedly,
                 at,
                 then,
+                bracketed: _,
                 span,
             } => {
                 self.tagged(what, *span, why);

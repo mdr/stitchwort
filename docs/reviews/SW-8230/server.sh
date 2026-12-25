@@ -6,16 +6,19 @@ pg_ctl start -w -D "$work/data" -l "$work/server.log" \
 createdb -h 127.0.0.1 -p "$port" -U desk desk
 sql() { psql -h 127.0.0.1 -p "$port" -U desk -X -q -A -t "$@"; }
 migrate() { "$stitchwort" run --std-dir "$std" "$work/desk/migrate.sw" -- "$@" 2>&1 | sed "s|$work/||g"; }
-# serve [DATABASE]: false when the service stopped instead of listening.
+# What the service said, without the compiler's line about its first run in a folder.
+said() { grep -v '^note: checking the parts of' "$work/err" | sed 's/^/  /'; }
+# serve [DATABASE [ACCEPTED ...]]: false when the service stopped instead of listening.
 serve() {
+  database=${1:-desk}; [ $# = 0 ] || shift
   : > "$work/out"; : > "$work/err"
-  (cd "$work/desk" && exec "$stitchwort" run --std-dir "$std" Desk.Main.main -- "$port" "${1:-desk}" "$web") >> "$work/out" 2>> "$work/err" &
+  (cd "$work/desk" && exec "$stitchwort" run --std-dir "$std" Desk.Main.main -- "$port" "$database" "$web" "$@") >> "$work/out" 2>> "$work/err" &
   service=$!
   until grep -q listening "$work/out" "$work/err"; do
-    case "$(ps -o stat= -p $service)" in ''|Z*) false ;; esac || { echo "the service stopped:"; sed 's/^/  /' "$work/err"; return 1; }
+    case "$(ps -o stat= -p $service)" in ''|Z*) false ;; esac || { echo "the service stopped:"; said; return 1; }
     sleep 0.2
   done
-  echo "the service listens; on standard error:"; sed 's/^/  /' "$work/err"
+  echo "the service listens; on standard error:"; said
 }
 unserve() { kill $service; wait $service 2> /dev/null; }
 ask() { echo "$1 /$2 ${3:-} -> $(curl -s -w " %{http_code}" -X "$1" "127.0.0.1:$web/$2" ${3:+-d "$3"})"; }
