@@ -101,7 +101,7 @@ Each proof follows its handler. It takes what each step was answered, with `matc
 
 After the first read, or after an add, `way` needs a word more: see [Two reads, and a write between them](#two-reads-and-a-write-between-them).
 
-`booked` splits on what the add was answered, and `Sql.Add.onModelSaved` turns a saved one into what `bookCharged` asks. `finished` has a transaction, which the proof opens with the two lines about `Sql.Closed.aroundIs`. They are the same in every such proof. Then each `let … else` is a step that may end the handler: where it ends, nothing was written and the shop is as it was, which is `before`. What such a line learned has no name, so `auto` stands for it: here, that the write was saved.
+`booked` splits on what the add was answered, and `Sql.Add.onModelSaved` turns a saved one into what `bookCharged` asks. `finished` has a transaction, which the proof opens with the two lines about `Sql.Closed.aroundIs`. They are the same in every such proof. Then each `let … else` is a step that may end the handler: where it ends, nothing was written and the shop is as it was, which is `before`. What such a line learned has no name, so `auto` stands for it: here, that the write was saved. `arithmetic` needs no word for it: below `let True := seats ≤ free else before`, it knows that `seats ≤ free`.
 
 **For a longer handler use `match`**, and name what it learned: `match saved: … with | Ok after => … | Err _ => before`. With much to look through, `auto` can take seconds where a name takes none. And if a read is given the wrong `way`, only `match` lets you see which one it wants ([Two reads](#two-reads-and-a-write-between-them)).
 
@@ -197,7 +197,7 @@ theorem bookingsKeep: Bookings.table.Keeps Bookings.table.Enforced := _ _ _ _ =>
 theorem movedSound ∀ (hall after: Hall) (id starts: Nat) (before: Bookings.table.Enforced hall)
     (done: (startAt id starts).apply hall = Ok after):
     Bookings.table.Enforced after :=
-  bookingsKeep.set _ .id (Sql.is id) before done
+  bookingsKeep.set before done
 
 --| What the table's rule says of one booking.
 theorem inOrder ∀ (hall: Hall) (booking: Booking) (sound: Bookings.table.Enforced hall)
@@ -206,7 +206,7 @@ theorem inOrder ∀ (hall: Hall) (booking: Booking) (sound: Bookings.table.Enfor
   Bookings.table.rowKeeps "ends_after_start" sound.checked there
 ```
 
-`auto` proves the line for a rule made of `Enforced`, whatever tables it names. The write's theorem is then a word: `.add before done` for an add, and for another write its own name and what it was given, here `.set`, with `_` for the changes. If `auto` can't, look at the reference it names: the table pointed at must say so too, with `.referredToBy`.
+`auto` proves the line for a rule made of `Enforced`, whatever tables it names. The write's theorem is then a word: the write's own name, `.add before done` for an add and here `.set before done`. If `auto` can't, look at the reference it names: the table pointed at must say so too, with `.referredToBy`.
 
 To use such a fact, take its part and ask:
 

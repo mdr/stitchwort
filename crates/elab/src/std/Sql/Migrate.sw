@@ -19,7 +19,8 @@ import Sql.Migrate.Hold (EveryRow, NewRows, NoRow)
 --| Stitchwort file holding a [`Sql.Schema`]. What the schema type can't
 --| say (a trigger, a type the library has no kind for, a reference that
 --| cascades) is written in the file as a comment and reported: never
---| dropped in silence. The program's tables are compared with the file
+--| dropped in silence. For a check that a table can declare, the line that
+--| declares it ([`Sql.Table.withCheck`]) is a comment there too. The program's tables are compared with the file
 --| when the program is checked: `theorem tablesFit:
 --| Schema.current.faults Tables.all = [] := byDecision`, for the list of
 --| them that [`Sql.overPostgres`] is given ([`Sql.Schema.faults`]).
@@ -279,13 +280,16 @@ def Sql.Migrate.catalogueQueries: List Text := [
 --| ([`Sql.Migrate.Catalogue.unmet`]), and `byDomain` those of them that a
 --| domain keeps from being null, each with the statements that change it.
 --| `narrowed` are the stops of a service's start for the columns of a type
---| narrower than their kind ([`Sql.Migrate.narrowed`]).
+--| narrower than their kind ([`Sql.Migrate.narrowed`]). `suggested` says how
+--| a program can declare the checks it can keep too
+--| ([`Sql.Schema.Table.suggestion`]).
 type Sql.Migrate.Read = {
   schema: Sql.Schema,
   unsaid: List Text,
   unmet: List Text,
   byDomain: List (Text, Text),
-  narrowed: List Text := []
+  narrowed: List Text := [],
+  suggested: List Text := []
 }
 
 --| The kind of a column whose type has this number, if the library has
@@ -680,12 +684,21 @@ def Sql.Migrate.Catalogue.read (catalogue: Sql.Migrate.Catalogue): Sql.Migrate.R
     narrowed = given.columns.flatMap (match
       | [Some table, Some column, Some number, Some shown, .._] =>
         ((Sql.Migrate.kindOf number).flatMap (Sql.Migrate.narrowed table column shown)).toList
-      | _ => [])
+      | _ => []),
+    suggested = tables.flatMap ((table, _) => given.suggested table)
   }
 
+--| How a program can declare the table's checks, for each that it can. A
+--| check the database doesn't enforce is not one of them.
+def Sql.Migrate.Catalogue.suggested (catalogue: Sql.Migrate.Catalogue) (table: Sql.Schema.Table): List Text :=
+  catalogue.constraints.flatMap (match
+    | [Some name, Some constraint, Some "c", _, _, _, _, _, _, Some shown] =>
+      let (hold, rule) := Sql.Migrate.hold shown
+      if name == table.name && hold != NoRow then (table.suggestion constraint rule).toList else []
+    | _ => [])
+
 --| A text as a Stitchwort text literal.
-def Sql.Migrate.literal (text: Text): Text :=
-  "\"${text.replace "\\" "\\\\" |> .replace "\"" "\\\"" |> .replace "$" "\\$"}\""
+def Sql.Migrate.literal (text: Text): Text := Show.quoteText text
 
 --| A list of texts as a Stitchwort list of literals.
 def Sql.Migrate.literals (texts: List Text): Text := "[${(texts.map Sql.Migrate.literal).joinWith ", "}]"
@@ -716,7 +729,8 @@ def Sql.Schema.Table.source (table: Sql.Schema.Table): List Text :=
     ++ ["    }"]
 
 --| The Stitchwort file that holds a schema: `header` lines as comments,
---| what the schema can't say as comments, then `def Schema.current`. A
+--| what the schema can't say as comments, the lines with which a program can
+--| declare the checks as comments, then `def Schema.current`. A
 --| column, a reference and a check each have a line of their own, tables
 --| are in the order of their names and columns in the order the database
 --| has them, so a change to the schema changes the lines that say it and
@@ -725,11 +739,19 @@ def Sql.Migrate.Read.source (read: Sql.Migrate.Read) (space: Option Text) (heade
   let unsaid := match read.unsaid with
     | [] => []
     | notes => ["--", "-- In the database and not said below:", ..(notes.flatMap .lines).map (line => "--   ${line}")]
+  let suggested := match read.suggested with
+    | [] => []
+    | lines => [
+      "--",
+      "-- Checks of the database that the program can have too, on its tables:",
+      ..(lines.flatMap .lines).map (line => "--   ${line}")
+    ]
   let held := read.schema.tables.flatMap .columns |> .map .kind
   let kinds := Sql.Kind.all.filter (kind => kind ∈ held)
   let lines :=
     header.map (line => "-- ${line}")
       ++ unsaid
+      ++ suggested
       ++ (match space with
         | Some name => ["namespace ${name}", ""]
         | None => [])
@@ -1378,6 +1400,37 @@ test "Sql.Migrate: a catalogue is read into a schema, and what it can't say is k
     ∧ read.unmet == []
     ∧ (read.source None ["made for a test"]).lines.take 4
       == ["-- made for a test", "--", "-- In the database and not said below:", "--   seen is a view"]
+
+test "Sql.Migrate: a schema file says how the program can have a check too, by its name, and nothing of one it can't or that isn't enforced" :=
+  let column := (name number shown notNull: Text) => ["trips", name, number, shown, notNull, "", ""].map Some
+  let check := (name shown: Text) => ["trips", name, "c", "", "", "", " ", " ", "false", shown].map Some
+  let read := Sql.Migrate.Catalogue.read {
+    relations = [["trips", "r", ""].map Some],
+    columns = [
+      column "starts" "20" "bigint" "true",
+      column "ends" "20" "bigint" "false",
+      column "state" "1043" "character varying" "true"
+    ],
+    constraints = [
+      check "in_order" "CHECK ((starts < ends))",
+      check "late" "CHECK ((starts > 5)) NOT VALID",
+      check "loose" "CHECK ((starts > 6)) NOT ENFORCED",
+      check "odd" "CHECK (((starts % (2)::bigint) = 1))",
+      check "state_check"
+          "CHECK (((state)::text = ANY ((ARRAY['on'::character varying, 'a\nb'::character varying])::text[])))"
+    ],
+    indexes = [],
+    triggers = []
+  }
+  let source := read.source None ["made for a test"]
+  read.suggested
+    == ["trips: |> .withCheck \"in_order\" (row => row.ends.all (ends => row.starts < ends))",
+      "trips: |> .withCheck \"late\" (row => row.starts > 5)",
+      "trips.state: a type with a `Spelling` of \"on\" or \"a\\nb\""]
+    ∧ source.contains
+        "\n--\n-- Checks of the database that the program can have too, on its tables:\n--   trips: |> .withCheck \"in_order\" "
+    -- A new line in a check is written as `\n`, or the file wouldn't check.
+    ∧ source.contains "'a\\nb'::character varying"
 
 test "Sql.Migrate: a partitioned table is written as a plain one, and its partitions are not" :=
   let column := (table: Text) => [table, "id", "20", "bigint", "true", "", ""].map Some

@@ -14,5 +14,5 @@ expression: output
     │ │                            
     │ ╰──────────────────────────── this has type `Sql.Shape _row ((owner: Text) → (done: Bool) → _)`: a function where `Sql.table` needs a record
     │     
-    │     Note: `.with` gives it the next value: add `|> .with (.owner) |> .with (.done)`, or the field that value is read from. Values are given in the function's order, so the one left out may be an earlier one
+    │     Note: `.with` gives it the next value: add `|> .with (.owner) |> .with (.done)`, or the field that value is read from
 ────╯

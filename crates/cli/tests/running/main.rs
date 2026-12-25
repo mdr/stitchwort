@@ -1,5 +1,8 @@
 //! The crate's integration tests in one binary (docs/proposals/fewer-test-binaries.md).
 
+#[path = "../support/library.rs"]
+mod library;
+
 mod common;
 #[cfg(unix)]
 mod pty;

@@ -10,6 +10,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::library::{FRESH, Fresh as _};
+
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -23,8 +25,7 @@ fn stitchwort(args: &[&str], cwd: &Path) -> (Option<i32>, String, String) {
         .args(args)
         .current_dir(cwd)
         .env("STITCHWORT_JOBS", "2")
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     (
         output.status.code(),
         String::from_utf8_lossy(&output.stdout).into_owned(),
@@ -90,8 +91,7 @@ fn guide_examples_check() {
         count += 1;
         let name = format!("block{count}.sw");
         std::fs::write(dir.join(&name), block).unwrap();
-        let (status, out, err) =
-            stitchwort(&["check", "--no-cache", "--color", "never", &name], &dir);
+        let (status, out, err) = stitchwort(&["check", FRESH, "--color", "never", &name], &dir);
         assert_eq!(
             status,
             Some(0),
@@ -128,13 +128,13 @@ fn new_agent_writes_agents_md() {
         "AGENTS.md is a pointer, not the guide"
     );
     let project = dir.join("my-shop");
-    let (status, out, err) = stitchwort(&["check", "--no-cache", "--color", "never"], &project);
+    let (status, out, err) = stitchwort(&["check", FRESH, "--color", "never"], &project);
     assert_eq!(
         status,
         Some(0),
         "the new project doesn't check:\n{out}{err}"
     );
-    let (status, out, err) = stitchwort(&["test", "--no-cache", "MyShop"], &project);
+    let (status, out, err) = stitchwort(&["test", FRESH, "MyShop"], &project);
     assert_eq!(status, Some(0), "its test fails:\n{out}{err}");
     // Without --agent there is no AGENTS.md, and a non-empty folder is refused.
     let (status, _, _) = stitchwort(&["new", "plain"], &dir);

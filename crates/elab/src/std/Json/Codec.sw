@@ -621,7 +621,8 @@ instance SafeInt.instJsonKey: Json.Key SafeInt := {
 }
 
 --| A map is a JSON object, its entries in key order, where its keys can be
---| written as text ([`Json.Key`]: text, and numbers as their digits). A map
+--| written as text ([`Json.Key`]: text, numbers as their digits, and a type
+--| with a [`Spelling`] by [`Spelling.jsonKey`]). A map
 --| with other keys has no JSON form: use a list of entries.
 instance Map.instJsonCodec [auto key: Json.Key k] [auto codec: Json.Codec v]: Json.Codec (Map k v [ord := o]) :=
   { described = Described.map codec.described key.toText key.fromText [ord := o] }

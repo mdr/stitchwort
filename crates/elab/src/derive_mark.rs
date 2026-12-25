@@ -716,8 +716,15 @@ impl AskedField {
             _ => FieldProblem::Other,
         };
         let shown = cx.show(&wanted);
+        let words = match &wanted {
+            // One that waits has an instance, only not yet.
+            Value::Data(held, _) if problem != FieldProblem::Waits => {
+                interfaces::words_note(cx.e, missing, *held)
+            }
+            _ => None,
+        };
         let missing = cx.g().data(missing).name().to_string();
-        Ok(Some(mark_field_error(
+        let error = mark_field_error(
             mark,
             &marked.name().text,
             &self.what,
@@ -725,7 +732,11 @@ impl AskedField {
             &missing,
             self.span,
             problem,
-        )))
+        );
+        Ok(Some(match words {
+            Some(note) => error.with_note(note),
+            None => error,
+        }))
     }
 }
 

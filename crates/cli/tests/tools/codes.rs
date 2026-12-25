@@ -16,6 +16,8 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::library::{FRESH, Fresh as _, RunCache};
+
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -25,8 +27,7 @@ fn stitchwort(args: &[&str], cwd: &Path) -> (Option<i32>, String, String) {
         .args(args)
         .current_dir(cwd)
         .env("STITCHWORT_JOBS", "2")
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     (
         output.status.code(),
         String::from_utf8_lossy(&output.stdout).into_owned(),
@@ -174,8 +175,10 @@ fn syntax_rows(heading: &str, cells: usize) -> BTreeSet<Vec<String>> {
 /// The attributes there are, those the library declares included, as the
 /// error about an unknown one lists them.
 fn attributes() -> BTreeSet<String> {
-    let (_, stdout, stderr) =
-        stitchwort(&["check", "examples/reject/attribute-unknown.sw"], &root());
+    let (_, stdout, stderr) = stitchwort(
+        &["check", FRESH, "examples/reject/attribute-unknown.sw"],
+        &root(),
+    );
     let output = stdout + &stderr;
     let (_, list) = output
         .split_once("the attributes are ")
@@ -242,22 +245,19 @@ fn codes_in(text: &str) -> BTreeSet<String> {
     codes
 }
 
-/// The cache folder of the runs in `dir`: private to this test run and
-/// empty at its start, so results never come from another run. The first
-/// example loads the library; the rest read it from here.
-fn cache_dir(dir: &Path) -> String {
-    dir.join("cache").to_string_lossy().into_owned()
-}
-
 /// `check` of `source` as a file: whether it succeeded and the codes it
 /// printed.
-fn check(dir: &Path, name: &str, source: &str) -> (bool, BTreeSet<String>, String) {
+fn check(
+    dir: &Path,
+    cache: &RunCache,
+    name: &str,
+    source: &str,
+) -> (bool, BTreeSet<String>, String) {
     std::fs::write(dir.join(name), source).unwrap();
-    let cache = cache_dir(dir);
-    let (status, out, err) = stitchwort(
-        &["check", "--cache-dir", &cache, "--color", "never", name],
-        dir,
-    );
+    let (status, out, err) = {
+        let [flag, folder] = cache.flags();
+        stitchwort(&["check", flag, folder, "--color", "never", name], dir)
+    };
     let text = format!("{out}{err}");
     (status == Some(0), codes_in(&text), text)
 }
@@ -265,13 +265,17 @@ fn check(dir: &Path, name: &str, source: &str) -> (bool, BTreeSet<String>, Strin
 /// `lint` of `source` as a file: whether it succeeded and the codes it
 /// printed. A lint at warning level fails the run, a hint doesn't, so the
 /// status is not what the lints themselves say.
-fn lint(dir: &Path, name: &str, source: &str) -> (bool, BTreeSet<String>, String) {
+fn lint(
+    dir: &Path,
+    cache: &RunCache,
+    name: &str,
+    source: &str,
+) -> (bool, BTreeSet<String>, String) {
     std::fs::write(dir.join(name), source).unwrap();
-    let cache = cache_dir(dir);
-    let (status, out, err) = stitchwort(
-        &["lint", "--cache-dir", &cache, "--color", "never", name],
-        dir,
-    );
+    let (status, out, err) = {
+        let [flag, folder] = cache.flags();
+        stitchwort(&["lint", flag, folder, "--color", "never", name], dir)
+    };
     let text = format!("{out}{err}");
     (status == Some(0), codes_in(&text), text)
 }
@@ -282,6 +286,8 @@ fn entry_examples_check() {
     let dir = std::env::temp_dir().join(format!("stitchwort-codes-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
+    // One for all of them: a file's own check is kept nowhere.
+    let cache = RunCache::new();
     let mut entries = 0;
     let mut examples = 0;
     for file in std::fs::read_dir(root().join("docs/codes")).expect("docs/codes") {
@@ -315,33 +321,33 @@ fn entry_examples_check() {
         if code.starts_with("L-") {
             // A lint checks clean (`check` never fails on it, though it shows
             // the warnings), so the broken example is run through `lint`.
-            let (ok, _, output) = check(&dir, "broken.sw", &broken);
+            let (ok, _, output) = check(&dir, &cache, "broken.sw", &broken);
             assert!(
                 ok,
                 "{code}: the broken example doesn't check clean:\n{output}"
             );
-            let (_, codes, output) = lint(&dir, "broken.sw", &broken);
+            let (_, codes, output) = lint(&dir, &cache, "broken.sw", &broken);
             assert!(
                 codes == wanted,
                 "{code}: lint of the broken example gives {codes:?}:\n{output}"
             );
-            let (ok, codes, output) = check(&dir, "fixed.sw", &fixed);
+            let (ok, codes, output) = check(&dir, &cache, "fixed.sw", &fixed);
             assert!(
                 ok && codes.is_empty(),
                 "{code}: the fixed example doesn't check clean:\n{output}"
             );
-            let (_, codes, output) = lint(&dir, "fixed.sw", &fixed);
+            let (_, codes, output) = lint(&dir, &cache, "fixed.sw", &fixed);
             assert!(
                 !codes.contains(code),
                 "{code}: lint of the fixed example still gives it:\n{output}"
             );
         } else {
-            let (ok, codes, output) = check(&dir, "broken.sw", &broken);
+            let (ok, codes, output) = check(&dir, &cache, "broken.sw", &broken);
             assert!(
                 codes == wanted && ok == code.starts_with("W-"),
                 "{code}: the broken example gives {codes:?}:\n{output}"
             );
-            let (ok, codes, output) = check(&dir, "fixed.sw", &fixed);
+            let (ok, codes, output) = check(&dir, &cache, "fixed.sw", &fixed);
             assert!(
                 ok && codes.is_empty(),
                 "{code}: the fixed example doesn't check clean:\n{output}"

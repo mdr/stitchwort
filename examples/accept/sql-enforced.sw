@@ -52,19 +52,19 @@ theorem allAdded ∀ (shop after: Shop) (order: Nat) (items: List Text) (keys: L
 theorem inserted ∀ (shop after: Shop) (driver: Driver) (before: shop.Sound)
     (done: (Drivers.table.insert driver).apply shop = Ok after):
     after.Sound :=
-  driversKeep.insert driver before done
+  driversKeep.insert before done
 
 theorem changed ∀ (shop after: Shop) (order: Order) (before: shop.Sound)
     (done: (Orders.table.change order).apply shop = Ok after):
     after.Sound :=
-  ordersKeep.change order before done
+  ordersKeep.change before done
 
 def given (order driver: Nat): Sql.Write Shop := Orders.table.set [Sql.to .driver (Some driver)] .id (Sql.is order)
 
 theorem givenSound ∀ (shop after: Shop) (order driver: Nat) (before: shop.Sound)
     (done: (given order driver).apply shop = Ok after):
     after.Sound :=
-  ordersKeep.set _ .id (Sql.is order) before done
+  ordersKeep.set before done
 
 --| An order with its lines, two writes in one.
 theorem dropped ∀ (shop after: Shop) (id: Nat) (before: shop.Sound)
@@ -73,22 +73,22 @@ theorem dropped ∀ (shop after: Shop) (id: Nat) (before: shop.Sound)
     after.Sound :=
   let (_, first, second) :=
     Sql.Write.thenSaved (Lines.table.delete .order (Sql.is id)) (Orders.table.delete .id (Sql.is id)) shop after done
-  ordersKeep.delete .id (Sql.is id) (linesKeep.delete .order (Sql.is id) before first) second
+  ordersKeep.delete (linesKeep.delete before first) second
 
 theorem existingChanged ∀ (shop after: Shop) (order: Order) (before: shop.Sound)
     (done: (Orders.table.changeExisting order).apply shop = Ok after):
     after.Sound :=
-  ordersKeep.changeExisting order before done
+  ordersKeep.changeExisting before done
 
 theorem existingSet ∀ (shop after: Shop) (id: Nat) (name: Text) (before: shop.Sound)
     (done: (Orders.table.setExisting [Sql.to .customer name] .id (Sql.is id)).apply shop = Ok after):
     after.Sound :=
-  ordersKeep.setExisting [Sql.to .customer name] .id (Sql.is id) before done
+  ordersKeep.setExisting before done
 
 theorem existingDeleted ∀ (shop after: Shop) (id: Nat) (before: shop.Sound)
     (done: (Orders.table.deleteExisting .id (Sql.is id)).apply shop = Ok after):
     after.Sound :=
-  ordersKeep.deleteExisting .id (Sql.is id) before done
+  ordersKeep.deleteExisting before done
 
 theorem itsOrder ∀ (shop: Shop) (line: Line) (sound: shop.Sound)
     (there: line ∈ shop.lines):

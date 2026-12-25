@@ -6,7 +6,9 @@
 //! island is blocked any more.
 
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Command;
+
+use crate::library::{FRESH, Fresh as _};
 
 #[test]
 fn micro_tail_loop_fits_and_the_entry_glue_does_not() {
@@ -14,10 +16,8 @@ fn micro_tail_loop_fits_and_the_entry_glue_does_not() {
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .args(["dev", "opcode-census"])
         .arg(&file)
-        .arg("--no-cache")
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+        .arg(FRESH)
+        .fresh_output();
     assert!(
         output.status.success(),
         "{}",

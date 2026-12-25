@@ -599,7 +599,7 @@ Couriers.table.all
   |> .orderBy Sql.byKey.ascending
 
 -- 6. total weight per owner, over a limit
-Parcels.table.all |> .groupBy Parcels.owner.expr Parcels.grams.expr.sum |> .having (Sql.atLeast grams)
+Parcels.table.all |> .groupBy Parcels.owner.expr Parcels.grams.expr.sum |> .having .total (Sql.atLeast grams)
 
 -- 7. the three heaviest
 Parcels.table.all |> .orderBy Parcels.grams.descending |> .thenBy Parcels.id.ascending |> .limit 3

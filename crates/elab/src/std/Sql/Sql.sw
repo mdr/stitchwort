@@ -1095,7 +1095,8 @@ def Sql.link [auto stored: Sql.Stored a] [auto storedKey: Sql.Stored b] (rows: F
 --| whole row.
 @[
   mark "sql",
-  mark.help "a column holds one value: a text, a whole number, a truth value, a moment, a day, or an `Option` of one where it may be null, or a type of your own with a `Sql.Stored` (`Sql.Stored.through` makes one from another type's). Give a list a table of its own that refers to this one, and put a record's fields in this record"
+  mark.help "a column holds one value: a text, a whole number, a truth value, a moment, a day, or an `Option` of one where it may be null, or a type of your own with a `Sql.Stored` (`Sql.Stored.through` makes one from another type's). Give a list a table of its own that refers to this one, and put a record's fields in this record",
+  mark.words "Sql.Stored Spelling.stored, Sql.Plain Spelling.plain"
 ]
 interface Sql.Columns (row: Type) = {
   shape: Sql.Shape row row,

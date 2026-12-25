@@ -351,7 +351,7 @@ def loads: Sql.Ordered Depot (Sql.Group Nat Nat) (Sql.Group Nat Nat) :=
 
 --| The owners whose parcels weigh `grams` or more together.
 def heavyOwners (grams: Int): Sql.Groups Depot Text (Option Int) :=
-  Parcels.table.all |> .groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum |> .having (Sql.atLeast grams)
+  Parcels.table.all |> .groupBy (Sql.the (.owner)) (Sql.the (.grams)).sum |> .having .total (Sql.atLeast grams)
 
 --| The three heaviest parcels.
 def heaviest: Sql.Ordered Depot Parcel Parcel :=

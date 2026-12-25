@@ -11,7 +11,7 @@ fn nested_record_fields_get_every_update_lemma() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../examples/accept/effect-pass-computations.sw");
     let text = std::fs::read_to_string(&path).unwrap();
-    let mut session = Session::eager();
+    let mut session = Session::with_test_library();
     if let Err(errors) = session.load(&path.display().to_string(), &text) {
         panic!("{errors:#?}");
     }

@@ -22,6 +22,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
+use crate::library::{FRESH, Fresh as _, RunCache};
+
 fn program(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/running/crypto")
@@ -34,9 +36,10 @@ fn text(bytes: &[u8]) -> String {
 
 /// What `stitchwort run FLAG crypto/NAME` prints, given `input`.
 fn printed(flag: &str, name: &str, input: &str) -> String {
+    let cache = RunCache::new();
     let mut child = crate::common::cli_plain("run")
         .arg(flag)
-        .arg("--no-cache")
+        .args(cache.flags())
         .arg(program(name))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -195,11 +198,9 @@ fn entropy_gives_what_was_asked_or_nothing_in_javascript() {
 fn signs_in(flags: &[&str]) {
     let output = crate::common::cli_plain("test")
         .args(flags)
-        .arg("--no-cache")
+        .arg(FRESH)
         .arg(program("scram.sw"))
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     let out = text(&output.stdout);
     assert!(output.status.success(), "{out}{}", text(&output.stderr));
     assert!(out.contains("5 test(s): 5 passed, 0 failed"), "{out}");

@@ -8,6 +8,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Output, Stdio};
 
+use crate::library::{FRESH, Fresh as _, RunCache};
+
 use stitchwort_cli::driver::{daily_tier_sample_by, par_map};
 
 /// Stack for the threads that run the examples (they only wait on child
@@ -36,8 +38,9 @@ fn run_args(args: &[&std::ffi::OsStr], reference: bool, input: &[u8]) -> Output 
     } else {
         crate::common::cli("run")
     };
-    command.arg("--no-cache");
+    let cache = RunCache::new();
     let mut child = command
+        .args(cache.flags())
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -231,11 +234,7 @@ def main () : {IO} () :=
     );
     let machine = {
         let mut command = crate::common::cli_plain("run");
-        command
-            .args(["--machine", "--no-cache"])
-            .arg(&path)
-            .stdin(Stdio::null());
-        command.output().expect("run stitchwort --machine")
+        command.args(["--machine", FRESH]).arg(&path).fresh_output()
     };
     let fast = run(&path, false, b"");
     let reference = run(&path, true, b"");

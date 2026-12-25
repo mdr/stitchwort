@@ -2,7 +2,9 @@
 //! the exit status, the files written and the JSON.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output};
+
+use crate::library::{FRESH, Fresh as _};
 
 const SHOP: &str = "\
 namespace Shop
@@ -175,11 +177,9 @@ fn rename(dir: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .arg("rename")
         .args(args)
-        .arg("--no-cache")
+        .arg(FRESH)
         .current_dir(dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort")
+        .fresh_output()
 }
 
 fn out(output: &Output) -> &str {
@@ -595,9 +595,7 @@ fn a_rename_says_the_same_with_one_job_or_four() {
             .args(["--json", "--dry-run"])
             .env("STITCHWORT_JOBS", jobs)
             .current_dir(&dir)
-            .stdin(Stdio::null())
-            .output()
-            .expect("run stitchwort");
+            .fresh_output();
         (output.status.code(), out(&output).to_string())
     };
     for args in [["Shop.step", "advance"], ["Shop.step", "report"]] {

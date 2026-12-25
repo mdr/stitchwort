@@ -1,0 +1,222 @@
+role in ('owner', 'reader')
+  CHECK ((role = ANY (ARRAY['owner'::text, 'reader'::text])))
+role in ('owner')
+  CHECK ((role = 'owner'::text))
+role = 'owner'
+  CHECK ((role = 'owner'::text))
+role in ('it''s', 'reader')
+  CHECK ((role = ANY (ARRAY['it''s'::text, 'reader'::text])))
+role in ('two words', 'a, b')
+  CHECK ((role = ANY (ARRAY['two words'::text, 'a, b'::text])))
+role in ('a'', ''b', 'c')
+  CHECK ((role = ANY (ARRAY['a'', ''b'::text, 'c'::text])))
+role in ('back\slash', 'b')
+  CHECK ((role = ANY (ARRAY['back\slash'::text, 'b'::text])))
+role in ('', 'b')
+  CHECK ((role = ANY (ARRAY[''::text, 'b'::text])))
+role in ('x''::text, ''y', 'c')
+  CHECK ((role = ANY (ARRAY['x''::text, ''y'::text, 'c'::text])))
+role = 'it''s'
+  CHECK ((role = 'it''s'::text))
+role in ('NULL', '{a}', 'b"c')
+  CHECK ((role = ANY (ARRAY['NULL'::text, '{a}'::text, 'b"c'::text])))
+role in ('owner', null)
+  CHECK ((role = ANY (ARRAY['owner'::text, NULL::text])))
+role = any ('{owner,reader}')
+  CHECK ((role = ANY ('{owner,reader}'::text[])))
+role = any ('{owner,"it''s","a, b"}'::text[])
+  CHECK ((role = ANY ('{owner,it''s,"a, b"}'::text[])))
+code in ('owner', 'editor')
+  CHECK (((code)::text = ANY ((ARRAY['owner'::character varying, 'editor'::character varying])::text[])))
+  again: CHECK (((code)::text = ANY (ARRAY[('owner'::character varying)::text, ('editor'::character varying)::text])))
+code in ('owner')
+  CHECK (((code)::text = 'owner'::text))
+code = 'owner'
+  CHECK (((code)::text = 'owner'::text))
+code in ('it''s', 'a, b')
+  CHECK (((code)::text = ANY ((ARRAY['it''s'::character varying, 'a, b'::character varying])::text[])))
+  again: CHECK (((code)::text = ANY (ARRAY[('it''s'::character varying)::text, ('a, b'::character varying)::text])))
+code = 'it''s'
+  CHECK (((code)::text = 'it''s'::text))
+code::text in ('owner', 'editor')
+  CHECK (((code)::text = ANY (ARRAY['owner'::text, 'editor'::text])))
+code = any (array['owner','editor'])
+  CHECK (((code)::text = ANY (ARRAY['owner'::text, 'editor'::text])))
+code = any (array['owner'::varchar,'editor'])
+  CHECK (((code)::text = ANY ((ARRAY['owner'::character varying, 'editor'::character varying])::text[])))
+  again: CHECK (((code)::text = ANY (ARRAY[('owner'::character varying)::text, ('editor'::character varying)::text])))
+code = any (array['owner','editor']::text[])
+  CHECK (((code)::text = ANY (ARRAY['owner'::text, 'editor'::text])))
+code = any (array['owner','editor']::varchar[])
+  CHECK (((code)::text = ANY ((ARRAY['owner'::character varying, 'editor'::character varying])::text[])))
+  again: CHECK (((code)::text = ANY (ARRAY[('owner'::character varying)::text, ('editor'::character varying)::text])))
+code in ('owner'::text, 'editor'::text)
+  CHECK (((code)::text = ANY ((ARRAY[('owner'::text)::character varying, ('editor'::text)::character varying])::text[])))
+  again: CHECK (((code)::text = ANY (ARRAY[(('owner'::text)::character varying)::text, (('editor'::text)::character varying)::text])))
+bare in ('owner', 'editor')
+  CHECK (((bare)::text = ANY ((ARRAY['owner'::character varying, 'editor'::character varying])::text[])))
+  again: CHECK (((bare)::text = ANY (ARRAY[('owner'::character varying)::text, ('editor'::character varying)::text])))
+bare = 'owner'
+  CHECK (((bare)::text = 'owner'::text))
+fixed in ('owner', 'ed')
+  CHECK ((fixed = ANY (ARRAY['owner'::bpchar, 'ed'::bpchar])))
+fixed = 'ed'
+  CHECK ((fixed = 'ed'::bpchar))
+"Odd Name" in ('owner', 'editor')
+  CHECK (("Odd Name" = ANY (ARRAY['owner'::text, 'editor'::text])))
+role is null or role in ('owner')
+  CHECK (((role IS NULL) OR (role = 'owner'::text)))
+role is not null and role in ('owner', 'b')
+  CHECK (((role IS NOT NULL) AND (role = ANY (ARRAY['owner'::text, 'b'::text]))))
+role in ('a','b') and role in ('b','c')
+  CHECK (((role = ANY (ARRAY['a'::text, 'b'::text])) AND (role = ANY (ARRAY['b'::text, 'c'::text]))))
+role not in ('a','b')
+  CHECK ((role <> ALL (ARRAY['a'::text, 'b'::text])))
+role <> 'a'
+  CHECK ((role <> 'a'::text))
+role collate "C" in ('a','b')
+  CHECK (((role COLLATE "C") = ANY (ARRAY['a'::text, 'b'::text])))
+n > 0
+  CHECK ((n > 0))
+0 < n
+  CHECK ((0 < n))
+m > 0
+  CHECK ((m > 0))
+m >= 0
+  CHECK ((m >= 0))
+m <= 100
+  CHECK ((m <= 100))
+m < 100
+  CHECK ((m < 100))
+m = 1
+  CHECK ((m = 1))
+m <> 13
+  CHECK ((m <> 13))
+m != 13
+  CHECK ((m <> 13))
+m > -5
+  CHECK ((m > '-5'::integer))
+m > - 5
+  CHECK ((m > '-5'::integer))
+m > 3000000000
+  CHECK ((m > '3000000000'::bigint))
+m > 99999999999999999999
+  CHECK (((m)::numeric > '99999999999999999999'::numeric))
+m between 1 and 10
+  CHECK (((m >= 1) AND (m <= 10)))
+i > 0
+  CHECK ((i > 0))
+s > 0
+  CHECK ((s > 0))
+i < m
+  CHECK ((i < m))
+i > 3000000000
+  CHECK ((i > '3000000000'::bigint))
+f > 0
+  CHECK ((f > (0)::double precision))
+f > 0.5
+  CHECK ((f > (0.5)::double precision))
+num > 0
+  CHECK ((num > (0)::numeric))
+num > 0.5
+  CHECK ((num > 0.5))
+m > 0.5
+  CHECK (((m)::numeric > 0.5))
+n < m
+  CHECK ((n < m))
+m < n
+  CHECK ((m < n))
+m < i
+  CHECK ((m < i))
+m = i
+  CHECK ((m = i))
+m > 0 and m < 10
+  CHECK (((m > 0) AND (m < 10)))
+m > 0 and m < 10 and i > 2
+  CHECK (((m > 0) AND (m < 10) AND (i > 2)))
+(m > 0 and m < 10) and (i > 2 and s < 4)
+  CHECK (((m > 0) AND (m < 10) AND ((i > 2) AND (s < 4))))
+m > 0 or m < 10
+  CHECK (((m > 0) OR (m < 10)))
+not (m > 0)
+  CHECK ((NOT (m > 0)))
+tx = 'a'
+  CHECK ((tx = 'a'::text))
+tx <> 'a'
+  CHECK ((tx <> 'a'::text))
+tx < 'a'
+  CHECK ((tx < 'a'::text))
+tx > 'a'
+  CHECK ((tx > 'a'::text))
+tx <> ''
+  CHECK ((tx <> ''::text))
+tx > code
+  CHECK ((tx > (code)::text))
+tx = role
+  CHECK ((tx = role))
+tx <> role
+  CHECK ((tx <> role))
+tx = code
+  CHECK ((tx = (code)::text))
+code <> 'a'
+  CHECK (((code)::text <> 'a'::text))
+code <> bare
+  CHECK (((code)::text <> (bare)::text))
+fixed = tx
+  CHECK (((fixed)::text = tx))
+tx = 'it''s'
+  CHECK ((tx = 'it''s'::text))
+length(tx) > 0
+  CHECK ((length(tx) > 0))
+m % 2 = 0
+  CHECK (((m % (2)::bigint) = 0))
+m + 1 > 3
+  CHECK (((m + 1) > 3))
+d > '2020-01-01'
+  CHECK ((d > '2020-01-01'::date))
+at > '2020-01-01 00:00Z'
+  CHECK ((at > '2020-01-01 00:00:00+00'::timestamp with time zone))
+at < ts
+  CHECK ((at < ts))
+d < at
+  CHECK ((d < at))
+flag
+  CHECK (flag)
+not flag
+  CHECK ((NOT flag))
+flag = true
+  CHECK ((flag = true))
+flag is true
+  CHECK ((flag IS TRUE))
+m is not null
+  CHECK ((m IS NOT NULL))
+m > 0 and tx <> 'x AND y'
+  CHECK (((m > 0) AND (tx <> 'x AND y'::text)))
+m in (1, 2)
+  CHECK ((m = ANY (ARRAY[(1)::bigint, (2)::bigint])))
+m in (1)
+  CHECK ((m = 1))
+m = any (array[1,2])
+  CHECK ((m = ANY (ARRAY[1, 2])))
+tx = 'a' and tx in ('b','c')
+  CHECK (((tx = 'a'::text) AND (tx = ANY (ARRAY['b'::text, 'c'::text]))))
+tx = tx
+  CHECK ((tx = tx))
+m > 0 is true
+  CHECK (((m > 0) IS TRUE))
+tx like 'a%'
+  CHECK ((tx ~~ 'a%'::text))
+m = 5::int
+  CHECK ((m = 5))
+m > 5::smallint
+  CHECK ((m > (5)::smallint))
+-m > 3
+  CHECK (((- m) > 3))
+i > -5
+  CHECK ((i > '-5'::integer))
+s > -5
+  CHECK ((s > '-5'::integer))
+s = 7
+  CHECK ((s = 7))
+"load.grams" > 3
+  CHECK (("load.grams" > 3))

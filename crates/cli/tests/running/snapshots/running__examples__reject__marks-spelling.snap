@@ -1,0 +1,88 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `Invitation` is marked `@[json]`, and its field `role` holds a `Role`, which has no `Json.Codec`
+    ╭─[ reject/marks-spelling.sw:19:39 ]
+    │
+ 19 │ type Invitation = { name: Text, role: Role }
+    │                                       ──┬─  
+    │                                         ╰─── `Role` doesn't convert
+    │ 
+    │ Note 1: only marked types convert: mark `Role` with `@[json]` where it is declared, or give it an instance of `Json.Codec` by hand
+    │ 
+    │ Note 2: `Role`'s constructors have no fields, so each value can be written as one word, by a `Spelling` (`import Std (Spelling)`):
+    │           def Role.spelling: Spelling Role := Spelling.of (match | Owner => "owner" | InProgress => "inProgress")
+    │           instance Role.json: Json.Codec Role := Role.spelling.json
+────╯
+[E-MARK-FIELD] Error: `Seats` is marked `@[json]`, and its field `most` has keys of type `Role`, which has no `Json.Key`
+    ╭─[ reject/marks-spelling.sw:22:22 ]
+    │
+ 22 │ type Seats = { most: Map Role SafeNat, light: Light }
+    │                      ────────┬───────  
+    │                              ╰───────── `Role` can't be a key
+    │ 
+    │ Note 1: a map is written as an object, whose keys are text, so the type of its keys says how a key is written and read back:
+    │         instance Role.jsonKey: Json.Key Role :=
+    │           { toText = key => …, fromText = text => … }
+    │ 
+    │ Note 2: `Role`'s constructors have no fields, so each value can be written as one word, by a `Spelling` (`import Std (Spelling)`):
+    │           def Role.spelling: Spelling Role := Spelling.of (match | Owner => "owner" | InProgress => "inProgress")
+    │           instance Role.jsonKey: Json.Key Role := Role.spelling.jsonKey
+────╯
+[E-MARK-FIELD] Error: `Seats` is marked `@[json]`, and its field `light` holds a `Light`, which has no `Json.Codec`
+    ╭─[ reject/marks-spelling.sw:22:47 ]
+    │
+ 22 │ type Seats = { most: Map Role SafeNat, light: Light }
+    │                                               ──┬──  
+    │                                                 ╰──── `Light` doesn't convert
+    │ 
+    │ Note 1: only marked types convert: mark `Light` with `@[json]` where it is declared, or give it an instance of `Json.Codec` by hand
+    │ 
+    │ Note 2: `Light.spelling` gives it, one word for each value:
+    │           instance Light.json: Json.Codec Light := Light.spelling.json
+────╯
+[E-MARK-FIELD] Error: `Member` is marked `@[sql]`, and its field `role` doesn't fit: no `Sql.Stored` instance for `Role`
+    ╭─[ reject/marks-spelling.sw:25:32 ]
+    │
+ 24 │ @[sql]
+    │   ─┬─  
+    │    ╰─── marked here
+ 25 │ type Member = { id: Nat, role: Role }
+    │                                ──┬─  
+    │                                  ╰─── this needs `Sql.Stored Role`
+    │ 
+    │ Note 1: a column holds one value: a text, a whole number, a truth value, a moment, a day, or an `Option` of one where it may be null, or a type of your own with a `Sql.Stored` (`Sql.Stored.through` makes one from another type's). Give a list a table of its own that refers to this one, and put a record's fields in this record
+    │ 
+    │ Note 2: `Role`'s constructors have no fields, so each value can be written as one word, by a `Spelling` (`import Std (Spelling)`):
+    │           def Role.spelling: Spelling Role := Spelling.of (match | Owner => "owner" | InProgress => "inProgress")
+    │           instance Role.stored: Sql.Stored Role := Role.spelling.stored
+────╯
+[E-MARK-FIELD] Error: `Guest` is marked `@[sql]`, and its field `role` doesn't fit: no `Sql.Plain` instance for `Role`
+    ╭─[ reject/marks-spelling.sw:28:31 ]
+    │
+ 27 │ @[sql]
+    │   ─┬─  
+    │    ╰─── marked here
+ 28 │ type Guest = { id: Nat, role: Option Role }
+    │                               ─────┬─────  
+    │                                    ╰─────── this needs `Sql.Plain Role`
+    │ 
+    │ Note 1: a column holds one value: a text, a whole number, a truth value, a moment, a day, or an `Option` of one where it may be null, or a type of your own with a `Sql.Stored` (`Sql.Stored.through` makes one from another type's). Give a list a table of its own that refers to this one, and put a record's fields in this record
+    │ 
+    │ Note 2: `Role`'s constructors have no fields, so each value can be written as one word, by a `Spelling` (`import Std (Spelling)`):
+    │           def Role.spelling: Spelling Role := Spelling.of (match | Owner => "owner" | InProgress => "inProgress")
+    │           instance Role.plain: Sql.Plain Role := Role.spelling.plain
+────╯
+[E-MARK-FIELD] Error: `Parcel` is marked `@[sql]`, and its field `load` doesn't fit: no `Sql.Stored` instance for `Load`
+    ╭─[ reject/marks-spelling.sw:32:32 ]
+    │
+ 31 │ @[sql]
+    │   ─┬─  
+    │    ╰─── marked here
+ 32 │ type Parcel = { id: Nat, load: Load }
+    │                                ──┬─  
+    │                                  ╰─── this needs `Sql.Stored Load`
+    │ 
+    │ Note: a column holds one value: a text, a whole number, a truth value, a moment, a day, or an `Option` of one where it may be null, or a type of your own with a `Sql.Stored` (`Sql.Stored.through` makes one from another type's). Give a list a table of its own that refers to this one, and put a record's fields in this record
+────╯
