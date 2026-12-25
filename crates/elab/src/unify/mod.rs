@@ -182,7 +182,7 @@ fn late_mark(g: &Unifier<'_>, level: usize) -> Result<ProofMark> {
 /// above any in scope; the type is only looked at, never read back or
 /// compared, and a cast's test inside it compares at the reserved levels
 /// above even those (`value::RESERVED_LEVELS`).
-fn meta_mark(g: &Unifier<'_>, m: usize) -> Result<ProofMark> {
+pub(crate) fn meta_mark(g: &Unifier<'_>, m: usize) -> Result<ProofMark> {
     let epoch = g.store.meta_epoch.get();
     let solved = g.store.meta_trail.borrow().len();
     let (ty, scope, kept) = {

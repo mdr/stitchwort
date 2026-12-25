@@ -42,7 +42,7 @@ mod tables;
 mod unit;
 
 pub(crate) use attempt::Mark as AttemptMark;
-pub(crate) use attempt::{Attempt, UntypedParameter};
+pub(crate) use attempt::{Attempt, Later, UntypedParameter};
 pub(crate) use caches::Caches;
 pub(crate) use caches::Mark as CachesMark;
 pub(crate) use decl::{

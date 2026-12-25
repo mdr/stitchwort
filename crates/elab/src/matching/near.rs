@@ -31,10 +31,12 @@ use crate::check::{Ctx, Mark, Result, infer, insert};
 use crate::kernel;
 use crate::lift::replace_with;
 use crate::rewrite::{Key, kernel_context, key, mentions_bound};
+use crate::state::Later;
 use crate::undo::Snapshot;
 
 /// The most steps one search takes: a goal that needs more to be read is
-/// left as it was, with no note and the `_` unsolved.
+/// left as it was: a failed `match` gets no note, and a `_` is said to be in
+/// too large a goal.
 const STEPS: u64 = 1_000_000;
 
 /// The most arguments of a failed `match`'s scrutinee that are tried as the
@@ -108,7 +110,7 @@ impl<'c, 'e> Search<'c, 'e> {
         let cx = &mut *self.cx;
         let kcx = &mut self.kcx;
         let before = Snapshot::take(cx);
-        let queued = crate::queue::queued(cx);
+        let later = cx.e.attempt.later();
         let fits = (|| {
             // Values are compared at one type only.
             let (_, found) = kernel::without_glue(&cx.g(), || kernel::infer(kcx, call))?;
@@ -117,7 +119,7 @@ impl<'c, 'e> Search<'c, 'e> {
             }
             let (a, b) = (cx.eval(scrutinee)?, cx.eval(call)?);
             if !crate::undo::unify_solving_arguments(cx, &a, &b)?
-                || crate::queue::queued(cx) != queued
+                || cx.e.attempt.later() != later
                 || before.solved_since(cx).iter().any(|&m| m < self.first)
             {
                 return Ok(None);
@@ -358,13 +360,11 @@ fn known_levels(term: &Term, level: usize) -> Vec<usize> {
     out
 }
 
-/// `search` within [`STEPS`]: `None` where it needs more, or fails in a way
-/// that says nothing of the program.
+/// `search` within [`STEPS`]: `None` where it needs more.
 fn within_steps<T>(cx: &mut Ctx, search: impl FnOnce(&mut Ctx) -> Result<T>) -> Result<Option<T>> {
     let g = cx.g();
     match g.machine.budget.limited_work(STEPS, || search(cx)) {
-        Err(e) if crate::undo::fatal(&e) && !crate::undo::recoverable(cx, &e) => Err(e),
-        Err(_) => {
+        Err(e) if crate::undo::fatal(&e) && crate::undo::recoverable(cx, &e) => {
             crate::undo::recovered(cx);
             Ok(None)
         }
@@ -477,15 +477,56 @@ fn some_of(cx: &Ctx, terms: &[Term]) -> Option<String> {
 /// The state before a named scrutinee is elaborated, for [`solve_holes`].
 pub(super) struct Since {
     before: Snapshot,
-    queued: usize,
+    later: Later,
 }
 
 impl Since {
     pub(super) fn take(cx: &Ctx) -> Box<Since> {
         Box::new(Since {
             before: Snapshot::take(cx),
-            queued: crate::queue::queued(cx),
+            later: cx.e.attempt.later(),
         })
+    }
+
+    /// Whether something may still solve `unsolved`, the unknowns of a
+    /// scrutinee elaborated since, other than the goal: a check, an instance,
+    /// a proof or a comparison of it that was put aside, a `rewrite` whose
+    /// rule it is in, an unknown made before it, or a solution kept for the
+    /// end. A proof counts too: which one it is says nothing of the call.
+    ///
+    /// Every doubt is a yes: then the `match` waits, and is refused in the
+    /// end if nothing came of it. A wrong no refuses a program that checks.
+    fn settled_later(&self, cx: &Ctx, unsolved: &[usize]) -> Result<bool> {
+        let first = self.before.metas();
+        for &m in unsolved {
+            if m < first
+                || cx.metas().metas.borrow()[m].fallback.is_some()
+                || crate::unify::meta_mark(&cx.u(), m)?.is_proof()
+            {
+                return Ok(true);
+            }
+        }
+        let attempt = &cx.e.attempt;
+        let Later {
+            queue: _,
+            obligations: _,
+            row_constraints,
+            awaiting_helpers,
+            kept_motives,
+            drafts,
+        } = attempt.later();
+        // The comparisons are taken out and put back as they are retried, so
+        // how many there are says nothing of which: any at all counts.
+        Ok(row_constraints > 0
+            || awaiting_helpers > 0
+            || cx.e.decl.hole_log.borrow().is_some()
+            || cx.e.row_open_since(first)
+            || kept_motives > self.later.kept_motives
+            || drafts > self.later.drafts
+            || crate::queue::waiting_since(cx, self.later.queue)
+            || (attempt.obligations.borrow().iter())
+                .any(|ob| matches!(ob.meta.spine().0, Term::Meta(m) if *m >= first))
+            || self.before.solved_since(cx).iter().any(|&m| m < first))
     }
 }
 
@@ -496,10 +537,9 @@ impl Since {
 /// Only where nothing else can solve them, so that a `_` that is worked out
 /// later is what it always was. The alternatives can't: a `match` whose
 /// scrutinee holds an unknown waits for it before it reads them
-/// ([`super::blocker`]). What is left are the scrutinee's own checks still
-/// waiting, its instances and proofs still to be found, and an unknown made
-/// before it whose solution mentions the `_`. With none of those, such a
-/// `match` was always refused in the end.
+/// ([`super::blocker`]). What is left is what was put aside
+/// ([`Since::settled_later`]). With none of it, such a `match` was always
+/// refused in the end.
 #[inline(never)]
 pub(super) fn solve_holes(
     cx: &mut Ctx,
@@ -523,15 +563,11 @@ pub(super) fn solve_holes(
     let Some(hole) = unsolved.iter().copied().find(written) else {
         return Ok(());
     };
-    let looked_for = (cx.e.attempt.obligations.borrow().iter())
-        .any(|ob| matches!(ob.meta.spine().0, Term::Meta(m) if *m >= first));
-    if unsolved.iter().any(|&m| m < first)
-        || looked_for
-        || crate::queue::waiting_since(cx, since.queued)
-        || since.before.solved_since(cx).iter().any(|&m| m < first)
-    {
+    if since.settled_later(cx, &unsolved)? {
         return Ok(());
     }
+    let at: Span = cx.metas().metas.borrow()[hole].span;
+    let error = Diagnostic::error("E-UNSOLVED", "can't work out what `_` stands for");
     let found = within_steps(cx, |cx| {
         let mut search = Search::new(cx, goal, first)?;
         let found = search.fitting(&term, ty)?;
@@ -543,13 +579,19 @@ pub(super) fn solve_holes(
         // nothing yet: the `match` waits, as it did.
         let settled = !has_unknown(&search.goal);
         Ok((settled && crate::cases::is_proposition(cx, goal)?).then_some(found))
-    })?;
-    let Some(Some(found)) = found else {
-        return Ok(());
+    });
+    let found = match found {
+        Ok(Some(Some(found))) => found,
+        Ok(Some(None)) => return Ok(()),
+        Ok(None) => {
+            return Err(error
+                .with_label(at, "the goal is too large to look for this in")
+                .with_note("write out what stands there"));
+        }
+        Err(e) if crate::undo::fatal(&e) => return Err(e),
+        Err(_) => return Ok(()),
     };
-    let at: Span = cx.metas().metas.borrow()[hole].span;
     let calls: Vec<Term> = found.into_iter().map(|(_, solved)| solved).collect();
-    let error = Diagnostic::error("E-UNSOLVED", "can't work out what `_` stands for");
     Err(match some_of(cx, &calls) {
         Some(has) => error
             .with_label(at, format!("the goal has {has}"))

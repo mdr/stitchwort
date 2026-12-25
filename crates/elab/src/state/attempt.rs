@@ -299,7 +299,54 @@ impl Mark {
     }
 }
 
+/// How much an [`Attempt`] keeps to settle later: whatever may still solve an
+/// unknown that nothing has solved yet. A list retried later belongs here;
+/// [`Attempt::later`] and what reads it name every field, so a new one can't
+/// be left out.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Later {
+    /// Only grows: a settled one stays in it.
+    pub(crate) queue: usize,
+    pub(crate) obligations: usize,
+    pub(crate) row_constraints: usize,
+    pub(crate) awaiting_helpers: usize,
+    /// Only grows until the end of the declaration part.
+    pub(crate) kept_motives: usize,
+    pub(crate) drafts: usize,
+}
+
 impl Attempt {
+    pub(crate) fn later(&self) -> Later {
+        let Mark {
+            obligations,
+            row_constraints,
+            awaiting_helpers,
+            kept_motives,
+            drafts,
+            queue: _,
+            // The unknowns themselves, and what is noted of those already
+            // solved.
+            store: _,
+            defaulted: _,
+            defaulted_records: _,
+            meta_names: _,
+            // Defaulted to the empty row, which says nothing of another
+            // unknown but through a comparison of rows put aside.
+            row_metas: _,
+            local_keys: _,
+            lambda_warnings: _,
+            branch_errors: _,
+        } = self.mark();
+        Later {
+            queue: self.queue.len(),
+            obligations,
+            row_constraints,
+            awaiting_helpers,
+            kept_motives,
+            drafts,
+        }
+    }
+
     /// Where this is now, to [`Attempt::restore`] to.
     pub(crate) fn mark(&self) -> Mark {
         let Attempt {

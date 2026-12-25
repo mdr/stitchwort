@@ -442,6 +442,15 @@ impl Elaborator {
         Ok(spans)
     }
 
+    /// Whether a row unknown made since there were `first` unknowns is still
+    /// open: [`Self::default_rows`] sets it at the end.
+    pub(crate) fn row_open_since(&self, first: usize) -> bool {
+        self.attempt.row_metas.borrow().iter().any(|item| {
+            matches!(item.meta.spine().0, Term::Meta(m)
+                if *m >= first && self.attempt.store.metas.borrow()[*m].solution.is_none())
+        })
+    }
+
     /// Sets each row unknown made for an implicit row parameter, and still
     /// unsolved, to the empty row. Where each one that was set was made (the
     /// calls whose row became empty).
