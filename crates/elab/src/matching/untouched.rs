@@ -55,23 +55,11 @@ const RIGID_DEPTH: usize = 4;
 /// All `false` where some scrutinee is certain to mention no variable.
 pub(super) fn levels(cx: &Ctx, exprs: &[Scrut], base: usize) -> Result<Vec<bool>> {
     let none = vec![false; base];
-    let g = cx.g();
     let mut certain: Vec<HashSet<usize>> = Vec::with_capacity(exprs.len());
     for s in exprs {
-        let value = cx.eval(&s.term)?;
-        let mut found = HashSet::default();
-        let mut remaining = FORCE_STEPS;
-        let done = g.machine.budget.limited(&mut remaining, || {
-            rigid(cx, value, base, RIGID_DEPTH, &mut found)
-        });
-        match done {
-            Ok(Some(())) if !found.is_empty() => certain.push(found),
-            Ok(_) => return Ok(none),
-            Err(e) if crate::undo::recoverable(cx, &e) => {
-                crate::undo::recovered(cx);
-                return Ok(none);
-            }
-            Err(e) => return Err(e),
+        match certainly(cx, s, base)? {
+            Some(found) => certain.push(found),
+            None => return Ok(none),
         }
     }
     if certain.is_empty() {
@@ -101,6 +89,26 @@ pub(super) fn levels(cx: &Ctx, exprs: &[Scrut], base: usize) -> Result<Vec<bool>
         if !changed {
             return Ok(unread);
         }
+    }
+}
+
+/// Variables below `base` that the normal form of scrutinee `s` certainly
+/// mentions, or `None` where none is found within [`FORCE_STEPS`].
+pub(super) fn certainly(cx: &Ctx, s: &Scrut, base: usize) -> Result<Option<HashSet<usize>>> {
+    let value = cx.eval(&s.term)?;
+    let mut found = HashSet::default();
+    let mut remaining = FORCE_STEPS;
+    let done = cx.g().machine.budget.limited(&mut remaining, || {
+        rigid(cx, value, base, RIGID_DEPTH, &mut found)
+    });
+    match done {
+        Ok(Some(())) if !found.is_empty() => Ok(Some(found)),
+        Ok(_) => Ok(None),
+        Err(e) if crate::undo::recoverable(cx, &e) => {
+            crate::undo::recovered(cx);
+            Ok(None)
+        }
+        Err(e) => Err(e),
     }
 }
 

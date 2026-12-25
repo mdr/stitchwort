@@ -73,7 +73,12 @@
 //! ([`unrefined`]): `let (closed, same) := Sql.Closed.aroundIs` before a
 //! handler that hashes a token it doesn't know, whose goal is too large only
 //! for what the hash would compute to (SW-8468). The caller warns of that
-//! too, unless there is nothing to find ([`absent`]).
+//! too. A `match` in the source also looks inside the calls on the way to
+//! its scrutinee, as the usual search does.
+//!
+//! No warning is given where the copies can be ruled out without the usual
+//! test: by which definitions the goal can reach ([`absent`]), or by reading
+//! it back with only the calls folded that can't hold one ([`complete`]).
 //!
 //! Lean's rule (abstract what is visible, leave hidden copies) was not taken:
 //! `std`'s `Result.traverseCons` and `List.foldMaxMember` rely on the copy a
@@ -83,7 +88,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
-use stitchwort_core::value::{Head, force, sealed};
+use stitchwort_core::value::{Head, eval, force, quote_as_written, quote_unfolded_keeping, sealed};
 use stitchwort_core::{Ev, Icit, Term, Value};
 use stitchwort_syntax::Diagnostic;
 
@@ -152,11 +157,14 @@ pub(crate) enum Outcome {
     Unchecked,
     /// Found, with the usual test unable to run ([`unconfirmed`]).
     Unconfirmed,
+    /// As [`Outcome::Unconfirmed`], and no copy is hidden in a call
+    /// ([`complete`]).
+    Complete,
     /// Found nothing, with the usual test unable to run, though a copy may
     /// be hidden in a call ([`unrefined`]).
     Unfound,
     /// Found nothing, with the usual test unable to run, and there is
-    /// nothing to find ([`absent`]).
+    /// nothing to find ([`absent`], [`complete`]).
     Absent,
 }
 
@@ -214,6 +222,7 @@ fn report_as(what: &str, outcome: Outcome, span: stitchwort_syntax::Span) {
         Outcome::Failed => "failed",
         Outcome::Unchecked => "unchecked",
         Outcome::Unconfirmed => "unconfirmed",
+        Outcome::Complete => "complete",
         Outcome::Unfound => "unfound",
         Outcome::Absent => "absent",
     };
@@ -323,37 +332,138 @@ pub(super) fn unconfirmed(
     skip: Option<Skip>,
     span: stitchwort_syntax::Span,
 ) -> Result<Option<Written>> {
-    let g = cx.g();
-    let snapshot = Snapshot::take(cx);
-    let mut remaining = search_budget(cx);
-    let tried = g.machine.budget.limited(&mut remaining, || {
-        search(cx, exprs, None, goal, base, skip, Reading::Folded)
-    });
-    snapshot.restore(cx);
-    let outcome = match tried {
-        Ok(Some(Ok(written))) => return Ok(Some(written)),
-        Ok(Some(Err(outcome))) => outcome,
-        Ok(None) => Outcome::Failed,
-        Err(e) if fatal(&e) && !recoverable(cx, &e) => return Err(e),
-        Err(_) => {
-            recovered(cx);
-            Outcome::Failed
-        }
+    // A split `cases` makes looks only at what is written, and is chosen to
+    // refine something: where it finds nothing the error stands, and `cases`
+    // goes on to its next way.
+    let written_match = skip.is_none();
+    let readings = match written_match && exprs.iter().all(|s| s.on_path) {
+        true => readings(),
+        false => &[Reading::Folded],
     };
-    // A split `cases` makes is chosen to refine something, so for one that
-    // finds nothing the error stands, and `cases` goes on to its next way.
-    if matches!(outcome, Outcome::Nothing) && skip.is_none() {
-        let mut remaining = search_budget(cx);
-        let tried = (g.machine.budget).limited(&mut remaining, || unrefined(cx, exprs, goal, base));
-        match tried {
-            Ok(Some(written)) => return Ok(Some(written)),
-            Ok(None) => {}
-            Err(e) if fatal(&e) && !recoverable(cx, &e) => return Err(e),
-            Err(_) => recovered(cx),
+    let mut outcome = Outcome::Nothing;
+    for &reading in readings {
+        let tried = attempt(cx, |cx| search(cx, exprs, None, goal, base, skip, reading))?;
+        outcome = match tried {
+            Some(Ok(mut written)) => {
+                if complete(cx, exprs, &written, base)? {
+                    written.outcome = Outcome::Complete;
+                }
+                return Ok(Some(written));
+            }
+            Some(Err(outcome)) => outcome,
+            None => Outcome::Failed,
+        };
+        if !matches!(outcome, Outcome::Nothing) {
+            break;
         }
+    }
+    if matches!(outcome, Outcome::Nothing)
+        && written_match
+        && let Some(mut written) = attempt(cx, |cx| unrefined(cx, exprs, goal, base))?
+    {
+        if matches!(written.outcome, Outcome::Unfound) && complete(cx, exprs, &written, base)? {
+            written.outcome = Outcome::Absent;
+        }
+        return Ok(Some(written));
     }
     report(outcome, span);
     Ok(None)
+}
+
+/// `f`, with a budget of its own and whatever it solved or bound undone:
+/// `None` where it runs out or fails.
+fn attempt<'e, T>(
+    cx: &mut Ctx<'e>,
+    f: impl FnOnce(&mut Ctx<'e>) -> Result<T>,
+) -> Result<Option<T>> {
+    let g = cx.g();
+    let snapshot = Snapshot::take(cx);
+    let mut remaining = search_budget(cx);
+    let tried = g.machine.budget.limited(&mut remaining, || f(cx));
+    snapshot.restore(cx);
+    match tried {
+        Ok(result) => Ok(result),
+        Err(e) if fatal(&e) && !recoverable(cx, &e) => Err(e),
+        Err(_) => {
+            recovered(cx);
+            Ok(None)
+        }
+    }
+}
+
+/// Whether `written`, the generalisation of one scrutinee, leaves no copy of
+/// it in the goal or a hypothesis, however far their calls are unfolded: the
+/// usual test's question, where it couldn't run. `false` where that can't be
+/// told within the budget.
+///
+/// Everything is read back unfolded but for the calls that can't mention
+/// some variable the scrutinee is certain to ([`super::untouched`]'s
+/// argument): no copy is inside one of those, and one that has such a call
+/// as a part is met around it, headed as the scrutinee read the same way. So
+/// a hash of a token stays a call where the scrutinee is about a request, or
+/// about a table as well as the token.
+fn complete(cx: &mut Ctx, exprs: &[Scrut], written: &Written, base: usize) -> Result<bool> {
+    let [s] = exprs else { return Ok(false) };
+    let Some(certain) = super::untouched::certainly(cx, s, base)? else {
+        return Ok(false);
+    };
+    let found = attempt(cx, |cx| {
+        let g = cx.g();
+        let read = |level: usize, value: &Value| {
+            quote_unfolded_keeping(&g, level, value, &mut |level, call| {
+                match super::untouched::mentions(call) {
+                    Some((found, false)) if !certain.is_subset(&found) => {
+                        quote_as_written(&g, level, call).map(Some)
+                    }
+                    _ => Ok(None),
+                }
+            })
+        };
+        let value = cx.eval(&s.term)?;
+        let normal = read(base, &value)?;
+        let Some(key) = key(&normal, 0) else {
+            return Ok(true);
+        };
+        let needles = [Needle {
+            written: normal,
+            value,
+            ty: s.ty.clone(),
+            key,
+        }];
+        // The scrutinee's variable is after the context's.
+        let mut env = cx.env.clone();
+        env.extend([Value::var_unmarked(base)]);
+        let mut targets = vec![eval(&g, &env, &written.goal)?];
+        for (_, ty) in &written.copied {
+            targets.push(eval(&g, &env, ty)?);
+        }
+        let copied = |l: usize| written.copied.iter().any(|(c, _)| *c == l);
+        targets.extend(
+            (0..base)
+                .filter(|&l| !copied(l))
+                .map(|l| cx.types[l].clone()),
+        );
+        let kcx = RefCell::new(None);
+        for target in &targets {
+            let term = read(base + 1, target)?;
+            for (t, under) in term.subterms() {
+                // An unknown may be filled in with the scrutinee.
+                if matches!(t, Term::Meta(_)) {
+                    return Ok(true);
+                }
+                // The scrutinee's variable counts as a binder of the term.
+                let under = under + 1;
+                if self::key(t, under).as_ref() == Some(&needles[0].key)
+                    && !mentions_bound(t, under)
+                    && is_needle(cx, &kcx, &needles, t, under)?
+                {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    })?;
+    Ok(found == Some(false))
 }
 
 /// The generalisation that refines nothing, for scrutinees not found as

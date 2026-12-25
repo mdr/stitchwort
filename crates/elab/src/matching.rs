@@ -4056,7 +4056,7 @@ fn unconfirmed_now(
     if warn {
         let at = exprs_span(&exprs, span);
         match written.outcome {
-            as_written::Outcome::Absent => {}
+            as_written::Outcome::Complete | as_written::Outcome::Absent => {}
             as_written::Outcome::Unfound => {
                 warn_once(cx, at, as_written::unfound_warning(at));
             }
