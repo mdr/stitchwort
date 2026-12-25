@@ -2019,6 +2019,20 @@ impl Elaborator {
         Ok(any)
     }
 
+    /// Whether what the queue has had since it had `from` items can be
+    /// settled now, with the dictionaries of the unknowns made since there
+    /// were `metas` and by the defaults too: for a trial that is undone,
+    /// since what comes later may say another type than a default does.
+    pub(crate) fn settles_from(&self, from: usize, metas: usize) -> Result<bool> {
+        let resume = |e: &Self| -> Result<()> {
+            while e.resume_from(from)? | e.solve_rule_instances(metas)? {}
+            Ok(())
+        };
+        resume(self)?;
+        self.defaults_from(from, resume)?;
+        Ok((from..self.attempt.queue.len()).all(|i| self.attempt.queue.waiting(i).is_none()))
+    }
+
     /// How far the queue and the unknowns had got before a proposition was
     /// elaborated, for [`Elaborator::settle_proposition`].
     pub(crate) fn before_proposition(cx: &Ctx) -> BeforeProposition {

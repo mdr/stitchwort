@@ -1056,11 +1056,10 @@ impl Budget {
         saved
     }
 
-    /// Runs `f`, a check that only test builds make, as if it took no
-    /// steps and visited nothing: the counts benchmarks read, the
+    /// Runs `f`, a check that only test builds make or a lint hint's trial,
+    /// as if it took no steps and visited nothing: the counts benchmarks read, the
     /// operation's remaining steps and whether it has run out are as they
     /// were. Running out inside `f` is `f`'s to handle.
-    #[cfg(feature = "reference")]
     pub fn uncounted<T>(&self, f: impl FnOnce() -> T) -> T {
         let finished = self.finished_work.get();
         let work = self.work.get();

@@ -92,50 +92,6 @@ expression: json
     "severity": "goal"
   },
   {
-    "code": "L-IF-NAME-UNUSED",
-    "file": 0,
-    "fixes": [
-      {
-        "applicability": "check",
-        "edits": [
-          {
-            "range": [
-              25,
-              5,
-              25,
-              8
-            ],
-            "replacement": ""
-          }
-        ],
-        "title": "Drop the name"
-      }
-    ],
-    "labels": [
-      {
-        "file": 0,
-        "message": "`h` isn't mentioned in either branch",
-        "range": [
-          25,
-          5,
-          25,
-          7
-        ]
-      }
-    ],
-    "message": "drop the name `h`: the branches don't mention it",
-    "notes": [
-      "the name is only for writing it in a branch: what reads the facts in scope (`arithmetic`, `byFacts`, `cases`, `auto`) finds the condition of `if cond then … else …` without one; the quick fix drops `h:`"
-    ],
-    "range": [
-      25,
-      5,
-      25,
-      7
-    ],
-    "severity": "hint"
-  },
-  {
     "code": "GOAL",
     "file": 0,
     "fixes": [],
