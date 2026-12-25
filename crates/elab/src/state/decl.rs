@@ -354,9 +354,9 @@ pub(crate) struct Decl {
     /// The lists, `if`s and `match`es of a body whose items are functions
     /// with different abilities (`row_joins`).
     pub(crate) row_joins: RefCell<crate::row_joins::Joins>,
-    /// Whether `byFacts` may search further, and which would have
-    /// (`Elaborator::facts_retried`).
-    pub(crate) facts: crate::facts::Passes,
+    /// Which check of the declaration's part this is, and the tactics with
+    /// more to try.
+    pub(crate) further: crate::further::Checks,
     /// Whether an instance's signature is being elaborated: there, a data
     /// type's `auto` parameter must be written as a variable
     /// (docs/proposals/interfaces.md §7.5).
@@ -690,7 +690,7 @@ impl Decl {
             total_rows_only,
             row_seeds,
             row_joins,
-            facts,
+            further,
             in_instance_signature,
             generating_unsealed,
             leaf_log,
@@ -793,7 +793,7 @@ impl Decl {
             ("total_rows_only", !total_rows_only.get()),
             ("row_seeds", row_seeds.borrow().is_empty()),
             ("row_joins", row_joins.borrow().is_unused()),
-            ("facts", facts.is_empty()),
+            ("further", further.is_empty()),
             ("in_instance_signature", !in_instance_signature.get()),
             ("generating_unsealed", !generating_unsealed.get()),
             ("leaf_log", leaf_log.borrow().is_empty()),

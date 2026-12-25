@@ -122,3 +122,42 @@ theorem viaLib ∀ (t: Tag) (h: t = Red ∧ True): Good t := byFacts [goodOf]
         String::from_utf8_lossy(&check.stderr)
     );
 }
+
+/// A definition checked again with further searches (SW-8340) may find a
+/// call's proof at another place than its first check did. Each call is
+/// written as the check that stands found it, not left for having two terms.
+#[test]
+fn facts_expansions_are_the_second_checks() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("facts_second_check_expand");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("make the test's folder");
+    let file = "pair.sw";
+    std::fs::write(
+        dir.join(file),
+        "import Std (List)
+
+type Loan = { book: Nat, reader: Nat }
+
+type Pair (a b n: Nat) = { sums: a = b, small: n ≤ 6 }
+
+def pair (x: Nat) (xs: List Nat) (n: Nat) (free: Nat → Bool) (saved: Loan → Prop) (b r: Nat)
+    (rule: ∀ (new: Loan) => free new.book = True → saved new → x + xs.sum + 1 = [1, ..xs].sum + x)
+    (low: ∀ (new: Loan) => free new.book = True → saved new → n ≤ 6)
+    (out: free b = True) (done: saved { book = b, reader = r }):
+    Pair ([x, ..xs].sum + 1) ([1, ..xs].sum + x) n :=
+  { sums = rewrite List.sumCons, List.sumCons then byFacts, small = byFacts }
+",
+    )
+    .expect("write the file");
+    let expand = output(
+        common::cli_with("check", &["--expand-facts", "--stdout", file]),
+        &dir,
+    );
+    let (text, stderr) = (
+        String::from_utf8_lossy(&expand.stdout),
+        String::from_utf8_lossy(&expand.stderr),
+    );
+    assert!(expand.status.success(), "--expand-facts failed:\n{stderr}");
+    let written = "{ sums = rewrite List.sumCons, List.sumCons then rule _ out done, small = low _ out done }";
+    assert!(text.contains(written), "{text}\n{stderr}");
+}

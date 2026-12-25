@@ -1,8 +1,8 @@
-//! A body or statement that fails at a `byFacts` with more to go on is
-//! checked once more, with each `byFacts` that fails searching further
-//! (`Elaborator::facts_retried`, `facts_further` in
-//! `STITCHWORT_RETRY_METRICS`; SW-8340). One that checks never is, nor one
-//! whose errors have nothing to do with a `byFacts`.
+//! What fails with a note left that a `byFacts` had more to go on is checked
+//! once more, with each `byFacts` that fails searching further
+//! (`Elaborator::checked_further`, `checked_further` in
+//! `STITCHWORT_RETRY_METRICS`; SW-8340). What checks never is, nor what fails
+//! once the proofs with those `byFacts`es in them were made another way.
 
 use stitchwort_core::Limits;
 use stitchwort_driver::driver::Session;
@@ -31,7 +31,7 @@ fn load_within(work: u64, source: &str) -> (Vec<&'static str>, Vec<String>) {
             let loaded = session.load("test.sw", &source);
             let lines = stitchwort_elab::metrics::finish_collecting();
             let further = (lines.iter())
-                .filter_map(|l| l.strip_prefix("retry facts_further: "))
+                .filter_map(|l| l.strip_prefix("retry checked_further: "))
                 .map(str::to_string)
                 .collect();
             let errors = loaded.err().unwrap_or_default();
@@ -96,14 +96,67 @@ fn an_error_the_second_check_gets_to_is_the_one_reported() {
 }
 
 /// The `byFacts` fails with more to go on before its arm has the equation,
-/// but what the body is refused for is the line after.
+/// but what the theorem is refused for is the line after, and the proof
+/// before it was made.
 #[test]
 fn an_error_elsewhere_is_no_reason_to_search_further() {
+    let (errors, further) = load(&format!(
+        "{OUT}theorem noted ∀ {FACTS}: n ≤ 6 ∨ 6 < n :=\n  \
+         let out: n ≤ 6 ∨ 6 < n :=\n    match 7 <= n with\n      \
+         | False => Inl (byFacts)\n      | True => cases then (same n)\n  \
+         let wrong: 1 = 2 := byComputing\n  out\n"
+    ));
+    assert_eq!((errors, further), (vec!["E-REFL"], vec![]));
+}
+
+/// Data made another way than with a further search may be what is wrong, so
+/// it is made again; the error is still the first check's.
+#[test]
+fn an_error_after_data_made_without_is_a_reason_to() {
     let (errors, further) = load(&format!(
         "{OUT}def noted {FACTS}: Out n :=\n  let out: Out n := {ARMS}\n  \
          let wrong: 1 = 2 := byComputing\n  out\n"
     ));
-    assert_eq!((errors, further), (vec!["E-REFL"], vec![]));
+    assert_eq!(errors, ["E-REFL"]);
+    assert_eq!(further, ["fired", "failed again"]);
+}
+
+/// Each case is checked with the same `byFacts`: the one that needs a further
+/// search leaves its note, whichever comes first.
+#[test]
+fn a_note_outlasts_a_success_at_the_same_place() {
+    let (errors, further) = load(
+        "theorem before ∀ (n: Nat) (p: Nat → Bool) (q: Prop) (h: ¬(p n = True) ∨ q)\n    \
+         (one: q → n ≤ 6) (rule: p n = False → n ≤ 6): n ≤ 6 :=\n  cases h then byFacts\n\n\
+         theorem after ∀ (n: Nat) (p: Nat → Bool) (q: Prop) (h: q ∨ ¬(p n = True))\n    \
+         (one: q → n ≤ 6) (rule: p n = False → n ≤ 6): n ≤ 6 :=\n  cases h then byFacts\n",
+    );
+    assert_eq!(errors, [""; 0]);
+    assert_eq!(further, ["fired", "rescued", "fired", "rescued"]);
+}
+
+/// Each part of a type's declaration: its header, and then its constructors.
+#[test]
+fn a_type_declaration_is_checked_once_more_too() {
+    let (errors, further) = load(&format!(
+        "def at (n: Nat) (ok: n ≤ 6): Nat := n\n\n\
+         type Header {FACTS} (is: at n (byFacts) = n) = | Any\n\n\
+         type Field {FACTS} = {{ is: at n (byFacts) = n }}\n\n\
+         type Refused {FACTS} = {{ is: at n (byFacts) = n, no: at n (byFacts [n]) = 1 2 }}\n\n\
+         type Plain (n: Nat) (ok: n ≤ 6) = {{ is: at n (byFacts) = n }}\n"
+    ));
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_eq!(
+        further,
+        [
+            "fired",
+            "rescued",
+            "fired",
+            "rescued",
+            "fired",
+            "failed again"
+        ]
+    );
 }
 
 /// `count n` takes about 27 steps for each of `n`.

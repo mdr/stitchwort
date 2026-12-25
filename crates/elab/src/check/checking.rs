@@ -709,6 +709,7 @@ pub fn check(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     // Every level of a nested expression stands on this frame, so what
     // isn't the check itself is out of line (SW-6776).
     note_before_check(cx, expr, span, expected);
+    let noted = cx.e.decl.further.noted();
     with_span(cx, span, |cx| {
         if let Some(d) = absurd_for_proposition(cx, expr, expected)? {
             return Err(d);
@@ -721,6 +722,9 @@ pub fn check(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         .map_err(|e| explain_check_error(cx, expr, expected, e))?;
         note_after_check(cx, span, &term, expected);
         note_map_call(cx, expr, expected);
+        if cx.e.decl.further.noted() > noted {
+            crate::further::proved(cx, noted, expected)?;
+        }
         Ok(Term::Loc(span, Rc::new(term)))
     })
 }
