@@ -1,5 +1,6 @@
 import Sql.Kind (IntegerKind)
 import Sql.Answer (Cells)
+import Sql.Live.Verdict (Conflict, Clash, Stays)
 import Sql.Clash (Taken, CantHold, NotMade, Missing, StillUsed)
 import Sql.Way (Kept)
 import Sql.Wrong (Unreadable)
@@ -175,7 +176,7 @@ test "Sql.overPostgres: a conflict on every try is a Fail where the transaction 
     ]
     Sql.Tests.booking
     == (
-      "failed: the transaction was tried 2 times and met a conflict or lost the connection each time; nothing of it was saved",
+      "failed: the transaction was tried 2 times and met a conflict or lost the connection each time; nothing of it was saved (`Sql.overPostgres` takes `(tries := n)` for more)",
       []
     )
 
@@ -201,9 +202,57 @@ test "Sql.overPostgres: a conflict on every try is the refusal `busy` makes, and
       ])
     (() => "${Sql.Tests.bookingOrBusy ()}; ${Sql.Tests.bookingOrBusy ()}")
     == (
-      "declined: busy, the transaction was tried 2 times and met a conflict or lost the connection each time; nothing of it was saved; saved: seat 1",
+      "declined: busy, the transaction was tried 2 times and met a conflict or lost the connection each time; nothing of it was saved (`Sql.overPostgres` takes `(tries := n)` for more); saved: seat 1",
       []
     )
+
+--| How long `prog` was made to wait, in microseconds, by a server that
+--| keeps to `script`, and the next random byte after it: from 128 on, so
+--| that a wait is just over half of the longest there can be.
+def Sql.Tests.waited (tries: Nat) (script: List Net.Exchange): (Text, Nat, List Nat) := Entropy.predictable 128 (() =>
+  Clock.fixed (Instant.ofSeconds 0) (() =>
+    let (said, _) :=
+      Net.expecting [[Postgres.Tests.hello, ..Sql.Tests.checked] ++ script ++ [Postgres.Tests.goodbye]] (() =>
+        match Fail.toResult (() =>
+          Sql.overPostgres
+            [db := ()]
+            Postgres.Tests.desk
+            { tables = [] }
+            (tries := tries)
+            (tables := [])
+            Sql.Tests.bookingOrBusy) with
+          | Ok said => said
+          | Err why => "failed: ${why}")
+    (said, (Clock.elapsed ()).toMicros, ((Entropy.bytes 1).map .toNats).getOr [])))
+
+--| The booking saved, with nobody else about.
+def Sql.Tests.booked: List Net.Exchange := [
+  Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+  Postgres.Tests.hears Postgres.Tests.insert Postgres.Tests.inserted,
+  Sql.Tests.committed
+]
+
+test "Sql.overPostgres: the third conflict and those after wait a random part of a time that doubles, and the last not at all" :=
+  let conflicts := (count: Nat) => (List.range 0 count).flatMap (_ => Sql.Tests.clashing)
+  Sql.Tests.waited 5 Sql.Tests.booked == ("saved: seat 1", 0, [128])
+    ∧ Sql.Tests.waited 5 (conflicts 2 ++ Sql.Tests.booked) == ("saved: seat 1", 0, [128])
+    -- The bytes 128 and 129, then 130 and 131.
+    ∧ Sql.Tests.waited 5 (conflicts 4 ++ Sql.Tests.booked)
+      == ("saved: seat 1", 2000 * 32897 / 65536 + 4000 * 33411 / 65536, [132])
+    ∧ (Sql.Tests.waited 3 (conflicts 3)).snd == (0, [128])
+    ∧ (List.range 1 10).map Sql.Live.longest == [0, 0, 2000, 4000, 8000, 16000, 16000, 16000, 16000]
+
+test "Sql.overPostgres: a lost connection is made again twice at most for one transaction or statement, whatever `tries` says" :=
+  let hangsUp := (text: List Text) => [Postgres.Tests.on text [Net.Step.HangsUp]]
+  let lost := hangsUp Postgres.Tests.begin
+  let gone := hangsUp ["select who from seats"]
+  let count := () => "${Sql.Tests.count "select who from seats"} seats"
+  (Sql.Tests.talks 9 [lost, lost, Sql.Tests.booked ++ [Postgres.Tests.goodbye]] Sql.Tests.booking).fst
+    == "saved: seat 1"
+    ∧ (Sql.Tests.talks 9 [lost, lost, lost, Sql.Tests.booked ++ [Postgres.Tests.goodbye]] Sql.Tests.booking).fst
+      == "failed: the database failed inside a transaction, and nothing of it was saved: the connection was lost: the server hung up"
+    ∧ (Sql.Tests.talks 9 [gone, gone, gone, [Sql.Tests.seats, Postgres.Tests.goodbye]] count).fst
+      == "failed: a statement was tried 3 times, and the last time: the connection was lost: the server hung up"
 
 test "Sql.overPostgres: `busy` isn't said when the last try lost the connection, no connection can be made, or a statement is refused" :=
   let hangsUp := [Postgres.Tests.on Postgres.Tests.begin [Net.Step.HangsUp]]
@@ -302,6 +351,13 @@ test "Sql.overPostgres: such an error at COMMIT, from a constraint checked only 
     ]
     Sql.Tests.booking
     == ("declined: no seats left", [])
+
+test "Sql.overPostgres: such an error is run again twice at most, with no wait, whatever `tries` says; conflicts between don't count" :=
+  let refused := Sql.Tests.clashed "23P01"
+  Sql.Tests.waited 9 (refused ++ refused ++ refused)
+    == ("failed: the database failed inside a transaction, and nothing of it was saved: error 23P01", 0, [128])
+    ∧ (Sql.Tests.waited 9 (refused ++ Sql.Tests.clashing ++ refused ++ refused)).fst
+      == "failed: the database failed inside a transaction, and nothing of it was saved: error 23P01"
 
 test "Sql.overPostgres: such an error on every try is told as it is after the last" :=
   Sql.Tests.talk 2
@@ -446,7 +502,7 @@ test "Sql.overPostgres: a statement outside a transaction that meets a conflict 
       ]
       (() => "${Sql.Tests.count "select who from seats"}")
       == (
-        "failed: the statement was tried 2 times and met a conflict or lost the connection each time; nothing of it was saved",
+        "failed: the statement was tried 2 times and met a conflict or lost the connection each time; nothing of it was saved (`Sql.overPostgres` takes `(tries := n)` for more)",
         []
       )
 
@@ -1197,23 +1253,27 @@ test "Sql.overPostgres: an update of a key refused for a row it couldn't see goe
     (() => Sql.Tests.how Sql.Tests.renumbered.save)
     == ("refused: Taken \"books\"", [])
 
-test "Sql.Live.goesAgain: with no tries left, only a refusal known to be for an unseen row still counts as a conflict" :=
+test "Sql.Live.verdict: a unique constraint's refusal is a conflict only where the row is known to be unseen" :=
   let refused := (code: Text) =>
     match Postgres.Error.ofFields [(67, code), (77, "clash"), (116, "books")] with
       | Some error => StatementRefused error
       | None => Closed
   let books := (unique: List (List Text)) =>
     ({ tables = [{ name = "books", columns = [], key = ["id"], unique, references = [] }] }: Sql.Schema)
-  let last := (schema: Sql.Schema) (code: Text) (asked: Bool) => Sql.Live.goesAgain schema (refused code) asked 0
+  let verdict := (schema: Sql.Schema) (code: Text) (asked: Bool) =>
+    match Sql.Live.verdict schema (refused code) asked with
+      | Conflict => "conflict"
+      | Clash => "clash"
+      | Stays => "stays"
   Sql.Live.asksTaken Sql.Tests.renumbered.steps
     ∧ !(Sql.Live.asksTaken Sql.Tests.givenBack.steps)
-    ∧ last (books [["title"]]) "23505" True
-    ∧ !(last (books [["title"]]) "23505" False)
+    ∧ verdict (books [["title"]]) "23505" True == "conflict"
+    ∧ verdict (books [["title"]]) "23505" False == "clash"
     -- Not asked about: a constraint of several columns, and an exclusion constraint.
-    ∧ !(last (books [["title"], ["shelf", "place"]]) "23505" True)
-    ∧ !(last (books [["title"]]) "23P01" True)
-    ∧ last { tables = [] } "40001" False
-    ∧ !(Sql.Live.goesAgain (books []) (refused "23503") True 2)
+    ∧ verdict (books [["title"], ["shelf", "place"]]) "23505" True == "clash"
+    ∧ verdict (books [["title"]]) "23P01" True == "clash"
+    ∧ verdict { tables = [] } "40001" False == "conflict"
+    ∧ verdict (books []) "23503" True == "stays"
 
 test "Sql.overPostgres: a connection lost on the last try is told as that, not as tries that ran out" :=
   Sql.Tests.talk 1

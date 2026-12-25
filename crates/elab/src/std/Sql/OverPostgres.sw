@@ -1,5 +1,6 @@
 import Sql.Answer (Cells)
 import Sql.Clash (Taken)
+import Sql.Live.Verdict (Conflict, Clash, Stays)
 import Sql.Value (Flag)
 import Sql.Mark (Begin, Commit, TakeBack, Spoil, Unmeant)
 import Postgres.Status (InTransaction)
@@ -36,7 +37,7 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --| the body runs again from its beginning, up to `tries` times in all.
 --| So it does when a unique or an exclusion constraint refuses an update:
 --| the row in the way may be one the transaction can't see
---| ([`Sql.Live.goesAgain`]), and the next run sees it.
+--| ([`Sql.Live.verdict`]), and the next run sees it.
 --| Running again is safe because the body's row is closed: it can ask the
 --| database, fail and refuse, and nothing else, so nothing it did outside
 --| the database can happen twice (and only `Sql.transaction` can begin
@@ -65,7 +66,7 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --| (connecting, then signing in) and `replyWithin` twice over (the two
 --| answers of the check below) at worst. What had not reached the server,
 --| or can't have been saved, is then sent again by the handler itself,
---| within `tries`: a statement on a connection found closed before
+--| three times in all at most, within `tries`: a statement on a connection found closed before
 --| anything was sent, a read outside a transaction, and a transaction
 --| whose `COMMIT` had not been sent (the server rolled it back), from its
 --| beginning. Never a `COMMIT` whose answer was lost, nor a write outside
@@ -137,8 +138,8 @@ type Sql.Live (again: Type) = {
   depth: Nat := 0, -- how many transactions are open, one inside another
   begun: Bool := False, -- whether `BEGIN` has been sent for the outermost
   unsent: List Postgres.Query := [], -- what travels ahead of the next statement
+  doubted: Option again := None, -- `again` after what may be a conflict and may stay, or a lost connection; none when that has been tried enough
   again: Option again := None,
-  left: Nat := 0, -- how many more times `again` can run the transaction
   broken: Option Text := None -- why the open transaction can go no further: what its operations answer until it ends
 }
 
@@ -158,16 +159,18 @@ def Sql.Live.asksTaken (steps: List Sql.Step): Bool := steps.any (step =>
     | Some (_, Taken _) => True
     | _ => False)
 
---| Whether a transaction goes again from its beginning after `failure`,
---| with `left` tries left. After a conflict it does, and finds out itself
---| when none are left. A unique (23505) or an exclusion constraint
---| (23P01) also refuses an update for a row that the transaction can't
---| see, which for an insert would have been a conflict: a run again sees
---| the row. But the row may have been there to be seen, and then it is
---| refused each time. So the last try's refusal is told as it is, with
---| the constraint's name, but for one that is known to be a conflict: a
---| unique constraint's, of a write that asked first if the value was
---| `Taken` and so saw no such row. A `set` doesn't ask about a key of
+--| What a failure inside a transaction says of running it again.
+type Sql.Live.Verdict =
+  | Conflict -- a conflict with another transaction: it may go through the next time, however many there were
+  | Clash -- a constraint refused a row, for one that this transaction may not see: a run again sees it, and if it was there to be seen it refuses each time
+  | Stays -- nothing that a run again would change; a lost connection is asked about apart
+
+--| The failure's [`Sql.Live.Verdict`]. A unique (23505) or an exclusion
+--| constraint (23P01) refuses an update for a row that the transaction
+--| can't see, which for an insert would have been a conflict, and
+--| PostgreSQL doesn't say whether it could see it. It is known only of a
+--| unique constraint and a write that `asked` first if the value was
+--| `Taken`, and so saw no such row. A `set` doesn't ask about a key of
 --| several columns, and the error doesn't say which columns its
 --| constraint has, so a table that has such a key in `schema` is never
 --| known.
@@ -175,13 +178,45 @@ def Sql.Live.asksTaken (steps: List Sql.Step): Bool := steps.any (step =>
 --| A foreign key needs none of this: the write and its rival each read
 --| what the other writes, and PostgreSQL answers that with a conflict.
 -- docs/reviews/SW-8278 has the runs.
-def Sql.Live.goesAgain (schema: Sql.Schema) (failure: Postgres.Failure) (asked: Bool) (left: Nat): Bool :=
+def Sql.Live.verdict (schema: Sql.Schema) (failure: Postgres.Failure) (asked: Bool): Sql.Live.Verdict :=
   match failure with
     | StatementRefused error =>
       let refusing := schema.tables.find (table => Some table.name == error.table)
       let unseen := asked ∧ (refusing.any (table => [table.key, ..table.unique].all (.length == 1)))
-      error.isConflict ∨ (error.code == "23505" ∧ (0 < left ∨ unseen)) ∨ (error.code == "23P01" ∧ 0 < left)
-    | _ => False
+      if error.isConflict ∨ (error.code == "23505" ∧ unseen) then Conflict
+      else if error.code == "23505" ∨ error.code == "23P01" then Clash
+      else Stays
+    | _ => Stays
+
+--| Whether to run again after a [`Sql.Live.Verdict`] `Clash` or a lost
+--| connection, with `left` tries left, when `doubts` runs have ended so
+--| before: three may in all, whatever `tries` says. A clash that stays
+--| costs each of them, and a server that hangs costs `replyWithin` each
+--| time. The last is told as it is, with the constraint's name.
+def Sql.Live.worthAnother (doubts left: Nat): Bool := doubts < 2 ∧ 0 < left
+
+--| The longest wait after a conflict in run number `run`, in
+--| microseconds: none after the first two, then 2 ms, doubled with each
+--| run, and 16 ms at most. With `tries` left at 10 a transaction waits
+--| 78 ms in all at most, and half of that on average.
+def Sql.Live.longest (run: Nat): Nat := if run < 3 then 0 else Nat.min 16000 (250 * Nat.pow 2 run)
+
+--| Waits before a transaction runs again after a conflict, with `left`
+--| of its `tries` left (with none it doesn't): a random time, up to
+--| [`Sql.Live.longest`], for which it draws two random bytes. Two copies
+--| of a service that meet are best run again at once; where many fight
+--| for one row, waiting lets some of them through. Nobody else is served
+--| by this copy meanwhile ([`Http.serve`] takes one request at a time),
+--| hence so short; when the program is asked to stop a wait ends at once
+--| ([`Clock.pause`]).
+-- docs/reviews/SW-8329 has the measurements.
+def Sql.Live.rest (tries left: Nat): {Clock, Entropy} () :=
+  if left == 0 ∨ tries - left < 3 then ()
+  else
+    let share := match Entropy.bytes 2 with
+      | Some drawn => drawn.toNatBigEndian
+      | None => 32768
+    Clock.pause (Duration.ofMicros (Sql.Live.longest (tries - left) * share / 65536))
 
 --| Sends what is waiting and then `queries`, in one write: the answers
 --| to `queries`. A statement that ends the transaction it is in is a
@@ -334,7 +369,7 @@ def Sql.Live.nobodyKnows (why: Postgres.Lost): Text :=
 
 --| What running out of tries says.
 def Sql.Live.triedOut (what: Text) (tries: Nat): Text :=
-  "${what} was tried ${tries} times and met a conflict or lost the connection each time; nothing of it was saved"
+  "${what} was tried ${tries} times and met a conflict or lost the connection each time; nothing of it was saved (`Sql.overPostgres` takes `(tries := n)` for more)"
 
 --| What [`Sql.overPostgres`] connects with: where, what the database
 --| must be, and which differences from it the author has accepted. `tell`
@@ -427,10 +462,13 @@ def Sql.Live.ready (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e
 --| read nothing before, so the refusal is what it would have met just
 --| after the row in its way was saved.
 def Sql.Live.lone (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e} ())) (query: Postgres.Query)
-    (write: Bool) (tries: Nat) (connection: Postgres.Connection):
+    (write: Bool) (tries doubts: Nat) (connection: Postgres.Connection):
     (left: Nat) → {Net, Clock, Entropy, Fail | e} (Result Postgres.Answer Text, Postgres.Connection)
   | Zero => (Err (Sql.Live.triedOut "the statement" tries), connection)
   | Succ left =>
+    let lost := (failure: Postgres.Failure) (link: Postgres.Connection) =>
+      if Sql.Live.worthAnother doubts left then Sql.Live.lone door query write tries (doubts + 1) link left
+      else (Err "a statement was tried ${tries - left} times, and the last time: ${failure.describe}", link)
     match Sql.Live.ready door connection with
       | Err why => (Err why, connection)
       | Ok link =>
@@ -442,46 +480,58 @@ def Sql.Live.lone (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e}
                 Err "the connection was lost under a write, and nobody knows whether it was saved: ${why.describe}",
                 after
               )
-            else Sql.Live.lone door query write tries after left
+            else lost (Lost why) after
           | (Err failure, after) =>
-            if failure.isConflict ∨ failure.isLoss then Sql.Live.lone door query write tries after left
+            if failure.isConflict then
+              Sql.Live.rest tries left
+              Sql.Live.lone door query write tries doubts after left
+            else if failure.isLoss then lost failure after
             else (Err "the database refused a statement: ${failure.describe}", after)
 
 --| A write of several steps, or an add, outside a transaction (`work`
 --| sends it), as a transaction of its own, with `left` tries left of
 --| `tries`. A clash takes back the steps before it and commits what was
 --| read, as a refusal does. It runs
---| again at a conflict or what may be one ([`Sql.Live.goesAgain`], for
+--| again at a conflict or what may be one ([`Sql.Live.verdict`], for
 --| which `asked` says whether `work` asks first if a value is taken), and
 --| when the connection is lost before `COMMIT`
---| is sent; never when `COMMIT`'s answer is lost.
+--| is sent; never when `COMMIT`'s answer is lost. `doubts` counts the
+--| runs that ended in the last two ([`Sql.Live.worthAnother`]).
 def Sql.Live.together (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail | e} ()))
     (work: Sql.Live () → {Net, Clock, Entropy} (Result (Result v Sql.Clash) Postgres.Failure, Sql.Live ()))
-    (asked: Bool) (tries: Nat) (connection: Postgres.Connection):
+    (asked: Bool) (tries doubts: Nat) (connection: Postgres.Connection):
     (left: Nat) → {Net, Clock, Entropy, Fail | e} (Result (Result v Sql.Clash) Text, Postgres.Connection)
   | Zero => (Err (Sql.Live.triedOut "the write" tries), connection)
   | Succ left =>
+    let again := (doubts: Nat) (link: Postgres.Connection) => Sql.Live.together door work asked tries doubts link left
+    let rested := (link: Postgres.Connection) =>
+      Sql.Live.rest tries left
+      again doubts link
+    let doubted := (failure: Postgres.Failure) (link: Postgres.Connection) =>
+      if Sql.Live.worthAnother doubts left then again (doubts + 1) link else (Err (Sql.Live.unsaved failure), link)
+    let refused := (failure: Postgres.Failure) (link: Postgres.Connection) =>
+      match Sql.Live.verdict door.schema failure asked with
+        | Conflict => rested link
+        | Clash => doubted failure link
+        | Stays => (Err (Sql.Live.unsaved failure), link)
     match Sql.Live.ready door connection with
       | Err why => (Err why, connection)
       | Ok link =>
         match link.look 10 with
-          | (Err _, gone) => Sql.Live.together door work asked tries gone left
+          | (Err failure, gone) => doubted failure gone
           | (Ok _, looked) =>
             let opened: Sql.Live () := { connection = looked, depth = 1, unsent = Postgres.Connection.opening }
             match work opened with
               | (Err failure, after) =>
-                if Sql.Live.goesAgain door.schema failure asked left ∨ failure.isLoss then
-                  Sql.Live.together door work asked tries after.connection.rolledBack left
-                else (Err (Sql.Live.unsaved failure), after.connection.rolledBack)
+                let link := after.connection.rolledBack
+                if failure.isLoss then doubted failure link else refused failure link
               | (Ok result, after) =>
                 let ending := if result.isErr then Postgres.Connection.declining else Postgres.Connection.saving
                 match after.connection.closing ending with
                   | (Committed, closed) => (Ok result, closed)
-                  | (Again, closed) => Sql.Live.together door work asked tries closed left
-                  -- A constraint checked only at `COMMIT`.
-                  | (Unsaved why, closed) if Sql.Live.goesAgain door.schema why asked left =>
-                    Sql.Live.together door work asked tries closed left
-                  | (Unsaved why, closed) => (Err (Sql.Live.unsaved why), closed)
+                  | (Again, closed) => rested closed
+                  -- It may be a constraint checked only at `COMMIT`.
+                  | (Unsaved why, closed) => refused why closed
                   | (Unanswered why, closed) =>
                     (Err (if result.isErr then Sql.Live.unsaved (Lost why) else Sql.Live.nobodyKnows why), closed)
 
@@ -496,25 +546,25 @@ def Sql.Live.written (door: Sql.Door (List Text → {Net, Clock, Entropy, Fail |
   match steps with
     | [] => (Ok (Ok ()), connection)
     | [step] =>
-      (match Sql.Live.lone door step.statement.query True tries connection tries with
+      (match Sql.Live.lone door step.statement.query True tries 0 connection tries with
         | (Err why, after) => (Err why, after)
         | (Ok answer, after) =>
           (match step.clash answer, step.unsure with
             | None, _ => (Ok (Ok ()), after)
             | Some clash, None => (Ok (Err clash), after)
             | Some clash, Some sharing =>
-              match Sql.Live.lone door sharing.statement.query False tries after tries with
+              match Sql.Live.lone door sharing.statement.query False tries 0 after tries with
                 | (Err why, last) => (Err why, last)
                 | (Ok found, last) =>
                   if !found.rows.isEmpty then (Ok (Err clash), last)
                   -- The row in the way may have gone between the two statements, so nothing is said of a
                   -- hidden rule yet: the write goes again, with its question in the same transaction.
                   else
-                    Sql.Live.together door (.writing steps) False tries last tries))
-    | _ => Sql.Live.together door (.writing steps) (Sql.Live.asksTaken steps) tries connection tries
+                    Sql.Live.together door (.writing steps) False tries 0 last tries))
+    | _ => Sql.Live.together door (.writing steps) (Sql.Live.asksTaken steps) tries 0 connection tries
 
 --| What a failure at a statement inside a transaction does. A conflict,
---| or what may be one ([`Sql.Live.goesAgain`], for which `asked` says
+--| or what may be one ([`Sql.Live.verdict`], for which `asked` says
 --| whether the write asked first if a value was taken),
 --| runs the outermost transaction again; so does a lost connection, on a
 --| new one, since `COMMIT` was not sent and the server rolled it back.
@@ -530,23 +580,26 @@ def Sql.Live.stopped (live: Sql.Live (Postgres.Connection → {Net, Clock, Entro
     {Net, Clock, Entropy, Fail | e} a :=
   let link := live.connection.rolledBack
   let why := Sql.Live.unsaved failure
-  match live.again with
-    | Some again if Sql.Live.goesAgain door.schema failure asked live.left => again link
-    | Some again if failure.isLoss ∧ 0 < live.left =>
+  match live.again, live.doubted, Sql.Live.verdict door.schema failure asked with
+    | Some again, _, Conflict => again link
+    | _, Some doubted, Clash => doubted link
+    | _, Some doubted, _ if failure.isLoss =>
       (match Sql.Live.connect door with
-        | Ok fresh => again fresh
+        | Ok fresh => doubted fresh
         | Err _ => broke why (live.breaking link why))
-    | _ => broke why (live.breaking link why)
+    | _, _, _ => broke why (live.breaking link why)
 
 --| The outermost transaction from its beginning, with `left` tries left
 --| of `tries`: `resume` is the program from just after `Begin`, answered
 --| `Ok`, or `Err` when the tries have run out, the last of them at a
---| conflict. Nothing is sent yet:
+--| conflict. `doubts` counts the runs that a constraint refused or that
+--| lost the connection ([`Sql.Live.worthAnother`]), which are run again
+--| with no wait. Nothing is sent yet:
 --| `BEGIN` waits for the first statement.
 def Sql.Live.beginning
     (resume: Result () Sql.Fault
       → {Net, Clock, Entropy, Fail | e} (Sql.Live (Postgres.Connection → {Net, Clock, Entropy, Fail | e} a)
-        → {Net, Clock, Entropy, Fail | e} a)) (tries: Nat):
+        → {Net, Clock, Entropy, Fail | e} a)) (tries doubts: Nat):
     (left: Nat) → (connection: Postgres.Connection) → {Net, Clock, Entropy, Fail | e} a
   | Zero, connection =>
     resume (Err { why = Sql.Live.triedOut "the transaction" tries, busy = True }) (Sql.Live.idle connection)
@@ -554,14 +607,20 @@ def Sql.Live.beginning
     connection,
     depth = 1,
     unsent = Postgres.Connection.opening,
-    again = Some (Sql.Live.beginning resume tries left),
-    left
+    again = Some (link =>
+      Sql.Live.rest tries left
+      Sql.Live.beginning resume tries doubts left link),
+    doubted = if Sql.Live.worthAnother doubts left then Some (Sql.Live.beginning resume tries (doubts + 1) left)
+    else None
   }
 
 --| Runs `prog` with its [`Sql`] operations performed on the PostgreSQL
 --| server of `settings`, over one connection at a time, closed when
 --| `prog` ends. `tries` is how many times in all a transaction, or a
---| statement outside one, is sent before giving up; 0 is read as 1.
+--| statement outside one, is sent before giving up; 0 is read as 1. From
+--| the third on, a short random wait goes before the next
+--| ([`Sql.Live.longest`]). What isn't known to be a conflict is tried
+--| three times at most ([`Sql.Live.worthAnother`]).
 --|
 --| Every connection is checked before it is used ([`Sql.Door.connect`]):
 --| it must be serializable, with its times in UTC, and the live tables must be `schema`'s by
@@ -598,7 +657,7 @@ def Sql.Live.beginning
 --| met it, where the program asked; see the top of this file for
 --| what is sent, what is sent again, and what each failure says of what
 --| was saved.
-def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: Nat := 3) (accepted: List Text := [])
+def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: Nat := 10) (accepted: List Text := [])
     (tables: List Sql.Described) (notes: List Text → {Net, Clock, Entropy, Fail | e} () := _ => ())
     (prog: () → {Sql db, Net, Clock, Entropy, Fail | e} a):
     {Net, Clock, Entropy, Fail | e} a :=
@@ -642,7 +701,7 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
                     | (Err failure, after) =>
                       Sql.Live.stopped after door failure False (why now => resume (Sql.Answer.Broken why) now))
                 else
-                  (match Sql.Live.lone door statement.query False attempts live.connection attempts with
+                  (match Sql.Live.lone door statement.query False attempts 0 live.connection attempts with
                     | (Ok answer, after) => resume (Sql.Answer.ofPostgres answer) (Sql.Live.idle after)
                     | (Err why, after) => resume (Sql.Answer.Broken why) (Sql.Live.idle after))
           | Sql.write write, resume => live =>
@@ -674,7 +733,7 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
                       Sql.Live.stopped after door failure False (why now => resume (Err why) now)
                     | (Ok result, after) => resume (Ok result) after)
                 else
-                  (match Sql.Live.together door (.adding add) False attempts live.connection attempts with
+                  (match Sql.Live.together door (.adding add) False attempts 0 live.connection attempts with
                     | (Ok result, after) => resume (Ok result) (Sql.Live.idle after)
                     | (Err why, after) => resume (Err why) (Sql.Live.idle after))
           | Sql.mark mark, answered => live =>
@@ -692,10 +751,10 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
                     | Err why => resume (Err why) live
                     | Ok link =>
                       (match link.look 10 with
-                        | (Ok _, looked) => Sql.Live.beginning answered attempts attempts looked
+                        | (Ok _, looked) => Sql.Live.beginning answered attempts 0 attempts looked
                         | (Err _, gone) =>
                           (match Sql.Live.connect door with
-                            | Ok fresh => Sql.Live.beginning answered attempts attempts fresh
+                            | Ok fresh => Sql.Live.beginning answered attempts 0 attempts fresh
                             | Err why => resume (Err why) (Sql.Live.idle gone))))
                 else
                   resume (Ok ()) { live |
@@ -724,10 +783,10 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
                         | Some again => again after
                         | None => resume (Err "a conflict, and no transaction to run again") (Sql.Live.idle after))
                     | (Unsaved why, after) =>
-                      (match live.again with
+                      (match live.doubted, Sql.Live.verdict schema why False with
                         -- A constraint checked only at `COMMIT`.
-                        | Some again if Sql.Live.goesAgain schema why False live.left => again after
-                        | _ => resume (Err (Sql.Live.unsaved why)) (Sql.Live.idle after))
+                        | Some doubted, Clash => doubted after
+                        | _, _ => resume (Err (Sql.Live.unsaved why)) (Sql.Live.idle after))
                     | (Unanswered why, after) => resume (Err (Sql.Live.nobodyKnows why)) (Sql.Live.idle after))
               | TakeBack _, None =>
                 if live.depth == 0 then resume (Err "a transaction was taken back that was never begun") live
