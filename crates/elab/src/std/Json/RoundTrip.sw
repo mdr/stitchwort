@@ -1,6 +1,6 @@
 import Described.Data (DNat, DInt, DText, DBool, DList, DCase)
 import Described.Written (Bounded, Digits, Quoted)
-import Described.Shape (SNat, SInt, SText, SFormatted, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
+import Described.Shape (SNat, SInt, SText, SFormatted, SWords, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
 import Json.Whole (Whole, Fraction)
 
 -- What is written as JSON is read back: `Json.decodeEncode`, and the fact
@@ -63,6 +63,7 @@ def Json.fits (scope: Described.Scope): (shape: Described.Shape) → (data: Desc
   | SInt written, DInt number => Json.withinBound written number.natAbs
   | SText, DText _ => True
   | SFormatted _, DText _ => True
+  | SWords _, DText _ => True
   | SBool, DBool _ => True
   | SList item, DList items => Json.fitsItems scope (scope.resolve item) items
   | SOption _, DCase 0 [] => True
@@ -446,6 +447,7 @@ theorem Json.toFoundBare ∀ (scope: Described.Scope) (all: List Described.Field
       Json.toFoundRef scope all name ref (scope.resolve (SRef ref)) default json inner more finds byComputing bare read
     | SText, JText _, None | Some _ => rewrite finds, <- Result.okInjective read
     | SFormatted _, JText _, None | Some _ => rewrite finds, <- Result.okInjective read
+    | SWords _, JText _, None | Some _ => rewrite finds, <- Result.okInjective read
     | SBool, JBool _, None | Some _ => rewrite finds, <- Result.okInjective read
     | _, JNull | JBool _ | JNumber _ | JText _ | JList _ | JObject _, None | Some _ => cases then (rewrite finds, read)
 
@@ -464,6 +466,7 @@ theorem Json.toDataOfData ∀ (scope: Described.Scope) (shape: Described.Shape)
   match shape, data with
     | SText, DText _ => byComputing
     | SFormatted _, DText _ => byComputing
+    | SWords _, DText _ => byComputing
     | SBool, DBool _ => byComputing
     | SNat written, DNat number => Json.toNatOfNat scope written number fits
     | SInt written, DInt number => Json.toIntOfInt scope written number fits
