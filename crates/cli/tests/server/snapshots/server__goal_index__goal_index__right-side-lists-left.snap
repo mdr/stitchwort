@@ -1,0 +1,92 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "facts": [
+        "_: n ≤ 5"
+      ],
+      "hypotheses": [
+        {
+          "name": "n",
+          "type": "Nat"
+        },
+        {
+          "name": "use",
+          "type": "n ≤ 6 → Bool"
+        }
+      ],
+      "lemma": "theorem smallGoal1 (n: Nat) (use: n ≤ 6 → Bool) (h: n ≤ 5): n ≤ 6 := ?",
+      "target": "n ≤ 6"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "n: Nat\nuse: n ≤ 6 → Bool\n_: n ≤ 5\n⊢ n ≤ 6",
+        "range": [
+          4,
+          62,
+          4,
+          63
+        ]
+      }
+    ],
+    "message": "in `small`",
+    "notes": [],
+    "range": [
+      4,
+      62,
+      4,
+      63
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "facts": [
+        "_: ¬(7 ≤ n)"
+      ],
+      "hypotheses": [
+        {
+          "name": "n",
+          "type": "Nat"
+        },
+        {
+          "name": "use",
+          "type": "n ≤ 6 → Bool"
+        }
+      ],
+      "lemma": "theorem largeGoal1 (n: Nat) (use: n ≤ 6 → Bool) (h: ¬(7 ≤ n)): n ≤ 6 := ?",
+      "target": "n ≤ 6"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "n: Nat\nuse: n ≤ 6 → Bool\n_: ¬(7 ≤ n)\n⊢ n ≤ 6",
+        "range": [
+          6,
+          62,
+          6,
+          63
+        ]
+      }
+    ],
+    "message": "in `large`",
+    "notes": [],
+    "range": [
+      6,
+      62,
+      6,
+      63
+    ],
+    "severity": "goal"
+  }
+]
