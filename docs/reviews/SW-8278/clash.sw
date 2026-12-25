@@ -123,10 +123,11 @@ def tried: (name: Text) → {Sql Club, Fail} Text
   | "set-looked" =>
     inOne (between emailNine "begin; select 1 from people where email = ''nine''; ${takeEmail}; commit" setEmail)
   | "set-late" =>
-    -- `on conflict` refuses such a constraint, so the rival looks for itself.
+    -- `on conflict` can't be used beside such a constraint. The rival doesn't look first: that would be a 40001.
     inOne
       (between emailNine
-          "insert into people select 9, ''nine'', null where not exists (select 1 from people where id = 9)" setEmail)
+          "do $$begin insert into people values (9, ''nine'', null); exception when unique_violation then null; end$$"
+          setEmail)
   | "change" => inOne (between emailNine takeEmail (People.table.change { id = 1, email = "nine", team = None }))
   | "insert" => inOne (between emailNine takeEmail (People.table.insert { id = 5, email = "nine", team = None }))
   | "key" =>

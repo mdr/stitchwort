@@ -178,8 +178,8 @@ def Sql.Live.asksTaken (steps: List Sql.Step): Bool := steps.any (step =>
 def Sql.Live.goesAgain (schema: Sql.Schema) (failure: Postgres.Failure) (asked: Bool) (left: Nat): Bool :=
   match failure with
     | StatementRefused error =>
-      let table := schema.tables.find (table => Some table.name == error.table)
-      let unseen := asked ∧ (table.any (table => [table.key, ..table.unique].all (columns => columns.length == 1)))
+      let refusing := schema.tables.find (table => Some table.name == error.table)
+      let unseen := asked ∧ (refusing.any (table => [table.key, ..table.unique].all (.length == 1)))
       error.isConflict ∨ (error.code == "23505" ∧ (0 < left ∨ unseen)) ∨ (error.code == "23P01" ∧ 0 < left)
     | _ => False
 

@@ -1,0 +1,76 @@
+== the row is there and not seen, by hand: a read after the error, in the same transaction
+  rows seen before: 0
+  the rival writes: 1
+  ERROR:  duplicate key value violates unique constraint "people_email_key"
+  DETAIL:  Key (email)=(nine) already exists.
+  rows seen after: 0
+  rows seen by the next: 1
+== a unique column is set to a value a rival has just taken (set)
+  read 1 in the way; Taken "people"; read 1
+  the rival wrote 2 times; errors:  1 23505 
+== the same, the rival having looked first (set-looked)
+  read 1 in the way; Taken "people"; read 1
+  the rival wrote 2 times; errors:  1 40001 
+== the whole row is changed (change)
+  read 1 in the way; Taken "people"; read 1
+  the rival wrote 2 times; errors:  1 23505 
+== an insert in the same place (insert)
+  read 1 in the way; Taken "people"; read 1
+  the rival wrote 2 times; errors:  1 40001 
+== the primary key is set to one a rival has just taken (key)
+  read 1 in the way; Taken "people"; read 1
+  the rival wrote 2 times; errors:  1 23505 
+== the row in the way is there to be seen (visible)
+  read 1 in the way; Taken "people"; read 1
+  the rival wrote 2 times; errors: 
+== an update refers to a row a rival has just deleted (refer-set)
+  read 0 in the way; Missing "people" "team" "teams"; read 0
+  the rival wrote 2 times; errors:  1 40001 
+== an insert refers to it (refer-insert)
+  read 0 in the way; Missing "people" "team" "teams"; read 0
+  the rival wrote 2 times; errors:  1 40001 
+== a delete of a row a rival has just referred to (referred-delete)
+  read 1 in the way; StillUsed "teams" "people" "team"; read 1
+  the rival wrote 2 times; errors:  1 40001 
+== a new key for that row (referred-key)
+  read 1 in the way; StillUsed "teams" "people" "team"; read 1
+  the rival wrote 2 times; errors:  1 40001 
+== an exclusion constraint accepted by name, the body looking first (exclusion)
+  refused by the body: the room is taken
+  the rival wrote 1 times; errors:  1 23P01 
+== the same, the row in the way there to be seen, and the body writing anyway (exclusion-visible)
+  failed: the database failed inside a transaction, and nothing of it was saved: error 23P01 (one_party)
+  the rival wrote 4 times; errors:  3 23P01 
+== a unique constraint of two columns, which a set doesn't ask about, and a row there to be seen (pair-visible)
+  failed: the database failed inside a transaction, and nothing of it was saved: error 23505 (slots_day_room_key)
+  the rival wrote 3 times; errors:  3 23505 
+== every run meets a new rival (chased)
+  failed: the transaction was tried 3 times and met a conflict or lost the connection each time; nothing of it was saved
+  the rival wrote 3 times; errors:  3 23505 
+== in a transaction inside another (nested)
+  outer read 1; inner: read 1 in the way; Taken "people"; read 1
+  the rival wrote 2 times; errors:  1 23505 
+== a body that asks for a weaker isolation first (weaker)
+  failed: the database failed inside a transaction, and nothing of it was saved: error 25001
+  the rival wrote 0 times; errors:  1 25001 
+== 300 of the exclusion, the row in the way there to be seen (timed-exclusion)
+  failed: the database failed inside a transaction, and nothing of it was saved: error 23P01 (one_party); 6037 microseconds each
+  the rival wrote 1 times; errors:  900 23P01 
+== 300 of the unique constraint of two columns, the same (timed-pair)
+  failed: the database failed inside a transaction, and nothing of it was saved: error 23505 (slots_day_room_key); 3894 microseconds each
+  the rival wrote 0 times; errors:  900 23505 
+== 300 sets of a unique column that are saved (timed-saved)
+  saved; 8148 microseconds each
+  the rival wrote 0 times; errors: 
+== outside a transaction: a unique column (alone-set)
+  Taken "people"
+  the rival wrote 1 times; errors:  1 23505 
+== outside a transaction: the primary key (alone-key)
+  Taken "people"
+  the rival wrote 1 times; errors:  1 23505 
+== outside a transaction: an exclusion constraint accepted by name (alone-exclusion)
+  failed: the database refused a statement: error 23P01 (one_party)
+  the rival wrote 1 times; errors:  1 23P01 
+== a unique column checked only at COMMIT, accepted by name (set-late)
+  read 1 in the way; Taken "people"; read 1
+  the rival wrote 2 times; errors:  1 23505 
