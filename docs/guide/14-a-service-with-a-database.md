@@ -886,6 +886,69 @@ theorem bookedOnceKeeps ∀ (shop: Shop) (way: Sql.Way) (booking: Booking) (befo
 
 `Sql.isFinds` is the proof for a `.whereIs`, and `Sql.isNullFinds` for a `Sql.isNull`. For a comparison, rewrite with its law, such as `Sql.atMostHoldsNat` or `Sql.atMostHoldsDate`: [sql-none-found.sw](../../examples/accept/sql-none-found.sw) does it for days that may not overlap. With one proof missing the error lists the tests. A handler that fetched the rows, or the first of them, has `fetchNone` and `firstNone`, and gives what they say to `noneFound`.
 
+**A rule about a sum.** The workshop hires a coach now and then, and sells seats on it: no coach may have more seats booked than it has. The handler asks the database for the sum. The rule is about the model, so it adds up a list, with a function that says what one row counts for:
+
+<!-- snippet: ../../../examples/accept/sql-keeps-total.sw@seatsTaken,seatsOn,Roomy,takenIs -->
+```stitchwort
+def seatsTaken (coach: Nat): Sql.One Depot Int :=
+  Bookings.table.all |> .whereIs .coach coach |> .total (Sql.the .seats).sumOrZero
+
+def seatsOn (coach: Nat) (booking: Booking): Nat := if booking.coach == coach then booking.seats else 0
+
+type Roomy (depot: Depot): Prop = {
+  room: ∀ (coach ∈ depot.coaches) => depot.bookings.sumBy (seatsOn coach.id) ≤ coach.seats,
+  keyed: Coaches.table.Keyed depot
+}
+
+theorem takenIs ∀ (coach: Nat) (depot: Depot):
+    (seatsTaken coach).value depot = (depot.bookings.sumBy (seatsOn coach)).toInt :=
+  Bookings.table.all.sumWhereIs .coach coach .seats depot
+```
+
+Write the function so that it gives 0 for the rows of another coach, rather than filtering them out first. `sumWhereIs` then says that the database's sum and the list's are one number. For a count there is `countWhereIs`, where a row counts 1 or 0, and for another condition than `.whereIs` there are `sumWhere` and `countWhere`.
+
+What a write does to such a sum is a law too, and `arithmetic` does the rest:
+
+<!-- snippet: ../../../examples/accept/sql-keeps-total.sw@bookRoomy,cancelRoomy -->
+```stitchwort
+theorem bookRoomy ∀ (depot after: Depot) (coach: Coach) (number seats id: Nat)
+    (before: Roomy depot)
+    (there: coach ∈ depot.coaches)
+    (its: coach.id = number)
+    (free: depot.bookings.sumBy (seatsOn number) + seats ≤ coach.seats)
+    (done: (book number seats).Allows depot (Ok (id, after))):
+    Roomy after :=
+  let coaches: after.coaches = depot.coaches := rewrite (book number seats).savedIs depot id after done
+  {
+    room = each listed =>
+      let member: each ∈ depot.coaches := rewrite <- coaches then listed
+      let added := Bookings.table.addSum (seatsOn each.id) done
+      match same: number == each.id with
+        | True =>
+          let isIt: coach = each :=
+            Coaches.table.sameRow .id before.keyed there member arithmetic byComputing byComputing
+          rewrite <- its, isIt at free then arithmetic
+        | False => arithmetic [before.room each member],
+    keyed = rewrite (book number seats).savedIs depot id after done then before.keyed
+  }
+
+theorem cancelRoomy ∀ (depot after: Depot) (id: Nat)
+    (before: Roomy depot)
+    (done: (cancel id).apply depot = Ok after):
+    Roomy after :=
+  let coaches: after.coaches = depot.coaches := rewrite (cancel id).savedIs depot after done
+  {
+    room = each member =>
+      arithmetic [
+        Bookings.table.deleteSumLe .id (Sql.is id) (seatsOn each.id) done,
+        before.room each (rewrite <- coaches then member)
+      ],
+    keyed = rewrite (cancel id).savedIs depot after done then before.keyed
+  }
+```
+
+`addSum` says that an add puts the new row's part on the sum, and `deleteSumLe` that a delete makes no sum larger, whichever rows go. To know the sum exactly there are `deleteSum`, for a row deleted by its key, `setSum` and `changeSum`, for one changed by its key, and `deleteThatSum`. `setSumSame` is for a `set` of something that isn't counted. Each takes `done`, that the write was saved. The rest of the file is the handler and its proof, where `takenIs` turns the handler's own test into `free`.
+
 **A rule about everything a handler can do.** Open the transaction first, as above. Then name with `let` each thing the handler decides: what its reads found (`let out := (openOf book).any.value library`) and what its write gave (`let saving := (Loans.table.insert lent).apply library`). State what a saved write means as one lemma about the whole library, with `saving = Ok after` as a premise. Then `cases known, member, out, saving then byFacts [thatLemma]` makes one case for each way the handler can end. In each case, what the case says is a fact `byFacts` can use, so the lemma applies where the write was saved. Name every deciding value: `cases` then splits nothing else, and that keeps it quick. To see a case that stays open, write `?` in place of `byFacts`.
 
 **With no transaction** round a read and a write there is a *gap* between them. Others may change the shop there, so the proof has to go on from any shop that keeps the rule, and not from the one that was read. Where the write rests on what was read, that often can't be done, and that is how the mistake is found: [sql-keeps-race.sw](../../examples/accept/sql-keeps-race.sw) has a handler that keeps its rule only with its transaction. Where it can, the proof gives a pair at the gap: that the rule holds there, and what happens from any later shop. [sql-keeps.sw](../../examples/accept/sql-keeps.sw) has such a proof, with a call to another service in the gap.

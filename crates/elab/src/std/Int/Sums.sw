@@ -14,6 +14,17 @@ theorem Int.toIntSumBy ∀ (f: a → Nat) (xs: List a): (List.sumBy xs f).toInt 
           Eq.cong (t => Int.add (Nat.toInt (f x)) t) (Int.toIntSumBy f xs)
         _ = List.sumBy [x, ..xs] (y => (f y).toInt) := Eq.flipped (List.sumByCons xs x (y => (f y).toInt))
 
+--| Summing what `filterMap` keeps is summing over the whole list, 0 where it
+--| keeps nothing ([`List.sumFilterMap`] is this for `Nat`).
+theorem Int.sumFilterMap ∀ (f: a → Option Int) (xs: List a): (xs.filterMap f).sum = xs.sumBy (x => (f x).getOr 0) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      rewrite List.sumByCons rest x (y => (f y).getOr 0), <- Int.sumFilterMap f rest then
+        match value: f x with
+          | Some v => List.sumByCons (rest.filterMap f) v (y => y)
+          | None => arithmetic
+
 --| A common factor comes out of a sum.
 theorem Int.sumByMulLeft ∀ (c: Int) (f: a → Int) (xs: List a): List.sumBy xs (x => c * f x) = c * List.sumBy xs f :=
   match xs with
