@@ -1,4 +1,4 @@
-import Sql.Kind (TextKind, IntegerKind)
+import Sql.Kind (TextKind, IntegerKind, InstantKind)
 import Sql.Migrate.Mode (Plain, Quoted, Named, Tagging, Dollar, InLine, InBlock)
 import Postgres.Failure (SignInRejected, StatementRefused, Lost)
 import Sql.Migrate.Hold (EveryRow, NewRows, NoRow)
@@ -278,16 +278,29 @@ def Sql.Migrate.catalogueQueries: List Text := [
 --| `table.column`, that the schema leaves out and a new row must give
 --| ([`Sql.Migrate.Catalogue.unmet`]), and `byDomain` those of them that a
 --| domain keeps from being null, each with the statements that change it.
+--| `narrowed` are the stops of a service's start for the columns of a type
+--| narrower than their kind ([`Sql.Migrate.narrowed`]).
 type Sql.Migrate.Read = {
   schema: Sql.Schema,
   unsaid: List Text,
   unmet: List Text,
-  byDomain: List (Text, Text)
+  byDomain: List (Text, Text),
+  narrowed: List Text := []
 }
 
 --| The kind of a column whose type has this number, if the library has
 --| one for it.
 def Sql.Migrate.kindOf (number: Text): Option Sql.Kind := Sql.Kind.all.find (.takes (number.toNat.getOr 0))
+
+--| The stop of a service's start ([`Sql.verify`]) for a column whose type,
+--| as the database shows it, holds less than its kind: `integer`,
+--| `varchar(20)`, `timestamptz(3)`. The schema command says it too, before
+--| there is a service. `varchar` without a length holds what `text` does.
+def Sql.Migrate.narrowed (table column shown: Text) (kind: Sql.Kind): Option Text :=
+  if shown ∈ [kind.catalogued, "character varying"] then None
+  else
+    Some
+      "${table}.${column} is ${shown} in the database, narrower than the schema's ${kind.name}: a value the model holds would be ${if kind == InstantKind then "rounded" else "refused"} there\n  `alter table ${table} alter column ${column} type ${kind.catalogued}`"
 
 --| What to use in place of a type the library has no kind for, by the
 --| type's number, where there is an answer.
@@ -654,7 +667,11 @@ def Sql.Migrate.Catalogue.read (catalogue: Sql.Migrate.Catalogue): Sql.Migrate.R
     schema = { tables = tables.map .fst },
     unsaid = relations.flatMap .snd ++ tables.flatMap .snd,
     unmet = whole.unmet,
-    byDomain = whole.byDomain
+    byDomain = whole.byDomain,
+    narrowed = given.columns.flatMap (match
+      | [Some table, Some column, Some number, Some shown, .._] =>
+        ((Sql.Migrate.kindOf number).flatMap (Sql.Migrate.narrowed table column shown)).toList
+      | _ => [])
   }
 
 --| A text as a Stitchwort text literal.
@@ -1088,10 +1105,20 @@ def Sql.Migrate.Read.refusals (read: Sql.Migrate.Read): Option Text := match rea
     Some
       "${columns.joinWith ", "}: must be given, has no default, and has a type the library has no kind for, so every insert the library sends to that table would be refused. Give the column a default, or let it be null${Text.concat needed}"
 
+--| What `schema` says last of columns of a narrower type than their kind:
+--| that a service will refuse to start, in the words of its start, and
+--| what to do. It is no failure of `schema`: the author may accept the stop.
+def Sql.Migrate.Read.stopping (read: Sql.Migrate.Read): Option Text := match read.narrowed with
+  | [] => None
+  | stops =>
+    Some
+      "a service with this schema will refuse to start on a database these migrations made, whether or not it uses the column:\n${(stops.map (stop => "stop: ${stop}")).joinWith "\n"}\nIf the migration has run on no database you keep, change the type in it. If it has, write the `alter table` in a new migration. Then run `schema` again"
+
 --| `schema`'s last step: `text`, the schema file, is written to `out`, and
---| what the schema can't say is printed. With `-` for `out` the text goes
---| to standard output and everything else to standard error, so standard
---| output is the file byte for byte.
+--| what the schema can't say is printed, with what will stop a service
+--| ([`Sql.Migrate.Read.stopping`]) after the rest. With `-` for `out` the
+--| text goes to standard output and everything else to standard error, so
+--| standard output is the file byte for byte.
 def Sql.Migrate.deliver (out text: Text) (read: Sql.Migrate.Read): {Files, IO} Result () Text :=
   let piped := out == "-"
   let say: Text → {IO} () := line => if piped then IO.printError line else IO.print line
@@ -1100,6 +1127,7 @@ def Sql.Migrate.deliver (out text: Text) (read: Sql.Migrate.Read): {Files, IO} R
     | Ok _ =>
       let tables := "${read.schema.tables.length} ${if read.schema.tables.length == 1 then "table" else "tables"}"
       say "wrote ${if piped then "to standard output" else out}: ${tables}"
+      read.stopping.toList.forEach (why => say "but ${why}")
       (match read.refusals with
         | None => Ok ()
         | Some why => Err why)
@@ -1112,16 +1140,18 @@ def Sql.Migrate.deliver (out text: Text) (read: Sql.Migrate.Read): {Files, IO} R
 --|   file `OUT` from the migrations in the folder `MIGRATIONS`, on an
 --|   empty database it makes and drops on the server. It fails, with the
 --|   file written, when the schema leaves out a column that every new row
---|   must give. With `-` for `OUT` the file's text is printed, and nothing
---|   else: the rest of what it says goes to standard error (a file named
---|   `-` is `./-`);
+--|   must give. A column of a narrower type than the program's (`integer`,
+--|   `varchar(20)`) is no failure, but `schema` says that a service will
+--|   refuse to start for it. With `-` for `OUT` the file's text is
+--|   printed, and nothing else: the rest of what it says goes to standard
+--|   error (a file named `-` is `./-`);
 --| - `schema --check HOST PORT USER MIGRATIONS OUT [NAMESPACE]` writes
 --|   nothing, and fails when `OUT` is not, byte for byte, what `schema`
 --|   would write: a migration was added or edited and the schema file
 --|   not written again. It is for a build script. A column every new row
 --|   must give is printed again here, and is not a failure: the table may
---|   be one the program only reads. `-` is refused: it needs a file to
---|   compare with;
+--|   be one the program only reads. So is a column of a narrower type.
+--|   `-` is refused: it needs a file to compare with;
 --| - `apply HOST PORT USER DATABASE MIGRATIONS` runs on `DATABASE` the
 --|   migrations it hasn't run.
 --|
@@ -1139,6 +1169,7 @@ def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO}
       | Ok kept =>
         if kept == text then
           IO.print "${out} is what the migrations give"
+          read.stopping.toList.forEach (why => IO.print "but ${why}")
           read.refusals.toList.forEach (why => IO.print "but ${why}")
           Ok ()
         else
@@ -1448,6 +1479,8 @@ test "Sql.Migrate: columns of moments and days are in the schema file, which imp
     ∧ read.unsaid
       == ["races.ended is timestamp(3) with time zone, read as timestamptz: what timestamp(3) with time zone holds less than timestamptz is not in the schema"]
     ∧ read.refusals == None
+    ∧ read.narrowed.flatMap (.lines.take 1)
+      == ["races.ended is timestamp(3) with time zone in the database, narrower than the schema's timestamptz: a value the model holds would be rounded there"]
 
 test "Sql.Migrate: a schema file's migrations are laid out as the formatter lays them" :=
   let hash := "2a0e4fc514a7355343daaab507d182f299f3d9ab9c9f650839ffd95ebdae4fad"

@@ -80,7 +80,7 @@ create table charges (
 );
 ```
 
-Write `bigint` and `text`. With a narrower type, such as `integer` or `varchar(20)`, the service refuses to start, because the database couldn't hold every value the program can.
+Write `bigint` and `text`. With a narrower type, such as `integer` or `varchar(20)`, the service refuses to start, because the database couldn't hold every value the program can. The command `schema`, below, already says so, with the `alter table` line that widens the column.
 
 A program of their own runs them, [examples/workshop-migrate.sw](examples/workshop-migrate.sw). So it still runs when the service no longer compiles against the old tables:
 

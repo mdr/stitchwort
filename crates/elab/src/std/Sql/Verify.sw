@@ -291,6 +291,8 @@ def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table) (pa
     | [_, Some column, Some notNull, Some filled, .._] =>
       [if !(known column) => (column, notNull == "true" && filled != "true")]
     | _ => [])
+  let narrowed := (column: Sql.Schema.Column) =>
+    (Sql.Verify.typeOf seen name column.name).flatMap (held => Sql.Migrate.narrowed name column.name held column.kind)
   let columns: List Text := wanted.columns.flatMap (column =>
     match live.columns.find (.name == column.name) with
       | None => [
@@ -301,11 +303,7 @@ def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table) (pa
             "${name}.${column.name} is in the schema and not in the database\n  every statement that names it would fail${Sql.Verify.drift}"
       ]
       | Some found => [
-        for held in (Sql.Verify.typeOf seen name column.name).toList, if found.kind.name == column.kind.name
-          && held ∉ [
-            column.kind.catalogued,
-            "character varying"
-          ] => "${name}.${column.name} is ${held} in the database, narrower than the schema's ${column.kind.name}: a value the model holds would be ${if column.kind == InstantKind then "rounded" else "refused"} there\n  `alter table ${name} alter column ${column.name} type ${column.kind.catalogued}`",
+        for stop in (narrowed column).toList, if found.kind.name == column.kind.name => stop,
         if found.kind.name
           != column.kind.name => "${name}.${column.name} is ${found.kind.name} in the database and ${column.kind.name} in the schema\n  the program can't read what is there, and what it writes would be refused${Sql.Verify.drift}",
         if found.nullable
