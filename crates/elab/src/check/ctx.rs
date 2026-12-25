@@ -814,6 +814,11 @@ impl<'e> Ctx<'e> {
         }
     }
 
+    /// Whether a local definition is in scope, shadowed or not.
+    pub(crate) fn has_locals(&self) -> bool {
+        !self.locals.is_empty()
+    }
+
     /// Every local definition that can be referred to: its name, its term in
     /// the current context, and its type (for `arithmetic`, which reads them as
     /// facts).

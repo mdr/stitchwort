@@ -7,6 +7,10 @@ Updated the same day with stage 0's counts (SW-6293, merged as
 `91fb078d1`) and probes of them (SW-6298, against `6423cc8fc`): §1.1,
 the whole-body rows of §2 and §2.6-2.7, §4's notes on (b) and (f), §5's
 sweep, and dated updates under D4011 and D4012.
+A failure memo was built on 25 December 2026 for the arms of a failing
+`match`, used only in an attempt that is undone if it fails, with every
+input compared (SW-8326, `crates/elab/src/known_arms.rs`): a proof about a
+handler that took 2.65 billion steps to be refused takes 232 million.
 
 How claims are marked:
 
