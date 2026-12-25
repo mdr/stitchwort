@@ -16,6 +16,8 @@ expression: output
    │ Note 3: `g True` and `g (x <= y)` differ only in `True` and `x <= y`, and no fact connects them; these differ because the `match` on `x <= y` replaced it in one of them. State the fact before the `match`, or split with `if h:` instead
    │ 
    │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): g True = 1, k = 0, g (x <= y) = 0
+   │ 
+   │ Note 5: it doesn't follow with `x <= y` being `True` either, which the enclosing `match` or `let … else` says here
 ───╯
 [E-ARITHMETIC] Error: `arithmetic` can't prove `g False ≤ k`
     ╭─[ reject/omega-atoms-differ-by-match.sw:10:16 ]
@@ -31,4 +33,6 @@ expression: output
     │ Note 3: `g False` and `g (x <= y)` differ only in `False` and `x <= y`, and no fact connects them; these differ because the `match` on `x <= y` replaced it in one of them. State the fact before the `match`, or split with `if h:` instead
     │ 
     │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): g False = 1, k = 0, g (x <= y) = 0
+    │ 
+    │ Note 5: it doesn't follow with `x <= y` being `False` either, which the enclosing `match` or `let … else` says here
 ────╯

@@ -1,0 +1,209 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/by-computing-records-differ.sw:20:74 ]
+    │
+ 20 │ theorem oneField: finish 2 before = { finish 2 before | nextJob = 5 } := byComputing
+    │                                                                          ─────┬─────  
+    │                                                                               ╰─────── the two sides differ in `nextJob`: `4` on the left, `5` on the right
+    │ 
+    │ Note 1: this statement is false:
+    │         `finish 2 before = { finish 2 before | nextJob = 5 }` is false:
+    │           left:  { jobs = [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 2, owner = "Ada Lovelace", done = True, …
+    │           right: { jobs = [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 2, owner = "Ada Lovelace", done = True, …
+    │           first difference at .nextJob: 4 vs 5
+    │ 
+    │ Note 2: `finish 2 before` and `{ finish 2 before | nextJob = 5 }` aren't equal
+    │ 
+    │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/by-computing-records-differ.sw:25:3 ]
+    │
+ 25 │   byComputing
+    │   ─────┬─────  
+    │        ╰─────── the two sides differ in `jobs[1].done`: `True` on the left, `False` on the right
+    │ 
+    │ Note 1: this statement is false:
+    │         `finish 2 before = { jobs = [job 1, job 2, job 3], last = Some (job 3), till = (5, { hour = 9, minute = 0 }), nextJob = 4, closed = False }` is false:
+    │           left:  { jobs = [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 2, owner = "Ada Lovelace", done = True, …
+    │           right: { jobs = [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 2, owner = "Ada Lovelace", done = False, …
+    │           first difference at .jobs[1].done: True vs False (different constructors: True and False)
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/by-computing-records-differ.sw:27:112 ]
+    │
+ 27 │ theorem inList (n: Nat): [job 1, job n, job 3] = [job 1, { job n | at = { hour = 9, minute = 30 } }, job 3] := byComputing
+    │                                                                                                                ─────┬─────  
+    │                                                                                                                     ╰─────── the two sides differ in `[1].at.minute`: `0` on the left, `30` on the right
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           n = 0
+    │         `[job 1, job n, job 3] = [job 1, { job n | at = { hour = 9, minute = 30 } }, job 3]` is false at those values:
+    │           left:  [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 0, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", …
+    │           right: [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 0, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", …
+    │           first difference at [1].at.minute: 0 vs 30
+    │ 
+    │ Note 2: `[job 1, job n, job 3]` and `[job 1, { job n | at = { hour = 9, minute = 30 } }, job 3]` aren't equal
+    │ 
+    │ Note 3: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/by-computing-records-differ.sw:29:101 ]
+    │
+ 29 │ theorem shorter: finish 2 before = { finish 2 before | jobs = [job 1, { job 2 | done = True }] } := byComputing
+    │                                                                                                     ─────┬─────  
+    │                                                                                                          ╰─────── the two sides differ in `jobs[2]`: it is only on the left, the right list being shorter
+    │ 
+    │ Note 1: this statement is false:
+    │         `finish 2 before = { finish 2 before | jobs = [job 1, { job 2 | done = True }] }` is false:
+    │           left:  { jobs = [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 2, owner = "Ada Lovelace", done = True, …
+    │           right: { jobs = [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 2, owner = "Ada Lovelace", done = True, …
+    │           first difference at .jobs[2]: right ends, left has { id = 3, owner = "Ada Lovelace", done =… (left has 3 elements, right has 2 elements)
+    │ 
+    │ Note 2: `finish 2 before` and `{ finish 2 before | jobs = [job 1, { job 2 | done = True }] }` aren't equal
+    │ 
+    │ Note 3: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/by-computing-records-differ.sw:31:99 ]
+    │
+ 31 │ theorem inOption: before = { before | last = Some { job 3 | at = { hour = 10, minute = 0 } } } := byComputing
+    │                                                                                                   ─────┬─────  
+    │                                                                                                        ╰─────── the two sides differ in `last.Some.value.at.hour`: `9` on the left, `10` on the right
+    │ 
+    │ Note 1: this statement is false:
+    │         `before = { before | last = Some { job 3 | at = { hour = 10, minute = 0 } } }` is false:
+    │           left:  { jobs = [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 2, owner = "Ada Lovelace", done = False, …
+    │           right: { jobs = [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 2, owner = "Ada Lovelace", done = False, …
+    │           first difference at .last.Some.value.at.hour: 9 vs 10
+    │ 
+    │ Note 2: `before` and `{ before | last = Some { job 3 | at = { hour = 10, minute = 0 } } }` aren't equal
+    │ 
+    │ Note 3: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/by-computing-records-differ.sw:35:3 ]
+    │
+ 35 │   byComputing
+    │   ─────┬─────  
+    │        ╰─────── the two sides differ in `till.0`: `5` on the left, `6` on the right
+    │ 
+    │ Note 1: this statement is false:
+    │         `before = { before | till = (6, { hour = 9, minute = 5 }), nextJob = 7, closed = True }` is false:
+    │           left:  { jobs = [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 2, owner = "Ada Lovelace", done = False, …
+    │           right: { jobs = [{ id = 1, owner = "Ada Lovelace", done = False, notes = ["bring a ladder", "ring first"], at = { hour = 9, minute = 0 } }, { id = 2, owner = "Ada Lovelace", done = False, …
+    │           first difference at .till.0: 5 vs 6
+    │ 
+    │ Note 2: they also differ in:
+    │           `till.1.minute`: `0` on the left, `5` on the right
+    │           `nextJob`: `4` on the left, `7` on the right
+    │           1 more field
+    │ 
+    │ Note 3: `before` and `{ before | till = (6, { hour = 9, minute = 5 }), nextJob = 7, closed = True }` aren't equal
+    │ 
+    │ Note 4: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/by-computing-records-differ.sw:37:81 ]
+    │
+ 37 │ theorem open ∀ (shop: Shop): { shop | nextJob = 5 } = { shop | nextJob = 6 } := byComputing
+    │                                                                                 ─────┬─────  
+    │                                                                                      ╰─────── the two sides differ in `nextJob`: `5` on the left, `6` on the right
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           shop = { jobs = [], last = None, till = (0, { hour = 0, minute = 0 }), nextJob = 0, closed = False }
+    │         `{ shop | nextJob = 5 } = { shop | nextJob = 6 }` is false at those values:
+    │           left:  { jobs = [], last = None, till = (0, { hour = 0, minute = 0 }), nextJob = 5, closed = False }
+    │           right: { jobs = [], last = None, till = (0, { hour = 0, minute = 0 }), nextJob = 6, closed = False }
+    │           first difference at .nextJob: 5 vs 6
+    │ 
+    │ Note 2: `{ shop | nextJob = 5 }` and `{ shop | nextJob = 6 }` aren't equal
+    │ 
+    │ Note 3: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/by-computing-records-differ.sw:40:80 ]
+    │
+ 40 │ theorem small: ({ hour = 1, minute = 2 }: Clock) = { hour = 1, minute = 3 } := byComputing
+    │                                                                                ─────┬─────  
+    │                                                                                     ╰─────── the two sides differ in `minute`: `2` on the left, `3` on the right
+    │ 
+    │ Note 1: this statement is false:
+    │         `{ hour = 1, minute = 2 } = { hour = 1, minute = 3 }` is false:
+    │           left:  { hour = 1, minute = 2 }
+    │           right: { hour = 1, minute = 3 }
+    │           first difference at .minute: 2 vs 3
+    │ 
+    │ Note 2: `{ hour = 1, minute = 2 }` and `{ hour = 1, minute = 3 }` aren't equal
+    │ 
+    │ Note 3: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/by-computing-records-differ.sw:43:43 ]
+    │
+ 43 │ theorem numbers: [1, 2, 3] = [1, 2, 4] := byComputing
+    │                                           ─────┬─────  
+    │                                                ╰─────── `[1, 2, 3]` and `[1, 2, 4]` aren't equal
+    │ 
+    │ Note 1: this statement is false:
+    │         `[1, 2, 3] = [1, 2, 4]` is false:
+    │           left:  [1, 2, 3]
+    │           right: [1, 2, 4]
+    │           first difference at [2]: 3 vs 4
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/by-computing-records-differ.sw:45:36 ]
+    │
+ 45 │ theorem option: Some 3 = Some 4 := byComputing
+    │                                    ─────┬─────  
+    │                                         ╰─────── `Some 3` and `Some 4` aren't equal
+    │ 
+    │ Note 1: this statement is false:
+    │         `Some 3 = Some 4` is false:
+    │           left:  Some 3
+    │           right: Some 4
+    │           first difference at .Some.value: 3 vs 4
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/by-computing-records-differ.sw:48:44 ]
+    │
+ 48 │ theorem float: (0.1 + 0.2: Float) = 0.3 := byComputing
+    │                                            ─────┬─────  
+    │                                                 ╰─────── `0.1 + 0.2` and `0.3` aren't equal
+    │ 
+    │ Note 1: this statement is false:
+    │         `0.1 + 0.2 = 0.3` is false:
+    │           left:  0.30000000000000004
+    │           right: 0.3
+    │ 
+    │ Note 2: computing the left side gives `0.30000000000000004`
+    │ 
+    │ Note 3: (see the note above: "`byComputing` proves `a =…")
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/by-computing-records-differ.sw:52:108 ]
+    │
+ 52 │ theorem inside (clock: Clock): ({ at = clock, celsius = 0.5 }: Reading) = { at = clock, celsius = 1.5 } := byComputing
+    │                                                                                                            ─────┬─────  
+    │                                                                                                                 ╰─────── the two sides differ in `celsius`: `0.5` on the left, `1.5` on the right
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           clock = { hour = 0, minute = 0 }
+    │         `{ at = clock, celsius = 0.5 } = { at = clock, celsius = 1.5 }` is false at those values:
+    │           left:  { at = { hour = 0, minute = 0 }, celsius = 0.5 }
+    │           right: { at = { hour = 0, minute = 0 }, celsius = 1.5 }
+    │           first difference at .celsius: 0.5 vs 1.5
+    │ 
+    │ Note 2: `{ at = clock, celsius = 0.5 }` and `{ at = clock, celsius = 1.5 }` aren't equal
+    │ 
+    │ Note 3: (see the note above: "`byComputing` proves `a =…")
+────╯

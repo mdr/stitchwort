@@ -101,7 +101,7 @@ Each proof follows its handler. It takes what each step was answered, with `matc
 
 After the first read, or after an add, `way` needs a word more: see [Two reads, and a write between them](#two-reads-and-a-write-between-them).
 
-`booked` splits on what the add was answered, and `Sql.Add.onModelSaved` turns a saved one into what `bookCharged` asks. `finished` has a transaction, which the proof opens with the two lines about `Sql.Closed.aroundIs`. They are the same in every such proof. Then each `let … else` is a step that may end the handler: where it ends, nothing was written and the shop is as it was, which is `before`. What such a line learned has no name, so `auto` stands for it: here, that the write was saved.
+`booked` splits on what the add was answered, and `Sql.Add.onModelSaved` turns a saved one into what `bookCharged` asks. `finished` has a transaction, which the proof opens with the two lines about `Sql.Closed.aroundIs`. They are the same in every such proof. Then each `let … else` is a step that may end the handler: where it ends, nothing was written and the shop is as it was, which is `before`. What such a line learned has no name, so `auto` stands for it: here, that the write was saved. `arithmetic` needs no word for it: below `let True := seats ≤ free else before`, it knows that `seats ≤ free`.
 
 **For a longer handler use `match`**, and name what it learned: `match saved: … with | Ok after => … | Err _ => before`. With much to look through, `auto` can take seconds where a name takes none. And if a read is given the wrong `way`, only `match` lets you see which one it wants ([Two reads](#two-reads-and-a-write-between-them)).
 

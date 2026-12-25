@@ -599,7 +599,7 @@ fn tuple_terms<'a>(g: &Ev, term: &'a Term) -> Option<Vec<&'a Term>> {
 /// Whether a value of data type `d` is compared whole: a number, character,
 /// text, float, map, or a set, which is shown by its items and not by the map
 /// that holds them.
-fn is_whole(g: &Ev, d: stitchwort_core::DataId) -> bool {
+pub(crate) fn is_whole(g: &Ev, d: stitchwort_core::DataId) -> bool {
     use Builtin::*;
     [Nat, Int, SafeNat, SafeInt, Text, Char, Map, Float]
         .iter()
