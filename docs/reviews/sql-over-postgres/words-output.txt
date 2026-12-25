@@ -1,0 +1,45 @@
+PostgreSQL 18.6 on aarch64-apple-darwin25.6.0, compiled by clang version 21.1.8, 64-bit
+CREATE TABLE
+== written and read
+saved: [True, True, True]
+1: owner, was nothing
+2: editor, was reader
+3: reader, was owner
+the editors: [2]
+as psql reads them:
+1|owner|NULL
+2|editor|reader
+3|reader|owner
+== an unknown word in a column that is never null
+INSERT 0 1
+failed: the database's answer doesn't read: members.role: "boss" is no word of the type here, whose words are "owner", "editor" or "reader"
+== an unknown word, by its capital, in a column that may be null
+UPDATE 1
+failed: the database's answer doesn't read: members.was: "Reader" is no word of the type here, whose words are "owner", "editor" or "reader"
+== the empty text is no null
+UPDATE 1
+failed: the database's answer doesn't read: members.was: "" is no word of the type here, whose words are "owner", "editor" or "reader"
+== a role that may be null, and is
+ALTER TABLE
+UPDATE 1
+failed: the database is not what the schema says:
+stop: members.role may be null in the database, and the schema says it never is: a row with a null there can't be read
+  give the nulls a value, then `alter table members alter column role set not null`; or let the schema and the program's field be null too
+note: the schema names no migrations: whether all have run was not checked
+to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+  (accepted := ["members.role may be null in the database, and the schema says it never is: a row with a null there can't be read"])
+== checks, as PostgreSQL shows them
+CHECK ((role = ANY (ARRAY['owner'::text, 'editor'::text, 'reader'::text])))
+  words: Some ["owner", "editor", "reader"]
+CHECK ((role = ANY (ARRAY['owner'::text, 'editor'::text])))
+  words: Some ["owner", "editor"]
+CHECK ((role = 'owner'::text))
+  words: Some ["owner"]
+CHECK ((role = ANY (ARRAY['two words'::text, 'a, b'::text])))
+  words: None
+CHECK ((role = ANY (ARRAY['it''s'::text, 'reader'::text])))
+  words: None
+CHECK (((role IS NULL) OR (role = 'owner'::text)))
+  words: None
+CHECK (((role)::text = ANY ((ARRAY['owner'::character varying, 'editor'::character varying])::text[])))
+  words: None

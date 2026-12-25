@@ -69,6 +69,52 @@ Numbers need one decision each. A JSON number read by JavaScript is a float, exa
 
 A moment and a day need none: an `Instant` field is written `"2026-12-24T14:08:01Z"` and a `Date` field `"2026-12-24"`, and a body with anything else there is refused with a message such as `arriveBy: expected a day such as "2026-12-24", found "tomorrow"`. [`order-placed-at.sw`](../../examples/accept/order-placed-at.sw) is a small service with both.
 
+**One of a few words.** `@[json]` on a type whose constructors have no fields writes `{"tag":"Mechanic"}`. For the plain word, `"mechanic"`, say once what each value's word is ([examples/crew.sw](examples/crew.sw)):
+
+<!-- snippet: crew.sw#role -->
+```stitchwort
+--| What somebody may do in the workshop.
+type Role = | Owner | Mechanic | Visitor
+
+--| The word for each role.
+def Role.spelling: Spelling Role :=
+  Spelling.of (match
+    | Owner => "owner"
+    | Mechanic => "mechanic"
+    | Visitor => "visitor")
+```
+
+`Spelling.of` takes a function from the type to its words. A role left out is a missing case of the `match`, and two roles with one word are an error that names the word, so reading always gives back what was written. Nothing converts by itself: `instance Role.json` asks for the JSON form.
+
+<!-- snippet: crew.sw#json -->
+```stitchwort
+instance Role.json: Json.Codec Role := Role.spelling.json
+
+@[json]
+type Invitation = { name: Text, role: Role }
+
+test "a role is its word in JSON, and another word is refused" :=
+  Json.encodeText ({ name = "ada", role = Mechanic }: Invitation) == "{\"name\":\"ada\",\"role\":\"mechanic\"}"
+    ∧ (Json.decodeText "{\"name\":\"ada\",\"role\":\"boss\"}": Result Invitation Json.Error).mapError (.message)
+      == Err "role: expected \"owner\", \"mechanic\" or \"visitor\", found \"boss\""
+```
+
+The same spelling is a query parameter or a segment of the address, with `Hole.spelled`. `/members?role=boss` is a 400 with the message `role: expected "owner", "mechanic" or "visitor", got 'boss'`:
+
+<!-- snippet: crew.sw#query -->
+```stitchwort
+def Paths.members: Path (Option Role) := Path.from "members" |> .query (Hole.spelled "role" Role.spelling)
+
+def membersWith (role: Option Role): {Sql Crew, Fail} List Member :=
+  let all := Members.table.all
+  let wanted := match role with
+    | None => all
+    | Some role => all |> .where .role (Sql.is role)
+  (wanted |> .orderBy .id).fetch
+```
+
+[Chapter 14](14-a-service-with-a-database.md#a-column-of-a-few-words) makes it a column too.
+
 ### The rules
 
 The rules are ordinary functions and types, with no HTTP in them.
@@ -160,7 +206,12 @@ Each hole after the first makes a pair, so the values of three nest to the left:
 
 <!-- snippet: asks.sw#asks -->
 ```stitchwort
-type ParcelsAsk = { zone: Nat, postcode: Option Text, limit: Option Nat, skip: Option Nat }
+type ParcelsAsk = {
+  zone: Nat,
+  postcode: Option Text,
+  limit: Option Nat,
+  skip: Option Nat
+}
 
 def Paths.parcels: Path ParcelsAsk :=
   Path.of (zone postcode limit skip => { zone, postcode, limit, skip })
@@ -172,9 +223,8 @@ def Paths.parcels: Path ParcelsAsk :=
     |> .query .skip (Hole.nat "skip")
     |> .path
 
-def routes: Http.Routes e := [
-  Route.on Get Paths.parcels (ask => Http.ok "zone ${ask.zone}, ${ask.limit.getOrElse 20} at most")
-]
+def routes: Http.Routes e :=
+  [Route.on Get Paths.parcels (ask => Http.ok "zone ${ask.zone}, ${ask.limit.getOrElse 20} at most")]
 ```
 
 The handler takes the record, and a link is written from one:

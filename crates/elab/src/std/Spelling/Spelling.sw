@@ -87,3 +87,15 @@ theorem Spelling.wordOfRead ∀ (spelling: Spelling a) (text: Text) (x: a)
     (reads: spelling.read text = Some x):
     spelling.word x = text :=
   List.findKey spelling.values spelling.word text x reads
+
+test "Spelling: words are read exactly, and listed for a message" :=
+  let spelling: Spelling Bool := Spelling.of (flag => if flag then "on" else "off")
+  ["on", "off", "On", ""].map spelling.read == [Some True, Some False, None, None]
+    ∧ spelling.words.length == 2
+    ∧ [["on"], ["on", "off"], ["on", "off", "auto"]].map Spelling.listed
+      == ["\"on\"", "\"on\" or \"off\"", "\"on\", \"off\" or \"auto\""]
+
+test "Spelling.faults: a word that two values have" :=
+  Spelling.faults (flag => if flag then "on" else "off") == []
+    ∧ (Spelling.faults ((_: Bool) => "on"))
+      == ["\"on\" is the word of more than one value: give each its own, so that what is written can be read back"]
