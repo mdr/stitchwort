@@ -869,8 +869,8 @@ fn last_segment(text: &str) -> &str {
 
 /// The qualified names of the theorems, in `namespaces`, that end in
 /// `.{full}`: what a name in `only` may have left out. For a file with no
-/// namespace line, also those `full` ends in: `check --timings` calls its
-/// theorem `total` `Main.total`. At most three, sorted and without repeats.
+/// namespace line, also those `full` ends in: traces and run-time messages
+/// call its theorem `total` `Main.total`. At most three, sorted and without repeats.
 fn theorems_ending_with(namespaces: &[PlanNamespace], full: &str) -> Vec<String> {
     let ends = |long: &str, short: &str| {
         (long.strip_suffix(short)).is_some_and(|rest| rest.ends_with('.'))
@@ -885,6 +885,18 @@ fn theorems_ending_with(namespaces: &[PlanNamespace], full: &str) -> Vec<String>
     let mut found: Vec<String> = found.into_iter().collect();
     found.truncate(3);
     found
+}
+
+/// The one of `theorems` (full names) that `full` is likely a misspelling
+/// of: the nearest, if it is within what [`crate::scope::near_miss`] allows
+/// for the last part of the name. The parts before it are longer, and would
+/// allow two edits of a short name (`Day.foo`, `Day.bar`).
+pub fn nearest_theorem(theorems: impl Iterator<Item = String>, full: &str) -> Option<String> {
+    theorems
+        .map(|name| (crate::scope::edit_distance(&name, full), name))
+        .filter(|(distance, _)| crate::scope::near_miss(*distance, last_segment(full)))
+        .min()
+        .map(|(_, name)| name)
 }
 
 /// `did you mean`'s list: `` `a` ``, `` `a` or `b` ``, or
@@ -986,7 +998,11 @@ pub fn not_a_theorem(namespaces: &[PlanNamespace], full: &str, place: &str) -> O
                 return because(false, private);
             }
             let mut message = format!("there's no theorem `{full}` in {place}");
-            let suggestions = theorems_ending_with(namespaces, full);
+            let mut suggestions = theorems_ending_with(namespaces, full);
+            if suggestions.is_empty() {
+                let theorems = namespaces.iter().flat_map(PlanNamespace::theorems);
+                suggestions.extend(nearest_theorem(theorems, full));
+            }
             if !suggestions.is_empty() {
                 message.push_str(&format!("; did you mean {}?", quoted_list(&suggestions)));
             }

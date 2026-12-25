@@ -774,7 +774,7 @@ impl Elaborator {
             crate::retries::end_declaration(|| self.component_label(&items, &component));
             self.kernel.machine.budget.restore(saved);
             if let Some(frame) = frame {
-                let label = current.unwrap_or_else(|| self.component_label(&items, &component));
+                let label = self.component_names(&items, &component, self.timings_prefix());
                 crate::timings::decl_end(frame, &self.ev(), label);
             }
             self.finish_component(
@@ -4166,13 +4166,29 @@ impl Elaborator {
         }
     }
 
-    /// The full names of a component's declarations, for `STITCHWORT_TIMINGS`.
+    /// The full names of a component's declarations, for traces and notes.
     fn component_label(&self, items: &[Item], component: &[usize]) -> String {
         let prefix = if self.unit.namespace_root.is_empty() {
             format!("{}.", self.unit.module_path)
         } else {
             self.unit.namespace_root.clone()
         };
+        self.component_names(items, component, &prefix)
+    }
+
+    /// What `--timings` puts before a declaration's name: its namespace, or
+    /// nothing in a file without one, so that a name can be given to
+    /// `check --only` as it is printed.
+    pub(crate) fn timings_prefix(&self) -> &str {
+        if self.unit.loading_prelude {
+            "Std."
+        } else {
+            &self.unit.namespace_root
+        }
+    }
+
+    /// The names of a component's declarations, each after `prefix`.
+    fn component_names(&self, items: &[Item], component: &[usize], prefix: &str) -> String {
         let names: Vec<String> = component
             .iter()
             .map(|&i| match items[i].decl {
