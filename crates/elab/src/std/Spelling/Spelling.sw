@@ -21,6 +21,7 @@
 --| form is asked for with a line.
 --|
 --| - [`Spelling.json`]: a JSON string, `"owner"`.
+--| - [`Spelling.jsonKey`]: a key of a JSON object, for a `Map` by the type.
 --| - [`Spelling.stored`] and [`Spelling.plain`]: a column of a database.
 --| - [`Http.Hole.spelled`]: a segment of an address or a query parameter.
 --|
