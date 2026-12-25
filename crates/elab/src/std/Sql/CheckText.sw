@@ -126,7 +126,7 @@ def Sql.CheckText.isWholeType: (type_: List Sql.CheckText.Piece) → Bool := mat
   | [Word "smallint"]
 
 --| The pieces between those that `parts` them.
-def Sql.CheckText.split (pieces: List Sql.CheckText.Piece) (parts: Sql.CheckText.Piece → Bool):
+def Sql.CheckText.piecesBetween (pieces: List Sql.CheckText.Piece) (parts: Sql.CheckText.Piece → Bool):
     List (List Sql.CheckText.Piece) :=
   pieces.foldRight [[]] (piece split =>
     match split with
@@ -170,7 +170,7 @@ def Sql.CheckText.operand: (pieces: List Sql.CheckText.Piece) → Option Sql.Che
 --| breaks the check).
 def Sql.CheckText.words: (pieces: List Sql.CheckText.Piece) → Option (List Text)
   | [Word "ARRAY", Square items] =>
-    ((Sql.CheckText.split items (matches
+    ((Sql.CheckText.piecesBetween items (matches
       | Sign ",")).map
       (item =>
         match Sql.CheckText.operand item with
