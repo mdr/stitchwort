@@ -78,12 +78,11 @@ def Sql.Table.Settled (table: Sql.Table db row) (state: db) (new: List row) (aft
 --|
 --|     theorem newLineSound …: after.Sound := linesKeep.add before done
 --|
---| The law for a write has the write's own name, and is given what the write
---| was: for `Lines.table.delete .order (Sql.is id)` it is `linesKeep.delete
---| .order (Sql.is id) before done`, and for `Jobs.table.set [Sql.to .done True]
---| .id (Sql.is id)` it is `jobsKeep.set _ .id (Sql.is id) before done`, `_`
---| being the changes. An add needs neither (`.add`), nor a loop of adds
---| (`.addEach`). Of two writes in one, [`Sql.Write.thenSaved`] says that each
+--| The law for a write has the write's own name: for `Lines.table.delete .order
+--| (Sql.is id)` it is `linesKeep.delete before done`, and for `Jobs.table.set
+--| [Sql.to .done True] .id (Sql.is id)` it is `jobsKeep.set before done`. Which
+--| rows, and what they were set to, is read off `done`. For a loop of adds it
+--| is `.addEach`. Of two writes in one, [`Sql.Write.thenSaved`] says that each
 --| was saved.
 --|
 --| `auto` proves it for a rule made of [`Sql.Table.Enforced`]. It is false,
@@ -173,16 +172,16 @@ theorem Sql.Table.Keeps.addEach ∀ [table: Sql.Table db row] [rule: db → Prop
           Sql.Table.Keeps.addEach [make := make] [xs := others] keeps (Sql.Table.Keeps.add keeps before first) more
 
 --| A saved `insert` keeps the rule.
-theorem Sql.Table.Keeps.insert ∀ [table: Sql.Table db row] [rule: db → Prop] [state after: db] (keeps: table.Keeps rule)
-    (new: row) (before: rule state)
+theorem Sql.Table.Keeps.insert ∀ [table: Sql.Table db row] [rule: db → Prop] [state after: db] [new: row]
+    (keeps: table.Keeps rule) (before: rule state)
     (saved: (table.insert new).apply state = Ok after):
     rule after :=
   match fits: table.insertRefusal new with
     | None => Sql.Table.Keeps.settle keeps before saved (checked => Sql.Table.insertChecked new checked saved)
 
 --| A saved `change` keeps the rule.
-theorem Sql.Table.Keeps.change ∀ [table: Sql.Table db row] [rule: db → Prop] [state after: db] (keeps: table.Keeps rule)
-    (new: row) (before: rule state)
+theorem Sql.Table.Keeps.change ∀ [table: Sql.Table db row] [rule: db → Prop] [state after: db] [new: row]
+    (keeps: table.Keeps rule) (before: rule state)
     (saved: (table.change new).apply state = Ok after):
     rule after :=
   match fits: table.changeRefusal new with
@@ -190,7 +189,7 @@ theorem Sql.Table.Keeps.change ∀ [table: Sql.Table db row] [rule: db → Prop]
 
 --| A saved `setThat` keeps the rule.
 theorem Sql.Table.Keeps.setThat ∀ [table: Sql.Table db row] [rule: db → Prop] [state after: db]
-    (keeps: table.Keeps rule) (changes: List (Sql.Change row)) (condition: Sql.Condition row) (before: rule state)
+    [changes: List (Sql.Change row)] [condition: Sql.Condition row] (keeps: table.Keeps rule) (before: rule state)
     (saved: (table.setThat changes condition).apply state = Ok after):
     rule after :=
   let checks: table.Checked state → table.Checked after := checked =>
@@ -201,52 +200,49 @@ theorem Sql.Table.Keeps.setThat ∀ [table: Sql.Table db row] [rule: db → Prop
         | None => Sql.Table.Keeps.settle keeps before saved checks
 
 --| A saved `set` keeps the rule.
-theorem Sql.Table.Keeps.set ∀ [table: Sql.Table db row] [rule: db → Prop] [state after: db] (keeps: table.Keeps rule)
-    (changes: List (Sql.Change row)) (of: FieldOf row a) (check: Sql.Test a) (before: rule state)
+theorem Sql.Table.Keeps.set ∀ [table: Sql.Table db row] [rule: db → Prop] [state after: db]
+    [changes: List (Sql.Change row)] [of: FieldOf row a] [check: Sql.Test a]
+    (keeps: table.Keeps rule) (before: rule state)
     (saved: (table.set changes of check).apply state = Ok after):
     rule after :=
-  Sql.Table.Keeps.setThat keeps changes (check.on of) before saved
+  Sql.Table.Keeps.setThat keeps before saved
 
 --| A saved `deleteThat` keeps the rule.
 theorem Sql.Table.Keeps.deleteThat ∀ [table: Sql.Table db row] [rule: db → Prop] [state after: db]
-    (keeps: table.Keeps rule) (condition: Sql.Condition row) (before: rule state)
+    [condition: Sql.Condition row] (keeps: table.Keeps rule) (before: rule state)
     (saved: (table.deleteThat condition).apply state = Ok after):
     rule after :=
   Sql.Table.Keeps.settle keeps before saved (checked => Sql.Table.deleteThatChecked condition checked saved)
 
 --| A saved `delete` keeps the rule.
-theorem Sql.Table.Keeps.delete ∀ [table: Sql.Table db row] [rule: db → Prop] [state after: db] (keeps: table.Keeps rule)
-    (of: FieldOf row a) (check: Sql.Test a) (before: rule state)
+theorem Sql.Table.Keeps.delete ∀ [table: Sql.Table db row] [rule: db → Prop] [state after: db] [of: FieldOf row a]
+    [check: Sql.Test a] (keeps: table.Keeps rule) (before: rule state)
     (saved: (table.delete of check).apply state = Ok after):
     rule after :=
-  Sql.Table.Keeps.deleteThat keeps (check.on of) before saved
+  Sql.Table.Keeps.deleteThat keeps before saved
 
 --| A saved `changeExisting` keeps the rule.
-theorem Sql.Table.Keeps.changeExisting ∀ [table: Sql.Table db row] [rule: db → Prop] [state after: db]
-    (keeps: table.Keeps rule) (new: row) (before: rule state)
+theorem Sql.Table.Keeps.changeExisting ∀ [table: Sql.Table db row] [rule: db → Prop] [state after: db] [new: row]
+    (keeps: table.Keeps rule) (before: rule state)
     (saved: (table.changeExisting new).apply state = Ok after):
     rule after :=
-  Sql.Table.Keeps.change keeps new before (table.findingSaved _ (table.change new) state after saved).left
+  Sql.Table.Keeps.change keeps before (table.findingSaved _ (table.change new) state after saved).left
 
 --| A saved `setExisting` keeps the rule.
 theorem Sql.Table.Keeps.setExisting ∀ [table: Sql.Table db row] [rule: db → Prop] [state after: db]
-    (keeps: table.Keeps rule) (changes: List (Sql.Change row)) (of: FieldOf row a)
-    (check: Sql.Test a) (before: rule state)
+    [changes: List (Sql.Change row)] [of: FieldOf row a] [check: Sql.Test a]
+    (keeps: table.Keeps rule) (before: rule state)
     (saved: (table.setExisting changes of check).apply state = Ok after):
     rule after :=
-  Sql.Table.Keeps.setThat keeps changes
-    (check.on of)
-    before
+  Sql.Table.Keeps.setThat keeps before
     (table.findingSaved (check.on of).holds (table.setThat changes (check.on of)) state after saved).left
 
 --| A saved `deleteExisting` keeps the rule.
 theorem Sql.Table.Keeps.deleteExisting ∀ [table: Sql.Table db row] [rule: db → Prop] [state after: db]
-    (keeps: table.Keeps rule) (of: FieldOf row a) (check: Sql.Test a) (before: rule state)
+    [of: FieldOf row a] [check: Sql.Test a] (keeps: table.Keeps rule) (before: rule state)
     (saved: (table.deleteExisting of check).apply state = Ok after):
     rule after :=
-  Sql.Table.Keeps.deleteThat keeps
-    (check.on of)
-    before
+  Sql.Table.Keeps.deleteThat keeps before
     (table.findingSaved (check.on of).holds (table.deleteThat (check.on of)) state after saved).left
 
 --| That a table's references hold this one, found by looking.

@@ -1,0 +1,35 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: no step gives `part`
+    ╭─[ reject/path-hole-left-out.sw:10:3 ]
+    │
+ 10 │ ╭─▶   Path.of (team part limit skip => { team, part, limit, skip })
+    ┆ ┆   
+ 15 │ ├─▶     |> .path
+    │ │                  
+    │ ╰────────────────── expected `Path Ask`, but this has type `Path ((skip: _) → _)`
+    │     
+    │     Note: the function given to `Path.of` is given its values in the order of its parameters, `team`, `part`, `limit` and `skip`, whatever the steps name, so the type shows the last as still to come
+────╯
+[E-TYPE-MISMATCH] Error: no step gives `skip`
+    ╭─[ reject/path-hole-left-out.sw:19:3 ]
+    │
+ 19 │ ╭─▶   Path.of (team part limit skip => { team, part, limit, skip })
+    ┆ ┆   
+ 23 │ ├─▶     |> .path
+    │ │                  
+    │ ╰────────────────── expected `Path Ask`, but this has type `Path ((skip: _) → _)`
+────╯
+[E-TYPE-MISMATCH] Error: no step gives `team` and `limit`
+    ╭─[ reject/path-hole-left-out.sw:27:3 ]
+    │
+ 27 │ ╭─▶   Path.of (team part limit skip => { team, part, limit, skip })
+    ┆ ┆   
+ 30 │ ├─▶     |> .path
+    │ │                  
+    │ ╰────────────────── expected `Path Ask`, but this has type `Path ((limit: _) → (skip: _) → _)`
+    │     
+    │     Note: the function given to `Path.of` is given its values in the order of its parameters, `team`, `part`, `limit` and `skip`, whatever the steps name, so the type shows the last as still to come
+────╯

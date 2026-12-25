@@ -56,7 +56,7 @@ theorem bookingsKeep: Bookings.table.Keeps Bookings.table.Enforced := _ _ _ _ =>
 theorem movedSound ∀ (hall after: Hall) (id starts: Nat) (before: Bookings.table.Enforced hall)
     (done: (startAt id starts).apply hall = Ok after):
     Bookings.table.Enforced after :=
-  bookingsKeep.set _ .id (Sql.is id) before done
+  bookingsKeep.set before done
 
 --| What the table's rule says of one booking.
 theorem inOrder ∀ (hall: Hall) (booking: Booking) (sound: Bookings.table.Enforced hall)

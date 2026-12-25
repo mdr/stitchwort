@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-AUTO-NONE] Error: a `Job` made again from its own columns isn't the same `Job`: `bike` is given `owner`, and `owner` is given `bike`
+[E-AUTO-NONE] Error: a `Job` made again from its own fields isn't the same `Job`: `bike` is given `owner`, and `owner` is given `bike`
     ╭─[ reject/sql-table-columns-swapped.sw:13:17 ]
     │
  13 │ ╭─▶     [columns := Sql.Shape.of (id bike owner done => { id, bike, owner, done })
@@ -11,5 +11,5 @@ expression: output
     │ │                        
     │ ╰──────────────────────── so `Sql.Shape.columns` can't be called
     │     
-    │     Note: the columns are in the wrong order: they are given, with `.with`, in the order of the parameters of the function given to `Sql.Shape.of`
+    │     Note: the values are given in the wrong order: the function that makes the record takes them in the order of its parameters, whatever the names of the fields they come from
 ────╯

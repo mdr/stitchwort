@@ -197,7 +197,7 @@ theorem bookingsKeep: Bookings.table.Keeps Bookings.table.Enforced := _ _ _ _ =>
 theorem movedSound ∀ (hall after: Hall) (id starts: Nat) (before: Bookings.table.Enforced hall)
     (done: (startAt id starts).apply hall = Ok after):
     Bookings.table.Enforced after :=
-  bookingsKeep.set _ .id (Sql.is id) before done
+  bookingsKeep.set before done
 
 --| What the table's rule says of one booking.
 theorem inOrder ∀ (hall: Hall) (booking: Booking) (sound: Bookings.table.Enforced hall)
@@ -206,7 +206,7 @@ theorem inOrder ∀ (hall: Hall) (booking: Booking) (sound: Bookings.table.Enfor
   Bookings.table.rowKeeps "ends_after_start" sound.checked there
 ```
 
-`auto` proves the line for a rule made of `Enforced`, whatever tables it names. The write's theorem is then a word: `.add before done` for an add, and for another write its own name and what it was given, here `.set`, with `_` for the changes. If `auto` can't, look at the reference it names: the table pointed at must say so too, with `.referredToBy`.
+`auto` proves the line for a rule made of `Enforced`, whatever tables it names. The write's theorem is then a word: the write's own name, `.add before done` for an add and here `.set before done`. If `auto` can't, look at the reference it names: the table pointed at must say so too, with `.referredToBy`.
 
 To use such a fact, take its part and ask:
 

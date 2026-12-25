@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-A-FIELD] Error: `columns` isn't given `bike`
+    ╭─[ reject/sql-shape-column-missing-earlier.sw:14:17 ]
+    │
+ 13 │     (key := .id)
+    │              ─┬  
+    │               ╰── the record this is a field of
+ 14 │     [columns := Sql.Shape.of (id bike owner => { id, bike, owner }) |> .with .id |> .with .owner |> .columns]
+    │                 ────────────────────────────────────────┬───────────────────────────────────────  
+    │                                                         ╰───────────────────────────────────────── this has type `Sql.Shape _row ((owner: _) → _)`: a function where `Sql.table` needs a record
+    │ 
+    │ Note: add `|> .with (.bike)`, in its place: the function given to `Sql.Shape.of` is given its values in the order of its parameters, `id`, `bike` and `owner`, whatever the steps name, so the type shows the last as still to come
+────╯
