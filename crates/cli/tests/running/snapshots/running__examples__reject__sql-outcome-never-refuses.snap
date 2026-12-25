@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNSOLVED] Error: can't work out an implicit argument
+    ╭─[ reject/sql-outcome-never-refuses.sw:16:30 ]
+    │
+ 16 │     Sql.keeps rule shed way (Sql.outcome (() => allLoans ())) :=
+    │                              ───────────────┬──────────────  
+    │                                             ╰──────────────── the compiler couldn't work out what goes here
+    │ 
+    │ Note: `Sql.outcome`'s implicit `r` comes from `Throw r`, which the program given may perform and never does, so nothing says what `r` is. Give it with `[r := T]`, where `T` is the type expected where this is used
+────╯
