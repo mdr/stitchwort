@@ -20,8 +20,9 @@ import Sql.Migrate.Hold (EveryRow, NewRows, NoRow)
 --| say (a trigger, a type the library has no kind for, a reference that
 --| cascades) is written in the file as a comment and reported: never
 --| dropped in silence. The program's tables are compared with the file
---| when the program is checked: `theorem parcelsFit:
---| Parcels.table.faults Schema.current = [] := byDecision`.
+--| when the program is checked: `theorem tablesFit:
+--| Schema.current.faults Tables.all = [] := byDecision`, for the list of
+--| them that [`Sql.overPostgres`] is given ([`Sql.Schema.faults`]).
 --|
 --| **A live database.** [`Sql.Migrate.apply`] records each file it has
 --| run in the table `stitchwort_migrations`, with a hash of its text, and
