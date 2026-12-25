@@ -770,6 +770,83 @@ In SQL a check whose answer is null passes. Here a column that may be null is an
 
 A rule about several rows, such as "no two bookings overlap", is not one of these. Read the rows in a transaction and then write, as in [Two requests at once](#two-requests-at-once).
 
+### A change to some of the fields
+
+A `PATCH` names the fields to change and leaves out the rest. So a key has three states: left out, `null`, or a value. An `Option` has only two, and reads a key left out as `null`. The library has a type for each kind of field ([examples/workshop-customers.sw](examples/workshop-customers.sw)):
+
+<!-- snippet: workshop-customers.sw#types -->
+```stitchwort
+@[sql]
+type Customer = { id: Nat, name: Text, email: Option Text, version: Nat }
+
+--| What to change. `version` is that of the customer the caller read.
+@[json]
+type CustomerPatch = {
+  version: SafeNat,
+  name: Json.Replace Text,
+  email: Json.Patch Text
+}
+```
+
+- `Json.Patch` is for a field that may be empty. `null` clears it.
+- `Json.Replace` is for a field that always has a value. `null` is refused.
+
+Neither needs a default. Each has a method `on`, which gives the field's value after the patch, from the one it has now:
+
+<!-- snippet: workshop-customers.sw#handler -->
+```stitchwort
+def Customer.patched (customer: Customer) (patch: CustomerPatch): Customer := {
+  id = customer.id,
+  name = patch.name.on customer.name,
+  email = patch.email.on customer.email,
+  version = customer.version + 1
+}
+
+--| Answers the new version: 404 for no such customer, and 409 if somebody
+--| changed the customer after the caller read it.
+def changed (id: Nat) (patch: CustomerPatch): {Sql Shop, Fail, Throw ApiError} Response :=
+  Sql.transaction (busy := Http.busy) (() =>
+    match (Customers.table.all |> .whereIs .id id).first.fetch with
+      | None => Http.refuse Status.notFound "no_such_customer" "no customer has that number"
+      | Some customer =>
+        if patch.version.toNat != customer.version then
+          Http.refuse Status.conflict "changed_since" "somebody changed the customer after that version"
+        let new := customer.patched patch
+        match (Customers.table.change new).save with
+          | Ok _ => Http.ok [codec := Json.digits] new.version
+          | Err _ => Http.refuse Status.conflict "not_saved" "the customer could not be saved")
+```
+
+Two people may read the same customer and each send a change. The second would undo the first without knowing it. So the caller says which `version` it read, and an old one is a 409: read again, then decide. The check and the write are in one transaction, or a third change could come between them.
+
+<!-- snippet: workshop-customers.sw#tests -->
+```stitchwort
+def shop: Shop := { customers = [{ id = 1, name = "ada", email = Some "ada@example.org", version = 3 }] }
+
+--| Customer 1 after the request, and the answer.
+def after (body: Text): (List Customer, Nat, Text) :=
+  let (shop, answer) := Sql.onModel shop Kept (() =>
+    let response := Http.answer respond { Http.Test.postText "/customers/1" body | method = Patch }
+    (response.status.code, response.body.toText.getOr ""))
+  (shop.customers, answer)
+
+test "only what the body names is changed" :=
+  after "{\"version\":3,\"name\":\"Ada\"}"
+    == ([{ id = 1, name = "Ada", email = Some "ada@example.org", version = 4 }], 200, "4")
+
+test "null clears the e-mail address" :=
+  after "{\"version\":3,\"email\":null}" == ([{ id = 1, name = "ada", email = None, version = 4 }], 200, "4")
+
+test "a name can't be cleared, and an old version changes nothing" :=
+  after "{\"version\":3,\"name\":null}"
+    == (
+      shop.customers,
+      400,
+      "{\"code\":\"bad_body\",\"message\":\"name: null isn't a value here: leave the key out to change nothing\"}"
+    )
+    ∧ (after "{\"version\":2,\"name\":\"Ada\"}").snd.fst == 409
+```
+
 ### A join, and a total for each group
 
 Who has which bicycle is in two tables:

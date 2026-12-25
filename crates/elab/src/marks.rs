@@ -92,6 +92,10 @@ pub struct Mark {
     /// What the keys of a map in the format need.
     pub key: KeyForm,
     pub made: Made,
+    /// Types with a constructor that means a key left out, each with that
+    /// constructor: a field's default of it says what a key left out means
+    /// already, so the shape holds none.
+    pub left_out: &'static [(&'static str, &'static str)],
     /// What a field's type must be and what to do with one that isn't, for
     /// the error about it; the declaration's `@[mark.help]`, or empty.
     pub help: &'static str,
@@ -138,6 +142,10 @@ pub const MARKS: &[Mark] = &[Mark {
         from: "fromText",
     },
     made: Made::Described,
+    left_out: &[
+        ("Std.Json.Patch", "Std.Json.Patch.LeftOut"),
+        ("Std.Json.Replace", "Std.Json.Replace.LeftOut"),
+    ],
     help: "",
 }];
 
@@ -194,6 +202,7 @@ pub fn declare(module: &Module) {
                 from: "",
             },
             made: Made::Folded,
+            left_out: &[],
             help: attr(attrs, MARK_HELP)
                 .and_then(|a| a.arg.as_ref())
                 .map_or("", |(help, _)| help.clone().leak()),
@@ -369,6 +378,8 @@ pub struct FieldDefault {
     pub member: usize,
     pub ctor: usize,
     pub field: usize,
+    /// The default as written.
+    pub value: Expr,
     /// The equation that it is read back from its data as itself. It names
     /// the field's description, so that must be defined.
     pub reads_back: Expr,
@@ -385,6 +396,9 @@ pub enum Fill {
     /// (`Std.Described.leftOut`), and the function back gives the default
     /// itself where the key was left out.
     Itself,
+    /// The default is what a key left out means without one
+    /// ([`Mark::left_out`]).
+    Unsaid,
 }
 
 /// A generated definition.
@@ -1630,6 +1644,7 @@ impl<'a> Gen<'a> {
                     member,
                     ctor: c,
                     field: k,
+                    value: default.clone(),
                     reads_back: Expr::Binary(
                         BinOp::Eq,
                         Box::new(back),
@@ -1680,7 +1695,9 @@ impl<'a> Gen<'a> {
                     (self.n("shape"), shape_of(kind)),
                 ];
                 let fill = self.fill(kind, c, k);
-                if let Some(default) = self.default_of(c, k) {
+                if let Some(default) = self.default_of(c, k)
+                    && fill != Fill::Unsaid
+                {
                     let default = match kind {
                         // At its type: `[]` says nothing of the parameters,
                         // which the group's functions take from the value.

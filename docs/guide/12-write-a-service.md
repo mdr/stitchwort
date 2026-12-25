@@ -63,7 +63,7 @@ type ZoneRate = {
 type Limits = { minGrams: SafeNat, maxGrams: SafeNat }
 ```
 
-`@[json]` gives a type its JSON form, written from the declaration: a record is an object with a key for each field. There is no conversion code to write, and a body that isn't an `Ask` is refused before your code runs, with a message that names the field.
+`@[json]` gives a type its JSON form, written from the declaration: a record is an object with a key for each field. There is no conversion code to write, and a body that isn't an `Ask` is refused before your code runs, with a message that names the field. A `PATCH`, whose fields may each be left out, `null` or a value, has types of its own: see [A change to some of the fields](14-a-service-with-a-database.md#a-change-to-some-of-the-fields).
 
 Numbers need one decision each. A JSON number read by JavaScript is a float, exact only up to 2^53, so a plain `Nat` field doesn't compile until you say what you mean. `SafeNat` is a number that fits (what a client should send you); `@[json.digits]` writes a `Nat` of any size with all its digits (fine for what you send, when you know it is small).
 

@@ -23,7 +23,7 @@ use crate::marks::{self, FieldDefault, FieldKind, Fill, Held, Made, Mark, Marked
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{eval, force, unused};
 use stitchwort_core::{DataId, Name, Sort, Term, Value};
-use stitchwort_syntax::ast::{self, Decl, Expr};
+use stitchwort_syntax::ast::{self, BinOp, Decl, Expr};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::attributes::{FieldProblem, mark_field_error, mark_no_number, mark_proof_error};
@@ -264,8 +264,33 @@ impl Elaborator {
         let Some(Global::Data(interface)) = self.scope.get(mark.interface).map(|(g, _)| g) else {
             return Ok(Fill::Data);
         };
+        // The constructor that means a key left out, if the field's type
+        // has one.
+        let left_out = {
+            let ty = &self.kernel.data(d).ctors()[default.ctor].fields[default.field].1;
+            match ty.strip_loc() {
+                Term::Data(held, _) => (mark.left_out.iter())
+                    .find(|(ty, _)| self.data_key(*held) == *ty)
+                    .map(|(_, ctor)| *ctor),
+                _ => None,
+            }
+        };
         let mut cx = Ctx::new(self, marked.at);
         bind_params(&mut cx, d, interface)?;
+        if let Some(ctor) = left_out {
+            let equation = Expr::Binary(
+                BinOp::Eq,
+                Box::new(Expr::Var(ast::Name {
+                    text: ctor.to_string(),
+                    span: marked.at,
+                })),
+                Box::new(default.value.clone()),
+                marked.at,
+            );
+            if computes(&mut cx, &equation) {
+                return Ok(Fill::Unsaid);
+            }
+        }
         Ok(if computes(&mut cx, &default.reads_back) {
             Fill::Data
         } else {
