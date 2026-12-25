@@ -4360,11 +4360,6 @@ fn search_counterexamples(
     false_ == 0
 }
 
-/// Ends with a session that's no longer needed without freeing it: the
-/// process is about to exit, which frees everything at once, and taking a
-/// checked project's terms and values apart one by one took about 2% of a
-/// `check` (docs/proposals/proof-check-speed.md). Nothing in a session
-/// needs dropping to be written out (the caches are written as they go).
 /// The project files whose namespaces `target` names, which the `--expand`
 /// options may write: not the library's, which are the first `library` of
 /// `sources`, nor those of namespaces checked only because one named uses
@@ -4787,6 +4782,11 @@ fn std_cache_command(out: &Path) -> ExitCode {
     }
 }
 
+/// Ends with a session that's no longer needed without freeing it: the
+/// process is about to exit, which frees everything at once, and taking a
+/// checked project's terms and values apart one by one took about 2% of a
+/// `check` (docs/proposals/proof-check-speed.md). Nothing in a session
+/// needs dropping to be written out (the caches are written as they go).
 fn discard(session: Session) {
     std::mem::forget(session);
 }
