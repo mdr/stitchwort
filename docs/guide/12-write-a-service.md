@@ -623,6 +623,7 @@ audited 0 theorems and 1 generated lemma: 0 failed, 0 with warnings, 1 passed
 - There is no HTTP client yet: a service that calls another speaks the other's protocol over `Net.connect` itself, as above. A service can keep state between requests and save it to a file, as [chapter 13](13-a-service-that-remembers.md) does, or keep it in PostgreSQL, as [chapter 14](14-a-service-with-a-database.md) does.
 - One connection at a time. A slow request holds up the next.
 - No keep-alive: each connection carries one request, then closes.
-- No sign-in and no logging built in: the server prints a line when it starts and one for each 500, `unread` hears of the requests no handler sees, and anything more is an ability of your own, as above.
+- No logging built in: the server prints a line when it starts and one for each 500, `unread` hears of the requests no handler sees, and anything more is an ability of your own, as above.
 - A handler in a list given to `Http.serve` can't call `IO.print`, which the server performs itself (`E-DUPLICATE`), and a list with a name can't hold a handler that performs any ability of its own. Write the service as a function and serve it with `Http.serveWith`, as the logging service does.
+- No accounts and no sessions. For a caller who signs in with a token there are two functions, and [chapter 14](14-a-service-with-a-database.md#signing-in) shows the rest.
 - No TLS: put it behind a proxy that has it.

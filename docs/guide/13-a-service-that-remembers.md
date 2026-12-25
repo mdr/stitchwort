@@ -119,7 +119,8 @@ def Settings.guard (settings: Settings) (request: Request): {Throw ApiError} () 
   | Get => ()
   | Head => ()
   | _ =>
-    if request.headers.get "x-desk-key" == Some settings.key.reveal then ()
+    let isKey := (given: Text) => Crypto.sameBytes given.utf8 settings.key.reveal.utf8
+    if (request.headers.get "x-desk-key").any isKey then ()
     else Http.refuse Status.unauthorized "no_key" "this needs the desk's key in x-desk-key"
 
 def Paths.tool: Path Nat := Path.from "tools" |> .hole (Hole.nat "id")
@@ -149,7 +150,7 @@ def respond (settings: Settings) (request: Request): {Throw ApiError, Fail, Stat
 
 `respond` is a function from a request to a response, as chapter 12's logging service was, with two more abilities on its arrow: `State Desk` for what it knows and `Files` for saving it. A handler reads the desk with `State.get ()`, asks the rules what follows, and saves the result or refuses. A refusal leaves before `save`, so a refused request changes nothing.
 
-`Settings.guard` runs before the routes. A request that isn't a `GET` or a `HEAD` must carry the key in the header `x-desk-key`. Without it the answer is a 401, whatever the address. `request.headers.get` finds a header whatever case its name was sent in.
+`Settings.guard` runs before the routes. A request that isn't a `GET` or a `HEAD` must carry the key in the header `x-desk-key`. Without it the answer is a 401, whatever the address. `request.headers.get` finds a header whatever case its name was sent in. `Crypto.sameBytes` compares the key ([chapter 6](06-namespaces-and-library.md#a-type-that-is-never-shown)): `==` stops at the first character that differs, so the time it takes says something about how much of a guess was right.
 
 ## `main`, and why its order matters
 
@@ -309,7 +310,6 @@ Stop the service (Ctrl-C; it prints `stopped`) and start it again with the same 
 
 - One request at a time, as in chapter 12. That is also why a handler can read the desk, decide and save without anything coming between: no other request runs meanwhile.
 - The whole file is written on every change, so each change costs a write of everything the desk knows.
-- The key is compared with `==`, which stops at the first character that differs, so the time it takes says something about how much of a guess was right. `Crypto.sameBytes` (chapter 6, "A type that is never shown") is the comparison for a service that strangers can reach.
-- One key for everyone: the service doesn't know who is asking.
+- One key for everyone: the service doesn't know who is asking. [Chapter 14](14-a-service-with-a-database.md#signing-in) gives each person a token of their own.
 - A tool can't be given back, and a loan has no due date. The desk counts what is out and nothing more.
 - The theorem about lending is about `Desk.lend` alone. That the handlers call it, and save what it gives, is what the tests check. `lookingWritesNothing` is about every request, but only says that a `GET` leaves the file alone.
