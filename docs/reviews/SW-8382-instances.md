@@ -93,6 +93,9 @@ as in `ranked-borrowed`. Nothing tells the two apart today.
 
 ### 1. The mark on the interface
 
+Built since, on these five interfaces and for `Sql.ask` (SW-8412, SW-8411); what
+follows is as it was written before.
+
 `@[audit.byWord]` can't be written on an interface today: it is for types and
 definitions. It would need that target and one more case in
 `LibraryIndex::by_word`. From the code, an instance is a definition whose term
