@@ -1027,7 +1027,80 @@ pub(super) fn compare_as_is(
     {
         return Ok(term);
     }
+    if record_by_arguments(cx, found, expected)? {
+        return Ok(term);
+    }
     compare_failed(cx, term, found, expected)
+}
+
+/// Whether `found` and `expected`, whose comparison failed, are equal once
+/// an unknown record is read off the arguments of two calls of one
+/// definition, solving it. `rows.filter (r => c.holds r)` with `c` unknown,
+/// against the same with a condition written out: `holds` reads a field of
+/// the record, `c.truth r`, which no pattern solves from what the field of
+/// a record written out has computed to, and the calls `?c.holds r` and
+/// `written.holds r` say what `c` is (SW-8473).
+///
+/// Another record may do as well (one with another `pieces`, which `holds`
+/// doesn't read), so this is asked last, once nothing that waits can say
+/// more, and not in an argument that is checked again with more known if it
+/// fails here ([`HolesRetry::Deferred`]): what was accepted without it is
+/// elaborated as it was. A dictionary still to be found is no such unknown:
+/// its instance is searched for, not read off.
+#[inline(never)]
+fn record_by_arguments(cx: &mut Ctx, found: &Value, expected: &Value) -> Result<bool> {
+    let mut records = unknown_records(cx, expected)?;
+    records.extend(unknown_records(cx, found)?);
+    if records.is_empty() {
+        return Ok(false);
+    }
+    if cx.e.decl.holes_retry.get() == HolesRetry::Deferred {
+        cx.e.decl.holes_retry_skipped.set(true);
+        return Ok(false);
+    }
+    let snapshot = crate::undo::Snapshot::take(cx);
+    // On steps of its own: the comparison has failed already, so what a
+    // caller makes of that must not become running out.
+    let g = cx.g();
+    let same = within_read_steps(&g, || {
+        crate::undo::unify_solving_arguments(cx, found, expected)
+    });
+    let same = match same {
+        Err(e) if crate::undo::recoverable(cx, &e) => {
+            crate::undo::recovered(cx);
+            false
+        }
+        same => same?.unwrap_or(false),
+    };
+    if same && records.iter().any(|&m| cx.g().meta_solution(m).is_some()) {
+        return Ok(true);
+    }
+    snapshot.restore(cx);
+    Ok(false)
+}
+
+/// The unsolved unknowns in `ty` that stand for a record of data and aren't
+/// an `auto` argument still to be found.
+fn unknown_records(cx: &Ctx, ty: &Value) -> Result<Vec<usize>> {
+    let g = cx.g();
+    let term = quote_folded(&g, cx.level(), ty)?;
+    let mut records = Vec::new();
+    for (t, _) in term.subterms() {
+        let Term::Meta(m) = t else { continue };
+        if records.contains(m) || g.meta_solution(*m).is_some() {
+            continue;
+        }
+        let Some((ty, _)) = cx.metas().meta_type(*m) else {
+            continue;
+        };
+        let record = matches!(force(&g, ty)?, Value::Data(d, _) if g.data(d).eta());
+        let searched = (cx.e.attempt.obligations.borrow().iter())
+            .any(|ob| matches!(ob.meta.spine().0, Term::Meta(o) if o == m));
+        if record && !searched {
+            records.push(*m);
+        }
+    }
+    Ok(records)
 }
 
 /// Whether `ty` applies an unsolved unknown to a variable of the scope it
