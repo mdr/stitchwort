@@ -250,6 +250,106 @@ theorem Sql.Table.addEachSaved ∀ (table: Sql.Table db row) (column: Sql.Column
             left = Eq.trans rest.left (rewrite rows, is then replaces state _ _)
           }
 
+--| What [`Sql.Table.addEachSaved`] asks of a table and its number's column.
+--| [`Sql.Table.Numbered`] says it of a table.
+type Sql.Table.Numbers (db: Type) (row: Type) (made: Option (Sql.Column row Nat)) (column: Sql.Column row Nat)
+    (read: row → Nat → Nat) (twice once: db → List row → List row → db) (again: db → db): Prop = {
+  declared: made = Some column,
+  readsBack: ∀ (r: row) (key: Nat) => read r key = key,
+  replaces: ∀ (state: db) (old new: List row) => twice state old new = once state old new,
+  same: ∀ (state: db) => again state = state
+}
+
+--| Finds [`Sql.Table.Numbers`] of a table that is written out, by computing.
+instance Sql.Table.decNumbers [column: Sql.Column row Nat] [put: db → List row → List row → db]:
+    Decidable (Sql.Table.Numbers db row (Some column) column (r key => key) put put (state => state)) :=
+  {
+    holds = True,
+    sound = yes =>
+      {
+        declared = byComputing,
+        readsBack = r key => byComputing,
+        replaces = state old new => byComputing,
+        same = state => byComputing
+      },
+    complete = given => byComputing
+  }
+
+--| That the database makes the numbers in this column of the table
+--| (`.withMade`), and that a row and the model give back what was put in them.
+--| Found by itself for a table that is written out.
+def Sql.Table.Numbered (table: Sql.Table db row) (of: FieldOf row Nat): Prop :=
+  Sql.Table.Numbers db row table.made
+    (Sql.column of)
+    (r key => of.get (of.put r key))
+    (state old new => table.put (table.put state old) new)
+    (state old new => table.put state new)
+    (state => table.put state (table.rows state))
+
+--| [`Sql.Table.addEachSaved`] for a table that is written out, where the four
+--| facts about it are found: `Lines.table.addedEach .id (lineOf order) allowed`.
+theorem Sql.Table.addedEach ∀ [xs: List x] [state after: db] [keys: List Nat] (table: Sql.Table db row)
+    (of: FieldOf row Nat) (make: x → Nat → row)
+    [auto facts: Sql.Table.Numbered table of]
+    (allowed: Sql.Add.AllowsAll (xs.map (one => table.add (make one))) state (Ok (keys, after))):
+    Sql.Table.AddedEach db row x table (Sql.column of) make xs state after keys :=
+  table.addEachSaved
+    (Sql.column of)
+    make
+    facts.declared
+    facts.readsBack
+    facts.replaces
+    facts.same
+    xs
+    state
+    after
+    keys
+    allowed
+
+--| **A loop that adds a row to a table for each element, inside a
+--| transaction**, and what it then did to the table. It is
+--| [`Sql.Within.forEachAdds`] and [`Sql.Table.addEachSaved`] in one, for a
+--| handler that saves a row and its children:
+--|
+--|     Lines.table.forEachAdded .id (lineOf order) _
+--|       (one now way rest goesOn =>
+--|         match ran: (newLine order one).onModel way now with
+--|           | Err _ => before
+--|           | Ok (id, next) => goesOn id next ran)
+--|       asked middle way.next (_ => order)
+--|       (keys after later allowed added => …)
+--|
+--| `of` is the column of the number the database makes, `make` the row for an
+--| element and its number, and `step` one turn as the handler writes it. `each`
+--| is a `match` on what the model answers the add of one turn, and is handed
+--| `goesOn` for a saved one. The last is the end of the proof: `allowed` says
+--| that every add was saved, which [`Sql.Table.Keeps.addEach`] asks, and `added`
+--| is the [`Sql.Table.AddedEach`], whose `left` says what `after` is.
+theorem Sql.Table.forEachAdded ∀ [rule: db → Prop] [ends: db → Result (Result a e) Text → Prop] [closed: Sql.Closed]
+    [start: db] (table: Sql.Table db row) (of: FieldOf row Nat) (make: x → Nat → row)
+    [auto facts: Sql.Table.Numbered table of] (step: x → {Sql db, Fail, Throw e} ())
+    (each: ∀ (one: x) (now: db) (way: Sql.Way) (rest: () → {Sql db, Fail, Throw e} a) => (∀ (key: Nat) (after: db) =>
+      (table.add (make one)).onModel way now = Ok (key, after) → Sql.Within rule ends closed start after way.next rest)
+      → Sql.Within rule ends closed start now way (() => rest (step one)))
+    (xs: List x) (now: db) (way: Sql.Way) (next: () → {Sql db, Fail, Throw e} a)
+    (saved: ∀ (keys: List Nat) (after: db) (later: Sql.Way) => Sql.Add.AllowsAll
+      (xs.map (one => table.add (make one)))
+      now
+      (Ok (keys, after))
+      → Sql.Table.AddedEach db row x table (Sql.column of) make xs now after keys
+      → Sql.Within rule ends closed start after later next):
+    Sql.Within rule ends closed start now way (() => next (xs.forEach step)) :=
+  Sql.Within.forEachAdds
+    (table.add ∘ make)
+    step
+    (one now way rest goesOn =>
+      each one now way rest (key after ran => goesOn key after (Sql.Add.onModelSaved _ way now after key ran)))
+    xs
+    now
+    way
+    next
+    (keys after later allowed => saved keys after later allowed (table.addedEach of make allowed))
+
 --| What is true of a table's rows and of every new one is true of its rows
 --| after the adds. `rows` are the table's before.
 theorem Sql.Table.addedEvery ∀ (holds: row → Prop) (new: x → Nat → row) (xs: List x) (keys: List Nat) (rows: List row)
