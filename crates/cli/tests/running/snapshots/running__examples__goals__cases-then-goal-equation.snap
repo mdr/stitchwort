@@ -13,8 +13,6 @@ expression: output
    │                    b: Bool := p n
    │                    _: p n
    │                    ⊢ q n
-   │ 
-   │ Note: 1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it
 ───╯
 [GOAL] Goal: in `variable`
    ╭─[ goals/cases-then-goal-equation.sw:7:80 ]
@@ -25,8 +23,6 @@ expression: output
    │                                                                                    value✝: Nat
    │                                                                                    x: Option Nat := Some value✝
    │                                                                                    ⊢ q (Some value✝)
-   │ 
-   │ Note: 1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it
 ───╯
 [GOAL] Goal: in `call`
     ╭─[ goals/cases-then-goal-equation.sw:12:20 ]
@@ -40,6 +36,4 @@ expression: output
     │                        found: Option Nat := find n
     │                        _: find n = Some value✝
     │                        ⊢ q n
-    │ 
-    │ Note: 1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it
 ────╯

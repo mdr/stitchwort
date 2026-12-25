@@ -2630,7 +2630,8 @@ imported for it: `import Std (Partial)` is `E-IMPORT-UNKNOWN`, which says
 to leave it out (SW-8092), and a misspelling of it (`Partail`), in an
 import or a row, is offered `Partial`. The other reserved names,
 `byComputing`, `J` and `Quot`, need no import either; importing one is
-accepted and changes nothing (`L-UNUSED-IMPORT`).
+accepted and changes nothing (`L-UNUSED-IMPORT`). `Prop` and `Type` aren't
+names, so importing one is `E-PARSE`, which says to leave it out (SW-8019).
 
 ```
 def collatzSteps: Nat -> {Partial} Nat
