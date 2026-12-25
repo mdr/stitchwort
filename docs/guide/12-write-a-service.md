@@ -281,6 +281,8 @@ $ wait 4711; echo $?
 
 The answers `curl` showed are held by tests too, byte for byte: the example file ends with one for each, through `Http.Test.overBytes`, which runs a request's bytes through the same reader and writer the server uses (chapter 8). The reader is strict: a request whose end two programs could read differently is refused with a 400, so the service can sit behind a proxy.
 
+A request's body may be 1 MiB; a longer one is a 413. A service that takes bigger ones says so: `Http.serve (port := port ()) routes (settings := { limits = { body = 10 * 1048576 } })`. With a body over 1 MiB `curl` asks before it sends (`Expect: 100-continue`), as other clients may. The server answers that itself: `100 Continue`, or the 413 at once, with none of the body sent. No handler hears of it.
+
 The server prints one line when it starts, and one for each 500: the method, the path and the failure's message, which the client isn't told. This service has no handler that fails, so it never prints the second.
 
 ## Handlers that do more

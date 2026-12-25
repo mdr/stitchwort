@@ -32,6 +32,14 @@ import Http.Reading (More, Complete, Refused)
 --| always ended it (status 143 for SIGTERM), whatever a client is doing.
 --| Connections waiting that were never accepted are refused.
 --|
+--| **A body the client asks about first.** `curl` sends `Expect:
+--| 100-continue` with a body over 1 MiB, and waits a moment before the body.
+--| When the head alone refuses the request (413 for the length it declares,
+--| 400 for a malformed one), the client gets that answer and never sends the
+--| body; otherwise it is told `100 Continue` and the body is read (RFC 9110
+--| §10.1.1). The route isn't looked at before the body has come. Another
+--| expectation is a 417.
+--|
 --| A slow client doesn't cost the service its clean end. Once asked to
 --| stop, a request still arriving has a quarter of `stopTime` more to
 --| finish arriving, however much of `requestTime` it had left: then it is
@@ -199,6 +207,11 @@ def Http.Serve.write (host: Http.Serve.Host r) (settings: Http.Serve.Settings) (
 --| `firstBy` is when its first byte must have: a connection silent till
 --| then is closed with no answer, as any that never said anything is.
 --|
+--| A client that waits for a `100 Continue` before it sends the body
+--| ([`Http.Reader.awaitsContinue`]) is sent one, once, as soon as the head
+--| has been read and not refused; `continued` says that it has been. A head
+--| that is refused, for the length it declares say, gets that answer alone.
+--|
 --| `stopBy` is set once the program has been seen to be asked to stop:
 --| when the conversation must be over ([`Http.Serve.stopEnd`]), with
 --| `deadline` already brought forward. The first time
@@ -207,15 +220,17 @@ def Http.Serve.write (host: Http.Serve.Host r) (settings: Http.Serve.Settings) (
 --| `receive` waits longer than that share, so a stop is seen while a
 --| client is silent.
 def Http.Serve.converse (host: Http.Serve.Host r) (settings: Http.Serve.Settings)
-    (respond: Http.Request → {r} Http.Outcome) (socket: Socket) (firstBy deadline: Nat)
-    (stopBy: Option Nat) (reader: Http.Reader):
+    (respond: Http.Request → {r} Http.Outcome) (socket: Socket) (firstBy deadline: Nat) (stopBy: Option Nat)
+    (continued: Bool) (reader: Http.Reader):
     {Net, Partial | r} () :=
   let late: Option Nat → {Net, Partial | r} () := end =>
     if reader.isIdle then ()
     else
       Http.Serve.write host settings socket end Http.Method.Get
         (Http.Wire.no 408 "the request didn't arrive in time").toResponse
-  match (reader.next).fst with
+  -- `held` answers as `reader` would, and doesn't read again what has been read ([`Http.Reader.readingsAgree`]).
+  let (reading, held) := reader.next
+  match reading with
     | Complete request _ =>
       let outcome := respond request
       match outcome.failure.orElse outcome.refusal with
@@ -236,14 +251,21 @@ def Http.Serve.converse (host: Http.Serve.Host r) (settings: Http.Serve.Settings
       else
         let left := waitTo - now
         let wait := if end.isSome then left else Nat.min left share
-        match Net.receive (socket, Duration.ofMicros wait) with
-          | Ok (Net.Received.Arrived bytes) =>
-            Http.Serve.converse host settings respond socket firstBy due end (reader.feed bytes)
-          | Ok Net.Received.TimedOut =>
-            -- A wait cut short to look for a stop isn't the request's time running out.
-            if wait == left then late end else Http.Serve.converse host settings respond socket firstBy due end reader
-          | Ok Net.Received.Closed => ()
-          | Err _ => ()
+        if held.awaitsContinue ∧ ¬continued then
+          let sendTime := Duration.ofMicros (Nat.min settings.sendTime.toMicros left)
+          match Net.send (socket, [Http.Wire.continue], sendTime) with
+            | Ok _ => Http.Serve.converse host settings respond socket firstBy due end True held
+            | Err _ => ()
+        else
+          match Net.receive (socket, Duration.ofMicros wait) with
+            | Ok (Net.Received.Arrived bytes) =>
+              Http.Serve.converse host settings respond socket firstBy due end continued (held.feed bytes)
+            | Ok Net.Received.TimedOut =>
+              -- A wait cut short to look for a stop isn't the request's time running out.
+              if wait == left then late end
+              else Http.Serve.converse host settings respond socket firstBy due end continued held
+            | Ok Net.Received.Closed => ()
+            | Err _ => ()
 
 --| One connection, from accepted to closed: [`Http.Serve.converse`], and
 --| then the socket is closed whichever way that ended.
@@ -255,7 +277,7 @@ def Http.Serve.connection (host: Http.Serve.Host r) (settings: Http.Serve.Settin
   let firstBy := now + settings.firstByteTime.toMicros
   let _ := Fail.toResult (() =>
     Fail.closing (() => socket) Net.close (held =>
-      Http.Serve.converse host settings respond held firstBy deadline None
+      Http.Serve.converse host settings respond held firstBy deadline None False
         (Http.Reader.start (limits := settings.limits))))
   ()
 
@@ -725,6 +747,50 @@ test "Http.serve: after a refusal, the body still arriving is read and dropped b
   ]
   (Http.Tests.Serve.statuses run, run.unsaid, run.open)
     == (["HTTP/1.1 413 Content Too Large", "HTTP/1.1 200 OK"], [1, 0], [False, False])
+test "Http.serve: a caller who asks first is told to go on, once, and then answered" :=
+  let head := "POST /hello HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 6\r\n\r\n"
+  let go := "HTTP/1.1 100 Continue\r\n\r\n"
+  let run := Http.Tests.Serve.run [
+    [Net.Step.Says head.utf8, Net.Step.Says "abcdef".utf8],
+    [
+      Net.Step.Says head.utf8,
+      ..Http.Tests.Serve.slowly (Duration.ofSeconds 4) (["abc", "def"].map (piece => Net.Step.Says piece.utf8))
+    ],
+    -- It didn't wait: with some of the body there, or all, nothing is said first.
+    [Net.Step.Says (head ++ "abc").utf8, Net.Step.Says "def".utf8],
+    [Net.Step.Says (head ++ "abcdef").utf8],
+    [Net.Step.Says (head.replace "HTTP/1.1" "HTTP/1.0").utf8, Net.Step.Says "abcdef".utf8]
+  ]
+  (run.ended, run.heard)
+    == (
+      Ok (),
+      [
+        go ++ Http.Tests.Serve.hi,
+        go ++ Http.Tests.Serve.hi,
+        Http.Tests.Serve.hi,
+        Http.Tests.Serve.hi,
+        Http.Tests.Serve.hi
+      ]
+    )
+test "Http.serve: a caller who asks first and is refused by the head alone isn't told to go on" :=
+  let asking := (rest: Text) =>
+    [Net.Step.Says "POST /hello HTTP/1.1\r\nHost: a\r\n${rest}\r\n\r\n".utf8, Net.Step.HangsUp]
+  let run := Http.Tests.Serve.run [
+    asking "Expect: 100-continue\r\nContent-Length: 9999999",
+    asking "Expect: 100-continue\r\nContent-Length: x",
+    asking "Expect: something-else\r\nContent-Length: 3",
+    [Net.Step.Says Http.Tests.Serve.hello.utf8]
+  ]
+  Http.Tests.Serve.statuses run
+    == ["HTTP/1.1 413 Content Too Large", "HTTP/1.1 400 Bad Request", "HTTP/1.1 417 Expectation Failed",
+      "HTTP/1.1 200 OK"]
+test "Http.serve: told to go on, a caller who sends nothing gets a 408, and one that can't be told is closed" :=
+  let asks :=
+    [Net.Step.Says "POST /hello HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 6\r\n\r\n".utf8]
+  let silent := Http.Tests.Serve.run [asks]
+  let gone := Http.Tests.Serve.run [asks, [Net.Step.Says Http.Tests.Serve.hello.utf8]] (send := Some Net.Error.PeerGone)
+  (silent.heard.map (.startsWith "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 408 "), silent.millis) == ([True], 31000)
+    ∧ (gone.ended, gone.open) == (Ok (), [False, False])
 test "Http.serve: a caller who goes on sending slowly after the answer is left after a second" :=
   let chatter := Http.Tests.Serve.slowly (Duration.ofMillis 300) (List.replicate 50 (Net.Step.Says "x".utf8))
   let run := Http.Tests.Serve.run [
