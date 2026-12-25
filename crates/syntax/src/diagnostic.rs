@@ -342,6 +342,8 @@ impl MissingCases {
 /// A goal as data: what its label shows, each part printed alone.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GoalData {
+    /// The declaration the goal is in, as the message names it.
+    pub owner: String,
     pub hypotheses: Vec<Hypothesis>,
     /// What the arm's variables are known not to be (`m ≠ 5`), listed
     /// between the hypotheses and the target. They are facts of the arms

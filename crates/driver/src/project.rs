@@ -9,7 +9,7 @@ use std::sync::Mutex;
 
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_elab::project::{
-    Edge, FileSketch, KeyKind, PlanNamespace, SourceUnit, plan_theorems,
+    Edge, FileSketch, KeyKind, NotATheorem, PlanNamespace, SourceUnit, plan_theorems,
 };
 use stitchwort_syntax::ast::{Decl, Module, NamespaceDecl};
 use stitchwort_syntax::{
@@ -317,23 +317,8 @@ impl Session {
                     }
                 })
                 .collect();
-            let plan = plan_theorems(&syntax, only).map_err(|diagnostics| {
-                let named = only.len();
-                nothing_checked(diagnostics, named)
-                    .into_iter()
-                    .map(|mut diagnostic| {
-                        if let Some(full) = only.iter().find(|full| {
-                            diagnostic
-                                .message
-                                .starts_with(&format!("there's no theorem `{full}`"))
-                        }) && let Some(hint) = only_takes_theorems_hint(full, analysis)
-                        {
-                            diagnostic = diagnostic.with_note(hint);
-                        }
-                        diagnostic
-                    })
-                    .collect::<Vec<_>>()
-            })?;
+            let plan = plan_theorems(&syntax, only)
+                .map_err(|unknown| only_errors(unknown, only.len(), analysis))?;
             self.elab.options.skip_theorems = plan.skip;
             counted = Some(TheoremCount {
                 checked: plan.checked,
@@ -1048,6 +1033,18 @@ pub(crate) fn nothing_checked(mut errors: Vec<Diagnostic>, named: usize) -> Vec<
         );
     }
     errors
+}
+
+/// What `--only` reports for the names that aren't theorems, of the `named`
+/// given: why each isn't.
+fn only_errors(unknown: Vec<NotATheorem>, named: usize, analysis: &Analysis) -> Vec<Diagnostic> {
+    let errors = (unknown.into_iter())
+        .map(|not| match only_takes_theorems_hint(&not.name, analysis) {
+            Some(hint) if not.undeclared => not.error.with_note(hint),
+            _ => not.error,
+        })
+        .collect();
+    nothing_checked(errors, named)
 }
 
 /// A hint for `E-UNKNOWN-THEOREM`: `name` is a namespace, or a prefix of
