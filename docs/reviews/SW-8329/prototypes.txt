@@ -1,0 +1,63 @@
+== no wait, idle 20
+tries 3, 2 copies: 0 of 400 ran out, 121 conflicts; median 8.1, 99th 81.7, longest 196.7 ms
+tries 3, 4 copies: 61 of 800 ran out, 686 conflicts; median 10.4, 99th 27.8, longest 33.1 ms
+tries 3, 8 copies: 682 of 1600 ran out, 2928 conflicts; median 22.1, 99th 117.1, longest 373.7 ms
+tries 3, 4 copies apart: 0 of 800 ran out, 0 conflicts; median 7.7, 99th 15.7, longest 20.0 ms
+tries 10, 2 copies: 0 of 400 ran out, 100 conflicts; median 7.6, 99th 20.7, longest 25.7 ms
+tries 10, 4 copies: 0 of 800 ran out, 763 conflicts; median 10.8, 99th 37.7, longest 49.4 ms
+tries 10, 8 copies: 218 of 1600 ran out, 5401 conflicts; median 23.8, 99th 246.8, longest 430.5 ms
+tries 10, 4 copies apart: 0 of 800 ran out, 0 conflicts; median 7.6, 99th 16.3, longest 19.0 ms
+tries 20, 2 copies: 0 of 400 ran out, 95 conflicts; median 7.3, 99th 21.2, longest 24.7 ms
+tries 20, 4 copies: 0 of 800 ran out, 758 conflicts; median 10.0, 99th 50.8, longest 64.8 ms
+tries 20, 8 copies: 40 of 1600 ran out, 6179 conflicts; median 22.7, 99th 203.1, longest 657.0 ms
+tries 20, 4 copies apart: 0 of 800 ran out, 0 conflicts; median 7.4, 99th 45.7, longest 160.4 ms
+== waits from the first conflict on (the longest wait and the first, in units of 100 us, and the tries: 160002010 is 16 ms, 2 ms, 10 tries), idle 20
+tries 160002010, 2 copies: 0 of 400 ran out, 111 conflicts; median 7.2, 99th 105.3, longest 253.6 ms
+tries 160002010, 4 copies: 2 of 800 ran out, 889 conflicts; median 13.0, 99th 119.6, longest 193.0 ms
+tries 160002010, 8 copies: 81 of 1600 ran out, 4269 conflicts; median 22.4, 99th 147.5, longest 178.1 ms
+tries 160002010, 4 copies apart: 0 of 800 ran out, 0 conflicts; median 7.0, 99th 15.8, longest 25.4 ms
+tries 320004010, 2 copies: 0 of 400 ran out, 101 conflicts; median 6.8, 99th 23.6, longest 30.3 ms
+tries 320004010, 4 copies: 0 of 800 ran out, 941 conflicts; median 14.5, 99th 173.4, longest 215.0 ms
+tries 320004010, 8 copies: 67 of 1600 ran out, 3962 conflicts; median 24.6, 99th 230.7, longest 537.2 ms
+tries 320004010, 4 copies apart: 0 of 800 ran out, 0 conflicts; median 8.7, 99th 21.9, longest 50.1 ms
+tries 160002020, 2 copies: 0 of 400 ran out, 129 conflicts; median 9.7, 99th 77.0, longest 234.1 ms
+tries 160002020, 4 copies: 1 of 800 ran out, 1299 conflicts; median 19.6, 99th 210.8, longest 329.8 ms
+tries 160002020, 8 copies: 18 of 1600 ran out, 6255 conflicts; median 40.5, 99th 331.8, longest 746.3 ms
+tries 160002020, 4 copies apart: 0 of 800 ran out, 0 conflicts; median 13.2, 99th 201.1, longest 304.0 ms
+
+== the same, never idle, 300 transactions a copy
+tries 160002010, 2 copies: 17 of 600 ran out, 333 conflicts; median 6.9, 99th 120.1, longest 133.7 ms
+tries 160002010, 4 copies: 95 of 1200 ran out, 1876 conflicts; median 7.0, 99th 141.0, longest 191.2 ms
+tries 160002010, 8 copies: 418 of 2400 ran out, 7623 conflicts; median 11.0, 99th 158.0, longest 493.9 ms
+tries 160002010, 4 copies apart: 0 of 1200 ran out, 0 conflicts; median 10.0, 99th 22.1, longest 196.7 ms
+tries 320004010, 2 copies: 8 of 600 ran out, 218 conflicts; median 6.9, 99th 194.6, longest 246.6 ms
+tries 320004010, 4 copies: 58 of 1200 ran out, 1290 conflicts; median 7.0, 99th 207.6, longest 535.0 ms
+tries 320004010, 8 copies: 273 of 2400 ran out, 5600 conflicts; median 7.9, 99th 225.6, longest 566.9 ms
+tries 320004010, 4 copies apart: 0 of 1200 ran out, 0 conflicts; median 9.9, 99th 18.6, longest 30.0 ms
+tries 640008010, 2 copies: 8 of 600 ran out, 117 conflicts; median 6.1, 99th 260.5, longest 502.7 ms
+tries 640008010, 4 copies: 39 of 1200 ran out, 701 conflicts; median 6.0, 99th 323.8, longest 623.1 ms
+tries 640008010, 8 copies: 175 of 2400 ran out, 3827 conflicts; median 7.2, 99th 351.1, longest 583.8 ms
+tries 640008010, 4 copies apart: 0 of 1200 ran out, 0 conflicts; median 9.3, 99th 19.9, longest 23.1 ms
+tries 160002020, 2 copies: 4 of 600 ran out, 222 conflicts; median 6.1, 99th 161.9, longest 270.6 ms
+tries 160002020, 4 copies: 19 of 1200 ran out, 1874 conflicts; median 7.0, 99th 287.0, longest 672.4 ms
+tries 160002020, 8 copies: 109 of 2400 ran out, 8059 conflicts; median 8.0, 99th 323.3, longest 679.1 ms
+tries 160002020, 4 copies apart: 0 of 1200 ran out, 0 conflicts; median 9.1, 99th 74.9, longest 184.0 ms
+tries 320004020, 2 copies: 2 of 600 ran out, 237 conflicts; median 6.9, 99th 172.1, longest 583.2 ms
+tries 320004020, 4 copies: 9 of 1200 ran out, 1298 conflicts; median 7.0, 99th 361.9, longest 543.0 ms
+tries 320004020, 8 copies: 57 of 2400 ran out, 5595 conflicts; median 7.5, 99th 424.7, longest 692.8 ms
+tries 320004020, 4 copies apart: 0 of 1200 ran out, 0 conflicts; median 11.0, 99th 21.7, longest 27.0 ms
+tries 1280016010, 2 copies: 4 of 600 ran out, 92 conflicts; median 6.8, 99th 326.5, longest 910.7 ms
+
+== no wait, never idle, 300 transactions a copy
+tries 3, 2 copies: 102 of 600 ran out, 351 conflicts; median 7.0, 99th 29.2, longest 37.0 ms
+tries 3, 4 copies: 495 of 1200 ran out, 1590 conflicts; median 11.9, 99th 49.1, longest 77.5 ms
+tries 3, 8 copies: 1478 of 2400 ran out, 4697 conflicts; median 20.1, 99th 44.2, longest 218.4 ms
+tries 3, 4 copies apart: 0 of 1200 ran out, 0 conflicts; median 9.5, 99th 20.0, longest 27.9 ms
+tries 10, 2 copies: 31 of 600 ran out, 419 conflicts; median 6.1, 99th 69.4, longest 89.9 ms
+tries 10, 4 copies: 208 of 1200 ran out, 2507 conflicts; median 8.8, 99th 99.5, longest 105.5 ms
+tries 10, 8 copies: 763 of 2400 ran out, 9133 conflicts; median 10.1, 99th 100.0, longest 119.6 ms
+tries 10, 4 copies apart: 0 of 1200 ran out, 0 conflicts; median 10.1, 99th 18.7, longest 19.1 ms
+tries 20, 2 copies: 11 of 600 ran out, 362 conflicts; median 6.0, 99th 126.0, longest 145.1 ms
+tries 20, 4 copies: 110 of 1200 ran out, 2937 conflicts; median 7.0, 99th 185.4, longest 202.1 ms
+tries 20, 8 copies: 347 of 2400 ran out, 9987 conflicts; median 7.5, 99th 188.0, longest 501.9 ms
+tries 20, 4 copies apart: 0 of 1200 ran out, 0 conflicts; median 10.0, 99th 18.0, longest 24.0 ms

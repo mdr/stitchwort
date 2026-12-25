@@ -14,7 +14,7 @@ Printed [before](beside-before.txt) and [after](beside-after.txt), on PostgreSQL
 | The same with `on delete cascade`, `set null` | The delete changes the other table's rows | nothing said of it | a note |
 | The same from another schema | As the first | not mentioned at all | a note |
 | A child table (`inherits`), known to the schema or not | A read gives its rows too, two with one key; a delete takes them from both | the service starts | a stop, which `accepted` passes |
-| A partitioned `bookings` | No doubles, and a taken key is a 409 | a stop: not a plain table | the same stop, with its reason |
+| A partitioned `bookings` | No doubles, and a taken key is a 409 | a stop: not a plain table | the same stop, with its reason (since [SW-8342](../SW-8342/README.md) it is compared as a plain one) |
 | A generated column, stored, or virtual and never null | An insert its expression fails for is a 500 | nothing said of it | a note |
 | A generated column, virtual, that may be null | Nothing: an insert doesn't work it out | | no more is said |
 | A column of a domain whose check refuses null, or its default | Every insert is a 500 (23514) | nothing said of it | a note that says every insert will fail; for a default, that it will if the check refuses it |
