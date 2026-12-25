@@ -146,6 +146,59 @@ def main(): {IO} () :=
     });
 }
 
+/// A state under eight abilities that only stop: the mappings of its nine
+/// abilities are read, though each names its rest's twice (SW-8257).
+#[test]
+fn a_state_among_nine_abilities_is_removed() {
+    use std::fmt::Write;
+    let mut source = String::from("import Std (Empty, IO, Nat, State)\n");
+    let (mut row, mut tests) = (String::new(), String::new());
+    let mut run = String::from("State.eval 0 (() => loop 20 0)");
+    for i in 0..8 {
+        write!(
+            source,
+            r#"
+ability E{i} where
+  stop{i}: Nat → {{E{i}}} Empty
+
+def caught{i} (prog: () → {{E{i} | e}} Nat): {{e}} Nat :=
+  handle prog() with
+    | return x => x
+    | E{i}.stop{i} n, _ => 100{i} + n
+"#
+        )
+        .expect("writes");
+        write!(row, "E{i}, ").expect("writes");
+        writeln!(
+            tests,
+            "    let _ := if s == {} then Empty.absurd (E{i}.stop{i} s) else 0",
+            13 + i
+        )
+        .expect("writes");
+        run = format!("caught{i} (() => {run})");
+    }
+    write!(
+        source,
+        r#"
+def loop: Nat → Nat → {{{row}State Nat}} Nat
+  | 0, acc => acc
+  | Succ n, acc =>
+    State.modify (s => s + 1)
+    let s := State.get ()
+{tests}    loop n (acc + s)
+
+def main(): {{IO}} () :=
+  IO.print "${{{run}}}"
+"#
+    )
+    .expect("writes");
+    agrees(&source, "1013\n", true);
+    with_stack(STACK, move || {
+        let (program, _) = lowered(&mut session(&source), true, true);
+        assert!(has_twin(&program, "loop"), "`loop` runs under the state");
+    });
+}
+
 /// How many handler twins `program` has.
 fn twins(program: &Program) -> usize {
     (program.globals.iter())

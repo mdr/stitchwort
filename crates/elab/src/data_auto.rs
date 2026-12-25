@@ -117,7 +117,11 @@ pub(crate) fn data_app(cx: &mut Ctx, d: DataId, args: &[Arg]) -> Result<(Term, V
         .take_while(|a| matches!(a, Arg::Explicit(_) | Arg::Named(..)))
         .filter(|a| matches!(a, Arg::Explicit(_)))
         .count();
-    if given < needed {
+    // In a search pattern, a type written with none or only the first of its
+    // arguments is the type at any others: `Sql.Total` is `Sql.Total _ _`.
+    let searching = cx.e.decl.search_rows.borrow().is_some();
+    let open = searching && given == args.len();
+    if given < needed && !open {
         return Err(cx.error(
             "E-ARITY",
             format!("`{}` needs {needed} argument(s)", data.name()),
@@ -174,6 +178,7 @@ pub(crate) fn data_app(cx: &mut Ctx, d: DataId, args: &[Arg]) -> Result<(Term, V
                     check(cx, value, &ty)?
                 }
                 Some(Arg::Named(name, _)) => return Err(misplaced_named(cx, d, name)),
+                None if open => check(cx, &Expr::Hole(cx.span), &ty)?,
                 _ => return Err(cx.error("E-ARITY", "data type parameters are explicit", "here")),
             }
         };

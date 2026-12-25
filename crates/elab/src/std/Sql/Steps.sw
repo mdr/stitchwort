@@ -93,9 +93,10 @@ def Sql.Stepping.StepsWithClock [e: Effects] (failing: Bool)
 --| the database, `Fail` and one `Throw`, as the body of a transaction does;
 --| [`Sql.StepsWithClock`] is the same for one that reads the clock too.
 --|
---| Whatever only reads keeps every rule this way: each step is a read, and
---| its proof takes what a read finds and goes on, `now way kept => …`, to
---| `byComputing` at the program's end. [`Sql.Steps.flatMap`],
+--| Whatever only reads keeps every rule this way, and [`Sql.OnlyReads`] has the
+--| line that proves it: `cases` follows the reads and the branches. By hand,
+--| each step is a read, and its proof takes what a read finds and goes on,
+--| `now way kept => …`, to `byComputing` at the program's end. [`Sql.Steps.flatMap`],
 --| [`Sql.Steps.map`], [`Sql.Steps.filterMap`], [`Sql.Steps.forEach`] and
 --| [`Sql.Steps.foldLeft`] take a loop at one go, asking the same of what it
 --| does with one element, `flatMapThen` and its like are for a loop the

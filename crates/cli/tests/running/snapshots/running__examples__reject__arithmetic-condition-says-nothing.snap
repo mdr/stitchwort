@@ -1,0 +1,122 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `n ≤ 6`
+   ╭─[ reject/arithmetic-condition-says-nothing.sw:9:67 ]
+   │
+ 9 │ def equation (n: Nat) (use: n ≤ 6 → Bool): Bool := n == 5 && use (arithmetic)
+   │                                                                   ─────┬────  
+   │                                                                        ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: facts: none in scope
+   │ 
+   │ Note 2: atoms: `n`
+   │ 
+   │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 7
+   │ 
+   │ Note 4: the left side, `n == 5`, is a `Bool` here, which tells `arithmetic` nothing: write it with `=` instead of `==`, and the right side knows it
+───╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `n ≤ 6`
+    ╭─[ reject/arithmetic-condition-says-nothing.sw:11:69 ]
+    │
+ 11 │ def negated (n: Nat) (use: n ≤ 6 → Bool): Bool := !(7 <= n) && use (arithmetic)
+    │                                                                     ─────┬────  
+    │                                                                          ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: none in scope
+    │ 
+    │ Note 2: atoms: `n`
+    │ 
+    │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 7
+    │ 
+    │ Note 4: the left side, `!(7 <= n)`, is a `Bool` here, which tells `arithmetic` nothing: write the left side as the opposite test, such as `a >= b` for `!(a < b)`
+────╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `n ≤ 6`
+    ╭─[ reject/arithmetic-condition-says-nothing.sw:13:64 ]
+    │
+ 13 │ def call (n: Nat) (use: n ≤ 6 → Bool): Bool := small n && use (arithmetic)
+    │                                                                ─────┬────  
+    │                                                                     ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: none in scope
+    │ 
+    │ Note 2: atoms: `n`
+    │ 
+    │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 7
+    │ 
+    │ Note 4: the left side, `small n`, is a `Bool` here, which tells `arithmetic` nothing: test it on its own, `if h: small n then … else …`, whose branches know it as `h`
+────╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `1 ≤ n`
+    ╭─[ reject/arithmetic-condition-says-nothing.sw:15:65 ]
+    │
+ 15 │ def orElse (n: Nat) (use: 1 ≤ n → Bool): Bool := n == 0 || use (arithmetic)
+    │                                                                 ─────┬────  
+    │                                                                      ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: none in scope
+    │ 
+    │ Note 2: atoms: `n`
+    │ 
+    │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 0
+    │ 
+    │ Note 4: the left side, `n == 0`, is a `Bool` here, which tells `arithmetic` nothing: write it with `=` instead of `==`, and the right side knows it
+────╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `n ≤ 6`
+    ╭─[ reject/arithmetic-condition-says-nothing.sw:17:69 ]
+    │
+ 17 │ def named (n: Nat) (use: n ≤ 6 → Bool): Nat := if h: n <= 5 && use (arithmetic) then 1 else 0
+    │                                                                     ─────┬────  
+    │                                                                          ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: none in scope
+    │ 
+    │ Note 2: atoms: `n`
+    │ 
+    │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 7
+    │ 
+    │ Note 4: `arithmetic` doesn't know the left side, `n <= 5`: each side of a named condition is a proposition on its own; leave out the name, where no branch uses it (`if n <= 5 && …`: the right side then knows the left, and so does the `then` branch), or nest, which keeps the name: `if h: n <= 5 then (if k: … then … else …) else …`
+────╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `n ≤ 6`
+    ╭─[ reject/arithmetic-condition-says-nothing.sw:19:77 ]
+    │
+ 19 │ def namedEquation (n: Nat) (use: n ≤ 6 → Bool): Nat := if h: n == 5 && use (arithmetic) then 1 else 0
+    │                                                                             ─────┬────  
+    │                                                                                  ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: none in scope
+    │ 
+    │ Note 2: atoms: `n`
+    │ 
+    │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 7
+    │ 
+    │ Note 4: `arithmetic` doesn't know the left side, `n == 5`: each side of a named condition is a proposition on its own; test one side at a time, each in an `if` of its own, which keeps the names
+────╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `n ≤ 6`
+    ╭─[ reject/arithmetic-condition-says-nothing.sw:23:21 ]
+    │
+ 23 │   same == 5 && use (arithmetic)
+    │                     ─────┬────  
+    │                          ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: none in scope
+    │ 
+    │ Note 2: atoms: `n`
+    │ 
+    │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 7
+    │ 
+    │ Note 4: the left side, `same == 5`, is a `Bool` here, which tells `arithmetic` nothing: write it with `=` instead of `==`, and the right side knows it
+────╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `n ≤ 6`
+    ╭─[ reject/arithmetic-condition-says-nothing.sw:25:79 ]
+    │
+ 25 │ def unrelated (n: Nat) (flag: Bool) (use: n ≤ 6 → Bool): Bool := flag && use (arithmetic)
+    │                                                                               ─────┬────  
+    │                                                                                    ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: none in scope
+    │ 
+    │ Note 2: atoms: `n`
+    │ 
+    │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 7
+────╯

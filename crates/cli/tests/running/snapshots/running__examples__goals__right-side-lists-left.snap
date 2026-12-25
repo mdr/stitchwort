@@ -1,0 +1,24 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `small`
+   ╭─[ goals/right-side-lists-left.sw:5:63 ]
+   │
+ 5 │ def small (n: Nat) (use: n ≤ 6 → Bool): Bool := n <= 5 && use ?
+   │                                                               ┬  
+   │                                                               ╰── n: Nat
+   │                                                                   use: n ≤ 6 → Bool
+   │                                                                   _: n ≤ 5
+   │                                                                   ⊢ n ≤ 6
+───╯
+[GOAL] Goal: in `large`
+   ╭─[ goals/right-side-lists-left.sw:7:63 ]
+   │
+ 7 │ def large (n: Nat) (use: n ≤ 6 → Bool): Bool := 7 <= n || use ?
+   │                                                               ┬  
+   │                                                               ╰── n: Nat
+   │                                                                   use: n ≤ 6 → Bool
+   │                                                                   _: ¬(7 ≤ n)
+   │                                                                   ⊢ n ≤ 6
+───╯

@@ -439,3 +439,61 @@ theorem List.sumFilter ∀ (xs: List Nat) (p: Nat → Bool):
               Eq.cong (t => Nat.keepIf x (p x) + t) (List.sumFilter xs p)
             _ = xs.foldLeft (x.keepIf (p x)) (acc x => acc + x.keepIf (p x)) :=
               Eq.flipped (List.sumByCons xs x (x => Nat.keepIf x (p x))))
+
+--| Adding up only some of the elements comes to no more.
+theorem List.sumByFilterLe ∀ (xs: List a) (keep: a → Bool) (f: a → Nat): (xs.filter keep).sumBy f ≤ xs.sumBy f :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      let rests := List.sumByFilterLe rest keep f
+      match keep x with
+        | True => rewrite List.sumByCons (rest.filter keep) x f, List.sumByCons rest x f then arithmetic
+        | False => rewrite List.sumByCons rest x f then arithmetic
+
+--| The sum over what a filter keeps and the sum over what it drops are the whole sum.
+theorem List.sumByFilterSplit ∀ (xs: List a) (keep: a → Bool) (f: a → Nat):
+    (xs.filter keep).sumBy f + (xs.filter (x => !(keep x))).sumBy f = xs.sumBy f :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      let rests := List.sumByFilterSplit rest keep f
+      match keep x with
+        | True => rewrite List.sumByCons (rest.filter keep) x f, List.sumByCons rest x f then arithmetic
+        | False => rewrite List.sumByCons (rest.filter (x => !(keep x))) x f, List.sumByCons rest x f then arithmetic
+
+--| Changing the elements `which` picks changes the sum by theirs: what they came
+--| to before goes, and what they come to after takes its place.
+theorem List.sumByMapIf ∀ (xs: List a) (which: a → Bool) (change: a → a) (f: a → Nat):
+    (xs.map (x => if which x then change x else x)).sumBy f + (xs.filter which).sumBy f
+      = xs.sumBy f + (xs.filter which).sumBy (x => f (change x)) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      let rests := List.sumByMapIf rest which change f
+      match which x with
+        | True =>
+          rewrite List.sumByCons (rest.map (x => if which x then change x else x)) (change x) f,
+              List.sumByCons (rest.filter which) x f,
+              List.sumByCons rest x f,
+              List.sumByCons (rest.filter which) x (f ∘ change) then
+            arithmetic
+        | False =>
+          rewrite List.sumByCons (rest.map (x => if which x then change x else x)) x f, List.sumByCons rest x f then
+            arithmetic
+
+--| A change that leaves what is added up as it was leaves the sum.
+theorem List.sumByMapSame ∀ (xs: List a) (change: a → a) (f: a → Nat)
+    (same: ∀ (x ∈ xs) => f (change x) = f x):
+    (xs.map change).sumBy f = xs.sumBy f :=
+  rewrite List.sumByMap xs f change then List.sumByCongMem xs (f ∘ change) f same
+
+--| [`List.sumByMapSame`] where only the elements `which` picks are changed: the
+--| sum over the rows a database's update leaves, when it changes nothing that is
+--| added up.
+theorem List.sumByMapIfSame ∀ (xs: List a) (which: a → Bool) (change: a → a) (f: a → Nat)
+    (same: ∀ (x ∈ xs) => f (change x) = f x):
+    (xs.map (x => if which x then change x else x)).sumBy f = xs.sumBy f :=
+  List.sumByMapSame xs _ f (x member =>
+    match which x with
+      | True => same x member
+      | False => byComputing)

@@ -1,0 +1,15 @@
+9 101 generic own
+9 102 states cross
+9 103 coin states
+9 104 library cross
+9 105 answer generic
+9 106 value library
+9 107 counter states
+9 108 outside cross
+9 109 outside generic
+9 110 middle own
+9 111 cross own answer
+9 112 same states
+9 113 coin generic
+9 114 kept cross
+9 115 states generic library

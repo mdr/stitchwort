@@ -258,11 +258,15 @@ def Sql.Migrate.neverNullBy: Text :=
 --| `false`, or, where its type makes it so, what would undo that
 --| ([`Sql.Migrate.neverNullBy`]). A column with no default of its own
 --| has its type's, if that has one, as a domain can. Each is sorted by name, so the
---| answer doesn't depend on the order things were made in.
+--| answer doesn't depend on the order things were made in. A partition is
+--| a relation of the kind `partition`, and a reference to a partitioned
+--| table is one constraint, without the one PostgreSQL adds for each
+--| partition. A relation's last cell names the tables it inherits from,
+--| and a generated column's identity is `s`, stored, or `v`, virtual.
 def Sql.Migrate.catalogueQueries: List Text := [
-  "select c.relname, c.relkind::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p', 'f') and c.relname <> 'stitchwort_migrations' order by c.relname",
-  "select c.relname, a.attname, a.atttypid::text, format_type(a.atttypid, a.atttypmod), coalesce(${Sql.Migrate.neverNullBy}, a.attnotnull::text), a.attidentity::text, coalesce((select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d where d.adrelid = a.attrelid and d.adnum = a.attnum), t.typdefault, '') from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and c.relname <> 'stitchwort_migrations' order by c.relname, a.attnum",
-  "select r.relname, con.conname, con.contype::text, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.conkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.conrelid and a.attnum = k.num), ''), coalesce(f.relname, ''), coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.confkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.confrelid and a.attnum = k.num), ''), con.confdeltype::text, con.confupdtype::text, con.condeferrable::text, pg_get_constraintdef(con.oid) from pg_constraint con join pg_class r on r.oid = con.conrelid join pg_namespace n on n.oid = r.relnamespace left join pg_class f on f.oid = con.confrelid where n.nspname = 'public' and r.relname <> 'stitchwort_migrations' order by r.relname, con.contype, 4, con.conname",
+  "select c.relname, case when c.relispartition and c.relkind in ('r', 'p') then 'partition' else c.relkind::text end, coalesce((select string_agg(p.relname, ',' order by p.relname) from pg_inherits i join pg_class p on p.oid = i.inhparent where i.inhrelid = c.oid and not c.relispartition), '') from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p', 'f') and c.relname <> 'stitchwort_migrations' order by c.relname",
+  "select c.relname, a.attname, a.atttypid::text, format_type(a.atttypid, a.atttypmod), coalesce(${Sql.Migrate.neverNullBy}, a.attnotnull::text), a.attidentity::text || a.attgenerated::text, coalesce((select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d where d.adrelid = a.attrelid and d.adnum = a.attnum), t.typdefault, '') from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'p') and a.attnum > 0 and not a.attisdropped and c.relname <> 'stitchwort_migrations' order by c.relname, a.attnum",
+  "select r.relname, con.conname, con.contype::text, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.conkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.conrelid and a.attnum = k.num), ''), coalesce(f.relname, ''), coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.confkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.confrelid and a.attnum = k.num), ''), con.confdeltype::text, con.confupdtype::text, con.condeferrable::text, pg_get_constraintdef(con.oid) from pg_constraint con join pg_class r on r.oid = con.conrelid join pg_namespace n on n.oid = r.relnamespace left join pg_class f on f.oid = con.confrelid where n.nspname = 'public' and (con.conparentid = 0 or f.oid is null or not f.relispartition) and r.relname <> 'stitchwort_migrations' order by r.relname, con.contype, 4, con.conname",
   "select r.relname, i.relname, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(ix.indkey::int2[]) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = ix.indrelid and a.attnum = k.num where k.ord <= ix.indnkeyatts), ''), (ix.indpred is not null or ix.indexprs is not null)::text, exists (select 1 from pg_constraint con where con.conindid = ix.indexrelid)::text, ix.indnullsnotdistinct::text, ix.indisvalid::text, coalesce((select string_agg(o.collname, ',') from unnest(ix.indcollation::oid[]) as l(id) join pg_collation o on o.oid = l.id where not o.collisdeterministic), '') from pg_index ix join pg_class i on i.oid = ix.indexrelid join pg_class r on r.oid = ix.indrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and ix.indisunique and r.relname <> 'stitchwort_migrations' order by r.relname, 3, i.relname",
   "select r.relname, t.tgname from pg_trigger t join pg_class r on r.oid = t.tgrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and not t.tgisinternal and r.relname <> 'stitchwort_migrations' order by r.relname, t.tgname"
 ]
@@ -356,8 +360,9 @@ def Sql.Migrate.part (name: Text): (row: List (Option Text)) → Sql.Migrate.Par
   | _ =>
     { key = [], unique = [], references = [], checks = [], unsaid = ["${name}: a constraint's row was not understood"] }
 
---| Whether a column's last two cells (its identity, `a`, `d` or empty,
---| and its default's text) say the database numbers it and refuses a
+--| Whether a column's last two cells (its identity, `a`, `d` or empty, or
+--| for a generated column `s`, stored, or `v`, virtual; and its default's
+--| text) say the database numbers it and refuses a
 --| number that is given: `generated always as identity` only.
 def Sql.Migrate.isMade: (numbering: List (Option Text)) → Bool := matches | [Some "a", .._]
 
@@ -457,21 +462,77 @@ def Sql.Migrate.Catalogue.table (catalogue: Sql.Migrate.Catalogue) (name: Text):
     columns.flatMap .snd ++ constraints.flatMap .unsaid ++ indexes.flatMap .snd ++ triggers
   )
 
---| The schema a catalogue holds, with what it can't say.
+--| The columns, as (table, column, stored), that the database computes
+--| from the row's others.
+def Sql.Migrate.Catalogue.generated (catalogue: Sql.Migrate.Catalogue): List (Text, Text, Bool) :=
+  catalogue.columns.filterMap (match some
+    | [Some table, Some column, _, _, _, Some "s", .._] => (table, column, True)
+    | [Some table, Some column, _, _, _, Some "v", .._] => (table, column, False))
+
+--| Why a generated column is left out of the schema, and what can be done.
+def Sql.Migrate.leftOut (table column: Text) (stored: Bool): Text :=
+  let ordinary :=
+    if stored then "`alter table ${table} alter column ${column} drop expression` in a migration"
+    else "in a migration, drop it and add it again without `generated`"
+  "${table}.${column} is generated by the database: the column is left out\n  the library's writes give every column of a table, and the database refuses a value for this one. So a program can't read it either: work it out from the columns it is made of. Or make it an ordinary column (${ordinary}) and let the program write it\n  a program that reads it today finds it gone once this file is written again: its table value is refused, since the column is not in the schema"
+
+--| A table without what it says of its generated `columns`, and that in
+--| words: a unique constraint or a reference that one is in.
+def Sql.Schema.Table.without (table: Sql.Schema.Table) (columns: List Text): (Sql.Schema.Table, List Text) :=
+  let holds := (names: List Text) => names.any (name => name ∈ columns)
+  let rule := (what: Text) =>
+    "${table.name}: ${what}, a generated column, and is left out\n  no table value can say it, so a service stops at its start for it. Drop it by a migration, or accept that stop, and then a write it refuses fails (a 500) and saves nothing"
+  (
+    { table |
+      unique = table.unique.filter (names => !(holds names)),
+      references = table.references.filter (reference => reference.column ∉ columns)
+    },
+    [
+      for names in table.unique, if holds names => rule
+        "that (${names.joinWith ", "}) is unique is about ${(names.filter (name => name ∈ columns)).joinWith ", "}",
+      for reference in table.references, if reference.column ∈ columns => rule
+        "the reference to ${reference.target} is from ${reference.column}"
+    ]
+  )
+
+--| What is said of a table that inherits from others.
+def Sql.Migrate.heir (name: Text) (parents: List Text): Text :=
+  let from := parents.joinWith ", "
+  let parted := (parents.map (parent => "`alter table ${name} no inherit ${parent}`")).joinWith " and "
+  "${name} inherits from ${from}: it is written as a table of its own\n  a read of ${from} gives its rows too, which the model doesn't know, so a service with ${from} in its schema stops at its start. ${parted}, in a migration, parts them, and keeps the tables and their rows"
+
+--| The schema a catalogue holds, with what it can't say. A column the
+--| database generates is left out ([`Sql.Migrate.leftOut`]).
 def Sql.Migrate.Catalogue.read (catalogue: Sql.Migrate.Catalogue): Sql.Migrate.Read :=
+  let isPartition := (table: Option Text) => catalogue.relations.any (.take 2 == [table, Some "partition"])
+  let whole := { catalogue | columns = catalogue.columns.filter (row => !(row.head.any isPartition)) }
+  let generated := whole.generated
+  let given := { whole |
+    columns = whole.columns.filter (row =>
+      !(generated.any ((table, column, _) => row.take 2 == [Some table, Some column])))
+  }
   let relations := catalogue.relations.map (match
-    | [Some name, Some "r"] => (Some name, [])
-    | [Some name, Some "v"] => (None, ["${name} is a view"])
-    | [Some name, Some "m"] => (None, ["${name} is a materialized view"])
-    | [Some name, Some "p"] => (None, ["${name} is a partitioned table"])
-    | [Some name, Some _] => (None, ["${name} is a foreign table"])
+    | [Some name, Some "r", Some parents] =>
+      (Some name, [if parents != "" => Sql.Migrate.heir name (Sql.Migrate.names parents)])
+    | [Some name, Some "r", .._] => (Some name, [])
+    | [Some name, Some "p", .._] =>
+      (Some name, ["${name} is a partitioned table: it is written as a plain one, without its partitions"])
+    -- Named with the table it is a partition of.
+    | [Some _, Some "partition", .._] => (None, [])
+    | [Some name, Some "v", .._] => (None, ["${name} is a view"])
+    | [Some name, Some "m", .._] => (None, ["${name} is a materialized view"])
+    | [Some name, Some _, .._] => (None, ["${name} is a foreign table"])
     | _ => (None, ["a relation's row was not understood"]))
-  let tables := (relations.filterMap .fst).map catalogue.table
+  let tables := (relations.filterMap .fst).map (name =>
+    let columns := generated.filter (.fst == name)
+    let (table, unsaid) := given.table name
+    let (table, dropped) := table.without (columns.map ((_, column, _) => column))
+    (table, columns.map ((_, column, stored) => Sql.Migrate.leftOut name column stored) ++ dropped ++ unsaid))
   {
     schema = { tables = tables.map .fst },
     unsaid = relations.flatMap .snd ++ tables.flatMap .snd,
-    unmet = catalogue.unmet,
-    byDomain = catalogue.byDomain
+    unmet = whole.unmet,
+    byDomain = whole.byDomain
   }
 
 --| A text as a Stitchwort text literal.
@@ -1119,6 +1180,42 @@ test "Sql.Migrate: a catalogue is read into a schema, and what it can't say is k
     ∧ read.unmet == []
     ∧ (read.source None ["made for a test"]).lines.take 4
       == ["-- made for a test", "--", "-- In the database and not said below:", "--   seen is a view"]
+
+test "Sql.Migrate: a partitioned table is written as a plain one, and its partitions are not" :=
+  let column := (table: Text) => [table, "id", "20", "bigint", "true", "", ""].map Some
+  let shape := (table: Text) => [table, "shape", "600", "point", "true", "", ""].map Some
+  let read :=
+    ({
+      relations = [["trips", "p"].map Some, ["trips_a", "partition"].map Some],
+      columns = [column "trips", shape "trips", column "trips_a", shape "trips_a"],
+      constraints = [],
+      indexes = [],
+      triggers = []
+    }: Sql.Migrate.Catalogue).read
+  read.schema.tables.map .name == ["trips"]
+    ∧ read.unmet == ["trips.shape"]
+    ∧ read.unsaid.take 1 == ["trips is a partitioned table: it is written as a plain one, without its partitions"]
+    ∧ !(read.unsaid.any (.contains "trips_a"))
+
+test "Sql.Migrate: a generated column is left out with the rules about it, and a child table is written, each said with why" :=
+  let column := (name made shown: Text) => ["trips", name, "20", "bigint", "true", made, shown].map Some
+  let unique := (name own: Text) => ["trips", name, "u", own, "", "", " ", " ", "false", "UNIQUE (${own})"].map Some
+  let read :=
+    ({
+      relations = [["old", "r", "trips"].map Some, ["trips", "r", ""].map Some],
+      columns = [column "id" "" "", column "twice" "s" "(id * 2)", column "half" "v" "(id / 2)"],
+      constraints = [unique "one" "id", unique "two" "id,twice"],
+      indexes = [],
+      triggers = []
+    }: Sql.Migrate.Catalogue).read
+  let said := (begins has: Text) => read.unsaid.any (line => line.startsWith begins && line.contains has)
+  read.schema.tables.map (table => (table.name, table.columns.map .name, table.unique))
+    == [("old", [], []), ("trips", ["id"], [["id"]])]
+    ∧ read.unsaid.length == 4
+    ∧ said "old inherits from trips: it is written as a table of its own\n" "`alter table old no inherit trips`"
+    ∧ said "trips.twice is generated by the database: the column is left out\n" "alter column twice drop expression"
+    ∧ said "trips.half is generated by the database: the column is left out\n" "drop it and add it again"
+    ∧ said "trips: that (id, twice) is unique is about twice, a generated column, and is left out\n" "accept that stop"
 
 test "Sql.Migrate: a column left out that a row must give is said to stop every insert, and one the database fills in isn't" :=
   let column := (name notNull made filled: Text) =>

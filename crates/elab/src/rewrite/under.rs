@@ -141,7 +141,7 @@ pub(super) fn sites(
         if error.borrow().is_some() {
             return Some(t.clone());
         }
-        if matches!(t, Term::Loc(..)) || !has_wanted_argument(t, keys) || mentions_bound(t, under) {
+        if matches!(t, Term::Loc(..)) || !worth_a_look(t, under, keys) || mentions_bound(t, under) {
             return None;
         }
         let mut state = state.borrow_mut();
@@ -196,29 +196,44 @@ pub(super) struct Keys {
 }
 
 impl Keys {
-    /// Whether `arg`, an argument in `cx`'s context, is a function that may
-    /// have an occurrence that uses its variable: a lambda with one inside
+    /// Whether `arg`, an argument under `under` binders of `cx`'s context, is a
+    /// function that may have an occurrence that uses its variable: a lambda with one inside
     /// (by key), or a function given fewer arguments than the left side's
     /// own head (`column lines` for `column lines ?c`), which applied to its
     /// variable could be one.
-    fn wanted(&self, arg: &Term) -> bool {
+    fn wanted(&self, arg: &Term, under: usize) -> bool {
         if is_lambda(arg) {
-            return has_bound_occurrence(arg, &self.computed);
+            return has_bound_occurrence(arg, under, &self.computed);
         }
         let (head, args) = arg.spine_icit();
         match (head, &self.written) {
             (Term::Def(f), Some(Key::Def(g, n))) => f == g && args.len() < *n,
-            (Term::Var(ix), Some(Key::Var(level, n))) => ix == level && args.len() < *n,
+            (Term::Var(ix), Some(Key::Var(rule_ix, n))) => {
+                *ix == rule_ix + under && args.len() < *n
+            }
             _ => false,
         }
     }
 }
 
-/// Whether `t` is a call with a function among its arguments that may have
-/// an occurrence inside ([`Keys::wanted`]): the cheap test first.
-fn has_wanted_argument(t: &Term, keys: &Keys) -> bool {
+/// Whether `t`, under `under` binders, is a call with a function among its
+/// arguments that may have an occurrence inside ([`Keys::wanted`]): the cheap
+/// test first.
+fn has_wanted_argument(t: &Term, under: usize, keys: &Keys) -> bool {
     let (head, args) = t.spine_icit();
-    matches!(head, Term::Def(_)) && args.iter().any(|(a, _)| keys.wanted(a))
+    matches!(head, Term::Def(_)) && args.iter().any(|(a, _)| keys.wanted(a, under))
+}
+
+/// Whether [`sites`] tries `t`, under `under` binders of the goal: only then
+/// is it copied into the goal's context, and the copies of a chain of n
+/// nested calls are quadratic in n.
+///
+/// The test at 0 leaves out most calls under a binder that a rule headed by
+/// a variable (a parameter, `run`) could rewrite: it takes another variable
+/// for the rule's. Without it `rewrite` would replace more places than it
+/// does, so the goal left for the proof after it would change.
+fn worth_a_look(t: &Term, under: usize, keys: &Keys) -> bool {
+    has_wanted_argument(t, under, keys) && (under == 0 || has_wanted_argument(t, 0, keys))
 }
 
 fn is_lambda(t: &Term) -> bool {
@@ -229,13 +244,14 @@ fn is_lambda(t: &Term) -> bool {
     }
 }
 
-/// Whether `arg`, an argument in `cx`'s context, has an occurrence of the
-/// rule's left side (by its key) that mentions a variable bound inside it.
-fn has_bound_occurrence(arg: &Term, key_of_lhs: &Key) -> bool {
+/// Whether `arg`, an argument under `under` binders of `cx`'s context, has an
+/// occurrence of the rule's left side (by its key) that mentions a variable
+/// bound inside it.
+fn has_bound_occurrence(arg: &Term, under: usize, key_of_lhs: &Key) -> bool {
     arg.subterms().any(|(s, binders)| {
         binders > 0
             && !matches!(s, Term::Loc(..))
-            && key(s, binders).as_ref() == Some(key_of_lhs)
+            && key(s, under + binders).as_ref() == Some(key_of_lhs)
             && mentions_bound(s, binders)
     })
 }
@@ -256,7 +272,7 @@ fn site(
     let Term::Def(f) = head else {
         return Ok(None);
     };
-    if !args.iter().any(|(a, _)| keys.wanted(a)) {
+    if !args.iter().any(|(a, _)| keys.wanted(a, 0)) {
         return Ok(None);
     }
     let candidates = congruence::candidates(cx.e, *f)?;
@@ -275,7 +291,7 @@ fn site(
             || !desc
                 .callbacks
                 .iter()
-                .any(|c| keys.wanted(args[c.position].0))
+                .any(|c| keys.wanted(args[c.position].0, 0))
         {
             continue;
         }
@@ -372,7 +388,7 @@ fn by_lemma(
         let (premise, icit) = &premises[m];
         let function = args[callback.position].0;
         let names = binder_names(function, callback);
-        let inside = if keys.wanted(function) {
+        let inside = if keys.wanted(function, 0) {
             let names = (names.as_slice(), callback.vars);
             rewrite_premise(cx, rule, premise, names, base, remaining, missing)?
         } else {
@@ -845,12 +861,31 @@ theorem fixed (mulSucc: (a: Nat) -> (b: Nat) -> a * Succ b = a + a * b) (k: Nat)
             written: Some(Key::Def(f, 2)),
         };
         // `i => f i` has one; in `i => f k` (`k` free) `i` isn't used.
-        assert!(keys.wanted(&lam(app(Term::Def(f), Term::Var(0)))));
-        assert!(!keys.wanted(&lam(app(Term::Def(f), Term::Var(1)))));
+        assert!(keys.wanted(&lam(app(Term::Def(f), Term::Var(0))), 0));
+        assert!(!keys.wanted(&lam(app(Term::Def(f), Term::Var(1))), 0));
         // `f k`, given one argument of two, applied to the variable could be.
-        assert!(keys.wanted(&app(Term::Def(f), Term::Var(0))));
-        assert!(!keys.wanted(&app(app(Term::Def(f), Term::Var(0)), Term::Var(1))));
-        assert!(!keys.wanted(&Term::Var(0)));
+        assert!(keys.wanted(&app(Term::Def(f), Term::Var(0)), 0));
+        assert!(!keys.wanted(&app(app(Term::Def(f), Term::Var(0)), Term::Var(1)), 0));
+        assert!(!keys.wanted(&Term::Var(0), 0));
+    }
+
+    #[test]
+    fn under_a_binder_another_variable_is_not_taken_for_the_rules() {
+        // The rule is about `run`, variable 4 of the goal, given 3 arguments.
+        let keys = Keys {
+            computed: Key::Var(4, 3),
+            written: Some(Key::Var(4, 3)),
+        };
+        // `add (v n)` under one binder: variable 3 of the goal has index 4
+        // there, and `run` has 5.
+        let call = |ix: usize| {
+            let argument = Term::app(Term::Var(ix), Term::Nat(Rc::new(1u8.into())));
+            Term::app(Term::Def(DefId(7)), argument)
+        };
+        assert!(has_wanted_argument(&call(4), 0, &keys));
+        assert!(!has_wanted_argument(&call(4), 1, &keys));
+        assert!(!worth_a_look(&call(4), 1, &keys));
+        assert!(has_wanted_argument(&call(5), 1, &keys));
     }
 
     #[test]
