@@ -608,13 +608,13 @@ fn explain_defaulted(
         .with_note(NOTE)
 }
 
-/// `unify::row_rule`, one test per row of its table, against the unifier
-/// directly (docs/proposals/effect-polymorphism.md §5.C.1).
 /// The note for unknown `m`, unsolved, when it is an implicit parameter of a
-/// handler (`db` of `Sql.overPostgres`) that its type writes only in the
-/// ability it handles (`Sql db`): nothing but a program that performs the
-/// ability can fix it. `None` for any other unknown, and where another
-/// unknown was made equal to it, as one that a performed operation left is.
+/// handler (`db` of `Sql.overPostgres`) that its parameters' types write only
+/// in the ability it handles (`Sql db`): nothing but a program that performs
+/// the ability can fix it, or what the result is used for, where its type has
+/// it too (`r` of `Sql.outcome`). `None` for any other unknown, and where
+/// another unknown was made equal to it, as one that a performed operation
+/// left is.
 pub(crate) fn never_performed_note(e: &Elaborator, m: usize) -> Option<String> {
     let (callee, param) = {
         let metas = e.attempt.store.metas.borrow();
@@ -628,8 +628,15 @@ pub(crate) fn never_performed_note(e: &Elaborator, m: usize) -> Option<String> {
         (meta.callee?, meta.param.clone()?)
     };
     let def = e.kernel.def(callee);
-    let ability = handled_with(e, def.ty(), &param)?;
+    let (ability, in_result) = handled_with(e, def.ty(), &param)?;
     let callee = def.name();
+    if in_result {
+        return Some(format!(
+            "`{callee}`'s implicit `{param}` comes from `{ability} {param}`, which the program \
+             given may perform and never does, so nothing says what `{param}` is. Give it with \
+             `[{param} := T]`, where `T` is the type expected where this is used"
+        ));
+    }
     Some(format!(
         "`{callee}`'s implicit `{param}` is only in `{ability} {param}`, the ability it handles, and \
          the program given never performs `{ability}`, so nothing says what `{param}` is. Write the \
@@ -638,10 +645,11 @@ pub(crate) fn never_performed_note(e: &Elaborator, m: usize) -> Option<String> {
     ))
 }
 
-/// The ability in whose arguments alone `ty`'s implicit parameter `param` is
-/// mentioned, if there is one and the result type doesn't mention it (what
-/// `ty` ends in is what its caller sees, so the ability is handled).
-fn handled_with(e: &Elaborator, ty: &Term, param: &str) -> Option<String> {
+/// The ability in whose arguments alone the parameters of `ty` mention its
+/// implicit parameter `param`, if there is one, and whether the result type
+/// mentions it too (what `ty` ends in is what its caller sees, so where it
+/// doesn't the ability is handled).
+fn handled_with(e: &Elaborator, ty: &Term, param: &str) -> Option<(String, bool)> {
     let mut rest = ty;
     loop {
         let Term::Pi(x, icit, _, cod, _) = rest.strip_loc() else {
@@ -682,9 +690,11 @@ fn handled_with(e: &Elaborator, ty: &Term, param: &str) -> Option<String> {
         ix += 1;
         rest = cod;
     }
-    ability.filter(|_| !rest.mentions(ix))
+    ability.map(|ability| (ability, rest.mentions(ix)))
 }
 
+/// `unify::row_rule`, one test per row of its table, against the unifier
+/// directly (docs/proposals/effect-polymorphism.md §5.C.1).
 #[cfg(test)]
 mod tests {
     use std::rc::Rc;

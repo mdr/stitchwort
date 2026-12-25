@@ -206,6 +206,10 @@ def Sql.keepsAnswering (rule: db → Prop) (holds: db → a → Prop) (start: db
 --| three it performs, so a theorem about one handler is the proof of its
 --| route ([`Http.Routes.everyRespond`]). For one that reads the clock there
 --| is [`Sql.outcomeAt`].
+--|
+--| `r` is the type of the handler's refusals. A handler that never throws
+--| doesn't say what it is, so the statement does, with the type its route
+--| refuses with: `Sql.outcome [r := ApiError] (() => allJobs ())`.
 -- Its row is written out, with no `| e` for others: a handler that performs
 -- less is then fitted to it as to a type written on a `let`. Fitted to a row
 -- not known yet, it would be another program to `byComputing`.

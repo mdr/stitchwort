@@ -510,6 +510,10 @@ impl<'e> Ctx<'e> {
             None => d,
         };
         let d = self.unknown_notes(d, &[&expected_shown, &found_shown], &[expected, found]);
+        let d = match self.abilities_note(expected, found) {
+            Some(note) => d.with_note(note),
+            None => d,
+        };
         let d = match self.row_argument_note(expected, found) {
             Some(note) => d.with_note(note),
             None => d,
@@ -931,6 +935,23 @@ impl<'e> Ctx<'e> {
         ))
     }
 
+    /// For a function that performs abilities the expected type's closed row
+    /// doesn't have: which, and what that row allows.
+    fn abilities_note(&self, expected: &Value, found: &Value) -> Option<String> {
+        let (missing, allowed) = effects::abilities_not_allowed(self, expected, found).ok()??;
+        let list = |names: &[String]| {
+            let names: Vec<String> = names.iter().map(|n| format!("`{n}`")).collect();
+            crate::scope::or_list(&names).replacen(" or ", " and ", 1)
+        };
+        let missing = list(&missing);
+        Some(format!(
+            "this function may perform {missing}, and one used here may perform only {}, whatever \
+             the enclosing function may: perform {missing} before or after, or handle that \
+             inside the function",
+            list(&allowed)
+        ))
+    }
+
     /// For a mismatch between two types that differ in a row given as an
     /// argument, `T e` expected and `T {A | _}` found: that the value
     /// performs `A`, which a row variable can't be made to hold, and that
@@ -1030,12 +1051,18 @@ impl<'e> Ctx<'e> {
                 }
                 if let Some(origin) = self.metas().meta_origin(*m) {
                     // Where the types are built from different type formers,
+                    // or one's abilities have no place in the other's row,
                     // no solution of the unknown would mend the mismatch, so
                     // saying it is not worked out only distracts from it.
                     // The name would then stand unexplained, so it is
                     // printed as the bare `_`.
                     if *heads.get_or_insert_with(|| {
-                        values.len() == 2 && self.heads_clash(values[0], values[1])
+                        values.len() == 2
+                            && (self.heads_clash(values[0], values[1])
+                                || matches!(
+                                    effects::abilities_not_allowed(self, values[0], values[1]),
+                                    Ok(Some(_))
+                                ))
                     }) {
                         present.retain(|(o, _)| o != m);
                         plain.push((name.clone(), "_".to_string()));
