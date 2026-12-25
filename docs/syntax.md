@@ -835,6 +835,14 @@ export type Drawing = { readonly type: string; readonly shapes: Shape[] };
 | `allow "LINT"` | a definition, an exported definition or a theorem | the lint of that name doesn't report on it; `allow` may be written once per lint (see [Lints](#lints)) |
 | `tailrec` (no argument) | a definition, an exported definition or a local definition | every recursive call of it is a tail call, so it runs as a loop on every backend (see below) |
 | `js.unboxed` (no argument) | a record without parameters with exactly one field that has a property | its field's own JS form (`string` for a `Text`), instead of an object; in TypeScript, `type T = string` (see Microtypes) |
+| `json` (no argument) | a record, a data type or a `new` type | it converts to and from JSON: it gets its `Json.Codec`, written from its declaration (see "Marks" below, for this and the next four) |
+| `json.name "NAME"` | a field or a constructor of a type marked `@[json]` | its key, or its tag, in JSON, instead of its name |
+| `json.tag "KEY"` | a type with constructors marked `@[json]` | the key that holds the constructor's tag, instead of `tag` |
+| `json.text` (no argument) | a field of a type marked `@[json]` with a `Nat` or `Int` in its type | each such number is written as text, `"123"`, which every reader keeps exactly |
+| `json.digits` (no argument) | the same | each such number is written as a JSON number with all its digits, which readers that keep numbers as floats round past 2^53 |
+| `sql` (no argument) | a record without parameters | it gets its `Sql.Columns`, a column for each field (see `@[sql]` below) |
+| `mark "NAME"` | an interface in the standard library | declares the mark `@[NAME]`, which gives a record its instance of the interface (see `@[sql]` below) |
+| `mark.help "TEXT"` | the same, beside `mark` | the words that the error about a field that doesn't fit the mark ends with |
 
 - **Where they go.** Before a declaration (on the line or lines before `type`, or on the same line), after a constructor's `|`, and inside a field's brackets or before a record field's name. Several are written `@[a "x", b "y"]` or `@[a "x"] @[b "y"]`; order doesn't matter. A group may span lines, and its `]` may be at the start of a line. An attribute group always belongs to the next declaration, whatever it is.
 - **Arguments** are plain strings (no `${…}`), used exactly: no `$` for primes, nothing added. Any non-empty string works, `"0"`, `"a-b"` and `"__proto__"` as a tag value included; quotes and other characters are escaped correctly in the JS and the `.d.ts`.
