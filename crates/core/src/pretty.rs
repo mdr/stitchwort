@@ -1008,6 +1008,20 @@ pub fn side_for_message_in(g: &Ev, scope: &dyn NameScope, names: &[Name], value:
     })
 }
 
+/// [`side_for_message_in`] for a term already read back, at most `limit`
+/// characters of it.
+pub fn side_term_for_message_in(
+    g: &Ev,
+    scope: &dyn NameScope,
+    names: &[Name],
+    term_: &Term,
+    limit: usize,
+) -> String {
+    with_operation(g, || {
+        term_within(g, Some(scope), names, term_, limit, Prec::Add, Some(&[]))
+    })
+}
+
 /// [`term_within`] for a value, with calls shown as written.
 fn value_within(
     g: &Ev,
