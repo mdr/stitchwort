@@ -1,0 +1,41 @@
+-- SW-8344, design 3: a value the database is said to have, beside the row.
+-- The first part is a mock of what the library would add; it checks with the
+-- library as it is.
+import Std (List, Nat, Pair, Sql, Text, byComputing)
+
+-- The library's part. `seen` would be a field of `Sql.Way`: what the database
+-- is said to have, row by row; `such` when that runs out.
+type Seen (row: Type) (a: Type) = { name: Text, such: a }
+
+def Seen.beside (column: Seen row a): (seen: List a) → (rows: List row) → List (row, a)
+  | _, [] => []
+  | [], [r, ..rest] => [(r, column.such), ..column.beside [] rest]
+  | [x, ..later], [r, ..rest] => [(r, x), ..column.beside later rest]
+
+--| Whatever the values are, the rows are the query's.
+theorem Seen.besideRows ∀ (column: Seen row a) (seen: List a) (rows: List row):
+    (column.beside seen rows).map .fst = rows :=
+  match seen, rows with
+    | _, [] => byComputing
+    | [], [r, ..rest] => rewrite column.besideRows [] rest
+    | [x, ..later], [r, ..rest] => rewrite column.besideRows later rest
+
+-- What an author writes.
+@[sql]
+type Order = { id: Nat, price: Nat, count: Nat }
+
+type Shop = { orders: List Order }
+
+def Orders.table: Sql.Table Shop Order := Sql.table .orders (key := .id) |> .withMade .id
+
+--| Microseconds of the last change, which a trigger writes.
+def Orders.touched: Seen Order Nat := { name = "touched", such = 0 }
+
+def touchedOf (id: Nat) (seen: List Nat) (shop: Shop): List (Order, Nat) :=
+  Orders.touched.beside seen ((Orders.table.all |> .whereIs .id id).rows shop)
+
+def shop: Shop := { orders = [{ id = 1, price = 3, count = 2 }, { id = 2, price = 5, count = 4 }] }
+
+test "any value may come" :=
+  touchedOf 2 [] shop == [({ id = 2, price = 5, count = 4 }, 0)]
+    ∧ touchedOf 2 [77] shop == [({ id = 2, price = 5, count = 4 }, 77)]
