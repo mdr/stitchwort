@@ -390,13 +390,20 @@ def Sql.Groups.fetch (groups: Sql.Groups db k t): {Sql db, Fail} List (Sql.Group
 --| Saves the write, all of it or none: `Err` is the constraint that
 --| refused it, and then nothing of it was saved. Outside a transaction it
 --| is a transaction of its own.
+--|
+--| On a real database it fails when others were in its way on every try.
+--| To say instead that the caller may ask again, save it in a transaction
+--| with a `busy`, which costs one exchange with the server more at most:
+--| `Sql.transaction (busy := Http.busy) (() => write.save)`
+--| ([`Sql.transaction`]).
 @[shared.write "the database"]
 def Sql.Write.save (write: Sql.Write db): {Sql db, Fail} Result () Sql.Clash := (Sql.write write).orFail
 
 --| Saves the add, all of it or none, and answers the number the database
 --| made for the new row. Nothing is promised of the number but that no
 --| row had it: run a test on the model both ways round, which make
---| different numbers ([`Sql.Way.gap`]).
+--| different numbers ([`Sql.Way.gap`]). For a caller that may ask again
+--| when others were in its way on every try, see [`Sql.Write.save`].
 @[shared.write "the database"]
 def Sql.Add.save (add: Sql.Add db): {Sql db, Fail} Result Nat Sql.Clash := (Sql.add add).orFail
 
