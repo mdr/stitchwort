@@ -553,14 +553,6 @@ theorem List.rangesShare ∀ (a b c d: Nat): Nat.max a c < Nat.min b d ↔ ∃ (
     arithmetic
 }
 
---| `List.inRange x a b` holds exactly when `x ∈ a ..< b`.
-theorem List.inRangeIff ∀ (x a b: Nat): (List.inRange x a b = True) ↔ (x ∈ List.range a b) := {
-  forward = h => (List.memRange x a b).backward arithmetic,
-  backward = m =>
-    let bounds := (List.memRange x a b).forward m
-    arithmetic
-}
-
 --| Looking for `x` in a range with `contains` gives the two comparisons `x in a ..< b` is.
 theorem List.containsRange ∀ (a b x: Nat): List.contains (List.range a b) x = List.inRange x a b :=
   match c: List.contains (a ..< b) x with

@@ -41,6 +41,7 @@ mod auto;
 mod autobind;
 mod beta_members;
 mod bind;
+mod branch_facts;
 mod build;
 mod builtin_docs;
 pub use arrow_forall::keep_written_arrows;

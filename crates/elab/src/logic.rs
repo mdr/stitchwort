@@ -648,14 +648,14 @@ pub(crate) fn short_circuit(
                 Some(b) => (b, false),
                 None => {
                     // `x ∉ c || b`: `b` knows `x ∈ c`.
-                    let denied = match &decision {
-                        Some(crate::bind::Decision::Tested { decision, .. }) if !and => {
-                            crate::membership::denied(cx, lhs, decision)
-                        }
+                    let tested = match &decision {
+                        Some(crate::bind::Decision::Tested { decision, .. }) => Some(decision),
                         _ => None,
                     };
-                    let assumption = match &denied {
-                        Some(denied) => cx.eval(&denied.prop)?,
+                    let facts = crate::branch_facts::facts(cx, lhs, &prop, tested)?;
+                    let known = if and { facts.holds } else { facts.fails };
+                    let assumption = match &known {
+                        Some(known) => cx.eval(&known.prop)?,
                         None => assumption(cx, &prop, and)?,
                     };
                     let mark = cx.mark();
@@ -668,8 +668,8 @@ pub(crate) fn short_circuit(
                     });
                     cx.reset(mark);
                     let (b, used) = b?;
-                    match denied {
-                        Some(denied) if used => (denied.under_refuted(cx, &b)?, used),
+                    match known {
+                        Some(known) if used => (known.under_given(cx, &b)?, used),
                         _ => (b, used),
                     }
                 }
@@ -744,7 +744,7 @@ fn assumption(cx: &mut Ctx, prop: &Term, and: bool) -> Result<Value> {
 /// Whether an obligation recorded since the first `before` needs a proof:
 /// an auto argument (not an instance to find), whose search sees the
 /// hypotheses in scope.
-fn needs_proofs(cx: &Ctx, before: usize) -> Result<bool> {
+pub(crate) fn needs_proofs(cx: &Ctx, before: usize) -> Result<bool> {
     let goals: Vec<Value> = cx.e.attempt.obligations.borrow()[before..]
         .iter()
         .map(|ob| ob.goal.clone())

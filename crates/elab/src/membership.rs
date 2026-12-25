@@ -20,11 +20,10 @@
 //!
 //! As a condition (`if`, a guard, a side of `&&` or `||`; [`condition`],
 //! SW-8355) it is the proposition decided by that same test, as `a <= b`
-//! is, so what follows knows it: on a list by the instance; on the others
-//! `c.contains x = True`, by `Bool.decTrue`; on a written range
-//! `List.inRange x a b = True`, likewise, which `arithmetic`, `auto` and
-//! `byFacts` read as `x ∈ a ..< b` or its bounds. Where `x ∉ c` fails,
-//! `x ∈ c` is known ([`Denied`]), not `¬(x ∉ c)`.
+//! is, so what follows knows it: a list's by the instance, any other's as
+//! `c.contains x = True`, by `Bool.decTrue`. A written range's is
+//! `List.inRange x a b = True`, and the branches know the membership from
+//! it (`branch_facts.rs`, as is what they know where `x ∉ c` fails).
 //!
 //! Each form is elaborated as the expression it stands for, written with
 //! names in full, so the terms (and hashes) are those of the long forms.
@@ -255,7 +254,7 @@ pub(crate) fn is_membership(cx: &Ctx, expr: &Expr) -> bool {
     parts(cx, expr).is_some()
 }
 
-fn unbracketed(mut expr: &Expr) -> &Expr {
+pub(crate) fn unbracketed(mut expr: &Expr) -> &Expr {
     while let Expr::Bracketed(inner, _) = expr {
         expr = inner;
     }
@@ -284,7 +283,7 @@ pub(crate) fn condition(cx: &mut Ctx, cond: &Expr) -> Result<Option<Condition>> 
 }
 
 /// The library's definition `name`, which the condition's own names load.
-fn library_def(cx: &Ctx, name: &str) -> Result<stitchwort_core::DefId> {
+pub(crate) fn library_def(cx: &Ctx, name: &str) -> Result<stitchwort_core::DefId> {
     match cx.e.named(name) {
         Some((Global::Def(id), _)) => Ok(*id),
         _ => Err(
@@ -294,53 +293,22 @@ fn library_def(cx: &Ctx, name: &str) -> Result<stitchwort_core::DefId> {
     }
 }
 
-/// The membership `x ∈ c` a condition `x ∉ c` denies, and its decision: what
-/// is known where the condition fails, rather than `¬(x ∉ c)`.
-#[derive(Clone)]
-pub(crate) struct Denied {
-    pub(crate) prop: Term,
-    decision: Term,
-}
-
-/// The membership `cond` denies, when it is `x ∉ c` decided by `decision`.
-pub(crate) fn denied(cx: &Ctx, cond: &Expr, decision: &Term) -> Option<Denied> {
-    let (true, _) = parts(cx, cond)? else {
-        return None;
-    };
-    // As `negation` makes it: `Decidable.not [p] d`.
-    match decision.spine().1[..] {
-        [prop, decision] => Some(Denied {
-            prop: prop.clone(),
-            decision: decision.clone(),
-        }),
-        _ => None,
+/// Whether `cond` is a membership, or a conjunction of nothing else.
+pub(crate) fn is_all_memberships(cx: &Ctx, cond: &Expr) -> bool {
+    match crate::logic::classify(cx, unbracketed(cond)) {
+        Some(Logic::And(a, b)) => is_all_memberships(cx, a) && is_all_memberships(cx, b),
+        _ => is_membership(cx, cond),
     }
 }
 
-impl Denied {
-    /// The proof of `x ∈ c` from `refuted`, one of `¬(x ∉ c)`; all of them
-    /// under `binders` more variables than the condition.
-    pub(crate) fn proof(&self, cx: &Ctx, refuted: Term, binders: usize) -> Result<Term> {
-        let not_not_of = library_def(cx, "Std.Decidable.notNotOf")?;
-        let g = cx.g();
-        let head = Term::app_icit(
-            Term::Def(not_not_of),
-            self.prop.shift(&g, binders, 0)?,
-            Icit::Implicit,
-        );
-        Ok(Term::app(
-            Term::app(head, self.decision.shift(&g, binders, 0)?),
-            refuted,
-        ))
-    }
+/// Whether `cond` is `x ∉ c`, brackets aside.
+pub(crate) fn is_denied_membership(cx: &Ctx, cond: &Expr) -> bool {
+    matches!(parts(cx, cond), Some((true, _)))
+}
 
-    /// `body`, checked under a proof of `x ∈ c`, as it is under a proof of
-    /// `¬(x ∉ c)`, which is what a decision's failing branch is given.
-    pub(crate) fn under_refuted(&self, cx: &Ctx, body: &Term) -> Result<Term> {
-        let g = cx.g();
-        let proof = self.proof(cx, Term::Var(0), 1)?;
-        Ok(body.shift(&g, 1, 1)?.instantiate(&g, &proof)?)
-    }
+/// Whether `cond` is `x ∈ a ..< b` (or `a ..= b`), with the range written.
+pub(crate) fn is_in_written_range(cond: &Expr) -> bool {
+    matches!(cond, Expr::Binary(BinOp::In, _, container, _) if written_range(container).is_some())
 }
 
 /// [`condition`] of `member`, `elem ∈ container`: decided, or waiting to be.
@@ -356,9 +324,8 @@ fn member_condition(
     let range =
         matches!(kind, Container::List | Container::IntList) && written_range(container).is_some();
     match kind {
-        // Not `List.Mem x (List.range a b)` for a range: the evaluator is
-        // strict and `Decidable.elim` takes the proposition, so each test in
-        // a proof by computing would make the whole list.
+        // For a range not `List.Mem x (List.range a b)`, whose list the
+        // evaluator would make at each test (`branch_facts.rs`).
         _ if range || matches!(kind, Container::Keys(_)) => {
             let holds = check(cx, member, &bool_ty)?;
             let prop = crate::logic::true_prop(cx, holds.clone())?;

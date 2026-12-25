@@ -1,5 +1,5 @@
 use super::*;
-use crate::membership::{Denied, denied};
+use crate::branch_facts::{Fact, Facts, facts};
 
 /// Applies `term` to a fresh metavariable for each leading implicit or auto
 /// parameter. An auto argument is also recorded as an obligation, to be proved
@@ -4080,37 +4080,37 @@ pub(super) fn check_proof_if(
     expected: &Value,
     named: &Value,
 ) -> Result<Term> {
-    let (name, prop, decision, denied) = proof_condition(cx, binder, cond)?;
-    let denied = denied.as_ref();
+    let (name, prop, decision, facts) = proof_condition(cx, binder, cond)?;
     proof_if(
-        cx, name, prop, decision, denied, then, otherwise, expected, named,
+        cx, name, prop, decision, &facts, then, otherwise, expected, named,
     )
 }
 
 /// The condition of an `if` whose branches are proofs: the name its proof
-/// is bound by (`_` without `if h:`), the proposition, and a decision of it
-/// (`Bool.decTrue c` for a `Bool` `c`).
+/// is bound by (`_` without `if h:`), the proposition, a decision of it
+/// (`Bool.decTrue c` for a `Bool` `c`), and what the branches know instead.
 pub(super) fn proof_condition<'n>(
     cx: &mut Ctx,
     binder: Option<&'n AstName>,
     cond: &Expr,
-) -> Result<(&'n str, Term, Term, Option<Denied>)> {
+) -> Result<(&'n str, Term, Term, Facts)> {
     Ok(match binder {
         Some(h) => {
             let (prop, decision) = if_h_condition(cx, h, cond)?;
-            (h.text.as_str(), prop, decision, None)
+            (h.text.as_str(), prop, decision, Facts::default())
         }
         None => match crate::logic::condition(cx, cond, "if")?.decided_now(cx, cond.span())? {
             crate::logic::Condition::Decided { prop, decision } => {
                 let decision = decision.term(cx)?;
-                let denied = denied(cx, cond, &decision);
-                ("_", prop, decision, denied)
+                let facts = facts(cx, cond, &prop, Some(&decision))?;
+                ("_", prop, decision, facts)
             }
             crate::logic::Condition::Bool(c)
             | crate::logic::Condition::Conjunction { as_bool: c, .. } => {
                 let prop = crate::logic::true_prop(cx, c.clone())?;
                 let dec_true = builtin_def(cx, Builtin::DecTrue)?;
-                ("_", prop, Term::app(Term::Def(dec_true), c), None)
+                let decision = Term::app(Term::Def(dec_true), c);
+                ("_", prop, decision, Facts::default())
             }
             crate::logic::Condition::Waiting { .. } => {
                 unreachable!("decided_now decides a waiting condition")
@@ -4150,8 +4150,7 @@ pub(crate) fn check_guard_if(
     if !proof_expected(cx, expected)? {
         return check_if_in(cx, binder, cond, then, otherwise, expected, expected);
     }
-    let (name, prop, decision, denied) = proof_condition(cx, binder, cond)?;
-    let denied = denied.as_ref();
+    let (name, prop, decision, facts) = proof_condition(cx, binder, cond)?;
     let g = cx.g();
     // A `Bool` test (`c`, `a && b`, or `if h: c = True`) is split on
     // itself, and its facts are the split's equation, `c = True` and `c =
@@ -4195,39 +4194,27 @@ pub(crate) fn check_guard_if(
             let name = if body.hides_proof() { "_" } else { name };
             let g = cx.g();
             let eq = Term::Var(cx.level() - 1 - equation);
-            let (fact, ty, written) = match &tested {
-                Some(_) => (eq, cx.types[equation].clone(), None),
-                None => {
-                    let shift = |t: &Term| t.shift(&g, cx.level() - base, 0);
-                    let (prop, decision) = (shift(&prop)?, shift(&decision)?);
-                    let prop_value = cx.eval(&prop)?;
-                    if holds {
-                        let sound = Term::Proj(decidable, 1, Rc::new(decision));
-                        (Term::app(sound, eq), prop_value, Some(prop))
-                    } else {
-                        let not = builtin_def(cx, Builtin::Not)?;
-                        let not_prop = stitchwort_core::value::apply(
-                            &g,
-                            cx.eval(&Term::Def(not))?,
-                            prop_value,
-                        )?;
-                        let written = Term::app(Term::Def(not), prop.clone());
-                        let refuted = Term::app_icit(Term::Def(refute), prop, Icit::Implicit);
-                        let refuted = Term::app(Term::app(refuted, decision), eq);
-                        match denied {
-                            Some(denied) => {
-                                let binders = cx.level() - base;
-                                let prop = shift(&denied.prop)?;
-                                (
-                                    denied.proof(cx, refuted, binders)?,
-                                    cx.eval(&prop)?,
-                                    Some(prop),
-                                )
-                            }
-                            None => (refuted, not_prop, Some(written)),
-                        }
-                    }
-                }
+            let known = if holds { &facts.holds } else { &facts.fails };
+            let (fact, ty, written) = if tested.is_some() && known.is_none() {
+                (eq, cx.types[equation].clone(), None)
+            } else {
+                let binders = cx.level() - base;
+                let shift = |t: &Term| t.shift(&g, binders, 0);
+                let (prop, decision) = (shift(&prop)?, shift(&decision)?);
+                let (given, known_prop) = if holds {
+                    let sound = Term::Proj(decidable, 1, Rc::new(decision));
+                    (Term::app(sound, eq), prop)
+                } else {
+                    let not = Term::Def(builtin_def(cx, Builtin::Not)?);
+                    let refuted = Term::app_icit(Term::Def(refute), prop.clone(), Icit::Implicit);
+                    let refuted = Term::app(Term::app(refuted, decision), eq);
+                    (refuted, Term::app(not, prop))
+                };
+                let (fact, prop) = match known {
+                    Some(known) => (known.proof(cx, &given, binders)?, shift(&known.prop)?),
+                    None => (given, known_prop),
+                };
+                (fact, cx.eval(&prop)?, Some(prop))
             };
             let ty_term = cx.quote_folded(&ty)?;
             let mark = cx.mark();
@@ -4260,7 +4247,7 @@ pub(crate) fn check_guard_if(
     let decl = &cx.e.decl;
     if decl.unrefined_guards.get() > 0 {
         return proof_if(
-            cx, name, prop, decision, denied, then, otherwise, expected, expected,
+            cx, name, prop, decision, &facts, then, otherwise, expected, expected,
         );
     }
     let retry = decl.guard_no_retry.get() == 0;
@@ -4315,7 +4302,7 @@ pub(crate) fn check_guard_if(
                 name,
                 prop.clone(),
                 decision.clone(),
-                denied,
+                &facts,
                 then,
                 otherwise,
                 expected,
@@ -4347,7 +4334,7 @@ pub(crate) fn check_guard_if(
             span,
         );
         return proof_if(
-            cx, name, prop, decision, denied, then, otherwise, expected, expected,
+            cx, name, prop, decision, &facts, then, otherwise, expected, expected,
         );
     }
     // Refined, an arm failed: D3688 says a proof that checked unrefined
@@ -4366,7 +4353,7 @@ pub(crate) fn check_guard_if(
                     name,
                     prop.clone(),
                     decision.clone(),
-                    denied,
+                    &facts,
                     then,
                     otherwise,
                     expected,
@@ -4399,7 +4386,7 @@ pub(crate) fn check_guard_if(
                 span,
             );
             proof_if(
-                cx, name, prop, decision, denied, then, otherwise, expected, expected,
+                cx, name, prop, decision, &facts, then, otherwise, expected, expected,
             )
         }
     }
@@ -4449,7 +4436,7 @@ pub(super) fn proof_if(
     name: &str,
     prop: Term,
     decision: Term,
-    denied: Option<&Denied>,
+    facts: &Facts,
     then: &mut dyn IfBranch,
     otherwise: &mut dyn IfBranch,
     expected: &Value,
@@ -4479,8 +4466,9 @@ pub(super) fn proof_if(
         ))
     };
     let written_not = Term::app(Term::Def(not), prop.clone());
-    let then = branch(cx, name, prop_value, Some(prop.clone()), then)?;
-    let otherwise = failing_branch(cx, name, not_prop, written_not, denied, &branch, otherwise)?;
+    let (holds, fails) = (facts.holds.as_ref(), facts.fails.as_ref());
+    let then = branch_knowing(cx, name, prop_value, prop.clone(), holds, &branch, then)?;
+    let otherwise = branch_knowing(cx, name, not_prop, written_not, fails, &branch, otherwise)?;
     let elim = builtin_def(cx, Builtin::ElimDecProof)?;
     let head = Term::app_icit(
         Term::app_icit(Term::Def(elim), prop, Icit::Implicit),
@@ -4498,26 +4486,26 @@ pub(super) fn proof_if(
 type Branch<'a> =
     &'a dyn Fn(&mut Ctx, &str, Value, Option<Term>, &mut dyn IfBranch) -> Result<Term>;
 
-/// The branch taken where the condition fails, given a proof of `not_prop`:
-/// it knows that, or where the condition is `x ∉ c`, that `x ∈ c`.
-fn failing_branch(
+/// The branch given a proof of `given`, written `written`: it knows that, or
+/// `known` instead (`branch_facts.rs`).
+fn branch_knowing(
     cx: &mut Ctx,
     name: &str,
-    not_prop: Value,
+    given: Value,
     written: Term,
-    denied: Option<&Denied>,
+    known: Option<&Fact>,
     branch: Branch<'_>,
     body: &mut dyn IfBranch,
 ) -> Result<Term> {
-    let Some(denied) = denied else {
-        return branch(cx, name, not_prop, Some(written), body);
+    let Some(known) = known else {
+        return branch(cx, name, given, Some(written), body);
     };
-    let member = cx.eval(&denied.prop)?;
-    let checked = branch(cx, name, member, Some(denied.prop.clone()), body)?;
+    let prop = cx.eval(&known.prop)?;
+    let checked = branch(cx, name, prop, Some(known.prop.clone()), body)?;
     let Term::Lam(name, icit, body, mark) = &checked else {
         unreachable!("a branch is checked as a function of its assumption")
     };
-    let body = denied.under_refuted(cx, body)?;
+    let body = known.under_given(cx, body)?;
     Ok(Term::Lam(name.clone(), *icit, Rc::new(body), *mark))
 }
 
@@ -4591,6 +4579,9 @@ pub(super) fn check_if_in(
     named: &Value,
 ) -> Result<Term> {
     let result_ty = cx.quote_folded(expected)?;
+    // Whether a branch uses its assumption, or may yet; `true` where that
+    // isn't asked, since asking zonks the branch.
+    let used = std::cell::Cell::new(true);
     let branch = |cx: &mut Ctx,
                   name: &str,
                   ty: Value,
@@ -4600,7 +4591,17 @@ pub(super) fn check_if_in(
         let name = if body.hides_proof() { "_" } else { name };
         let mark = cx.mark();
         bind_branch_fact(cx, name, ty, written)?;
-        let result = body.check(cx, named);
+        let queued = cx.e.attempt.obligations.borrow().len();
+        let result = body.check(cx, named).and_then(|body| {
+            if !used.get() {
+                // As a side of `&&` asks (`logic::short_circuit`).
+                used.set(
+                    crate::logic::needs_proofs(cx, queued)?
+                        || crate::lift::uses_innermost(cx, &body)?,
+                );
+            }
+            Ok(body)
+        });
         cx.reset(mark);
         Ok(Term::Lam(
             name.into(),
@@ -4622,6 +4623,7 @@ pub(super) fn check_if_in(
             // in `if h:`; where they don't, the term is the plain `if` on
             // the decision's test all the same, by computation
             // (docs/proposals/decidable-record.md §3.1).
+            let mut test = None;
             let (prop, decision) = match condition.decided_now(cx, cond.span())? {
                 // In a `decreasing` body the branches get `cond = True` (or
                 // its negation), so a recursive call under the `if` can use
@@ -4727,28 +4729,66 @@ pub(super) fn check_if_in(
                 crate::logic::Condition::Waiting { .. } => {
                     unreachable!("decided_now decides a waiting condition")
                 }
-                crate::logic::Condition::Decided { prop, decision } => (prop, decision.term(cx)?),
+                crate::logic::Condition::Decided { prop, decision } => {
+                    if let crate::bind::Decision::Tested { holds, .. } = &decision {
+                        test = Some(holds.clone());
+                    }
+                    (prop, decision.term(cx)?)
+                }
                 // `if a && b`: the branches may use its proof, `a ∧ b`.
-                crate::logic::Condition::Conjunction { prop, decision, .. } => (prop, decision),
+                crate::logic::Condition::Conjunction {
+                    as_bool,
+                    prop,
+                    decision,
+                } => {
+                    if crate::membership::is_all_memberships(cx, cond) {
+                        test = Some(as_bool);
+                    }
+                    (prop, decision)
+                }
             };
-            let denied = denied(cx, cond, &decision);
-            decided_if(
+            // What a `decreasing` body's `if` tests is looked for in its term.
+            let test = test.filter(|_| !crate::logic::in_decreasing(cx));
+            used.set(test.is_none());
+            let facts = facts(cx, cond, &prop, Some(&decision))?;
+            let (then, otherwise, elim) = decided_if(
                 cx,
                 "_",
                 prop,
                 decision,
-                denied.as_ref(),
+                &facts,
+                result_ty.clone(),
+                &branch,
+                then,
+                otherwise,
+            )?;
+            // A membership no branch uses is the plain test: `elim` has the
+            // test in its proposition too, so evaluating the `if` runs it
+            // twice, and an element that is itself such an `if` twice more
+            // for each level.
+            let head = match test {
+                Some(test) if !used.get() => {
+                    let ite = Term::Def(builtin_def(cx, Builtin::IfThenElse)?);
+                    Term::app(Term::app_icit(ite, result_ty, Icit::Implicit), test)
+                }
+                _ => elim,
+            };
+            Ok(Term::app(Term::app(head, then), otherwise))
+        }
+        Some(h) => {
+            let (prop, decision) = if_h_condition(cx, h, cond)?;
+            let (then, otherwise, elim) = decided_if(
+                cx,
+                &h.text,
+                prop,
+                decision,
+                &Facts::default(),
                 result_ty,
                 &branch,
                 then,
                 otherwise,
-            )
-        }
-        Some(h) => {
-            let (prop, decision) = if_h_condition(cx, h, cond)?;
-            decided_if(
-                cx, &h.text, prop, decision, None, result_ty, &branch, then, otherwise,
-            )
+            )?;
+            Ok(Term::app(Term::app(elim, then), otherwise))
         }
     }
 }
@@ -4869,21 +4909,21 @@ pub(super) fn is_true_test(cond: &Expr) -> bool {
     }
 }
 
-/// `elimDec decision (name => then) (name => otherwise)`, where `decision`
-/// decides `prop`: `name` is a proof of `prop` in `then` and of `Not prop`
-/// in `otherwise`.
+/// `name => then`, `name => otherwise` and `elimDec decision`, which is
+/// applied to the two; `decision` decides `prop`, and `name` is a proof of
+/// `prop` in `then` and of `Not prop` in `otherwise`.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn decided_if(
     cx: &mut Ctx,
     name: &str,
     prop: Term,
     decision: Term,
-    denied: Option<&Denied>,
+    facts: &Facts,
     result_ty: Term,
     branch: Branch<'_>,
     then: &mut dyn IfBranch,
     otherwise: &mut dyn IfBranch,
-) -> Result<Term> {
+) -> Result<(Term, Term, Term)> {
     // The branches' assumptions need the proposition's value (that's what
     // a proof in them is about); `Not prop` reuses it rather than
     // computing it again.
@@ -4892,18 +4932,16 @@ pub(super) fn decided_if(
     let not_prop =
         stitchwort_core::value::apply(&cx.g(), cx.eval(&Term::Def(not))?, prop_value.clone())?;
     let written_not = Term::app(Term::Def(not), prop.clone());
-    let then = branch(cx, name, prop_value, Some(prop.clone()), then)?;
-    let otherwise = failing_branch(cx, name, not_prop, written_not, denied, branch, otherwise)?;
+    let (holds, fails) = (facts.holds.as_ref(), facts.fails.as_ref());
+    let then = branch_knowing(cx, name, prop_value, prop.clone(), holds, branch, then)?;
+    let otherwise = branch_knowing(cx, name, not_prop, written_not, fails, branch, otherwise)?;
     let elim = builtin_def(cx, Builtin::ElimDec)?;
     let head = Term::app_icit(
         Term::app_icit(Term::Def(elim), prop, Icit::Implicit),
         result_ty,
         Icit::Implicit,
     );
-    Ok(Term::app(
-        Term::app(Term::app(head, decision), then),
-        otherwise,
-    ))
+    Ok((then, otherwise, Term::app(head, decision)))
 }
 
 /// Checks `expr` by inferring its type and comparing. An application whose

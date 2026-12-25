@@ -931,6 +931,14 @@ def List.inRange (x from until: Nat): Bool := from <= x && x < until
 theorem List.inRangeReads ∀ (x from until: Nat): List.inRange x from until ↔ (from ≤ x < until) :=
   Bool.andReads (from <= x) (x < until)
 
+--| `List.inRange x a b` holds exactly when `x ∈ a ..< b`.
+-- Here rather than beside `List.memRange`: a branch of `if x ∈ a ..< b`
+-- knows the membership by it, so a file that writes a range needs it.
+theorem List.inRangeIff ∀ (x a b: Nat): (List.inRange x a b = True) ↔ (x ∈ List.range a b) := {
+  forward = h => List.memRangeOf x a b ((List.inRangeReads x a b).forward h),
+  backward = m => (List.inRangeReads x a b).backward (List.memRangeBounds x a b m)
+}
+
 --| `List.inRange x from until` is `False` exactly when `x` is outside the bounds.
 @[reading]
 theorem List.inRangeReadsFalse ∀ (x from until: Nat): List.inRange x from until = False ↔ ¬(from ≤ x < until) :=

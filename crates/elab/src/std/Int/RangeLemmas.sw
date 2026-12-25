@@ -39,12 +39,6 @@ theorem Int.memRangeOf ∀ (x a b: Int) (h: a ≤ x < b): x ∈ Int.range a b :=
 theorem Int.memRange ∀ (x a b: Int): x ∈ Int.range a b ↔ (a ≤ x < b) :=
   { forward = Int.memRangeBounds x a b, backward = Int.memRangeOf x a b }
 
---| The test `x in from ..< until` is `True` exactly when `x` is in the range.
-theorem Int.inRangeIff ∀ (x from until: Int): Int.inRange x from until ↔ x ∈ Int.range from until := {
-  forward = h => Int.memRangeOf x from until (Iff.forward (Int.inRangeReads x from until) h),
-  backward = m => Iff.backward (Int.inRangeReads x from until) (Int.memRangeBounds x from until m)
-}
-
 --| `Int.rangeFrom c s` has `c` integers.
 theorem Int.lengthRangeFrom ∀ (c: Nat) (s: Int): List.length (Int.rangeFrom c s) = c := match c with
   | Zero => byComputing
