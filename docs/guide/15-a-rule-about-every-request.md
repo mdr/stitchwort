@@ -58,6 +58,8 @@ theorem bookCharged ∀ (shop after: Shop) (bike owner: Text) (id: Nat)
 
 `done` says that the write was saved, and that `after` is the shop it left. Both proofs begin the same way. A write carries `does`, the model it leaves when it is saved, and the law `savedIs` says so (for an add, given the number). After that one rewrite the goal is about the tables as the write changed them. The table that the write didn't touch is as it was, by computing. What is left is the rule's own argument.
 
+`finish` is two writes joined with `.then`, and `savedIs` takes them at one go. To speak of each by itself, `let (middle, first, second) := Sql.Write.thenSaved one other shop after done` gives the shop between them, and that each was saved.
+
 For `finish`, a job in the changed table is one of two things, and `List.memMapIf` splits them. Either it is the one just marked, whose charge was just inserted. Or it is an old one, unchanged, whose charge is still there.
 
 `book` is an add, so its `done` is about `Allows` and not `apply`. That stands for every outcome a database may give: the job saved under any number no job had. The new job isn't done, and nothing leans on which number it got.
@@ -205,7 +207,21 @@ theorem jobFound ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (job: Job)
   (there, Sql.isSound .id id job isIt)
 ```
 
-This matters when a query is wrong. In a table with two columns of numbers, a query can compare the wrong one and still have the right type. A theorem like this one then fails within seconds, and shows a small database for which it is false. With the same lines inside the handler's proof, the check can take minutes, and the message has no example.
+For all the rows of a read, the theorem is about each of them. Only the step from the read to the query's rows is another, `allowedFrom` with `fetchAllowed`. This one is about `under`, chapter 14's query for the charges under a sum:
+
+<!-- snippet: workshop.sw@underFound -->
+```stitchwort
+theorem underFound ∀ (shop: Shop) (way: Sql.Way) (pence: Nat) (charge: Charge)
+    (found: charge ∈ (under pence).reading.means way shop):
+    charge ∈ shop.charges ∧ charge.pence < pence :=
+  let among := (under pence).allowedFrom shop _ ((under pence).fetchAllowed way shop) charge found
+  let (there, isUnder) := Charges.table.all.whereSound ((Sql.lessThan pence).on .pence) shop charge among
+  (there, rewrite Sql.lessThanHoldsNat .pence pence charge at isUnder then isUnder)
+```
+
+`Sql.isSound` is for `Sql.is`. Another test has a law of its own, here `Sql.lessThanHoldsNat`.
+
+This matters when a query is wrong. In a table with two columns of numbers, a query can compare the wrong one and still have the right type. A theorem like these then fails within seconds. The one about `.first` shows a small database for which it is false, and the one about all the rows names the two columns. With the same lines inside the handler's proof, the check can take minutes, and the message has no example.
 
 ## Two reads, and a write between them
 
@@ -272,9 +288,126 @@ theorem deliveredKeeps ∀ (firm: Firm) (way: Sql.Way) (item room pieces: Nat)
 
 `newStockTallied` and `recountTallied` are theorems about the writes, as before.
 
-If you gave the wrong `way`, `?` in both arms shows it, and the long goal says which `way` the read wants, in front of `.arrange`: `{ way | orders = way.orders.drop 1, numbers = way.numbers.drop 1 }.arrange`. One order dropped is one `.asked`, and one number dropped is one `.next`.
+If you gave the wrong `way`, `?` in both arms shows it, and the long goal says which `way` the read wants, in front of `.arrange`: `{ way | orders = way.orders.drop 1, numbers = way.numbers.drop 1 }.arrange`. One order dropped is one `.asked`, and one number dropped is one `.next`. If that part is cut short, or says only `inside.world.way`, look further down, in the record that begins `world = { now = …`: a `way = way.asked` there is the one.
 
-**A list of adds.** A handler that saves an order, and then a line for each thing asked for, is proved with one law for the loop: `Sql.Within.forEachAdds`, or `mapAdds` when the loop answers something. You prove what one turn does, and go on from "all the lines were saved". `Sql.Table.addEachSaved` says what that means: the numbers are all different and never used before, and the new rows are in front of the old. [sql-keeps-list.sw](../../examples/accept/sql-keeps-list.sw) proves that the new order has the lines asked for and no other.
+## An order and its lines
+
+A handler that saves an order, and then a line for each thing asked for, writes in a loop. Nobody knows how many times it goes round, so the proof can't follow it add by add. It takes the loop at one go. The example is [sql-keeps-list.sw](../../examples/accept/sql-keeps-list.sw):
+
+<!-- snippet: ../../../examples/accept/sql-keeps-list.sw@newOrder,lineOf,newLine,placed,Shop.Linked -->
+```stitchwort
+def newOrder (customer: Text): Sql.Add Shop := Orders.table.add (id => { id, customer })
+
+def lineOf (order: Nat) (asked: Asked) (id: Nat): Line := { id, order, item = asked.item, count = asked.count }
+
+def newLine (order: Nat) (asked: Asked): Sql.Add Shop := Lines.table.add (lineOf order asked)
+
+def placed (customer: Text) (asked: List Asked): {Sql Shop, Fail, Throw Text} Nat := Sql.transaction (() =>
+  match (newOrder customer).save with
+    | Err _ => Throw.throw "the order could not be saved"
+    | Ok order =>
+      asked.forEach (one =>
+        match (newLine order one).save with
+          | Err _ => Throw.throw "a line could not be saved"
+          | Ok _ => ())
+      order)
+
+def Shop.Linked (shop: Shop): Prop := ∀ (line ∈ shop.lines) => ∃ (order ∈ shop.orders) => order.id = line.order
+```
+
+The rule is that every line belongs to an order. `lineOf` is the row for one thing asked for, given the two numbers. Write it as a function of its own: the proof has to name the same row, and can then use the same name.
+
+**What the loop saved.** This theorem is the same for every such loop. Put in your own table, its number's column, and the function that makes a row:
+
+<!-- snippet: ../../../examples/accept/sql-keeps-list.sw@linesSaved -->
+```stitchwort
+theorem linesSaved ∀ (middle after: Shop) (order: Nat) (asked: List Asked) (keys: List Nat)
+    (allowed: Sql.Add.AllowsAll (asked.map (newLine order)) middle (Ok (keys, after))):
+    Sql.Table.AddedEach Shop Line Asked Lines.table (Sql.column .id) (lineOf order) asked middle after keys :=
+  Lines.table.addEachSaved
+    (Sql.column .id)
+    (lineOf order)
+    byComputing
+    (line id => byComputing)
+    (shop old new => byComputing)
+    (shop => byComputing)
+    asked
+    middle
+    after
+    keys
+    allowed
+```
+
+`allowed` says that all the lines were saved, one after another, that they were given the numbers `keys`, and that they left the shop `after`. The answer is a record. Its field `left` says what `after` is: `middle`, with the new lines in front of the old ones. `many` says that there are as many numbers as lines, `distinct` that no two are alike, and `unused` that no line had one of them before. The four `byComputing` are facts about the table, and stay as they are.
+
+**The write's theorem**, as for any other write, but about the order and its lines together:
+
+<!-- snippet: ../../../examples/accept/sql-keeps-list.sw@placedLinked -->
+```stitchwort
+theorem placedLinked ∀ (shop middle after: Shop) (customer: Text) (order: Nat) (asked: List Asked) (keys: List Nat)
+    (before: shop.Linked) (saved: (newOrder customer).Allows shop (Ok (order, middle)))
+    (allowed: Sql.Add.AllowsAll (asked.map (newLine order)) middle (Ok (keys, after))):
+    after.Linked :=
+  rewrite (linesSaved middle after order asked keys allowed).left,
+      (newOrder customer).savedIs shop order middle saved then
+    Sql.Table.addedEvery
+      (line => ∃ (its ∈ [{ id = order, customer }, ..shop.orders]) => its.id = line.order)
+      (lineOf order)
+      asked
+      keys
+      shop.lines
+      (line member =>
+        let (its, there, isIts) := before line member
+        (its, Inr there, isIts))
+      (one member id => (_, Inl byComputing, byComputing))
+```
+
+`middle` is the shop with the order and none of its lines. The two rewrites turn the goal into one about `shop`: first what the loop did, then what the first add did. Now every line, old or new, must belong to an order. `Sql.Table.addedEvery` asks for that in two parts:
+
+- **The old lines.** Each had its order `before`, and that order is still there: `Inr`, behind the new one.
+- **The new lines.** Each has the new order, which is the first in the list: `Inl`.
+
+The first thing it is given is what must be true of a line, and the next four are the function, the list, the numbers and the old lines.
+
+**The handler.** It begins like the others. After the order's add comes the law for a loop of adds, `Sql.Within.forEachAdds`:
+
+<!-- snippet: ../../../examples/accept/sql-keeps-list.sw@placedKeeps -->
+```stitchwort
+theorem placedKeeps ∀ (shop: Shop) (way: Sql.Way) (customer: Text) (asked: List Asked) (before: shop.Linked):
+    Sql.keepsAnswering Shop.Linked (Placed asked) shop way (Sql.outcome (() => placed customer asked)) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match ran: (newOrder customer).onModel way shop with
+          | Err _ => (before, Trivial)
+          | Ok (order, middle) =>
+            let saved := Sql.Add.onModelSaved (newOrder customer) way shop middle order ran
+            Sql.Within.forEachAdds
+              (newLine order) _
+              (one now way rest goesOn =>
+                match added: (newLine order one).onModel way now with
+                  | Err _ => (before, Trivial)
+                  | Ok (id, next) => goesOn id next (Sql.Add.onModelSaved _ way now next id added))
+              asked
+              middle
+              way.next
+              (_ => order)
+              (keys after later allowed =>
+                (
+                  placedLinked shop middle after customer order asked keys before saved allowed,
+                  placedLines shop middle after customer order asked keys before saved allowed
+                ))
+```
+
+Each arm is a pair, because this theorem promises something [about the answer](#about-the-answer) too: that the order has the lines asked for and no other. For the rule alone, leave out the right half of each pair. What `forEachAdds` is given, in order:
+
+1. **The add of one turn**, `newLine order`, and `_` for the turn as the handler writes it.
+2. **One turn.** `now` is the shop as the turns before left it. If the line is refused, the whole transaction is undone, so the proof is the one for the shop at the start. If it is saved, `goesOn` is the rest, and wants to know that it was.
+3. **The list, the shop and the `way`** that the loop begins with. One add came before it, so that is `way.next`.
+4. **What the handler does after the loop.** Here it answers `order`.
+5. **The end**, where all the lines were saved: the write's theorem.
+
+If the loop answers something, such as the lines' numbers, the law is `Sql.Within.mapAdds`. If the handler reads before it writes, begin with those reads, as in the section before: a test on what they found is one more `match` round all this.
 
 ## Kept by looking first
 
@@ -563,7 +696,7 @@ Name every deciding value: `cases` then splits nothing else, and that keeps it q
 
 ## About the answer
 
-A service that refused everyone would keep the rule. To say something of the answer as well, use `Sql.keepsAnswering`. It takes one thing more, what is true of the shop left and the answer together:
+A service that refused everyone would keep the rule. To say something of the answer as well, use `Sql.keepsAnswering` in place of `Sql.keeps`. It takes one thing more, what is true of the shop left and the answer together:
 
 <!-- snippet: workshop.sw#answers -->
 ```stitchwort
@@ -591,7 +724,15 @@ theorem finishedAnswers ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (
               | Err clash => (before, byComputing)
 ```
 
-`Ok (Ok response)` is an answer that neither failed nor was refused. The proof is that of `finishedKeeps`, with a pair in each case: the rule, and the promise about the answer. `Sql.everyMixtureAnswers` is the law for all requests at once.
+`Ok (Ok response)` is an answer that neither failed nor was refused. The proof is that of `finishedKeeps`, with a pair in each case: the rule, and the promise about the answer.
+
+**Prove only this one.** It says all that `finishedKeeps` says, so in a program of your own leave that out. Where the theorem for the service wants the rule alone, `.keeps` gives it:
+
+```stitchwort
+Http.Route.onKeeps _ _ _ _ _ ((id, bill) => (finishedAnswers shop way id bill before).keeps) (error refused => before)
+```
+
+`Sql.everyMixtureAnswers` is the law for all requests at once.
 
 ## What is trusted
 

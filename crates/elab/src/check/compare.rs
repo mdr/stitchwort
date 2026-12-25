@@ -522,6 +522,35 @@ pub(super) fn infer_expecting(
     result
 }
 
+/// Whether what `found`, a proposition that is a function once its name is
+/// opened (`after.Fits`, `a ≠ b`), gives in the end is evidently another kind
+/// of thing than `expected`: then nobody forgot an argument.
+fn proves_other(cx: &Ctx, found: &Value, expected: &Value) -> Result<bool> {
+    #[derive(PartialEq)]
+    enum Kind {
+        Equation,
+        Data(stitchwort_core::DataId),
+        Call(stitchwort_core::DefId),
+    }
+    let g = cx.g();
+    let kind = |value: &Value| match value {
+        Value::Eq(..) => Some(Kind::Equation),
+        Value::Data(d, _) => Some(Kind::Data(*d)),
+        Value::Neutral(Head::Def(id), _) => Some(Kind::Call(*id)),
+        _ => None,
+    };
+    let mut level = cx.level();
+    let mut found = force(&g, found.clone())?;
+    while let Value::Pi(_, _, _, cod, binder) = found {
+        found = force(&g, cod.open(&g, level, binder)?)?;
+        level += 1;
+    }
+    Ok(match (kind(&found), kind(&force(&g, expected.clone())?)) {
+        (Some(found), Some(expected)) => found != expected,
+        _ => false,
+    })
+}
+
 /// A call that is still a function where something else is expected (a
 /// partial application, or a call with parameters left out): the note
 /// names what it's waiting for (docs/proposals/named-arguments.md §6.3).
@@ -536,6 +565,8 @@ pub(super) fn awaiting_note(
     let is_function =
         |v: &Value| matches!(force(&g, v.clone()), Ok(Value::Pi(_, Icit::Explicit, ..)));
     if !is_function(found)
+        || (crate::goals::is_prop_call(&g, found)
+            && proves_other(cx, found, expected).unwrap_or(false))
         || is_function(expected)
         || matches!(
             force(&g, expected.clone()),

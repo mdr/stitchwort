@@ -891,7 +891,7 @@ fn attempt_plain(
     let marks = Marks::default().put_back(cx.e);
     let (out_of_cases, split_or) = (Cell::new(false), Cell::new(false));
     let wants = Wants::default();
-    let before = cx.g().machine.budget.total_work();
+    let before = crate::known_arms::taken(cx.e);
     let lines = cx.e.decl.case_lines.borrow().len();
     let result = attempt_once(
         cx,
@@ -902,7 +902,7 @@ fn attempt_plain(
         kind,
         (&out_of_cases, &split_or, &wants),
     );
-    let steps = cx.g().machine.budget.total_work() - before;
+    let steps = crate::known_arms::taken(cx.e) - before;
     let marks = marks.put_back(cx.e);
     let error = match result {
         Err(e) if !crate::undo::fatal(&e) => e,
@@ -1165,6 +1165,9 @@ fn budget_error(cx: &Ctx, run: &Run) -> Diagnostic {
         if !left.path.is_empty() {
             d = d.with_note(left.path.said(cx.e, "it is in the case ", ""));
         }
+        d = d
+            .with_waits_at(left.goal.waits_at())
+            .with_waits_at(left.path.waits_at());
         if !left.outer.is_empty() {
             d = d.with_note(left.outer.said(
                 cx.e,
@@ -1221,6 +1224,7 @@ fn budget_error(cx: &Ctx, run: &Run) -> Diagnostic {
     }
     if let Some(open) = &*run.open_at.borrow() {
         let before = "the first case still open: ";
+        d = d.with_waits_at(open.waits_at());
         d = d.with_note(match open.is_empty() {
             true => format!("{before}the first, before any split"),
             false => open.said(cx.e, before, ""),
@@ -2734,10 +2738,14 @@ fn open_case(
         })
         .ok()
         .flatten();
+    let open_goal = CasePath::goal(cx, run.span, goal, shown.clone());
+    d = d
+        .with_waits_at(case.waits_at())
+        .with_waits_at(open_goal.waits_at());
     if run.open_part.borrow().is_none() {
         *run.open_part.borrow_mut() = Some(OpenPart {
             span: run.span,
-            goal: CasePath::goal(cx, run.span, goal, shown.clone()),
+            goal: open_goal,
             why: why.clone(),
             path: path(cx, run.span, &[goal], reported),
             outer: CasePath::default(),

@@ -26,6 +26,14 @@ def midpoint (a b: Nat): Nat :=
     (a + b) / 2
   else a
 
+-- A `Bool` test gives a bare `if`'s branches its fact when an `arithmetic`
+-- in them needs it.
+def apartOr (a b: Nat): Nat :=
+  if h: a < b ∨ b < a then
+    let apart: a ≠ b := arithmetic [h]
+    1
+  else 2
+
 theorem orderTotal ∀ (a b: Nat): a < b ∨ ¬(a < b) := if h: a < b then Inl arithmetic [h] else Inr arithmetic [h]
 
 theorem rangeKept ∀ (a b c: Nat) (ordered: a ≤ b): a < c ∨ c ≤ b :=

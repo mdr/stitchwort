@@ -131,6 +131,28 @@ impl IndexedFile {
     }
 }
 
+/// What the library marks `@[audit.byWord]`: what a program that makes or
+/// performs one of these says of something outside itself is its author's
+/// word ([`Elaborator::by_word`]).
+#[derive(Default)]
+pub struct ByWord {
+    /// The types whose values pair a text sent outside with a meaning.
+    pub types: Vec<DataId>,
+    /// The interfaces whose instances say how what is outside treats a type.
+    pub interfaces: Vec<DataId>,
+    /// The definitions whose calls pair a text with a meaning. One that the
+    /// compiler made with a marked type, and that builds a value of it out
+    /// of what it is given, is here too: `Sql.Order.iso.from (text, rank)`
+    /// is `{ said = text, rank }`.
+    pub functions: Vec<DefId>,
+    /// The operations that answer with a value of a marked type, each as its
+    /// constructor: `Sql.ask`, which answers what a database sent, or the
+    /// model's state. The type itself is then not in `types`: a handler that
+    /// makes an answer tells nobody anything, and one that got it from the
+    /// database performs the operation.
+    pub operations: Vec<(DataId, usize)>,
+}
+
 /// Every name the core and the library files declare, with the file that
 /// owns it. Built once per process ([`LibraryIndex::standard`]).
 pub struct LibraryIndex {
@@ -244,20 +266,25 @@ impl LibraryIndex {
         }
     }
 
-    /// The full names of the types and definitions the library marks
-    /// `@[audit.byWord]`. Only a file that writes it is parsed for it.
-    fn by_word(&self) -> Vec<String> {
+    /// The full names of the types, interfaces and definitions the library
+    /// marks `@[audit.byWord]`, and whether each is an interface. Only a file that writes it is parsed for it.
+    fn by_word(&self) -> Vec<(String, bool)> {
         let marked = crate::attributes::BY_WORD;
         (self.files.iter())
             .filter(|file| file.text.contains(marked))
             .flat_map(|file| &file.module().decls)
             .filter_map(|decl| match decl {
-                Decl::Data { attrs, name, .. } | Decl::Signature { attrs, name, .. } => {
-                    (attrs.iter().any(|a| a.name.text == marked))
-                        .then(|| format!("Std.{}", name.text))
-                }
+                Decl::Data {
+                    attrs,
+                    name,
+                    interface,
+                    ..
+                } => Some((attrs, name, *interface)),
+                Decl::Signature { attrs, name, .. } => Some((attrs, name, false)),
                 _ => None,
             })
+            .filter(|(attrs, ..)| attrs.iter().any(|a| a.name.text == marked))
+            .map(|(_, name, interface)| (format!("Std.{}", name.text), interface))
             .collect()
     }
 
@@ -1530,33 +1557,46 @@ impl Elaborator {
         }
     }
 
-    /// What the library marks `@[audit.byWord]` and has loaded: the types
-    /// whose values, and the definitions whose calls, pair a text sent
-    /// outside with a meaning by their author's word. A definition the
-    /// compiler made with such a type, that builds a value of it out of what
-    /// it is given, is one of these too: `Sql.Order.iso.from (text, rank)`
-    /// is `{ said = text, rank }`.
-    pub fn by_word(&self) -> (Vec<DataId>, Vec<DefId>) {
-        let (mut datas, mut defs) = (Vec::new(), Vec::new());
-        for name in self.library_index().map_or(Vec::new(), |i| i.by_word()) {
+    /// What the library marks `@[audit.byWord]` and has loaded.
+    pub fn by_word(&self) -> ByWord {
+        let mut found = ByWord::default();
+        for (name, interface) in self.library_index().map_or(Vec::new(), |i| i.by_word()) {
             match self.scope.get(&name) {
-                Some((Global::Data(d), _)) => datas.push(d),
-                Some((Global::Def(id), _)) => defs.push(id),
+                Some((Global::Data(d), _)) if interface => found.interfaces.push(d),
+                Some((Global::Data(d), _)) => found.types.push(d),
+                Some((Global::Def(id), _)) => found.functions.push(id),
                 _ => {}
             }
         }
         let g = &self.ev();
-        defs.extend((0..g.env.def_count()).map(DefId).filter(|id| {
-            let def = g.def(*id);
-            let Some(made) = datas.iter().find(|d| g.data(**d).span() == def.span()) else {
-                return false;
-            };
-            let builds = def.body().is_some_and(|body| {
-                (body.subterms()).any(|(sub, _)| matches!(sub, Term::Ctor(d, ..) if d == made))
-            });
-            builds && crate::search::Item::Def(*id).made_with_a_type(g)
-        }));
-        (datas, defs)
+        found
+            .functions
+            .extend((0..g.env.def_count()).map(DefId).filter(|id| {
+                let def = g.def(*id);
+                let Some(made) = (found.types.iter()).find(|d| g.data(**d).span() == def.span())
+                else {
+                    return false;
+                };
+                let builds = def.body().is_some_and(|body| {
+                    (body.subterms()).any(|(sub, _)| matches!(sub, Term::Ctor(d, ..) if d == made))
+                });
+                builds && crate::search::Item::Def(*id).made_with_a_type(g)
+            }));
+        let mut answers = Vec::new();
+        for ability in self.tables.abilities.iter() {
+            for op in 0..ability.ops.len() {
+                let params = g.data(ability.op_data).params().len();
+                let answer = self.operation_answers(ability.res, ability.op_data, params, op);
+                if let Ok(Some(answer)) = answer
+                    && found.types.contains(&answer)
+                {
+                    found.operations.push((ability.op_data, op));
+                    answers.push(answer);
+                }
+            }
+        }
+        found.types.retain(|d| !answers.contains(d));
+        found
     }
 
     /// Whether the core or a library file declares the full name `path`,

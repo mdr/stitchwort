@@ -1,0 +1,78 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
+    ╭─[ reject/match-near-call.sw:21:19 ]
+    │
+ 14 │ ╭─▶     match look rows False row with
+    ┆ ┆   
+ 16 │ ├─▶       | Some _ => 0
+    │ │                         
+    │ ╰───────────────────────── this `match`
+    │ 
+ 21 │         match second: look rows True row with
+    │                       ─────────┬────────  
+    │                                ╰────────── looked for `look rows True row`
+    │     
+    │     Note 1: in the goal `(match look rows False row with …) = 0`
+    │     
+    │     Note 2: the search compares what terms compute to: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
+    │     
+    │     Note 3: the goal holds a `(match … with …)` whose test isn't known, so it hasn't computed to one arm: the search looks at its test and the values it is passed, never inside its arms, and an earlier `rewrite` doesn't change the arms either; `match` on its test first, and look for the term in the arm
+    │     
+    │     Note 4: `(match …)` is the `match` marked "this `match`" above, inside `pick`: source has no name for it. To state a lemma about it, make it a local `def` there and write `pick.name` (docs/syntax.md, "Proving things about a definition with an inner `match`", which also says when the same `match` written again is equal to it)
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/match-near-call.sw:22:17 ]
+    │
+ 14 │ ╭─▶     match look rows False row with
+    ┆ ┆   
+ 16 │ ├─▶       | Some _ => 0
+    │ │                         
+    │ ╰───────────────────────── this `match`
+    │ 
+ 21 │         match second: look rows True row with
+    │                       ─────────┬────────  
+    │                                ╰────────── not in the goal, which has `look rows False row`
+ 22 │           | None => byComputing
+    │                     ─────┬─────  
+    │                          ╰─────── `(match look rows False row with …)` and `0` aren't equal
+    │     
+    │     Note 1: computing the left side gives `(match (rows.reverseOnto []).find (row1 => row1.equal row) with …)`
+    │     
+    │     Note 2: the left side is stuck on `rows`: it can't compute further until `rows` is known; a `match` on `rows` (or `cases rows`) splits it
+    │     
+    │     Note 3: the `match` on `rows.find (row1 => row1.equal row)` replaces it only where the goal shows it, as written or computed, not inside a call that is stuck: a record pattern that destructures the value, or a helper lemma taking the matched part as a variable, reaches the inner `match`
+    │     
+    │     Note 4: `byComputing` proves `a = b` only when both sides compute to the same value
+    │     
+    │     Note 5: the `match` inside `pick` has generated equations, one for each way through it: `pick.eq.some.none`, `pick.eq.some.some`, each under the hypothesis its branch is taken under; `stitchwort doc pick` lists them
+    │     
+    │     Note 6: `(match …)` is the `match` marked "this `match`" above, inside `pick`: source has no name for it. To state a lemma about it, make it a local `def` there and write `pick.name` (docs/syntax.md, "Proving things about a definition with an inner `match`", which also says when the same `match` written again is equal to it)
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/match-near-call.sw:23:19 ]
+    │
+ 14 │ ╭─▶     match look rows False row with
+    ┆ ┆   
+ 16 │ ├─▶       | Some _ => 0
+    │ │                         
+    │ ╰───────────────────────── this `match`
+    │ 
+ 23 │           | Some _ => byComputing
+    │                       ─────┬─────  
+    │                            ╰─────── `(match look rows False row with …)` and `0` aren't equal
+    │     
+    │     Note 1: computing the left side gives `(match (rows.reverseOnto []).find (row1 => row1.equal row) with …)`
+    │     
+    │     Note 2: the left side is stuck on `rows`: it can't compute further until `rows` is known; a `match` on `rows` (or `cases rows`) splits it
+    │     
+    │     Note 3: the `match` on `rows.find (row1 => row1.equal row)` replaces it only where the goal shows it, as written or computed, not inside a call that is stuck: a record pattern that destructures the value, or a helper lemma taking the matched part as a variable, reaches the inner `match`
+    │     
+    │     Note 4: (see the note above: "`byComputing` proves `a =…")
+    │     
+    │     Note 5: the `match` inside `pick` has generated equations, one for each way through it: `pick.eq.some.none`, `pick.eq.some.some`, each under the hypothesis its branch is taken under; `stitchwort doc pick` lists them
+    │     
+    │     Note 6: `(match …)` is the `match` marked "this `match`" above, inside `pick`: source has no name for it. To state a lemma about it, make it a local `def` there and write `pick.name` (docs/syntax.md, "Proving things about a definition with an inner `match`", which also says when the same `match` written again is equal to it)
+────╯

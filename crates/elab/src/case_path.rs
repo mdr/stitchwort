@@ -9,11 +9,11 @@ use crate::Elaborator;
 use crate::check::{Ctx, KeptCtx};
 use crate::lift::within;
 use crate::written_call::Split;
-use stitchwort_core::Name;
 use stitchwort_core::pretty;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::term::Term;
 use stitchwort_core::value::{Head, Value, force, quote_as_written_shown};
+use stitchwort_core::{DefId, Name};
 use stitchwort_syntax::{Diagnostic, Span};
 
 /// The longest one side of a step may be, in characters, before its inner
@@ -111,6 +111,8 @@ fn whole(cx: &Ctx, names: &[Name], term: &Term) -> String {
 #[derive(Clone, Default)]
 pub(crate) struct CasePath {
     steps: Vec<String>,
+    /// The `match`es, by where they are written, that a value here waits at.
+    waits_at: Vec<Span>,
     case: Option<Rc<Case>>,
 }
 
@@ -141,8 +143,10 @@ impl CasePath {
         beside: &[&Value],
         keep: bool,
     ) -> CasePath {
+        let (steps, waits_at) = steps(cx, &levels, beside, false);
         CasePath {
-            steps: shown(cx, &levels, beside),
+            steps,
+            waits_at,
             case: (keep && !levels.is_empty()).then(|| {
                 Rc::new(Case {
                     context: cx.kept(),
@@ -160,8 +164,20 @@ impl CasePath {
     /// A case's goal, `shown`, said in the same way: without the sides of
     /// its `∧`s that say nothing once it is reported.
     pub(crate) fn goal(cx: &Ctx, span: Span, goal: &Value, shown: String) -> CasePath {
+        let mut waits_at = Vec::new();
+        // Its sides as they are, already computed: nothing is spent on it.
+        let sides = match goal {
+            Value::Eq(_, a, b) => vec![&**a, &**b],
+            _ => vec![goal],
+        };
+        for side in sides {
+            if let Value::Neutral(Head::Def(id), _) = side {
+                waiting_match(cx.e, *id, &mut waits_at);
+            }
+        }
         CasePath {
             steps: vec![shown],
+            waits_at,
             case: Some(Rc::new(Case {
                 context: cx.kept(),
                 span,
@@ -173,6 +189,13 @@ impl CasePath {
 
     pub(crate) fn is_empty(&self) -> bool {
         self.steps.is_empty()
+    }
+
+    /// The `match`es a value on the way to the case waits at, for
+    /// [`stitchwort_syntax::Detail::waits_at`]: what a message advises about
+    /// them doesn't hang on how it shows the values.
+    pub(crate) fn waits_at(&self) -> &[Span] {
+        &self.waits_at
     }
 
     /// A message or a note, whole: the path between `before` and `after`.
@@ -270,7 +293,7 @@ impl Elaborator {
         let read = |reported: bool| match &case.of {
             Of::Path { levels, beside } => {
                 let beside: Vec<&Value> = beside.iter().collect();
-                steps(&cx, levels, &beside, reported)
+                steps(&cx, levels, &beside, reported).0
             }
             Of::Goal(goal) => budget.aside(crate::assume::side_limits(), || {
                 vec![match reported {
@@ -307,12 +330,13 @@ impl Elaborator {
 /// A value split on is as it computes: [`CasePath`] is for a message that
 /// may be reported.
 pub(crate) fn shown(cx: &Ctx, levels: &[usize], beside: &[&Value]) -> Vec<String> {
-    steps(cx, levels, beside, false)
+    steps(cx, levels, beside, false).0
 }
 
-/// [`shown`]; with `calls`, a value split on is shown as the call it came
-/// from ([`crate::written_call`]), where one is found that is shorter.
-fn steps(cx: &Ctx, levels: &[usize], beside: &[&Value], calls: bool) -> Vec<String> {
+/// [`shown`], and the `match`es the values shown wait at; with `calls`, a
+/// value split on is shown as the call it came from
+/// ([`crate::written_call`]), where one is found that is shorter.
+fn steps(cx: &Ctx, levels: &[usize], beside: &[&Value], calls: bool) -> (Vec<String>, Vec<Span>) {
     let budget = &cx.g().machine.budget;
     let aside = crate::assume::side_limits;
     let mut steps: Vec<Step> = (levels.iter())
@@ -363,7 +387,13 @@ fn steps(cx: &Ctx, levels: &[usize], beside: &[&Value], calls: bool) -> Vec<Stri
             }
         }
     }
-    (kept.into_iter())
+    let mut waits_at = Vec::new();
+    for side in kept.iter().flat_map(|s| &s.sides) {
+        if let Term::Def(id) = side.shown.spine().0 {
+            waiting_match(cx.e, *id, &mut waits_at);
+        }
+    }
+    let texts = (kept.into_iter())
         .map(|step| {
             let text = budget.aside(aside(), || match &step.sides[..] {
                 [] => "…".to_string(),
@@ -377,7 +407,20 @@ fn steps(cx: &Ctx, levels: &[usize], beside: &[&Value], calls: bool) -> Vec<Stri
                 false => text,
             }
         })
-        .collect()
+        .collect();
+    (texts, waits_at)
+}
+
+/// Adds where the `match` is written that `head`, the function a value is a
+/// call of, was generated for, if it was: the value waits for what that
+/// `match` takes apart.
+fn waiting_match(e: &Elaborator, head: DefId, out: &mut Vec<Span>) {
+    if e.kernel.def(head).name().contains(".%match")
+        && let Some((_, span)) = e.tables.lifted.iter().find(|(lifted, _)| *lifted == head)
+        && !out.contains(span)
+    {
+        out.push(*span);
+    }
 }
 
 /// Finds the calls that the values split on at `levels` came from, for

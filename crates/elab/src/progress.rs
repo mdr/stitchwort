@@ -45,11 +45,13 @@ static SINK: OnceLock<fn(&str)> = OnceLock::new();
 static SHOW: OnceLock<fn(Held<'_>)> = OnceLock::new();
 
 /// How many evaluation steps an error has been known for, while other ways
-/// of elaborating its declaration are tried, when it is shown: half a second
-/// of evaluation alone, and two or three in a proof, where most of the time
+/// of elaborating its declaration are tried, when it is shown: a second
+/// of evaluation alone, and four or five in a proof, where most of the time
 /// goes into elaborating (8 million steps a second in SW-8370's). Short of
-/// that the declaration has most often ended, and its report says it.
-pub const HELD_AFTER: u64 = 20_000_000;
+/// that the declaration has most often ended, and its report says it: a proof
+/// of the guide is accepted after 32 million steps, having met an error early
+/// on (`finishedByKeeps` in `workshop-leaving.sw`).
+pub const HELD_AFTER: u64 = 40_000_000;
 
 /// What [`show_held_errors`] is told about `declaration` (a component's
 /// full names).

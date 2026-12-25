@@ -528,7 +528,7 @@ const CODE_CHOICES: &[(&str, &str, usize, &str)] = &[
     ("elab/src/matching.rs", "", 1, "words the missing cases"),
     ("elab/src/membership.rs", "", 1, "adds a note"),
     ("elab/src/missing.rs", "", 1, "report: puts errors that list missing cases together"),
-    ("elab/src/module.rs", "", 18, "report: which errors of a module are shown, and what they are put down to"),
+    ("elab/src/module.rs", "", 16, "report: which errors of a module are shown, and what they are put down to"),
     ("elab/src/named.rs", "", 1, "adds notes"),
     ("elab/src/new_types.rs", "", 1, "adds a note"),
     ("elab/src/numbers.rs", "why.code == \"E-FAILED-DEPENDENCY\"", 1, "CHOOSES: an operator waits for an instance that failed"),

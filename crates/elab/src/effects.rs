@@ -3297,6 +3297,9 @@ fn ability_label(cx: &mut Ctx, expr: &Expr) -> Result<Label> {
                 "rows list abilities, declared with `ability`",
             )
             .with_kind(Kind::Ability);
+        if found.is_none() {
+            d = d.with_unknown_name(&name.text);
+        }
         // A library ability outside the prelude needs an import (D266).
         if found.is_none()
             && cx.e.scope.is_std_root(&name.text)
@@ -8082,10 +8085,12 @@ fn handle(cx: &mut Ctx, body: &Expr, clauses: &[Clause], out: &Row, t: &Value) -
                     return Err(cx.e.unloaded(op, file));
                 }
                 let Some((Global::Op(a, _), _)) = found else {
-                    return Err(
-                        Diagnostic::ability(format!("`{}` isn't an operation", op.text))
-                            .with_label(op.span, "a handler clause needs an operation"),
-                    );
+                    let d = Diagnostic::ability(format!("`{}` isn't an operation", op.text))
+                        .with_label(op.span, "a handler clause needs an operation");
+                    return Err(match found {
+                        None => d.with_unknown_name(&op.text),
+                        Some(_) => d,
+                    });
                 };
                 if ability.is_some_and(|b| b != a) {
                     return Err(Diagnostic::ability("a handler handles one ability")

@@ -4139,7 +4139,11 @@ impl Elaborator {
         let names_one = d.message.contains("%")
             || d.labels.iter().any(|l| l.message.contains("%"))
             || d.notes.iter().any(|n| n.contains("%"));
-        if !names_one && printed.is_empty() {
+        let waits_at = match &d.detail {
+            Some(detail) => detail.waits_at.clone(),
+            None => Vec::new(),
+        };
+        if !names_one && printed.is_empty() && waits_at.is_empty() {
             return self.explain_computed_match(d);
         }
         // Longest first, so `f.%match1` isn't found inside `f.%match10`.
@@ -4172,6 +4176,9 @@ impl Elaborator {
         // How many different generated helpers the message mentions inline:
         // each prints as `(match …)`, so two of them look like one.
         let mut inline_helpers = 0;
+        // The offers to split on what a call did (`reify_offer`), by the
+        // definition the call is of.
+        let mut offers: Vec<(String, String)> = Vec::new();
         for (bare, span, id) in lifted {
             let mentioned = d.message.contains(&bare)
                 || d.labels.iter().any(|l| l.message.contains(&bare))
@@ -4193,6 +4200,18 @@ impl Elaborator {
                 continue;
             }
             if !mentioned {
+                // Not in the text, so there is no `(match …)` to explain;
+                // but the case waits there whatever the text says.
+                if waits_at.contains(&span)
+                    && !in_statement(span)
+                    && let Some((owner, _)) = bare.rsplit_once(".%match")
+                    && let Some(offer) = self.reify_offer(owner)
+                {
+                    if !offers.iter().any(|(o, _)| o == owner) {
+                        offers.push((owner.to_string(), offer));
+                    }
+                    d = mark_match(d, span, &mut marked);
+                }
                 continue;
             }
             // Named on its own (`f.%match1` in "can't show that … terminate"),
@@ -4235,11 +4254,17 @@ impl Elaborator {
             let mut kept = Vec::new();
             for owner in owners.drain(..) {
                 match self.reify_offer(&owner) {
-                    Some(offer) => d = d.with_note(offer),
+                    Some(offer) => {
+                        offers.retain(|(o, _)| *o != owner);
+                        d = d.with_note(offer);
+                    }
                     None => kept.push(owner),
                 }
             }
             owners = kept;
+        }
+        for (_, offer) in offers {
+            d = d.with_note(offer);
         }
         // D229: say where the `match` is and how to name it. The source
         // position is the label, which the renderer shows with its file and

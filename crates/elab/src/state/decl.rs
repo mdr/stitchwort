@@ -242,6 +242,10 @@ pub(crate) struct Decl {
     /// Whether a lint hint's trial of a rewritten form is running
     /// (`lint_fact_hints`): a shape inside it isn't tried again.
     pub(crate) in_hint_trial: Cell<bool>,
+    /// In such a trial of an `if h:` without its name, the items of
+    /// `arithmetic [...]` lists that are `h`: read as if not listed
+    /// (`lint_if_name::bare_if_checks`).
+    pub(crate) unlisted: RefCell<Vec<Span>>,
     /// Whether an arm that failed is being elaborated again with no type
     /// expected, to see whether its own type is another than the one an
     /// earlier arm gave the `match` (`note_arm_type`): an arm inside it
@@ -672,6 +676,7 @@ impl Decl {
             type_names,
             step_lines,
             in_hint_trial,
+            unlisted,
             in_arm_probe,
             in_left_out_trial,
             call_checked,
@@ -777,6 +782,7 @@ impl Decl {
             ("type_names", type_names.borrow().is_empty()),
             ("step_lines", step_lines.borrow().is_empty()),
             ("in_hint_trial", !in_hint_trial.get()),
+            ("unlisted", unlisted.borrow().is_empty()),
             ("in_arm_probe", !in_arm_probe.get()),
             ("in_left_out_trial", !in_left_out_trial.get()),
             ("call_checked", call_checked.get() == 0),

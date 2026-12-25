@@ -814,11 +814,12 @@ fn if_name_unused_fixes_drop_the_name_and_the_listed_uses_and_check_again() {
         ),
         (
             "lint-if-name-arithmetic.sw",
-            6,
+            7,
             [
                 "  if n = 0 then Inl arithmetic\n  Inr arithmetic\n",
                 "  if a < b then\n    let ordered: a ≤ b := arithmetic\n",
                 "  if x < a then\n    let ordered: x ≤ a := arithmetic\n",
+                "  if a < b ∨ b < a then\n    let apart: a ≠ b := arithmetic\n    1\n",
                 "  if a ≤ b ∧ b < 100 then\n    let small: a < 100 := arithmetic\n",
                 "if a < b then Inl arithmetic else Inr arithmetic\n",
                 "if a < c then Inl arithmetic [Nat.zeroLe a] else Inr arithmetic [Nat.zeroLe a]\n",

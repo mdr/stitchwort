@@ -1105,9 +1105,23 @@ def Sql.Migrate.Read.refusals (read: Sql.Migrate.Read): Option Text := match rea
     Some
       "${columns.joinWith ", "}: must be given, has no default, and has a type the library has no kind for, so every insert the library sends to that table would be refused. Give the column a default, or let it be null${Text.concat needed}"
 
---| What `schema` says last of columns of a narrower type than their kind:
---| that a service will refuse to start, in the words of its start, and
---| what to do. It is no failure of `schema`: the author may accept the stop.
+--| The line that names a stop: its first.
+def Sql.Verify.named (stop: Text): Text := stop.lines.head.getOr stop
+
+--| Whether the author listed the stop.
+def Sql.Verify.isAccepted (accepted: List Text) (stop: Text): Bool :=
+  stop ∈ accepted || Sql.Verify.named stop ∈ accepted
+
+--| The read without the stops for narrower columns that the service's
+--| author `accepted`, as the service's start is given them
+--| ([`Sql.Verify.Report.allowing`]): each by its first line.
+def Sql.Migrate.Read.allowing (read: Sql.Migrate.Read) (accepted: List Text): Sql.Migrate.Read :=
+  { read | narrowed = read.narrowed.filter (stop => !(Sql.Verify.isAccepted accepted stop)) }
+
+--| What is said last of columns of a narrower type than their kind: that a
+--| service will refuse to start, in the words of its start, and what to do.
+--| `schema` only says it, since its file is right; `schema --check` fails
+--| with it ([`Sql.Migrate.compare`]).
 def Sql.Migrate.Read.stopping (read: Sql.Migrate.Read): Option Text := match read.narrowed with
   | [] => None
   | stops =>
@@ -1133,6 +1147,30 @@ def Sql.Migrate.deliver (out text: Text) (read: Sql.Migrate.Read): {Files, IO} R
         | Some why => Err why)
     | Err error => Err "${error}"
 
+--| `schema --check`'s last step: whether the file `out` is `text`, what
+--| the migrations in `folder` give, and whether a service with that schema
+--| would start on a database they made. If it would refuse to, for a column
+--| of a narrower type that is not in `accepted`, so does this, in the same
+--| words ([`Sql.Migrate.Read.stopping`]), and with the argument that accepts
+--| it beside those accepted already.
+def Sql.Migrate.compare (folder out text: Text) (whole: Sql.Migrate.Read) (accepted: List Text := []):
+    {Files, IO} Result () Text :=
+  let read := whole.allowing accepted
+  match Files.read out.toPath with
+    | Err error => Err "${out} could not be read (${error}): write it with `schema`"
+    | Ok kept =>
+      if kept == text then
+        IO.print "${out} is what the migrations give"
+        read.refusals.toList.forEach (why => IO.print "but ${why}")
+        match read.stopping with
+          | None => Ok ()
+          | Some why =>
+            Err
+              "${why}\nIf the service accepts it (`accepted`, given to `Sql.overPostgres`), give `Sql.Migrate.command` the same:\n  (accepted := ${Sql.Migrate.literals (accepted ++ read.narrowed.map Sql.Verify.named)})"
+      else
+        Err
+          "${out} is not what the migrations in ${folder} give: a migration was added or changed since it was written. Write it again with `schema`"
+
 --| The command a project runs, as a program's `main` gives it its
 --| arguments:
 --|
@@ -1148,56 +1186,54 @@ def Sql.Migrate.deliver (out text: Text) (read: Sql.Migrate.Read): {Files, IO} R
 --| - `schema --check HOST PORT USER MIGRATIONS OUT [NAMESPACE]` writes
 --|   nothing, and fails when `OUT` is not, byte for byte, what `schema`
 --|   would write: a migration was added or edited and the schema file
---|   not written again. It is for a build script. A column every new row
---|   must give is printed again here, and is not a failure: the table may
---|   be one the program only reads. So is a column of a narrower type.
---|   `-` is refused: it needs a file to compare with;
+--|   not written again. It is for a build script, so it fails too when a
+--|   service with that schema would refuse to start on a database the
+--|   migrations made: for a column of a narrower type, whether or not the
+--|   program uses it, unless the stop is one of `accepted`. A column every
+--|   new row must give is printed again here, and is not a failure: the
+--|   table may be one the program only reads. `-` is refused: it needs a
+--|   file to compare with;
 --| - `apply HOST PORT USER DATABASE MIGRATIONS` runs on `DATABASE` the
 --|   migrations it hasn't run.
+--|
+--| `accepted` are the stops for narrower columns that the service accepts,
+--| as it gives them to [`Sql.overPostgres`]: they are not told as stops.
 --|
 --| It prints what it did, and what the schema can't say. `Ok` when all
 --| went well. An argument that can't be right (a port that isn't a
 --| number, an empty name) is refused by name before anything is reached,
 --| and a failure tells all the server said ([`Sql.Migrate.inFull`]).
-def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO} Result () Text := match arguments with
-  | ["schema", "--check", _, _, _, _, "-", .._] =>
-    Err "OUT is '-': `--check` compares a file with what the migrations give, so it needs the file's name"
-  | ["schema", "--check", host, port, user, folder, out, ..rest] =>
-    let (read, text) <- Sql.Migrate.written host port user folder rest
-    (match Files.read out.toPath with
-      | Err error => Err "${out} could not be read (${error}): write it with `schema`"
-      | Ok kept =>
-        if kept == text then
-          IO.print "${out} is what the migrations give"
-          read.stopping.toList.forEach (why => IO.print "but ${why}")
-          read.refusals.toList.forEach (why => IO.print "but ${why}")
-          Ok ()
-        else
-          Err
-            "${out} is not what the migrations in ${folder} give: a migration was added or changed since it was written. Write it again with `schema`")
-  | ["schema", host, port, user, folder, out, ..rest] =>
-    let (read, text) <- Sql.Migrate.written host port user folder rest
-    Sql.Migrate.deliver out text read
-  | ["apply", host, port, user, database, folder] =>
-    let settings <- Sql.Migrate.settings host port user database
-    let folder <- Sql.Migrate.given "MIGRATIONS" folder
-    let migrations <- Sql.Migrate.files folder.toPath
-    (match Sql.Migrate.reach settings with
-      | Err why => Err why
-      | Ok connection =>
-        let (outcome, after) := Sql.Migrate.apply connection migrations
-        let _ := after.close
-        match outcome with
-          | Ok [] =>
-            IO.print "nothing to run: the database has every migration"
-            Ok ()
-          | Ok lines =>
-            lines.forEach IO.print
-            Ok ()
-          | Err why => Err why)
-  | _ =>
-    Err
-        "usage: schema [--check] HOST PORT USER MIGRATIONS OUT [NAMESPACE] (OUT is a file, or `-` for standard output), or: apply HOST PORT USER DATABASE MIGRATIONS"
+def Sql.Migrate.command (arguments: List Text) (accepted: List Text := []):
+    {Net, Clock, Entropy, Files, IO} Result () Text :=
+  match arguments with
+    | ["schema", "--check", _, _, _, _, "-", .._] =>
+      Err "OUT is '-': `--check` compares a file with what the migrations give, so it needs the file's name"
+    | ["schema", "--check", host, port, user, folder, out, ..rest] =>
+      let (read, text) <- Sql.Migrate.written host port user folder rest
+      Sql.Migrate.compare folder out text read (accepted := accepted)
+    | ["schema", host, port, user, folder, out, ..rest] =>
+      let (read, text) <- Sql.Migrate.written host port user folder rest
+      Sql.Migrate.deliver out text (read.allowing accepted)
+    | ["apply", host, port, user, database, folder] =>
+      let settings <- Sql.Migrate.settings host port user database
+      let folder <- Sql.Migrate.given "MIGRATIONS" folder
+      let migrations <- Sql.Migrate.files folder.toPath
+      (match Sql.Migrate.reach settings with
+        | Err why => Err why
+        | Ok connection =>
+          let (outcome, after) := Sql.Migrate.apply connection migrations
+          let _ := after.close
+          match outcome with
+            | Ok [] =>
+              IO.print "nothing to run: the database has every migration"
+              Ok ()
+            | Ok lines =>
+              lines.forEach IO.print
+              Ok ()
+            | Err why => Err why)
+    | _ =>
+      Err
+          "usage: schema [--check] HOST PORT USER MIGRATIONS OUT [NAMESPACE] (OUT is a file, or `-` for standard output), or: apply HOST PORT USER DATABASE MIGRATIONS"
 
 test "Sql.Migrate: a file's number is its name's first part" :=
   Sql.Migration.numbered "0002_sender.sql" == Some 2

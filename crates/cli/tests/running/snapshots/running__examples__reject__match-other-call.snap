@@ -1,0 +1,72 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
+    ╭─[ reject/match-other-call.sw:16:96 ]
+    │
+ 16 │ theorem countIsZero ∀ (rows others: List Nat) (n m: Nat): count rows n = 0 := match unrelated: look others False m with
+    │                                                                                                ─────────┬─────────  
+    │                                                                                                         ╰─────────── looked for `look others False m`
+    │ 
+    │ Note 1: in the goal `count rows n = 0`
+    │ 
+    │ Note 2: the search compares what terms compute to: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/match-other-call.sw:17:13 ]
+    │
+ 12 │ ╭─▶ def count (rows: List Nat) (n: Nat): Nat := match look rows False n with
+    ┆ ┆   
+ 14 │ ├─▶   | Some _ => 1
+    │ │                     
+    │ ╰───────────────────── this `match`
+    │ 
+ 17 │       | None => byComputing
+    │                 ─────┬─────  
+    │                      ╰─────── `count rows n` and `0` aren't equal
+    │     
+    │     Note 1: this statement is false; a counterexample:
+    │               rows = [0]
+    │               others = []
+    │               n = 0
+    │               m = 0
+    │             `count rows n = 0` is false at those values:
+    │               left:  1
+    │               right: 0
+    │     
+    │     Note 2: computing the left side gives `(match (rows.reverseOnto []).find (row => row.equal n) with …)`
+    │     
+    │     Note 3: the `match` on `(others.reverseOnto []).find (row => row.equal m)` replaces it only where the goal shows it, as written or computed, not inside a call that is stuck: a record pattern that destructures the value, or a helper lemma taking the matched part as a variable, reaches the inner `match`
+    │     
+    │     Note 4: `byComputing` proves `a = b` only when both sides compute to the same value
+    │     
+    │     Note 5: the `match` inside `count` has generated equations, one for each way through it: `count.eq.none`, `count.eq.some`, each under the hypothesis its branch is taken under; `stitchwort doc count` lists them
+    │     
+    │     Note 6: `(match …)` is the `match` marked "this `match`" above, inside `count`: source has no name for it. To state a lemma about it, make it a local `def` there and write `count.name` (docs/syntax.md, "Proving things about a definition with an inner `match`", which also says when the same `match` written again is equal to it)
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/match-other-call.sw:18:15 ]
+    │
+ 12 │ ╭─▶ def count (rows: List Nat) (n: Nat): Nat := match look rows False n with
+    ┆ ┆   
+ 14 │ ├─▶   | Some _ => 1
+    │ │                     
+    │ ╰───────────────────── this `match`
+    │ 
+ 18 │       | Some _ => byComputing
+    │                   ─────┬─────  
+    │                        ╰─────── `count rows n` and `0` aren't equal
+    │     
+    │     Note 1: computing the left side gives `(match (rows.reverseOnto []).find (row => row.equal n) with …)`
+    │     
+    │     Note 2: the left side is stuck on `rows`: it can't compute further until `rows` is known; a `match` on `rows` (or `cases rows`) splits it
+    │     
+    │     Note 3: the `match` on `(others.reverseOnto []).find (row => row.equal m)` replaces it only where the goal shows it, as written or computed, not inside a call that is stuck: a record pattern that destructures the value, or a helper lemma taking the matched part as a variable, reaches the inner `match`
+    │     
+    │     Note 4: (see the note above: "`byComputing` proves `a =…")
+    │     
+    │     Note 5: the `match` inside `count` has generated equations, one for each way through it: `count.eq.none`, `count.eq.some`, each under the hypothesis its branch is taken under; `stitchwort doc count` lists them
+    │     
+    │     Note 6: `(match …)` is the `match` marked "this `match`" above, inside `count`: source has no name for it. To state a lemma about it, make it a local `def` there and write `count.name` (docs/syntax.md, "Proving things about a definition with an inner `match`", which also says when the same `match` written again is equal to it)
+────╯

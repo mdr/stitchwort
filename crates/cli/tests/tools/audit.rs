@@ -1157,7 +1157,7 @@ fn meanings_given_to_sql_text_are_listed_for_main_and_under_theorems() {
          the text: a theorem about the program holds on a database only as far as they\n   \
          agree. Each is named by the definition that gives the meaning:\n     \
          others    a.sw:22  of the text `othersText`\n     \
-         everyone  a.sw:25  of the text written in it\n\
+         everyone  a.sw:25  of its SQL text\n\
          audited 2 theorems: 0 failed, 0 with warnings, 2 passed\n"
     );
     let (_, out) = audit_file("trust-meanings-json", MEANT, &["--json"]);
@@ -1176,15 +1176,9 @@ fn meanings_given_to_sql_text_are_listed_for_main_and_under_theorems() {
     assert!(rests("clean").is_null(), "{out}");
 }
 
-/// Each kind of record that holds SQL text beside a function is named when
-/// the program makes it by hand, however and wherever it does, and one that
-/// the library's functions make isn't (SW-8382).
-#[test]
-fn records_of_sql_text_made_by_hand_are_listed_under_theorems() {
-    let program = include_str!("audit/by-word.sw");
-    let (code, out) = audit_file("trust-by-word", program, &["--json", "--no-search"]);
-    assert_eq!(code, 0, "{out}");
-    let json: serde_json::Value = serde_json::from_str(&out).unwrap();
+/// The meanings under each theorem of an audit's JSON, a line for each:
+/// `theorem: definition by what`.
+fn meanings_under_theorems(json: &serde_json::Value) -> String {
     let mut found = String::new();
     for theorem in json["theorems"].as_array().unwrap() {
         for meaning in theorem["meanings"].as_array().into_iter().flatten() {
@@ -1199,8 +1193,20 @@ fn records_of_sql_text_made_by_hand_are_listed_under_theorems() {
             ));
         }
     }
+    found
+}
+
+/// Each kind of record that holds SQL text beside a function is named when
+/// the program makes it by hand, however and wherever it does, and one that
+/// the library's functions make isn't (SW-8382).
+#[test]
+fn records_of_sql_text_made_by_hand_are_listed_under_theorems() {
+    let program = include_str!("audit/by-word.sw");
+    let (code, out) = audit_file("trust-by-word", program, &["--json", "--no-search"]);
+    assert_eq!(code, 0, "{out}");
+    let json: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert_eq!(
-        found,
+        meanings_under_theorems(&json),
         "\
 exprFalse: badExpr by Sql.Column, Sql.Expr
 columnFalse: badColumn by Sql.Column
@@ -1287,6 +1293,41 @@ fn json_lists_what_main_trusts() {
         (trust["natives"].as_array().unwrap().iter()).any(|n| n["name"] == "Int.add"),
         "{out}"
     );
+}
+
+/// An instance of the program's own that says how the database treats a
+/// type, and a definition that asks the database itself, are named under the
+/// theorems that rest on them and for `main`; the library's own instances
+/// and reads aren't (SW-8411, SW-8412).
+#[test]
+fn instances_about_the_database_and_direct_asks_are_listed() {
+    let program = include_str!("audit/by-instance.sw");
+    let (code, out) = audit_file("trust-by-instance", program, &["--json", "--no-search"]);
+    assert_eq!(code, 0, "{out}");
+    let json: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        meanings_under_theorems(&json),
+        "\
+ranked: Minutes.ranked by Sql.Ranked
+throughOption: Minutes.ranked by Sql.Ranked
+numeric: Minutes.numeric by Sql.Numeric
+extremal: Minutes.extremal by Sql.Extremal
+dated: Local.dated by Sql.Dated
+worded: Name.worded by Sql.Worded
+byName: backwards by Sql.Ranked
+inStatement: inStatement by Sql.Ranked
+asked: count by Sql.ask
+"
+    );
+    let (_, out) = audit_file("trust-by-instance-text", program, &["--no-search"]);
+    for line in [
+        "    rests on what `Minutes.ranked` (a.sw:42) says of the database as the program's own `Sql.Ranked`, which nothing checks\n",
+        "    rests on `count` (a.sw:75), which performs `Sql.ask` itself: what it does with a real database's answer, nothing checks\n",
+        "  2 instances that say how the database treats a type, which nothing checks:\n    Minutes.ranked, Minutes.extremal\n",
+        "  1 definition that asks the database itself, and may tell it from the model:\n    count\n",
+    ] {
+        assert!(out.contains(line), "{line}{out}");
+    }
 }
 
 /// A file's `main` is found under the file's own namespace, and a file with

@@ -1,0 +1,32 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/sql-match-wrong-way.sw:61:21 ]
+    │
+ 46 │ ╭─▶     match (jobById id).first.fetch with
+    ┆ ┆   
+ 51 │ ├─▶           | Err _ => False
+    │ │                                
+    │ ╰──────────────────────────────── this `match`
+    │ 
+ 60 │             match again: (jobById id).first.means way now with
+    │                           ───────────────┬───────────────  
+    │                                          ╰───────────────── not in the goal, which has `(jobById id).first.means way.asked now`
+ 61 │               | None => kept
+    │                         ──┬─  
+    │                           ╰─── this has the `found` type below
+    │     
+    │     Note 1: expected: (Std.Effect.runPure (handle (handle (match … with …) with …) with …) { world = { now = now, kept = [], way = { way | orders = … } }, used = True }).Keeps Shop.Charged (left _ => ∀ (j ∈ left.jobs) => … → ∃ (c ∈ …) => …)
+    │                found: now.Charged
+    │     
+    │     Note 2: `(match …)` is the `match` marked "this `match`" above, inside `twice`: source has no name for it. To state a lemma about it, make it a local `def` there and write `twice.name` (docs/syntax.md, "Proving things about a definition with an inner `match`", which also says when the same `match` written again is equal to it)
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/sql-match-wrong-way.sw:66:31 ]
+    │
+ 66 │                 | Ok after => finishCharged later after id pence keptLater saved
+    │                               ─────────────────────────┬────────────────────────  
+    │                                                        ╰────────────────────────── expected `_`, but this has type `after.Charged`
+────╯

@@ -102,8 +102,10 @@ pub(crate) const SHARED_WHOLE: &str = "shared.whole";
 
 /// `@[audit.byWord]`, in the standard library only: a value of the type, or
 /// a call of the definition, pairs a text sent to something outside with
-/// what the author says it means. `stitchwort audit` lists the definitions
-/// of a program that make one ([`crate::library::LibraryIndex::by_word`]).
+/// what the author says it means; an instance of the interface says how
+/// what is outside treats a type. An operation that answers with a value of
+/// a marked type is marked with it. `stitchwort audit` lists the definitions
+/// of a program that make or perform one ([`crate::library::ByWord`]).
 pub(crate) const BY_WORD: &str = "audit.byWord";
 
 /// One attribute the compiler knows.
@@ -298,11 +300,17 @@ pub(crate) const REGISTRY: &[Spec] = &[
     },
     Spec {
         name: BY_WORD,
-        targets: &[Target::DataType, Target::Record, Target::Definition],
+        targets: &[
+            Target::DataType,
+            Target::Record,
+            Target::Interface,
+            Target::Definition,
+        ],
         argument: "",
-        doc: "in the standard library only: what a value of the type, or a call of the \
-              definition, sends and what it means are paired by its author's word, so \
-              `stitchwort audit` lists the definitions of a program that make one",
+        doc: "in the standard library only: what a value of the type, an instance of the \
+              interface, or a call of the definition says of something outside the program is \
+              its author's word, so `stitchwort audit` lists the definitions of a program that \
+              make one",
     },
     Spec {
         name: "js.optional",
@@ -832,8 +840,10 @@ impl Elaborator {
         // Read from the library's source when an audit asks; like a mark, it
         // says nothing about JavaScript.
         let is_word = |a: &Attribute| a.name.text == BY_WORD;
-        if !*interface && let Some(a) = attrs.iter().find(|a| is_word(a)) {
-            let place = if *record {
+        if let Some(a) = attrs.iter().find(|a| is_word(a)) {
+            let place = if *interface {
+                Place::Target(Target::Interface)
+            } else if *record {
                 Place::Record
             } else {
                 Place::Target(Target::DataType)
@@ -844,6 +854,7 @@ impl Elaborator {
             if let Decl::Data { attrs, .. } = &mut rest {
                 attrs.retain(|a| !is_word(a));
             }
+            // Depth: once more, since `rest` has no such attribute.
             return self.data_attributes(&rest, d);
         }
         let marked = attrs.iter().any(is_mark)

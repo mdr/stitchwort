@@ -1,9 +1,7 @@
 -- None of these `if h:` names can go: `h` is an argument, is split by
--- `cases`, is used beside an `arithmetic [h]`, or the bare condition would
--- put no proof in scope for `arithmetic`: a condition the checker reads as a
--- `Bool` (an `∨`) outside a `decreasing` definition, so `arithmetic [h]` is
--- the only way to reach it; or, in a `decreasing` definition, a recursive
--- call's proof reads `h`.
+-- `cases`, or is used beside an `arithmetic [h]`; or a tactic reads it that
+-- wouldn't get the fact of a bare `if` on a `Bool` test in a definition; or,
+-- in a `decreasing` definition, a recursive call's proof reads `h`.
 import Std (Nat)
 
 theorem fromLess ∀ (a b: Nat) (h: a < b): a ≤ b := arithmetic
@@ -18,9 +16,24 @@ theorem argumentAndList ∀ (a b: Nat): a ≤ b ∨ b ≤ a := if h: a < b then 
 
 theorem splitIt ∀ (a b: Nat): a ≤ b ∨ b ≤ a := if h: a < b ∨ b ≤ a then cases h then arithmetic else arithmetic
 
-def boolRead (a b: Nat): Nat :=
+-- `cases` and `byFacts` don't ask a bare `if` on a `Bool` for its fact.
+def boolCases (a b: Nat): Nat :=
   if h: a < b ∨ b < a then
-    let apart: a ≠ b := arithmetic [h]
+    let apart: a ≠ b := cases
+    1
+  else 2
+
+def boolByFacts (a b: Nat): Nat :=
+  if h: a == b then
+    let same: a = b := byFacts
+    1
+  else 2
+
+-- Nor does a `cases` before the `arithmetic` that would.
+def boolCasesFirst (a b: Nat): Nat :=
+  if h: a < b ∨ b < a then
+    let apart: a ≠ b := cases
+    let turned: b ≠ a := arithmetic [h]
     1
   else 2
 

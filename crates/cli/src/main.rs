@@ -7777,14 +7777,7 @@ fn print_audit(
         // Shown without `--verbose`: a proof that rests on a meaning is
         // about the database only as far as the meaning fits its text.
         for meaning in &a.meanings {
-            let text = match meaning.text == meaning.name {
-                true => "the text written in it".to_string(),
-                false => format!("the text `{}`", meaning.text),
-            };
-            println!(
-                "    rests on the meaning `{}` ({}) gives to {text}, which nothing checks against the text",
-                meaning.name, meaning.at
-            );
+            println!("    {}", meaning.line());
         }
         for finding in &a.findings {
             let kind = match finding.severity {

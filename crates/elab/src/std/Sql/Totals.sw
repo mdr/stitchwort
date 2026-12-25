@@ -8,7 +8,9 @@ import Sql.Wrong (NoColumn, Extra)
 
 --| A type a total can be taken of: whole numbers, and an `Option` of one,
 --| whose `None` is a null. `amount` is the number, or `None` for a null,
---| which every total passes over.
+--| which every total passes over. An instance for a type of your own must
+--| give the number as it is written in the column, which nothing checks.
+@[audit.byWord]
 interface Sql.Numeric (a: Type) = { amount: a → Option Int }
 
 instance Sql.Numeric.nat: Sql.Numeric Nat := { amount = n => Some n.toInt }
@@ -85,7 +87,10 @@ def Sql.Expr.sumOrZero [auto numeric: Sql.Numeric a] (expr: Sql.Expr row a): Sql
 --| they are answered in: whole numbers as an `Int`, a moment as an
 --| `Instant`, a day as a `Date`, and an `Option` of one as the one, its
 --| `None` being a null, which they pass over. Moments and days have no
---| [`Sql.Numeric`], so a sum of them isn't offered.
+--| [`Sql.Numeric`], so a sum of them isn't offered. An instance for a type
+--| of your own must give the value as it is written in the column, which
+--| nothing checks.
+@[audit.byWord]
 interface Sql.Extremal (a: Type) (b: Type) = { present: a → Option b }
 
 instance Sql.Extremal.nat: Sql.Extremal Nat Int := { present = n => Some n.toInt }

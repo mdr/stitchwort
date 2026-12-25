@@ -1,0 +1,12 @@
+import Std (Fail, List, Nat, Option, Sql, Throw, Text, Bool)
+
+@[sql]
+type Job = { id: Nat, done: Bool, after: Nat }
+type Shop = { jobs: List Job }
+def Jobs.table: Sql.Table Shop Job := Sql.table .jobs (key := .id)
+def byId (id: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs .id id
+def finish (id: Nat): Sql.Write Shop := Jobs.table.set [Sql.to .done True] .id (Sql.is id)
+theorem ruleOnly ∀ (rule: Shop → Prop) (holds: Shop → Nat → Prop) (shop: Shop) (way: Sql.Way) (prog: () → {Sql Shop} Nat)
+    (kept: Sql.keepsAnswering rule holds shop way prog):
+    Sql.keeps rule shop way prog :=
+  kept

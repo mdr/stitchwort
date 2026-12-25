@@ -1,0 +1,25 @@
+import Std (Eq, Fail, List, Nat, Option, Sql, Throw, Text, Bool)
+
+@[sql]
+type Job = { id: Nat, done: Bool, after: Nat }
+type Shop = { jobs: List Job }
+def Jobs.table: Sql.Table Shop Job := Sql.table .jobs (key := .id)
+def byId (id: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs .id id
+def finish (id: Nat): Sql.Write Shop := Jobs.table.set [Sql.to .done True] .id (Sql.is id)
+def after (id: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs .id id
+
+--| False: `after` compares the wrong column.
+theorem oneFound ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (job: Job)
+    (found: (after id).first.means way shop = Some job):
+    job ∈ shop.jobs ∧ job.after = id :=
+  let (there, isIt) :=
+    Jobs.table.all.whereSound ((Sql.is id).on .after) shop job (Sql.Query.firstFrom (after id) way shop job found)
+  (there, Sql.isSound .after id job isIt)
+
+--| False in the same way, of all the rows.
+theorem allFound ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (job: Job)
+    (found: job ∈ (after id).reading.means way shop):
+    job ∈ shop.jobs ∧ job.after = id :=
+  let among := (after id).allowedFrom shop _ ((after id).fetchAllowed way shop) job found
+  let (there, isIt) := Jobs.table.all.whereSound ((Sql.is id).on .after) shop job among
+  (there, Sql.isSound .after id job isIt)
