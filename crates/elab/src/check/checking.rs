@@ -2313,7 +2313,10 @@ fn tuple_not_pair(cx: &mut Ctx, tuple: &Expr, expected: &Value) -> Result<Diagno
     )
     .with_label(tuple.span(), "this tuple");
     let parts = parts_of_tuple(tuple);
-    let note = if library_record(cx, expected) && !parts_make_record(cx, &parts, expected)? {
+    let record_only = library_record(cx, expected) && !parts_make_record(cx, &parts, expected)?;
+    let note = if list_type(cx, expected) {
+        Some("a list is written in square brackets, `[…]`".to_string())
+    } else if record_only || written_as_literal(cx, expected) {
         Some(format!(
             "one value is expected here, and this tuple gives {}",
             parts.len()
@@ -2325,6 +2328,21 @@ fn tuple_not_pair(cx: &mut Ctx, tuple: &Expr, expected: &Value) -> Result<Diagno
         e = e.with_note(note);
     }
     Ok(e)
+}
+
+/// Whether `ty` is a `List`.
+fn list_type(cx: &Ctx, ty: &Value) -> bool {
+    matches!(ty, Value::Data(d, _) if cx.g().env.registry().is_data(Builtin::List, *d))
+}
+
+/// Whether the values of `ty` are written as literals, a number, a text or
+/// a character: nobody writes one with its constructors.
+fn written_as_literal(cx: &Ctx, ty: &Value) -> bool {
+    use Builtin::{Char, Float, Int, Nat, Rat, SafeInt, SafeNat, Text};
+    let g = cx.g();
+    matches!(ty, Value::Data(d, _) if [Nat, Int, SafeNat, SafeInt, Rat, Float, Text, Char]
+        .into_iter()
+        .any(|literal| g.env.registry().is_data(literal, *d)))
 }
 
 /// The parts of a tuple as written: `(a, b, c)` is `(a, (b, c))`.

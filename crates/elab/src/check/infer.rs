@@ -1007,6 +1007,15 @@ pub(crate) fn infer_head(cx: &mut Ctx, head: &Expr) -> Result<(Term, Value)> {
     infer_app_with(cx, head, &[], false)
 }
 
+/// What the unknown for the type of a lambda's parameter `param` stands for.
+/// A pattern's or a section's parameter has a name nobody wrote.
+fn untyped_origin(param: &Name) -> String {
+    match param.starts_with('%') {
+        true => "the type of a function's parameter, not worked out".to_string(),
+        false => format!("the type of the parameter `{param}`, not worked out"),
+    }
+}
+
 /// Infers an application `head args`.
 pub(crate) fn infer_app(cx: &mut Ctx, head: &Expr, args: &[Arg]) -> Result<(Term, Value)> {
     infer_app_with(cx, head, args, true)
@@ -1413,12 +1422,7 @@ pub(super) fn fresh_function_type_in(
         });
     };
     let dom = cx.fresh_meta();
-    note_param_origin(
-        cx,
-        &dom,
-        name,
-        format!("the type of the parameter `{name}`, not worked out"),
-    );
+    note_param_origin(cx, &dom, name, untyped_origin(name));
     let mark = cx.mark();
     let dom_value = cx.eval(&dom)?;
     // Noted now, not only once the lambda is checked: a case split in its
@@ -1427,7 +1431,7 @@ pub(super) fn fresh_function_type_in(
         cx.e.attempt
             .parameter_metas
             .borrow_mut()
-            .insert(m, name.to_string());
+            .insert(m, crate::state::UntypedParameter::named(name));
     }
     cx.bind_hidden(name.clone(), dom_value);
     let cod = fresh_function_type_in(cx, rest, body);
@@ -1670,12 +1674,7 @@ pub(super) fn infer_section(cx: &mut Ctx, section: &Expr) -> Result<(Term, Value
     let name: Name = names[0].text.as_str().into();
     let row = inferred_row(cx)?;
     let dom = cx.fresh_meta();
-    note_param_origin(
-        cx,
-        &dom,
-        &name,
-        format!("the type of the parameter `{name}`, not worked out"),
-    );
+    note_param_origin(cx, &dom, &name, untyped_origin(&name));
     let mark = cx.mark();
     let dom_value = cx.eval(&dom)?;
     cx.bind_hidden(name.clone(), dom_value);
@@ -1700,6 +1699,7 @@ pub(super) fn infer_section(cx: &mut Ctx, section: &Expr) -> Result<(Term, Value
         settle_inferred_row(cx, &row)?;
     }
     note_parameter_metas(cx, &ty)?;
+    crate::field_value::note_read(cx, section, &ty)?;
     let ann = Term::Ann(Rc::new(term), Rc::new(cx.quote_folded(&ty)?));
     Ok((ann, ty))
 }
@@ -1749,7 +1749,7 @@ pub(super) fn note_parameter_metas(cx: &mut Ctx, ty: &Value) -> Result<()> {
             cx.e.attempt
                 .parameter_metas
                 .borrow_mut()
-                .insert(m, name.to_string());
+                .insert(m, crate::state::UntypedParameter::named(&name));
         }
         rest = force(&g, cod.open(&g, level, binder)?)?;
         level += 1;
@@ -1781,14 +1781,14 @@ pub(crate) fn unpin_parameter_types(cx: &Ctx, level: usize) -> Result<()> {
         let Value::Neutral(Head::Meta(m), _) = force(&g, ty.clone())? else {
             return Ok(());
         };
-        let Some(name) = cx.e.attempt.parameter_metas.borrow().get(&m).cloned() else {
+        let Some(parameter) = cx.e.attempt.parameter_metas.borrow().get(&m).cloned() else {
             return Ok(());
         };
         crate::unify::prune_variable(&cx.u(), ty, level)?;
         if let Value::Neutral(Head::Meta(m2), _) = force(&g, ty.clone())?
             && m2 != m
         {
-            cx.e.attempt.parameter_metas.borrow_mut().insert(m2, name);
+            (cx.e.attempt.parameter_metas.borrow_mut()).insert(m2, parameter);
         }
         Ok(())
     };
@@ -2229,6 +2229,13 @@ pub(crate) fn tuple_target_note(cx: &Ctx, value: &Value, note: TupleNote) -> Opt
                 .collect::<Vec<_>>()
                 .join(", ");
             Some(format!("`{shown}` is a record: write `{{ {fields} }}`"))
+        }
+        Value::Data(d, _)
+            if [Builtin::Text, Builtin::Char]
+                .into_iter()
+                .any(|literal| g.env.registry().is_data(literal, *d)) =>
+        {
+            Some(format!("`{shown}` is one value, not a tuple of them"))
         }
         Value::Data(d, _) => {
             let names = g
