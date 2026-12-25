@@ -300,14 +300,15 @@ pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnost
     if solved_from_outside(cx, began) {
         return not_kept("not kept: it solved an unknown from outside");
     }
+    // Before the context, whose solved terms are written out whole.
+    let Some(waiting) = waiting_autos(cx, &began.autos) else {
+        return not_kept("not kept: an automatic argument can't be compared");
+    };
     let Some(around) = around(cx) else {
         return not_kept("not kept: its context can't be compared");
     };
     let Some(question) = crate::cases_failed::question(cx, goal) else {
         return not_kept("not kept: its goal or hypotheses can't be compared");
-    };
-    let Some(waiting) = waiting_autos(cx, &began.autos) else {
-        return not_kept("not kept: an automatic argument can't be compared");
     };
     let body = format!("{body:?}");
     let unfold_path = crate::unfold_path::enabled();

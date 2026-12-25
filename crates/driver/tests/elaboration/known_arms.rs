@@ -58,3 +58,28 @@ fn an_arm_under_a_named_test_of_solved_unknowns_is_known_to_fail() {
     assert!(known > 0);
     assert_eq!(under("self (a + n) > b"), (errors, known));
 }
+
+/// Such an arm fails at once in the first check of a proof that the second
+/// accepts, where `byFacts` searches further: failing at once leaves the note
+/// that calls for the second (SW-8377).
+#[test]
+fn a_proof_with_an_arm_known_to_fail_is_accepted_by_the_second_check() {
+    let (errors, known) = load(
+        "def count: (n: Nat) → Nat\n  | Zero => 0\n  | Succ n => Succ (count n)\n\n\
+         def self (x: a): a := x\n\n\
+         def Fine (n: Nat): Prop := n ≤ 6\n\n\
+         theorem nested ∀ (n a b: Nat) (q r p: Nat → Bool)\n    \
+         (h: ¬(p n = True)) (rule: p n = False → n ≤ 6): Fine n :=\n  \
+         match full: self (a + n) > b with\n    \
+         | False => byFacts\n    \
+         | True =>\n      match q n with\n        \
+         | False => byFacts\n        \
+         | True =>\n          match r n with\n            \
+         | False => byFacts\n            \
+         | True =>\n              let big: count 40000 = 40000 := byComputing\n              \
+         byFacts\n"
+            .to_string(),
+    );
+    assert!(errors.is_empty(), "{errors:?}");
+    assert!(known > 0);
+}
