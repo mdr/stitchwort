@@ -1,0 +1,18 @@
+import Std (Bool, Instant, List, Nat, Option, Sql, Text)
+
+@[sql]
+type Hold = { id: Nat, show: Nat }
+
+type Theatre = { holds: List Hold }
+
+def Holds.table: Sql.Table Theatre Hold := Sql.table .holds (key := .id)
+
+--| Meant `.id`: the mistake.
+def holdById (id: Nat): Sql.Query Theatre Hold := Holds.table.all |> .whereIs .show id
+
+theorem foundIs ∀ (theatre: Theatre) (way: Sql.Way) (id: Nat) (hold: Hold)
+    (found: (holdById id).first.means way theatre = Some hold):
+    hold.id = id :=
+  let (there, isIt) := Holds.table.all.whereSound ((Sql.is id).on .id) theatre hold
+    (Sql.Query.firstFrom (holdById id) way theatre hold found)
+  Sql.isSound .id id hold isIt

@@ -1,0 +1,382 @@
+-- What is proved of the ticket shop, whatever is asked of it.
+namespace Theatre.Rules
+import Theatre.Shop (..)
+import Theatre.Shop (Shows, Holds, Payments, Theatre)
+import Std (Bool, Clock, Date, Eq, Exists, Fail, Http, Instant, Int, List, Nat, Option, Result, Sql, Text, Throw, Void)
+import Std.Http (ApiError, Request, Response)
+
+--| The seats of a show's holds among these: paid, running, and run out but
+--| not yet given up.
+def seatsOf (show: Nat): List Hold → Nat
+  | [] => 0
+  | [hold, ..rest] => (if hold.show == show then hold.seats else 0) + seatsOf show rest
+
+--| The database's sum of a show's seats is that number.
+theorem sumIs ∀ (show: Nat) (holds: List Hold):
+    (Sql.the .seats).sumOrZero.of (holds.filter (Sql.Condition.holds ((Sql.is show).on .show)))
+      = (seatsOf show holds).toInt :=
+  match holds with
+    | [] => byComputing
+    | [hold, ..rest] =>
+      let same := sumIs show rest
+      match its: hold.show == show with
+        | True =>
+          let added :=
+            List.sumCons hold.seats.toInt
+              ((Sql.the .seats).amounts (rest.filter (Sql.Condition.holds ((Sql.is show).on .show))))
+          Eq.trans added (rewrite same then arithmetic)
+        | False => rewrite same then arithmetic
+
+--| Removing holds frees seats, and never takes any.
+theorem fewerSeats ∀ (show: Nat) (keep: Hold → Bool) (holds: List Hold):
+    seatsOf show (holds.filter keep) ≤ seatsOf show holds :=
+  match holds with
+    | [] => byComputing
+    | [hold, ..rest] =>
+      let fewer := fewerSeats show keep rest
+      match keep hold with
+        | True => arithmetic
+        | False => arithmetic
+
+--| Marking a hold paid leaves the seats as they are.
+theorem sameSeats ∀ (show: Nat) (which: Hold → Bool) (holds: List Hold):
+    seatsOf show (holds.map (hold => if which hold then { hold | until = None } else hold)) = seatsOf show holds :=
+  match holds with
+    | [] => byComputing
+    | [hold, ..rest] =>
+      let same := sameSeats show which rest
+      match which hold with
+        | True => arithmetic
+        | False => arithmetic
+
+--| A hold marked or not is still there, under its number.
+theorem stillThere ∀ (which: Hold → Bool) (holds: List Hold) (hold: Hold)
+    (there: hold ∈ holds):
+    ∃ (kept ∈ holds.map (hold => if which hold then { hold | until = None } else hold)) => kept.id = hold.id :=
+  match holds with
+    | [first, ..rest] =>
+      match there with
+        | Inl same => (_, Inl byComputing, rewrite <- same then cases)
+        | Inr later =>
+          let (kept, member, its) := stillThere which rest hold later
+          (kept, Inr member, its)
+
+--| A show no hold is for has no seats taken.
+theorem noSeats ∀ (show: Nat) (holds: List Hold) (none: ∀ (hold ∈ holds) => hold.show ≠ show): seatsOf show holds = 0 :=
+  match holds with
+    | [] => byComputing
+    | [hold, ..rest] =>
+      let others := noSeats show rest (other member => none other (Inr member))
+      let not := none hold (Inl byComputing)
+      rewrite others then cases
+
+--| What is always so of the theatre.
+type Sound (theatre: Theatre): Prop = {
+  --| No show has more seats held or paid than it has. Holds that ran out count
+  --| until they are given up, so no clock is in this.
+  roomy: ∀ (show ∈ theatre.shows) => seatsOf show.id theatre.holds ≤ show.seats,
+  --| Every payment is for a hold that is there.
+  backed: ∀ (payment ∈ theatre.payments) => ∃ (hold ∈ theatre.holds) => hold.id = payment.hold,
+  --| Every hold is for a show that is there.
+  linked: ∀ (hold ∈ theatre.holds) => ∃ (show ∈ theatre.shows) => show.id = hold.show,
+  keyed: Shows.table.Keyed theatre
+}
+
+--| While the database's reference is whole, every payment has its hold.
+theorem backedBy ∀ (theatre: Theatre)
+    (whole: Theatre.holdOf.back.intact theatre = True):
+    ∀ (payment ∈ theatre.payments) => ∃ (hold ∈ theatre.holds) => hold.id = payment.hold :=
+  payment member =>
+    match Theatre.holdOf.intactFinds theatre whole payment member byComputing with
+      | (hold, there, goes) => (hold, there, Sql.matchesSound .hold .id payment hold goes)
+
+theorem announceSound ∀ (theatre after: Theatre) (title: Text) (starts: Instant) (seats id: Nat)
+    (before: Sound theatre) (done: (announce title starts seats).Allows theatre (Ok (id, after))):
+    Sound after :=
+  let isNew := (Shows.table.makes .id).insertNew (id => { id, title, starts, seats }) theatre after id done
+  {
+    roomy = rewrite (announce title starts seats).savedIs theatre id after done then
+      (show member =>
+        match member with
+          | Inl same =>
+            let empty := noSeats id theatre.holds (hold there isIts =>
+              match before.linked hold there with
+                | (old, wasThere, its) => isNew old wasThere (Eq.trans its isIts))
+            rewrite <- same, empty then arithmetic
+          | Inr old => before.roomy show old),
+    backed = rewrite (announce title starts seats).savedIs theatre id after done then before.backed,
+    linked = rewrite (announce title starts seats).savedIs theatre id after done then
+      (hold member => match before.linked hold member with | (show, there, its) => (show, Inr there, its)),
+    keyed = Sql.Table.addKeyed done
+  }
+
+theorem releaseSound ∀ (theatre after: Theatre) (show: Nat) (now: Instant)
+    (before: Sound theatre)
+    (done: (release show now).apply theatre = Ok after):
+    Sound after :=
+  {
+    roomy = rewrite (release show now).savedIs theatre after done then
+      (each member => arithmetic [fewerSeats each.id _ theatre.holds, before.roomy each member]),
+    backed = backedBy after (Holds.table.deleteIntact theatre after _ done _ (Inl byComputing)),
+    linked = rewrite (release show now).savedIs theatre after done then
+      (hold member => before.linked hold (List.memFilter _ _ member).left),
+    keyed = rewrite (release show now).savedIs theatre after done then before.keyed
+  }
+
+theorem dropHoldSound ∀ (theatre after: Theatre) (id: Nat)
+    (before: Sound theatre)
+    (done: (dropHold id).apply theatre = Ok after):
+    Sound after :=
+  {
+    roomy = rewrite (dropHold id).savedIs theatre after done then
+      (each member => arithmetic [fewerSeats each.id _ theatre.holds, before.roomy each member]),
+    backed = backedBy after (Holds.table.deleteIntact theatre after _ done _ (Inl byComputing)),
+    linked = rewrite (dropHold id).savedIs theatre after done then
+      (hold member => before.linked hold (List.memFilter _ _ member).left),
+    keyed = rewrite (dropHold id).savedIs theatre after done then before.keyed
+  }
+
+--| While the database's reference is whole, every hold has its show.
+theorem linkedBy ∀ (theatre: Theatre)
+    (whole: Theatre.showOf.back.intact theatre = True):
+    ∀ (hold ∈ theatre.holds) => ∃ (show ∈ theatre.shows) => show.id = hold.show :=
+  hold member =>
+    match Theatre.showOf.intactFinds theatre whole hold member byComputing with
+      | (show, there, goes) => (show, there, Sql.matchesSound .show .id hold show goes)
+
+theorem dropShowSound ∀ (theatre after: Theatre) (id: Nat)
+    (before: Sound theatre)
+    (done: (dropShow id).apply theatre = Ok after):
+    Sound after :=
+  {
+    roomy = rewrite (dropShow id).savedIs theatre after done then
+      (show member => before.roomy show (List.memFilter _ _ member).left),
+    backed = rewrite (dropShow id).savedIs theatre after done then before.backed,
+    linked = linkedBy after (Shows.table.deleteIntact theatre after _ done _ (Inl byComputing)),
+    keyed = Sql.Table.deleteKeyed .id (Sql.is id) done
+  }
+
+--| Holding seats keeps the rule when they were free, whichever number the hold is given.
+theorem reserveSound ∀ (theatre after: Theatre) (show: Show) (number: Nat) (customer: Text) (seats: Nat)
+    (until: Instant) (id: Nat)
+    (before: Sound theatre)
+    (there: show ∈ theatre.shows)
+    (its: show.id = number)
+    (free: seatsOf number theatre.holds + seats ≤ show.seats)
+    (done: (reserve number customer seats until).Allows theatre (Ok (id, after))):
+    Sound after :=
+  {
+    roomy = rewrite (reserve number customer seats until).savedIs theatre id after done then
+      (each member =>
+        match same: number == each.id with
+          | True =>
+            let isIt: show = each :=
+              Shows.table.sameRow .id before.keyed there member arithmetic byComputing byComputing
+            rewrite <- isIt, its then arithmetic
+          | False => before.roomy each member),
+    backed = rewrite (reserve number customer seats until).savedIs theatre id after done then
+      (payment member => match before.backed payment member with | (hold, wasThere, its) => (hold, Inr wasThere, its)),
+    linked = rewrite (reserve number customer seats until).savedIs theatre id after done then
+      (hold member =>
+        match member with
+          | Inl same => (show, there, rewrite <- same then its)
+          | Inr old => before.linked hold old),
+    keyed = rewrite (reserve number customer seats until).savedIs theatre id after done then before.keyed
+  }
+
+--| Paying keeps the rule: the seats stay as they are, and the hold paid for is there.
+theorem settleSound ∀ (theatre after: Theatre) (hold: Hold) (number pence: Nat) (now: Instant) (id: Nat)
+    (before: Sound theatre)
+    (there: hold ∈ theatre.holds)
+    (its: hold.id = number) (done: (settle number pence now).Allows theatre (Ok (id, after))):
+    Sound after :=
+  {
+    roomy = rewrite (settle number pence now).savedIs theatre id after done then
+      (each member => rewrite sameSeats each.id _ theatre.holds then before.roomy each member),
+    backed = rewrite (settle number pence now).savedIs theatre id after done then
+      (payment member =>
+        match member with
+          | Inl same => rewrite <- same, <- its then stillThere _ theatre.holds hold there
+          | Inr old =>
+            let (paid, wasThere, its) := before.backed payment old
+            rewrite <- its then stillThere _ theatre.holds paid wasThere),
+    linked = rewrite (settle number pence now).savedIs theatre id after done then
+      (marked member =>
+        match List.memMapIf _ _ _ marked member with
+          | (old, wasThere, Inl (_, same)) => rewrite same then before.linked old wasThere
+          | (old, wasThere, Inr (_, same)) => rewrite same then before.linked old wasThere),
+    keyed = rewrite (settle number pence now).savedIs theatre id after done then before.keyed
+  }
+
+-- The handlers
+
+theorem announcedKeeps ∀ (theatre: Theatre) (way: Sql.Way) (now: Instant) (new: NewShow)
+    (before: Sound theatre):
+    Sql.keeps (theatre => Sound theatre) theatre way (Sql.outcomeAt now (() => announced new)) :=
+  match new.seats.toNat == 0 with
+    | True => before
+    | False =>
+      match ran: (announce new.title new.starts new.seats.toNat).onModel way theatre with
+        | Ok (id, after) =>
+          announceSound theatre after _ _ _ id before (Sql.Add.onModelSaved _ way theatre after id ran)
+        | Err _ => before
+
+theorem heldKeeps ∀ (theatre: Theatre) (way: Sql.Way) (now: Instant) (show: Nat) (wanted: Wanted)
+    (before: Sound theatre):
+    Sql.keeps (theatre => Sound theatre) theatre way (Sql.outcomeAt now (() => held show wanted)) :=
+  match wanted.seats.toNat == 0 with
+    | True => before
+    | False =>
+      match Sql.Closed.aroundIs with
+        | Witness closed same =>
+          rewrite same then
+            match found: (showById show).first.means way theatre with
+              | None => before
+              | Some row =>
+                match released: (release show now).apply theatre with
+                  | Err _ => before
+                  | Ok middle =>
+                    match free: (seatsTaken show).value middle + wanted.seats.toNat.toInt > row.seats.toInt with
+                      | True => before
+                      | False =>
+                        match ran: (reserve show wanted.customer wanted.seats.toNat (now.plus holding)).onModel way
+                            middle with
+                          | Err _ => before
+                          | Ok (id, after) =>
+                            let (showThere, isIt) :=
+                              Shows.table.all.whereSound
+                                ((Sql.is show).on .id)
+                                theatre
+                                row
+                                (Sql.Query.firstFrom (showById show) way theatre row found)
+                            let showIs := Sql.isSound .id show row isIt
+                            let freeSeats: seatsOf show middle.holds + wanted.seats.toNat ≤ row.seats :=
+                              arithmetic [sumIs show middle.holds, free]
+                            reserveSound middle after row show wanted.customer wanted.seats.toNat
+                              (now.plus holding)
+                              id
+                              (releaseSound theatre middle show now before released)
+                              (rewrite (release show now).savedIs theatre middle released then showThere)
+                              showIs
+                              freeSeats
+                              (Sql.Add.onModelSaved _ way middle after id ran)
+
+theorem paidKeeps ∀ (theatre: Theatre) (way: Sql.Way) (now: Instant) (id: Nat) (paying: Paying)
+    (before: Sound theatre):
+    Sql.keeps (theatre => Sound theatre) theatre way (Sql.outcomeAt now (() => paid id paying)) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match found: (holdById id).first.means way theatre with
+          | None => before
+          | Some hold =>
+            match hold.until with
+              | None => before
+              | Some until =>
+                match until ≤ now with
+                  | True => before
+                  | False =>
+                    match ran: (settle id paying.pence.toNat now).onModel way theatre with
+                      | Err _ => before
+                      | Ok (payment, after) =>
+                        let (there, isIt) :=
+                          Holds.table.all.whereSound
+                            ((Sql.is id).on .id)
+                            theatre
+                            hold
+                            (Sql.Query.firstFrom (holdById id) way theatre hold found)
+                        settleSound theatre after hold id paying.pence.toNat now payment before there
+                          (Sql.isSound .id id hold isIt)
+                          (Sql.Add.onModelSaved _ way theatre after payment ran)
+
+theorem givenUpKeeps ∀ (theatre: Theatre) (way: Sql.Way) (now: Instant) (id: Nat)
+    (before: Sound theatre):
+    Sql.keeps (theatre => Sound theatre) theatre way (Sql.outcomeAt now (() => givenUp id)) :=
+  Sql.StepsWithClock.keeps
+    (Sql.StepsWithClock.transaction (theatre way kept =>
+      match (showById id).any.value theatre with
+        | False => .impossible
+        | True => theatre way kept =>
+          match (paidOf id).any.value theatre with
+            | True => .impossible
+            | False => theatre way kept =>
+              Sql.Steps.forEachThen
+                (hold theatre kept =>
+                  match ran: (dropHold hold.id).apply theatre with
+                    | Ok after => (dropHoldSound theatre after hold.id kept ran, byComputing)
+                    | Err _ => .impossible)
+                (theatre kept =>
+                  match ran: (dropShow id).apply theatre with
+                    | Ok after => (dropShowSound theatre after id kept ran, byComputing)
+                    | Err _ => .impossible)))
+    before
+
+--| The two that only read.
+theorem listedKeeps ∀ (theatre: Theatre) (way: Sql.Way) (now: Instant) (from to: Option Date)
+    (before: Sound theatre):
+    Sql.keeps (theatre => Sound theatre) theatre way (Sql.outcomeAt now (() => listed from to)) :=
+  match from, to with
+    | Some first, Some last =>
+      Sql.StepsWithClock.keeps
+        (Sql.StepsWithClock.bind
+          (Sql.StepsWithClock.transaction (now way kept => now way kept => byComputing))
+          (found => byComputing))
+        before
+    | None, _ => before
+    | Some _, None => before
+
+theorem soldKeeps ∀ (theatre: Theatre) (way: Sql.Way) (now: Instant)
+    (before: Sound theatre):
+    Sql.keeps (theatre => Sound theatre) theatre way (Sql.outcomeAt now (() => sold)) :=
+  match Sql.Closed.aroundIs with | Witness closed same => rewrite same then before
+
+-- The service
+
+--| Whatever is asked, no show has more seats held or paid than it has, and
+--| every payment is for a hold that is there, with other requests using the
+--| database too. Proof idea: a line for each route, a route that only reads
+--| leaving the theatre as it was.
+theorem everyRequestKeeps ∀ (theatre: Theatre) (way: Sql.Way) (now: Instant) (request: Request)
+    (before: Sound theatre):
+    Sql.keeps (theatre => Sound theatre) theatre way (Sql.outcomeAt now (() => respond request)) :=
+  Http.Routes.everyRespond _ request
+    (answer => Sql.keeps (theatre => Sound theatre) theatre way (Sql.outcomeAt now (() => answer ())))
+    before
+    (allowed => before)
+    (
+      Http.Route.onKeeps _ _ _ _ _ (new => announcedKeeps theatre way now new before) (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _ ((from, to) => listedKeeps theatre way now from to before) (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _ ((show, wanted) => heldKeeps theatre way now show wanted before) (error refused =>
+        before),
+      Http.Route.onKeeps _ _ _ _ _ ((id, paying) => paidKeeps theatre way now id paying before) (error refused =>
+        before),
+      Http.Route.onKeeps _ _ _ _ _ (id => givenUpKeeps theatre way now id before) (error refused => before),
+      Http.Route.fixedKeeps _ _ _ _ _ (soldKeeps theatre way now before),
+      ()
+    )
+
+--| However many requests come, each at its own moment, by clocks that needn't
+--| agree, and however what they do falls between one another.
+theorem everyMixtureKeeps ∀ (theatre: Theatre) (turns: List (Sql.Turn (Instant, Request)))
+    (before: Sound theatre):
+    Sound (Sql.mixed ((now, request) => Sql.outcomeAt now (() => respond request)) theatre turns).now :=
+  Sql.everyMixtureKeeps
+    (theatre => Sound theatre) _
+    theatre
+    turns
+    ((now, request) way theatre before => everyRequestKeeps theatre way now request before)
+    before
+
+--| A theatre with nothing in it keeps the rules.
+theorem emptySound: Sound ({ shows = [], holds = [], payments = [] }: Theatre) := {
+  roomy = show none => Void.impossible none,
+  backed = payment none => Void.impossible none,
+  linked = hold none => Void.impossible none,
+  keyed = byComputing
+}
+
+--| So at any moment the seats paid for or still held are no more than there are.
+theorem neverOversold ∀ (theatre: Theatre) (now: Instant)
+    (sound: Sound theatre):
+    ∀ (show ∈ theatre.shows) => seatsOf show.id (theatre.holds.filter (counting now).holds) ≤ show.seats :=
+  show there => arithmetic [fewerSeats show.id (counting now).holds theatre.holds, sound.roomy show there]
