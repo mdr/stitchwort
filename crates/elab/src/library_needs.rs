@@ -1,0 +1,334 @@
+//! The library declarations that the proofs of `arithmetic` and `algebra`
+//! apply by name, and what to say when one isn't there.
+//!
+//! The library is read at run time, so it can be from another version than
+//! the compiler. A session with the standard library asks for all of these as
+//! it starts ([`LibraryIndex::missing_for_proofs`]), whether or not their
+//! files will be loaded, so that a library without one is refused before
+//! anything in a program is blamed for it. The built-ins the compiler knows by
+//! identity have the same check (`registry::check_library_declares_all`).
+//!
+//! `scan_tests` keeps [`FOR_PROOFS`] equal to the names `omega/library.rs` and
+//! `ring.rs` ask for.
+
+use std::collections::BTreeSet;
+
+use stitchwort_syntax::{Diagnostic, Kind};
+
+use crate::check::Ctx;
+use crate::library::{LibraryIndex, LoadState};
+use crate::{Elaborator, Global};
+
+/// Every library name `omega/library.rs` and `ring.rs` can't do without.
+const FOR_PROOFS: &[&str] = &[
+    "Std.And.left",
+    "Std.And.right",
+    "Std.Bool.andFalseElim",
+    "Std.Bool.andFalseLeft",
+    "Std.Bool.andFalseRight",
+    "Std.Bool.andIntro",
+    "Std.Bool.andLeft",
+    "Std.Bool.andRight",
+    "Std.Bool.decEq",
+    "Std.Bool.falseOfNotTrue",
+    "Std.Bool.inspect",
+    "Std.Bool.notFalse",
+    "Std.Bool.notOfFalse",
+    "Std.Bool.notOfTrue",
+    "Std.Bool.notTrue",
+    "Std.Bool.orElim",
+    "Std.Bool.orFalseIntro",
+    "Std.Bool.orFalseLeft",
+    "Std.Bool.orFalseRight",
+    "Std.Bool.orLeft",
+    "Std.Bool.orRight",
+    "Std.CommutativeRing.mul",
+    "Std.CommutativeRing.neg",
+    "Std.Decidable.ifAndBranch",
+    "Std.Decidable.ifAndIntro",
+    "Std.Decidable.ifAndTest",
+    "Std.Decidable.ifNotAndBranch",
+    "Std.Decidable.ifNotAndIntro",
+    "Std.Decidable.ifNotAndTest",
+    "Std.Decidable.ifOrFalseBranch",
+    "Std.Decidable.ifOrFalseTest",
+    "Std.Decidable.not",
+    "Std.Decidable.notNotOf",
+    "Std.Fin.ofNatLt",
+    "Std.Fin.toNat",
+    "Std.Fin.toNatLt",
+    "Std.Fin.toNatOfNatLt",
+    "Std.Int.compareOfLe",
+    "Std.Int.compareOfLess",
+    "Std.Int.compareOfMore",
+    "Std.Int.decEq",
+    "Std.Int.divAddMod",
+    "Std.Int.leOfCompare",
+    "Std.Int.lessOfCompare",
+    "Std.Int.memRangeBounds",
+    "Std.Int.memRangeFrom",
+    "Std.Int.memRangeFromOf",
+    "Std.Int.memRangeOf",
+    "Std.Int.modLtAbs",
+    "Std.Int.modNonneg",
+    "Std.Int.moreOfCompare",
+    "Std.Int.mulComm",
+    "Std.Int.natAbsDichotomy",
+    "Std.Int.neZeroOfNatAbs",
+    "Std.Int.range",
+    "Std.Int.rangeFrom",
+    "Std.Int.subNatNat",
+    "Std.Int.subNatNatFrom",
+    "Std.List.Any",
+    "Std.List.Mem",
+    "Std.List.memRangeBounds",
+    "Std.List.memRangeFrom",
+    "Std.List.memRangeFromOf",
+    "Std.List.memRangeOf",
+    "Std.List.memStepRangeBounds",
+    "Std.List.range",
+    "Std.List.rangeFrom",
+    "Std.List.stepRange",
+    "Std.Nat.compareOfLe",
+    "Std.Nat.compareOfLess",
+    "Std.Nat.compareOfMore",
+    "Std.Nat.decEq",
+    "Std.Nat.divFuelBound",
+    "Std.Nat.divFuelLe",
+    "Std.Nat.divFuelZero",
+    "Std.Nat.leAddLeft",
+    "Std.Nat.leOfCompare",
+    "Std.Nat.leRefl",
+    "Std.Nat.leqFalse",
+    "Std.Nat.leqFalseOfLess",
+    "Std.Nat.lessOfCompare",
+    "Std.Nat.max",
+    "Std.Nat.min",
+    "Std.Nat.moreOfCompare",
+    "Std.Nat.mulComm",
+    "Std.Nat.succNotZero",
+    "Std.Neg.sub",
+    "Std.Omega.Cert.Cases",
+    "Std.Omega.Cert.Close",
+    "Std.Omega.Cert.Split",
+    "Std.Omega.Cert.Then",
+    "Std.Omega.Env.MkEnv",
+    "Std.Omega.Fact.FEq",
+    "Std.Omega.Fact.FIEq",
+    "Std.Omega.Fact.FILe",
+    "Std.Omega.Fact.FILt",
+    "Std.Omega.Fact.FINe",
+    "Std.Omega.Fact.FINotLe",
+    "Std.Omega.Fact.FINotLt",
+    "Std.Omega.Fact.FLe",
+    "Std.Omega.Fact.FMax",
+    "Std.Omega.Fact.FMin",
+    "Std.Omega.Fact.FNe",
+    "Std.Omega.Fact.FNotLe",
+    "Std.Omega.Fact.FSub",
+    "Std.Omega.Fact.holds",
+    "Std.Omega.Goal.GILe",
+    "Std.Omega.Goal.GILt",
+    "Std.Omega.Goal.GINotLe",
+    "Std.Omega.Goal.GINotLt",
+    "Std.Omega.Goal.GLe",
+    "Std.Omega.Goal.GVoid",
+    "Std.Omega.ITerm.IAdd",
+    "Std.Omega.ITerm.IMulLeft",
+    "Std.Omega.ITerm.IMulRight",
+    "Std.Omega.ITerm.INeg",
+    "Std.Omega.ITerm.INegSucc",
+    "Std.Omega.ITerm.IOfNat",
+    "Std.Omega.ITerm.ISubNat",
+    "Std.Omega.ITerm.IV",
+    "Std.Omega.NTerm.MulLeft",
+    "Std.Omega.NTerm.MulRight",
+    "Std.Omega.NTerm.NAdd",
+    "Std.Omega.NTerm.NLit",
+    "Std.Omega.NTerm.NSucc",
+    "Std.Omega.NTerm.NV",
+    "Std.Omega.Row.MkRow",
+    "Std.Omega.Step.Combine",
+    "Std.Omega.Step.Divide",
+    "Std.Omega.Step.Input",
+    "Std.Omega.Step.NatNonneg",
+    "Std.Omega.Step.NegGoal",
+    "Std.Omega.check",
+    "Std.Omega.prove",
+    "Std.Omega.proveEq",
+    "Std.Omega.proveIntEq",
+    "Std.Or.elim",
+    "Std.Ordering.decEq",
+    "Std.Ring.Env.MkEnv",
+    "Std.Ring.NExpr.NAdd",
+    "Std.Ring.NExpr.NAtom",
+    "Std.Ring.NExpr.NMul",
+    "Std.Ring.NExpr.NNum",
+    "Std.Ring.NExpr.NSucc",
+    "Std.Ring.NExpr.poly",
+    "Std.Ring.REnv.MkREnv",
+    "Std.Ring.RExpr.RAdd",
+    "Std.Ring.RExpr.RAtom",
+    "Std.Ring.RExpr.RMul",
+    "Std.Ring.RExpr.RNat",
+    "Std.Ring.RExpr.RNeg",
+    "Std.Ring.RExpr.ROne",
+    "Std.Ring.RExpr.RPow",
+    "Std.Ring.RExpr.RSub",
+    "Std.Ring.RExpr.RZero",
+    "Std.Ring.RExpr.poly",
+    "Std.Ring.ZExpr.ZAdd",
+    "Std.Ring.ZExpr.ZAtom",
+    "Std.Ring.ZExpr.ZMul",
+    "Std.Ring.ZExpr.ZNeg",
+    "Std.Ring.ZExpr.ZNegSucc",
+    "Std.Ring.ZExpr.ZOfNat",
+    "Std.Ring.ZExpr.ZSub",
+    "Std.Ring.ZExpr.poly",
+    "Std.Ring.flipIn",
+    "Std.Ring.flipInt",
+    "Std.Ring.flipNat",
+    "Std.Ring.prove",
+    "Std.Ring.proveInt",
+    "Std.Ring.proveIntWith",
+    "Std.Ring.proveNat",
+    "Std.Ring.proveNatWith",
+    "Std.Ring.proveWith",
+    "Std.Ring.scaleIn",
+    "Std.Ring.scaleInt",
+    "Std.Ring.scaleNat",
+    "Std.Sub.add",
+];
+
+/// How many names, or files, a message lists before it counts the rest.
+const LISTED: usize = 3;
+
+impl LibraryIndex {
+    /// What the proofs of `arithmetic` and `algebra` apply that no file of the
+    /// library declares.
+    pub fn missing_for_proofs(&self) -> Vec<&'static str> {
+        (FOR_PROOFS.iter().copied())
+            .filter(|name| self.owner(name).is_none())
+            .collect()
+    }
+
+    /// `missing` ([`LibraryIndex::missing_for_proofs`]) as the message of the
+    /// error that refuses the library.
+    pub fn missing_message(&self, missing: &[&str]) -> String {
+        format!(
+            "it doesn't declare {}, which the proofs of `arithmetic` and `algebra` use",
+            listed(missing.iter().map(|name| format!("`{name}`")).collect())
+        )
+    }
+
+    /// The library files, by index, that write the name of one of `missing`,
+    /// in code or in a comment.
+    fn writing(&self, missing: &[&str]) -> BTreeSet<usize> {
+        (self.files.iter().enumerate().skip(1))
+            .filter(|(_, file)| {
+                (missing.iter())
+                    .any(|name| writes_name(&file.text, name.strip_prefix("Std.").unwrap_or(name)))
+            })
+            .map(|(f, _)| f)
+            .collect()
+    }
+
+    /// For someone in the middle of renaming one of `missing`: the files that
+    /// still write its old name.
+    pub fn still_written(&self, missing: &[&str]) -> Option<String> {
+        let files: Vec<String> = (self.writing(missing).into_iter())
+            .map(|f| format!("`std/{}`", self.files[f].path))
+            .collect();
+        (!files.is_empty()).then(|| {
+            format!(
+                "still written in {}: if you renamed or removed it, change it there and in the \
+                 compiler (`crates/elab/src`) too",
+                listed(files)
+            )
+        })
+    }
+}
+
+impl Elaborator {
+    /// The library's own errors from lacking `missing`, by loading the files
+    /// that write those names: what someone in the middle of renaming one is
+    /// looking for. Empty if they load, or if a proof there couldn't be made
+    /// for want of the same names, which says nothing about the file; and if a
+    /// file doesn't parse, since those errors come first. Only for a session
+    /// that is about to be refused.
+    pub fn faults_from_missing(&mut self, missing: &[&str]) -> Vec<Diagnostic> {
+        let Some(index) = self.library_index() else {
+            return Vec::new();
+        };
+        if index.files.iter().any(|file| !file.parse_errors.is_empty()) {
+            return Vec::new();
+        }
+        match self.load_libraries(&index.writing(missing)) {
+            Err(faults) if !faults.iter().any(|d| d.kind == Kind::WrongProof) => faults,
+            _ => Vec::new(),
+        }
+    }
+}
+
+/// `items` in a row, the ones past [`LISTED`] counted.
+fn listed(items: Vec<String>) -> String {
+    match items.len().checked_sub(LISTED) {
+        Some(more) if more > 0 => format!("{} and {more} more", items[..LISTED].join(", ")),
+        _ => items.join(", "),
+    }
+}
+
+/// Whether `text` writes the name `name`, not as part of a longer one.
+fn writes_name(text: &str, name: &str) -> bool {
+    let in_name = |c: char| c.is_alphanumeric() || matches!(c, '_' | '\'');
+    text.match_indices(name).any(|(at, _)| {
+        !text[..at].ends_with(in_name) && !text[at + name.len()..].starts_with(in_name)
+    })
+}
+
+/// Why a proof can't apply the library's `key`, for an internal error: a
+/// library that doesn't declare it was refused as the session started, so
+/// this says all that is known about where the name went.
+pub(crate) fn unavailable(cx: &Ctx, key: &str) -> String {
+    let Some(library) = &cx.e.session.library else {
+        return format!("`{key}` isn't available: no library is installed");
+    };
+    let Some(file) = library.index.owner(key) else {
+        return format!("`{key}` isn't available: no file of the library declares it");
+    };
+    let path = &library.index.files[file].path;
+    let state = match library.state[file] {
+        LoadState::NotLoaded => "isn't loaded",
+        LoadState::Loading => "is still being loaded",
+        LoadState::Loaded => "is loaded",
+    };
+    let name = match cx.e.named(key) {
+        Some((Global::Pending(..), _)) => "the name still waits for its file",
+        Some((Global::Unchecked(_), _)) => "its declaration hasn't been checked yet",
+        Some((Global::Failed, _)) => "its declaration failed",
+        Some(_) => "the name means another kind of declaration",
+        None if cx.e.has_key(key) => "the name is known but doesn't lead to it here",
+        None => "the name isn't known",
+    };
+    format!("`{key}` isn't available: `std/{path}`, which declares it, {state}, and {name}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_is_written_only_as_a_whole() {
+        assert!(writes_name("exact (Nat.leAdd a b)", "Nat.leAdd"));
+        assert!(writes_name("Std.Nat.leAdd", "Nat.leAdd"));
+        assert!(!writes_name("Nat.leAddLeft a", "Nat.leAdd"));
+        assert!(!writes_name("BigNat.leAdd a", "Nat.leAdd"));
+    }
+
+    #[test]
+    fn a_long_list_is_counted() {
+        let names = |n: usize| listed((1..=n).map(|i| i.to_string()).collect());
+        assert_eq!(names(3), "1, 2, 3");
+        assert_eq!(names(5), "1, 2, 3 and 2 more");
+    }
+}

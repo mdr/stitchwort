@@ -82,6 +82,28 @@ impl StartFault {
         )))
     }
 
+    /// [`StartFault::mismatch`] for declarations that no file of the library
+    /// makes, with a `note` of its own. A file that doesn't parse may have
+    /// one in the part that was skipped, so its syntax errors are the fault
+    /// then: `sources` has the library's files, numbered as `index`'s.
+    fn lacking(
+        sources: &mut SourceMap,
+        index: &LibraryIndex,
+        missing: &str,
+        note: Option<String>,
+    ) -> Self {
+        let unparsed: Vec<Diagnostic> = (index.files.iter())
+            .flat_map(|file| file.parse_errors.iter().cloned())
+            .collect();
+        if !unparsed.is_empty() {
+            let what = "the standard library doesn't parse";
+            return Self::broken(std::mem::take(sources), what, unparsed);
+        }
+        let mut fault = Self::mismatch(missing);
+        fault.diagnostics[0].notes.extend(note);
+        fault
+    }
+
     /// A fault with one diagnostic and no source to point at.
     fn single(diagnostic: Diagnostic) -> Self {
         StartFault {
@@ -1566,7 +1588,25 @@ impl Session {
             stitchwort_core::registry::check_library_declares_all(|n| {
                 index.owner(&format!("Std.{n}"))
             })
-            .map_err(|d| StartFault::mismatch(&d.message))?;
+            .map_err(|d| StartFault::lacking(&mut session.sources, &index, &d.message, None))?;
+            let missing = index.missing_for_proofs();
+            if !missing.is_empty() {
+                session.elab.install_library(index.clone());
+                let mut own = session.elab.faults_from_missing(&missing);
+                if !own.is_empty() {
+                    own[0] = with_std_source(own[0].clone());
+                    return Err(StartFault {
+                        sources: std::mem::take(&mut session.sources),
+                        diagnostics: own,
+                    });
+                }
+                return Err(StartFault::lacking(
+                    &mut session.sources,
+                    &index,
+                    &index.missing_message(&missing),
+                    index.still_written(&missing),
+                ));
+            }
         }
         if !matches!(library, Library::None) {
             session.elab.install_library(index);
