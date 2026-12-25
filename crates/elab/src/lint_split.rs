@@ -19,7 +19,8 @@
 //! rest on the read is left alone: it does the same whatever was read.
 //!
 //! Inside a whole that reads for itself, nothing is reported: it looked again.
-//! A whole that only writes is one write.
+//! So too for a function it was given to run on what it read. A whole that only
+//! writes is one write.
 //!
 //! A helper whose every use in its namespace is inside a whole is left alone
 //! too. One used from another namespace only isn't known to be: the marked
@@ -154,7 +155,12 @@ impl Does {
             self.writes_on = Rests::default();
             self.split = None;
         }
-        for (_, whole) in self.runs.values_mut() {
+        for (rests, whole) in self.runs.values_mut() {
+            // As for its own writes: what is run on what this whole read is
+            // the same step.
+            if self.reads.is_some() {
+                *rests = Rests::default();
+            }
             *whole = true;
         }
     }

@@ -115,6 +115,20 @@ With the arms filled in, such a mistake is first shown at the end of the last ar
 
 **A handler that reads the clock** is given a time: write `Sql.outcomeAt now (() => …)`, which stops the clock at `now`. If one handler of a service reads it, the theorem for the service is about `outcomeAt`. A theorem about another handler can stay as it is: `Sql.keepsWithClock (bookedKeeps shop way booking before)` is the same fact with `outcomeAt`.
 
+**A handler that makes a token** performs `Entropy`, and no law here reads through that. Give what comes after it a name, with the token as an argument, and prove it for every token. In [chapter 14's sign-up](14-a-service-with-a-database.md#signing-in) that is `signUpWith`:
+
+<!-- snippet: signing-in.sw#sign-up-keeps -->
+```stitchwort
+--| Signing up keeps the rule, whatever the token and its hash.
+theorem signUpKeeps ∀ (shop: Shop) (way: Sql.Way) (token hash: Text) (new: NewOwner) (before: shop.Homed):
+    Sql.keeps Shop.Homed shop way (Sql.outcome [r := ApiError] (() => signUpWith token hash new)) :=
+  match ran: (newOwner new.name hash).onModel way shop with
+    | Err _ => before
+    | Ok (id, after) => newOwnerHomed shop after new.name hash id before (Sql.Add.onModelSaved _ way shop after id ran)
+```
+
+The hash is an argument too, and has to be: with `Crypto.sha256Hex token` written in the handler, the proof would work SHA-256 out and stop with `E-RESOURCE`. `Sql.outcome` takes `[r := ApiError]` here because this handler refuses nothing, so nothing else says what a refusal would be. For the theorem about the whole service, let `respond` take the token as an argument, and let `main` give it a new one for each request: `(request => respond (newToken ()) request)`.
+
 ## The service
 
 <!-- snippet: workshop.sw#every-request -->

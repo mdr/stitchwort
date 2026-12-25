@@ -1,7 +1,7 @@
 -- Chapter 13: a service that remembers. A lending desk for a tool library:
 -- POST /tools adds a tool, GET /tools/{id} shows it, POST /tools/{id}/loans
 -- lends one of it.
-import Std (Disk, Env, Fail, Files, Http, IO, Json, SafeNat, Secret, State, Throw)
+import Std (Crypto, Disk, Env, Fail, Files, Http, IO, Json, SafeNat, Secret, State, Throw)
 import Std.FileError (NotFound)
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
 import Std.Http.Method (Get, Head, Post)
@@ -89,7 +89,8 @@ def Settings.guard (settings: Settings) (request: Request): {Throw ApiError} () 
   | Get => ()
   | Head => ()
   | _ =>
-    if request.headers.get "x-desk-key" == Some settings.key.reveal then ()
+    let isKey := (given: Text) => Crypto.sameBytes given.utf8 settings.key.reveal.utf8
+    if (request.headers.get "x-desk-key").any isKey then ()
     else Http.refuse Status.unauthorized "no_key" "this needs the desk's key in x-desk-key"
 
 def Paths.tool: Path Nat := Path.from "tools" |> .hole (Hole.nat "id")

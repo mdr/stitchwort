@@ -1,0 +1,144 @@
+-- Chapter 14: signing in. An owner signs up, is given a token once, and with
+-- it books bicycles in and sees their own jobs and nobody else's. Chapter 15:
+-- the rule kept by a handler that makes a token. Only the tables these need
+-- are here.
+import Std (Crypto, Entropy, Fail, Http, Json, List, Nat, Option, Result, Sql, Text, Throw)
+import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
+import Std.Http.Method (Get, Post)
+import Std.Sql.Way (Kept)
+
+-- begin records
+--| Somebody whose bicycles are here. `tokenHash` is the SHA-256 of the token
+--| they sign in with; the token itself is kept nowhere.
+@[sql]
+type Owner = { id: Nat, name: Text, tokenHash: Text }
+
+--| A bicycle left for repair. `owner` is an owner's number.
+@[sql]
+type Job = { id: Nat, bike: Text, owner: Nat }
+
+type Shop = { owners: List Owner, jobs: List Job }
+-- end records
+
+def Shop.ownerOf: Sql.Link Shop Job Owner := Sql.link .jobs .owner (to := .owners) (key := .id)
+
+def Owners.table: Sql.Table Shop Owner :=
+  Sql.table .owners (key := .id) |> .withMade .id |> .withUnique .tokenHash |> .referredToBy Shop.ownerOf
+
+def Jobs.table: Sql.Table Shop Job := Sql.table .jobs (key := .id) |> .withMade .id |> .refersBy Shop.ownerOf
+
+-- begin sign-up
+@[json]
+type NewOwner = { name: Text }
+
+@[json]
+type SignedUp = { token: Text }
+
+def newToken (): {Entropy, Fail} Text := Crypto.hex ((Entropy.bytes 32).orFail "the system gives no random bytes")
+
+def newOwner (name tokenHash: Text): Sql.Add Shop := Owners.table.add (id => { id, name, tokenHash })
+
+--| Takes an owner on. The answer is the only time the token is shown.
+def signUp (new: NewOwner): {Entropy, Sql Shop, Fail} Response :=
+  let token := newToken ()
+  signUpWith token (Crypto.sha256Hex token) new
+
+def signUpWith (token tokenHash: Text) (new: NewOwner): {Sql Shop, Fail} Response :=
+  match (newOwner new.name tokenHash).save with
+    | Ok _ => Http.created ({ token }: SignedUp)
+    | Err _ => Fail.fail "the owner could not be added"
+-- end sign-up
+
+-- begin signed-in
+def ownerBy (token: Text): Sql.Query Shop Owner := Owners.table.all |> .whereIs .tokenHash (Crypto.sha256Hex token)
+
+--| Answers with `handler`, given the owner whose token the request carries,
+--| or refuses with a 401. Looking the token up and what `handler` does are
+--| one transaction.
+def signedIn (request: Request) (handler: Owner → {Sql Shop, Fail, Throw ApiError} Response):
+    {Sql Shop, Fail, Throw ApiError} Response :=
+  Sql.transaction (busy := Http.busy) (() =>
+    let owner := request.bearer.flatMap (token => (ownerBy token).first.fetch)
+    handler (owner.orThrow request.notSignedIn))
+-- end signed-in
+
+-- begin handlers
+@[json]
+type NewJob = { bike: Text }
+
+def booked (new: NewJob) (owner: Owner): {Sql Shop, Fail, Throw ApiError} Response :=
+  match (Jobs.table.add (id => { id, bike = new.bike, owner = owner.id })).save with
+    | Ok id => Http.created [codec := Json.digits] id
+    | Err _ => Http.refuse Status.conflict "not_booked" "the job could not be booked"
+
+--| One of the owner's jobs. Another owner's is a 404, as one that isn't there is.
+def shown (id: Nat) (owner: Owner): {Sql Shop, Fail, Throw ApiError} Response :=
+  match (Jobs.table.all |> .whereIs .id id |> .whereIs .owner owner.id).first.fetch with
+    | Some job => Http.ok job.bike
+    | None => Http.refuse Status.notFound "no_such_job" "no job of yours has that number"
+-- end handlers
+
+-- begin routes
+def Paths.job: Path Nat := Path.from "jobs" |> .hole (Hole.nat "id")
+
+def respond (request: Request): {Entropy, Sql Shop, Fail, Throw ApiError} Response :=
+  Http.Routes.respond
+    [
+      Route.fixed Get (Path.from "health") (() => Http.ok "up"),
+      Route.on Post (Path.from "owners" |> .body NewOwner) signUp,
+      Route.on Post (Path.from "jobs" |> .body NewJob) (new => signedIn request (booked new)),
+      Route.on Get Paths.job (id => signedIn request (shown id))
+    ]
+    request
+-- end routes
+
+-- begin tests
+def shop: Shop := {
+  owners = [
+    { id = 1, name = "ada", tokenHash = Crypto.sha256Hex "adas-token" },
+    { id = 2, name = "bob", tokenHash = Crypto.sha256Hex "bobs-token" }
+  ],
+  jobs = [{ id = 1, bike = "tandem", owner = 1 }]
+}
+
+--| The answers to `requests` in turn, and the shop afterwards.
+def served (requests: List Request): (Shop, List Response) :=
+  Sql.onModel shop Kept (() => Entropy.predictable 0 (() => requests.map (Http.answer respond)))
+
+def carrying (token: Text) (request: Request): {Fail} Request :=
+  let header := (Http.Header.parse "authorization" "Bearer ${token}").orFail "no header can hold that token"
+  { request | headers = request.headers.with header }
+
+test "ada sees her job; to bob it isn't there; no token and a wrong one are a 401" :=
+  let ask := Http.Test.get "/jobs/1"
+  let answers := (served [carrying "adas-token" ask, carrying "bobs-token" ask, ask, carrying "eves-token" ask]).snd
+  answers.map .status.code == [200, 404, 401, 401]
+    ∧ answers.map (.headers.get "www-authenticate")
+      == [None, None, Some "Bearer realm=\"service\"", Some "Bearer realm=\"service\", error=\"invalid_token\""]
+
+test "the token from signing up signs in, and only its hash is kept" :=
+  let (after, signedUp) := served [Http.Test.post "/owners" ({ name = "cy" }: NewOwner)]
+  let token := ((signedUp.head.flatMap (answer => (answer.json SignedUp).toOption)).orFail "no token").token
+  let book := carrying token (Http.Test.post "/jobs" ({ bike = "trike" }: NewJob))
+  (Sql.onModel after Kept (() => Entropy.none (() => (Http.answer respond book).status.code))).snd == 201
+    ∧ (after.owners.map .tokenHash).contains (Crypto.sha256Hex token)
+    ∧ !(after.owners.map .tokenHash).contains token
+-- end tests
+
+--| Every job is for an owner there is.
+def Shop.Homed (shop: Shop): Prop := ∀ (job ∈ shop.jobs) => ∃ (owner ∈ shop.owners) => owner.id = job.owner
+
+theorem newOwnerHomed ∀ (shop after: Shop) (name hash: Text) (id: Nat)
+    (before: shop.Homed) (done: (newOwner name hash).Allows shop (Ok (id, after))):
+    after.Homed :=
+  rewrite (newOwner name hash).savedIs shop id after done then
+    (job member => match before job member with | Witness owner (there, same) => Witness owner (Inr there, same))
+
+-- begin sign-up-keeps
+--| Signing up keeps the rule, whatever the token and its hash.
+theorem signUpKeeps ∀ (shop: Shop) (way: Sql.Way) (token hash: Text) (new: NewOwner) (before: shop.Homed):
+    Sql.keeps Shop.Homed shop way (Sql.outcome [r := ApiError] (() => signUpWith token hash new)) :=
+  match ran: (newOwner new.name hash).onModel way shop with
+    | Err _ => before
+    | Ok (id, after) => newOwnerHomed shop after new.name hash id before (Sql.Add.onModelSaved _ way shop after id ran)
+-- end sign-up-keeps

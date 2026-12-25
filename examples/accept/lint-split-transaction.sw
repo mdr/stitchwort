@@ -58,12 +58,28 @@ def writeAfter (room: Nat) (guest: Text): {Sql Inn, Fail, Throw Text} Bool :=
     | Some _ => saved room guest
     | None => False
 
+def lookThenUse (id: Nat) (use: Room → {Sql Inn, Fail, Throw Text} a): {Sql Inn, Fail, Throw Text} a :=
+  match (roomById id).first.fetch with
+    | Some room => Sql.transaction (() => use room)
+    | None => Throw.throw "no such room"
+
+--| The function is run in a transaction, but on what was read before it.
+def handedOnLate (id: Nat) (guest: Text): {Sql Inn, Fail, Throw Text} Bool :=
+  lookThenUse id (room => saved room.id guest)
+
 -- Not reported.
 
 --| One transaction.
 def together (room: Nat) (guest: Text): {Sql Inn, Fail, Throw Text} Bool := Sql.transaction (() =>
   mustBeFree room
   saved room guest)
+
+def holdingRoom (id: Nat) (use: Room → {Sql Inn, Fail, Throw Text} a): {Sql Inn, Fail, Throw Text} a :=
+  Sql.transaction (() => withRoom id use)
+
+--| The write is in a function run on what was read, in the transaction that read it.
+def handedInside (id: Nat) (guest: Text): {Sql Inn, Fail, Throw Text} Bool :=
+  holdingRoom id (room => saved room.id guest)
 
 --| A helper used only inside a transaction.
 def inside (room: Nat) (guest: Text): {Sql Inn, Fail, Throw Text} Bool :=
