@@ -1,0 +1,37 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+      ╭─[ reject/sql-proof-lost-test.sw:32:25 ]
+      │
+   31 │             match (byId job.after).first.means way.asked shop with
+      │                    ─────────────────────┬────────────────────  
+      │                                         ╰────────────────────── not in the goal, so this `match` decides nothing there: the goal's next decision is on `(finish id).apply shop`
+   32 │               | None => before
+      │                         ───┬──  
+      │                            ╰──── this has the `found` type below
+      │
+      ├─[ std/Sql/Keeps.sw:_:_ ]
+      │
+    _ │ ╭─▶         match write.apply inside.world.now with
+      ┆ ┆   
+    _ │ ├─▶           | Err clash => resume (Ok (Err clash)) inside)
+      │ │                                                              
+      │ ╰────────────────────────────────────────────────────────────── this `match`
+      │
+      ├─[ std/Sql/Sql.sw:_:_ ]
+      │
+    _ │ ╭─▶       match table.setRefusal changes with
+      ┆ ┆   
+    _ │ ├─▶           table.settle state ((table.rows state).map (r => if condition.holds r then Sql.Change.all changes r else r)),
+      │ │                                                                                                                             
+      │ ╰───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── this `match`
+      │     
+      │     Note 1: expected: (match (match Sql.Table.setRefusal Jobs.table [Sql.to (.done) True] with …) with …).Keeps (shop => Sound shop) (left _ => Sound left)
+      │                found: Sound shop
+      │     
+      │     Note 2: `(match …)` is the `match` marked "this `match`" above, inside `Sql.Table.setThat` and `Sql.piecesFrom`, library definitions: source has no name for it. Prove this from the library's theorems about them (`stitchwort search Sql.Table.setThat` finds some), rather than by computing into the definition
+      │     
+      │     Note 3: two different `(match …)` appear here, which print alike but are different hidden functions; two such functions are equal only when they split the same value and every branch gives the same result, and neither calls the definition it's written in; to prove something about both, name the step as a `def` and use it in both places
+──────╯

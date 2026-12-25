@@ -26,6 +26,10 @@ expression: output
 [E-TYPE-MISMATCH] Error: type mismatch
     ╭─[ reject/sql-match-wrong-way.sw:66:31 ]
     │
+ 60 │         match again: (jobById id).first.means way now with
+    │                       ───────────────┬───────────────  
+    │                                      ╰───────────────── not in the goal, which has `(jobById id).first.means way.asked now`
+    │ 
  66 │                 | Ok after => finishCharged later after id pence keptLater saved
     │                               ─────────────────────────┬────────────────────────  
     │                                                        ╰────────────────────────── expected `_`, but this has type `after.Charged`
