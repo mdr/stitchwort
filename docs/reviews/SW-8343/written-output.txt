@@ -1,4 +1,3 @@
-warning: Git tree '/home/matt/repos/mdr/stitchwort/.claude/worktrees/SW-8230' is dirty
 PostgreSQL 18.6 on x86_64-pc-linux-gnu, compiled by clang version 21.1.8, 64-bit
 
 == stored
