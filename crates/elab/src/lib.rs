@@ -122,6 +122,7 @@ mod missing;
 mod module;
 mod named;
 mod nav;
+mod nested_match;
 mod new_types;
 mod no_effect;
 mod performs_memo;
@@ -6403,14 +6404,9 @@ impl Elaborator {
                     unsplit: Vec::new(),
                 })
                 .collect();
-            let tree = self.compile_top(
-                cx,
-                &rows,
-                &columns,
-                &column_types,
-                header.unwrap_or(0),
-                span,
-            )?;
+            let skip = header.unwrap_or(0);
+            let tree = (self.compile_top(cx, &rows, &columns, &column_types, skip, span))
+                .map_err(|d| self.with_nested_arm(d, &rows, skip, span))?;
             self.warn_redundant(&rows, &tree, false);
             tree
         };

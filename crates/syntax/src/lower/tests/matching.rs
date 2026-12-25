@@ -184,6 +184,25 @@ fn rejects_malformed_matches() {
     );
 }
 
+/// An arm with as many patterns as the `match` around the one it belongs to
+/// has scrutinees was meant for that one (SW-8026).
+#[test]
+fn an_arm_meant_for_the_match_around_gets_a_note() {
+    let notes = |inner: &str| {
+        let text =
+            format!("def f (a b: T): Nat := match a, b with | A, _ => {inner} | B, _ => 2\n");
+        rhs_of(&text).unwrap_err().into_data().notes
+    };
+    assert_eq!(
+        notes("match b with | A => 0 | B => 1"),
+        [crate::NESTED_MATCH_NOTE]
+    );
+    // The first arm of a `match` can't be another's.
+    assert!(notes("match b with | A, _ => 0").is_empty());
+    // An arm in brackets can't be one of a `match` outside them.
+    assert!(notes("(match b with | A => 0 | B, _ => 1)").is_empty());
+}
+
 #[test]
 fn clause_lambdas_are_lambdas_over_a_match() {
     let e = bracketed_arg("match | A => 1 | B => 2");
