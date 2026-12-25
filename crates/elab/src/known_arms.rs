@@ -469,40 +469,57 @@ fn around(cx: &Ctx) -> Option<Around> {
         return None;
     }
     let defs = cx.e.decl.failed_cases.borrow().defs;
-    let lasting = |t: &Term| crate::cases_failed::lasts(t, defs).0.then(|| t.clone());
-    let written = (cx.written.iter())
-        .map(|w| match w {
+    // With the solutions of its unknowns in it: these terms are kept as they
+    // were elaborated, `a > b` with the unknown for its type that comparing
+    // `a` has solved since. `level`: the variables in scope where it stands.
+    let lasting = |t: &Term, level: usize| {
+        let lasts = |t: &Term| crate::cases_failed::lasts(t, defs).0;
+        if lasts(t) {
+            return Some(t.clone());
+        }
+        let solved = crate::cases_failed::aside(cx, || {
+            match crate::unify::zonk_in(&cx.u(), level, t, &|_| false, &[]) {
+                Ok(t) => Ok(Some(t)),
+                Err(crate::unify::ZonkError::Unsolved(_)) => Ok(None),
+                Err(crate::unify::ZonkError::Resource(e)) => Err(e.into()),
+            }
+        })?;
+        lasts(&solved).then_some(solved)
+    };
+    let written = (cx.written.iter().enumerate())
+        .map(|(l, w)| match w {
             None => Some(None),
-            Some(crate::dot::Written::Here(t)) => Some(Some((lasting(t)?, Vec::new()))),
+            Some(crate::dot::Written::Here(t)) => Some(Some((lasting(t, l)?, Vec::new()))),
             Some(crate::dot::Written::With(t, env)) => {
                 let values = (env.iter().rev().enumerate())
                     // One the type doesn't mention may be a placeholder,
                     // which can't be read back.
                     .filter(|(ix, _)| t.mentions(*ix))
                     .map(|(_, v)| {
-                        lasting(&crate::cases_failed::aside(cx, || {
+                        let value = crate::cases_failed::aside(cx, || {
                             Ok(quote_folded_at_most(
                                 &cx.g(),
                                 cx.level(),
                                 v,
                                 QUESTION_NODES,
                             )?)
-                        })?)
+                        })?;
+                        lasting(&value, cx.level())
                     })
                     .collect::<Option<Vec<_>>>()?;
-                Some(Some((lasting(t)?, values)))
+                Some(Some((lasting(t, env.len())?, values)))
             }
         })
         .collect::<Option<Vec<_>>>()?;
     let scrutinees = |of: &[Scrutinee]| {
         (of.iter())
             .map(|(base, t, at, level, equation)| {
-                Some((*base, lasting(t)?, *at, *level, *equation))
+                Some((*base, lasting(t, *base)?, *at, *level, *equation))
             })
             .collect::<Option<Vec<_>>>()
     };
     let stated = (cx.stated.iter())
-        .map(|s| Some((lasting(&s.prop)?, [s.base, s.matched, s.equation])))
+        .map(|s| Some((lasting(&s.prop, s.base)?, [s.base, s.matched, s.equation])))
         .collect::<Option<Vec<_>>>()?;
     Some(Around {
         modes: modes(cx)?,
