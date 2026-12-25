@@ -619,7 +619,7 @@ def assigned: Sql.Ordered Shop (Sql.Joined Job Mechanic) Assigned :=
 
 `a.join b on` is each row of `a` with each row of `b` that goes with it, by the link. To narrow either side, put its `.whereIs` on that side's query before joining.
 
-A row of the join is a `Sql.Joined Job Mechanic`, so a column needs its side: `Sql.ofLeft .bike` is the job's, `Sql.ofRight .name` the mechanic's. `.select` picks the columns to answer. It takes a `Sql.Choice`, which is written like a table's shape: the function that builds the answer, then one `.with` for each value. Without a `select` the answer is the pairs, with `.left` and `.right`.
+A row of the join is a `Sql.Joined Job Mechanic`, so a column needs its side: `Sql.ofLeft .bike` is the job's, `Sql.ofRight .name` the mechanic's. The field of the pair does as well: `Sql.ascending (.left.id)` is `(Sql.ofLeft .id).ascending`. A left join's right side may be missing, so there it is `Sql.ifAny`. `.select` picks the columns to answer. It takes a `Sql.Choice`, which is written like a table's shape: the function that builds the answer, then one `.with` for each value. Without a `select` the answer is the pairs, with `.left` and `.right`.
 
 A job with no mechanic is in no row of this join, as in SQL. `leftJoin` keeps it, with `None` on the right, and `Sql.ifAny .name` is then the name as an `Option`.
 
