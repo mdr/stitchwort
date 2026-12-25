@@ -381,7 +381,7 @@ def Sql.Rows.fetch (rows: Sql.Rows db row): {Sql db, Fail} List row := rows.read
 --| (openOf book).any.fetch then …`, `(all.total Sql.count).fetch + 1`.
 def Sql.One.fetch (one: Sql.One db a): {Sql db, Fail} a := one.reading.fetch
 
---| The rows in their order, cut to the limit; tied rows either way round.
+--| The rows in their order, cut to the limit; tied rows in any order.
 def Sql.Ordered.fetch (ordered: Sql.Ordered db row out): {Sql db, Fail} List out := ordered.reading.fetch
 
 --| The groups, in an order that means nothing.

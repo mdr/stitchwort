@@ -595,7 +595,7 @@ test "two mechanics ask for the one waiting job at once: one gets it" :=
   (Sql.everyOrder served shop asks).all (after => (after.answered.map .answer).sort == [200, 404])
 ```
 
-`Sql.everyOrder serve start requests` plays the requests on the model in the orders in which their reads, writes and transactions can fall between one another. It gives a list, with everything those orders can come to (two reads next to one another come to the same either way round, so they are played once): `after.now` is the shop, and `after.answered` the requests with their answers. Without the transaction this test fails. Keep to two or three short requests, since the orders can be many: two requests of five writes each have 252. No more than 12 statements and transactions are played in all, unless you give `pieces`.
+`Sql.everyOrder serve start requests` plays the requests on the model in the orders in which their reads, writes and transactions can fall between one another. It gives a list, with everything those orders can come to (two reads next to one another come to the same either way round, so they are played once): `after.now` is the shop, and `after.answered` the requests with their answers. Without the transaction this test fails. Keep to two or three short requests, since the orders can be many: two requests of five writes each have 252. No more than 12 statements and transactions are played in all, unless you give `pieces`. All are answered one `way`, `Kept`, so give `(way := Reversed)` in a second test if the order of rows matters.
 
 ## A join, and a total for each group
 

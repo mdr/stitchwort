@@ -72,8 +72,9 @@ type Sql.Meant (schema: Sql.Schema) (db: Type) (input: Type) (row: Type) = {
 --| plain function. The meaning is trusted, not checked against the text:
 --| keep it next to the text, and keep it small. Where the text doesn't
 --| fix the order of its rows, `means` should use the way it is given
---| (`way.arrange`), so that a test run both ways round catches a program
---| leaning on an order the database doesn't promise.
+--| (`way.arrange`, once, of the rows it answers), so that a test run both
+--| ways round catches a program leaning on an order the database doesn't
+--| promise, and a theorem about every way is about every order.
 --|
 --| With `schema` and `others` as at [`Sql.Checked.fetch`]:
 --|
