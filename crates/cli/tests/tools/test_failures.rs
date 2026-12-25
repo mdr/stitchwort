@@ -396,6 +396,8 @@ test "a key with two values" := counted 12 == (counted 12).insert 10 "b"
 test "a key more" := (counted 12).insert 30 "c" == counted 12
 test "in a record" := { name = "x", counts = counted 12 } == ({ name = "x", counts = counted 11 }: Stock)
 test "told apart by what is shown" := upTo 12 == ((upTo 12).insert 40).remove 0
+test "a text of one letter" := ["a", "b"] == ["a", ""]
+test "a character" := ['a', 'b'] == ['a', 'c']
 "##;
 
 #[test]
