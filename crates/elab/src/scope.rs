@@ -958,6 +958,12 @@ impl Scope {
         self.component_uses.borrow().clone()
     }
 
+    /// Whether file `file` of the module imports a namespace it calls
+    /// `first`. For messages only.
+    pub(crate) fn imports_qualifier(&self, file: usize, first: &str) -> bool {
+        (self.qualifiers.get(file)).is_some_and(|names| names.contains_key(first))
+    }
+
     /// What names the import item at `item` in file `file` of the module,
     /// independent of where it is written: whether it is a qualifier, its
     /// local name and the key it brings.

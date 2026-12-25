@@ -128,6 +128,41 @@ fn declared_names_of(group: &[Token]) -> (FailedKind, Vec<Name>) {
     (kind, names)
 }
 
+/// What an `import` that didn't parse says it brings, read off its tokens:
+/// the namespace, and the names in its brackets if those are whole and hold
+/// nothing but names ([`crate::ast::FailedImport`]). Each part of a dotted
+/// name counts, since `(B.c)` may be meant to bring `B` or `c`.
+pub(crate) fn imported_names_of(group: &[Token]) -> (Option<String>, Option<Vec<String>>) {
+    let path = match group.get(1).map(|t| &t.tok) {
+        Some(Tok::Upper(path)) => path.clone(),
+        _ => return (None, None),
+    };
+    let names = || -> Option<Vec<String>> {
+        let (open, rest) = group.get(2..)?.split_first()?;
+        let (close, items) = rest.split_last()?;
+        if open.tok != Tok::LParen || close.tok != Tok::RParen {
+            return None;
+        }
+        let mut names = Vec::new();
+        for item in items.split(|t| t.tok == Tok::Comma) {
+            if item.is_empty() {
+                return None;
+            }
+            for token in item {
+                match &token.tok {
+                    Tok::Lower(text) | Tok::Upper(text) => {
+                        names.extend(text.split('.').map(str::to_string));
+                    }
+                    Tok::Dot => {}
+                    _ => return None,
+                }
+            }
+        }
+        Some(names)
+    };
+    (Some(path), names())
+}
+
 /// The names `group` would declare, marked as failed at the first error of
 /// the declaration (`error_at`).
 pub(crate) fn failed_names_of(group: &[Token], error_at: Option<Span>) -> Vec<FailedName> {

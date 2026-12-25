@@ -185,6 +185,38 @@ def f: Nat := (
         assert!(module.failed.is_empty());
     }
 
+    /// What an `import` that doesn't parse may bring: the names in its
+    /// brackets when they are whole, and anything otherwise.
+    #[test]
+    fn a_failed_import_says_what_it_may_bring() {
+        let brings = |line: &str| {
+            let file = SourceMap::new().next_id();
+            let (module, _, _) = crate::parse_module_and_tree(file, line, crate::DEFAULT_STACK);
+            let [import] = &module.failed_imports[..] else {
+                panic!("{line} doesn't fail: {module:?}");
+            };
+            import.brings.as_ref().map(|names| names.join(" "))
+        };
+        for (line, names) in [
+            ("import A (b c)\n", "b c"),
+            ("import A (b.c, d)\n", "b c d"),
+        ] {
+            assert_eq!(brings(line).as_deref(), Some(names), "{line}");
+        }
+        for line in [
+            "import A (b, ..)\n",
+            "import A (b, )\n",
+            "import A (b,\n",
+            "import A ()\n",
+            "import A\n",
+            "import A as B\n",
+            "import\n",
+            "import A (b #)\n",
+        ] {
+            assert_eq!(brings(line), None, "{line}");
+        }
+    }
+
     /// A single expression's tree has an `Expression` root holding it,
     /// even when one construct covers all of it.
     #[test]

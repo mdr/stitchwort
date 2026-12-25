@@ -58,7 +58,7 @@ pub use entry::{
     parse_module_and_tree, parse_module_recovering, parse_module_within, parse_namespace_line,
     parse_result_type_within, parse_tree,
 };
-pub(crate) use failed_names::{failed_names_in, failed_names_of};
+pub(crate) use failed_names::{failed_names_in, failed_names_of, imported_names_of};
 
 /// The parser's results box their error: with an unboxed `Diagnostic`,
 /// every `Result<()>` would be as large as a `Diagnostic`, and each level
