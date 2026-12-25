@@ -1,0 +1,352 @@
+#!/usr/bin/env python3
+"""Refills the quoted blocks of language guide chapters from their examples and
+from what a compiler that is already built prints (`task guide:refill`).
+
+  dev/guide-refill [--write] [--snippets] [--compiler PATH] [--std-dir DIR]
+                   [--timeout SECONDS] CHAPTER...
+
+CHAPTER is a part of a chapter's file name (`04-functions`) or, with a `/` in
+it, the path of a Markdown file, which may be a copy outside docs/guide. Without --write nothing
+is written: the change is printed as a diff.
+
+What a block must equal is what the test `the_guide_quotes_its_examples_and_
+the_compiler` compares it with (crates/cli/tests/tools/guide.rs, whose head
+describes the markers). The rule is written twice, here and there: a change to
+one belongs in the other. Here a block that is already right is left as it is,
+byte for byte, and one whose text can't be had (a missing file, region or
+declaration, a marker with no block after it, a command that fails where the
+test needs it to succeed) is named and left, and the rest is done.
+
+The compiler should be as new as the checkout: an old one's messages would be
+quoted as they were. --std-dir defaults to the checkout's own library.
+
+Exit code: 0 if every block is right (or was made so by --write), 1 if some
+would change, 2 if some couldn't be matched or the arguments are wrong.
+"""
+
+import argparse
+import difflib
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GUIDE = os.path.join(ROOT, "docs/guide")
+EXAMPLES = os.path.join(GUIDE, "examples")
+
+KINDS = ("snippet", "output", "generated", "node")
+# Subcommands that take `--no-cache`.
+CACHED = ("check", "lint", "test", "run", "axioms", "build")
+KEYWORDS = ("def ", "theorem ", "type ", "instance ", "ability ", "interface ")
+
+
+class Unmatched(Exception):
+    """Why a block's text can't be had."""
+
+
+def split_lines(text):
+    """The lines of `text` as Rust's `str::lines` gives them: split at line
+    feeds only, so a form feed or a lone carriage return stays inside one."""
+    lines = text.split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    return [line.removesuffix("\r") for line in lines]
+
+
+def with_ends(text):
+    """The lines of `text`, split at line feeds only and each with its own, so
+    that joining them gives `text` back byte for byte."""
+    return re.findall(r"[^\n]*\n|[^\n]+", text)
+
+
+def normalised(text):
+    """Lines with trailing spaces removed, and no blank lines at the end."""
+    lines = [line.rstrip() for line in split_lines(text)]
+    while lines and not lines[-1]:
+        lines.pop()
+    return "\n".join(lines)
+
+
+def marker(line):
+    """A marker comment on `line`: (kind, argument)."""
+    line = line.strip()
+    if not (line.startswith("<!--") and line.endswith("-->") and len(line) >= 7):
+        return None
+    kind, colon, rest = line[4:-3].strip().partition(":")
+    kind = kind.strip()
+    return (kind, rest.strip()) if colon and kind in KINDS else None
+
+
+def read(path):
+    with open(path, encoding="utf-8", newline="") as f:
+        return f.read()
+
+
+def example(file):
+    try:
+        return read(os.path.join(EXAMPLES, file))
+    except OSError as e:
+        raise Unmatched(f"{file}: {e.strerror}") from e
+
+
+def declares(line, name):
+    """Whether `line` starts the top-level declaration called `name`."""
+    line = line.removeprefix("export ")
+    if line.startswith("abstract "):
+        line = line.removeprefix("abstract ")
+    else:
+        line = line.removeprefix("opaque ")
+    for keyword in KEYWORDS:
+        if line.startswith(keyword + name):
+            after = line[len(keyword) + len(name) :]
+            if not after or after[0] in " :([":
+                return True
+    return False
+
+
+def declarations(file, names):
+    """The declarations called `names`, each to the last line that is its own."""
+    lines = split_lines(example(file))
+    found = []
+    for name in names.split(","):
+        name = name.strip()
+        start = next((i for i, l in enumerate(lines) if declares(l, name)), None)
+        if start is None:
+            raise Unmatched(f"no declaration `{name}` in {file}")
+        last = start
+        for i in range(start + 1, len(lines)):
+            line = lines[i]
+            if not line.strip():
+                continue
+            if line[0] in " })]" or line.startswith(":="):
+                last = i
+            else:
+                break
+        found.append("\n".join(lines[start : last + 1]))
+    return "\n\n".join(found)
+
+
+def snippet(target):
+    """A whole file, a region (`FILE#NAME`) or declarations (`FILE@A,B`)."""
+    file, at, names = target.partition("@")
+    if at:
+        return declarations(file, names)
+    file, hash_, region = target.partition("#")
+
+    def is_marker(line):
+        return line.lstrip().startswith(("-- begin ", "-- end "))
+
+    lines = split_lines(example(file))
+    if not hash_:
+        return "\n".join(l for l in lines if not is_marker(l))
+    inside = found = False
+    out = []
+    for line in lines:
+        text = line.strip()
+        if text == f"-- begin {region}":
+            inside = found = True
+        elif text == f"-- end {region}":
+            inside = False
+        elif inside and not is_marker(line):
+            out.append(line)
+    if not found:
+        raise Unmatched(f"no `-- begin {region}` in {file}")
+    return "\n".join(out)
+
+
+class Compiler:
+    def __init__(self, path, std_dir, timeout):
+        self.path, self.timeout = path, timeout
+        self.env = dict(os.environ)
+        # What cargo gives the test (.cargo/config.toml): without these a
+        # message may lack its counterexample, or carry a note about the cache.
+        self.env["STITCHWORT_UNTIMED_COUNTEREXAMPLES"] = "1"
+        self.env.setdefault("STITCHWORT_JOBS", "2")
+        self.env.setdefault("STITCHWORT_LIBRARY_NOTE", "0")
+        self.env["STITCHWORT_STD_DIR"] = std_dir
+
+    def spawn(self, command, cwd, stdin=None):
+        try:
+            with open(stdin or os.devnull, "rb") as source:
+                ran = subprocess.run(
+                    command, cwd=cwd, env=self.env, stdin=source,
+                    capture_output=True, timeout=self.timeout, check=False,
+                )  # fmt: skip
+        except subprocess.TimeoutExpired as e:
+            raise Unmatched(f"still running after {self.timeout} s") from e
+        except OSError as e:
+            raise Unmatched(f"{e.filename}: {e.strerror}") from e
+        try:
+            return ran.returncode, (ran.stdout + ran.stderr).decode("utf-8")
+        except UnicodeDecodeError as e:
+            raise Unmatched("printed something that isn't UTF-8") from e
+
+    def run(self, args, stdin=None):
+        # `--no-cache` goes before a `--`: what follows is the program's.
+        end = args.index("--") if "--" in args else len(args)
+        no_cache = ["--no-cache"] if args and args[0] in CACHED else []
+        command = [self.path, *args[:end], *no_cache, *args[end:]]
+        code, text = self.spawn(
+            command, EXAMPLES, stdin and os.path.join(EXAMPLES, stdin)
+        )
+        # A crash's message is no quotation: 0 to 2 are the compiler's own
+        # answers, and a program it runs may end with any code of its own.
+        if code < 0 or code == 101:
+            raise Unmatched(f"the compiler died (exit {code}):\n{text}")
+        return code, text
+
+    def output(self, spec):
+        args, reads, file = spec.partition(" < ")
+        return self.run(args.split(), file.strip() if reads else None)[1]
+
+    def generated(self, spec):
+        args, bar, file = spec.partition(" | ")
+        if not bar:
+            raise Unmatched("the marker isn't `generated: ARGS | FILE`")
+        with tempfile.TemporaryDirectory(prefix="guide-refill-") as out:
+            code, printed = self.run([*args.split(), "-o", out])
+            if code != 0:
+                raise Unmatched(f"the build fails:\n{printed}")
+            return example(os.path.join(out, file.strip()))
+
+    def node(self, spec):
+        source, space, script = spec.partition(" ")
+        if not space:
+            raise Unmatched("the marker isn't `node: SOURCE SCRIPT`")
+        script = script.strip()
+        with tempfile.TemporaryDirectory(prefix="guide-refill-") as out:
+            code, printed = self.run(["build", "--js", source, "-o", out])
+            if code != 0:
+                raise Unmatched(f"the build fails:\n{printed}")
+            try:
+                shutil.copy(os.path.join(EXAMPLES, script), os.path.join(out, script))
+            except OSError as e:
+                raise Unmatched(f"{script}: {e.strerror}") from e
+            return self.spawn(["node", script], out)[1]
+
+
+def refill(name, text, expected):
+    """`text` with each quoted block that differs replaced; `expected(kind,
+    argument)` is what a block must equal, None for one to leave alone. Also how many blocks there are, how
+    many changed, and what couldn't be matched."""
+    lines = with_ends(text)
+    out, problems = [], []
+    blocks = changed = 0
+    i = 0
+    while i < len(lines):
+        out.append(lines[i])
+        found = marker(lines[i])
+        i += 1
+        if not found:
+            continue
+        kind, spec = found
+        blocks += 1
+        where = f"{name}:{i}: `{kind}: {spec}`"
+        if i >= len(lines) or not lines[i].startswith("```"):
+            problems.append(f"{where}: no fenced block follows the marker")
+            continue
+        close = next(
+            (j for j in range(i + 1, len(lines)) if lines[j].rstrip() == "```"), None
+        )
+        if close is None:
+            problems.append(f"{where}: the block never closes")
+            out.extend(lines[i:])
+            break
+        body = lines[i + 1 : close]
+        try:
+            text_wanted = expected(kind, spec)
+            new = None if text_wanted is None else normalised(text_wanted)
+            if new is not None and "```" in new.split("\n"):
+                raise Unmatched("its text has a line ```, which would end the block")
+            if new is not None and new != normalised("".join(body)):
+                changed += 1
+                body = [new + "\n"] if new else []
+        except Unmatched as e:
+            problems.append(f"{where}: {e}")
+        out.append(lines[i])
+        out.extend(body)
+        out.append(lines[close])
+        i = close + 1
+    return "".join(out), blocks, changed, problems
+
+
+def chapters(names):
+    """The files the arguments name: a path, or a part of a chapter's name."""
+    every = sorted(f for f in os.listdir(GUIDE) if f.endswith(".md"))
+    paths = []
+    for name in names:
+        if "/" in name and os.path.isfile(name):
+            found = [os.path.abspath(name)]
+        else:
+            found = [os.path.join(GUIDE, f) for f in every if name in f]
+        if not found:
+            sys.exit(f"guide-refill: no chapter in docs/guide has {name!r} in its name")
+        paths += [p for p in found if p not in paths]
+    return paths
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(
+        prog="guide-refill",
+        description="Refill a guide chapter's quoted blocks; a dry run unless --write.",
+    )
+    parser.add_argument("chapter", nargs="+", help="part of a file name, or a path")
+    parser.add_argument("--write", action="store_true", help="change the files")
+    parser.add_argument(
+        "--snippets", action="store_true", help="only `snippet` blocks: no compiler"
+    )
+    parser.add_argument(
+        "--compiler", default=os.path.join(ROOT, "target/release/stitchwort")
+    )
+    parser.add_argument("--std-dir", default=os.path.join(ROOT, "crates/elab/src/std"))
+    parser.add_argument("--timeout", type=int, default=600, help="seconds a command")
+    args = parser.parse_args(argv)
+    if not args.snippets and not os.access(args.compiler, os.X_OK):
+        parser.error(f"no compiler at {args.compiler}: give --compiler, or --snippets")
+    compiler = Compiler(
+        os.path.abspath(args.compiler), os.path.abspath(args.std_dir), args.timeout
+    )
+
+    any_changed = any_problem = False
+    for path in chapters(args.chapter):
+        name = os.path.basename(path)
+        text = read(path)
+        skipped = []
+
+        def wanted(kind, spec):
+            if kind == "snippet":
+                return snippet(spec)
+            if args.snippets:
+                skipped.append(spec)
+                return None
+            return getattr(compiler, kind)(spec)
+
+        new, blocks, changed, problems = refill(name, text, wanted)
+        if new != text:
+            shown = path.removeprefix(ROOT + "/")
+            sys.stdout.writelines(
+                line if line.endswith("\n") else line + "\n"
+                for line in difflib.unified_diff(
+                    with_ends(text), with_ends(new), shown, shown + " (refilled)"
+                )
+            )
+            if args.write:
+                with open(path, "w", encoding="utf-8", newline="") as f:
+                    f.write(new)
+        for problem in problems:
+            print(f"not matched: {problem}")
+        did = "refilled" if args.write else "would change"
+        note = f", {len(skipped)} not looked at (--snippets)" if skipped else ""
+        print(f"{name}: {blocks} blocks, {changed} {did}, {len(problems)} not matched{note}")
+        any_changed |= changed > 0
+        any_problem |= bool(problems)
+    if any_changed and not args.write:
+        print("Nothing written: --write (or WRITE=1) makes the change.")
+    return 2 if any_problem else int(any_changed and not args.write)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

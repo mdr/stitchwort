@@ -115,7 +115,8 @@ pub(crate) struct Spec {
 
 /// Every attribute the compiler accepts (D597: a closed set). All but
 /// `js.optional` take one string. Bare names (`@[inline]`) are reserved for language-level
-/// attributes; `js.` is the JavaScript backend's.
+/// attributes; `js.` is the JavaScript backend's. What else a new one touches
+/// is listed in docs/codes/README.md.
 pub(crate) const REGISTRY: &[Spec] = &[
     Spec {
         name: NO_RECEIVER,
