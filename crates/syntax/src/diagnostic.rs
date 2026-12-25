@@ -36,6 +36,9 @@ pub enum Kind {
     RewritePremise,
     /// Until SW-1839 removes the unconfirmed path.
     RewriteBudget,
+    /// A `rewrite`'s rule, whose proof the first label is at, proves
+    /// something other than an equation.
+    RewriteNotEquation,
     /// Instance search ran out of its step budget: a limit, not a missing
     /// instance. Deliberately not a [`Kind::Resource`]: the declaration can
     /// go on (a derive notes it, `findable` re-raises it), so it must not

@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REWRITE-RULE] Error: `rewrite` needs a proof of an equation
+   ╭─[ reject/rewrite-tuple-part-as-rule.sw:4:80 ]
+   │
+ 4 │ theorem bad ∀ (a b: Nat) (fact: a = b): a + 1 = b + 1 ∧ Unit := (rewrite fact, ())
+   │                                                                                ─┬  
+   │                                                                                 ╰── this has type `()`, which isn't an equation
+   │ 
+   │ Note 1: a rule may leave off arguments at its end, but what it proves then must be an equation
+   │ 
+   │ Note 2: in `(rewrite p, q)`, `q` is another rule of the `rewrite`: if it is meant as a part of a tuple, put the `rewrite` in brackets of its own, `((rewrite p), q)`
+───╯
