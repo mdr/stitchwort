@@ -2027,8 +2027,14 @@ fn rewrite_once(
         Err(e) if crate::undo::recoverable(cx, &e) => {
             let equation = elaborate_rule(cx, rule, place)?;
             let budget = *remaining;
+            // Looked for inside the goal's calls too, unless the caller goes
+            // by this rule's failure, as for [`as_written::on_path`].
+            let on_path = repeated.is_none()
+                && !cx.failure_skips_rule
+                && !cx.in_rule_proof
+                && !crate::cases::left_to_last_try(cx);
             return unconfirmed(
-                cx, rule, place, &equation, goal, budget, remaining, stats, e,
+                cx, rule, place, &equation, goal, on_path, budget, remaining, stats, e,
             );
         }
         Err(e) => return Err(e),
@@ -2139,7 +2145,7 @@ fn rewrite_once(
                     {
                         before.restore(cx);
                         return unconfirmed(
-                            cx, rule, place, &equation, goal, budget, remaining, stats, e,
+                            cx, rule, place, &equation, goal, false, budget, remaining, stats, e,
                         );
                     }
                     // The same with the calls on the path to it unfolded.
@@ -2286,8 +2292,10 @@ fn rewrite_once(
 /// The rewrite as written ([`as_written::unconfirmed`]), for when the
 /// usual search ran out with `cause` and so fails: its step, with
 /// `W-REWRITE-UNCONFIRMED` if a check couldn't be made, or `cause` if
-/// nothing is found as written or a hidden copy is. `budget` is what the
-/// search had before the usual search spent it.
+/// nothing is found as written or a hidden copy is. With `on_path`, for a
+/// goal too large to read back, the calls on the way to the left side are
+/// opened if it isn't shown ([`as_written::too_large_on_path`]). `budget` is
+/// what the search had before the usual search spent it.
 #[allow(clippy::too_many_arguments)]
 fn unconfirmed(
     cx: &mut Ctx,
@@ -2295,6 +2303,7 @@ fn unconfirmed(
     place: Place,
     equation: &Equation,
     goal: &Value,
+    on_path: bool,
     budget: u64,
     remaining: &mut u64,
     stats: &mut Stats,
@@ -2306,18 +2315,22 @@ fn unconfirmed(
     let noted = cx.g().machine.budget.take_too_large();
     let ran_out_in = cx.g().machine.budget.take_ran_out_in();
     let mut spare = budget;
-    let (replaced, warn) =
-        match as_written::unconfirmed(cx, rule, place, equation, goal, &mut spare) {
-            Ok(Some(found)) => found,
-            Err(e) if crate::undo::fatal(&e) && !crate::undo::recoverable(cx, &e) => {
-                return Err(e);
-            }
-            Ok(None) | Err(_) => {
-                cx.g().machine.budget.set_too_large(noted);
-                cx.g().machine.budget.set_ran_out_in(ran_out_in);
-                return Err(cause);
-            }
-        };
+    let mut found = as_written::unconfirmed(cx, rule, place, equation, goal, &mut spare);
+    if on_path && matches!(found, Ok(None)) {
+        spare = budget;
+        found = as_written::too_large_on_path(cx, rule, place, equation, goal, &mut spare);
+    }
+    let (replaced, warn) = match found {
+        Ok(Some(found)) => found,
+        Err(e) if crate::undo::fatal(&e) && !crate::undo::recoverable(cx, &e) => {
+            return Err(e);
+        }
+        Ok(None) | Err(_) => {
+            cx.g().machine.budget.set_too_large(noted);
+            cx.g().machine.budget.set_ran_out_in(ran_out_in);
+            return Err(cause);
+        }
+    };
     *remaining = spare;
     crate::undo::recovered(cx);
     if warn {

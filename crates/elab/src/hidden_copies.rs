@@ -66,10 +66,6 @@ impl Sought {
         Ok(some.then_some(Sought { certain, head }))
     }
 
-    pub(crate) fn head(&self) -> Option<DefId> {
-        self.head
-    }
-
     /// `value`, under `level` variables, read back with every call unfolded
     /// but those that hold no copy of the term.
     pub(crate) fn read(&self, cx: &Ctx, level: usize, value: &Value) -> Result<Term> {
