@@ -20,7 +20,9 @@ It is a statement about a `Shop`. The claim is that if it holds before a request
 3. one for the service, with a line for each route;
 4. one for any number of requests at once, a line long.
 
-Keep to this. With a theorem for each handler, a mistake is shown in seconds and at the handler it is in. In one big proof the check can go on for minutes before it says anything. `stitchwort check --only finishedAnswers workshop.sw` checks one of them (in a project, give the theorem's full name and no file).
+Keep to this. With a theorem for each handler, a mistake is shown in seconds and at the handler it is in. In one big proof the check can go on for minutes before it says anything.
+
+`stitchwort check --only finishedAnswers workshop.sw` checks one theorem. In a project, give the theorem's full name and no file.
 
 ## The writes
 
@@ -50,7 +52,11 @@ theorem bookCharged ∀ (shop after: Shop) (bike owner: Text) (id: Nat)
         | Inr old => before j old wasDone))
 ```
 
-Both begin the same way. A write carries `does`, the model it leaves when it is saved, and the law `savedIs` says so (for an add, given the number): after that one rewrite the goal is about the tables as the write changed them, and the table the write didn't touch is as it was by computing. What is left is the rule's own argument. For `finish`, a job in the changed table either is the one just marked, whose charge was just inserted, or is an old one, unchanged, whose charge is still there (`List.memMapIf` splits a member of a conditionally changed list that way). For `book`, the hypothesis is `Allows`: every outcome a database may give, the job saved under any number no job had. The new job isn't done, and nothing leans on which number it got.
+Both begin the same way. A write carries `does`, the model it leaves when it is saved, and the law `savedIs` says so (for an add, given the number). After that one rewrite the goal is about the tables as the write changed them. The table that the write didn't touch is as it was, by computing. What is left is the rule's own argument.
+
+For `finish`, a job in the changed table is one of two things, and `List.memMapIf` splits them. Either it is the one just marked, whose charge was just inserted. Or it is an old one, unchanged, whose charge is still there.
+
+For `book`, the hypothesis is `Allows`: every outcome a database may give, the job saved under any number no job had. The new job isn't done, and nothing leans on which number it got.
 
 ## The handlers
 
@@ -80,7 +86,11 @@ theorem finishedKeeps ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (be
 
 `Sql.keeps Shop.Charged shop way body` says that `body`, begun in `shop`, keeps the rule while others use the database too. `Sql.outcome` turns a refusal and a failure of the handler into values, so that what is left uses only the database: it is `Fail.toResult (() => Throw.toResult …)` of it and no more. For a handler that reads the clock, write `Sql.outcomeAt now (() => …)`, which stops the clock at `now`.
 
-Each proof follows its handler. `booked` splits on what the add was answered, and `Sql.Add.onModelSaved` turns a saved one into what `bookCharged` asks. `finished` opens the transaction, which is the two lines with `Sql.Closed.aroundIs`, then splits on the row found and on the write. (In a transaction with two adds, the second is answered `way.next`: [sql-keeps-numbers.sw](../../examples/accept/sql-keeps-numbers.sw).) Where nothing was written the shop is as it was, which is `before`. A handler that answers one clash differently, as `hired` does, needs an arm for each here too: `Err (Taken _) => before`, then `Err _ => before`.
+Each proof follows its handler. `booked` splits on what the add was answered, and `Sql.Add.onModelSaved` turns a saved one into what `bookCharged` asks. `finished` opens the transaction, which is the two lines with `Sql.Closed.aroundIs`, then splits on the row found and on the write. Where nothing was written the shop is as it was, which is `before`.
+
+(In a transaction with two adds, the second is answered `way.next`: [sql-keeps-numbers.sw](../../examples/accept/sql-keeps-numbers.sw).)
+
+A handler that answers one clash differently, as chapter 14's `hired` does, needs an arm for each here too: `Err (Taken _) => before`, then `Err _ => before`.
 
 ## The service
 
@@ -359,7 +369,24 @@ theorem emptyFits: ({ holds = [] }: Theatre).Fits := arithmetic
 
 ## What you may take for granted
 
-The rule says only what you write in it. If a proof needs what a `check` constraint says, make it part of the rule. The same goes for the key, that no two jobs have one number, but that one is ready made. Make the rule a record with a field `keyed: Jobs.table.Keyed shop` beside its own. Give such a record to `Sql.keeps` as `(shop => Sound shop)`, `Sound` being its name: a type's name on its own isn't a function, as `Shop.Charged`, a `def`, is. After each write one line proves it again, `Sql.Table.setKeyed (.id) (Sql.is id) done` for a `set` and `Sql.Table.addKeyed done` for an `add`, whatever number the database made, and `Sql.Table.sameRow` says that two jobs with one number are one job ([sql-keeps-loop.sw](../../examples/accept/sql-keeps-loop.sw)). What a foreign key says you can have without asking. A table's law `deleteIntact` says that after a saved delete no row points at a removed one, `setIntact` and `changeIntact` say it of the other writes, and `Sql.Link.intactFinds` then gives the row pointed at. For `setExisting` there is `setExistingSaved`: one that was saved is a `set` that was saved.
+The proof knows what your rule says of the shop, and no more. If it needs another fact, put that fact in the rule.
+
+**No two jobs have the same number.** This is the fact you will want most, and it is ready made. Make the rule a record, with a field `keyed: Jobs.table.Keyed shop` beside its own, as `Roomy` has [above](#about-a-sum). Give such a record to `Sql.keeps` as `(shop => Sound shop)`, `Sound` being its name.
+
+Each write then proves `keyed` in one line:
+
+| After | Write |
+|---|---|
+| an `add` | `Sql.Table.addKeyed done` |
+| a `set` | `Sql.Table.setKeyed [changes := [Sql.to .done True]] .id (Sql.is id) done` |
+
+To use the fact, `Sql.Table.sameRow` says that two jobs with one number are one job. [sql-keeps-loop.sw](../../examples/accept/sql-keeps-loop.sw) has both.
+
+**What a foreign key says** needs no field. A table's law `deleteIntact` says that after a saved delete no row points at a removed one, and `setIntact` and `changeIntact` say it of the other writes. `Sql.Link.intactFinds` then gives the row pointed at.
+
+**What a `check` constraint says** the model doesn't know. Test it in the handler, and put it in the rule if the proof needs it.
+
+**A saved `setExisting`** is a saved `set`: `setExistingSaved` says so.
 
 ## Handlers of other shapes
 
@@ -384,7 +411,19 @@ theorem listedKeeps ∀ (theatre: Theatre) (way: Sql.Way) (now: Instant) (day: O
   (listedReads day).keeps before
 ```
 
-`cases` follows the handler past its reads and into each branch, as far as the transaction. The second `cases` does the same inside the transaction, and the last with what comes after, whatever was `found`. Where the transaction is the last thing the handler does, the line is `rule => cases then Sql.StepsWithClock.transaction cases`, and with no transaction it is `rule => cases`. For a handler that doesn't read the clock, leave `WithClock` out of all the names. Then `(listedReads day).keeps before` is the proof for any rule, a record or not. (A handler that doesn't read the clock, in a service where others do, has `.withClock.keeps before`.) If a `rewrite` with `Sql.Closed.aroundIs` ends in `E-REWRITE-BUDGET` in a handler like this, this is the way round it. Keep `listedReads` a theorem of its own: with the rule in hand, `cases` would take the rule apart too. [sql-only-reads.sw](../../examples/accept/sql-only-reads.sw) has a handler of each kind, and one with two transactions.
+`cases` follows the handler past its reads and into each branch, as far as the transaction. The second `cases` does the same inside the transaction, and the last with what comes after, whatever was `found`. Then `(listedReads day).keeps before` is the proof for any rule, a record or not. Keep `listedReads` a theorem of its own: with the rule in hand, `cases` would take the rule apart too.
+
+The line for your handler depends on its shape:
+
+| The handler | Its line |
+|---|---|
+| goes on after the transaction | `rule => cases then Sql.StepsWithClock.transactionThen cases (found => cases)` |
+| ends with the transaction | `rule => cases then Sql.StepsWithClock.transaction cases` |
+| has no transaction | `rule => cases` |
+
+For a handler that doesn't read the clock, leave `WithClock` out of all the names. If others in the service do read it, its proof is `.withClock.keeps before`. [sql-only-reads.sw](../../examples/accept/sql-only-reads.sw) has a handler of each kind, and one with two transactions.
+
+If a `rewrite` with `Sql.Closed.aroundIs` ends in `E-REWRITE-BUDGET` in a handler that only reads, this is the way round it.
 
 **With a loop** `before` is not enough, since nobody knows how many queries there will be. `Sql.Steps` says that each operation by itself keeps the rule, as every read does, and its laws take a loop at one go:
 
@@ -400,7 +439,9 @@ theorem listingKeeps ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (befo
 
 The function is about one turn: each read is given a shop that keeps the rule and goes on, and `byComputing` is the end. `flatMapThen` takes a second function, for what the handler does after the loop; `map` and `forEach` have the same two. A loop that writes is proved like this too, if each write keeps the rule in any shop that does. For a handler that reads the clock, write `Sql.StepsWithClock`.
 
-**With no transaction** round a read and a write there is a *gap* between them. Others may change the shop there, so the proof has to go on from any shop that keeps the rule, and not from the one that was read. Where the write rests on what was read, that often can't be done, and that is how the mistake is found: [sql-keeps-race.sw](../../examples/accept/sql-keeps-race.sw) has a handler that keeps its rule only with its transaction. Where it can, the proof gives a pair at the gap: that the rule holds there, and what happens from any later shop. [sql-keeps.sw](../../examples/accept/sql-keeps.sw) has such a proof, with a call to another service in the gap.
+**With no transaction** round a read and a write there is a *gap* between them. Others may change the shop there, so the proof has to go on from any shop that keeps the rule, and not from the one that was read.
+
+Where the write rests on what was read, that often can't be done, and that is how the mistake is found: [sql-keeps-race.sw](../../examples/accept/sql-keeps-race.sw) has a handler that keeps its rule only with its transaction. Where it can, the proof gives a pair at the gap: that the rule holds there, and what happens from any later shop. [sql-keeps.sw](../../examples/accept/sql-keeps.sw) has such a proof, with a call to another service in the gap.
 
 **A rule about everything a handler can do.** Open the transaction first, as above. Then name with `let` each thing the handler decides: what its reads found (`let out := (openOf book).any.value library`) and what its write gave (`let saving := (Loans.table.insert lent).apply library`). State what a saved write means as one lemma about the whole library, with `saving = Ok after` as a premise. Then `cases known, member, out, saving then byFacts [thatLemma]` makes one case for each way the handler can end. In each case, what the case says is a fact `byFacts` can use, so the lemma applies where the write was saved. Name every deciding value: `cases` then splits nothing else, and that keeps it quick. To see a case that stays open, write `?` in place of `byFacts`.
 
@@ -459,6 +500,6 @@ Three more things stand between the theorems and the real service:
 
 One more, about rows in no order: the model gives them in one order throughout a transaction, and PostgreSQL may not. A handler that reads the same rows twice there, and minds their order, needs an `orderBy`.
 
-**After a `Fail`.** On the model the database never fails, so these theorems say nothing of a handler that catches a `Fail` outside a transaction and then uses the database again. Don't write one if you can help it: after a lost connection nobody knows whether the first write was saved. If you must, state its theorem with `Sql.keepsThroughFailures`; [sql-keeps-failures.sw](../../examples/accept/sql-keeps-failures.sw) has one.
+**After a `Fail`.** On the model the database never fails, so these theorems say nothing of a handler that catches a `Fail` outside a transaction and then uses the database again. If you must write one, state its theorem with `Sql.keepsThroughFailures` ([sql-keeps-failures.sw](../../examples/accept/sql-keeps-failures.sw)).
 
 **SQL text.** A handler that fetches a text with no `meaning` can't be proved to keep a rule. What is left to prove is then `Sql.NeedsMeaning "select …"`, which has no proof.
