@@ -75,6 +75,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 use stitchwort_elab::cache::{Key, Stats, Store, may_defer};
+use stitchwort_elab::progress::{self, InReport};
 use stitchwort_syntax::{Severity, SourceMap};
 
 use crate::check_cache::{ClaimStore, Claims};
@@ -565,6 +566,16 @@ impl Board {
         self.status[i] == Status::Done || self.interface[i] == Interface::Made
     }
 
+    /// Whether the check after the fill takes `i` from its entry, if it does
+    /// all that `i` uses: what was checked against `i` here is then what
+    /// that check finds.
+    fn passed(&self, i: usize) -> bool {
+        // An interface job still running may end with another digest.
+        self.status[i] == Status::Done
+            && self.interface[i] != Interface::Running
+            && !self.mismatched[i]
+    }
+
     fn uses_available(&self, graph: &Graph, i: usize) -> bool {
         graph.uses[i].iter().all(|&u| self.available(u))
     }
@@ -875,7 +886,12 @@ pub fn fill(files: &(dyn Files + Sync), project: &str, target: &Target, jobs: &J
         stop: &stop,
         watch: jobs.watch,
     };
-    shared.tell_watch(&shared.board());
+    {
+        let board = shared.board();
+        shared.tell_watch(&board);
+        let passed = (0..order.len()).filter(|&i| board.passed(i));
+        progress::note_passed(passed.map(|i| &order[i]));
+    }
     let mut tallies: Vec<Tally> = std::thread::scope(|scope| {
         let handles: Vec<_> = (1..workers)
             .map(|w| {
@@ -1051,6 +1067,10 @@ impl Shared<'_> {
             }
             _ => unreachable!("an outcome of the other kind of job"),
         }
+        let (Job::Proof(i) | Job::Interface(i)) = job;
+        if board.passed(i) {
+            progress::note_passed([&self.graph.names[i]]);
+        }
         self.tell_watch(&board);
         drop(board);
         self.changed.notify_all();
@@ -1215,10 +1235,14 @@ impl Worker {
             let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 self.claims.begin_job();
                 panic_hook::maybe_panic(&self.project, self.id);
-                let outcome = match job {
-                    Job::Interface(i) => self.interface(shared.graph, i, &mut tally),
-                    Job::Proof(i) => self.prove(shared.graph, i, &mut tally),
-                };
+                let graph = shared.graph;
+                let (Job::Interface(i) | Job::Proof(i)) = job;
+                let uses = graph.closure[i].iter().map(|&d| graph.names[d].clone());
+                let in_report = InReport::OncePassed(uses.collect());
+                let outcome = progress::reported(in_report, || match job {
+                    Job::Interface(i) => self.interface(graph, i, &mut tally),
+                    Job::Proof(i) => self.prove(graph, i, &mut tally),
+                });
                 self.claims.end_job();
                 outcome
             }));
