@@ -32,6 +32,7 @@ test "char" := "${'a'}" == "a"
 test "char source" := Show.toSource 'a' == "'a'"
 test "numbers" := "${2 + 3} ${-5}" == "5 -5"
 test "bool and ordering" := "${True} ${Less}" == "True Less"
+test "unit" := "${()} ${(Ok (): Result () Text)}" == "() Ok ()"
 
 -- Elements are shown with `toSource`.
 test "list of texts" := "${["a", "b"]}" == "[\"a\", \"b\"]"
