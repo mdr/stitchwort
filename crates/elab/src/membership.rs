@@ -293,14 +293,6 @@ pub(crate) fn library_def(cx: &Ctx, name: &str) -> Result<stitchwort_core::DefId
     }
 }
 
-/// Whether `cond` is a membership, or a conjunction of nothing else.
-pub(crate) fn is_all_memberships(cx: &Ctx, cond: &Expr) -> bool {
-    match crate::logic::classify(cx, unbracketed(cond)) {
-        Some(Logic::And(a, b)) => is_all_memberships(cx, a) && is_all_memberships(cx, b),
-        _ => is_membership(cx, cond),
-    }
-}
-
 /// Whether `cond` is `x ∉ c`, brackets aside.
 pub(crate) fn is_denied_membership(cx: &Ctx, cond: &Expr) -> bool {
     matches!(parts(cx, cond), Some((true, _)))

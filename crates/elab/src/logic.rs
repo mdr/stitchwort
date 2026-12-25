@@ -744,7 +744,7 @@ fn assumption(cx: &mut Ctx, prop: &Term, and: bool) -> Result<Value> {
 /// Whether an obligation recorded since the first `before` needs a proof:
 /// an auto argument (not an instance to find), whose search sees the
 /// hypotheses in scope.
-pub(crate) fn needs_proofs(cx: &Ctx, before: usize) -> Result<bool> {
+fn needs_proofs(cx: &Ctx, before: usize) -> Result<bool> {
     let goals: Vec<Value> = cx.e.attempt.obligations.borrow()[before..]
         .iter()
         .map(|ob| ob.goal.clone())

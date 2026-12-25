@@ -4579,9 +4579,6 @@ pub(super) fn check_if_in(
     named: &Value,
 ) -> Result<Term> {
     let result_ty = cx.quote_folded(expected)?;
-    // Whether a branch uses its assumption, or may yet; `true` where that
-    // isn't asked, since asking zonks the branch.
-    let used = std::cell::Cell::new(true);
     let branch = |cx: &mut Ctx,
                   name: &str,
                   ty: Value,
@@ -4591,17 +4588,7 @@ pub(super) fn check_if_in(
         let name = if body.hides_proof() { "_" } else { name };
         let mark = cx.mark();
         bind_branch_fact(cx, name, ty, written)?;
-        let queued = cx.e.attempt.obligations.borrow().len();
-        let result = body.check(cx, named).and_then(|body| {
-            if !used.get() {
-                // As a side of `&&` asks (`logic::short_circuit`).
-                used.set(
-                    crate::logic::needs_proofs(cx, queued)?
-                        || crate::lift::uses_innermost(cx, &body)?,
-                );
-            }
-            Ok(body)
-        });
+        let result = body.check(cx, named);
         cx.reset(mark);
         Ok(Term::Lam(
             name.into(),
@@ -4623,7 +4610,6 @@ pub(super) fn check_if_in(
             // in `if h:`; where they don't, the term is the plain `if` on
             // the decision's test all the same, by computation
             // (docs/proposals/decidable-record.md §3.1).
-            let mut test = None;
             let (prop, decision) = match condition.decided_now(cx, cond.span())? {
                 // In a `decreasing` body the branches get `cond = True` (or
                 // its negation), so a recursive call under the `if` can use
@@ -4729,55 +4715,22 @@ pub(super) fn check_if_in(
                 crate::logic::Condition::Waiting { .. } => {
                     unreachable!("decided_now decides a waiting condition")
                 }
-                crate::logic::Condition::Decided { prop, decision } => {
-                    if let crate::bind::Decision::Tested { holds, .. } = &decision {
-                        test = Some(holds.clone());
-                    }
-                    (prop, decision.term(cx)?)
-                }
+                crate::logic::Condition::Decided { prop, decision } => (prop, decision.term(cx)?),
                 // `if a && b`: the branches may use its proof, `a ∧ b`.
-                crate::logic::Condition::Conjunction {
-                    as_bool,
-                    prop,
-                    decision,
-                } => {
-                    if crate::membership::is_all_memberships(cx, cond) {
-                        test = Some(as_bool);
-                    }
-                    (prop, decision)
-                }
+                crate::logic::Condition::Conjunction { prop, decision, .. } => (prop, decision),
             };
-            // What a `decreasing` body's `if` tests is looked for in its term.
-            let test = test.filter(|_| !crate::logic::in_decreasing(cx));
-            used.set(test.is_none());
+            // `elim` whether or not a branch uses its fact: `rewrite` tells
+            // it from the plain `if` on the same test, so with both, a proof
+            // about a function would depend on what its branches use
+            // (docs/reviews/SW-8355.md).
             let facts = facts(cx, cond, &prop, Some(&decision))?;
-            let (then, otherwise, elim) = decided_if(
-                cx,
-                "_",
-                prop,
-                decision,
-                &facts,
-                result_ty.clone(),
-                &branch,
-                then,
-                otherwise,
-            )?;
-            // A membership no branch uses is the plain test: `elim` has the
-            // test in its proposition too, so evaluating the `if` runs it
-            // twice, and an element that is itself such an `if` twice more
-            // for each level.
-            let head = match test {
-                Some(test) if !used.get() => {
-                    let ite = Term::Def(builtin_def(cx, Builtin::IfThenElse)?);
-                    Term::app(Term::app_icit(ite, result_ty, Icit::Implicit), test)
-                }
-                _ => elim,
-            };
-            Ok(Term::app(Term::app(head, then), otherwise))
+            decided_if(
+                cx, "_", prop, decision, &facts, result_ty, &branch, then, otherwise,
+            )
         }
         Some(h) => {
             let (prop, decision) = if_h_condition(cx, h, cond)?;
-            let (then, otherwise, elim) = decided_if(
+            decided_if(
                 cx,
                 &h.text,
                 prop,
@@ -4787,8 +4740,7 @@ pub(super) fn check_if_in(
                 &branch,
                 then,
                 otherwise,
-            )?;
-            Ok(Term::app(Term::app(elim, then), otherwise))
+            )
         }
     }
 }
@@ -4909,9 +4861,9 @@ pub(super) fn is_true_test(cond: &Expr) -> bool {
     }
 }
 
-/// `name => then`, `name => otherwise` and `elimDec decision`, which is
-/// applied to the two; `decision` decides `prop`, and `name` is a proof of
-/// `prop` in `then` and of `Not prop` in `otherwise`.
+/// `elimDec decision (name => then) (name => otherwise)`, where `decision`
+/// decides `prop`: `name` is a proof of `prop` in `then` and of `Not prop`
+/// in `otherwise`, or of what `facts` has instead.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn decided_if(
     cx: &mut Ctx,
@@ -4923,7 +4875,7 @@ pub(super) fn decided_if(
     branch: Branch<'_>,
     then: &mut dyn IfBranch,
     otherwise: &mut dyn IfBranch,
-) -> Result<(Term, Term, Term)> {
+) -> Result<Term> {
     // The branches' assumptions need the proposition's value (that's what
     // a proof in them is about); `Not prop` reuses it rather than
     // computing it again.
@@ -4941,7 +4893,10 @@ pub(super) fn decided_if(
         result_ty,
         Icit::Implicit,
     );
-    Ok((then, otherwise, Term::app(head, decision)))
+    Ok(Term::app(
+        Term::app(Term::app(head, decision), then),
+        otherwise,
+    ))
 }
 
 /// Checks `expr` by inferring its type and comparing. An application whose

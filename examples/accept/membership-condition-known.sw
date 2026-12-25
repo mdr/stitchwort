@@ -64,6 +64,40 @@ def pastRange (n: Nat) (past: 9 ≤ n → Nat): Nat :=
 
 def outsideRange (n: Nat) (within: 3 ≤ n → Nat): Nat := if n ∉ 3 ..< 9 then 0 else within (arithmetic)
 
+-- What is known is the membership itself, as `if h: n ∈ 3 ..< 9` names it: an
+-- `auto` argument and `byFacts` find it, in a conjunction too.
+def needsRange (n: Nat) [auto known: n ∈ 3 ..< 9]: Nat := n
+
+def needsOutside (n: Nat) [auto known: n ∉ 3 ..< 9]: Nat := n + 1
+
+def needsIntRange (n: Int) [auto known: n ∈ -3 ..< 9]: Nat := 1
+
+def rangeFound (n: Nat): Nat := if n ∈ 3 ..< 9 then needsRange n else needsOutside n
+
+def rangeMissing (n: Nat): Nat := if n ∉ 3 ..< 9 then needsOutside n else needsRange n
+
+def intRangeFound (n: Int): Nat := if n ∈ -3 ..< 9 then needsIntRange n else 0
+
+def rangeAndSet (n: Nat) (s: Set Nat) (use: n ∈ 3 ..< 9 → Nat): Nat := if n ∈ s && n ∈ 3 ..< 9 then use (byFacts) else 0
+
+def rangeOnLeft (n: Nat) (use: n ∈ 3 ..< 9 → Bool): Bool := n ∈ 3 ..< 9 && use (byFacts)
+
+-- Two comparisons in a proof by computing too: it doesn't make the list.
+theorem longRange: (if 200 ∈ 100 ..< 1000000 then 1 else 0) = 1 := byComputing
+
+-- `rewrite` sees one `if`, whether or not a branch uses what it knows.
+def plainIf (n: Nat) (s: Set Nat): Nat := if n ∈ s then 1 else 2
+
+def usingIf (n: Nat) (s: Set Nat): Nat :=
+  if n ∈ s then
+    let known: n ∈ s := byFacts
+    1
+  else 2
+
+theorem plainRewritten ∀ (n: Nat) (s: Set Nat) (h: plainIf n s = 7): (if n ∈ s then 1 else 2) = 7 := rewrite h
+
+theorem usingRewritten ∀ (n: Nat) (s: Set Nat) (h: usingIf n s = 7): (if n ∈ s then 1 else 2) = 7 := rewrite h
+
 -- `||`, a chain, and an arm's guard.
 def orElse (n: Nat) (xs: List Nat) (use: n ∉ xs → Bool): Bool := n ∈ xs || use (byFacts)
 
