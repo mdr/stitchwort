@@ -333,7 +333,7 @@ fn none_left(cx: &mut Ctx, equation: &Equation, motive: &Term) -> Result<bool> {
     let budget = super::search_budget(cx);
     let found = tried(cx, budget, |cx| {
         let level = cx.level();
-        let Some(sought) = Sought::of(cx, &equation.lhs, level)? else {
+        let Some(sought) = Sought::of(cx, std::slice::from_ref(&equation.lhs), level)? else {
             return Ok(true);
         };
         let lhs = sought.read(cx, level, &equation.lhs)?;

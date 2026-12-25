@@ -33,8 +33,6 @@
 //! caller looks. Terms equal by eta or as proofs only, with nothing of the
 //! term in them, aren't copies: the usual search doesn't replace them.
 
-use std::cell::RefCell;
-
 use stitchwort_core::collections::HashSet;
 use stitchwort_core::value::{Head, force, quote_as_written, quote_unfolded_keeping, sealed};
 use stitchwort_core::{DefId, Term, Value};
@@ -44,8 +42,11 @@ use crate::matching::{certainly, mentions};
 use crate::undo::{Snapshot, fatal, recoverable, recovered};
 use crate::unfold_path::Reach;
 
+/// The terms looked for.
+pub(crate) struct Sought(Vec<Known>);
+
 /// What is known of a term's normal form without reading it back.
-pub(crate) struct Sought {
+struct Known {
     /// Variables it certainly mentions; may be empty.
     certain: HashSet<usize>,
     /// The definition that heads it, if that doesn't unfold here.
@@ -53,38 +54,47 @@ pub(crate) struct Sought {
 }
 
 impl Sought {
-    /// What is known of `value`, in a context of `level` variables, or
-    /// `None` where that leaves no call folded.
-    pub(crate) fn of(cx: &Ctx, value: &Value, level: usize) -> Result<Option<Sought>> {
+    /// `values`, in a context of `level` variables, or `None` where what is
+    /// known of one of them leaves no call folded.
+    pub(crate) fn of(cx: &Ctx, values: &[Value], level: usize) -> Result<Option<Sought>> {
         let g = cx.g();
-        let certain = certainly(cx, value.clone(), level)?.unwrap_or_default();
-        let head = match force(&g, value.clone())? {
-            Value::Neutral(Head::Def(id), _) if sealed(&g, id) => Some(id),
-            _ => None,
-        };
-        let some = head.is_some() || !certain.is_empty();
-        Ok(some.then_some(Sought { certain, head }))
+        let mut known = Vec::with_capacity(values.len());
+        for value in values {
+            let certain = certainly(cx, value.clone(), level)?.unwrap_or_default();
+            let head = match force(&g, value.clone())? {
+                Value::Neutral(Head::Def(id), _) if sealed(&g, id) => Some(id),
+                _ => None,
+            };
+            if head.is_none() && certain.is_empty() {
+                return Ok(None);
+            }
+            known.push(Known { certain, head });
+        }
+        Ok(Some(Sought(known)))
     }
 
     /// `value`, under `level` variables, read back with every call unfolded
-    /// but those that hold no copy of the term.
+    /// but those that hold no copy of any of the terms.
     pub(crate) fn read(&self, cx: &Ctx, level: usize, value: &Value) -> Result<Term> {
         let g = cx.g();
-        let reach = RefCell::new(Reach::default());
+        let mut reach: Vec<Reach> = self.0.iter().map(|_| Reach::default()).collect();
         let mut keep = |level: usize, call: &Value| {
-            let by_variable = match mentions(call) {
+            let found = match mentions(call) {
                 Some((_, true)) => return Ok(None),
-                Some((found, false)) => !self.certain.is_subset(&found),
-                None => false,
+                Some((found, false)) => Some(found),
+                None => None,
             };
-            if !by_variable && self.head.is_none() {
+            let by_variable = |known: &Known| {
+                (found.as_ref()).is_some_and(|found| !known.certain.is_subset(found))
+            };
+            if (self.0.iter()).any(|known| known.head.is_none() && !by_variable(known)) {
                 return Ok(None);
             }
             let written = quote_as_written(&g, level, call)?;
-            let kept = by_variable
-                || self
-                    .head
-                    .is_some_and(|head| !reach.borrow_mut().may_hold(&g, &written, &[head]));
+            let kept = self.0.iter().zip(&mut reach).all(|(known, reach)| {
+                by_variable(known)
+                    || (known.head).is_some_and(|head| !reach.may_hold(&g, &written, &[head]))
+            });
             Ok(kept.then_some(written))
         };
         Ok(quote_unfolded_keeping(&g, level, value, &mut keep)?)
