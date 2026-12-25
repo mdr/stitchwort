@@ -20,9 +20,11 @@
 //!
 //! As a condition (`if`, a guard, a side of `&&` or `||`; [`condition`],
 //! SW-8355) it is the proposition decided by that same test, as `a <= b`
-//! is, so what follows knows it: by `Bool.decTrue (c.contains x)`, by
-//! `List.decInRange` or `Int.decInRange`, or by the instance. Where `x ∉ c`
-//! fails, `x ∈ c` is known ([`Denied`]), not `¬(x ∉ c)`.
+//! is, so what follows knows it: on a list by the instance; on the others
+//! `c.contains x = True`, by `Bool.decTrue`; on a written range
+//! `List.inRange x a b = True`, likewise, which `arithmetic`, `auto` and
+//! `byFacts` read as `x ∈ a ..< b` or its bounds. Where `x ∉ c` fails,
+//! `x ∈ c` is known ([`Denied`]), not `¬(x ∉ c)`.
 //!
 //! Each form is elaborated as the expression it stands for, written with
 //! names in full, so the terms (and hashes) are those of the long forms.
@@ -351,23 +353,16 @@ fn member_condition(
     let bool_ty = Value::Data(builtin_data(cx, Builtin::Bool)?, Vec::new().into());
     let int_range = int_range_of(cx, elem, container)?;
     let kind = container_kind(cx, int_range.as_ref().unwrap_or(container))?;
+    let range =
+        matches!(kind, Container::List | Container::IntList) && written_range(container).is_some();
     match kind {
-        Container::Keys(_) => {
+        // Not `List.Mem x (List.range a b)` for a range: the evaluator is
+        // strict and `Decidable.elim` takes the proposition, so each test in
+        // a proof by computing would make the whole list.
+        _ if range || matches!(kind, Container::Keys(_)) => {
             let holds = check(cx, member, &bool_ty)?;
             let prop = crate::logic::true_prop(cx, holds.clone())?;
             let decision = Term::app(Term::Def(builtin_def(cx, Builtin::DecTrue)?), holds.clone());
-            Ok(Condition::Decided {
-                prop,
-                decision: Decision::Tested { holds, decision },
-            })
-        }
-        Container::List | Container::IntList if written_range(container).is_some() => {
-            let holds = check(cx, member, &bool_ty)?;
-            let decider = match kind {
-                Container::IntList => "Std.Int.decInRange",
-                _ => "Std.List.decInRange",
-            };
-            let (prop, decision) = range_decision(cx, library_def(cx, decider)?, &holds)?;
             Ok(Condition::Decided {
                 prop,
                 decision: Decision::Tested { holds, decision },
@@ -382,27 +377,6 @@ fn member_condition(
             let decision = crate::bind::decide(cx, &prop)?;
             Ok(Condition::Decided { prop, decision })
         }
-    }
-}
-
-/// The proposition `x ∈ a ..< b` and its decision by `decider`, from the
-/// test `holds`, `List.inRange x a b` or `Int.inRange x a b`: `decider`,
-/// `List.decInRange` or `Int.decInRange`, takes the same arguments.
-fn range_decision(cx: &Ctx, decider: stitchwort_core::DefId, holds: &Term) -> Result<(Term, Term)> {
-    let (_, args) = holds.strip_loc().spine();
-    let g = cx.g();
-    let mut ty = g.env.def(decider).ty().clone();
-    let mut decision = Term::Def(decider);
-    for arg in args {
-        let Term::Pi(_, _, _, result, _) = ty.strip_loc() else {
-            unreachable!("a range's decider takes what its test does")
-        };
-        ty = result.instantiate(&g, arg)?;
-        decision = Term::app(decision, arg.clone());
-    }
-    match ty.strip_loc() {
-        Term::Data(_, params) => Ok((params[0].as_ref().clone(), decision)),
-        _ => unreachable!("a range's decider gives a `Decidable`"),
     }
 }
 

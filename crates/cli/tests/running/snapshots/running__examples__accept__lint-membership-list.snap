@@ -29,7 +29,7 @@ try: write ∈
     │                                               ──────┬──────  
     │                                                     ╰──────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ xs` on a list is `List.Mem x xs`, which a `Bool` test decides by `List.decMem`, whose test is `xs.contains x`: the same value, not the same term; the quick fix "Write ∈" does it
+    │ Note: as a condition `x ∈ c` is a proposition, so what it guards knows it; its test is `c.contains x`: the same outcome, not the same term; the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP-LIST] Hint: write `c.contains x` as `x ∈ c`
@@ -50,5 +50,45 @@ try: write ∈
     │                                                      ╰────────── `x ∈ c` says this shorter
     │ 
     │ Note: `x ∈ xs` on a list is `List.Mem x xs`, which a `Bool` test decides by `List.decMem`, whose test is `xs.contains x`: the same value, not the same term; the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP-LIST] Hint: write `c.contains x` as `x ∈ c`
+    ╭─[ accept/lint-membership-list.sw:20:44 ]
+    │
+ 20 │ def inSet (x: Nat) (s: Set Nat): Nat := if s.contains x then 1 else 0
+    │                                            ──────┬─────  
+    │                                                  ╰─────── `x ∈ c` says this shorter
+    │ 
+    │ Note: as a condition `x ∈ c` is a proposition, so what it guards knows it; its test is `c.contains x`: the same outcome, not the same term; the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP-LIST] Hint: write `c.contains x` as `x ∈ c`
+    ╭─[ accept/lint-membership-list.sw:22:45 ]
+    │
+ 22 │ def either (x y: Nat) (s: Set Nat): Bool := s.contains x || !s.contains y
+    │                                             ──────┬─────  
+    │                                                   ╰─────── `x ∈ c` says this shorter
+    │ 
+    │ Note: as a condition `x ∈ c` is a proposition, so what it guards knows it; its test is `c.contains x`: the same outcome, not the same term; the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP-LIST] Hint: write `!c.contains x` as `x ∉ c`
+    ╭─[ accept/lint-membership-list.sw:22:61 ]
+    │
+ 22 │ def either (x y: Nat) (s: Set Nat): Bool := s.contains x || !s.contains y
+    │                                                             ──────┬──────  
+    │                                                                   ╰──────── `x ∉ c` says this shorter
+    │ 
+    │ Note: as a condition `x ∈ c` is a proposition, so what it guards knows it; its test is `c.contains x`: the same outcome, not the same term; the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP-LIST] Hint: write `c.contains x` as `x ∈ c`
+    ╭─[ accept/lint-membership-list.sw:26:10 ]
+    │
+ 26 │   | _ if s.contains x => 1
+    │          ──────┬─────  
+    │                ╰─────── `x ∈ c` says this shorter
+    │ 
+    │ Note: as a condition `x ∈ c` is a proposition, so what it guards knows it; its test is `c.contains x`: the same outcome, not the same term; the quick fix "Write ∈" does it
 ────╯
 try: write ∈

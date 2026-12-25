@@ -3,11 +3,38 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-AUTO-STUCK] Error: can't decide `i < xs.length` here
-   ╭─[ reject/named-condition-right-side-needs-left.sw:8:68 ]
+   ╭─[ reject/named-condition-right-side-needs-left.sw:9:68 ]
    │
- 8 │ def named (xs: List Nat) (i x: Nat): Nat := if h: i < xs.length && xs.getLt i == x then 1 else 0
+ 9 │ def named (xs: List Nat) (i x: Nat): Nat := if h: i < xs.length && xs.getLt i == x then 1 else 0
    │                                                                    ───────┬───────  
    │                                                                           ╰───────── the left side, `i < xs.length`, would settle it, but each side of a named condition is a proposition on its own
    │ 
    │ Note: leave out the name, where no branch uses it (`if i < xs.length && …`: the right side then knows the left, and so does the `then` branch), or nest, which keeps the name: `if h: i < xs.length then (if k: … then … else …) else …`
 ───╯
+[E-AUTO-STUCK] Error: can't decide `n ∈ xs` here
+    ╭─[ reject/named-condition-right-side-needs-left.sw:15:50 ]
+    │
+ 15 │ def member (n: Nat) (xs: List Nat): Nat := if h: n ∈ xs && listed n xs then 1 else 0
+    │                                                  ──────────┬──────────  
+    │                                                            ╰──────────── the left side, `n ∈ xs`, would settle it, but each side of a named condition is a proposition on its own
+    │ 
+    │ Note: leave out the name, where no branch uses it (`if n ∈ xs && …`: the right side then knows the left, and so does the `then` branch), or nest, which keeps the name: `if h: n ∈ xs then (if k: … then … else …) else …`
+────╯
+[E-AUTO-STUCK] Error: can't decide `n ∉ xs` here
+    ╭─[ reject/named-condition-right-side-needs-left.sw:17:53 ]
+    │
+ 17 │ def notMember (n: Nat) (xs: List Nat): Nat := if h: n ∉ xs && unlisted n xs then 1 else 0
+    │                                                     ───────────┬───────────  
+    │                                                                ╰───────────── the left side, `n ∉ xs`, would settle it, but each side of a named condition is a proposition on its own
+    │ 
+    │ Note: leave out the name, where no branch uses it (`if n ∉ xs && …`: the right side then knows the left, and so does the `then` branch), or nest, which keeps the name: `if h: n ∉ xs then (if k: … then … else …) else …`
+────╯
+[E-AUTO-STUCK] Error: can't decide `i < xs.length` here
+    ╭─[ reject/named-condition-right-side-needs-left.sw:20:36 ]
+    │
+ 20 │   if h: (i < xs.length && flag) && xs.getLt i == x then 1 else 0
+    │                                    ───────┬───────  
+    │                                           ╰───────── the left side, `i < xs.length ∧ flag`, would settle it, but each side of a named condition is a proposition on its own
+    │ 
+    │ Note: leave out the name, where no branch uses it (`if i < xs.length ∧ flag && …`: the right side then knows the left, and so does the `then` branch), or nest, which keeps the name: `if h: i < xs.length ∧ flag then (if k: … then … else …) else …`
+────╯
