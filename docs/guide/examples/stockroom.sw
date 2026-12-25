@@ -187,28 +187,26 @@ theorem newStockTallied ∀ (firm noted after: Firm) (item room pieces id key: N
 theorem deliveredKeeps ∀ (firm: Firm) (way: Sql.Way) (item room pieces: Nat)
     (before: Tallied firm):
     Sql.keeps (firm => Tallied firm) firm way (Sql.outcome (() => delivered item room pieces)) :=
-  match Sql.Closed.aroundIs with
-    | Witness closed same =>
-      rewrite same then
-        match (roomById room).first.means way firm with
-          | None => before
-          | Some _ =>
-            match ran: (record item pieces).onModel way.asked firm with
-              | Err _ => before
-              | Ok (id, noted) =>
-                let recorded := Sql.Add.onModelSaved (record item pieces) way.asked firm noted id ran
-                match found: (stockOf item room).first.means way.asked.next noted with
-                  | None =>
-                    match made: (newStock item room pieces).onModel way.asked.next.asked noted with
-                      | Err _ => before
-                      | Ok (key, after) =>
-                        newStockTallied firm noted after item room pieces id key before recorded
-                          (Sql.Add.onModelSaved _ _ noted after key made)
-                  | Some row =>
-                    match saved: (recount row.id (row.pieces + pieces)).apply noted with
-                      | Err _ => before
-                      | Ok after =>
-                        recountTallied firm noted after _ item room pieces id row before recorded found saved
+  let (closed, same) := Sql.Closed.aroundIs
+  rewrite same then
+    match (roomById room).first.means way firm with
+      | None => before
+      | Some _ =>
+        match ran: (record item pieces).onModel way.asked firm with
+          | Err _ => before
+          | Ok (id, noted) =>
+            let recorded := Sql.Add.onModelSaved (record item pieces) way.asked firm noted id ran
+            match found: (stockOf item room).first.means way.asked.next noted with
+              | None =>
+                match made: (newStock item room pieces).onModel way.asked.next.asked noted with
+                  | Err _ => before
+                  | Ok (key, after) =>
+                    newStockTallied firm noted after item room pieces id key before recorded
+                      (Sql.Add.onModelSaved _ _ noted after key made)
+              | Some row =>
+                match saved: (recount row.id (row.pieces + pieces)).apply noted with
+                  | Err _ => before
+                  | Ok after => recountTallied firm noted after _ item room pieces id row before recorded found saved
 -- end delivered-keeps
 
 -- begin with-clock
