@@ -25,7 +25,10 @@
 //! - a question that mentions an unknown not solved, which may be solved
 //!   the next time, or a definition made since the declaration's check
 //!   began: a retry makes its helpers afresh, under the same numbers;
-//! - a try that failed in fewer than [`WORTH_KEEPING`] steps.
+//! - a try that failed in fewer than [`WORTH_KEEPING`] steps;
+//! - one that used up what an attempt at the body has for tries of its kind
+//!   (`KnownArms::whole_left`): the next attempt has them afresh, and it may
+//!   get further.
 
 use stitchwort_core::value::{quote_folded_at_most, same_term};
 use stitchwort_core::{Term, Value};
@@ -77,6 +80,9 @@ pub(crate) struct Found {
     pub(crate) split_or: bool,
     /// The other tries worth making.
     pub(crate) wants: Wants,
+    /// The steps it took of those the attempt at the body has for such tries
+    /// ([`crate::known_arms::KnownArms::whole_left`]).
+    pub(crate) whole: u64,
 }
 
 /// What a `cases` is asked: the goal, and each variable's type and value.

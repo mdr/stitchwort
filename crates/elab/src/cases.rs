@@ -571,8 +571,9 @@ fn cases_retried(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
 /// [`check_cases`]'s `cases` itself.
 ///
 /// An alternative of a split goes straight on to [`node`]; a `cases` of
-/// its own starts in [`cases_start`], out of line, so that the cases nested
-/// splits make don't stand on that frame (SW-6809).
+/// its own starts in [`cases_start`], or, in another's `t`, in [`all_tries`],
+/// out of line, so that the cases nested splits make don't stand on that
+/// frame (SW-6809).
 fn cases_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let Expr::Cases { span, .. } = expr else {
         unreachable!("only called on `cases`")
@@ -583,6 +584,11 @@ fn cases_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     {
         let run = run.clone();
         return node(cx, &run, expected);
+    }
+    // Nested `cases` stand on each other's frames: only the outermost has
+    // that of the choice there.
+    if let Some(reads) = cx.cases.as_ref().map(|outer| outer.reads) {
+        return all_tries(cx, expr, expected, reads, None);
     }
     cases_start(cx, expr, expected)
 }
@@ -666,7 +672,7 @@ fn arm_leave(cx: &mut Ctx, saved: Box<ArmSaved>) {
     *cx.e.decl.written_expected.borrow_mut() = saved.written;
 }
 
-/// [`cases_goal`] for a `cases` that isn't an alternative of a split.
+/// [`cases_goal`] for a `cases` that isn't inside another.
 ///
 /// A program in the goal, run as far as it goes, waits for what it tests
 /// next: `(jobById id).first.means way shop`, say. The tries of
@@ -680,8 +686,12 @@ fn arm_leave(cx: &mut Ctx, saved: Box<ArmSaved>) {
 /// such a value, so what they prove they prove as they would without it.
 ///
 /// Not for a goal with an unknown, whose failure the caller waits for (as in
-/// [`all_tries`]), nor for one inside another `cases`' `t`, which does as
-/// that one's try does.
+/// [`all_tries`]). One inside another `cases`' `t` does as that one's try
+/// does ([`cases_goal`]).
+///
+/// The whole tries of a declaration have their own steps, so many together
+/// for each attempt at its body ([`crate::known_arms::KnownArms::whole_left`]).
+/// Where they run out, a `cases` fails as it would without this try.
 #[inline(never)]
 fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let Expr::Cases {
@@ -692,20 +702,20 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     else {
         unreachable!("only called on `cases`")
     };
-    let wants = Wants::default();
-    if let Some(reads) = cx.cases.as_ref().map(|outer| outer.reads) {
-        return all_tries(cx, expr, expected, reads, &wants);
-    }
     // The splits the proof names leave nothing to choose.
     if !targets.is_empty() {
-        return all_tries(cx, expr, expected, Reads::Inside, &wants);
+        return all_tries(cx, expr, expected, Reads::Inside, None);
     }
     let g = cx.g();
     let budget = &g.machine.budget;
-    let error = match all_tries(cx, expr, expected, Reads::Inside, &wants) {
-        Err(e) if !crate::undo::fatal(&e) && wants.whole.get() => e,
+    let wanted = Cell::new(false);
+    let error = match all_tries(cx, expr, expected, Reads::Inside, Some(&wanted)) {
+        Err(e) if !crate::undo::fatal(&e) && wanted.get() => e,
         result => return result,
     };
+    if cx.e.decl.known_arms.whole_left() == 0 {
+        return Err(error);
+    }
     // A proof can go on after a `cases` that fails (`t` in another, one of
     // several ways to elaborate a term). So that it goes on as it would
     // without this try, the try takes nothing from the declaration's limits,
@@ -743,6 +753,10 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         Err(e) => Some(e),
     };
     crate::known_arms::leave_out(cx.e, before);
+    // It may have had fewer steps than its error says, or needs.
+    if cx.e.decl.known_arms.whole_left() == 0 {
+        return Err(error);
+    }
     // The kind is the usual tries', which the caller goes by: only which
     // words say it is chosen here.
     Err(match whole {
@@ -781,13 +795,16 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
 ///   case and goes on without if it fails. Then the outer one is told which
 ///   last tries are worth making, and in each of its own this one goes as
 ///   far as that.
+///
+/// `whole` is told whether a try that splits what a program tests whole is
+/// worth making ([`Wants::whole`]).
 #[inline(never)]
 fn all_tries(
     cx: &mut Ctx,
     expr: &Expr,
     expected: &Value,
     reads: Reads,
-    wants: &Wants,
+    whole: Option<&Cell<bool>>,
 ) -> Result<Term> {
     let Expr::Cases {
         targets,
@@ -797,15 +814,19 @@ fn all_tries(
     else {
         unreachable!("only called on `cases`")
     };
-    let mut error = match usual_tries(cx, expr, expected, reads, wants) {
+    let wants = Wants::default();
+    let mut error = match usual_tries(cx, expr, expected, reads, &wants) {
         Err(e) if !crate::undo::fatal(&e) => e,
         result => return result,
     };
+    if let Some(whole) = whole {
+        whole.set(wants.whole.get());
+    }
     // An outer `cases` whose `t` this one is: this one goes as far as that
     // one does, and tells it what more is worth trying.
     let furthest = cx.cases.as_ref().map_or(Last::Inside, |outer| outer.last);
     if let Some(outer) = &cx.cases {
-        outer.wants.add(wants);
+        outer.wants.add(&wants);
     }
     let tries = [
         (wants.closing.get(), Last::Closing),
@@ -833,7 +854,7 @@ fn all_tries(
                 last,
                 reads,
             },
-            (&unused, &unused, wants),
+            (&unused, &unused, &Wants::default()),
         ) {
             Err(e) if e.kind == Kind::CasesBudget => error = error.with_kind(e.kind),
             Err(e) if !crate::undo::fatal(&e) => error = e,
@@ -1005,6 +1026,7 @@ fn attempt(
     let found = match cases_failed::known(cx, asked, expected) {
         Some(found) => {
             crate::metrics::collect("cases: known to fail");
+            cx.e.decl.known_arms.take_whole(found.whole);
             found
         }
         None => match attempt_plain(cx, asked, expected)? {
@@ -1033,6 +1055,7 @@ fn attempt_plain(
     let (out_of_cases, split_or) = (Cell::new(false), Cell::new(false));
     let wants = Wants::default();
     let before = crate::known_arms::taken(cx.e);
+    let whole_left = cx.e.decl.known_arms.whole_left();
     let lines = cx.e.decl.case_lines.borrow().len();
     let result = attempt_once(
         cx,
@@ -1056,14 +1079,17 @@ fn attempt_plain(
         }
     };
     snapshot.restore(cx);
+    let left = cx.e.decl.known_arms.whole_left();
     let found = Found {
         error,
         marks,
         out_of_cases: out_of_cases.get(),
         split_or: split_or.get(),
         wants,
+        whole: whole_left - left,
     };
-    if steps >= cases_failed::WORTH_KEEPING {
+    let cut_short = asked.way.reads == Reads::Whole && left == 0;
+    if steps >= cases_failed::WORTH_KEEPING && !cut_short {
         cases_failed::keep(cx, asked, expected, found.clone(), lines);
     }
     Ok(Err(Box::new(found)))
@@ -1141,12 +1167,22 @@ fn attempt_once(
     let saved = cx.cases.replace(run.clone());
     let errors = cx.e.attempt.branch_errors.borrow().len();
     let g = cx.g();
-    let mut steps = STEPS;
-    let result = match crate::trace::cases_attempt(&g, name, || {
+    // A `cases` in the `t` of one that splits so is within that one's steps.
+    let whole = reads == Reads::Whole && run.outer.is_none();
+    let allowed = match whole {
+        true => STEPS.min(cx.e.decl.known_arms.whole_left()),
+        false => STEPS,
+    };
+    let mut steps = allowed;
+    let result = crate::trace::cases_attempt(&g, name, || {
         g.machine
             .budget
             .limited(&mut steps, || node(cx, &run, expected))
-    }) {
+    });
+    if whole {
+        cx.e.decl.known_arms.take_whole(allowed - steps);
+    }
+    let result = match result {
         Ok(Some(term)) => Ok(term),
         Ok(None) => {
             run.count_steps(cx);
