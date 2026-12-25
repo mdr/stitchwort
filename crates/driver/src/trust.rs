@@ -25,7 +25,7 @@ use stitchwort_rt::host::table::IO_OPERATIONS;
 use stitchwort_syntax::Diagnostic;
 
 use crate::driver::Session;
-use crate::meanings::{Marks, Meaning};
+use crate::meanings::{Kind, Marks, Meaning};
 use crate::run::Main;
 
 /// Something a program can do outside itself.
@@ -62,8 +62,8 @@ pub struct Trust {
     pub unnamed: Vec<String>,
     /// The natives it reaches, by name.
     pub natives: Vec<Native>,
-    /// The meanings given to SQL text that it reaches
-    /// ([`crate::meanings`]).
+    /// The meanings given to SQL text that it reaches, and what else it says
+    /// of the database by its author's word ([`crate::meanings`]).
     pub meanings: Vec<Meaning>,
 }
 
@@ -165,15 +165,35 @@ impl Trust {
             count(self.natives.len(), "definition")
         ));
         wrapped(&mut out, self.natives.iter().map(|n| n.name.as_str()));
-        if !self.meanings.is_empty() {
-            out.push_str(&format!(
-                "  {} to SQL text, which nothing checks against the text:\n",
-                count(self.meanings.len(), "meaning given")
-                    .replace("meaning givens", "meanings given")
-            ));
-            wrapped(&mut out, self.meanings.iter().map(|m| m.name.as_str()));
+        for (kind, one, many) in [
+            (
+                Kind::Text,
+                "meaning given to SQL text, which nothing checks against the text",
+                "meanings given to SQL text, which nothing checks against the text",
+            ),
+            (
+                Kind::Instance,
+                "instance that says how the database treats a type, which nothing checks",
+                "instances that say how the database treats a type, which nothing checks",
+            ),
+            (
+                Kind::Operation,
+                "definition that asks the database itself, and may tell it from the model",
+                "definitions that ask the database themselves, and may tell it from the model",
+            ),
+        ] {
+            let of_kind = self.meanings_of(kind);
+            if !of_kind.is_empty() {
+                let what = if of_kind.len() == 1 { one } else { many };
+                out.push_str(&format!("  {} {what}:\n", of_kind.len()));
+                wrapped(&mut out, of_kind.iter().map(|m| m.name.as_str()));
+            }
         }
         out
+    }
+
+    fn meanings_of(&self, kind: Kind) -> Vec<&Meaning> {
+        self.meanings.iter().filter(|m| m.kind == kind).collect()
     }
 
     /// The whole report, for somebody who has never seen a native.
@@ -237,25 +257,45 @@ impl Trust {
             }
             out.push_str(&format!("     {:width$}  {}\n", native.name, native.at));
         }
-        if !self.meanings.is_empty() {
-            out.push_str(
-                "\n3. Meanings given to SQL text. A statement written as SQL text is run by the\n   \
+        let mut number = 2;
+        for (kind, about) in [
+            (
+                Kind::Text,
+                "Meanings given to SQL text. A statement written as SQL text is run by the\n   \
                  database as written. On the model, where tests and proofs are, it is answered\n   \
                  by a function its author wrote beside it. Nothing checks the function against\n   \
                  the text: a theorem about the program holds on a database only as far as they\n   \
                  agree. Each is named by the definition that gives the meaning:\n",
-            );
-            let width = (self.meanings.iter())
-                .map(|m| m.name.len())
-                .max()
-                .unwrap_or(0);
-            for meaning in &self.meanings {
-                let text = match meaning.text == meaning.name {
-                    true => "of the text written in it".to_string(),
-                    false => format!("of the text `{}`", meaning.text),
+            ),
+            (
+                Kind::Instance,
+                "Instances that say how the database treats a type: how it orders the type's\n   \
+                 values, or what it adds up. The model goes by what they say, and the database\n   \
+                 by the value its column holds. Nothing checks one against the other. Each is\n   \
+                 named by the definition that makes the instance:\n",
+            ),
+            (
+                Kind::Operation,
+                "Definitions that ask the database themselves, instead of through a query. The\n   \
+                 answer tells such a definition whether it is on the model or on a database, so\n   \
+                 it may do on a database what no theorem about the model has looked at:\n",
+            ),
+        ] {
+            let of_kind = self.meanings_of(kind);
+            if of_kind.is_empty() {
+                continue;
+            }
+            number += 1;
+            out.push_str(&format!("\n{number}. {about}"));
+            let width = (of_kind.iter()).map(|m| m.name.len()).max().unwrap_or(0);
+            for meaning in of_kind {
+                let what = match &meaning.text {
+                    Some(text) if *text != meaning.name => format!("of the text `{text}`"),
+                    Some(_) => "of its SQL text".to_string(),
+                    None => format!("`{}`", meaning.by.join("`, `")),
                 };
                 out.push_str(&format!(
-                    "     {:width$}  {}  {text}\n",
+                    "     {:width$}  {}  {what}\n",
                     meaning.name, meaning.at
                 ));
             }

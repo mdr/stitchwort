@@ -9,8 +9,15 @@
 //! library's other records that hold SQL text and a function (`Sql.Order`,
 //! `Sql.Reading`) are the same when a program builds one itself.
 //!
-//! The library says which types and functions these are, with
-//! `@[audit.byWord]` on their declarations. A definition "gives a meaning"
+//! Two more things are the author's word (SW-8411, SW-8412). An instance
+//! that a program writes of an interface such as `Sql.Ranked` says how the
+//! database orders or adds up a type. And a program that performs `Sql.ask`
+//! itself can tell the model from a database, and so do on one what no
+//! theorem about the other has looked at.
+//!
+//! The library says which types, interfaces and functions these are, with
+//! `@[audit.byWord]` on their declarations, and an operation is one when it
+//! answers with a value of such a type. A definition "gives a meaning"
 //! when it calls such a function or builds a value of such a type, by the
 //! constructor or by an update of another value. It is the checked terms
 //! that are read, so it makes no difference where in the definition that
@@ -31,31 +38,72 @@ use serde::Serialize;
 use stitchwort_core::collections::HashMap;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::{DataId, DefId, Ev, Term};
+use stitchwort_elab::ByWord;
 
 use crate::driver::Session;
 
-/// A definition that gives a meaning to a SQL text.
+/// In what way a definition gives a meaning.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Kind {
+    /// It pairs SQL text with a function.
+    Text,
+    /// It makes an instance that says how the database treats a type.
+    Instance,
+    /// It asks the database itself.
+    Operation,
+}
+
+/// A definition that gives a meaning to a SQL text, or says something else
+/// of the database.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub struct Meaning {
+    pub kind: Kind,
     /// The definition that gives the meaning.
     pub name: String,
     /// Where it is, as `file:line`.
     pub at: String,
     /// The definition that holds the text (the `Sql.Checked`), or the
-    /// giver's own name when the text is written inside it.
-    pub text: String,
-    /// The library's types it builds and functions it calls to give it, by
-    /// name: `Sql.Order`, `Sql.Checked.meaning`.
+    /// giver's own name when the text is written inside it. Only of
+    /// [`Kind::Text`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// The library's types and interfaces it builds, functions it calls and
+    /// operations it performs to give it, by name: `Sql.Order`,
+    /// `Sql.Ranked`, `Sql.Checked.meaning`, `Sql.ask`.
     pub by: Vec<String>,
+}
+
+impl Meaning {
+    /// The line under a theorem that rests on it.
+    pub fn line(&self) -> String {
+        let (name, at, by) = (&self.name, &self.at, self.by.join("` and `"));
+        match self.kind {
+            Kind::Text => {
+                let text = match &self.text {
+                    Some(text) if text != name => format!("the text `{text}`"),
+                    _ => "its SQL text".to_string(),
+                };
+                format!(
+                    "rests on the meaning `{name}` ({at}) gives to {text}, which nothing checks against the text"
+                )
+            }
+            Kind::Instance => format!(
+                "rests on what `{name}` ({at}) says of the database as the program's own `{by}`, which nothing checks"
+            ),
+            Kind::Operation => format!(
+                "rests on `{name}` ({at}), which performs `{by}` itself: what it does with a real database's answer, nothing checks"
+            ),
+        }
+    }
 }
 
 /// The library's declarations that mark a meaning. Empty before the SQL
 /// library is loaded.
 #[derive(Clone, Default)]
 pub struct Marks {
-    /// The types and functions marked `@[audit.byWord]`.
-    types: Rc<[DataId]>,
-    functions: Rc<[DefId]>,
+    /// What is marked `@[audit.byWord]`.
+    marked: Rc<ByWord>,
     /// `Sql.Checked`, whose values hold a text.
     checked: Option<DataId>,
     /// How many of the session's first files are the library's.
@@ -78,10 +126,8 @@ struct Helper {
 impl Marks {
     pub fn of(session: &Session) -> Self {
         let g = &session.elab.ev();
-        let (types, functions) = session.elab.by_word();
         let mut marks = Marks {
-            types: types.into(),
-            functions: functions.into(),
+            marked: Rc::new(session.elab.by_word()),
             checked: g.env.registry().loaded_data(Builtin::SqlChecked),
             library_files: session.elab.std_file_count(),
             helpers: Rc::default(),
@@ -94,7 +140,7 @@ impl Marks {
 
     /// Whether nothing that marks a meaning is loaded.
     fn none(&self) -> bool {
-        self.types.is_empty() && self.functions.is_empty()
+        self.marked.types.is_empty() && self.marked.functions.is_empty()
     }
 
     /// Whether the definition `id` gives a meaning.
@@ -130,27 +176,39 @@ impl Marks {
         true
     }
 
-    /// The marked types that `id` builds and marked functions it calls, by
+    /// The marked types that `id` builds, the interfaces it makes an instance
+    /// of, the marked functions it calls and operations it performs, by
     /// name. A proof is read by its statement alone: the kernel checks what
     /// is stated however it is proved, and tactics write out records that
     /// the library's functions made.
-    fn given_by(&self, g: &Ev, id: DefId) -> Vec<String> {
+    fn given_by(&self, g: &Ev, id: DefId) -> Vec<(Kind, String)> {
         let def = g.def(id);
         if def.span().file.index() < self.library_files {
             return Vec::new();
         }
         let body = def.body().filter(|_| !def.proof());
-        let mut by: Vec<String> = std::iter::once(def.ty())
+        let marked = &self.marked;
+        let mut by: Vec<(Kind, String)> = std::iter::once(def.ty())
             .chain(body.map(|b| &**b))
             .flat_map(|term| term.subterms())
             .filter_map(|(sub, _)| match sub {
-                Term::Ctor(data, _, fields)
-                    if self.types.contains(data) && !copies(*data, fields) =>
-                {
-                    Some(g.data(*data).name().to_string())
+                Term::Ctor(data, ctor, _) if marked.operations.contains(&(*data, *ctor)) => {
+                    let op = &g.data(*data).ctors()[*ctor].name;
+                    let name = format!("{}.{}", g.data(*data).name(), op.trim_start_matches('%'));
+                    Some((Kind::Operation, name))
                 }
-                Term::Def(called) if self.functions.contains(called) => {
-                    Some(g.def(*called).name().to_string())
+                Term::Ctor(data, _, fields) if !copies(*data, fields) => {
+                    let kind = if marked.types.contains(data) {
+                        Kind::Text
+                    } else if marked.interfaces.contains(data) {
+                        Kind::Instance
+                    } else {
+                        return None;
+                    };
+                    Some((kind, g.data(*data).name().to_string()))
+                }
+                Term::Def(called) if marked.functions.contains(called) => {
+                    Some((Kind::Text, g.def(*called).name().to_string()))
                 }
                 _ => None,
             })
@@ -160,15 +218,19 @@ impl Marks {
         by
     }
 
-    /// The givers as the report shows them: one that is a `match` lifted out
-    /// of a definition is shown as the definition its code was written in.
+    /// The givers as the report shows them, those of a kind together: one
+    /// that is a `match` lifted out of a definition is shown as the
+    /// definition its code was written in, and one that gives meanings of
+    /// two kinds is shown under each.
     pub fn describe(&self, session: &Session, g: &Ev, givers: Vec<DefId>) -> Vec<Meaning> {
         let mut shown: Vec<Meaning> = Vec::new();
-        for id in givers {
-            let meaning = self.describe_one(session, g, id);
-            match (shown.iter_mut()).find(|m| m.name == meaning.name && m.at == meaning.at) {
+        for meaning in (givers.into_iter()).flat_map(|id| self.describe_one(session, g, id)) {
+            let same = |m: &Meaning| {
+                (m.kind, &m.name, &m.at) == (meaning.kind, &meaning.name, &meaning.at)
+            };
+            match shown.iter_mut().find(|m| same(m)) {
                 Some(before) => {
-                    if before.text == before.name {
+                    if before.text.as_ref() == Some(&before.name) {
                         before.text = meaning.text;
                     }
                     before.by.extend(meaning.by);
@@ -178,10 +240,11 @@ impl Marks {
                 None => shown.push(meaning),
             }
         }
+        shown.sort_by_key(|m| m.kind);
         shown
     }
 
-    fn describe_one(&self, session: &Session, g: &Ev, id: DefId) -> Meaning {
+    fn describe_one(&self, session: &Session, g: &Ev, id: DefId) -> Vec<Meaning> {
         let def = g.def(self.helpers.get(&id).map_or(id, |h| h.named));
         let (file, line) = crate::render::location(&session.sources, def.span());
         let holds_text = |other: &DefId| matches!(g.def(*other).ty().strip_loc(), Term::Data(data, _) if Some(*data) == self.checked);
@@ -192,12 +255,20 @@ impl Marks {
                 _ => None,
             })
             .unwrap_or_else(|| def.name().to_string());
-        Meaning {
-            name: def.name().to_string(),
-            at: format!("{file}:{line}"),
-            text,
-            by: self.given_by(g, id),
-        }
+        let given = self.given_by(g, id);
+        ([Kind::Text, Kind::Instance, Kind::Operation].into_iter())
+            .map(|kind| Meaning {
+                kind,
+                name: def.name().to_string(),
+                at: format!("{file}:{line}"),
+                text: (kind == Kind::Text).then(|| text.clone()),
+                by: (given.iter())
+                    .filter(|(k, _)| *k == kind)
+                    .map(|(_, by)| by.clone())
+                    .collect(),
+            })
+            .filter(|meaning| !meaning.by.is_empty())
+            .collect()
     }
 
     /// The givers a program reaches from `entry`, following the bodies it

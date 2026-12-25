@@ -191,7 +191,9 @@ pub use kernel::{
     Rejection, RejectionLocation, record_rejections as record_kernel_rejections,
     take_rejections as take_kernel_rejections,
 };
-pub use library::{IndexCache, IndexError, LibraryIndex, core_files_named, use_index_cache};
+pub use library::{
+    ByWord, IndexCache, IndexError, LibraryIndex, core_files_named, use_index_cache,
+};
 pub mod std_dir;
 pub use equations::{is_equation_name, is_function_induct, is_generated_name};
 pub use goals::{ContextAt, EqDecider, GoalSnapshot, StepAt, StepForm};
@@ -2948,30 +2950,43 @@ impl Elaborator {
         params: usize,
         ops: usize,
     ) -> Result<bool> {
-        // The variables stand for the parameters and an operation's
-        // argument, and only the head of each result is read: nothing
+        for op in 0..ops {
+            let answer = self.operation_answers(res, op_data, params, op)?;
+            if !answer.is_some_and(|d| self.kernel.data(d).ctors().is_empty()) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// The data type that operation `op` of an ability answers with a value
+    /// of, if its answer is of one: `res` and `op_data` are the ability's
+    /// ([`effects::AbilityInfo`]), which has `params` parameters.
+    fn operation_answers(
+        &self,
+        res: DefId,
+        op_data: DataId,
+        params: usize,
+        op: usize,
+    ) -> Result<Option<DataId>> {
+        // The variables stand for the parameters and the operation's
+        // argument, and only the head of the result is read: nothing
         // compares them with a proof, so they carry no mark.
         let g = self.ev();
         let mut result_of = eval(&g, &[], &Term::Def(res))?;
         for level in 0..params {
             result_of = stitchwort_core::value::apply(&g, result_of, Value::var_unmarked(level))?;
         }
-        for op in 0..ops {
-            let performed = eval(
-                &g,
-                &[Value::var_unmarked(params)],
-                &Term::ctor(op_data, op, vec![Term::Var(0)]),
-            )?;
-            let result = stitchwort_core::value::apply(&g, result_of.clone(), performed)?;
-            let stops = match stitchwort_core::value::force(&g, result)? {
-                Value::Data(id, _) => g.data(id).ctors().is_empty(),
-                _ => false,
-            };
-            if !stops {
-                return Ok(true);
-            }
-        }
-        Ok(false)
+        let performed = eval(
+            &g,
+            &[Value::var_unmarked(params)],
+            &Term::ctor(op_data, op, vec![Term::Var(0)]),
+        )?;
+        let result = stitchwort_core::value::apply(&g, result_of, performed)?;
+        Ok(match stitchwort_core::value::force(&g, result)? {
+            Value::Data(id, _) => Some(id),
+            _ => None,
+        })
     }
 
     /// `ability A params where op : X -> {A params} Y …`, as three generated

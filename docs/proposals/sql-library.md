@@ -1135,6 +1135,10 @@ hand (SW-8382). Which they are is said on their declarations,
 (`Sql.Checked.meaning`, `Sql.Reading.unordered`). A table's own
 definition is the program's model and is taken at its word.
 
+Also listed are a program's own instances of `Sql.Ranked` and its likes,
+which say how the database orders or adds up a type, and a definition
+that performs `Sql.ask` itself (SW-8411, SW-8412).
+
 ## A key the database makes (SW-8004)
 
 **The problem.** Until now the caller gave a new row's number, which no
