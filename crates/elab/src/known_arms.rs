@@ -100,6 +100,26 @@ pub(crate) struct KnownArms {
     /// The steps of the checks not made again, never reset while a
     /// declaration is checked.
     saved: Cell<u64>,
+    /// The steps the notes on failed `match`es took ([`uncounted`]), never
+    /// reset either.
+    noted: Cell<u64>,
+}
+
+/// The evaluation steps taken so far, without those of [`uncounted`].
+pub(crate) fn taken(e: &crate::Elaborator) -> u64 {
+    let all = e.kernel.machine.budget.total_work();
+    all.saturating_sub(e.decl.known_arms.noted.get())
+}
+
+/// `f`, whose steps [`taken`] and [`steps`] leave out: work that only words
+/// an error, which may be caught, so it mustn't raise a limit set by them.
+pub(crate) fn uncounted<'e, T>(cx: &mut Ctx<'e>, f: impl FnOnce(&mut Ctx<'e>) -> T) -> T {
+    let before = cx.e.kernel.machine.budget.total_work();
+    let out = f(cx);
+    let own = cx.e.kernel.machine.budget.total_work() - before;
+    let noted = &cx.e.decl.known_arms.noted;
+    noted.set(noted.get().saturating_add(own));
+    out
 }
 
 /// The evaluation steps taken so far, those of the arms not checked again
@@ -107,8 +127,7 @@ pub(crate) struct KnownArms {
 /// took reads this and not the budget's own count, or what checks with every
 /// arm checked would run out where some are known to fail.
 pub(crate) fn steps(e: &crate::Elaborator) -> u64 {
-    let taken = e.kernel.machine.budget.total_work();
-    taken.saturating_add(e.decl.known_arms.saved.get())
+    taken(e).saturating_add(e.decl.known_arms.saved.get())
 }
 
 struct FailedArm {

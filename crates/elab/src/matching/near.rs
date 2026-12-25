@@ -449,18 +449,22 @@ fn known_levels(term: &Term, level: usize) -> Vec<usize> {
     out
 }
 
-/// `search` within [`STEPS`]: `None` where it needs more, or fails in a way
-/// that says nothing of the program.
-fn within_steps<T>(cx: &mut Ctx, search: impl FnOnce(&mut Ctx) -> Result<T>) -> Result<Option<T>> {
+/// What `search` finds, on a budget of its own: `None` where that doesn't
+/// do, or where it fails. The error it is for may be caught and the
+/// declaration accepted some other way, so it takes nothing from the
+/// declaration's limits.
+fn aside<T>(cx: &mut Ctx, search: impl FnOnce(&mut Ctx) -> Result<Option<T>>) -> Option<T> {
     let g = cx.g();
-    match g.machine.budget.limited_work(STEPS, || search(cx)) {
-        Err(e) if crate::undo::fatal(&e) && !crate::undo::recoverable(cx, &e) => Err(e),
-        Err(_) => {
-            crate::undo::recovered(cx);
-            Ok(None)
-        }
-        done => done,
+    let budget = &g.machine.budget;
+    let limits = stitchwort_core::Limits {
+        work: STEPS,
+        ..crate::assume::side_limits()
+    };
+    let found = budget.aside(limits, || budget.limited_work(STEPS, || search(cx)));
+    if found.is_err() {
+        crate::undo::recovered(cx);
     }
+    found.ok().flatten().flatten()
 }
 
 /// `result`, or its error `e` from the `match` `expr` checked against `goal`,
@@ -485,19 +489,21 @@ pub(super) fn explained(
     }
     cx.reset(mark);
     let before = Snapshot::take(cx);
-    let noted = crate::Elaborator::unnoted_in(cx, |cx| {
-        crate::check::only_tested(cx, |cx| {
-            let mut noted = Vec::new();
-            for s in scrutinees {
-                let at = s.expr.span();
-                if e.labels.iter().any(|label| label.span == at) {
-                    continue;
+    let noted = crate::known_arms::uncounted(cx, |cx| {
+        crate::Elaborator::unnoted_in(cx, |cx| {
+            crate::check::only_tested(cx, |cx| {
+                let mut noted = Vec::new();
+                for s in scrutinees {
+                    let at = s.expr.span();
+                    if e.labels.iter().any(|label| label.span == at) {
+                        continue;
+                    }
+                    if let Some(text) = aside(cx, |cx| near_miss(cx, s, goal)) {
+                        noted.push((at, text));
+                    }
                 }
-                if let Ok(Some(Some(text))) = within_steps(cx, |cx| near_miss(cx, s, goal)) {
-                    noted.push((at, text));
-                }
-            }
-            noted
+                noted
+            })
         })
     });
     before.restore(cx);
@@ -509,17 +515,14 @@ pub(super) fn explained(
 /// What to say of the scrutinee `s` if the goal hasn't got it, but has it
 /// with one other argument.
 fn near_miss(cx: &mut Ctx, s: &Scrutinee, goal: &Value) -> Result<Option<String>> {
-    if matches!(s.expr, Expr::Var(_)) {
+    if matches!(s.expr, Expr::Var(_)) || !crate::cases::is_proposition(cx, goal)? {
         return Ok(None);
     }
     let first = Snapshot::take(cx).metas();
     let (term, ty) = infer(cx, &s.expr)?;
     let (term, ty) = insert(cx, term, ty)?;
     let term = cx.e.zonk_keeping(&term, cx.level(), &|_| true)?;
-    if has_unknown(&term)
-        || crate::patlet::proposition(cx, &ty)?
-        || !crate::cases::is_proposition(cx, goal)?
-    {
+    if has_unknown(&term) || crate::patlet::proposition(cx, &ty)? {
         return Ok(None);
     }
     let level = cx.level();
