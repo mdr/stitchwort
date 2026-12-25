@@ -219,6 +219,9 @@ pub struct Detail {
     /// listed may be one they rule out, and adding the cases is not the
     /// fix to offer.
     pub missing_unrefined: bool,
+    /// For `E-NONEXHAUSTIVE`: arms that a `match` at the end of the last arm
+    /// took and that may have been meant for the one the error is for.
+    pub nested_arm: Option<NestedArm>,
     /// For a failed proof whose note says that the statement, a `match` or
     /// an `if`, was read as a `Bool`: where that `match` or `if` is.
     pub bool_statement: Option<Span>,
@@ -270,6 +273,24 @@ pub struct Detail {
     /// Set on "this needs the prelude's `X`": a built-in used before the
     /// prelude has bound it, so the loader can say which file is misordered.
     pub needs_prelude: bool,
+}
+
+/// [`Detail::nested_arm`]. An arm's span is from its `|`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NestedArm {
+    /// The outermost `match` that the last arm ends with, not in brackets.
+    pub inner: Span,
+    /// The last arm.
+    pub around: Span,
+    /// The first arm that is the outer `match`'s by its patterns, which the
+    /// error's label is on.
+    pub taken: Option<Span>,
+    /// Whether the arms after `taken` can all be the outer `match`'s.
+    pub rest_fits: bool,
+    /// The arms before `taken` that either `match` could have, each with
+    /// where its patterns are: a guess, for how the arms are lined up to
+    /// settle.
+    pub either: Vec<(Span, Span)>,
 }
 
 /// [`Detail::missing_words`].
@@ -472,6 +493,11 @@ impl Diagnostic {
 
     pub fn import_data(&self) -> Option<&SuggestedImport> {
         self.detail.as_ref()?.import.as_ref()
+    }
+
+    /// [`Detail::nested_arm`].
+    pub fn nested_arm_data(&self) -> Option<&NestedArm> {
+        self.detail.as_ref()?.nested_arm.as_ref()
     }
 
     /// [`Detail::missing_words`].

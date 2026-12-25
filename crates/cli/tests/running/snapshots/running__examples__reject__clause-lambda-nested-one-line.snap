@@ -14,3 +14,4 @@ expression: output
     │ 
     │ Note: an arm belongs to the nearest `match` before it that isn't in brackets: put the inner `match` in brackets, `(match … with …)`, or write its arms on lines of their own, further in than the outer `match`'s
 ────╯
+try: put the inner `match` in brackets
