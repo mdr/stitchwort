@@ -136,6 +136,7 @@ mod prove;
 mod quote;
 mod read;
 mod split;
+mod unnamed;
 
 use self::emit::*;
 use self::explain::*;
@@ -146,6 +147,7 @@ pub(crate) use self::prove::*;
 pub(crate) use self::quote::*;
 use self::read::*;
 use self::split::*;
+use self::unnamed::*;
 
 /// The largest `k` in `k * x` that is quoted as `MulLeft k x`: `k * x`
 /// unfolds `k` times whenever its type is compared, so a larger one is
@@ -278,9 +280,16 @@ fn omega_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
             prove_with_chains(cx, &lib, expected, &extra, *span)
         })
     })
-    .inspect_err(|_| {
+    .or_else(|e| {
+        if crate::undo::fatal(&e) {
+            return Err(e);
+        }
         // The enclosing `match` may check this arm again with its equation.
         cx.note_equation_wanted(&[expected]);
+        let tried = with_unnamed_equations(cx, &lib, HINT_TRY, &extra, |cx, extra| {
+            prove_with_chains(cx, &lib, expected, extra, *span)
+        })?;
+        Err(unnamed_note(cx, e, tried))
     })?;
     if extra.len() == facts.len() {
         note_redundant_items(cx, &lib, facts, &extra, expected, *span);
@@ -653,7 +662,8 @@ fn prove_premise_within(
 /// `arithmetic` at a case `cases` can't split further (`cases.rs`): a proof of
 /// `goal` from the facts in scope, arithmetic or by refuting them, or `None`
 /// if `arithmetic` can't find one or its library isn't loaded. Nothing it tried is
-/// kept when it fails.
+/// kept when it fails, but for a note that an enclosing `match`'s equation
+/// would have proved it ([`with_unnamed_equations`]).
 pub(crate) fn prove_case(cx: &mut Ctx, goal: &Value, span: Span) -> Result<Option<Term>> {
     let Ok(lib) = Lib::new(cx, span) else {
         return Ok(None);
@@ -664,6 +674,9 @@ pub(crate) fn prove_case(cx: &mut Ctx, goal: &Value, span: Span) -> Result<Optio
         Err(e) if crate::undo::fatal(&e) => Err(e),
         Err(_) => {
             snapshot.restore(cx);
+            with_unnamed_equations(cx, &lib, RECORDS_TRY, &[], |cx, extra| {
+                prove_goal(cx, &lib, goal, extra, span)
+            })?;
             Ok(None)
         }
     }

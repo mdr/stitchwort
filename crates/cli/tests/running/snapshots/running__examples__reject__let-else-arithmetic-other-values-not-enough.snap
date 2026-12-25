@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `n ≤ 3`
+   ╭─[ reject/let-else-arithmetic-other-values-not-enough.sw:8:11 ]
+   │
+ 8 │   upTo3 n arithmetic
+   │           ─────┬────  
+   │                ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: facts: none in scope
+   │ 
+   │ Note 2: atoms: `n`
+   │ 
+   │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 4
+   │ 
+   │ Note 4: it doesn't follow with `n <= 4` being `True` either, which the enclosing `match` or `let … else` says here
+───╯

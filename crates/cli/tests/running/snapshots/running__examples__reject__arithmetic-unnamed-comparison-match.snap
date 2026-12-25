@@ -22,13 +22,11 @@ expression: output
    │ 
    │ Note 1: facts: none in scope
    │ 
-   │ Note 2: the enclosing `match` on `a <= b` doesn't name its equation, so the fact isn't in scope: write `match h: a <= b`
+   │ Note 2: atoms: `b - (b - a)`, `b`, `b - a`, `a`
    │ 
-   │ Note 3: atoms: `b - (b - a)`, `b`, `b - a`, `a`
+   │ Note 3: `Nat` subtraction stops at 0: `b - a` is only `b` minus `a` when `a ≤ b`, and no fact says so
    │ 
-   │ Note 4: `Nat` subtraction stops at 0: `b - a` is only `b` minus `a` when `a ≤ b`, and no fact says so
-   │ 
-   │ Note 5: an integer model of the arithmetic abstraction (it may not be a real counterexample): b - (b - a) = 0, b = 0, b - a = 0, a = 1
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): b - (b - a) = 0, b = 0, b - a = 0, a = 1
 ───╯
 [E-ARITHMETIC] Error: `arithmetic` can't prove `b - (b - a) = a`
    ╭─[ reject/arithmetic-unnamed-comparison-match.sw:7:14 ]
@@ -46,11 +44,11 @@ expression: output
    │ 
    │ Note 2: facts: none in scope
    │ 
-   │ Note 3: the enclosing `match` on `a <= b` doesn't name its equation, so the fact isn't in scope: write `match h: a <= b`
+   │ Note 3: atoms: `b - (b - a)`, `b`, `b - a`, `a`
    │ 
-   │ Note 4: atoms: `b - (b - a)`, `b`, `b - a`, `a`
+   │ Note 4: `Nat` subtraction stops at 0: `b - a` is only `b` minus `a` when `a ≤ b`, and no fact says so
    │ 
-   │ Note 5: `Nat` subtraction stops at 0: `b - a` is only `b` minus `a` when `a ≤ b`, and no fact says so
+   │ Note 5: an integer model of the arithmetic abstraction (it may not be a real counterexample): b - (b - a) = 0, b = 0, b - a = 0, a = 1
    │ 
-   │ Note 6: an integer model of the arithmetic abstraction (it may not be a real counterexample): b - (b - a) = 0, b = 0, b - a = 0, a = 1
+   │ Note 6: it doesn't follow with `a <= b` being `False` either, which the enclosing `match` or `let … else` says here
 ───╯
