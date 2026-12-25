@@ -1,7 +1,7 @@
 -- expect-error: E-TYPE-MISMATCH
 -- A handler that reads the same row twice. The proof has `way` for the second
 -- read too, where the goal has `way.asked`: the error in the arm shows it.
--- With `_` there the goal says what it is: sql-match-hole.sw.
+-- With `way.asked` there the proof checks.
 import Std (Fail, List, Nat, Option, Result, Sql, Text, Throw)
 
 @[sql]

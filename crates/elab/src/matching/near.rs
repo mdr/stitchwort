@@ -13,6 +13,10 @@
 //! ([`Search::fit`]). The open place is each argument in turn, so the
 //! difference is always one argument, and the term shown is the scrutinee as
 //! written with that argument changed. Every comparison is undone.
+//!
+//! A goal that was computed has the call opened, and an unknown in it can't be
+//! read off. There the arguments that the functions of an argument's own type
+//! make of it are tried, `way.asked` for `way` ([`Search::changed`]).
 
 use stitchwort_core::value::force;
 use stitchwort_core::{Icit, Term, Value};
@@ -28,7 +32,7 @@ use crate::undo::Snapshot;
 
 /// The most steps one search takes: a goal that needs more to be read is
 /// left as it was, with no note.
-const STEPS: u64 = 1_000_000;
+const STEPS: u64 = 3_000_000;
 
 /// The most arguments of a failed `match`'s scrutinee that are tried as the
 /// one that differs.
@@ -37,6 +41,25 @@ const PLACES: usize = 12;
 /// How deep in calls inside calls an argument may be to be tried:
 /// `(jobById id).first.means way now` has `id` three deep.
 const DEEPEST: usize = 3;
+
+/// How many calls in a row [`Search::named`] writes a record as: the fifth
+/// read of a handler is answered `way.asked.asked.asked.asked`.
+const CHAIN: usize = 5;
+
+/// How many in a row [`Search::changed`] tries, each against every call.
+const TRIED: usize = 3;
+
+/// How many such rows of one length [`Search::chains`] goes on from.
+const CHAINS: usize = 100;
+
+/// A scrutinee with one argument made an unknown.
+struct Place {
+    term: Term,
+    /// The unknown, as it stands in `term`.
+    open: Term,
+    /// The argument that was there.
+    written: Term,
+}
 
 /// The calls a goal has, and the test of one against a scrutinee.
 struct Search<'c, 'e> {
@@ -218,22 +241,39 @@ impl<'c, 'e> Search<'c, 'e> {
             }
             return Ok(out);
         }
-        let g = self.cx.g();
-        let Term::Ctor(data, ..) = h else {
-            return Ok(other.clone());
-        };
-        if !self.cx.e.kernel.data(*data).record() {
+        if !matches!(h, Term::Ctor(..)) {
             return Ok(other.clone());
         }
+        let value = self.cx.eval(other)?;
+        for call in self.chains(written, CHAIN)? {
+            if self.cx.conv_now(&self.cx.eval(&call)?, &value)? {
+                return Ok(call);
+            }
+        }
+        Ok(other.clone())
+    }
+
+    /// What the functions of a record's own type, from the type to itself,
+    /// make of `written`, up to `most` of them in a row: `way.asked`,
+    /// `way.next`, `way.asked.asked`, the fewest first. None if `written` is
+    /// no record.
+    fn chains(&mut self, written: &Term, most: usize) -> Result<Vec<Term>> {
+        let g = self.cx.g();
         let kcx = &mut self.kcx;
         let ty = kernel::without_glue(&g, || kernel::infer(kcx, written))?.1;
-        let prefix = format!("{}.", self.cx.e.data_key(*data));
+        let Value::Data(data, _) = force(&g, ty.clone())? else {
+            return Ok(Vec::new());
+        };
+        if !self.cx.e.kernel.data(data).record() {
+            return Ok(Vec::new());
+        }
+        let prefix = format!("{}.", self.cx.e.data_key(data));
         let mut keys: Vec<String> = (self.cx.e.scope.keys())
             .filter(|k| k.strip_prefix(&prefix).is_some_and(|m| !m.contains('.')))
             .cloned()
             .collect();
         keys.sort();
-        let value = self.cx.eval(other)?;
+        let mut steps = Vec::new();
         for key in keys {
             let Some((crate::Global::Def(id), _)) = self.cx.e.scope.get(&key) else {
                 continue;
@@ -243,15 +283,49 @@ impl<'c, 'e> Search<'c, 'e> {
             };
             // Closed, as the first type of a signature is; and the result's
             // is the same one.
-            if !same(dom, cod) || !self.cx.conv_now(&self.cx.eval(dom)?, &ty)? {
-                continue;
-            }
-            let call = Term::app_icit(Term::Def(id), written.clone(), Icit::Explicit);
-            if self.cx.conv_now(&self.cx.eval(&call)?, &value)? {
-                return Ok(call);
+            if same(dom, cod) && self.cx.conv_now(&self.cx.eval(dom)?, &ty)? {
+                steps.push(Term::Def(id));
             }
         }
-        Ok(other.clone())
+        let mut out = Vec::new();
+        let mut last = vec![written.clone()];
+        for _ in 0..most {
+            last = (last.iter())
+                .flat_map(|of| steps.iter().map(move |step| (step, of)))
+                .take(CHAINS)
+                .map(|(step, of)| Term::app_icit(step.clone(), of.clone(), Icit::Explicit))
+                .collect();
+            out.extend(last.iter().cloned());
+        }
+        Ok(out)
+    }
+
+    /// `scrutinee`, of type `ty`, with one argument changed as
+    /// [`Search::chains`] says, where the goal has that: for each call of the
+    /// goal the first that is equal to it, two at the most.
+    fn changed(&mut self, places: &[Place], ty: &Value) -> Result<Vec<Term>> {
+        let mut out = Vec::new();
+        let mut met: Vec<Term> = Vec::new();
+        for place in places {
+            for argument in self.chains(&place.written, TRIED)? {
+                let changed = filled(&place.term, &place.open, &argument);
+                for call in self.calls(&changed)? {
+                    if met.iter().any(|m| same(m, &call))
+                        || self.fit(&changed, ty, &call, false)?.is_none()
+                    {
+                        continue;
+                    }
+                    met.push(call);
+                    if !out.iter().any(|o| same(o, &changed)) {
+                        out.push(changed.clone());
+                    }
+                    if out.len() == 2 {
+                        return Ok(out);
+                    }
+                }
+            }
+        }
+        Ok(out)
     }
 
     /// `scrutinee` with each explicit argument of its calls in turn made an
@@ -264,7 +338,7 @@ impl<'c, 'e> Search<'c, 'e> {
         scrutinee: &Term,
         beside: bool,
         depth: usize,
-        out: &mut Vec<Term>,
+        out: &mut Vec<Place>,
     ) -> Result<()> {
         let (head, args) = scrutinee.spine_icit();
         if !matches!(head, Term::Def(_) | Term::Var(_)) {
@@ -290,18 +364,42 @@ impl<'c, 'e> Search<'c, 'e> {
                 if depth > 0 {
                     let mut inside = Vec::new();
                     self.opened(arg, beside, depth - 1, &mut inside)?;
-                    out.extend(inside.into_iter().map(|a| with(i, a)));
+                    out.extend(inside.into_iter().map(|place| Place {
+                        term: with(i, place.term),
+                        ..place
+                    }));
                 }
                 let kcx = &mut self.kcx;
                 let of = kernel::without_glue(&g, || kernel::infer(kcx, &before))?.1;
                 if beside && let Value::Pi(_, _, dom, _, _) = force(&g, of)? {
-                    out.push(with(i, self.cx.fresh_meta_of(&dom)));
+                    let open = self.cx.fresh_meta_of(&dom);
+                    out.push(Place {
+                        term: with(i, open.clone()),
+                        open,
+                        written: (*arg).clone(),
+                    });
                 }
             }
             before = Term::app_icit(before, (*arg).clone(), *icit);
         }
         Ok(())
     }
+}
+
+/// `term`, a [`Place`]'s, with `by` where `open` stands.
+///
+/// Depth: at most [`DEEPEST`] calls inside calls.
+fn filled(term: &Term, open: &Term, by: &Term) -> Term {
+    if same(term, open) {
+        return by.clone();
+    }
+    let (head, args) = term.spine_icit();
+    if args.is_empty() || !has_unknown(term) {
+        return term.clone();
+    }
+    (args.into_iter()).fold(head.clone(), |f, (a, icit)| {
+        Term::app_icit(f, filled(a, open, by), icit)
+    })
 }
 
 /// The calls in `term` with the key `key`, in `cx`'s context: not one that
@@ -440,9 +538,10 @@ fn near_miss(cx: &mut Ctx, s: &Scrutinee, goal: &Value) -> Result<Option<String>
     }
     let mut places = Vec::new();
     search.opened(&term, false, DEEPEST, &mut places)?;
+    places.truncate(PLACES);
     let mut others: Vec<Term> = Vec::new();
-    for place in places.iter().take(PLACES) {
-        for (_, other) in search.fitting(place, &ty)? {
+    for place in &places {
+        for (_, other) in search.fitting(&place.term, &ty)? {
             let mut seen = false;
             for o in others.iter() {
                 seen = seen || search.alike(&other, o)?;
@@ -451,6 +550,9 @@ fn near_miss(cx: &mut Ctx, s: &Scrutinee, goal: &Value) -> Result<Option<String>
                 others.push(search.named(&term, &other)?);
             }
         }
+    }
+    if others.is_empty() {
+        others = search.changed(&places, &ty)?;
     }
     let cx = search.cx;
     Ok(some_of(cx, &others).map(|has| format!("not in the goal, which has {has}")))
