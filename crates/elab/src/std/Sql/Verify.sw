@@ -1416,7 +1416,7 @@ test "Sql.Verify.Report.refusal: ends with the argument to paste, what was accep
   let stops := ["pets: the trigger pets_touch\n  why", "pets: the constraint one: CHECK ((name <> 'a$b\"'))"]
   (refusal stops ["pets: the rule pets_quiet"]).lines.last
     == Some
-        "  (accepted := [\"pets: the rule pets_quiet\", \"pets: the trigger pets_touch\", \"pets: the constraint one: CHECK ((name <> 'a\\$b\\\"'))\"])"
+        "  (accepted := [\"pets: the rule pets_quiet\", \"pets: the trigger pets_touch\", \"pets: the constraint one: CHECK ((name <> 'a$b\\\"'))\"])"
     ∧ refusal [Sql.Verify.unmade] [] == "stop: ${Sql.Verify.unmade}\nnote: a note"
 
 test "Sql.verify: a text column under a nondeterministic collation stops the service, unless the stop is accepted by name" :=

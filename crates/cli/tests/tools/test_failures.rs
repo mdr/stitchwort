@@ -3,7 +3,9 @@
 
 use std::path::Path;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::Command;
+
+use crate::library::{FRESH, Fresh as _};
 
 const SOURCE: &str = r#"import Std (List)
 
@@ -40,9 +42,7 @@ fn run(dir: &Path, args: &[&str]) -> String {
         .arg("t.sw")
         .args(args)
         .current_dir(dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     String::from_utf8(output.stdout).unwrap()
 }
 
@@ -58,11 +58,9 @@ fn several_file_targets_are_tested_and_a_failure_fails_the_run() {
     )
     .unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
-        .args(["test", "a.sw", "b.sw", "--no-cache"])
+        .args(["test", "a.sw", "b.sw", FRESH])
         .current_dir(&dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert!(
         output.status.success(),
@@ -78,11 +76,9 @@ fn several_file_targets_are_tested_and_a_failure_fails_the_run() {
     )
     .unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
-        .args(["test", "a.sw", "b.sw", "--no-cache"])
+        .args(["test", "a.sw", "b.sw", FRESH])
         .current_dir(&dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert!(!output.status.success(), "{stdout}");
     assert!(stdout.contains("✓ first"), "{stdout}");
@@ -92,7 +88,7 @@ fn several_file_targets_are_tested_and_a_failure_fails_the_run() {
 #[test]
 fn a_failed_comparison_shows_both_sides() {
     let dir = folder("sides");
-    insta::assert_snapshot!("failed_comparisons", run(&dir, &["--no-cache"]));
+    insta::assert_snapshot!("failed_comparisons", run(&dir, &[FRESH]));
 }
 
 #[test]
@@ -180,7 +176,7 @@ test "a long frame, shown whole" :=Text.join (List.replicate 30 (Text.join (List
 #[test]
 fn a_failed_test_names_the_false_part_and_where_values_differ() {
     let dir = folder_with("parts", PARTS);
-    insta::assert_snapshot!("failed_parts", run(&dir, &["--no-cache"]));
+    insta::assert_snapshot!("failed_parts", run(&dir, &[FRESH]));
 }
 
 /// SW-8255: a test that is false for an item of a list names the item, and
@@ -227,10 +223,10 @@ test "may fail" := [1, 2].all odd
 #[test]
 fn a_failed_all_names_the_item_and_shows_its_comparison() {
     let dir = folder_with("items", ITEMS);
-    let shown = run(&dir, &["--no-cache"]);
+    let shown = run(&dir, &[FRESH]);
     insta::assert_snapshot!("failed_items", shown);
     // Every runner explains a failure alike.
-    assert_eq!(shown, run(&dir, &["--no-cache", "--reference"]));
+    assert_eq!(shown, run(&dir, &[FRESH, "--reference"]));
 }
 
 /// SW-8271: a test that performs `Fail` or runs partial code is explained as
@@ -278,10 +274,10 @@ test "fails" := (order "x").lines.all (n => n > 0)
 #[test]
 fn a_failed_test_that_performs_abilities_is_explained() {
     let dir = folder_with("performing", PERFORMING);
-    let shown = run(&dir, &["--no-cache"]);
+    let shown = run(&dir, &[FRESH]);
     insta::assert_snapshot!("failed_performing", shown);
     for runner in ["--reference", "--machine"] {
-        assert_eq!(shown, run(&dir, &["--no-cache", runner]), "{runner}");
+        assert_eq!(shown, run(&dir, &[FRESH, runner]), "{runner}");
     }
 }
 
@@ -321,9 +317,9 @@ test "an option" := (Some 3).all (n => n < 3)
 #[test]
 fn a_failed_test_is_followed_through_its_branches() {
     let dir = folder_with("branches", BRANCHES);
-    let shown = run(&dir, &["--no-cache"]);
+    let shown = run(&dir, &[FRESH]);
     insta::assert_snapshot!("failed_branches", shown);
-    assert_eq!(shown, run(&dir, &["--no-cache", "--reference"]));
+    assert_eq!(shown, run(&dir, &[FRESH, "--reference"]));
 }
 
 /// SW-8281: a false `∈`, `∉` or `contains` shows the item and the collection.
@@ -350,9 +346,9 @@ test "in, and more" := 2 ∈ primes ∧ 9 ∈ primes
 #[test]
 fn a_failed_membership_shows_the_collection() {
     let dir = folder_with("members", MEMBERS);
-    let shown = run(&dir, &["--no-cache"]);
+    let shown = run(&dir, &[FRESH]);
     insta::assert_snapshot!("failed_members", shown);
-    assert_eq!(shown, run(&dir, &["--no-cache", "--reference"]));
+    assert_eq!(shown, run(&dir, &[FRESH, "--reference"]));
 }
 
 /// SW-8305: a set is shown as `Set.fromList` of its items wherever it stands
@@ -376,9 +372,9 @@ test "a map in an option" := Some [(1, 2)].toMap == None
 #[test]
 fn a_set_inside_a_value_is_shown_by_its_items() {
     let dir = folder_with("sets", SETS);
-    let shown = run(&dir, &["--no-cache"]);
+    let shown = run(&dir, &[FRESH]);
     insta::assert_snapshot!("failed_sets", shown);
-    assert_eq!(shown, run(&dir, &["--no-cache", "--reference"]));
+    assert_eq!(shown, run(&dir, &[FRESH, "--reference"]));
 }
 
 /// SW-8315: two maps or sets are shown by their first entries, so where those
@@ -403,9 +399,9 @@ test "a character" := ['a', 'b'] == ['a', 'c']
 #[test]
 fn two_long_collections_say_which_entry_differs() {
     let dir = folder_with("long-collections", LONG_COLLECTIONS);
-    let shown = run(&dir, &["--no-cache"]);
+    let shown = run(&dir, &[FRESH]);
     insta::assert_snapshot!("failed_long_collections", shown);
-    assert_eq!(shown, run(&dir, &["--no-cache", "--reference"]));
+    assert_eq!(shown, run(&dir, &[FRESH, "--reference"]));
 }
 
 /// SW-3736: a failing `match` shows the comparison of the arm that ran,
@@ -442,7 +438,7 @@ test "an arm that isn't a comparison" := match parse 0 with
 #[test]
 fn a_failed_match_shows_the_comparison_of_the_arm_that_ran() {
     let dir = folder_with("matches", MATCHES);
-    let out = run(&dir, &["--no-cache"]);
+    let out = run(&dir, &[FRESH]);
     insta::assert_snapshot!("failed_matches", &out);
     let cached = run(&dir, &[]);
     let again = run(&dir, &[]);
@@ -465,7 +461,7 @@ fn floats_inside_data_print_as_literals() {
                   test \"floats\" := ([0.5, 1.5]: List Float) == [0.5, 2.5]\n\
                   test \"stops\" := [{ name = \"a\", at = 0.5 }] == [{ name = \"a\", at = 0.25 }]\n";
     let dir = folder_with("floats", source);
-    let out = run(&dir, &["--no-cache"]);
+    let out = run(&dir, &[FRESH]);
     assert!(out.contains("left:  [0.5, 1.5]"), "{out}");
     assert!(out.contains("at = 0.5"), "{out}");
     assert!(!out.contains("bits"), "{out}");
@@ -485,7 +481,7 @@ test "long and not text" := Bytes.fromNats (List.range 200 230) == Bytes.fromNat
 test "a symbol" := "start < finish ∧ finish ≤ 1440 → fine" == "é"
 "#;
     let dir = folder_with("bytes", source);
-    let out = run(&dir, &["--no-cache"]);
+    let out = run(&dir, &[FRESH]);
     for expected in [
         "body = \"\\\"free\\\"\".utf8",
         "first difference at .body[2]: 'r' vs 'u'",
@@ -527,7 +523,7 @@ test "shown alike" :=
 test "no show" := ({ owner = "ada", secret = "one" }: Plain) == { owner = "ada", secret = "two" }
 "#;
     let dir = folder_with("shows", source);
-    let out = run(&dir, &["--no-cache"]);
+    let out = run(&dir, &[FRESH]);
     for expected in [
         "left:  [ada: ***]",
         "right: [bob: ***]",
@@ -624,9 +620,9 @@ test "may fail, but is wrong" := steps (digit "3") == 4
 #[test]
 fn a_failed_partial_test_shows_its_sides() {
     let dir = folder_with("partial-parts", PARTIAL_PARTS);
-    let fast = run(&dir, &["--no-cache"]);
+    let fast = run(&dir, &[FRESH]);
     insta::assert_snapshot!("failed_partial_parts", fast);
-    assert_eq!(fast, run(&dir, &["--reference", "--no-cache"]));
+    assert_eq!(fast, run(&dir, &["--reference", FRESH]));
 }
 
 /// Computing a side of a partial test apart, for its failure, leaves the
@@ -637,11 +633,9 @@ fn a_goal_in_a_partial_test_keeps_its_type() {
                   test \"hole\" := steps 3 == ?\n";
     let dir = folder_with("partial-goal", source);
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
-        .args(["test", "t.sw", "--no-cache"])
+        .args(["test", "t.sw", FRESH])
         .current_dir(&dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     let shown = format!(
         "{}{}",
         String::from_utf8_lossy(&output.stdout),
@@ -695,7 +689,7 @@ fn tests_that_may_fail_fail_with_the_message_on_every_runner_and_from_the_cache(
 8 test(s): 3 passed, 5 failed (0 from the cache)
 ";
     for runner in ["--native", "--machine", "--reference"] {
-        assert_eq!(run(&dir, &["--no-cache", runner]), expected, "{runner}");
+        assert_eq!(run(&dir, &[FRESH, runner]), expected, "{runner}");
     }
     run(&dir, &[]);
     let cached = expected
@@ -716,9 +710,7 @@ fn checking_never_runs_a_looping_test() {
         .arg("check")
         .arg("t.sw")
         .current_dir(&dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     assert!(output.status.success(), "{output:?}");
 }
 
@@ -750,8 +742,8 @@ test "too deep" := deeper 3000000 == 0
 #[test]
 fn native_code_gives_the_machines_results_but_for_the_depth_limit_and_keeps_its_own_cache() {
     let dir = folder_with("native", NATIVE);
-    let machine = run(&dir, &["--no-cache", "--machine"]);
-    let native = run(&dir, &["--no-cache", "--native"]);
+    let machine = run(&dir, &[FRESH, "--machine"]);
+    let native = run(&dir, &[FRESH, "--native"]);
     assert!(machine.contains("1 ran out of resources"), "{machine}");
     assert!(!native.contains("ran out of resources"), "{native}");
     // Every other test has the same outcome.
@@ -767,11 +759,9 @@ fn native_code_gives_the_machines_results_but_for_the_depth_limit_and_keeps_its_
 
     // `--verbose` says what ran where, on standard error.
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
-        .args(["test", "t.sw", "--no-cache", "--native", "--verbose"])
+        .args(["test", "t.sw", FRESH, "--native", "--verbose"])
         .current_dir(&dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     let notes = String::from_utf8(output.stderr).unwrap();
     assert!(notes.contains("native: compiled 5 test(s)"), "{notes}");
     assert!(
@@ -803,8 +793,8 @@ fn native_code_gives_the_machines_results_but_for_the_depth_limit_and_keeps_its_
 fn partial_tests_run_natively() {
     let dir = folder_with("partial-native", PARTIAL);
     assert_eq!(
-        run(&dir, &["--no-cache", "--native"]),
-        run(&dir, &["--no-cache", "--machine"])
+        run(&dir, &[FRESH, "--native"]),
+        run(&dir, &[FRESH, "--machine"])
     );
 }
 
@@ -821,9 +811,7 @@ fn a_second_native_test_run_compiles_nothing() {
         let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
             .args(["test", "t.sw", "--native", "--verbose"])
             .current_dir(dir)
-            .stdin(Stdio::null())
-            .output()
-            .expect("run stitchwort");
+            .fresh_output();
         String::from_utf8(output.stderr).unwrap()
     };
     let first = notes(&dir);

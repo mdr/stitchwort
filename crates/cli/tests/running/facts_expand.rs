@@ -4,18 +4,14 @@
 //! namespaces, check again (docs/syntax.md, "byFacts").
 
 use std::path::Path;
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output};
+
+use crate::library::{FRESH, Fresh as _};
 
 use crate::common;
 
 fn output(mut command: Command, dir: &Path) -> Output {
-    command
-        .current_dir(dir)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .output()
-        .expect("start stitchwort")
+    command.current_dir(dir).fresh_output()
 }
 
 #[test]
@@ -53,7 +49,7 @@ fn facts_expansions_check_again() {
         );
         insta::assert_snapshot!(format!("{name}_text"), expanded);
 
-        let check = output(common::cli_with("check", &["--no-cache", file]), &dir);
+        let check = output(common::cli_with("check", &[FRESH, file]), &dir);
         assert!(
             check.status.success(),
             "the expansion of {file} doesn't check:\n{}{}",
@@ -114,7 +110,7 @@ theorem viaLib ∀ (t: Tag) (h: t = Red ∧ True): Good t := byFacts [goodOf]
     }
     assert!(!day.contains("byFacts"), "byFacts left:\n{day}");
 
-    let check = output(common::cli_with("check", &["--no-cache"]), &dir);
+    let check = output(common::cli_with("check", &[FRESH]), &dir);
     assert!(
         check.status.success(),
         "the project's expansion doesn't check:\n{}{}",

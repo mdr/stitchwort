@@ -1,0 +1,52 @@
+wrote WORK/Schema.sw: 1 table
+== the schema file
+-- Written by `Sql.Migrate` from 1 migration, 0001_trips.sql.
+-- Don't edit it: add a migration and write it again.
+--
+-- Checks of the database that the program can have too, on its tables:
+--   trips: |> .withCheck "times" (row => row.ended.all (ended => row.began ≤ ended))
+--   trips: |> .withCheck "both_null" (row => row.extra.all (extra => row.ends.all (ends => extra != ends)))
+--   trips: |> .withCheck "in_order" (row => row.ends.all (ends => row.starts < ends))
+--   trips: |> .withCheck "a \"name\" of its own" (row => row.starts ≥ 1 && row.starts ≤ 100 && row.shift > -5)
+--   trips.state: a type with a `Spelling` of "open" or "it's, shut"
+--   trips: |> .withCheck "titled" (row => row.title != "" && row.title != "it's \"$\" \${x}\\n")
+import Std (Bool, Sql)
+import Std.Sql.Kind (TextKind, IntegerKind, InstantKind)
+
+def Schema.current: Sql.Schema := {
+  tables = [
+    {
+      name = "trips",
+      columns = [
+        { name = "id", kind = IntegerKind, nullable = False },
+        { name = "starts", kind = IntegerKind, nullable = False },
+        { name = "ends", kind = IntegerKind, nullable = True },
+        { name = "shift", kind = IntegerKind, nullable = False },
+        { name = "extra", kind = IntegerKind, nullable = True },
+        { name = "title", kind = TextKind, nullable = False },
+        { name = "state", kind = TextKind, nullable = False },
+        { name = "began", kind = InstantKind, nullable = False },
+        { name = "ended", kind = InstantKind, nullable = True }
+      ],
+      key = ["id"],
+      unique = [],
+      references = [],
+      checks = [
+        "CHECK ((began <= ended))",
+        "CHECK ((extra <> ends))",
+        "CHECK ((starts < ends))",
+        "CHECK ((((starts >= 1) AND (starts <= 100)) AND (shift > '-5'::integer)))",
+        "CHECK (((state)::text = ANY ((ARRAY['open'::character varying, 'it''s, shut'::character varying])::text[])))",
+        "CHECK ((title > 'a'::text))",
+        "CHECK (((title <> ''::text) AND (title <> 'it''s \"$\" \${x}\\n'::text)))",
+        "CHECK (((length(title) < 80) OR (starts > 3)))"
+      ]
+    }
+  ],
+  migrations = [
+    { number = 1, file = "0001_trips.sql", hash = "cf4a84f23f4db4f5b5bae42f5ed7db704e158d6fa75f45dd75fdb36abe0682c7" }
+  ]
+}
+== the schema file and the table with the lines, checked
+checked Schema.sw
+checked declared.sw

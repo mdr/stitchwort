@@ -14,7 +14,7 @@
 //!   and may be outside it (`../../../aoc/…`).
 //! - A fenced block right after `<!-- output: ARGS -->` is what
 //!   `stitchwort ARGS` prints (standard output, then standard error), run in
-//!   `docs/guide/examples/` without the cache; `ARGS` may end in `< FILE`
+//!   `docs/guide/examples/`, only the library coming from a cache; `ARGS` may end in `< FILE`
 //!   for standard input. `<!-- generated: ARGS | FILE -->` runs
 //!   `stitchwort ARGS -o DIR` and shows `DIR/FILE`. `<!-- node: SOURCE
 //!   SCRIPT -->` builds `SOURCE` with `build --js`, and shows what `node
@@ -37,6 +37,8 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
+
+use crate::library::{FRESH, Fresh as _, RunCache};
 
 fn guide() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/guide")
@@ -64,21 +66,29 @@ fn example_filter() -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
-/// Subcommands that take `--no-cache`.
-const CACHED: [&str; 6] = ["check", "lint", "test", "run", "axioms", "build"];
+/// Subcommands that take `--cache-dir`. One that is left out keeps a cache in
+/// the examples folder, and checks the library from source while that is empty.
+const CACHED: [&str; 12] = [
+    "audit", "axioms", "build", "check", "doc", "eval", "goal", "hash", "lint", "run", "test",
+    "uses",
+];
 
 /// The result of `stitchwort ARGS` in the examples folder: whether it
 /// succeeded, and standard output followed by standard error.
 fn stitchwort(args: &[&str], stdin: Option<&str>) -> (bool, String) {
     let mut command = Command::new(env!("CARGO_BIN_EXE_stitchwort"));
-    // `--no-cache` goes before a `--`: what follows is the program's.
+    let cache = RunCache::new();
+    // The flags go before a `--`: what follows is the program's.
     let program = args.iter().position(|a| *a == "--").unwrap_or(args.len());
     command.args(&args[..program]);
     if args.first().is_some_and(|c| CACHED.contains(c)) {
-        command.arg("--no-cache");
+        command.args(cache.flags());
     }
     command.args(&args[program..]);
     command.current_dir(examples());
+    // The note that the library is being checked from source depends on the
+    // cache and the machine, and is no part of what a chapter quotes.
+    command.env("STITCHWORT_LIBRARY_NOTE", "0");
     match stdin {
         Some(file) => {
             let input = std::fs::File::open(examples().join(file)).expect("the input file");
@@ -226,6 +236,19 @@ fn snippet(target: &str) -> String {
     lines.join("\n")
 }
 
+/// The path of a folder for one build's output, not there yet: chapters run
+/// beside each other.
+fn new_folder(kind: &str) -> PathBuf {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let out = std::env::temp_dir().join(format!(
+        "stitchwort-guide-{kind}-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let _ = std::fs::remove_dir_all(&out);
+    out
+}
+
 /// What an `output` or `generated` marker shows.
 fn output(kind: &str, spec: &str) -> String {
     match kind {
@@ -239,8 +262,7 @@ fn output(kind: &str, spec: &str) -> String {
         }
         "generated" => {
             let (args, file) = spec.split_once(" | ").expect("`generated: ARGS | FILE`");
-            let out = std::env::temp_dir().join(format!("stitchwort-guide-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&out);
+            let out = new_folder("generated");
             let out_text = out.display().to_string();
             let mut args: Vec<&str> = args.split_whitespace().collect();
             args.extend(["-o", &out_text]);
@@ -259,8 +281,7 @@ fn output(kind: &str, spec: &str) -> String {
 /// SOURCE` writes (`node: SOURCE SCRIPT`); `None` without `node`.
 fn node_output(spec: &str) -> Option<String> {
     let (source, script) = spec.split_once(' ').expect("`node: SOURCE SCRIPT`");
-    let out = std::env::temp_dir().join(format!("stitchwort-guide-node-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&out);
+    let out = new_folder("node");
     let out_text = out.display().to_string();
     let (ok, printed) = stitchwort(&["build", "--js", source, "-o", &out_text], None);
     assert!(ok, "node: {spec}:\n{printed}");
@@ -384,10 +405,14 @@ fn the_guide_quotes_its_examples_and_the_compiler() {
     }
 
     let mut outputs = Vec::new();
-    let problems: Vec<String> = chapters
-        .iter()
-        .flat_map(|path| chapter(path, &mut outputs))
-        .collect();
+    let mut problems = Vec::new();
+    for (found, seen) in side_by_side(2, &chapters, |path| {
+        let mut seen = Vec::new();
+        (chapter(path, &mut seen), seen)
+    }) {
+        problems.extend(found);
+        outputs.extend(seen);
+    }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 
     // Every example that is there to fail is shown failing; a single chosen
@@ -545,6 +570,34 @@ fn the_guide_s_links_lead_somewhere() {
     );
 }
 
+/// `f` of each item, in their order, with `count` at work at a time: each
+/// worker takes the next item when it has finished one, as they take very
+/// different times.
+fn side_by_side<T: Sync, R: Send>(count: usize, items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let next = AtomicUsize::new(0);
+    let mut done: Vec<(usize, R)> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..items.len().min(count))
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut done = Vec::new();
+                    loop {
+                        let at = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(item) = items.get(at) else {
+                            return done;
+                        };
+                        done.push((at, f(item)));
+                    }
+                })
+            })
+            .collect();
+        (workers.into_iter())
+            .flat_map(|w| w.join().unwrap())
+            .collect()
+    });
+    done.sort_by_key(|(at, _)| *at);
+    done.into_iter().map(|(_, result)| result).collect()
+}
+
 /// What is wrong with one example file, if anything.
 fn example_problem(file: &str) -> Option<String> {
     // An error example may be a `?`, which is an error only under `--strict`
@@ -595,30 +648,10 @@ fn the_guide_examples_check_and_pass_their_tests() {
             named
         }
     };
-    // Each worker takes the next file when it has finished one: the examples
-    // take very different times.
-    let next = AtomicUsize::new(0);
-    let mut problems: Vec<(usize, String)> = std::thread::scope(|scope| {
-        let workers: Vec<_> = (0..files.len().min(4))
-            .map(|_| {
-                scope.spawn(|| {
-                    let mut problems = Vec::new();
-                    loop {
-                        let at = next.fetch_add(1, Ordering::Relaxed);
-                        let Some(file) = files.get(at) else {
-                            return problems;
-                        };
-                        problems.extend(example_problem(file).map(|p| (at, p)));
-                    }
-                })
-            })
-            .collect();
-        (workers.into_iter())
-            .flat_map(|w| w.join().unwrap())
-            .collect()
-    });
-    problems.sort();
-    let problems: Vec<String> = problems.into_iter().map(|(_, p)| p).collect();
+    let problems: Vec<String> = (side_by_side(4, &files, |file| example_problem(file)))
+        .into_iter()
+        .flatten()
+        .collect();
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
@@ -644,11 +677,9 @@ fn the_tutorials_check_and_pass_their_tests() {
         let name = file.file_name().unwrap().to_string_lossy().into_owned();
         for command in ["check", "test"] {
             let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
-                .args([command, &name, "--no-cache"])
+                .args([command, &name, FRESH])
                 .current_dir(&folder)
-                .stdin(Stdio::null())
-                .output()
-                .expect("run stitchwort");
+                .fresh_output();
             if !output.status.success() {
                 problems.push(format!(
                     "docs/tutorial/{name}: `stitchwort {command}` failed:\n{}{}",

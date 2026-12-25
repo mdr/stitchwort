@@ -314,7 +314,7 @@ fn conv_how(g: &Ev, a: &Value, b: &Value, how: How) -> bool {
 
 #[test]
 fn every_pair_is_compared_alike_and_the_relation_is_an_equivalence() {
-    let mut session = Session::eager();
+    let mut session = Session::with_test_library();
     session.load("equivalence.sw", PROGRAM).expect("loads");
     let g = &session.elab.ev();
     let sig = signature(
@@ -527,7 +527,7 @@ fn field_op(sig: &Sig, name: &str, x: Term) -> Term {
 
 #[test]
 fn fields_of_calls_are_compared_alike() {
-    let mut session = Session::eager();
+    let mut session = Session::with_test_library();
     session.load("fields.sw", FIELDS_PROGRAM).expect("loads");
     let g = &session.elab.ev();
     let sig = signature(
@@ -1282,7 +1282,7 @@ fn unequal(g: &Ev, pairs: &[&Wrapped]) -> Vec<String> {
 }
 
 fn with_wrapped<T>(f: impl FnOnce(&Ev, Vec<Wrapped>) -> T) -> T {
-    let mut session = Session::eager();
+    let mut session = Session::with_test_library();
     session.load("wrap.sw", WRAP_PROGRAM).expect("loads");
     let g = &session.elab.ev();
     let sig = wrap_sig(g);
@@ -1362,7 +1362,7 @@ fn wrapping_known_failure_g9() {
 /// each has theorems true by computation and rejected today, next to
 /// the same shape without the lazy form, which passes.
 fn load_probe(name: &str, source: &str) {
-    let mut session = Session::eager();
+    let mut session = Session::with_test_library();
     if let Err(diagnostics) = session.load(name, source) {
         let shown: Vec<String> = diagnostics
             .iter()
@@ -1531,7 +1531,7 @@ fn nested_sum_tells_plain_chains_apart() {
 #[test]
 fn nested_sum_plain_chains_are_compared_alike() {
     let run = || {
-        let mut session = Session::eager();
+        let mut session = Session::with_test_library();
         (session.load("chain.sw", &format!("import Std (Nat)\n\n{REP_END}"))).expect("loads");
         let g = &session.elab.ev();
         let sig = signature(g, &["Nat"], &["repEnd"]);
@@ -1610,7 +1610,7 @@ fn probe_g8_alike_number_matches() {
 /// equal to each other.
 #[test]
 fn the_relation_is_transitive_over_an_unused_argument() {
-    let mut session = Session::eager();
+    let mut session = Session::with_test_library();
     session.load("wrap.sw", WRAP_PROGRAM).expect("loads");
     let g = &session.elab.ev();
     let sig = wrap_sig(g);
@@ -1704,7 +1704,7 @@ fn g_nat(g: &Ev) -> DataId {
 /// folded.
 #[test]
 fn the_plain_evaluator_folds_nothing() {
-    let mut session = Session::eager();
+    let mut session = Session::with_test_library();
     session.load("wrap.sw", WRAP_PROGRAM).expect("loads");
     let g = &session.elab.ev();
     let sig = wrap_sig(g);
@@ -1752,7 +1752,7 @@ fn the_plain_evaluator_folds_nothing() {
 /// found different the cost doubles with each level (SW-2268, F2).
 #[test]
 fn nested_stuck_calls_of_one_definition_differ_quickly() {
-    let mut session = Session::eager();
+    let mut session = Session::with_test_library();
     session.load("pred.sw", PRED_PROGRAM).expect("loads");
     let g = &session.elab.ev();
     let pred = Term::Def(signature(g, &[], &["pred"]).defs[0].1);

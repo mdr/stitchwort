@@ -12,7 +12,9 @@
 //! Run it after a change to `consume.rs`, `opt.rs` or `time.rs`.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
+
+use crate::library::{FRESH, Fresh as _};
 
 const PROBE: &str = include_str!("copy_model/copy_model.sw");
 
@@ -41,9 +43,7 @@ fn stitchwort(dir: &Path, args: &[&str]) -> (bool, String, String) {
         .args(args)
         .args(["--color", "never"])
         .current_dir(dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort");
+        .fresh_output();
     (
         output.status.success(),
         String::from_utf8_lossy(&output.stdout).into_owned(),
@@ -54,7 +54,7 @@ fn stitchwort(dir: &Path, args: &[&str]) -> (bool, String, String) {
 /// The probe's `<case> charged N` tests as `(case, N)`, failing if one does
 /// not hold (the model charges something else than the probe says).
 fn charges(dir: &Path) -> Vec<(String, usize)> {
-    let (ok, stdout, stderr) = stitchwort(dir, &["test", "--no-cache", "probe.sw"]);
+    let (ok, stdout, stderr) = stitchwort(dir, &["test", FRESH, "probe.sw"]);
     assert!(ok, "the probe's charges don't hold:\n{stdout}\n{stderr}");
     let cases: Vec<(String, usize)> = stdout
         .lines()

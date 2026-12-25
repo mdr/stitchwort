@@ -3,7 +3,9 @@
 //! (`project.rs`).
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output};
+
+use crate::library::{FRESH, Fresh as _};
 
 const PROOFS: &str = "\
 def double (n: Nat): Nat := n + n
@@ -36,14 +38,12 @@ fn stitchwort(cwd: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .args(args)
         .current_dir(cwd)
-        .stdin(Stdio::null())
-        .output()
-        .expect("run stitchwort")
+        .fresh_output()
 }
 
 /// Runs `check args` without the caches: whether it passed, and what it said.
 fn check(cwd: &Path, args: &[&str]) -> (bool, String) {
-    let mut all = vec!["check", "--no-cache"];
+    let mut all = vec!["check", FRESH];
     all.extend_from_slice(args);
     said(&stitchwort(cwd, &all))
 }
