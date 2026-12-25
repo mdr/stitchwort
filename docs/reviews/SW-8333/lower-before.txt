@@ -1,0 +1,21 @@
+== looks for an address, a rival takes it, sets it (set)
+  not saved: error 23505 (people_email_key)
+  errors:  1 23505 
+== the same, the rival having looked first (set-looked)
+  refused by the body: taken
+  errors:  1 40001 
+== looks for an address, a rival takes it, inserts it (insert)
+  not saved: error 23505 (people_email_key)
+  errors:  1 23505 
+== the same, without looking (insert-unlooked)
+  not saved: error 23505 (people_email_key)
+  errors:  1 23505 
+== an exclusion constraint, the body looking first (exclusion)
+  not saved: error 23P01 (one_party)
+  errors:  1 23P01 
+== a row in the way that was always there, the body not looking (stays)
+  not saved: error 23505 (people_email_key)
+  errors:  1 23505 
+== a unique column checked only at COMMIT (set-late)
+  not saved: error 23505 (people_email_key)
+  errors:  1 23505 

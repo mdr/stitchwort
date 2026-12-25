@@ -39,6 +39,7 @@ def noted (): {Sql (), Net, Clock, Fail} Text :=
 
 def script: List Net.Exchange := [
   Postgres.Tests.hello,
+  ..Sql.Tests.connected,
   Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
   Postgres.Tests.hears Postgres.Tests.insert Postgres.Tests.inserted,
   Postgres.Tests.hears ["COMMIT"] (Postgres.Tests.conflict Idle),

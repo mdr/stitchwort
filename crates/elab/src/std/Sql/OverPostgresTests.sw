@@ -1,6 +1,6 @@
 import Sql.Kind (IntegerKind)
 import Sql.Answer (Cells)
-import Sql.Live.Verdict (Conflict, Clash, Stays)
+import Postgres.Verdict (Conflict, Clash, Stays)
 import Sql.Clash (Taken, CantHold, NotMade, Missing, StillUsed)
 import Sql.Way (Kept)
 import Sql.Wrong (Unreadable)
