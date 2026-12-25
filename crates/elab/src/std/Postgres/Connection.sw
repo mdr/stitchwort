@@ -24,6 +24,7 @@ import Postgres.Failure (
 import Postgres.Attempt (Returned, Refusing, Stopped)
 import Postgres.Ended (Saved, Declined, NotSaved, NobodyKnows)
 import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
+import Postgres.Verdict (Conflict, Clash, Stays)
 
 --| A connection to a PostgreSQL server over [`Net`]: connecting and
 --| signing in, statements, transactions that run again on a conflict, and
@@ -651,6 +652,33 @@ def Postgres.Failure.isConflict: Postgres.Failure → Bool
   | StatementRefused error => error.isConflict
   | _ => False
 
+--| What a failure inside a transaction says of running it again.
+type Postgres.Verdict =
+  | Conflict -- a conflict with another transaction: it may go through the next time, however many there were
+  | Clash -- a constraint refused a row, for one that this transaction may not see: a run again sees it, and if it was there to be seen it refuses each time
+  | Stays -- nothing that a run again would change; a lost connection is asked about apart
+
+--| The failure's [`Postgres.Verdict`], by its code alone. A unique
+--| (23505) or an exclusion constraint (23P01) refuses a row for one that
+--| the transaction can't see, if the other transaction hadn't looked for
+--| it first (then it is a 40001), and PostgreSQL doesn't say whether it
+--| could be seen.
+-- docs/reviews/SW-8278 and SW-8333 have the runs.
+def Postgres.Failure.verdict: Postgres.Failure → Postgres.Verdict
+  | StatementRefused error =>
+    if error.isConflict then Conflict
+    else if error.code == "23505" ∨ error.code == "23P01" then Clash
+    else Stays
+  | _ => Stays
+
+--| Whether to run a transaction again after a [`Postgres.Verdict`]
+--| `Clash` or a lost connection, with `left` tries left, when `doubts`
+--| runs have ended so before: three may in all, whatever the tries. A
+--| clash that stays costs each of them, and a server that hangs costs
+--| `replyWithin` each time. The last is told as it is, with the
+--| constraint's name.
+def Postgres.Connection.worthAnother (doubts left: Nat): Bool := doubts < 2 ∧ 0 < left
+
 --| Whether the failure is the connection itself going: found closed, or
 --| lost under a write. Inside a transaction whose `COMMIT` was not yet
 --| sent the server then rolls it back, so nothing of it was saved and it
@@ -697,18 +725,26 @@ def Postgres.Connection.closing (connection: Postgres.Connection) (queries: List
       if failure.isConflict then (Again, after.rolledBack) else (Unsaved failure, after.rolledBack)
 
 --| `body` as one transaction, with `left` tries left of `tries`.
+--| `doubts` counts the runs that a constraint refused
+--| ([`Postgres.Connection.worthAnother`]).
 def Postgres.Connection.rerunning (connection: Postgres.Connection)
-    (tries: Nat) (body: () → {Postgres.Asking, Throw r} a):
+    (tries doubts: Nat) (body: () → {Postgres.Asking, Throw r} a):
     (left: Nat) → {Net, Clock} (Postgres.Ended r a, Postgres.Connection)
   | Zero => (NotSaved (Conflicts tries), connection)
   | Succ left =>
     let ran := connection.attempt body
+    let refused := (failure: Postgres.Failure) (link: Postgres.Connection) =>
+      match failure.verdict with
+        | Conflict => link.rerunning tries doubts body left
+        | Clash if Postgres.Connection.worthAnother doubts left => link.rerunning tries (doubts + 1) body left
+        | _ => (NotSaved failure, link)
     let ending :=
       (queries: List Postgres.Query) (saved: Postgres.Ended r a) (lost: Postgres.Lost → Postgres.Ended r a) =>
         match ran.connection.closing queries with
           | (Committed, after) => (saved, after)
-          | (Again, after) => after.rerunning tries body left
-          | (Unsaved why, after) => (NotSaved why, after)
+          | (Again, after) => after.rerunning tries doubts body left
+          -- It may be a constraint checked only at `COMMIT`.
+          | (Unsaved why, after) => refused why after
           | (Unanswered why, after) => (lost why, after)
     match ran.attempt with
       | Returned value =>
@@ -717,14 +753,14 @@ def Postgres.Connection.rerunning (connection: Postgres.Connection)
       | Refusing refusal =>
         if ran.begun then ending Postgres.Connection.declining (Declined refusal) (why => NotSaved (Lost why))
         else (Declined refusal, ran.connection)
-      | Stopped failure =>
-        if failure.isConflict then ran.connection.rolledBack.rerunning tries body left
-        else (NotSaved failure, ran.connection.rolledBack)
+      | Stopped failure => refused failure ran.connection.rolledBack
 
 --| Runs `body` as one serializable transaction, and runs it again from
 --| its beginning, up to `tries` times in all, when the server takes it
 --| back for a conflict with another transaction (SQLSTATE 40001, or a
---| deadlock, 40P01), at a statement or at `COMMIT`.
+--| deadlock, 40P01), at a statement or at `COMMIT`. A unique or an
+--| exclusion constraint's error may be such a conflict too, and is run
+--| again twice at most (below).
 --|
 --|   import Std (Clock, Net, Postgres, Throw)
 --|   import Std.Postgres.Ended (Saved, Declined, NotSaved, NobodyKnows)
@@ -754,9 +790,9 @@ def Postgres.Connection.rerunning (connection: Postgres.Connection)
 --|   once that commit succeeds; a conflict there runs it again, and it
 --|   may then not refuse.
 --| - `NotSaved why`: nothing was saved. A statement the server refused for
---|   any other reason ends the transaction so (the body is not resumed,
---|   and it is not run again), as do `tries` conflicts in a row, and a
---|   connection lost before `COMMIT` was sent, which is then closed.
+--|   a reason that isn't above ends the transaction so (the body is not
+--|   resumed, and it is not run again), as do `tries` conflicts in a row,
+--|   and a connection lost before `COMMIT` was sent, which is then closed.
 --| - `NobodyKnows why`: the connection was lost after `COMMIT` was sent and
 --|   before its answer. It may have been saved or not; it is never run
 --|   again.
@@ -767,13 +803,23 @@ def Postgres.Connection.rerunning (connection: Postgres.Connection)
 --| and on small tables often is: don't tune `tries` on a test's tables.
 --|
 --| A unique value already taken is asked for, not caught: `insert … on
---| conflict do nothing returning …` gives no row back. A 23505 that
---| arrives anyway ends the transaction as `NotSaved`.
+--| conflict do nothing returning …` gives no row back. A 23505 (or an
+--| exclusion constraint's 23P01) arrives anyway when an update or a plain
+--| insert meets a row that another transaction saved without looking
+--| first, even if this one looked and saw none. The next run sees that
+--| row, so the body runs again, and can refuse. If the row was there all
+--| along, or the body doesn't look, each run is refused, and PostgreSQL
+--| doesn't say which it was; so three runs in all may end so, whatever
+--| `tries` says, and the last is `NotSaved` with the constraint's name.
+--|
+--| A run again follows at once, with no wait between. ([`Sql.overPostgres`]
+--| waits a little from the third conflict on, for which it draws random
+--| bytes; this row has no `Entropy`.)
 --|
 --| A transaction inside another is [`Postgres.inner`]. The connection
 --| must be idle: with a transaction open on it (by a `BEGIN` sent by
 --| hand) the answer is `NotSaved (OutOfTurn …)`.
--- docs/reviews/serializable-rerun.md, rules 1 to 9.
+-- docs/reviews/serializable-rerun.md, rules 1 to 9, and docs/reviews/SW-8333.
 def Postgres.Connection.transaction (connection: Postgres.Connection)
     (tries: Nat) (body: () → {Postgres.Asking, Throw r} a):
     {Net, Clock} (Postgres.Ended r a, Postgres.Connection) :=
@@ -782,7 +828,7 @@ def Postgres.Connection.transaction (connection: Postgres.Connection)
   else
     match connection.look 10 with
       | (Err failure, after) => (NotSaved failure, after)
-      | (Ok _, after) => after.rerunning tries body tries
+      | (Ok _, after) => after.rerunning tries 0 body tries
 
 --| A transaction inside a transaction's body: it joins the outer one as
 --| a savepoint. Its value is `Ok`; a refusal it throws takes back its own

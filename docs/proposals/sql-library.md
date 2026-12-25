@@ -897,7 +897,8 @@ between the handler and the transaction is, on a run again, as it was at
 thing its arm does, so a finished transaction leaves nothing behind.
 
 **One copy of the rules.** What decides lives in `Postgres/Connection.sw`
-and both loops call it: `Postgres.Failure.isConflict`,
+and both loops call it: `Postgres.Failure.isConflict` and `verdict`,
+`Postgres.Connection.worthAnother`,
 `Postgres.Connection.opening`, `saving`, `declining`, and
 `Postgres.Connection.closing`, which sends an ending and says `Committed`,
 `Again`, `Unsaved why` or `Unanswered why`. `Postgres.Connection.rerunning`

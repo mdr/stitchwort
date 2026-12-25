@@ -64,9 +64,9 @@ Rules an implementer can follow. `Sql.rerunning` and `Sql.attempt` in
    `Throw` is refused, so the library needs a second entry point for
    transactions that never refuse.
 3. **The handler reads every answer before the body does.** On SQLSTATE
-   40001 or 40P01, at any statement, it does not resume the body: the rest
-   of the body is dropped. So a body can't swallow the error and carry on,
-   and needn't know the codes exist. If the block is still open and failed
+   40001 or 40P01 (or a constraint's error, rule 8), at any statement, it
+   does not resume the body: the rest of the body is dropped. So a body can't
+   swallow the error and carry on, and needn't know the codes exist. If the block is still open and failed
    (ReadyForQuery says `E`), send `ROLLBACK`; then run the body again from
    its beginning, on the same connection, with a new `BEGIN`.
 4. **A value leaves only when `COMMIT` is answered `COMMIT`.** A 40001 on
@@ -80,16 +80,24 @@ Rules an implementer can follow. `Sql.rerunning` and `Sql.attempt` in
    may then not refuse. Send the two in one write (the probe uses two).
 6. **Never run again**: a `COMMIT` whose answer didn't come (a `Fail`,
    "nobody knows whether the transaction was saved", 08007); a `Fail` from
-   the body; any other error. A connection lost *before* `COMMIT` was sent
-   saved nothing, and may be run again as a try (the session probe does so
-   for a first statement only).
+   the body; any other error than those of rules 3 and 8. A connection lost
+   *before* `COMMIT` was sent saved nothing, and may be run again as a try
+   (the session probe does so for a first statement only).
 7. **A limit on tries**, the caller's number. At the limit: a `Fail` that
    says so; nothing was saved. A service should answer it 503, not 500.
 8. **A clash is asked for, not caught.** Inside a transaction an insert that
    may clash is `insert … on conflict do nothing returning …`: no row back
    means taken, by a row this transaction can see. Not a savepoint and a
-   caught 23505. A 23505 that arrives anyway (a deferred constraint at
-   `COMMIT`, or SQL the program wrote) is a `Fail`.
+   caught 23505. A 23505 can arrive anyway: for an update, a plain insert or
+   a deferred constraint at `COMMIT`, when the other transaction saved its
+   row without looking first. So can an exclusion constraint's 23P01. The
+   error doesn't say whether this transaction could see the row. So it takes
+   the transaction back and runs the body again, which then sees the row; at
+   most three runs end so, and the last is told as it is, with the
+   constraint's name, since a row that was always there refuses every run.
+   *(Changed on 25 Dec 2026: this rule said a `Fail` at once. The runs are
+   in SW-8278 for `Sql.overPostgres`, and in SW-8333 for
+   `Postgres.Connection.transaction`.)*
 9. **A transaction inside a body joins the outer one** as a savepoint. A
    conflict inside it re-runs the *outermost* body: the outer handler sees
    the answer first and drops everything, the inner handler included. The
