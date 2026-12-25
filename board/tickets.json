@@ -84785,7 +84785,7 @@
     {
       "id": 8396,
       "title": "A handler proved directly with cases still shows List.head (List.filter …) in the way to a case",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84797,7 +84797,8 @@
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": [
-        "51d7c59e6f"
+        "51d7c59e6f",
+        "264b55ffe2"
       ]
     },
     {
@@ -85972,7 +85973,7 @@
     {
       "id": 8463,
       "title": "OpenAPI: a Json.Replace field is said to allow null, though it is refused, and a patch field's schema is one anyOf inside another",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85984,7 +85985,8 @@
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": [
-        "dada5f3b62"
+        "dada5f3b62",
+        "264b55ffe2"
       ]
     },
     {
@@ -86009,7 +86011,7 @@
     {
       "id": 8465,
       "title": "Option (Option T) := None in a marked type is written as null or [x], and without the default as null or x: say so or make them agree",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86021,7 +86023,8 @@
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": [
-        "2a767a69a5"
+        "2a767a69a5",
+        "264b55ffe2"
       ]
     },
     {
@@ -86097,7 +86100,7 @@
     {
       "id": 8470,
       "title": "Chapter 13's desk answers 401 without www-authenticate, which RFC 9110 requires: a 403 may be right, as it has a header of its own",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86109,7 +86112,8 @@
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": [
-        "282f77ab57"
+        "282f77ab57",
+        "264b55ffe2"
       ]
     },
     {
@@ -86374,7 +86378,7 @@
     {
       "id": 8486,
       "title": "Sql.Table.setKeyed, addKeyed and their like could drop .id (Sql.is id), as Enforced's laws did in SW-8473",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86386,7 +86390,8 @@
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": [
-        "7ce13e66f4"
+        "7ce13e66f4",
+        "264b55ffe2"
       ]
     },
     {
@@ -86408,7 +86413,7 @@
     {
       "id": 8488,
       "title": "Two reads of one row inside a transaction can't be shown to agree by cases: a lemma in std",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86420,7 +86425,8 @@
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": [
-        "4369d9bcf0"
+        "4369d9bcf0",
+        "264b55ffe2"
       ]
     },
     {
@@ -86474,7 +86480,7 @@
     {
       "id": 8492,
       "title": "The stack a 40-deep nested cases needs has grown: the 16 KiB margin under the browser's limit is gone (nesting::nested_cases_of_arithmetic_disjunctions_keep_16_kib_under_webkits_guard fails)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86485,7 +86491,9 @@
       "body": "Found by Overmind on batch 66, 25 Dec; also on a build from main 12e6805d71, so older. The tests at the real limit (192 KiB) and with 2 KiB to spare pass. task stack:peak on nested_cases_program(40): find the frames that grew, put rare parts out of line.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "264b55ffe2"
+      ]
     },
     {
       "id": 8493,
@@ -86570,7 +86578,7 @@
     {
       "id": 8498,
       "title": "OpenAPI and Json.outline may not list the words of a Map's keys made by a Spelling; the error about such a key shows two ways to write it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86583,13 +86591,14 @@
       "updated": "2026-12-25",
       "commits": [
         "8b18f4ee95",
-        "bff144a2b3"
+        "bff144a2b3",
+        "264b55ffe2"
       ]
     },
     {
       "id": 8499,
       "title": "auto and byFacts don't get what a let-else learned when the goal doesn't mention the matched expression: needs n auto below let True := n < 5",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86601,7 +86610,8 @@
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": [
-        "1d49010d72"
+        "1d49010d72",
+        "264b55ffe2"
       ]
     },
     {
@@ -86623,7 +86633,7 @@
     {
       "id": 8501,
       "title": "Full test run, all tier and heavy set, on Speedwell overnight 25-26 Dec (D4237, yes)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86634,7 +86644,9 @@
       "body": "Matt, 25 Dec 2026: D4237 yes. From one fixed commit after batches 67 and 68, no lanes beside it. test:all with a 4 h stop, then test:all:heavy with a 4 h stop. File every failure; morning report says which are real. Last full run: 11 Dec (Overmind, without the heavy set).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "264b55ffe2"
+      ]
     },
     {
       "id": 8502,
