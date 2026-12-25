@@ -1,6 +1,6 @@
 -- Chapter 14: a bicycle workshop's service with a database. Its tables,
 -- queries and writes, tested on a model with no database; its handlers
--- and routes; and a rule proved about every request.
+-- and routes. Chapter 15: a rule proved about every request.
 import Std (
   Bool,
   Clock,
