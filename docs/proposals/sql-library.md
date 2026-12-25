@@ -752,13 +752,17 @@ Every result type has `read: List Sql.Cell → Result row Sql.Unread`, as
   row twice (`Sql.Ordered Depot Parcel Parcel`: what is ordered, and
   what is answered). What is sent is the same text as before.
 - `Sql.Choice row out` is a `Sql.Shape` with each value's SQL: `{
-  columns: List Text, shape: Sql.Shape row out }`, begun with
+  columns, shape: Sql.Shape row out }`, begun with
   `Sql.Choice.of make` and given values with `.with expr`, as a table's
   shape is begun with `Sql.Shape.of make` and given columns with
   `.with column`. `Sql.Shape` itself is unchanged. `Sql.Expr row a` is
-  `{ text, column }`: a `Sql.Column` of the row (for a join's side, of
+  `{ said, column }`: a `Sql.Column` of the row (for a join's side, of
   the pair) with the SQL that names it, so one reader and one law
-  serve a table's columns and chosen ones.
+  serve a table's columns and chosen ones. The SQL is a function of how
+  the statement writes a field's column (`Sql.From`'s `naming`), since
+  the field `due` is `"due"` of a table's row and `left.due` is
+  `"l"."due"` of a join's; so are a `Sql.Choice`'s `columns`, and the
+  `said` of a `Sql.Order` and a `Sql.Total` (SW-8307).
 - A total keeps the stored type its cell is read by (`stored`), in
   place of a reading function, so the law of a stored type is a total's
   too.
