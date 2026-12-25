@@ -1,0 +1,8 @@
+import Std (
+  Fail,
+  List,
+  Text
+
+def first (xs: List Text): {Fail} Text := Fail.fail "none"
+def second (xs: List Text): {Fail} Text := first xs
+def third (xs: List Text): {Fail} Text := second xs

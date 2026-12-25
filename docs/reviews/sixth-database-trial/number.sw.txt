@@ -1,0 +1,15 @@
+import Std (Eq, Fail, List, Nat, Option, Sql, Throw, Text, Bool)
+
+@[sql]
+type Job = { id: Nat, done: Bool, after: Nat }
+type Shop = { jobs: List Job }
+def Jobs.table: Sql.Table Shop Job := Sql.table .jobs (key := .id) |> .withMade .id
+def byId (id: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs .id id
+def finish (id: Nat): Sql.Write Shop := Jobs.table.set [Sql.to .done True] .id (Sql.is id)
+def newJob (after: Nat) (other: Job): Sql.Add Shop := Jobs.table.add (id => { id, done = False, after })
+def meant (other: Job) (id: Nat): Job := { id, done = False, after = other.id }
+
+theorem added ∀ (shop left: Shop) (after: Nat) (others: List Job) (keys: List Nat)
+    (allowed: Sql.Add.AllowsAll (others.map (newJob after)) shop (Ok (keys, left))):
+    Sql.Add.AllowsAll (others.map (other => Jobs.table.add (meant other))) shop (Ok (keys, left)) :=
+  allowed
