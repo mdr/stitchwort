@@ -1,5 +1,5 @@
 {
-  "next": 8367,
+  "next": 8370,
   "tickets": [
     {
       "id": 47,
@@ -82337,7 +82337,7 @@
     {
       "id": 8257,
       "title": "Handler removal blows up from 8 abilities: about twice the time per ability until a cap is hit, then handlers stay in the program (63 at 8 abilities, 100 at 9)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -82350,7 +82350,8 @@
       "updated": "2026-12-25",
       "commits": [
         "ae5df0c3c7",
-        "da56f60bdc"
+        "da56f60bdc",
+        "918eb552d8"
       ]
     },
     {
@@ -83128,7 +83129,7 @@
     {
       "id": 8303,
       "title": "L-SPLIT-TRANSACTION forgets a real read captured by a computation that also reads on a model, so a later real write that rests on it isn't reported",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83139,7 +83140,9 @@
       "body": "From SW-8284.\n\nOn lane/SW-8341, for batch 60. Model result: Opus, worked, 50 min for both (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "918eb552d8"
+      ]
     },
     {
       "id": 8304,
@@ -83374,7 +83377,7 @@
     {
       "id": 8317,
       "title": "The model's two orders miss some: a handler proved for every Sql.Way may still get, from a database, a tied row between the first and the last, so a false rule can be proved",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -83512,7 +83515,7 @@
     {
       "id": 8325,
       "title": "rewrite with a type or proof argument in its rule runs far past its budget on a large body: 47 s of CPU and not finished",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83523,12 +83526,14 @@
       "body": "From SW-8297's review (otherType in s2.sw, kept in keep-8297); the old compiler does it too.\n\n52b2d29caf, in batch 60: a place is tested before it's copied; 24,000 terms in 1.5 s of CPU where it never ended. Model result: Opus, worked, 55 min for two tickets (est. 70).",
       "created": "2026-12-24",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "918eb552d8"
+      ]
     },
     {
       "id": 8326,
       "title": "After an error in a proof about a handler the check goes on for minutes before it says it: one wrong column took 9 minutes, the same mistake in a small file 0.8 s",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -83536,7 +83541,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Fourth trial (SW-8316), finding 1. The declaration is elaborated again after the error (progress.rs, retry_note) with the whole budget. Programs kept in keep-trial-4/breaks and small/handler.sw.\n\n3f314ce56d, dca3d268e1 on lane/SW-8326: refusals of 7 to 12 min take 14 to 55 s; correct proofs cost the same. A failed arm is remembered (known_arms.rs) with all its check read, and used only in a way that is undone if it fails. Model result: Opus, worked, 110 min (est. 75). To be joined with SW-8340 by its author; a fresh reader has it from about 02:05.\n\nA fresh reader (Opus, 18 min) found an accepted program refused: a rewrite's second try is limited by what the first took, which is now less. Back with its author at 02:25.",
+      "body": "Fourth trial (SW-8316), finding 1. The declaration is elaborated again after the error (progress.rs, retry_note) with the whole budget. Programs kept in keep-trial-4/breaks and small/handler.sw.\n\n3f314ce56d, dca3d268e1 on lane/SW-8326: refusals of 7 to 12 min take 14 to 55 s; correct proofs cost the same. A failed arm is remembered (known_arms.rs) with all its check read, and used only in a way that is undone if it fails. Model result: Opus, worked, 110 min (est. 75). To be joined with SW-8340 by its author; a fresh reader has it from about 02:05.\n\nA fresh reader (Opus, 18 min) found an accepted program refused: a rewrite's second try is limited by what the first took, which is now less. Back with its author at 02:25.\n\ncff2ba29a0, in batch 61, without SW-8340 (the join is kept as lane/SW-8326-joined a000e37462). Model result: Opus, worked, needed one fix from its fresh reader (a rewrite's second-try limit).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -83544,7 +83549,7 @@
     {
       "id": 8327,
       "title": "A handler that only reads, in a transaction, still runs out in the guide's two-line proof (E-REWRITE-BUDGET), and no note leads to Sql.Steps: a law that a program which only reads keeps every rule",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83555,12 +83560,14 @@
       "body": "Fourth trial (SW-8316), finding 3: small/i1.sw, 36 lines, on a compiler with SW-8297.\n\nOn lane/SW-8327, in batch 60. Model result: Opus, worked, 90 min for both (est. 90). The fourth trial's rules file: 327 lines to 279, its lemmas about seats 42 to 5.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "918eb552d8"
+      ]
     },
     {
       "id": 8328,
       "title": "Nothing says what a total means in a proof: laws for sumOrZero, sum, count and max over the rows, and how they change under add, set and delete; a worked rule about a sum in chapter 14",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83571,12 +83578,14 @@
       "body": "Fourth trial (SW-8316), finding 4: the newcomer wrote four inductions of their own.\n\nOn lane/SW-8327, in batch 60. Model result: Opus, worked, 90 min for both (est. 90). The fourth trial's rules file: 327 lines to 279, its lemmas about seats 42 to 5.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "918eb552d8"
+      ]
     },
     {
       "id": 8329,
       "title": "Transactions that conflict are tried again at once and three times only: with two copies 8 of 720 requests ran out; wait a random moment between tries, more tries, and say tries in the log line",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83587,12 +83596,14 @@
       "body": "Fourth trial (SW-8316), finding 2: none in 1,080 with tries := 10. Sql.overPostgres has Clock and Entropy already. After SW-8278, which works in the same lines.\n\n7420407da4 (Overmind), in batch 60. Model result: Opus, worked. Matt's to know with concurrency: one request at a time in each copy, so a wait or any slow request holds up the rest (a GET of 2 to 3 ms took up to 300 ms).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "918eb552d8"
+      ]
     },
     {
       "id": 8330,
       "title": "The guide on clocks and transactions: times don't come in the order of the transactions, so a hold that expires can be sold twice; the ticket shop's design as the example",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83603,12 +83614,14 @@
       "body": "Fourth trial (SW-8316): 13 seats of 10 sold by the obvious design. Also chapter 14: Http.Test.to for a path with a number in it, and what a read found as a theorem of its own.\n\nae0ef59b75 (Overmind), in batch 60. Model result: Opus, worked; stopped at its time limit, the last checks run by Overmind.\n\nTried on PostgreSQL (lane/SW-8351, docs/reviews/SW-8330): with 0 to 20 ms between clock and transaction, the design by the clock had over 2 seats held or sold in 43 of 400 rounds and sold 3 of 2 in 27; with the holds given up first 0 of 400. Without the wait neither failed in 400.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "918eb552d8"
+      ]
     },
     {
       "id": 8331,
       "title": "Small gaps from the fourth trial: Duration.ofMinutes; search 'Sql.Total' is E-ARITY where a list of what mentions it is wanted; Sql.StepsWithClock.forEachThen used inside a transaction names neither side",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83619,7 +83632,9 @@
       "body": "SW-8316.\n\nae0ef59b75 (Overmind), in batch 60. Model result: Opus, worked; stopped at its time limit, the last checks run by Overmind.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "918eb552d8"
+      ]
     },
     {
       "id": 8332,
@@ -83688,7 +83703,7 @@
     {
       "id": 8336,
       "title": "Chapter 14 read as a whole: it has grown by a sentence from every lane; an order a newcomer can follow, what to cut, what belongs in a reference or a chapter of its own",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83699,12 +83714,14 @@
       "body": "The orchestrator's, 25 Dec 2026. A plan first (docs/reviews), carried out once the lanes that touch the chapter are merged (SW-8328, SW-8330, SW-8309).\n\nThe plan: docs/reviews/SW-8336-chapter-14.md. The orchestrator's call: two chapters (14 the service, 15 a rule about every request), in the plan's three commits, once SW-8328, SW-8330 and SW-8309 are merged. Plan: Opus, worked, 6 min (est. 25).\n\nFor the split, once SW-8329 is merged: chapter 14 says \"`overPostgres` then runs the body again from its beginning, 10 times in all at most unless you give `tries`. From the third conflict on it first waits a few milliseconds, 78 at most in all, and this copy of the service answers nobody else meanwhile. A refusal that may not be a conflict, or a lost connection, is tried three times at most.\" The log example says 10 times and has a new ending: take the line from a run.\n\nfb8a45f99a, in batch 60. Model result: Opus, worked, 10 min (est. 40). Chapter 14 is about 6,200 words, 15 about 2,750; one fact lost on purpose: why (shop => Sound shop) and not Sound.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "918eb552d8"
+      ]
     },
     {
       "id": 8337,
       "title": "Sql.Table.setKeyed .id (Sql.is id) done, the guide's one-line key proof, is refused (E-TYPE-MISMATCH) for a write set [Sql.to .done True] unless [changes := …] is named: std or inference",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -83712,7 +83729,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "docs/reviews/SW-8336/set-keyed-refused.sw.txt and set-keyed-named.sw.txt. Fix the library or the inference, not only the guide.\n\nOvermind's finding: the elaborator's. Unifying two calls whose arguments unify is dropped when their unfoldings don't meet because of the unknown (unify/calls.rs, same_calls and Task::Fill, SW-5454). A lane of its own, a fresh reader before the merge.",
+      "body": "docs/reviews/SW-8336/set-keyed-refused.sw.txt and set-keyed-named.sw.txt. Fix the library or the inference, not only the guide.\n\nOvermind's finding: the elaborator's. Unifying two calls whose arguments unify is dropped when their unfoldings don't meet because of the unknown (unify/calls.rs, same_calls and Task::Fill, SW-5454). A lane of its own, a fresh reader before the merge.\n\nParked by the orchestrator, 25 Dec: lane/SW-8337 0b9a55b499, note in docs/reviews/SW-8337.md there. It works for setKeyed and setSaved without [changes := …] by checking a refused body once more; waits until there is one shared second check (SW-8340). Left: the law as an equation still refused; mismatches from check/apply.rs and queued comparisons not reached; a note set outside a body stays until Decl::reset and Elaborator::mark panics on a leftover one (unchecked). Model result: Opus, worked, parked.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -83720,7 +83737,7 @@
     {
       "id": 8338,
       "title": "The guide: SQL text's list leaves out distinct on, union all, nulls first/last and for update skip locked; chapter 13's last bullet says a fact about every answer isn't possible, and its own section proves one",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83731,12 +83748,14 @@
       "body": "From SW-8336; done with the split of chapter 14.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "918eb552d8"
+      ]
     },
     {
       "id": 8339,
       "title": "Sql.everyOrder tries one given way for all requests: a way for each request, so that a test meets different row orders",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -83768,7 +83787,7 @@
     {
       "id": 8341,
       "title": "n <= 5 && small (arithmetic), where the proof needs the left side, is refused: expected n ≤ 5, but this has type Unit",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83779,12 +83798,14 @@
       "body": "l1.sw and l2.sw of the review of SW-8291, kept in keep-8291.\n\nOn lane/SW-8341, for batch 60. Model result: Opus, worked, 50 min for both (est. 60).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "918eb552d8"
+      ]
     },
     {
       "id": 8342,
       "title": "A partitioned table passes the start checks by itself: it answers as the model does; its columns, key, unique columns and references compared as a plain table's, and its partitions not taken for children",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83795,12 +83816,14 @@
       "body": "From SW-8277: today 'not as a plain table' stops it; accepted, no doubles, and a taken key is a 409. D4231 says ordinary partitions don't stop the start.\n\nfe966ebbab (Overmind), in batch 60. Model result: Opus, worked.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "918eb552d8"
+      ]
     },
     {
       "id": 8343,
       "title": "The schema command: a generated column made by the program's own migration goes in as an ordinary one, and following the start's advice leads to another stop; a child table goes in without a warning",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83811,7 +83834,9 @@
       "body": "From SW-8277.\n\nProvisional (25 Dec): the schema command leaves a generated column out and says so, as for a domain's.\n\nfe966ebbab (Overmind), in batch 60. Model result: Opus, worked.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "918eb552d8"
+      ]
     },
     {
       "id": 8344,
@@ -83832,7 +83857,7 @@
     {
       "id": 8345,
       "title": "The guard against deciding by an error's words doesn't scan crates/lsp (lib.rs:6189), and can't see codes that have no kind (E-TYPE-MISMATCH, E-REFL, E-UNFINISHED, E-REWRITE-MOTIVE)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -83848,7 +83873,7 @@
     {
       "id": 8346,
       "title": "L-IF-NAME-UNUSED says nothing uses h in if h: p n then byFacts else byFacts, though byFacts reads it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -83856,7 +83881,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8340. The proof still checks without the name.",
+      "body": "From SW-8340. The proof still checks without the name.\n\ne1e0b98278, in batch 61: the hint stays and its words are true.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -83864,7 +83889,7 @@
     {
       "id": 8347,
       "title": "cases on a handler that writes, where Sql.OnlyReads is to be proved, ends in a budget error: name the write; and a budget that runs out inside cases then t says 'it split on 0' and not which part ran out",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -83872,7 +83897,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8327 and SW-8328. ",
+      "body": "From SW-8327 and SW-8328. \n\nf830be7e06, in batch 61; the orchestrator put the message's own computing aside (Budget::aside), so a proof near the step limit isn't refused by it. Model result: Opus, worked, 63 min with SW-8346 (est. 50).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -83928,7 +83953,7 @@
     {
       "id": 8351,
       "title": "A delete on the model is never Taken when the table's keys are distinct: a law, so a handler that ignores save's answer needs no branch for it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -83936,7 +83961,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8330. See what else a write can't answer under Keyed: a set of an unkeyed, not unique column too.",
+      "body": "From SW-8330. See what else a write can't answer under Keyed: a set of an unkeyed, not unique column too.\n\n980961fdb6, in batch 61. Six theorems in Sql/KeyedWrites.sw, read by the orchestrator. theatre.sw keeps its proof. Model result: Opus (Overmind), worked.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -84008,7 +84033,7 @@
     {
       "id": 8356,
       "title": "arithmetic and byFacts on the right of && don't say that the left says nothing (n == 5, a negated test, a named condition); E-AUTO-STUCK already does",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84019,12 +84044,14 @@
       "body": "From SW-8341.\n\n17feb8d14c, in batch 60. Model result: Opus, worked, 33 min for this and the study of SW-8355 (est. 60).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "918eb552d8"
+      ]
     },
     {
       "id": 8357,
       "title": "The start check and foreign keys: a NOT ENFORCED one (PostgreSQL 18) isn't looked at, and a reference to one partition is noted as one to the whole table",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84032,7 +84059,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8342. A NOT ENFORCED key that the schema has makes the model refuse what the database saves: a stop, probably.",
+      "body": "From SW-8342. A NOT ENFORCED key that the schema has makes the model refuse what the database saves: a stop, probably.\n\n5004ff8aac, in batch 61. Tried on PostgreSQL 18.6: a reference of the schema's that is NOT ENFORCED or NOT VALID stops the start (a provisional call under D4231's rule: no state of the model has a row that points at nothing); a check is a note. Model result: Opus, worked, 30 min for three tickets (est. 45).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -84040,7 +84067,7 @@
     {
       "id": 8358,
       "title": "For a unique constraint over a generated column the start advises .withUnique, which no table value can say; only the schema command says why",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84072,7 +84099,7 @@
     {
       "id": 8360,
       "title": "search 'Sql.Total' lists the internal iso second: internal helpers go last or not at all",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -84168,7 +84195,7 @@
     {
       "id": 8366,
       "title": "Guide links: two in 10-proofs.md point to a heading of syntax.md that has changed; a link check for every guide page in guide.rs",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84177,6 +84204,54 @@
       ],
       "epic": "docs-tutorials",
       "body": "From SW-8336: 10-proofs.md 1397 and 1453, syntax.md#logic-notation-in--and-exists. Its script found 264 links in 16 files, 2 broken.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8367,
+      "title": "A bare if on a Bool condition (a < b ∨ b < a) does give its branches the fact when they need it: docs/syntax.md and L-IF-NAME-UNUSED.md say not, and the lint is too quiet on arithmetic [h] there",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8346; boolRead in lint-if-name-not-firing.sw. The hint also fires where a branch is still ?, when the name may yet be wanted (goals/if-line-proof-goal).",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8368,
+      "title": "cases' path of a case shows empty steps (True = True) and prints whole SQL column records",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8347; seen in examples/reject/sql-only-reads-writes.sw, note 3. A newcomer meets it in the first proof about a handler.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8369,
+      "title": "NOT NULL … NOT VALID (PostgreSQL 18): the catalogue says never null while old rows hold nulls, so the start accepts a column whose nulls the program can't read: a stop",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8357, seen on the server. With it: a generated column in a primary key is left out by the schema command but still written in key (by reading, not tried); and a reference to a partition that is itself split stops any row leaving that partition, which the note doesn't say.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
