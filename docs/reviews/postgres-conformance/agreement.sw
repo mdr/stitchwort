@@ -386,10 +386,12 @@ def newParcel (id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat
 def newEvent (id parcel: Nat) (kind: Text): Event := { id, parcel, kind }
 
 --| A depot its tables allow: keys distinct, every reference to a row
---| that is there.
+--| that is there. One in eight has no parcels, and the others have three or
+--| more: with one or two, most statements answer the same whatever they mean.
 def genDepot (): {State Nat} Depot :=
   let carriers := courierIds.take (Random.drawBelow 4)
-  let held := (1 ..= Random.drawBelow 8).map (id =>
+  let size := if Random.drawChance 8 then 0 else Random.drawBetween 3 7
+  let held := (1 ..= size).map (id =>
     newParcel
       (if id == 6 then largest else id)
       ("T${id}" ++ pick texts "")
@@ -512,9 +514,7 @@ def loadOrder (): {State Nat} Sql.Order (Sql.Group k Load) := match Random.drawB
 
 --| Up to three orders, none of them a key as often as not: so many rows are
 --| level in all of them.
---| The count is drawn from the hundreds: one drawn below 4 follows from the
---| small numbers drawn before it, and was never 0.
-def someOrders (): {State Nat} List (Sql.Order Parcel) := (0 ..< Random.drawBelow 400 / 100).map (_ => parcelOrder ())
+def someOrders (): {State Nat} List (Sql.Order Parcel) := (0 ..< Random.drawBelow 4).map (_ => parcelOrder ())
 
 --| The first parcel of each owner, of each courier (or none), or of those
 --| delivered and those not.
