@@ -189,6 +189,21 @@ theorem List.filterFilter ∀ (p q: a → Bool) (xs: List a):
     | [] => byComputing
     | [x, ..rest] => rewrite <- List.filterFilter p q rest then cases
 
+--| A second filter that keeps only what the first keeps does the first's
+--| work too: of two tests, one within the other, only the narrower counts.
+theorem List.filterFilterWithin ∀ (p q: a → Bool) (xs: List a)
+    (within: ∀ (x: a) => q x = True → p x = True):
+    (xs.filter p).filter q = xs.filter q :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      match asked: q x with
+        | True => rewrite within x asked, asked, List.filterFilterWithin p q rest within
+        | False =>
+          match kept: p x with
+            | True => rewrite asked, List.filterFilterWithin p q rest within
+            | False => List.filterFilterWithin p q rest within
+
 theorem List.countFalse ∀ (xs: List a): List.count xs (x => False) = 0 := match xs with
   | [] => byComputing
   | [x, ..rest] => List.countFalse rest

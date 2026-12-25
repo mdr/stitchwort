@@ -2,7 +2,7 @@
 
 use crate::ast::{Decl, FailedImport, FailedName, Import, ImportItem, Name, NamespaceDecl};
 use crate::lexer::Tok;
-use crate::parser::{failed_names_in, failed_names_of};
+use crate::parser::{failed_names_in, failed_names_of, imported_names_of};
 use crate::tree::{Element, Leaf, Node, NodeKind};
 
 use super::access::{at_most, required};
@@ -106,9 +106,16 @@ impl<'f> Lower<'f> {
             return None;
         }
         let line = self.text[..start].bytes().filter(|&b| b == b'\n').count() + 1;
+        // One with a lexical error has no tokens to read.
+        let (path, brings) = match root.raw_text_range() {
+            Some(_) => (None, None),
+            None => imported_names_of(&self.tree.tokens()[root.token_range()]),
+        };
         Some(FailedImport {
             span: crate::Span::new(self.file, start as u32, end as u32),
             line: line as u32,
+            path,
+            brings,
         })
     }
 

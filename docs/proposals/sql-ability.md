@@ -295,8 +295,6 @@ list of positions) and nothing else changes **[guess]**.
 
 **What else the model doesn't say:** that a transaction meets no conflict,
 and that the database is there. A model test never sees a re-run or a `Fail`.
-The known difference in sql-library.md stands (keys moved past each other by
-one `set`).
 
 **Recording**, `Sql.recording prog`, 13 lines **[run]**: it passes each
 operation to the handler outside and lists the statements. A test of what a

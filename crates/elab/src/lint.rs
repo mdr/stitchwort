@@ -218,7 +218,7 @@ pub const MEMO_APPLIED: &str = "L-MEMO-APPLIED";
 pub const LENGTH_IN_LOOP: &str = "L-LENGTH-IN-LOOP";
 pub const SPLIT_TRANSACTION: &str = "L-SPLIT-TRANSACTION";
 
-/// Every lint.
+/// Every lint. What else a new one touches is listed in docs/codes/README.md.
 pub const LINTS: &[Lint] = &[
     Lint {
         name: "match-some",

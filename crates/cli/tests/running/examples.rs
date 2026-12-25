@@ -921,6 +921,7 @@ const REVIEW_PROJECTS: &[(&str, &str)] = &[
 const REVIEW_PROGRAMS: &[&str] = &[
     "sql-over-postgres/added.sw",
     "sql-over-postgres/conflict.sw",
+    "sql-over-postgres/race.sw",
     "sql-over-postgres/refused.sw",
     "sql-over-postgres/steady.sw",
     "sql-over-postgres/twice.sw",

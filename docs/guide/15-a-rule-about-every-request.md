@@ -20,7 +20,7 @@ It is a statement about a `Shop`. The claim is that if it holds before a request
 3. one for the service, with a line for each route;
 4. one for any number of requests at once, a line long.
 
-Keep to this. With a theorem for each handler, a mistake is shown in seconds and at the handler it is in. In one big proof the check can go on for minutes before it says anything.
+Keep to this. With a theorem for each handler, a mistake is shown in seconds and at the handler it is in. In one big proof the check can take minutes to reach the mistake.
 
 `stitchwort check --only finishedAnswers workshop.sw` checks one theorem. In a project, give the theorem's full name and no file.
 
@@ -178,7 +178,9 @@ theorem deliveredKeeps ∀ (firm: Firm) (way: Sql.Way) (item room pieces: Nat)
 
 The long goal also says which `way` the read wants, in front of `.arrange`: `{ way | orders = way.orders.drop 1, numbers = way.numbers.drop 1 }.arrange`. One order dropped is one `.asked`, and one number dropped is one `.next`.
 
-A wrong `way` with the arms filled in can keep the check busy for minutes. When a check is slow, stop it and go back to `?` in the arms.
+With the arms filled in, a wrong `way` is first shown at the end of the last arm, and `check` may go on for minutes trying other ways to accept the proof. You need not wait: stop it, and go back to `?` in the arms.
+
+**A list of adds.** A handler that saves an order, and then a line for each thing asked for, is proved with one law for the loop: `Sql.Within.forEachAdds`, or `mapAdds` when the loop answers something. You prove what one turn does, and go on from "all the lines were saved". `Sql.Table.addEachSaved` says what that means: the numbers are all different and never used before, and the new rows are in front of the old. [sql-keeps-list.sw](../../examples/accept/sql-keeps-list.sw) proves that the new order has the lines asked for and no other.
 
 ## The service
 

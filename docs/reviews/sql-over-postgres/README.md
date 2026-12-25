@@ -71,3 +71,28 @@ whose body caught it and was then saved. Now `fetch` tells the handler
 the body does next. `refused.sh` ends with this case: read with pipes and
 as SQL text, the body returning and refusing; `refused-output.txt` has what
 it printed.
+
+## Sessions that race (SW-8393)
+
+`race.sh STITCHWORT [SEED] [ROUNDS]` (`task test:postgres-race`) runs four
+sessions of `race.sw` against a throwaway PostgreSQL, each a process with a
+handler of its own, that go for the same few keys. Each round's answers and
+rows must be those of some order of its operations on the model
+(`Sql.onModel`); a `Fail` is a fault. PostgreSQL 18.7, 25 Dec 2026, the
+batch 62 compiler, on a machine busy with other work. 300 rounds of seed 1
+take about 20 s with the build:
+
+| The library, or the program | Failed | Rounds no order gives | 40001 | 23505 |
+|---|---|---|---|---|
+| as they are | 0 | 0 | 441 | 280 |
+| as they are, 3,000 rounds of seed 8393 | 0 | 0 | 3,695 | 1,882 |
+| a 23505 never run again | 83 | 0 | 354 | 83 |
+| the rule before SW-8387: at most three runs where a table has a constraint of several columns | 40 | 0 | 370 | 175 |
+| each operation outside a transaction, those that read first too | 0 | 24 | 360 | 249 |
+
+The last three are what the run is for: each was made by hand to see that it
+is found. The rule before SW-8387 is found only by the rounds that chase one
+write (`genChase`), in which a session moves a place to the next free hall
+while three others fill one hall after another; with rounds of one or two
+rivals it went unseen in 2,000. No run ended `busy`, so the end of the ten
+tries is not tested here.

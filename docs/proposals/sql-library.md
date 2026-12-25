@@ -151,22 +151,23 @@ refuses the statement, an error and not a `Sql.Clash`.
   first statement: the runner must roll back when any step is refused
   (by an error or by no row), and send no later step. `Sql.Write` states
   this as what its runner owes; the next step's handler has to keep it.
-- **A known difference.** The model judges keys at a statement's end.
+- **When a key is judged.** The model judges keys at a statement's end.
   PostgreSQL checks a non-deferrable key "immediately whenever a row is
   inserted or modified" (sql-createtable, "Non-Deferred Uniqueness
-  Constraints", read 24 Dec 2026), so a `set` that moves several rows'
-  key values past each other may be refused there and saved in the
-  model.
+  Constraints", read 24 Dec 2026). No `set` tells the two apart: it gives
+  every row it changes the same values, so a row that meets one still to
+  be changed clashes with it at the end too.
 - **A change and a set ask first too.** An update that breaks a key
   raises an error that ends the transaction, so nothing after it can be
   trusted. `change` sends `blocking` first (other rows sharing one of the
   new row's unique values) and a row back means `Taken`;
   `changeTakenFound` says the model's `Taken` always has such a row.
-  `set` sends two reads when it gives a single-column key a value: two or
-  more rows to change, or a row outside the condition already holding
-  the value. A `set` on part of a several-column key has no guard: its
-  clash is the database's error, and no `Sql.Clash` to rest on. The
-  guards for `set` are tested, not proved.
+  `set` sends two reads when it gives a column of a key a value: whether
+  two of the rows to change would be the same in the key's columns
+  (two or more rows to change, or, when it gives only some of the
+  columns, two that agree in the others), and whether a row outside the
+  condition already holds what one of them would. The guards for `set`
+  are tested, not proved.
 - **Not modelled, so not offered:** text ordering and comparison (descending
   order came with step 2), `on delete cascade`, deferred constraints, defaults
   and generated keys, number ranges (`Nat` is written as `bigint`).
@@ -1000,9 +1001,7 @@ those two an error is a difference.
 
 Still the database's error, a `Fail` for the request: a constraint the
 table value doesn't declare (`Sql.verify` stops on a foreign key the
-schema lacks, and `table.faults` on one the table value lacks); a unique
-constraint over several columns in a `set`, and keys moved past each
-other, as before; and a table that refers to itself, where a `delete` or
+schema lacks, and `table.faults` on one the table value lacks); and a table that refers to itself, where a `delete` or
 a change of key is not asked about (the rows that point may be among those
 changed), and a row pointing at itself is left to the database, which
 allows it as the model does.

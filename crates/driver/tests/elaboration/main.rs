@@ -26,6 +26,7 @@ mod indexed_families;
 mod int;
 mod int_patterns;
 mod interfaces;
+mod known_arms;
 mod lambda_migration;
 mod lambda_printer;
 mod lexical_recovery;

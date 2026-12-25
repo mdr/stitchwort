@@ -3,23 +3,9 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-PARSE] Error: expected a name to import, but reached the end of the declaration
-   ╭─[ reject/failed-import-unknown-name.sw:4:13 ]
+   ╭─[ reject/failed-import-unknown-name.sw:5:13 ]
    │
- 4 │ import Std (
+ 5 │ import Std (
    │             │ 
    │             ╰─ here
 ───╯
-[E-UNKNOWN-NAME] Error: unknown name `List.length`
-   ╭─[ reject/failed-import-unknown-name.sw:8:19 ]
-   │
- 8 │ def useIt: Nat := List.length [1, 2]
-   │                   ─────┬─────  
-   │                        ╰─────── not in scope
-   │ 
-   │ Note 1: `List.length` needs `import Std (List)`, or write it in full: `Std.List.length`
-   │ 
-   │ Note 2: the prelude's `List` comes with its own constructors, fields and operations; the functions and theorems in its namespace need the import
-   │ 
-   │ Note 3: the `import` on line 4 didn't parse; this name may come from it
-───╯
-try: add `import Std (List)`

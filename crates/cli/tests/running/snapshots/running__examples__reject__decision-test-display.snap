@@ -38,7 +38,7 @@ expression: output
    │ 
    │ Note 3: (see the note above: "the goal isn't stuck…")
 ───╯
-[E-CASES] Error: `cases` couldn't close the case it reached by the splits (9223372036854775808 <= x.bits) = False, (x.bits <= 4607182418800017408) = True
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits (9223372036854775808 <= x.bits) = False, (x <= 1.0) = True
     ╭─[ reject/decision-test-display.sw:10:86 ]
     │
  10 │ theorem openFloatDecision ∀ (x: Float): (Std.Float.decLessEq x 1.0).holds = False := cases

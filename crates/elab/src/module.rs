@@ -49,7 +49,7 @@ use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::globals::State;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::{DataId, DefId, Icit, Term};
-use stitchwort_syntax::ast::{self, BinOp, Clause, Decl, Expr, Module, Pattern};
+use stitchwort_syntax::ast::{self, BinOp, Clause, Decl, Expr, FailedImport, Module, Pattern};
 use stitchwort_syntax::{Diagnostic, FileId, Kind as ErrorKind, Limit, Severity, Span};
 
 use crate::construct_needs::{self, Construct};
@@ -203,6 +203,15 @@ pub(crate) struct FileInfo {
     pub id: Option<FileId>,
     /// Its display name, for messages.
     pub name: String,
+    /// Its `import`s that didn't parse.
+    pub unparsed_imports: Vec<FailedImport>,
+}
+
+impl FileInfo {
+    /// Whether this is file `at`; a module with no file ids has one file.
+    fn is(&self, at: FileId) -> bool {
+        self.id.is_none_or(|id| id == at)
+    }
 }
 
 /// The module being elaborated, and what's being checked in it.
@@ -568,6 +577,7 @@ impl Elaborator {
                 .map(|f| FileInfo {
                     id: f.file,
                     name: f.name.to_string(),
+                    unparsed_imports: f.module.failed_imports.clone(),
                 })
                 .collect(),
             namespace: namespace.map(str::to_string),
@@ -760,7 +770,10 @@ impl Elaborator {
                     Ok(())
                 }
                 None => std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    self.glued(|e| e.check_component(&items, &component, &mut diagnostics))
+                    self.glued(|e| {
+                        e.check_component(&items, &component, &mut diagnostics);
+                        e.show_calls(diagnostics[before..].iter_mut().map(|(_, d)| d));
+                    })
                 })),
             };
             let gathered = self.shadow_stop(&shadow);
@@ -770,7 +783,7 @@ impl Elaborator {
             if let Some(previous) = previous {
                 stitchwort_core::budget::set_current_declaration(previous);
             }
-            crate::progress::end(&self.kernel.machine.budget, progress);
+            let shown = crate::progress::end(&self.kernel.machine.budget, progress);
             crate::retries::end_declaration(|| self.component_label(&items, &component));
             self.kernel.machine.budget.restore(saved);
             if let Some(frame) = frame {
@@ -787,6 +800,12 @@ impl Elaborator {
             if !namespace.is_some_and(|ns| self.interface_pass_of(ns)) {
                 let new = diagnostics.iter().skip(before);
                 crate::progress::note_errors(new.map(|(_, d)| d), |d| self.is_reported(d));
+            }
+            let failed = (diagnostics.iter().skip(before))
+                .any(|(_, d)| d.severity == Severity::Error)
+                || (component.iter()).any(|&i| self.unit.module.items[i].status.failed());
+            if !failed {
+                shown.accepted();
             }
             // A component that checked leaves the metavariables of its last
             // pass over its own bodies, already zonked out of what it
@@ -851,20 +870,16 @@ impl Elaborator {
         // The names of an import that failed (and was reported) aren't
         // reported again where they're used.
         diagnostics.retain(|d| !self.lost_to_a_failed_import(d));
-        // An `import` that didn't parse (and was reported by the parser)
-        // brought in nothing, so an unknown name in its file may be from it.
+        // Nor are those an `import` that didn't parse may have brought. An
+        // unknown name that is told all the same, a function of something
+        // in scope, may still be an extension from that import.
         for d in &mut diagnostics {
-            if d.code != UNKNOWN_NAME {
+            if d.kind != ErrorKind::UnknownName {
                 continue;
             }
-            let at = d.primary_span();
-            let first = files.iter().find_map(|unit| {
-                let in_file = unit.file.is_none() || unit.file == at.map(|s| s.file);
-                in_file
-                    .then(|| unit.module.failed_imports.first())
-                    .flatten()
-            });
-            if let Some(import) = first {
+            let Some(at) = d.primary_span() else { continue };
+            let open = (self.unparsed_imports_at(at.file)).find(|import| import.brings.is_none());
+            if let Some(import) = open {
                 d.notes.push(format!(
                     "the `import` on line {} didn't parse; this name may come from it",
                     import.line
@@ -937,6 +952,19 @@ impl Elaborator {
             && self.library_stack_is_empty()
     }
 
+    /// Whether `d`, which the declaration being checked met, is shown while
+    /// the declaration is tried in other ways (`progress.rs`): not in the
+    /// library, whose declarations a program's author didn't write, nor one
+    /// that only says something else failed or isn't finished.
+    pub(crate) fn is_shown_while_held(&self, d: &Diagnostic) -> bool {
+        self.library_stack_is_empty()
+            && !self.unit.loading_prelude
+            && self.is_own_error(d)
+            && !left_to_the_parser(d)
+            && !d.kind.is_unfinished()
+            && d.code != goals::UNFINISHED
+    }
+
     /// Whether `d` is `E-UNKNOWN-NAME` for a name an import that failed
     /// (and was reported there) would have brought: a named item, or one
     /// of a failed `(..)` import written in a file that has one. What
@@ -950,6 +978,31 @@ impl Elaborator {
         d.unknown_name_data()
             .is_some_and(|name| failed.iter().any(|n| n.as_str() == name))
             || self.lost_to_a_failed_wildcard(d).is_some()
+            || self.lost_to_an_unparsed_import(d).is_some()
+    }
+
+    /// The `import` that didn't parse which may be what brings the name
+    /// that `d` says is unknown: not one whose brackets show that it brings
+    /// other names, nor for a function of something the file already has,
+    /// `Sql.tabel` beside `import Std (Sql)`.
+    fn lost_to_an_unparsed_import(&self, d: &Diagnostic) -> Option<&FailedImport> {
+        let name = d.unknown_name_data()?;
+        let at = d.primary_span()?.file;
+        let first = name.split('.').next()?;
+        let import = (self.unparsed_imports_at(at)).find(|import| import.may_bring(first))?;
+        let module = &self.unit.module;
+        let has = first != name
+            && (module.items.iter().any(|item| item.name == first)
+                || (module.files.iter().enumerate())
+                    .any(|(i, f)| f.is(at) && self.scope.imports_qualifier(i, first)));
+        (!has).then_some(import)
+    }
+
+    /// The `import`s of file `at` that didn't parse.
+    fn unparsed_imports_at(&self, at: FileId) -> impl Iterator<Item = &FailedImport> {
+        (self.unit.module.files.iter())
+            .filter(move |f| f.is(at))
+            .flat_map(|f| &f.unparsed_imports)
     }
 
     /// The failed `(..)` import (the namespace it names, and where) that an
@@ -1756,6 +1809,14 @@ impl Elaborator {
                 && let Some((namespace, at)) = self.lost_to_a_failed_wildcard(d)
             {
                 let import = format!("import {namespace} (..)");
+                return Some((import.clone(), (import, Some(at)), None));
+            }
+            if let Some(import) = self.lost_to_an_unparsed_import(d) {
+                let at = import.span;
+                let import = match &import.path {
+                    Some(path) => format!("import {path}"),
+                    None => "import".to_string(),
+                };
                 return Some((import.clone(), (import, Some(at)), None));
             }
             let name = d.unknown_name_data()?;

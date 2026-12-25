@@ -535,11 +535,19 @@ pub const POLL: u64 = 1 << 14;
 /// operation's whole budget, [`Limits::work`], is 40 times that.
 pub const PROGRESS_FIRST: u64 = 250_000_000;
 
-/// What [`Budget::set_progress`] installs: called with the number of steps
-/// just passed since it was installed (its first, then twice that, and so
-/// on) and the definition the evaluator last entered (its index), if
-/// any.
-pub type ProgressSink = Rc<dyn Fn(u64, Option<usize>)>;
+/// Why a [`ProgressSink`] is called.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Due {
+    /// This many steps have just passed since it was installed: its first
+    /// count, then twice that, and so on.
+    Steps(u64),
+    /// The point [`Budget::progress_at`] asked for has been reached.
+    Asked,
+}
+
+/// What [`Budget::set_progress`] installs: called with why, and the
+/// definition the evaluator last entered (its index), if any.
+pub type ProgressSink = Rc<dyn Fn(Due, Option<usize>)>;
 
 /// An installed [`ProgressSink`] and when it is next due.
 pub struct Progress {
@@ -548,6 +556,9 @@ pub struct Progress {
     start: u64,
     /// Steps since `start` at which the sink is next called.
     next: u64,
+    /// [`Budget::total_work`] at which it is called once besides
+    /// ([`Budget::progress_at`]).
+    asked: Option<u64>,
 }
 
 impl fmt::Debug for Progress {
@@ -1182,6 +1193,7 @@ impl Budget {
             sink,
             start: self.total_work(),
             next: first.max(1),
+            asked: None,
         });
         self.restore_progress(progress)
     }
@@ -1196,14 +1208,38 @@ impl Budget {
         old
     }
 
+    /// Has the installed sink called once ([`Due::Asked`]) when
+    /// [`Budget::total_work`] reaches `at`, in place of the point asked for
+    /// before, if any; at the next poll if it has already. When the sink is
+    /// next due by its steps stays as it is.
+    pub fn progress_at(&self, at: Option<u64>) {
+        if let Some(p) = self.progress.borrow_mut().as_mut() {
+            p.asked = at;
+        }
+    }
+
     /// Calls the progress sink if it is due.
     fn progress_due(&self) {
+        let work = self.total_work();
+        let asked = {
+            let mut progress = self.progress.borrow_mut();
+            progress.as_mut().and_then(|p| {
+                let reached = p.asked.is_some_and(|at| work >= at);
+                reached.then(|| {
+                    p.asked = None;
+                    p.sink.clone()
+                })
+            })
+        };
+        if let Some(sink) = asked {
+            sink(Due::Asked, self.last_entered());
+        }
         let due = {
             let mut progress = self.progress.borrow_mut();
             let Some(p) = progress.as_mut() else {
                 return;
             };
-            let taken = self.total_work().saturating_sub(p.start);
+            let taken = work.saturating_sub(p.start);
             if taken < p.next {
                 return;
             }
@@ -1215,7 +1251,7 @@ impl Budget {
             (p.sink.clone(), passed)
         };
         // Not borrowed while it runs: it may look at the budget.
-        (due.0)(due.1, self.last_entered());
+        (due.0)(Due::Steps(due.1), self.last_entered());
     }
 
     /// Whether the deadline stopped an operation since this was last called.
@@ -2205,11 +2241,11 @@ mod tests {
     #[test]
     fn a_progress_sink_is_told_at_each_doubling_and_changes_nothing() {
         let b = Budget::default();
-        type Told = Rc<RefCell<Vec<(u64, Option<usize>)>>>;
+        type Told = Rc<RefCell<Vec<(Due, Option<usize>)>>>;
         let told: Told = Rc::default();
         let sink = {
             let told = told.clone();
-            Rc::new(move |steps, entered| told.borrow_mut().push((steps, entered)))
+            Rc::new(move |due, entered| told.borrow_mut().push((due, entered)))
         };
         let limits = Limits {
             work: 10 * POLL,
@@ -2218,13 +2254,16 @@ mod tests {
         let _op = b.operation(limits);
         assert!(b.set_progress(Some(sink), 2 * POLL).is_none());
         b.enter_definition(7, false);
+        // Once more where it is asked for.
+        b.progress_at(Some(b.total_work() + 5 * POLL));
         assert_eq!(steps(&b, 9 * POLL as u32), Ok(()));
         assert_eq!(
             *told.borrow(),
             [
-                (2 * POLL, Some(7)),
-                (4 * POLL, Some(7)),
-                (8 * POLL, Some(7))
+                (Due::Steps(2 * POLL), Some(7)),
+                (Due::Steps(4 * POLL), Some(7)),
+                (Due::Asked, Some(7)),
+                (Due::Steps(8 * POLL), Some(7))
             ]
         );
         assert_eq!(steps(&b, POLL as u32), Ok(()));
@@ -2234,7 +2273,7 @@ mod tests {
         assert!(taken.is_some());
         assert!(b.restore_progress(taken).is_none());
         assert!(b.set_progress(None, 0).is_some());
-        assert_eq!(told.borrow().len(), 3);
+        assert_eq!(told.borrow().len(), 4);
     }
 
     #[test]

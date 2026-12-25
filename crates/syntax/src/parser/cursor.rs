@@ -30,6 +30,8 @@ impl<'t> Parser<'t> {
             recovered: Vec::new(),
             ran_out_at: None,
             arm_around: None,
+            rules_read: None,
+            cases_read: None,
         }
     }
 
@@ -632,6 +634,12 @@ impl<'t> Parser<'t> {
             Some(token) => format!("found {}", self.spelled(token)),
             None => format!("reached {}", self.end_phrase()),
         };
+        if let Some(diagnostic) = self
+            .field_read_as_rule()
+            .or_else(|| self.cases_of_expression())
+        {
+            return diagnostic;
+        }
         let found_arrow = self
             .tokens
             .get(self.pos)

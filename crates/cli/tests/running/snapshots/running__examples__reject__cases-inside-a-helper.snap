@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-CASES] Error: `cases` couldn't close the case it reached by the splits header = Some ("Bearer " ++ MkText tail✝), (Std.List.decEq Std.Char.decEq tail✝ ['s', '3', 'c', 'r', 'e', 't']).holds = False
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits header = Some ("Bearer " ++ MkText tail✝), (MkText tail✝ == "s3cret") = False
     ╭─[ reject/cases-inside-a-helper.sw:16:3 ]
     │
  16 │   cases

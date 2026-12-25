@@ -19,7 +19,7 @@
 //! - `counterexample_memo`: the answers of searches by statement content;
 //!   kept by a rewind, since a key is the content, not an id; bounded.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use stitchwort_syntax::Span;
@@ -34,6 +34,9 @@ pub struct Presentation {
     /// entries are then the check cache's plain ones, which `check` shares
     /// ([`crate::Elaborator::navigate_project_only`]).
     pub(crate) library_unnavigated: bool,
+    /// Set while a declaration's final errors are worded again
+    /// ([`stitchwort_core::pretty::NameScope::reported`]).
+    pub(crate) reported: Cell<bool>,
     /// The latest goals printed, as terms, by where their `?` is: what
     /// `search --at` searches (SW-989).
     pub(crate) goal_snapshots: RefCell<Vec<(Span, Rc<goals::GoalSnapshot>)>>,
@@ -61,6 +64,8 @@ impl Presentation {
             nav,
             // A setting.
             library_unnavigated: _,
+            // Set only around that wording.
+            reported: _,
             // Emptied by a rewind, so nothing to keep.
             goal_snapshots: _,
             // Only grows.
@@ -78,6 +83,7 @@ impl Presentation {
         let Presentation {
             nav,
             library_unnavigated: _,
+            reported: _,
             goal_snapshots,
             // Kept: the log is for tests, the memo is by content.
             counterexample_log: _,
@@ -105,6 +111,7 @@ impl Presentation {
         let Presentation {
             nav,
             library_unnavigated: _,
+            reported: _,
             goal_snapshots: _,
             counterexample_log: _,
             counterexample_memo: _,

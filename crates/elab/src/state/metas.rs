@@ -418,6 +418,17 @@ impl MetaStore {
         self.metas_taken_back();
     }
 
+    /// `f` with no metavariables, for values kept from an attempt that is
+    /// over: one in them is unknown, and not what has its number now.
+    pub(crate) fn without_metas<T>(&self, f: impl FnOnce() -> T) -> T {
+        let metas = self.metas.take();
+        self.metas_taken_back();
+        let out = f();
+        self.metas.replace(metas);
+        self.metas_taken_back();
+        out
+    }
+
     /// Records that metavariable solutions have been taken back (see
     /// [`MetaStore::meta_epoch`]).
     pub fn metas_taken_back(&self) {

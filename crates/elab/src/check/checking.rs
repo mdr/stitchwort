@@ -1571,7 +1571,7 @@ pub(super) fn performing_special(
         return match pure_first(cx, expr, Some(expected), plain)? {
             PureFirst::Done((term, _)) => Ok(Some(term)),
             PureFirst::Run(plain_error) => {
-                let _noted = plain_error.as_ref().map(crate::progress::retrying);
+                let _noted = (plain_error.as_ref()).map(|e| crate::progress::retrying(cx.e, e));
                 run_after_plain(cx, expr, Some(expected), plain_error.as_ref())
                     .map(|(term, _)| Some(term))
                     .map_err(|e| PureFirst::error(plain_error, e))

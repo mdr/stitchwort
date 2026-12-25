@@ -1188,6 +1188,76 @@ fn a_note_during_a_retry_names_the_error_being_retried() {
     );
 }
 
+/// An error a declaration met, while it is tried in other ways, is given to
+/// the host whole, once, before the check ends; and if one of those ways
+/// succeeds, so is that (SW-8376). `tried` says which. The check takes the
+/// same steps and gives the same errors as one that shows nothing. Like the
+/// other tests of notes, it needs a process of its own.
+#[test]
+fn an_error_held_back_is_shown_while_other_ways_are_tried() {
+    use stitchwort_elab::progress::{self, Held};
+    static SEEN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    let slow = "let p: List.length (replicate 2000 1) = 2000 := byComputing\n  ";
+    let refused =
+        format!("{REPLICATE}\ndef bad (xs: List Nat): List Nat :=\n  {slow}xs.map (x => True)\n");
+    let accepted = format!(
+        "{REPLICATE}\n\
+         ability Src (t: Type) where\n  next: () → {{Src t}} t\n\n\
+         def Ph (u: Type) (n: Nat): Prop := n = n\n\n\
+         theorem ph ∀ (p: () → {{Src t}} a) (n: Nat): Ph t n := byComputing\n\n\
+         def natSrc(): {{Src Nat}} Nat := Src.next()\n\n\
+         theorem anotherWay: Ph Bool 0 :=\n  {slow}ph natSrc 0\n"
+    );
+    let check = |source: &str| {
+        let mut session = Session::new();
+        session.elab.options.progress_after = Some(20_000);
+        let before = session.elab.kernel.machine.budget.total_work();
+        let errors = session.load("held.sw", source).err().unwrap_or_default();
+        let steps = session.elab.kernel.machine.budget.total_work() - before;
+        (steps, errors)
+    };
+    let (quiet_refused, quiet_accepted) = (check(&refused), check(&accepted));
+    progress::report_to(|_| {});
+    progress::show_held_errors(|held| {
+        SEEN.lock().unwrap().push(match held {
+            Held::Found {
+                declaration,
+                sources,
+                error,
+            } => {
+                let at = sources.place(error.primary_span().unwrap()).unwrap();
+                format!("{declaration} {at} {}", error.message)
+            }
+            Held::Accepted {
+                declaration,
+                errors,
+            } => format!("{declaration} accepted after {}", errors.len()),
+        });
+    });
+    let seen = || std::mem::take(&mut *SEEN.lock().unwrap());
+
+    assert_eq!(check(&refused), quiet_refused);
+    let shown = seen();
+    let error = (quiet_refused.1.iter())
+        .find(|d| d.severity == stitchwort_syntax::Severity::Error)
+        .expect("refused");
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    assert!(
+        shown[0].contains("bad held.sw:") && shown[0].ends_with(&error.message),
+        "{shown:?}, of {error:?}"
+    );
+
+    assert_eq!(quiet_accepted.1, []);
+    assert_eq!(check(&accepted), quiet_accepted);
+    let shown = seen();
+    assert_eq!(shown.len(), 2, "{shown:?}");
+    assert!(shown[0].contains("anotherWay held.sw:"), "{shown:?}");
+    assert!(
+        shown[1].ends_with("anotherWay accepted after 1"),
+        "{shown:?}"
+    );
+}
+
 /// A `cases` that can't close is searched once for each question it is
 /// asked, not once for each way the proof around it is tried (SW-8137): a
 /// `match` that failed is elaborated again without the partial unfold, and a
