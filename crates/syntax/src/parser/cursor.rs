@@ -31,6 +31,7 @@ impl<'t> Parser<'t> {
             ran_out_at: None,
             arm_around: None,
             rules_read: None,
+            target_read: None,
             cases_read: None,
         }
     }
@@ -636,6 +637,7 @@ impl<'t> Parser<'t> {
         };
         if let Some(diagnostic) = self
             .field_read_as_rule()
+            .or_else(|| self.rule_after_target())
             .or_else(|| self.cases_of_expression())
         {
             return diagnostic;
