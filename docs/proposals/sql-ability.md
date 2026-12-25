@@ -264,6 +264,13 @@ ability has a parameter (§0).
 and a state to go back to for each open transaction. `begin` keeps a copy,
 `commit` drops it, a throw or a `Fail` in the body puts it back.
 
+**Order, as built (SW-8317).** Two ways round were not enough: a theorem about both
+was false of PostgreSQL, which may put a middle row first, and may answer two reads of
+one transaction in two orders (docs/reviews/SW-8317). A `Sql.Way` now has `orders`, an
+order for each read, and every answer a database may give a read is some way's
+(`Sql.Query.fetchEvery`, `Sql.Ordered.fetchEvery`). `Kept` and `Reversed` are still the
+two for tests. What follows is the paper as it was.
+
 **Order.** The model must not promise what a database doesn't. `Sql.Order` is
 `Kept` or `Reversed`: an unordered query's rows come as the model keeps them
 or the other way round, and an ordered query's tied rows follow. A test names

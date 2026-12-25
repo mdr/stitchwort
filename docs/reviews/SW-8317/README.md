@@ -22,7 +22,7 @@ cd "$T"
 The first check also checks the library, 2 to 4 minutes, and keeps it in
 `$T/cache`. Then:
 
-- `edited.sw` is accepted: `billedKeeps` takes 7,086,958 steps, 4 seconds.
+- `edited.sw` is accepted: `billedKeeps` takes 7,090,919 steps, 4 seconds.
 - `sql-keeps.sw` is refused after 690 million steps, 407 seconds here with other
   work on the machine: `E-TYPE-MISMATCH` at 120:29, the `kept` of `| None => kept`,
   "expected: (Std.Effect.runPure (handle …) …).Keeps Shop.Charged …, found:

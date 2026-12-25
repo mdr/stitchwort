@@ -90,7 +90,11 @@ def Sql.Pieces.World.next (inside: Sql.Pieces.World db) (step: Sql.Pieces.World 
 def Sql.piecesFrom (prog: () → {Sql db} a): Sql.Pieces.World db → Sql.Pieces db a :=
   handle prog() with
     | return answer => inside => Last inside.world.now answer
-    | Sql.ask statement, resume => .next (inside => resume (Known inside.world.now inside.world.way) inside)
+    | Sql.ask statement, resume =>
+      .next (inside =>
+        resume (Known inside.world.now inside.world.way) { inside |
+          world = { inside.world | way = inside.world.way.asked }
+        })
     | Sql.write write, resume =>
       .next (inside =>
         match write.apply inside.world.now with
@@ -148,7 +152,8 @@ def Sql.Pieces.Keeps (pieces: Sql.Pieces db a) (rule: db → Prop) (ends: db →
 --| with [`Sql.Steps.keeps`].
 --|
 --| Stated for every `way`, it is about every number the database may make
---| for each of the program's adds ([`Sql.Way`]).
+--| for each of the program's adds, and every order in which it may give
+--| the rows of each read, the same read twice included ([`Sql.Way`]).
 --|
 --| What `prog` answers is not looked at: [`Sql.keepsAnswering`] does that.
 --|
@@ -218,12 +223,9 @@ def Sql.outcomeAt (at: Instant) (service: () → {Throw r, Fail, Clock, Sql db} 
 --| again, whatever it had left to do. A `place` with no request changes
 --| nothing.
 --|
---| The model keeps to one `way` for the whole request, where a database may
---| give unordered rows in another order each time. Across a gap that
---| leaves nothing out for a rule that doesn't speak of the rows' order:
---| [`Sql.keeps`] goes on from any state that keeps the rule, and the same
---| rows in another order are one. Within one transaction it is assumed:
---| two reads of the same rows there are answered in one order.
+--| Each request has a `way` of its own, which has an order for each of its
+--| reads and a number for each of its adds. So a statement about every list
+--| of turns is about every order a database may give any read's rows in.
 type Sql.Turn (request: Type) =
   | Arrives (asked: request) (way: Sql.Way)
   | GoesOn (place: Nat)
@@ -377,8 +379,14 @@ def Sql.Mixture.apart [auto same: DecEq db] (mixture: Sql.Mixture request db a)
 --| does for a request, as for [`Sql.mixed`]; `answered` has each request with
 --| its answer, the latest first.
 --|
---| **Nothing that can happen is left out** ([`Sql.memEveryOrder`]), though
---| not every order is played. Where two requests' pieces come next to one
+--| **Every order of the pieces, one `way`.** Every request is answered the
+--| same `way`, which is [`Sql.Way.Kept`] unless you give one. The rows that a
+--| database may give in another order, and the numbers it may make, are not
+--| tried: run the test with [`Sql.Way.Reversed`] too, or prove
+--| [`Sql.keeps`], which is about every way.
+--|
+--| Of the orders of the pieces none is left out ([`Sql.memEveryOrder`]),
+--| though not every one is played. Where two requests' pieces come next to one
 --| another and both leave the database as they find it (two reads, or a
 --| write that is refused), either may be first: each finds the same
 --| database, so each request goes on in the same way. One order is played,

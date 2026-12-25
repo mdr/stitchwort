@@ -321,7 +321,7 @@ test "each owner's latest job, from SQL text: the model answers with the meaning
 
 `Sql.onModel shop way body` runs `body` with every query and write answered from `shop`, and gives back the shop afterwards with the body's result. So `served` is the whole service, routing and JSON and transactions included, with no database and no network.
 
-`way` says which of the answers a database may give the model gives: the order of the rows of a query with no `order by`, and the numbers the adds make. `Kept` and `Reversed` are two ways, each with an order and numbers of its own. A test that passes only one way leans on luck, so run the tests that read rows both ways, as the takings test does. To choose the numbers, write the way as a record: with `{ reversed = False, numbers = [7, 3] }` the first add makes 7 and the second 3.
+`way` says which of the answers a database may give the model gives: the order of the rows of a query with no `order by`, and the numbers the adds make. `Kept` and `Reversed` are two ways, each with an order and numbers of its own. A test that passes only one way leans on luck, so run the tests that read rows both ways, as the takings test does. To choose the numbers, write the way as a record: with `{ reversed = False, numbers = [7, 3] }` the first add makes 7 and the second 3. `orders` does it for the rows, a list of places for each read: `{ Kept | orders = [[1]] }` puts the first read's second row first, which neither `Kept` nor `Reversed` does of three.
 
 ## The same program on PostgreSQL
 
@@ -832,7 +832,7 @@ theorem finishedKeeps ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (be
 
 `Sql.keeps Shop.Charged shop way body` says that `body`, begun in `shop`, keeps the rule while others use the database too. `Sql.outcome` turns a refusal and a failure of the handler into values, so that what is left uses only the database: it is `Fail.toResult (() => Throw.toResult …)` of it and no more. For a handler that reads the clock, write `Sql.outcomeAt now (() => …)`, which stops the clock at `now`.
 
-Each proof follows its handler. `booked` splits on what the add was answered, and `Sql.Add.onModelSaved` turns a saved one into what `bookCharged` asks. `finished` opens the transaction, which is the two lines with `Sql.Closed.aroundIs`, then splits on the row found and on the write. (In a transaction with two adds, the second is answered `way.next`: [sql-keeps-numbers.sw](../../examples/accept/sql-keeps-numbers.sw).) Where nothing was written the shop is as it was, which is `before`. A handler that answers one clash differently, as `hired` does, needs an arm for each here too: `Err (Taken _) => before`, then `Err _ => before`.
+Each proof follows its handler. `booked` splits on what the add was answered, and `Sql.Add.onModelSaved` turns a saved one into what `bookCharged` asks. `finished` opens the transaction, which is the two lines with `Sql.Closed.aroundIs`, then splits on the row found and on the write. (In a transaction with two reads, the second is answered `way.asked`, since a database may give its rows in another order: `match other: (jobById id).first.means way.asked shop with`. With two adds, the second is answered `way.next`: [sql-keeps-numbers.sw](../../examples/accept/sql-keeps-numbers.sw).) Where nothing was written the shop is as it was, which is `before`. A handler that answers one clash differently, as `hired` does, needs an arm for each here too: `Err (Taken _) => before`, then `Err _ => before`.
 
 **A rule kept by looking first.** Many rules of this kind are kept by a handler that asks whether anything is in the way, and writes if the answer is no. Say that no bicycle may have two jobs waiting:
 
@@ -1009,7 +1009,7 @@ Three more things stand between the theorems and the real service:
 - **Nobody else writes the tables.** Another program, a migration or an `update` typed by hand has to keep the rule as well. A row put in with a number written by hand can also make a later booking `Taken`, which never happens on the model.
 - **The library's own functions are used.** In a `Sql.Write` or a `Sql.Reading` put together by hand as a record, or a handler of your own for `Sql`, nothing checks that the SQL does what the model does.
 
-One more, about rows in no order: the model gives them in one order throughout a transaction, and PostgreSQL may not. A handler that reads the same rows twice there, and minds their order, needs an `orderBy`.
+Rows in no order are not among them. PostgreSQL may give the same rows in two orders, even twice in one transaction, and a theorem about every `way` is about all of those: a handler that leans on an order can't be proved, and needs an `orderBy` that ends with the key. The same row read twice by its key is the same row, where the rule has `keyed`: `Jobs.table.firstByKey .id id way.asked way shop keyed byComputing` says so ([sql-any-order.sw](../../examples/accept/sql-any-order.sw)).
 
 ## What isn't there
 

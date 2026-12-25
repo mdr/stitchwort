@@ -53,8 +53,20 @@ import Sql.Wrong (NoColumn, NotOne)
 
 --| Which of the answers a database may give the model gives.
 --|
---| `reversed` is for an unordered read: its rows as the model keeps them,
---| or the other way round. The tied rows of an ordered read follow it too.
+--| `orders` is for the reads: the first list says how the rows of the
+--| program's first read come, the second is for the second read, and so on
+--| ([`Sql.Way.asked`]), so two reads of the same rows may give them in two
+--| orders, as a database may. Each number picks a row by its place among
+--| those left, counted from 0: `[1]` puts the second row first, and `[2, 1]`
+--| gives the third, the second and the first of three. The rows not picked
+--| come after, as they were, and a number past the end picks none. The tied
+--| rows of an ordered read follow it too. Every order of the rows is some
+--| way's ([`Sql.Way.arrangeEvery`]), and so is every answer a database may
+--| give to a read ([`Sql.Query.fetchEvery`], [`Sql.Ordered.fetchEvery`] and
+--| their likes), so a theorem about every `way` leaves none out.
+--|
+--| `reversed` turns the rows of every read round before anything is
+--| picked. It is for tests ([`Sql.Way.Reversed`]).
 --|
 --| `numbers` are the numbers the database makes for the program's adds
 --| ([`Sql.Add.save`]), the first add's first. One that some row has can't
@@ -68,18 +80,36 @@ import Sql.Wrong (NoColumn, NotOne)
 --| `afterFailures` are the `numbers` for after the first failure of the
 --| database, for after the second, and so on
 --| ([`Sql.keepsThroughFailures`]): what failed may be saved after all,
---| with numbers of its own. `busy` says of each of those failures whether,
---| if it is a transaction's, only other transactions were in its way
---| ([`Sql.Fault`]); the ones it doesn't reach are of a broken database.
+--| with numbers of its own. `ordersAfterFailures` are the `orders` for then,
+--| in the same manner, since what failed may have read as well. `busy` says
+--| of each of those failures whether, if it is a transaction's, only other
+--| transactions were in its way ([`Sql.Fault`]); the ones it doesn't reach
+--| are of a broken database.
 --|
 --| A test uses [`Sql.Way.Kept`] and [`Sql.Way.Reversed`]. One that passes
 --| one way and not the other leans on an order or a number no database
---| promises. They are two ways of many, not the type's constructors: a
---| proof that needs the order splits on `way.reversed`.
+--| promises. They are two ways of many, not the type's constructors, and
+--| neither puts a middle row first: `{ Kept | orders = [[1]] }` does.
+--|
+--| **In a proof** a program's first read is answered `way`, the second
+--| `way.asked`, the third `way.asked.asked`, and one after a caught failure
+--| `way.failed`. So for a handler that reads twice:
+--|
+--|     match room: (roomById id).first.means way building with
+--|       | None => before
+--|       | Some _ =>
+--|         match clash: (inTheWay id).first.means way.asked building with
+--|           …
+--|
+--| Adds aren't counted for a read, nor reads for an add: the first add is
+--| `add.onModel way building` there too. `any` and a total are reads, and
+--| counted, though their answers don't depend on the way.
 type Sql.Way = {
   reversed: Bool,
+  orders: List (List Nat) := [],
   numbers: List Nat := [],
   afterFailures: List (List Nat) := [],
+  ordersAfterFailures: List (List (List Nat)) := [],
   busy: List Bool := []
 }
 
@@ -90,15 +120,37 @@ def Sql.Way.Kept: Sql.Way := { reversed = False }
 --| Rows the other way round, and each new number two above every row's.
 def Sql.Way.Reversed: Sql.Way := { reversed = True }
 
---| The rows this way round.
-def Sql.Way.arrange (way: Sql.Way) (rows: List a): List a := if way.reversed then rows.reverse else rows
+--| The rows in the order of the picks, each a place among the rows left, and
+--| then the rows not picked. A pick past the end is passed over.
+def Sql.Way.picked: (picks: List Nat) → (rows: List a) → List a
+  | [], rows => rows
+  | [pick, ..later], rows =>
+    match rows.get pick with
+      | Some row => [row, ..Sql.Way.picked later (rows.removeAt pick)]
+      | None => Sql.Way.picked later rows
+
+--| The rows of the next read, as they come this way.
+def Sql.Way.arrange (way: Sql.Way) (rows: List a): List a :=
+  Sql.Way.picked (way.orders.head.getOr []) (if way.reversed then rows.reverse else rows)
+
+--| The way, but that the next read's rows come in the order of `picks`.
+def Sql.Way.picking (way: Sql.Way) (picks: List Nat): Sql.Way :=
+  { way | reversed = False, orders = [picks, ..way.orders.drop 1] }
+
+--| The way after a read: its order is used.
+def Sql.Way.asked (way: Sql.Way): Sql.Way := { way | orders = way.orders.drop 1 }
 
 --| The way after an add: its number is used.
 def Sql.Way.next (way: Sql.Way): Sql.Way := { way | numbers = way.numbers.drop 1 }
 
 --| The way after a failure of the database.
-def Sql.Way.failed (way: Sql.Way): Sql.Way :=
-  { way | numbers = way.afterFailures.head.getOr [], afterFailures = way.afterFailures.drop 1, busy = way.busy.drop 1 }
+def Sql.Way.failed (way: Sql.Way): Sql.Way := { way |
+  orders = way.ordersAfterFailures.head.getOr [],
+  ordersAfterFailures = way.ordersAfterFailures.drop 1,
+  numbers = way.afterFailures.head.getOr [],
+  afterFailures = way.afterFailures.drop 1,
+  busy = way.busy.drop 1
+}
 
 --| Why a database's handler didn't do what a [`Sql.Mark`] asked. `why` is
 --| for a log. `busy` is said of a transaction that met another on its last
@@ -484,7 +536,7 @@ def Sql.onModel (start: db) (way: Sql.Way) (prog: () → {Sql db | e} a): {e} (d
   let go: Sql.World db → {e} (db, a) :=
     handle prog() with
       | return result => world => (world.now, result)
-      | Sql.ask statement, resume => world => resume (Known world.now world.way) world
+      | Sql.ask statement, resume => world => resume (Known world.now world.way) { world | way = world.way.asked }
       | Sql.write write, resume => world =>
         match write.apply world.now with
           | Ok after => resume (Ok (Ok ())) { world | now = after }
