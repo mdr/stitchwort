@@ -1546,6 +1546,10 @@ impl crate::Elaborator {
     }
 }
 
+/// The most characters of a side of an `E-REFL` shown where the error says in
+/// which fields the two differ.
+const SIDE_SHOWN: usize = 80;
+
 /// The `E-REFL` error for sides `a` and `b` that aren't equal (kept out of
 /// `check`, whose stack frame is on every recursion).
 #[inline(never)]
@@ -1592,6 +1596,15 @@ pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
     let unclear = |x: &str, y: &str| x == y || x.contains('…') || y.contains('…');
     let difference = !hidden
         && (unclear(&side_a, &side_b) || computed.is_some() && unclear(&normal_a, &normal_b));
+    // Two records say where they differ, and are shown whole only if short.
+    let fields = (!hidden)
+        .then(|| crate::record_difference::sides(cx, a, b))
+        .flatten();
+    let short = |shown: &String| shown.chars().count() <= SIDE_SHOWN;
+    let (label, others) = match fields {
+        Some(fields) => (fields.first, Some((label, fields.others))),
+        None => (label, None),
+    };
     let error = cx.error("E-REFL", "`byComputing` can't prove this", label);
     let mut error = crate::logic::with_bool_statement_note(cx, error, a, b);
     if hidden {
@@ -1599,14 +1612,24 @@ pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
             "the two sides differ only in arguments the compiler fills in, shown here in \
              `[brackets]` (an implicit or instance argument; proofs are never compared)",
         );
+    } else if let Some((whole, others)) = &others {
+        if let Some(others) = others {
+            error = error.with_note(others.clone());
+        }
+        if short(&side_a) && short(&side_b) {
+            error = error.with_note(whole.clone());
+        }
     } else if let Some(computed) = computed {
         error = error.with_note(computed);
     }
-    if difference && let Some(note) = cx.first_difference_note(a, b) {
+    if difference
+        && others.is_none()
+        && let Some(note) = cx.first_difference_note(a, b)
+    {
         error = error.with_note(note);
     }
     // Both sides still print the same, as written or computed.
-    if alike {
+    if alike && others.is_none() {
         error = cx.with_alike_updates_note_in(error, &sides);
     }
     if let Some(note) = stuck_side_note(cx, a, b) {
