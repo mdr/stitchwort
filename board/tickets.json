@@ -82733,7 +82733,7 @@
     {
       "id": 8279,
       "title": "Database checks as rules in a table's declaration, run by the program before it writes: a 422 that tests reach and theorems may use",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -82748,7 +82748,8 @@
         "b4770e0e7a",
         "4fc3b9ebbe",
         "be418c7387",
-        "02217bd166"
+        "02217bd166",
+        "522653c06a"
       ]
     },
     {
@@ -85004,7 +85005,7 @@
     {
       "id": 8409,
       "title": "schema says of a plain varchar column that it holds less than text, which is false, and the service accepts it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85017,7 +85018,8 @@
       "updated": "2026-12-25",
       "commits": [
         "15f0c98ee5",
-        "ffacb03153"
+        "ffacb03153",
+        "522653c06a"
       ]
     },
     {
@@ -85239,7 +85241,7 @@
     {
       "id": 8423,
       "title": "A match in a proof about a handler that decides nothing in the goal gets no word: a test left out, or a later read answered as the first, is a long type mismatch",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85251,13 +85253,14 @@
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": [
-        "5cedc4b733"
+        "5cedc4b733",
+        "522653c06a"
       ]
     },
     {
       "id": 8424,
       "title": "A false theorem about a read of all the rows (.reading) shows no example database, where one about .first does",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85269,13 +85272,14 @@
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": [
-        "dd2a3b3aad"
+        "dd2a3b3aad",
+        "522653c06a"
       ]
     },
     {
       "id": 8425,
       "title": "Two rows that differ in one field are set against each other by the names of the functions that make them, not by the field",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85287,7 +85291,8 @@
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": [
-        "f632c758b0"
+        "f632c758b0",
+        "522653c06a"
       ]
     },
     {
@@ -85345,7 +85350,7 @@
     {
       "id": 8429,
       "title": "Filtering first leaves no more of a kind: ((xs.filter p).filter q).length <= (xs.filter q).length, into std",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85357,7 +85362,8 @@
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": [
-        "3aa10d79b8"
+        "3aa10d79b8",
+        "522653c06a"
       ]
     },
     {
@@ -85399,7 +85405,7 @@
     {
       "id": 8432,
       "title": "A library file that doesn't parse isn't named to a program that uses it: it gets E-NO-NAMESPACE or 'no keeps'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85411,13 +85417,14 @@
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": [
-        "0d09061d42"
+        "0d09061d42",
+        "522653c06a"
       ]
     },
     {
       "id": 8433,
       "title": "From Sql.keepsAnsweringThroughFailures to its weaker form: the law that .keeps is for Sql.keepsAnswering",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85429,7 +85436,8 @@
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": [
-        "a47e50057a"
+        "a47e50057a",
+        "522653c06a"
       ]
     },
     {
@@ -85606,7 +85614,7 @@
     {
       "id": 8444,
       "title": "The checker panics, E-INTERNAL 'variable at level 31 read back with 25 in scope', on a let of a law's result with no type",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85618,7 +85626,8 @@
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": [
-        "e7aa1e1f01"
+        "e7aa1e1f01",
+        "522653c06a"
       ]
     },
     {
@@ -85817,7 +85826,7 @@
     {
       "id": 8456,
       "title": "HTTP small things: curl's Expect: 100-continue over 1 MiB gets 417; ?q= with nothing is a 400; refusals before the handler (413, 417, a bad address) never reach the log",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -85832,7 +85841,8 @@
         "7f4efbf74c",
         "f35b30c4f4",
         "9771fa5252",
-        "1b2fb15f2e"
+        "1b2fb15f2e",
+        "522653c06a"
       ]
     },
     {
