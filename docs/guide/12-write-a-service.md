@@ -84,7 +84,7 @@ def Role.spelling: Spelling Role :=
     | Visitor => "visitor")
 ```
 
-`Spelling.of` takes a function from the type to its words. A role left out is a missing case of the `match`, and two roles with one word are an error that names the word, so reading always gives back what was written. Nothing converts by itself: `instance Role.json` asks for the JSON form.
+`Spelling.of` takes a function from the type to its words. A role left out is a missing case of the `match`, and two roles with one word are an error that names the word, so reading always gives back what was written. Nothing converts by itself: `instance Role.json` asks for the JSON form. Without that line, the error about a field of type `Role` shows it, and the spelling too if there is none.
 
 <!-- snippet: crew.sw#json -->
 ```stitchwort
