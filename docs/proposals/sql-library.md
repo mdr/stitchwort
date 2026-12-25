@@ -1663,3 +1663,51 @@ now); reading the formula in Stitchwort to check the function against it;
 and design 3, until a program needs a value that only a trigger or
 another service can write. For a time of the last change, drop the
 trigger and write it from the clock.
+
+## Searching a text, and one of several values (`Sql/Search.sw`, SW-8450)
+
+`Sql.contains`, `Sql.startsWith`, the two ignoring case, `Sql.isIgnoringCase`
+and `Sql.isIn` came from the seventh trial, whose author wrote the first by
+hand and the last as a chain of `or`s. The names are provisional: they read
+beside `Sql.is`, `.where .name (Sql.contains "ada")`.
+
+**Contains.** `strpos(x collate "C", $1) > 0`, not `like`, so that `%`, `_`
+and `\` need no care. `collate "C"` makes it compare bytes, which in UTF-8 is
+comparing characters. Without it, on a column with a nondeterministic
+collation, PostgreSQL 17.11 answers "nondeterministic collations are not
+supported for substring searches".
+
+**Ignoring case.** The choices:
+
+| | What it does | Why not |
+|---|---|---|
+| `lower(x)`, `ilike` | "according to the rules of the database's locale" ([lower](https://www.postgresql.org/docs/18/functions-string.html)), "according to the active locale" ([ilike](https://www.postgresql.org/docs/18/functions-matching.html)) | the model doesn't know the locale. In the C locale only A to Z are letters |
+| `lower(x collate "pg_c_utf8")`, or `casefold` | Unicode's simple case mapping, "stable within a PostgreSQL major version" ([collations](https://www.postgresql.org/docs/18/collation.html)) | the model would need each version's table, and the builtin provider is [new in 17](https://www.postgresql.org/docs/17/release-17.html) |
+| a folded column that the program stores | one table, ours | every write must fill it, and every table to be searched needs one. Still the way to an index, and to a unique name ignoring case |
+| **our folding, sent with the search** | `translate(x collate "C", $1, $2)`, which replaces one character by another and asks no locale | nothing kept it out |
+
+The table is Unicode 17.0's simple case folding ([CaseFolding.txt](https://www.unicode.org/Public/17.0.0/ucd/CaseFolding.txt),
+status C and S), as `Text.foldCase`. Its 1,512 pairs are not all sent: only
+the letters that fold to one in the text looked for, a few for each. That is
+enough. A character of the column that isn't changed, though the full table
+would change it, folds to a character that the text looked for doesn't have;
+and it isn't itself in that text, whose characters are all folded.
+
+So the model and the database say the same for every text, and theorems know
+the answer in full. What it doesn't do is in the doc of `Text.foldCase`: `ß`
+is not `ss`, the Turkish `İ` and `ı` are themselves, and accents count.
+If the table is ever taken from a later Unicode, a folded text that a program
+stored may need to be stored again, for letters that Unicode added since.
+
+**One of several.** `x = any($1::bigint[])`, the values as one array in text
+form. No limit is needed: 70,000 were compared, more than a statement can have
+parameters. [An array of none gives false](https://www.postgresql.org/docs/18/functions-comparisons.html),
+for a null too. A `None` among the values is sent as `or null` outside the
+array, since [`array_nulls`](https://www.postgresql.org/docs/18/arrays.html)
+can make `NULL` inside one a text.
+
+**Compared** on PostgreSQL 18.7 and 17.11 (`task test:postgres`), in the C
+locale and an ICU one: all 1,512 pairs, and names made of quotes, wildcards,
+emoji, combining accents, right-to-left letters and both cases of seven
+scripts. A library broken on purpose, in the folding and in the array's
+quoting, was found each time.

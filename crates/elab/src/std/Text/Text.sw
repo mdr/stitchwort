@@ -105,7 +105,8 @@ def Char.toAsciiLower (char: Char): Char :=
 
 --| The text with ASCII letters made lower case: `"HÉLLO".toAsciiLower` is `"hÉllo"`.
 --| Only `A` to `Z` change, so it is not Unicode case conversion, which the
---| library doesn't have: there is no `toLower`.
+--| library doesn't have: there is no `toLower`. To compare texts ignoring case
+--| in any script, [`Text.foldCase`].
 def Text.toAsciiLower (text: Text): Text := MkText (text.toList.map Char.toAsciiLower)
 
 test "Text.toAsciiLower" :=
