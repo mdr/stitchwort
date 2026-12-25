@@ -210,7 +210,10 @@ def Sql.outcome (service: () → {Throw r, Fail, Sql db} a) (): {Sql db} Result 
   Fail.toResult (() => Throw.toResult service)
 
 --| [`Sql.outcome`] of a handler that reads the clock as well, on a clock that
---| has stopped at `at` ([`Clock.fixed`]).
+--| has stopped at `at` ([`Clock.fixed`]). In a service where one handler reads
+--| the clock every handler is run at a time. A theorem about one that doesn't
+--| read it can stay as it is, with [`Sql.outcome`]: [`Sql.keepsWithClock`] turns
+--| it into the one the service asks for.
 def Sql.outcomeAt (at: Instant) (service: () → {Throw r, Fail, Clock, Sql db} a) ():
     {Sql db} Result (Result a r) Text :=
   Clock.fixed at (() => Fail.toResult (() => Throw.toResult service))

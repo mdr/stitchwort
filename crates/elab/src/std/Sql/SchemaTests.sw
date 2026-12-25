@@ -1,3 +1,4 @@
+import Sql.Clash (Taken)
 import Sql.Kind (IntegerKind, TextKind)
 
 -- `Sql.Table.faults` on the references between tables: each end's own
@@ -165,3 +166,49 @@ test "Sql.Table.faults: a column called otherwise than its field is one, though 
     ∧ byHand.faults (schema "bike_name")
       == ["the column slips.bike_name is written by hand and doesn't say which field it is for, so a statement could call it by another name: give the shape the row's field, `.with (.bike_name)`, with the field named as the column is"]
     ∧ ((schema "bike_name").compared [byHand.described]).stops.length == 1
+
+@[sql]
+type Sql.Schema.Tests.Place = { id: Nat, hall: Nat, row: Option Nat, seat: Nat }
+
+type Sql.Schema.Tests.Theatre = { places: List Sql.Schema.Tests.Place }
+
+--| A seat's number is there once in each row of each hall.
+def Sql.Schema.Tests.places: Sql.Table Sql.Schema.Tests.Theatre Sql.Schema.Tests.Place :=
+  Sql.table .places (key := .id) |> .withUniqueAll (.hall, .row) (more := [Sql.field .seat])
+
+def Sql.Schema.Tests.hall (unique: List (List Text)): Sql.Schema :=
+  let whole := (name: Text) => ({ name, kind = IntegerKind, nullable = False }: Sql.Schema.Column)
+  {
+    tables = [
+      {
+        name = "places",
+        columns = [whole "id", whole "hall", { whole "row" | nullable = True }, whole "seat"],
+        key = ["id"],
+        unique,
+        references = []
+      }
+    ]
+  }
+
+test "Sql.Table.withUniqueAll: the columns are unique together, in the order given, and a null clashes with none" :=
+  let table := Sql.Schema.Tests.places
+  let adding := (hall: Nat) (row: Option Nat) =>
+    (table.insert { id = 9, hall, row, seat = 4 }).apply {
+      places = [{ id = 1, hall = 1, row = Some 2, seat = 4 }, { id = 2, hall = 1, row = None, seat = 4 }]
+    }
+  table.faults (Sql.Schema.Tests.hall [["hall", "row", "seat"]]) == []
+    ∧ table.faults (Sql.Schema.Tests.hall [["row", "hall", "seat"]])
+      == ["places (hall, row, seat) is unique here and not in the schema",
+        "places (row, hall, seat) is unique in the schema and not here"]
+    ∧ adding 1 (Some 2) == Err (Taken "places")
+    ∧ (adding 2 (Some 2)).isOk
+    ∧ (adding 1 None).isOk
+
+test "Sql.Schema.faults: each listed table's faults, and each table that isn't listed" :=
+  let accounts := Sql.Schema.Tests.accounts [Sql.Schema.Tests.payee, Sql.Schema.Tests.payer] Sql.Schema.Tests.parent
+  Sql.Schema.Tests.bank.faults [accounts.described, Sql.Schema.Tests.transfers.described] == []
+    ∧ Sql.Schema.Tests.bank.faults [accounts.described]
+      == ["the schema's table transfers is not in the program's list of tables: add its `.described`"]
+    ∧ Sql.Schema.Tests.bank.faults [Sql.Schema.Tests.transfers.described, Sql.Schema.Tests.places.described]
+      == ["the schema has no table places",
+        "the schema's table accounts is not in the program's list of tables: add its `.described`"]
