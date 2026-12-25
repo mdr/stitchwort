@@ -15,5 +15,5 @@ expression: output
     │ 
     │ Note 2: nothing proves `rule { couriers = [] }`: `rule` is a variable, so only a fact about `rule` can, and what is in scope is about another value, `hypothesis 2 (unnamed): rule now`. `Sql.OnlyReads` asks this of every `rule`: `stitchwort doc Sql.OnlyReads` says when that can be proved
     │ 
-    │ Note 3: it is in the case way.reversed = False, List.head (List.filter now✝.couriers (Sql.Condition.holds { pieces = if id <= 9223372036854775807 then [Raw "\"id\" = ", Hole (Whole id.toInt)] else [Raw "\"id\" <> \"id\""], truth = (y => Some (y.equal id)) ∘ Courier.id })) = Some value✝, name.any (x => x.toNat == 0) = False, True = True, now.couriers = []
+    │ Note 3: it is in the case way.orders.head = None, way.reversed = False, List.head (List.filter now✝.couriers (Sql.Condition.holds { pieces = if id <= 9223372036854775807 then [Raw "\"id\" = ", Hole (Whole id.toInt)] else [Raw "\"id\" <> \"id\""], truth = (y => Some (y.equal id)) ∘ Courier.id })) = Some value✝, name.any (x => x.toNat == 0) = False, True = True, now.couriers = []
 ────╯
