@@ -447,6 +447,22 @@ pub(crate) struct LocalName {
 pub(crate) struct Saved {
     context: Rc<SavedContext>,
     pub span: Span,
+    /// The type being checked against as written (`Decl::written_expected`),
+    /// a value in this context: whoever elaborates in the saved context puts
+    /// it back meanwhile ([`Elaborator::in_saved`]), as the one there then
+    /// belongs to another context, where its variables are others.
+    written_expected: Option<Value>,
+}
+
+impl Elaborator {
+    /// What `run` gives in the context `saved`, with the type being checked
+    /// against that it was saved with.
+    pub(crate) fn in_saved<T>(&self, saved: &Saved, run: impl FnOnce(&mut Ctx) -> T) -> T {
+        let outer = (self.decl.written_expected).replace(saved.written_expected.clone());
+        let result = run(&mut saved.ctx(self));
+        *self.decl.written_expected.borrow_mut() = outer;
+        result
+    }
 }
 
 /// What [`Saved`] keeps of the context, but for its span.

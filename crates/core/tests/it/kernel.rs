@@ -119,6 +119,34 @@ fn rejects_an_out_of_scope_variable() {
     assert_eq!(define(&mut p.g, "x", nat, v(3)), Err("E-MALFORMED"));
 }
 
+/// What an elaborator that reads a value back outside its context may write:
+/// an index that is in scope and means another variable.
+#[test]
+fn rejects_another_variable_that_is_in_scope() {
+    let mut p = Prelude::new();
+    let nat = p.nat_ty();
+    // (n m : Nat) -> n = m -> m = m -> n = m
+    let statement = pi(
+        "n",
+        nat.clone(),
+        pi(
+            "m",
+            nat,
+            pi(
+                "h",
+                eq(None, v(1), v(0)),
+                pi("other", eq(None, v(1), v(1)), eq(None, v(3), v(2))),
+            ),
+        ),
+    );
+    let proof = |ix| lam("n", lam("m", lam("h", lam("other", v(ix)))));
+    assert_eq!(
+        define(&mut p.g, "wrong", statement.clone(), proof(0)),
+        Err("E-TYPE-MISMATCH")
+    );
+    assert!(define(&mut p.g, "right", statement, proof(1)).is_ok());
+}
+
 #[test]
 fn rejects_a_constructor_with_the_wrong_number_of_fields() {
     let mut p = Prelude::new();

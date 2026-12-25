@@ -9,6 +9,10 @@ expression: output
     │             ───────┬──────  
     │                    ╰──────── this has the `found` type below
     │ 
-    │ Note: expected: FieldOf.Genuine Parcel Text [{ place = 1, name = "sender" }] Parcel.owner (record x => { record | owner = x })
-    │          found: FieldOf.Genuine Parcel Text honest.steps honest.get honest.put
+    │ Note 1: expected: FieldOf.Genuine Parcel Text [{ place = 1, name = "sender" }] Parcel.owner (record x => { record | owner = x })
+    │            found: FieldOf.Genuine Parcel Text honest.steps honest.get honest.put
+    │ 
+    │ Note 2: these make two `FieldOf.Step`s that differ in:
+    │           `place`: `0` here, but `1` is expected
+    │           `name`: `"owner"` here, but `"sender"` is expected
 ────╯

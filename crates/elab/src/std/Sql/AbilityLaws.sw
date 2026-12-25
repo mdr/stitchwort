@@ -159,6 +159,36 @@ theorem Sql.Query.firstFrom ∀ [auto eq: DecEq row] (query: Sql.Query db row) (
       let same: head = r := Option.someInjective found
       List.memPerm _ _ (way.arrangePerm (query.rows state)) r (rewrite arranged, same then Inl byComputing)
 
+--| The first row of a read by one column (`.whereIs`) is one of the rows
+--| there were, and has the value asked for. For a handler that goes on to use
+--| the row it found, where a rule speaks of the rows of the table:
+--|
+--|     let (there, itsId) := Jobs.table.all.firstWhereIs .id id way shop job found
+--|
+--| gives `job ∈ shop.jobs` and `job.id = id`. `query` is what the last
+--| `.whereIs` narrows, so a read by two columns is
+--| `(Stocks.table.all |> .whereIs .item item).firstWhereIs .room room …`. A
+--| proof that names the wrong column is refused, with both columns named.
+theorem Sql.Query.firstWhereIs ∀ [auto stored: Sql.Stored a] [auto eq: DecEq a] [auto same: DecEq row]
+    (query: Sql.Query db row) (of: FieldOf row a) (x: a) (way: Sql.Way) (state: db) (r: row)
+    (found: (query |> .whereIs of x).first.means way state = Some r):
+    r ∈ query.rows state ∧ of.get r = x :=
+  let (there, isIt) :=
+    query.whereSound ((Sql.is x).on of) state r ((query |> .whereIs of x).firstFrom way state r found)
+  (there, Sql.isSound of x r isIt)
+
+--| Each row that a read by one column fetched is one of the rows there were,
+--| and has the value asked for: [`Sql.Query.firstWhereIs`] for all the rows,
+--| `(seatsOf show).fetch`.
+theorem Sql.Query.readWhereIs ∀ [auto stored: Sql.Stored a] [auto eq: DecEq a] [auto same: DecEq row]
+    (query: Sql.Query db row) (of: FieldOf row a) (x: a) (way: Sql.Way) (state: db) (r: row)
+    (found: r ∈ (query |> .whereIs of x).reading.means way state):
+    r ∈ query.rows state ∧ of.get r = x :=
+  let asked := query |> .whereIs of x
+  let (there, isIt) :=
+    query.whereSound ((Sql.is x).on of) state r (asked.allowedFrom state _ (asked.fetchAllowed way state) r found)
+  (there, Sql.isSound of x r isIt)
+
 --| A query whose first row is `None` has no rows.
 theorem Sql.Query.firstNone ∀ (query: Sql.Query db row) (way: Sql.Way) (state: db)
     (none: query.first.means way state = None):

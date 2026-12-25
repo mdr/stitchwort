@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `(Sql.is id).on (.id)` here, but `(Sql.is id).on (.after)` is expected
+    ╭─[ reject/sql-wrong-column-every-row.sw:20:83 ]
+    │
+ 20 │   let (there, isIt) := Jobs.table.all.whereSound ((Sql.is id).on .after) shop job among
+    │                                                                                   ──┬──  
+    │                                                                                     ╰──── this has the `found` type below
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           shop = { jobs = [{ id = 0, done = False, after = 1 }] }
+    │           way = { reversed = False, orders = [], numbers = [], afterFailures = [], ordersAfterFailures = [], busy = [] }
+    │           id = 0
+    │           job = { id = 0, done = False, after = 1 }
+    │         `job ∈ (after id).reading.means way shop` holds
+    │         `job ∈ shop.jobs ∧ job.after = id` is false
+    │ 
+    │ Note 2: expected: job ∈ shop.jobs.filter (Sql.Condition.holds ((Sql.is id).on (.after)))
+    │            found: job ∈ shop.jobs.filter (Sql.Condition.holds ((Sql.is id).on (.id)))
+────╯

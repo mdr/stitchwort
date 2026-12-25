@@ -1,0 +1,70 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+     ╭─[ reject/sql-proof-lost-step.sw:107:25 ]
+     │
+ 106 │             match few: names.length > buyer.most with
+     │                        ────────────┬────────────  
+     │                                    ╰────────────── not in the goal, so this `match` decides nothing there: the goal's next decision is on `chosen ((Sql.Table.all Items.table).reading.means way.asked shop) names`
+ 107 │               | True => before
+     │                         ───┬──  
+     │                            ╰──── this has the `found` type below
+     │ 
+     │ Note: expected: (Std.Effect.runPure (handle (handle (handle let scrutinee := …; … with …) with …) with …) { world = { now = shop, kept = [shop], way = { way | orders = (List.drop … 1).drop 1 } }, used = True }).Keeps rule (left _ => rule left)
+     │          found: rule shop
+─────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+     ╭─[ reject/sql-proof-lost-step.sw:140:25 ]
+     │
+ 139 │             match chosen (Items.table.all.reading.means way shop) names with
+     │                   ──────────────────────────┬──────────────────────────  
+     │                                             ╰──────────────────────────── not in the goal, which has `chosen ((Sql.Table.all Items.table).reading.means way.asked shop) names`
+ 140 │               | None => before
+     │                         ───┬──  
+     │                            ╰──── this has the `found` type below
+     │ 
+     │ Note: expected: (Std.Effect.runPure (handle (handle (handle let scrutinee := …; … with …) with …) with …) { world = { now = shop, kept = [shop], way = { way | orders = (List.drop … 1).drop 1 } }, used = True }).Keeps rule (left _ => rule left)
+     │          found: rule shop
+─────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+     ╭─[ reject/sql-proof-lost-step.sw:180:38 ]
+     │
+ 179 │                         match added: (newLine buyer.id item).onModel way now with
+     │                                       ───────────────────┬──────────────────  
+     │                                                          ╰──────────────────── not in the goal, which has `(newLine order item).onModel way now`
+ 180 │                           | Err _ => before
+     │                                      ───┬──  
+     │                                         ╰──── this has the `found` type below
+     │
+     ├─[ std/Sql/Keeps.sw:_:_ ]
+     │
+   _ │ ╭─▶         match add.onModel inside.world.way inside.world.now with
+     ┆ ┆   
+   _ │ ├─▶           | Err clash => resume (Ok (Err clash)) { inside | world = { inside.world | way = inside.world.way.next } })
+     │ │                                                                                                                           
+     │ ╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── this `match`
+     │     
+     │     Note 1: expected: ({ world = { now = now, kept = [shop], way = way }, used = True }.next (inside => (match (newLine order item).onModel inside.world.way inside.world.now with …))).Keeps rule (x x1 => rule x)
+     │                found: rule shop
+     │     
+     │     Note 2: `(match …)` is the `match` marked "this `match`" above, inside `Sql.piecesFrom`, a library definition: source has no name for it. Prove this from the library's theorems about it (`stitchwort search Sql.piecesFrom` finds some), rather than by computing into the definition
+─────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+     ╭─[ reject/sql-proof-lost-step.sw:181:101 ]
+     │
+ 179 │                         match added: (newLine buyer.id item).onModel way now with
+     │                                       ───────────────────┬──────────────────  
+     │                                                          ╰──────────────────── the `match`'s scrutinee, still in this type
+     │                                                          │                    
+     │                                                          ╰──────────────────── not in the goal, which has `(newLine order item).onModel way now`
+     │ 
+ 181 │                           | Ok (id, next) => goesOn id next (Sql.Add.onModelSaved _ way now next id added))
+     │                                                                                                     ──┬──  
+     │                                                                                                       ╰──── expected `_add.onModel way now = Ok (id, next)`, but this has type `(newLine buyer.id item).onModel way now = Ok (id, next)`
+     │ 
+     │ Note 1: `_add` is `Sql.Add.onModelSaved`'s `_` for `add`, not worked out
+     │ 
+     │ Note 2: a term written out inside a branch (an explicit argument, or a type you wrote) isn't refined by the `match`: only the goal and the variables in scope are, so it still has the scrutinee in it. Write `_` for such an argument, so it is inferred from the hypothesis (docs/syntax.md, "Proving things about a definition with an inner `match`")
+─────╯

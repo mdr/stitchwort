@@ -102,11 +102,9 @@ fn name_text(token: &Token) -> &str {
     }
 }
 
-/// That the name `token` isn't qualified: a binder, a field or a
-/// constructor being declared has a short name.
 /// Whether an import item is `Type.method`: a type's name, a dot and a
 /// function's, as in `import Fmt (Tok.within1)`.
-fn extension_item(text: &str) -> bool {
+pub fn extension_item(text: &str) -> bool {
     text.split_once('.').is_some_and(|(ty, method)| {
         ty.starts_with(|c: char| c.is_ascii_uppercase())
             && method.starts_with(|c: char| c.is_ascii_lowercase() || c == '_')
@@ -119,6 +117,8 @@ fn short_name(text: &str) -> &str {
     text.rsplit('.').next().unwrap_or(text)
 }
 
+/// That the name `token` isn't qualified: a binder, a field or a
+/// constructor being declared has a short name.
 fn unqualified(token: &Token) -> Result<()> {
     let text = name_text(token);
     if text.contains('.') {

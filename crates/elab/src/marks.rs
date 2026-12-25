@@ -66,10 +66,12 @@ use std::sync::RwLock;
 use num_bigint::BigUint;
 
 use stitchwort_syntax::ast::{
-    Attribute, Attributed, Binder, Bracket, CtorDecl, Decl, Expr, Module, Name, NodeId, Pattern,
-    SECTION,
+    Attribute, Attributed, BinOp, Binder, Bracket, CtorDecl, Decl, Expr, Module, Name, NodeId,
+    Pattern, SECTION,
 };
 use stitchwort_syntax::{Diagnostic, Span};
+
+use crate::module::{Ref, free_names_of};
 
 /// A mark: an attribute on a type that asks for an instance of a format's
 /// interface, and the attributes that go with it.
@@ -92,6 +94,10 @@ pub struct Mark {
     /// What the keys of a map in the format need.
     pub key: KeyForm,
     pub made: Made,
+    /// Types with a constructor that means a key left out, each with that
+    /// constructor: a field's default of it says what a key left out means
+    /// already, so the shape holds none.
+    pub left_out: &'static [(&'static str, &'static str)],
     /// What a field's type must be and what to do with one that isn't, for
     /// the error about it; the declaration's `@[mark.help]`, or empty.
     pub help: &'static str,
@@ -138,6 +144,10 @@ pub const MARKS: &[Mark] = &[Mark {
         from: "fromText",
     },
     made: Made::Described,
+    left_out: &[
+        ("Std.Json.Patch", "Std.Json.Patch.LeftOut"),
+        ("Std.Json.Replace", "Std.Json.Replace.LeftOut"),
+    ],
     help: "",
 }];
 
@@ -194,6 +204,7 @@ pub fn declare(module: &Module) {
                 from: "",
             },
             made: Made::Folded,
+            left_out: &[],
             help: attr(attrs, MARK_HELP)
                 .and_then(|a| a.arg.as_ref())
                 .map_or("", |(help, _)| help.clone().leak()),
@@ -354,7 +365,42 @@ impl Marked {
 /// functions back.
 pub struct Generated {
     pub groups: Vec<Vec<Definition>>,
+    /// How many of the groups, the first ones, are fields' descriptions.
+    /// They are the same whatever the defaults' [`Fill`]s.
+    pub fields: usize,
     pub instances: Vec<Vec<Decl>>,
+    /// The defaults whose [`Fill`] only computing them tells.
+    pub defaults: Vec<FieldDefault>,
+}
+
+/// A default of a field, for the elaborator to decide its [`Fill`].
+pub struct FieldDefault {
+    /// Its type, constructor and field, by their places in the group, the
+    /// type and the constructor.
+    pub member: usize,
+    pub ctor: usize,
+    pub field: usize,
+    /// The default as written.
+    pub value: Expr,
+    /// The equation that it is read back from its data as itself. It names
+    /// the field's description, so that must be defined.
+    pub reads_back: Expr,
+}
+
+/// How a reader is told what a key left out means, for a field with a
+/// default.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Fill {
+    /// The shape holds the default's data, which is read as any data is.
+    Data,
+    /// The data isn't read back as the default, or can't be seen to be: a
+    /// hand-written codec may write two values alike. The shape says so
+    /// (`Std.Described.leftOut`), and the function back gives the default
+    /// itself where the key was left out.
+    Itself,
+    /// The default is what a key left out means without one
+    /// ([`Mark::left_out`]).
+    Unsaid,
 }
 
 /// A generated definition.
@@ -372,6 +418,9 @@ pub struct Member<'a> {
     pub marked: &'a Marked,
     /// What each constructor's fields are.
     pub fields: Vec<Vec<FieldKind>>,
+    /// Each constructor's fields' [`Fill`]s: [`Fill::Data`] where there is
+    /// none.
+    pub fills: Vec<Vec<Fill>>,
 }
 
 /// What a field is, which only the checked type tells.
@@ -453,6 +502,9 @@ pub fn generate(group: &[Member]) -> Result<Generated, Vec<(usize, Diagnostic)>>
         shapes.of(m, Vec::new());
     }
     let shapes = shapes.definitions;
+    let defaults = (gens.iter().zip(&forms).enumerate())
+        .flat_map(|(m, (g, form))| g.defaults(m, form))
+        .collect();
     let mut parts: BTreeMap<Part, Vec<Definition>> = BTreeMap::new();
     let mut instances = Vec::new();
     for (member, (mut g, form)) in gens.into_iter().zip(&forms).enumerate() {
@@ -471,6 +523,7 @@ pub fn generate(group: &[Member]) -> Result<Generated, Vec<(usize, Diagnostic)>>
     }
     parts.insert(Part::Shape, shapes);
     let mut groups = Vec::new();
+    let fields = parts.get(&Part::Field).map_or(0, Vec::len);
     for (part, definitions) in parts {
         if matches!(part, Part::Field | Part::Shape) {
             groups.extend(definitions.into_iter().map(|d| vec![d]));
@@ -478,7 +531,12 @@ pub fn generate(group: &[Member]) -> Result<Generated, Vec<(usize, Diagnostic)>>
             groups.push(definitions);
         }
     }
-    Ok(Generated { groups, instances })
+    Ok(Generated {
+        groups,
+        fields,
+        instances,
+        defaults,
+    })
 }
 
 /// [`generate`] for a mark whose instance is a fold over the fields: no
@@ -495,7 +553,9 @@ fn folded(group: &[Member]) -> Result<Generated, Vec<(usize, Diagnostic)>> {
     if errors.is_empty() {
         Ok(Generated {
             groups: Vec::new(),
+            fields: 0,
             instances,
+            defaults: Vec::new(),
         })
     } else {
         Err(errors)
@@ -601,6 +661,7 @@ pub fn read(module: &Module) -> Reading {
                 let alone = [Member {
                     marked: &marked,
                     fields: Vec::new(),
+                    fills: Vec::new(),
                 }];
                 match Gen::new(&alone, 0).map(|mut g| g.instance_signature()) {
                     Ok(signature) => reading.placeholders.push(Placeholder {
@@ -726,6 +787,8 @@ struct Gen<'a> {
     base: u32,
     /// What each constructor's fields are.
     fields: &'a [Vec<FieldKind>],
+    /// What the caller found of its fields' defaults.
+    fills: &'a [Vec<Fill>],
     /// The definitions made so far: the part, signature and equations of
     /// each.
     definitions: Vec<(Part, Decl, Vec<Decl>)>,
@@ -736,7 +799,11 @@ struct Gen<'a> {
 impl<'a> Gen<'a> {
     /// The generator for the type at `member` in `group`.
     fn new(group: &'a [Member<'a>], member: usize) -> Res<Gen<'a>> {
-        let Member { marked, fields } = &group[member];
+        let Member {
+            marked,
+            fields,
+            fills,
+        } = &group[member];
         let (mark, decl, span, text) = (marked.mark, &marked.decl, marked.at, &marked.text);
         let Decl::Data {
             name,
@@ -814,6 +881,7 @@ impl<'a> Gen<'a> {
             attrs,
             base: marked.base,
             fields,
+            fills,
             definitions: Vec::new(),
             helpers: 0,
         })
@@ -1026,14 +1094,6 @@ impl<'a> Gen<'a> {
             .zip(at(span.end))
             .and_then(|(start, end)| self.text.get(start..end))
             .unwrap_or("")
-    }
-
-    /// Whether the source at `span` has the word `name`.
-    fn mentions(&self, span: Span, name: &str) -> bool {
-        let is_word = |c: char| c.is_alphanumeric() || c == '_' || c == '\'' || c == '.';
-        self.written(span)
-            .split(|c: char| !is_word(c))
-            .any(|word| word == name || word.strip_prefix(name).is_some_and(|r| r.starts_with('.')))
     }
 
     fn to_data(&self, to: &To, value: Expr) -> Expr {
@@ -1446,7 +1506,7 @@ impl<'a> Gen<'a> {
                 if let Some(Some(default)) = ctor.defaults.get(k)
                     && let Some(earlier) = ctor.fields[..k]
                         .iter()
-                        .find(|earlier| self.mentions(default.span(), &earlier.name.text))
+                        .find(|earlier| uses_field(default, &earlier.name.text))
                 {
                     return Err(Box::new(
                         Diagnostic::error(
@@ -1511,6 +1571,86 @@ impl<'a> Gen<'a> {
         }
     }
 
+    /// The default of field `k` of constructor `c`, if it has one.
+    fn default_of(&self, c: usize, k: usize) -> Option<&'a Expr> {
+        self.ctors[c].defaults.get(k)?.as_ref()
+    }
+
+    /// What tells a reader the default of field `k` of constructor `c`.
+    fn fill(&self, kind: &Kind, c: usize, k: usize) -> Fill {
+        match (kind, self.default_of(c, k)) {
+            (Kind::Recursive(field), Some(default)) => {
+                if self.empty(&field.held, default) {
+                    Fill::Data
+                } else {
+                    Fill::Itself
+                }
+            }
+            _ => (self.fills.get(c))
+                .and_then(|fills| fills.get(k))
+                .copied()
+                .unwrap_or(Fill::Data),
+        }
+    }
+
+    /// Whether the default `value` of a field that holds a type of the
+    /// group is written as an empty list or `None`, or as one of those in a
+    /// `new` type of the group. The generated functions give such a value
+    /// back, whatever codecs the group's fields have; of any other, nothing
+    /// is known before those functions are defined.
+    ///
+    /// Depth: one frame for each list, option or type, as the value is
+    /// written.
+    fn empty(&self, held: &Held, value: &Expr) -> bool {
+        match (held, value) {
+            (Held::List(_), Expr::List(items, _)) => items.is_empty(),
+            (Held::Option(_), Expr::Var(name)) => name.text == "None",
+            (Held::Member(m), Expr::App(make, value)) => {
+                let Decl::Data {
+                    ctors,
+                    new_type: Some(_),
+                    ..
+                } = &self.group[*m].marked.decl
+                else {
+                    return false;
+                };
+                matches!(&**make, Expr::Var(name) if name.text == ctors[0].name.text)
+                    && matches!(&self.group[*m].fields[0][0],
+                        FieldKind::Holds(held) if self.empty(held, value))
+            }
+            _ => false,
+        }
+    }
+
+    /// The type's defaults whose [`Fill`] is to be found by computing them.
+    fn defaults(&self, member: usize, form: &Form) -> Vec<FieldDefault> {
+        let mut defaults = Vec::new();
+        for (c, kinds) in form.kinds.iter().enumerate() {
+            for (k, kind) in kinds.iter().enumerate() {
+                let (Kind::Data(described), Some(default)) = (kind, self.default_of(c, k)) else {
+                    continue;
+                };
+                let back = self.app(
+                    self.field(described.clone(), "fromData"),
+                    vec![self.field_to_data(kind, default.clone())],
+                );
+                defaults.push(FieldDefault {
+                    member,
+                    ctor: c,
+                    field: k,
+                    value: default.clone(),
+                    reads_back: Expr::Binary(
+                        BinOp::Eq,
+                        Box::new(back),
+                        Box::new(self.ok(default.clone())),
+                        self.span,
+                    ),
+                });
+            }
+        }
+        defaults
+    }
+
     /// The type's shape, where `member` gives the shape of a type of the
     /// group that a field holds.
     fn shape(&self, form: &Form, member: &dyn Fn(usize) -> Expr) -> Expr {
@@ -1548,7 +1688,10 @@ impl<'a> Gen<'a> {
                     (self.n("name"), self.str(&key)),
                     (self.n("shape"), shape_of(kind)),
                 ];
-                if let Some(Some(default)) = self.ctors[c].defaults.get(k) {
+                let fill = self.fill(kind, c, k);
+                if let Some(default) = self.default_of(c, k)
+                    && fill != Fill::Unsaid
+                {
                     let default = match kind {
                         // At its type: `[]` says nothing of the parameters,
                         // which the group's functions take from the value.
@@ -1560,6 +1703,11 @@ impl<'a> Gen<'a> {
                         _ => default.clone(),
                     };
                     let data = self.field_to_data(kind, default);
+                    let data = if fill == Fill::Itself {
+                        self.call("Std.Described.leftOut", vec![data])
+                    } else {
+                        data
+                    };
                     entries.push((self.n("default"), self.call("Std.Option.Some", vec![data])));
                 }
                 fields.push(Expr::Record {
@@ -1673,7 +1821,20 @@ impl<'a> Gen<'a> {
         // proof's proposition means what it says; then the value.
         let from_ty = self.arrow(self.data_ty(), self.result_ty(self.this()));
         let from_name = self.signature(Part::From, &format!("{prefix}from"), from_ty);
-        for (c, ctor) in ctors.iter().enumerate() {
+        // A constructor with a default that its data doesn't give back has a
+        // second equation, for data read with a key left out
+        // (`Std.Described.fieldsData`). The first stays as it would be
+        // without one, so that what is proved of the data of a value
+        // doesn't meet the question.
+        let readings = ctors.iter().enumerate().flat_map(|(c, ctor)| {
+            let itself = (kinds[c].iter().enumerate())
+                .any(|(k, kind)| !self.new_type && self.fill(kind, c, k) == Fill::Itself);
+            [(c, ctor, false), (c, ctor, true)]
+                .into_iter()
+                .take(if itself { 2 } else { 1 })
+        });
+        let readings: Vec<(usize, &CtorDecl, bool)> = readings.collect();
+        for (c, ctor, left_out) in readings {
             let built = if self.new_type {
                 self.call(
                     &self.name.text,
@@ -1704,6 +1865,8 @@ impl<'a> Gen<'a> {
             // before any field is bound: a field may have the name of one
             // of the type's parameters, which the description is given.
             let taken = |g: &Self, k: usize| g.n(&format!("%c{k}"));
+            // Its default, likewise.
+            let given = |g: &Self, k: usize| g.n(&format!("%v{k}"));
             for (k, field) in ctor.fields.iter().enumerate().rev() {
                 match &kinds[c][k] {
                     Kind::Proof(proposition) => {
@@ -1727,6 +1890,21 @@ impl<'a> Gen<'a> {
                             ),
                             kind => from_of(self, kind, Expr::Var(d.clone())),
                         };
+                        let read =
+                            if left_out && self.fill(kind, c, k) == Fill::Itself {
+                                Expr::If {
+                                    binder: None,
+                                    cond: Box::new(self.call(
+                                        "Std.Described.isLeftOut",
+                                        vec![Expr::Var(d.clone())],
+                                    )),
+                                    then: Box::new(self.ok(Expr::Var(given(self, k)))),
+                                    otherwise: Box::new(read),
+                                    span: self.span,
+                                }
+                            } else {
+                                read
+                            };
                         let read = if self.new_type {
                             read
                         } else {
@@ -1752,11 +1930,34 @@ impl<'a> Gen<'a> {
                     };
                 }
             }
+            for (k, kind) in kinds[c].iter().enumerate().rev() {
+                if let Some(default) = self.default_of(c, k)
+                    && left_out
+                    && self.fill(kind, c, k) == Fill::Itself
+                {
+                    body = Expr::Let {
+                        name: given(self, k),
+                        ty: Some(Box::new(ctor.fields[k].ty.clone())),
+                        value: Box::new(default.clone()),
+                        body: Box::new(body),
+                        span: self.span,
+                    };
+                }
+            }
             patterns.reverse();
             let pattern = if self.new_type {
                 patterns.pop().expect("a new type has its value")
             } else {
                 self.case_pattern(c, patterns)
+            };
+            let pattern = if left_out {
+                Pattern::Ctor(
+                    self.n("Std.Described.Data.DList"),
+                    vec![self.list_pattern(vec![pattern])],
+                    self.span,
+                )
+            } else {
+                pattern
             };
             self.equation(&from_name, vec![pattern], body);
         }
@@ -1787,6 +1988,15 @@ impl<'a> Gen<'a> {
         };
         self.equation(&instance, Vec::new(), rhs);
     }
+}
+
+/// Whether a field's default uses the earlier field `name`: not where the
+/// name is a record's label, or bound inside the default.
+fn uses_field(default: &Expr, name: &str) -> bool {
+    free_names_of(default).iter().any(|r| match r {
+        Ref::Name(n) => n.text.split('.').next() == Some(name),
+        Ref::Dot(..) => false,
+    })
 }
 
 /// Makes the shapes of a group's types.

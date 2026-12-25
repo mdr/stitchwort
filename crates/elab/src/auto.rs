@@ -1506,10 +1506,10 @@ struct Given {
 }
 
 /// `error`, for a proposition that nothing decides, made to say what differs
-/// where `goal` is what a table asks of its columns ([`Builtin::SqlShapeWhole`]):
-/// that a row made again from them is the row. It compares the row made, field
-/// by field, with the row it is made from; two columns of one type given in the
-/// wrong order are the usual mistake. Only the words change: a caller that
+/// where `goal` says that a record made again from its own fields is that record
+/// ([`made_again_goal`]), as a table asks of its columns and a path of its
+/// holes. It compares the record made, field by field, with the one it is made
+/// from; two values of one type given in the wrong order are the usual mistake. Only the words change: a caller that
 /// takes a failure as information reads the kind. `None` for any other goal,
 /// and where nothing is seen to differ.
 pub(crate) fn record_made_again(
@@ -1519,13 +1519,8 @@ pub(crate) fn record_made_again(
 ) -> Result<Option<Diagnostic>> {
     /// The most fields a message names.
     const NAMED: usize = 3;
-    let whole = cx.g().env.registry().loaded_data(Builtin::SqlShapeWhole);
-    let (row, again) = match goal {
-        Value::Data(d, args) if Some(*d) == whole => match &args[..] {
-            [row, again] => (row.clone(), again.clone()),
-            _ => return Ok(None),
-        },
-        _ => return Ok(None),
+    let Some((row, again)) = made_again_goal(cx, goal) else {
+        return Ok(None);
     };
     let mark = cx.mark();
     // What comparing the fields settles is undone: this only words a message.
@@ -1586,9 +1581,7 @@ pub(crate) fn record_made_again(
     let mut better = cx
         .error(
             error.code,
-            format!(
-                "{article} `{ty}` made again from its own columns isn't the same `{ty}`: {all}"
-            ),
+            format!("{article} `{ty}` made again from its own fields isn't the same `{ty}`: {all}"),
             label,
         )
         .with_kind(error.kind);
@@ -1602,11 +1595,43 @@ pub(crate) fn record_made_again(
         });
     Ok(Some(match moved {
         true => better.with_note(
-            "the columns are in the wrong order: they are given, with `.with`, in the order of the \
-             parameters of the function given to `Sql.Shape.of`",
+            "the values are given in the wrong order: the function that makes the record takes them \
+             in the order of its parameters, whatever the names of the fields they come from",
         ),
-        false => better.with_note("each field must be given its own column, as it is"),
+        false => better.with_note("each field must be given its own value, as it is"),
     }))
+}
+
+/// The type `row` and the function `again` where `goal` is a proposition
+/// declared as `type P (row: Type) (again: row → row): Prop = { same: ∀ (r:
+/// row) => again r = r }`, whatever its name and its field's.
+fn made_again_goal(cx: &Ctx, goal: &Value) -> Option<(Value, Value)> {
+    let Value::Data(d, args) = goal else {
+        return None;
+    };
+    let ([row, again], g) = (&args[..], cx.g()) else {
+        return None;
+    };
+    let data = g.data(*d);
+    let [ctor] = data.ctors() else {
+        return None;
+    };
+    let [(_, same)] = &ctor.fields[..] else {
+        return None;
+    };
+    let is = |term: &Term, index: usize| matches!(term.strip_loc(), Term::Var(i) if *i == index);
+    // Under the parameters `row` and `again`, and then under `r`.
+    let Term::Pi(_, Icit::Explicit, of, equal, _) = same.strip_loc() else {
+        return None;
+    };
+    let Term::Eq(_, made, from) = equal.strip_loc() else {
+        return None;
+    };
+    let Term::App(f, r, ..) = made.strip_loc() else {
+        return None;
+    };
+    let says_so = data.indices().is_empty() && is(of, 1) && is(f, 1) && is(r, 0) && is(from, 0);
+    says_so.then(|| (row.clone(), again.clone()))
 }
 
 /// [`record_made_again`]'s comparison of what `again` makes from a `row` with

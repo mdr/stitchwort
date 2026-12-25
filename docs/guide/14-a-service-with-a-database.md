@@ -222,8 +222,49 @@ def uncharged: Sql.Query Shop Job :=
 | `Sql.atLeast x`, `Sql.atMost x` | `>= x`, `<= x` |
 | `Sql.lessThan x`, `Sql.moreThan x` | `< x`, `> x` |
 | `Sql.isNull`, `Sql.notNull` | `is null`, `is not null` |
+| `Sql.isIn xs` | `in (…)`: the value is one of `xs` |
+| `Sql.contains part`, `Sql.startsWith part` | the text contains, or starts with, `part` |
+| `Sql.containsIgnoringCase part`, `Sql.startsWithIgnoringCase part`, `Sql.isIgnoringCase x` | the same, and `=`, ignoring case |
 
 One `.where` after another is `and`. For `or`, put each test on its field and give the whole to `.whereThat`: `.whereThat (((Sql.is "ada").on .owner).or ((Sql.is True).on .done))`.
+
+**Searching.** The examples from here to "Order" are of the workshop's address book, in [examples/workshop-search.sw](examples/workshop-search.sw):
+
+<!-- snippet: workshop-search.sw#search -->
+```stitchwort
+--| The customers whose name has `part` in it, in capitals or not.
+def named (part: Text): Sql.Ordered Book Customer Customer :=
+  Customers.table.all |> .where .name (Sql.containsIgnoringCase part) |> .orderBy .id
+```
+
+`named "JOSÉ"` finds `José Ñandú`. What is looked for means itself: a `%` or a `_` is only that character, and every name contains the empty text. Case is ignored in every script, one letter for one letter, so `STRASSE` doesn't find `Straße`. An accent counts: `jose` doesn't find `José`. It all means the same on every database, whatever its collation.
+
+A search reads every row that the other tests leave. That is quick for thousands of rows. For how a name *starts* in a large table, the top of [Sql/Search.sw](../../crates/elab/src/std/Sql/Search.sw) says how to use an index.
+
+**The children of some rows.** Don't ask once for each customer. Ask once for the phones of them all, with `Sql.isIn`, and share them out:
+
+<!-- snippet: workshop-search.sw#children -->
+```stitchwort
+--| Each customer with their phones: one query for all the phones.
+def withPhones (customers: List Customer): {Sql Book, Fail} List (Customer, List Phone) :=
+  let phones := (Phones.table.all |> .where .customer (Sql.isIn (customers.map .id)) |> .orderBy .id).fetch
+  customers.map (customer => (customer, phones.filter (.customer == customer.id)))
+```
+
+However many customers there are, their numbers are sent as one value. With none, no phone is found.
+
+**When a test is missing**, write it: a `Sql.Test` is the SQL, given what is tested, and what it means for a value.
+
+<!-- snippet: workshop-search.sw#by-hand -->
+```stitchwort
+--| The text has more than `count` characters.
+def longerThan (count: Nat): Sql.Test Text := {
+  pieces = subject => [Raw "char_length(${subject}) > ", Hole (Whole count.toInt), Raw "::bigint"],
+  truth = text => Some (text.length > count)
+}
+```
+
+It goes where the others do: `.where .name (longerThan 5)`. Put a value in a `Hole`, never in the text. That the two halves say the same is your word: no test on the model can find a slip in the SQL, so try it on a database. For a column that may be null, `truth` gives `None` for a null. If the other tests leave few rows, it may be simpler to fetch them and use `.filter`.
 
 **Order.** Rows come in no particular order until you ask for one. `.orderBy .id` puts the smallest first. It takes a number, a truth value, a moment or a day. For anything else use `.ordered`:
 
@@ -605,7 +646,7 @@ A column that may be null is an `Option`: `mechanic: Option Nat` is `None` until
 
 `taken` is a moment, an `Instant` ([std](../../crates/elab/src/std/Instant/Instant.sw)), in a `timestamptz` column: always UTC, to the microsecond. A day with no time is a `Date`, in a `date` column.
 
-A type of your own is a column with one line. For `type JobId = new Nat` it is `instance JobId.stored: Sql.Stored JobId := Sql.Stored.through .value JobId (id => byComputing)` (`stitchwort doc Std.Sql.Stored.through`).
+A type of your own is a column with one line. For `type JobId = new Nat` it is `instance JobId.stored: Sql.Stored JobId := Sql.Stored.through .value JobId (id => byComputing)` (`stitchwort doc Std.Sql.Stored.through`). A type that is one of a few words has [a line of its own](#a-column-of-a-few-words).
 
 <!-- snippet: workshop-mechanics.sw#tables -->
 ```stitchwort
@@ -769,6 +810,106 @@ Keep the constraint in the migration too: it holds for every other program that 
 In SQL a check whose answer is null passes. Here a column that may be null is an `Option`, so say what `None` means: `(booking => booking.ends.all (ends => booking.starts < ends))` allows a booking with no end yet.
 
 A rule about several rows, such as "no two bookings overlap", is not one of these. Read the rows in a transaction and then write, as in [Two requests at once](#two-requests-at-once).
+
+### A column of a few words
+
+A role is `owner`, `mechanic` or `visitor`, and nothing else. [Chapter 12](12-write-a-service.md#the-types-that-cross-the-wire) writes the words once, as `Role.spelling`. One more line makes the type a column ([examples/crew.sw](examples/crew.sw)):
+
+<!-- snippet: crew.sw#column -->
+```stitchwort
+instance Role.stored: Sql.Stored Role := Role.spelling.stored
+
+--| In the migration: `role text not null check (role in ('owner', 'mechanic', 'visitor'))`.
+@[sql]
+type Member = { id: Nat, name: Text, role: Role }
+
+type Crew = { members: List Member }
+
+def Members.table: Sql.Table Crew Member := Sql.table .members (key := .id)
+```
+
+`.where .role (Sql.is Mechanic)` then works as for any column. For a column that may be null, an `Option Role`, add `instance Role.plain: Sql.Plain Role := Role.spelling.plain`.
+
+A text in the database that is none of the words is never read as some other role. The request fails (a 500), and the log says which column and which word: `members.role: "boss" is no word of the type here, whose words are "owner", "mechanic" or "visitor"`.
+
+Put the check in the migration, and the build compares it with the type. After a new role in the program and no migration for it, `tablesFit` ([The first migration, and the schema](#the-first-migration-and-the-schema)) no longer holds, and says `members.role: the schema's check refuses "apprentice", a word of the type here: add it to the check in a migration`. This is done for a check that does nothing but list words, on a `text` column. Any other is left to you, one on a `varchar` column included, and one where a word has a quotation mark or a comma with a space after it.
+
+### A change to some of the fields
+
+A `PATCH` names the fields to change and leaves out the rest. So a key has three states: left out, `null`, or a value. An `Option` has only two, and reads a key left out as `null`. The library has a type for each kind of field ([examples/workshop-customers.sw](examples/workshop-customers.sw)):
+
+<!-- snippet: workshop-customers.sw#types -->
+```stitchwort
+@[sql]
+type Customer = { id: Nat, name: Text, email: Option Text, version: Nat }
+
+--| What to change. `version` is that of the customer the caller read.
+@[json]
+type CustomerPatch = {
+  version: SafeNat,
+  name: Json.Replace Text,
+  email: Json.Patch Text
+}
+```
+
+- `Json.Patch` is for a field that may be empty. `null` clears it.
+- `Json.Replace` is for a field that always has a value. `null` is refused.
+
+Neither needs a default. Each has a method `on`, which gives the field's value after the patch, from the one it has now:
+
+<!-- snippet: workshop-customers.sw#handler -->
+```stitchwort
+def Customer.patched (customer: Customer) (patch: CustomerPatch): Customer := {
+  id = customer.id,
+  name = patch.name.on customer.name,
+  email = patch.email.on customer.email,
+  version = customer.version + 1
+}
+
+--| Answers the new version: 404 for no such customer, and 409 if somebody
+--| changed the customer after the caller read it.
+def changed (id: Nat) (patch: CustomerPatch): {Sql Shop, Fail, Throw ApiError} Response :=
+  Sql.transaction (busy := Http.busy) (() =>
+    match (Customers.table.all |> .whereIs .id id).first.fetch with
+      | None => Http.refuse Status.notFound "no_such_customer" "no customer has that number"
+      | Some customer =>
+        if patch.version.toNat != customer.version then
+          Http.refuse Status.conflict "changed_since" "somebody changed the customer after that version"
+        let new := customer.patched patch
+        match (Customers.table.change new).save with
+          | Ok _ => Http.ok [codec := Json.digits] new.version
+          | Err _ => Http.refuse Status.conflict "not_saved" "the customer could not be saved")
+```
+
+Two people may read the same customer and each send a change. The second would undo the first without knowing it. So the caller says which `version` it read, and an old one is a 409: read again, then decide. The check and the write are in one transaction, or a third change could come between them.
+
+<!-- snippet: workshop-customers.sw#tests -->
+```stitchwort
+def shop: Shop := { customers = [{ id = 1, name = "ada", email = Some "ada@example.org", version = 3 }] }
+
+--| Customer 1 after the request, and the answer.
+def after (body: Text): (List Customer, Nat, Text) :=
+  let (shop, answer) := Sql.onModel shop Kept (() =>
+    let response := Http.answer respond { Http.Test.postText "/customers/1" body | method = Patch }
+    (response.status.code, response.body.toText.getOr ""))
+  (shop.customers, answer)
+
+test "only what the body names is changed" :=
+  after "{\"version\":3,\"name\":\"Ada\"}"
+    == ([{ id = 1, name = "Ada", email = Some "ada@example.org", version = 4 }], 200, "4")
+
+test "null clears the e-mail address" :=
+  after "{\"version\":3,\"email\":null}" == ([{ id = 1, name = "ada", email = None, version = 4 }], 200, "4")
+
+test "a name can't be cleared, and an old version changes nothing" :=
+  after "{\"version\":3,\"name\":null}"
+    == (
+      shop.customers,
+      400,
+      "{\"code\":\"bad_body\",\"message\":\"name: null isn't a value here: leave the key out to change nothing\"}"
+    )
+    ∧ (after "{\"version\":2,\"name\":\"Ada\"}").snd.fst == 409
+```
 
 ### A join, and a total for each group
 
@@ -1047,6 +1188,155 @@ test "with the holds given up first, two seats are two in every order" := most a
 ```
 
 With many shows in the table, a booking deletes and counts the holds of its own show only. The same goes for anything set aside for a while, such as a table in a restaurant or stock in a basket. In [chapter 15](15-a-rule-about-every-request.md#where-something-runs-out) the rule is proved for every request, whatever its clock says.
+
+## Signing in
+
+So far anybody may ask for anything. The small program [examples/signing-in.sw](examples/signing-in.sw) gives each owner a *token*: a long random text, which the owner sends with every request and which nobody can guess. An owner's jobs are then for that owner alone.
+
+<!-- snippet: signing-in.sw#records -->
+```stitchwort
+--| Somebody whose bicycles are here. `tokenHash` is the SHA-256 of the token
+--| they sign in with; the token itself is kept nowhere.
+@[sql]
+type Owner = { id: Nat, name: Text, tokenHash: Text }
+
+--| A bicycle left for repair. `owner` is an owner's number.
+@[sql]
+type Job = { id: Nat, bike: Text, owner: Nat }
+
+type Shop = { owners: List Owner, jobs: List Job }
+```
+
+**Making a token.** The owner gets it once, in the answer to signing up:
+
+<!-- snippet: signing-in.sw#sign-up -->
+```stitchwort
+@[json]
+type NewOwner = { name: Text }
+
+@[json]
+type SignedUp = { token: Text }
+
+def newToken (): {Entropy, Fail} Text := Crypto.hex ((Entropy.bytes 32).orFail "the system gives no random bytes")
+
+def newOwner (name tokenHash: Text): Sql.Add Shop := Owners.table.add (id => { id, name, tokenHash })
+
+--| Takes an owner on. The answer is the only time the token is shown.
+def signUp (new: NewOwner): {Entropy, Sql Shop, Fail} Response :=
+  let token := newToken ()
+  signUpWith token (Crypto.sha256Hex token) new
+
+def signUpWith (token tokenHash: Text) (new: NewOwner): {Sql Shop, Fail} Response :=
+  match (newOwner new.name tokenHash).save with
+    | Ok _ => Http.created ({ token }: SignedUp)
+    | Err _ => Fail.fail "the owner could not be added"
+```
+
+`Entropy.bytes 32` is 32 bytes from the system's own source of randomness, and `Crypto.hex` writes them as 64 letters and digits. (`Random` is for games and tests: its numbers follow from a seed.) `main` already has `Entropy.system` round the service, for the database.
+
+The table keeps only `Crypto.sha256Hex token`. Whoever reads the table, or a copy of it, can't sign in with what is there: the way back from the hash is to guess the token, and there are too many. SHA-256 is fast, and here that does no harm.
+
+**A password is different.** People choose passwords that can be guessed, and a fast hash lets a thief try billions of guesses at a stolen table. If you can, keep no passwords. If you must, `Crypto.pbkdf2HmacSha256 password.utf8 salt 600000` is slow on purpose: 600,000 rounds is what [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) asks of it at least, and took 48 ms here, during which the service answers nobody else. The `salt` is `Entropy.bytes 16`, new for each password and kept beside the key. Compare the keys with `Crypto.sameBytes`.
+
+**Who is asking.** The token comes in a header, `authorization: Bearer TOKEN`:
+
+<!-- snippet: signing-in.sw#signed-in -->
+```stitchwort
+def ownerBy (token: Text): Sql.Query Shop Owner := Owners.table.all |> .whereIs .tokenHash (Crypto.sha256Hex token)
+
+--| Answers with `handler`, given the owner whose token the request carries,
+--| or refuses with a 401. Looking the token up and what `handler` does are
+--| one transaction.
+def signedIn (request: Request) (handler: Owner → {Sql Shop, Fail, Throw ApiError} Response):
+    {Sql Shop, Fail, Throw ApiError} Response :=
+  Sql.transaction (busy := Http.busy) (() =>
+    let owner := request.bearer.flatMap (token => (ownerBy token).first.fetch)
+    handler (owner.orThrow request.notSignedIn))
+```
+
+`request.bearer` is the token in the header, or `None` if there isn't exactly one. It says what was sent, not that it is good: the look-up says that. A search for the hash needs no `Crypto.sameBytes`, since how long it takes says something about the hash and nothing about the token.
+
+`request.notSignedIn` is the refusal, a 401. A 401 must say in a header, `www-authenticate`, how to sign in, and this one does. It is an ordinary `ApiError`: for words of your own, `{ request.notSignedIn | message = "…" }`.
+
+**Which routes are open.** Each route says so itself:
+
+<!-- snippet: signing-in.sw#routes -->
+```stitchwort
+def Paths.job: Path Nat := Path.from "jobs" |> .hole (Hole.nat "id")
+
+def respond (request: Request): {Entropy, Sql Shop, Fail, Throw ApiError} Response :=
+  Http.Routes.respond
+    [
+      Route.fixed Get (Path.from "health") (() => Http.ok "up"),
+      Route.on Post (Path.from "owners" |> .body NewOwner) signUp,
+      Route.on Post (Path.from "jobs" |> .body NewJob) (new => signedIn request (booked new)),
+      Route.on Get Paths.job (id => signedIn request (shown id))
+    ]
+    request
+```
+
+The first two are open. The others hand `signedIn` a handler that takes the owner last, so `booked new` and `shown id` are still waiting for one. A handler that takes an owner can't be listed without one: that doesn't compile.
+
+<!-- snippet: signing-in.sw#handlers -->
+```stitchwort
+@[json]
+type NewJob = { bike: Text }
+
+def booked (new: NewJob) (owner: Owner): {Sql Shop, Fail, Throw ApiError} Response :=
+  match (Jobs.table.add (id => { id, bike = new.bike, owner = owner.id })).save with
+    | Ok id => Http.created [codec := Json.digits] id
+    | Err _ => Http.refuse Status.conflict "not_booked" "the job could not be booked"
+
+--| One of the owner's jobs. Another owner's is a 404, as one that isn't there is.
+def shown (id: Nat) (owner: Owner): {Sql Shop, Fail, Throw ApiError} Response :=
+  match (Jobs.table.all |> .whereIs .id id |> .whereIs .owner owner.id).first.fetch with
+    | Some job => Http.ok job.bike
+    | None => Http.refuse Status.notFound "no_such_job" "no job of yours has that number"
+```
+
+A path and a body are read before the handler runs. So a stranger who sends a bad body gets a 400, not a 401.
+
+**Why the look-up is in the transaction.** What a request may do rests on who sent it, and that can change: a token is withdrawn, a person leaves. If `signedIn` looked the token up and then ran the handler outside the transaction, that could happen in between, in another copy of the service. A handler that only writes would never notice, and `check` warns of it with `L-SPLIT-TRANSACTION`. In here it can't happen. A transaction inside a handler joins this one. A transaction can't read the clock, so a handler that needs the time takes it as an argument, read before `signedIn` is called.
+
+**404 or 403?** Bob asks for Ada's job, and `shown` answers 404, as for a job that isn't there. A 403 would tell him that there is a job of that number. Use a 403 where the caller may know of the thing and only may not do this to it: a member of a team who can read its list but not change it.
+
+<!-- snippet: signing-in.sw#tests -->
+```stitchwort
+def shop: Shop := {
+  owners = [
+    { id = 1, name = "ada", tokenHash = Crypto.sha256Hex "adas-token" },
+    { id = 2, name = "bob", tokenHash = Crypto.sha256Hex "bobs-token" }
+  ],
+  jobs = [{ id = 1, bike = "tandem", owner = 1 }]
+}
+
+--| The answers to `requests` in turn, and the shop afterwards.
+def served (requests: List Request): (Shop, List Response) :=
+  Sql.onModel shop Kept (() => Entropy.predictable 0 (() => requests.map (Http.answer respond)))
+
+def carrying (token: Text) (request: Request): {Fail} Request :=
+  let header := (Http.Header.parse "authorization" "Bearer ${token}").orFail "no header can hold that token"
+  { request | headers = request.headers.with header }
+
+test "ada sees her job; to bob it isn't there; no token and a wrong one are a 401" :=
+  let ask := Http.Test.get "/jobs/1"
+  let answers := (served [carrying "adas-token" ask, carrying "bobs-token" ask, ask, carrying "eves-token" ask]).snd
+  answers.map .status.code == [200, 404, 401, 401]
+    ∧ answers.map (.headers.get "www-authenticate")
+      == [None, None, Some "Bearer realm=\"service\"", Some "Bearer realm=\"service\", error=\"invalid_token\""]
+
+test "the token from signing up signs in, and only its hash is kept" :=
+  let (after, signedUp) := served [Http.Test.post "/owners" ({ name = "cy" }: NewOwner)]
+  let token := ((signedUp.head.flatMap (answer => (answer.json SignedUp).toOption)).orFail "no token").token
+  let book := carrying token (Http.Test.post "/jobs" ({ bike = "trike" }: NewJob))
+  (Sql.onModel after Kept (() => Entropy.none (() => (Http.answer respond book).status.code))).snd == 201
+    ∧ (after.owners.map .tokenHash).contains (Crypto.sha256Hex token)
+    ∧ !(after.owners.map .tokenHash).contains token
+```
+
+`Entropy.predictable 0` stands in for the system in the tests, with bytes that count up, and `Entropy.none` for a system that gives none. A printed request shows `authorization: ***`, so a failed test or a log line doesn't give a token away.
+
+To withdraw a token, give its row the hash of a new one. For several tokens each, or tokens that run out, make a table of tokens that refers to the owners. The connection isn't encrypted, and a token can be read on the way, so put a proxy that speaks TLS in front of the service.
 
 ## SQL text
 

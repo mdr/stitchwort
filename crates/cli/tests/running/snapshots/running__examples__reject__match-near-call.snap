@@ -60,6 +60,10 @@ expression: output
     │ │                         
     │ ╰───────────────────────── this `match`
     │ 
+ 21 │         match second: look rows True row with
+    │                       ─────────┬────────  
+    │                                ╰────────── not in the goal, which has `look rows False row`
+    │ 
  23 │           | Some _ => byComputing
     │                       ─────┬─────  
     │                            ╰─────── `(match look rows False row with …)` and `0` aren't equal

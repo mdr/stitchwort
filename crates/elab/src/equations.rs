@@ -1424,6 +1424,7 @@ impl BranchLib {
     /// `c` as an operand of a conjunction: a decided proposition's `Bool`,
     /// a conjunction, or any other `Bool` `c` as `c = True`.
     fn operand(&self, g: &Ev, c: &Term) -> R<Option<Operand>> {
+        let c = &operands_in_place(g, c)?;
         if let Some((p, d)) = self.decided(c) {
             return Ok(Some(Operand {
                 prop: p,
@@ -1485,6 +1486,7 @@ impl BranchLib {
     /// What `c` is a decision of, if it is a decided proposition's `Bool`
     /// or a conjunction of two `Bool`s.
     fn decided_view(&self, g: &Ev, c: &Term) -> R<Option<Decided>> {
+        let c = &operands_in_place(g, c)?;
         if let Some((p, d)) = self.decided(c) {
             return Ok(Some(Decided::One(p, d)));
         }
@@ -6501,6 +6503,27 @@ fn beta_ann(g: &Ev, t: Term) -> stitchwort_core::budget::Result<Term> {
         Term::Eq(ty, a, b) => Term::Eq(ty.as_ref().map(go).transpose()?, go(a)?, go(b)?),
         _ => t,
     })
+}
+
+/// A decision's `Bool` `c` with the operands it was found for bound
+/// (`crate::bind::Bound`) in place of their binders: `n = limit` is tested
+/// by `((x => holds (n.decEq x)): Nat → Bool) limit`, since the kernel would
+/// compute the constant `limit` were it put there, and is
+/// `holds (n.decEq limit)` here. Only the redex at the head is reduced, so any
+/// other `c` is itself.
+fn operands_in_place(g: &Ev, c: &Term) -> stitchwort_core::budget::Result<Term> {
+    let (head, args) = c.spine();
+    let Term::Ann(lam, _) = head.strip_loc() else {
+        return Ok(c.clone());
+    };
+    let mut f = (**lam).clone();
+    for a in args {
+        f = match f.strip_loc() {
+            Term::Lam(_, _, body, _) => body.instantiate(g, a)?,
+            _ => return Ok(c.clone()),
+        };
+    }
+    Ok(f)
 }
 
 /// Applications of `%rec`'s lambda, reduced: `((y => f y) a)` is `f a`.

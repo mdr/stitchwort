@@ -63,11 +63,57 @@ type ZoneRate = {
 type Limits = { minGrams: SafeNat, maxGrams: SafeNat }
 ```
 
-`@[json]` gives a type its JSON form, written from the declaration: a record is an object with a key for each field. There is no conversion code to write, and a body that isn't an `Ask` is refused before your code runs, with a message that names the field.
+`@[json]` gives a type its JSON form, written from the declaration: a record is an object with a key for each field. There is no conversion code to write, and a body that isn't an `Ask` is refused before your code runs, with a message that names the field. A `PATCH`, whose fields may each be left out, `null` or a value, has types of its own: see [A change to some of the fields](14-a-service-with-a-database.md#a-change-to-some-of-the-fields).
 
 Numbers need one decision each. A JSON number read by JavaScript is a float, exact only up to 2^53, so a plain `Nat` field doesn't compile until you say what you mean. `SafeNat` is a number that fits (what a client should send you); `@[json.digits]` writes a `Nat` of any size with all its digits (fine for what you send, when you know it is small).
 
 A moment and a day need none: an `Instant` field is written `"2026-12-24T14:08:01Z"` and a `Date` field `"2026-12-24"`, and a body with anything else there is refused with a message such as `arriveBy: expected a day such as "2026-12-24", found "tomorrow"`. [`order-placed-at.sw`](../../examples/accept/order-placed-at.sw) is a small service with both.
+
+**One of a few words.** `@[json]` on a type whose constructors have no fields writes `{"tag":"Mechanic"}`. For the plain word, `"mechanic"`, say once what each value's word is ([examples/crew.sw](examples/crew.sw)):
+
+<!-- snippet: crew.sw#role -->
+```stitchwort
+--| What somebody may do in the workshop.
+type Role = | Owner | Mechanic | Visitor
+
+--| The word for each role.
+def Role.spelling: Spelling Role :=
+  Spelling.of (match
+    | Owner => "owner"
+    | Mechanic => "mechanic"
+    | Visitor => "visitor")
+```
+
+`Spelling.of` takes a function from the type to its words. A role left out is a missing case of the `match`, and two roles with one word are an error that names the word, so reading always gives back what was written. Nothing converts by itself: `instance Role.json` asks for the JSON form.
+
+<!-- snippet: crew.sw#json -->
+```stitchwort
+instance Role.json: Json.Codec Role := Role.spelling.json
+
+@[json]
+type Invitation = { name: Text, role: Role }
+
+test "a role is its word in JSON, and another word is refused" :=
+  Json.encodeText ({ name = "ada", role = Mechanic }: Invitation) == "{\"name\":\"ada\",\"role\":\"mechanic\"}"
+    ∧ (Json.decodeText "{\"name\":\"ada\",\"role\":\"boss\"}": Result Invitation Json.Error).mapError (.message)
+      == Err "role: expected \"owner\", \"mechanic\" or \"visitor\", found \"boss\""
+```
+
+The same spelling is a query parameter or a segment of the address, with `Hole.spelled`. `/members?role=boss` is a 400 with the message `role: expected "owner", "mechanic" or "visitor", got 'boss'`:
+
+<!-- snippet: crew.sw#query -->
+```stitchwort
+def Paths.members: Path (Option Role) := Path.from "members" |> .query (Hole.spelled "role" Role.spelling)
+
+def membersWith (role: Option Role): {Sql Crew, Fail} List Member :=
+  let all := Members.table.all
+  let wanted := match role with
+    | None => all
+    | Some role => all |> .where .role (Sql.is role)
+  (wanted |> .orderBy .id).fetch
+```
+
+[Chapter 14](14-a-service-with-a-database.md#a-column-of-a-few-words) makes it a column too.
 
 ### The rules
 
@@ -155,6 +201,42 @@ def routes: Http.Routes e := [
 ```
 
 A route is a method, a path and a handler. A path's type says what its holes hold, in order, and the handler takes exactly that: `.hole` is a segment of the address, `.query` a query parameter, which may be absent and so is an `Option`, and `.body Ask` reads the body as an `Ask`. The list is a value: `routes.describe` lists it, and `Paths.zone.link (2, Some 250)` is `/zones/2?grams=250`, made from the same path the route reads, so a link can't go stale. [Chapter 8](08-abilities.md#routes) has the rest: fixed paths, holes of your own types, the request's headers, routes nested under a prefix.
+
+Each hole after the first makes a pair, so the values of three nest to the left: `((id, grams), day)`. For a third parameter, or two of one type that could change places, let the path hold a record of yours. `Path.of` takes the function that makes the record from the holes in order, each hole names its field, and `.path` ends it:
+
+<!-- snippet: asks.sw#asks -->
+```stitchwort
+type ParcelsAsk = {
+  zone: Nat,
+  postcode: Option Text,
+  limit: Option Nat,
+  skip: Option Nat
+}
+
+def Paths.parcels: Path ParcelsAsk :=
+  Path.of (zone postcode limit skip => { zone, postcode, limit, skip })
+    |> .at "zones"
+    |> .hole .zone (Hole.nat "id")
+    |> .at "parcels"
+    |> .query .postcode (Hole.text "postcode")
+    |> .query .limit (Hole.nat "limit")
+    |> .query .skip (Hole.nat "skip")
+    |> .path
+
+def routes: Http.Routes e :=
+  [Route.on Get Paths.parcels (ask => Http.ok "zone ${ask.zone}, ${ask.limit.getOrElse 20} at most")]
+```
+
+The handler takes the record, and a link is written from one:
+
+<!-- snippet: asks.sw#asks-link -->
+```stitchwort
+test "the next page" :=
+  let ask: ParcelsAsk := { zone = 2, postcode = None, limit = Some 50, skip = None }
+  Paths.parcels.link { ask | skip = Some 50 } == "/zones/2/parcels?limit=50&skip=50"
+```
+
+A hole left out, or read as another type than its field's, doesn't compile, and neither do two fields that change places between the function and the holes. `.body .field` reads the body into a field, and `.with .field path` puts in what another path holds.
 
 The library answers what no route does: 404 for an address no route has, 405 (with an `allow` header, and the methods in `details`) for a method the address doesn't take, 400 for a body or a query that doesn't read.
 
@@ -281,7 +363,9 @@ $ wait 4711; echo $?
 
 The answers `curl` showed are held by tests too, byte for byte: the example file ends with one for each, through `Http.Test.overBytes`, which runs a request's bytes through the same reader and writer the server uses (chapter 8). The reader is strict: a request whose end two programs could read differently is refused with a 400, so the service can sit behind a proxy.
 
-The server prints one line when it starts, and one for each 500: the method, the path and the failure's message, which the client isn't told. This service has no handler that fails, so it never prints the second.
+A request's body may be 1 MiB; a longer one is a 413. A service that takes bigger ones says so: `Http.serve (port := port ()) routes (settings := { limits = { body = 10 * 1048576 } })`. With a body over 1 MiB `curl` asks before it sends (`Expect: 100-continue`), as other clients may. The server answers that itself: `100 Continue`, or the 413 at once, with none of the body sent. No handler hears of it.
+
+The server prints one line when it starts, and one for each 500: the method, the path and the failure's message, which the client isn't told. This service has no handler that fails, so it never prints the second. What it refuses before any route is looked at, it says nothing of: a body too long, a request that isn't well formed or didn't arrive in time. To have those in the log, give `unread`, which gets the status and the reason and none of the request: `Http.serve routes (unread := refusal => IO.print "${refusal.status.code} ${refusal.reason}")` prints `413 the body is over 1048576 bytes`.
 
 ## Handlers that do more
 
@@ -621,6 +705,7 @@ audited 0 theorems and 1 generated lemma: 0 failed, 0 with warnings, 1 passed
 - There is no HTTP client yet: a service that calls another speaks the other's protocol over `Net.connect` itself, as above. A service can keep state between requests and save it to a file, as [chapter 13](13-a-service-that-remembers.md) does, or keep it in PostgreSQL, as [chapter 14](14-a-service-with-a-database.md) does.
 - One connection at a time. A slow request holds up the next.
 - No keep-alive: each connection carries one request, then closes.
-- No sign-in and no logging built in: the server prints a line when it starts and one for each 500, and anything more is an ability of your own, as above.
+- No logging built in: the server prints a line when it starts and one for each 500, `unread` hears of the requests no handler sees, and anything more is an ability of your own, as above.
 - A handler in a list given to `Http.serve` can't call `IO.print`, which the server performs itself (`E-DUPLICATE`), and a list with a name can't hold a handler that performs any ability of its own. Write the service as a function and serve it with `Http.serveWith`, as the logging service does.
+- No accounts and no sessions. For a caller who signs in with a token there are two functions, and [chapter 14](14-a-service-with-a-database.md#signing-in) shows the rest.
 - No TLS: put it behind a proxy that has it.

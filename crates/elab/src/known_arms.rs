@@ -120,6 +120,14 @@ pub(crate) fn uncounted<'e, T>(cx: &mut Ctx<'e>, f: impl FnOnce(&mut Ctx<'e>) ->
     out
 }
 
+/// [`uncounted`], for a note worded with nothing but a look at the context.
+pub(crate) fn uncounted_note<T>(e: &crate::Elaborator, f: impl FnOnce() -> T) -> T {
+    let before = e.kernel.machine.budget.total_work();
+    let out = f();
+    leave_out(e, before);
+    out
+}
+
 /// Leaves out of [`taken`] and [`steps`] what was taken since the budget's
 /// own count was `before`.
 pub(crate) fn leave_out(e: &crate::Elaborator, before: u64) {

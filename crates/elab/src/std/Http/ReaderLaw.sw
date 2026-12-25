@@ -1077,6 +1077,7 @@ def Http.ReaderLaw.Tests.head: Http.Wire.Head := {
     body = Bytes.empty
   },
   close = False,
+  expects = False,
   framing = Length 0
 }
 

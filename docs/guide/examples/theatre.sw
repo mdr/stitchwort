@@ -131,18 +131,17 @@ theorem payFits ∀ (theatre after: Theatre) (id: Nat) (fits: theatre.Fits)
 --| A booking keeps the rule, whatever its clock says.
 theorem bookedKeeps ∀ (theatre: Theatre) (way: Sql.Way) (now: Instant) (fits: theatre.Fits):
     Sql.keeps Theatre.Fits theatre way (Sql.outcomeAt now booked) :=
-  match Sql.Closed.aroundIs with
-    | Witness closed same =>
-      rewrite same then
-        match released: (release now).apply theatre with
-          | Err clash => fits
-          | Ok left =>
-            match full: holds.value left ≥ seats with
-              | True => fits
-              | False =>
-                match ran: (hold now).onModel way left with
-                  | Ok (id, after) => holdFits left after now id full (Sql.Add.onModelSaved _ way left after id ran)
-                  | Err clash => fits
+  let (closed, same) := Sql.Closed.aroundIs
+  rewrite same then
+    match released: (release now).apply theatre with
+      | Err clash => fits
+      | Ok left =>
+        match full: holds.value left ≥ seats with
+          | True => fits
+          | False =>
+            match ran: (hold now).onModel way left with
+              | Ok (id, after) => holdFits left after now id full (Sql.Add.onModelSaved _ way left after id ran)
+              | Err clash => fits
 
 --| And so does a payment.
 theorem paidKeeps ∀ (theatre: Theatre) (way: Sql.Way) (now: Instant) (id: Nat) (fits: theatre.Fits):

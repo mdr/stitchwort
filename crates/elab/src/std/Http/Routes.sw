@@ -2,7 +2,7 @@ import Http.Method (Get, Post)
 import Http.Segment (Fixed, Typed)
 import Http.Fit (Fits, Refused, NoFit)
 import Http.Found (Handler, BadRequest, WrongMethod, NoSuchPath)
-import Described.Shape (SNat, SText, SFormatted, SBool, SRecord, SUnion)
+import Described.Shape (SNat, SText, SFormatted, SWords, SBool, SRecord, SUnion)
 import Described.Written (Digits)
 
 --| Routes: which function answers which address, as a list of values.
@@ -43,13 +43,15 @@ import Described.Written (Digits)
 --| a query value doesn't read, in words for somebody who never saw the
 --| program: `a whole number`. `anyText` says that `read` takes every text, which is
 --| what lets [`Http.Routes.hidden`] see that the hole hides a fixed segment
---| after it.
+--| after it. `readQuery` is how a query value is read, where that differs
+--| from a segment: `?q=` is an empty text, and no segment is one.
 type Http.Hole (a: Type) = {
   name: Text,
   kind: Text,
   expects: Text,
   anyText: Bool,
   read: Text → Option a,
+  readQuery: Text → Option a := read,
   show: a → Text,
   -- What `show` writes, for a description of the service (`Http.OpenApi`):
   -- a number's digits, a day's form or any text.
@@ -65,13 +67,16 @@ def Http.Link.isSegment (text: Text): Bool := text != "" ∧ text != "." ∧ tex
 --| A hole that takes any text that can be a segment
 --| ([`Http.Link.isSegment`]): `Hole.text "name"`. So `/users/` isn't
 --| `/users/{name}` with an empty name: it is its own address, and 404
---| unless a route is given it.
+--| unless a route is given it. As a query parameter it takes every text: a
+--| search form left empty sends `?q=`, which is `Some ""`, as `?q` is, and
+--| no `q` at all is `None`.
 def Http.Hole.text (name: Text): Http.Hole Text := {
   name,
   kind = "Text",
   expects = "text",
   anyText = True,
   read = text => if Http.Link.isSegment text then Some text else None,
+  readQuery = text => Some text,
   show = text => text
 }
 
@@ -157,12 +162,14 @@ def Http.Hole.as (hole: Http.Hole a) (kind: Text) (wrap: a → b) (unwrap: b →
   expects = hole.expects,
   anyText = hole.anyText,
   read = text => (hole.read text).map wrap,
+  readQuery = text => (hole.readQuery text).map wrap,
   show = hole.show ∘ unwrap,
   shape = hole.shape
 }
 
 --| A hole for a type that only some of another's values are:
---| `(Hole.text "status").refine "Status" Status.read Status.name`. A segment
+--| `(Hole.text "code").refine "Colour" Colour.read Colour.hex`. For a closed
+--| set of words, [`Http.Hole.spelled`]. A segment
 --| `read` refuses isn't this hole's. A client is told it expects `a Status`:
 --| the kind, which is the only name the hole has for what it takes.
 def Http.Hole.refine (hole: Http.Hole a) (kind: Text) (read: a → Option b) (show: b → a): Http.Hole b := {
@@ -171,9 +178,37 @@ def Http.Hole.refine (hole: Http.Hole a) (kind: Text) (read: a → Option b) (sh
   expects = "a ${kind}",
   anyText = False,
   read = text => (hole.read text).flatMap read,
+  readQuery = text => (hole.readQuery text).flatMap read,
   show = hole.show ∘ show,
   shape = hole.shape
 }
+
+--| The words of a spelling that no segment of an address can be, each as a
+--| fault: the empty one, `.` and `..` ([`Http.Link.isSegment`]).
+def Http.Hole.wordFaults (spelling: Spelling a): List Text :=
+  spelling.words.filter (word => !(Http.Link.isSegment word))
+    |> .map (word => "${Show.quoteText word} is a word of the spelling, and no segment of an address can be written so")
+
+--| A hole that takes one of the words of a [`Spelling`]: `Hole.spelled
+--| "sort" Sort.spelling` reads `?sort=name`. Any other text isn't this
+--| hole's, and as a query parameter it is a 400 that lists the words:
+--| `sort: expected "name" or "changed", got 'size'`. The words stand for
+--| the kind in a listing, `{sort: name|changed}`, and are the `enum` of an
+--| OpenAPI document. What it shows it reads back ([`Spelling.readWord`]).
+--| A spelling with a word that can't be a segment is refused where the
+--| hole is written ([`Http.Hole.wordFaults`]).
+def Http.Hole.spelled (name: Text) (spelling: Spelling a)
+    [auto segments: Http.Hole.wordFaults spelling = []]:
+    Http.Hole a :=
+  {
+    name,
+    kind = spelling.words.joinWith "|",
+    expects = Spelling.listed spelling.words,
+    anyText = False,
+    read = spelling.read,
+    show = spelling.word,
+    shape = SWords spelling.words
+  }
 
 --| One piece of a route's path, as data. A `Typed` piece keeps its reader's
 --| verdict on a text (`takes`), so routes can be compared without running
@@ -260,6 +295,13 @@ type Http.QueryHole = { name: Text, kind: Text, shape: Described.Shape }
 --| `.query`, `.body` or `.request`. A route's handler takes an `a`
 --| ([`Http.Route.on`]), [`Http.Path.link`] prints an address from one, and
 --| [`Http.Request.to`] makes the request that the path reads one back from.
+--|
+--| Each hole after the first makes a pair of what was there and its own
+--| value, so the values of many holes nest to the left: three are a
+--| `Path ((a, b), c)`, and four a `Path (((a, b), c), d)`, whose handler
+--| takes `(((a, b), c), d) => …`. From the third hole on, or for two of one
+--| type side by side, a record of your own reads better, with each hole
+--| tied to its field by name: [`Http.Path.of`].
 type Http.Path (a: Type) = {
   shape: List Http.Segment,
   -- The query parameters it reads and its body's shape: for a listing, and a description of the service.
@@ -366,7 +408,7 @@ def Http.Hole.readsQuery (hole: Http.Hole a) (request: Http.Request):
     match request.query.lookup hole.name with
       | None => Fits (None, [])
       | Some text =>
-        match hole.read text with
+        match hole.readQuery text with
           | Some value => Fits (Some value, [])
           | None =>
             Refused {
@@ -387,7 +429,7 @@ theorem Http.Hole.readsQueryRefusesBadly ∀ (hole: Http.Hole a) (request: Http.
       match request.query.lookup hole.name, refused with
         | None, refused => cases
         | Some text, refused =>
-          match hole.read text, refused with
+          match hole.readQuery text, refused with
             | Some _, refused => cases
             | None, refused => rewrite <- Option.someInjective (Eq.cong Http.Fit.refusal refused)
 
@@ -587,8 +629,8 @@ def Http.Test.to (method: Http.Method) (path: Http.Path a) (holes: a): {Fail} Ht
 
 --| The address the path stands for, given what its holes hold:
 --| `Paths.event.link (ParcelId 7, 2)` is `/parcels/7/events/2`. Each piece
---| is percent-encoded ([`Http.Link.encode`]). A text hole that holds the
---| empty text, `.` or `..` has no address, and the link written for it is
+--| is percent-encoded ([`Http.Link.encode`]). A text hole of a segment that
+--| holds the empty text, `.` or `..` has no address, and the link written for it is
 --| one a server refuses or takes for another address; where the text
 --| comes from outside, ask [`Http.Path.address`].
 def Http.Path.link (path: Http.Path a) (holes: a): Text :=
@@ -885,6 +927,20 @@ theorem Http.Hole.textReadShow ∀ (name text: Text)
     (Http.Hole.text name).read ((Http.Hole.text name).show text) = Some text :=
   Eq.cong (fine => if fine then Some text else None) segment
 
+--| As a query parameter, a text hole reads back whatever it shows, the
+--| empty text included.
+theorem Http.Hole.textQueryReadShow ∀ (name text: Text):
+    (Http.Hole.text name).readQuery ((Http.Hole.text name).show text) = Some text :=
+  byComputing
+
+--| A hole of words reads back what it shows, as a segment and as a query
+--| parameter, whatever the value.
+theorem Http.Hole.spelledReadShow ∀ (name: Text) (spelling: Spelling a)
+    [auto segments: Http.Hole.wordFaults spelling = []] (value: a):
+    let hole := Http.Hole.spelled name spelling
+    (hole.read (hole.show value) = Some value) ∧ (hole.readQuery (hole.show value) = Some value) :=
+  Both (spelling.readWord value) (spelling.readWord value)
+
 --| A wrapped hole reads back what it shows, when the hole under it does
 --| and `unwrap` undoes `wrap`.
 theorem Http.Hole.asReadShow ∀ (hole: Http.Hole a) (kind: Text) (wrap: a → b) (unwrap: b → a) (value: b)
@@ -892,6 +948,15 @@ theorem Http.Hole.asReadShow ∀ (hole: Http.Hole a) (kind: Text) (wrap: a → b
     (undone: wrap (unwrap value) = value):
     (hole.as kind wrap unwrap).read ((hole.as kind wrap unwrap).show value) = Some value :=
   calc (hole.read (hole.show (unwrap value))).map wrap
+    _ = (Some (unwrap value)).map wrap := Eq.cong (read => Option.map read wrap) under
+    _ = Some value := Eq.cong Some undone
+
+--| [`Http.Hole.asReadShow`] for a query parameter.
+theorem Http.Hole.asQueryReadShow ∀ (hole: Http.Hole a) (kind: Text) (wrap: a → b) (unwrap: b → a) (value: b)
+    (under: hole.readQuery (hole.show (unwrap value)) = Some (unwrap value))
+    (undone: wrap (unwrap value) = value):
+    (hole.as kind wrap unwrap).readQuery ((hole.as kind wrap unwrap).show value) = Some value :=
+  calc (hole.readQuery (hole.show (unwrap value))).map wrap
     _ = (Some (unwrap value)).map wrap := Eq.cong (read => Option.map read wrap) under
     _ = Some value := Eq.cong Some undone
 
@@ -1083,6 +1148,28 @@ def Http.Tests.rotaRoutes: Http.Routes e := [
     Http.ok "${day.addDays 1} ${(from.map (.text)).getOrElse "all day"}")
 ]
 
+test "Routes: ?q= is the empty text, ?q too, and no q is none; each is written as it reads back" :=
+  let search := Http.Path.from "books" |> .query (Http.Hole.text "q")
+  let named := Http.Path.from "books" |> .query ((Http.Hole.text "q").as "Title" (text => Some text) (.getOr ""))
+  ["/books", "/books?q=", "/books?q", "/books?q=.", "/books?q=..", "/books?q=a%20b"].map search.parse
+    == [Some None, Some (Some ""), Some (Some ""), Some (Some "."), Some (Some ".."), Some (Some "a b")]
+    ∧ [None, Some "", Some ".", Some "a&b="].map search.link
+      == ["/books", "/books?q=", "/books?q=.", "/books?q=a%26b%3D"]
+    ∧ [None, Some "", Some ".", Some "..", Some "a&b="].all (given => search.parse (search.link given) == Some given)
+    ∧ (search.address (Some ""), named.parse "/books?q=") == (Some "/books?q=", Some (Some (Some "")))
+def Http.Tests.numberedRoutes: Http.Routes e := [
+  Http.Route.on Get (Http.Path.from "zones" |> .query (Http.Hole.nat "n")) (_ => Http.noContent),
+  Http.Route.on Get Http.Tests.Paths.search (_ => Http.noContent)
+]
+
+test "Routes: ?n= is still a 400 for a number, and ?status= for a type of some texts only" :=
+  ["n: expected a whole number, got ''", "status: expected a Stage, got ''"].map (why =>
+    (400, Http.Tests.refusal "bad_query" why))
+    == [
+      Http.Tests.numberedRoutes.answer (Http.Test.get "/zones?n="),
+      Http.Tests.numberedRoutes.answer (Http.Test.get "/parcels?status=")
+    ].map
+      (response => (response.status.code, Http.Tests.bodyText response))
 test "Routes: a day in an address and a moment in a query, and what is neither" :=
   let refused := (given: Text) =>
     (
@@ -1210,3 +1297,23 @@ test "Routes: an address escaped as a browser's encodeURIComponent writes it, or
     Http.Tests.bodyText (Http.Tests.admin.answer request))
     == List.replicate 2 "\"nobody reads ada@example.com's parcels\""
     ∧ Http.Tests.Paths.parcelsOf.link "ada@example.com" == "/users/ada@example.com/parcels"
+
+def Http.Tests.Stage.spelling: Spelling Http.Tests.Stage := Spelling.of Http.Tests.Stage.name
+
+def Http.Tests.Paths.staged: Http.Path (Option Http.Tests.Stage) :=
+  Http.Path.from "parcels" |> .query (Http.Hole.spelled "stage" Http.Tests.Stage.spelling)
+
+def Http.Tests.stagedRoutes: Http.Routes e :=
+  [Http.Route.on Get Http.Tests.Paths.staged (stage => Http.ok ((stage.map Http.Tests.Stage.name).getOrElse "all"))]
+
+test "Hole.spelled: a query of one of the words, and a 400 that lists them" :=
+  Http.Tests.Paths.staged.link (Some Http.Tests.Stage.Booked) == "/parcels?stage=booked"
+    ∧ [Http.Test.get "/parcels?stage=delivered", Http.Test.get "/parcels", Http.Test.get "/parcels?stage=Booked"].map
+      (request => (Http.Tests.stagedRoutes.answer request).body.toText.getOr "")
+      == ["\"delivered\"", "\"all\"",
+        "{\"code\":\"bad_query\",\"message\":\"stage: expected \\\"booked\\\" or \\\"delivered\\\", got 'Booked'\"}"]
+    ∧ Http.Tests.stagedRoutes.describe == ["GET /parcels ?stage: booked|delivered"]
+
+test "Hole.wordFaults: a word that is no segment" :=
+  Http.Hole.wordFaults (Spelling.of (flag => if flag then ".." else "off"))
+    == ["\"..\" is a word of the spelling, and no segment of an address can be written so"]

@@ -21,6 +21,7 @@ import Std (
   Text,
   Throw,
   Void,
+  auto,
   byDecision
 )
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
@@ -319,15 +320,11 @@ theorem bookedKeeps ∀ (shop: Shop) (way: Sql.Way) (booking: Booking) (before: 
 --| And so does finishing one.
 theorem finishedKeeps ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (before: shop.Charged):
     Sql.keeps Shop.Charged shop way (Sql.outcome (() => finished id bill)) :=
-  match Sql.Closed.aroundIs with
-    | Witness closed same =>
-      rewrite same then
-        match found: (jobById id).first.means way shop with
-          | None => before
-          | Some job =>
-            match saved: (finish id bill.pence.toNat).apply shop with
-              | Ok after => finishCharged shop after id bill.pence.toNat before saved
-              | Err clash => before
+  let (closed, same) := Sql.Closed.aroundIs
+  rewrite same then
+    let Some job := (jobById id).first.means way shop else before
+    let Ok after := (finish id bill.pence.toNat).apply shop else before
+    finishCharged shop after id bill.pence.toNat before auto
 -- end handlers-keep
 
 -- begin found
@@ -335,9 +332,7 @@ theorem finishedKeeps ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (be
 theorem jobFound ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (job: Job)
     (found: (jobById id).first.means way shop = Some job):
     job ∈ shop.jobs ∧ job.id = id :=
-  let (there, isIt) :=
-    Jobs.table.all.whereSound ((Sql.is id).on .id) shop job (Sql.Query.firstFrom (jobById id) way shop job found)
-  (there, Sql.isSound .id id job isIt)
+  Jobs.table.all.firstWhereIs .id id way shop job found
 -- end found
 
 --| Every charge that `under` finds is one of the shop's, and is under that.
@@ -389,18 +384,17 @@ theorem finishedAnswers ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (
       shop
       way
       (Sql.outcome (() => finished id bill)) :=
-  match Sql.Closed.aroundIs with
-    | Witness closed same =>
-      rewrite same then
-        match found: (jobById id).first.means way shop with
-          | None => (before, byComputing)
-          | Some job =>
-            match saved: (finish id bill.pence.toNat).apply shop with
-              | Ok after => (
-                finishCharged shop after id bill.pence.toNat before saved,
-                rewrite (finish id bill.pence.toNat).savedIs shop after saved then (_, Inl byComputing, byComputing)
-              )
-              | Err clash => (before, byComputing)
+  let (closed, same) := Sql.Closed.aroundIs
+  rewrite same then
+    match found: (jobById id).first.means way shop with
+      | None => (before, byComputing)
+      | Some job =>
+        match saved: (finish id bill.pence.toNat).apply shop with
+          | Ok after => (
+            finishCharged shop after id bill.pence.toNat before saved,
+            rewrite (finish id bill.pence.toNat).savedIs shop after saved then (_, Inl byComputing, byComputing)
+          )
+          | Err clash => (before, byComputing)
 -- end answers
 
 -- begin look-first
@@ -434,17 +428,15 @@ theorem bookOnce ∀ (shop after: Shop) (bike owner: Text) (id: Nat) (before: sh
 
 theorem bookedOnceKeeps ∀ (shop: Shop) (way: Sql.Way) (booking: Booking) (before: shop.Once):
     Sql.keeps Shop.Once shop way (Sql.outcome (() => bookedOnce booking)) :=
-  match Sql.Closed.aroundIs with
-    | Witness closed same =>
-      rewrite same then
-        match none: (waitingFor booking.bike).any.value shop with
-          | True => before
-          | False =>
-            match ran: (book booking.bike booking.owner).onModel way shop with
-              | Ok (id, after) =>
-                bookOnce shop after booking.bike booking.owner id before none
-                  (Sql.Add.onModelSaved _ way shop after id ran)
-              | Err clash => before
+  let (closed, same) := Sql.Closed.aroundIs
+  rewrite same then
+    match none: (waitingFor booking.bike).any.value shop with
+      | True => before
+      | False =>
+        match ran: (book booking.bike booking.owner).onModel way shop with
+          | Ok (id, after) =>
+            bookOnce shop after booking.bike booking.owner id before none (Sql.Add.onModelSaved _ way shop after id ran)
+          | Err clash => before
 -- end look-first-keeps
 
 -- begin settings

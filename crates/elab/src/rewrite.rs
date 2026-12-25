@@ -1475,6 +1475,37 @@ fn elaborate_rule(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Result<Equa
     equation
 }
 
+/// Whether `hole` is a premise in `cx`, its rule's context: made with as
+/// many variables in scope, those that it and its type mention being the
+/// same in both. The `_` of `let gives := e => e.snd.lemma _` is made when
+/// the rule `gives x` resumes the `e.snd` that the `let` left waiting, with
+/// `e` at the level where the rule's context has `gives`: read there, its
+/// type would be about `gives`.
+///
+/// A context that isn't the rule's or under it is one that a `let` of the
+/// rule's was adopted from, so the first `let` they don't share is where
+/// they part.
+fn means_the_same_in(cx: &Ctx, hole: &crate::state::LoggedHole) -> Result<bool> {
+    let level = cx.level();
+    if hole.lets.len() != level {
+        return Ok(false);
+    }
+    let parts = hole
+        .lets
+        .iter()
+        .zip(cx.lets.iter())
+        .position(|pair| !match pair {
+            (None, None) => true,
+            (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+            _ => false,
+        });
+    let Some(shared) = parts else {
+        return Ok(true);
+    };
+    let ty = cx.quote_or_written(&hole.ty)?;
+    Ok(!(0..level - shared).any(|ix| hole.hole.mentions(ix) || ty.mentions(ix)))
+}
+
 /// [`elaborate_rule`]'s work.
 fn elaborate_rule_proof(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Result<Equation> {
     if rule.unfold {
@@ -1495,16 +1526,16 @@ fn elaborate_rule_proof(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Resul
     if crate::Elaborator::settle_rule(cx, queued, rule_metas, cx.level())? {
         ty = cx.eval(&cx.quote_folded(&ty)?)?;
     }
-    let level = cx.level();
-    let mut premises: Vec<Premise> = logged
-        .into_iter()
-        .filter(|(_, at, _)| *at == level)
-        .map(|(meta, _, ty)| Premise {
-            meta,
-            ty,
-            name: None,
-        })
-        .collect();
+    let mut premises = Vec::new();
+    for hole in logged {
+        if means_the_same_in(cx, &hole)? {
+            premises.push(Premise {
+                meta: hole.hole,
+                ty: hole.ty,
+                name: None,
+            });
+        }
+    }
     let written_ty = ty.clone();
     while let Value::Pi(name, Icit::Explicit, domain, rest, _) = force(&g, ty.clone())? {
         let meta = cx.fresh_meta_of(&domain);

@@ -1,0 +1,28 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `newJob after` here, but `other => Sql.Table.add Jobs.table (meant other)` is expected
+    ╭─[ reject/sql-row-wrong-value.sw:17:3 ]
+    │
+ 17 │   allowed
+    │   ───┬───  
+    │      ╰───── this has the `found` type below
+    │ 
+    │ Note 1: expected: Sql.Add.AllowsAll (others.map (other => Sql.Table.add Jobs.table (meant other))) shop (Ok (keys, left))
+    │            found: Sql.Add.AllowsAll (others.map (newJob after)) shop (Ok (keys, left))
+    │ 
+    │ Note 2: these make two `Job`s that differ in `after`: `after` here, but `other.id` is expected (`other` is the function's argument)
+────╯
+[E-TYPE-MISMATCH] Error: `wideMade x` here, but `wideMeant x` is expected
+    ╭─[ reject/sql-row-wrong-value.sw:99:3 ]
+    │
+ 99 │   added
+    │   ──┬──  
+    │     ╰──── this has the `found` type below
+    │ 
+    │ Note 1: expected: Sql.Add.AllowsAll [Sql.Table.add Wide.table (wideMeant x)] hall (Ok (keys, left))
+    │            found: Sql.Add.AllowsAll [Sql.Table.add Wide.table (wideMade x)] hall (Ok (keys, left))
+    │ 
+    │ Note 2: these make two `Wide`s that differ in `a13`: `id` here, but `x` is expected (`id` is the function's argument)
+────╯

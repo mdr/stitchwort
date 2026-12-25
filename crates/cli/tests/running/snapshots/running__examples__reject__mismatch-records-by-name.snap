@@ -1,0 +1,49 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mismatch-records-by-name.sw:21:3 ]
+    │
+ 21 │   kept
+    │   ──┬─  
+    │     ╰─── expected `(jobs.map (other => meant other)).length = 3`, but this has type `(jobs.map (newJob after)).length = 3`
+    │ 
+    │ Note: these make two `Job`s that differ in `after`: `after` here, but `other.id` is expected (`other` is the function's argument)
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mismatch-records-by-name.sw:26:89 ]
+    │
+ 26 │ theorem inside ∀ (p: Job → Prop) (job: Job) (holds: p (halfPast job)): p (meant job) := holds
+    │                                                                                         ──┬──  
+    │                                                                                           ╰──── expected `p (meant job)`, but this has type `p (halfPast job)`
+    │ 
+    │ Note: these make two `Job`s that differ in `at.minute`: `30` here, but `0` is expected
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mismatch-records-by-name.sw:29:87 ]
+    │
+ 29 │ theorem several ∀ (p: Job → Prop) (job: Job) (holds: p (later job)): p (meant job) := holds
+    │                                                                                       ──┬──  
+    │                                                                                         ╰──── expected `p (meant job)`, but this has type `p (later job)`
+    │ 
+    │ Note: these make two `Job`s that differ in:
+    │         `id`: `job.id` here, but `job.id + 1` is expected
+    │         `done`: `True` here, but `False` is expected
+    │         `after`: `job.id + 2` here, but `job.id` is expected
+    │         and 1 more field
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mismatch-records-by-name.sw:32:98 ]
+    │
+ 32 │ theorem sameFunction ∀ (p: Job → Prop) (job: Job) (holds: p (newJob 1 job)): p (newJob 2 job) := holds
+    │                                                                                                  ──┬──  
+    │                                                                                                    ╰──── expected `p (newJob 2 job)`, but this has type `p (newJob 1 job)`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/mismatch-records-by-name.sw:35:113 ]
+    │
+ 35 │ theorem written ∀ (p: Clock → Prop) (n: Nat) (holds: p { hour = n, minute = 0 }): p { hour = 1, minute = 0 } := holds
+    │                                                                                                                 ──┬──  
+    │                                                                                                                   ╰──── expected `p { hour = 1, minute = 0 }`, but this has type `p { hour = n, minute = 0 }`
+────╯

@@ -341,6 +341,11 @@ pipeline decides from headers alone, such as 401) and closes, or sends
 `100 Continue` and asks the reader for the body. The handler never sees
 any of this.
 
+Built (SW-8456) for what the reader refuses from the head: 413 from the
+declared length, 400, 417 for another expectation. A 404, a 405 or a 401 is
+still decided once the body has arrived, since a route is given the whole
+request.
+
 ### 2.5 What would be worth proving
 
 Two statements are type-checked against the experiment's reader, not

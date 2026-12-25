@@ -27,5 +27,7 @@ try: write ∀ (x ∈ c)
     │         `x ∈ (image.pixelRows.map (row => row + 1)).reverseOnto []` holds
     │         `x ∈ image.pixelRows` is false
     │ 
-    │ Note 2: `Within image.flip image.flip.rotate` is `(image.pixelRows.map (row => row + 1)).reverseOnto [] ⊆ image.pixelRows.map (row => row + 1)`
+    │ Note 2: these make two `Image`s that differ in `pixelRows`: `image.pixelRows.map (row => row + 1)` here, but `image.pixelRows.reverse` is expected
+    │ 
+    │ Note 3: `Within image.flip image.flip.rotate` is `(image.pixelRows.map (row => row + 1)).reverseOnto [] ⊆ image.pixelRows.map (row => row + 1)`
 ────╯

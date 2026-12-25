@@ -253,3 +253,53 @@ test "Sql.Schema.faults: each listed table's faults, and each table that isn't l
     ∧ Sql.Schema.Tests.bank.faults [Sql.Schema.Tests.transfers.described, Sql.Schema.Tests.places.described]
       == ["the schema has no table places",
         "the schema's table accounts is not in the program's list of tables: add its `.described`"]
+
+type Sql.Tests.Rank = | Owner | Reader
+
+def Sql.Tests.Rank.spelling: Spelling Sql.Tests.Rank :=
+  Spelling.of (match
+    | Sql.Tests.Rank.Owner => "owner"
+    | Sql.Tests.Rank.Reader => "reader")
+
+instance Sql.Tests.Rank.plain: Sql.Plain Sql.Tests.Rank := Sql.Tests.Rank.spelling.plain
+
+instance Sql.Tests.Rank.stored: Sql.Stored Sql.Tests.Rank := Sql.Tests.Rank.spelling.stored
+
+test "Spelling.stored: a word is read as its value, and an unknown one and a null are refused" :=
+  let read := Sql.Tests.Rank.stored.read
+  let words := ["owner", "reader"]
+  read (Some "owner") == Ok Sql.Tests.Rank.Owner
+    ∧ read (Some "Owner") == Err (Sql.Wrong.NotAWord "Owner" words)
+    ∧ read None == Err Sql.Wrong.IsNull
+    ∧ (Sql.Stored.option: Sql.Stored (Option Sql.Tests.Rank)).read None == Ok None
+    ∧ (Sql.Stored.option: Sql.Stored (Option Sql.Tests.Rank)).read (Some "boss")
+      == Err (Sql.Wrong.NotAWord "boss" words)
+    ∧ ({ table = "members", column = "role", wrong = Sql.Wrong.NotAWord "boss" words }: Sql.Unread).words
+      == "members.role: \"boss\" is no word of the type here, whose words are \"owner\" or \"reader\""
+
+test "Sql.Schema.wordsOf: the words of a check that only lists them, and of no other" :=
+  ["CHECK ((role = ANY (ARRAY['owner'::text, 'reader'::text])))",
+    "CHECK ((\"role\" = ANY (ARRAY['owner'::text, 'reader'::text])))", "CHECK ((role = 'owner'::text))",
+    "CHECK ((rank = 'owner'::text))", "CHECK (((role = 'owner'::text) OR (id > 7)))",
+    "CHECK ((role = ANY (ARRAY['it''s'::text, 'reader'::text])))", "CHECK ((role <> 'owner'::text))"].map
+    (Sql.Schema.wordsOf "role")
+    == [Some ["owner", "reader"], Some ["owner", "reader"], Some ["owner"], None, None, None, None]
+
+test "Sql.Schema.Table.wordFaults: a word that only the type or only the check has" :=
+  let faults := (check: Text) =>
+    let shape: Sql.Schema.Table := {
+      name = "members",
+      columns = [{ name = "role", kind = Sql.Kind.TextKind, nullable = False }],
+      key = [],
+      unique = [],
+      references = [],
+      checks = [check]
+    }
+    let field :=
+      ({ name = "role", get = role => role, put = _ role => role }: Sql.Column Sql.Tests.Rank Sql.Tests.Rank).field
+    shape.fieldFaults False field
+  faults "CHECK ((role = ANY (ARRAY['reader'::text, 'owner'::text])))" == []
+    ∧ faults "CHECK ((length(role) > 2))" == []
+    ∧ faults "CHECK ((role = ANY (ARRAY['owner'::text, 'boss'::text])))"
+      == ["members.role: the schema's check refuses \"reader\", a word of the type here: add it to the check in a migration",
+        "members.role: the schema's check takes \"boss\", which is no word of the type here: a row with it couldn't be read"]

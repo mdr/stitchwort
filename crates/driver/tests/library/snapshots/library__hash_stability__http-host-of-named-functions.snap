@@ -3,5 +3,5 @@ source: crates/driver/tests/library/hash_stability.rs
 expression: lines
 ---
 Main.respond abcccd42ba7006679d356530c3c02c226377ca406fcc36f902f1115cc4bc1b8a
-Main.serve a742e8e55910618356e6b68a7559a79245be6b11ffdb871724ce561e67aab2a9
-Main.main af702d403cf57d3e5fbd0d8da7b7452ec1573fafee7bc6c0727e0b469f411e01
+Main.serve 2dc8d923f7676429b2dc6fb5e2baf995313ff63879242a171467dd7cf1054c6c
+Main.main 31e7117e0ba362e91354edaab217ae293fc7e27fc4f7532eb0ebe169011d5e97
