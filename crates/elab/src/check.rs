@@ -146,6 +146,10 @@ fn fresh_identity() -> u64 {
     NEXT_IDENTITY.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
+/// A scrutinee of a `match` whose alternatives are being checked
+/// ([`Ctx::scrutinees`] says what each part is).
+pub(crate) type ArmScrutinee = (usize, Term, Span, usize, Option<usize>);
+
 pub struct Ctx<'e> {
     pub e: &'e Elaborator,
     /// Names the variables, types, scope and local definitions as they are
@@ -232,7 +236,7 @@ pub struct Ctx<'e> {
     /// e`). A mismatch that still contains one gets a hint (D230), and a
     /// proof whose type has the scrutinee where what's expected has the
     /// branch's value is rewritten along the equation (SW-1538).
-    pub(crate) scrutinees: Vec<(usize, Term, Span, usize, Option<usize>)>,
+    pub(crate) scrutinees: Vec<ArmScrutinee>,
     /// The expression scrutinees of those `match`es that `scrutinees`
     /// leaves out because the `match` didn't compute their normal form
     /// (`matching::normals`: one that can't occur in the goal or the
@@ -243,7 +247,7 @@ pub struct Ctx<'e> {
     /// ([`Ctx::note_equation_wanted`]), and unfolded within
     /// [`READ_STEPS`], for rewriting a goal along a named one's
     /// ([`Ctx::refined_again`]).
-    pub(crate) unread_scrutinees: Vec<(usize, Term, Span, usize, Option<usize>)>,
+    pub(crate) unread_scrutinees: Vec<ArmScrutinee>,
     /// The propositions the scrutinees of the named `match`es whose
     /// alternatives are being checked state ([`Stated`]).
     pub(crate) stated: Vec<Stated>,
@@ -480,8 +484,8 @@ struct SavedContext {
     goal: Option<(usize, Rc<Term>)>,
     order: Vec<usize>,
     tree_start: usize,
-    scrutinees: Vec<(usize, Term, Span, usize, Option<usize>)>,
-    unread_scrutinees: Vec<(usize, Term, Span, usize, Option<usize>)>,
+    scrutinees: Vec<ArmScrutinee>,
+    unread_scrutinees: Vec<ArmScrutinee>,
     reify_display: Option<ReifyDisplay>,
     cases: Option<Rc<crate::cases::Run>>,
     silent: Option<Rc<crate::silent::Silent>>,

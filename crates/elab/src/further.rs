@@ -51,9 +51,11 @@
 //!
 //! **For another tactic**: ask [`Checks::allowed`] where it has failed and
 //! has more to try, and tell [`Checks::tried`] how that went, and
-//! [`Checks::ran_out`] if it was for want of steps. Two do: `byFacts`
-//! searches further ([`crate::facts`]), and `arithmetic` reads a type of one
-//! number as its number (`omega/one_field.rs`, SW-8311).
+//! [`Checks::ran_out`] if it was for want of steps. Three do: `byFacts`
+//! searches further ([`crate::facts`]), `arithmetic` reads a type of one
+//! number as its number (`omega/one_field.rs`, SW-8311), and an `[auto]`
+//! argument asks the unnamed `match`es around it for their equations
+//! ([`crate::auto::Obligation::wants_equation_of`], SW-8499).
 
 use std::cell::{Cell, RefCell};
 

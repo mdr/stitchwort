@@ -148,6 +148,7 @@ pub(crate) use self::quote::*;
 use self::read::*;
 use self::split::*;
 use self::unnamed::*;
+pub(crate) use self::unnamed::{proves_with_equations, wants_equations};
 
 /// The largest `k` in `k * x` that is quoted as `MulLeft k x`: `k * x`
 /// unfolds `k` times whenever its type is compared, so a larger one is
@@ -379,6 +380,14 @@ const HINT_TRY: Limits = Limits {
     work: 10_000_000,
     ..RECORDS_TRY
 };
+
+/// The limits of one more try of a proof that may take `work` steps.
+pub(crate) fn try_limits(work: u64) -> Limits {
+    Limits {
+        work,
+        ..RECORDS_TRY
+    }
+}
 
 /// The second try of [`prove_reading_records`], after `first`, undone by
 /// `snapshot`: within [`RECORDS_TRY`], and `first` again if that isn't

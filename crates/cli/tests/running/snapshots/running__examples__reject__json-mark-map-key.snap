@@ -11,7 +11,7 @@ expression: output
     │ 
     │ Note: a map is written as an object, whose keys are text, so the type of its keys says how a key is written and read back:
     │       instance ToolId.jsonKey: Json.Key ToolId :=
-    │         { toText = key => Json.Key.toText key.value, fromText = text => (Json.Key.fromText text).map ToolId }
+    │         Json.Key.of (key => Json.Key.toText key.value) (text => (Json.Key.fromText text).map ToolId)
 ────╯
 [E-MARK-FIELD] Error: `Desk` is marked `@[json]`, and its field `shelves` has keys of type `Shelf`, which has no `Json.Key`
     ╭─[ reject/json-mark-map-key.sw:16:12 ]
@@ -22,7 +22,7 @@ expression: output
     │ 
     │ Note: a map is written as an object, whose keys are text, so the type of its keys says how a key is written and read back:
     │       instance Shelf.jsonKey: Json.Key Shelf :=
-    │         { toText = key => Json.Key.toText key.number, fromText = text => (Json.Key.fromText text).map (number => { number }) }
+    │         Json.Key.of (key => Json.Key.toText key.number) (text => (Json.Key.fromText text).map (number => { number }))
 ────╯
 [E-MARK-FIELD] Error: `Desk` is marked `@[json]`, and its field `paints` has keys of type `Colour`, which has no `Json.Key`
     ╭─[ reject/json-mark-map-key.sw:17:11 ]
@@ -31,9 +31,7 @@ expression: output
     │           ───────┬───────  
     │                  ╰───────── `Colour` can't be a key
     │ 
-    │ Note 1: a map is written as an object, whose keys are text, so the type of its keys says how a key is written and read back:
-    │         instance Colour.jsonKey: Json.Key Colour :=
-    │           { toText = key => …, fromText = text => … }
+    │ Note 1: a map is written as an object, whose keys are text, so the type of its keys says how a key is written and read back
     │ 
     │ Note 2: `Colour`'s constructors have no fields, so each value can be written as one word, by a `Spelling` (`import Std (Spelling)`):
     │           def Colour.spelling: Spelling Colour := Spelling.of (match | Red => "red" | Green => "green")
