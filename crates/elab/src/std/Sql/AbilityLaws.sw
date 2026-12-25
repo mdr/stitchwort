@@ -6,11 +6,124 @@ import Sql.Value (Whole)
 -- name, and the ability's own tests. A file of its own, so that programs
 -- using `Sql` don't check these proofs. docs/proposals/sql-ability.md.
 
---| Either way round, the rows are the same rows.
+--| Whatever is picked, the rows are the same rows.
+theorem Sql.Way.pickedPerm ∀ (picks: List Nat) (rows: List a): List.Perm (Sql.Way.picked picks rows) rows :=
+  match picks with
+    | [] => List.permRefl rows
+    | [pick, ..later] =>
+      match found: rows.get pick with
+        | None => Sql.Way.pickedPerm later rows
+        | Some row =>
+          let rest := rows.removeAt pick
+          let same: List.Perm [row, ..Sql.Way.picked later rest] [row, ..rest] := p =>
+            rewrite List.occurrencesCons (Sql.Way.picked later rest) row p,
+                List.occurrencesCons rest row p,
+                Sql.Way.pickedPerm later rest p
+          List.permTrans _ _ _ same (List.permRemoveAt rows pick row found)
+
+--| Whichever way they come, the rows are the same rows.
 theorem Sql.Way.arrangePerm ∀ (way: Sql.Way) (rows: List a): List.Perm (way.arrange rows) rows :=
-  match way.reversed with
+  let turned: List.Perm (if way.reversed then rows.reverse else rows) rows := match way.reversed with
     | False => List.permRefl rows
     | True => List.reversePerm rows
+  List.permTrans _ _ _
+    (Sql.Way.pickedPerm (way.orders.head.getOr []) (if way.reversed then rows.reverse else rows))
+    turned
+
+--| Every order of the rows can be picked. Proof idea: the pick is the place
+--| of the answer's first row among the rows, and the rest of the answer is
+--| an order of the rows left.
+theorem Sql.Way.pickedEvery ∀ [auto eq: DecEq a] (rows answer: List a)
+    (same: List.Perm answer rows):
+    ∃ (picks: List Nat) => Sql.Way.picked picks rows = answer :=
+  match answer with
+    | [] => Witness [] (List.lengthZero rows (List.permLength [] rows same).flipped)
+    | [row, ..rest] =>
+      match List.getOfMem rows row (List.memPerm _ _ same row (Inl byComputing)) with
+        | Witness pick there =>
+          let left: List.Perm rest (rows.removeAt pick) := p =>
+            Nat.addCancelLeft
+              (Bool.toNat (p row)) _ _
+              (calc Bool.toNat (p row) + List.occurrences rest p
+                _ = List.occurrences [row, ..rest] p := (List.occurrencesCons rest row p).flipped
+                _ = List.occurrences rows p := same p
+                _ = List.occurrences [row, ..rows.removeAt pick] p := (List.permRemoveAt rows pick row there p).flipped
+                _ = Bool.toNat (p row) + List.occurrences (rows.removeAt pick) p :=
+                  List.occurrencesCons (rows.removeAt pick) row p)
+          match Sql.Way.pickedEvery (rows.removeAt pick) rest left with
+            | Witness picks is => Witness [pick, ..picks] (rewrite there, is)
+
+--| **No order is left out.** Whatever order a database gives a read's rows
+--| in, a way gives them so, and it may be any way in all else: the same
+--| `picks` serve whatever orders the other reads come in. So a theorem about
+--| every way is about every order, of each read by itself.
+theorem Sql.Way.arrangeEvery ∀ [auto eq: DecEq a] (rows answer: List a)
+    (same: List.Perm answer rows):
+    ∃ (picks: List Nat) => ∀ (way: Sql.Way) => (way.picking picks).arrange rows = answer :=
+  match Sql.Way.pickedEvery rows answer same with | Witness picks is => Witness picks (way => is)
+
+--| Every answer a database may give to a query is some way's
+--| ([`Sql.Way.arrangeEvery`]): [`Sql.Query.fetchAllowed`] the other way about.
+theorem Sql.Query.fetchEvery ∀ [auto eq: DecEq row] (query: Sql.Query db row) (state: db)
+    (answer: List row) (allowed: query.Allows state answer):
+    ∃ (picks: List Nat) => ∀ (way: Sql.Way) => query.reading.means (way.picking picks) state = answer :=
+  Sql.Way.arrangeEvery (query.rows state) answer allowed
+
+--| Every answer a database may give to a join is some way's.
+theorem Sql.From.fetchEvery ∀ [auto eq: DecEq row] (from: Sql.From db row) (state: db)
+    (answer: List row) (allowed: from.Allows state answer):
+    ∃ (picks: List Nat) => ∀ (way: Sql.Way) => from.reading.means (way.picking picks) state = answer :=
+  Sql.Way.arrangeEvery (from.rows state) answer allowed
+
+--| Every answer a database may give to a select is some way's.
+theorem Sql.Rows.fetchEvery ∀ [auto eq: DecEq row] (rows: Sql.Rows db row) (state: db)
+    (answer: List row) (allowed: rows.Allows state answer):
+    ∃ (picks: List Nat) => ∀ (way: Sql.Way) => rows.reading.means (way.picking picks) state = answer :=
+  Sql.Way.arrangeEvery (rows.rows state) answer allowed
+
+--| Every answer a database may give of groups is some way's.
+theorem Sql.Groups.fetchEvery ∀ [auto eq: DecEq (Sql.Group k t)] (groups: Sql.Groups db k t) (state: db)
+    (answer: List (Sql.Group k t)) (allowed: groups.Allows state answer):
+    ∃ (picks: List Nat) => ∀ (way: Sql.Way) => groups.reading.means (way.picking picks) state = answer :=
+  Sql.Way.arrangeEvery (groups.rows state) answer allowed
+
+--| Every order of the whole rows that a database may give is some way's: any
+--| that respects the order asked for, its ties in any order. Proof idea:
+--| the way picks the rows in that very order, and sorting what is sorted
+--| already changes nothing.
+theorem Sql.Ordered.wholeEvery ∀ [auto eq: DecEq row] (ordered: Sql.Ordered db row out) (state: db)
+    (whole: List row) (allowed: ordered.AllowsWhole state whole):
+    ∃ (picks: List Nat) => ∀ (way: Sql.Way) => ((way.picking picks).arrange (ordered.rows state)).sortOn ordered.rank
+      = whole :=
+  match Sql.Way.arrangeEvery (ordered.rows state) whole allowed.left with
+    | Witness picks is =>
+      let sorted: whole.sortOn ordered.rank = whole :=
+        List.sortWithOfSorted ordered.inOrder
+          (a b c first second => Ord.isLessEqTrans (ordered.rank a) (ordered.rank b) (ordered.rank c) first second)
+          whole
+          allowed.right
+      Witness picks (way => rewrite is way then sorted)
+
+--| Every answer a database may give to rows in order, cut by a limit or
+--| not, is some way's: [`Sql.Ordered.fetchAllowed`] the other way about.
+theorem Sql.Ordered.fetchEvery ∀ [auto eq: DecEq row] (ordered: Sql.Ordered db row out) (state: db)
+    (answer: List out) (allowed: ordered.Allows state answer):
+    ∃ (picks: List Nat) => ∀ (way: Sql.Way) => ordered.reading.means (way.picking picks) state = answer :=
+  match allowed with
+    | Witness whole (Both isWhole cut) =>
+      match ordered.wholeEvery state whole isWhole with
+        | Witness picks is => Witness picks (way => rewrite cut then Eq.cong ordered.cut (is way))
+
+--| Every first row a database may give is some way's, any one of those tied
+--| for the first place ([`Sql.Ordered.firstTied`]).
+theorem Sql.Ordered.firstEvery ∀ [auto eq: DecEq row] (ordered: Sql.Ordered db row out) (state: db)
+    (answer: Option out) (allowed: ordered.AllowsFirst state answer):
+    ∃ (picks: List Nat) => ∀ (way: Sql.Way) => ordered.first.means (way.picking picks) state = answer :=
+  match allowed with
+    | Witness whole (Both isWhole head) =>
+      match ordered.wholeEvery state whole isWhole with
+        | Witness picks is =>
+          Witness picks (way => rewrite head then Eq.cong (whole => (ordered.one.cut whole).head) (is way))
 
 --| Whichever way the model answers a query, it is an answer a database
 --| may give: so what is proved of every allowed answer
@@ -54,6 +167,45 @@ theorem Sql.Query.firstNone ∀ (query: Sql.Query db row) (way: Sql.Way) (state:
     | [] =>
       let same := List.permLength _ _ (way.arrangePerm (query.rows state))
       List.lengthZero _ (rewrite arranged at same then same.flipped)
+
+--| A query with at most one row has one first row, whichever way: read
+--| twice, it gives the same row. `one` says that any two of its rows are
+--| one, which for a read by key is [`Sql.Table.firstByKey`]'s to know.
+theorem Sql.Query.firstSame ∀ [auto eq: DecEq row] (query: Sql.Query db row) (way other: Sql.Way) (state: db)
+    (one: ∀ (a b ∈ query.rows state) => a = b):
+    query.first.means way state = query.first.means other state :=
+  match here: query.first.means way state, there: query.first.means other state with
+    | None, None => byComputing
+    | Some a, Some b => Eq.cong Some (one a (query.firstFrom way state a here) b (query.firstFrom other state b there))
+    | None, Some b =>
+      let inRows := query.firstFrom other state b there
+      rewrite query.firstNone way state here at inRows then inRows.impossible
+    | Some a, None =>
+      let inRows := query.firstFrom way state a here
+      rewrite query.firstNone other state there at inRows then inRows.impossible
+
+--| **A row read twice by its key is the same row**, in a state whose table
+--| is [`Sql.Table.Keyed`]: a database has at most one, and a rule about the
+--| model says so with `keyed`. For a handler that reads it twice in one
+--| transaction,
+--|
+--|     rewrite Bookings.table.firstByKey (.id) id way.asked way building keyed byComputing
+--|
+--| makes the second read the first. `isKey`, that the column is the table's
+--| key, is the `byComputing`, for a table written out. Two reads that may
+--| find several rows have no such law: a database may give those in two
+--| orders.
+theorem Sql.Table.firstByKey ∀ [auto stored: Sql.Stored k] [auto same: DecEq k] [auto eq: DecEq row]
+    (table: Sql.Table db row) (of: FieldOf row k) (key: k) (way other: Sql.Way) (state: db) (keyed: table.Keyed state)
+    (isKey: table.key = Sql.unique of)
+    [auto present: (stored.write key).isNull = False]:
+    (table.all.whereIs of key).first.means way state = (table.all.whereIs of key).first.means other state :=
+  (table.all.whereIs of key).firstSame way other state (a inA b inB =>
+    let (hereA, isA) := List.memFilter _ _ inA
+    let (hereB, isB) := List.memFilter _ _ inB
+    let keyA := Sql.isSound of key a isA
+    let keyB := Sql.isSound of key b isB
+    table.sameRow of keyed hereA hereB (Eq.trans keyA keyB.flipped) isKey (rewrite keyA, present))
 
 --| A query that fetched the empty list has no rows
 --| ([`Sql.Query.noneFound`] is what that says of the table).
@@ -177,9 +329,8 @@ theorem Sql.Ordered.firstNone ∀ (ordered: Sql.Ordered db row out) (way: Sql.Wa
 --| several tied for the first place each may be, and a program that needs a
 --| certain one orders by a key as well.
 --|
---| The model gives the first or the last of them, by its [`Sql.Way`], and
---| never one between. The laws of [`Sql.Ordered.AllowsFirst`] are of every
---| one of them, so a proof that leans on those has left none out.
+--| Which of them the model gives is its [`Sql.Way`]'s to say, and for each
+--| there is a way that gives it ([`Sql.Ordered.firstEvery`]).
 --|
 --| The proof: that row, then the others sorted, is an order the whole rows
 --| may come in.
@@ -375,6 +526,18 @@ test "Sql: tied rows of an order come either way round" :=
   let tied := Sql.Example.table.all |> .where Sql.Example.b (Sql.is (Some 1)) |> .orderBy Sql.Example.b
   (Sql.onModel Sql.Example.rows Kept (() => Fail.toResult (() => tied.fetch.map .a))).snd == Ok [2, 3]
     ∧ (Sql.onModel Sql.Example.rows Reversed (() => Fail.toResult (() => tied.fetch.map .a))).snd == Ok [3, 2]
+
+test "Sql: a way puts any of three tied rows first, and gives each read of a transaction an order of its own" :=
+  let rows: List Sql.Example.Pair := [{ a = 1, b = Some 1 }, { a = 2, b = Some 1 }, { a = 3, b = Some 1 }]
+  let tied := Sql.Example.table.all.orderBy Sql.Example.b
+  let twice := (orders: List (List Nat)) =>
+    let way: Sql.Way := { reversed = False, orders }
+    let read := () => Sql.transaction (() => (tied.first.fetch.map .a, tied.fetch.map .a))
+    (Sql.onModel rows way (() => Fail.toResult (() => Throw.toResult [err := Text] read))).snd
+  twice [[1]] == Ok (Ok (Some 2, [1, 2, 3]))
+    ∧ twice [[2], [1]] == Ok (Ok (Some 3, [2, 1, 3]))
+    ∧ twice [[], [2, 1, 0]] == Ok (Ok (Some 1, [3, 2, 1]))
+    ∧ twice [[7, 1]] == twice [[1]]
 
 test "Sql: the first of an order is sent with limit 1, a tied one coming either way round" :=
   let all := Sql.Example.table.all

@@ -833,7 +833,7 @@ database, and the theorems about the handlers and the whole service).
 | `Sql.transaction body` | The body's reads and writes as one; a throw or a failure takes back what it saved. The body's row is closed: `{Sql db, Fail, Throw r}`. |
 | `Sql.Reading db a` | A read as a value: its statement, its meaning on the model, how a database's answer is read. `query.reading` for each query type; `reading.fetch`. |
 | `Sql.onModel start way prog` | Answers from a `db` value: `(the state left, the result)`. |
-| `Sql.Way` | `Kept` or `Reversed`: which way round the model answers what a database doesn't order. The paper calls it `Sql.Order`, a name the joins had taken. |
+| `Sql.Way` | Which of the answers a database may give the model gives: an order for each read's rows (`orders`), and the numbers adds make. `Kept` and `Reversed` are the two for tests. The paper calls it `Sql.Order`, a name the joins had taken. |
 | `Sql.recording prog` | Passes everything on and lists what was sent. |
 
 Laws: `Sql.fetchOnModel`, `Sql.saveOnModel` (a read is its meaning, a

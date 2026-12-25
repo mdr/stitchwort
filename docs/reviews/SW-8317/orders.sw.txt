@@ -1,0 +1,133 @@
+-- SW-8317: theorems proved for every `way` that PostgreSQL makes false.
+-- orders.sh runs it: the check proves them, and `run` shows PostgreSQL's answers.
+import Std (byDecision, Bool, Clock, Entropy, Fail, IO, List, Nat, Net, Option, Postgres, Result, Sql, Text, Throw)
+
+@[sql]
+type Job = { id: Nat, opened: Nat, tries: Nat }
+
+type Shop = { jobs: List Job }
+
+def Jobs.table: Sql.Table Shop Job := Sql.table .jobs (key := .id)
+
+def all: Sql.Query Shop Job := Jobs.table.all
+
+--| Three jobs opened at the same moment.
+def three: Shop := {
+  jobs = [
+    { id = 1, opened = 9, tries = 0 },
+    { id = 2, opened = 9, tries = 0 },
+    { id = 3, opened = 9, tries = 0 }
+  ]
+}
+
+--| The job opened first, whichever that is where several are tied.
+def oldest: Sql.Reading Shop (Option Job) := all.orderBy (.opened) |> .first
+
+--| Takes the oldest job off the list.
+def takeOldest: {Sql Shop, Fail, Throw Text} Nat := Sql.transaction (() =>
+  match oldest.fetch with
+    | None => Throw.throw "no job"
+    | Some job =>
+      match (Jobs.table.delete .id (Sql.is job.id)).save with
+        | Ok _ => job.id
+        | Err _ => Throw.throw "still used")
+
+--| A rule of a shop: job 2 is on the list.
+def Shop.HasTwo (shop: Shop): Prop := shop.jobs.any (job => job.id == 2) = True
+
+--| ONE READ. Proved, and false on PostgreSQL.
+theorem takeKeepsTwo ∀ (way: Sql.Way): Sql.keeps Shop.HasTwo three way (Sql.outcome (() => takeOldest)) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match way with
+          | { reversed, numbers, afterFailures, busy } =>
+            match reversed with
+              | True => byComputing
+              | False => byComputing
+
+--| The library's own word for what a database may answer allows job 2.
+theorem twoIsAllowed: (all.orderBy (.opened)).AllowsFirst three (Some { id = 2, opened = 9, tries = 0 }) :=
+  Sql.Ordered.firstTied (all.orderBy (.opened)) three { id = 2, opened = 9, tries = 0 }
+    (cases) (Inr (Inl byComputing)) (cases)
+
+--| The oldest job, twice, in one transaction, with a write between that
+--| changes neither the order asked for nor which jobs there are.
+def oldestTwice: {Sql Shop, Fail, Throw Text} (Nat, Nat) := Sql.transaction (() =>
+  match oldest.fetch with
+    | None => Throw.throw "no job"
+    | Some job =>
+      match (Jobs.table.set [Sql.to (.tries) 1] (.id) (Sql.is job.id)).save with
+        | Err _ => Throw.throw "refused"
+        | Ok _ =>
+          match oldest.fetch with
+            | None => Throw.throw "no job"
+            | Some again => (job.id, again.id))
+
+--| The same number both times, when two were answered.
+def alike (left: Shop) (answer: Result (Result (Nat, Nat) Text) Text): Prop := match answer with
+  | Ok (Ok (first, second)) => first = second
+  | _ => Unit
+
+--| TWO READS. Proved, and false on PostgreSQL.
+theorem twiceIsOnce ∀ (way: Sql.Way):
+    Sql.keepsAnswering Shop.HasTwo alike three way (Sql.outcome (() => oldestTwice)) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match way with
+          | { reversed, numbers, afterFailures, busy } =>
+            match reversed with
+              | True => (byComputing, byComputing)
+              | False => (byComputing, byComputing)
+
+--| Two reads of the same rows with nothing between them.
+def twoReads: {Sql Shop, Fail, Throw Text} (Nat, Nat) := Sql.transaction (() =>
+  match all.first.fetch, (all.where (.id) (Sql.atLeast 1)).first.fetch with
+    | Some one, Some other => (one.id, other.id)
+    | _, _ => Throw.throw "no job")
+
+--| TWO READS, no write. Proved, and false on PostgreSQL.
+theorem readsAgree ∀ (way: Sql.Way):
+    Sql.keepsAnswering Shop.HasTwo alike three way (Sql.outcome (() => twoReads)) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match way with
+          | { reversed, numbers, afterFailures, busy } =>
+            match reversed with
+              | True => (byComputing, byComputing)
+              | False => (byComputing, byComputing)
+
+--| Counts a try of job 1, so that PostgreSQL moves its row.
+def touchOne: {Sql Shop, Fail} () := match (Jobs.table.set [Sql.to (.tries) 1] (.id) (Sql.is 1)).save with
+  | _ => ()
+
+def fill: {Sql Shop, Fail} () := three.jobs.forEach (job => match (Jobs.table.insert job).save with | _ => ())
+
+def ids: {Sql Shop, Fail} List Nat := all.fetch.map .id
+
+def work (which: Text): {Sql Shop, Fail, IO} () :=
+  let _ := IO.print "the rows as PostgreSQL gives them: ${ids}"
+  match which with
+    | "one" =>
+      let _ := IO.print "sent: ${oldest.statement.text}"
+      let _ := IO.print "takeOldest answers ${Throw.toResult (() => takeOldest)}"
+      IO.print "the rule `HasTwo` (job 2 is on the list) after it: ${ids.any (== 2)}; left: ${ids.sort}"
+    | "two" => IO.print "oldestTwice answers ${Throw.toResult (() => oldestTwice)}; proved: the two are the same"
+    | _ =>
+      let _ := IO.print "sent: ${(all.where (.id) (Sql.atLeast 1)).statement.text}"
+      IO.print "twoReads answers ${Throw.toResult (() => twoReads)}; proved: the two are the same"
+
+def main (): {IO} () := match IO.args () with
+  | [port, which] =>
+    let settings: Postgres.Settings :=
+      { address = { host = "127.0.0.1", port = port.toNat.getOr 0 }, user = "desk", database = "desk" }
+    match Net.real (() => Entropy.system (() => Clock.real (() => Fail.toResult (() =>
+      Sql.overPostgres settings { tables = [] } (tables := []) (() =>
+        if which == "fill" then fill
+        else if which == "touch" then touchOne
+        else work which))))) with
+      | Ok _ => ()
+      | Err why => IO.print "failed: ${why}"
+  | _ => IO.print "usage: PORT fill|touch|one|two|reads"

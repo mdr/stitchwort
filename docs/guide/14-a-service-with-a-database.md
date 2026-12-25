@@ -404,7 +404,7 @@ test "each owner's latest job, from SQL text: the model answers with the meaning
 
 `Sql.onModel shop way body` runs `body` with every query and write answered from `shop`, and gives back the shop afterwards with the body's result. So `served` is the whole service, routing and JSON and transactions included, with no database and no network.
 
-`way` says which of the answers a database may give the model gives: the order of the rows of a query with no `order by`, and the numbers the adds make. `Kept` and `Reversed` are two ways, each with an order and numbers of its own. A test that passes only one way leans on luck, so run the tests that read rows both ways, as the takings test does. To choose the numbers, write the way as a record: with `{ reversed = False, numbers = [7, 3] }` the first add makes 7 and the second 3.
+`way` says which of the answers a database may give the model gives: the order of the rows of a query with no `order by`, and the numbers the adds make. `Kept` and `Reversed` are two ways, each with an order and numbers of its own. A test that passes only one way leans on luck, so run the tests that read rows both ways, as the takings test does. To choose the numbers, write the way as a record: with `{ reversed = False, numbers = [7, 3] }` the first add makes 7 and the second 3. `orders` does it for the rows, a list of places for each read: `{ Kept | orders = [[1]] }` puts the first read's second row first, which neither `Kept` nor `Reversed` does of three.
 
 **A number in the address.** `Http.Test.post` takes its address as written in the test. It doesn't take one with a value in it, `"/jobs/${id}/finish"`, because nothing shows when the file is checked that this is an address. For that there is `Http.Test.to`. It takes the route's path and what its holes hold, in the order in which the handler gets them:
 
@@ -849,7 +849,7 @@ test "two mechanics ask for the one waiting job at once: one gets it" :=
 
 Keep to two or three short requests, since the orders can be many: two requests of five writes each have 252.
 
-No more than 12 statements and transactions are played in all, unless you give `pieces`.
+No more than 12 statements and transactions are played in all, unless you give `pieces`. All are answered one `way`, `Kept`, so give `(way := Reversed)` in a second test if the order of rows matters.
 
 ## Something that runs out
 

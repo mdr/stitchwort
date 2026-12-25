@@ -1121,6 +1121,22 @@ theorem List.permRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x: a)
     List.Perm [x, ..ys.removeFirst x] ys :=
   p => Eq.trans (List.occurrencesCons (ys.removeFirst x) x p) (Eq.flipped (List.occurrencesRemoveFirst ys x m p))
 
+--| The element at an index, put before the others, is the list in another
+--| order: [`List.permRemoveFirst`] by place, for any type.
+theorem List.permRemoveAt ∀ (xs: List a) (index: Nat) (x: a)
+    (found: xs.get index = Some x):
+    List.Perm [x, ..xs.removeAt index] xs :=
+  match xs, index with
+    | [_, .._], Zero => p => rewrite Option.someInjective found
+    | [first, ..rest], Succ later => p =>
+      let deeper := List.permRemoveAt rest later x found p
+      rewrite List.occurrencesCons rest first p,
+          <- deeper,
+          List.occurrencesCons [first, ..rest.removeAt later] x p,
+          List.occurrencesCons (rest.removeAt later) first p,
+          List.occurrencesCons (rest.removeAt later) x p then
+        Nat.addLeftComm (Bool.toNat (p x)) (Bool.toNat (p first)) _
+
 theorem List.lengthRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x: a)
     (m: x ∈ ys):
     List.length ys = Succ (List.length (ys.removeFirst x)) :=

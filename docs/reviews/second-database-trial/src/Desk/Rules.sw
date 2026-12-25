@@ -219,14 +219,14 @@ theorem bookedKeeps ∀ (building: Building) (way: Sql.Way) (now: Instant) (room
             match (roomById room).first.means way building with
               | None => before
               | Some _ =>
-                match found: (inTheWay room ask.starts ask.ends).first.means way building with
+                match found: (inTheWay room ask.starts ask.ends).first.means way.asked building with
                   | Some _ => before
                   | None =>
                     match ran: (book room ask.person.toNat ask.starts ask.ends ask.note now).onModel way building with
                       | Ok (id, after) =>
                         bookKept building after room ask.person.toNat ask.starts ask.ends ask.note now id before
                             ordered.read
-                            (Sql.Query.firstNone (inTheWay room ask.starts ask.ends) way building found)
+                            (Sql.Query.firstNone (inTheWay room ask.starts ask.ends) way.asked building found)
                             (Sql.Add.onModelSaved _ way building after id ran)
                       | Err (Missing _ _ _) => before
                       | Err _ => before
@@ -244,7 +244,7 @@ theorem movedKeeps ∀ (building: Building) (way: Sql.Way) (now: Instant) (id: N
             match its: (bookingById id).first.means way building with
               | None => before
               | Some booking =>
-                match found: (inTheWayOf id booking.room times.starts times.ends).first.means way building with
+                match found: (inTheWayOf id booking.room times.starts times.ends).first.means way.asked building with
                   | Some _ => before
                   | None =>
                     match ran: (move id times.starts times.ends).apply building with
@@ -254,7 +254,11 @@ theorem movedKeeps ∀ (building: Building) (way: Sql.Way) (now: Instant) (id: N
                           List.memFilter _ _ (Sql.Query.firstFrom (bookingById id) way building booking its)
                         moveKept building after id times.starts times.ends booking before ordered.read member
                           (Sql.isSound (.id) id booking isIt)
-                          (Sql.Query.firstNone (inTheWayOf id booking.room times.starts times.ends) way building found)
+                          (Sql.Query.firstNone
+                            (inTheWayOf id booking.room times.starts times.ends)
+                            way.asked
+                            building
+                            found)
                           ran
 
 --| Whatever is asked of the service, the promise is kept, with other requests
