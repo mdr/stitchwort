@@ -1,5 +1,5 @@
 {
-  "next": 8403,
+  "next": 8417,
   "tickets": [
     {
       "id": 47,
@@ -78241,7 +78241,7 @@
     {
       "id": 8019,
       "title": "import Std (Partial) fails with E-IMPORT-UNKNOWN though the name is usable without an import: say so; and there is no Show ()",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -81174,7 +81174,7 @@
     {
       "id": 8189,
       "title": "Result has okInjective and no errInjective",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -81185,7 +81185,9 @@
       "body": "SW-8139 wrote Sql.Clash.ofRefused to get round it.",
       "created": "2026-12-24",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "5f60f21e4e"
+      ]
     },
     {
       "id": 8190,
@@ -81214,9 +81216,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "One run of several, same compiler; it looks like the search giving up by time and not by steps, which would make the output and its snapshot depend on load. Found by Overmind's sweep for SW-8038.\n\nAlso examples/reject/counterexample-service-shows-anothers-parcel.sw: another counterexample, not shrunk, in one run of several.",
+      "body": "One run of several, same compiler; it looks like the search giving up by time and not by steps, which would make the output and its snapshot depend on load. Found by Overmind's sweep for SW-8038.\n\nAlso examples/reject/counterexample-service-shows-anothers-parcel.sw: another counterexample, not shrunk, in one run of several.\n\nRead by Overmind, nothing run: yes, a limit by time. A failing proof's search has 500 ms of wall time (TIME_LIMIT_MS, elab/src/counterexample/mod.rs); past it the note is silently left out. Tests started by cargo aren't affected (STITCHWORT_UNTIMED_COUNTEREXAMPLES=1 in .cargo/config.toml); check and goal by hand are, so a user's note comes and goes with load. To choose: a limit by steps with time as a far backstop, as audit has (ON_AUDIT), or a note that says time ran out.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-25",
       "commits": []
     },
     {
@@ -81306,7 +81308,7 @@
     {
       "id": 8197,
       "title": "A task that refills a guide chapter's snippets from its examples",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -81317,7 +81319,9 @@
       "body": "Every guide lane writes a throwaway script for it. S/requote.py does the output quotations. From SW-8149.",
       "created": "2026-12-24",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "5f60f21e4e"
+      ]
     },
     {
       "id": 8198,
@@ -82029,7 +82033,7 @@
     {
       "id": 8239,
       "title": "A list of adds in one transaction: a version of Sql.Add.onModelEvery for several",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -82040,7 +82044,9 @@
       "body": "From the review of SW-8186: today it is the one-add step repeated.\n\nIn batch 63 (e7fd34ca73, 43209b50fd, 9188b90a65, 43cb4055c1 for the four). Open: Sql.Within covers a handler that ends with its transaction. The four byComputing proofs of addEachSaved could be carried by the table. Model result: Opus, worked, 36 min for four (est. 40).",
       "created": "2026-12-24",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "5f60f21e4e"
+      ]
     },
     {
       "id": 8240,
@@ -82323,7 +82329,7 @@
     {
       "id": 8256,
       "title": "A checklist of what a new lint or attribute must touch: registry, codes.txt, its page, two tables of docs/syntax.md, four snapshots that list every name",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -82334,7 +82340,9 @@
       "body": "From SW-8228's friction.\n\nIn batch 63 (b8ddea5ccc; 34db81a8d5 for SW-8197, f9cdd26690 for the docs of SW-8359). Model result: Opus, worked, 9 min for three (est. 30).",
       "created": "2026-12-24",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "5f60f21e4e"
+      ]
     },
     {
       "id": 8257,
@@ -82377,7 +82385,7 @@
     {
       "id": 8259,
       "title": "docs/reviews/postgres-conformance/agreement.sw fails for some seeds (7 with count 12): its diary makes a moment past the year 9999",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -82388,7 +82396,9 @@
       "body": "From SW-8245. The library rightly refuses to store it; the generator should stay within.\n\nIn batch 63 (lane/SW-8333, tried on PostgreSQL 18.6). Model result: Opus, worked, 20 min for three (est. 30).",
       "created": "2026-12-24",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "5f60f21e4e"
+      ]
     },
     {
       "id": 8260,
@@ -82913,7 +82923,7 @@
     {
       "id": 8290,
       "title": "Sql.Members.filterWithin (a filter after a weaker one) belongs in Std.List",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -82924,7 +82934,9 @@
       "body": "From SW-8231, std/Sql/JoinLaws.sw.",
       "created": "2026-12-24",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "5f60f21e4e"
+      ]
     },
     {
       "id": 8291,
@@ -82965,7 +82977,7 @@
     {
       "id": 8293,
       "title": "goal --at leaves out the unnamed facts that check shows (_: p n); and cases b then ? says '1 earlier hypothesis hidden' about the split value itself",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -83673,7 +83685,7 @@
     {
       "id": 8333,
       "title": "Postgres.Connection.transaction, the lower one, runs again only on 40001 and 40P01; serializable-rerun.md's rule 8 still says a 23505 that arrives anyway is a Fail",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83684,7 +83696,9 @@
       "body": "From SW-8278.\n\nIn batch 63 (lane/SW-8333, tried on PostgreSQL 18.6). Model result: Opus, worked, 20 min for three (est. 30).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "5f60f21e4e"
+      ]
     },
     {
       "id": 8334,
@@ -83705,7 +83719,7 @@
     {
       "id": 8335,
       "title": "A failed test's 'First difference at the top: only the left has 40' reads oddly, and a map value that is a one-letter text is shown as a character",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -83879,7 +83893,7 @@
     {
       "id": 8345,
       "title": "The guard against deciding by an error's words doesn't scan crates/lsp (lib.rs:6189), and can't see codes that have no kind (E-TYPE-MISMATCH, E-REFL, E-UNFINISHED, E-REWRITE-MOTIVE)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -83890,7 +83904,9 @@
       "body": "From SW-8322.\n\nbd05af2628 on lane/SW-8339: the guard sees every error code and scans crates/lsp; WrongProof is a kind. Goes into batch 63 after SW-8340, with further.rs added to its table. Model result: Opus (Overmind), worked.\n\nIn batch 63 by 1c6c72dc41, with the filterMap search test (it asks for the order, and counts nothing).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "5f60f21e4e"
+      ]
     },
     {
       "id": 8346,
@@ -84055,7 +84071,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8341. It seems to be read as a Bool test, though it looks like a statement; with an auto argument it is E-AUTO-STUCK, whose note doesn't explain it.\n\nReproduced (Opus, 25 Dec): ∈ in a condition is made as a Bool, so if, guard and && give a proof nothing, where docs/syntax.md says it is decided as any proposition is and its branches know it. The orchestrator's call: a bug; cure A: in a condition (if, guard, a side of && or ||) x ∈ c and x ∉ c are read as the decided proposition, as n <= 5 is. One rule, no second try. Hashes move for if x ∈ c, and proofs that split on such a test may need edits: a lane of its own that first counts them over std, examples, aoc and rogue. Adding E-FACTS to wants_test_fact was tried and rejected: it changes the term of an accepted program and mends neither lists nor &&.\n\nNot merged on the night of 25 Dec: the third design (the if tests List.inRange, the branch's fact is the membership itself; the plain ifThenElse stays where the fact isn't used). Open: a test inside the element may double per level. Page, measurement and independent review are to be on the branch in the morning. Without the old fallback nothing fails in std, fmt, examples, aoc or rogue.\n\nOne form always (elimDec), built and pushed for the day. The 15 ways of using the fact pass; of 24 proofs about such a function one that passed is refused: x m s = Decidable.elim (Bool.decTrue (s.contains m)) … := byComputing for a list, now decided by its instance (with 'if s.contains m' on the right it passes). That narrows what is accepted, so it is Matt's before a merge. aoc, rogue and fmt must run again after SW-8391.",
+      "body": "From SW-8341. It seems to be read as a Bool test, though it looks like a statement; with an auto argument it is E-AUTO-STUCK, whose note doesn't explain it.\n\nReproduced (Opus, 25 Dec): ∈ in a condition is made as a Bool, so if, guard and && give a proof nothing, where docs/syntax.md says it is decided as any proposition is and its branches know it. The orchestrator's call: a bug; cure A: in a condition (if, guard, a side of && or ||) x ∈ c and x ∉ c are read as the decided proposition, as n <= 5 is. One rule, no second try. Hashes move for if x ∈ c, and proofs that split on such a test may need edits: a lane of its own that first counts them over std, examples, aoc and rogue. Adding E-FACTS to wants_test_fact was tried and rejected: it changes the term of an accepted program and mends neither lists nor &&.\n\nNot merged on the night of 25 Dec: the third design (the if tests List.inRange, the branch's fact is the membership itself; the plain ifThenElse stays where the fact isn't used). Open: a test inside the element may double per level. Page, measurement and independent review are to be on the branch in the morning. Without the old fallback nothing fails in std, fmt, examples, aoc or rogue.\n\nOne form always (elimDec), built and pushed for the day. The 15 ways of using the fact pass; of 24 proofs about such a function one that passed is refused: x m s = Decidable.elim (Bool.decTrue (s.contains m)) … := byComputing for a list, now decided by its instance (with 'if s.contains m' on the right it passes). That narrows what is accepted, so it is Matt's before a merge. aoc, rogue and fmt must run again after SW-8391.\n\nDone, not to be merged: f6337ea057, docs/reviews/SW-8355.md on lane/SW-8355. std (276 files) and 267 examples as before; aoc, rogue, tools/fmt and hashes not run on this form. SW-8391 alone wouldn't cure the one list proof refused. A second reader is on it.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -84193,7 +84209,7 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8317. Today a plain E-TYPE-MISMATCH that expects (Std.Effect.runPure (handle …)).Keeps …. General: by the terms, no library name. Overmind's.",
+      "body": "From SW-8317. Today a plain E-TYPE-MISMATCH that expects (Std.Effect.runPure (handle …)).Keeps …. General: by the terms, no library name. Overmind's.\n\n1003aa4c6c on lane/SW-8363-note read by the orchestrator: the search runs in Budget::aside and its steps are left out of known_arms::steps and attempt_plain. Merges into batch 64 if by 06:30 the 14 declarations' hashes are the same on and off, and undo, the examples, SW-8372's hash snapshot and clippy pass.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -84217,7 +84233,7 @@
     {
       "id": 8365,
       "title": "docs/reviews/SW-8316 lacks its second migration, so the program doesn't check as saved",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84228,7 +84244,9 @@
       "body": "From SW-8317; S/keep-trial-4 has the app.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "5f60f21e4e"
+      ]
     },
     {
       "id": 8366,
@@ -84337,7 +84355,7 @@
     {
       "id": 8372,
       "title": "A case's path shows List.head (List.filter …) where the source has (courierById id).first.means way now: remember the call a split value came from",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84348,12 +84366,14 @@
       "body": "From SW-8368. Needs the split finder or the evaluator to remember the outermost call. Also: decEq … .holds could print as ==, and the open part's ∧ True = True could go.\n\nHalf done at 63 min: lookup of the call as written works (497cc4e99f, WIP); it searched also for cases that fail on the way to a proof that passes, and lost match reify's advice. Resumed for the 06:40 batch.\n\nIn batch 63 (b61bf75cc8, 7d573c489f). The calls are looked for only on a declaration's final errors, with a budget aside; Sql/Steps.sw checked against batch 63: 5,122 lines of steps the same. No test guards that a passing proof never searches. Model result: Opus, worked, 63 + 43 min (est. 60).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "5f60f21e4e"
+      ]
     },
     {
       "id": 8373,
       "title": "docs/reviews/sql-over-postgres/twice.sw: its scripted server lacks the questions a new connection is asked, so running it can't follow the script",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84364,7 +84384,9 @@
       "body": "From SW-8332.\n\nIn batch 63 (lane/SW-8333, tried on PostgreSQL 18.6). Model result: Opus, worked, 20 min for three (est. 30).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "5f60f21e4e"
+      ]
     },
     {
       "id": 8374,
@@ -84385,7 +84407,7 @@
     {
       "id": 8375,
       "title": "Where an inner match takes the outer's arms, check --fix and the 'try: add' line put the missing arms after the last one, where the inner match takes them too; and the note for two Options, by the arm's column",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84396,12 +84418,14 @@
       "body": "From SW-8026. Seen with --dry-run; a real --fix may add them again each round. check --std also ignores the --expand options without a word (by reading).\n\nIn batch 63 (2f46f604c4). The verifier also runs the quick-fix tests: crates/cli/tests/server/lsp.rs and crates/lsp/tests/it/features.rs. Model result: Opus, worked, 27 min (est. 35).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "5f60f21e4e"
+      ]
     },
     {
       "id": 8376,
       "title": "An error known in seconds is held back for minutes while the check tries other ways: print it whole at the first 'still checking' note",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84412,12 +84436,14 @@
       "body": "Fifth trial (SW-8370): docs/reviews/fifth-database-trial.md, finding 1. progress.rs has it already (current_error; a stop prints it).\n\nIn batch 63 (c29ef87c69): the newcomer's error whole after 9 s, where the end came at 87 s. Shown once it has been known for 20M steps. Model result: Opus, worked, 57 min (est. 35).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "5f60f21e4e"
+      ]
     },
     {
       "id": 8377,
       "title": "A wrong way in a handler's proof: where the minutes after the error go, and less of them (wrong-way.sw.txt: over 75 s against 1.2 s when right)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84425,10 +84451,12 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Fifth trial (SW-8370): docs/reviews/fifth-database-trial.md, finding 1; the sum's if before the wrong match makes the difference.\n\nFirst cause merged (58b4600536, batch 63) after a second reader: 139 programs of theirs, 1,234 hashes, about 780 known arms checked again in a trial build: no verdict, text or hash differs. Left: where a solved type is large and nothing is skipped, up to 30% more steps (call waiting_autos before around); the test lacks an accepted program that skips (facts_self.sw in review-8377/p).",
+      "body": "Fifth trial (SW-8370): docs/reviews/fifth-database-trial.md, finding 1; the sum's if before the wrong match makes the difference.\n\nFirst cause merged (58b4600536, batch 63) after a second reader: 139 programs of theirs, 1,234 hashes, about 780 known arms checked again in a trial build: no verdict, text or hash differs. Left: where a solved type is large and nothing is skipped, up to 30% more steps (call waiting_autos before around); the test lacks an accepted program that skips (facts_self.sw in review-8377/p).\n\nSecond part, in batch 64 (19e84c60d1): keep asks about waiting automatic arguments before writing out the context (share4 100.7 M to 78.0 M steps, sh5 114.3 M to 91.3 M), and a test of a proof that the second check accepts. Sharing failed arms between the six tries of a body was measured and left out: exact, it saves 17-23% on four breaks and nothing on the fifth, none under a minute, over 8 files; the unsafe form would save 65-73%, but about 70% of the failed arms in 7-no-space-test reach a rule that the tries set differently. Model result: Opus, worked.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "5f60f21e4e"
+      ]
     },
     {
       "id": 8378,
@@ -84449,7 +84477,7 @@
     {
       "id": 8379,
       "title": "Stockroom: a unique constraint over several columns by .withUniqueAll, one theorem that every table is in the list, and outcomeAt for handlers that don't read the clock",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84460,12 +84488,14 @@
       "body": "Fifth trial (SW-8370): docs/reviews/fifth-database-trial.md, findings 3, 4 and 5.\n\nIn batch 63 (81efc79135, c3ed7c5767). Provisional spellings: .withUniqueAll (.item, .room) (more := [Sql.field .seat]), Schema.current.faults Tables.all, Sql.keepsWithClock. Model result: Opus, worked, 28 min for both (est. 60).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "5f60f21e4e"
+      ]
     },
     {
       "id": 8380,
       "title": "Chapters 14 and 15 after the fifth trial: two reads and a write between them, holes first when a check is slow, outcomeAt for all, history and foreign keys, Keyed earlier",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84476,12 +84506,14 @@
       "body": "Fifth trial (SW-8370): docs/reviews/fifth-database-trial.md, findings 1 to 4, small ones and 'What went well'.\n\nIn batch 63 (81efc79135, c3ed7c5767). Provisional spellings: .withUniqueAll (.item, .room) (more := [Sql.field .seat]), Schema.current.faults Tables.all, Sql.keepsWithClock. Model result: Opus, worked, 28 min for both (est. 60).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "5f60f21e4e"
+      ]
     },
     {
       "id": 8381,
       "title": "Small messages: an import that doesn't parse gives a dozen unknown names; rewrite takes a record's comma; cases of an expression; setKeyed with a number written out",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84492,12 +84524,14 @@
       "body": "Fifth trial (SW-8370): docs/reviews/fifth-database-trial.md, smaller findings.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "5f60f21e4e"
+      ]
     },
     {
       "id": 8382,
       "title": "audit doesn't name a meaning given by a hand-made Sql.Expr or Sql.Reading (and look at every other record that pairs SQL text with a function)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84505,7 +84539,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From SW-8344, by reading meanings.rs's header: it looks for Sql.Meant and Sql.Checked.meaning only. A theorem that rests on the author's word must say so.",
+      "body": "From SW-8344, by reading meanings.rs's header: it looks for Sql.Meant and Sql.Checked.meaning only. A theorem that rests on the author's word must say so.\n\nIn batch 64 (0efbb93b69). @[audit.byWord] on 22 types and functions of the library. Trying to fool it found two misses, both mended (a type's iso, Sql.Table.finding). No longer listed: a Sql.Meant that stands only in a proof and not in the statement. Model result: Opus (Overmind), needed fixes (found by trying to fool it).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -84577,7 +84611,7 @@
     {
       "id": 8387,
       "title": "A set that breaks a constraint on several columns is Taken on the model and a 500 (23505) on PostgreSQL",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84588,7 +84622,9 @@
       "body": "From SW-8379. Nothing is saved either way; documented at setThat, but .withUniqueAll makes it easy to meet. Sql.Table.setGuards should ask first for these constraints too.\n\nIn batch 63 (3cffd4ad38). Side by side with PostgreSQL 18.7: 4,000 generated writes on each of two databases, no difference (58 of 400 with the old guards). Also: a 23505 on any table of the schema after such a question is now a conflict, run again. Model result: Opus, worked, 23 min (est. 45).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "5f60f21e4e"
+      ]
     },
     {
       "id": 8388,
@@ -84625,7 +84661,7 @@
     {
       "id": 8390,
       "title": "A compiler run with an older or newer --std-dir says 'arithmetic made a proof that doesn't check … a bug in the compiler': say that library and compiler are of different versions",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84633,7 +84669,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Seen in two lanes on 25 Dec, reproduced: batch 62's compiler with batch 61's library (Std.Nat.moreOfCompare isn't available). omega/library.rs Lib::new and ring.rs:972 use internal(). A missing library name is a mismatch, not a wrong proof (Kind::WrongProof is fatal and never a 'no'). Perhaps told once for the whole library, as the registry does for known declarations.",
+      "body": "Seen in two lanes on 25 Dec, reproduced: batch 62's compiler with batch 61's library (Std.Nat.moreOfCompare isn't available). omega/library.rs Lib::new and ring.rs:972 use internal(). A missing library name is a mismatch, not a wrong proof (Kind::WrongProof is fatal and never a 'no'). Perhaps told once for the whole library, as the registry does for known declarations.\n\nIn batch 64 (f8a2a99cb5). 177 names of the library are asked for at the start; one missing is E-STD-BROKEN with the name and what to do, for every program. Someone renaming such a lemma must change the compiler with it (the message says so). Model result: Opus (Overmind), worked.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -84665,7 +84701,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Measured by Overmind in SW-8355, before that change.",
+      "body": "Measured by Overmind in SW-8355, before that change.\n\nFrom SW-8355: a chain of 160 else if x ∈ s takes 10 s to check, before and after that lane.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -84673,7 +84709,7 @@
     {
       "id": 8393,
       "title": "Two sessions racing for one key through the real handler, Sql.overPostgres: the retry rule is only tested by scripted exchanges",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -84684,7 +84720,9 @@
       "body": "From SW-8387: agreement.sw runs a write's steps with a runner of its own.\n\nIn batch 63 (40c7225ef9): task test:postgres-race. 3,300 rounds of four sessions, 4,136 conflicts and 2,162 refusals for a row not seen, no failure and no round without an order. Controls found: no re-run of 23505 (83 failures), the rule before SW-8387 (40), no transaction (24 rounds). Not covered: busy, foreign keys, a lost connection. Model result: Opus, worked, 24 min (est. 60).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "5f60f21e4e"
+      ]
     },
     {
       "id": 8394,
@@ -84705,7 +84743,7 @@
     {
       "id": 8395,
       "title": "The editor shows an error held back while a declaration is tried in other ways, as provisional",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84753,7 +84791,7 @@
     {
       "id": 8398,
       "title": "Two texts behind the library: SW-8278's clash.sh and README describe a set before SW-8387, and Postgres.connect's doc doesn't say its connections are serializable",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84769,7 +84807,7 @@
     {
       "id": 8399,
       "title": "@[json] and its field and tag attributes have no row in docs/syntax.md's Attributes table; no test notices a lint without a row or a code without a page",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84785,7 +84823,7 @@
     {
       "id": 8400,
       "title": "Read the guide's database chapters from start to end after tonight's additions",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84793,7 +84831,7 @@
         "impact:high"
       ],
       "epic": "docs-tutorials",
-      "body": "Chapters on services and databases have had about ten separate additions in a night; the aim is that a newcomer gets through on the guide alone.",
+      "body": "Chapters on services and databases have had about ten separate additions in a night; the aim is that a newcomer gets through on the guide alone.\n\nIn batch 64 (d820ee7510, 0fe79ed213, 55d5e76ada). Chapter 15 opens with the six steps and has a table of what to match on; chapter 14 starts a server before the first command that needs one. Wrong before: numbers = [7, 3] with job 3 there, a set missing from the clash table, nothing on integer columns. Model result: Opus, worked, 8 min (est. 40).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -84801,7 +84839,7 @@
     {
       "id": 8401,
       "title": "rewrite p at a, b then … inside a record says only expected , or }, but found then; outside brackets there is a good message",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84809,7 +84847,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8381.",
+      "body": "From SW-8381.\n\nIn batch 64 (0caf54511e; c2201aff85 SW-8399, 1e81596aca SW-8398, eee0ef7021 SW-8402). Model result: Opus, worked, 24 min for four (est. 35).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -84817,7 +84855,7 @@
     {
       "id": 8402,
       "title": "docs/testing.md says 40 s for filling the server tests' library cache: under load it takes over 10 minutes, longer than the tests' own limit",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84826,6 +84864,230 @@
       ],
       "epic": "test-infra",
       "body": "From SW-8381 on Overmind: two server tests ran into the 600 s limit.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8403,
+      "title": "schema takes a column of a narrower type (integer, varchar(20)) with a note only; the service then refuses to start: say so at once, with the alter table line",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8400, read from the source and not run. tablesFit should then pass, so nothing is said until the service starts. The start check already prints the alter table line.\n\nIn batch 64 (66fb1a1d6c). Reproduced on PostgreSQL first: schema gave a note, tablesFit passed, the service refused to start. Correction: the start looks at every table of the schema, used or not. Exit status and file unchanged. Model result: Opus, worked, 12 min (est. 35).",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8404,
+      "title": "Sql.Table.setKeyed without [changes := …] is a long type mismatch, with the way out only in its second note",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8400. Could changes be found from done, as the other arguments are?\n\nNot a matter of the law's wording: four other statements were refused. It is the unifier: same_calls (crates/elab/src/unify/calls.rs) keeps what two calls' arguments teach only if the calls also agree once unfolded, as docs/reviews/SW-8337/README.md has it (parked). A smaller reproducer is keep-8404/probe2.sw (looseKnown) in the scratchpad.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8405,
+      "title": "A failed test's 'right ends, left has 3 (left has 3 elements…)' can be read as an element or a count",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8335.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8406,
+      "title": "Choices in a goal still say 'at the top'; goal --at never shows check's note on hidden hypotheses; the orphan-instance message can name Std twice",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8293, SW-8019. Also: hypothesisRows in editors/vscode/client.js is unused.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8407,
+      "title": "byFacts misses an outer unnamed fact when an inner condition has the same kind of proposition: if n ∈ xs then (if n ∈ ys then …)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8355.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8408,
+      "title": "arithmetic can't prove a membership in an Int range with literal bounds, even from the bounds",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8355.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8409,
+      "title": "schema says of a plain varchar column that it holds less than text, which is false, and the service accepts it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8403. The line is also a comment in the schema file, so taking it out makes --check fail until the file is written again.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8410,
+      "title": "Sixth newcomer trial: a theatre's box office from the guide alone",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Measures the night's aim with batch 63's compiler and the chapters as they read after SW-8400. A list of adds, a unique rule over two columns, a clock, eight breaks.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8411,
+      "title": "audit says nothing of a program that performs Sql.ask itself, which can answer a text falsely: an operation can't carry the mark",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8382.\n\ndocs/reviews/SW-8382-instances.md, last part. First the mark on the operation (listed by audit, nothing refused), on Overmind. The better end is a token that only Sql.Reading.fetch can make, so that a program can't perform Sql.ask itself; that refuses programs accepted today, so it is Matt's: ask only when the work comes up.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8412,
+      "title": "A program's own instance of Sql.Ranked (Worded, Numeric, Extremal, Dated) can state a false order, and a false theorem about .orderBy passes unsaid by audit",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8382. Being written up on Overmind: docs/reviews/SW-8382-instances.md.\n\ndocs/reviews/SW-8382-instances.md: seven interfaces let a false theorem through (Ranked, Worded, Numeric, Extremal, Dated, Stored with Plain, and the core's Ord in least and greatest), each audited and put to PostgreSQL 18.6. Recommended end: order, amount and words worked out from what Stored writes, two more laws in Stored, least and greatest without the caller's Ord. It refuses programs accepted today, so D4235 is Matt's. Until then, the orchestrator's call: @[audit.byWord] on Ranked, Worded, Numeric, Extremal and Dated, and a mark on Sql.ask (SW-8411); nothing is refused by that.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8413,
+      "title": "audit says 'gives to the text written in it' also where only the function was replaced; inDefault.order%default could be shown more plainly",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8382 (main.rs).",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8414,
+      "title": "derive_induct.rs and equations.rs quietly skip a feature when a library name is missing: they could join the names asked for at the start",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8390 (library_needs.rs).",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8415,
+      "title": "A mistake deep in a handler's proof still takes two to three minutes to finish: the last way of checking each match on the path is checked in full in every one of the six tries",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8377. 7-no-space-test makes 366 such second checks. Checking the last way in full only in the try whose error is reported would go further than sharing arms between tries, but drafted helpers can make a later try succeed, so it needs a design. Start from 8-same-room, which gained nothing from sharing. SW-8376 shows the error early meanwhile. About speed of checking: Matt's call whether to start, as performance work is closed.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8416,
+      "title": "Other messages' searches set aside inside a caught error still move known_arms::steps, which sets the allowance of rewrite's second try and of further.rs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8363, by reading, not shown in a program. SW-8363 leaves out its own steps with known_arms::uncounted; the other messages that compute with Budget::aside could go through the same.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []

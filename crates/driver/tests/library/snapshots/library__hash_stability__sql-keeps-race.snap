@@ -139,7 +139,7 @@ Main.Request.%trans 72cd53983998b45aca634ec2d3edae543f4cfbb02b3bbfd0773c44af5bbb
 Main.Request.%instOrd 17d6da3c2b8899a24469c5e00824f75a63aa9c02160b05164b4ca88a2874ead8
 Main.Request.id.update.id.%match1 d59e49d8e789a4c6acf5648653751964de0d7b3307629229c39629832e70c5a7
 Main.Request.id.update.id 6354ddf7542d6cb3e40cce33c02038a7a6443bb6592ed6c490a495f8cb0bf61a
-Main.withdrawn a530c58b32929dfca3435295224c71ca5181aaa83a9c42615114c5522a6f1e79
+Main.withdrawn d1dcdb092915cda15d92f8b6f8c491e38195a198a5c722fa7a7d8a786f13293c
 Main.withdrawn.%match1 6542d2bd26628683230a11febd55ba2af0ce0eb82d2a4d8c7337dbacf705ea02
-Main.test "the withdrawal comes between the read and the write: both are answered, and the results are wrong".%match1 7dd71f8f6a4be297aef4395f9a0b6cc68b486408f4ddf280a75ff7c348a2c0a6
-Main.test "the withdrawal comes between the read and the write: both are answered, and the results are wrong" 6391c87b04f75b7bee264014e0c8708acfa1a02bcffe759efe5743ca496137d4
+Main.test "the withdrawal comes between the read and the write: both are answered, and the results are wrong".%match1 e37b213b34bf8694bf521baae46f45615eac8db3af6b3f54ff34b83b534dfa35
+Main.test "the withdrawal comes between the read and the write: both are answered, and the results are wrong" 333f15de6b3ad409c31570b8b8e11090a0436c563a43475b5d9dd170cfc8f14a
