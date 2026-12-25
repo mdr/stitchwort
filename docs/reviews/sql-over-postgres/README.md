@@ -41,6 +41,11 @@ declined: no seats left; before, begin, select who from seats, take back, after 
 
 `--js` was not run.
 
+Since SW-8020 and SW-8332 the handler asks a new connection some questions
+before it uses it, and the script takes those from the library's own tests
+(`Sql.Tests.connected`). With them `twice.sw` prints that line again on the
+first three runners (25 Dec 2026, the batch 61 compiler; SW-8373).
+
 A script (`Net.expecting`) can't be used for the long run: it compares
 everything a caller has sent so far with the script at every write, so
 50,000 transactions did not finish in 280 s even through the connection

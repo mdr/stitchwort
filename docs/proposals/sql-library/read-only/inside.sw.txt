@@ -1,0 +1,37 @@
+-- SW-8344, design 2: the generated column is a field of the record, and the
+-- library fills it in. `insertFilling` is a mock of what the library would
+-- add; it checks with the library as it is.
+import Std (List, Nat, Result, Sql, Text)
+
+-- The library's part. `fill` would be a field of `Sql.Table`.
+def insertFilling (table: Sql.Table db row) (fill: row → row) (new: row): Sql.Write db := table.insert (fill new)
+
+-- What an author writes.
+@[sql]
+type Order = { id: Nat, price: Nat, count: Nat, total: Nat }
+
+type Shop = { orders: List Order }
+
+def Orders.table: Sql.Table Shop Order := Sql.table .orders (key := .id)
+
+def Order.filled (order: Order): Order := { order | total = order.price * order.count }
+
+def save (order: Order): Sql.Write Shop := insertFilling Orders.table Order.filled order
+
+-- What becomes of the laws: a saved insert leaves the filled row, not the one given.
+theorem savedIsFilled ∀ (shop after: Shop) (order: Order)
+    (saved: (save order).apply shop = Result.Ok after):
+    after.orders = [order.filled, ..shop.orders] :=
+  Orders.table.insertRows shop after order.filled saved
+
+test "a read doesn't give the row that was added" :=
+  let given: Order := { id = 1, price = 3, count = 2, total = 0 }
+  Orders.table.all.run ((save given).leaves { orders = [] }) == [{ given | total = 6 }]
+
+test "the model can hold a row the database never has" :=
+  let wrong: Order := { id = 1, price = 3, count = 2, total = 7 }
+  Orders.table.all.run { orders = [wrong] } == [wrong]
+
+test "a set of the price leaves the total behind, unless set fills too" :=
+  (Orders.table.set [Sql.to .price 5] .id (Sql.is 1)).leaves { orders = [{ id = 1, price = 3, count = 2, total = 6 }] }
+    == { orders = [{ id = 1, price = 5, count = 2, total = 6 }] }

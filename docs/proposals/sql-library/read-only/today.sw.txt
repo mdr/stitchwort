@@ -1,0 +1,70 @@
+-- SW-8344: what an author can do now, with no change to the library, about a
+-- column the database fills: 1 and 2 for a generated one, 3 for a time.
+import Std (Bool, Clock, Fail, Instant, List, Nat, Result, Sql, Text, byComputing, byDecision)
+import Std.Sql.Kind (IntegerKind)
+
+@[sql]
+type Order = { id: Nat, price: Nat, count: Nat }
+
+type Shop = { orders: List Order }
+
+def Orders.table: Sql.Table Shop Order := Sql.table .orders (key := .id) |> .withMade .id
+
+-- 1. The column isn't read: the program works it out.
+def Order.total (order: Order): Nat := order.price * order.count
+
+-- 2. The column is read, filtered and ordered by, through an `Sql.Expr` put
+-- together by hand. Nothing checks that the database has it, nor its meaning.
+def Orders.total: Sql.Expr Order Nat :=
+  { said = naming => naming "total", column = { name = "total", get = .total, put = order _ => order } }
+
+type Bill = { id: Nat, total: Nat }
+
+def dear (least: Nat): Sql.Ordered Shop Order Bill :=
+  Orders.table.all
+    |> .whereThat (Orders.total.passes (Sql.atLeast least))
+    |> .ordered Orders.total.descending
+    |> .thenBy (Sql.ascending .id)
+    |> .select (Sql.Choice.of ((id total: Nat) => { id, total }) |> .with (Sql.the .id) |> .with Orders.total)
+
+def shop: Shop := { orders = [{ id = 1, price = 3, count = 2 }, { id = 2, price = 5, count = 4 }] }
+
+test "what is sent" :=
+  (dear 10).statement.text
+    == "select \"id\", \"total\" from \"orders\" where \"total\" >= $1 order by \"total\" desc, \"id\""
+
+test "what it means" := (dear 10).run shop == [{ id = 2, total = 20 }]
+
+-- What the `schema` command writes: it leaves `total` out, and the table fits.
+def Schema.current: Sql.Schema := {
+  tables = [
+    {
+      name = "orders",
+      columns = [
+        { name = "id", kind = IntegerKind, nullable = False, made = True },
+        { name = "price", kind = IntegerKind, nullable = False },
+        { name = "count", kind = IntegerKind, nullable = False }
+      ],
+      key = ["id"],
+      unique = [],
+      references = []
+    }
+  ]
+}
+
+theorem ordersFit: Orders.table.faults Schema.current = [] := byDecision
+
+-- 3. A time of the last change, as an ordinary column the program writes.
+@[sql]
+type Note = { id: Nat, words: Text, updatedAt: Instant }
+
+type Desk = { notes: List Note }
+
+def Notes.table: Sql.Table Desk Note := Sql.table .notes (key := .id) |> .withMade .id
+
+def note (words: Text): {Sql Desk, Fail, Clock} Bool :=
+  let updatedAt := Clock.now ()
+  (Notes.table.add (id => { id, words, updatedAt })).save.isOk
+
+def reword (id: Nat) (words: Text): {Sql Desk, Fail, Clock} Bool :=
+  (Notes.table.set [Sql.to .words words, Sql.to .updatedAt (Clock.now ())] .id (Sql.is id)).save.isOk

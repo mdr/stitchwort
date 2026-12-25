@@ -393,12 +393,54 @@ test "Postgres.Connection.transaction: any other error ends it, rolled back, and
   Postgres.Tests.talk
     [
       Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
-      Postgres.Tests.hears Postgres.Tests.insert [Postgres.Tests.erred "23505", Postgres.Tests.ready FailedTransaction],
+      Postgres.Tests.hears Postgres.Tests.insert [Postgres.Tests.erred "23503", Postgres.Tests.ready FailedTransaction],
       Postgres.Tests.hears ["ROLLBACK"] [Postgres.Tests.did "ROLLBACK", Postgres.Tests.ready Idle],
       Postgres.Tests.goodbye
     ]
     (Postgres.Tests.booking 3)
-    == ("not saved: error 23505", [])
+    == ("not saved: error 23503", [])
+
+--| One run of the booking whose insert is refused with `code`.
+def Postgres.Tests.clashed (code: Text): List Net.Exchange := [
+  Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+  Postgres.Tests.hears Postgres.Tests.insert [Postgres.Tests.erred code, Postgres.Tests.ready FailedTransaction],
+  Postgres.Tests.hears ["ROLLBACK"] [Postgres.Tests.did "ROLLBACK", Postgres.Tests.ready Idle]
+]
+
+--| A run of the booking that finds the seat taken.
+def Postgres.Tests.refusing: List Net.Exchange := [
+  Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun ["rival"]),
+  Postgres.Tests.hears ["ROLLBACK TO SAVEPOINT body", "COMMIT"] [
+    Postgres.Tests.did "ROLLBACK",
+    Postgres.Tests.did "COMMIT",
+    Postgres.Tests.ready Idle
+  ],
+  Postgres.Tests.goodbye
+]
+
+test "Postgres.Connection.transaction: a unique or an exclusion constraint's error runs the body again, which may then see the row" :=
+  let ended := (code: Text) =>
+    Postgres.Tests.talk (Postgres.Tests.clashed code ++ Postgres.Tests.refusing) (Postgres.Tests.booking 3)
+  ended "23505" == ("declined: no seats left", []) ∧ ended "23P01" == ("declined: no seats left", [])
+
+test "Postgres.Connection.transaction: such an error at COMMIT, from a constraint checked only there, runs the body again" :=
+  Postgres.Tests.talk
+    ([
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+      Postgres.Tests.hears Postgres.Tests.insert Postgres.Tests.inserted,
+      Postgres.Tests.hears ["COMMIT"] [Postgres.Tests.erred "23505", Postgres.Tests.ready Idle]
+    ]
+      ++ Postgres.Tests.refusing)
+    (Postgres.Tests.booking 3)
+    == ("declined: no seats left", [])
+
+test "Postgres.Connection.transaction: such an error is run again twice at most, whatever `tries` says; conflicts between don't count" :=
+  let refused := Postgres.Tests.clashed "23505"
+  let ended := (tries: Nat) (runs: List Net.Exchange) =>
+    Postgres.Tests.talk (runs ++ [Postgres.Tests.goodbye]) (Postgres.Tests.booking tries)
+  ended 9 (refused ++ refused ++ refused) == ("not saved: error 23505", [])
+    ∧ ended 9 (refused ++ Postgres.Tests.clashed "40001" ++ refused ++ refused) == ("not saved: error 23505", [])
+    ∧ ended 2 (refused ++ refused) == ("not saved: error 23505", [])
 
 test "Postgres.Connection.transaction: a COMMIT answered ROLLBACK saved nothing" :=
   Postgres.Tests.talk

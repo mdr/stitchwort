@@ -897,7 +897,8 @@ between the handler and the transaction is, on a run again, as it was at
 thing its arm does, so a finished transaction leaves nothing behind.
 
 **One copy of the rules.** What decides lives in `Postgres/Connection.sw`
-and both loops call it: `Postgres.Failure.isConflict`,
+and both loops call it: `Postgres.Failure.isConflict` and `verdict`,
+`Postgres.Connection.worthAnother`,
 `Postgres.Connection.opening`, `saving`, `declining`, and
 `Postgres.Connection.closing`, which sends an ending and says `Committed`,
 `Again`, `Unsaved why` or `Unanswered why`. `Postgres.Connection.rerunning`
@@ -1503,3 +1504,152 @@ whose values did not change"
 ([UPDATE](https://www.postgresql.org/docs/current/sql-update.html)), which
 is the model's: whether the condition is true of some row. A trigger can
 change the count, and `Sql.verify` stops on one.
+
+## A column the program reads and never writes (SW-8344)
+
+**Status:** a proposal, nothing built. The probes are in
+[sql-library/read-only/](sql-library/read-only/).
+
+**Who meets them.**
+
+| Kind | Who | What the model could say |
+|---|---|---|
+| Generated: `total bigint generated always as (price * count) stored` | whoever filters or orders by a value worked out from the row | all of it: the value depends on nothing but the row ("can only use immutable functions", nothing "other than the current row", [PostgreSQL](https://www.postgresql.org/docs/18/ddl-generated-columns.html)) |
+| Filled by a default or a trigger: `updated_at` | many tables, but the program can write it: Ecto's `timestamps` are set by its repository ([Ecto](https://ecto.hexdocs.pm/3.14.1/Ecto.Schema.md)) | nothing: a trigger may write anything |
+| Written by another service | tables two services share | nothing; and chapter 15's proofs already assume that nobody else writes the tables |
+
+Only the first is worth a first version.
+
+**What others do.** The column is a field of the record, and a write
+leaves it out: Slick ("silently ignored", for `AutoInc`,
+[queries](https://scala-slick.org/doc/stable/queries.html)), jOOQ
+("simply ignored",
+[readonly columns](https://www.jooq.org/doc/dev/manual/sql-building/column-expressions/readonly-columns/)),
+Diesel (`skip_insertion`,
+[Insertable](https://docs.rs/diesel_derives/latest/diesel_derives/derive.Insertable.html)),
+Ecto (`writable: :never`, with `read_after_writes`). Quill leaves out
+what `returningGenerated` answers
+([writing queries](https://zio.dev/zio-quill/writing-queries/)). None of
+them has a model to keep true. Here a value ignored without a word makes
+a law false (design 2).
+
+**Today**, with no change (`today.sw.txt`):
+
+- To read it, don't: `def Order.total (order: Order): Nat := order.price
+  * order.count`. It is true of every row, with nothing trusted.
+- To filter or order by it in the database, an `Sql.Expr` put together by
+  hand works, and `dear` below checks with one. Nothing checks that the
+  column is there, and `audit` doesn't name the meaning as the author's
+  word.
+- SQL text is no way round. It is read against the schema, which leaves
+  the column out: "no column total; the nearest is id". Nor does it take
+  arithmetic.
+- For a time, an ordinary column, written from `Clock.now ()`.
+
+### Three designs
+
+Each begins with `type Shop = { orders: List Order }`, and in 1 and 3
+`Order` is the columns the program writes:
+
+```
+@[sql]
+type Order = { id: Nat, price: Nat, count: Nat }
+
+def Orders.table: Sql.Table Shop Order := Sql.table .orders (key := .id) |> .withMade .id
+```
+
+**1. Beside the record, with what it means** (`worked.sw.txt`).
+
+```
+def Orders.total: Sql.Expr Order Nat :=
+  Orders.table.workedOut Schema.current "total" "(price * count)" (order => order.price * order.count)
+
+def dear (least: Nat): Sql.Ordered Shop Order Bill :=
+  Orders.table.all
+    |> .whereThat (Orders.total.passes (Sql.atLeast least))
+    |> .ordered Orders.total.descending
+    |> .select (Sql.Choice.of ((id total: Nat) => { id, total }) |> .with (Sql.the .id) |> .with Orders.total)
+```
+
+An add gives an `Order`, and a read gives an `Order`; the total is chosen
+beside it. The formula's text is compared with the schema's when the file
+is checked, so a migration that changes it stops the build at this line:
+"orders.total is (price * count) in the schema and (price + count) here".
+
+**2. In the record, filled in by the library** (`inside.sw.txt`).
+
+```
+@[sql]
+type Order = { id: Nat, price: Nat, count: Nat, total: Nat }
+
+def Orders.table: Sql.Table Shop Order :=
+  Sql.table .orders (key := .id) |> .withMade .id |> .withWorkedOut .total (order => order.price * order.count)
+
+def book (price count: Nat): Sql.Add Shop := Orders.table.add (id => { id, price, count, total = 0 })
+```
+
+A read gives the total with the row. An add has to give one too, which is
+thrown away.
+
+**3. Beside the record, with no meaning** (`beside.sw.txt`). For a
+default, a trigger or another service.
+
+```
+def Orders.touched: Sql.Seen Order Instant := Sql.seen "touched" (such := Instant.epoch)
+
+def touchedOf (id: Nat): Sql.Reading Shop (List (Order, Instant)) :=
+  Orders.table.all |> .whereIs .id id |> .beside Orders.touched
+```
+
+On the model the value comes from the `Way`, as an order or a made number
+does, and may be anything.
+
+| | 1. Beside, with a meaning | 2. In the record | 3. Beside, any value |
+|---|---|---|---|
+| The model says | the function of the row; the state doesn't hold it | the state holds it; every write fills it | whatever the `Way` says, afresh at each read |
+| Can be proved | of every state: what `dear` finds is in the table and comes to `least` or more (`dearIsDear`) | the same, but only with a rule that every row's total is right, which every write must be shown to keep | the rows are the query's, whatever the values (`besideRows`) |
+| Mustn't be | nothing false, if the function is the formula. That is the author's word | "a read gives the row that was added": 0 was given, 6 is read | anything about the value, even that two reads agree |
+| Laws | none change | `insertSaved`, `insertRows`, `changeSaved`, `setSaved` and `Made.insertSaved` speak of the filled row; `insertRefusal` too | none change; `Sql.Way` gains a field |
+| The start compares | the column is generated, with its formula, kind and nulls | the same | the column's kind and nulls. A trigger is a stop today, and would become a note only if it writes nothing but such columns, which a catalogue can't show |
+
+A fourth idea, the value kept in the model and never written there, is
+wrong. "Setting the price leaves `touched` as it was" is then a theorem
+(`kept-in-the-model.sw.txt`), and the trigger is there to break it.
+
+### Recommended: design 1, small, and the others not
+
+It adds one thing an author can't do soundly now, which is to filter and
+order by the column. No law changes. The cost is one more thing believed:
+that the function means the formula. Where the two can part:
+
+- `price - discount` is 0 on a `Nat` and negative in PostgreSQL;
+- `lower(name)` depends on the database's collation;
+- a product past `bigint` is an error there ("bigint out of range", tried
+  on 18.6), so a row the model saves is a 500. The start already notes
+  that of a generated column.
+
+So `audit` must name it, as it names the meaning of an SQL text.
+
+**Stages.**
+
+1. `Sql.Schema.Table` gains `generated: List Sql.Schema.Generated := []`
+   (name, kind, nulls, formula), apart from `columns`, so a table that
+   ignores it fits as before. The `schema` command writes it; its
+   catalogue query reads the formula already. `Sql.verify` compares it.
+   PostgreSQL says such a column may be null even when all it is made of
+   can't be, so the fault for a `Nat` says to add `not null`.
+2. `table.workedOut`, about 25 lines in the probe with its faults, and
+   the comparison laws for an `Sql.Expr` (today's are for a field; the
+   probe's `dearMeans` is one, by `cases`).
+3. `audit` names the meaning. The guide, and the `schema` command's
+   advice, which today says only to work the value out in the program.
+
+1 and 3 touch what is compared and what is trusted, so they are for
+review.
+
+**Left out.** The column of a join's side; a generated column that is
+unique, in the key or refers to a table (a stop, or no table fits, as
+now); reading the formula in Stitchwort to check the function against it;
+and design 3, until a program needs a value that only a trigger or
+another service can write. For a time of the last change, drop the
+trigger and write it from the clock.
