@@ -844,6 +844,7 @@ impl Elaborator {
             if let Decl::Data { attrs, .. } = &mut rest {
                 attrs.retain(|a| !is_word(a));
             }
+            // Depth: once more, since `rest` has no such attribute.
             return self.data_attributes(&rest, d);
         }
         let marked = attrs.iter().any(is_mark)
