@@ -1514,7 +1514,10 @@ Each was run on the example named; the output is quoted, shortened.
   ```
   (`examples/reject/cases-open-case.sw`.) If it's true, give the case's
   proof with `cases then t`. The splits are in the order they were made, the
-  nearest to the open case last. A name with a `✝` can't be written in the
+  nearest to the open case last. A value it split on is shown as the call it
+  came from, as the statement or a definition it uses writes it, where one is
+  found that is shorter (`(holdById id).first.means way theatre = None`, not
+  the filter that computes to). A name with a `✝` can't be written in the
   proof (`now✝` is an earlier `now` than the one in scope), and `_` stands for
   a value nothing else in the message mentions.
 - **`E-CASES-BUDGET`**: more than 64 cases, or more than 20 million

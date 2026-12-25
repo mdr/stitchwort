@@ -770,7 +770,10 @@ impl Elaborator {
                     Ok(())
                 }
                 None => std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    self.glued(|e| e.check_component(&items, &component, &mut diagnostics))
+                    self.glued(|e| {
+                        e.check_component(&items, &component, &mut diagnostics);
+                        e.show_calls(diagnostics[before..].iter_mut().map(|(_, d)| d));
+                    })
                 })),
             };
             let gathered = self.shadow_stop(&shadow);

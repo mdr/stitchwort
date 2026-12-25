@@ -614,6 +614,7 @@ fn modes(cx: &Ctx) -> Option<Modes> {
         if_retry_failed: _,
         wanted_equation: _,
         failed_cases: _,
+        case_lines: _,
         failed_instance: _,
         type_names: _,
         performs_memo: _,

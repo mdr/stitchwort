@@ -5059,6 +5059,10 @@ impl NameScope for Elaborator {
 
     /// As in a goal ([`crate::goals::GoalScope`]), so that a message writes
     /// `c == 'a'` where a goal does.
+    fn reported(&self) -> bool {
+        self.present.reported.get()
+    }
+
     fn eq_decision(&self, ty: &stitchwort_core::Term) -> Option<stitchwort_core::Term> {
         crate::goals::GoalScope {
             e: self,
