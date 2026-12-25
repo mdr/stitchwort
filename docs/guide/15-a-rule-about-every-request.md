@@ -425,6 +425,8 @@ For a handler that doesn't read the clock, leave `WithClock` out of all the name
 
 If a `rewrite` with `Sql.Closed.aroundIs` ends in `E-REWRITE-BUDGET` in a handler that only reads, this is the way round it.
 
+For a handler that writes, the line can't be proved. The error shows an open part `rule …` of the database as the write leaves it. Prove `Sql.keeps` for your own rule there, as in [the handlers](#the-handlers).
+
 **With a loop** `before` is not enough, since nobody knows how many queries there will be. `Sql.Steps` says that each operation by itself keeps the rule, as every read does, and its laws take a loop at one go:
 
 <!-- snippet: ../../../examples/accept/sql-keeps-loop.sw@listing,listingKeeps -->

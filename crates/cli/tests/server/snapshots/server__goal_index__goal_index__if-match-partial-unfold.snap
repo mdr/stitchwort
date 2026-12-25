@@ -123,9 +123,9 @@ expression: json
         ]
       }
     ],
-    "message": "drop the name `h`: nothing uses it",
+    "message": "drop the name `h`: the branches don't mention it",
     "notes": [
-      "`if cond then … else …` puts the same condition in scope for `arithmetic` and `auto` unnamed; the quick fix drops `h:`"
+      "the name is only for writing it in a branch: what reads the facts in scope (`arithmetic`, `byFacts`, `cases`, `auto`) finds the condition of `if cond then … else …` without one; the quick fix drops `h:`"
     ],
     "range": [
       25,
