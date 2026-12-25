@@ -2708,9 +2708,12 @@ fn open_case(
         .ok()
         .flatten();
     if run.open_part.borrow().is_none() {
+        let open = (cx.g().machine.budget).aside(crate::assume::side_limits(), || {
+            cx.show(&without_trivial(cx, goal))
+        });
         *run.open_part.borrow_mut() = Some(OpenPart {
             span: run.span,
-            goal: shown.clone(),
+            goal: open,
             why: why.clone(),
             path: self::path(cx, &[goal]),
             outer: Vec::new(),
@@ -2863,6 +2866,26 @@ fn trivial(cx: &Ctx, ty: &Value) -> bool {
     match force(&cx.g(), ty.clone()) {
         Ok(Value::Eq(_, l, r)) => cx.conv_now(&l, &r).unwrap_or(false),
         _ => false,
+    }
+}
+
+/// `goal` without the sides of its `∧`s that are [`trivial`], for a message:
+/// `rule s`, not `rule s ∧ True = True`. As it is if every side is.
+fn without_trivial(cx: &Ctx, goal: &Value) -> Value {
+    let g = cx.g();
+    let Ok(Value::Data(d, sides)) = force(&g, goal.clone()) else {
+        return goal.clone();
+    };
+    let [left, right] = &sides[..] else {
+        return goal.clone();
+    };
+    if !g.env.registry().is_data(Builtin::And, d) {
+        return goal.clone();
+    }
+    match (trivial(cx, left), trivial(cx, right)) {
+        (true, false) => without_trivial(cx, right),
+        (false, true) => without_trivial(cx, left),
+        _ => goal.clone(),
     }
 }
 

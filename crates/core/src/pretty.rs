@@ -403,6 +403,10 @@ pub fn full_terms() -> bool {
         || crate::env_flag::env_flag("STITCHWORT_FULL_TERMS")
 }
 
+/// The largest type of an equation whose decision is looked for, to write
+/// its test as `a == b`.
+const SIDE_TYPE_NODES: u64 = 200;
+
 /// The most nodes a value printed for a message or a goal is read back
 /// with ([`shown`]): the read-back size limit's default.
 const SHOWN_NODES: u64 = 2_000_000;
@@ -3085,6 +3089,14 @@ impl<'g> Printer<'g> {
                 {
                     return (shown.into(), Prec::Atom);
                 }
+                if *i == 0
+                    && self.g.env.registry().data(Builtin::Decidable) == Some(*d)
+                    && let Some((lhs, rhs)) = self.equation_decided_by(names.len(), t)
+                {
+                    let lhs = self.print(names, lhs, Prec::Range);
+                    let rhs = self.print(names, rhs, Prec::Add);
+                    return (format!("{lhs} == {rhs}"), Prec::Eq);
+                }
                 let t = self.print(names, t, Prec::Atom);
                 let field = self
                     .g
@@ -3938,24 +3950,73 @@ impl<'g> Printer<'g> {
             return None;
         };
         let f = scope.eq_decision(ty)?;
-        let written = Term::app(Term::app(f, (**a).clone()), (**b).clone());
+        (self.decides(level, f, a, b, decision)).then_some((op, &**a, &**b))
+    }
+
+    /// The sides of the equation that the call `decision` decides, where its
+    /// test, computed so far that it no longer says which equation it is of
+    /// (the field `holds` of the decision itself), is what `a == b`
+    /// computes to. In a goal only, as [`Printer::decided_equation`]. The
+    /// type is read off the call's own, and the sides are its last
+    /// arguments, as they are of every decision `==` finds.
+    fn equation_decided_by<'t>(
+        &self,
+        level: usize,
+        decision: &'t Term,
+    ) -> Option<(&'t Term, &'t Term)> {
+        if !self.equations.get() || self.show_hidden.get() {
+            return None;
+        }
+        let scope = self.scope.or(*self.decider.borrow())?;
+        let (head, args) = full_spine(decision);
+        let (Term::Def(id), [.., (a, Icit::Explicit), (b, Icit::Explicit)]) = (head, &args[..])
+        else {
+            return None;
+        };
+        let env: Vec<Value> = (0..level).map(Value::var).collect();
+        let force = |v| crate::value::force(self.g, v).ok();
+        let mut ty = crate::value::eval(self.g, &[], self.g.def(*id).ty()).ok()?;
+        for (arg, _) in &args {
+            let Value::Pi(_, _, _, codomain, _) = force(ty)? else {
+                return None;
+            };
+            let arg = crate::value::eval(self.g, &env, arg).ok()?;
+            ty = codomain.apply(self.g, arg).ok()?;
+        }
+        let Value::Data(_, of) = force(ty)? else {
+            return None;
+        };
+        let [equation] = &of[..] else {
+            return None;
+        };
+        let Value::Eq(ty, _, _) = force(equation.clone())? else {
+            return None;
+        };
+        let ty = crate::value::quote_at_most(self.g, level, &ty, SIDE_TYPE_NODES).ok()??;
+        let f = scope.eq_decision(&ty)?;
+        self.decides(level, f, a, b, decision).then_some((*a, *b))
+    }
+
+    /// Whether `decision` is `f a b`, or something that computes to.
+    fn decides(&self, level: usize, f: Term, a: &Term, b: &Term, decision: &Term) -> bool {
+        let written = Term::app(Term::app(f, a.clone()), b.clone());
         if same_term(&written, decision) {
-            return Some((op, &**a, &**b));
+            return true;
         }
         // Computed: compare the two with the goal's variables unknown. A
         // goal with a metavariable in it is left as it is.
-        if [decision, &**a, &**b]
+        if [decision, a, b]
             .iter()
             .any(|t| t.subterms().any(|(t, _)| matches!(t, Term::Meta(_))))
         {
-            return None;
+            return false;
         }
         let env: Vec<Value> = (0..level).map(Value::var).collect();
-        let written = crate::value::eval(self.g, &env, &written).ok()?;
-        let decision = crate::value::eval(self.g, &env, decision).ok()?;
-        crate::value::conv(self.g, level, &written, &decision)
-            .ok()?
-            .then_some((op, &**a, &**b))
+        let value = |t: &Term| crate::value::eval(self.g, &env, t);
+        match (value(&written), value(decision)) {
+            (Ok(a), Ok(b)) => crate::value::conv(self.g, level, &a, &b).unwrap_or(false),
+            _ => false,
+        }
     }
 
     /// `Nat.equal k (T.%tag e)` with `k` the position of a constructor `C`
