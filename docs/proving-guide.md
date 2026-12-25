@@ -1722,7 +1722,9 @@ Each was run on the example named; the output is quoted, shortened.
   A check can take minutes before it runs out (its limit is 10 billion
   evaluation steps). While it runs, `stitchwort check` says which
   declaration it is on and what it is unfolding, after 250 million steps
-  (about 7 s) and each time the steps double:
+  (about 7 s) and each time the steps double. If it is trying a declaration
+  again after an error, it prints that error whole a few seconds
+  after meeting it:
 
   ```
   note: still checking `Main.t`: over 250,000,000 evaluation steps so far, unfolding `countdown` (it stops at 10,000,000,000)
