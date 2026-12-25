@@ -1,8 +1,7 @@
 //! What fails with a note left that a `byFacts` had more to go on is checked
 //! once more, with each `byFacts` that fails searching further
 //! (`Elaborator::checked_further`, `checked_further` in
-//! `STITCHWORT_RETRY_METRICS`; SW-8340). What checks never is, nor what fails
-//! once the proofs with those `byFacts`es in them were made another way.
+//! `STITCHWORT_RETRY_METRICS`; SW-8340). What checks never is.
 
 use stitchwort_core::Limits;
 use stitchwort_driver::driver::Session;
@@ -101,24 +100,10 @@ fn an_error_the_second_check_gets_to_is_the_one_reported() {
     assert_eq!(further, ["fired", "failed again"]);
 }
 
-/// The `byFacts` fails with more to go on before its arm has the equation,
-/// but what the theorem is refused for is the line after, and the proof
-/// before it was made.
+/// What was made without a further search may be what is wrong, so all is
+/// made again; the error is still the first check's.
 #[test]
-fn an_error_elsewhere_is_no_reason_to_search_further() {
-    let (errors, further) = load(&format!(
-        "{OUT}theorem noted ∀ {FACTS}: n ≤ 6 ∨ 6 < n :=\n  \
-         let out: n ≤ 6 ∨ 6 < n :=\n    match 7 <= n with\n      \
-         | False => Inl (byFacts)\n      | True => cases then (same n)\n  \
-         let wrong: 1 = 2 := byComputing\n  out\n"
-    ));
-    assert_eq!((errors, further), (vec!["E-REFL"], vec![]));
-}
-
-/// Data made another way than with a further search may be what is wrong, so
-/// it is made again; the error is still the first check's.
-#[test]
-fn an_error_after_data_made_without_is_a_reason_to() {
+fn an_error_elsewhere_is_a_reason_too() {
     let (errors, further) = load(&format!(
         "{OUT}def noted {FACTS}: Out n :=\n  let out: Out n := {ARMS}\n  \
          let wrong: 1 = 2 := byComputing\n  out\n"
@@ -235,4 +220,35 @@ fn an_arm_known_to_fail_is_searched_further_in_the_second_check() {
     let count = |line: &str| lines.iter().filter(|l| *l == line).count();
     assert!(count("arm: known to fail") > 0, "{lines:#?}");
     assert_eq!(count("retry checked_further: rescued"), 1);
+}
+
+/// At the place that needs no further search, `g` is given a sum that is a
+/// successor, and has a million frames to compute; at the other it is stuck.
+/// The frames are the first check's alone.
+#[test]
+fn a_first_check_out_of_frames_is_made_again() {
+    let (errors, further) = load(
+        "import Std (List)
+
+type Loan = { book: Nat, reader: Nat }
+
+def flip (n: Nat): Nat := match n with
+  | Zero => 0
+  | Succ j => j
+
+def count: (n: Nat) → Nat
+  | Zero => 0
+  | Succ n => flip (count n)
+
+def g (b: Nat): Nat := match b with
+  | Zero => 0
+  | Succ _ => count 1000000
+
+theorem t ∀ (x: Nat) (xs: List Nat) (low: Nat → Nat → Prop) (rel: Nat → Nat → Nat → Prop) (mk: ∀ (a b: Nat) => low a b → rel a b b)
+    (free: Nat → Bool) (saved: Loan → Prop) (b r: Nat) (rule: ∀ (new: Loan) => free new.book = True → saved new → low (x + xs.sum) ([1, ..xs].sum))
+    (out: free b = True) (done: saved { book = b, reader = r }) (ok: low (x + xs.sum) (1 + xs.sum)) (seven: g ([1, ..xs].sum) = 7): ∃ (k: Nat) => rel ([x, ..xs].sum) ([1, ..xs].sum) k ∧ g k = 7 :=
+  Witness _ (rewrite List.sumCons, List.sumCons then mk _ _ (byFacts), seven)\n",
+    );
+    assert_eq!(errors, [""; 0]);
+    assert_eq!(further, ["fired", "rescued"]);
 }

@@ -12,12 +12,22 @@
 //! tries further ([`Elaborator::checked_further`]). What checks the first
 //! time never meets any of it.
 //!
-//! **When.** Not by where the error is: a `rewrite` that tried two places
-//! tells the first's error, and the tactic may have failed at the second. A
-//! note goes only once something around the tactic is proved without it
-//! ([`proved`]). Data that checked without it keeps the note, since it may
-//! have been made another way than with it, and what comes after may depend
-//! on that.
+//! **When.** Whenever a note is left, wherever the error is: a `rewrite` that
+//! tried two places tells the first's, and the tactic may have failed at the
+//! second. Nor does a note go once something around the tactic is proved
+//! without it: that proof may have settled an unknown another way, which what
+//! comes after depends on.
+//!
+//! Not after an error that no second check could avoid, or that ends the
+//! declaration (`undo::fatal`): its steps, its time or the thread's stack ran
+//! out, it was cancelled, or the error is certain (a proof written `_` that
+//! nothing in the call's own type can settle, whatever is around it). The
+//! frames and the size of a term that ran out are the first check's alone.
+//!
+//! **What stays as it was.** What the first check accepts, on its own: a
+//! statement, or a definition, keeps the term it has without, also where a
+//! part checked later (the statement's proof, another definition) needs the
+//! one a further try would have given, and is refused.
 //!
 //! **What it costs.** Nothing where the first check passes, or no note is
 //! left. Else the second check repeats the first, and costs as much, until a
@@ -47,11 +57,10 @@
 use std::cell::{Cell, RefCell};
 
 use stitchwort_core::globals::KernelMark;
-use stitchwort_core::value::Value;
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Limit, Span};
 
 use crate::Elaborator;
-use crate::check::{Ctx, Result};
+use crate::check::Result;
 use crate::known_arms::steps;
 use crate::lift::within;
 use crate::{goals, progress, retries, undo};
@@ -94,13 +103,14 @@ pub(crate) struct Checks {
 /// Where the [`Checks`] were when the check of a `match`'s arm began.
 #[derive(Clone, Copy)]
 pub(crate) struct ArmBegan {
-    noted: usize,
     tries: usize,
     ran_out: u64,
 }
 
-/// What a failed check of an arm did to the notes: whatever was noted of the
-/// tactics it `tried` further went, and it left `noted`.
+/// What a failed check of an arm in the second check did to the notes:
+/// whatever was noted of the tactics it `tried` further went, and it left
+/// `noted`. The first check only adds notes, so those of its arms are there
+/// still.
 pub(crate) struct ArmNotes {
     tried: Vec<Span>,
     noted: Vec<Span>,
@@ -132,7 +142,6 @@ impl Checks {
 
     pub(crate) fn arm_began(&self) -> ArmBegan {
         ArmBegan {
-            noted: self.noted(),
             tries: self.tries.borrow().len(),
             ran_out: self.ran_out.get(),
         }
@@ -152,15 +161,9 @@ impl Checks {
             }
         }
         let noted = self.noted.borrow();
-        let noted = if tried.is_empty() {
-            // The first check only adds notes, and `proved` in the arm only
-            // takes back the arm's.
-            noted.get(began.noted..).unwrap_or_default().to_vec()
-        } else {
-            (noted.iter().copied())
-                .filter(|at| tried.contains(at))
-                .collect()
-        };
+        let noted = (noted.iter().copied())
+            .filter(|at| tried.contains(at))
+            .collect();
         Some(ArmNotes { tried, noted })
     }
 
@@ -210,12 +213,6 @@ impl Checks {
         }
     }
 
-    /// How many notes there are, for [`proved`].
-    #[inline]
-    pub(crate) fn noted(&self) -> usize {
-        self.noted.borrow().len()
-    }
-
     /// Whether one of `errors` is at a tactic that is noted, or at a `cases`
     /// or another expression with one in it.
     fn blamed<'d>(&self, errors: impl IntoIterator<Item = &'d Diagnostic>) -> bool {
@@ -225,18 +222,6 @@ impl Checks {
             .filter_map(Diagnostic::primary_span)
             .any(|at| noted.iter().any(|&f| within(at, f) || within(f, at)))
     }
-}
-
-/// Something checked against `expected`, and there were `before` notes when
-/// it began: where it is a proof, those made since no longer matter, as any
-/// proof is as good as another.
-#[cold]
-#[inline(never)]
-pub(crate) fn proved(cx: &Ctx, before: usize, expected: &Value) -> Result<()> {
-    if crate::facts::is_fact(cx, expected)? {
-        cx.e.decl.further.noted.borrow_mut().truncate(before);
-    }
-    Ok(())
 }
 
 /// What there was before a check, to go back to before another.
@@ -297,20 +282,26 @@ impl Elaborator {
         let work = steps(self);
         self.decl.further.begin(Check::First);
         let first = attempt(self);
-        let left = self.decl.further.noted() > 0;
+        let left = !self.decl.further.noted.borrow().is_empty();
         self.decl.further.begin(Check::Outside);
         let e = match first {
             Err(e)
                 if left
-                    && !undo::fatal(&e)
                     && e.code != goals::UNFINISHED
-                    && !self.failed_part_undecided() =>
+                    && !self.failed_part_undecided()
+                    && (!undo::fatal(&e) || self.first_checks_limit(&e)) =>
             {
                 e
             }
             first => return first,
         };
         let spent = steps(self).saturating_sub(work);
+        let budget = &self.kernel.machine.budget;
+        let ran_out = (
+            budget.take_ran_out_in(),
+            budget.take_too_large(),
+            budget.take_deepest(),
+        );
         let first_branches =
             (self.attempt.branch_errors.borrow_mut()).split_off(before.branch_errors);
         let first_warnings = self.unit.warnings.split_off(before.warnings);
@@ -349,7 +340,26 @@ impl Elaborator {
         }
         self.decl.failed_mentioned.set(first_mentioned);
         self.restore_stuck_goals(&first_stuck);
+        let budget = &self.kernel.machine.budget;
+        if e.kind == Kind::Resource(Limit::Depth) {
+            budget.too_much_pending();
+        }
+        budget.set_ran_out_in(ran_out.0);
+        budget.set_too_large(ran_out.1);
+        budget.set_deepest(ran_out.2);
         Err(e)
+    }
+
+    /// Whether the first check's error `e` is a limit that is that check's
+    /// alone, and the declaration goes on: a term too large, or too many
+    /// frames pending.
+    fn first_checks_limit(&self, e: &Diagnostic) -> bool {
+        let budget = &self.kernel.machine.budget;
+        match e.kind {
+            Kind::Resource(Limit::Size) => budget.exhausted().is_none(),
+            Kind::Resource(Limit::Depth) => budget.go_on_after_frames(),
+            _ => false,
+        }
     }
 
     /// [`Self::checked_further`] for what isn't a body with its retries

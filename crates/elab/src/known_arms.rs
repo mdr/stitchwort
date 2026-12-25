@@ -278,6 +278,11 @@ pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnost
     {
         return;
     }
+    // Whatever the error says; and a check of its own may go on after it
+    // (`Budget::go_on_after_frames`).
+    if cx.g().machine.budget.exhausted().is_some() {
+        return;
+    }
     let not_kept = |why: &str| crate::retries::note_arm(why, at.1);
     if began.waits {
         return not_kept("not kept: a check outside it waits");
