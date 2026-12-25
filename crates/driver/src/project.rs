@@ -17,6 +17,7 @@ use stitchwort_syntax::{
 };
 
 use stitchwort_elab::cache::Store;
+use stitchwort_elab::progress::InReport;
 
 use crate::driver::Session;
 
@@ -483,10 +484,15 @@ impl Session {
                 continue;
             }
             let ns = analysis.namespace(name).expect("a namespace");
-            let (mut found, _) =
-                stitchwort_elab::progress::leaving_out(shadowed.contains(name), || {
-                    self.check_project_namespace(analysis, ns)
-                });
+            // After one left out, the errors are found again with everything
+            // loaded.
+            let in_report = match left_out || shadowed.contains(name) {
+                true => InReport::No,
+                false => InReport::Yes,
+            };
+            let (mut found, _) = stitchwort_elab::progress::reported(in_report, || {
+                self.check_project_namespace(analysis, ns)
+            });
             if left_out
                 && (found.iter()).any(|d| matches!(d.severity, Severity::Error | Severity::Goal))
             {
