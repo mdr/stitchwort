@@ -26,6 +26,9 @@ import Sql.Migrate.Hold (NewRows, NoRow)
 --|   `timestamptz(3)`): the database would refuse a value the model
 --|   holds, or round it;
 --| - a column may be null on one side and not on the other;
+--| - a column the schema says is never null has a `not null` made `not
+--|   valid` (PostgreSQL 18): the rows from before it were never looked at,
+--|   and a null in one can't be read;
 --| - a column of the schema has a nondeterministic collation, under
 --|   which the database takes texts of different bytes for equal
 --|   (`'A' = 'a'`, say): its `=`, keys, unique columns and groups would
@@ -105,6 +108,8 @@ import Sql.Migrate.Hold (NewRows, NoRow)
 --|   that is `not enforced` refuses nothing;
 --| - a reference that is `not enforced` and not in the schema: it does
 --|   nothing;
+--| - a key with a generated column in it, the same on both sides: no table
+--|   value fits such a schema, so a program leaves the table alone;
 --| - what else can refuse a write aloud, or change a row the program
 --|   doesn't know, though nothing in the schema says so
 --|   ([`Sql.Verify.Seen.reached`]): a reference from a table the schema
@@ -281,6 +286,7 @@ def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table) (pa
   -- Those the schema command leaves out ([`Sql.Migrate.leftOut`]).
   let leftOut: List Text :=
     [for (table, column, _) in seen.catalogue.generated, if table == name && !(known column) => column]
+  let unheld := seen.catalogue.loose name
   let extra: List (Text, Bool) := mine.flatMap (match
     | [_, Some column, Some notNull, Some filled, .._] =>
       [if !(known column) => (column, notNull == "true" && filled != "true")]
@@ -306,6 +312,9 @@ def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table) (pa
           && !column.nullable => "${name}.${column.name} may be null in the database, and the schema says it never is: a row with a null there can't be read\n  give the nulls a value, then `alter table ${name} alter column ${column.name} set not null`; or let the schema and the program's field be null too",
         if !found.nullable
           && column.nullable => "${name}.${column.name} is never null in the database, and the schema says it may be: a write of null, which the model accepts, would be refused\n  `alter table ${name} alter column ${column.name} drop not null`; or let neither the schema nor the program's field be null",
+        for one in unheld, if one.what == "not null constraint"
+          && one.columns == [column.name]
+          && !column.nullable => "${name}.${column.name} is never null in the schema, and in the database that is not valid for every row (${one.constraint})${one.why name}",
         if found.made
           && !column.made => "${name}.${column.name} is numbered by the database (identity always), and the schema doesn't say so: a write that gives it a number is refused${Sql.Verify.drift}",
         if !found.made
@@ -326,8 +335,8 @@ def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table) (pa
           != "" => "${name}.${column} has the collation ${collation}, which is nondeterministic: the database takes texts for equal that the model holds apart, in `=`, keys, unique columns and groups\n  `alter table ${name} alter column ${column} type text collate \"C\"`, or another deterministic collation"
     ]
     | _ => [])
+  let keyed := live.key.filter (column => column ∈ leftOut)
   let shown := (names: List Text) => "(${names.joinWith ", "})"
-  let unheld := seen.catalogue.loose name
   -- By the reference's words. Another constraint may hold every row to the same reference.
   let holding := (reference: Sql.Schema.Reference) (hold: Sql.Migrate.Hold) =>
     unheld.filter (one =>
@@ -350,7 +359,7 @@ def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table) (pa
       ++ loose
       ++ [
         if !(Sql.Verify.same live.key
-            wanted.key) => "the key of ${name} is ${shown live.key} in the database and ${shown wanted.key} in the schema\n  the model refuses a second row with one key, and this database keeps another key${if parted then "\n  PostgreSQL makes the key of a partitioned table hold the columns it is split by: with the key ${shown wanted.key} it can be split only by ${shown wanted.key}" else ""}${Sql.Verify.drift}",
+            wanted.key) => "the key of ${name} is ${shown live.key} in the database and ${shown wanted.key} in the schema\n  the model refuses a second row with one key, and this database keeps another key${if parted then "\n  PostgreSQL makes the key of a partitioned table hold the columns it is split by: with the key ${shown wanted.key} it can be split only by ${shown wanted.key}" else ""}${if keyed.isEmpty then Sql.Verify.drift else "\n  ${Sql.Migrate.generatedKey name live.key keyed}"}",
         for unique in wanted.unique, if !(live.unique.any
           (Sql.Verify.same
               unique)) => "${name}: the schema says ${shown unique} is unique, and the database doesn't keep it so: a second row the model refuses would be saved${Sql.Verify.drift}",
@@ -381,6 +390,7 @@ def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table) (pa
         ]
         | _ => []),
     notes = [
+      if !keyed.isEmpty && Sql.Verify.same live.key wanted.key => Sql.Migrate.generatedKey name live.key keyed,
       for (column,
         needed) in extra, if !needed => "${name}.${column} is in the database and not in the schema: the library never reads or writes it",
       for check in live.checks, if check ∉ wanted.checks => "${name}: the database's ${check} is not in the schema (the model knows no checks: a write one refuses fails)",
@@ -510,7 +520,8 @@ def Sql.Verify.enforced (row: Text): Text := "pg_get_constraintdef(${row}.oid) n
 --| - `open`: a table, itself or one of its partitions, that is split in
 --|   turn, has no default partition, and is not a hash split whose
 --|   partitions cover every remainder;
---| - `partition`: a partition;
+--| - `partition`: a partition, then its kind, `p` for one that is itself
+--|   split;
 --| - `own index`, `own constraint`, `own trigger`, `own null`, `own check`:
 --|   a partition that has a unique index, a constraint, a trigger, a
 --|   column that is never null, or a check which the table at the top
@@ -522,7 +533,7 @@ def Sql.Verify.partitions: Text :=
   let unfilled :=
     "select r.relname, 'open', c.relname::text, '', '', '' from pg_partitioned_table s join pg_class c on c.oid = s.partrelid join pg_class r on r.oid = pg_partition_root(c.oid) join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and s.partdefid = 0 and not (s.partstrat = 'h' and coalesce((select sum(1.0 / substring(pg_get_expr(p.relpartbound, p.oid) from 'modulus ([0-9]+)')::numeric) from pg_inherits i join pg_class p on p.oid = i.inhrelid where i.inhparent = c.oid), 0) > 0.999999)"
   let parts :=
-    "select r.relname, 'partition', c.relname::text, '', '', '' from pg_class c ${here} and c.relkind in ('r', 'p')"
+    "select r.relname, 'partition', c.relname::text, c.relkind::text, '', '' from pg_class c ${here} and c.relkind in ('r', 'p')"
   let indexes :=
     "select r.relname, 'own index', c.relname::text, i.relname::text, '', '' from pg_index x join pg_class i on i.oid = x.indexrelid join pg_class c on c.oid = x.indrelid ${here} and x.indisunique and not i.relispartition and not exists (select 1 from pg_constraint k where k.conindid = i.oid and k.conrelid = c.oid)"
   let constraints :=
@@ -621,10 +632,16 @@ def Sql.Verify.Seen.reached (seen: Sql.Verify.Seen) (schema: Sql.Schema): Sql.Ve
         let (to, at) := match partOf name one constraint with
           | Some (part, _, _) => ("${part}, a partition of ${name}", part)
           | None => (name, name)
+        -- PostgreSQL 18.6: "cannot move tuple across partitions when a non-root
+        -- ancestor of the source partition is directly referenced in a foreign key".
+        let still :=
+          if at != name && has [name, "partition", at, "p"] then
+            "; and as ${at} is itself split, a change of key that moves any row of it to another partition fails, whether a row of ${one} points at it or not"
+          else ""
         [
           if knows name
             && !(knows
-                one) => "${one} refers to ${to} (${constraint}), and is not in the schema: where a row of ${one} points at a row of ${at}, a delete of that row ${Sql.Verify.atReferred deleting one "deletes the row of ${one} too"}, and a change of its key ${Sql.Verify.atReferred changing one "changes the row of ${one} too"}"
+                one) => "${one} refers to ${to} (${constraint}), and is not in the schema: where a row of ${one} points at a row of ${at}, a delete of that row ${Sql.Verify.atReferred deleting one "deletes the row of ${one} too"}, and a change of its key ${Sql.Verify.atReferred changing one "changes the row of ${one} too"}${still}"
         ]
       | [Some name, Some "generated", Some column, .._] => [
         if lacks name
@@ -973,6 +990,70 @@ test "Sql.Verify.reached: a reference to one partition is said to be to that one
     ∧ one.all (.startsWith "toys refers to pets_a, a partition of pets (to_pet), ${begins} pets_a, a delete")
     ∧ whole.length == 1
     ∧ whole.all (.startsWith "toys refers to pets (to_pet), ${begins} pets, a delete")
+    ∧ !(one.any (.contains "itself split"))
+    ∧ (notes [["pets", "partition", "pets_a", "p", "", ""], reference "pets", reference "pets_a"]).all
+      (.endsWith
+          "; and as pets_a is itself split, a change of key that moves any row of it to another partition fails, whether a row of toys points at it or not")
+
+test "Sql.Verify: a column whose not null is not valid for every row stops where the schema says it is never null" :=
+  let seen: Text → Sql.Verify.Seen := shown =>
+    {
+      catalogue = {
+        relations = [["pets", "r"].map Some],
+        columns = [["pets", "id", "20", "bigint", "true"].map Some, ["pets", "name", "25", "text", "true"].map Some],
+        constraints = [
+          ["pets", "pets_pkey", "p", "id", "", "", " ", " ", "false", "PRIMARY KEY (id)"].map Some,
+          ["pets", "named", "n", "name", "", "", " ", " ", "false", shown].map Some
+        ],
+        indexes = [],
+        triggers = []
+      },
+      rules = [],
+      secured = [],
+      given = [],
+      recordKept = False
+    }
+  let wanted: Bool → Sql.Schema := nullable =>
+    {
+      tables = Sql.Verify.Tests.pets.tables.map (table =>
+        { table | columns = table.columns.map (column => { column | nullable = column.name == "name" && nullable }) })
+    }
+  let stops := (shown: Text) (nullable: Bool) => ((seen shown).against (wanted nullable)).stops
+  let late := "NOT NULL name NOT VALID"
+  (stops late False).map Sql.Verify.named
+    == ["pets.name is never null in the schema, and in the database that is not valid for every row (named)"]
+    ∧ (stops late False).all (.contains "`alter table pets validate constraint named`")
+    ∧ stops "NOT NULL name" False == []
+    ∧ (stops late True).map Sql.Verify.named
+      == ["pets.name is never null in the database, and the schema says it may be: a write of null, which the model accepts, would be refused"]
+
+test "Sql.Verify: a key with a generated column in it is said as the schema command says it, a note where the schema has the same key" :=
+  let seen: Sql.Verify.Seen := {
+    catalogue = {
+      relations = [["pets", "r"].map Some],
+      columns = [
+        ["pets", "id", "20", "bigint", "true", "", ""].map Some,
+        ["pets", "name", "25", "text", "false", "", ""].map Some,
+        ["pets", "twice", "20", "bigint", "true", "s", "(id * 2)"].map Some
+      ],
+      constraints = [
+        ["pets", "pets_pkey", "p", "id,twice", "", "", " ", " ", "false", "PRIMARY KEY (id, twice)"].map Some
+      ],
+      indexes = [],
+      triggers = []
+    },
+    rules = [],
+    secured = [],
+    given = [],
+    recordKept = False
+  }
+  let why := Sql.Migrate.generatedKey "pets" ["id", "twice"] ["twice"]
+  let other := seen.against Sql.Verify.Tests.pets
+  seen.against seen.catalogue.read.schema == { stops = [], notes = [why] }
+    ∧ why ∈ seen.catalogue.read.unsaid
+    ∧ other.stops.map Sql.Verify.named == ["the key of pets is (id, twice) in the database and (id) in the schema"]
+    ∧ other.stops.all (.endsWith "\n  ${why}")
+    ∧ other.notes == []
 
 test "Sql.Verify: a reference of the schema's that doesn't hold every row stops, one the schema lacks and a check don't" :=
   let constraint := (name kind own shown: Text) =>

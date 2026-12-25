@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `i < xs.length` here
+   ╭─[ reject/named-condition-bool-side-needs-left.sw:9:19 ]
+   │
+ 9 │   if k: i == 3 && xs.getLt i == 1 then 1 else 0
+   │                   ───────┬───────  
+   │                          ╰───────── the left side, `i == 3`, would settle it, but each side of a named condition is a proposition on its own
+   │ 
+   │ Note: nest the tests: `if h: i == 3 then (if k: … then … else …) else …`
+───╯
+[E-AUTO-STUCK] Error: can't decide `i < xs.length` here
+    ╭─[ reject/named-condition-bool-side-needs-left.sw:11:71 ]
+    │
+ 11 │ def negated (xs: List Nat) (i: Nat): Nat := if h: !(i < xs.length) || xs.getLt i == 1 then 1 else 0
+    │                                                                       ───────┬───────  
+    │                                                                              ╰───────── knowing that the left side, `¬(i < xs.length)`, is false would settle it, but each side of a named condition is a proposition on its own
+    │ 
+    │ Note: test one side at a time: `if h: ¬(i < xs.length) then … else if k: … then … else …`
+────╯
+[E-AUTO-STUCK] Error: can't decide `i < xs.length` here
+    ╭─[ reject/named-condition-bool-side-needs-left.sw:14:23 ]
+    │
+ 14 │   if j: i ∈ [0, 1] && xs.getLt i == 1 then 1 else 0
+    │                       ───────┬───────  
+    │                              ╰───────── the left side, `i ∈ [0, 1]`, would settle it, but each side of a named condition is a proposition on its own
+    │ 
+    │ Note: nest the tests: `if h: i ∈ [0, 1] then (if k: … then … else …) else …`
+────╯
+[E-AUTO-STUCK] Error: can't decide `i < xs.length` here
+    ╭─[ reject/named-condition-bool-side-needs-left.sw:17:36 ]
+    │
+ 17 │   if k: i == 3 && xs.length = 7 && xs.getLt i == 1 then 1 else 0
+    │                                    ───────┬───────  
+    │                                           ╰───────── an earlier side, `i == 3`, would settle it, but each side of a named condition is a proposition on its own
+    │ 
+    │ Note: test one side at a time, each in an `if` of its own, which keeps the names
+────╯

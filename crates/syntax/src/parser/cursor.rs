@@ -29,6 +29,7 @@ impl<'t> Parser<'t> {
             errors: Vec::new(),
             recovered: Vec::new(),
             ran_out_at: None,
+            arm_around: None,
         }
     }
 

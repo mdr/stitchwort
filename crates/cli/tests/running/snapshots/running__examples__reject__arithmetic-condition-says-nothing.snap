@@ -90,7 +90,7 @@ expression: output
     │ 
     │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 7
     │ 
-    │ Note 4: `arithmetic` doesn't know the left side, `n == 5`: each side of a named condition is a proposition on its own; test one side at a time, each in an `if` of its own, which keeps the names
+    │ Note 4: `arithmetic` doesn't know the left side, `n == 5`: each side of a named condition is a proposition on its own; nest the tests: `if h: n == 5 then (if k: … then … else …) else …`
 ────╯
 [E-ARITHMETIC] Error: `arithmetic` can't prove `n ≤ 6`
     ╭─[ reject/arithmetic-condition-says-nothing.sw:23:21 ]
