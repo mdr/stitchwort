@@ -1,5 +1,6 @@
 import Sql.Clash (Taken)
 import Sql.Kind (IntegerKind, TextKind)
+import Sql.Value (Whole)
 
 -- `Sql.Table.faults` on the references between tables: each end's own
 -- theorem finds what its own description has wrong.
@@ -203,6 +204,46 @@ test "Sql.Table.withUniqueAll: the columns are unique together, in the order giv
     ∧ adding 1 (Some 2) == Err (Taken "places")
     ∧ (adding 2 (Some 2)).isOk
     ∧ (adding 1 None).isOk
+
+test "Sql: a set that gives some columns of a constraint asks about rows that agree in the others" :=
+  let asked :=
+    (table: Sql.Table Sql.Schema.Tests.Theatre Sql.Schema.Tests.Place)
+        (changes: List (Sql.Change Sql.Schema.Tests.Place)) =>
+      (table.setGuards changes ((Sql.is 1).on .hall)).map (step =>
+        (step.statement.text, step.statement.values, step.atRows))
+  let taken := (count: Nat) => Some (count, Taken "places")
+  let places := Sql.Schema.Tests.places
+  asked places [Sql.to .hall 2, Sql.to .row (Some 3)]
+    == [
+      (
+        "select 1 from \"places\" where (\"hall\" = $1) and \"seat\" is not null group by \"seat\" having count(*) > 1 limit $2",
+        [Whole 1, Whole 1],
+        taken 1
+      ),
+      (
+        "select 1 from \"places\" where (\"hall\" = $1) and (\"seat\") in (select \"seat\" from \"places\" where (\"hall\" = $2 and \"row\" = $3) and ((\"hall\" = $4) is not true)) limit $5",
+        [Whole 1, Whole 2, Whole 3, Whole 1, Whole 1],
+        taken 1
+      )
+    ]
+    -- Every column given: any two changed rows clash.
+    ∧ asked places [Sql.to .hall 2, Sql.to .row (Some 3), Sql.to .seat 4]
+      == [
+        ("select 1 from \"places\" where \"hall\" = $1 limit $2", [Whole 1, Whole 2], taken 2),
+        (
+          "select 1 from \"places\" where (\"hall\" = $1 and \"row\" = $2 and \"seat\" = $3) and ((\"hall\" = $4) is not true) and exists (select 1 from \"places\" where \"hall\" = $5) limit $6",
+          [Whole 2, Whole 3, Whole 4, Whole 1, Whole 1, Whole 1],
+          taken 1
+        )
+      ]
+    -- With a constraint of one column given too, two changed rows are refused already.
+    ∧ (asked (places.withUnique .seat) [Sql.to .seat 4]).map .fst
+      == ["select 1 from \"places\" where \"hall\" = $1 limit $2",
+        "select 1 from \"places\" where (\"hall\" = $1) and (\"hall\", \"row\") in (select \"hall\", \"row\" from \"places\" where (\"seat\" = $2) and ((\"hall\" = $3) is not true)) limit $4",
+        "select 1 from \"places\" where (\"seat\" = $1) and ((\"hall\" = $2) is not true) and exists (select 1 from \"places\" where \"hall\" = $3) limit $4"]
+    -- The last change of a column counts, a null clashes with nothing, and a constraint not touched isn't asked about.
+    ∧ asked places [Sql.to .row (Some 3), Sql.to .row None, Sql.to .hall 2] == []
+    ∧ asked { places | unique = [] } [Sql.to .hall 2] == []
 
 test "Sql.Schema.faults: each listed table's faults, and each table that isn't listed" :=
   let accounts := Sql.Schema.Tests.accounts [Sql.Schema.Tests.payee, Sql.Schema.Tests.payer] Sql.Schema.Tests.parent

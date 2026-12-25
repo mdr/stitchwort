@@ -624,7 +624,7 @@ def Stocks.table: Sql.Table Firm Stock :=
   Sql.table .stock (key := .id) |> .withMade .id |> .withUniqueAll (.item, .room)
 ```
 
-The order is the migration's. A third column goes in a list: `.withUniqueAll (.hall, .row) (more := [Sql.field .seat])`. Give such a table a number of its own as its key, as here: writes and the laws of the next chapter find a row by one column. An add that breaks the constraint is `Taken`. A `set` that breaks it is a 500 on PostgreSQL, so to move a row to another item or room, use `change` with the whole row.
+The order is the migration's. A third column goes in a list: `.withUniqueAll (.hall, .row) (more := [Sql.field .seat])`. Give such a table a number of its own as its key, as here: writes and the laws of the next chapter find a row by one column. An add, a `set` or a `change` that breaks the constraint is `Taken`.
 
 <!-- snippet: workshop-mechanics.sw#waiting -->
 ```stitchwort

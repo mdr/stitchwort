@@ -1120,10 +1120,9 @@ def Sql.Table.withUnique [auto stored: Sql.Stored a] (table: Sql.Table db row) (
 --| clashes with none, as in SQL. In a proof, [`Sql.Table.sameRowAll`] says that
 --| two rows with the same values are one row.
 --|
---| An insert, an add and a `change` that would break it are refused with
---| `Taken`. A `set` that would is refused with `Taken` on the model only: on
---| PostgreSQL nothing is saved either, but it is a `Fail` ([`Sql.Table.setThat`]).
---| To move a row to other values of these columns, `change` the whole row.
+--| An insert, an add, a `change` and a `set` that would break it are refused
+--| with `Taken`. A `set` may give some of the columns and leave the others:
+--| each row it changes is judged with its own values in those.
 def Sql.Table.withUniqueAll [auto first: Sql.Stored a] [auto second: Sql.Stored b] (table: Sql.Table db row)
     (of: (FieldOf row a, FieldOf row b)) (more: List (Sql.Field row) := []):
     Sql.Table db row :=
@@ -1646,54 +1645,74 @@ def Sql.Table.setRefusal (table: Sql.Table db row) (changes: List (Sql.Change ro
     | Some change => Some (IsMade table.name change.name)
     | None => Sql.Change.unfit table.name changes
 
---| The reads sent before a `set` that gives a key or unique column a
---| value, so that a clash is asked for and not caught: first, whether the
---| condition is true of two rows or more (both would get the value);
---| then, for each such column, whether a row the condition is not true
---| of already holds the value while some row is to be changed. None when
---| the changes touch no key: such a `set` can't clash.
+--| The reads sent before a `set` that gives a value to a column of a key
+--| or a unique constraint, so that a clash is asked for and not caught.
+--| Two rows can come to share a constraint's columns in two ways, and
+--| each is a question:
+--|
+--| - both are changed. They then hold the same in the columns given, so
+--|   they clash when they hold the same in the others. When every column
+--|   of the constraint is given that is any two rows, so the question is
+--|   whether the condition is true of two; else the rows it is true of
+--|   are grouped by the constraint's other columns.
+--| - one is changed and the other not: whether a row the condition is not
+--|   true of holds the values given, and in the other columns those of a
+--|   row to be changed.
+--|
+--| A null in any of the columns clashes with nothing, whether it is given
+--| or the row's own. A constraint none of whose columns is given can't
+--| be broken by the `set`, so nothing is asked about it.
+--|
+--| No question needs to tell one row from another by its key: a row is
+--| changed or it isn't, and a group counts its rows.
 def Sql.Table.setGuards (table: Sql.Table db row) (changes: List (Sql.Change row)) (condition: Sql.Condition row):
     List Sql.Step :=
+  let given := (field: Sql.Field row) => changes.reverse.find (.name == field.name)
+  -- For each constraint the `set` may break, the values given and the names of its other columns.
   let moved := table.uniques.filterMap (unique =>
-    match unique.fields with
-      | [field] => (changes.reverse.find (.name == field.name)).filter (change => !(change.value.isNull))
-      | _ => None)
+    let values := unique.fields.filterMap given
+    if values.isEmpty ∨ values.any (.value.isNull) then None
+    else Some (values, unique.fields.filter (field => (given field).isNone) |> .map (field => Sql.name field.name)))
   let from := Sql.name table.name
-  if moved.isEmpty then []
-  else
-    [
-      {
-        statement = Sql.Statement.of
-          ([Raw "select 1 from ${from} where ", ..condition.pieces] ++ [Raw " limit ", Hole (Whole 2)]),
-        atRows = Some (2, Taken table.name)
-      },
-      for change in moved => {
-        statement = Sql.Statement.of
-          ([
-            Raw "select 1 from ${from} where (${Sql.name change.name} = ",
-            Hole change.value,
-            Raw ") and ((",
-            ..condition.pieces
-          ]
-            ++ [Raw ") is not true) and exists (select 1 from ${from} where ", ..condition.pieces]
-            ++ [Raw ") limit ", Hole (Whole 1)]),
-        atRows = Some (1, Taken table.name)
-      }
-    ]
+  let asks := (count: Nat) (pieces: List Sql.Piece) =>
+    ({
+      statement = Sql.Statement.of (pieces ++ [Raw " limit ", Hole (Whole count.toInt)]),
+      atRows = Some (count, Taken table.name)
+    }: Sql.Step)
+  -- Refused at two rows changed, so no two of them are left to compare by their other columns.
+  let oneAtMost := moved.any (.snd.isEmpty)
+  let first := if oneAtMost then [asks 2 [Raw "select 1 from ${from} where ", ..condition.pieces]] else []
+  first
+    ++ moved.flatMap ((values, own) =>
+      let held := Sql.Piece.join (values.map (change => [Raw "${Sql.name change.name} = ", Hole change.value])) " and "
+      let unchanged := held ++ [Raw ") and ((", ..condition.pieces] ++ [Raw ") is not true)"]
+      let columns := own.joinWith ", "
+      if own.isEmpty then
+        [
+          asks 1
+            ([Raw "select 1 from ${from} where (", ..unchanged]
+              ++ [Raw " and exists (select 1 from ${from} where ", ..condition.pieces]
+              ++ [Raw ")"])
+        ]
+      else
+        let changed := [Raw "select 1 from ${from} where (", ..condition.pieces]
+        let known := (own.map (name => "${name} is not null")).joinWith " and "
+        [
+          if !oneAtMost => asks 1 (changed ++ [Raw ") and ${known} group by ${columns} having count(*) > 1"]),
+          asks 1
+            (changed ++ [Raw ") and (${columns}) in (select ${columns} from ${from} where (", ..unchanged] ++ [Raw ")"])
+        ])
 
 --| Make the changes to every row the condition is true of.
 --|
 --| A clash is asked for before the update, not caught from it
---| ([`Sql.Table.setGuards`]), when the changes give a value to a key or
---| unique column of its own. Two things are left to the database's
---| error, which ends the transaction and is no `Sql.Clash` to rest a
---| proof on: a unique constraint over several columns, and a key that is
---| not deferrable where the model would save. The model judges keys on
---| the rows as the statement leaves them; PostgreSQL checks such a key
---| row by row, so a `set` that moves several rows' key values past each
---| other can be refused there (declare it `deferrable initially
---| immediate`). A change to a value a database can't hold is refused
---| with `CantHold` and nothing is sent.
+--| ([`Sql.Table.setGuards`]), when the changes give a value to a column
+--| of a key or a unique constraint. The model judges keys on the rows as
+--| the statement leaves them, and PostgreSQL checks a key that is not
+--| deferrable row by row, but no `set` is refused for that alone: every
+--| changed row is given the same values, so one that meets a row still to
+--| be changed clashes with it afterwards too. A change to a value a
+--| database can't hold is refused with `CantHold` and nothing is sent.
 def Sql.Table.setThat (table: Sql.Table db row) (changes: List (Sql.Change row)) (condition: Sql.Condition row):
     Sql.Write db :=
   {
