@@ -832,7 +832,7 @@ def Members.table: Sql.Table Crew Member := Sql.table .members (key := .id)
 
 A text in the database that is none of the words is never read as some other role. The request fails (a 500), and the log says which column and which word: `members.role: "boss" is no word of the type here, whose words are "owner", "mechanic" or "visitor"`.
 
-Put the check in the migration, and the build compares it with the type. After a new role in the program and no migration for it, `tablesFit` ([The first migration, and the schema](#the-first-migration-and-the-schema)) no longer holds, and says `members.role: the schema's check refuses "apprentice", a word of the type here: add it to the check in a migration`. This is done for a check that does nothing but list words, on a `text` column. Any other is left to you, one on a `varchar` column included, and one where a word has a quotation mark or a comma with a space after it.
+Put the check in the migration, and the build compares it with the type. After a new role in the program and no migration for it, `tablesFit` ([The first migration, and the schema](#the-first-migration-and-the-schema)) no longer holds, and says `members.role: the schema's check refuses "apprentice", a word of the type here: add it to the check in a migration`. This is done for a check that does nothing but list words, on a `text` or a `varchar` column. Any other is left to you.
 
 ### A change to some of the fields
 

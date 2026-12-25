@@ -42,21 +42,14 @@ type Sql.Schema = {
 }
 
 --| The words that a check of the column lists, if that is all the check
---| does: `check (role in ('owner', 'reader'))` on a `text` column, which the
---| database shows as `CHECK ((role = ANY (ARRAY['owner'::text,
---| 'reader'::text])))`, or with one word as `CHECK ((role =
---| 'owner'::text))`. Any other check is `None`, one on a `varchar` column
---| and one with a quotation mark in a word among them.
+--| does: `check (role in ('owner', 'reader'))`, on a `text` or a `varchar`
+--| column. The database shows the first as `CHECK ((role = ANY
+--| (ARRAY['owner'::text, 'reader'::text])))`, and in other ways for a
+--| `varchar`, for a list of one word, and after a restore from a dump
+--| ([`Sql.CheckText.read`]). Any other check is `None`.
 def Sql.Schema.wordsOf (column check: Text): Option (List Text) :=
-  let literal := (text: Text) =>
-    let word <- (text.stripPrefix "'").flatMap (.stripSuffix "'::text")
-    if word.contains "'" then None else Some word
-  let from := (name: Text) =>
-    let rest <- check.stripPrefix "CHECK ((${name} = "
-    match (rest.stripPrefix "ANY (ARRAY[").flatMap (.stripSuffix "])))") with
-      | Some listed => ((listed.splitOn ", ").toList.map literal).allSome
-      | None => (rest.stripSuffix "))").flatMap literal |> .map (word => [word])
-  (from column).orElse (from "\"${column}\"")
+  let (name, words) <- (Sql.CheckText.read check).flatMap .listed
+  if name == column then Some words else None
 
 --| How the words of a column's type ([`Spelling.stored`]) differ from those
 --| that the schema's checks of the column list ([`Sql.Schema.wordsOf`]). A
