@@ -1001,6 +1001,29 @@ tasks:
       - |
         {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli --test tools -E 'test(/the_guide_quotes_its_examples_and_the_compiler/)'
 
+  guide:refill:
+    desc: 'Refill a language guide chapter''s snippets and output quotations without building anything: a diff, or WRITE=1 (task guide:refill CHAPTER=04-functions COMPILER=PATH)'
+    summary: |
+      Prints, as a diff, what the quoted blocks of the chapters whose file
+      name contains CHAPTER would become: a snippet from its example file, an
+      output from what the compiler prints (dev/guide-refill, by the rule of
+      the guide quoting test). WRITE=1 makes the change. Only the inside of
+      a quoted block is ever touched, and a block that can't be matched (no
+      such file, region or declaration) is named and left. It fails while
+      a block would change or can't be matched.
+
+      Unlike `guide:one UPDATE=1`, it builds nothing: COMPILER is a compiler
+      that is already built (default: this checkout's), run on this
+      checkout's library unless STD_DIR names another. Use one as new as the
+      checkout: an old one's messages would be quoted. SNIPPETS=1 leaves the
+      outputs alone and needs no compiler. CHAPTER with a `/` in it is a
+      file, such as a copy of a chapter.
+    requires:
+      vars: [CHAPTER]
+    cmds:
+      - |
+        python3 dev/guide-refill {{if eq .WRITE "1"}}--write{{end}} {{if eq .SNIPPETS "1"}}--snippets{{end}} {{if .COMPILER}}--compiler '{{.COMPILER}}'{{end}} {{if .STD_DIR}}--std-dir '{{.STD_DIR}}'{{end}} '{{.CHAPTER}}'
+
   guide:example:
     desc: 'Check the language guide example files whose path contains FILE, with their tests (task guide:example FILE=desk)'
     summary: |

@@ -29,6 +29,10 @@
 //! quoting test to chapters whose file name contains it (`task guide:one`),
 //! and `STITCHWORT_GUIDE_EXAMPLE` the examples test to example files whose path
 //! contains it (`task guide:example`).
+//!
+//! `dev/guide-refill` (`task guide:refill`) rewrites the blocks by the same
+//! rule with a compiler that is already built: change what a block must equal
+//! there too.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
