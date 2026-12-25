@@ -490,7 +490,7 @@ pub(super) fn linear_once(
                 // Shown only now: a goal can be large to print, and most
                 // calls succeed.
                 let shown = show_goal(cx, &quoter, goal, sides.as_ref(), expected);
-                return Err(failed(
+                let error = failed(
                     cx,
                     &shown,
                     what,
@@ -502,7 +502,8 @@ pub(super) fn linear_once(
                     &failure,
                     sides.as_ref(),
                     span,
-                ));
+                );
+                return Err(crate::silent::noted(cx, "arithmetic", expected, error));
             }
         }
     }

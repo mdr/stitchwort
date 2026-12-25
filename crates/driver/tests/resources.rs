@@ -1353,3 +1353,43 @@ fn a_failed_comparisons_notes_are_read_within_a_step_limit() {
     assert!(steps.iter().all(|(_, took)| *took <= MOST), "{steps:#?}");
     eprintln!("{steps:#?}");
 }
+
+/// Visits of checking `rewrite h` where the rule is about any `run f x` at any
+/// type, and `run`'s function is a sum of `terms` calls of another parameter.
+fn rewrite_visits(terms: usize) -> u64 {
+    let source = format!(
+        "def sumMap (g: Nat -> Nat): Nat -> Nat
+  | Zero => 0
+  | Succ n => g (Succ n) + sumMap g n
+
+def long (g: Nat -> Nat) (x: Nat): Nat := sumMap g {terms} + x
+
+def hiddenAt [a: Type] (run: [a: Type] -> (Nat -> Nat) -> a -> a) (g: Nat -> Nat) (x: a): a := run (x => long g x) x
+
+theorem t (run: [a: Type] -> (Nat -> Nat) -> a -> a) (g: Nat -> Nat)
+    (h: [a: Type] -> [f: Nat -> Nat] -> [x: a] -> run f x = x)
+    (q: Nat -> Bool -> Prop) (k: q 3 (hiddenAt run g True)): q (hiddenAt run g 3) (hiddenAt run g True) :=
+  rewrite h then k
+"
+    );
+    with_stack(256 << 20, move || {
+        let mut session = Session::for_stack(256 << 20);
+        let before = session.elab.kernel.machine.budget.total_visits();
+        let c = codes(session.load("rewrite.sw", &source));
+        assert!(c.is_empty(), "{c:?}");
+        session.elab.kernel.machine.budget.total_visits() - before
+    })
+}
+
+/// Looking for a rule's place inside functions takes one pass over the goal.
+/// In `x => g n + …`, the index of `g` is the one the rule's `run` has outside
+/// the function: taken for `run`, each of the nested sums was copied whole,
+/// which no budget covers, and 24,000 terms ran for minutes (SW-8325).
+#[test]
+fn rewriting_inside_a_long_sum_visits_it_linearly() {
+    let (short, long) = (rewrite_visits(400), rewrite_visits(800));
+    let added = long.saturating_sub(short);
+    eprintln!("rewrite in a sum of 400 terms: {short} visits, {added} more for 800");
+    // About 44 visits a term; copied, the 400 terms more were over 240,000.
+    assert!(added < 400 * 100, "{added} visits more for 400 terms more");
+}

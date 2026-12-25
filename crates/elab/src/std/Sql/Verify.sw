@@ -19,7 +19,7 @@ import Postgres.Status (Idle)
 --|   migrations: they have not been run, said once and not for each
 --|   table and file ([`Sql.Verify.Seen.unmade`]);
 --| - a table or a column of the schema is missing, or the table is a
---|   view or a partitioned table;
+--|   view or a foreign table;
 --| - a column has another kind, or a type the library has no kind for,
 --|   or a narrower type than its kind (`integer`, `varchar(20)`,
 --|   `timestamptz(3)`): the database would refuse a value the model
@@ -46,6 +46,9 @@ import Postgres.Status (Idle)
 --| - a table inherits from one of the schema's, whether the schema has it
 --|   or not: a read of the one gives the rows of both. A partition is not
 --|   such a table;
+--| - one partition of a schema's table has a unique index, a constraint,
+--|   a trigger or a column that is never null, and the table doesn't; or
+--|   the schema has both a table and a partition of it;
 --| - a migration the program was built with has not run on the
 --|   database, named by its file; or the database's record of
 --|   migrations disagrees with the files (one changed or gone, or one
@@ -68,6 +71,7 @@ import Postgres.Status (Idle)
 --| | a new column that may be null, has no default and refers to a new table | goes on: it leaves the column null |
 --| | a new unique, partial unique or exclusion constraint, or any other new reference from the table | stops: it refuses rows the model saves |
 --| | the key, a unique constraint or a reference taken away or changed | stops: it saves rows the model refuses |
+--| | a partition, attached or detached | goes on: a partition's rows come and go with it |
 --| | a child table (`inherits`) | stops: its rows would be read too |
 --| | a generated column, a column of a domain | goes on, with a note where it can refuse a row |
 --| | another type for a column of the schema | stops, unless it is the type the library writes for the kind (`integer` made `bigint`) |
@@ -95,8 +99,17 @@ import Postgres.Status (Idle)
 --| - what else can refuse a write aloud, or change a row the program
 --|   doesn't know, though nothing in the schema says so
 --|   ([`Sql.Verify.Seen.reached`]): a reference from a table the schema
---|   doesn't have, and a column it doesn't have that is generated, or of
---|   a domain with a check.
+--|   doesn't have, a column it doesn't have that is generated, or of
+--|   a domain with a check, a check of one partition's, and a row no
+--|   partition takes.
+--|
+--| **Partitioned tables.** One is compared as a plain table is, and its
+--| partitions, however deep, are not tables the schema should have. Its
+--| key holds the columns it is split by (PostgreSQL's rule), so one split
+--| by anything but the schema's key stops. A row then moves to another
+--| partition only when its key changes, and a transaction that meets
+--| such a move fails as one that meets any other change does (40001), and
+--| is run again.
 --|
 --| Indexes that are not unique are not read: they change no answer.
 --|
@@ -210,9 +223,9 @@ type Sql.Verify.Seen = {
 -- (sql-createdatabase.html). `pg_attribute.attcollation` is the column's
 -- collation and `pg_collation.collisdeterministic` says which kind.
 def Sql.Verify.queries: List Text := [
-  "select c.relname, r.rulename from pg_rewrite r join pg_class c on c.oid = r.ev_class join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' order by c.relname, r.rulename",
-  "select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity order by c.relname",
-  "select c.relname, a.attname, ${Sql.Migrate.neverNull}::text, (a.atthasdef or a.attidentity <> '' or t.typdefault is not null)::text, (a.attgenerated <> '' or a.attidentity = 'a')::text, coalesce((select o.collname from pg_collation o where o.oid = a.attcollation and not o.collisdeterministic), '') from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped order by c.relname, a.attnum",
+  "select c.relname, r.rulename from pg_rewrite r join pg_class c on c.oid = r.ev_class join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'p') order by c.relname, r.rulename",
+  "select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'p') and c.relrowsecurity order by c.relname",
+  "select c.relname, a.attname, ${Sql.Migrate.neverNull}::text, (a.atthasdef or a.attidentity <> '' or t.typdefault is not null)::text, (a.attgenerated <> '' or a.attidentity = 'a')::text, coalesce((select o.collname from pg_collation o where o.oid = a.attcollation and not o.collisdeterministic), '') from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'p') and a.attnum > 0 and not a.attisdropped order by c.relname, a.attnum",
   "select (to_regclass('public.stitchwort_migrations') is not null)::text",
   Sql.Verify.reaching
 ]
@@ -235,9 +248,10 @@ def Sql.Verify.typeOf (seen: Sql.Verify.Seen) (table column: Text): Option Text 
   (seen.catalogue.columns.find (.take 2 == [Some table, Some column])).flatMap (row =>
     (row.drop 3).head.flatMap (cell => cell))
 
---| The differences between a plain table of the database and the
---| schema's table of that name.
-def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table): Sql.Verify.Report :=
+--| The differences between a plain table of the database, or one that is
+--| split into partitions (`parted`), and the schema's table of that name.
+def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table) (parted: Bool := False):
+    Sql.Verify.Report :=
   let name := wanted.name
   let (live, unsaid) := seen.catalogue.table name
   let mine := seen.given.filter (.head == Some (Some name))
@@ -294,7 +308,7 @@ def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table): Sq
       ++ loose
       ++ [
         if !(Sql.Verify.same live.key
-            wanted.key) => "the key of ${name} is ${shown live.key} in the database and ${shown wanted.key} in the schema\n  the model refuses a second row with one key, and this database keeps another key${Sql.Verify.drift}",
+            wanted.key) => "the key of ${name} is ${shown live.key} in the database and ${shown wanted.key} in the schema\n  the model refuses a second row with one key, and this database keeps another key${if parted then "\n  PostgreSQL makes the key of a partitioned table hold the columns it is split by: with the key ${shown wanted.key} it can be split only by ${shown wanted.key}" else ""}${Sql.Verify.drift}",
         for unique in wanted.unique, if !(live.unique.any
           (Sql.Verify.same
               unique)) => "${name}: the schema says ${shown unique} is unique, and the database doesn't keep it so: a second row the model refuses would be saved${Sql.Verify.drift}",
@@ -340,13 +354,19 @@ def Sql.Verify.Seen.table (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table): Sq
       ],
       notes = []
     }
-    | Some [_, Some "r"] => seen.plain wanted
-    | Some _ => {
-      stops = [
-        "${wanted.name} is in the database, but not as a plain table\n  a view, a foreign table or a partitioned one is not looked into, so nothing here says whether its columns and keys are the schema's. Make it a plain table; or look yourself, and accept this line"
-      ],
-      notes = []
-    }
+    | Some [_, Some kind, .._] =>
+      if kind ∈ ["r", "p", "partition"] then seen.plain wanted (parted := kind == "p")
+      else Sql.Verify.notPlain wanted.name
+    | Some _ => Sql.Verify.notPlain wanted.name
+
+--| What is said of a view or a foreign table that stands where the schema
+--| has the table `name`.
+def Sql.Verify.notPlain (name: Text): Sql.Verify.Report := {
+  stops = [
+    "${name} is in the database, but not as a plain table\n  a view or a foreign table is not looked into, so nothing here says whether its columns and keys are the schema's. Make it a plain table; or look yourself, and accept this line"
+  ],
+  notes = []
+}
 
 --| The differences between what was seen of a database and a schema,
 --| in both directions, by the rule at the top of this file.
@@ -358,8 +378,9 @@ def Sql.Verify.Seen.against (seen: Sql.Verify.Seen) (schema: Sql.Schema): Sql.Ve
     | [Some name, Some "child", Some heir, .._] => [if schema.tables.any (.name == name) => heir]
     | _ => [])
   let others: List Text := seen.catalogue.relations.flatMap (match
-    | [Some name, _] => [
+    | [Some name, Some kind, .._] => [
       if !(schema.tables.any (.name == name))
+        && kind != "partition"
         && name ∉ heirs => "${name} is in the database and not in the schema: the library never touches it"
     ]
     | _ => [])
@@ -426,6 +447,35 @@ def Sql.Verify.later (written recorded: List Sql.Schema.Migration): List Sql.Sch
 def Sql.Verify.checkedDomain: Text :=
   "(t.typtype = 'd' and exists (with recursive under(oid, base) as (select t.oid, t.typbasetype union all select b.oid, b.typbasetype from under join pg_type b on b.oid = under.base) select 1 from under join pg_constraint k on k.contypid = under.oid and k.contype = 'c'))"
 
+--| In SQL, more rows of [`Sql.Verify.reaching`], about partitioned tables.
+--| The first cell is the table at the top, however deep the partitions go:
+--|
+--| - `open`: a table, itself or one of its partitions, that is split in
+--|   turn, has no default partition, and is not a hash split whose
+--|   partitions cover every remainder;
+--| - `partition`: a partition;
+--| - `own index`, `own constraint`, `own trigger`, `own null`, `own check`:
+--|   a partition that has a unique index, a constraint, a trigger, a
+--|   column that is never null, or a check which the table at the top
+--|   lacks, then its name; then a constraint's text, or whether the column
+--|   has a default at the top.
+def Sql.Verify.partitions: Text :=
+  let here :=
+    "join pg_class r on r.oid = pg_partition_root(c.oid) join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and c.relispartition"
+  let unfilled :=
+    "select r.relname, 'open', c.relname::text, '', '', '' from pg_partitioned_table s join pg_class c on c.oid = s.partrelid join pg_class r on r.oid = pg_partition_root(c.oid) join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and s.partdefid = 0 and not (s.partstrat = 'h' and coalesce((select sum(1.0 / substring(pg_get_expr(p.relpartbound, p.oid) from 'modulus ([0-9]+)')::numeric) from pg_inherits i join pg_class p on p.oid = i.inhrelid where i.inhparent = c.oid), 0) > 0.999999)"
+  let parts :=
+    "select r.relname, 'partition', c.relname::text, '', '', '' from pg_class c ${here} and c.relkind in ('r', 'p')"
+  let indexes :=
+    "select r.relname, 'own index', c.relname::text, i.relname::text, '', '' from pg_index x join pg_class i on i.oid = x.indexrelid join pg_class c on c.oid = x.indrelid ${here} and x.indisunique and not i.relispartition and not exists (select 1 from pg_constraint k where k.conindid = i.oid and k.conrelid = c.oid)"
+  let constraints :=
+    "select r.relname, case when k.contype = 'c' then 'own check' when k.contype = 't' then 'own trigger' else 'own constraint' end, c.relname::text, k.conname::text, pg_get_constraintdef(k.oid), '' from pg_constraint k join pg_class c on c.oid = k.conrelid ${here} and k.conparentid = 0 and k.coninhcount = 0 and k.contype <> 'n'"
+  let triggers :=
+    "select r.relname, 'own trigger', c.relname::text, t.tgname::text, '', '' from pg_trigger t join pg_class c on c.oid = t.tgrelid ${here} and not t.tgisinternal and t.tgparentid = 0 and t.tgconstraint = 0"
+  let nulls :=
+    "select r.relname, 'own null', c.relname::text, a.attname::text, b.atthasdef::text, '' from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_attribute b on b.attrelid = pg_partition_root(c.oid) and b.attname = a.attname ${here} and a.attnum > 0 and a.attnotnull and not b.attnotnull"
+  [unfilled, parts, indexes, constraints, triggers, nulls].joinWith " union all "
+
 --| What can stand beside the schema's tables and reach the statements of
 --| a program that knows nothing of it, whoever made it. Each row is a
 --| table, what it is, two names, and two cells more: what a reference
@@ -437,7 +487,7 @@ def Sql.Verify.checkedDomain: Text :=
 -- no check; and one that must be given, a stop already. A partition is a
 -- child of a table of the kind `p`, not `r`, and holds its rows alone.
 def Sql.Verify.reaching: Text :=
-  "select f.relname, 'reference', case when n.nspname = 'public' then r.relname::text else n.nspname || '.' || r.relname end, con.conname, con.confdeltype::text, con.confupdtype::text from pg_constraint con join pg_class r on r.oid = con.conrelid join pg_namespace n on n.oid = r.relnamespace join pg_class f on f.oid = con.confrelid join pg_namespace m on m.oid = f.relnamespace where m.nspname = 'public' and con.contype = 'f' and con.conparentid = 0 union all select p.relname, 'child', case when k.nspname = 'public' then c.relname::text else k.nspname || '.' || c.relname end, '', '', '' from pg_inherits i join pg_class c on c.oid = i.inhrelid join pg_namespace k on k.oid = c.relnamespace join pg_class p on p.oid = i.inhparent join pg_namespace n on n.oid = p.relnamespace where n.nspname = 'public' and p.relkind = 'r' union all select c.relname, case when a.attgenerated <> '' then 'generated' else 'domain' end, a.attname, format_type(a.atttypid, null), case when a.attgenerated = '' and (a.atthasdef or t.typdefault is not null) then 'default' else '' end, '' from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and (a.attgenerated = 's' or (a.attgenerated <> '' and a.attnotnull) or (a.attgenerated = '' and ${Sql.Verify.checkedDomain} and (a.atthasdef or t.typdefault is not null or not ${Sql.Migrate.neverNull}))) order by 1, 2, 3, 4"
+  "select s.name, 'reference', case when n.nspname = 'public' then r.relname::text else n.nspname || '.' || r.relname end, con.conname, con.confdeltype::text, con.confupdtype::text from pg_constraint con join pg_class r on r.oid = con.conrelid join pg_namespace n on n.oid = r.relnamespace join pg_class f on f.oid = con.confrelid join pg_namespace m on m.oid = f.relnamespace join lateral (select f.relname::text union select w.relname::text from pg_class w where f.relispartition and w.oid = pg_partition_root(f.oid)) s(name) on true where m.nspname = 'public' and con.contype = 'f' and con.conparentid = 0 union all select p.relname, 'child', case when k.nspname = 'public' then c.relname::text else k.nspname || '.' || c.relname end, '', '', '' from pg_inherits i join pg_class c on c.oid = i.inhrelid join pg_namespace k on k.oid = c.relnamespace join pg_class p on p.oid = i.inhparent join pg_namespace n on n.oid = p.relnamespace where n.nspname = 'public' and p.relkind = 'r' union all select c.relname, case when a.attgenerated <> '' then 'generated' else 'domain' end, a.attname, format_type(a.atttypid, null), case when a.attgenerated = '' and (a.atthasdef or t.typdefault is not null) then 'default' else '' end, '' from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'p') and a.attnum > 0 and not a.attisdropped and (a.attgenerated = 's' or (a.attgenerated <> '' and a.attnotnull) or (a.attgenerated = '' and ${Sql.Verify.checkedDomain} and (a.atthasdef or t.typdefault is not null or not ${Sql.Migrate.neverNull}))) union all ${Sql.Verify.partitions} order by 1, 2, 3, 4"
 
 --| For each column of a domain, whether the domain takes a null, asked
 --| without an insert.
@@ -446,7 +496,7 @@ def Sql.Verify.reaching: Text :=
 -- PostgreSQL 16, which is why this is a question by itself: refused, it
 -- takes nothing else with it.
 def Sql.Verify.nullTaken: Text :=
-  "select c.relname, a.attname, pg_input_is_valid('{NULL}', format_type(a.atttypid, null) || '[]')::text from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and ${Sql.Verify.checkedDomain} order by 1, 2"
+  "select c.relname, a.attname, pg_input_is_valid('{NULL}', format_type(a.atttypid, null) || '[]')::text from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'p') and a.attnum > 0 and not a.attisdropped and ${Sql.Verify.checkedDomain} order by 1, 2"
 
 --| The answer to [`Sql.Verify.nullTaken`], asked only when one of the rows
 --| of [`Sql.Verify.reaching`] is a column of a domain that an insert
@@ -484,6 +534,11 @@ def Sql.Verify.ofDomain (at domain: Text) (filled: Bool) (null: Option Bool): Li
       "${begins}: an insert gives it ${if filled then "its default" else "null"}, and if a check of the domain's refuses that, every insert of this copy fails (a 500) and saves nothing. Try one in a transaction you take back; if it fails, give the column a default that passes the check"
     ]
 
+--| Why a rule that one partition of the table `name` has alone stops a
+--| service, and what can be done: the lines under the one that names it.
+def Sql.Verify.ownRule (name: Text): Text :=
+  "\n  the table doesn't have it, so the model saves rows this partition refuses. Drop it there, or make it on ${name}, for every partition, by a migration"
+
 --| The rows of [`Sql.Verify.reaching`] in words, those about the
 --| schema's tables that the schema itself doesn't say. What can only make
 --| a write fail aloud, as a check can, or change rows the program never
@@ -512,11 +567,43 @@ def Sql.Verify.Seen.reached (seen: Sql.Verify.Seen) (schema: Sql.Schema): Sql.Ve
             (seen.nullTaken.find (.take 2 == [Some name, Some column])).map (row => row.drop 2 == [Some "true"])
           Sql.Verify.ofDomain "${name}.${column}" domain (filled == "default") null
         else []
+      | [Some name, Some "open", Some split, .._] => [
+        if knows
+            name => "${name} is a partitioned table, and ${if split == name then "it" else "its partition ${split}"} has no default partition: a row that none of the partitions takes is refused (a 500), and nothing is saved"
+      ]
+      | [Some name, Some "partition", Some part, .._] => [
+        if knows part
+          && !(knows
+              name) => "${part} is a partition of ${name}, which is not in the schema: a row that is not for this partition is refused (a 500), and nothing is saved; and what is written to ${name} changes the rows of ${part}"
+      ]
+      | [Some name, Some "own check", Some part, Some check, Some shown, .._] => [
+        if knows
+            name => "${name}: its partition ${part} has the check ${check}: ${shown}, which is not in the schema (the model knows no checks: a write one refuses fails)"
+      ]
       | _ => []),
     stops = seen.reaching.flatMap (match
       | [Some name, Some "child", Some heir, .._] => [
         if knows
             name => "${heir} inherits from ${name}\n  a read of ${name} gives the rows of ${heir} too, a write to ${name} changes and deletes them, and one key can be in both: the model has none of this. `alter table ${heir} no inherit ${name}`, as a migration if one made the child, parts them, and keeps both tables and their rows"
+      ]
+      | [Some name, Some "partition", Some part, .._] => [
+        if knows name
+          && knows
+              part => "${part} is a partition of ${name}, and the schema has both\n  the rows of ${part} are rows of ${name} too, so a write to the one changes the other, which the model doesn't do. Use ${name} alone in the program, and leave ${part} out of its schema"
+      ]
+      | [Some name, Some "own index", Some part, Some index, .._] =>
+        [if knows name => "${name}: its partition ${part} has the unique index ${index}${Sql.Verify.ownRule name}"]
+      | [Some name, Some "own constraint", Some part, Some constraint, Some shown, .._] => [
+        if knows
+            name => "${name}: its partition ${part} has the constraint ${constraint}: ${shown}${Sql.Verify.ownRule name}"
+      ]
+      | [Some name, Some "own trigger", Some part, Some trigger, .._] =>
+        [if knows name => "${name}: its partition ${part} has the trigger ${trigger}${Sql.Migrate.unknownTrigger}"]
+      | [Some name, Some "own null", Some part, Some column, Some filled, .._] => [
+        if knows name
+          && (filled != "true"
+            || !(lacks name
+                column)) => "${name}: ${column} is never null in its partition ${part}, and may be null in the table\n  a row the model saves without one would be refused there: `alter table ${part} alter column ${column} drop not null`"
       ]
       | _ => [])
   }
@@ -823,6 +910,53 @@ test "Sql.Verify.reached: a child table is a stop, and a generated column or one
     ∧ said ["pets", "generated", "name", "text", "", ""] == { stops = [], notes = [] }
     ∧ said ["pets", "reference", "pets", "pets_parent", "a", "a"] == { stops = [], notes = [] }
     ∧ said ["toys", "child", "boxes", "", "", ""] == { stops = [], notes = [] }
+
+test "Sql.Verify.reached: what one partition has alone stops as it would on the table, a check or a gap is a note, and a schema with a table and its partition stops" :=
+  let said := (kind one two: Text) => Sql.Verify.Tests.beside ["pets", kind, one, two, "", ""]
+  let stop := (report: Sql.Verify.Report) => (report.stops.map Sql.Verify.named, report.notes)
+  let begins := (report: Sql.Verify.Report) (line: Text) =>
+    report.stops.isEmpty ∧ report.notes.length == 1 ∧ report.notes.all (.startsWith line)
+  stop (said "own index" "pets_a" "one_name") == (["pets: its partition pets_a has the unique index one_name"], [])
+    ∧ stop (said "own trigger" "pets_a" "shout") == (["pets: its partition pets_a has the trigger shout"], [])
+    ∧ stop (said "own null" "pets_a" "name")
+      == (["pets: name is never null in its partition pets_a, and may be null in the table"], [])
+    ∧ (Sql.Verify.Tests.beside ["pets", "own null", "pets_a", "age", "true", ""]) == { stops = [], notes = [] }
+    ∧ begins (said "own check" "pets_a" "short") "pets: its partition pets_a has the check short"
+    ∧ begins (said "open" "pets" "") "pets is a partitioned table, and it has no default partition: a row"
+    ∧ begins (said "open" "pets_a" "") "pets is a partitioned table, and its partition pets_a has no default partition"
+    ∧ said "partition" "pets_a" "" == { stops = [], notes = [] }
+    ∧ stop (said "partition" "pets" "") == (["pets is a partition of pets, and the schema has both"], [])
+    ∧ begins
+      (Sql.Verify.Tests.beside ["animals", "partition", "pets", "", "", ""])
+      "pets is a partition of animals, which is not in the schema"
+
+test "Sql.Verify: a partitioned table is compared as a plain one, its partitions are not strangers, and a view stops" :=
+  let constraint := ["pets", "pets_pkey", "p", "id", "", "", " ", " ", "false", "PRIMARY KEY (id)"].map Some
+  let seen := (kind: Text) (constraints: List (List (Option Text))) =>
+    ({
+          catalogue = {
+            relations = [["pets", kind].map Some, ["pets_a", "partition"].map Some],
+            columns = [
+              ["pets", "id", "20", "bigint", "true"].map Some,
+              ["pets", "name", "25", "text", "false"].map Some
+            ],
+            constraints,
+            indexes = [],
+            triggers = []
+          },
+          rules = [],
+          secured = [],
+          given = [],
+          recordKept = False
+        }: Sql.Verify.Seen).against Sql.Verify.Tests.pets
+  let stops := (kind: Text) (constraints: List (List (Option Text))) => (seen kind constraints).stops
+  let wide := ["pets", "pets_pkey", "p", "id,name", "", "", " ", " ", "false", "PRIMARY KEY (id, name)"].map Some
+  seen "p" [constraint] == { stops = [], notes = [] }
+    ∧ (stops "p" [wide]).map Sql.Verify.named
+      == ["the key of pets is (id, name) in the database and (id) in the schema"]
+    ∧ (stops "p" [wide]).any (.contains "with the key (id) it can be split only by (id)")
+    ∧ !((stops "r" [wide]).any (.contains "split by"))
+    ∧ (stops "v" []).map Sql.Verify.named == ["pets is in the database, but not as a plain table"]
 
 test "Sql.verify: a database that is not ahead is told of too, and what a domain takes is asked only for a column left null" :=
   let said := (reaching: List (List Text)) (asked: List Net.Exchange) =>

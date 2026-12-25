@@ -26,7 +26,8 @@ To learn proving about programs hands-on in VS Code first, open the tutorial [tu
 11. [Running and shipping](11-running-and-shipping.md): the runtimes, standalone executables, a command line (`Args`), exporting to JavaScript and TypeScript, performance.
 12. [Write a service](12-write-a-service.md): an HTTP service with JSON from start to finish: its types, rules, routes, tests with no network, `main`, and a theorem about it.
 13. [A service that remembers](13-a-service-that-remembers.md): state kept between requests and saved to a file, settings and a secret from the environment, a key in a header, and a restart as a test.
-14. [A service with a database](14-a-service-with-a-database.md): tables, queries and writes as values, tested on a model with no database; the same program on PostgreSQL; a second migration, two requests at once, something that runs out, a join, totals by group, and SQL text; then a rule proved about every request, and what is trusted.
+14. [A service with a database](14-a-service-with-a-database.md): tables, queries and writes as values, tested on a model with no database; the same program on PostgreSQL; a second migration, a join and totals by group; two requests at once, something that runs out, and SQL text; and what to know when the service is in use.
+15. [A rule about every request](15-a-rule-about-every-request.md): a rule about the tables of chapter 14's service, proved for every request and for many at once; rules kept by looking first, rules about a sum and about something that runs out; and what is trusted.
 
 ## The examples are checked
 
