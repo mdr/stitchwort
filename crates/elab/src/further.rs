@@ -51,8 +51,9 @@
 //!
 //! **For another tactic**: ask [`Checks::allowed`] where it has failed and
 //! has more to try, and tell [`Checks::tried`] how that went, and
-//! [`Checks::ran_out`] if it was for want of steps. `byFacts`
-//! searches further ([`crate::facts`]).
+//! [`Checks::ran_out`] if it was for want of steps. Two do: `byFacts`
+//! searches further ([`crate::facts`]), and `arithmetic` reads a type of one
+//! number as its number (`omega/one_field.rs`, SW-8311).
 
 use std::cell::{Cell, RefCell};
 
@@ -88,6 +89,9 @@ pub(crate) struct Checks {
     noted: RefCell<Vec<Span>>,
     /// Whether a further try of the second check succeeded.
     found: Cell<bool>,
+    /// The tactics whose error from the further try says more than the one
+    /// they had without.
+    clearer: RefCell<Vec<Span>>,
     /// The steps taken before the second check ([`steps`]), less those of
     /// the first.
     start: Cell<u64>,
@@ -125,6 +129,7 @@ impl Checks {
         self.check.set(check);
         self.noted.take();
         self.found.set(false);
+        self.clearer.take();
         self.failing.set(0);
         self.tries.take();
     }
@@ -213,6 +218,20 @@ impl Checks {
         }
     }
 
+    /// Notes that the further try of the tactic at `at` failed with an error
+    /// that says more than the one it had without.
+    pub(crate) fn says_more(&self, at: Span) {
+        if self.check.get() != Check::Outside {
+            self.clearer.borrow_mut().push(at);
+        }
+    }
+
+    /// Whether `again`, the second check's error, is `first` said better.
+    fn clearer(&self, first: &Diagnostic, again: &Diagnostic) -> bool {
+        let at = again.primary_span();
+        at == first.primary_span() && at.is_some_and(|at| self.clearer.borrow().contains(&at))
+    }
+
     /// Whether one of `errors` is at a tactic that is noted, or at a `cases`
     /// or another expression with one in it.
     fn blamed<'d>(&self, errors: impl IntoIterator<Item = &'d Diagnostic>) -> bool {
@@ -248,7 +267,8 @@ impl Elaborator {
     /// If the second check fails too, the first's errors are reported, unless
     /// a further try succeeded and each tactic they are at has its proof now:
     /// then what is wrong is elsewhere, be it that the steps ran out, and the
-    /// second check found it.
+    /// second check found it. Or unless the second says the same better
+    /// ([`Checks::says_more`]).
     ///
     /// The second check has the steps that were left at the start of the
     /// first, so what checks in one checks in two. It leaves no part of a
@@ -323,9 +343,10 @@ impl Elaborator {
         let further = &self.decl.further;
         let elsewhere =
             further.found.get() && !further.blamed(std::iter::once(&e).chain(&first_branches));
+        let clearer = (second.as_ref().err()).is_some_and(|again| further.clearer(&e, again));
         further.begin(Check::Outside);
         // An undecided one is made again in full, both checks.
-        if second.is_ok() || ended || elsewhere || self.failed_part_undecided() {
+        if second.is_ok() || ended || elsewhere || clearer || self.failed_part_undecided() {
             return second;
         }
         self.unit.warnings.truncate(before.warnings);

@@ -1,7 +1,7 @@
-//! What fails with a note left that a `byFacts` had more to go on is checked
-//! once more, with each `byFacts` that fails searching further
+//! What fails with a note left that a `byFacts` or an `arithmetic` had more
+//! to try is checked once more, with each that fails trying further
 //! (`Elaborator::checked_further`, `checked_further` in
-//! `STITCHWORT_RETRY_METRICS`; SW-8340). What checks never is.
+//! `STITCHWORT_RETRY_METRICS`; SW-8340, SW-8311). What checks never is.
 
 use stitchwort_core::Limits;
 use stitchwort_driver::driver::Session;
@@ -220,6 +220,37 @@ fn an_arm_known_to_fail_is_searched_further_in_the_second_check() {
     let count = |line: &str| lines.iter().filter(|l| *l == line).count();
     assert!(count("arm: known to fail") > 0, "{lines:#?}");
     assert_eq!(count("retry checked_further: rescued"), 1);
+}
+
+const METRES: &str = "type Metres = { count: Nat }\n\n";
+
+/// `n ≤ 6` follows once `h` is read as a fact about the two numbers.
+const SIZES: &str = "(n: Nat) (a b: Metres) (h: a ≤ b) (low: a.count = n) (high: b.count = 6)";
+
+#[test]
+fn arithmetic_reads_a_type_of_one_number_in_the_second_check_only() {
+    let arms = ARMS.replace("byFacts", "arithmetic");
+    let (errors, further) = load(&format!(
+        "{METRES}{OUT}def noted {SIZES}: Out n := {arms}\n"
+    ));
+    assert_eq!((errors, further), (vec![], vec![]));
+    let (errors, further) = load(&format!(
+        "{METRES}theorem body ∀ {SIZES}: n ≤ 6 := arithmetic\n\n\
+         theorem not ∀ {SIZES}: n ≤ 5 := arithmetic\n"
+    ));
+    assert_eq!(errors, ["E-ARITHMETIC"]);
+    assert_eq!(further, ["fired", "rescued", "fired", "failed again"]);
+}
+
+#[test]
+fn arithmetic_in_a_field_s_type_reads_one_in_the_second_check() {
+    let (errors, further) = load(&format!(
+        "{METRES}def at (n: Nat) (ok: n ≤ 6): Nat := n\n\n\
+         type Kept = {{ n: Nat, a: Metres, b: Metres, h: a ≤ b, low: a.count = n, \
+         high: b.count = 6, same: at n (arithmetic) = n }}\n"
+    ));
+    assert_eq!(errors, [""; 0]);
+    assert_eq!(further, ["fired", "rescued"]);
 }
 
 /// At the place that needs no further search, `g` is given a sum that is a
