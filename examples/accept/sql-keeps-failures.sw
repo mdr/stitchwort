@@ -157,3 +157,26 @@ theorem carefullyKeeps ∀ (shop: Shop) (way: Sql.Way) (why: Text) (id: Nat) (be
     Sql.keepsThroughFailures Shop.Charged shop way why (() =>
       Fail.toResult (() => Throw.toResult (() => carefully id))) :=
   match Sql.Closed.aroundIs with | Witness closed same => rewrite same then before
+
+--| [`carefully`] for a caller who is told apart a database that was only
+--| busy: `way.busy` says which failure it was, and the statement, being for
+--| every `way`, is of both.
+def carefullyOrBusy (id: Nat): {Sql Shop, Fail, Throw Text} Text :=
+  Sql.transaction (busy := (why: Text) => "busy: ${why}") (() => careless id)
+
+theorem carefullyOrBusyKeeps ∀ (shop: Shop) (way: Sql.Way) (why: Text) (id: Nat) (before: shop.Charged):
+    Sql.keepsThroughFailures Shop.Charged shop way why (Sql.outcome (() => carefullyOrBusy id)) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match said: way.busy.head with
+          | None => before
+          | Some False => before
+          | Some True => before
+
+test "the way says whether a transaction that failed was only busy" :=
+  let answers := (way: Sql.Way) =>
+    let after :=
+      Sql.mixedWithFailures (id => Sql.outcome (() => carefullyOrBusy id)) oneJob [Arrives 1 way, Fails 0 "met"]
+    after.answered.map .answer
+  answers { reversed = False, busy = [True] } == [Ok (Err "busy: met")] ∧ answers Kept == [Err "met"]

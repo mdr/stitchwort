@@ -178,13 +178,14 @@ def booked (booking: Booking): {Sql Shop, Fail, Throw ApiError} Response :=
     | Err _ => Http.refuse Status.conflict "not_booked" "the job could not be booked"
 
 --| Reads, decides and writes, as one transaction.
-def finished (id: Nat) (bill: Bill): {Sql Shop, Fail, Throw ApiError} Response := Sql.transaction (() =>
-  match (jobById id).first.fetch with
-    | None => Http.refuse Status.notFound "no_such_job" "no job has that number"
-    | Some job =>
-      match (finish id bill.pence.toNat).save with
-        | Ok _ => Http.ok job.bike
-        | Err _ => Http.refuse Status.conflict "already_finished" "that job was finished before")
+def finished (id: Nat) (bill: Bill): {Sql Shop, Fail, Throw ApiError} Response :=
+  Sql.transaction (busy := Http.busy) (() =>
+    match (jobById id).first.fetch with
+      | None => Http.refuse Status.notFound "no_such_job" "no job has that number"
+      | Some job =>
+        match (finish id bill.pence.toNat).save with
+          | Ok _ => Http.ok job.bike
+          | Err _ => Http.refuse Status.conflict "already_finished" "that job was finished before")
 
 def listed (owner: Text): {Sql Shop, Fail} Response := Http.ok ((jobsOf owner).fetch.map .bike)
 
@@ -381,9 +382,10 @@ theorem finishedAnswers ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (
 def waitingFor (bike: Text): Sql.Query Shop Job := Jobs.table.all |> .whereIs .bike bike |> .whereIs .done False
 
 --| Books a bicycle in, unless it is in already.
-def bookedOnce (booking: Booking): {Sql Shop, Fail, Throw ApiError} Response := Sql.transaction (() =>
-  if (waitingFor booking.bike).any.fetch then Http.refuse Status.conflict "already_in" "that bicycle is here already"
-  booked booking)
+def bookedOnce (booking: Booking): {Sql Shop, Fail, Throw ApiError} Response :=
+  Sql.transaction (busy := Http.busy) (() =>
+    if (waitingFor booking.bike).any.fetch then Http.refuse Status.conflict "already_in" "that bicycle is here already"
+    booked booking)
 
 --| No bicycle has two jobs waiting.
 def Shop.Once (shop: Shop): Prop := ∀ (a b ∈ shop.jobs) => a.done = False → b.done = False → a.bike = b.bike → a = b
