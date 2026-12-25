@@ -39,7 +39,7 @@ use crate::check::{Ctx, Result};
 pub(crate) const WORTH_KEEPING: u64 = 1_000_000;
 
 /// The most nodes a question kept has, all its terms together.
-const QUESTION_NODES: u64 = 200_000;
+pub(crate) const QUESTION_NODES: u64 = 200_000;
 
 /// The failed tries of the declaration being checked
 /// (`state::Decl::failed_cases`).
@@ -47,7 +47,7 @@ const QUESTION_NODES: u64 = 200_000;
 pub(crate) struct FailedCases {
     tries: Vec<FailedTry>,
     /// How many definitions there were when the declaration's check began.
-    defs: usize,
+    pub(crate) defs: usize,
 }
 
 /// A try of one `cases` as written.
@@ -80,7 +80,7 @@ pub(crate) struct Found {
 }
 
 /// What a `cases` is asked: the goal, and each variable's type and value.
-struct Question {
+pub(crate) struct Question {
     goal: Term,
     variables: Vec<Variable>,
 }
@@ -104,7 +104,7 @@ enum Standing {
 }
 
 impl Question {
-    fn same(&self, other: &Question) -> bool {
+    pub(crate) fn same(&self, other: &Question) -> bool {
         self.variables.len() == other.variables.len()
             && same_term(&self.goal, &other.goal)
             && (self.variables.iter().zip(&other.variables)).all(|(a, b)| {
@@ -164,26 +164,30 @@ pub(crate) fn keep(cx: &Ctx, asked: Asked, goal: &Value, found: Found) {
     }
 }
 
+/// Whether `term` says the same the next time: it mentions no unknown, and
+/// no definition numbered `defs` or up; and how many nodes were looked at.
+pub(crate) fn lasts(term: &Term, defs: usize) -> (bool, u64) {
+    let mut nodes = 0;
+    let lasts = term.subterms().all(|(t, _)| {
+        nodes += 1;
+        !matches!(t, Term::Meta(_)) && !matches!(t, Term::Def(id) if id.0 >= defs)
+    });
+    (lasts, nodes)
+}
+
 /// The goal and the context read back; `None` where they mention what may
 /// be something else the next time (the module's list), or are too large or
-/// too costly to read. Read on the side: running out of anything here is
-/// only a question not kept, and its steps don't count towards
-/// the declaration's limit.
-fn question(cx: &Ctx, goal: &Value) -> Option<Question> {
+/// too costly to read ([`aside`]).
+pub(crate) fn question(cx: &Ctx, goal: &Value) -> Option<Question> {
     let g = cx.g();
-    let budget = &g.machine.budget;
-    let read = || {
+    aside(cx, || {
         let mut left = QUESTION_NODES;
         let defs = cx.e.decl.failed_cases.borrow().defs;
         let mut read = |value: &Value| -> Result<Option<Term>> {
             let Some(term) = quote_folded_at_most(&g, cx.level(), value, left)? else {
                 return Ok(None);
             };
-            let mut nodes = 0;
-            let lasts = term.subterms().all(|(t, _)| {
-                nodes += 1;
-                !matches!(t, Term::Meta(_)) && !matches!(t, Term::Def(id) if id.0 >= defs)
-            });
+            let (lasts, nodes) = lasts(&term, defs);
             left = left.saturating_sub(nodes);
             Ok(lasts.then_some(term))
         };
@@ -211,8 +215,15 @@ fn question(cx: &Ctx, goal: &Value) -> Option<Question> {
                 standing,
             });
         }
-        Ok::<_, Diagnostic>(Some(Question { goal, variables }))
-    };
+        Ok(Some(Question { goal, variables }))
+    })
+}
+
+/// `read`, on the side: running out of anything in it is only a question not
+/// kept, and its steps don't count towards the declaration's limit.
+pub(crate) fn aside<T>(cx: &Ctx, read: impl FnOnce() -> Result<Option<T>>) -> Option<T> {
+    let g = cx.g();
+    let budget = &g.machine.budget;
     match budget.aside(budget.limits(), || crate::check::within_read_work(&g, read)) {
         Ok(read) => read.flatten(),
         Err(_) => {

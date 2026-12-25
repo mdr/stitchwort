@@ -22,6 +22,7 @@ use std::rc::Rc;
 
 use crate::check::{quote_internal, quote_unfolded};
 use crate::kernel;
+use crate::known_arms::{Fate, undone_if_failed};
 use stitchwort_core::budget::ResourceError;
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::value::{Head, proof_field, proof_param, quote_at_most};
@@ -560,7 +561,8 @@ pub(crate) fn check_match_named(
     }
     let snapshot = crate::undo::Snapshot::take(cx);
     let written = cx.written_goal.clone();
-    match check_match(cx, expr, named) {
+    let folded = undone_if_failed(cx, Fate::Undone, |cx| check_match(cx, expr, named));
+    match folded {
         Err(e) if !crate::undo::fatal(&e) => {
             snapshot.restore(cx);
             cx.written_goal = written;

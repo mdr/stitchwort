@@ -3,7 +3,7 @@
 -- keeps the rule that nobody in the results has withdrawn; without one it
 -- doesn't, and `Sql.keeps` tells the two apart, where a theorem on
 -- `Sql.onModel` holds of both. sql-keeps-no-transaction.sw in reject/ is the
--- proof one would try. The guide's chapter 14, "A rule about every request".
+-- proof one would try. The guide's chapter 15, "The handlers".
 import Std (Bool, Fail, List, Nat, Option, Result, Sql, Text, Throw, Void)
 import Std.Sql.Turn (Arrives, GoesOn)
 import Std.Sql.Way (Kept)

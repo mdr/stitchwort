@@ -20,6 +20,8 @@
 //!   SCRIPT -->` builds `SOURCE` with `build --js`, and shows what `node
 //!   SCRIPT` prints beside the module (not checked if `node` is missing).
 //! - Every file in `errors/` and `failing/` is quoted by some `output`.
+//! - Every relative link in a chapter leads to a file that is there, and to a
+//!   heading of it when it names one.
 //!
 //! `STITCHWORT_GUIDE_UPDATE=1 cargo test -p stitchwort-cli --test guide`
 //! rewrites the quoted blocks from the files and the compiler instead of
@@ -396,6 +398,147 @@ fn the_guide_quotes_its_examples_and_the_compiler() {
             );
         }
     }
+}
+
+/// The lines of a Markdown text outside its fenced code blocks, each with its
+/// number, and with what stands between backticks blanked if `spans` is false.
+fn prose(text: &str, spans: bool) -> Vec<(usize, String)> {
+    let mut fence: Option<&str> = None;
+    let mut lines = Vec::new();
+    for (index, line) in text.lines().enumerate() {
+        let start = line.trim_start();
+        let mark = start.chars().next().filter(|c| "`~".contains(*c));
+        let ticks = mark.map_or(0, |c| start.chars().take_while(|x| *x == c).count());
+        match fence {
+            Some(open) => {
+                if start.starts_with(open) && start.trim_end().len() == ticks {
+                    fence = None;
+                }
+            }
+            // A line such as ```` ```x``` ```` is a code span, not a fence.
+            None if ticks >= 3 && !(mark == Some('`') && start[ticks..].contains('`')) => {
+                fence = Some(&start[..ticks]);
+            }
+            None if spans => lines.push((index + 1, line.to_string())),
+            None => lines.push((index + 1, without_spans(line))),
+        }
+    }
+    lines
+}
+
+/// `line` without its code spans: a run of backticks, up to the next run of
+/// the same length.
+fn without_spans(line: &str) -> String {
+    let mut out = String::new();
+    let mut rest = line;
+    while let Some(at) = rest.find('`') {
+        out.push_str(&rest[..at]);
+        let from = &rest[at..];
+        let ticks = from.len() - from.trim_start_matches('`').len();
+        let mut inside = &from[ticks..];
+        let mut after = None;
+        while let Some(next) = inside.find('`') {
+            let run = &inside[next..];
+            let length = run.len() - run.trim_start_matches('`').len();
+            inside = &run[length..];
+            if length == ticks {
+                after = Some(inside);
+                break;
+            }
+        }
+        // Backticks that nothing closes are themselves.
+        rest = after.unwrap_or(&from[ticks..]);
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The anchors GitHub gives the headings of a Markdown text: a heading's words
+/// in lower case, with only letters, digits, `_`, `-` and spaces kept, and each
+/// space a `-`; a heading met again gets `-1`, `-2`, ….
+fn anchors(text: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for (_, line) in prose(text, true) {
+        let words = line.trim_start_matches('#');
+        let level = line.len() - words.len();
+        if !(1..=6).contains(&level) || !words.starts_with(' ') {
+            continue;
+        }
+        let anchor: String = words
+            .trim()
+            .to_lowercase()
+            .chars()
+            .filter(|c| c.is_alphanumeric() || "_- ".contains(*c))
+            .map(|c| if c == ' ' { '-' } else { c })
+            .collect();
+        let again = (1..).map(|n| format!("{anchor}-{n}"));
+        let free = std::iter::once(anchor.clone())
+            .chain(again)
+            .find(|a| !found.contains(a));
+        found.extend(free);
+    }
+    found
+}
+
+/// The relative links of the page at `path` that lead nowhere.
+fn broken_links(path: &Path) -> Vec<String> {
+    let name = path.file_name().unwrap().to_string_lossy();
+    let text = std::fs::read_to_string(path).expect("a page");
+    let mut broken = Vec::new();
+    for (number, line) in prose(&text, false) {
+        for piece in line.split("](").skip(1) {
+            let target = piece.split([')', ' ']).next().unwrap_or("");
+            if target.contains("://") || target.starts_with("mailto:") {
+                continue;
+            }
+            let (file, anchor) = match target.split_once('#') {
+                Some((file, anchor)) => (file, Some(anchor)),
+                None => (target, None),
+            };
+            let leads_to = if file.is_empty() {
+                path.to_path_buf()
+            } else {
+                path.parent().unwrap().join(file)
+            };
+            let problem = if !leads_to.exists() {
+                "no such file"
+            } else if anchor.is_some_and(|a| {
+                let there = std::fs::read_to_string(&leads_to).unwrap_or_default();
+                !anchors(&there).iter().any(|x| x == a)
+            }) {
+                "no such heading there"
+            } else {
+                continue;
+            };
+            broken.push(format!("{name}:{number}: {target}: {problem}"));
+        }
+    }
+    broken
+}
+
+#[test]
+fn the_guide_s_links_lead_somewhere() {
+    let page = "# A `b`, `<->` & c_d\n```sh\n# not one\n```\n## Twice\n## Twice\n";
+    assert_eq!(anchors(page), ["a-b----c_d", "twice", "twice-1"]);
+    assert_eq!(
+        without_spans("a `[x](y)` [`z`](w) ``p`q`` `r"),
+        "a  [](w)  r"
+    );
+
+    let mut pages: Vec<PathBuf> = std::fs::read_dir(guide())
+        .expect("docs/guide")
+        .map(|e| e.expect("an entry").path())
+        .filter(|p| p.extension().is_some_and(|e| e == "md"))
+        .collect();
+    pages.sort();
+    assert!(pages.len() >= 10, "{pages:?}");
+    let broken: Vec<String> = pages.iter().flat_map(|p| broken_links(p)).collect();
+    assert!(
+        broken.is_empty(),
+        "links that lead nowhere (a heading's anchor is its words in lower case, \
+         without punctuation, spaces as `-`):\n{}",
+        broken.join("\n")
+    );
 }
 
 /// What is wrong with one example file, if anything.

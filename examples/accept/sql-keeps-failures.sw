@@ -1,7 +1,7 @@
 -- `Sql.keepsThroughFailures`: a rule about a handler that catches the
 -- database's `Fail` and goes on. Two handlers that do it soundly, one that
 -- doesn't, and that one made safe by a transaction. `Sql.keeps`, which says
--- nothing of failures, is in sql-keeps.sw; the guide's chapter 14 is a whole
+-- nothing of failures, is in sql-keeps.sw; the guide's chapter 15 is about a whole
 -- service, and docs/proposals/outside-a-transaction.md the design.
 import Std (Bool, DecEq, Fail, List, Nat, Option, Result, Sql, Text, Throw, Void)
 import Std.Sql.Attempts.Turn (Arrives, GoesOn, Fails, Lands)

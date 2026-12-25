@@ -1,8 +1,8 @@
 -- `Sql.keeps`: a rule about a handler that does several things to the database
 -- with no transaction round them, so that other requests can come between.
 -- Two handlers of a workshop that keep their rule all the same, and why; the
--- one that doesn't is in sql-keeps-race.sw. The guide's chapter 14 is the
--- whole service, and docs/proposals/outside-a-transaction.md the design.
+-- one that doesn't is in sql-keeps-race.sw. The guide's chapter 15 proves one of a
+-- whole service, and docs/proposals/outside-a-transaction.md is the design.
 import Std (Fail, List, Nat, Option, Result, Sql, Text, Throw)
 
 @[sql]

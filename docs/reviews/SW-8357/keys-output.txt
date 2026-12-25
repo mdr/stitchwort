@@ -1,0 +1,131 @@
+PostgreSQL 18.6 on aarch64-apple-darwin25.6.0, compiled by clang version 21.1.8, 64-bit
+
+== not_enforced: create table rooms (id bigint primary key); create table bookings (id bigint primary key, room bigint not null constraint to_room references rooms (id) on delete cascade not enforced)
+not in the schema file's data: bookings: the reference to_room is not enforced, and is left out: FOREIGN KEY (room) REFERENCES rooms(id) ON DELETE CASCADE
+  it refuses nothing, so a row that points at nothing, which the model refuses, would be saved. `alter table bookings alter constraint to_room enforced`, in a migration, makes the database keep it, once no row points at nothing
+wrote Schema.sw: 2 tables
+      checks = []
+      checks = []
+-- insert into bookings values (1, 99)
+-- the start, with the reference in the schema
+  the database is not what the schema says:
+  stop: bookings: the schema's reference room to rooms.id is not enforced by the database (to_room)
+    it refuses nothing, so a row that points at nothing, which the model refuses, would be saved. `alter table bookings alter constraint to_room enforced`, in a migration, makes the database keep it, once no row points at nothing
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings: the schema's reference room to rooms.id is not enforced by the database (to_room)"])
+-- the start, without the reference in the schema
+  note: bookings: the database's reference to_room is not enforced, and is not in the schema: it refuses nothing
+  started
+-- the start, with the reference in the schema, accepting: bookings: the schema's reference room to rooms.id is not enforced by the database (to_room)
+  note: accepted: bookings: the schema's reference room to rooms.id is not enforced by the database (to_room)
+  started
+-- alter table bookings alter constraint to_room enforced
+  ERROR:  insert or update on table "bookings" violates foreign key constraint "to_room"
+  DETAIL:  Key (room)=(99) is not present in table "rooms".
+-- delete from bookings
+-- alter table bookings alter constraint to_room enforced
+-- the start, with the reference in the schema
+  the database is not what the schema says:
+  stop: bookings: the reference to_room is `on delete cascade`, where the library's model refuses the delete
+    make the reference again without it, and let the program delete or change the rows itself, in one transaction
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings: the reference to_room is `on delete cascade`, where the library's model refuses the delete"])
+
+== not_valid: create table rooms (id bigint primary key); create table bookings (id bigint primary key, room bigint not null)
+wrote Schema.sw: 2 tables
+      checks = []
+      checks = []
+-- insert into bookings values (1, 99)
+-- alter table bookings add constraint to_room foreign key (room) references rooms (id) not valid
+-- the start, with the reference in the schema
+  the database is not what the schema says:
+  stop: bookings: the schema's reference room to rooms.id is not valid for every row in the database (to_room)
+    it was made `not valid`: a new row is held to it, but one from before may point at nothing, and what is proved of the rows that point is false of it. `alter table bookings validate constraint to_room`, in a migration, looks at them all, and fails while one points at nothing
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings: the schema's reference room to rooms.id is not valid for every row in the database (to_room)"])
+-- the start, without the reference in the schema
+  the database is not what the schema says:
+  stop: bookings: the database's reference room to rooms.id is not in the schema
+    a row the model saves would be refused where it points at nothing
+    if the database was changed by hand, undo that; else write the change as a migration, run it, and make the schema file again
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings: the database's reference room to rooms.id is not in the schema"])
+-- insert into bookings values (2, 98)
+  ERROR:  insert or update on table "bookings" violates foreign key constraint "to_room"
+  DETAIL:  Key (room)=(98) is not present in table "rooms".
+-- alter table bookings validate constraint to_room
+  ERROR:  insert or update on table "bookings" violates foreign key constraint "to_room"
+  DETAIL:  Key (room)=(99) is not present in table "rooms".
+-- delete from bookings
+-- alter table bookings validate constraint to_room
+-- the start, with the reference in the schema
+  started
+
+== not_valid_file: create table rooms (id bigint primary key); create table bookings (id bigint primary key, room bigint not null); alter table bookings add constraint to_room foreign key (room) references rooms (id) not valid
+not in the schema file's data: bookings: the reference to_room is not valid for the rows from before it: FOREIGN KEY (room) REFERENCES rooms(id)
+  a service stops at its start for it
+  it was made `not valid`: a new row is held to it, but one from before may point at nothing, and what is proved of the rows that point is false of it. `alter table bookings validate constraint to_room`, in a migration, looks at them all, and fails while one points at nothing
+wrote Schema.sw: 2 tables
+      references = [{ column = "room", target = "rooms", key = "id" }],
+      checks = []
+      checks = []
+
+== checks: create table rooms (id bigint primary key); create table bookings (id bigint primary key, room bigint not null references rooms (id), constraint low check (room < 50) not enforced); alter table bookings add constraint high check (room > 0) not valid
+not in the schema file's data: bookings: the check high is not valid for the rows from before it: CHECK ((room > 0))
+  a row from before may break it, and then any change to that row that leaves it so fails (a 500) and saves nothing. `alter table bookings validate constraint high`, in a migration, looks at them all, and fails while one breaks it
+not in the schema file's data: bookings: the check low is not enforced, and is left out: CHECK ((room < 50))
+  it refuses nothing. To have it kept, drop it and add it again without `not enforced`, in a migration
+wrote Schema.sw: 2 tables
+      references = [{ column = "room", target = "rooms", key = "id" }],
+      checks = ["CHECK ((room > 0))"]
+      checks = []
+-- the start, with the reference in the schema
+  note: bookings: the database's CHECK ((room > 0)) is not in the schema (the model knows no checks: a write one refuses fails)
+  note: bookings: the database's check low is not enforced, and is not in the schema: it refuses nothing
+  note: bookings: the check high is not valid for the rows from before it: a row from before may break it, and then any change to that row that leaves it so fails (a 500) and saves nothing. `alter table bookings validate constraint high`, in a migration, looks at them all, and fails while one breaks it
+  started
+
+== one_partition: create table rooms (id bigint primary key) partition by range (id); create table rooms_low partition of rooms for values from (0) to (5); create table rooms_rest partition of rooms default; create table bookings (id bigint primary key, room bigint not null references rooms (id)); create table keys (id bigint primary key, room bigint references rooms_low (id)); create table locks (id bigint primary key, room bigint references rooms (id)); create table signs (id bigint primary key, room bigint references rooms_low (id) not enforced)
+not in the schema file's data: rooms is a partitioned table: it is written as a plain one, without its partitions
+not in the schema file's data: signs: the reference signs_room_fkey is not enforced, and is left out: FOREIGN KEY (room) REFERENCES rooms_low(id)
+  it refuses nothing, so a row that points at nothing, which the model refuses, would be saved. `alter table signs alter constraint signs_room_fkey enforced`, in a migration, makes the database keep it, once no row points at nothing
+wrote Schema.sw: 5 tables
+      references = [{ column = "room", target = "rooms", key = "id" }],
+      checks = []
+      references = [{ column = "room", target = "rooms_low", key = "id" }],
+      checks = []
+      references = [{ column = "room", target = "rooms", key = "id" }],
+      checks = []
+      checks = []
+      checks = []
+-- the start, with the reference in the schema
+  note: keys refers to rooms_low, a partition of rooms (keys_room_fkey), and is not in the schema: where a row of keys points at a row of rooms_low, a delete of that row fails (a 500) and saves nothing, and a change of its key fails (a 500) and saves nothing
+  note: locks refers to rooms (locks_room_fkey), and is not in the schema: where a row of locks points at a row of rooms, a delete of that row fails (a 500) and saves nothing, and a change of its key fails (a 500) and saves nothing
+  note: keys is in the database and not in the schema: the library never touches it
+  note: locks is in the database and not in the schema: the library never touches it
+  note: signs is in the database and not in the schema: the library never touches it
+  started
+
+== generated: create table rooms (id bigint primary key); create table bookings (id bigint primary key, room bigint not null references rooms (id), twice bigint generated always as (room * 2) stored unique references rooms (id))
+not in the schema file's data: bookings.twice is generated by the database: the column is left out
+  the library's writes give every column of a table, and the database refuses a value for this one. So a program can't read it either: work it out from the columns it is made of. Or make it an ordinary column (`alter table bookings alter column twice drop expression` in a migration) and let the program write it
+  a program that reads it today finds it gone once this file is written again: its table value is refused, since the column is not in the schema
+not in the schema file's data: bookings: that (twice) is unique is about twice, a generated column, and is left out
+  no table value can say it, since the database generates twice, which the schema leaves out, so a service stops at its start for it. Drop it by a migration; or accept that stop by its first line (`accepted`), and then a write it refuses fails (a 500) and saves nothing
+not in the schema file's data: bookings: the reference to rooms is from twice, a generated column, and is left out
+  no table value can say it, since the database generates twice, which the schema leaves out, so a service stops at its start for it. Drop it by a migration; or accept that stop by its first line (`accepted`), and then a write it refuses fails (a 500) and saves nothing
+wrote Schema.sw: 2 tables
+      references = [{ column = "room", target = "rooms", key = "id" }],
+      checks = []
+      checks = []
+-- the start, with the reference in the schema
+  the database is not what the schema says:
+  stop: bookings: the database keeps (twice) unique, and the schema doesn't say so: a row the model saves would be refused
+    no table value can say it, since the database generates twice, which the schema leaves out, so a service stops at its start for it. Drop it by a migration; or accept that stop by its first line (`accepted`), and then a write it refuses fails (a 500) and saves nothing
+  stop: bookings: the database's reference twice to rooms.id is not in the schema
+    no table value can say it, since the database generates twice, which the schema leaves out, so a service stops at its start for it. Drop it by a migration; or accept that stop by its first line (`accepted`), and then a write it refuses fails (a 500) and saves nothing
+  note: bookings.twice is generated by the database, and is not in the schema: a write of a row its expression fails for, or gives null where the column takes none, fails (a 500) and saves nothing
+  note: bookings.twice is in the database and not in the schema: the library never reads or writes it
+  to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+    (accepted := ["bookings: the database keeps (twice) unique, and the schema doesn't say so: a row the model saves would be refused", "bookings: the database's reference twice to rooms.id is not in the schema"])
+all done
