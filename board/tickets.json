@@ -1,5 +1,5 @@
 {
-  "next": 8508,
+  "next": 8518,
   "tickets": [
     {
       "id": 47,
@@ -84785,7 +84785,7 @@
     {
       "id": 8396,
       "title": "A handler proved directly with cases still shows List.head (List.filter …) in the way to a case",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84793,10 +84793,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8372 (examples/reject/sql-only-reads-writes.sw): the read is inside {Sql} code, so the call exists only once the handler has supplied way and state; the search meets them as unknowns. Probably needs the evaluator to record which call a stuck value came from as it runs the handler.\n\nSW-8438: this is what stops cases on a whole handler (20 M steps used up, 36 s), so it comes before trying that again.",
+      "body": "From SW-8372 (examples/reject/sql-only-reads-writes.sw): the read is inside {Sql} code, so the call exists only once the handler has supplied way and state; the search meets them as unknowns. Probably needs the evaluator to record which call a stuck value came from as it runs the handler.\n\nSW-8438: this is what stops cases on a whole handler (20 M steps used up, 36 s), so it comes before trying that again.\n\nModel result: Opus on Overmind, worked. In batch 68. Failing last tries share 40M steps a body; every example run by Overmind.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "51d7c59e6f"
+      ]
     },
     {
       "id": 8397,
@@ -85970,7 +85972,7 @@
     {
       "id": 8463,
       "title": "OpenAPI: a Json.Replace field is said to allow null, though it is refused, and a patch field's schema is one anyOf inside another",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85978,10 +85980,12 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8449. A shape can't say 'may be left out but not null'.",
+      "body": "From SW-8449. A shape can't say 'may be left out but not null'.\n\nModel result: Opus, worked, 25 min for four and a look at a fifth (est. 45). In batch 68.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "dada5f3b62"
+      ]
     },
     {
       "id": 8464,
@@ -86005,7 +86009,7 @@
     {
       "id": 8465,
       "title": "Option (Option T) := None in a marked type is written as null or [x], and without the default as null or x: say so or make them agree",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86013,10 +86017,12 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8449 and the seventh trial.",
+      "body": "From SW-8449 and the seventh trial.\n\nDocumented, tested and shown right in the outline; the two forms stay as they are. If they should agree: treat ':= None' as no default (stored null would then mean Some None).",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "2a767a69a5"
+      ]
     },
     {
       "id": 8466,
@@ -86064,7 +86070,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8452: every handler that signs a caller in has one.",
+      "body": "From SW-8452: every handler that signs a caller in has one.\n\nOrchestrator's call, 25 Dec: where a large call may hide a copy of the matched expression, match and rewrite go on with W-MATCH-UNCONFIRMED (option A), as D2479 settled for goals too large to compute. HMAC and PBKDF2 of an unknown token are not cured.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -86091,7 +86097,7 @@
     {
       "id": 8470,
       "title": "Chapter 13's desk answers 401 without www-authenticate, which RFC 9110 requires: a 403 may be right, as it has a header of its own",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86102,12 +86108,14 @@
       "body": "From SW-8452.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "282f77ab57"
+      ]
     },
     {
       "id": 8471,
       "title": "The OpenAPI description could say which routes need a token",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -86115,7 +86123,7 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8452; not looked into.",
+      "body": "From SW-8452; not looked into.\n\nLooked into: a function over the finished document, document.securedBy \"token\" scheme [\"POST /jobs\", …], which names an unknown operation; with a guide test that each listed request without a token gets 401. Under an hour. The framework learns nothing of sign-in.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -86366,7 +86374,7 @@
     {
       "id": 8486,
       "title": "Sql.Table.setKeyed, addKeyed and their like could drop .id (Sql.is id), as Enforced's laws did in SW-8473",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86377,7 +86385,9 @@
       "body": "From SW-8473.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "7ce13e66f4"
+      ]
     },
     {
       "id": 8487,
@@ -86398,7 +86408,7 @@
     {
       "id": 8488,
       "title": "Two reads of one row inside a transaction can't be shown to agree by cases: a lemma in std",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86406,10 +86416,12 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8396. Jobs.table.firstByKey says it for a read by key; see what is missing.",
+      "body": "From SW-8396. Jobs.table.firstByKey says it for a read by key; see what is missing.\n\nModel result: Opus, worked, 30 min for three (est. 45). In batch 68. Library hashes to record; readAgain not tried with SW-8396.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "4369d9bcf0"
+      ]
     },
     {
       "id": 8489,
@@ -86462,7 +86474,7 @@
     {
       "id": 8492,
       "title": "The stack a 40-deep nested cases needs has grown: the 16 KiB margin under the browser's limit is gone (nesting::nested_cases_of_arithmetic_disjunctions_keep_16_kib_under_webkits_guard fails)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86558,7 +86570,7 @@
     {
       "id": 8498,
       "title": "OpenAPI and Json.outline may not list the words of a Map's keys made by a Spelling; the error about such a key shows two ways to write it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86566,15 +86578,18 @@
         "impact:low"
       ],
       "epic": "microservice",
-      "body": "From SW-8441 (SW-8479); not checked.",
+      "body": "From SW-8441 (SW-8479); not checked.\n\nJson.Key has a third field, shape: the orchestrator's provisional call, easy to undo; Json.Key.of is the short way by hand.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "8b18f4ee95",
+        "bff144a2b3"
+      ]
     },
     {
       "id": 8499,
       "title": "auto and byFacts don't get what a let-else learned when the goal doesn't mention the matched expression: needs n auto below let True := n < 5",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -86585,7 +86600,9 @@
       "body": "From SW-8445, which did it for arithmetic; same hidden equation.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
-      "commits": []
+      "commits": [
+        "1d49010d72"
+      ]
     },
     {
       "id": 8500,
@@ -86622,7 +86639,7 @@
     {
       "id": 8502,
       "title": "Random.drawBelow with small bounds follows the draws before it: one below 4 was never 0, so other generated tests may be blind in the same way",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -86630,7 +86647,7 @@
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "Found by Overmind in SW-8453's PostgreSQL comparison, 25 Dec. Look at how a draw is made from the generator, and which generated tests rest on it.",
+      "body": "Found by Overmind in SW-8453's PostgreSQL comparison, 25 Dec. Look at how a draw is made from the generator, and which generated tests rest on it.\n\nNo bug: Overmind drew 4,000 numbers each below 4, 3 and 2 from five seeds; the counts equal an independent SplitMix64's and are even. In the comparison's own setting 0 came a quarter of the time. The lane had drawn too few.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -86638,7 +86655,7 @@
     {
       "id": 8503,
       "title": "Three of seeds 3 to 6 of the PostgreSQL comparison generate models with no parcels or one",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86646,7 +86663,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-8453; likely the same cause as the drawBelow ticket.",
+      "body": "From SW-8453; likely the same cause as the drawBelow ticket.\n\nBy chance, not by the generator (SW-8502): the size was drawn below 8. Mended on lane/SW-8453.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
@@ -86654,7 +86671,7 @@
     {
       "id": 8504,
       "title": "An unannotated Sql.Totals inside .groupBy, then .having .total.jobs, gives E-NOT-A-FIELD: 'a field of _'",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86670,7 +86687,7 @@
     {
       "id": 8505,
       "title": "[Sql.descending of, ..rest] isn't inferred in a lemma's argument",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86686,7 +86703,7 @@
     {
       "id": 8506,
       "title": "A total's column is called total.<field path>; PostgreSQL cuts names at 63 bytes, so two long paths alike so far would clash",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -86711,6 +86728,166 @@
       ],
       "epic": "docs-tutorials",
       "body": "Overmind and most lanes of 25 Dec.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8508,
+      "title": "Json.Key.via: a key type that wraps another key keeps its shape (now described as any text)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8498.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8509,
+      "title": "test --std reports the library as broken for a lint warning (L-RECEIVER-FIRST) that check --std passes in silence",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8463.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8510,
+      "title": "readAgain and firstByKey cover a table's key only, not a .withUnique column or a .withUniqueAll pair (stockOf item room)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8488.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8511,
+      "title": "setSumSame and deleteSumLe could leave out the field and the test, as SW-8486 did for the others",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8486. deleteNotTaken and deleteSaves may need them for rewrite.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8512,
+      "title": "A theorem named a in a file captures the type variable a in another theorem's statement: E-MUTUAL-SIGNATURE, which doesn't say to rename it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8488.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8513,
+      "title": "byFacts doesn't close a premise Some k = Some _ by taking the unknown to be k",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8488.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8514,
+      "title": "A proof about signing in with HMAC of an unknown token takes 10 minutes (over 2,000M steps), and with PBKDF2 none has finished: match first tries to compute the whole goal",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "From SW-8468 (Overmind, 25 Dec): accepted on its branch, 613 s beside other builds; E-RESOURCE before. By the lane's guess the time is each match's first attempt to compute the goal, before the new reading runs. The repro comes with SW-8468's report. Speed work waits for Matt; whether the first attempt can be skipped for a goal known to be too large is a question of design more than of speed.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8515,
+      "title": "The next frames of a nested cases: omega's linear_once (3.6 KiB), emit and omega_goal (4.4 KiB)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-8492.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8516,
+      "title": "Nothing measures the browser's own frames for nested cases: task stack:wasm could",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-8492; the margins are measured on arm64 and x86-64 only.",
+      "created": "2026-12-25",
+      "updated": "2026-12-25",
+      "commits": []
+    },
+    {
+      "id": 8517,
+      "title": "arm64: 40 nested cases no longer fit 176 KiB of stack since batch 68 (SW-8396 or SW-8488), also with SW-8492's smaller frames",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "nesting::nested_cases_of_arithmetic_disjunctions_keep_16_kib_under_webkits_guard on the Mac: passed on batch 67 (e0490e389b), fails on batch 68 (3496afb0cd). Its three siblings, at the browser's real limit and with a small margin, pass. Measure what it needs now (task stack:peak), see which frame grew (cases_goal, all_tries, attempt_once, Finder::chain, which holds more since SW-8396), and move the rare parts out of line. A known failure of the full run of 25-26 Dec.",
       "created": "2026-12-25",
       "updated": "2026-12-25",
       "commits": []
