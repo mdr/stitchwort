@@ -297,6 +297,7 @@ impl<'t> Parser<'t> {
     /// A `rewrite`'s optional `at` and target, after its rules.
     pub(super) fn rewrite_target(&mut self) -> Result<()> {
         if matches!(self.peek(), Some(Tok::Lower(x)) if x == "at") {
+            let at_token = self.pos;
             let at = self.bump().span;
             if self
                 .peek()
@@ -320,12 +321,13 @@ impl<'t> Parser<'t> {
             target?;
             // `rewrite f at b, h`: the target ends the rules, so a comma
             // after it means the `at` was a rule's argument. Inside brackets
-            // the comma may be the enclosing tuple's or list's.
-            if self.peek() == Some(&Tok::Comma)
-                && !self.is_stop(self.pos)
-                && self.depth_before[self.pos] == 0
-            {
-                return Err(rewrite_rule_after_target(at, self.here()).into());
+            // the comma may be the enclosing tuple's or list's, until a
+            // `then` is met ([`Self::rule_after_target`]).
+            if self.peek() == Some(&Tok::Comma) && !self.is_stop(self.pos) {
+                if self.depth_before[self.pos] == 0 {
+                    return Err(rewrite_rule_after_target(at, self.here()).into());
+                }
+                self.target_read = Some((at_token, self.pos));
             }
         }
         Ok(())
@@ -447,10 +449,7 @@ impl<'t> Parser<'t> {
             return None;
         };
         // The nearest bracket the `rewrite` is in is a record's.
-        let around = (0..rewrite)
-            .rev()
-            .find(|&i| self.matching[i] != NO_PARTNER && self.matching[i] as usize > rewrite)?;
-        if self.tokens[around].tok != Tok::LBrace {
+        if self.tokens[self.closed_bracket_around(rewrite)?].tok != Tok::LBrace {
             return None;
         }
         let written = self
@@ -472,6 +471,33 @@ impl<'t> Parser<'t> {
         )
     }
 
+    /// The nearest bracket around token `i` that is closed.
+    fn closed_bracket_around(&self, i: usize) -> Option<usize> {
+        (0..i)
+            .rev()
+            .find(|&open| self.matching[open] != NO_PARTNER && self.matching[open] as usize > i)
+    }
+
+    /// `(rewrite p at a, b then t)`: the comma after the target was read as
+    /// the bracket's, and what follows can't be read, up to a `then` that
+    /// only the `rewrite` can have.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn rule_after_target(&self) -> Option<Diagnostic> {
+        let (at, comma) = self.target_read?;
+        if self.pos <= comma || self.depth_before.get(self.pos)? != &self.depth_before[comma] {
+            return None;
+        }
+        // In a bracket left open, the `then` may be that of an `if` around it.
+        let around = self.closed_bracket_around(at)?;
+        if self.depth_before[around] + 1 != self.depth_before[comma] {
+            return None;
+        }
+        let then = self.then_after(comma + 1, true)?;
+        (self.pos <= then)
+            .then(|| rewrite_rule_after_target(self.tokens[at].span, self.tokens[comma].span))
+    }
+
     /// `cases a.b == c then t`, where the text after the names can't be
     /// read: `cases` splits names, and an expression was written.
     #[cold]
@@ -485,7 +511,7 @@ impl<'t> Parser<'t> {
             return None;
         }
         // A `then` right after the names is on a line that ended them.
-        let then = (self.then_of_cases(first)).filter(|&then| self.pos <= then && then > end);
+        let then = (self.then_after(first, false)).filter(|&then| self.pos <= then && then > end);
         let after = match then {
             Some(then) => then,
             // No `then`, or a list of values: `cases a.b`, `cases a.b, c then t`.
@@ -513,10 +539,11 @@ impl<'t> Parser<'t> {
         })
     }
 
-    /// The `then` that ends what is written after a `cases`, from token
-    /// `first`: none if a comma, a closing bracket or another construct
-    /// comes before it, since the `then` may be that one's.
-    fn then_of_cases(&self, first: usize) -> Option<usize> {
+    /// The `then` that ends what is written after a `cases`, or after the
+    /// comma of a `rewrite`'s target, from token `first`: none if a closing
+    /// bracket, another construct or (unless `over_commas`) a comma comes
+    /// before it, since the `then` may be that one's.
+    fn then_after(&self, first: usize, over_commas: bool) -> Option<usize> {
         let mut i = first;
         loop {
             match self.tokens.get(i)?.tok {
@@ -527,6 +554,9 @@ impl<'t> Parser<'t> {
                     }
                     i = self.matching[i] as usize;
                 }
+                Tok::Comma if over_commas => {}
+                // `x = …` or `x: T`, a field after the comma.
+                Tok::Equals | Tok::Colon if over_commas => return None,
                 Tok::Comma
                 | Tok::RParen
                 | Tok::RBracket

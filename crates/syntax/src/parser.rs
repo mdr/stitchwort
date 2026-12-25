@@ -411,6 +411,9 @@ struct Parser<'t> {
     /// comma between its rules, and the position after them
     /// ([`Self::field_read_as_rule`]).
     rules_read: Option<(usize, usize, usize)>,
+    /// The last `rewrite` target inside brackets with a comma after it: the
+    /// `at`'s token and the comma ([`Self::rule_after_target`]).
+    target_read: Option<(usize, usize)>,
     /// The last `cases` with no `then` after its names: its token, and the
     /// position after the names ([`Self::cases_of_expression`]).
     cases_read: Option<(usize, usize)>,
