@@ -96,6 +96,10 @@ const MAX_SUBSTITUTIONS: usize = 16;
 /// up to 0.6 million.
 const FURTHER_STEPS: u64 = 4_000_000;
 
+/// The steps the further searches of a short proof may take before they have
+/// to be in proportion to it ([`Passes`]): about a second's.
+const FAILING_STEPS: u64 = 8_000_000;
+
 /// The most steps one look at whether a further search has more to go on takes
 /// ([`worth_it`]).
 const LOOK_STEPS: u64 = 20_000;
@@ -253,17 +257,23 @@ enum Pass {
     Further,
 }
 
-/// `state::Decl::facts`.
+/// `state::Decl::facts`. The further searches of a second pass that fail may
+/// take as many steps between them as all else, both passes, and
+/// [`FAILING_STEPS`] more: a failure costs in proportion to what it did
+/// without them, and what checks can have any number that succeed.
 #[derive(Default)]
 pub(crate) struct Passes {
     pass: Cell<Pass>,
-    /// The `byFacts`s of the first pass that failed with more to go on.
+    /// The `byFacts`s that failed last time they ran: in the first pass, with
+    /// more to go on; in the second, for all that.
     noted: RefCell<Vec<Span>>,
-    /// The steps the further searches of the second pass have left between
-    /// them: they aren't counted as the pass's own.
-    left: Cell<u64>,
-    /// The second pass's allowance, where the first pass is known to fail:
-    /// the second got through with parts left open (`failed_part.rs`).
+    /// The steps taken before the second pass (`Budget::total_work`), less
+    /// those of the first.
+    start: Cell<u64>,
+    /// The steps of the second pass's further searches that failed.
+    failing: Cell<u64>,
+    /// The first pass's steps, where it is known to fail: the second got
+    /// through with parts left open (`failed_part.rs`).
     pub(crate) second_only: Cell<Option<u64>>,
 }
 
@@ -283,9 +293,34 @@ impl Passes {
         self.noted.take();
     }
 
-    pub(crate) fn begin_second(&self, steps: u64) {
+    /// Starts the second pass, the first having taken `spent` steps, where
+    /// `total` have been taken in all.
+    pub(crate) fn begin_second(&self, spent: u64, total: u64) {
         self.pass.set(Pass::Further);
-        self.left.set(steps);
+        self.noted.take();
+        self.start.set(total.saturating_sub(spent));
+        self.failing.set(0);
+    }
+
+    /// The most steps the next further search may take, `total` having been
+    /// taken in all.
+    fn allowance(&self, total: u64) -> u64 {
+        let failing = self.failing.get();
+        let others = total
+            .saturating_sub(self.start.get())
+            .saturating_sub(failing);
+        (others.saturating_add(FAILING_STEPS).saturating_sub(failing)).min(FURTHER_STEPS)
+    }
+
+    /// Notes how the further search of the `byFacts` at `at` ended, after
+    /// `took` steps.
+    fn searched(&self, at: Span, found: bool, took: u64) {
+        let mut noted = self.noted.borrow_mut();
+        noted.retain(|&f| f != at);
+        if !found {
+            noted.push(at);
+            self.failing.set(self.failing.get().saturating_add(took));
+        }
     }
 
     pub(crate) fn end(&self) {
@@ -293,8 +328,8 @@ impl Passes {
         self.noted.take();
     }
 
-    /// Whether one of `errors` is at a `byFacts` that had more to go on, or
-    /// at a `cases` or another expression with one in it.
+    /// Whether one of `errors` is at a `byFacts` that is noted, or at a `cases`
+    /// or another expression with one in it.
     pub(crate) fn blamed<'d>(&self, errors: impl IntoIterator<Item = &'d Diagnostic>) -> bool {
         let noted = self.noted.borrow();
         errors
@@ -463,12 +498,9 @@ fn further_search<'a>(
             passes.noted.borrow_mut().push(call.span);
             return Ok(None);
         }
-        Pass::Further => passes.left.get().min(FURTHER_STEPS),
+        Pass::Further => passes.allowance(cx.g().machine.budget.total_work()),
         Pass::Outside => FURTHER_STEPS,
     };
-    if allowed == 0 {
-        return Ok(None);
-    }
     let snapshot = Snapshot::take(cx);
     let mut search = Search::new(call, failed.items);
     search.further = true;
@@ -487,17 +519,17 @@ fn further_search<'a>(
         search.run(cx, expected)
     });
     let took = cx.g().machine.budget.total_work() - before;
-    let left = &cx.e.decl.facts.left;
-    left.set(left.get().saturating_sub(took));
-    match found {
-        Some(Ok(Some(found))) => {
-            let own = before_items.metas();
-            if snapshot.solved_since(cx).iter().all(|&m| m >= own) {
-                return Ok(Some((found, search)));
-            }
-        }
+    let found = match found {
         Some(Err(e)) if crate::undo::fatal(&e) => return Err(e),
-        _ => {}
+        Some(Ok(found)) => found.filter(|_| {
+            let own = before_items.metas();
+            snapshot.solved_since(cx).iter().all(|&m| m >= own)
+        }),
+        _ => None,
+    };
+    (cx.e.decl.facts).searched(call.span, found.is_some(), took);
+    if let Some(found) = found {
+        return Ok(Some((found, search)));
     }
     snapshot.restore(cx);
     Ok(None)

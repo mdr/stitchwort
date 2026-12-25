@@ -4,6 +4,7 @@
 //! `STITCHWORT_RETRY_METRICS`; SW-8340). One that checks never is, nor one
 //! whose errors have nothing to do with a `byFacts`.
 
+use stitchwort_core::Limits;
 use stitchwort_driver::driver::Session;
 
 use crate::diagnostics::error_codes;
@@ -15,11 +16,17 @@ const STACK: usize = 64 << 20;
 /// Loads `source` in a fresh session on a thread of its own: its error
 /// codes, and what the further checks came to.
 fn load(source: &str) -> (Vec<&'static str>, Vec<String>) {
+    load_within(Limits::default().work, source)
+}
+
+/// [`load`], each declaration within `work` steps.
+fn load_within(work: u64, source: &str) -> (Vec<&'static str>, Vec<String>) {
     let source = source.to_string();
     std::thread::Builder::new()
         .stack_size(STACK)
         .spawn(move || {
             let mut session = Session::for_stack(STACK);
+            session.elab.options.limits.work = work;
             stitchwort_elab::metrics::start_collecting();
             let loaded = session.load("test.sw", &source);
             let lines = stitchwort_elab::metrics::finish_collecting();
@@ -97,4 +104,39 @@ fn an_error_elsewhere_is_no_reason_to_search_further() {
          let wrong: 1 = 2 := byComputing\n  out\n"
     ));
     assert_eq!((errors, further), (vec!["E-REFL"], vec![]));
+}
+
+/// `count n` takes about 27 steps for each of `n`.
+const COUNT: &str = "def count: (n: Nat) → Nat\n  | Zero => 0\n  | Succ n => Succ (count n)\n\n";
+
+/// The first check stops at the `byFacts`, early, so the second isn't held to
+/// what the first cost: what follows takes 26 million steps, in the last also
+/// between two of them.
+#[test]
+fn what_follows_a_by_facts_that_closes_may_cost_any_amount() {
+    let (errors, further) = load(&format!(
+        "{COUNT}theorem costly ∀ {FACTS}: n ≤ 6 ∧ count 1000000 = 1000000 :=\n  \
+         let small: n ≤ 6 := byFacts\n  (small, byComputing)\n\n\
+         theorem arms ∀ {FACTS} (c: Bool): n ≤ 6 ∧ count 500000 = 500000 :=\n  \
+         match c with\n    \
+         | True =>\n      let small: n ≤ 6 := byFacts\n      (small, byComputing)\n    \
+         | False =>\n      let small: n ≤ 6 := byFacts\n      (small, byComputing)\n"
+    ));
+    assert_eq!(errors, [""; 0]);
+    assert_eq!(further, ["fired", "rescued", "fired", "rescued"]);
+}
+
+/// Where the steps run out after it closed, that is the error, not the
+/// `byFacts`.
+#[test]
+fn running_out_after_a_by_facts_that_closed_is_the_error() {
+    let (errors, further) = load_within(
+        5_000_000,
+        &format!(
+            "{COUNT}theorem costly ∀ {FACTS}: n ≤ 6 ∧ count 1000000 = 1000000 :=\n  \
+             let small: n ≤ 6 := byFacts\n  (small, byComputing)\n"
+        ),
+    );
+    assert_eq!(errors, ["E-RESOURCE"]);
+    assert_eq!(further, ["fired", "failed again"]);
 }

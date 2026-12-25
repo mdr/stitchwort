@@ -1431,11 +1431,6 @@ fn name(n: &ast::Name) -> Name {
 /// The nodes a value may grow to while a proof being tried is checked.
 const TRIED_PROOF_SIZE: u64 = 200_000;
 
-/// The steps `Elaborator::facts_retried`'s second pass may take beyond as many
-/// as the first took: about a second's, room for the two further searches of
-/// a short proof to run into their own limit (`facts::FURTHER_STEPS`).
-const FACTS_STEPS: u64 = 8_000_000;
-
 impl stitchwort_core::budget::HasBudget for Elaborator {
     fn budget(&self) -> &stitchwort_core::budget::Budget {
         &self.kernel.machine.budget
@@ -4674,17 +4669,26 @@ impl Elaborator {
     /// ([`crate::facts`], SW-8340). Outermost, and only then: a body that
     /// checks some way without is the same term as if there were no further
     /// search. If the second pass fails too, the first's errors are reported,
-    /// unless every `byFacts` they are at has its proof now: then what is
-    /// wrong is elsewhere, and the second found it.
+    /// unless each `byFacts` they are at has its proof now: then what is
+    /// wrong is elsewhere, be it that the steps ran out, and the second pass
+    /// found it.
     ///
-    /// The second pass gets the steps the first took and [`FACTS_STEPS`]
-    /// more, and its further searches as many again between them: a failure
-    /// costs at most three times what it did, and some. In a tuple of proofs
-    /// the failed part is asked first (`failed_part.rs`): where it fails
-    /// again, no other part is elaborated.
+    /// The second pass has the steps that were left at the start of the first,
+    /// so what checks in one pass checks in two. Until a `byFacts` closes it
+    /// repeats the first and costs as much; what follows one is new. Only
+    /// further searches that fail need a bound of their own
+    /// ([`crate::facts::Passes`]). In a tuple of proofs the failed part is
+    /// asked first (`failed_part.rs`): where it fails again, no other part is
+    /// elaborated.
     fn facts_retried<T>(&mut self, mut attempt: impl FnMut(&mut Self) -> Result<T>) -> Result<T> {
         if !self.decl.facts.outside() {
             return attempt(self);
+        }
+        let budget = &self.kernel.machine.budget;
+        let mut limits = budget.limits();
+        // None are counted outside an operation.
+        if budget.work_left() > 0 {
+            limits.work = budget.work_left();
         }
         let warnings = self.unit.warnings.len();
         let lambda_warnings = self.attempt.lambda_warnings.borrow().len();
@@ -4696,10 +4700,10 @@ impl Elaborator {
         if let Some(steps) = self.decl.facts.second_only.take() {
             // The first pass failed, and is made again only for its errors,
             // should the second fail after all.
-            let second = self.facts_further(steps, &mut attempt);
+            let (second, ended) = self.facts_further(limits, steps, &mut attempt);
             self.decl.facts.end();
-            if let Some(Ok(done)) = second {
-                return Ok(done);
+            if ended || second.is_ok() {
+                return second;
             }
             self.forget_facts_pass(warnings, lambda_warnings, branch_errors, flags);
             self.decl.facts.begin_first();
@@ -4717,12 +4721,15 @@ impl Elaborator {
                 return first;
             }
         };
-        if !self.facts_blamed(&e, branch_errors) || e.code == goals::UNFINISHED {
+        let blamed = {
+            let branches = self.attempt.branch_errors.borrow();
+            (self.decl.facts).blamed(std::iter::once(&e).chain(branches.iter().skip(branch_errors)))
+        };
+        if !blamed || e.code == goals::UNFINISHED {
             self.decl.facts.end();
             return Err(e);
         }
         let spent = self.kernel.machine.budget.total_work() - work;
-        let steps = spent.saturating_add(FACTS_STEPS);
         let outer_part = self.failed_part_retrying(&e, branch_errors);
         let first_branches = (self.attempt.branch_errors.borrow_mut()).split_off(branch_errors);
         let first_warnings = self.unit.warnings.split_off(warnings);
@@ -4734,26 +4741,21 @@ impl Elaborator {
         self.forget_facts_pass(warnings, lambda_warnings, branch_errors, flags);
         let fired = retries::fire(retries::Site::FactsFurther, None, &e);
         let noted = progress::retrying(&e);
-        let second = self.facts_further(steps, &mut attempt);
+        let (second, ended) = self.facts_further(limits, spent, &mut attempt);
         drop(noted);
-        fired.outcome(second.as_ref().unwrap_or(&Err(e.clone())));
+        fired.outcome(&second);
         self.failed_part_retried(outer_part);
         if self.failed_part_undecided() {
             self.decl.facts.end();
-            self.decl.facts.second_only.set(Some(steps));
+            self.decl.facts.second_only.set(Some(spent));
             return Err(e);
         }
-        // Every `byFacts` of the first errors has its proof: what is wrong is
-        // what the second found. Or the declaration ran out of time or stack.
-        let told = second.as_ref().is_some_and(|second| match second {
-            Ok(_) => true,
-            Err(again) => {
-                self.kernel.machine.budget.exhausted().is_some()
-                    || !self.facts_blamed(again, branch_errors)
-            }
-        });
+        // `ended`: the declaration's time or stack has.
+        let told = ended
+            || second.is_ok()
+            || !(self.decl.facts).blamed(std::iter::once(&e).chain(&first_branches));
         self.decl.facts.end();
-        if let Some(second) = second.filter(|_| told) {
+        if told {
             return second;
         }
         self.unit.warnings.truncate(warnings);
@@ -4771,29 +4773,21 @@ impl Elaborator {
         Err(e)
     }
 
-    /// Whether `e`, or an error of the bad branches after the first
-    /// `branches`, is at a `byFacts` that the first pass noted.
-    fn facts_blamed(&self, e: &Diagnostic, branches: usize) -> bool {
-        let errors = self.attempt.branch_errors.borrow();
-        (self.decl.facts).blamed(std::iter::once(e).chain(errors.iter().skip(branches)))
-    }
-
-    /// The second pass of [`Self::facts_retried`]; `None` if `steps` weren't
-    /// enough.
+    /// The second pass of [`Self::facts_retried`], within `limits`, where the
+    /// first took `spent` steps; and whether what it ran out of is the
+    /// declaration's.
     fn facts_further<T>(
         &mut self,
-        steps: u64,
+        limits: stitchwort_core::Limits,
+        spent: u64,
         attempt: &mut impl FnMut(&mut Self) -> Result<T>,
-    ) -> Option<Result<T>> {
-        // Below what the declaration has left, so that running out is the
-        // pass's own and the first errors are still told.
-        let left = self.kernel.machine.budget.work_left();
-        let mut steps = steps.min(left - left / 8);
-        self.decl.facts.begin_second(steps);
-        let allowance = self.kernel.machine.budget.start_steps(steps);
+    ) -> (Result<T>, bool) {
+        let saved = self.kernel.machine.budget.start_attempt(limits);
+        let start = self.kernel.machine.budget.total_work();
+        self.decl.facts.begin_second(spent, start);
         let result = attempt(self);
-        let out = (self.kernel.machine.budget).end_steps(allowance, &mut steps);
-        (!out).then_some(result)
+        let ended = self.kernel.machine.budget.restore_attempt(saved);
+        (result, ended)
     }
 
     /// Drops what an attempt at a body left behind, before another.
