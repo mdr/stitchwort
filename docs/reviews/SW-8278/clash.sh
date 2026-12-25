@@ -7,6 +7,10 @@
 # WORK is a folder that doesn't exist yet. After each answer: how often the
 # rival wrote, which is once for each run of the transaction, and how many
 # of each error PostgreSQL gave the program.
+#
+# 25 Dec 2026: since SW-8387 a `set` asks about a unique constraint of several
+# columns too, so pair-visible and timed-pair below are now Taken, asked first,
+# with no 23505. See ../sql-over-postgres/README.md, "Sessions that race".
 set -u
 stitchwort=$1; std=$2; work=$3; port=${4:-55640}; web=0
 here=$(cd "$(dirname "$0")" && pwd)
