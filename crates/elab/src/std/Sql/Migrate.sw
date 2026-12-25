@@ -258,11 +258,14 @@ def Sql.Migrate.neverNullBy: Text :=
 --| `false`, or, where its type makes it so, what would undo that
 --| ([`Sql.Migrate.neverNullBy`]). A column with no default of its own
 --| has its type's, if that has one, as a domain can. Each is sorted by name, so the
---| answer doesn't depend on the order things were made in.
+--| answer doesn't depend on the order things were made in. A partition is
+--| a relation of the kind `partition`, and a reference to a partitioned
+--| table is one constraint, without the one PostgreSQL adds for each
+--| partition.
 def Sql.Migrate.catalogueQueries: List Text := [
-  "select c.relname, c.relkind::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p', 'f') and c.relname <> 'stitchwort_migrations' order by c.relname",
-  "select c.relname, a.attname, a.atttypid::text, format_type(a.atttypid, a.atttypmod), coalesce(${Sql.Migrate.neverNullBy}, a.attnotnull::text), a.attidentity::text, coalesce((select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d where d.adrelid = a.attrelid and d.adnum = a.attnum), t.typdefault, '') from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and c.relname <> 'stitchwort_migrations' order by c.relname, a.attnum",
-  "select r.relname, con.conname, con.contype::text, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.conkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.conrelid and a.attnum = k.num), ''), coalesce(f.relname, ''), coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.confkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.confrelid and a.attnum = k.num), ''), con.confdeltype::text, con.confupdtype::text, con.condeferrable::text, pg_get_constraintdef(con.oid) from pg_constraint con join pg_class r on r.oid = con.conrelid join pg_namespace n on n.oid = r.relnamespace left join pg_class f on f.oid = con.confrelid where n.nspname = 'public' and r.relname <> 'stitchwort_migrations' order by r.relname, con.contype, 4, con.conname",
+  "select c.relname, case when c.relispartition and c.relkind in ('r', 'p') then 'partition' else c.relkind::text end from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p', 'f') and c.relname <> 'stitchwort_migrations' order by c.relname",
+  "select c.relname, a.attname, a.atttypid::text, format_type(a.atttypid, a.atttypmod), coalesce(${Sql.Migrate.neverNullBy}, a.attnotnull::text), a.attidentity::text, coalesce((select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d where d.adrelid = a.attrelid and d.adnum = a.attnum), t.typdefault, '') from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'p') and a.attnum > 0 and not a.attisdropped and c.relname <> 'stitchwort_migrations' order by c.relname, a.attnum",
+  "select r.relname, con.conname, con.contype::text, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.conkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.conrelid and a.attnum = k.num), ''), coalesce(f.relname, ''), coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.confkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.confrelid and a.attnum = k.num), ''), con.confdeltype::text, con.confupdtype::text, con.condeferrable::text, pg_get_constraintdef(con.oid) from pg_constraint con join pg_class r on r.oid = con.conrelid join pg_namespace n on n.oid = r.relnamespace left join pg_class f on f.oid = con.confrelid where n.nspname = 'public' and (con.conparentid = 0 or f.oid is null or not f.relispartition) and r.relname <> 'stitchwort_migrations' order by r.relname, con.contype, 4, con.conname",
   "select r.relname, i.relname, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(ix.indkey::int2[]) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = ix.indrelid and a.attnum = k.num where k.ord <= ix.indnkeyatts), ''), (ix.indpred is not null or ix.indexprs is not null)::text, exists (select 1 from pg_constraint con where con.conindid = ix.indexrelid)::text, ix.indnullsnotdistinct::text, ix.indisvalid::text, coalesce((select string_agg(o.collname, ',') from unnest(ix.indcollation::oid[]) as l(id) join pg_collation o on o.oid = l.id where not o.collisdeterministic), '') from pg_index ix join pg_class i on i.oid = ix.indexrelid join pg_class r on r.oid = ix.indrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and ix.indisunique and r.relname <> 'stitchwort_migrations' order by r.relname, 3, i.relname",
   "select r.relname, t.tgname from pg_trigger t join pg_class r on r.oid = t.tgrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and not t.tgisinternal and r.relname <> 'stitchwort_migrations' order by r.relname, t.tgname"
 ]
@@ -459,19 +462,24 @@ def Sql.Migrate.Catalogue.table (catalogue: Sql.Migrate.Catalogue) (name: Text):
 
 --| The schema a catalogue holds, with what it can't say.
 def Sql.Migrate.Catalogue.read (catalogue: Sql.Migrate.Catalogue): Sql.Migrate.Read :=
+  let isPartition := (table: Option Text) => catalogue.relations.any (.take 2 == [table, Some "partition"])
+  let whole := { catalogue | columns = catalogue.columns.filter (row => !(row.head.any isPartition)) }
   let relations := catalogue.relations.map (match
-    | [Some name, Some "r"] => (Some name, [])
-    | [Some name, Some "v"] => (None, ["${name} is a view"])
-    | [Some name, Some "m"] => (None, ["${name} is a materialized view"])
-    | [Some name, Some "p"] => (None, ["${name} is a partitioned table"])
-    | [Some name, Some _] => (None, ["${name} is a foreign table"])
+    | [Some name, Some "r", .._] => (Some name, [])
+    | [Some name, Some "p", .._] =>
+      (Some name, ["${name} is a partitioned table: it is written as a plain one, without its partitions"])
+    -- Named with the table it is a partition of.
+    | [Some _, Some "partition", .._] => (None, [])
+    | [Some name, Some "v", .._] => (None, ["${name} is a view"])
+    | [Some name, Some "m", .._] => (None, ["${name} is a materialized view"])
+    | [Some name, Some _, .._] => (None, ["${name} is a foreign table"])
     | _ => (None, ["a relation's row was not understood"]))
   let tables := (relations.filterMap .fst).map catalogue.table
   {
     schema = { tables = tables.map .fst },
     unsaid = relations.flatMap .snd ++ tables.flatMap .snd,
-    unmet = catalogue.unmet,
-    byDomain = catalogue.byDomain
+    unmet = whole.unmet,
+    byDomain = whole.byDomain
   }
 
 --| A text as a Stitchwort text literal.
@@ -1119,6 +1127,22 @@ test "Sql.Migrate: a catalogue is read into a schema, and what it can't say is k
     ∧ read.unmet == []
     ∧ (read.source None ["made for a test"]).lines.take 4
       == ["-- made for a test", "--", "-- In the database and not said below:", "--   seen is a view"]
+
+test "Sql.Migrate: a partitioned table is written as a plain one, and its partitions are not" :=
+  let column := (table: Text) => [table, "id", "20", "bigint", "true", "", ""].map Some
+  let shape := (table: Text) => [table, "shape", "600", "point", "true", "", ""].map Some
+  let read :=
+    ({
+      relations = [["trips", "p"].map Some, ["trips_a", "partition"].map Some],
+      columns = [column "trips", shape "trips", column "trips_a", shape "trips_a"],
+      constraints = [],
+      indexes = [],
+      triggers = []
+    }: Sql.Migrate.Catalogue).read
+  read.schema.tables.map .name == ["trips"]
+    ∧ read.unmet == ["trips.shape"]
+    ∧ read.unsaid.take 1 == ["trips is a partitioned table: it is written as a plain one, without its partitions"]
+    ∧ !(read.unsaid.any (.contains "trips_a"))
 
 test "Sql.Migrate: a column left out that a row must give is said to stop every insert, and one the database fills in isn't" :=
   let column := (name notNull made filled: Text) =>
