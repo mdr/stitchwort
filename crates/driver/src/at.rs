@@ -196,10 +196,9 @@ pub struct Goal {
     #[serde(rename = "goalComputed")]
     pub goal_computed: Option<String>,
     pub context: Vec<Local>,
-    /// What the arms above the goal know, listed between the context and
-    /// the goal (the `≠` lines of a `match`). For hover; the protocol
-    /// carries them in `text`.
-    #[serde(skip)]
+    /// The facts there without a name, a line each, between the context and
+    /// the goal (`_: p n`, and `k ≠ 5` from the arms above).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub facts: Vec<String>,
     /// Whether the goal is a proposition (a proof goal), if its sort was
     /// known when the hole was checked.
@@ -847,6 +846,9 @@ pub struct Context {
     /// The names in scope there, a variable before anything whose type
     /// mentions it; the same list and the same printing as a goal's.
     pub locals: Vec<Local>,
+    /// The facts there without a name, as [`Goal::facts`].
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub facts: Vec<String>,
     /// The declaration it is in, as written.
     pub declaration: Option<String>,
     /// The step of the proof the cursor is on, if any.
@@ -1028,6 +1030,9 @@ impl Context {
             }
             computes_to(&mut out, 4 + mark.len(), &local.computed);
         }
+        for fact in &self.facts {
+            out.push_str(&format!("  {fact}\n"));
+        }
         let goal = |proof: bool| if proof { "⊢" } else { "expected" };
         match &self.step {
             Some(step) => {
@@ -1142,6 +1147,7 @@ impl Session {
             proof: found.proof,
             found: found.found,
             locals: found.locals.into_iter().map(Local::of).collect(),
+            facts: found.facts,
             declaration: found.declaration,
             step: found.step.map(|s| Step::of(s, text)),
             steps: (found.steps.into_iter())

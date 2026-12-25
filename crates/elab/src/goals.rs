@@ -278,9 +278,50 @@ pub(crate) struct ProbePending {
     found: Option<Value>,
     names: Vec<Name>,
     context: Vec<Entry>,
+    facts: Unnamed,
     /// The proofs a generalised `match` took out of the goal, in scope where
     /// it was noted: shown as written, `h n` for `%proof` (SW-6922).
     taken: Option<TakenDisplay>,
+}
+
+/// The facts without a name at a probed point, listed as a `?` there would
+/// list them ([`fact_lines`]).
+#[derive(Clone)]
+struct Unnamed {
+    /// [`Pending::hidden`], among which the guards' facts are.
+    hidden: Vec<(usize, Value)>,
+    /// [`Pending::guard_facts`].
+    guards: Vec<usize>,
+    /// [`Pending::guard_written`].
+    written: Vec<(usize, Rc<Term>)>,
+    /// [`ArmGoal::facts`].
+    known: Vec<String>,
+}
+
+impl Unnamed {
+    fn guards(&self) -> Guards<'_> {
+        Guards {
+            hidden: &self.hidden,
+            levels: &self.guards,
+            written: &self.written,
+        }
+    }
+}
+
+/// The unnamed guards' facts at a point, to print
+/// ([`Elaborator::print_guards`]).
+struct Guards<'a> {
+    hidden: &'a [(usize, Value)],
+    levels: &'a [usize],
+    written: &'a [(usize, Rc<Term>)],
+}
+
+/// The lines between the names in scope and the goal: what the arms above
+/// rule out (`k ≠ 5`), then the guards' facts as they print (`_: p n`).
+fn fact_lines(known: &[String], guards: &[String]) -> Vec<String> {
+    (known.iter().cloned())
+        .chain(guards.iter().map(|fact| format!("_: {fact}")))
+        .collect()
 }
 
 /// A step of a proof: a place where the goal changes
@@ -360,6 +401,7 @@ struct StepPending {
     proof: bool,
     names: Vec<Name>,
     context: Vec<Entry>,
+    facts: Unnamed,
     /// The proofs a generalised `match` took out of the goal, in scope where
     /// the step was noted: shown as written, `h n` for `%proof` (SW-6922).
     taken: Option<TakenDisplay>,
@@ -381,6 +423,8 @@ pub struct StepAt {
     pub proof: bool,
     /// The names in scope after the step.
     pub locals: Vec<Hypothesis>,
+    /// [`ContextAt::facts`], after the step.
+    pub facts: Vec<String>,
     /// Those of `locals` the step added.
     pub adds: Vec<String>,
     pub rule: Option<String>,
@@ -411,10 +455,13 @@ pub struct ContextAt {
     /// The names in scope there, as a goal lists them (a variable before
     /// anything whose type mentions it).
     pub locals: Vec<Hypothesis>,
+    /// The facts there that have no name, a line each (`_: p n`, `k ≠ 5`),
+    /// as a `?` there lists them.
+    pub facts: Vec<String>,
     /// The declaration it is in, as written (`addZero`).
     pub declaration: Option<String>,
-    /// The step at the position, if it is on one; `ty` and `locals` are
-    /// then the goal after it and the names in scope there.
+    /// The step at the position, if it is on one; `ty`, `locals` and `facts`
+    /// are then the goal after it and what is in scope there.
     pub step: Option<StepAt>,
     /// Every step of the declaration, in source order.
     pub steps: Vec<StepAt>,
@@ -900,14 +947,19 @@ fn hole_of(cx: &Ctx, expected: &Value, named: Option<Value>, error: bool) -> Ter
             ));
         }
     }
-    let mut guard_facts = cx.guard_facts.clone();
-    guard_facts.extend((0..cx.level()).filter(|&l| is_test_fact(&cx.names[l])));
-    // What the case of a `cases` says, `p n = False`: `t` may rest on it.
-    guard_facts.extend(crate::cases::case_equations(cx).unwrap_or_default());
-    let (mut context, mut hidden) = scope_entries(cx, &shown_names, &cx.env, &cx.types);
-    let superseded = drop_superseded(cx, expected, &mut context, &mut hidden);
-    drop_split_leftovers(cx, expected, None, &guard_facts, &mut context, &mut hidden);
-    let context = dependency_order(&g, cx.level(), context);
+    let guard_facts = guard_levels(cx);
+    let Listed {
+        context,
+        hidden,
+        superseded,
+    } = listed(
+        cx,
+        &shown_names,
+        (&cx.env, &cx.types),
+        expected,
+        None,
+        &guard_facts,
+    );
     let prop = match force(&g, expected.clone()) {
         Ok(Value::Neutral(Head::Meta(_), _)) | Err(_) => None,
         Ok(_) => crate::rewrite::is_proof_type(cx, expected).ok(),
@@ -992,20 +1044,19 @@ fn arm_goal(cx: &Ctx, expected: &Value, shown_names: &[Name]) -> Option<Box<ArmG
         .flatten()
         .or_else(|| says_cases.then_some((view.cases, None)));
     let shown = view.goal.clone().unwrap_or_else(|| expected.clone());
-    let (mut context, mut hidden) = scope_entries(cx, shown_names, &view.env, &view.types);
-    let superseded = drop_superseded(cx, &shown, &mut context, &mut hidden);
-    drop_split_leftovers(
+    let Listed {
+        context,
+        hidden,
+        superseded,
+    } = listed(
         cx,
+        shown_names,
+        (&view.env, &view.types),
         &shown,
         view.computed.as_ref(),
         &[],
-        &mut context,
-        &mut hidden,
     );
-    let context = dependency_order(&cx.g(), cx.level(), context);
-    // From the context as listed: a fact about a variable the goal doesn't
-    // show can't be used by name.
-    let facts = shown_facts(&view, &context);
+    let facts = shown_facts(&view.facts, &context);
     if !view.changed && cases.is_none() && facts.is_empty() {
         return None;
     }
@@ -1022,11 +1073,54 @@ fn arm_goal(cx: &Ctx, expected: &Value, shown_names: &[Name]) -> Option<Box<ArmG
     }))
 }
 
+/// What is in scope at a point, as a goal lists it.
+struct Listed {
+    /// In dependency order.
+    context: Vec<Entry>,
+    /// [`Pending::hidden`].
+    hidden: Vec<(usize, Value)>,
+    /// [`Pending::superseded`].
+    superseded: usize,
+}
+
+/// What a goal lists at `cx`, for a `?` and for a probed point alike: the
+/// variables with the values and types `scope` gives them, less those that
+/// say nothing about `goal`. `also` and `facts` are as for
+/// [`drop_split_leftovers`].
+fn listed(
+    cx: &Ctx,
+    shown_names: &[Name],
+    scope: (&[Value], &[Value]),
+    goal: &Value,
+    also: Option<&Value>,
+    facts: &[usize],
+) -> Listed {
+    let (mut context, mut hidden) = scope_entries(cx, shown_names, scope.0, scope.1);
+    let superseded = drop_superseded(cx, goal, &mut context, &mut hidden);
+    drop_split_leftovers(cx, goal, also, facts, &mut context, &mut hidden);
+    Listed {
+        context: dependency_order(&cx.g(), cx.level(), context),
+        hidden,
+        superseded,
+    }
+}
+
+/// The levels of the unnamed facts in scope at `cx` that a goal lists: the
+/// guards' and the tests', and what the case of a `cases` says, `p n =
+/// False` (the term after its `then` may rest on it).
+fn guard_levels(cx: &Ctx) -> Vec<usize> {
+    let mut levels = cx.guard_facts.clone();
+    levels.extend((0..cx.level()).filter(|&l| is_test_fact(&cx.names[l])));
+    levels.extend(crate::cases::case_equations(cx).unwrap_or_default());
+    levels
+}
+
 /// The arm's facts as lines (`m ≠ 5`), for the variables the goal lists
-/// under the name the arm gives them.
-fn shown_facts(view: &crate::arm_display::View, context: &[Entry]) -> Vec<String> {
+/// under the name the arm gives them: a fact about one it doesn't show
+/// can't be used by name.
+fn shown_facts(facts: &[crate::arm_display::ArmFact], context: &[Entry]) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
-    for fact in &view.facts {
+    for fact in facts {
         let Some(entry) = context.iter().find(|e| e.level == fact.level) else {
             continue;
         };
@@ -1155,8 +1249,10 @@ fn known_char_proof(cx: &Ctx, ty: &Value) -> bool {
 /// replaced (a `match` on them, or `rewrite … at`, binds a new one:
 /// `cases::stale`) that neither the target nor a hypothesis listed
 /// mentions, so that a goal after several `match`es lists each hypothesis
-/// once, not every earlier version as `read✝` (SW-1000). How many were
-/// taken out. Those bound by a `λ` stay in `hidden`, for [`GoalSnapshot`].
+/// once, not every earlier version as `read✝` (SW-1000). How many of those
+/// taken out were proofs: a value's earlier copy, as `cases b` leaves of `b`,
+/// holds no fact the reader could miss. Those bound by a `λ` stay in
+/// `hidden`, for [`GoalSnapshot`].
 fn drop_superseded(
     cx: &Ctx,
     expected: &Value,
@@ -1186,15 +1282,20 @@ fn drop_superseded(
             None => return 0,
         }
     }
-    let before = context.len();
+    let mut proofs = 0;
     context.retain(|e| {
         let keep = !stale.contains(&e.level) || mentioned.contains(&e.level);
-        if !keep && e.value.is_none() && cx.lets[e.level].is_none() {
-            hidden.push((e.level, e.ty.clone()));
+        if !keep {
+            if crate::rewrite::is_proof_type(cx, &e.ty).unwrap_or(true) {
+                proofs += 1;
+            }
+            if e.value.is_none() && cx.lets[e.level].is_none() {
+                hidden.push((e.level, e.ty.clone()));
+            }
         }
         keep
     });
-    before - context.len()
+    proofs
 }
 
 /// Takes out of the goal's hypotheses the variables a pattern match's split
@@ -1692,6 +1793,40 @@ impl Elaborator {
             .collect()
     }
 
+    /// The unnamed guards' facts printed, each as written where it was bound,
+    /// as a hypothesis's type is.
+    fn print_guards(
+        &self,
+        scope: &GoalScope,
+        names: &[Name],
+        predicates: &[bool],
+        taken: Option<&TakenDisplay>,
+        guards: &Guards,
+    ) -> Vec<String> {
+        let g = &self.ev();
+        (guards.hidden.iter())
+            .filter(|(l, _)| guards.levels.contains(l))
+            .map(
+                |(l, ty)| match guards.written.iter().find(|(w, _)| w == l) {
+                    Some((_, term)) if *l <= names.len() => pretty::term_for_goal_in(
+                        g,
+                        scope,
+                        &names[..*l],
+                        &predicates[..(*l).min(predicates.len())],
+                        &taken_term(taken, g, term),
+                    ),
+                    _ => pretty::value_for_goal(
+                        g,
+                        scope,
+                        names,
+                        predicates,
+                        &taken_value(taken, g, ty),
+                    ),
+                },
+            )
+            .collect()
+    }
+
     /// `patterns` (one for each constructor of the type of the variable at
     /// `level`, in order) less the ones a hypothesis rules out: with `h: x =
     /// C …` in `context`, splitting `x` only has the case of `C`, since the
@@ -1817,6 +1952,7 @@ impl Elaborator {
                 proof: step.proof,
                 found: None,
                 locals: step.locals.clone(),
+                facts: step.facts.clone(),
                 declaration: None,
                 step: None,
                 steps: Vec::new(),
@@ -1881,15 +2017,24 @@ impl Elaborator {
     /// [`Elaborator::records_steps`] says so.
     pub(crate) fn note_step(&self, cx: &Ctx, note: StepNote) {
         let names = cx.shown_names(true);
-        let (mut context, mut hidden) = scope_entries(cx, &names, &cx.env, &cx.types);
-        drop_superseded(cx, &note.after, &mut context, &mut hidden);
-        let context = dependency_order(&cx.g(), cx.level(), context);
+        let guards = guard_levels(cx);
+        let Listed {
+            context, hidden, ..
+        } = listed(cx, &names, (&cx.env, &cx.types), &note.after, None, &guards);
+        let known = shown_facts(&crate::arm_display::facts(cx), &context);
+        let facts = Unnamed {
+            hidden,
+            guards,
+            written: cx.guard_written.clone(),
+            known,
+        };
         let proof = crate::rewrite::is_proof_type(cx, &note.after).unwrap_or(false);
         self.goals.borrow_mut().probe.steps.push(StepPending {
             note,
             proof,
             names,
             context,
+            facts,
             taken: cx.taken_display(),
         });
     }
@@ -1969,7 +2114,9 @@ impl Elaborator {
             return;
         }
         // At an arm, the goal as the arm is written (`crate::arm_display`).
-        let view = crate::arm_display::view(cx, ty).filter(|v| v.changed);
+        let view = crate::arm_display::view(cx, ty);
+        let known = view.as_ref().map_or(Vec::new(), |v| v.facts.clone());
+        let view = view.filter(|v| v.changed);
         let mut goals = self.goals.borrow_mut();
         let mut found = None;
         if let Some(p) = &mut goals.probe.pending {
@@ -1997,12 +2144,20 @@ impl Elaborator {
             None => (&cx.env[..], &cx.types[..]),
         };
         let ty = view.as_ref().and_then(|v| v.goal.as_ref()).unwrap_or(ty);
-        let (mut context, mut hidden) = scope_entries(cx, &names, env, types);
-        drop_superseded(cx, ty, &mut context, &mut hidden);
-        if let Some(v) = &view {
-            drop_split_leftovers(cx, ty, v.computed.as_ref(), &[], &mut context, &mut hidden);
-        }
-        let context = dependency_order(&cx.g(), cx.level(), context);
+        let guards = guard_levels(cx);
+        let computed = view.as_ref().and_then(|v| v.computed.as_ref());
+        // An arm as written keeps no cell for a guard's sake, as in
+        // `arm_goal`.
+        let keep: &[usize] = if view.is_some() { &[] } else { &guards };
+        let Listed {
+            context, hidden, ..
+        } = listed(cx, &names, (env, types), ty, computed, keep);
+        let facts = Unnamed {
+            hidden,
+            guards,
+            written: cx.guard_written.clone(),
+            known: shown_facts(&known, &context),
+        };
         goals.probe.pending = Some(ProbePending {
             span,
             ty: ty.clone(),
@@ -2011,6 +2166,7 @@ impl Elaborator {
             found,
             names,
             context,
+            facts,
             taken: cx.taken_display(),
         });
     }
@@ -2034,8 +2190,10 @@ impl Elaborator {
                     e: self,
                     span: s.note.head,
                 };
-                let predicates = self.predicate_flags(s.names.len(), &s.context, &[]);
+                let predicates = self.predicate_flags(s.names.len(), &s.context, &s.facts.hidden);
                 let taken = s.taken.as_ref();
+                let guards = s.facts.guards();
+                let guards = self.print_guards(&scope, &s.names, &predicates, taken, &guards);
                 let show = |v: &Value| {
                     pretty::value_for_goal(
                         g,
@@ -2080,6 +2238,7 @@ impl Elaborator {
                     after_written,
                     proof: s.proof,
                     locals,
+                    facts: fact_lines(&s.facts.known, &guards),
                     adds,
                     rule: s.note.rule.as_ref().map(show),
                     target: s.note.target.clone(),
@@ -2094,7 +2253,9 @@ impl Elaborator {
                 };
                 let taken = p.taken.as_ref();
                 let locals = self.print_hypotheses(&scope, &p.names, &p.context, taken);
-                let predicates = self.predicate_flags(p.names.len(), &p.context, &[]);
+                let predicates = self.predicate_flags(p.names.len(), &p.context, &p.facts.hidden);
+                let guards = p.facts.guards();
+                let guards = self.print_guards(&scope, &p.names, &predicates, taken, &guards);
                 let show = |v: &Value| {
                     pretty::value_for_goal(
                         g,
@@ -2122,6 +2283,7 @@ impl Elaborator {
                     proof: p.proof,
                     found,
                     locals,
+                    facts: fact_lines(&p.facts.known, &guards),
                     declaration: None,
                     step: None,
                     steps: Vec::new(),
@@ -2224,31 +2386,20 @@ impl Elaborator {
             None
         };
         let has_unknown = (self.goals.try_borrow()).is_ok_and(|g| g.unknown_shown.replace(false));
-        if let Some(a) = arm {
-            lines.extend(a.facts.iter().cloned());
-        }
-        let guards: Vec<String> = p
-            .hidden
-            .iter()
-            .filter(|(l, _)| p.guard_facts.contains(l))
-            .map(|(l, ty)| {
-                // As written where the fact was bound, as a hypothesis's
-                // type is, so that `_: P` and the lemma's `(h: P)` read alike.
-                match p.guard_written.iter().find(|(w, _)| w == l) {
-                    Some((_, term)) if *l <= p.names.len() => pretty::term_for_goal_in(
-                        g,
-                        &scope,
-                        &p.names[..*l],
-                        &predicates[..(*l).min(predicates.len())],
-                        &taken_term(taken, g, term),
-                    ),
-                    _ => show(ty),
-                }
-            })
-            .collect();
-        // Unnamed, so listed as `_: P`; the lemma below takes the bare types.
-        let listed_guards: Vec<String> = guards.iter().map(|g| format!("_: {g}")).collect();
-        lines.extend(listed_guards.iter().cloned());
+        // Bare types, as the lemma below takes them.
+        let guards = self.print_guards(
+            &scope,
+            &p.names,
+            &predicates,
+            taken,
+            &Guards {
+                hidden: &p.hidden,
+                levels: &p.guard_facts,
+                written: &p.guard_written,
+            },
+        );
+        let facts = fact_lines(arm.map_or(&[], |a| &a.facts), &guards);
+        lines.extend(facts.iter().cloned());
         lines.push(format!("⊢ {}", written.as_deref().unwrap_or(&target)));
         if let Some(written) = &written
             && let Some(computed) = computes_to_shown(&target)
@@ -2348,12 +2499,7 @@ impl Elaborator {
         diagnostic.detail_mut().goal = Some(GoalData {
             owner: p.owner.to_string(),
             hypotheses,
-            facts: arm
-                .map_or(&[][..], |a| a.facts.as_slice())
-                .iter()
-                .chain(&listed_guards)
-                .cloned()
-                .collect(),
+            facts,
             target,
             written,
             has_unknown,

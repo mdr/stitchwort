@@ -125,6 +125,8 @@ instance Text.instShow: Show Text := { toText = Text.toText, toSource = Show.quo
 
 instance Ordering.instShow: Show Ordering := Show.fromText Ordering.toText
 
+instance Builtin.UnitType.instShow: Show Builtin.UnitType := Show.fromText (_ => "()")
+
 instance List.instShow [auto show: Show a]: Show (List a) := Show.fromText (xs => Show.list (x => Show.toSource x) xs)
 
 instance Option.instShow [auto show: Show a]: Show (Option a) := Show.fromText (Option.showWith (x => Show.toSource x))

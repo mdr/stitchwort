@@ -45,9 +45,7 @@ expression: json
       }
     ],
     "message": "in `hole`",
-    "notes": [
-      "1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it"
-    ],
+    "notes": [],
     "range": [
       3,
       15,
@@ -91,9 +89,7 @@ expression: json
       }
     ],
     "message": "in `variable`",
-    "notes": [
-      "1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it"
-    ],
+    "notes": [],
     "range": [
       6,
       79,
@@ -148,9 +144,7 @@ expression: json
       }
     ],
     "message": "in `call`",
-    "notes": [
-      "1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it"
-    ],
+    "notes": [],
     "range": [
       11,
       19,

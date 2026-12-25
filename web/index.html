@@ -3691,9 +3691,12 @@ export def area: Shape -> Nat
   const goalRows = (answer) => [
     el("div", { className: "owner" }, `in ${answer.owner}`),
     ...(answer.context ?? []).flatMap((h) => hypothesis(h, false)),
+    ...factRows(answer.facts),
     el("div", { className: "target" }, `⊢ ${answer.goal}`),
     ...computesRow(answer.goalComputed),
   ];
+  // The facts without a name (`_: p n`), each a line the server wrote.
+  const factRows = (facts) => (facts ?? []).map((fact) => el("div", { className: "row" }, fact));
   // The `computes to` line under a goal or hypothesis shown as written
   // (D3522); none over 240 characters, too long to help (D3954).
   const computesRow = (computed) => {
@@ -3707,6 +3710,7 @@ export def area: Shape -> Nat
     const rows = [
       ...(where ? [el("div", { className: "owner" }, `in ${where}`)] : []),
       ...(answer.locals ?? []).flatMap((h) => hypothesis(h, added.has(h.name))),
+      ...factRows(answer.facts),
     ];
     const line = (cls, label, text) => el("div", { className: cls }, el("span", { className: "label" }, label), text);
     if (step) {
