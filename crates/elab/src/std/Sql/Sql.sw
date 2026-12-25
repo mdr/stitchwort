@@ -1172,8 +1172,9 @@ def Sql.Table.withUniqueAll [auto first: Sql.Stored a] [auto second: Sql.Stored 
 --| `CheckFails "bookings" "ends_after_start"`, on the model and on a real
 --| database alike, with nothing saved. So no theorem trusts the database for it.
 --| A saved row keeps the rule ([`Sql.Table.insertKeepsCheck`]), and every row
---| of the table does if every row did before ([`Sql.Table.Checked`]). The database's own check guards the table from
---| other programs, and is worth having too.
+--| of the table does if every row did before ([`Sql.Table.Checked`]). The
+--| database's own check guards the table from other programs, and is worth
+--| having too.
 --|
 --| **When.** A whole row (`insert`, `add`, `change`) is judged before anything
 --| is sent. A `set` gives some columns and leaves the others, so the rows it
