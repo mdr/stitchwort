@@ -852,7 +852,6 @@ fn theorem_name(decl: &Decl) -> Option<&str> {
     }
 }
 
-/// The last segment of a written name.
 /// [`crate::module::WALK_MARKER`]'s text.
 const WALK_REF: &str = "%walk";
 
@@ -863,14 +862,15 @@ fn is_walk_lemma(decl: &Decl) -> bool {
         if attrs.iter().any(|a| a.name.text == "walk" || a.name.text.starts_with("walk.")))
 }
 
+/// The last segment of a written name.
 fn last_segment(text: &str) -> &str {
     text.rsplit('.').next().unwrap_or(text)
 }
 
 /// The qualified names of the theorems, in `namespaces`, that end in
 /// `.{full}`: what a name in `only` may have left out. For a file with no
-/// namespace line, also those `full` ends in: `check --timings` calls its
-/// theorem `total` `Main.total`. At most three, sorted and without repeats.
+/// namespace line, also those `full` ends in: traces and run-time messages
+/// call its theorem `total` `Main.total`. At most three, sorted and without repeats.
 fn theorems_ending_with(namespaces: &[PlanNamespace], full: &str) -> Vec<String> {
     let ends = |long: &str, short: &str| {
         (long.strip_suffix(short)).is_some_and(|rest| rest.ends_with('.'))
@@ -885,6 +885,18 @@ fn theorems_ending_with(namespaces: &[PlanNamespace], full: &str) -> Vec<String>
     let mut found: Vec<String> = found.into_iter().collect();
     found.truncate(3);
     found
+}
+
+/// The one of `theorems` (full names) that `full` is likely a misspelling
+/// of: the nearest, if it is within what [`crate::scope::near_miss`] allows
+/// for the last part of the name. The parts before it are longer, and would
+/// allow two edits of a short name (`Day.foo`, `Day.bar`).
+pub fn nearest_theorem(theorems: impl Iterator<Item = String>, full: &str) -> Option<String> {
+    theorems
+        .map(|name| (crate::scope::edit_distance(&name, full), name))
+        .filter(|(distance, _)| crate::scope::near_miss(*distance, last_segment(full)))
+        .min()
+        .map(|(_, name)| name)
 }
 
 /// `did you mean`'s list: `` `a` ``, `` `a` or `b` ``, or
@@ -924,14 +936,15 @@ fn quoted_list(items: &[String]) -> String {
 /// ([`WALK_MARKER`]). This keeps every tagged lemma of the earlier
 /// namespaces, which is a superset of the ones the walk can see.
 ///
-/// `Err` says why a name in `only` isn't a theorem of a namespace pruned.
+/// `Err` says why each name in `only` that isn't a theorem of a namespace
+/// pruned isn't one.
 pub fn plan_theorems(
     namespaces: &[PlanNamespace],
     only: &[String],
-) -> Result<TheoremPlan, Vec<Diagnostic>> {
+) -> Result<TheoremPlan, Vec<NotATheorem>> {
     // Every name in `only` must be a theorem of a pruned namespace; each
     // that isn't is reported, so a batch with one bad name says so for all.
-    let errors: Vec<Diagnostic> = (only.iter())
+    let errors: Vec<NotATheorem> = (only.iter())
         .filter_map(|full| not_a_theorem(namespaces, full, "the namespaces being checked"))
         .collect();
     if !errors.is_empty() {
@@ -940,10 +953,28 @@ pub fn plan_theorems(
     Ok(plan_known_theorems(namespaces, only))
 }
 
+/// A name given to `--only` that isn't a theorem.
+pub struct NotATheorem {
+    /// The name, as given.
+    pub name: String,
+    /// Whether nothing of that name was found, rather than something else.
+    pub undeclared: bool,
+    pub error: Diagnostic,
+}
+
 /// Why `full`, named with `--only`, isn't a theorem of a pruned namespace of
 /// `namespaces`; `None` if it is one. `place` says where it was looked for.
-pub fn not_a_theorem(namespaces: &[PlanNamespace], full: &str, place: &str) -> Option<Diagnostic> {
-    let unknown = |message: String| Some(Diagnostic::error("E-UNKNOWN-THEOREM", message));
+pub fn not_a_theorem(namespaces: &[PlanNamespace], full: &str, place: &str) -> Option<NotATheorem> {
+    let because = |undeclared: bool, error: Diagnostic| {
+        Some(NotATheorem {
+            name: full.to_string(),
+            undeclared,
+            error,
+        })
+    };
+    let unknown = |undeclared: bool, message: String| {
+        because(undeclared, Diagnostic::error("E-UNKNOWN-THEOREM", message))
+    };
     let mut found: Option<(&str, bool, bool)> = None;
     for ns in namespaces {
         let Some(written) = ns.written(full) else {
@@ -964,20 +995,27 @@ pub fn not_a_theorem(namespaces: &[PlanNamespace], full: &str, place: &str) -> O
     match found {
         None => {
             if let Some(private) = proof_private_prefix(namespaces, full) {
-                return Some(private);
+                return because(false, private);
             }
             let mut message = format!("there's no theorem `{full}` in {place}");
-            let suggestions = theorems_ending_with(namespaces, full);
+            let mut suggestions = theorems_ending_with(namespaces, full);
+            if suggestions.is_empty() {
+                let theorems = namespaces.iter().flat_map(PlanNamespace::theorems);
+                suggestions.extend(nearest_theorem(theorems, full));
+            }
             if !suggestions.is_empty() {
                 message.push_str(&format!("; did you mean {}?", quoted_list(&suggestions)));
             }
-            unknown(message)
+            unknown(true, message)
         }
-        Some((_, _, false)) => unknown(format!("`{full}` is not a theorem")),
-        Some((ns, false, true)) => unknown(format!(
-            "theorem `{full}` is in namespace {ns}, which is only checked as what \
-             others use; name {ns} too"
-        )),
+        Some((_, _, false)) => unknown(false, format!("`{full}` is not a theorem")),
+        Some((ns, false, true)) => unknown(
+            false,
+            format!(
+                "theorem `{full}` is in namespace {ns}, which is only checked as what \
+                 others use; name {ns} too"
+            ),
+        ),
         Some((_, true, true)) => None,
     }
 }
