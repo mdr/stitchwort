@@ -849,7 +849,7 @@ test "two mechanics ask for the one waiting job at once: one gets it" :=
 
 Keep to two or three short requests, since the orders can be many: two requests of five writes each have 252.
 
-No more than 12 statements and transactions are played in all, unless you give `pieces`. All are answered one `way`, `Kept`, so give `(way := Reversed)` in a second test if the order of rows matters.
+No more than 12 statements and transactions are played in all, unless you give `pieces`. All are answered one `way`, `Kept`, so if the order of rows matters give `(ways := [Kept, Reversed])`: then each request is answered both ways, in every combination, which for two requests is four times the work.
 
 ## Something that runs out
 

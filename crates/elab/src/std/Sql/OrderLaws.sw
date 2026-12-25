@@ -1,6 +1,6 @@
 import Sql.Pieces (Last, Then, Stuck)
-import Sql.Turn (GoesOn)
-import Sql.Way (Kept)
+import Sql.Turn (Arrives, GoesOn)
+import Sql.Way (Kept, Reversed)
 
 -- That `Sql.everyOrder` leaves out no mixture, though it doesn't play every
 -- order. A file of its own, so that programs using `Sql` don't check this
@@ -390,14 +390,124 @@ theorem Sql.Mixture.memApart ∀ [auto same: DecEq db] (mixture: Sql.Mixture req
     backward = Sql.Mixture.endsInApart pieces mixture serve last
   }
 
+--| With one way there is one choice: every request is answered it.
+theorem Sql.arrivalsOne ∀ (way: Sql.Way) (requests: List request):
+    Sql.arrivals [way] requests = [requests.map (asked => Arrives asked way)] :=
+  match requests with
+    | [] => byComputing
+    | [_, ..later] => rewrite Sql.arrivalsOne way later
+
+--| What [`Sql.arrivals`] gives: the requests arriving with some list of
+--| ways, one for each request, all from among `ways`.
+theorem Sql.memArrivals ∀ (ways: List Sql.Way) (requests: List request) (turns: List (Sql.Turn request)):
+    turns ∈ Sql.arrivals ways requests
+      ↔ ∃ (given: List Sql.Way) => given.length = requests.length
+        ∧ given ⊆ ways
+        ∧ requests.zipWith given Arrives = turns :=
+  match requests with
+    | [] => {
+      forward = match
+        | Inl same => Witness [] (byComputing, (way none => none.impossible), same)
+        | Inr none => none.impossible,
+      backward = match
+        | Witness _ (_, _, same) => Inl same
+    }
+    | [asked, ..later] => {
+      forward = member =>
+        match List.memFlatMap.forward member with
+          | Witness way (Both among found) =>
+            match List.memMapElim _ _ _ found with
+              | Witness rest (Both there is) =>
+                match (Sql.memArrivals ways later rest).forward there with
+                  | Witness given (long, all, same) => Witness [way, ..given] (
+                    (rewrite long),
+                    (each =>
+                      match
+                        | Inl first => rewrite <- first then among
+                        | Inr more => all each more),
+                    (rewrite <- is, <- same)
+                  ),
+      backward = match
+        | Witness [] (long, _, _) =>
+          match long with
+            | ()
+        | Witness [way, ..given] (long, all, same) =>
+          let there :=
+            (Sql.memArrivals ways later (later.zipWith given Arrives)).backward
+              (Witness given ((arithmetic), (each more => all each (Inr more)), byComputing))
+          List.memFlatMap.backward
+            (Witness way
+              (Both
+                (all way (Inl byComputing))
+                (rewrite <- same then List.memMap _ _ there (turns => [Arrives asked way, ..turns]))))
+    }
+
 --| [`Sql.everyOrder`] gives what every order comes to: a mixture is among
 --| what it gives exactly when some order of the requests' pieces, of all
---| there are, ends in it.
+--| there are, ends in it. This is with every request answered the one `way`;
+--| [`Sql.memEveryOrderWays`] is for more.
 theorem Sql.memEveryOrder ∀ [auto same: DecEq db] (serve: request → () → {Sql db} a) (start: db)
     (requests: List request) (way: Sql.Way) (pieces: Nat) (last: Sql.Mixture request db a):
     last ∈ Sql.everyOrder serve start requests (way := way) (pieces := pieces)
       ↔ last ∈ (Sql.mixed serve start (requests.map (asked => Sql.Turn.Arrives asked way))).ends serve pieces :=
-  Sql.Mixture.memApart _ serve pieces last
+  rewrite Sql.arrivalsOne, List.appendNil then Sql.Mixture.memApart _ serve pieces last
+
+--| [`Sql.memEveryOrder`] where `ways` are given: a mixture is among what
+--| [`Sql.everyOrder`] gives exactly when, for some ways `given` from among
+--| `ways`, one for each request, alike or not, some order of the pieces
+--| ends in it.
+theorem Sql.memEveryOrderWays ∀ [auto same: DecEq db] (serve: request → () → {Sql db} a) (start: db)
+    (requests: List request) (ways: List Sql.Way) (pieces: Nat) (last: Sql.Mixture request db a):
+    last ∈ Sql.everyOrder serve start requests (ways := ways) (pieces := pieces)
+      ↔ ∃ (given: List Sql.Way) => given.length = requests.length
+        ∧ given ⊆ ways
+        ∧ last ∈ (Sql.mixed serve start (requests.zipWith given Arrives)).ends serve pieces :=
+  {
+    forward = member =>
+      match List.memFlatMap.forward member with
+        | Witness arrived (Both among found) =>
+          match (Sql.memArrivals ways requests arrived).forward among with
+            | Witness given (long, all, same) =>
+              Witness given (long, all, (rewrite same then (Sql.Mixture.memApart _ serve pieces last).forward found)),
+    backward = match
+      | Witness given (long, all, found) =>
+        List.memFlatMap.backward
+          (Witness _
+            (Both
+              ((Sql.memArrivals ways requests _).backward (Witness given (long, all, byComputing)))
+              ((Sql.Mixture.memApart _ serve pieces last).backward found)))
+  }
+
+--| For this library's tests: begins the first row it is given, which is to
+--| add a row 10 above it, unless some row is begun. The read and the write
+--| are apart, which is the mistake.
+@[allow "split-transaction"] -- the tests below are about what it gets wrong
+def Sql.Example.begin (): {Sql (List Sql.Example.Pair), Fail} () :=
+  let rows := Sql.Example.table.all.fetch
+  if rows.any (row => row.a > 10) then ()
+  else
+    match rows with
+      | [first, .._] => Sql.Example.add (first.a + 10)
+      | [] => ()
+
+test "Sql.everyOrder: that two requests begin two rows is found only where their reads come in two orders" :=
+  let begun: List Sql.Way → List Nat := ways =>
+    Sql.everyOrder
+      (_ => () => (Fail.toResult Sql.Example.begin).isOk)
+      [{ a = 1, b = None }, { a = 2, b = None }]
+      ["Ada", "Bob"]
+      (ways := ways)
+      |> .map (after => (after.now.filter (row => row.a > 10)).length)
+  begun [Kept] == [1, 1, 1, 1] ∧ begun [Reversed] == [1, 1, 1, 1] ∧ (begun [Kept, Reversed]).maximum == Some 2
+
+test "Sql.everyOrder: with no ways given, each request is answered `way`" :=
+  let begun: List (Sql.Mixture Nat (List Sql.Example.Pair) Bool) → List (List Nat) := .map (after => after.now.map .a)
+  let serve: Nat → () → {Sql (List Sql.Example.Pair)} Bool := _ => () => (Fail.toResult Sql.Example.begin).isOk
+  let start: List Sql.Example.Pair := [{ a = 1, b = None }, { a = 2, b = None }]
+  begun (Sql.everyOrder serve start [1, 2]) == begun (Sql.everyOrder serve start [1, 2] (ways := [Kept]))
+    ∧ begun (Sql.everyOrder serve start [1, 2] (way := Reversed))
+      == begun (Sql.everyOrder serve start [1, 2] (ways := [Reversed]))
+    ∧ begun (Sql.everyOrder serve start [1, 2]) ≠ begun (Sql.everyOrder serve start [1, 2] (way := Reversed))
 
 test "Sql.everyOrder: two requests that read twice are played in 2 orders of 6, and two that add in all 6" :=
   let counts: (Nat → () → {Sql (List Sql.Example.Pair)} Nat) → (Nat, Nat) := serve =>
