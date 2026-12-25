@@ -346,6 +346,12 @@ def Sql.Mixture.apart [auto same: DecEq db] (mixture: Sql.Mixture request db a)
         if Sql.Mixture.repeats before place quiet then []
         else after.apart serve (quiet.map (ends => (place, ends))) rest)
 
+--| The requests arriving, in the order given, each answered one of `ways`:
+--| a list of turns for each choice of a way for every request.
+def Sql.arrivals (ways: List Sql.Way): (requests: List request) → List (List (Sql.Turn request))
+  | [] => [[]]
+  | [asked, ..later] => [for way in ways, turns in Sql.arrivals ways later => [Arrives asked way, ..turns]]
+
 --| What can come of these requests when they arrive at once, on the model: a
 --| mixture for everything that the orders in which their pieces can fall
 --| between one another can come to. A piece is one operation or one whole
@@ -379,11 +385,25 @@ def Sql.Mixture.apart [auto same: DecEq db] (mixture: Sql.Mixture request db a)
 --| does for a request, as for [`Sql.mixed`]; `answered` has each request with
 --| its answer, the latest first.
 --|
---| **Every order of the pieces, one `way`.** Every request is answered the
---| same `way`, which is [`Sql.Way.Kept`] unless you give one. The rows that a
---| database may give in another order, and the numbers it may make, are not
---| tried: run the test with [`Sql.Way.Reversed`] too, or prove
---| [`Sql.keeps`], which is about every way.
+--| **Every order of the pieces, but only the ways you give.** A
+--| [`Sql.Way`] says in which order a request's reads give their rows, and
+--| which numbers its adds get. Each request is answered each of `ways`, in
+--| every combination with the others'; if you give none, every request is
+--| answered `way`, which is [`Sql.Way.Kept`] unless you say. So where the
+--| order of rows matters, give both:
+--|
+--|     Sql.everyOrder asked hall ["Ada", "Bob"] (ways := [Kept, Reversed])
+--|
+--| Then Ada's reads may give a table's rows in one order and Bob's in the
+--| other. Two requests that each take the first free seat they are shown
+--| choose the same one while both are answered alike, and may choose two
+--| when they aren't.
+--|
+--| Not tried is any way that isn't among `ways`. With `Kept` and
+--| `Reversed` no read has a middle row first, and one request's reads all
+--| go the same way round; for more, give ways with `orders` or `numbers` of
+--| their own, such as `{ Kept | orders = [[1]] }`. A proof of
+--| [`Sql.keeps`] is about every way.
 --|
 --| Of the orders of the pieces none is left out ([`Sql.memEveryOrder`]),
 --| though not every one is played. Where two requests' pieces come next to one
@@ -397,13 +417,16 @@ def Sql.Mixture.apart [auto same: DecEq db] (mixture: Sql.Mixture request db a)
 --| Still, the orders can be many: two requests of 3 pieces have up to 20,
 --| two of 5 up to 252, three of 3 up to 1680, all of them where every piece
 --| is a write. Where each reads twice and then writes, two requests have 6
---| and three have 108. Keep to two or three short requests. No more than
---| `pieces` pieces are done in all; a mixture with requests still `open`
---| needed more.
+--| and three have 108. Each choice of `ways` plays them again: with
+--| `[Kept, Reversed]` two requests of 3 writes are played 80 times (4
+--| choices), and three of 3 are played 13,440 times (8 choices), which take
+--| a second or two when a request does little else. If that is too long,
+--| play fewer requests, or give one `way`. No more than `pieces` pieces are
+--| done in all; a mixture with requests still `open` needed more.
 --|
 --| A model's type has the `DecEq` this asks for unless a field of it holds
 --| functions; [`Sql.Mixture.ends`], which plays every order, asks for none.
 def Sql.everyOrder [auto same: DecEq db] (serve: request → () → {Sql db} a) (start: db) (requests: List request)
-    (way: Sql.Way := Kept) (pieces: Nat := 12):
+    (way: Sql.Way := Kept) (ways: List Sql.Way := [way]) (pieces: Nat := 12):
     List (Sql.Mixture request db a) :=
-  (Sql.mixed serve start (requests.map (asked => Arrives asked way))).apart serve None pieces
+  (Sql.arrivals ways requests).flatMap (arrived => (Sql.mixed serve start arrived).apart serve None pieces)
