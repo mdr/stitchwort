@@ -530,7 +530,38 @@ fn close_at(
 pub(crate) fn check_rewrite(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let _scope = stitchwort_core::open_counts::scope("rewrite");
     crate::queue::tactic_or_wait(cx, expr, expected, rewrite_goal)
-        .map_err(|d| resource_in_rewrite(d, expr))
+        .map_err(|d| note_tuple_part(resource_in_rewrite(d, expr), expr))
+}
+
+/// `(rewrite fact, ())` where the `()` was meant as the tuple's next part:
+/// after a `rewrite` the comma starts another rule. Said where such a rule
+/// can't be one, because it proves no equation or nothing says what it
+/// proves (`byComputing`).
+fn note_tuple_part(d: Diagnostic, expr: &Expr) -> Diagnostic {
+    let Expr::Rewrite {
+        rules,
+        target: None,
+        body: None,
+        repeatedly: None,
+        bracketed: true,
+        ..
+    } = expr
+    else {
+        return d;
+    };
+    let at_later_rule = d.labels.first().is_some_and(|label| {
+        rules
+            .iter()
+            .skip(1)
+            .any(|rule| rule.proof.span() == label.span)
+    });
+    if !at_later_rule || !matches!(d.kind, Kind::RewriteNotEquation | Kind::CannotInfer) {
+        return d;
+    }
+    d.with_note(
+        "in `(rewrite p, q)`, `q` is another rule of the `rewrite`: if it is meant as a part of \
+         a tuple, put the `rewrite` in brackets of its own, `((rewrite p), q)`",
+    )
 }
 
 /// [`check_rewrite`]'s rewrite itself, retried without the partial unfold
@@ -1483,6 +1514,7 @@ fn elaborate_rule_proof(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Resul
         }
         let mut diagnostic =
             Diagnostic::error("E-REWRITE-RULE", "`rewrite` needs a proof of an equation")
+                .with_kind(Kind::RewriteNotEquation)
                 .with_label(
                     rule.proof.span(),
                     format!(

@@ -1835,13 +1835,25 @@ pub(crate) fn check_value(
             | Expr::Facts(..)
             | Expr::Ring { .. }
     ) && !matches!(expected, Value::Pi(_, icit, ..) if icit.is_implicit());
+    let checked = std::ptr::from_ref(expr) as usize;
+    let outer_checked = cx.e.decl.call_checked.replace(checked);
+    let mark = cx.mark();
     let result = if tactic {
         tactic_against(cx, expr, expected, named)
     } else {
         check_value_against(cx, expr, expected, named)
     };
+    cx.e.decl.call_checked.set(outer_checked);
     *cx.e.decl.written_expected.borrow_mut() = outer;
-    result
+    match result {
+        Err(e) if crate::left_out::may_explain(expr) => Err(crate::left_out::explained(
+            cx,
+            (expr, mark),
+            e,
+            |cx, call| crate::left_out::check_whole(cx, call, expected, named),
+        )),
+        result => result,
+    }
 }
 
 /// The lints [`check_value_against`] notes from the expected type: a list
@@ -2301,7 +2313,10 @@ fn tuple_not_pair(cx: &mut Ctx, tuple: &Expr, expected: &Value) -> Result<Diagno
     )
     .with_label(tuple.span(), "this tuple");
     let parts = parts_of_tuple(tuple);
-    let note = if library_record(cx, expected) && !parts_make_record(cx, &parts, expected)? {
+    let record_only = library_record(cx, expected) && !parts_make_record(cx, &parts, expected)?;
+    let note = if list_type(cx, expected) {
+        Some("a list is written in square brackets, `[…]`".to_string())
+    } else if record_only || written_as_literal(cx, expected) {
         Some(format!(
             "one value is expected here, and this tuple gives {}",
             parts.len()
@@ -2313,6 +2328,21 @@ fn tuple_not_pair(cx: &mut Ctx, tuple: &Expr, expected: &Value) -> Result<Diagno
         e = e.with_note(note);
     }
     Ok(e)
+}
+
+/// Whether `ty` is a `List`.
+fn list_type(cx: &Ctx, ty: &Value) -> bool {
+    matches!(ty, Value::Data(d, _) if cx.g().env.registry().is_data(Builtin::List, *d))
+}
+
+/// Whether the values of `ty` are written as literals, a number, a text or
+/// a character: nobody writes one with its constructors.
+fn written_as_literal(cx: &Ctx, ty: &Value) -> bool {
+    use Builtin::{Char, Float, Int, Nat, Rat, SafeInt, SafeNat, Text};
+    let g = cx.g();
+    matches!(ty, Value::Data(d, _) if [Nat, Int, SafeNat, SafeInt, Rat, Float, Text, Char]
+        .into_iter()
+        .any(|literal| g.env.registry().is_data(literal, *d)))
 }
 
 /// The parts of a tuple as written: `(a, b, c)` is `(a, (b, c))`.

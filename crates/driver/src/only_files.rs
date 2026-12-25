@@ -2,7 +2,9 @@
 //! left unchecked, as [`crate::project::Target::Theorems`] is for a project's
 //! namespaces.
 
-use stitchwort_elab::project::{PlanNamespace, TheoremPlan, not_a_theorem, plan_known_theorems};
+use stitchwort_elab::project::{
+    NotATheorem, PlanNamespace, TheoremPlan, not_a_theorem, plan_known_theorems,
+};
 use stitchwort_syntax::ast::Module;
 use stitchwort_syntax::{Diagnostic, SourceMap, parse_module_recovering};
 
@@ -54,7 +56,7 @@ pub fn plan_files(
         });
         if let Some(file) = failed {
             unparsed[file] = true;
-        } else if let Some(mut error) = not_a_theorem(&plans, full, &place) {
+        } else if let Some(NotATheorem { mut error, .. }) = not_a_theorem(&plans, full, &place) {
             let prefix = format!("{full}.");
             if let Some(example) = (plans.iter())
                 .flat_map(PlanNamespace::theorems)

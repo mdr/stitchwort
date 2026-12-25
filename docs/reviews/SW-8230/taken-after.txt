@@ -5,49 +5,84 @@
   refused to start: stop: jobs: the constraint one_bike: EXCLUDE USING btree (bike WITH =)
   refused to start:   the model doesn't know this rule: it saves rows the database refuses. Either keep the rule in a transaction that reads before it writes, prove it with `Sql.keeps`, and drop the constraint; or accept this line by name (`accepted`), and then a write the constraint refuses fails (a 500) and saves nothing
   refused to start: note: the schema names no migrations: whether all have run was not checked
+  refused to start: to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+  refused to start:   (accepted := ["jobs: the constraint one_bike: EXCLUDE USING btree (bike WITH =)"])
 == the same, its stop accepted by name
   note: accepted: jobs: the constraint one_bike: EXCLUDE USING btree (bike WITH =)
   note: the schema names no migrations: whether all have run was not checked
   PostgreSQL: Fail, the database failed inside a transaction, and nothing of it was saved: a new row of jobs was refused by a rule of the database's that the program doesn't declare, for no row there shares a declared key with it (the unique and exclusion constraints on it are jobs_pkey, one_bike). Declare a unique column with `withUnique`; keep any other rule in a transaction that reads before it writes, and drop it from the database; the model: saved
 == a unique index the schema doesn't say
   refused to start: stop: jobs: the database keeps (bike) unique, and the schema doesn't say so: a row the model saves would be refused
+  refused to start:   if the database was changed by hand, undo that; else write the change as a migration, run it, and make the schema file again, and give the table value `.withUnique`
   refused to start: note: the schema names no migrations: whether all have run was not checked
+  refused to start: to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+  refused to start:   (accepted := ["jobs: the database keeps (bike) unique, and the schema doesn't say so: a row the model saves would be refused"])
 == a unique column in the schema, not in the table value, which is given
   refused to start: stop: jobs (bike) is unique in the schema and not here
+  refused to start:   change the table value to say what the schema says, or the schema by a migration
+  refused to start: to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+  refused to start:   (accepted := ["jobs (bike) is unique in the schema and not here"])
 == the same, with no tables given
   note: the program's tables were not compared with the schema, so a renamed column is only found by the first request that uses it, and a unique column that a table value leaves out when an insert it refuses fails: give them to `Sql.overPostgres`, as `tables := [Jobs.table.described, …]`
   note: the schema names no migrations: whether all have run was not checked
   PostgreSQL: Fail, the database failed inside a transaction, and nothing of it was saved: a new row of jobs was refused by a rule of the database's that the program doesn't declare, for no row there shares a declared key with it (the unique and exclusion constraints on it are jobs_pkey, one_bike). Declare a unique column with `withUnique`; keep any other rule in a transaction that reads before it writes, and drop it from the database; the model: saved
 == a unique index on an expression
   refused to start: stop: jobs: the unique index one_bike is partial or over an expression
+  refused to start:   the model can't say this rule: it saves rows the database refuses. Either keep the rule in a transaction that reads before it writes, and drop the index; or accept this line, and then a write the index refuses fails (a 500) and saves nothing
   refused to start: note: the schema names no migrations: whether all have run was not checked
+  refused to start: to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+  refused to start:   (accepted := ["jobs: the unique index one_bike is partial or over an expression"])
 == a partial unique index
   refused to start: stop: jobs: the unique index one_bike is partial or over an expression
+  refused to start:   the model can't say this rule: it saves rows the database refuses. Either keep the rule in a transaction that reads before it writes, and drop the index; or accept this line, and then a write the index refuses fails (a 500) and saves nothing
   refused to start: note: the schema names no migrations: whether all have run was not checked
+  refused to start: to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+  refused to start:   (accepted := ["jobs: the unique index one_bike is partial or over an expression"])
 == an invalid unique index
   psql: ERROR:  could not create unique index "one_bike"
   psql: DETAIL:  Key (bike)=(x) is duplicated.
   refused to start: stop: jobs: the unique index one_bike is invalid (a build that failed): drop it and make it again
   refused to start: note: the schema names no migrations: whether all have run was not checked
+  refused to start: to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+  refused to start:   (accepted := ["jobs: the unique index one_bike is invalid (a build that failed): drop it and make it again"])
 == a unique column, nulls not distinct
   refused to start: stop: jobs: the unique index jobs_owner_key is `nulls not distinct`, where the library's model lets nulls repeat
+  refused to start:   make it again without `nulls not distinct`; or accept this line, and then a second null fails (a 500) and saves nothing
   refused to start: note: the schema names no migrations: whether all have run was not checked
+  refused to start: to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+  refused to start:   (accepted := ["jobs: the unique index jobs_owner_key is `nulls not distinct`, where the library's model lets nulls repeat"])
 == a unique index under a collation that takes RED for red
   refused to start: stop: jobs: the unique index one_bike compares by the collation nocase, which is nondeterministic: it takes texts for equal that the model holds apart, so it refuses rows the model saves
+  refused to start:   make the index again with a deterministic collation (`collate "C"`)
   refused to start: note: the schema names no migrations: whether all have run was not checked
+  refused to start: to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+  refused to start:   (accepted := ["jobs: the unique index one_bike compares by the collation nocase, which is nondeterministic: it takes texts for equal that the model holds apart, so it refuses rows the model saves"])
 == a unique index on the bike that includes the owner, read as a key of both
   refused to start: stop: jobs: the schema says (bike, owner) is unique, and the database doesn't keep it so: a second row the model refuses would be saved
+  refused to start:   if the database was changed by hand, undo that; else write the change as a migration, run it, and make the schema file again
   refused to start: stop: jobs: the database keeps (bike) unique, and the schema doesn't say so: a row the model saves would be refused
+  refused to start:   if the database was changed by hand, undo that; else write the change as a migration, run it, and make the schema file again, and give the table value `.withUnique`
   refused to start: note: the schema names no migrations: whether all have run was not checked
+  refused to start: to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+  refused to start:   (accepted := ["jobs: the schema says (bike, owner) is unique, and the database doesn't keep it so: a second row the model refuses would be saved", "jobs: the database keeps (bike) unique, and the schema doesn't say so: a row the model saves would be refused"])
 == a trigger that drops the row
   refused to start: stop: jobs: the trigger quiet
+  refused to start:   the model doesn't know what it does: a trigger can refuse a write, change or drop the row, or write other rows. Either do its work in the program and drop it; or, if it only writes tables the program doesn't know (an audit, say), accept this line by name (`accepted`)
   refused to start: note: the schema names no migrations: whether all have run was not checked
+  refused to start: to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+  refused to start:   (accepted := ["jobs: the trigger quiet"])
 == a rule that drops the row
   refused to start: stop: jobs: the rule quiet
+  refused to start:   a rule puts other statements in the place of the library's: a write said to be saved may have done something else, or nothing. Do its work in the program, and `drop rule quiet on jobs`
   refused to start: note: the schema names no migrations: whether all have run was not checked
+  refused to start: to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+  refused to start:   (accepted := ["jobs: the rule quiet"])
 == a deferrable unique constraint
   refused to start: stop: jobs: the constraint jobs_bike_key is deferrable
+  refused to start:   it may be judged only when the transaction is committed, too late for the program to be told of a clash. `alter table jobs alter constraint jobs_bike_key not deferrable` for a reference; make any other again without `deferrable`
   refused to start: note: the schema names no migrations: whether all have run was not checked
+  refused to start: to start all the same, and take on yourself what each stop says, give `Sql.overPostgres` this:
+  refused to start:   (accepted := ["jobs: the constraint jobs_bike_key is deferrable"])
 == numbers the database makes, behind the rows (a restore, or a number given by hand)
   note: the program's tables were not compared with the schema, so a renamed column is only found by the first request that uses it, and a unique column that a table value leaves out when an insert it refuses fails: give them to `Sql.overPostgres`, as `tables := [Jobs.table.described, …]`
   note: the schema names no migrations: whether all have run was not checked

@@ -106,6 +106,7 @@ fn goal_of(session: &Session, id: DefId) -> Option<FoundGoal> {
         span: (0, 0),
         file: None,
         data: GoalData {
+            owner: String::new(),
             hypotheses,
             facts: Vec::new(),
             target,

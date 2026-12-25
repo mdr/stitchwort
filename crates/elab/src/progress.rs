@@ -18,9 +18,10 @@
 //! while the kernel holds it; a definition made during the check (an inner
 //! `match`'s function) isn't in it and isn't named.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::rc::Rc;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::ThreadId;
 
 use stitchwort_core::budget::{Budget, PROGRESS_FIRST, Progress, with_commas};
@@ -79,7 +80,11 @@ pub struct Found {
     /// Those of `errors` that the report at the end has too, whatever else
     /// the check finds: not one that only says something else failed, which
     /// is left out beside that failure.
-    lasting: Vec<(RecordedSources, Diagnostic)>,
+    /// Each with the namespaces that must have passed first
+    /// ([`InReport::OncePassed`]).
+    lasting: Vec<(RecordedSources, Diagnostic, Arc<[String]>)>,
+    /// The namespaces that passed ([`note_passed`]).
+    passed: BTreeSet<String>,
     /// The namespaces checked to their end, by name, with what each has to
     /// report besides errors: warnings, lints and open goals.
     pub finished: Vec<(String, RecordedSources, Vec<Diagnostic>)>,
@@ -88,6 +93,7 @@ pub struct Found {
 static FOUND: Mutex<Found> = Mutex::new(Found {
     errors: Vec::new(),
     lasting: Vec::new(),
+    passed: BTreeSet::new(),
     finished: Vec::new(),
 });
 
@@ -116,30 +122,59 @@ pub fn note_errors<'d>(
     if !errors.is_empty() {
         let sources = stitchwort_syntax::recorded_sources();
         let mut found = found();
-        if !LEFT_OUT.get() {
-            let lasting = errors.iter().filter(|d| lasts(d));
-            (found.lasting).extend(lasting.map(|d| (sources.clone(), d.clone())));
+        // Running out may depend on what the session did before, so only the
+        // check that reports says it.
+        let (after, resources) = match IN_REPORT.with_borrow(Clone::clone) {
+            InReport::Yes => (Some(Arc::default()), true),
+            InReport::OncePassed(after) => (Some(after), false),
+            InReport::No => (None, false),
+        };
+        if let Some(after) = after {
+            let lasting = (errors.iter())
+                .filter(|d| lasts(d) && (resources || !matches!(d.kind, Kind::Resource(_))));
+            (found.lasting).extend(lasting.map(|d| (sources.clone(), d.clone(), after.clone())));
         }
         found.errors.push((sources, errors));
     }
 }
 
-thread_local! {
-    /// Whether the report leaves out the errors of what this thread checks.
-    static LEFT_OUT: Cell<bool> = const { Cell::new(false) };
+/// Whether the report has the errors that the check of a namespace finds
+/// ([`each_lasting_error`]).
+#[derive(Clone, Default)]
+pub enum InReport {
+    /// This check is the one that reports, after all the namespace uses.
+    #[default]
+    Yes,
+    No,
+    /// Another check reports, and finds the same if these namespaces, all
+    /// that it uses, pass. If one fails, what an error here rests on may
+    /// have failed, and the report then says that instead.
+    OncePassed(Arc<[String]>),
 }
 
-/// Runs `check`, the check of a namespace whose errors the report leaves
-/// out if `left_out`: none of them is lasting ([`each_lasting_error`]).
-pub fn leaving_out<T>(left_out: bool, check: impl FnOnce() -> T) -> T {
-    struct Restore(bool);
+thread_local! {
+    /// Of what this thread checks.
+    static IN_REPORT: RefCell<InReport> = const { RefCell::new(InReport::Yes) };
+}
+
+/// Runs `check`, the check of a namespace.
+pub fn reported<T>(in_report: InReport, check: impl FnOnce() -> T) -> T {
+    struct Restore(InReport);
     impl Drop for Restore {
         fn drop(&mut self) {
-            LEFT_OUT.set(self.0);
+            IN_REPORT.set(std::mem::take(&mut self.0));
         }
     }
-    let _restore = Restore(LEFT_OUT.replace(left_out));
+    let _restore = Restore(IN_REPORT.replace(in_report));
     check()
+}
+
+/// Notes that the namespaces `names` have each been checked whole and have
+/// nothing to fix ([`InReport::OncePassed`]).
+pub fn note_passed<'n>(names: impl IntoIterator<Item = &'n String>) {
+    if SINK.get().is_some() {
+        found().passed.extend(names.into_iter().cloned());
+    }
 }
 
 /// Calls `see` with each error noted and not reported yet that the report
@@ -148,8 +183,11 @@ pub fn leaving_out<T>(left_out: bool, check: impl FnOnce() -> T) -> T {
 /// the middle of the report. One error may come twice ([`Found::errors`]),
 /// and comes again at every call.
 pub fn each_lasting_error(mut see: impl FnMut(&RecordedSources, &Diagnostic)) {
-    for (sources, error) in &found().lasting {
-        see(sources, error);
+    let found = found();
+    for (sources, error, after) in &found.lasting {
+        if after.iter().all(|name| found.passed.contains(name)) {
+            see(sources, error);
+        }
     }
 }
 

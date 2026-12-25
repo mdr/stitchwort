@@ -418,6 +418,8 @@ note. So:
 | Key, unique constraint or reference on one side only | the model and the database refuse different writes | stop |
 | An extra column that must be given and has no default | every insert is refused | stop |
 | On a schema table: trigger, rule, row security, a reference that cascades or sets null, a deferrable or exclusion constraint, a reference over several columns, a unique index that is partial, over an expression, `nulls not distinct` or invalid | rows change or hide, or a write is refused, where the model doesn't | stop |
+| A table that inherits from a schema table, in the schema or not (SW-8277); a partition is not one | a read of the parent gives the child's rows too, and no key holds across the two | stop |
+| A reference from a table the schema doesn't have; an extra column that is generated, or of a domain that may refuse what an insert gives it (SW-8277) | a write or a delete it refuses fails aloud | note |
 | A migration of the program's not run (named by file); a recorded file changed or gone (the database is ahead) | the schema is not the one the program was checked against | stop |
 | An extra table, view or other relation | the library never names it | note |
 | An extra column that may be null or has a default | every statement names its columns | note |
@@ -431,11 +433,14 @@ one stops, because the model's bounds (`CantHold`) are the kind's.
 A stop the author accepts is passed only by naming it word for word:
 `report.allowing ["parcels: the trigger parcels_touch"]`, which moves
 it to the notes as `accepted: …`. There is no switch that passes a whole
-class.
+class. A stop's first line is its name; the lines under it say why and
+what can be done, and a service that doesn't start ends its report with
+the whole `(accepted := […])` to paste (SW-8309).
 
 **Cost.** One round trip: the five catalogue queries of `Sql.Migrate`,
-four more (rules, row security, defaults and generation, whether the
-record of migrations is there), in one
+five more (rules, row security, defaults and generation, whether the
+record of migrations is there, and what stands beside the schema's
+tables), in one
 write. A second reads the record, when the schema names its migrations and the
 database keeps one. For a schema that names none it is one, and the
 report notes that they were not compared. On the parcels' schema (three
@@ -464,8 +469,8 @@ name is not found".
 handler's doing, and that no other program breaks the rule (item 4)
 can't be seen in a catalogue. A trigger on a table outside the schema
 can still write a table inside it: it is not looked for. Only the
-schema `public` is read; inheritance children and the server's
-`search_path` are not looked at.
+schema `public` is read, but a reference or a child from another schema
+is found; the server's `search_path` is not looked at.
 
 ### The program's tables, compared at the start too (SW-8138)
 
@@ -752,13 +757,17 @@ Every result type has `read: List Sql.Cell → Result row Sql.Unread`, as
   row twice (`Sql.Ordered Depot Parcel Parcel`: what is ordered, and
   what is answered). What is sent is the same text as before.
 - `Sql.Choice row out` is a `Sql.Shape` with each value's SQL: `{
-  columns: List Text, shape: Sql.Shape row out }`, begun with
+  columns, shape: Sql.Shape row out }`, begun with
   `Sql.Choice.of make` and given values with `.with expr`, as a table's
   shape is begun with `Sql.Shape.of make` and given columns with
   `.with column`. `Sql.Shape` itself is unchanged. `Sql.Expr row a` is
-  `{ text, column }`: a `Sql.Column` of the row (for a join's side, of
+  `{ said, column }`: a `Sql.Column` of the row (for a join's side, of
   the pair) with the SQL that names it, so one reader and one law
-  serve a table's columns and chosen ones.
+  serve a table's columns and chosen ones. The SQL is a function of how
+  the statement writes a field's column (`Sql.From`'s `naming`), since
+  the field `due` is `"due"` of a table's row and `left.due` is
+  `"l"."due"` of a join's; so are a `Sql.Choice`'s `columns`, and the
+  `said` of a `Sql.Order` and a `Sql.Total` (SW-8307).
 - A total keeps the stored type its cell is read by (`stored`), in
   place of a reading function, so the law of a stored type is a total's
   too.
@@ -927,7 +936,7 @@ again, so a database put right heals the service without a restart. The
 first connection's notes go to the program through `notes`, a function
 the caller may give (the example prints them); a later connection's notes
 are dropped, since the handler has no way to say them where no operation
-asked. The check is one statement and one write of nine catalogue
+asked. The check is one statement and one write of ten catalogue
 queries. So the worst a request waits when it has to connect is
 `connectWithin` twice (connecting, signing in; 5 s each) and `replyWithin`
 twice (the two answers; 30 s each) against a server that accepts and then

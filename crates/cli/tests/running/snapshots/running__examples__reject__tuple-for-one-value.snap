@@ -1,0 +1,49 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: expected `Text`, but a tuple builds a pair or a proof of `∧` or `∃`
+    ╭─[ reject/tuple-for-one-value.sw:10:19 ]
+    │
+ 10 │ def text: Text := ("a", "b")
+    │                   ─────┬────  
+    │                        ╰────── this tuple
+    │ 
+    │ Note: one value is expected here, and this tuple gives 2
+────╯
+[E-TYPE-MISMATCH] Error: expected `Nat`, but a tuple builds a pair or a proof of `∧` or `∃`
+    ╭─[ reject/tuple-for-one-value.sw:12:20 ]
+    │
+ 12 │ def number: Nat := (1, 2, 3)
+    │                    ────┬────  
+    │                        ╰────── this tuple
+    │ 
+    │ Note: one value is expected here, and this tuple gives 3
+────╯
+[E-TYPE-MISMATCH] Error: expected `List Nat`, but a tuple builds a pair or a proof of `∧` or `∃`
+    ╭─[ reject/tuple-for-one-value.sw:14:23 ]
+    │
+ 14 │ def list: List Nat := (1, 2)
+    │                       ───┬──  
+    │                          ╰──── this tuple
+    │ 
+    │ Note: a list is written in square brackets, `[…]`
+────╯
+[E-TYPE-MISMATCH] Error: expected `Colour`, but a tuple builds a pair or a proof of `∧` or `∃`
+    ╭─[ reject/tuple-for-one-value.sw:16:23 ]
+    │
+ 16 │ def colour: Colour := (1, 2)
+    │                       ───┬──  
+    │                          ╰──── this tuple
+    │ 
+    │ Note: `Colour` is built with `Red` or `Mixed`
+────╯
+[E-TYPE-MISMATCH] Error: these patterns match a `Pair`, but the argument has type `Text`
+    ╭─[ reject/tuple-for-one-value.sw:18:31 ]
+    │
+ 18 │ def pattern (t: Text): Nat := match t with | (a, b) => 1
+    │                               ─────────────┬────────────  
+    │                                            ╰────────────── these patterns match a `Pair`, but the argument has type `Text`
+    │ 
+    │ Note: a tuple pattern opens a pair, a proof of `∧` or a proof of `∃`; `Text` is one value, not a tuple of them
+────╯
