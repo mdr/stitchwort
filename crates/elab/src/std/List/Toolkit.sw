@@ -945,6 +945,14 @@ theorem List.inRangeReadsFalse ∀ (x from until: Nat): List.inRange x from unti
       backward = no => byComputing
     }
 
+--| Decides `x ∈ from ..< until` by the two comparisons of [`List.inRange`]: what
+--| `if x ∈ from ..< until` tests, however long the range is.
+def List.decInRange (x from until: Nat): Decidable (List.Mem x (List.range from until)) := {
+  holds = List.inRange x from until,
+  sound = h => List.memRangeOf x from until ((List.inRangeReads x from until).forward h),
+  complete = m => (List.inRangeReads x from until).backward (List.memRangeBounds x from until m)
+}
+
 test "List.inRange" := List.inRange 3 0 5 && !(List.inRange 5 0 5) && !(List.inRange 0 1 5) && !(List.inRange 2 5 1)
 
 --| Mapping with a state threaded left to right (Haskell's `mapAccumL`).

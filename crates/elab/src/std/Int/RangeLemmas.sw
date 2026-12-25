@@ -45,6 +45,14 @@ theorem Int.inRangeIff ∀ (x from until: Int): Int.inRange x from until ↔ x �
   backward = m => Iff.backward (Int.inRangeReads x from until) (Int.memRangeBounds x from until m)
 }
 
+--| Decides `x ∈ from ..< until` by the two comparisons of [`Int.inRange`]: what
+--| `if x ∈ from ..< until` tests on `Int` ends, however long the range is.
+def Int.decInRange (x from until: Int): Decidable (List.Mem x (Int.range from until)) := {
+  holds = Int.inRange x from until,
+  sound = (Int.inRangeIff x from until).forward,
+  complete = (Int.inRangeIff x from until).backward
+}
+
 --| `Int.rangeFrom c s` has `c` integers.
 theorem Int.lengthRangeFrom ∀ (c: Nat) (s: Int): List.length (Int.rangeFrom c s) = c := match c with
   | Zero => byComputing

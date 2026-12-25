@@ -136,6 +136,10 @@ pub(crate) enum Decision {
     /// Found for the proposition with its operands bound as variables
     /// (`bound_decision`).
     Bound(Bound),
+    /// One whose test is written another way than as `Decidable.holds` of
+    /// it: `holds : Bool` is what `Decidable.holds decision` computes to
+    /// (`s.contains x` for `Bool.decTrue (s.contains x)`).
+    Tested { holds: Term, decision: Term },
 }
 
 /// A decision found with the proposition's operands bound as variables:
@@ -207,7 +211,7 @@ impl Decision {
     /// ([`Bound::apply`]).
     pub(crate) fn term(self, cx: &Ctx) -> Result<Term> {
         match self {
-            Decision::Plain(d) => Ok(d),
+            Decision::Plain(d) | Decision::Tested { decision: d, .. } => Ok(d),
             Decision::Bound(b) => {
                 let decidable = builtin_data(cx, Builtin::Decidable)?;
                 let ty = Term::data(decidable, vec![b.prop.clone()]);
@@ -237,6 +241,7 @@ impl Decision {
         };
         Ok(match self {
             Decision::Plain(d) => of(prop, d),
+            Decision::Tested { holds, .. } => holds,
             Decision::Bound(b) => {
                 let body = of(b.prop.clone(), b.decision.clone());
                 b.apply(cx, body, bool_ty)?

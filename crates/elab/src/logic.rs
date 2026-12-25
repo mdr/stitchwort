@@ -97,6 +97,7 @@ pub(crate) fn equation_side(cx: &Ctx, expr: &Expr, out: &mut Vec<usize>) {
 }
 
 /// A condition, as `if c` reads it.
+#[derive(Clone)]
 pub(crate) enum Condition {
     /// A `Bool`.
     Bool(Term),
@@ -266,6 +267,9 @@ pub(crate) fn condition(cx: &mut Ctx, cond: &Expr, what: &str) -> Result<Conditi
     if let Some((name, value, body)) = cond.as_chain_let() {
         return chain_condition(cx, name, value, body, what);
     }
+    if let Some(member) = crate::membership::condition(cx, cond)? {
+        return Ok(member);
+    }
     let bool_ty = Value::Data(builtin_data(cx, Builtin::Bool)?, Vec::new().into());
     let snapshot = crate::undo::Snapshot::take(cx);
     // Keyed by address, which is safe because `cond` is borrowed for as
@@ -426,6 +430,8 @@ pub(crate) fn stated_operand(
 ) -> Result<(Term, Option<Term>)> {
     let condition = condition(cx, expr, what)?;
     let prop = match &condition {
+        // A membership is matched as the test it is.
+        _ if crate::membership::is_membership(cx, expr) => None,
         Condition::Decided { prop, .. } | Condition::Waiting { prop, .. } => Some(prop.clone()),
         Condition::Bool(_) | Condition::Conjunction { .. } => None,
     };
@@ -433,7 +439,7 @@ pub(crate) fn stated_operand(
 }
 
 /// [`bool_operand`] of the condition `expr` reads as.
-fn condition_bool(cx: &mut Ctx, expr: &Expr, condition: Condition) -> Result<Term> {
+pub(crate) fn condition_bool(cx: &mut Ctx, expr: &Expr, condition: Condition) -> Result<Term> {
     let term = match condition {
         Condition::Bool(term) | Condition::Conjunction { as_bool: term, .. } => term,
         Condition::Decided { prop, decision } => decision.into_bool(cx, prop)?,
@@ -547,7 +553,7 @@ pub(crate) fn short_circuit(
         None => None,
     };
     let (head, a, b) = match condition {
-        Condition::Bool(a) | Condition::Conjunction { as_bool: a, .. } => {
+        Condition::Bool(a) => {
             if let Some((slot, part)) = part {
                 *slot = part;
             }
@@ -583,7 +589,9 @@ pub(crate) fn short_circuit(
             }
             (ite, a, b)
         }
-        condition @ (Condition::Decided { .. } | Condition::Waiting { .. }) => {
+        condition @ (Condition::Decided { .. }
+        | Condition::Waiting { .. }
+        | Condition::Conjunction { .. }) => {
             // A decision that waits is made here, as a term, only if `b`
             // needs `a`'s proof (`elimDec`, below); as the `Bool` of `if a
             // then b else False` it waits (`check::decide_or_wait`).
@@ -592,9 +600,18 @@ pub(crate) fn short_circuit(
                     (prop, Some(decision), crate::check::Depth::Written)
                 }
                 Condition::Waiting { prop, depth } => (prop, None, depth),
-                Condition::Bool(_) | Condition::Conjunction { .. } => {
-                    unreachable!("matched above")
-                }
+                // `1 <= n <= 5 && b`, `(p && q) && b`: `b` knows both parts,
+                // and where it needs neither, `a` is the `Bool` it reads as.
+                Condition::Conjunction {
+                    as_bool: holds,
+                    prop,
+                    decision,
+                } => (
+                    prop,
+                    Some(crate::bind::Decision::Tested { holds, decision }),
+                    crate::check::Depth::Written,
+                ),
+                Condition::Bool(_) => unreachable!("matched above"),
             };
             // The assumption's type is `a`'s value, and the evaluator is
             // strict: evaluating `cost < 5` computes `cost`. So `b` is
@@ -628,7 +645,17 @@ pub(crate) fn short_circuit(
             let (b, used) = match first {
                 Some(b) => (b, false),
                 None => {
-                    let assumption = assumption(cx, &prop, and)?;
+                    // `x ∉ c || b`: `b` knows `x ∈ c`.
+                    let denied = match &decision {
+                        Some(crate::bind::Decision::Tested { decision, .. }) if !and => {
+                            crate::membership::denied(cx, lhs, decision)
+                        }
+                        _ => None,
+                    };
+                    let assumption = match &denied {
+                        Some(denied) => cx.eval(&denied.prop)?,
+                        None => assumption(cx, &prop, and)?,
+                    };
                     let mark = cx.mark();
                     cx.guard_facts.push(cx.level());
                     cx.bind("_", assumption);
@@ -638,7 +665,11 @@ pub(crate) fn short_circuit(
                         Ok((b, used))
                     });
                     cx.reset(mark);
-                    b?
+                    let (b, used) = b?;
+                    match denied {
+                        Some(denied) if used => (denied.under_refuted(cx, &b)?, used),
+                        _ => (b, used),
+                    }
                 }
             };
             if used {
