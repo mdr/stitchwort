@@ -238,9 +238,22 @@ def Sql.Verify.arrow (reference: Sql.Schema.Reference): Text :=
   "${reference.column} to ${reference.target}.${reference.key}"
 
 --| The stop at a reference of the database's from `table`, which the
---| schema doesn't say.
-def Sql.Verify.unsaidReference (table: Text) (reference: Sql.Schema.Reference): Text :=
-  "${table}: the database's reference ${Sql.Verify.arrow reference} is not in the schema\n  a row the model saves would be refused where it points at nothing${Sql.Verify.drift}"
+--| schema doesn't say. `generated` says the schema leaves its column out,
+--| as one the database generates.
+def Sql.Verify.unsaidReference (table: Text) (reference: Sql.Schema.Reference) (generated: Bool := False): Text :=
+  let why :=
+    if generated then Sql.Migrate.overGenerated [reference.column]
+    else "\n  a row the model saves would be refused where it points at nothing${Sql.Verify.drift}"
+  "${table}: the database's reference ${Sql.Verify.arrow reference} is not in the schema${why}"
+
+--| The stop at columns of `table` the database keeps unique, where the
+--| schema doesn't say so. `generated` are those of them that the schema
+--| leaves out, as columns the database generates.
+def Sql.Verify.unsaidUnique (table: Text) (unique generated: List Text): Text :=
+  let why := match generated with
+    | [] => "${Sql.Verify.drift}, and give the table value `.withUnique`"
+    | _ => Sql.Migrate.overGenerated generated
+  "${table}: the database keeps (${unique.joinWith ", "}) unique, and the schema doesn't say so: a row the model saves would be refused${why}"
 
 --| A column's type as the database shows it (`bigint`, `character
 --| varying(20)`), if the table has the column.
@@ -256,6 +269,9 @@ def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table) (pa
   let (live, unsaid) := seen.catalogue.table name
   let mine := seen.given.filter (.head == Some (Some name))
   let known := (column: Text) => wanted.columns.any (.name == column)
+  -- Those the schema command leaves out ([`Sql.Migrate.leftOut`]).
+  let leftOut: List Text :=
+    [for (table, column, _) in seen.catalogue.generated, if table == name && !(known column) => column]
   let extra: List (Text, Bool) := mine.flatMap (match
     | [_, Some column, Some notNull, Some filled, .._] =>
       [if !(known column) => (column, notNull == "true" && filled != "true")]
@@ -312,15 +328,16 @@ def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table) (pa
         for unique in wanted.unique, if !(live.unique.any
           (Sql.Verify.same
               unique)) => "${name}: the schema says ${shown unique} is unique, and the database doesn't keep it so: a second row the model refuses would be saved${Sql.Verify.drift}",
-        for unique in live.unique, if !(wanted.unique.any
-          (Sql.Verify.same
-              unique)) => "${name}: the database keeps ${shown unique} unique, and the schema doesn't say so: a row the model saves would be refused${Sql.Verify.drift}, and give the table value `.withUnique`",
+        for unique in live.unique, if !(wanted.unique.any (Sql.Verify.same unique)) => Sql.Verify.unsaidUnique name
+            unique
+            (generated := unique.filter (column => column ∈ leftOut)),
         for reference in wanted.references, if !(live.references.any (other =>
           Sql.Verify.arrow other
             == Sql.Verify.arrow
                 reference)) => "${name}: the schema's reference ${Sql.Verify.arrow reference} is not in the database\n  a row that points at nothing, which the model refuses, would be saved${Sql.Verify.drift}",
         for reference in live.references, if !(wanted.references.any (other =>
-          Sql.Verify.arrow other == Sql.Verify.arrow reference)) => Sql.Verify.unsaidReference name reference,
+          Sql.Verify.arrow other == Sql.Verify.arrow reference)) => Sql.Verify.unsaidReference name reference
+          (generated := reference.column ∈ leftOut),
         for (column,
           needed) in extra, if needed => "${name}.${column} is in the database and not in the schema, must be given, and has no default: every insert the library sends would be refused\n  give the column a default, or let it be null"
       ]
@@ -957,6 +974,45 @@ test "Sql.Verify: a partitioned table is compared as a plain one, its partitions
     ∧ (stops "p" [wide]).any (.contains "with the key (id) it can be split only by (id)")
     ∧ !((stops "r" [wide]).any (.contains "split by"))
     ∧ (stops "v" []).map Sql.Verify.named == ["pets is in the database, but not as a plain table"]
+
+test "Sql.Verify: a unique constraint or a reference with a generated column in it stops with what the schema command says, and others with their own cure" :=
+  let constraint := (name kind own target: Text) =>
+    ["pets", name, kind, own, target, if target == "" then "" else "id", "a", "a", "false", ""].map Some
+  let seen: Sql.Verify.Seen := {
+    catalogue = {
+      relations = [["pets", "r"].map Some],
+      columns = [
+        ["pets", "id", "20", "bigint", "true", "", ""].map Some,
+        ["pets", "name", "25", "text", "false", "", ""].map Some,
+        ["pets", "twice", "20", "bigint", "false", "s", "(id * 2)"].map Some
+      ],
+      constraints = [
+        constraint "pets_pkey" "p" "id" "",
+        constraint "one" "u" "name,twice" "",
+        constraint "two" "u" "name" "",
+        constraint "three" "f" "twice" "toys",
+        constraint "four" "f" "id" "toys"
+      ],
+      indexes = [],
+      triggers = []
+    },
+    rules = [],
+    secured = [],
+    given = [],
+    recordKept = False
+  }
+  let why := Sql.Migrate.overGenerated ["twice"]
+  let stops := (seen.against Sql.Verify.Tests.pets).stops
+  let schemaSays := seen.catalogue.read.unsaid.filter (.contains why)
+  stops.filter (.contains why)
+    == [
+      "pets: the database keeps (name, twice) unique, and the schema doesn't say so: a row the model saves would be refused${why}",
+      "pets: the database's reference twice to toys.id is not in the schema${why}"
+    ]
+    ∧ schemaSays.length == 2
+    ∧ (stops.filter (.endsWith ", and give the table value `.withUnique`")).map Sql.Verify.named
+      == ["pets: the database keeps (name) unique, and the schema doesn't say so: a row the model saves would be refused"]
+    ∧ stops.length == 4
 
 test "Sql.verify: a database that is not ahead is told of too, and what a domain takes is asked only for a column left null" :=
   let said := (reaching: List (List Text)) (asked: List Net.Exchange) =>
