@@ -1,4 +1,4 @@
-import Std (Bool, Instant, Int, List, Nat, Option, Sql, Text)
+import Std (Instant, Int, List, Nat, Option, Sql, Text)
 
 @[sql]
 type Trip = {
