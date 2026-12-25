@@ -17,7 +17,7 @@ expression: output
     │     
     │     Note 1: the `match` in this theorem's statement was read as a `Bool`, so each `=` in it is the test `==`, and the statement says that the test gives `True`. An arm such as `p ∧ q` is a `Bool` where `p` and `q` can be decided, and the other arms follow it. To state the equations themselves, say that the statement is a proposition: `(match … with …: Prop)`
     │     
-    │     Note 2: computing the left side gives `library.loans == library.loans`
+    │     Note 2: computing the left side gives `(Std.List.decEq (x y => { holds = x.equal y, sound = h => x.equalSound y h, complete = h => J (n' e => x.equal n') x.equalRefl h }) library.loans library.loans).holds`
     │     
     │     Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
 ────╯
@@ -36,7 +36,7 @@ expression: output
     │     
     │     Note 1: the `match` in this theorem's statement was read as a `Bool`, so each `=` in it is the test `==`, and the statement says that the test gives `True`. An arm such as `p ∧ q` is a `Bool` where `p` and `q` can be decided, and the other arms follow it. To state the equations themselves, say that the statement is a proposition: `(match … with …: Prop)`
     │     
-    │     Note 2: computing the left side gives `k.equal k && library.loans == library.loans`
+    │     Note 2: computing the left side gives `k.equal k && (Std.List.decEq (x y => { holds = x.equal y, sound = h => x.equalSound y h, complete = h => J (n' e => x.equal n') x.equalRefl h }) library.loans library.loans).holds`
     │     
     │     Note 3: (see the note above: "`byComputing` proves `a =…")
 ────╯

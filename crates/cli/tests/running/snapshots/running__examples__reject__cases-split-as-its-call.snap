@@ -1,0 +1,27 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits newest = False, (firstOf wanted).means newest desk = Some value✝, (value✝ == 3) = False
+    ╭─[ reject/cases-split-as-its-call.sw:18:102 ]
+    │
+ 18 │ theorem labelIsZero ∀ (desk: List Nat) (newest: Bool) (wanted: Nat): label desk newest wanted = 0 := cases
+    │                                                                                                      ──┬──  
+    │                                                                                                        ╰──── this `cases`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           desk = [0]
+    │           newest = False
+    │           wanted = 0
+    │         `label desk newest wanted = 0` is false at those values:
+    │           left:  1
+    │           right: 0
+    │ 
+    │ Note 2: goal: 1 = 0
+    │ 
+    │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+    │ 
+    │ Note 4: 1 other case couldn't be closed either
+    │ 
+    │ Note 5: 4 other cases were closed (4 by computation)
+────╯

@@ -1,5 +1,36 @@
 use super::*;
 
+/// A context kept past its use, to show something of it later: its
+/// variables, their names and the statement.
+pub(crate) struct KeptCtx {
+    env: Vec<Value>,
+    types: Vec<Value>,
+    names: Vec<Name>,
+    scope: Vec<(String, usize)>,
+    goal: Option<(usize, Rc<Term>)>,
+}
+
+impl KeptCtx {
+    pub(crate) fn open<'e>(&self, e: &'e Elaborator, span: Span) -> Ctx<'e> {
+        let mut cx = Ctx::from_parts(
+            e,
+            self.env.clone(),
+            self.types.clone(),
+            self.names.clone(),
+            span,
+        );
+        cx.scope = Frozen(self.scope.clone());
+        cx.goal = self.goal.clone();
+        cx
+    }
+
+    /// Whether the statement mentions only definitions numbered below
+    /// `defs`.
+    pub(crate) fn goal_before(&self, defs: usize) -> bool {
+        (self.goal.iter()).all(|(_, goal)| crate::lift::defs(goal).all(|id| id.0 < defs))
+    }
+}
+
 impl<'e> Ctx<'e> {
     pub fn new(e: &'e Elaborator, span: Span) -> Self {
         let identity = fresh_identity();
@@ -834,6 +865,17 @@ impl<'e> Ctx<'e> {
             }
         }
         Ok(out)
+    }
+
+    /// The context as it is now, for [`KeptCtx::open`].
+    pub(crate) fn kept(&self) -> KeptCtx {
+        KeptCtx {
+            env: self.env.to_vec(),
+            types: self.types.to_vec(),
+            names: self.names.to_vec(),
+            scope: self.scope.to_vec(),
+            goal: self.goal.clone(),
+        }
     }
 
     /// The name `level` can be referred to by, if any.

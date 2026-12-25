@@ -161,6 +161,7 @@ mod rewind;
 mod rewrite;
 mod unfold_path;
 mod walk;
+mod written_call;
 pub use nested_match::matches_at_end;
 pub use rewrite::{Closer, ExpandedRule, Expansion, RuleSource, expand_call, expand_file};
 pub use walk::{
@@ -2332,6 +2333,7 @@ impl Elaborator {
         decl.local_helpers.retain(|(_, id, _)| live(id));
         decl.owner_helpers.get_mut().retain(live);
         decl.matches_shown.get_mut().retain(|(_, id)| live(id));
+        decl.case_lines.get_mut().forget_from(defs);
         decl.stuck_on_goal.get_mut().retain(live);
         for contexts in decl.wanted_equation.get_mut().values_mut() {
             contexts.retain(|(context, _)| !context.mentions_from(defs));

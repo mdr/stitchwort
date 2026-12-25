@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-CASES] Error: `cases` couldn't close the case it reached by the splits (n <= 4) = False
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits (n < 5) = False
     ╭─[ reject/error-past-an-argument.sw:18:45 ]
     │
  18 │   keeps _ (n made => arithmetic) (n made => cases)

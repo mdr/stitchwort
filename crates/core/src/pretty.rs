@@ -74,6 +74,13 @@ pub trait NameScope {
         None
     }
 
+    /// Whether what is printed is reported for sure, so that a better way to
+    /// write it may be worked out: elsewhere the steps that takes are those
+    /// of a proof that may pass.
+    fn reported(&self) -> bool {
+        false
+    }
+
     /// Whether `arg`, the `param`th argument of data type `data`, an `auto`
     /// parameter, is the instance that instance search finds for it given
     /// the `earlier` arguments (`Nat.instOrd` for `Set Nat`'s `ord`), so a
@@ -3956,7 +3963,7 @@ impl<'g> Printer<'g> {
     /// The sides of the equation that the call `decision` decides, where its
     /// test, computed so far that it no longer says which equation it is of
     /// (the field `holds` of the decision itself), is what `a == b`
-    /// computes to. In a goal only, as [`Printer::decided_equation`]. The
+    /// computes to. Only in what is reported ([`NameScope::reported`]). The
     /// type is read off the call's own, and the sides are its last
     /// arguments, as they are of every decision `==` finds.
     fn equation_decided_by<'t>(
@@ -3968,6 +3975,9 @@ impl<'g> Printer<'g> {
             return None;
         }
         let scope = self.scope.or(*self.decider.borrow())?;
+        if !scope.reported() {
+            return None;
+        }
         let (head, args) = full_spine(decision);
         let (Term::Def(id), [.., (a, Icit::Explicit), (b, Icit::Explicit)]) = (head, &args[..])
         else {

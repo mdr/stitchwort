@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-CASES] Error: `cases` can't split `(tail✝ == ['u', 't', 'h', 'o', 'r', 'i', 'z', 'a', 't', 'i', 'o', 'n'])`: the goal or a hypothesis of that case holds a proof about the value as it is
+[E-CASES] Error: `cases` can't split `(List.decEq Std.Char.decEq tail✝ ['u', 't', 'h', 'o', 'r', 'i', 'z', 'a', 't', 'i', 'o', 'n']).holds`: the goal or a hypothesis of that case holds a proof about the value as it is
     ╭─[ reject/cases-split-kernel-refuses.sw:23:3 ]
     │
  23 │   cases
