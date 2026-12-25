@@ -400,7 +400,7 @@ def Sql.Door.connect (door: Sql.Door tell): {Net, Clock, Entropy} Result (Postgr
                   if judged.stops.isEmpty then Ok (after, judged.notes)
                   else
                     let _ := after.close
-                    Err "the database is not what the schema says:\n${judged.describe}"
+                    Err "the database is not what the schema says:\n${judged.refusal door.accepted}"
 
 --| [`Sql.Door.connect`] for a connection after the first. Its notes are
 --| told, those that are new.
@@ -605,7 +605,8 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
   let first: Sql.Door () := { settings, schema, accepted, told = [], tell = () }
   let attempts := tries.max 1
   let own := (schema.compared tables).allowing accepted
-  (if own.stops.isEmpty then () else Fail.fail "the program's tables are not what the schema says:\n${own.describe}")
+  (if own.stops.isEmpty then ()
+   else Fail.fail "the program's tables are not what the schema says:\n${own.refusal accepted}")
   match first.connect with
     | Err why => Fail.fail why
     | Ok (connection, noted) =>

@@ -349,6 +349,7 @@ fn rewrite_twin(
         repeatedly: None,
         at: None,
         then: Some(span),
+        bracketed: false,
         span,
     };
     set_text(

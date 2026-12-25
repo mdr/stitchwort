@@ -232,11 +232,7 @@ pub fn goals_of(file: &FileAnswers) -> Vec<Goal> {
             body.extend(notes.iter().cloned());
             Some(Goal {
                 range: d.range,
-                owner: d
-                    .message
-                    .strip_prefix("in ")
-                    .unwrap_or(&d.message)
-                    .to_string(),
+                owner: data.owner.clone(),
                 goal: data.shown().to_string(),
                 goal_computed: data.computed().map(str::to_string),
                 context: (data.hypotheses.iter())
