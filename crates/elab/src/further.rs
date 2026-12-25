@@ -331,7 +331,7 @@ impl Elaborator {
         let first_stuck = self.stuck_goals(&self.decl.stuck_on_goal.borrow());
         self.forget_check(&before);
         let fired = retries::fire(retries::Site::CheckedFurther, None, &e);
-        let telling = progress::retrying(&e);
+        let telling = progress::retrying(self, &e);
         let saved = self.kernel.machine.budget.start_attempt(limits);
         self.decl.further.begin(Check::Second);
         (self.decl.further.start).set(steps(self).saturating_sub(spent));

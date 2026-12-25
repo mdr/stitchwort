@@ -770,7 +770,7 @@ impl Elaborator {
             if let Some(previous) = previous {
                 stitchwort_core::budget::set_current_declaration(previous);
             }
-            crate::progress::end(&self.kernel.machine.budget, progress);
+            let shown = crate::progress::end(&self.kernel.machine.budget, progress);
             crate::retries::end_declaration(|| self.component_label(&items, &component));
             self.kernel.machine.budget.restore(saved);
             if let Some(frame) = frame {
@@ -787,6 +787,12 @@ impl Elaborator {
             if !namespace.is_some_and(|ns| self.interface_pass_of(ns)) {
                 let new = diagnostics.iter().skip(before);
                 crate::progress::note_errors(new.map(|(_, d)| d), |d| self.is_reported(d));
+            }
+            let failed = (diagnostics.iter().skip(before))
+                .any(|(_, d)| d.severity == Severity::Error)
+                || (component.iter()).any(|&i| self.unit.module.items[i].status.failed());
+            if !failed {
+                shown.accepted();
             }
             // A component that checked leaves the metavariables of its last
             // pass over its own bodies, already zonked out of what it
@@ -935,6 +941,19 @@ impl Elaborator {
             && !left_to_the_parser(d)
             && one_for_the_file(d).is_none()
             && self.library_stack_is_empty()
+    }
+
+    /// Whether `d`, which the declaration being checked met, is shown while
+    /// the declaration is tried in other ways (`progress.rs`): not in the
+    /// library, whose declarations a program's author didn't write, nor one
+    /// that only says something else failed or isn't finished.
+    pub(crate) fn is_shown_while_held(&self, d: &Diagnostic) -> bool {
+        self.library_stack_is_empty()
+            && !self.unit.loading_prelude
+            && self.is_own_error(d)
+            && !left_to_the_parser(d)
+            && !d.kind.is_unfinished()
+            && d.code != goals::UNFINISHED
     }
 
     /// Whether `d` is `E-UNKNOWN-NAME` for a name an import that failed

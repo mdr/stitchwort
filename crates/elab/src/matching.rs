@@ -570,6 +570,7 @@ pub(crate) fn check_match_named(
         Err(e) if !crate::undo::fatal(&e) => {
             snapshot.restore(cx);
             cx.written_goal = written;
+            let _noted = crate::progress::retrying(cx.e, &e);
             let fired =
                 crate::retries::fire(crate::retries::Site::MatchNamed, Some(expr.span()), &e);
             let result = check_match(cx, expr, expected);
@@ -589,6 +590,7 @@ pub(crate) fn check_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Ter
         Apart::Unchanged => return check_match_retried(cx, expr, goal),
         Apart::Failed(first) => first,
     };
+    let _noted = crate::progress::retrying(cx.e, &first);
     let fired = crate::retries::fire(crate::retries::Site::MatchApart, Some(expr.span()), &first);
     let second = check_match_retried(cx, expr, goal);
     fired.outcome(&second);

@@ -233,6 +233,84 @@ fn a_long_check_says_which_errors_it_has_found() {
     assert!(!ended_sooner || !stderr.contains(early), "{stderr}");
 }
 
+/// `count` to a number takes about 19 steps for each; a `let` with it is
+/// checked by each way a declaration is tried in.
+const COUNT: &str = "def count: Nat → Nat → Nat\n  | Zero, sum => sum\n  \
+                     | Succ n, sum => count n (sum + 1)\n\n";
+const BUSY: &str = "  let a := (byComputing: count 900000 0 = 900000)\n";
+
+/// The line that follows an error shown while its declaration is still
+/// tried in other ways.
+const HELD: &str = "which is still being checked: other ways of checking it are being tried";
+
+/// An error met by a declaration that is then tried in other ways for long
+/// is shown whole while they are tried, once, with what it is; stopping the
+/// check then doesn't print it again (SW-8376).
+#[cfg(unix)]
+#[test]
+fn an_error_held_back_is_printed_while_other_ways_are_tried() {
+    use nix::sys::signal::{Signal, kill};
+    use nix::unistd::Pid;
+    use std::io::{BufRead, BufReader, Read};
+
+    let source = format!(
+        "import Std (Eq, List, Nat)\n\n{COUNT}def bad (xs: List Nat): List Nat :=\n{}  \
+         xs.map (x => True)\n",
+        BUSY.repeat(8)
+    );
+    let dir = project("held", &[("held.sw", &source)]);
+    let mut child = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["check", "--no-cache", "held.sw"])
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn stitchwort");
+    let mut stderr = BufReader::new(child.stderr.take().unwrap());
+    let mut seen = String::new();
+    while !seen.contains(HELD) {
+        let read = stderr.read_line(&mut seen).expect("read stderr");
+        assert_ne!(read, 0, "the error wasn't shown early:\n{seen}");
+    }
+    kill(Pid::from_raw(child.id() as i32), Signal::SIGTERM).expect("send SIGTERM");
+    stderr.read_to_string(&mut seen).expect("read stderr");
+    let status = child.wait().expect("wait for stitchwort");
+    assert_eq!(status.code(), Some(3), "{seen}");
+    assert_eq!(seen.matches("─[ held.sw:16:").count(), 1, "{seen}");
+    assert!(
+        seen.contains("shown above, is in Main.bad, which was"),
+        "{seen}"
+    );
+}
+
+/// Where another way is accepted, a line says that the error shown no longer
+/// holds; `--json` says nothing of either (SW-8376).
+#[test]
+fn an_error_shown_early_is_taken_back_when_the_declaration_is_accepted() {
+    let source = format!(
+        "import Std (Char, Eq, Nat)\n\n{COUNT}\
+         ability Src (t: Type) where\n  next: () → {{Src t}} t\n\n\
+         def Ph (u: Type) (n: Nat): Prop := n = n\n\n\
+         theorem ph ∀ (p: () → {{Src t}} a) (n: Nat): Ph t n := byComputing\n\n\
+         def natSrc(): {{Src Nat}} Nat := Src.next()\n\n\
+         theorem anotherWay: Ph Char 0 :=\n{}  ph natSrc 0\n",
+        BUSY.repeat(3)
+    );
+    let dir = project("taken-back", &[("back.sw", &source)]);
+    let out = stitchwort(&dir, &["check", "--no-cache", "back.sw"]);
+    let stderr = text(&out.stderr);
+    assert_eq!(out.status.code(), Some(0), "{stderr}");
+    assert_eq!(stderr.matches(HELD).count(), 1, "{stderr}");
+    let back = "note: `Main.anotherWay` is accepted: the error shown above at back.sw:";
+    assert_eq!(stderr.matches(back).count(), 1, "{stderr}");
+
+    let out = stitchwort(&dir, &["test", "--no-cache", "--json", "back.sw"]);
+    let stderr = text(&out.stderr);
+    assert_eq!(out.status.code(), Some(0), "{stderr}");
+    assert!(!stderr.contains(HELD) && !stderr.contains(back), "{stderr}");
+}
+
 /// Every error a long check says it has found is in its report too, where
 /// the report leaves some out (SW-8233):
 ///
