@@ -17,7 +17,7 @@ use stitchwort_core::DataId;
 use stitchwort_core::collections::HashSet;
 use stitchwort_core::registry::Builtin;
 use stitchwort_syntax::ast::{Alt, Expr, MatchKind, Pattern};
-use stitchwort_syntax::{Diagnostic, NESTED_MATCH_NOTE, Span};
+use stitchwort_syntax::{Diagnostic, NESTED_MATCH_NOTE, NestedArm, Span};
 
 use crate::redundant::subsumes;
 use crate::{Elaborator, Row};
@@ -35,14 +35,26 @@ enum Head {
     Record,
 }
 
+/// Which `match` an arm of an inner one was meant for.
+enum Whose {
+    /// The one it belongs to, or that can't be told.
+    Inner,
+    /// The outer one: it fits only that one, or fits both and only that one
+    /// lacks it.
+    Outer,
+    /// It fits both, and both lack it.
+    Either,
+}
+
 /// An arm's patterns, and whether it has a condition.
 type Arm<'a> = (Vec<&'a Pattern>, bool);
 
 impl Elaborator {
     /// `d`, an error for the `match` at `span` whose arms are `rows` (the
     /// first `skip` patterns of each not the arm's own): if it is for missing
-    /// cases, with a label on the first arm of a `match` at the end of the
-    /// last of them that belongs there by its patterns, and a note.
+    /// cases, with a label and a note on the first arm of a `match` at the end
+    /// of the last of them that is the outer one's by its patterns, and with
+    /// [`stitchwort_syntax::Detail::nested_arm`].
     #[cold]
     pub(crate) fn with_nested_arm(
         &self,
@@ -55,50 +67,84 @@ impl Elaborator {
         if !missing || d.primary_span() != Some(span) {
             return d;
         }
-        match self.nested_arm(rows, skip) {
-            Some(arm) => d
-                .with_label(arm, "this arm belongs to the inner `match`")
+        let Some((nested, patterns)) = self.nested_arm(rows, skip) else {
+            return d;
+        };
+        let mut d = match patterns {
+            Some(patterns) => d
+                .with_label(patterns, "this arm belongs to the inner `match`")
                 .with_note(NESTED_MATCH_NOTE),
             None => d,
-        }
+        };
+        d.detail_mut().nested_arm = Some(nested);
+        d
     }
 
-    /// The patterns of the arm [`Self::with_nested_arm`] points at.
-    fn nested_arm(&self, rows: &[Row], skip: usize) -> Option<Span> {
+    /// The arms that a `match` at the end of the last of `rows` took, and the
+    /// patterns of the one to label.
+    fn nested_arm(&self, rows: &[Row], skip: usize) -> Option<(NestedArm, Option<Span>)> {
         let outer: Vec<Arm> = (rows.iter())
             .map(|row| {
                 let own = row.pats.iter().skip(skip).map(|p| &**p).collect();
                 (own, row.guard.is_some())
             })
             .collect();
-        let last = rows.last()?.rhs?;
-        matches_at_end(last).into_iter().rev().find_map(|alts| {
+        let last = rows.last()?;
+        let at_end = matches_at_end(last.rhs?);
+        let (whole, _) = *at_end.first()?;
+        let mut nested = NestedArm {
+            inner: whole,
+            around: last.span,
+            taken: None,
+            rest_fits: false,
+            either: Vec::new(),
+        };
+        for (_, alts) in at_end.iter().rev() {
             let inner: Vec<Arm> = (alts.iter())
                 .map(|alt| (alt.patterns.iter().collect(), alt.guard.is_some()))
                 .collect();
-            let i = (1..inner.len()).find(|&i| self.meant_for(&outer, &inner[..i], &inner[i].0))?;
-            let (first, last) = (inner[i].0.first()?, inner[i].0.last()?);
-            Some(first.span().to(last.span()))
-        })
+            for i in 1..inner.len() {
+                let arm = &inner[i].0;
+                let patterns = arm.first()?.span().to(arm.last()?.span());
+                match self.whose(&outer, &inner[..i], arm) {
+                    Whose::Inner => {}
+                    Whose::Either => nested.either.push((alts[i].span, patterns)),
+                    Whose::Outer => {
+                        nested.taken = Some(alts[i].span);
+                        nested.rest_fits = (inner[i + 1..].iter())
+                            .all(|(arm, _)| self.fits(&self.heads(&outer), arm));
+                        return Some((nested, Some(patterns)));
+                    }
+                }
+            }
+        }
+        (!nested.either.is_empty()).then_some((nested, None))
     }
 
-    /// Whether an arm with patterns `arm`, after the arms `inner` of its
-    /// `match`, is one for the `match` around it, which has the arms `outer`:
-    /// it fits only that one, or it fits both, and only that one lacks it.
-    fn meant_for(&self, outer: &[Arm], inner: &[Arm], arm: &[&Pattern]) -> bool {
-        let heads: Vec<Head> = arm.iter().map(|p| self.head(p)).collect();
-        let (of_outer, of_inner) = (self.heads(outer), self.heads(inner));
-        let fits = |of: &[Head]| {
-            of.len() == heads.len() && of.iter().zip(&heads).all(|(a, b)| !self.differ(*a, *b))
-        };
-        if !fits(&of_outer) {
-            return false;
+    /// Whose an arm with patterns `arm` is, after the arms `inner` of its
+    /// `match`, which is in the last of the arms `outer`.
+    fn whose(&self, outer: &[Arm], inner: &[Arm], arm: &[&Pattern]) -> Whose {
+        let of_outer = self.heads(outer);
+        if !self.fits(&of_outer, arm) {
+            return Whose::Inner;
         }
-        if fits(&of_inner) {
-            return self.covered(inner, arm) && !self.covered(outer, arm);
+        if self.fits(&self.heads(inner), arm) {
+            return match (self.covered(outer, arm), self.covered(inner, arm)) {
+                (true, _) => Whose::Inner,
+                (false, true) => Whose::Outer,
+                (false, false) => Whose::Either,
+            };
         }
         // That it can be the outer one's is seen, not only not ruled out.
-        (of_outer.iter().zip(&heads)).any(|(a, b)| *a != Head::Any && *b != Head::Any)
+        let seen = (of_outer.iter().zip(arm))
+            .any(|(of, pattern)| *of != Head::Any && self.head(pattern) != Head::Any);
+        if seen { Whose::Outer } else { Whose::Inner }
+    }
+
+    /// Whether `arm` can be one of a `match` whose arms have the heads `of`.
+    fn fits(&self, of: &[Head], arm: &[&Pattern]) -> bool {
+        of.len() == arm.len()
+            && (of.iter().zip(arm)).all(|(of, pattern)| !self.differ(*of, self.head(pattern)))
     }
 
     /// What the arms say of each thing they match.
@@ -210,9 +256,9 @@ impl Elaborator {
     }
 }
 
-/// The arms of each `match` that `expr` ends with, not in brackets, outermost
-/// first: a `|` after `expr` would be read as the last one's.
-fn matches_at_end(expr: &Expr) -> Vec<&[Alt]> {
+/// Each `match` that `expr` ends with, not in brackets, outermost first,
+/// with its arms: a `|` after `expr` would be read as the last one's.
+pub fn matches_at_end(expr: &Expr) -> Vec<(Span, &[Alt])> {
     let end = expr.span().end;
     let mut found = Vec::new();
     let mut next = Some(expr);
@@ -223,7 +269,7 @@ fn matches_at_end(expr: &Expr) -> Vec<&[Alt]> {
             ..
         } = expr
         {
-            found.push(&alts[..]);
+            found.push((expr.span(), &alts[..]));
         }
         // Brackets end after what is in them.
         let mut inside = Vec::new();

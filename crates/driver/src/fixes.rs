@@ -82,11 +82,16 @@ impl Fix {
         if self.kind == FixKind::AddArms {
             let arms: Vec<String> = (self.edits.iter())
                 .flat_map(|e| e.new_text.lines())
+                .filter(|l| l.trim().starts_with('|'))
                 .map(|l| format!("`{}`", l.trim()))
-                .filter(|l| l.len() > 2)
                 .collect();
             if (1..=3).contains(&arms.len()) {
-                return format!("try: add {}", arms.join(", "));
+                // Other edits than the one adding arms are brackets.
+                let brackets = match self.edits.len() {
+                    1 => "",
+                    _ => ", and put the inner `match` in brackets",
+                };
+                return format!("try: add {}{brackets}", arms.join(", "));
             }
         }
         let mut title = self.title.clone();
@@ -222,7 +227,8 @@ pub fn fixes_for(
         }];
     }
     if !missing_arms.is_empty()
-        && let Some(edit) = add_arms(text, at, missing_arms)
+        && let Some(edits) = add_arms(text, at, missing_arms)
+            .and_then(|edit| arms_added(text, at, edit, missing_arms.len()))
     {
         let mut fixes = vec![Fix {
             title: if missing_arms.len() == 1 {
@@ -233,14 +239,16 @@ pub fn fixes_for(
             .to_string(),
             kind: FixKind::AddArms,
             applicability: Applicability::Certain,
-            edits: vec![edit],
+            edits,
         }];
-        if let Some(edit) = add_or_arm(text, at, missing_arms) {
+        if let Some(edits) =
+            add_or_arm(text, at, missing_arms).and_then(|edit| arms_added(text, at, edit, 1))
+        {
             fixes.push(Fix {
                 title: "Add the missing arms as one or-pattern".to_string(),
                 kind: FixKind::AddArms,
                 applicability: Applicability::Certain,
-                edits: vec![edit],
+                edits,
             });
         }
         return fixes;
@@ -271,6 +279,25 @@ pub fn fixes_of(sources: &SourceMap, diagnostic: &Diagnostic) -> Vec<Fix> {
         .cloned()
         .collect();
     let import = (diagnostic.import_data()).map(|i| (i.path.as_str(), i.item.as_str()));
+    // Arms that an inner `match` took: the outer one gets those back before
+    // any are added to it, and only if they are surely its own.
+    if let Some(nested) = diagnostic.nested_arm_data() {
+        let lined_up = crate::nested_arm::lined_up(sources, nested).is_some();
+        if lined_up {
+            return Vec::new();
+        }
+        if nested.taken.is_some() {
+            return crate::nested_arm::give_back(text, start, end, nested)
+                .map(|insertions| Fix {
+                    title: "Put the inner `match` in brackets".to_string(),
+                    kind: FixKind::Replace,
+                    applicability: Applicability::Certain,
+                    edits: insert(text, insertions),
+                })
+                .into_iter()
+                .collect();
+        }
+    }
     fixes_for(
         text,
         diagnostic.code,
@@ -3404,6 +3431,24 @@ fn arms_edit(
         range: [l, c, l, c],
         new_text,
     })
+}
+
+/// `edit`, which adds `added` arms to the `match` at `at`, with the brackets
+/// that keep an inner `match` from taking them ([`crate::nested_arm::add`]).
+fn arms_added(text: &str, at: Range, edit: Edit, added: usize) -> Option<Vec<Edit>> {
+    let range = (offset_at(text, at[0], at[1]), offset_at(text, at[2], at[3]));
+    let place = offset_at(text, edit.range[0], edit.range[1]);
+    crate::nested_arm::add(text, range, (place, edit.new_text), added)
+        .map(|insertions| insert(text, insertions))
+}
+
+fn insert(text: &str, insertions: Vec<crate::nested_arm::Insertion>) -> Vec<Edit> {
+    (insertions.into_iter())
+        .map(|(at, new_text)| Edit {
+            range: span(text, at, at),
+            new_text,
+        })
+        .collect()
 }
 
 /// The byte offset of the start of each line of `text`.

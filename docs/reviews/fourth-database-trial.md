@@ -2,7 +2,7 @@
 
 Everything asked for was built, run and proved, starting from the guide, `doc`, `search` and the examples: first test on the model after about 10 minutes, all routes on PostgreSQL after 15, both rules proved for every request and every mixture of requests after 29. Nothing stopped me for good. The worst trouble came afterwards, when I put a mistake into the finished program.
 
-The program is in `SW-8316/` (Shop, Rules and Tests; the schema, the service and the breaks are left out): Shop 242 lines, Rules 382, Tests 90, Service 22, Migrate 9, and the schema the tool wrote. `stitchwort audit Theatre.Rules --no-search`: 23 theorems and 3 generated lemmas, 0 failed, 0 warnings.
+The program is in `SW-8316/` (all of it, with how to check it in its README; the breaks are left out): Shop 242 lines, Rules 382, Tests 90, Service 22, Migrate 9, and the schema the tool wrote. `stitchwort audit Theatre.Rules --no-search`: 23 theorems and 3 generated lemmas, 0 failed, 0 warnings.
 
 **About the times.** The machine was heavily loaded (load average 146 when I looked at 00:05), so elapsed times are pessimistic; I give processor time where I have it. Times come from `date` except where marked as approximate.
 

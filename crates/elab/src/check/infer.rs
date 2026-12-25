@@ -324,7 +324,7 @@ pub(super) fn infer_inner(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
         return match pure_first(cx, expr, None, |cx| infer_value(cx, expr))? {
             PureFirst::Done(found) => Ok(found),
             PureFirst::Run(plain_error) => {
-                let _noted = plain_error.as_ref().map(crate::progress::retrying);
+                let _noted = (plain_error.as_ref()).map(|e| crate::progress::retrying(cx.e, e));
                 run_after_plain(cx, expr, None, plain_error.as_ref())
                     .map_err(|e| PureFirst::error(plain_error, e))
             }

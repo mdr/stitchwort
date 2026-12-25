@@ -1,0 +1,14 @@
+-- SW-8344: why the model must not keep a value that a trigger writes. This
+-- theorem checks, and a database with a trigger on `orders` breaks it.
+import Std (List, Nat, Result, Sql, Text, byComputing)
+
+@[sql]
+type Order = { id: Nat, price: Nat, touched: Nat }
+
+type Shop = { orders: List Order }
+
+def Orders.table: Sql.Table Shop Order := Sql.table .orders (key := .id)
+
+theorem repricedUntouched ∀ (order: Order) (price: Nat):
+    (Sql.Change.all [Sql.to .price price] order).touched = order.touched :=
+  byComputing

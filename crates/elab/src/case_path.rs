@@ -3,11 +3,18 @@
 //! term and no verdict depends on anything here, and all of it is computed
 //! aside, so that a proof's own budget doesn't either.
 
-use crate::check::Ctx;
+use std::rc::Rc;
+
+use crate::Elaborator;
+use crate::check::{Ctx, KeptCtx};
+use crate::lift::within;
+use crate::written_call::Split;
 use stitchwort_core::Name;
 use stitchwort_core::pretty;
+use stitchwort_core::registry::Builtin;
 use stitchwort_core::term::Term;
-use stitchwort_core::value::{Value, force, quote_as_written_shown};
+use stitchwort_core::value::{Head, Value, force, quote_as_written_shown};
+use stitchwort_syntax::{Diagnostic, Span};
 
 /// The longest one side of a step may be, in characters, before its inner
 /// parts are shown as `…`: a step is about a line at most.
@@ -31,6 +38,8 @@ struct Side {
     /// With every call as it was written, if no part of that is a function
     /// the compiler made.
     written: Option<Term>,
+    /// The call the value came from, if one was found that is shorter.
+    call: Option<Term>,
 }
 
 impl Side {
@@ -44,27 +53,240 @@ impl Side {
             written: quote_as_written_shown(&g, cx.level(), value)
                 .ok()
                 .filter(|t| !t.subterms().any(|(t, _)| made(t))),
+            call: None,
         })
     }
 
-    /// The shorter of the two ways, at most [`SIDE`] characters of it. A
-    /// call can be shorter than what it steps to (`Sql.is id`, a record of
-    /// functions) or longer (`if True then x else y`).
+    /// Takes the first of `calls`, terms of this value, that is shorter
+    /// than what would be shown.
+    fn take_call(&mut self, cx: &Ctx, names: &[Name], calls: Vec<Term>) {
+        let length = |t: &Term| whole(cx, names, t).chars().count();
+        let shown = self.written.iter().chain([&self.shown]).map(length).min();
+        self.call = (calls.into_iter()).find(|call| Some(length(call)) < shown);
+    }
+
+    /// The term to look through for what is mentioned.
+    fn term(&self) -> &Term {
+        self.call.as_ref().unwrap_or(&self.shown)
+    }
+
+    /// The call it came from, or the shorter of the other two ways, at most
+    /// [`SIDE`] characters of it. A call can be shorter than what it steps
+    /// to (`Sql.is id`, a record of functions) or longer (`if True then x
+    /// else y`).
     fn print(&self, cx: &Ctx, names: &[Name]) -> String {
-        let g = cx.g();
-        let limited = |t: &Term, limit| pretty::side_term_for_message_in(&g, cx.e, names, t, limit);
-        // Long enough to tell which is shorter where either is of a length
-        // anyone would read.
-        let whole = |t: &Term| limited(t, 4 * SIDE);
-        let shown = whole(&self.shown);
-        let (term, text) = match self.written.as_ref().map(|t| (t, whole(t))) {
-            Some((t, text)) if text.chars().count() < shown.chars().count() => (t, text),
-            _ => (&self.shown, shown),
+        let whole = |t: &Term| whole(cx, names, t);
+        let (term, text) = match &self.call {
+            Some(call) => (call, whole(call)),
+            None => {
+                let shown = whole(&self.shown);
+                match self.written.as_ref().map(|t| (t, whole(t))) {
+                    Some((t, text)) if text.chars().count() < shown.chars().count() => (t, text),
+                    _ => (&self.shown, shown),
+                }
+            }
         };
         if text.chars().count() <= SIDE || pretty::full_terms() {
             return text;
         }
-        limited(term, SIDE)
+        limited(cx, names, term, SIDE)
+    }
+}
+
+fn limited(cx: &Ctx, names: &[Name], term: &Term, limit: usize) -> String {
+    pretty::side_term_for_message_in(&cx.g(), cx.e, names, term, limit)
+}
+
+/// `term` printed long enough to tell which of two is shorter, where either
+/// is of a length anyone would read.
+fn whole(cx: &Ctx, names: &[Name], term: &Term) -> String {
+    limited(cx, names, term, 4 * SIDE)
+}
+
+/// The way to a case, for a message that may be reported: as [`shown`] says
+/// it, with the case kept, so that once the message is one of the
+/// declaration's errors, the values split on are shown as the calls they
+/// came from ([`Elaborator::show_calls`]). Looking for those is a search, and
+/// most cases that fail are only on the way to a proof.
+#[derive(Clone, Default)]
+pub(crate) struct CasePath {
+    steps: Vec<String>,
+    case: Option<Rc<Case>>,
+}
+
+/// What a path, or a case's goal, is worked out from.
+struct Case {
+    context: KeptCtx,
+    span: Span,
+    of: Of,
+    /// How many definitions there were: what the case may mention.
+    defs: usize,
+}
+
+enum Of {
+    Path {
+        levels: Vec<usize>,
+        beside: Vec<Value>,
+    },
+    Goal(Value),
+}
+
+impl CasePath {
+    /// The path of the equations at `levels`, in the `cases` at `span`; as it
+    /// is for good unless `keep`.
+    pub(crate) fn new(
+        cx: &Ctx,
+        span: Span,
+        levels: Vec<usize>,
+        beside: &[&Value],
+        keep: bool,
+    ) -> CasePath {
+        CasePath {
+            steps: shown(cx, &levels, beside),
+            case: (keep && !levels.is_empty()).then(|| {
+                Rc::new(Case {
+                    context: cx.kept(),
+                    span,
+                    of: Of::Path {
+                        levels,
+                        beside: beside.iter().map(|&v| v.clone()).collect(),
+                    },
+                    defs: cx.g().env.def_count(),
+                })
+            }),
+        }
+    }
+
+    /// A case's goal, `shown`, said in the same way: without the sides of
+    /// its `∧`s that say nothing once it is reported.
+    pub(crate) fn goal(cx: &Ctx, span: Span, goal: &Value, shown: String) -> CasePath {
+        CasePath {
+            steps: vec![shown],
+            case: Some(Rc::new(Case {
+                context: cx.kept(),
+                span,
+                of: Of::Goal(goal.clone()),
+                defs: cx.g().env.def_count(),
+            })),
+        }
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.steps.is_empty()
+    }
+
+    /// A message or a note, whole: the path between `before` and `after`.
+    pub(crate) fn said(&self, e: &Elaborator, before: &str, after: &str) -> String {
+        let line = format!("{before}{}{after}", self.steps.join(", "));
+        if self.case.is_some() {
+            e.decl.case_lines.borrow_mut().0.push(Line {
+                text: line.clone(),
+                before: before.to_string(),
+                after: after.to_string(),
+                path: self.clone(),
+                lasts: false,
+            });
+        }
+        line
+    }
+}
+
+/// The messages and notes with the path to a case that the declaration being
+/// checked has made (`state::Decl::case_lines`), reported or not.
+#[derive(Default)]
+pub(crate) struct CaseLines(Vec<Line>);
+
+struct Line {
+    text: String,
+    before: String,
+    after: String,
+    path: CasePath,
+    /// Whether the case mentions no definition of the attempt it was met in,
+    /// so that it is there still in another.
+    lasts: bool,
+}
+
+impl CaseLines {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// The definitions numbered `defs` and up are gone, and with them the
+    /// cases that may mention one.
+    pub(crate) fn forget_from(&mut self, defs: usize) {
+        (self.0).retain(|l| l.lasts || l.path.case.as_ref().is_some_and(|c| c.defs <= defs));
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// The error that the lines from `first` on were made for is kept for
+    /// when the same is asked again ([`crate::cases_failed`]), in a context
+    /// that mentions no definition numbered `defs` or up.
+    pub(crate) fn keep(&mut self, first: usize, defs: usize) {
+        for line in self.0.iter_mut().skip(first) {
+            line.lasts = (line.path.case.as_ref()).is_some_and(|c| c.context.goal_before(defs));
+        }
+    }
+}
+
+impl Elaborator {
+    /// Shows the values split on as the calls they came from in the paths
+    /// that `errors`, a declaration's own, say. Once the declaration is done
+    /// with, and has failed: a proof that passes pays nothing for it.
+    pub(crate) fn show_calls<'d>(&self, errors: impl IntoIterator<Item = &'d mut Diagnostic>) {
+        let lines = self.decl.case_lines.take().0;
+        if lines.is_empty() {
+            return;
+        }
+        // The unknowns are another attempt's by now, or gone.
+        self.attempt.store.without_metas(|| {
+            for error in errors {
+                let at: Vec<Span> = error.labels.iter().map(|l| l.span).collect();
+                let error = &mut **error;
+                for text in std::iter::once(&mut error.message).chain(&mut error.notes) {
+                    // The latest first: an earlier attempt at the same `cases`
+                    // may have had other values for what prints alike.
+                    let line = lines.iter().rev().find(|l| {
+                        l.text == *text
+                            && (l.path.case.as_ref()).is_some_and(|c| {
+                                (at.iter()).any(|&at| within(at, c.span) || within(c.span, at))
+                            })
+                    });
+                    if let Some(said) = line.and_then(|l| self.with_calls(l)) {
+                        *text = said;
+                    }
+                }
+            }
+        });
+    }
+
+    /// `line` with the calls; `None` if the case no longer reads as it did.
+    fn with_calls(&self, line: &Line) -> Option<String> {
+        let case = line.path.case.as_ref()?;
+        let cx = case.context.open(self, case.span);
+        let budget = &self.kernel.machine.budget;
+        let read = |reported: bool| match &case.of {
+            Of::Path { levels, beside } => {
+                let beside: Vec<&Value> = beside.iter().collect();
+                steps(&cx, levels, &beside, reported)
+            }
+            Of::Goal(goal) => budget.aside(crate::assume::side_limits(), || {
+                vec![match reported {
+                    true => cx.show(&crate::cases::without_trivial(&cx, goal)),
+                    false => cx.show(goal),
+                }]
+            }),
+        };
+        if read(false) != line.path.steps {
+            return None;
+        }
+        self.present.reported.set(true);
+        let now = read(true);
+        self.present.reported.set(false);
+        let now = now.join(", ");
+        Some(format!("{}{now}{}", line.before, line.after))
     }
 }
 
@@ -81,10 +303,19 @@ impl Side {
 ///
 /// Each step is read and printed on a budget of its own
 /// ([`crate::assume::side_limits`]), and is `…` where that isn't enough.
+///
+/// A value split on is as it computes: [`CasePath`] is for a message that
+/// may be reported.
 pub(crate) fn shown(cx: &Ctx, levels: &[usize], beside: &[&Value]) -> Vec<String> {
+    steps(cx, levels, beside, false)
+}
+
+/// [`shown`]; with `calls`, a value split on is shown as the call it came
+/// from ([`crate::written_call`]), where one is found that is shorter.
+fn steps(cx: &Ctx, levels: &[usize], beside: &[&Value], calls: bool) -> Vec<String> {
     let budget = &cx.g().machine.budget;
     let aside = crate::assume::side_limits;
-    let steps: Vec<Step> = (levels.iter())
+    let mut steps: Vec<Step> = (levels.iter())
         .map(|&l| {
             budget
                 .aside(aside(), || read(cx, l))
@@ -95,9 +326,12 @@ pub(crate) fn shown(cx: &Ctx, levels: &[usize], beside: &[&Value]) -> Vec<String
                 })
         })
         .collect();
+    if calls {
+        find_calls(cx, levels, &mut steps, beside);
+    }
     let mut mentions = vec![0usize; cx.level()];
     for side in steps.iter().filter(|s| !s.trivial).flat_map(|s| &s.sides) {
-        count(&side.shown, &mut mentions);
+        count(side.term(), &mut mentions);
     }
     for value in beside {
         let read = budget.aside(aside(), || pretty::shown(&cx.g(), cx.level(), value).ok());
@@ -144,6 +378,63 @@ pub(crate) fn shown(cx: &Ctx, levels: &[usize], beside: &[&Value]) -> Vec<String
             }
         })
         .collect()
+}
+
+/// Finds the calls that the values split on at `levels` came from, for
+/// `steps`, those levels' steps.
+fn find_calls(cx: &Ctx, levels: &[usize], steps: &mut [Step], beside: &[&Value]) {
+    let g = cx.g();
+    let budget = &g.machine.budget;
+    let aside = crate::assume::side_limits;
+    let sides = |l: usize| -> Option<Split> {
+        budget.aside(aside(), || {
+            let Value::Eq(_, a, b) = force(&g, cx.types[l].clone()).ok()? else {
+                return None;
+            };
+            let split = force(&g, (*a).clone()).ok()?;
+            Some(Split {
+                value: split,
+                is: force(&g, (*b).clone()).ok()?,
+                wanted: false,
+            })
+        })
+    };
+    let comp = g.env.registry().loaded_data(Builtin::Comp);
+    let stuck = |v: &Value| match v {
+        Value::Neutral(Head::Var(..), spine) => !spine.is_empty(),
+        Value::Neutral(..) => true,
+        _ => false,
+    };
+    let (mut splits, mut of) = (Vec::new(), Vec::new());
+    for (i, (step, &l)) in steps.iter().zip(levels).enumerate() {
+        if step.trivial || step.sides.len() != 2 {
+            continue;
+        }
+        if let Some(mut split) = sides(l) {
+            // Not a computation taken apart into what it did: `cases` advises
+            // on that by its value (`match reify`).
+            let computation = matches!(split.is, Value::Ctor(d, ..) if Some(d) == comp);
+            split.wanted = stuck(&split.value) && !computation;
+            splits.push(split);
+            of.push(i);
+        }
+    }
+    // The hypotheses too, oldest first: those a split has replaced since are
+    // the nearest to what the statement says.
+    let mut seeds: Vec<&Value> = budget.aside(aside(), || {
+        (0..cx.level())
+            .filter(|&l| crate::cases::is_fact(cx, &cx.types[l]) && !levels.contains(&l))
+            .map(|l| &cx.types[l])
+            .collect()
+    });
+    seeds.extend(beside);
+    let found = crate::written_call::find(cx, &splits, &seeds);
+    let names = cx.shown_names(false);
+    for (i, calls) in of.into_iter().zip(found) {
+        if !calls.is_empty() {
+            budget.aside(aside(), || steps[i].sides[0].take_call(cx, &names, calls));
+        }
+    }
 }
 
 fn read(cx: &Ctx, level: usize) -> Option<Step> {

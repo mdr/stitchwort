@@ -17,6 +17,14 @@
 //! declaration's check began, since the sink can't reach the environment
 //! while the kernel holds it; a definition made during the check (an inner
 //! `match`'s function) isn't in it and isn't named.
+//!
+//! A declaration that met an error may be elaborated again in other ways
+//! for minutes, because one of them might get past it. A host that also
+//! asks for the errors ([`show_held_errors`]) is given such an error whole
+//! while that goes on (SW-8376): once it has been known for [`HELD_AFTER`]
+//! steps, or with the first note that names it, whichever is sooner. It is
+//! the diagnostic the elaborator made when it met the error: nothing is
+//! evaluated to show it.
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
@@ -24,12 +32,49 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::ThreadId;
 
-use stitchwort_core::budget::{Budget, PROGRESS_FIRST, Progress, with_commas};
+use stitchwort_core::budget::{Budget, Due, PROGRESS_FIRST, Progress, with_commas};
 use stitchwort_core::globals::Def;
 use stitchwort_core::term::Name;
 use stitchwort_syntax::{Diagnostic, Kind, Limit, RecordedSources, Severity, Span};
 
+use crate::Elaborator;
+
 static SINK: OnceLock<fn(&str)> = OnceLock::new();
+
+/// See [`show_held_errors`].
+static SHOW: OnceLock<fn(Held<'_>)> = OnceLock::new();
+
+/// How many evaluation steps an error has been known for, while other ways
+/// of elaborating its declaration are tried, when it is shown: half a second
+/// of evaluation alone, and two or three in a proof, where most of the time
+/// goes into elaborating (8 million steps a second in SW-8370's). Short of
+/// that the declaration has most often ended, and its report says it.
+pub const HELD_AFTER: u64 = 20_000_000;
+
+/// What [`show_held_errors`] is told about `declaration` (a component's
+/// full names).
+pub enum Held<'a> {
+    /// It met `error`, and is being tried in other ways.
+    Found {
+        declaration: &'a str,
+        sources: &'a RecordedSources,
+        error: &'a Diagnostic,
+    },
+    /// It was accepted, though these were shown.
+    Accepted {
+        declaration: &'a str,
+        errors: &'a [(RecordedSources, Diagnostic)],
+    },
+}
+
+/// Gives `show` each error of the program's own that is held back while
+/// its declaration is tried in other ways, once for each declaration that
+/// meets it, and says so if the declaration is accepted in the end. Needs a
+/// sink ([`report_to`]). The first one installed stays. `show` may run while
+/// the kernel holds the environment, so it can only print what it is given.
+pub fn show_held_errors(show: fn(Held<'_>)) {
+    let _ = SHOW.set(show);
+}
 
 /// The declaration each thread is checking (a component's full names), for
 /// a host that has to say where a check was when it stopped: a signal
@@ -55,7 +100,9 @@ pub fn current() -> Option<String> {
 
 /// The error the check of [`current`] met and is trying to get past, by
 /// elaborating what failed again in another way. It is the declaration's
-/// error unless one of those ways succeeds.
+/// error unless one of those ways succeeds. Only one the program's author
+/// can act on: `None` in the library, whose proofs meet such errors and get
+/// past them.
 pub fn current_error() -> Option<(RecordedSources, Diagnostic)> {
     current_map().first().and_then(|c| c.retrying.clone())
 }
@@ -217,17 +264,13 @@ pub fn found_reported() {
     *found() = Found::default();
 }
 
-fn set_current(label: Option<String>) {
+/// Sets what this thread is checking, and gives what it was.
+fn set_current(new: Option<Current>) -> Option<Current> {
     let thread = std::thread::current().id();
     let mut current = current_map();
-    current.retain(|c| c.thread != thread);
-    if let Some(label) = label {
-        current.push(Current {
-            thread,
-            label,
-            retrying: None,
-        });
-    }
+    let old = (current.iter().position(|c| c.thread == thread)).map(|i| current.remove(i));
+    current.extend(new);
+    old
 }
 
 /// Sends "still checking" notes to `sink`, for the whole program. The first
@@ -238,10 +281,65 @@ pub fn report_to(sink: fn(&str)) {
     stitchwort_syntax::record_sources();
 }
 
+/// An error, as told from another: its span, code and message.
+type Met = (Option<Span>, &'static str, String);
+
+fn met(error: &Diagnostic) -> Met {
+    let span = error.labels.first().map(|l| l.span);
+    (span, error.code, error.message.clone())
+}
+
 thread_local! {
-    /// The errors whose retries are running on this thread, outermost first:
-    /// each one's span, code and message.
-    static RETRIES: RefCell<Vec<(Option<Span>, &'static str, String)>> = const { RefCell::new(Vec::new()) };
+    /// The errors whose retries are running on this thread, outermost first.
+    static RETRIES: RefCell<Vec<Met>> = const { RefCell::new(Vec::new()) };
+
+    /// Of the declaration this thread is checking ([`begin`]).
+    static SHOWING: RefCell<Showing> = const {
+        RefCell::new(Showing { after: HELD_AFTER, known: None, shown: Vec::new() })
+    };
+}
+
+/// What [`show_held_errors`] has been told of a declaration, and will be.
+struct Showing {
+    /// [`HELD_AFTER`], or fewer in a test.
+    after: u64,
+    /// The error last retried, if it is one to show, and
+    /// [`Budget::total_work`] when it was met. An error met in a `match`
+    /// inside others is retried at each of them in turn, so it stays when a
+    /// retry ends.
+    known: Option<(Met, u64)>,
+    shown: Vec<(RecordedSources, Diagnostic)>,
+}
+
+/// Shows the error being retried ([`show_held_errors`]), if it is one to
+/// show and hasn't been shown.
+fn show_retried(declaration: &str) {
+    let Some(show) = SHOW.get() else { return };
+    let thread = std::thread::current().id();
+    let retried = (current_map().iter().find(|c| c.thread == thread))
+        .and_then(|current| current.retrying.clone());
+    let Some((sources, error)) = retried else {
+        return;
+    };
+    let new = SHOWING.with_borrow_mut(|showing| {
+        let this = met(&error);
+        let new = showing
+            .known
+            .as_ref()
+            .is_some_and(|(known, _)| *known == this)
+            && !showing.shown.iter().any(|(_, shown)| met(shown) == this);
+        if new {
+            showing.shown.push((sources.clone(), error.clone()));
+        }
+        new
+    });
+    if new {
+        show(Held::Found {
+            declaration,
+            sources: &sources,
+            error: &error,
+        });
+    }
 }
 
 /// Held while `first`'s failure is being re-elaborated (a retry without the
@@ -267,20 +365,42 @@ impl Drop for Retrying {
     }
 }
 
-pub(crate) fn retrying(first: &Diagnostic) -> Retrying {
+pub(crate) fn retrying(e: &Elaborator, first: &Diagnostic) -> Retrying {
     if SINK.get().is_none() {
         return Retrying(false);
     }
-    let span = first.labels.first().map(|l| l.span);
     let outermost = RETRIES.with(|r| {
-        r.borrow_mut()
-            .push((span, first.code, first.message.clone()));
+        r.borrow_mut().push(met(first));
         r.borrow().len() == 1
     });
     if outermost {
-        set_retrying(Some((stitchwort_syntax::recorded_sources(), first.clone())));
+        let to_show = e.is_shown_while_held(first);
+        set_retrying(to_show.then(|| (stitchwort_syntax::recorded_sources(), first.clone())));
+        if SHOW.get().is_some() {
+            let budget = &e.kernel.machine.budget;
+            budget.progress_at(show_at(budget, first, to_show));
+        }
     }
     Retrying(true)
+}
+
+/// When `error`, whose retry is starting, is to be shown, in
+/// [`Budget::total_work`]; `None` if it isn't one `to_show`, or has been.
+fn show_at(budget: &Budget, error: &Diagnostic, to_show: bool) -> Option<u64> {
+    SHOWING.with_borrow_mut(|showing| {
+        let this = met(error);
+        if !to_show {
+            showing.known = None;
+            return None;
+        }
+        let since = match &showing.known {
+            Some((known, since)) if *known == this => *since,
+            _ => budget.total_work(),
+        };
+        let shown = showing.shown.iter().any(|(_, shown)| met(shown) == this);
+        showing.known = Some((this, since));
+        (!shown).then(|| since.saturating_add(showing.after))
+    })
 }
 
 /// Sets the error the declaration this thread is checking is being retried
@@ -361,21 +481,34 @@ pub fn message(
 
 /// Starts reporting on the check of `label` (one declaration, or a group
 /// checked together), whose budget is `limit` steps, first after `after`
-/// steps if given. Returns what [`end`] needs to put back: `None` if no
-/// sink is installed.
+/// steps if given (and then an error held back is shown after no more than
+/// that). Returns what [`end`] needs to put back: `None` if no sink is
+/// installed.
 pub(crate) fn begin(
     budget: &Budget,
     defs: &[Def],
     label: impl FnOnce() -> String,
     limit: u64,
     after: Option<u64>,
-) -> Option<Option<Progress>> {
+) -> Option<Before> {
     let sink = *SINK.get()?;
     let names = NAMES.with(Rc::clone);
     refresh(&mut names.borrow_mut(), defs);
     let label = label();
-    set_current(Some(label.clone()));
-    let note = move |steps: u64, entered: Option<usize>| {
+    let current = set_current(Some(Current {
+        thread: std::thread::current().id(),
+        label: label.clone(),
+        retrying: None,
+    }));
+    let showing = SHOWING.replace(Showing {
+        after: after.map_or(HELD_AFTER, |after| after.min(HELD_AFTER)),
+        known: None,
+        shown: Vec::new(),
+    });
+    let declaration = label.clone();
+    let note = move |due: Due, entered: Option<usize>| {
+        show_retried(&label);
+        let Due::Steps(steps) = due else { return };
         let names = names.borrow();
         let name = entered.and_then(|i| names.get(i)).map(|n| &**n);
         sink(&message(
@@ -386,15 +519,56 @@ pub(crate) fn begin(
             retry_note().as_deref(),
         ));
     };
-    Some(budget.set_progress(Some(Rc::new(note)), after.unwrap_or(PROGRESS_FIRST)))
+    let progress = budget.set_progress(Some(Rc::new(note)), after.unwrap_or(PROGRESS_FIRST));
+    Some(Before {
+        declaration,
+        progress,
+        current,
+        showing,
+    })
+}
+
+/// The report on the check another is part of, while [`begin`]'s is made,
+/// and what that one is of.
+pub(crate) struct Before {
+    declaration: String,
+    progress: Option<Progress>,
+    current: Option<Current>,
+    showing: Showing,
 }
 
 /// Stops reporting on the check [`begin`] started, putting back the report
-/// on the check it was part of, if any.
-pub(crate) fn end(budget: &Budget, previous: Option<Option<Progress>>) {
-    set_current(None);
-    if let Some(previous) = previous {
-        budget.restore_progress(previous);
+/// on the check it was part of, if any. Gives what was shown of it.
+pub(crate) fn end(budget: &Budget, before: Option<Before>) -> Shown {
+    let Some(before) = before else {
+        return Shown::default();
+    };
+    set_current(before.current);
+    budget.restore_progress(before.progress);
+    Shown {
+        declaration: before.declaration,
+        errors: SHOWING.replace(before.showing).shown,
+    }
+}
+
+/// The errors shown while a declaration was tried in other ways.
+#[derive(Default)]
+pub(crate) struct Shown {
+    declaration: String,
+    errors: Vec<(RecordedSources, Diagnostic)>,
+}
+
+impl Shown {
+    /// The declaration is done with, and has no error.
+    pub(crate) fn accepted(self) {
+        if let Some(show) = SHOW.get()
+            && !self.errors.is_empty()
+        {
+            show(Held::Accepted {
+                declaration: &self.declaration,
+                errors: &self.errors,
+            });
+        }
     }
 }
 

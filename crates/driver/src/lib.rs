@@ -28,6 +28,7 @@ pub mod live;
 pub mod marks;
 pub mod meanings;
 pub mod nav;
+pub mod nested_arm;
 pub mod only_files;
 pub mod operator_hover;
 pub mod palette;

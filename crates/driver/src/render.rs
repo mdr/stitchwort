@@ -104,6 +104,7 @@ pub fn with_repeated_generic_notes_cut(
 
 /// Renders `diagnostic` as text. Pass `color: false` for snapshots and pipes.
 pub fn render(sources: &SourceMap, diagnostic: &Diagnostic, color: bool) -> String {
+    let diagnostic = &*crate::nested_arm::explained(sources, diagnostic);
     let palette = palette::current();
     let kind = match diagnostic.severity {
         Severity::Error if color => ReportKind::Custom("Error", palette.ariadne(Role::Error)),

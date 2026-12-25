@@ -1,0 +1,78 @@
+namespace Small
+
+import Std (Int, Fail, Http, List, Nat, Option, Result, Sql, Text, Throw)
+import Std.Http (ApiError, Response, Status)
+
+@[sql]
+type Room = { id: Nat, holds: Nat }
+@[sql]
+type Stock = { id: Nat, item: Nat, room: Nat, pieces: Nat }
+@[sql]
+type Move = { id: Nat, item: Nat, pieces: Nat }
+
+type Firm = { rooms: List Room, stock: List Stock, moves: List Move }
+
+def Firm.roomOf: Sql.Link Firm Stock Room := Sql.link .stock .room (to := .rooms) (key := .id)
+def Rooms.table: Sql.Table Firm Room := Sql.table .rooms (key := .id) |> .referredToBy Firm.roomOf
+def Stocks.table: Sql.Table Firm Stock := Sql.table .stock (key := .id) |> .withMade .id |> .refersBy Firm.roomOf
+def Moves.table: Sql.Table Firm Move := Sql.table .moves (key := .id) |> .withMade .id
+
+def roomById (id: Nat): Sql.Query Firm Room := Rooms.table.all |> .whereIs .id id
+def stockOf (item room: Nat): Sql.Query Firm Stock := Stocks.table.all |> .whereIs .item item |> .whereIs .room room
+def heldIn (room: Nat): Sql.One Firm Int := Stocks.table.all |> .whereIs .room room |> .total (Sql.the .pieces).sumOrZero
+def record (item pieces: Nat): Sql.Add Firm := Moves.table.add (id => { id, item, pieces })
+def newStock (item room pieces: Nat): Sql.Add Firm := Stocks.table.add (id => { id, item, room, pieces })
+def recount (row pieces: Nat): Sql.Write Firm := Stocks.table.set [Sql.to .pieces pieces] .id (Sql.is row)
+
+def no: {Throw ApiError} a := Http.refuse Status.conflict "no" "no"
+
+def put (item room pieces: Nat): {Sql Firm, Fail, Throw ApiError} Response :=
+  match (stockOf item room).first.fetch with
+    | Some row =>
+      match (recount row.id (row.pieces + pieces)).save with
+        | Ok _ => Http.noContent
+        | Err _ => no
+    | None =>
+      match (newStock item room pieces).save with
+        | Ok _ => Http.noContent
+        | Err _ => no
+
+def delivered (item to pieces: Nat): {Sql Firm, Fail, Throw ApiError} Response :=
+  Sql.transaction (busy := Http.busy) (() =>
+    match (roomById to).first.fetch with
+      | None => no
+      | Some room =>
+        if (heldIn room.id).fetch + pieces.toInt > room.holds.toInt then no
+        match (record item pieces).save with
+          | Err _ => no
+          | Ok _ => put item room.id pieces)
+
+def Firm.Fits (firm: Firm): Prop :=
+  ∀ (room ∈ firm.rooms) => firm.stock.sumBy (row => if row.room == room.id then row.pieces else 0) ≤ room.holds
+
+theorem deliveryFits ∀ (after: Firm): after.Fits := ?
+
+theorem deliveredKeeps ∀ (firm: Firm) (way: Sql.Way) (item to pieces: Nat) (before: firm.Fits):
+    Sql.keeps Firm.Fits firm way (Sql.outcome (() => delivered item to pieces)) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match found: (roomById to).first.means way firm with
+          | None => before
+          | Some room =>
+            match full: (heldIn room.id).value firm + pieces.toInt > room.holds.toInt with
+              | True => before
+              | False =>
+                match noted: (record item pieces).onModel way.asked firm with
+                  | Err _ => before
+                  | Ok (id, noted) =>
+                    match at: (stockOf item room.id).first.means way noted with
+                      | Some old =>
+                        match saved: (recount old.id (old.pieces + pieces)).apply noted with
+                          | Err _ => before
+                          | Ok after => deliveryFits after
+                      | None =>
+                        match made: (newStock item room.id pieces).onModel way.asked.asked.next.asked noted with
+                          | Err _ => before
+                          | Ok (key, after) => deliveryFits after
+    

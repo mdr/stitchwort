@@ -20,7 +20,7 @@ It is a statement about a `Shop`. The claim is that if it holds before a request
 3. one for the service, with a line for each route;
 4. one for any number of requests at once, a line long.
 
-Keep to this. With a theorem for each handler, a mistake is shown in seconds and at the handler it is in. In one big proof the check can go on for minutes before it says anything.
+Keep to this. With a theorem for each handler, a mistake is shown in seconds and at the handler it is in. In one big proof the check can take minutes to reach the mistake.
 
 `stitchwort check --only finishedAnswers workshop.sw` checks one theorem. In a project, give the theorem's full name and no file.
 
@@ -58,6 +58,27 @@ For `finish`, a job in the changed table is one of two things, and `List.memMapI
 
 For `book`, the hypothesis is `Allows`: every outcome a database may give, the job saved under any number no job had. The new job isn't done, and nothing leans on which number it got.
 
+## What you may take for granted
+
+The proof knows what your rule says of the shop, and no more. If it needs another fact, put that fact in the rule. So ask this before you prove a handler.
+
+**No two jobs have the same number.** This is the fact you will want most, and it is ready made. Make the rule a record, with a field `keyed: Jobs.table.Keyed shop` beside its own, as `Tallied` has [below](#two-reads-and-a-write-between-them). Give such a record to `Sql.keeps` as `(shop => Sound shop)`, `Sound` being its name.
+
+Each write then proves `keyed` in one line:
+
+| After | Write |
+|---|---|
+| an `add` | `Sql.Table.addKeyed done` |
+| a `set` | `Sql.Table.setKeyed [changes := [Sql.to .done True]] .id (Sql.is id) done` |
+
+To use the fact, `Sql.Table.sameRow` says that two jobs with one number are one job. [sql-keeps-loop.sw](../../examples/accept/sql-keeps-loop.sw) has both. For two columns that are unique together there is `sameRowAll`: `Stocks.table.sameRowAll (.item, .room) keyed inA inB sameItem sameRoom (Inl byComputing) byComputing`.
+
+**What a foreign key says** needs no field. A table's law `deleteIntact` says that after a saved delete no row points at a removed one, and `setIntact` and `changeIntact` say it of the other writes. `Sql.Link.intactFinds` then gives the row pointed at.
+
+**What a `check` constraint says** the model doesn't know. Test it in the handler, and put it in the rule if the proof needs it.
+
+**A saved `setExisting`** is a saved `set`: `setExistingSaved` says so.
+
 ## The handlers
 
 <!-- snippet: workshop.sw#handlers-keep -->
@@ -84,13 +105,82 @@ theorem finishedKeeps ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (be
               | Err clash => before
 ```
 
-`Sql.keeps Shop.Charged shop way body` says that `body`, begun in `shop`, keeps the rule while others use the database too. `Sql.outcome` turns a refusal and a failure of the handler into values, so that what is left uses only the database: it is `Fail.toResult (() => Throw.toResult …)` of it and no more. For a handler that reads the clock, write `Sql.outcomeAt now (() => …)`, which stops the clock at `now`.
+`Sql.keeps Shop.Charged shop way body` says that `body`, begun in `shop`, keeps the rule while others use the database too. `Sql.outcome` turns a refusal and a failure of the handler into values, so that what is left uses only the database: it is `Fail.toResult (() => Throw.toResult …)` of it and no more. For a handler that reads the clock, write `Sql.outcomeAt now (() => …)`, which stops the clock at `now`. If one handler of a service reads it, the theorem for the service is about `outcomeAt`. A theorem about another handler can stay as it is: `Sql.keepsWithClock (bookedKeeps shop way booking before)` is the same fact with `outcomeAt`.
 
 Each proof follows its handler. `booked` splits on what the add was answered, and `Sql.Add.onModelSaved` turns a saved one into what `bookCharged` asks. `finished` opens the transaction, which is the two lines with `Sql.Closed.aroundIs`, then splits on the row found and on the write. Where nothing was written the shop is as it was, which is `before`.
 
-**Two reads in one transaction.** The second is answered `way.asked` and not `way`, since a database may give its rows in another order. Write it in the proof: `match other: (jobById id).first.means way.asked shop with`. After two adds it is `way.next` for the second ([sql-keeps-numbers.sw](../../examples/accept/sql-keeps-numbers.sw)). With the wrong one, the error is a type mismatch that names a long `runPure` term.
-
 A handler that answers one clash differently, as chapter 14's `hired` does, needs an arm for each here too: `Err (Taken _) => before`, then `Err _ => before`.
+
+## Two reads, and a write between them
+
+`way` stands for what the database is free to choose: the order of a read's rows, and the numbers that adds make. Each read and each add uses up one choice, so the next one is answered from what is left:
+
+| After | the next is answered |
+|---|---|
+| a read (`fetch`) | `way.asked` |
+| an add, saved or refused | `way.next` |
+| a `set`, `change`, `delete` or `insert` | `way`, as before |
+
+This matters as soon as a handler reads twice. The stockroom of [examples/stockroom.sw](examples/stockroom.sw) records a delivery, and adds its pieces to what the room has. Its rule is that the pieces in the rooms are the pieces delivered:
+
+<!-- snippet: stockroom.sw@Tallied,delivered -->
+```stitchwort
+type Tallied (firm: Firm): Prop = {
+  tally: firm.stock.sumBy .pieces = firm.deliveries.sumBy .pieces,
+  rows: Stocks.table.Keyed firm
+}
+
+def delivered (item room pieces: Nat): {Sql Firm, Fail, Throw ApiError} Response :=
+  Sql.transaction (busy := Http.busy) (() =>
+    let Some _ := (roomById room).first.fetch else Http.refuse Status.notFound "no_such_room" "no room has that number"
+    match (record item pieces).save with
+      | Err _ => Http.refuse Status.conflict "not_recorded" "the delivery could not be recorded"
+      | Ok _ =>
+        match (stockOf item room).first.fetch with
+          | None => answered (newStock item room pieces).save
+          | Some row => answered (recount row.id (row.pieces + pieces)).save)
+```
+
+(`answered` makes a 204 of a write that was saved and a 409 of one that wasn't.) It reads the room, adds the delivery, and then reads the stock. So the second read is answered `way.asked.next`: one read and one add came before it.
+
+<!-- snippet: stockroom.sw#delivered-keeps -->
+```stitchwort
+theorem deliveredKeeps ∀ (firm: Firm) (way: Sql.Way) (item room pieces: Nat)
+    (before: Tallied firm):
+    Sql.keeps (firm => Tallied firm) firm way (Sql.outcome (() => delivered item room pieces)) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match (roomById room).first.means way firm with
+          | None => before
+          | Some _ =>
+            match ran: (record item pieces).onModel way.asked firm with
+              | Err _ => before
+              | Ok (id, noted) =>
+                let recorded := Sql.Add.onModelSaved (record item pieces) way.asked firm noted id ran
+                match found: (stockOf item room).first.means way.asked.next noted with
+                  | None =>
+                    match made: (newStock item room pieces).onModel way.asked.next.asked noted with
+                      | Err _ => before
+                      | Ok (key, after) =>
+                        newStockTallied firm noted after item room pieces id key before recorded
+                          (Sql.Add.onModelSaved _ _ noted after key made)
+                  | Some row =>
+                    match saved: (recount row.id (row.pieces + pieces)).apply noted with
+                      | Err _ => before
+                      | Ok after =>
+                        recountTallied firm noted after _ item room pieces id row before recorded found saved
+```
+
+`newStockTallied` and `recountTallied` are theorems about the writes, as before.
+
+**Write it a step at a time.** Put `?` in both arms of the newest `match`, check, and only then fill them in. With `| None => ?` and `| Some row => ?` after the second read, the check takes a second or two and shows both goals. If the `match` is right, they differ: each has gone on to its own write, `newStock item room pieces` in the first. If it is wrong, both are the same long goal, still waiting for the read. The `match` then split on something the handler doesn't do there.
+
+The long goal also says which `way` the read wants, in front of `.arrange`: `{ way | orders = way.orders.drop 1, numbers = way.numbers.drop 1 }.arrange`. One order dropped is one `.asked`, and one number dropped is one `.next`.
+
+With the arms filled in, a wrong `way` is first shown at the end of the last arm, and `check` may go on for minutes trying other ways to accept the proof. You need not wait: stop it, and go back to `?` in the arms.
+
+**A list of adds.** A handler that saves an order, and then a line for each thing asked for, is proved with one law for the loop: `Sql.Within.forEachAdds`, or `mapAdds` when the loop answers something. You prove what one turn does, and go on from "all the lines were saved". `Sql.Table.addEachSaved` says what that means: the numbers are all different and never used before, and the new rows are in front of the old. [sql-keeps-list.sw](../../examples/accept/sql-keeps-list.sw) proves that the new order has the lines asked for and no other.
 
 ## The service
 
@@ -242,7 +332,7 @@ Write the function so that it gives 0 for the rows of another coach, rather than
 
 What a write does to such a sum is a law too, and `arithmetic` does the rest:
 
-<!-- snippet: ../../../examples/accept/sql-keeps-total.sw@bookRoomy,cancelRoomy -->
+<!-- snippet: ../../../examples/accept/sql-keeps-total.sw@bookRoomy -->
 ```stitchwort
 theorem bookRoomy ∀ (depot after: Depot) (coach: Coach) (number seats id: Nat)
     (before: Roomy depot)
@@ -263,20 +353,6 @@ theorem bookRoomy ∀ (depot after: Depot) (coach: Coach) (number seats id: Nat)
           rewrite <- its, isIt at free then arithmetic
         | False => arithmetic [before.room each member],
     keyed = rewrite (book number seats).savedIs depot id after done then before.keyed
-  }
-
-theorem cancelRoomy ∀ (depot after: Depot) (id: Nat)
-    (before: Roomy depot)
-    (done: (cancel id).apply depot = Ok after):
-    Roomy after :=
-  let coaches: after.coaches = depot.coaches := rewrite (cancel id).savedIs depot after done
-  {
-    room = each member =>
-      arithmetic [
-        Bookings.table.deleteSumLe .id (Sql.is id) (seatsOn each.id) done,
-        before.room each (rewrite <- coaches then member)
-      ],
-    keyed = rewrite (cancel id).savedIs depot after done then before.keyed
   }
 ```
 
@@ -313,11 +389,10 @@ theorem payFits ∀ (theatre after: Theatre) (id: Nat) (fits: theatre.Fits)
 
 There is no time in this rule, and that is why it can be proved. A rule such as "sold, or still running now" would need a `now`, and every request has its own. The program with the mistake doesn't keep the rule above either, since it leaves the holds that have run out where they are.
 
-Each write has a short argument: deleting holds leaves no more than there were, adding one is allowed only when there was room, and a sale changes no row's place in the count. The handlers follow, as before:
+Each write has a short argument: deleting holds leaves no more than there were, adding one is allowed only when there was room, and a sale changes no row's place in the count. The handlers follow, as before. This is the booking's:
 
-<!-- snippet: theatre.sw#rule-keeps -->
+<!-- snippet: theatre.sw@bookedKeeps -->
 ```stitchwort
---| A booking keeps the rule, whatever its clock says.
 theorem bookedKeeps ∀ (theatre: Theatre) (way: Sql.Way) (now: Instant) (fits: theatre.Fits):
     Sql.keeps Theatre.Fits theatre way (Sql.outcomeAt now booked) :=
   match Sql.Closed.aroundIs with
@@ -332,21 +407,12 @@ theorem bookedKeeps ∀ (theatre: Theatre) (way: Sql.Way) (now: Instant) (fits: 
                 match ran: (hold now).onModel way left with
                   | Ok (id, after) => holdFits left after now id full (Sql.Add.onModelSaved _ way left after id ran)
                   | Err clash => fits
-
---| And so does a payment.
-theorem paidKeeps ∀ (theatre: Theatre) (way: Sql.Way) (now: Instant) (id: Nat) (fits: theatre.Fits):
-    Sql.keeps Theatre.Fits theatre way (Sql.outcomeAt now (() => paid id)) :=
-  match saved: (pay id).apply theatre with
-    | Ok after => payFits theatre after id fits saved
-    | Err clash => fits
 ```
 
-`now` is any time at all in both, so nothing is assumed of the clocks. In the last step each request comes with a time of its own, and these may be in any order:
+`now` is any time at all, so nothing is assumed of the clocks. In the last step each request comes with a time of its own, and these may be in any order:
 
-<!-- snippet: theatre.sw#rule-mixture -->
+<!-- snippet: theatre.sw@everyMixtureFits,neverOversold -->
 ```stitchwort
---| However many bookings and payments come, however they fall between one
---| another, and whatever the clock says to each, the seats sold and held fit.
 theorem everyMixtureFits ∀ (theatre: Theatre) (turns: List (Sql.Turn (Instant, Ask))) (fits: theatre.Fits):
     (Sql.mixed ((now, ask) => Sql.outcomeAt now (() => answer ask)) theatre turns).now.Fits :=
   Sql.everyMixtureKeeps Theatre.Fits _ theatre turns
@@ -356,37 +422,12 @@ theorem everyMixtureFits ∀ (theatre: Theatre) (turns: List (Sql.Turn (Instant,
         | Pay id => paidKeeps theatre way now id fits)
     fits
 
---| So at any moment the seats sold or still held are no more than there are.
 theorem neverOversold ∀ (theatre: Theatre) (now: Instant) (fits: theatre.Fits):
     (theatre.holds.filter (takenAt now).holds).length ≤ seats :=
   arithmetic [List.lengthFilterLe theatre.holds _]
-
---| A theatre with no holds is one to start from.
-theorem emptyFits: ({ holds = [] }: Theatre).Fits := arithmetic
 ```
 
 `neverOversold` is what the theatre wanted to know: whatever time you ask about, the seats sold or still held then are no more than there are.
-
-## What you may take for granted
-
-The proof knows what your rule says of the shop, and no more. If it needs another fact, put that fact in the rule.
-
-**No two jobs have the same number.** This is the fact you will want most, and it is ready made. Make the rule a record, with a field `keyed: Jobs.table.Keyed shop` beside its own, as `Roomy` has [above](#about-a-sum). Give such a record to `Sql.keeps` as `(shop => Sound shop)`, `Sound` being its name.
-
-Each write then proves `keyed` in one line:
-
-| After | Write |
-|---|---|
-| an `add` | `Sql.Table.addKeyed done` |
-| a `set` | `Sql.Table.setKeyed [changes := [Sql.to .done True]] .id (Sql.is id) done` |
-
-To use the fact, `Sql.Table.sameRow` says that two jobs with one number are one job. [sql-keeps-loop.sw](../../examples/accept/sql-keeps-loop.sw) has both.
-
-**What a foreign key says** needs no field. A table's law `deleteIntact` says that after a saved delete no row points at a removed one, and `setIntact` and `changeIntact` say it of the other writes. `Sql.Link.intactFinds` then gives the row pointed at.
-
-**What a `check` constraint says** the model doesn't know. Test it in the handler, and put it in the rule if the proof needs it.
-
-**A saved `setExisting`** is a saved `set`: `setExistingSaved` says so.
 
 ## Handlers of other shapes
 

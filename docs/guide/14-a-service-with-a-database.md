@@ -152,17 +152,17 @@ def Schema.current: Sql.Schema := {
   ]
 }
 
-theorem jobsFit: Jobs.table.faults Schema.current = [] := byDecision
-theorem chargesFit: Charges.table.faults Schema.current = [] := byDecision
-
 --| The service's tables, for `main` to give to `Sql.overPostgres`, which
 --| compares them with the schema once more when the service starts.
 def Tables.all: List Sql.Described := [Jobs.table.described, Charges.table.described]
+
+--| Each table is what the schema says, and none of the schema's is left out.
+theorem tablesFit: Schema.current.faults Tables.all = [] := byDecision
 ```
 
-**Do the tables fit?** `Jobs.table.faults Schema.current` lists where a table's description and the schema disagree. The two theorems say that the list is empty, and `byDecision` works it out when the file is checked. Rename a column in the schema and the theorem fails, with the list as its message. Write one for each table.
+**Do the tables fit?** `Schema.current.faults Tables.all` lists where a table's description and the schema disagree, and each table of the schema that isn't in `Tables.all`. The theorem says that this list is empty, and `byDecision` works it out when the file is checked. Rename a column in the schema, or forget a table, and the theorem fails with the list as its message. For one table alone there is `Jobs.table.faults Schema.current`.
 
-Nothing asks for these theorems, so one can be forgotten. That is why the tables are also put in a list, `Tables.all`. `Sql.overPostgres` must be given it, and the service compares the list with the schema again when it starts.
+Nothing asks for the theorem itself, so write it with the first table. `Sql.overPostgres` must be given `Tables.all` too, and the service compares it with the schema again when it starts.
 
 ## Queries
 
@@ -553,7 +553,7 @@ The first file has run, so it is never edited again. What to do now, in order:
    wrote Schema.sw: 3 tables
    ```
 
-2. Check the program, and fix what no longer fits. `jobsFit` fails and names the columns `jobs.mechanic` and `jobs.taken`. Once `Job` has the fields, each place that builds a `Job` fails too, until it gives them. A new table needs its own `faults` theorem and a place in `Tables.all`.
+2. Check the program, and fix what no longer fits. `tablesFit` fails and names the columns `jobs.mechanic` and `jobs.taken`, and the new table `mechanics`, which needs its table value and a place in `Tables.all`. Once `Job` has the fields, each place that builds a `Job` fails too, until it gives them.
 3. Run the tests: they need no database.
 4. Stop the old service and run the new file on the real database. `apply` skips the first file, which it has recorded:
 
@@ -614,6 +614,17 @@ def Jobs.table: Sql.Table Shop Job :=
 ```
 
 `.withUnique .name` is the `unique` of the migration. The link from a job to its mechanic is written as the one from a charge to its job was, though it starts from a column that may be null: a job with no mechanic refers to nothing, and is allowed. `jobs` now has a link in each direction, so it has both pipes. `Charges.table` is as before.
+
+**Unique together.** A stockroom keeps how many pieces of an item are in a room. An item is in many rooms, and a room has many items, but the two together are one row. In the migration that is `unique (item, room)`, and in the program ([examples/stockroom.sw](examples/stockroom.sw)):
+
+<!-- snippet: stockroom.sw#unique-all -->
+```stitchwort
+--| An item is in a room once: `unique (item, room)`.
+def Stocks.table: Sql.Table Firm Stock :=
+  Sql.table .stock (key := .id) |> .withMade .id |> .withUniqueAll (.item, .room)
+```
+
+The order is the migration's. A third column goes in a list: `.withUniqueAll (.hall, .row) (more := [Sql.field .seat])`. Give such a table a number of its own as its key, as here: writes and the laws of the next chapter find a row by one column. An add, a `set` or a `change` that breaks the constraint is `Taken`.
 
 <!-- snippet: workshop-mechanics.sw#waiting -->
 ```stitchwort
@@ -687,6 +698,11 @@ def left (id: Nat): {Sql Shop, Fail, Throw ApiError} Response :=
 ```
 
 The route is `Route.on Delete Paths.mechanic left`. `Delete` is imported from `Std.Http.Method`, as `Post` is. Here too there is nothing to read first: the write itself says which of the three it was.
+
+**A table of history** often names rows that may be deleted later: a move of stock names a room, and the room may close. With a foreign key on that column, no room that was ever used can be deleted. There are two ways out, and the choice is yours:
+
+- *No foreign key.* The column is a plain number, and the migration says why. The room can go and its moves stay. But the database no longer checks the number, and a join leaves out the moves whose room is gone. If people read the history, keep the room's name in it too.
+- *Keep the room.* It gets a column `closed`, null until it closes, and nothing is deleted. The key and the joins stay whole. But every query for the rooms in use must leave out the closed ones.
 
 <!-- snippet: workshop-leaving.sw#leaving-test -->
 ```stitchwort

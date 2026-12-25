@@ -1,6 +1,6 @@
 import Sql.Kind (IntegerKind)
 import Sql.Answer (Cells)
-import Sql.Live.Verdict (Conflict, Clash, Stays)
+import Postgres.Verdict (Conflict, Clash, Stays)
 import Sql.Clash (Taken, CantHold, NotMade, Missing, StillUsed)
 import Sql.Way (Kept)
 import Sql.Wrong (Unreadable)
@@ -1350,8 +1350,9 @@ test "Sql.Live.verdict: a unique constraint's refusal is a conflict only where t
     ∧ !(Sql.Live.asksTaken Sql.Tests.givenBack.steps)
     ∧ verdict (books [["title"]]) "23505" True == "conflict"
     ∧ verdict (books [["title"]]) "23505" False == "clash"
-    -- Not asked about: a constraint of several columns, and an exclusion constraint.
-    ∧ verdict (books [["title"], ["shelf", "place"]]) "23505" True == "clash"
+    ∧ verdict (books [["title"], ["shelf", "place"]]) "23505" True == "conflict"
+    ∧ verdict { tables = [] } "23505" True == "clash"
+    -- An exclusion constraint is not asked about.
     ∧ verdict (books [["title"]]) "23P01" True == "clash"
     ∧ verdict { tables = [] } "40001" False == "conflict"
     ∧ verdict (books []) "23503" True == "stays"

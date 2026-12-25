@@ -4,7 +4,10 @@
 //! "E-ABILITY"`) or on message/label/note text (`.message.contains(...)`,
 //! `message == ...`, `.notes.contains(...)`), and any hand-built
 //! `"E-RESOURCE"` literal (which has no `Kind::Resource`), fails this scan,
-//! naming the file and line.
+//! naming the file and line. So does a choice by any other error's code,
+//! which has no kind yet (`E-TYPE-MISMATCH`, `E-REFL`; SW-8345): give the
+//! error a kind and read that. A warning's or a hint's code is what it is,
+//! and is not looked at.
 //!
 //! Message-shaping readers keyed on public codes stay (§2.2, D2772). The
 //! allowlist below records every known site with a reason, including the
@@ -36,6 +39,9 @@ const KIND_CODES: &[&str] = &[
 enum Rule {
     /// A kind-bearing code literal outside an error maker.
     Code,
+    /// A choice by an error's code, whatever the code
+    /// ([`decides_on_a_code`]).
+    AnyCode,
     /// A read of message, label or note text.
     Text,
     /// A hand-built `"E-RESOURCE"` literal.
@@ -46,6 +52,7 @@ impl Rule {
     fn describe(self) -> &'static str {
         match self {
             Rule::Code => "code decision on a code that has a kind",
+            Rule::AnyCode => "decision on an error's code (give the error a kind, and read that)",
             Rule::Text => "decision on message text",
             Rule::Resource => "hand-built \"E-RESOURCE\" (use Diagnostic::resource)",
         }
@@ -54,6 +61,7 @@ impl Rule {
     fn name(self) -> &'static str {
         match self {
             Rule::Code => "code",
+            Rule::AnyCode => "any code",
             Rule::Text => "text",
             Rule::Resource => "resource",
         }
@@ -446,6 +454,102 @@ const ALLOWED: &[Allowed] = &[
         count: 1,
         reason: "Node.js out-of-resources exit: the error is only reported and exits, no path choice",
     },
+    Allowed {
+        file: "crates/lsp/src/lib.rs",
+        rule: Rule::Text,
+        needle: "*first != d.message",
+        count: 1,
+        reason: "avoids saying the message twice; shaping",
+    },
+    Allowed {
+        file: "crates/driver/src/at.rs",
+        rule: Rule::Text,
+        needle: "*first != d.message",
+        count: 1,
+        reason: "avoids saying the message twice; shaping",
+    },
+];
+
+/// The choices by an error's code ([`Rule::AnyCode`]) that stand: the file,
+/// a part of the line as in [`Allowed::needle`], how many, and why. Most add
+/// a note, word the error, or say which errors are shown. A reason that
+/// starts with `CHOOSES` is of one that picks what is tried next, and is to
+/// read a kind once its code has one (SW-8345).
+#[rustfmt::skip]
+const CODE_CHOICES: &[(&str, &str, usize, &str)] = &[
+    ("cli/src/breaks_cmd.rs", "", 1, "report: whether an edit gave any error, from codes kept as text"),
+    ("cli/src/main.rs", "E-NO-MAIN", 1, "report: why `trust` lists nothing for a file with no `main`"),
+    ("cli/src/main.rs", "E-INTERNAL", 2, "report: the exit status, or a count, of the compiler's own bugs"),
+    ("driver/src/hint_quote.rs", "", 2, "words a hint's note, by which hint it is"),
+    ("driver/src/lint_fix.rs", "E-STD", 2, "CHOOSES: a library that no longer loads has the fixes tried again by halves"),
+    ("driver/src/live/trial.rs", "", 1, "report: leaves out what only repeats another error"),
+    ("driver/src/project.rs", "", 3, "report: which errors are shown, and which first"),
+    ("driver/src/run.rs", "", 1, "CHOOSES: an unfinished declaration ends the search for a way to call"),
+    ("driver/src/search.rs", "", 1, "CHOOSES: a clash of imports leaves one of them out, and the search goes on"),
+    ("driver/src/underline.rs", "", 1, "report: how far a termination error's labels reach"),
+    ("lsp/src/lib.rs", "", 2, "a file that doesn't parse keeps its last answers; the code is the parser's own mark"),
+    ("elab/src/arm_display.rs", "", 1, "report: an open goal is shown for each case of an arm"),
+    ("elab/src/arrow_bind.rs", "", 1, "adds a note"),
+    ("elab/src/autobind.rs", "", 1, "adds a note"),
+    ("elab/src/calc.rs", "", 2, "words the step's error"),
+    ("elab/src/cases.rs", "e.kind != Kind::CasesBudget", 1, "report: which of two errors is given"),
+    ("elab/src/cases.rs", "", 1, "adds a note"),
+    ("elab/src/check/apply.rs", "E-WALK", 1, "CHOOSES: an argument put off isn't checked again, but a walk that waits is"),
+    ("elab/src/check/apply.rs", "", 8, "adds a note, or words the error"),
+    ("elab/src/check/checking.rs", "Err(error) if error.code", 1, "CHOOSES: a spread of another type is tried as a list by its instance"),
+    ("elab/src/check/checking.rs", "", 5, "adds a note, or which of two errors is given"),
+    ("elab/src/check/compare.rs", "", 2, "adds notes, or which of two errors is given"),
+    ("elab/src/check/infer.rs", "", 2, "adds a note"),
+    ("elab/src/check/transport.rs", "", 1, "CHOOSES: any error but the rounds' own means the proofs can't be carried"),
+    ("elab/src/cost.rs", "", 1, "adds a note"),
+    ("elab/src/decreasing.rs", "", 2, "adds a note, or words the error once"),
+    ("elab/src/defaults.rs", "", 4, "adds a note"),
+    ("elab/src/derive.rs", "E-FAILED-DEPENDENCY", 1, "CHOOSES: a use of the instance waits for the failed one"),
+    ("elab/src/derive.rs", "", 1, "words the refusal of a type named `Std`"),
+    ("elab/src/derive_finite.rs", "", 1, "CHOOSES: a use of the instance waits for the failed one"),
+    ("elab/src/derive_show.rs", "", 1, "CHOOSES: a use of the instance waits for the failed one"),
+    ("elab/src/dot.rs", "", 4, "CHOOSES: a field not found is looked for in what the fact reads as; `flipped` of a `rewrite` with no goal"),
+    ("elab/src/failed_part.rs", "", 1, "CHOOSES: an open goal elsewhere isn't this part's failure"),
+    ("elab/src/further.rs", "", 1, "CHOOSES: a declaration left with an open goal isn't checked a second time"),
+    ("elab/src/goals.rs", "", 1, "adds a note"),
+    ("elab/src/induct_match.rs", "", 3, "adds a note"),
+    ("elab/src/known_arms.rs", "", 1, "CHOOSES: an open goal isn't kept as an arm's failure"),
+    ("elab/src/lib.rs", "&& e.code != goals::UNFINISHED => e,", 4, "CHOOSES: an open goal isn't tried another way"),
+    ("elab/src/lib.rs", "again.code != goals::UNFINISHED =>", 1, "CHOOSES: an open goal in a second try is the answer"),
+    ("elab/src/lib.rs", "(undo::fatal(e) || e.code == goals::UNFINISHED)", 1, "CHOOSES: an open goal isn't tried another way"),
+    ("elab/src/lib.rs", "if d.code == goals::UNFINISHED {", 1, "CHOOSES: a test of something unfinished is still a test"),
+    ("elab/src/lib.rs", "", 7, "report: names what is unfinished, adds a note, or which of two errors is given"),
+    ("elab/src/library.rs", "", 2, "words the library's own error"),
+    ("elab/src/lift.rs", "", 3, "adds a note, or names a helper as written"),
+    ("elab/src/lint.rs", "", 1, "words a hint's fix, by which hint it is"),
+    ("elab/src/local.rs", "", 1, "report: an open goal isn't told as an earlier error"),
+    ("elab/src/matching.rs", "Err(e) if e.code == \"E-MATCH-MOTIVE\"", 2, "CHOOSES: a match whose type doesn't check is tried with its proofs taken along"),
+    ("elab/src/matching.rs", "again.code != \"E-MATCH-MOTIVE\"", 1, "report: whether naming the equation is worth a note"),
+    ("elab/src/matching.rs", "", 1, "words the missing cases"),
+    ("elab/src/membership.rs", "", 1, "adds a note"),
+    ("elab/src/missing.rs", "", 1, "report: puts errors that list missing cases together"),
+    ("elab/src/module.rs", "", 18, "report: which errors of a module are shown, and what they are put down to"),
+    ("elab/src/named.rs", "", 1, "adds notes"),
+    ("elab/src/new_types.rs", "", 1, "adds a note"),
+    ("elab/src/numbers.rs", "why.code == \"E-FAILED-DEPENDENCY\"", 1, "CHOOSES: an operator waits for an instance that failed"),
+    ("elab/src/numbers.rs", "if e.code == \"E-TYPE-MISMATCH\"", 1, "CHOOSES: a number that doesn't fit its group is put off"),
+    ("elab/src/numbers.rs", "", 5, "adds a note, or words the error"),
+    ("elab/src/quot.rs", "", 1, "words the refusal"),
+    ("elab/src/records.rs", "", 3, "adds a note, or words the error"),
+    ("elab/src/rewrite.rs", "Err(e) if e.code == \"E-REWRITE-NOTHING\" && refined_by_guard", 2, "CHOOSES: a rule with nothing to rewrite is skipped where a guard did it"),
+    ("elab/src/rewrite.rs", "\"E-REWRITE-MOTIVE\" => e,", 1, "CHOOSES: a rewrite whose type doesn't check is tried another way"),
+    ("elab/src/rewrite.rs", "return Err(d)", 1, "CHOOSES: a type that doesn't check ends the tries"),
+    ("elab/src/rewrite.rs", "", 6, "adds a note, words the error, or writes the trace"),
+    ("elab/src/rewrite/as_written.rs", "", 2, "words the warning"),
+    ("elab/src/rewrite/repeatedly.rs", "DOES_NOT_APPLY", 1, "CHOOSES: a rule that doesn't apply is skipped"),
+    ("elab/src/rewrite/repeatedly.rs", "E-NO-EQUATION", 1, "CHOOSES: an arm with no equation is skipped"),
+    ("elab/src/rewrite/repeatedly.rs", "", 5, "adds a note, or words the error"),
+    ("elab/src/saturate.rs", "", 1, "adds a note"),
+    ("elab/src/search.rs", "", 1, "adds a note"),
+    ("elab/src/state/attempt.rs", "", 1, "a list of warnings' codes, not errors'"),
+    ("elab/src/subset.rs", "", 1, "words the error"),
+    ("elab/src/type_arguments.rs", "", 1, "words the error"),
+    ("elab/src/walk/mod.rs", "", 1, "report: a walk's own error is given as it is"),
 ];
 
 fn char_lit_len(cs: &[char], i: usize) -> Option<usize> {
@@ -580,6 +684,13 @@ fn reads_message_text(code: &str) -> bool {
             return true;
         }
     }
+    // The same the other way round: `*first != d.message`.
+    let compared_with_a_message = ["==", "!="].iter().any(|op| {
+        sides_of(code, op).any(|(_, right)| path_at_the_start(right).ends_with(".message"))
+    });
+    if compared_with_a_message {
+        return true;
+    }
     if let Some(pos) = code.find(".notes") {
         let rest = &code[pos..];
         for pat in [
@@ -598,27 +709,152 @@ fn reads_message_text(code: &str) -> bool {
     false
 }
 
-fn scan_file(root: &Path, path: &Path, findings: &mut Vec<Finding>) {
+/// What stands before and after each `op` in `code`.
+fn sides_of<'c>(code: &'c str, op: &'static str) -> impl Iterator<Item = (&'c str, &'c str)> {
+    (code.match_indices(op)).map(move |(at, _)| (&code[..at], &code[at + op.len()..]))
+}
+
+fn in_a_path(c: char) -> bool {
+    c.is_alphanumeric() || "_.:".contains(c)
+}
+
+/// The path `code` starts with: `d.code` of `&d.code && …`.
+fn path_at_the_start(code: &str) -> &str {
+    let code = code.trim_start().trim_start_matches("Some(");
+    let code = code.trim_start_matches(['&', '*', '(']);
+    let end = code.find(|c| !in_a_path(c));
+    &code[..end.unwrap_or(code.len())]
+}
+
+/// The path `code` ends with, `d.code` of `… && d.code`, or the literal.
+fn path_at_the_end(code: &str) -> &str {
+    let code = code.trim_end().trim_end_matches(')');
+    if let Some(before) = code.strip_suffix('"') {
+        return &code[before.rfind('"').unwrap_or(0)..];
+    }
+    let start = code.rfind(|c| !in_a_path(c));
+    &code[start.map_or(0, |at| at + 1)..]
+}
+
+/// Whether what `code` starts with, which a diagnostic's code is compared
+/// with, is an error's code: a literal, or a constant not in `not_errors`.
+/// Another diagnostic's code isn't (that two are the same is no reading of
+/// a word), nor is a warning's or a hint's, which carry no kind.
+fn is_an_errors_code(code: &str, not_errors: &BTreeSet<String>) -> bool {
+    let code = code.trim_start().trim_start_matches("Some(");
+    if let Some(literal) = code.strip_prefix('"') {
+        return literal.starts_with("E-");
+    }
+    let path = path_at_the_start(code);
+    let name = path.rsplit([':', '.']).next().unwrap_or(path);
+    let constant = name.starts_with(|c: char| c.is_ascii_uppercase())
+        && !name.contains(|c: char| c.is_ascii_lowercase());
+    constant && !not_errors.contains(name)
+}
+
+/// Whether `code`, a line or a chain of lines joined, chooses by the code of
+/// an error: compares a `.code`, looks for it in a list, matches on it, or
+/// has a literal code in a pattern. A code that is only made or passed on
+/// (`error("E-X", …)`, `code: "E-X"`) doesn't count.
+fn decides_on_a_code(code: &str, not_errors: &BTreeSet<String>) -> bool {
+    let an_error = |s: &str| is_an_errors_code(s, not_errors);
+    let sides = |op: &'static str| sides_of(code, op);
+    let compared = ["==", "!="].iter().flat_map(|op| sides(op)).any(|(l, r)| {
+        (path_at_the_end(l).ends_with(".code") && an_error(r))
+            || (path_at_the_start(r).ends_with(".code") && an_error(path_at_the_end(l)))
+    });
+    let searched = [
+        ".contains(",
+        ".starts_with(",
+        ".ends_with(",
+        ".strip_prefix(",
+    ]
+    .iter()
+    .flat_map(|call| sides(call))
+    .any(|(l, r)| {
+        let list = l.ends_with(']') || an_error(path_at_the_end(l));
+        (l.ends_with(".code") && an_error(r)) || (path_at_the_start(r).ends_with(".code") && list)
+    });
+    let tested = sides("matches!(").any(|(_, r)| {
+        r.split_once(".code,")
+            .is_some_and(|(scrutinee, pattern)| !scrutinee.contains(',') && an_error(pattern))
+    });
+    let matched = sides("match ").any(|(_, r)| {
+        let scrutinee = r.split('{').next().unwrap_or(r);
+        // Not `status.code()`, a method.
+        sides_of(scrutinee, ".code").any(|(_, r)| r.is_empty() || r.starts_with([',', ')', ' ']))
+    });
+    // A literal in a pattern: `("E-X", Some(why)) =>`, `"E-X" | "E-Y" if … =>`,
+    // `let (Some(x), "E-X") = …`.
+    let in_a_pattern = sides("\"E-").any(|(before, after)| {
+        let Some((_, after)) = after.split_once('"') else {
+            return false;
+        };
+        let (before, after) = (before.trim(), after.trim_start());
+        let first = before.trim_end_matches(['(', '|', ' ']);
+        let opens = first.is_empty() || first == "Some" || first.ends_with('"');
+        let goes_on = ["=>", "|", "if ", ") =>"]
+            .iter()
+            .any(|s| after.starts_with(s));
+        let in_a_tuple = before.ends_with('(') && after.starts_with(',') && after.contains("=>");
+        (opens && (goes_on || in_a_tuple))
+            || (before.contains("let (") && after.starts_with(") = "))
+    });
+    compared || searched || tested || matched || in_a_pattern
+}
+
+/// The constants of `files` that name a code but not an error's: a
+/// warning's, a hint's, or an open goal's (`W-…`, `L-…`, `GOAL`).
+fn codes_that_are_not_errors(files: &BTreeSet<PathBuf>) -> BTreeSet<String> {
+    let (mut others, mut errors) = (BTreeSet::new(), BTreeSet::new());
+    for path in files {
+        let source = fs::read_to_string(path).unwrap();
+        for (_, rest) in sides_of(&source, "const ") {
+            let Some((name, value)) = rest.split_once(": &str =") else {
+                continue;
+            };
+            if let Some(value) = value.trim_start().strip_prefix('"')
+                && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            {
+                match value.starts_with("E-") {
+                    true => errors.insert(name.to_string()),
+                    false => others.insert(name.to_string()),
+                };
+            }
+        }
+    }
+    &others - &errors
+}
+
+fn scan_file(root: &Path, path: &Path, not_errors: &BTreeSet<String>, findings: &mut Vec<Finding>) {
     let rel = path
         .strip_prefix(root)
         .unwrap()
         .to_string_lossy()
         .replace('\\', "/");
-    scan_source(&rel, &fs::read_to_string(path).unwrap(), findings);
+    let source = fs::read_to_string(path).unwrap();
+    scan_source(&rel, &source, not_errors, findings);
 }
 
-fn scan_source(rel: &str, source: &str, findings: &mut Vec<Finding>) {
-    let check_code_text = rel.starts_with("crates/elab/src/")
-        || rel.starts_with("crates/core/src/")
-        || rel.starts_with("crates/driver/src/")
-        || rel.starts_with("crates/cli/src/");
+fn scan_source(
+    rel: &str,
+    source: &str,
+    not_errors: &BTreeSet<String>,
+    findings: &mut Vec<Finding>,
+) {
+    // The crates that handle a diagnostic made elsewhere.
+    let check_code_text = ["elab", "core", "driver", "cli", "lsp"]
+        .iter()
+        .any(|name| rel.starts_with(&format!("crates/{name}/src/")));
     let mut skipping = false;
     let mut depth = 0i32;
     let mut pending_cfg = false;
     let mut prev = String::new();
-    // The expression so far, its lines joined, and whether it was reported.
+    // The expression so far, its lines joined, and whether it was reported,
+    // for its text and for its code.
     let mut chain = String::new();
     let mut reported = false;
+    let mut code_reported = false;
     for (idx, raw) in source.lines().enumerate() {
         let stripped = strip_comment(raw);
         let trimmed_raw = raw.trim();
@@ -665,9 +901,11 @@ fn scan_source(rel: &str, source: &str, findings: &mut Vec<Finding>) {
                 .copied()
                 .filter(|c| stripped.contains(&format!("\"{c}\"")))
                 .collect();
+            let mut has_a_kind = false;
             if !codes.is_empty() {
                 let maker = stripped.contains("error(\"E-") || prev.trim_end().ends_with("error(");
                 if !maker {
+                    has_a_kind = true;
                     findings.push(Finding {
                         file: rel.to_string(),
                         line: line_no,
@@ -681,6 +919,18 @@ fn scan_source(rel: &str, source: &str, findings: &mut Vec<Finding>) {
             } else {
                 chain = stripped_trim.to_string();
                 reported = false;
+                code_reported = false;
+            }
+            // One finding an expression: a code with a kind is one already.
+            code_reported |= has_a_kind;
+            if !code_reported && decides_on_a_code(&chain, not_errors) {
+                code_reported = true;
+                findings.push(Finding {
+                    file: rel.to_string(),
+                    line: line_no,
+                    rule: Rule::AnyCode,
+                    text: stripped_trim.to_string(),
+                });
             }
             if !reported && reads_message_text(&chain) {
                 reported = true;
@@ -813,12 +1063,60 @@ fn a_text_decision_over_several_lines_is_found() {
         ),
         (1, "d.message\n    == other"),
         (2, "d.message == a\n    || d.message == b"),
+        (1, "&& *first != d.message"),
+        (1, "text\n    == &d.message"),
         (0, "d.message\n    .clone();\nnames\n    .contains(&x)"),
         (0, "let message = d.message;\nxs.contains(&x)"),
     ] {
-        let mut findings = Vec::new();
-        scan_source("crates/driver/src/a.rs", source, &mut findings);
-        assert_eq!(findings.len(), found, "{source}");
+        for file in ["crates/driver/src/a.rs", "crates/lsp/src/a.rs"] {
+            let mut findings = Vec::new();
+            scan_source(file, source, &BTreeSet::new(), &mut findings);
+            assert_eq!(findings.len(), found, "{source}");
+        }
+    }
+}
+
+/// A choice by an error's code is found in whatever form and whatever the
+/// code, and a code that is only made, passed on or compared with another
+/// diagnostic's isn't one (SW-8345).
+#[test]
+fn a_decision_on_an_errors_code_is_found() {
+    let not_errors = BTreeSet::from(["OLD_FORM".to_string()]);
+    for (found, source) in [
+        (1, "Err(e) if e.code == \"E-TYPE-MISMATCH\" => retry(),"),
+        (1, "if d.code != \"E-REFL\" {"),
+        (1, "let left = \"E-UNFINISHED\" == d.code;"),
+        (
+            1,
+            "e.first()\n    .map(|d| d.code)\n    == Some(\"E-REFL\")",
+        ),
+        (1, "error\n    .code\n    == \"E-REFL\""),
+        (1, "error.code == goals::UNFINISHED"),
+        (1, "matches!(e.code, \"E-TYPE-MISMATCH\" | \"E-REFL\")"),
+        (1, "[\"E-REFL\", \"E-REWRITE-MOTIVE\"].contains(&d.code)"),
+        (1, "DOES_NOT_APPLY.contains(&e.code)"),
+        (1, "d.code.starts_with(\"E-IMPORT\")"),
+        (1, "match e.code {"),
+        (1, "\"E-REFL\" | \"E-TYPE-MISMATCH\" if open => {"),
+        (1, "(\"E-NO-EQUATION\", Some(why)) => why,"),
+        (
+            1,
+            "let (true, \"E-REWRITE-MOTIVE\") = (last, e.code) else {",
+        ),
+        (0, "Diagnostic::error(\"E-REFL\", message)"),
+        (0, "cx.error(\n    \"E-TYPE-MISMATCH\",\n    message,\n)"),
+        (0, "DiagnosticData { code: \"E-REFL\", ..data }"),
+        (0, "let code = error.code;"),
+        (0, "w.code == warning.code && w.span == warning.span"),
+        (0, "d.code == \"W-UNREACHABLE\" || d.code == OLD_FORM"),
+        (0, "match status.code() {"),
+    ] {
+        for file in ["crates/elab/src/a.rs", "crates/lsp/src/a.rs"] {
+            let mut findings = Vec::new();
+            scan_source(file, source, &not_errors, &mut findings);
+            assert_eq!(findings.len(), found, "{source}");
+            assert!(findings.iter().all(|f| f.rule == Rule::AnyCode));
+        }
     }
 }
 
@@ -832,6 +1130,7 @@ fn no_code_or_message_text_decisions() {
             collect_rs(&src, &mut files);
         }
     }
+    let not_errors = codes_that_are_not_errors(&files);
     let mut findings = Vec::new();
     for path in &files {
         let rel = path
@@ -842,17 +1141,27 @@ fn no_code_or_message_text_decisions() {
         if is_test_file(&rel) {
             continue;
         }
-        scan_file(&root, path, &mut findings);
+        scan_file(&root, path, &not_errors, &mut findings);
     }
 
-    let mut used = vec![0usize; ALLOWED.len()];
+    let choices: Vec<Allowed> = (CODE_CHOICES.iter())
+        .map(|&(file, needle, count, reason)| Allowed {
+            file,
+            rule: Rule::AnyCode,
+            needle,
+            count,
+            reason,
+        })
+        .collect();
+    let allowed: Vec<&Allowed> = ALLOWED.iter().chain(&choices).collect();
+    let mut used = vec![0usize; allowed.len()];
     let mut problems = Vec::new();
     for f in &findings {
-        let matched = ALLOWED
+        let matched = allowed
             .iter()
             .enumerate()
             .find(|(i, a)| {
-                a.file == f.file
+                f.file.trim_start_matches("crates/") == a.file.trim_start_matches("crates/")
                     && a.rule == f.rule
                     && f.text.contains(a.needle)
                     && used[*i] < a.count
@@ -869,7 +1178,7 @@ fn no_code_or_message_text_decisions() {
             )),
         }
     }
-    for (i, a) in ALLOWED.iter().enumerate() {
+    for (i, a) in allowed.iter().enumerate() {
         if used[i] != a.count {
             problems.push(format!(
                 "stale allowlist entry: {} ({}) expected {} hit(s), matched {} — {}",

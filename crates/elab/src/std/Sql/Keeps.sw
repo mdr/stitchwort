@@ -210,7 +210,10 @@ def Sql.outcome (service: () → {Throw r, Fail, Sql db} a) (): {Sql db} Result 
   Fail.toResult (() => Throw.toResult service)
 
 --| [`Sql.outcome`] of a handler that reads the clock as well, on a clock that
---| has stopped at `at` ([`Clock.fixed`]).
+--| has stopped at `at` ([`Clock.fixed`]). In a service where one handler reads
+--| the clock every handler is run at a time. A theorem about one that doesn't
+--| read it can stay as it is, with [`Sql.outcome`]: [`Sql.keepsWithClock`] turns
+--| it into the one the service asks for.
 def Sql.outcomeAt (at: Instant) (service: () → {Throw r, Fail, Clock, Sql db} a) ():
     {Sql db} Result (Result a r) Text :=
   Clock.fixed at (() => Fail.toResult (() => Throw.toResult service))
@@ -403,7 +406,8 @@ def Sql.arrivals (ways: List Sql.Way): (requests: List request) → List (List (
 --| `Reversed` no read has a middle row first, and one request's reads all
 --| go the same way round; for more, give ways with `orders` or `numbers` of
 --| their own, such as `{ Kept | orders = [[1]] }`. A proof of
---| [`Sql.keeps`] is about every way.
+--| [`Sql.keeps`] is about every way. With `(ways := [])` nothing is played
+--| and the list is empty, so a test that asks something of `.all` passes.
 --|
 --| Of the orders of the pieces none is left out ([`Sql.memEveryOrder`]),
 --| though not every one is played. Where two requests' pieces come next to one

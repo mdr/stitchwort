@@ -1,4 +1,6 @@
+import Sql.Clash (Taken)
 import Sql.Kind (IntegerKind, TextKind)
+import Sql.Value (Whole)
 
 -- `Sql.Table.faults` on the references between tables: each end's own
 -- theorem finds what its own description has wrong.
@@ -165,3 +167,89 @@ test "Sql.Table.faults: a column called otherwise than its field is one, though 
     ∧ byHand.faults (schema "bike_name")
       == ["the column slips.bike_name is written by hand and doesn't say which field it is for, so a statement could call it by another name: give the shape the row's field, `.with (.bike_name)`, with the field named as the column is"]
     ∧ ((schema "bike_name").compared [byHand.described]).stops.length == 1
+
+@[sql]
+type Sql.Schema.Tests.Place = { id: Nat, hall: Nat, row: Option Nat, seat: Nat }
+
+type Sql.Schema.Tests.Theatre = { places: List Sql.Schema.Tests.Place }
+
+--| A seat's number is there once in each row of each hall.
+def Sql.Schema.Tests.places: Sql.Table Sql.Schema.Tests.Theatre Sql.Schema.Tests.Place :=
+  Sql.table .places (key := .id) |> .withUniqueAll (.hall, .row) (more := [Sql.field .seat])
+
+def Sql.Schema.Tests.hall (unique: List (List Text)): Sql.Schema :=
+  let whole := (name: Text) => ({ name, kind = IntegerKind, nullable = False }: Sql.Schema.Column)
+  {
+    tables = [
+      {
+        name = "places",
+        columns = [whole "id", whole "hall", { whole "row" | nullable = True }, whole "seat"],
+        key = ["id"],
+        unique,
+        references = []
+      }
+    ]
+  }
+
+test "Sql.Table.withUniqueAll: the columns are unique together, in the order given, and a null clashes with none" :=
+  let table := Sql.Schema.Tests.places
+  let adding := (hall: Nat) (row: Option Nat) =>
+    (table.insert { id = 9, hall, row, seat = 4 }).apply {
+      places = [{ id = 1, hall = 1, row = Some 2, seat = 4 }, { id = 2, hall = 1, row = None, seat = 4 }]
+    }
+  table.faults (Sql.Schema.Tests.hall [["hall", "row", "seat"]]) == []
+    ∧ table.faults (Sql.Schema.Tests.hall [["row", "hall", "seat"]])
+      == ["places (hall, row, seat) is unique here and not in the schema",
+        "places (row, hall, seat) is unique in the schema and not here"]
+    ∧ adding 1 (Some 2) == Err (Taken "places")
+    ∧ (adding 2 (Some 2)).isOk
+    ∧ (adding 1 None).isOk
+
+test "Sql: a set that gives some columns of a constraint asks about rows that agree in the others" :=
+  let asked :=
+    (table: Sql.Table Sql.Schema.Tests.Theatre Sql.Schema.Tests.Place)
+        (changes: List (Sql.Change Sql.Schema.Tests.Place)) =>
+      (table.setGuards changes ((Sql.is 1).on .hall)).map (step =>
+        (step.statement.text, step.statement.values, step.atRows))
+  let taken := (count: Nat) => Some (count, Taken "places")
+  let places := Sql.Schema.Tests.places
+  asked places [Sql.to .hall 2, Sql.to .row (Some 3)]
+    == [
+      (
+        "select 1 from \"places\" where (\"hall\" = $1) and \"seat\" is not null group by \"seat\" having count(*) > 1 limit $2",
+        [Whole 1, Whole 1],
+        taken 1
+      ),
+      (
+        "select 1 from \"places\" where (\"hall\" = $1) and (\"seat\") in (select \"seat\" from \"places\" where (\"hall\" = $2 and \"row\" = $3) and ((\"hall\" = $4) is not true)) limit $5",
+        [Whole 1, Whole 2, Whole 3, Whole 1, Whole 1],
+        taken 1
+      )
+    ]
+    -- Every column given: any two changed rows clash.
+    ∧ asked places [Sql.to .hall 2, Sql.to .row (Some 3), Sql.to .seat 4]
+      == [
+        ("select 1 from \"places\" where \"hall\" = $1 limit $2", [Whole 1, Whole 2], taken 2),
+        (
+          "select 1 from \"places\" where (\"hall\" = $1 and \"row\" = $2 and \"seat\" = $3) and ((\"hall\" = $4) is not true) and exists (select 1 from \"places\" where \"hall\" = $5) limit $6",
+          [Whole 2, Whole 3, Whole 4, Whole 1, Whole 1, Whole 1],
+          taken 1
+        )
+      ]
+    -- With a constraint of one column given too, two changed rows are refused already.
+    ∧ (asked (places.withUnique .seat) [Sql.to .seat 4]).map .fst
+      == ["select 1 from \"places\" where \"hall\" = $1 limit $2",
+        "select 1 from \"places\" where (\"hall\" = $1) and (\"hall\", \"row\") in (select \"hall\", \"row\" from \"places\" where (\"seat\" = $2) and ((\"hall\" = $3) is not true)) limit $4",
+        "select 1 from \"places\" where (\"seat\" = $1) and ((\"hall\" = $2) is not true) and exists (select 1 from \"places\" where \"hall\" = $3) limit $4"]
+    -- The last change of a column counts, a null clashes with nothing, and a constraint not touched isn't asked about.
+    ∧ asked places [Sql.to .row (Some 3), Sql.to .row None, Sql.to .hall 2] == []
+    ∧ asked { places | unique = [] } [Sql.to .hall 2] == []
+
+test "Sql.Schema.faults: each listed table's faults, and each table that isn't listed" :=
+  let accounts := Sql.Schema.Tests.accounts [Sql.Schema.Tests.payee, Sql.Schema.Tests.payer] Sql.Schema.Tests.parent
+  Sql.Schema.Tests.bank.faults [accounts.described, Sql.Schema.Tests.transfers.described] == []
+    ∧ Sql.Schema.Tests.bank.faults [accounts.described]
+      == ["the schema's table transfers is not in the program's list of tables: add its `.described`"]
+    ∧ Sql.Schema.Tests.bank.faults [Sql.Schema.Tests.transfers.described, Sql.Schema.Tests.places.described]
+      == ["the schema has no table places",
+        "the schema's table accounts is not in the program's list of tables: add its `.described`"]

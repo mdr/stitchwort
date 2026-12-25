@@ -151,9 +151,12 @@ pub(crate) fn known(cx: &Ctx, asked: Asked, goal: &Value) -> Option<Found> {
 }
 
 /// Keeps what the try `asked` of the goal gave, where that can be told from
-/// another question. The context is as the try found it.
-pub(crate) fn keep(cx: &Ctx, asked: Asked, goal: &Value, found: Found) {
+/// another question. The context is as the try found it, and `lines` how many
+/// lines the declaration had then ([`crate::case_path::CaseLines`]).
+pub(crate) fn keep(cx: &Ctx, asked: Asked, goal: &Value, found: Found, lines: usize) {
     if let Some(question) = question(cx, goal) {
+        let defs = cx.e.decl.failed_cases.borrow().defs;
+        (cx.e.decl.case_lines.borrow_mut()).keep(lines, defs);
         cx.e.decl.failed_cases.borrow_mut().tries.push(FailedTry {
             asked,
             unfold_path: crate::unfold_path::enabled(),

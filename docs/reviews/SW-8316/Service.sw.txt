@@ -1,0 +1,22 @@
+-- The ticket shop on PostgreSQL.
+namespace Theatre.Service
+import Theatre.Schema (Schema)
+import Theatre.Shop (Tables, respond)
+import Std (Clock, Entropy, Env, Fail, Http, IO, List, Nat, Net, Option, Postgres, Sql, Text)
+
+--| The port to listen on, from `THEATRE_PORT`.
+def port (): {Env, Fail} Nat :=
+  let written := Env.getOr "THEATRE_PORT" "8080"
+  (written.toNat.filter (n => n ≤ 65535)).orFail "THEATRE_PORT: expected a number up to 65535, got '${written}'"
+
+def noted (notes: List Text): {IO} () := notes.forEach (note => IO.printError "the database: ${note}")
+
+--| The database is `THEATRE_DB_HOST`, `_PORT`, `_USER`, `_NAME` and `_PASSWORD`.
+def main (): {IO, Fail, Partial} () := Net.real (() =>
+  Entropy.system (() =>
+    Clock.real (() =>
+      Env.real (() =>
+        let port := port ()
+        let database := Postgres.Settings.fromEnv "THEATRE_DB"
+        Sql.overPostgres database Schema.current (tables := Tables.all) (notes := noted) (tries := 10) (() =>
+          Http.serveWith (port := port) (request => respond request))))))

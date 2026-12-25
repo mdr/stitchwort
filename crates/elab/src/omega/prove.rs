@@ -6,11 +6,12 @@ pub(super) fn nat_term(n: impl Into<BigUint>) -> Term {
     Term::Nat(Rc::new(n.into()))
 }
 
-pub(super) fn internal(span: Span, message: String) -> Diagnostic {
+pub(crate) fn internal(span: Span, message: String) -> Diagnostic {
     Diagnostic::error(
         "E-ARITHMETIC-INTERNAL",
         "`arithmetic` made a proof that doesn't check",
     )
+    .with_kind(stitchwort_syntax::Kind::WrongProof)
     .with_label(span, message)
     .with_note("this is a bug in the compiler's `arithmetic`, not in the program")
 }

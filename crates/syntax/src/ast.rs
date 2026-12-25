@@ -1894,14 +1894,27 @@ pub struct FailedName {
 }
 
 /// An `import` that failed to parse ([`Module::failed_imports`]): what it
-/// would have brought in is unknown, so a name that doesn't resolve may be
-/// from it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// brought in is nothing, so a name that doesn't resolve may be from it.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FailedImport {
     /// The `import` keyword.
     pub span: Span,
     /// The keyword's line, counting from 1.
     pub line: u32,
+    /// The namespace it names, if it got that far.
+    pub path: Option<String>,
+    /// The only names it can bring, if its brackets show them all: `None`
+    /// for one with a `..`, a gap where a name is still to be written, or
+    /// no whole pair of brackets, which may bring any.
+    pub brings: Option<Vec<String>>,
+}
+
+impl FailedImport {
+    /// Whether it may be what brings `first`, a name or the first part of
+    /// a dotted one.
+    pub fn may_bring(&self, first: &str) -> bool {
+        (self.brings.as_ref()).is_none_or(|names| names.iter().any(|n| n == first))
+    }
 }
 
 /// `namespace Day05`: the first line of a file, saying which namespace its
