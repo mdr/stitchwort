@@ -340,6 +340,14 @@ theorem jobFound ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (job: Job)
   (there, Sql.isSound .id id job isIt)
 -- end found
 
+--| Every charge that `under` finds is one of the shop's, and is under that.
+theorem underFound ∀ (shop: Shop) (way: Sql.Way) (pence: Nat) (charge: Charge)
+    (found: charge ∈ (under pence).reading.means way shop):
+    charge ∈ shop.charges ∧ charge.pence < pence :=
+  let among := (under pence).allowedFrom shop _ ((under pence).fetchAllowed way shop) charge found
+  let (there, isUnder) := Charges.table.all.whereSound ((Sql.lessThan pence).on .pence) shop charge among
+  (there, rewrite Sql.lessThanHoldsNat .pence pence charge at isUnder then isUnder)
+
 -- begin every-request
 --| Whatever is asked of the service, every finished job still has its
 --| charge, with other requests using the database too. Proof idea: the
