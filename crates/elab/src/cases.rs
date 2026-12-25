@@ -1109,10 +1109,10 @@ fn steps_note(cx: &Ctx, run: &Run) -> String {
             );
             // Its names aren't in scope, which is how `path` tells the
             // latest copy of an equation.
-            (0..cx.level())
+            let levels: Vec<usize> = (0..cx.level())
                 .filter(|&l| is_equation(&cx, l) && !stale(&cx, l))
-                .map(|l| shown_split(&cx, l))
-                .collect()
+                .collect();
+            crate::case_path::shown(&cx, &levels, &[])
         }
         None => Vec::new(),
     };
@@ -1249,7 +1249,7 @@ fn budget_error(cx: &Ctx, run: &Run) -> Diagnostic {
 /// splits the proof names are made here too, after the first half has
 /// returned (SW-6809).
 fn node(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Term> {
-    crate::trace::case_begins(&cx.g(), || path(cx));
+    crate::trace::case_begins(&cx.g(), || path(cx, &[goal]));
     let level = cx.level();
     let was = run.turn_to(cx, Doing::Reading);
     let result = match node_closers(cx, run, goal) {
@@ -1560,7 +1560,7 @@ fn by_body(cx: &mut Ctx, run: &Run, body: &Expr, goal: &Value) -> Result<Result<
             if run.left_open.borrow().is_none()
                 && let Some(mut left) = run.left_by_term.take()
             {
-                left.outer = path(cx);
+                left.outer = path(cx, &[]);
                 *run.left_open.borrow_mut() = Some(left);
             }
             Ok(Err(e))
@@ -2489,27 +2489,14 @@ fn unused_fact_notes(cx: &Ctx, run: &Run, goal: &Value) -> Vec<String> {
 /// write.
 const FACT: &str = "%fact";
 
-/// The equations of the splits made on the way to this case, oldest first,
-/// as shown: the latest copy of each.
-fn path(cx: &Ctx) -> Vec<String> {
-    (0..cx.level())
+/// The splits made on the way to this case, oldest first, as shown
+/// ([`crate::case_path::shown`]): the latest copy of each. `beside`: what
+/// the message shows next to them.
+fn path(cx: &Ctx, beside: &[&Value]) -> Vec<String> {
+    let levels: Vec<usize> = (0..cx.level())
         .filter(|&l| is_equation(cx, l) && cx.name_of_level(l).is_some())
-        .map(|l| shown_split(cx, l))
-        .collect()
-}
-
-/// The equation of a split, at level `l`, as the assignment it is, `b =
-/// True`, not as the fact `b` that goals show it as.
-fn shown_split(cx: &Ctx, l: usize) -> String {
-    let shown = match force(&cx.g(), cx.types[l].clone()) {
-        Ok(Value::Eq(_, a, b)) => format!("{} = {}", cx.show_side(&a), cx.show_side(&b)),
-        _ => cx.show(&cx.types[l]),
-    };
-    if is_fallback(cx, l) {
-        format!("{shown} (fallback)")
-    } else {
-        shown
-    }
+        .collect();
+    crate::case_path::shown(cx, &levels, beside)
 }
 
 /// `cases`' failure where the kernel refuses, for the reason `e`, the type
@@ -2540,10 +2527,10 @@ pub(crate) fn refused_split(
         Ok(Value::Eq(_, a, _)) => cx.show_side(&a),
         _ => return None,
     };
-    let before: Vec<String> = (0..draft.base)
+    let before: Vec<usize> = (0..draft.base)
         .filter(|&l| is_equation(&cx, l) && !stale(&cx, l))
-        .map(|l| shown_split(&cx, l))
         .collect();
+    let before = crate::case_path::shown(&cx, &before, &[]);
     let reached = match before.is_empty() {
         true => "it is the first split".to_string(),
         false => format!("the case was reached by the splits {}", before.join(", ")),
@@ -2571,7 +2558,7 @@ pub(crate) fn refused_split(
 const FALLBACK: &str = "%fallback";
 
 /// Whether the variable at `level` is the equation of a fallback split.
-fn is_fallback(cx: &Ctx, level: usize) -> bool {
+pub(crate) fn is_fallback(cx: &Ctx, level: usize) -> bool {
     is_equation(cx, level) && cx.names[level].ends_with(FALLBACK)
 }
 
@@ -2623,7 +2610,14 @@ fn open_case(
     stuck: Option<Stuck>,
     failed_body: Option<Diagnostic>,
 ) -> Diagnostic {
-    let path = path(cx);
+    // The facts and the goal are in the message too.
+    let mut beside: Vec<&Value> = vec![goal];
+    beside.extend(
+        (0..cx.level())
+            .filter(|&l| !is_equation(cx, l) && cx.name_of_level(l).is_some())
+            .map(|l| &cx.types[l]),
+    );
+    let path = path(cx, &beside);
     let case = if path.is_empty() {
         String::new()
     } else {
@@ -2718,7 +2712,7 @@ fn open_case(
             span: run.span,
             goal: shown.clone(),
             why: why.clone(),
-            path,
+            path: self::path(cx, &[goal]),
             outer: Vec::new(),
         });
     }
@@ -6136,7 +6130,7 @@ fn split_match(
             let ty = atom_type(cx, &cx.quote_folded(&atom.value)?, atom.d)?;
             *run.over_fallback.borrow_mut() = Some(format!("{shown} : {}", cx.show(&ty)));
         }
-        let path = path(cx);
+        let path = path(cx, &[]);
         *run.open_at.borrow_mut() = Some(if path.is_empty() {
             "the first, before any split".to_string()
         } else {
@@ -6603,7 +6597,7 @@ fn disjunction_match(
     run.cases.set(run.cases.get() + 1);
     if run.cases.get() > run.limit() {
         run.over.set(true);
-        let path = path(cx);
+        let path = path(cx, &[]);
         *run.open_at.borrow_mut() = Some(if path.is_empty() {
             "the first, before any split".to_string()
         } else {
