@@ -147,13 +147,6 @@ import Sql.Migrate.Hold (NewRows, NoRow)
 --| the others, a line each for the log.
 type Sql.Verify.Report = { stops: List Text, notes: List Text }
 
---| The line that names a stop: its first.
-def Sql.Verify.named (stop: Text): Text := stop.lines.head.getOr stop
-
---| Whether the author listed the stop.
-def Sql.Verify.isAccepted (accepted: List Text) (stop: Text): Bool :=
-  stop ∈ accepted || Sql.Verify.named stop ∈ accepted
-
 --| The report with the stops listed in `accepted`, word for word, moved
 --| to the notes: for a difference the author has looked at and takes
 --| on themselves (a trigger that only writes an audit table, say). A stop

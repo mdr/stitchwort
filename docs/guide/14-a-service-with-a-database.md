@@ -80,7 +80,7 @@ create table charges (
 );
 ```
 
-Write `bigint` and `text`. With a narrower type, such as `integer` or `varchar(20)`, the service refuses to start, because the database couldn't hold every value the program can. The command `schema`, below, already says so, with the `alter table` line that widens the column.
+Write `bigint` and `text`. With a narrower type, such as `integer` or `varchar(20)`, the service refuses to start, because the database couldn't hold every value the program can. The command `schema`, below, already says so, with the `alter table` line that widens the column, and `schema --check` fails.
 
 A program of their own runs them, [examples/workshop-migrate.sw](examples/workshop-migrate.sw). So it still runs when the service no longer compiles against the old tables:
 
@@ -119,7 +119,7 @@ wrote Schema.sw: 2 tables
 
 In a project you add the file's namespace as a last argument, and the service imports it: [Running it](#running-it) ends with the files and commands of such a project. With `-` in the file's place the schema is printed instead, alone on standard output.
 
-For a build script there is `schema --check`, with the same arguments after it. It writes nothing, and fails if the schema file isn't what the migrations give. That finds a migration added without writing the schema again.
+For a build script there is `schema --check`, with the same arguments after it. It writes nothing, and fails if the schema file isn't what the migrations give. That finds a migration added without writing the schema again. It also fails if a column has a narrower type than the program's, as the service would at its start.
 
 Both commands sign in without a password. For a server that wants one, write the few lines round `Sql.Migrate.files` and `Sql.Migrate.apply` with your own settings.
 
@@ -1054,7 +1054,7 @@ Differences that can't change what a statement means are *notes*, which `notes :
 
 Some things a database can do have no place in the model, and are stops too: a trigger, say, or a table that inherits from one of the program's, since every read would give its rows too. Under each stop's first line stand the reason and what you can do. The top of [Sql/Verify.sw](../../crates/elab/src/std/Sql/Verify.sw) lists them all.
 
-If you know that one does no harm, accept it. The report ends with the argument to paste into `Sql.overPostgres`, such as `(accepted := ["bookings: the trigger bookings_touch"])`, with those you accepted before.
+If you know that one does no harm, accept it. The report ends with the argument to paste into `Sql.overPostgres`, such as `(accepted := ["bookings: the trigger bookings_touch"])`, with those you accepted before. If it is about a narrower column, give `Sql.Migrate.command` the same argument, or `schema --check` goes on failing.
 
 The model still doesn't know of what you accepted: a write that an exclusion constraint refuses is a 500. For a better answer, read what is in the way first, in the same transaction.
 

@@ -124,6 +124,7 @@ impl<'t> Parser<'t> {
             return Err(self.import_as(path).into());
         }
         self.expect(Tok::LParen, "`(` and the names to import")?;
+        let open = self.pos - 1;
         let mixed = |dots: Span, path: &str| {
             error(
                 dots,
@@ -174,15 +175,32 @@ impl<'t> Parser<'t> {
                             )
                             .into());
                     }
-                    _ => return Err(self.unexpected("a name to import").into()),
+                    _ => {
+                        let missing = self.unexpected("a name to import");
+                        return Err(self.in_list_from(open, missing).into());
+                    }
                 }
                 if !self.eat(&Tok::Comma) {
                     break;
                 }
             }
         }
-        self.expect(Tok::RParen, "`)`")?;
+        if !self.eat(&Tok::RParen) {
+            let missing = self.unexpected("`)`");
+            return Err(self.in_list_from(open, missing).into());
+        }
         Ok(())
+    }
+
+    /// `error`, met at the cursor inside an import's list, with a label where
+    /// the list opened (token `open`) if that is on an earlier line.
+    fn in_list_from(&self, open: usize, error: Diagnostic) -> Diagnostic {
+        let read = self.tokens.len().min(self.pos + 1);
+        if self.tokens[open + 1..read].iter().any(|t| t.line_start) {
+            error.with_label(self.tokens[open].span, "the list opened here")
+        } else {
+            error
+        }
     }
 
     /// `import A (B.c)` writes an item's namespace inside the brackets:

@@ -229,8 +229,9 @@ pub struct Detail {
     /// written, that a side of the case's goal or a value split on waits at,
     /// however the message shows it.
     pub waits_at: Vec<Span>,
-    /// For `E-UNKNOWN-NAME` worded `unknown name \`name\``: the name, which
-    /// the report's failed-import checks compare (SW-1975).
+    /// For `E-UNKNOWN-NAME` worded `unknown name \`name\``, and for an
+    /// ability of a row or an operation of a clause that nothing has: the name, which the report's
+    /// failed-import checks compare (SW-1975).
     pub unknown_name: Option<String>,
     /// For `E-UNKNOWN-NAME` when an import would bring the name in: the
     /// import to add, for the editor's quick fix.
@@ -535,8 +536,8 @@ impl Diagnostic {
         self.detail.as_ref()?.unknown_name.as_deref()
     }
 
-    /// Records the name of an `E-UNKNOWN-NAME` error worded
-    /// `unknown name \`name\`` ([`Detail::unknown_name`]).
+    /// Records the name that an error is about because nothing has it
+    /// ([`Detail::unknown_name`]).
     pub fn with_unknown_name(mut self, name: impl Into<String>) -> Self {
         self.detail_mut().unknown_name = Some(name.into());
         self

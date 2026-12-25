@@ -331,6 +331,34 @@ test "Sql.Migrate.command: schema says last that a service won't start for a nar
       Ok ()
     )
 
+test "Sql.Migrate.command: schema --check fails for a narrower column in the words of the start, and not for one the service accepts" :=
+  let read: Sql.Migrate.Read := {
+    schema = { tables = [], migrations = [] },
+    unsaid = [],
+    unmet = [],
+    byDomain = [],
+    narrowed = (Sql.Migrate.narrowed "seats" "row" "integer" Sql.Kind.IntegerKind).toList
+  }
+  let disk := (Disk.empty.write "Schema.sw".toPath "the file").toOption.getOr Disk.empty
+  let checked := (text: Text) (accepted: List Text) =>
+    let (printed, (_, outcome)) := IO.simulate [] (() =>
+      Files.simulate disk (() => Sql.Migrate.compare "migrations" "Schema.sw" text read (accepted := accepted)))
+    (printed, outcome)
+  let first :=
+    "seats.row is integer in the database, narrower than the schema's bigint: a value the model holds would be refused there"
+  let same := ["Schema.sw is what the migrations give"]
+  let (printed, outcome) := checked "the file" []
+  printed == same
+    ∧ (match outcome with
+      | Ok _ => False
+      | Err why =>
+        (read.narrowed.all (stop => why.contains "stop: ${stop}")) && why.contains "(accepted := [\"${first}\"])")
+    ∧ checked "the file" [first] == (same, Ok ())
+    ∧ (match (checked "the file" ["seats.other"]).snd with
+      | Ok _ => False
+      | Err why => why.contains "(accepted := [\"seats.other\", \"${first}\"])")
+    ∧ (checked "another" [first]).snd.isErr
+
 test "Sql.Migrate.apply: with another runner at work nothing is asked but the lock" :=
   Postgres.Tests.talk
     [Sql.Migrate.Tests.locks "false", Postgres.Tests.goodbye]
