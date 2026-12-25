@@ -314,6 +314,11 @@ type Sql.Migrate.Part = {
 def Sql.Migrate.unknownRule: Text :=
   "\n  the model doesn't know this rule: it saves rows the database refuses. Either keep the rule in a transaction that reads before it writes, prove it with `Sql.keeps`, and drop the constraint; or accept this line by name (`accepted`), and then a write the constraint refuses fails (a 500) and saves nothing"
 
+--| Why a trigger stops a service, and what can be done, as
+--| [`Sql.Migrate.unknownRule`] says it of a constraint.
+def Sql.Migrate.unknownTrigger: Text :=
+  "\n  the model doesn't know what it does: a trigger can refuse a write, change or drop the row, or write other rows. Either do its work in the program and drop it; or, if it only writes tables the program doesn't know (an audit, say), accept this line by name (`accepted`)"
+
 --| What one constraint's row says.
 def Sql.Migrate.part (name: Text): (row: List (Option Text)) → Sql.Migrate.Part
   | [
@@ -337,14 +342,15 @@ def Sql.Migrate.part (name: Text): (row: List (Option Text)) → Sql.Migrate.Par
     unsaid = [
       if kind == "f"
         && (Sql.Migrate.names own).length
-          != 1 => "${name}: the reference ${constraint} is over several columns: ${shown}",
+          != 1 => "${name}: the reference ${constraint} is over several columns: ${shown}\n  the model has references of one column only: a row the model saves would be refused where it points at nothing. Refer by one column; or accept this line, and then such a write fails (a 500) and saves nothing",
       if kind == "x" => "${name}: the constraint ${constraint}: ${shown}${Sql.Migrate.unknownRule}",
-      if kind == "t" => "${name}: the constraint ${constraint}: ${shown}",
-      if deferrable == "true" => "${name}: the constraint ${constraint} is deferrable",
+      if kind == "t" => "${name}: the constraint ${constraint}: ${shown}${Sql.Migrate.unknownTrigger}",
+      if deferrable
+        == "true" => "${name}: the constraint ${constraint} is deferrable\n  it may be judged only when the transaction is committed, too late for the program to be told of a clash. `alter table ${name} alter constraint ${constraint} not deferrable` for a reference; make any other again without `deferrable`",
       for what in (Sql.Migrate.action onDelete).toList, if kind
-        == "f" => "${name}: the reference ${constraint} is `on delete ${what}`, where the library's model refuses the delete",
+        == "f" => "${name}: the reference ${constraint} is `on delete ${what}`, where the library's model refuses the delete\n  make the reference again without it, and let the program delete or change the rows itself, in one transaction",
       for what in (Sql.Migrate.action onUpdate).toList, if kind
-        == "f" => "${name}: the reference ${constraint} is `on update ${what}`, where the library's model refuses the change"
+        == "f" => "${name}: the reference ${constraint} is `on update ${what}`, where the library's model refuses the change\n  make the reference again without it, and let the program change the rows itself, in one transaction"
     ]
   }
   | _ =>
@@ -425,18 +431,19 @@ def Sql.Migrate.Catalogue.table (catalogue: Sql.Migrate.Catalogue) (name: Text):
     | [_, Some index, Some own, Some special, Some constrained, Some nullsEqual, Some valid, ..loose] => (
       [if special != "true" && constrained != "true" && valid == "true" => Sql.Migrate.names own],
       [
-        if special == "true" => "${name}: the unique index ${index} is partial or over an expression",
+        if special
+          == "true" => "${name}: the unique index ${index} is partial or over an expression\n  the model can't say this rule: it saves rows the database refuses. Either keep the rule in a transaction that reads before it writes, and drop the index; or accept this line, and then a write the index refuses fails (a 500) and saves nothing",
         if nullsEqual
-          == "true" => "${name}: the unique index ${index} is `nulls not distinct`, where the library's model lets nulls repeat",
+          == "true" => "${name}: the unique index ${index} is `nulls not distinct`, where the library's model lets nulls repeat\n  make it again without `nulls not distinct`; or accept this line, and then a second null fails (a 500) and saves nothing",
         if valid
           != "true" => "${name}: the unique index ${index} is invalid (a build that failed): drop it and make it again",
         for collation in loose.filterMap (cell => cell), if collation
-          != "" => "${name}: the unique index ${index} compares by the collation ${collation}, which is nondeterministic: it takes texts for equal that the model holds apart, so it refuses rows the model saves"
+          != "" => "${name}: the unique index ${index} compares by the collation ${collation}, which is nondeterministic: it takes texts for equal that the model holds apart, so it refuses rows the model saves\n  make the index again with a deterministic collation (`collate \"C\"`)"
       ]
     )
     | _ => ([], ["${name}: an index's row was not understood"]))
   let triggers := (mine catalogue.triggers).map (match
-    | [_, Some trigger] => "${name}: the trigger ${trigger}"
+    | [_, Some trigger] => "${name}: the trigger ${trigger}${Sql.Migrate.unknownTrigger}"
     | _ => "${name}: a trigger's row was not understood")
   (
     {
@@ -1102,7 +1109,7 @@ test "Sql.Migrate: a catalogue is read into a schema, and what it can't say is k
         }
       ]
     }
-    ∧ read.unsaid
+    ∧ read.unsaid.flatMap (.lines.take 1)
       == ["seen is a view",
         "pets.tag is `generated by default as identity`: the database numbers a row only when no number is given, so the schema has it as a column the program gives; make it `generated always` for the library to leave the number to the database",
         "pets.seq takes its default from a sequence (`serial`): the schema has it as a column the program gives; make it `generated always as identity` for the library to leave the number to the database",
