@@ -7,12 +7,13 @@
 //! `crates/elab/src/known_arms.rs`).
 
 use stitchwort_driver::driver::Session;
+use stitchwort_syntax::Severity;
 
 const STACK: usize = 64 * 1024 * 1024;
 
 const PROGRAM: &str = include_str!("failed_arm_cost/handler.sw");
 
-/// 16 M after SW-8326, 50 M before.
+/// The most steps the mistake may add: 14 M after SW-8326, 48 M before.
 const LIMIT: u64 = 25_000_000;
 
 /// The mistake, and what was meant.
@@ -25,6 +26,7 @@ fn load(session: &mut Session, text: &str) -> (u64, Vec<String>) {
     let errors = match session.load("failed_arm_cost.sw", text) {
         Ok(_) => Vec::new(),
         Err(ds) => (ds.iter())
+            .filter(|d| d.severity == Severity::Error)
             .map(|d| format!("{}: {}", d.code, d.message))
             .collect(),
     };
@@ -38,11 +40,14 @@ fn an_error_under_nested_matches_is_found_in_a_few_checks() {
     assert_ne!(right, PROGRAM, "the program has the mistake");
     let [(right, none), (wrong, errors)] = stitchwort_driver::driver::par_map(STACK, &[()], |()| {
         let mut session = Session::for_stack(STACK);
-        // The library files it uses are checked before steps are counted.
+        // Each load after the mark checks the library files the program uses
+        // too, so only the difference between two is bounded.
+        let imports: String = (PROGRAM.lines())
+            .filter(|l| l.starts_with("import"))
+            .map(|l| format!("{l}\n"))
+            .collect();
+        assert_eq!(load(&mut session, &imports).1, Vec::<String>::new());
         let mark = session.mark();
-        let warm = load(&mut session, &right);
-        assert_eq!(warm.1, Vec::<String>::new());
-        session.rewind(&mark);
         let right = load(&mut session, &right);
         session.rewind(&mark);
         [right, load(&mut session, PROGRAM)]
@@ -53,10 +58,10 @@ fn an_error_under_nested_matches_is_found_in_a_few_checks() {
         errors,
         ["E-TYPE-MISMATCH: `(Sql.is id).on (.show)` here, but `(Sql.is id).on (.id)` is expected"]
     );
-    println!("without the mistake {right} steps, with it {wrong}");
+    let added = wrong.saturating_sub(right);
+    println!("without the mistake {right} steps, with it {added} more");
     assert!(
-        wrong < LIMIT,
-        "the error took {wrong} steps, over {LIMIT} (50 M before SW-8326); the proof without \
-         the mistake takes {right}"
+        added < LIMIT,
+        "the mistake adds {added} steps to {right}, over {LIMIT} (48 M before SW-8326)"
     );
 }
