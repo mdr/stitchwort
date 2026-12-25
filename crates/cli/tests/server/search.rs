@@ -635,20 +635,16 @@ def noDocHere (n: Nat): Nat := n
 #[test]
 fn a_text_only_query_ranks_the_exact_name_first() {
     let dir = folder("exact");
-    let (code, report) = json(&dir, &["\"filterMap\""]);
+    let (code, report) = json(&dir, &["\"filterMap\"", "--limit", "10000"]);
     assert_eq!(code, 0, "{report}");
-    // Which `filterMap` comes first among the three is the usual order (type
-    // size), which moves whenever one of their signatures does.
-    let mut exact = names(&report)[..3].to_vec();
-    exact.sort();
-    assert_eq!(
-        exact,
-        [
-            "Std.List.filterMap",
-            "Std.Map.filterMap",
-            "Std.NonEmptyList.filterMap"
-        ]
-    );
+    // Every `filterMap` comes before every name that only contains it. How
+    // many there are, and which of them is first, is the library's.
+    let found = names(&report);
+    let exact = |name: &&&str| name.ends_with(".filterMap");
+    let first = found.iter().take_while(exact).count();
+    assert_eq!(first, found.iter().filter(exact).count(), "{found:?}");
+    assert!(found[..first].contains(&"Std.List.filterMap"), "{found:?}");
+    assert!(first < found.len(), "{found:?}");
     // A qualified text names the declaration too.
     let (_, report) = json(&dir, &["\"List.filterMap\""]);
     assert_eq!(names(&report)[0], "Std.List.filterMap");

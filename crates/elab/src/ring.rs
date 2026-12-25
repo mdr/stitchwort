@@ -280,7 +280,7 @@ fn ring_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         &free,
         first,
     ) {
-        Err(d) if d.code == INTERNAL => {
+        Err(d) if d.kind == stitchwort_syntax::Kind::WrongProof => {
             snapshot.restore(cx);
             read_and_prove(
                 cx,
@@ -1052,13 +1052,14 @@ fn nat_term(n: impl Into<BigUint>) -> Term {
     Term::Nat(Rc::new(n.into()))
 }
 
-/// The code of [`internal`]'s error.
-const INTERNAL: &str = "E-ALGEBRA-INTERNAL";
-
-fn internal(span: Span, message: String) -> Diagnostic {
-    Diagnostic::error(INTERNAL, "`algebra` made a proof that doesn't check")
-        .with_label(span, message)
-        .with_note("this is a bug in the compiler's `algebra`, not in the program")
+pub(crate) fn internal(span: Span, message: String) -> Diagnostic {
+    Diagnostic::error(
+        "E-ALGEBRA-INTERNAL",
+        "`algebra` made a proof that doesn't check",
+    )
+    .with_kind(stitchwort_syntax::Kind::WrongProof)
+    .with_label(span, message)
+    .with_note("this is a bug in the compiler's `algebra`, not in the program")
 }
 
 /// One part of a [`Side`], an operand or an operation. A `Sort` in it says which of the library's

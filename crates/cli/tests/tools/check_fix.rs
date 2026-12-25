@@ -123,6 +123,103 @@ fn json_reports_what_was_applied_and_what_remains() {
     assert_eq!(v["exit"], 0);
 }
 
+/// `source` after `check --fix`, which a second run leaves as it is.
+fn fixed_once(name: &str, source: &str) -> String {
+    let dir = project(name, source);
+    let run = || stitchwort(&dir, &["check", "--fix"]);
+    let first = run();
+    let fixed = read(&dir);
+    let again = run();
+    let stdout = String::from_utf8_lossy(&again.stdout);
+    assert!(
+        stdout.contains("0 fixes in 0 files"),
+        "{}{stdout}",
+        String::from_utf8_lossy(&first.stdout)
+    );
+    assert_eq!(read(&dir), fixed);
+    fixed
+}
+
+/// A `match` on one line at the end of the last arm would take the arms added
+/// after it, so it is put in brackets, before the arms it took already
+/// (SW-8375).
+#[test]
+fn an_inner_match_is_bracketed_so_that_the_outer_one_has_its_arms() {
+    let types = "namespace A
+
+type Op = | Add | Mul | Sub
+
+";
+    for (name, source, expected) in [
+        // It took an arm that can only be the outer one's; `Sub` is missing.
+        (
+            "nested-type",
+            "def f (o: Op) (p: Option Nat): Nat := match o with
+  | Add => match p with | None => 0 | Some n => n
+  | Mul => 1
+",
+            "def f (o: Op) (p: Option Nat): Nat := match o with
+  | Add => (match p with | None => 0 | Some n => n)
+  | Mul => 1
+  | Sub => ?
+",
+        ),
+        // It has the arm already.
+        (
+            "nested-same",
+            "def f (o p: Option Nat): Nat := match o with
+  | None => match p with | None => 0 | Some n => n -- the second
+  | Some n => n
+",
+            "def f (o p: Option Nat): Nat := match o with
+  | None => (match p with | None => 0 | Some n => n) -- the second
+  | Some n => n
+",
+        ),
+        // It took none, and would take the new one.
+        (
+            "nested-whole",
+            "def f (o p: Option Nat): Nat := match o with
+  | None => match p with | None => 0 | Some n => n
+",
+            "def f (o p: Option Nat): Nat := match o with
+  | None => (match p with | None => 0 | Some n => n)
+  | Some value => ?
+",
+        ),
+        // Its arms are further in, so it takes no others.
+        (
+            "nested-lines",
+            "def f (o p: Option Nat): Nat := match o with
+  | None => match p with
+    | None => 0
+    | Some n => n
+",
+            "def f (o p: Option Nat): Nat := match o with
+  | None => match p with
+    | None => 0
+    | Some n => n
+  | Some value => ?
+",
+        ),
+        // Whose the last arm is would be a guess: no fix.
+        (
+            "nested-guess",
+            "def f (o p: Option Nat): Nat := match o with
+  | None => match p with | None => 0
+  | Some n => n
+",
+            "def f (o p: Option Nat): Nat := match o with
+  | None => match p with | None => 0
+  | Some n => n
+",
+        ),
+    ] {
+        let fixed = fixed_once(name, &format!("{types}{source}"));
+        assert_eq!(fixed, format!("{types}{expected}"), "{name}");
+    }
+}
+
 /// A project where `P.Spec` adds `Grid.probe` and `Grid.other` to `P`'s
 /// `Grid`, and `Q` (whose source is `q`) calls `probe` on one.
 fn extension_project(name: &str, q: &str) -> PathBuf {

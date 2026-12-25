@@ -66,6 +66,28 @@ theorem Sql.Table.sameRow ∀ [auto stored: Sql.Stored k] [state: db] [a b: row]
   let sameValues: (Sql.unique of).values a = (Sql.unique of).values b := Eq.cong (x => [stored.write x]) same
   (Sql.unique of).sameRow (table.rows state) kept a b inA inB ((Sql.unique of).clashOfSame a b present sameValues)
 
+--| Two rows of the table with the same values in two columns that are unique
+--| together ([`Sql.Table.withUniqueAll`]) are the same row:
+--|
+--|     Stocks.table.sameRowAll (.item, .room) keyed inA inB sameItem sameRoom (Inl byComputing) byComputing
+--|
+--| `isUnique`, that the table has the constraint, is `Inl byComputing` for its
+--| first one and `Inr (Inl byComputing)` for its second. `present`, that `a` has
+--| no null in the two, is `byComputing` for columns that are never null.
+theorem Sql.Table.sameRowAll ∀ [auto first: Sql.Stored k] [auto second: Sql.Stored l] [state: db] [a b: row]
+    (table: Sql.Table db row) (of: (FieldOf row k, FieldOf row l)) (keyed: table.Keyed state)
+    (inA: a ∈ table.rows state)
+    (inB: b ∈ table.rows state)
+    (sameFirst: of.fst.get a = of.fst.get b)
+    (sameSecond: of.snd.get a = of.snd.get b)
+    (isUnique: Sql.uniqueAll of ∈ table.unique)
+    (present: ((Sql.uniqueAll of).values a).any .isNull = False):
+    a = b :=
+  let kept: (Sql.uniqueAll of).kept (table.rows state) = True :=
+    List.allMember (.kept (table.rows state)) table.uniques keyed (Sql.uniqueAll of) (Inr isUnique)
+  let sameValues: (Sql.uniqueAll of).values a = (Sql.uniqueAll of).values b := rewrite sameFirst, sameSecond
+  (Sql.uniqueAll of).sameRow (table.rows state) kept a b inA inB ((Sql.uniqueAll of).clashOfSame a b present sameValues)
+
 --| After a saved `add` the table is [`Sql.Table.Keyed`], whatever number the
 --| database made.
 theorem Sql.Table.addKeyed ∀ [table: Sql.Table db row] [state after: db] [make: Nat → row]
