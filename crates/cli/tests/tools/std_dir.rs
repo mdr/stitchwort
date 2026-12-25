@@ -149,6 +149,77 @@ fn a_std_without_a_lemma_of_arithmetic_is_refused_at_the_start() {
     assert!(unparsed.contains("std/Nat/Arith.sw"), "stderr:\n{unparsed}");
 }
 
+/// A library file that doesn't parse has lost the declaration with the
+/// error, so nothing loads it for that name, and a program that uses it was
+/// only told that a `List` has no `slice` (SW-8432). The file's syntax error
+/// is shown, once however many namespaces use the name, and a program that
+/// doesn't use it checks as before.
+#[test]
+fn a_library_file_that_does_not_parse_is_named_to_the_program_that_uses_it() {
+    let scratch = scratch_dir("std-unparsed");
+    let std = scratch.join("std");
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+        &std,
+    );
+    let source = scratch.join("shop/src");
+    std::fs::create_dir_all(&source).unwrap();
+    std::fs::write(scratch.join("shop/stitchwort.yaml"), "sources: [src]\n").unwrap();
+    let cache = scratch.join("cache").display().to_string();
+    let write = |namespace: &str, body: &str| {
+        let text = format!("namespace Shop.{namespace}\n\nimport Std (List, Nat)\n\n{body}\n");
+        std::fs::write(source.join(format!("{namespace}.sw")), text).unwrap();
+    };
+    let check = || {
+        let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .args(["check", "--cache-dir", &cache])
+            .current_dir(scratch.join("shop"))
+            .env("STITCHWORT_STD_DIR", &std)
+            .stdin(Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        (output.status.code(), stderr)
+    };
+    let file = std.join("List/Slice.sw");
+    let whole = std::fs::read_to_string(&file).unwrap();
+    let header = "def List.slice (xs: List a) ";
+    assert!(
+        whole.contains(header),
+        "the function is in another file now"
+    );
+
+    // An error in its header, and one the parser doesn't take for a
+    // declaration.
+    for broken in [
+        "def List.slice (xs: List a) ) ",
+        "dfe List.slice (xs: List a) ",
+    ] {
+        std::fs::write(&file, whole.replace(header, broken)).unwrap();
+        write("Dot", "def some: List Nat := [1, 2, 3].slice 0 2");
+        write("Name", "def some: List Nat := List.slice [1, 2, 3] 0 2");
+        let (status, used) = check();
+        assert_eq!(status, Some(1), "{broken}:\n{used}");
+        assert_eq!(
+            used.matches("std/List/Slice.sw:").count(),
+            1,
+            "{broken}:\n{used}"
+        );
+        assert!(used.contains(broken.trim_end()), "{broken}:\n{used}");
+
+        // A program that doesn't use it, right and then with a mistake.
+        write("Dot", "def some: List Nat := [1, 2, 3].take 2");
+        write("Name", "def some: Nat := 2");
+        let (status, unused) = check();
+        assert_eq!(status, Some(0), "{broken}:\n{unused}");
+        write("Name", "def some: Nat := \"two\"");
+        let (status, mistaken) = check();
+        assert_eq!(status, Some(1), "{broken}:\n{mistaken}");
+        assert!(!mistaken.contains("Slice.sw"), "{broken}:\n{mistaken}");
+    }
+    let _ = std::fs::remove_dir_all(&scratch);
+}
+
 /// `test --std Nat/Iterate.sw` runs the tests declared in that file and no
 /// others, and a target that names no library file fails.
 #[test]

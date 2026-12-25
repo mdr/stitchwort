@@ -312,6 +312,31 @@ test "Sql.Migrate: the schema command says that a service won't start for a colu
     ∧ started.stops == read.narrowed
     ∧ read.stopping.any (.contains (started.stops.map (stop => "stop: ${stop}") |> .joinWith "\n"))
     ∧ read.refusals == None
+    -- And nothing of `owner`, a `varchar` with no length, which holds all that text does.
+    ∧ read.unsaid
+      == ["jobs.id is integer, read as bigint: what integer holds less than bigint is not in the schema",
+        "jobs.bike is character varying(20), read as text: what character varying(20) holds less than text is not in the schema"]
+
+test "Sql.Migrate: an array, a domain and a `bpchar` are no text, whatever they are made of" :=
+  let column := (name number shown: Text) => ["jobs", name, number, shown, "false", "", ""].map Some
+  let read :=
+    ({
+      relations = [[Some "jobs", Some "r"]],
+      columns = [
+        column "tags" "1015" "character varying[]",
+        column "owner" "16405" "owner_name",
+        column "code" "1042" "bpchar"
+      ],
+      constraints = [],
+      indexes = [],
+      triggers = []
+    }: Sql.Migrate.Catalogue).read
+  read.schema.tables.flatMap (.columns) == []
+    ∧ read.narrowed == []
+    ∧ read.unsaid
+      == ["jobs.tags is character varying[], a type the library has no kind for: the column is left out",
+        "jobs.owner is owner_name, a type the library has no kind for: the column is left out",
+        "jobs.code is bpchar, a type the library has no kind for: the column is left out"]
 
 test "Sql.Migrate.command: schema says last that a service won't start for a narrower column, and still writes the file" :=
   let read: Sql.Migrate.Read := {

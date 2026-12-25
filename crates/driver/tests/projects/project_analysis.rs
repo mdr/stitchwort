@@ -178,6 +178,22 @@ fn files_without_a_namespace_line() {
     assert!(analysis.diagnostics[1].notes[0].contains("`namespace Day05`"));
 }
 
+/// A file left out for having no namespace line shows its syntax errors too:
+/// a misspelt `namespace` is one, and was only said to be missing (SW-8432).
+#[test]
+fn a_file_without_a_namespace_line_shows_its_syntax_errors() {
+    let analysis = read(&[
+        ("a.sw", "namespce Shop\n\ndef x(): Nat := 1\n"),
+        ("b.sw", "def x(): Nat := )\n"),
+    ]);
+    assert_eq!(
+        codes(&analysis),
+        ["E-PARSE", "E-NO-NAMESPACE", "E-PARSE", "E-NO-NAMESPACE"]
+    );
+    let at = |d: usize| analysis.diagnostics[d].primary_span().map(|s| s.start);
+    assert_eq!((at(0), at(2)), (Some(0), Some(16)));
+}
+
 #[test]
 fn reserved_namespace_names() {
     let analysis = read(&[

@@ -292,12 +292,21 @@ type Sql.Migrate.Read = {
 --| one for it.
 def Sql.Migrate.kindOf (number: Text): Option Sql.Kind := Sql.Kind.all.find (.takes (number.toNat.getOr 0))
 
+--| Whether a type, as the catalogue shows it, holds all that `kind`, the
+--| kind it is read as, does: the kind's own type, and for text a `varchar`
+--| with no length as well.
+-- https://www.postgresql.org/docs/18/datatype-character.html: "If character
+-- varying (or varchar) is used without length specifier, the type accepts
+-- strings of any length."
+def Sql.Migrate.holdsAll (kind: Sql.Kind) (shown: Text): Bool :=
+  shown == kind.catalogued || kind == TextKind && shown == "character varying"
+
 --| The stop of a service's start ([`Sql.verify`]) for a column whose type,
 --| as the database shows it, holds less than its kind: `integer`,
 --| `varchar(20)`, `timestamptz(3)`. The schema command says it too, before
---| there is a service. `varchar` without a length holds what `text` does.
+--| there is a service.
 def Sql.Migrate.narrowed (table column shown: Text) (kind: Sql.Kind): Option Text :=
-  if shown ∈ [kind.catalogued, "character varying"] then None
+  if Sql.Migrate.holdsAll kind shown then None
   else
     Some
       "${table}.${column} is ${shown} in the database, narrower than the schema's ${kind.name}: a value the model holds would be ${if kind == InstantKind then "rounded" else "refused"} there\n  `alter table ${table} alter column ${column} type ${kind.catalogued}`"
@@ -518,8 +527,8 @@ def Sql.Migrate.Catalogue.table (catalogue: Sql.Migrate.Catalogue) (name: Text):
         | Some kind => (
           Some { name = column, kind, nullable = notNull == "false", made = Sql.Migrate.isMade numbering },
           [
-            if shown
-              != kind.catalogued => "${name}.${column} is ${shown}, read as ${kind.name}: what ${shown} holds less than ${kind.name} is not in the schema",
+            if !(Sql.Migrate.holdsAll kind
+                shown) => "${name}.${column} is ${shown}, read as ${kind.name}: what ${shown} holds less than ${kind.name} is not in the schema",
             ..Sql.Migrate.numbered name column numbering
           ]
         )

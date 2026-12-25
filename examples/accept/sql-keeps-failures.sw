@@ -81,6 +81,12 @@ theorem askedAgainTellsTrue ∀ (shop: Shop) (way: Sql.Way) (why: Text) (id penc
     left kept => byComputing
   )
 
+--| `askedAgainKeeps` again, from the proof that says more: one proof does
+--| for both.
+theorem askedAgainKeepsToo ∀ (shop: Shop) (way: Sql.Way) (why: Text) (id pence: Nat) (before: shop.Charged):
+    Sql.keepsThroughFailures Shop.Charged shop way why (() => Fail.toResult (() => askedAgain id pence)) :=
+  (askedAgainTellsTrue shop way why id pence before).keeps
+
 --| If the write fails, looks whether it arrived, and if not does it once
 --| more. The first may still arrive after that. Then the second is refused,
 --| or the first is, because a job has one charge: that is what makes it

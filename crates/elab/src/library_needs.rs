@@ -13,10 +13,14 @@
 
 use std::collections::BTreeSet;
 
-use stitchwort_syntax::{Diagnostic, Kind};
+use stitchwort_syntax::ast::FailedKind;
+use stitchwort_syntax::{Diagnostic, Kind, Severity, Span};
 
 use crate::check::Ctx;
-use crate::library::{LibraryIndex, LoadState};
+use crate::library::{IndexedFile, LibraryIndex, LoadState};
+use crate::module::{Ref, decl_refs};
+use crate::project::{SourceUnit, grouped};
+use crate::scope::Resolved;
 use crate::{Elaborator, Global};
 
 /// Every library name `omega/library.rs` and `ring.rs` can't do without.
@@ -233,6 +237,33 @@ impl LibraryIndex {
             .collect()
     }
 
+    /// The keys of the names that `file`, which has a syntax error, seems to
+    /// declare and the library lacks: those of the declarations the parser
+    /// gave up on, and the name after the first word of any line at the
+    /// margin, for a declaration it didn't take for one (`theorm Nat.zero`).
+    fn lost_names(&self, file: &IndexedFile) -> BTreeSet<String> {
+        let refused = (file.module().failed.iter())
+            .filter(|failed| failed.kind != FailedKind::Test)
+            .map(|failed| failed.name.text.as_str());
+        let headers = (file.text.lines())
+            .filter(|line| line.starts_with(char::is_alphabetic))
+            .filter_map(|line| {
+                let mut words = line.split_whitespace();
+                let first = words.next()?;
+                if matches!(first, "import" | "namespace" | "test") {
+                    return None;
+                }
+                words.map(|word| word.trim_end_matches(':')).find(|word| {
+                    word.starts_with(char::is_alphabetic)
+                        && (word.chars())
+                            .all(|c| c.is_alphanumeric() || matches!(c, '_' | '\'' | '.'))
+                })
+            });
+        (refused.chain(headers).map(in_std))
+            .filter(|key| self.owner(key).is_none())
+            .collect()
+    }
+
     /// For someone in the middle of renaming one of `missing`: the files that
     /// still write its old name.
     pub fn still_written(&self, missing: &[&str]) -> Option<String> {
@@ -267,6 +298,114 @@ impl Elaborator {
             Err(faults) if !faults.iter().any(|d| d.kind == Kind::WrongProof) => faults,
             _ => Vec::new(),
         }
+    }
+
+    /// The syntax errors of the library files that lost a name `files` use
+    /// where one of the errors `found` is: a name in a declaration that
+    /// didn't parse is nobody's, so its use is refused as if there had never
+    /// been one, and nothing loads the file it was in. (A file loaded for
+    /// another of its names reports its syntax errors itself.) For the module
+    /// just checked, a program's or a library file's.
+    pub(crate) fn unparsed_library_errors(
+        &mut self,
+        files: &[SourceUnit],
+        found: &[Diagnostic],
+    ) -> Vec<Diagnostic> {
+        let Some(index) = self.library_index() else {
+            return Vec::new();
+        };
+        let lost: Vec<(String, usize)> = (index.files.iter().enumerate())
+            .filter(|(_, file)| !file.parse_errors.is_empty())
+            .flat_map(|(f, file)| index.lost_names(file).into_iter().map(move |key| (key, f)))
+            .collect();
+        if lost.is_empty() {
+            return Vec::new();
+        }
+        let errors: Vec<Span> = (found.iter())
+            .filter(|d| d.severity == Severity::Error)
+            .filter_map(Diagnostic::primary_span)
+            .collect();
+        let in_error = |at: Span| {
+            (errors.iter()).any(|e| e.file == at.file && e.start < at.end && at.start < e.end)
+        };
+        let mut blamed: BTreeSet<usize> = BTreeSet::new();
+        let outer = self.unit.module.file;
+        for (i, unit) in files.iter().enumerate() {
+            self.unit.module.file = Some(i);
+            for import in &unit.module.imports {
+                for item in (import.items.iter()).filter(|item| in_error(item.name.span)) {
+                    let key = in_std(&format!("{}.{}", import.path.text, item.name.text));
+                    blamed.extend(lost.iter().filter(|(k, _)| *k == key).map(|(_, f)| f));
+                }
+            }
+            for (decl, equations) in grouped(&unit.module.decls) {
+                for (r, _) in decl_refs(decl, equations) {
+                    let at = match &r {
+                        Ref::Name(name) | Ref::Dot(name, ..) => name.span,
+                    };
+                    if in_error(at) {
+                        let losing =
+                            (lost.iter()).filter(|(key, _)| self.may_mean(&index, &r, key));
+                        blamed.extend(losing.map(|(_, f)| f));
+                    }
+                }
+            }
+        }
+        self.unit.module.file = outer;
+        (blamed.into_iter())
+            .flat_map(|f| index.files[f].parse_errors.iter().cloned())
+            .collect()
+    }
+
+    /// Whether `r`, in the module just checked, may be a use of the library's
+    /// `key`, which didn't parse. A dot call is one if it has the field's name
+    /// and the module can have a value of the type, as for a name that is
+    /// there ([`crate::library::DotTarget`]).
+    fn may_mean(&self, index: &LibraryIndex, r: &Ref<'_>, key: &str) -> bool {
+        let Some((namespace, field)) = key.rsplit_once('.') else {
+            return false;
+        };
+        let dotted = |written: &str| {
+            written == field
+                && index.owner(namespace).is_some_and(|f| {
+                    let reach = &self.unit.module.library_reach;
+                    f == 0 || reach.as_ref().is_some_and(|reach| reach.contains(&f))
+                })
+        };
+        match r {
+            Ref::Dot(_, written, _) => dotted(written),
+            Ref::Name(name) => match self.resolve(&name.text) {
+                Resolved::Found {
+                    key: start, rest, ..
+                } => {
+                    !rest.is_empty()
+                        && (format!("{start}.{}", rest.join(".")) == key
+                            || rest.iter().any(|part| dotted(part)))
+                }
+                _ => in_std(&name.text) == key,
+            },
+        }
+    }
+
+    /// Drops from the diagnostics of a whole run each repeat of a syntax
+    /// error of the library, which every namespace that misses a name of that
+    /// file has.
+    pub fn tell_library_syntax_errors_once(&self, diagnostics: &mut Vec<Diagnostic>) {
+        let Some(index) = self.library_index() else {
+            return;
+        };
+        for error in index.files.iter().flat_map(|file| &file.parse_errors) {
+            let mut told = false;
+            diagnostics.retain(|d| d != error || !std::mem::replace(&mut told, true));
+        }
+    }
+}
+
+/// The library's key for a name, written with `Std.` or without.
+fn in_std(name: &str) -> String {
+    match name.strip_prefix("Std.") {
+        Some(_) => name.to_string(),
+        None => format!("Std.{name}"),
     }
 }
 

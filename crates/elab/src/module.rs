@@ -870,6 +870,10 @@ impl Elaborator {
         // The names of an import that failed (and was reported) aren't
         // reported again where they're used.
         diagnostics.retain(|d| !self.lost_to_a_failed_import(d));
+        // First what may be behind the rest: a library file that lost a name
+        // used here to a syntax error.
+        let library = self.unparsed_library_errors(files, &diagnostics);
+        diagnostics.splice(0..0, library);
         // Nor are those an `import` that didn't parse may have brought. An
         // unknown name that is told all the same, a function of something
         // in scope, may still be an extension from that import.
