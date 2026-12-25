@@ -1,0 +1,30 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES-BUDGET] Error: `cases` took more than 20,000,000 evaluation steps without closing every case
+    ╭─[ reject/cases-then-step-budget.sw:12:62 ]
+    │
+ 12 │ theorem atOnce ∀ (a b: Bool): Bool.xor a b = Bool.xor b a := cases then (byComputing: slowZero 23 b = 0)
+    │                                                              ─────────────────────┬─────────────────────  
+    │                                                                                   ╰─────────────────────── this `cases`
+    │ 
+    │ Note 1: most of the steps went on the term after `then`, tried once; they ran out there, before any split
+    │ 
+    │ Note 2: it hadn't split anything yet
+    │ 
+    │ Note 3: prove a fact that decides some of the cases at once and give it as `cases then t`, or split by hand with `match`
+────╯
+[E-CASES-BUDGET] Error: `cases` took more than 20,000,000 evaluation steps without closing every case
+    ╭─[ reject/cases-then-step-budget.sw:14:66 ]
+    │
+ 14 │ theorem caseByCase ∀ (a b: Bool): Bool.xor a b = Bool.xor b a := cases then (byComputing: slowZero 18 b = 0)
+    │                                                                  ─────────────────────┬─────────────────────  
+    │                                                                                       ╰─────────────────────── this `cases`
+    │ 
+    │ Note 1: most of the steps went on the term after `then`, tried in 2 cases; they ran out there, in the case a = False
+    │ 
+    │ Note 2: it split on 1: `a`
+    │ 
+    │ Note 3: (see the note above: "prove a fact that…")
+────╯

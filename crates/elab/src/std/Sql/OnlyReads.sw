@@ -53,9 +53,14 @@ import Sql.Mark (Begin, Unmeant)
 --| take the rule apart too, which can cost more than the handler does.
 --|
 --| `cases` doesn't go round a loop that asks the database at each turn: there
---| write the loop's law, such as [`Sql.Steps.flatMapThen`]. And no handler that
---| writes is proved like this, since its proof has to say why each write keeps
---| the rule.
+--| write the loop's law, such as [`Sql.Steps.flatMapThen`].
+--|
+--| No handler that writes is proved like this. `cases` then stops at a part
+--| `rule …` of the database as a write leaves it, which shows the write, and
+--| the case it is in shows the way there. Such a handler keeps some rules and
+--| not others, so state [`Sql.keeps`] of the one you have, and its proof says
+--| why each write keeps that rule: `(rewrite write.savedIs … then …)`, as in
+--| chapter 14 of the guide.
 def Sql.OnlyReads (service: () → {Throw r, Fail, Sql db} a): Prop := ∀ (rule: db → Prop) => Sql.Steps rule service
 
 --| [`Sql.OnlyReads`] for a handler that may read the clock as well. Its three
