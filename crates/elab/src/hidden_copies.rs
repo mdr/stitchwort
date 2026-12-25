@@ -19,13 +19,16 @@
 //!   ([`crate::matching::certainly`]) that no argument mentions, however
 //!   deep. A part of the unfolding equal to the term by computation would
 //!   have the same normal form, so would mention it, whatever names it is
-//!   written with.
+//!   written with. `given (xs => xs.head) rows` is unfolded for `rows.head`
+//!   though `given` alone reaches no `head`, as its arguments mention `rows`
+//!   (examples/accept/match-beside-too-large.sw, `byArgument`).
 //! - *By definition.* The term's normal form is a call of a definition that
 //!   doesn't unfold here (a theorem's, or an abstract type's function), and
 //!   neither the call nor its arguments reach that definition
 //!   ([`crate::unfold_path::Reach`], which reads the bodies of opaque and
 //!   abstract definitions too). A copy, once computed, would be headed by
-//!   it.
+//!   it. A function passed in counts, as it is an argument
+//!   (examples/accept/rewrite-beside-too-large.sw, `byArgument`).
 //!
 //! An unknown might be filled in with anything, so a call that may hold one
 //! is never left folded, and an unknown in what is read is no answer. A copy
