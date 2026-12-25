@@ -683,6 +683,22 @@ tasks:
     cmds:
       - nix shell --inputs-from . nixpkgs#postgresql -c sh docs/reviews/postgres-conformance/agree.sh "$PWD/target/release/stitchwort" {{.SEED}} {{.COUNT}}
 
+  test:postgres-race:
+    desc: "Four sessions race through Sql.overPostgres on a real PostgreSQL, their answers judged by the model (about 20 s; SEED=1 ROUNDS=300)"
+    summary: |
+      Starts a throwaway PostgreSQL (nix's, on 127.0.0.1, in a temporary
+      folder) and four sessions that go for the same few keys, then looks
+      for an order of their operations in which the model gives the same
+      answers and rows (docs/reviews/sql-over-postgres/race.sw). It stops
+      the server it started and nothing else. Needs
+      target/release/stitchwort (task build). No lane, verifier or tier
+      runs it unasked (docs/testing.md).
+    vars:
+      SEED: '{{.SEED | default "1"}}'
+      ROUNDS: '{{.ROUNDS | default "300"}}'
+    cmds:
+      - nix shell --inputs-from . nixpkgs#postgresql -c sh docs/reviews/sql-over-postgres/race.sh "$PWD/target/release/stitchwort" {{.SEED}} {{.ROUNDS}}
+
   test:bundles:
     desc: Check the playground project manifests (web/bundle-projects.sh; no WebAssembly build or browser)
     cmds:
